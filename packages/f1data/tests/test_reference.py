@@ -1,6 +1,16 @@
+from types import SimpleNamespace
+
 import pandas as pd
 
 from f1data.reference import resolve_entrants
+
+
+def _page(extract_text):
+    """A text-only PDF page: no superscripts or duplicate characters to remove."""
+    page = SimpleNamespace(extract_text=extract_text)
+    page.filter = lambda keep: page
+    page.dedupe_chars = lambda *a, **k: page
+    return page
 
 
 def entrants(rows):
@@ -93,7 +103,7 @@ def test_entry_list_rows_and_roles_are_parsed():
                      + [f"{n} Driver{n} Name GBR Team {n} Constructor" for n in range(1, 21)]
                      + ["In addition to the list of cars and drivers eligible to take part in the event",
                         "455 Logan Sargeant USA Williams Racing Williams Mercedes"])
-    rows = parse_entry_list(SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: text)]))
+    rows = parse_entry_list(SimpleNamespace(pages=[_page(extract_text=lambda: text)]))
     assert sum(r["role"] == "race" for r in rows) == 20
     assert rows[-1]["role"] == "practice" and rows[-1]["driver_name"] == "Logan Sargeant"
 
@@ -102,17 +112,17 @@ def test_starting_grid_slots_are_read_in_order_from_the_two_column_layout():
     from types import SimpleNamespace
     import pytest
     from f1data.fia_extract import ExtractionProblem, parse_starting_grid
-    cover = SimpleNamespace(extract_text=lambda: "From The Stewards Document 27\nTime 22:20")
+    cover = _page(extract_text=lambda: "From The Stewards Document 27\nTime 22:20")
     lines = ["Doc 27 Time 22:20", "1 1 Max VERSTAPPEN 1:29.708"]
     for slot in range(2, 21):
         lines.append(f"Team {slot} {slot + 20} Driver NAME{slot} 1:30.{slot:03d}")
     lines += ["* PENALTIES", "Car 16 - 3 place grid penalty - Causing a collision - Stewards' document no. 37"]
-    grid = SimpleNamespace(extract_text=lambda: "\n".join(lines))
+    grid = _page(extract_text=lambda: "\n".join(lines))
     rows = parse_starting_grid(SimpleNamespace(pages=[cover, grid]))
     assert [r["grid_position"] for r in rows] == list(range(1, 21))
     assert rows[0]["raw_number"] == "1" and rows[1]["raw_number"] == "22"
     with pytest.raises(ExtractionProblem):
-        parse_starting_grid(SimpleNamespace(pages=[cover, SimpleNamespace(extract_text=lambda: "")]))
+        parse_starting_grid(SimpleNamespace(pages=[cover, _page(extract_text=lambda: "")]))
 
 
 def test_pit_lane_starters_and_withdrawals_keep_their_status():
@@ -124,8 +134,8 @@ def test_pit_lane_starters_and_withdrawals_keep_their_status():
         lines += [f"{slot} {slot + 40} Driver NAME{slot} 1:31.{slot:03d}", "Some Team"]
     lines += ["DRIVERS REQUIRED TO START FROM THE PIT LANE", "24 ZHOU Guanyu * 1:33.258", "Alfa Romeo F1 Team Stake",
               "NOTES", "Car 18 - Withdrawn", "* PENALTIES", "Car 24 - Required to start from the pit lane - x"]
-    cover = SimpleNamespace(extract_text=lambda: "cover")
-    rows = parse_starting_grid(SimpleNamespace(pages=[cover, SimpleNamespace(extract_text=lambda: "\n".join(lines))]))
+    cover = _page(extract_text=lambda: "cover")
+    rows = parse_starting_grid(SimpleNamespace(pages=[cover, _page(extract_text=lambda: "\n".join(lines))]))
     assert [r["status"] for r in rows] == ["grid"] * 18 + ["pit_lane", "withdrawn"]
     assert rows[18] == {"grid_position": 19, "raw_number": "24", "status": "pit_lane"}
     assert rows[19]["raw_number"] == "18" and rows[19]["grid_position"] is None
@@ -171,3 +181,44 @@ def test_a_replaced_grid_penalty_is_kept_with_the_time_it_was_replaced(tmp_path)
     assert list(table.index) == [18, 26, 42] and (table.event_key == "2022-14").all()
     assert table.superseded_utc[26] == pd.Timestamp("2022-08-27 09:35", tz="UTC")
     assert table.superseded_utc[[18, 42]].isna().all()
+
+
+def test_a_decision_that_only_cancels_a_penalty_ends_it_and_is_not_a_penalty(tmp_path):
+    """Review 2026-11-27: a cancellation without grid wording of its own."""
+    from f1data.reference import grid_penalties
+    tables = tmp_path / "external" / "fia" / "tables"
+    tables.mkdir(parents=True)
+    pd.DataFrame({"season": [2022] * 2, "event": ["Belgian Grand Prix"] * 2, "driver_number": ["77", None],
+                  "session": ["Practice 1", "Practice 2"],
+                  "decision": ["Drop of 10 grid positions.", "Decision 26 is cancelled."],
+                  "places": [10.0, None], "back_of_grid": [False] * 2, "pit_lane": [False] * 2,
+                  "fia_document": [26, 42], "replaces": [None, 26.0], "doc_number": [26, 42],
+                  "cancellation": [False, True],
+                  "published_utc": ["2022-08-26T15:01:00+00:00", "2022-08-27T09:35:00+00:00"]}).to_parquet(
+        tables / "grid_penalties.parquet")
+    sessions = pd.DataFrame({"event_key": ["2022-14"], "session_type": ["R"],
+                             "scheduled_start_utc": [pd.Timestamp("2022-08-28 13:00", tz="UTC")]})
+    events = pd.DataFrame({"season": [2022], "event_name": ["Belgian Grand Prix"], "event_key": ["2022-14"]})
+    table = grid_penalties(tmp_path, sessions, events)
+    assert list(table.doc_number) == [26]
+    assert table.superseded_utc.iloc[0] == pd.Timestamp("2022-08-27 09:35", tz="UTC")
+
+
+def test_a_grid_is_checked_against_the_events_cars_not_only_its_race_entrants(tmp_path):
+    """Review 2026-11-27: Spain 2025's provisional grid listed car 18, which ran
+    qualifying and withdrew before the race; a misread number is still rejected."""
+    from f1data.reference import starting_grids
+    tables = tmp_path / "external" / "fia" / "tables"
+    tables.mkdir(parents=True)
+    rows = [("prov.pdf", "provisional", s, n, "grid") for s, n in ((1, "81"), (2, "18"))] + \
+           [("bad.pdf", "provisional", s, n, "grid") for s, n in ((1, "81"), (2, "66"))]
+    pd.DataFrame({"file": [r[0] for r in rows], "grid_kind": [r[1] for r in rows], "grid_position": [r[2] for r in rows],
+                  "raw_number": [r[3] for r in rows], "status": [r[4] for r in rows], "season": [2025] * 4,
+                  "doc_number": [24, 24, 25, 25],
+                  "published_utc": ["2025-05-31T16:00:00+00:00"] * 4}).to_parquet(tables / "starting_grids.parquet")
+    sessions = pd.DataFrame({"event_key": ["2025-09"] * 2, "session_type": ["Q", "R"], "session_id": ["q", "r"],
+                             "scheduled_start_utc": [pd.Timestamp("2025-05-31 14:00", tz="UTC"),
+                                                     pd.Timestamp("2025-06-01 13:00", tz="UTC")]})
+    entrants = pd.DataFrame({"session_id": ["q", "q", "r"], "event_key": ["2025-09"] * 3, "driver_number": ["81", "18", "81"]})
+    kept, rejected = starting_grids(tmp_path, sessions, entrants)
+    assert set(kept.file) == {"prov.pdf"} and [r["unknown_numbers"] for r in rejected] == [["66"]]

@@ -25,7 +25,9 @@ document number, publication time, page):
   grid_penalties    stewards' decisions whose Decision imposes a grid penalty or a
                     pit-lane start: the car, the session, a drop of N places, the
                     back of the grid or the pit lane, and the decision's wording
-                    (which says where it is served).
+                    (which says where it is served); also a decision that only
+                    cancels an earlier one (cancellation true, no penalty), so the
+                    cancelled penalty does not stay in force.
 
 The PDFs are text-based (not scans). Layout-dependent parsers check what they
 read (row counts, value ranges) and report problems instead of guessing; a
@@ -479,21 +481,35 @@ def parse_pirelli(path):
 # ---------------------------------------------------------------- entry lists
 
 ENTRY_ROW = re.compile(r"^(\d+)\s+(.+?)\s+([A-Z]{3})\s+(.+)$")
+# from 2026 a three-letter abbreviation column comes first: "No. TLA Driver Nat Team Constructor"
+ENTRY_ROW_TLA = re.compile(r"^(\d+)\s+[A-Z]{3}\s+(.+?)\s+([A-Z]{3})\s+(.+)$")
+FOOTNOTE_SIZE = 7.0          # pt: superscript footnote markers (6.5 pt in 2026) beside 10 pt text
+
+
+def _body_text(page):
+    """The page's text without superscripts: a footnote marker beside a car number
+    otherwise joins it ("31" + "10" read as 3110, Mexico 2026)."""
+    body = page.filter(lambda o: o.get("object_type") != "char" or o.get("size", FOOTNOTE_SIZE) >= FOOTNOTE_SIZE)
+    return body.extract_text() or ""
 
 
 def parse_entry_list(pdf):
-    """Rows (raw_number, driver_name, nationality, team, role) of an entry list."""
-    rows, role, started = [], "race", False
+    """Rows (raw_number, driver_name, nationality, team, role) of an entry list; the
+    2026 layout's abbreviation column is read past, not into the name, and footnote
+    superscripts are left out (review 2026-11-27: every 2026 list failed on its
+    header, and footnote numbers joined car numbers)."""
+    rows, role, started, pattern = [], "race", False, ENTRY_ROW
     for page in pdf.pages:
-        for line in (page.extract_text() or "").splitlines():
+        for line in _body_text(page).splitlines():
             line = line.strip()
-            if re.match(r"No\.?\s+Driver", line):
-                started = True
+            header = re.match(r"No\.?\s+(TLA\s+)?Driver", line)
+            if header:
+                started, pattern = True, ENTRY_ROW_TLA if header.group(1) else ENTRY_ROW
                 continue
             if line.startswith("In addition"):
                 role = "practice"
                 continue
-            match = ENTRY_ROW.match(line) if started else None
+            match = pattern.match(line) if started else None
             if match:
                 rows.append({"raw_number": match.group(1), "driver_name": match.group(2),
                              "nationality": match.group(3), "team": match.group(4), "role": role})
@@ -511,7 +527,8 @@ MIN_GRID_SLOTS = 15
 PIT_LANE_HEADING = "DRIVERS REQUIRED TO START FROM THE PIT LANE"
 PIT_LANE_CAR = re.compile(r"(?m)^(\d{1,2}) (?=[A-Z])")          # "24 ZHOU Guanyu * 1:33.258"
 SECTION_END = re.compile(r"(?m)^(?:NOTES|\* ?PENALTIES)")
-WITHDRAWN = re.compile(r"Cars? ([\d ,&]+?) ?[-–�] ?Withdrawn")
+# "Car 18 - Withdrawn", and from 2025 "Car 18 - Withdrawal from the competition" (Spain 2025)
+WITHDRAWN = re.compile(r"Cars? ([\d ,&]+?) ?[-–�] ?Withdraw(?:n|al)\b")
 
 
 def parse_starting_grid(pdf):
@@ -522,7 +539,9 @@ def parse_starting_grid(pdf):
     the listed order, given the slots after the grid's. "withdrawn": cars the notes
     list as withdrawn (grid_position None). The cover page is skipped."""
     pages = pdf.pages[1:] or pdf.pages
-    text = "\n".join(page.extract_text() or "" for page in pages)
+    # a text layer printed twice with a small offset reads "6" as "66" (Australia 2026
+    # provisional grid): overlapping duplicate characters are removed first
+    text = "\n".join(page.dedupe_chars().extract_text() or "" for page in pages)
     grid_text, _, rest = text.partition(PIT_LANE_HEADING)
     rows, seen = [], set()
     for slot, car in GRID_PAIR.findall(grid_text):
@@ -553,36 +572,58 @@ PLACES = re.compile(r"(\d+|" + "|".join(NUMBER_WORDS) + r")[\s-]*(?:grid\s+)?(?:
                     r"|(?:drop|penalty) of (\d+|" + "|".join(NUMBER_WORDS) + r") grid", re.I)
 BACK_OF_GRID = re.compile(r"(?:back|rear) of the (?:starting )?grid|behind (?:any|all) other classified drivers?", re.I)
 DOCUMENT_NUMBER = re.compile(r"\bDocument\s+(\d+)\b")
-REPLACES = re.compile(r"\bDecision\s+(\d+)\s+is\s+cancelled", re.I)
+# "Decision 26 is cancelled and replaced by ..." (Belgium 2022), and other wordings of the same act
+REPLACES = re.compile(r"\b(?:Decision|Document)\s+(?:No\.?\s*)?(\d+)\s+(?:is|has been)\s+(?:hereby\s+)?"
+                      r"(?:cancell?ed|canceled|withdrawn|rescinded|revoked|annulled|superseded)"
+                      r"|\b(?:replaces|supersedes|cancels|withdraws)\s+(?:the\s+)?(?:Decision|Document)\s+"
+                      r"(?:No\.?\s*)?(\d+)", re.I)
+# a sentence withdrawing or denying a sanction, not imposing one
+WITHDRAWS = re.compile(r"\b(?:withdrawn|rescinded|revoked|annulled|cancell?ed|canceled|lifted|waived)\b"
+                       r"|\bno (?:grid )?(?:place |position )?penalty\b|\bno further action\b", re.I)
 
 
 def parse_grid_penalty(text):
     """{driver_number, session, decision, places, back_of_grid, pit_lane, next_event,
-    fia_document, replaces} of a stewards' decision whose Decision field imposes a
-    grid penalty, the back of the grid ("behind any other classified driver" from
-    2023) or a pit-lane start; None otherwise (no Decision field, none of these in it,
-    or no car number). fia_document: the document's number at its event; replaces:
-    the number of the decision it cancels and replaces, if any."""
+    fia_document, replaces, cancellation} of a stewards' decision whose Decision field
+    imposes a grid penalty, the back of the grid ("behind any other classified driver"
+    from 2023) or a pit-lane start, or that only cancels an earlier decision
+    (cancellation true, no penalty; the car when named); None otherwise (no Decision
+    field, none of these in it, or a penalty without a car number). fia_document: the
+    document's number at its event; replaces: the number of the decision it cancels,
+    if any, read whether or not this decision imposes a penalty (review 2026-11-27: a
+    cancellation without grid wording left the cancelled penalty in force)."""
     field = DECISION_FIELD.search(text)
     decision = re.sub(r"\s+", " ", field.group(1)).strip() if field else ""
-    pit_lane = bool(re.search(r"start\b.*\bfrom the pit ?lane", decision, re.I))
-    if not re.search(r"\bgrid\b", decision, re.I) and not pit_lane and not BACK_OF_GRID.search(decision):
-        return None
+    number, cancels = DOCUMENT_NUMBER.search(text), REPLACES.search(decision)
+    replaces = int(cancels.group(1) or cancels.group(2)) if cancels else None
+    fia_document = int(number.group(1)) if number else None
     car = re.search(r"No\s*/\s*Driver\s+(\d{1,2})\b", text)
+    session = re.search(r"\nSession\s+(.+)", text)
+    session = session.group(1).strip() if session else None
+    # what the decision imposes: without the cancelling phrase and without sentences that
+    # withdraw or deny a penalty ("The five grid place penalty is withdrawn", "No grid
+    # penalty applies"); "Decision 26 is cancelled and replaced by Drop of 5 Grid
+    # Positions" (Belgium 2022) keeps its new drop (review 2026-11-27)
+    imposed = decision[:cancels.start()] + decision[cancels.end():] if cancels else decision
+    imposed = " ".join(s for s in re.split(r"(?<=\.)\s+", imposed) if not WITHDRAWS.search(s))
+    pit_lane = bool(re.search(r"start\b.*\bfrom the pit ?lane", imposed, re.I))
+    if not re.search(r"\bgrid\b", imposed, re.I) and not pit_lane and not BACK_OF_GRID.search(imposed):
+        if replaces is None:
+            return None
+        return {"driver_number": car.group(1) if car else None, "session": session, "decision": decision,
+                "places": None, "back_of_grid": False, "pit_lane": False, "next_event": False,
+                "fia_document": fia_document, "replaces": replaces, "cancellation": True}
     if car is None:
         return None
-    session = re.search(r"\nSession\s+(.+)", text)
-    places = PLACES.search(decision)
+    places = PLACES.search(imposed)
     count = None
     if places:
         word = (places.group(1) or places.group(2)).lower()
         count = int(word) if word.isdigit() else NUMBER_WORDS[word]
-    number, replaces = DOCUMENT_NUMBER.search(text), REPLACES.search(decision)
-    return {"driver_number": car.group(1), "session": session.group(1).strip() if session else None,
-            "decision": decision, "places": count, "back_of_grid": bool(BACK_OF_GRID.search(decision)),
-            "pit_lane": pit_lane, "next_event": bool(re.search(r"\bnext\b", decision, re.I)),
-            "fia_document": int(number.group(1)) if number else None,
-            "replaces": int(replaces.group(1)) if replaces else None}
+    return {"driver_number": car.group(1), "session": session,
+            "decision": decision, "places": count, "back_of_grid": bool(BACK_OF_GRID.search(imposed)),
+            "pit_lane": pit_lane, "next_event": bool(re.search(r"\bnext\b", imposed, re.I)),
+            "fia_document": fia_document, "replaces": replaces, "cancellation": False}
 
 
 # ---------------------------------------------------------------- driver
@@ -635,51 +676,49 @@ def extract(root, seasons=None, kinds=None):
             continue
         source = {name: entry.get(name) for name in PROVENANCE} | {"file": key}
         try:
-            with pdfplumber.open(root / key) as pdf:
-                if kind in ("pu_usage", "rnc_usage"):
-                    warnings = []
-                    rows, columns = (parse_pu_usage if kind == "pu_usage" else parse_rnc_usage)(pdf, warnings)
-                    problems += [{"file": key, "kind": kind, "error": f"warning: {w}"} for w in warnings]
-                    for row in rows:
-                        for column in columns:
-                            tables[kind].append({**source, "page": row["page"], "driver_number": row["driver_number"],
-                                                 "car_driver": row["car_driver"], "element": column,
-                                                 "count": row[column]})
-                elif kind == "car_updates":
-                    rows, none, unparsed = parse_car_presentation(pdf)
-                    for u in unparsed:
-                        fix = corrections.get((key, u["page"]))
-                        if fix is None:
-                            problems.append({"file": key, "kind": kind, "team": u["team"], "page": u["page"],
-                                             "error": u["reason"]})
-                            continue
-                        applied += 1
-                        if fix["status"] == "no_updates":
-                            none.append(u["team"])
-                        else:
-                            rows += [{"team": u["team"], "page": u["page"], "columns_inferred": False,
-                                      "method": "manual", **update} for update in fix["updates"]]
-                    unknown = {r["team"] for r in rows if team_id(r["team"]) is None} | \
-                              {team for team in none if team_id(team) is None}
-                    if unknown:
-                        raise ExtractionProblem(f"car presentation: unrecognised team names {sorted(map(str, unknown))}")
-                    tables["car_updates"] += [{**source, "team_id": team_id(row["team"]), **row} for row in rows]
-                    tables["car_updates_none"] += [{**source, "team_id": team_id(team), "team": team} for team in none]
-            if kind == "tyre_nominations":
+            if kind == "tyre_nominations":            # parse_pirelli opens the file itself
                 tables["tyre_nominations"].append({**source, **parse_pirelli(root / key)})
-            if kind == "entry_lists":
-                with pdfplumber.open(root / key) as pdf:
-                    tables["entry_lists"] += [{**source, **row} for row in parse_entry_list(pdf)]
-            if kind == "starting_grids":
-                grid_kind = "final" if "final" in entry["title"].lower() else "provisional"
-                with pdfplumber.open(root / key) as pdf:
-                    tables["starting_grids"] += [{**source, "grid_kind": grid_kind, **row}
-                                                 for row in parse_starting_grid(pdf)]
-            if kind == "grid_penalties":
-                with pdfplumber.open(root / key) as pdf:
-                    penalty = parse_grid_penalty("\n".join(page.extract_text() or "" for page in pdf.pages))
-                if penalty is not None:
-                    tables["grid_penalties"].append({**source, **penalty})
+            else:
+                with pdfplumber.open(root / key) as pdf:   # each document opened once (review 2026-11-27)
+                    if kind in ("pu_usage", "rnc_usage"):
+                        warnings = []
+                        rows, columns = (parse_pu_usage if kind == "pu_usage" else parse_rnc_usage)(pdf, warnings)
+                        problems += [{"file": key, "kind": kind, "error": f"warning: {w}"} for w in warnings]
+                        for row in rows:
+                            for column in columns:
+                                tables[kind].append({**source, "page": row["page"], "driver_number": row["driver_number"],
+                                                     "car_driver": row["car_driver"], "element": column,
+                                                     "count": row[column]})
+                    elif kind == "car_updates":
+                        rows, none, unparsed = parse_car_presentation(pdf)
+                        for u in unparsed:
+                            fix = corrections.get((key, u["page"]))
+                            if fix is None:
+                                problems.append({"file": key, "kind": kind, "team": u["team"], "page": u["page"],
+                                                 "error": u["reason"]})
+                                continue
+                            applied += 1
+                            if fix["status"] == "no_updates":
+                                none.append(u["team"])
+                            else:
+                                rows += [{"team": u["team"], "page": u["page"], "columns_inferred": False,
+                                          "method": "manual", **update} for update in fix["updates"]]
+                        unknown = {r["team"] for r in rows if team_id(r["team"]) is None} | \
+                                  {team for team in none if team_id(team) is None}
+                        if unknown:
+                            raise ExtractionProblem(f"car presentation: unrecognised team names {sorted(map(str, unknown))}")
+                        tables["car_updates"] += [{**source, "team_id": team_id(row["team"]), **row} for row in rows]
+                        tables["car_updates_none"] += [{**source, "team_id": team_id(team), "team": team} for team in none]
+                    elif kind == "entry_lists":
+                        tables["entry_lists"] += [{**source, **row} for row in parse_entry_list(pdf)]
+                    elif kind == "starting_grids":
+                        grid_kind = "final" if "final" in entry["title"].lower() else "provisional"
+                        tables["starting_grids"] += [{**source, "grid_kind": grid_kind, **row}
+                                                     for row in parse_starting_grid(pdf)]
+                    elif kind == "grid_penalties":
+                        penalty = parse_grid_penalty("\n".join(page.extract_text() or "" for page in pdf.pages))
+                        if penalty is not None:
+                            tables["grid_penalties"].append({**source, **penalty})
             counts[kind] = counts.get(kind, 0) + 1
         except (ExtractionProblem, ValueError, KeyError) as error:
             problems.append({"file": key, "kind": kind, "error": str(error)})
@@ -688,6 +727,14 @@ def extract(root, seasons=None, kinds=None):
     for name, rows in tables.items():
         if rows:
             frame = pd.DataFrame(rows)
+            path = root / "tables" / f"{name}.parquet"
+            if seasons and path.is_file():
+                # a run of some seasons replaces only those seasons' rows (review
+                # 2026-11-27: it replaced the whole table, losing the other seasons)
+                kept = pd.read_parquet(path)
+                kept = kept[~kept.season.astype(int).isin([int(s) for s in seasons])]
+                frame = pd.concat([kept.drop(columns=["below_previous_sheet"], errors="ignore"), frame],
+                                  ignore_index=True)
             if name in ("pu_usage", "rnc_usage"):
                 # Counts are cumulative, so a drop means the FIA corrected an earlier
                 # sheet (e.g. Norris EX 3 -> 2, France 2022). Values stay as published.
@@ -695,13 +742,17 @@ def extract(root, seasons=None, kinds=None):
                 previous = frame.groupby(["season", "driver_number", "car_driver", "element"])["count"].shift()
                 frame["below_previous_sheet"] = frame["count"] < previous
             frame = frame.astype({c: "string" for c in frame.columns if frame[c].dtype == object})
-            written[name] = write_table(frame, root / "tables" / f"{name}.parquet", {})
+            written[name] = write_table(frame, path, {})
     report = root / "tables" / "extract-problems.json"
-    if kinds and report.is_file():
-        # a partial run keeps the other kinds' counts and problems
+    if (kinds or seasons) and report.is_file():
+        # a partial run keeps the other kinds' and seasons' problems (counts: this run's
+        # for its kinds, the earlier run's for the rest)
         earlier = json.loads(report.read_text(encoding="utf-8"))
-        counts = {**{k: v for k, v in earlier.get("documents_parsed", {}).items() if k not in kinds}, **counts}
-        problems = [p for p in earlier.get("problems", []) if p.get("kind") not in kinds] + problems
+        def ours(p):
+            season = manifest.get(p.get("file"), {}).get("season")
+            return (not kinds or p.get("kind") in kinds) and (not seasons or season in seasons)
+        counts = {**{k: v for k, v in earlier.get("documents_parsed", {}).items() if kinds and k not in kinds}, **counts}
+        problems = [p for p in earlier.get("problems", []) if not ours(p)] + problems
         applied = earlier.get("corrections_applied", 0) if "car_updates" not in kinds else applied
     atomic_json(report, {"extracted_at_utc": utcnow(), "documents_parsed": counts, "corrections_applied": applied,
                          "problems": problems})

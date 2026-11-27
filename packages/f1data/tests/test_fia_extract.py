@@ -199,3 +199,64 @@ def test_join_reads_each_line_left_to_right():
 def test_missing_corrections_file_fails_loudly(tmp_path):
     with pytest.raises(FileNotFoundError):
         fx.load_corrections(tmp_path / "absent.json")
+
+
+def _decision(body, car="77", document=42):
+    return (f"From The Stewards\nDocument {document}\nDate 27 August 2022\nThe Stewards, having received a report,\n"
+            f"No / Driver {car} - Valtteri Bottas\nSession Practice 2\nFact Power unit change\n"
+            f"Decision {body}\nReason The decision follows.")
+
+
+def test_a_grid_penalty_decision_is_parsed_with_what_it_replaces():
+    from f1data.fia_extract import parse_grid_penalty
+    row = parse_grid_penalty(_decision("Drop of 5 grid positions. Decision 26 is cancelled and replaced by this one."))
+    assert row["places"] == 5 and row["replaces"] == 26 and row["fia_document"] == 42 and not row["cancellation"]
+
+
+def test_a_decision_that_only_cancels_an_earlier_one_is_kept():
+    """Review 2026-11-27: without grid wording the decision was dropped before its
+    'cancelled' clause was read, leaving the cancelled penalty in force."""
+    from f1data.fia_extract import parse_grid_penalty
+    row = parse_grid_penalty(_decision("Decision 26 is cancelled. No further action."))
+    assert row["cancellation"] and row["replaces"] == 26 and row["places"] is None
+    assert not row["back_of_grid"] and not row["pit_lane"] and row["driver_number"] == "77"
+    other = parse_grid_penalty(_decision("The penalty in Document No. 31 has been withdrawn."))
+    assert other["cancellation"] and other["replaces"] == 31
+    assert parse_grid_penalty(_decision("Document 31 has been withdrawn.").replace("No / Driver 77", "Team"))[
+        "replaces"] == 31                                    # a cancellation needs no car
+    assert parse_grid_penalty(_decision("This decision supersedes Document 18."))["replaces"] == 18
+    assert parse_grid_penalty(_decision("Reprimand (driving standard).")) is None
+
+
+def test_a_withdrawn_penalty_is_not_imposed_again():
+    """Review 2026-11-27: grid wording in a sentence withdrawing the old penalty was read
+    as a new one, and a cancellation that denies any penalty lost its supersession."""
+    from f1data.fia_extract import parse_grid_penalty
+    row = parse_grid_penalty(_decision("Decision 26 is cancelled. The five grid place penalty is withdrawn."))
+    assert row["cancellation"] and row["replaces"] == 26 and row["places"] is None
+    text = _decision("Decision 26 is cancelled. No grid penalty applies.").replace("No / Driver 77", "Team")
+    row = parse_grid_penalty(text)
+    assert row is not None and row["cancellation"] and row["replaces"] == 26 and row["driver_number"] is None
+    # Belgium 2022: the cancellation imposes a replacement drop
+    row = parse_grid_penalty(_decision("Decision 26 is cancelled and replaced by Drop of 5 Grid Positions."))
+    assert not row["cancellation"] and row["replaces"] == 26 and row["places"] == 5
+    assert parse_grid_penalty(_decision("Drop of 10 grid positions."))["places"] == 10
+
+
+def test_an_extraction_of_some_seasons_keeps_the_other_seasons_rows(tmp_path, monkeypatch):
+    """Review 2026-11-27: a season-filtered run wrote only its own rows over the table."""
+    import contextlib
+    import json
+    import pandas as pd
+    entry = {"category": "entry_list", "title": "Entry List", "event": "Australian Grand Prix", "season": 2026,
+             "event_id": 1, "doc_number": 13, "published_utc": "2026-03-06T00:10:00+00:00", "url": "u", "sha256": "s"}
+    (tmp_path / "manifest.json").write_text(json.dumps({"files": {"pdf/2026/a/doc-013.pdf": entry}}))
+    (tmp_path / "tables").mkdir()
+    pd.DataFrame({"season": [2019, 2026], "driver_name": ["Old Driver", "Stale Row"]}).to_parquet(
+        tmp_path / "tables" / "entry_lists.parquet")
+    monkeypatch.setattr(fx.pdfplumber, "open", lambda path: contextlib.nullcontext(object()))
+    monkeypatch.setattr(fx, "parse_entry_list", lambda pdf: [{"raw_number": "81", "driver_name": "Oscar Piastri",
+                                                               "nationality": "AUS", "team": "McLaren", "role": "race"}])
+    fx.extract(tmp_path, seasons=[2026], kinds=["entry_lists"])
+    table = pd.read_parquet(tmp_path / "tables" / "entry_lists.parquet")
+    assert sorted(table.driver_name) == ["Old Driver", "Oscar Piastri"]      # 2019 kept, 2026 replaced

@@ -336,10 +336,11 @@ def starting_grids(root, sessions, entrants):
     """FIA race starting grids (provisional and final, grid penalties applied)
     resolved to event keys: one row per car with its grid slot, its status as
     printed (grid, pit_lane, withdrawn: slot empty), the driver number and the
-    document's publication time. A grid is kept only if every car starting in it is
-    an entrant of that event's race (checked, never repaired; a withdrawn car may
-    have no race entry, Sargeant in Australia 2024); the rest are listed in the
-    manifest."""
+    document's publication time. A grid is kept only if every car starting in it took
+    part in a session of that event (checked, never repaired: a misread number such
+    as "66" rejects it; a car may withdraw after the grid is out, Stroll in Spain 2025,
+    and a withdrawn car may have no race entry, Sargeant in Australia 2024); the rest
+    are listed in the manifest."""
     columns = ["event_key", "season", "grid_kind", "grid_position", "status", "driver_number", "published_utc",
                "doc_number", "file"]
     path = root / "external" / "fia" / "tables" / "starting_grids.parquet"
@@ -358,8 +359,9 @@ def starting_grids(root, sessions, entrants):
     if "status" not in grids:
         grids["status"] = "grid"
     grids["grid_position"] = pd.to_numeric(grids.grid_position, errors="coerce").astype("Int64")
-    race_entrants = (entrants[entrants.session_id.isin(set(races.session_id))]
-                     .assign(driver_number=lambda e: e.driver_number.astype(str))
+    # the cars of any session of the event (review 2026-11-27: the race's entrants alone
+    # rejected Spain 2025's provisional grid, published before car 18 withdrew)
+    race_entrants = (entrants.assign(driver_number=lambda e: e.driver_number.astype(str))
                      .groupby("event_key").driver_number.apply(set).to_dict())
     rejected, keep = [], []
     for file, grid in grids.groupby("file", sort=False):
@@ -426,8 +428,9 @@ def grid_penalties(root, sessions, events):
     race decided after its start; within it, the first session of the served kind starting after
     publication (the first of that kind if publication came after them all). A
     decision cancelled and replaced by a later one ("Decision 26 is cancelled and
-    replaced by...", Belgium 2022) is kept with superseded_utc, the publication time
-    of the replacement: it is in force at cutoffs before then. One row per decision
+    replaced by...", Belgium 2022), or only cancelled by a decision imposing nothing,
+    is kept with superseded_utc, the publication time of the later decision: it is in
+    force at cutoffs before then (the cancelling decision itself is not a row). One row per decision
     and session: event_key, served ("S" or "R"), driver_number, places (a drop),
     back_of_grid, pit_lane, published_utc, superseded_utc (NaT while in force)."""
     columns = ["event_key", "served", "season", "driver_number", "places", "back_of_grid", "pit_lane", "session",
@@ -443,6 +446,8 @@ def grid_penalties(root, sessions, events):
     for number in ("fia_document", "replaces"):
         if number not in penalties:
             penalties[number] = pd.NA
+    cancellation = (penalties.cancellation.fillna(False).astype(bool) if "cancellation" in penalties
+                    else pd.Series(False, index=penalties.index))
     replaced = {}                    # (season, event, document) -> when the replacement was published
     for r in penalties.itertuples():
         if pd.notna(r.replaces):
@@ -451,6 +456,9 @@ def grid_penalties(root, sessions, events):
     penalties["superseded_utc"] = pd.to_datetime(
         [replaced.get((r.season, r.event, None if pd.isna(r.fia_document) else int(r.fia_document)))
          for r in penalties.itertuples()], utc=True)
+    # a decision that only cancels another imposes nothing itself: it ends the cancelled
+    # penalty (above) and is then dropped (review 2026-11-27)
+    penalties = penalties[~cancellation.to_numpy()].drop(columns=["cancellation"], errors="ignore")
     named = {(int(e.season), _event_name_key(e.event_name)): e.event_key for e in events.itertuples()}
     starts = sessions[sessions.session_type.isin(["S", "R"])].sort_values("scheduled_start_utc")
     race_order = list(starts[starts.session_type == "R"].event_key)
