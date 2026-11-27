@@ -328,3 +328,17 @@ def test_a_season_whose_rows_are_all_gone_loses_its_stale_rows(tmp_path, monkeyp
     fx.extract(tmp_path, seasons={2025}, kinds=["grid_penalties"])
     table = pd.read_parquet(tmp_path / "tables" / "grid_penalties.parquet")
     assert list(table.driver_number) == ["4"]
+
+
+def test_a_season_with_an_unreadable_document_keeps_its_earlier_rows(tmp_path, monkeypatch):
+    """Review 2026-11-27: a parser error was recorded and the season's rows were then
+    replaced by the empty result, erasing valid rows."""
+    import pandas as pd
+    _penalty_archive(tmp_path, monkeypatch, {"doc-040.pdf": None})
+
+    def broken(text):
+        raise fx.ExtractionProblem("unreadable")
+    monkeypatch.setattr(fx, "parse_grid_penalty", broken)
+    _, _, problems = fx.extract(tmp_path, seasons={2025}, kinds=["grid_penalties"])
+    table = pd.read_parquet(tmp_path / "tables" / "grid_penalties.parquet")
+    assert sorted(table.driver_number) == ["4", "99"] and [p["error"] for p in problems] == ["unreadable"]

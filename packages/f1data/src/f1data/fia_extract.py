@@ -684,7 +684,7 @@ def extract(root, seasons=None, kinds=None):
     tables = {"pu_usage": [], "rnc_usage": [], "car_updates": [], "car_updates_none": [], "tyre_nominations": [],
               "entry_lists": [], "starting_grids": [],
               "grid_penalties": []}
-    problems, counts, applied = [], {}, 0
+    problems, counts, applied, failed = [], {}, 0, set()
     corrections = load_corrections()
     for key, entry in sorted(manifest.items()):
         kind = kind_of(entry)
@@ -738,6 +738,7 @@ def extract(root, seasons=None, kinds=None):
             counts[kind] = counts.get(kind, 0) + 1
         except (ExtractionProblem, ValueError, KeyError) as error:
             problems.append({"file": key, "kind": kind, "error": str(error)})
+            failed.add((kind, int(entry["season"])))
             print(f"PROBLEM {key}: {error}", flush=True)
     written = {}
     for name, rows in tables.items():
@@ -750,8 +751,16 @@ def extract(root, seasons=None, kinds=None):
         if rows or (seasons and path.is_file()):
             frame = pd.DataFrame(rows)
             if seasons and path.is_file():
+                # a season with a document of this kind that could not be read keeps its
+                # earlier rows: an incomplete result never replaces them (review 2026-11-27)
+                unread = {s for k, s in failed if k == SOURCE_KIND.get(name, name)}
+                replaced = {int(s) for s in seasons} - unread
+                for season in sorted(unread & {int(s) for s in seasons}):
+                    print(f"KEPT {name} {season}: a document could not be read, the earlier rows stay", flush=True)
+                if len(frame):
+                    frame = frame[frame.season.astype(int).isin(replaced)]
                 kept = pd.read_parquet(path)
-                kept = kept[~kept.season.astype(int).isin([int(s) for s in seasons])]
+                kept = kept[~kept.season.astype(int).isin(replaced)]
                 frame = pd.concat([kept.drop(columns=["below_previous_sheet"], errors="ignore"), frame],
                                   ignore_index=True)
             for column in BOOLEAN_COLUMNS.get(name, ()):
