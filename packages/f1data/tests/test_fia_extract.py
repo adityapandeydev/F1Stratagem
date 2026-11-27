@@ -1,3 +1,5 @@
+import types
+
 import pytest
 
 from f1data import fia_extract as fx
@@ -241,6 +243,10 @@ def test_a_withdrawn_penalty_is_not_imposed_again():
     row = parse_grid_penalty(_decision("Decision 26 is cancelled and replaced by Drop of 5 Grid Positions."))
     assert not row["cancellation"] and row["replaces"] == 26 and row["places"] == 5
     assert parse_grid_penalty(_decision("Drop of 10 grid positions."))["places"] == 10
+    # withdrawal and a new penalty in one sentence: the new drop is kept
+    row = parse_grid_penalty(_decision("Decision 26 is cancelled, the five grid place penalty is withdrawn "
+                                       "and a drop of two grid positions is imposed."))
+    assert not row["cancellation"] and row["replaces"] == 26 and row["places"] == 2
 
 
 def test_an_extraction_of_some_seasons_keeps_the_other_seasons_rows(tmp_path, monkeypatch):
@@ -260,3 +266,65 @@ def test_an_extraction_of_some_seasons_keeps_the_other_seasons_rows(tmp_path, mo
     fx.extract(tmp_path, seasons=[2026], kinds=["entry_lists"])
     table = pd.read_parquet(tmp_path / "tables" / "entry_lists.parquet")
     assert sorted(table.driver_name) == ["Old Driver", "Oscar Piastri"]      # 2019 kept, 2026 replaced
+
+
+def _penalty_archive(tmp_path, monkeypatch, decisions):
+    """A temporary FIA root: an older penalty table (2024 and a stale 2025 row, no
+    cancellation column), an extraction report, and 2025 decision documents whose
+    parsed rows are `decisions` (file -> row or None)."""
+    import contextlib
+    import json
+    import pandas as pd
+    files = {}
+    for i, name in enumerate(decisions):
+        files[name] = {"category": "infringement", "title": f"Infringement {i}", "event": "Japanese Grand Prix",
+                       "season": 2025, "event_id": 3, "doc_number": 40 + i,
+                       "published_utc": "2025-04-05T08:00:00+00:00", "url": "u", "sha256": "s"}
+    (tmp_path / "manifest.json").write_text(json.dumps({"files": files}))
+    (tmp_path / "tables").mkdir()
+    old = pd.DataFrame({"season": [2024, 2025], "event": ["Japanese Grand Prix"] * 2, "driver_number": ["4", "99"],
+                        "session": ["Practice 1"] * 2, "decision": ["Drop of 3 grid positions."] * 2,
+                        "places": [3.0, 3.0], "back_of_grid": [False] * 2, "pit_lane": [False] * 2,
+                        "next_event": [False] * 2, "fia_document": [10, 11], "replaces": [None, None],
+                        "file": ["old-2024.pdf", "stale-2025.pdf"], "doc_number": [10, 11],
+                        "published_utc": ["2024-04-05T08:00:00+00:00", "2025-04-05T07:00:00+00:00"]})
+    old.to_parquet(tmp_path / "tables" / "grid_penalties.parquet")
+    (tmp_path / "tables" / "extract-problems.json").write_text(json.dumps(
+        {"documents_parsed": {"grid_penalties": 2}, "corrections_applied": 3, "problems": []}))
+    monkeypatch.setattr(fx.pdfplumber, "open", lambda path: contextlib.nullcontext(
+        types.SimpleNamespace(pages=[types.SimpleNamespace(extract_text=lambda: str(path))])))
+    monkeypatch.setattr(fx, "parse_grid_penalty", lambda text: next(
+        (row for name, row in decisions.items() if text.endswith(name)), None))
+
+
+def test_a_season_extraction_merged_into_an_older_penalty_table_keeps_its_penalties(tmp_path, monkeypatch):
+    """Review 2026-11-27: concatenating with a table without `cancellation` stored
+    False as the string "False", which the reference read as true and dropped."""
+    import pandas as pd
+    from f1data.reference import grid_penalties
+    row = {"driver_number": "55", "session": "Practice 2", "decision": "Drop of 10 grid positions.", "places": 10,
+           "back_of_grid": False, "pit_lane": False, "next_event": False, "fia_document": 40, "replaces": None,
+           "cancellation": False}
+    _penalty_archive(tmp_path, monkeypatch, {"doc-040.pdf": row})
+    fx.extract(tmp_path, seasons={2025})                   # seasons only, with an existing report: no TypeError
+    table = pd.read_parquet(tmp_path / "tables" / "grid_penalties.parquet")
+    assert str(table.cancellation.dtype) == "boolean" and not table.cancellation.any()
+    assert sorted(table.driver_number) == ["4", "55"]      # 2024 kept, the stale 2025 row replaced
+    root = tmp_path.parent / "data"
+    (root / "external").mkdir(parents=True)
+    (tmp_path).rename(root / "external" / "fia")
+    sessions = pd.DataFrame({"event_key": ["2024-03", "2025-03"], "session_type": ["R", "R"],
+                             "scheduled_start_utc": [pd.Timestamp("2024-04-07 05:00", tz="UTC"),
+                                                     pd.Timestamp("2025-04-06 05:00", tz="UTC")]})
+    events = pd.DataFrame({"season": [2024, 2025], "event_name": ["Japanese Grand Prix"] * 2,
+                           "event_key": ["2024-03", "2025-03"]})
+    served = grid_penalties(root, sessions, events)
+    assert sorted(served.driver_number) == ["4", "55"]
+
+
+def test_a_season_whose_rows_are_all_gone_loses_its_stale_rows(tmp_path, monkeypatch):
+    import pandas as pd
+    _penalty_archive(tmp_path, monkeypatch, {"doc-040.pdf": None})     # parsed: no grid penalty
+    fx.extract(tmp_path, seasons={2025}, kinds=["grid_penalties"])
+    table = pd.read_parquet(tmp_path / "tables" / "grid_penalties.parquet")
+    assert list(table.driver_number) == ["4"]

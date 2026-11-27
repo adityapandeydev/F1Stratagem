@@ -337,10 +337,10 @@ def starting_grids(root, sessions, entrants):
     resolved to event keys: one row per car with its grid slot, its status as
     printed (grid, pit_lane, withdrawn: slot empty), the driver number and the
     document's publication time. A grid is kept only if every car starting in it took
-    part in a session of that event (checked, never repaired: a misread number such
-    as "66" rejects it; a car may withdraw after the grid is out, Stroll in Spain 2025,
-    and a withdrawn car may have no race entry, Sargeant in Australia 2024); the rest
-    are listed in the manifest."""
+    part in a session of that event finished before the grid's publication (checked,
+    never repaired: a misread number such as "66" rejects it; a car may withdraw after
+    the grid is out, Stroll in Spain 2025, and a withdrawn car may have no race entry,
+    Sargeant in Australia 2024); the rest are listed in the manifest."""
     columns = ["event_key", "season", "grid_kind", "grid_position", "status", "driver_number", "published_utc",
                "doc_number", "file"]
     path = root / "external" / "fia" / "tables" / "starting_grids.parquet"
@@ -359,15 +359,22 @@ def starting_grids(root, sessions, entrants):
     if "status" not in grids:
         grids["status"] = "grid"
     grids["grid_position"] = pd.to_numeric(grids.grid_position, errors="coerce").astype("Int64")
-    # the cars of any session of the event (review 2026-11-27: the race's entrants alone
-    # rejected Spain 2025's provisional grid, published before car 18 withdrew)
-    race_entrants = (entrants.assign(driver_number=lambda e: e.driver_number.astype(str))
-                     .groupby("event_key").driver_number.apply(set).to_dict())
+    # the cars of the event's sessions finished before the grid was published (review
+    # 2026-11-27: the race's entrants alone rejected Spain 2025's provisional grid,
+    # published before car 18 withdrew, and used the future)
+    ended = pd.to_datetime(sessions.last_lap_end_utc, utc=True) if "last_lap_end_utc" in sessions else None
+    start = pd.to_datetime(sessions.scheduled_start_utc, utc=True)
+    finished_at = (ended.fillna(start + pd.Timedelta(hours=2)) if ended is not None
+                   else start + pd.Timedelta(hours=2))
+    session_end = dict(zip(sessions.session_id, finished_at)) if "session_id" in sessions else {}
+    cars = entrants.assign(driver_number=entrants.driver_number.astype(str),
+                           finished=entrants.session_id.map(session_end))
     rejected, keep = [], []
     for file, grid in grids.groupby("file", sort=False):
-        event = grid.event_key.iloc[0]
+        event, when = grid.event_key.iloc[0], grid.published_utc.iloc[0]
+        known = set(cars.driver_number[(cars.event_key == event) & (cars.finished <= when)])
         starting = set(grid.driver_number[grid.status != "withdrawn"])   # a withdrawn car may have no race entry
-        unknown = starting - race_entrants.get(event, set()) if event else starting
+        unknown = starting - known if event else starting
         if event is None or unknown:
             rejected.append({"file": file, "event_key": event, "unknown_numbers": sorted(unknown)})
         else:
@@ -441,13 +448,13 @@ def grid_penalties(root, sessions, events):
     penalties = pd.read_parquet(path)
     penalties["season"] = penalties.season.astype(int)
     penalties["published_utc"] = pd.to_datetime(penalties.published_utc, utc=True)
-    for flag in ("pit_lane",):
-        penalties[flag] = penalties[flag].fillna(False).astype(bool) if flag in penalties else False
+    from .fia_extract import as_flag     # "False" read as a string is false (review 2026-11-27)
+    for flag in ("pit_lane", "back_of_grid", "cancellation"):
+        penalties[flag] = penalties[flag].map(as_flag).astype(bool) if flag in penalties else False
     for number in ("fia_document", "replaces"):
         if number not in penalties:
             penalties[number] = pd.NA
-    cancellation = (penalties.cancellation.fillna(False).astype(bool) if "cancellation" in penalties
-                    else pd.Series(False, index=penalties.index))
+    cancellation = penalties.cancellation
     replaced = {}                    # (season, event, document) -> when the replacement was published
     for r in penalties.itertuples():
         if pd.notna(r.replaces):

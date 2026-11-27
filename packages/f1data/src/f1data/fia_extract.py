@@ -605,7 +605,10 @@ def parse_grid_penalty(text):
     # penalty applies"); "Decision 26 is cancelled and replaced by Drop of 5 Grid
     # Positions" (Belgium 2022) keeps its new drop (review 2026-11-27)
     imposed = decision[:cancels.start()] + decision[cancels.end():] if cancels else decision
-    imposed = " ".join(s for s in re.split(r"(?<=\.)\s+", imposed) if not WITHDRAWS.search(s))
+    # by clause, so "the five grid place penalty is withdrawn and a drop of two grid
+    # positions is imposed" keeps its new drop
+    imposed = " ".join(c for c in re.split(r"(?<=\.)\s+|;\s*|,?\s+(?:and|but|while)\s+", imposed)
+                       if c and not WITHDRAWS.search(c))
     pit_lane = bool(re.search(r"start\b.*\bfrom the pit ?lane", imposed, re.I))
     if not re.search(r"\bgrid\b", imposed, re.I) and not pit_lane and not BACK_OF_GRID.search(imposed):
         if replaces is None:
@@ -660,6 +663,19 @@ def load_corrections(path=CORRECTIONS):
         raise FileNotFoundError(f"FIA corrections file not found: {path}")
     entries = json.loads(path.read_text(encoding="utf-8")).get("car_presentation", [])
     return {(e["file"], e["page"]): e for e in entries}
+
+
+SOURCE_KIND = {"car_updates_none": "car_updates"}      # table -> the document kind it comes from
+BOOLEAN_COLUMNS = {"grid_penalties": ("back_of_grid", "pit_lane", "next_event", "cancellation")}
+
+
+def as_flag(value):
+    """A stored flag as a bool: True/False, "True"/"False" (a string column), missing = False."""
+    if isinstance(value, str):
+        if value.strip().lower() not in ("true", "false"):
+            raise ValueError(f"not a flag: {value!r}")
+        return value.strip().lower() == "true"
+    return False if value is None or pd.isna(value) else bool(value)
 
 
 def extract(root, seasons=None, kinds=None):
@@ -725,17 +741,29 @@ def extract(root, seasons=None, kinds=None):
             print(f"PROBLEM {key}: {error}", flush=True)
     written = {}
     for name, rows in tables.items():
-        if rows:
+        if kinds and SOURCE_KIND.get(name, name) not in kinds:
+            continue
+        path = root / "tables" / f"{name}.parquet"
+        # a run of some seasons replaces exactly those seasons' rows, also with none
+        # left (review 2026-11-27: it replaced the whole table, and a season whose
+        # rows were all gone kept its stale rows)
+        if rows or (seasons and path.is_file()):
             frame = pd.DataFrame(rows)
-            path = root / "tables" / f"{name}.parquet"
             if seasons and path.is_file():
-                # a run of some seasons replaces only those seasons' rows (review
-                # 2026-11-27: it replaced the whole table, losing the other seasons)
                 kept = pd.read_parquet(path)
                 kept = kept[~kept.season.astype(int).isin([int(s) for s in seasons])]
                 frame = pd.concat([kept.drop(columns=["below_previous_sheet"], errors="ignore"), frame],
                                   ignore_index=True)
-            if name in ("pu_usage", "rnc_usage"):
+            for column in BOOLEAN_COLUMNS.get(name, ()):
+                # one boolean dtype on both sides of a merge: an older table without the
+                # column, or a "False" string, must not read as true downstream
+                if column in frame:
+                    frame[column] = frame[column].map(as_flag).astype("boolean")
+                else:
+                    frame[column] = pd.array([False] * len(frame), dtype="boolean")
+            if frame.empty:
+                frame = pd.DataFrame(columns=frame.columns)
+            if name in ("pu_usage", "rnc_usage") and not frame.empty:
                 # Counts are cumulative, so a drop means the FIA corrected an earlier
                 # sheet (e.g. Norris EX 3 -> 2, France 2022). Values stay as published.
                 frame = frame.sort_values(["published_utc", "doc_number"], kind="stable")
@@ -753,7 +781,8 @@ def extract(root, seasons=None, kinds=None):
             return (not kinds or p.get("kind") in kinds) and (not seasons or season in seasons)
         counts = {**{k: v for k, v in earlier.get("documents_parsed", {}).items() if kinds and k not in kinds}, **counts}
         problems = [p for p in earlier.get("problems", []) if not ours(p)] + problems
-        applied = earlier.get("corrections_applied", 0) if "car_updates" not in kinds else applied
+        if kinds and "car_updates" not in kinds:     # kinds None: car updates were extracted too
+            applied = earlier.get("corrections_applied", 0)
     atomic_json(report, {"extracted_at_utc": utcnow(), "documents_parsed": counts, "corrections_applied": applied,
                          "problems": problems})
     return written, counts, problems

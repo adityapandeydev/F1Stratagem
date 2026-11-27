@@ -219,6 +219,11 @@ def test_a_grid_is_checked_against_the_events_cars_not_only_its_race_entrants(tm
     sessions = pd.DataFrame({"event_key": ["2025-09"] * 2, "session_type": ["Q", "R"], "session_id": ["q", "r"],
                              "scheduled_start_utc": [pd.Timestamp("2025-05-31 14:00", tz="UTC"),
                                                      pd.Timestamp("2025-06-01 13:00", tz="UTC")]})
+    sessions["last_lap_end_utc"] = [pd.Timestamp("2025-05-31 15:00", tz="UTC"), pd.NaT]
     entrants = pd.DataFrame({"session_id": ["q", "q", "r"], "event_key": ["2025-09"] * 3, "driver_number": ["81", "18", "81"]})
     kept, rejected = starting_grids(tmp_path, sessions, entrants)
     assert set(kept.file) == {"prov.pdf"} and [r["unknown_numbers"] for r in rejected] == [["66"]]
+    # a car seen only in a session after the grid's publication is not known to it
+    late = entrants.assign(session_id=["r", "q", "r"])
+    kept, rejected = starting_grids(tmp_path, sessions, late)
+    assert set(kept.file) == set() and sorted(r["file"] for r in rejected) == ["bad.pdf", "prov.pdf"]
