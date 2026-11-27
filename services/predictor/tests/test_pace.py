@@ -1404,3 +1404,20 @@ def test_the_fit_options_hold_how_race_laps_are_read_and_the_stint_scale():
 def test_the_code_fingerprint_covers_the_modules_fits_read():
     from predictor.fitcache import CODE_MODULES
     assert {"pace.py", "laps.py", "cleanair.py", "race_sim.py"} <= set(CODE_MODULES)
+
+
+def test_each_lower_bound_stays_with_its_setting_after_the_nested_reorder():
+    """Review 2026-11-27: the bounds were built before a nested term moved to the end,
+    so robust_dof lost its floor (car affinity, skills) and another setting took it."""
+    import numpy as np
+    from predictor.pace import HISTORY_NOISE_FLOOR, LOG_BOUNDS, MIN_ROBUST_DOF, Hyper, _fit_order
+    fitted = list(Hyper.fitted(["Q"], winter=True, affinity=True, skills=True, robust=True, wet=True))
+    assert fitted.index("affinity_prior") < fitted.index("robust_dof")     # the case that went wrong
+    scalars, lower = _fit_order(["H", "Q"], fitted)
+    assert sorted(scalars) == sorted(fitted) and len(lower) == 2 + len(scalars)
+    assert scalars[-5:] == ["affinity_prior", "affinity_drift", "affinity_winter", "skill_prior", "skill_drift"]
+    floors = dict(zip(["noise:H", "noise:Q"] + scalars, lower))
+    assert floors["robust_dof"] == np.log(MIN_ROBUST_DOF) and floors["noise:H"] == np.log(HISTORY_NOISE_FLOOR)
+    assert all(v == LOG_BOUNDS[0] for k, v in floors.items() if k not in ("robust_dof", "noise:H"))
+    plain = [s for s in fitted if not s.startswith(("affinity", "skill"))]
+    assert _fit_order(["Q"], plain)[0] == plain                            # no nested term: order unchanged

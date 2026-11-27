@@ -73,3 +73,23 @@ def test_sprint_retirements_scale_the_detailed_model_too():
     _Scaled(base, 1 / 3).apply(None, None, None)
     assert abs(seen["incident"] - 0.02) < 1e-12 and abs(seen["mechanical"] - 0.02) < 1e-12
     assert (base.retire_rate, base.incident_rate, base.mechanical_rate) == (0.12, 0.06, 0.06)
+
+
+def test_sprint_scaling_never_changes_the_shared_retirement_model():
+    """Review 2026-11-27: a race simulated while a sprint's scaled call was running read
+    the sprint's rates from the shared model."""
+    from predictor.season import _Scaled
+    seen = []
+
+    class Base:
+        retire_rate = 0.12
+
+        def apply(self, positions, example, rng, grid=None):
+            if positions == "sprint":                # a race simulated in the middle of the sprint's call
+                base.apply("race", None, None)
+            seen.append((positions, self.retire_rate, base.retire_rate))
+            return positions, None
+    base = Base()
+    _Scaled(base, 1 / 3).apply("sprint", None, None)
+    assert seen[0][0] == "race" and seen[0][1] == 0.12                  # the race saw the full rate
+    assert seen[1][0] == "sprint" and abs(seen[1][1] - 0.04) < 1e-12 and seen[1][2] == 0.12

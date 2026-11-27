@@ -49,7 +49,6 @@ SC_PIT_RATIO = 0.83     # loss of a stop under a safety car or virtual one, agai
 STINT_NOISE = 3.0       # laps: spread of a planned stop around evenly spread stints (default; fitted in race.py)
 STOP_WINDOW = 6         # laps: a stop due this soon is taken under a safety car
 FIRST_STOP_SEASON = 2014     # Jolpica pit stops used from the hybrid era on
-LAST_STOP_SEASON = 2024      # never later: 2025-2026 are the sealed holdout
 STOP_BANDS = (8, 14)         # pace rank: front cars up to 8, middle up to 14, back after
 TYRE_ERAS = (2022,)          # first seasons of new tyre eras (18-inch wheels from 2022)
 MIN_ERA_RACES = 10           # fewer dry races in the era: tyre history from every era
@@ -408,15 +407,16 @@ def stop_band(rank):
 
 def history_stops(root, before_season):
     """Jolpica pit stops of the dry-looking races (1 or 2 stops most common among
-    finishers) from FIRST_STOP_SEASON to before `before_season`, never after
-    LAST_STOP_SEASON: dict residuals (each stop's pit-lane time against its race's
+    finishers) from FIRST_STOP_SEASON to the season before `before_season` (review
+    2026-11-27: a cap at 2024 kept from the holdout period left forecasts of 2026 and
+    later without the latest seasons' stops): dict residuals (each stop's pit-lane time against its race's
     median, s) and deviate (3 x 3: per grid band, the chance of one more stop in a
     one-stop race, one fewer and one more in a race of two or more); None without
     the tables."""
     tables = root / "external" / "jolpica" / "tables"
     if not (tables / "pitstops.parquet").exists() or not (tables / "results.parquet").exists():
         return None
-    last = min(int(before_season) - 1, LAST_STOP_SEASON)
+    last = int(before_season) - 1
     stops = pd.read_parquet(tables / "pitstops.parquet", columns=["season", "round", "driverId", "duration"])
     stops = stops[stops.season.astype(int).between(FIRST_STOP_SEASON, last)]
     if stops.empty:

@@ -91,16 +91,23 @@ from .rules import REGULATION_CHANGES, low_fuel_segments
 # assumes independent laps; a stint shares its fuel and tyre phase, management and
 # traffic. Measured 2026-11-22 after review: the first table (4.4-4.8) compared the cut
 # with a full-race pace that contained it, which understated the factor.
-STINT_SCALE = {2019: 5.868, 2020: 7.639, 2021: 7.186, 2022: 7.118, 2023: 7.212, 2024: 7.328}
-STINT_SCALE_LATER = 7.544       # 2018-2024 pooled: seasons from 2025
+# 2026 (2018-2025 rows) measured 2026-11-27 with the same procedure, which reproduced every
+# earlier entry exactly; until then 2026 had used the 2025 value (7.544), a holdout-period
+# freeze (review 2026-11-27). Each new season is measured once its predecessor is complete.
+STINT_SCALE = {2019: 5.868, 2020: 7.639, 2021: 7.186, 2022: 7.118, 2023: 7.212, 2024: 7.328, 2025: 7.544,
+               2026: 7.996}
 
 
 def stint_scale(season):
-    """The estimation-variance scale for forecasts of `season` (earlier seasons' cut stints)."""
+    """The estimation-variance scale for forecasts of `season` (earlier seasons' cut stints);
+    2018 (no earlier rows) takes 2019's. A later season than the table holds is an error,
+    never the last value carried forward: measure it with stintnoise first."""
     season = int(season)
     if season in STINT_SCALE:
         return STINT_SCALE[season]
-    return STINT_SCALE_LATER if season > max(STINT_SCALE) else STINT_SCALE[min(STINT_SCALE)]
+    if season < min(STINT_SCALE):
+        return STINT_SCALE[min(STINT_SCALE)]
+    raise ValueError(f"no stint scale for {season}: measure it on the seasons before it (stintnoise.scale_by_season)")
 
 SEGMENTS = ("Q1", "Q2", "Q3")
 SEGMENTED = frozenset({"Q", "SQ"})
@@ -211,6 +218,20 @@ MIN_ROBUST_DOF = 2.0         # fewer degrees of freedom: forecast lap noise of i
 MIN_WET_SESSIONS = 3         # a wet noise type is fitted once the data has this many of its sessions
 FIT_TOLERANCE = 0.01        # stop once a full round improves the log-likelihood by less than this
 FIT_ROUNDS = 10
+
+
+def _fit_order(noise_types, scalars):
+    """(scalars, lower): the order of the fitted vector after the noise terms (with a
+    nested term, see NESTED_TERMS: what the model extends first, then its own terms)
+    and the lower log bound of every entry in that order (the history noise floor, the
+    robust degrees-of-freedom floor). Built together so each bound stays with its
+    setting (review 2026-11-27: the bounds were built before the reorder, so a nested
+    term ahead of robust_dof took its floor)."""
+    extra = [s for s in scalars if s.startswith(NESTED_TERMS)]
+    scalars = [s for s in scalars if s not in extra] + extra
+    lower = [np.log(HISTORY_NOISE_FLOOR) if t == "H" else LOG_BOUNDS[0] for t in noise_types] \
+        + [np.log(MIN_ROBUST_DOF) if name == "robust_dof" else LOG_BOUNDS[0] for name in scalars]
+    return scalars, lower
 
 
 def _optimise(negative, x0, lower=None):
@@ -919,8 +940,7 @@ class PaceModel:
         start = replace(start, **off,
                         **{s: getattr(default, s) for s in scalars if getattr(start, s) <= 0})
 
-        lower = [np.log(HISTORY_NOISE_FLOOR) if t == "H" else LOG_BOUNDS[0] for t in noise_types] \
-            + [np.log(MIN_ROBUST_DOF) if name == "robust_dof" else LOG_BOUNDS[0] for name in scalars]
+        scalars, lower = _fit_order(noise_types, scalars)
         evaluations, rejected = [0], [0]
         objective = self.objective_function(view, sessions, start)
         if not noise_types and not scalars:   # everything frozen (only in a screen): nothing to fit
@@ -948,8 +968,7 @@ class PaceModel:
             # nested start: this model without its affinity (fitted first), the affinity barely on.
             # The full fit begins there, so it can never end below the model it extends.
             extra = [s for s in scalars if s.startswith(NESTED_TERMS)]
-            base = [s for s in scalars if s not in extra]
-            scalars = base + extra        # the vector order: what the model extends, then its own terms
+            base = scalars[:len(scalars) - len(extra)]      # _fit_order put what the model extends first
             off = np.log([NESTED_AFFINITY[s] for s in extra])
             inner = start.vector(noise_types, base)
             x = _optimise(lambda v: negative(np.concatenate([v, off])), inner,

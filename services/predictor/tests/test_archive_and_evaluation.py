@@ -75,7 +75,9 @@ def test_standings_only_count_available_races(archive):
     assert archive.view(ts("2023-03-06")).standings(2023).to_dict() == {"b": 25.0, "a": 18.0}
 
 
-def test_held_out_seasons_need_explicit_permission(archive):
+def test_held_out_seasons_need_explicit_permission(archive, monkeypatch):
+    from predictor import targets
+    monkeypatch.setattr(targets, "HOLDOUT_SEASONS", frozenset({2025}))
     with pytest.raises(HoldoutError):
         session_target(archive, "2025-01", "R")
     assert session_target(archive, "2023-01", "R").position.tolist() == [1, 2]

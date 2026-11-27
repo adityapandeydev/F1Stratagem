@@ -428,7 +428,7 @@ def test_an_extra_stop_without_wear_costs_its_cars_places():
     assert extra[:, :8].mean() <= usual[:, :8].mean()
 
 
-def test_stop_history_never_reads_past_2024(tmp_path):
+def test_stop_history_reads_every_season_before_the_forecast_season(tmp_path):
     from predictor import race_sim
     tables = tmp_path / "external" / "jolpica" / "tables"
     tables.mkdir(parents=True)
@@ -437,7 +437,8 @@ def test_stop_history_never_reads_past_2024(tmp_path):
     res = [(str(s), "1", str(g), "50", "Finished", d) for s in (2023, 2024, 2025) for g, d in enumerate("abc", 1)]
     pd.DataFrame(res, columns=["season", "round", "grid", "laps", "status", "Driver_driverId"]).to_parquet(
         tables / "results.parquet")
-    assert len(race_sim.history_stops(tmp_path, 2026)["residuals"]) == 6     # 2023-2024 only
+    assert len(race_sim.history_stops(tmp_path, 2026)["residuals"]) == 9     # 2023-2025 (no 2024 cap)
+    assert len(race_sim.history_stops(tmp_path, 2025)["residuals"]) == 6     # never the forecast season
     assert len(race_sim.history_stops(tmp_path, 2024)["residuals"]) == 3
     assert race_sim.history_stops(tmp_path, 2023) is None
 
@@ -1240,7 +1241,10 @@ def test_stint_scale_is_one_for_independent_laps_and_above_one_with_stint_errors
 def test_stint_scale_table_is_walk_forward_and_sets_the_season_fit_start():
     from predictor import pace, evaluation
     assert pace.stint_scale(2019) == pace.STINT_SCALE[2019]
-    assert pace.stint_scale(2026) == pace.STINT_SCALE_LATER and pace.stint_scale(2018) == pace.STINT_SCALE[2019]
+    assert pace.stint_scale(2026) == pace.STINT_SCALE[2026] and pace.stint_scale(2018) == pace.STINT_SCALE[2019]
+    import pytest
+    with pytest.raises(ValueError, match="no stint scale for 2027"):     # never the last value carried forward
+        pace.stint_scale(2027)
     m = evaluation.model_registry()["pace3wrqwtrps5"]()
     assert m.race_estimates and m.stint_scale and m.race_read == {"partial": True, "min_laps": 5}
     # the scale is held, not fitted: estimates are off in the fitted settings of a stint-scale model
@@ -1610,6 +1614,29 @@ def test_season_settings_score_with_retirements_fitted_at_the_season_start(monke
     model._fit_season(2024, "last")
     assert seen == [[2022, 2023]]
     assert model.retirements.seasons == [2022, 2023, 2024]     # the current model is left as it was
+
+
+def test_the_starting_slot_effect_is_also_refitted_at_the_season_start(monkeypatch):
+    """Review 2026-11-27: the season-start copy refitted the retirement rates on earlier
+    seasons but kept grid_beta from the fit on the whole history (step 9a, parked)."""
+    class Retirements:
+        grid_beta = 0.0
+
+        def fit(self, history):
+            pass
+    model = RaceModel.__new__(RaceModel)
+    races = [types.SimpleNamespace(season=s, cutoff_label="last", session_type="R") for s in (2022, 2023, 2024, 2024)]
+    model._history, model._view_for, model.retirements = races, None, Retirements()
+    model.grid_retirements = True
+    monkeypatch.setattr(RaceModel, "_grid_beta",
+                        lambda self, view_for, history=None: float(len(self._history if history is None else history)))
+    model.retirements.grid_beta = model._grid_beta(None)            # as in fit(): 4 races, rounds of 2024 included
+    seen = []
+    monkeypatch.setattr(RaceModel, "_fit_season_settings",
+                        lambda self, season, cutoff, earlier: seen.append(self.retirements.grid_beta))
+    model._fit_season(2024, "last")
+    assert seen == [2.0]                                             # the 2022-2023 races only
+    assert model.retirements.grid_beta == 4.0                        # the current model is left as it was
 
 
 def test_the_native_simulator_inputs_are_checked_before_the_call():

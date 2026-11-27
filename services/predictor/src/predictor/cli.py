@@ -105,7 +105,7 @@ def main(argv=None):
     evaluate.add_argument("--seasons", type=int, nargs="+", default=list(DEVELOPMENT_SEASONS))
     evaluate.add_argument("--reference", default="uniform", help="model the others are compared against")
     evaluate.add_argument("--allow-holdout", action="store_true",
-                          help="evaluate held-out seasons (2025-2026); only at model selection")
+                          help="evaluate held-out seasons (targets.HOLDOUT_SEASONS, none since the sealed check)")
     evaluate.add_argument("--save-forecasts", action="store_true",
                           help="also write every forecast per entrant (forecasts.parquet) for error analysis")
     evaluate.add_argument("--no-fit-cache", action="store_true",

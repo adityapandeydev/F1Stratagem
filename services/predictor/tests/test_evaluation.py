@@ -184,7 +184,7 @@ def test_a_listed_drivers_seat_is_known_at_the_cutoff():
                              "lineage_id": ["x", "future_team"]})
     archive = types.SimpleNamespace(sessions=sessions, entrants=entrants)
     assert _latest_seat(archive, "b", t) == ("2", "x")                      # not the later team
-    assert _latest_seat(archive, "rookie", t, "631") == ("63", None)         # footnote marker removed
+    assert _latest_seat(archive, "rookie", t, "63") == ("63", None)          # the printed number (no footnote)
     assert _latest_seat(archive, "rookie", t, "44") == ("44", None)
     assert _latest_seat(archive, "rookie", t) is None
 
@@ -264,6 +264,27 @@ def test_a_run_learns_from_every_season_before_its_first(monkeypatch):
         except StopIteration:
             pass
         assert asked[0] == history
+
+
+def test_a_held_out_season_in_the_history_needs_the_runs_permission(monkeypatch):
+    import pytest
+    from predictor import evaluation
+    asked = []
+
+    def prepare(archive, session_type, cutoff_label, seasons, allow_holdout=False):
+        asked.append((tuple(seasons), allow_holdout))
+        raise StopIteration
+    monkeypatch.setattr(evaluation, "prepare", prepare)
+    monkeypatch.setattr(evaluation, "git_revision", lambda: None)
+    monkeypatch.setattr(evaluation, "HOLDOUT_SEASONS", frozenset({2025, 2026}))
+    with pytest.raises(PermissionError, match="2025"):       # 2026 alone: 2025 is in its history
+        evaluation.run("R", "last", [2026], ["uniform"], archive=object())
+    assert not asked
+    try:
+        evaluation.run("R", "last", [2026], ["uniform"], archive=object(), allow_holdout=True)
+    except StopIteration:
+        pass
+    assert asked == [(tuple(range(2018, 2026)), True)]
 
 
 def test_a_reference_that_is_not_evaluated_is_refused_before_the_run(monkeypatch):

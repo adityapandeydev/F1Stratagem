@@ -28,6 +28,7 @@ sprints use the race model with a grid of their own and a third of the race reti
 rate; a retired car is not classified; the pace model has no circuit-specific state
 (checked).
 """
+import copy
 from dataclasses import replace
 
 import numpy as np
@@ -45,7 +46,9 @@ CLASSIFIED = OUTCOMES.index("outside_points")     # outcome indices up to this o
 
 
 class _Scaled:
-    """A retirement model whose rate is scaled (sprints)."""
+    """A retirement model whose rate is scaled (sprints): a shallow copy of the base with
+    the scaled rates, so the base is never changed (review 2026-11-27: scaling the base
+    in place and restoring it was unsafe if two simulations shared it at once)."""
 
     def __init__(self, base, share):
         self.base, self.share = base, share
@@ -53,14 +56,11 @@ class _Scaled:
     RATES = ("retire_rate", "incident_rate", "mechanical_rate")   # the plain and the detailed model's
 
     def apply(self, positions, example, rng, grid=None):
-        rates = {name: getattr(self.base, name) for name in self.RATES if hasattr(self.base, name)}
-        try:
-            for name, rate in rates.items():
-                setattr(self.base, name, rate * self.share)
-            return self.base.apply(positions, example, rng, grid=grid)
-        finally:
-            for name, rate in rates.items():
-                setattr(self.base, name, rate)
+        scaled = copy.copy(self.base)
+        for name in self.RATES:
+            if hasattr(self.base, name):
+                setattr(scaled, name, getattr(self.base, name) * self.share)
+        return scaled.apply(positions, example, rng, grid=grid)
 
 
 def teams_at(driver_ids, lineage_ids, season, teams, last_team=None):

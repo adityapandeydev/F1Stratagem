@@ -272,13 +272,13 @@ class RaceModel:
             self.retirements.grid_beta = self._grid_beta(view_for)
         return self
 
-    def _grid_beta(self, view_for):
-        """The starting-slot retirement effect fitted on the races of the history: each
-        car's chance from the retirement model as fitted, its actual starting slot
-        (Jolpica results, read after the race; pit-lane starts behind the grid in their
-        order) and whether it retired (the production outcome)."""
+    def _grid_beta(self, view_for, history=None):
+        """The starting-slot retirement effect fitted on the races of `history` (default:
+        the model's history): each car's chance from the retirement model as fitted, its
+        actual starting slot (Jolpica results, read after the race; pit-lane starts behind
+        the grid in their order) and whether it retired (the production outcome)."""
         from .retirements import fit_grid_beta
-        races = [e for e in self._history if e.session_type == "R"]
+        races = [e for e in (self._history if history is None else history) if e.session_type == "R"]
         key = tuple(e.event_key for e in races)
         if getattr(self, "_grid_beta_key", None) == key:
             return self._grid_beta_value
@@ -302,13 +302,15 @@ class RaceModel:
 
     def _jolpica_grids(self, root):
         """event key -> {driver number: starting slot} from Jolpica results (grid 0 =
-        pit lane: behind every car on the grid)."""
+        pit lane: behind every car on the grid). Every season the table holds: only the
+        races of the history are looked up (review 2026-11-27: a cap at 2024, kept from
+        the holdout period, would leave later seasons without grids)."""
         if getattr(self, "_grids", None) is None:
             path = root / "external" / "jolpica" / "tables" / "results.parquet"
             self._grids = {}
             if path.exists():
                 r = pd.read_parquet(path, columns=["season", "round", "number", "grid"],
-                                    filters=[("season", ">=", 2014), ("season", "<=", 2024)])
+                                    filters=[("season", ">=", 2014)])
                 r["grid"] = pd.to_numeric(r.grid, errors="coerce").fillna(0)
                 r["slot"] = r.grid.where(r.grid > 0, 1000 + r.grid)
                 for (season, rnd), g in r.groupby(["season", "round"]):
@@ -475,7 +477,10 @@ class RaceModel:
         # process serving round k had rounds 1..k-1 in it; the walk-forward fits at round 1)
         current, self.retirements = self.retirements, copy.deepcopy(self.retirements)
         try:
-            self.retirements.fit([e for e in self._history if e.season < season])
+            before = [e for e in self._history if e.season < season]
+            self.retirements.fit(before)
+            if self.grid_retirements:     # the starting-slot effect too (review 2026-11-27: it kept the full history's)
+                self.retirements.grid_beta = self._grid_beta(self._view_for, before)
             self._fit_season_settings(season, cutoff, earlier)
         finally:
             self.retirements = current

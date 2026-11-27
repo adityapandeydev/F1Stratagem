@@ -12,8 +12,8 @@ difference over the summed reported variance.
 
 `scale_by_season` turns those rows into the factor on the estimation variance used for
 the forecasts of each season, from earlier seasons only (pace.STINT_SCALE holds the
-values measured on 2018-2024 dry races with seed 7). It assumes one factor for both
-parts of a split. Never run on sealed seasons.
+values measured on dry races of the earlier seasons with seed 7, 2018-2025 so far). It assumes one factor for both
+parts of a split. Not run on the sealed seasons until their check was done (2026-11-26).
 
 An earlier version compared the cut with the driver's full-race pace, which contains
 the cut laps: the overlap halves the scale for independent laps (review 2026-11-22).

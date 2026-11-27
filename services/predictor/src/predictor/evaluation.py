@@ -2,8 +2,8 @@
 
 For every event in the evaluated seasons, a model is fitted on events whose
 target session finished before the event's cutoff, then forecasts the target
-session from data available at the cutoff. Seasons 2025–2026 are held out until
-model selection (see targets.HOLDOUT_SEASONS).
+session from data available at the cutoff. Held-out seasons (targets.HOLDOUT_SEASONS;
+2025-2026 until the sealed check, none since) need allow_holdout.
 
 Metrics, each averaged over scored entrants (excluded entrants are not scored):
 
@@ -844,7 +844,9 @@ def _entry_list_at(archive, event_key, cutoff_time):
 def _latest_seat(archive, driver_id, cutoff_time, printed=None):
     """(driver number, lineage) of a listed driver as known at the cutoff: his latest
     archived session available by then; the number printed on the entry list when he
-    has none (footnote markers follow the number: "631" is car 63), lineage unknown."""
+    has none, lineage unknown. The extractor leaves footnote superscripts out of the
+    printed number (f1data, review 2026-11-27: dropping a last digit here misread a
+    two-digit marker, "3110" for car 31)."""
     seen = archive.entrants[archive.entrants.driver_id == driver_id].drop(columns=["event_key"], errors="ignore").merge(
         archive.sessions[["session_id", "available_at_utc"]], on="session_id")
     seen = seen[seen.available_at_utc <= cutoff_time].sort_values("available_at_utc")
@@ -853,8 +855,7 @@ def _latest_seat(archive, driver_id, cutoff_time, printed=None):
         return str(last.driver_number), last.lineage_id
     if printed is None or pd.isna(printed):
         return None
-    digits = str(printed)
-    return (digits[:-1] if len(digits) > 2 or int(digits) > 99 else digits), None
+    return str(printed), None
 
 
 def _substitutions_seen(archive, event_key, cutoff_time, target):
@@ -1123,17 +1124,20 @@ def run(session_type, cutoff_label, seasons, models, warmup=(2018,), allow_holdo
         reference="uniform", fit_cache=None, screen_base=None, keep_forecasts=False):
     archive = archive or Archive()
     revision = git_revision()   # the code the run starts with; the tree may change while it runs
-    if set(seasons) & HOLDOUT_SEASONS and not allow_holdout:
-        raise PermissionError(f"seasons {sorted(set(seasons) & HOLDOUT_SEASONS)} are held out")
+    # the history reaches the first evaluated season whatever `seasons` is (final review
+    # 2026-11-26: a run of 2025-26 alone otherwise learnt from 2018 only); a held-out season
+    # in it needs the same permission as one evaluated (review 2026-11-27: a run of 2026
+    # alone learns from 2025)
+    warmup = tuple(sorted(set(warmup) | set(range(min(warmup), min(seasons)))))
+    held = (set(seasons) | set(warmup)) & HOLDOUT_SEASONS
+    if held and not allow_holdout:
+        raise PermissionError(f"seasons {sorted(held)} are held out")
     if reference == "uniform" and "uniform" not in models:
         # refused before the run, not after it (the comparison needs the reference's scores)
         raise ValueError("the reference 'uniform' is not among the models: add it or pass another reference")
     if fit_cache is not None:
         fit_cache.prime(archive.root, seasons)
-    # the history reaches the first evaluated season whatever `seasons` is (final review
-    # 2026-11-26: a run of 2025-26 alone otherwise learnt from 2018 only)
-    warmup = tuple(sorted(set(warmup) | set(range(min(warmup), min(seasons)))))
-    train = prepare(archive, session_type, cutoff_label, warmup, allow_holdout=False)
+    train = prepare(archive, session_type, cutoff_label, warmup, allow_holdout=allow_holdout)
     examples = prepare(archive, session_type, cutoff_label, seasons, allow_holdout=allow_holdout)
     scores = walk_forward(examples, models, archive, train, fit_cache, screen_base, keep_forecasts)
     if out is not None:             # saved first: a failing comparison must not lose the run
