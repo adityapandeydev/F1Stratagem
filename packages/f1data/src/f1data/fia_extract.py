@@ -21,7 +21,9 @@ document number, publication time, page):
                     penalties already applied, then the pit-lane starters and the
                     cars the notes list as withdrawn (status grid / pit_lane /
                     withdrawn); 2019 grids (and a few later ones) are images without
-                    a text layer and are reported, not guessed.
+                    a text layer: their approved manual readings come from
+                    config/fia-corrections.json (method "manual"; parsed rows are
+                    "parsed" and a reading never replaces them), otherwise reported.
   grid_penalties    stewards' decisions whose Decision imposes a grid penalty or a
                     pit-lane start: the car, the session, a drop of N places, the
                     back of the grid or the pit lane, and the decision's wording
@@ -665,6 +667,42 @@ def load_corrections(path=CORRECTIONS):
     return {(e["file"], e["page"]): e for e in entries}
 
 
+GRID_STATUSES = ("grid", "pit_lane", "withdrawn")
+
+
+def load_grid_corrections(path=CORRECTIONS):
+    """Manual readings of starting grids printed as images (the "starting_grids"
+    section: 2019 and a few later documents), keyed by file, as rows of
+    parse_starting_grid: the grid slots 1..N in order, then the pit-lane starters,
+    whose slot (none printed) is the next one in listed order as the parser gives it,
+    then the withdrawn cars without a slot. Each reading is checked (slot order, a
+    car listed once, its approval) and refused otherwise."""
+    if not path.is_file():
+        raise FileNotFoundError(f"FIA corrections file not found: {path}")
+    out = {}
+    for e in json.loads(path.read_text(encoding="utf-8")).get("starting_grids", []):
+        where, rows = e["file"], []
+        if where in out:
+            raise ValueError(f"starting-grid correction repeated: {where}")
+        if not e.get("approved"):
+            raise ValueError(f"starting-grid correction not approved: {where}")
+        statuses = [r["status"] for r in e["rows"]]
+        if any(s not in GRID_STATUSES for s in statuses) or statuses != sorted(statuses, key=GRID_STATUSES.index):
+            raise ValueError(f"starting-grid correction rows are not grid, pit lane, withdrawn in order: {where}")
+        if len({r["raw_number"] for r in e["rows"]}) != len(e["rows"]):
+            raise ValueError(f"starting-grid correction lists a car twice: {where}")
+        for r in e["rows"]:
+            slot = None if r["status"] == "withdrawn" else len(rows) + 1
+            if r["grid_position"] != slot and not (r["status"] == "pit_lane" and r["grid_position"] is None):
+                raise ValueError(f"starting-grid correction: car {r['raw_number']} at slot {r['grid_position']}, "
+                                 f"expected {slot}: {where}")
+            rows.append({"grid_position": slot, "raw_number": str(r["raw_number"]), "status": r["status"]})
+        if sum(s == "grid" for s in statuses) < MIN_GRID_SLOTS:
+            raise ValueError(f"starting-grid correction with fewer than {MIN_GRID_SLOTS} slots: {where}")
+        out[where] = {**e, "rows": rows}
+    return out
+
+
 SOURCE_KIND = {"car_updates_none": "car_updates"}      # table -> the document kind it comes from
 BOOLEAN_COLUMNS = {"grid_penalties": ("back_of_grid", "pit_lane", "next_event", "cancellation")}
 
@@ -685,7 +723,7 @@ def extract(root, seasons=None, kinds=None):
               "entry_lists": [], "starting_grids": [],
               "grid_penalties": []}
     problems, counts, applied, failed = [], {}, 0, set()
-    corrections = load_corrections()
+    corrections, grid_readings, grids_read_manually = load_corrections(), load_grid_corrections(), 0
     for key, entry in sorted(manifest.items()):
         kind = kind_of(entry)
         if kind is None or (seasons and entry["season"] not in seasons) or (kinds and kind not in kinds):
@@ -729,8 +767,24 @@ def extract(root, seasons=None, kinds=None):
                         tables["entry_lists"] += [{**source, **row} for row in parse_entry_list(pdf)]
                     elif kind == "starting_grids":
                         grid_kind = "final" if "final" in entry["title"].lower() else "provisional"
-                        tables["starting_grids"] += [{**source, "grid_kind": grid_kind, **row}
-                                                     for row in parse_starting_grid(pdf)]
+                        reading = grid_readings.get(key)
+                        try:
+                            rows, method = parse_starting_grid(pdf), "parsed"
+                        except ExtractionProblem:
+                            # a grid printed as an image: its approved manual reading, if any
+                            if reading is None:
+                                raise
+                            if reading["title"] != entry["title"]:
+                                raise ExtractionProblem(f"starting-grid correction is for {reading['title']!r}, "
+                                                        f"the document is {entry['title']!r}")
+                            rows, method = reading["rows"], "manual"
+                            grids_read_manually += 1
+                        else:
+                            if reading is not None:      # the text layer wins; the reading is never applied
+                                problems.append({"file": key, "kind": kind, "error": "warning: a manual reading "
+                                                 "exists but the text layer was parsed; the parsed rows are kept"})
+                        tables["starting_grids"] += [{**source, "grid_kind": grid_kind, "method": method, **row}
+                                                     for row in rows]
                     elif kind == "grid_penalties":
                         penalty = parse_grid_penalty("\n".join(page.extract_text() or "" for page in pdf.pages))
                         if penalty is not None:
@@ -792,6 +846,8 @@ def extract(root, seasons=None, kinds=None):
         problems = [p for p in earlier.get("problems", []) if not ours(p)] + problems
         if kinds and "car_updates" not in kinds:     # kinds None: car updates were extracted too
             applied = earlier.get("corrections_applied", 0)
+        if kinds and "starting_grids" not in kinds:
+            grids_read_manually = earlier.get("starting_grids_read_manually", 0)
     atomic_json(report, {"extracted_at_utc": utcnow(), "documents_parsed": counts, "corrections_applied": applied,
-                         "problems": problems})
+                         "starting_grids_read_manually": grids_read_manually, "problems": problems})
     return written, counts, problems

@@ -1,5 +1,5 @@
 {
-  "note": "Manual readings of FIA car presentation pages that have no text layer. Applied on top of parsed data by fia_extract.py; parsed values are never overwritten.",
+  "note": "Manual readings of FIA car presentation pages that have no text layer. Applied on top of parsed data by fia_extract.py; parsed values are never overwritten. \"starting_grids\": manual readings of starting grids printed as images (2019, Dutch GP 2023), one entry per document page, read twice independently and approved by a human reviewer.",
   "car_presentation": [
     {
       "file": "pdf/2024/las-vegas-grand-prix/doc-007-car-presentation-submissions.pdf",
@@ -223,6 +223,5728 @@
       "status": "no_updates",
       "read_from": "rendered page image (scanned, no text layer)",
       "entered": "2026-11-11"
+    }
+  ],
+  "starting_grids": [
+    {
+      "file": "pdf/2019/abu-dhabi-grand-prix/doc-1575134468-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-21",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/abu-dhabi-grand-prix/doc-1575203718-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-21",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/australian-grand-prix/doc-1552734390-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-01",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/australian-grand-prix/doc-1552796228-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-01",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/austrian-grand-prix/doc-1561832206-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-09",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/austrian-grand-prix/doc-1561834591-provisional-starting-grid-replaces-doc-34.pdf",
+      "page": 2,
+      "event_key": "2019-09",
+      "title": "Provisional Starting Grid (replaces doc 34)",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/austrian-grand-prix/doc-1561896628-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-09",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "63",
+          "status": "pit_lane",
+          "driver_as_printed": "George RUSSELL"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/azerbaijan-grand-prix/doc-1556394051-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-04",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI *"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "10",
+          "status": "pit_lane",
+          "driver_as_printed": "Pierre GASLY *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/azerbaijan-grand-prix/doc-1556451180-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-04",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI *"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "88",
+          "status": "pit_lane",
+          "driver_as_printed": "Robert KUBICA *"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "7",
+          "status": "pit_lane",
+          "driver_as_printed": "Kimi RAIKKONEN *"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "10",
+          "status": "pit_lane",
+          "driver_as_printed": "Pierre GASLY *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/bahrain-grand-prix/doc-1553974858-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-02",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN *"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/bahrain-grand-prix/doc-1554041437-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-02",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN *"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/belgian-grand-prix/doc-1567273970-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-13",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/belgian-grand-prix/doc-1567340236-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-13",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "88",
+          "status": "pit_lane",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/brazilian-grand-prix/doc-1573944178-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-20",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/brazilian-grand-prix/doc-1574007079-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-20",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/british-grand-prix/doc-1563041459-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-10",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/british-grand-prix/doc-1563106250-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-10",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/canadian-grand-prix/doc-1560035180-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-07",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ *"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "20",
+          "status": "pit_lane",
+          "driver_as_printed": "Kevin MAGNUSSEN *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/canadian-grand-prix/doc-1560100251-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-07",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ *"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "20",
+          "status": "pit_lane",
+          "driver_as_printed": "Kevin MAGNUSSEN *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/chinese-grand-prix/doc-1555153247-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-03",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "23",
+          "status": "pit_lane",
+          "driver_as_printed": "Alexander ALBON"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/chinese-grand-prix/doc-1555218680-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-03",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "23",
+          "status": "pit_lane",
+          "driver_as_printed": "Alexander ALBON *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/french-grand-prix/doc-1561225271-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-08",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT *"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/french-grand-prix/doc-1561291891-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-08",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT *"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/german-grand-prix/doc-1564248642-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-11",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/german-grand-prix/doc-1564315866-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-11",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/hungarian-grand-prix/doc-1564851940-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-12",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/hungarian-grand-prix/doc-1564920936-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-12",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/italian-grand-prix/doc-1567883447-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-14",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/italian-grand-prix/doc-1567944671-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-14",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "7",
+          "status": "pit_lane",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/japanese-grand-prix/doc-1570941267-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-17",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "88",
+          "status": "pit_lane",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/japanese-grand-prix/doc-1570941288-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-17",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "88",
+          "status": "pit_lane",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/mexican-grand-prix/doc-1572130857-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-18",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/mexican-grand-prix/doc-1572199869-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-18",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/monaco-grand-prix/doc-1558803959-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-06",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY *"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI *"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/monaco-grand-prix/doc-1558872648-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-06",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY *"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI *"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/russian-grand-prix/doc-1569752482-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-16",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "23",
+          "status": "pit_lane",
+          "driver_as_printed": "Alexander ALBON"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/singapore-grand-prix/doc-1569093649-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-15",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/singapore-grand-prix/doc-1569150664-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-15",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/spanish-grand-prix/doc-1557595868-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-05",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO *"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/spanish-grand-prix/doc-1557663120-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-05",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO *"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI *"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL *"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "27",
+          "status": "pit_lane",
+          "driver_as_printed": "Nico HULKENBERG *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/united-states-grand-prix/doc-1572744616-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-19",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "11",
+          "status": "pit_lane",
+          "driver_as_printed": "Sergio PEREZ"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2019/united-states-grand-prix/doc-1572804676-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2019-19",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "5",
+          "status": "grid",
+          "driver_as_printed": "Sebastian VETTEL"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "33",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "3",
+          "status": "grid",
+          "driver_as_printed": "Daniel RICCIARDO"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "26",
+          "status": "grid",
+          "driver_as_printed": "Daniil KVYAT"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "8",
+          "status": "grid",
+          "driver_as_printed": "Romain GROSJEAN"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "99",
+          "status": "grid",
+          "driver_as_printed": "Antonio GIOVINAZZI"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "7",
+          "status": "grid",
+          "driver_as_printed": "Kimi RAIKKONEN"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "88",
+          "status": "grid",
+          "driver_as_printed": "Robert KUBICA"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "11",
+          "status": "pit_lane",
+          "driver_as_printed": "Sergio PEREZ"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2023/dutch-grand-prix/doc-1693070446-provisional-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2023-13",
+      "title": "Provisional Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "1",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "14",
+          "status": "grid",
+          "driver_as_printed": "Fernando ALONSO"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "81",
+          "status": "grid",
+          "driver_as_printed": "Oscar PIASTRI"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "2",
+          "status": "grid",
+          "driver_as_printed": "Logan SARGEANT"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "24",
+          "status": "grid",
+          "driver_as_printed": "ZHOU Guanyu"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "31",
+          "status": "grid",
+          "driver_as_printed": "Esteban OCON"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "22",
+          "status": "grid",
+          "driver_as_printed": "Yuki TSUNODA *"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "20",
+          "status": "grid",
+          "driver_as_printed": "Kevin MAGNUSSEN"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 20,
+          "raw_number": "40",
+          "status": "grid",
+          "driver_as_printed": "Liam LAWSON"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
+    },
+    {
+      "file": "pdf/2023/dutch-grand-prix/doc-1693134024-final-starting-grid.pdf",
+      "page": 2,
+      "event_key": "2023-13",
+      "title": "Final Starting Grid",
+      "rows": [
+        {
+          "grid_position": 1,
+          "raw_number": "1",
+          "status": "grid",
+          "driver_as_printed": "Max VERSTAPPEN"
+        },
+        {
+          "grid_position": 2,
+          "raw_number": "4",
+          "status": "grid",
+          "driver_as_printed": "Lando NORRIS"
+        },
+        {
+          "grid_position": 3,
+          "raw_number": "63",
+          "status": "grid",
+          "driver_as_printed": "George RUSSELL"
+        },
+        {
+          "grid_position": 4,
+          "raw_number": "23",
+          "status": "grid",
+          "driver_as_printed": "Alexander ALBON"
+        },
+        {
+          "grid_position": 5,
+          "raw_number": "14",
+          "status": "grid",
+          "driver_as_printed": "Fernando ALONSO"
+        },
+        {
+          "grid_position": 6,
+          "raw_number": "55",
+          "status": "grid",
+          "driver_as_printed": "Carlos SAINZ"
+        },
+        {
+          "grid_position": 7,
+          "raw_number": "11",
+          "status": "grid",
+          "driver_as_printed": "Sergio PEREZ"
+        },
+        {
+          "grid_position": 8,
+          "raw_number": "81",
+          "status": "grid",
+          "driver_as_printed": "Oscar PIASTRI"
+        },
+        {
+          "grid_position": 9,
+          "raw_number": "16",
+          "status": "grid",
+          "driver_as_printed": "Charles LECLERC"
+        },
+        {
+          "grid_position": 10,
+          "raw_number": "2",
+          "status": "grid",
+          "driver_as_printed": "Logan SARGEANT"
+        },
+        {
+          "grid_position": 11,
+          "raw_number": "18",
+          "status": "grid",
+          "driver_as_printed": "Lance STROLL"
+        },
+        {
+          "grid_position": 12,
+          "raw_number": "10",
+          "status": "grid",
+          "driver_as_printed": "Pierre GASLY"
+        },
+        {
+          "grid_position": 13,
+          "raw_number": "44",
+          "status": "grid",
+          "driver_as_printed": "Lewis HAMILTON"
+        },
+        {
+          "grid_position": 14,
+          "raw_number": "27",
+          "status": "grid",
+          "driver_as_printed": "Nico HULKENBERG"
+        },
+        {
+          "grid_position": 15,
+          "raw_number": "24",
+          "status": "grid",
+          "driver_as_printed": "ZHOU Guanyu"
+        },
+        {
+          "grid_position": 16,
+          "raw_number": "31",
+          "status": "grid",
+          "driver_as_printed": "Esteban OCON"
+        },
+        {
+          "grid_position": 17,
+          "raw_number": "22",
+          "status": "grid",
+          "driver_as_printed": "Yuki TSUNODA *"
+        },
+        {
+          "grid_position": 18,
+          "raw_number": "77",
+          "status": "grid",
+          "driver_as_printed": "Valtteri BOTTAS"
+        },
+        {
+          "grid_position": 19,
+          "raw_number": "40",
+          "status": "grid",
+          "driver_as_printed": "Liam LAWSON"
+        },
+        {
+          "grid_position": null,
+          "raw_number": "20",
+          "status": "pit_lane",
+          "driver_as_printed": "Kevin MAGNUSSEN *"
+        }
+      ],
+      "read_from": "rendered page image (scanned, no text layer); two independent readings agreed",
+      "approved": "2026-11-28, docs/grids2019/review_grids.csv"
     }
   ]
 }

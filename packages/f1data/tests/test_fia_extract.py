@@ -342,3 +342,102 @@ def test_a_season_with_an_unreadable_document_keeps_its_earlier_rows(tmp_path, m
     _, _, problems = fx.extract(tmp_path, seasons={2025}, kinds=["grid_penalties"])
     table = pd.read_parquet(tmp_path / "tables" / "grid_penalties.parquet")
     assert sorted(table.driver_number) == ["4", "99"] and [p["error"] for p in problems] == ["unreadable"]
+
+
+def _grid_reading(rows=None, **extra):
+    rows = rows or [{"grid_position": i + 1, "raw_number": str(n), "status": "grid"}
+                    for i, n in enumerate([44, 33, 16, 5, 77, 10, 55, 4, 3, 27, 11, 18, 23, 26, 63, 88, 99, 7])] + \
+        [{"grid_position": None, "raw_number": "8", "status": "pit_lane"}]
+    return {"file": "pdf/2019/a/doc-1.pdf", "page": 2, "title": "Final Starting Grid", "approved": "yes",
+            "rows": rows, **extra}
+
+
+def _write_readings(tmp_path, *readings):
+    import json
+    path = tmp_path / "fia-corrections.json"
+    path.write_text(json.dumps({"car_presentation": [], "starting_grids": list(readings)}))
+    return path
+
+
+def test_grid_readings_in_the_corrections_file_are_valid():
+    readings = fx.load_grid_corrections()
+    assert len(readings) == 44 and sum(len(r["rows"]) for r in readings.values()) == 880
+    for file, reading in readings.items():
+        assert file.startswith("pdf/") and reading["approved"]
+
+
+def test_a_grid_reading_gives_pit_lane_starters_the_parsers_slots(tmp_path):
+    rows = fx.load_grid_corrections(_write_readings(tmp_path, _grid_reading()))["pdf/2019/a/doc-1.pdf"]["rows"]
+    assert rows[-1] == {"grid_position": 19, "raw_number": "8", "status": "pit_lane"}
+    assert [r["grid_position"] for r in rows] == list(range(1, 20))
+
+
+@pytest.mark.parametrize("change, message", [
+    (lambda r: r.update(approved=""), "not approved"),
+    (lambda r: r["rows"][3].update(grid_position=5), "expected 4"),
+    (lambda r: r["rows"][3].update(raw_number="44"), "twice"),
+    (lambda r: r["rows"].insert(0, r["rows"].pop()), "in order"),
+    (lambda r: r["rows"].append({"grid_position": 20, "raw_number": "6", "status": "withdrawn"}), "expected None"),
+])
+def test_a_wrong_grid_reading_is_refused(tmp_path, change, message):
+    reading = _grid_reading()
+    change(reading)
+    with pytest.raises(ValueError, match=message):
+        fx.load_grid_corrections(_write_readings(tmp_path, reading))
+
+
+def _grid_archive(tmp_path, monkeypatch, parsed, readings):
+    """A temporary FIA root with one 2019 final grid whose parser returns `parsed`
+    (None: no text layer) and the manual readings `readings`."""
+    import contextlib
+    import json
+    entry = {"category": "starting_grid", "title": "Final Starting Grid", "event": "Austrian Grand Prix",
+             "season": 2019, "event_id": 9, "doc_number": 1, "published_utc": "2019-06-30T11:00:00+00:00",
+             "url": "u", "sha256": "s"}
+    (tmp_path / "manifest.json").write_text(json.dumps({"files": {"pdf/2019/a/doc-1.pdf": entry}}))
+    (tmp_path / "tables").mkdir()
+    monkeypatch.setattr(fx.pdfplumber, "open", lambda path: contextlib.nullcontext(object()))
+
+    def parse(pdf):
+        if parsed is None:
+            raise fx.ExtractionProblem("starting grid: only 0 slots read (no text layer?)")
+        return parsed
+    monkeypatch.setattr(fx, "parse_starting_grid", parse)
+    monkeypatch.setattr(fx, "load_grid_corrections", lambda: readings)
+
+
+def test_a_grid_without_a_text_layer_uses_its_approved_reading(tmp_path, monkeypatch):
+    import json
+    import pandas as pd
+    readings = fx.load_grid_corrections(_write_readings(tmp_path, _grid_reading()))
+    root = tmp_path / "fia"
+    root.mkdir()
+    _grid_archive(root, monkeypatch, None, readings)
+    _, _, problems = fx.extract(root, seasons=[2019], kinds=["starting_grids"])
+    table = pd.read_parquet(root / "tables" / "starting_grids.parquet")
+    assert problems == [] and len(table) == 19 and set(table.method) == {"manual"}
+    assert list(table.raw_number[:3]) == ["44", "33", "16"] and table.status.iloc[-1] == "pit_lane"
+    report = json.loads((root / "tables" / "extract-problems.json").read_text())
+    assert report["starting_grids_read_manually"] == 1
+
+
+def test_a_parsed_grid_is_never_replaced_by_a_reading(tmp_path, monkeypatch):
+    import pandas as pd
+    readings = fx.load_grid_corrections(_write_readings(tmp_path, _grid_reading()))
+    root = tmp_path / "fia"
+    root.mkdir()
+    parsed = [{"grid_position": i + 1, "raw_number": str(n), "status": "grid"} for i, n in enumerate(range(60, 72))]
+    _grid_archive(root, monkeypatch, parsed, readings)
+    _, _, problems = fx.extract(root, seasons=[2019], kinds=["starting_grids"])
+    table = pd.read_parquet(root / "tables" / "starting_grids.parquet")
+    assert list(table.raw_number) == [str(n) for n in range(60, 72)] and set(table.method) == {"parsed"}
+    assert len(problems) == 1 and "text layer was parsed" in problems[0]["error"]
+
+
+def test_a_grid_without_a_text_layer_or_reading_is_reported(tmp_path, monkeypatch):
+    import pandas as pd
+    _grid_archive(tmp_path, monkeypatch, None, {})
+    pd.DataFrame({"season": [2019], "raw_number": ["1"]}).to_parquet(tmp_path / "tables" / "starting_grids.parquet")
+    _, _, problems = fx.extract(tmp_path, seasons=[2019], kinds=["starting_grids"])
+    assert [p["error"] for p in problems] == ["starting grid: only 0 slots read (no text layer?)"]
+    assert list(pd.read_parquet(tmp_path / "tables" / "starting_grids.parquet").raw_number) == ["1"]   # kept
