@@ -46,6 +46,10 @@ rho fitted with kappa and sigma (RHOS; 1 is the single grid term, tried first so
 is kept when no earlier race separates them). Penalised cars of 2019-2024 finished on
 average where they qualified (docs: penalised drivers check, 2026-11-24). With a
 simulated grid (before qualifying) the term is the single one.
+With `split_grid = "alone"` (after the 2019 grid repair, review 2026-11-29) kappa, sigma
+and the rest are fitted exactly as without the split, then rho alone with them held
+fixed (RHOS, ties to 1): the question is only whether the order earned before grid
+penalties still carries information once the physical grid is known.
 """
 import copy
 import functools
@@ -231,7 +235,8 @@ class RaceModel:
     # (`_choose`). False: the fit before then (sequential numbers, forecast seeds, lowest
     # mean), which the step-4 re-baseline kept better after qualifying
     stable_fit = True
-    split_grid = False      # True: qualifying slot and start slot weighted apart (rho; RaceModel.order only)
+    split_grid = False      # True: qualifying slot and start slot weighted apart (rho; RaceModel.order only);
+    #                         "alone": rho fitted after the other settings, which are held fixed
     grid_retirements = False  # True: retirement chance also by starting slot (step 9a; retirements.grid_factor)
     # True: cars starting 1-3 get a fitted race-score bonus (step 9b; the served kappa, sigma and
     # retirements are fitted first and held fixed; RaceModel.order only, not the simulator)
@@ -382,12 +387,12 @@ class RaceModel:
 
     def candidates(self):
         """Settings tried by the fit, in order (the first best is kept)."""
-        for rho in (RHOS if self.split_grid else (None,)):
+        for rho in (RHOS if self.split_grid is True else (None,)):
             for gamma in (GAMMAS if self.overtaking else (0.0,)):
                 for kappa in KAPPAS:
                     for sigma in SIGMAS:
                         yield {"kappa": kappa, "sigma": sigma, **({"gamma": gamma} if self.overtaking else {}),
-                               **({"rho": rho} if self.split_grid else {})}
+                               **({"rho": rho} if self.split_grid is True else {})}
 
     def neutral(self):
         """Settings without any earlier race to fit them on."""
@@ -509,6 +514,18 @@ class RaceModel:
         means = np.array(means)
         chosen = self._choose(settings, means)
         best, best_rps = settings[chosen], float(means[chosen])
+        if self.split_grid == "alone":  # rho alone, the settings just chosen held fixed
+            by_rho = []
+            for rho in RHOS:
+                setting, per_race = {**best, "rho": rho}, []
+                for example, race, grid, context in prepared:
+                    seed = fit_seed(example, self.stable_fit)
+                    forecast = self.forecast(example, self.run(race, grid, setting, context, seed), seed, {},
+                                             context.get("withdrawn"), grid=grid)
+                    per_race.append(score(forecast, example)["rps"])
+                by_rho.append(np.mean(per_race))
+            k = int(np.argmin(by_rho))              # ties to the first: rho 1, the single grid term
+            best, best_rps = {**best, "rho": RHOS[k]}, float(by_rho[k])
         if self.front_bonus:            # the bonus alone, the settings just chosen held fixed
             fronts = []
             for front in FRONT_BONUSES:

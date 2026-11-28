@@ -1661,3 +1661,30 @@ def test_the_native_simulator_inputs_are_checked_before_the_call():
     with pytest.raises(ValueError, match="negative"):
         race_sim.simulate(pace, np.arange(1, 5.0), passes, 0.0, 10, 90.0, 0.4, np.random.default_rng(0),
                           fixed_counts=-np.ones((50, 4), dtype=np.int64))
+
+
+def test_rho_alone_leaves_the_other_settings_searched_as_without_the_split():
+    """split_grid "alone" (review 2026-11-29): the candidate settings are exactly the
+    champion's (no rho among them; rho is fitted afterwards with them held fixed), and
+    without earlier races rho is 1, the single grid term."""
+    from predictor.race import RaceModel
+    plain, alone = RaceModel.__new__(RaceModel), RaceModel.__new__(RaceModel)
+    for m in (plain, alone):
+        m.overtaking = False
+    plain.split_grid, alone.split_grid = False, "alone"
+    assert list(alone.candidates()) == list(plain.candidates())
+    assert all("rho" not in c for c in alone.candidates())
+    assert alone.neutral() == {**plain.neutral(), "rho": 1.0}
+
+
+def test_rho_alone_changes_nothing_where_the_qualifying_and_start_slots_coincide():
+    from predictor.race import RHOS, RaceModel
+    model = RaceModel.__new__(RaceModel)
+    rng = np.random.default_rng(5)
+    race = rng.normal(0, 0.3, (400, 5))
+    slots = np.array([[3.0, 1.0, 2.0, 5.0, 4.0]])
+    plain = {"kappa": 0.15, "sigma": 0.2}
+    base = model.order(race, slots, plain, {"difficulty": 1.0}, 11)
+    for rho in RHOS:
+        same = model.order(race, slots, {**plain, "rho": rho}, {"difficulty": 1.0, "qualified": slots[0]}, 11)
+        assert np.array_equal(same, base)

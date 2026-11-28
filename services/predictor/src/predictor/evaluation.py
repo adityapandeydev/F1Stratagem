@@ -562,6 +562,9 @@ def model_registry():
             "race_mix3ffnps51aps5o": lambda: _grid_input("race_mix3ffnps51aps5", "o", stable_fit=False),
             "race_mix3fwp2apko": lambda: _grid_input("race_mix3fwp2apk", "o", stable_fit=False),
             "race_mix3ffnps51aps5go": lambda: _grid_input("race_mix3ffnps51aps5g", "o", stable_fit=False),
+            # the after_grid champion with the pooled split grid in its simple half: rho fitted
+            # alone, everything else as the champion's (review 2026-11-29)
+            "race_mix3ffnps51aps5gos": lambda: _grid_input("race_mix3ffnps51aps5go", "s", split_grid="alone"),
             # penalties after qualifying on the served old fit, without and with the split grid
             # term of the simple model (qualifying slot apart from start slot); the simple model
             # alone as well, for a quick read of the split
