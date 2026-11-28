@@ -317,3 +317,51 @@ def test_retest_candidates_add_one_feature_to_each_served_champion():
                 assert changed == expected, (tag, route, changed)
                 assert candidate.wet_forecast == champion.wet_forecast or tag == "xy"
         assert registry[f"champion_{tag}"]().name == f"champion_{tag}"
+
+
+def test_a_router_records_the_settings_of_every_route_and_component():
+    """Review 2026-11-29: settings.json kept {} for a router (its components' metadata
+    was dropped before the writer) and only the first route of a season."""
+    import types
+    from predictor.evaluation import ChampionRouter, record_settings
+
+    def forecast(name, hyper):
+        return types.SimpleNamespace(model=name, metadata={"hyper": hyper})
+
+    class Mix:
+        def fit(self, history, view_for):
+            pass
+
+        def predict(self, view, example, **kwargs):
+            parts = [forecast("one", {"sigma": 0.4}), forecast("two", {"sigma": 0.6})]
+            return types.SimpleNamespace(model="mix", metadata={"weights": [0.5, 0.5], "components": parts,
+                                                                "served_by": ["one", "two"]})
+
+    class Single:
+        def fit(self, history, view_for):
+            pass
+
+        def predict(self, view, example, **kwargs):
+            return forecast("solo", {"kappa": 0.1})
+
+    router = ChampionRouter({"pre_weekend": "single", "after_session": "mix"}, {"single": Single, "mix": Mix})
+    settings, rows = {}, []
+    for event, label in (("2024-01", "pre_weekend"), ("2024-02", "after_FP1"), ("2024-03", "after_FP1")):
+        example = types.SimpleNamespace(cutoff_label=label, season=2024, event_key=event)
+        served = router.predict(None, example)
+        assert "components" not in served.metadata          # still scored once, under its own name
+        record_settings(settings, served, example)
+        rows.append(served.model)
+    assert rows == ["champion"] * 3
+    season = settings["champion"]["2024"]
+    assert set(season) == {"pre_weekend", "after_session"}
+    assert season["pre_weekend"]["components"] == [{"component": "solo", "weight": 1.0, "settings": {"kappa": 0.1}}]
+    mix = season["after_session"]
+    assert mix["served_by"] == "mix" and mix["cutoff"] == "after_FP1" and mix["event_key"] == "2024-02"
+    assert mix["components"] == [{"component": "one", "weight": 0.5, "settings": {"sigma": 0.4}},
+                                 {"component": "two", "weight": 0.5, "settings": {"sigma": 0.6}}]
+    # a model that is not a router keeps its first settings of the season, as before
+    plain = {}
+    for sigma in (0.4, 0.9):
+        record_settings(plain, forecast("m", {"sigma": sigma}), types.SimpleNamespace(season=2024, event_key="e"))
+    assert plain == {"m": {"2024": {"sigma": 0.4}}}

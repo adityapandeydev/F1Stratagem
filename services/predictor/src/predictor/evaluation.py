@@ -314,12 +314,50 @@ class ChampionRouter:
         key = self.route(example, view)
         forecast = self.models[key].predict(view, example, **kwargs)
         if forecast is not None:
+            # what was served, kept for settings.json before the components are dropped:
+            # the route, its model, the cutoff and each component's weight and settings
+            served = {"route": key, "served_by": self.champions[key], "cutoff": example.cutoff_label,
+                      "components": served_settings(forecast)}
             # scored under the router's name only: components differ between routes, so
             # reporting them would leave no event common to all names (final review)
             metadata = {k: v for k, v in (forecast.metadata or {}).items() if k != "components"}
-            forecast.metadata = {**metadata, "served_by": self.champions[key]}
+            forecast.metadata = {**metadata, "served_by": self.champions[key], "served_settings": served}
             forecast.model = self.name
         return forecast
+
+
+def fitted_settings(forecast):
+    """What a forecast's model was fitted to: the settings of a pace or race model, the
+    retirement fit of a context model."""
+    metadata = getattr(forecast, "metadata", None) or {}
+    return metadata.get("hyper") or {k: v for k, v in metadata.items()
+                                     if k in ("beta", "retire_rate", "mechanical_share")}
+
+
+def served_settings(forecast):
+    """[{component, weight, settings}]: each component of a mixture with its weight, or
+    the model itself (weight 1)."""
+    metadata = forecast.metadata or {}
+    parts = metadata.get("components")
+    if not parts:
+        return [{"component": forecast.model, "weight": 1.0, "settings": fitted_settings(forecast)}]
+    weights = metadata.get("weights") or [None] * len(parts)
+    return [{"component": getattr(part, "model", str(part)), "weight": None if w is None else float(w),
+             "settings": fitted_settings(part)} for part, w in zip(parts, weights)]
+
+
+def record_settings(settings, forecast, example):
+    """Add a forecast's settings to `settings` ({model: {season: ...}}, settings.json):
+    a model's first settings of the season; a router's per route served that season
+    ({route: {route, served_by, cutoff, components, event_key}}, the first race of each
+    route), so a season that switches routes keeps both (review 2026-11-29)."""
+    by_season = settings.setdefault(forecast.model, {})
+    served = (forecast.metadata or {}).get("served_settings")
+    if served is None:
+        by_season.setdefault(str(example.season), fitted_settings(forecast))
+    else:
+        by_season.setdefault(str(example.season), {}).setdefault(
+            served["route"], {**served, "event_key": example.event_key})
 
 
 class ForecastMixture:
@@ -976,9 +1014,7 @@ def walk_forward(examples, models, archive, train_examples=(), fit_cache=None, s
                 continue
             # a mixture also reports its components, each scored as its own model
             for one in [forecast, *forecast.metadata.pop("components", [])]:
-                fitted = one.metadata.get("hyper") or {k: v for k, v in one.metadata.items()
-                                                       if k in ("beta", "retire_rate", "mechanical_share")}
-                settings.setdefault(one.model, {}).setdefault(str(example.season), fitted)
+                record_settings(settings, one, example)
                 rows.append({"event_key": example.event_key, "season": example.season, "model": one.model,
                              **({"served_by": one.metadata["served_by"]} if "served_by" in one.metadata else {}),
                              **score(one, example)})
