@@ -406,11 +406,12 @@ class RaceModel:
 
     def order(self, race, grid, setting, context, seed):
         kappa = setting["kappa"] * context["difficulty"] ** setting.get("gamma", 0.0)
-        qualified = context.get("qualified")
+        qualified, start = context.get("qualified"), grid
         if "rho" in setting and qualified is not None and grid.shape[0] == 1:
             qualified = np.asarray(qualified, dtype=float)[None, :]
             grid = qualified + setting["rho"] * (grid - qualified)
-        return self.positions(race, grid, kappa, setting["sigma"], seed, front=setting.get("front", 0.0))
+        # the front bonus belongs to the cars that start 1-3, not to a blended slot
+        return self.positions(race, grid, kappa, setting["sigma"], seed, front=setting.get("front", 0.0), start=start)
 
     def run(self, race, grid, setting, context, seed):
         """`order` over the cars that start: the entrants context["withdrawn"] marks
@@ -432,12 +433,14 @@ class RaceModel:
         full[:, withdrawn] = np.arange(active.sum() + 1, len(withdrawn) + 1)
         return full
 
-    def positions(self, race, grid, kappa, sigma, seed, front=0.0):
+    def positions(self, race, grid, kappa, sigma, seed, front=0.0, start=None):
         """Finishing order before retirements, draws x entrants (1 = first); `front`:
-        race-score bonus of the cars starting 1-3 (lower scores finish ahead)."""
+        race-score bonus of the cars starting 1-3 (lower scores finish ahead), read from
+        `start`, the physical starting slots (`grid` when not given: with the split grid
+        `grid` is the blended slot, review 2026-11-28)."""
         score = race + kappa * (grid - 1)
         if front:
-            score = score - front * (grid <= 3)
+            score = score - front * ((grid if start is None else start) <= 3)
         if sigma > 0:
             score = score + sigma * np.random.default_rng([seed, 8]).standard_normal(race.shape)
         order = np.argsort(score, axis=1)
