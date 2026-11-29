@@ -1744,3 +1744,20 @@ def test_the_era_candidate_splits_only_the_simple_half():
     assert parts["race:v1aps5goe"].split_grid == "era"
     pooled = {p.name: p for p in model_registry()["race_mix3ffnps51aps5gos"]().components}
     assert pooled["race:v1aps5gos"].split_grid == "alone"
+
+
+def test_the_top_three_bonus_candidate_sets_the_bonus_on_the_simple_half_only():
+    """race_mix3ffnps51aps5gof (review 2026-11-29): the after_grid champion with the step 9b
+    bonus in its simple half; the simulator half and every other flag as the champion's."""
+    from predictor.evaluation import model_registry
+    from predictor.race import SimulatedRace
+    model, champion = model_registry()["race_mix3ffnps51aps5gof"](), model_registry()["race_mix3ffnps51aps5go"]()
+    parts = {p.name: p for p in model.components}
+    assert set(parts) == {"race:v3ffnps5gof", "race:v1aps5gof"} and model.name == "race:mix3ffnps51aps5gof"
+    sim, simple = parts["race:v3ffnps5gof"], parts["race:v1aps5gof"]
+    assert isinstance(sim, SimulatedRace) and not sim.front_bonus and simple.front_bonus is True
+    assert list(model.weights) == list(champion.weights)
+    for mine, theirs in zip(model.components, champion.components):
+        for flag in ("published_grid", "known_penalties", "split_grid", "stable_fit", "grid_retirements"):
+            assert getattr(mine, flag) == getattr(theirs, flag), flag
+    assert not simple.split_grid

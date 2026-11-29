@@ -137,14 +137,14 @@ def _grid_input(key, suffix, **flags):
     """Registry model `key` (a race model or a mixture of them) with the grid flags of
     race.RaceModel set on it and its components (`published_grid`: the published
     starting grid once out; `known_penalties`: published grid penalties applied until
-    then; `split_grid`: qualifying and start slots weighted apart, set on the plain
-    race models only: the simulator has no grid term); `suffix` ends its name and its
-    components' names."""
+    then; `split_grid`: qualifying and start slots weighted apart, and `front_bonus`: the
+    fitted bonus of the cars starting 1-3, both set on the plain race models only: the
+    simulator has no grid term); `suffix` ends its name and its components' names."""
     from .race import SimulatedRace
     model = model_registry()[key]()
     for part in getattr(model, "components", [model]):
         for flag, value in flags.items():
-            if flag != "split_grid" or not isinstance(part, SimulatedRace):
+            if flag not in ("split_grid", "front_bonus") or not isinstance(part, SimulatedRace):
                 setattr(part, flag, value)
         if part is not model:
             part.name += suffix
@@ -567,6 +567,9 @@ def model_registry():
             "race_mix3ffnps51aps5gos": lambda: _grid_input("race_mix3ffnps51aps5go", "s", split_grid="alone"),
             # the same with rho per regulation era, shrunk to the pooled one (docs/splitgrid amendment 2)
             "race_mix3ffnps51aps5goe": lambda: _grid_input("race_mix3ffnps51aps5go", "e", split_grid="era"),
+            # the after_grid champion with the top-three starter bonus (step 9b) in its simple half,
+            # read from the published grid, fitted after the champion's settings (review 2026-11-29)
+            "race_mix3ffnps51aps5gof": lambda: _grid_input("race_mix3ffnps51aps5go", "f", front_bonus=True),
             # penalties after qualifying on the served old fit, without and with the split grid
             # term of the simple model (qualifying slot apart from start slot); the simple model
             # alone as well, for a quick read of the split
