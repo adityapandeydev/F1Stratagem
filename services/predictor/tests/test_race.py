@@ -1761,3 +1761,13 @@ def test_the_top_three_bonus_candidate_sets_the_bonus_on_the_simple_half_only():
         for flag in ("published_grid", "known_penalties", "split_grid", "stable_fit", "grid_retirements"):
             assert getattr(mine, flag) == getattr(theirs, flag), flag
     assert not simple.split_grid
+
+
+def test_the_combination_candidate_has_the_bonus_and_the_pooled_split_in_the_simple_half():
+    from predictor.evaluation import model_registry
+    from predictor.race import SimulatedRace
+    parts = {p.name: p for p in model_registry()["race_mix3ffnps51aps5gofs"]().components}
+    assert set(parts) == {"race:v3ffnps5gofs", "race:v1aps5gofs"}
+    sim, simple = parts["race:v3ffnps5gofs"], parts["race:v1aps5gofs"]
+    assert isinstance(sim, SimulatedRace) and not sim.front_bonus and not sim.split_grid
+    assert simple.front_bonus is True and simple.split_grid == "alone" and simple.stable_fit is False

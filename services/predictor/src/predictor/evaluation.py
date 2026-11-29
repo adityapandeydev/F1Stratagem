@@ -570,6 +570,10 @@ def model_registry():
             # the after_grid champion with the top-three starter bonus (step 9b) in its simple half,
             # read from the published grid, fitted after the champion's settings (review 2026-11-29)
             "race_mix3ffnps51aps5gof": lambda: _grid_input("race_mix3ffnps51aps5go", "f", front_bonus=True),
+            # both: the bonus fitted as in race_mix3ffnps51aps5gof, then the pooled rho alone with it
+            # (and kappa, sigma) held fixed (review 2026-11-29)
+            "race_mix3ffnps51aps5gofs": lambda: _grid_input("race_mix3ffnps51aps5go", "fs", front_bonus=True,
+                                                            split_grid="alone"),
             # penalties after qualifying on the served old fit, without and with the split grid
             # term of the simple model (qualifying slot apart from start slot); the simple model
             # alone as well, for a quick read of the split

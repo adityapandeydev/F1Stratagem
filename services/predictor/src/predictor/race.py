@@ -82,7 +82,8 @@ FIT_DRAWS = 1000
 GRID_FROM_SPRINT = frozenset({2021, 2022})   # seasons whose sprint set the race grid
 GAMMAS = (0.0, 0.5, 1.0, 1.5, 2.0)
 # step 9b, an experiment (RaceModel.front_bonus): race-score bonus of the cars starting 1-3,
-# fitted after the other settings with those held fixed (0 = today's order)
+# fitted after the other settings with those held fixed (0 = today's order); with a split
+# grid ("alone") the bonus is fitted first, on the single grid term, then rho with it fixed
 FRONT_BONUSES = (0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1.0, 1.4)
 PASS_PRIOR_RACES = 1.0      # weight of the typical pass rate in a circuit's, in races
 
@@ -521,7 +522,21 @@ class RaceModel:
         means = np.array(means)
         chosen = self._choose(settings, means)
         best, best_rps = settings[chosen], float(means[chosen])
-        if self.split_grid in ("alone", "era"):  # rho alone, the settings just chosen held fixed
+        # the bonus alone, the settings just chosen held fixed; before rho, so a model with
+        # both fits the bonus exactly as without the split (review 2026-11-29)
+        if self.front_bonus:
+            fronts = []
+            for front in FRONT_BONUSES:
+                setting, per_race = {**best, "front": front}, []
+                for example, race, grid, context in prepared:
+                    seed = fit_seed(example, self.stable_fit)
+                    forecast = self.forecast(example, self.run(race, grid, setting, context, seed), seed, {},
+                                             context.get("withdrawn"), grid=grid)
+                    per_race.append(score(forecast, example)["rps"])
+                fronts.append(np.mean(per_race))
+            k = int(np.argmin(fronts))              # ties to the smaller bonus
+            best, best_rps = {**best, "front": FRONT_BONUSES[k]}, float(fronts[k])
+        if self.split_grid in ("alone", "era"):  # rho alone, the settings (and bonus) chosen held fixed
             by_rho = []
             for rho in RHOS:
                 setting, per_race = {**best, "rho": rho}, []
@@ -537,18 +552,6 @@ class RaceModel:
                 pooled, k = RHOS[k], era_rho(by_rho, [e.season for e, *_ in prepared], season)
                 best = {**best, "rho_pooled": pooled}
             best, best_rps = {**best, "rho": RHOS[k]}, float(means_rho[k])
-        if self.front_bonus:            # the bonus alone, the settings just chosen held fixed
-            fronts = []
-            for front in FRONT_BONUSES:
-                setting, per_race = {**best, "front": front}, []
-                for example, race, grid, context in prepared:
-                    seed = fit_seed(example, self.stable_fit)
-                    forecast = self.forecast(example, self.run(race, grid, setting, context, seed), seed, {},
-                                             context.get("withdrawn"), grid=grid)
-                    per_race.append(score(forecast, example)["rps"])
-                fronts.append(np.mean(per_race))
-            k = int(np.argmin(fronts))              # ties to the smaller bonus
-            best, best_rps = {**best, "front": FRONT_BONUSES[k]}, float(fronts[k])
         self.settings[(season, cutoff)] = {**best, "rps": best_rps, "races": len(prepared)}
         self._draws = {}             # tied to this season's pace settings
 

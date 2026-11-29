@@ -64,3 +64,57 @@ def test_the_mask_is_unchanged_without_the_split():
     c = m.order(race, grid, {"kappa": 0.05, "sigma": 0.6, "front": 0.5, "rho": 0.5},
                 {"difficulty": 1.0, "qualified": None}, 3)
     assert np.array_equal(a, b) and np.array_equal(a, c)
+
+
+def _fit_with(monkeypatch, split_grid, front_bonus, loss):
+    """RaceModel._fit_season_settings on two fake earlier races, a single candidate
+    (kappa 0.1, sigma 0.2), forecasts standing in for themselves and `loss(setting)` as
+    each race's RPS: the settings the fit chooses."""
+    import types
+    from predictor import evaluation
+    m = RaceModel.__new__(RaceModel)
+    m.split_grid, m.front_bonus, m.stable_fit, m.overtaking = split_grid, front_bonus, False, False
+    m.settings, m._draws = {}, {}
+    earlier = [types.SimpleNamespace(event_key=f"2022-0{i}", session_type="R", cutoff_label="after_grid", season=2022)
+               for i in (1, 2)]
+    for e in earlier:
+        m._draws[(e.event_key, e.cutoff_label, 2023)] = (None, None, {})
+    m.candidates = lambda: iter([{"kappa": 0.1, "sigma": 0.2}])
+    m.run = lambda race, grid, setting, context, seed: dict(setting)
+    m.forecast = lambda example, positions, seed, metadata, withdrawn=None, grid=None: positions
+    monkeypatch.setattr(evaluation, "score", lambda forecast, example: {"rps": loss(forecast)})
+    m._fit_season_settings(2023, "after_grid", earlier)
+    return m.settings[(2023, "after_grid")]
+
+
+def test_with_the_split_the_bonus_is_fitted_first_on_the_single_grid_term(monkeypatch):
+    """Review 2026-11-29: the combination fits the bonus exactly as the bonus alone (no rho in
+    the setting: the single grid term), then rho alone with the bonus held fixed. The loss
+    below would pick bonus 0.6 had rho 0.5 been fitted first."""
+    def loss(s):
+        rho, front = s.get("rho", 1.0), s.get("front", 0.0)
+        best_front = 0.3 if rho == 1.0 else 0.6
+        return (front - best_front) ** 2 + (0.0 if "rho" not in s else 2.0 * (rho - 0.5) ** 2)
+    alone = _fit_with(monkeypatch, False, True, loss)
+    both = _fit_with(monkeypatch, "alone", True, loss)
+    assert alone["front"] == both["front"] == 0.3
+    assert both["rho"] == 0.5 and both["kappa"] == alone["kappa"] and both["sigma"] == alone["sigma"]
+    # a rho that cannot help keeps rho 1 (ties to the first), the bonus alone's settings
+    flat = _fit_with(monkeypatch, "alone", True, lambda s: (s.get("front", 0.0) - 0.3) ** 2)
+    assert flat["rho"] == 1.0 and flat["front"] == 0.3
+
+
+def test_rho_one_with_the_bonus_reproduces_the_bonus_alone():
+    rng = np.random.default_rng(4)
+    race = rng.normal(size=(500, 8))
+    start = np.array([[2.0, 1.0, 3.0, 8.0, 4.0, 5.0, 6.0, 7.0]])     # car 4 demoted from 3rd to 8th
+    qualified = np.array([2.0, 1.0, 4.0, 3.0, 5.0, 6.0, 7.0, 8.0])
+    m = _model()
+    bonus = {"kappa": 0.1, "sigma": 0.3, "front": 0.4}
+    alone = m.order(race, start, bonus, {"difficulty": 1.0}, 9)
+    both = m.order(race, start, {**bonus, "rho": 1.0}, {"difficulty": 1.0, "qualified": qualified}, 9)
+    assert np.array_equal(alone, both)
+    # with rho below 1 the bonus still goes to the physical slots 1-3, not the blended ones
+    blended = m.order(race, start, {**bonus, "rho": 0.0}, {"difficulty": 1.0, "qualified": qualified}, 9)
+    plain = m.order(race, qualified[None, :], {"kappa": 0.1, "sigma": 0.3}, {"difficulty": 1.0}, 9)
+    assert not np.array_equal(blended, plain)
