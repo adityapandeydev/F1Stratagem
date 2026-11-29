@@ -50,6 +50,11 @@ With `split_grid = "alone"` (after the 2019 grid repair, review 2026-11-29) kapp
 and the rest are fitted exactly as without the split, then rho alone with them held
 fixed (RHOS, ties to 1): the question is only whether the order earned before grid
 penalties still carries information once the physical grid is known.
+With `split_grid = "era"` (docs/splitgrid amendment 2) rho is then chosen per regulation
+era (rules.REGULATION_CHANGES), shrunk to the pooled choice: the rho minimising
+(summed RPS of the training races of the season's era + ERA_PRIOR_RACES x the pooled
+mean RPS) / (those races + ERA_PRIOR_RACES), ties to 1 (`era_rho`). A new era, with no
+earlier race of its own, keeps the pooled rho.
 """
 import copy
 import functools
@@ -63,7 +68,7 @@ from .forecast import Forecast
 from .gridrules import GridPenalty, apply_grid_penalties, procedure
 from .laps import race_passes
 from .pace import knockout_positions
-from .rules import points_positions
+from .rules import REGULATION_CHANGES, points_positions
 from .targets import OUTCOMES, RETIREMENTS
 from . import race_sim, track
 from .retirements import DetailedRetirements, history_incidents
@@ -71,6 +76,7 @@ from .retirements import DetailedRetirements, history_incidents
 KAPPAS = (0.0, 0.01, 0.02, 0.03, 0.05, 0.075, 0.1, 0.15, 0.2, 0.3, 0.5)
 SIGMAS = (0.0, 0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0, 1.4)
 RHOS = (1.0, 0.75, 0.5, 0.25, 0.0)   # split grid: weight of the places a start differs from qualifying
+ERA_PRIOR_RACES = 22                 # split grid "era": the pooled rho's weight, in races (one season)
 DRAWS = 10000
 FIT_DRAWS = 1000
 GRID_FROM_SPRINT = frozenset({2021, 2022})   # seasons whose sprint set the race grid
@@ -236,7 +242,8 @@ class RaceModel:
     # mean), which the step-4 re-baseline kept better after qualifying
     stable_fit = True
     split_grid = False      # True: qualifying slot and start slot weighted apart (rho; RaceModel.order only);
-    #                         "alone": rho fitted after the other settings, which are held fixed
+    #                         "alone": rho fitted after the other settings, which are held fixed;
+    #                         "era": as "alone", then rho per regulation era shrunk to the pooled one
     grid_retirements = False  # True: retirement chance also by starting slot (step 9a; retirements.grid_factor)
     # True: cars starting 1-3 get a fitted race-score bonus (step 9b; the served kappa, sigma and
     # retirements are fitted first and held fixed; RaceModel.order only, not the simulator)
@@ -514,7 +521,7 @@ class RaceModel:
         means = np.array(means)
         chosen = self._choose(settings, means)
         best, best_rps = settings[chosen], float(means[chosen])
-        if self.split_grid == "alone":  # rho alone, the settings just chosen held fixed
+        if self.split_grid in ("alone", "era"):  # rho alone, the settings just chosen held fixed
             by_rho = []
             for rho in RHOS:
                 setting, per_race = {**best, "rho": rho}, []
@@ -523,9 +530,13 @@ class RaceModel:
                     forecast = self.forecast(example, self.run(race, grid, setting, context, seed), seed, {},
                                              context.get("withdrawn"), grid=grid)
                     per_race.append(score(forecast, example)["rps"])
-                by_rho.append(np.mean(per_race))
-            k = int(np.argmin(by_rho))              # ties to the first: rho 1, the single grid term
-            best, best_rps = {**best, "rho": RHOS[k]}, float(by_rho[k])
+                by_rho.append(per_race)          # RHOS x training races
+            means_rho = [np.mean(r) for r in by_rho]
+            k = int(np.argmin(means_rho))           # ties to the first: rho 1, the single grid term
+            if self.split_grid == "era":
+                pooled, k = RHOS[k], era_rho(by_rho, [e.season for e, *_ in prepared], season)
+                best = {**best, "rho_pooled": pooled}
+            best, best_rps = {**best, "rho": RHOS[k]}, float(means_rho[k])
         if self.front_bonus:            # the bonus alone, the settings just chosen held fixed
             fronts = []
             for front in FRONT_BONUSES:
@@ -582,6 +593,26 @@ class RaceModel:
                if self.detailed_retirements else {}),
             **({"grid_beta": self.retirements.grid_beta} if self.grid_retirements else {}),
             **({"half_life": self.retirements.half_life} if self.recent_retirements else {})}, withdrawn, grid=grid)
+
+
+def regulation_era(season):
+    """The first season of `season`'s technical regulations (rules.REGULATION_CHANGES)."""
+    return max(c for c in REGULATION_CHANGES if c <= int(season))
+
+
+def era_rho(by_rho, seasons, season):
+    """Index in RHOS of the split grid's era rho for `season` (split_grid "era"):
+    `by_rho` is RHOS x training races of fit RPS, `seasons` each training race's season.
+    The rho minimising (the era's summed RPS + ERA_PRIOR_RACES x the pooled mean RPS) /
+    (the era's races + ERA_PRIOR_RACES), ties to the first (rho 1); without a training
+    race of the era, the pooled choice itself."""
+    pooled = np.array([np.mean(r) for r in by_rho])       # as the pooled choice computes it
+    by_rho = np.asarray(by_rho, dtype=float)
+    mine = np.array([regulation_era(s) == regulation_era(season) for s in seasons], dtype=bool)
+    if not mine.any():
+        return int(np.argmin(pooled))
+    shrunk = (by_rho[:, mine].sum(axis=1) + ERA_PRIOR_RACES * pooled) / (mine.sum() + ERA_PRIOR_RACES)
+    return int(np.argmin(shrunk))
 
 
 def fit_seed(example, own=True):

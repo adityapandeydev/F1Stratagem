@@ -1688,3 +1688,59 @@ def test_rho_alone_changes_nothing_where_the_qualifying_and_start_slots_coincide
     for rho in RHOS:
         same = model.order(race, slots, {**plain, "rho": rho}, {"difficulty": 1.0, "qualified": slots[0]}, 11)
         assert np.array_equal(same, base)
+
+
+def test_era_rho_keeps_the_pooled_choice_in_a_new_era_and_shrinks_an_old_one():
+    """split_grid "era" (docs/splitgrid amendment 2): the era's training races choose rho,
+    with the pooled mean RPS worth ERA_PRIOR_RACES races."""
+    from predictor.race import ERA_PRIOR_RACES, RHOS, era_rho, regulation_era
+    assert [regulation_era(s) for s in (2018, 2021, 2022, 2025, 2026, 2029)] == [2017, 2017, 2022, 2022, 2026, 2026]
+    assert ERA_PRIOR_RACES == 22 and len(RHOS) == 5
+    rng = np.random.default_rng(3)
+    old = np.tile(rng.normal(0.12, 0.01, 80), (5, 1))   # every rho scores each race alike ...
+    old[1] -= 0.001                                   # the earlier era prefers rho 0.75
+    seasons = [2018 + i // 20 for i in range(80)]     # 2018-2021
+    pooled = int(np.argmin(old.mean(axis=1)))
+    assert pooled == 1
+    assert era_rho(old, seasons, 2022) == pooled      # 2022: no race of its era yet
+    assert era_rho(old, seasons, 2026) == pooled
+    # every training race in the season's era: the shrunk objective is the pooled mean
+    assert era_rho(old, seasons, 2021) == pooled
+    # 22 races of the new era preferring rho 0.25: pooled keeps 0.75, the era moves
+    new = np.full((5, 22), 0.12)
+    new[3] -= 0.003
+    both = np.hstack([old, new])
+    assert int(np.argmin(both.mean(axis=1))) == 1
+    assert era_rho(both, seasons + [2022] * 22, 2023) == 3
+    # a slight in-era preference is outweighed by the pooled races
+    slight = np.full((5, 22), 0.12)
+    slight[3] -= 1e-6
+    mixed = np.hstack([old, slight])
+    assert era_rho(mixed, seasons + [2022] * 22, 2023) == int(np.argmin(mixed.mean(axis=1))) == 1
+    # the formula: (era sum + K x pooled mean) / (era races + K)
+    shrunk = (both[:, 80:].sum(axis=1) + 22 * both.mean(axis=1)) / 44
+    assert era_rho(both, seasons + [2022] * 22, 2023) == int(np.argmin(shrunk))
+    # ties to the first: rho 1
+    assert era_rho(np.full((5, 30), 0.1), [2023] * 30, 2024) == 0
+
+
+def test_the_era_split_searches_the_other_settings_as_the_pooled_one():
+    from predictor.race import RaceModel
+    alone, era = RaceModel.__new__(RaceModel), RaceModel.__new__(RaceModel)
+    for m in (alone, era):
+        m.overtaking = False
+    alone.split_grid, era.split_grid = "alone", "era"
+    assert list(era.candidates()) == list(alone.candidates())
+    assert era.neutral() == alone.neutral()
+
+
+def test_the_era_candidate_splits_only_the_simple_half():
+    from predictor.evaluation import model_registry
+    from predictor.race import SimulatedRace
+    model = model_registry()["race_mix3ffnps51aps5goe"]()
+    parts = {p.name: p for p in model.components}
+    assert set(parts) == {"race:v3ffnps5goe", "race:v1aps5goe"}
+    assert isinstance(parts["race:v3ffnps5goe"], SimulatedRace) and not parts["race:v3ffnps5goe"].split_grid
+    assert parts["race:v1aps5goe"].split_grid == "era"
+    pooled = {p.name: p for p in model_registry()["race_mix3ffnps51aps5gos"]().components}
+    assert pooled["race:v1aps5gos"].split_grid == "alone"

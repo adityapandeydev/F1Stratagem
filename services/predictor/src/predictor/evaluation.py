@@ -565,6 +565,8 @@ def model_registry():
             # the after_grid champion with the pooled split grid in its simple half: rho fitted
             # alone, everything else as the champion's (review 2026-11-29)
             "race_mix3ffnps51aps5gos": lambda: _grid_input("race_mix3ffnps51aps5go", "s", split_grid="alone"),
+            # the same with rho per regulation era, shrunk to the pooled one (docs/splitgrid amendment 2)
+            "race_mix3ffnps51aps5goe": lambda: _grid_input("race_mix3ffnps51aps5go", "e", split_grid="era"),
             # penalties after qualifying on the served old fit, without and with the split grid
             # term of the simple model (qualifying slot apart from start slot); the simple model
             # alone as well, for a quick read of the split
