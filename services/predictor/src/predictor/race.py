@@ -1161,7 +1161,9 @@ class SimulatedRace(RaceModel):
             weekend = self._wear.predict(self._practice_wear(view, example.event_key), past)
             if weekend is not None:
                 strategy["wear"] = weekend * lap / 100
-                strategy["wear_source"] = "this weekend's practice"
+                # race_sim.WeekendWear: a fitted blend of this weekend's practice wear and the
+                # circuit's (else the field's) wear from earlier races
+                strategy["wear_source"] = "blend: this weekend's practice and earlier races (circuit, else field)"
         if self._pit is not None and self._pit.coef is not None:
             rate = self._circuit_passing(view, circuit, example.event_key)
             strategy.update(pit_coef=self._pit.coef, passing=0.0 if rate is None else rate - self._pit.centre)

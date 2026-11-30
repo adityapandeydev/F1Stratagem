@@ -650,11 +650,12 @@ def test_the_wear_record_is_what_the_simulator_was_given_or_says_why_the_field_r
     from predictor.race import SimulatedRace
     example = types.SimpleNamespace(driver_numbers=["1", "11", "44", "63", "2"], lineage_ids=["rb", "rb", "merc", "merc", None])
     strategy = {"wear": 0.06, "team": np.array([1, 1, 0, 0, 2]), "team_mean": np.array([0.01, -0.02, 0.0]),
-                "team_sd": np.array([0.03, 0.02, 0.05]), "wear_source": "this weekend's practice"}
+                "team_sd": np.array([0.03, 0.02, 0.05]),
+                "wear_source": "blend: this weekend's practice and earlier races (circuit, else field)"}
     model = SimulatedRace(None, "race:test", strategy=True, team_wear=True)
     record = model._wear_record(example, {"lap_seconds": 92.0, "strategy": strategy})
     assert record["status"] == "team" and record["units"] == "seconds per lap of tyre age" and record["lap_seconds"] == 92.0
-    assert record["field_wear"] == 0.06 and record["field_wear_source"] == "this weekend's practice"
+    assert record["field_wear"] == 0.06 and record["field_wear_source"].startswith("blend")
     assert record["teams"] == [
         {"lineage_id": "merc", "driver_numbers": ["44", "63"], "deviation": 0.01, "deviation_sd": 0.03},
         {"lineage_id": "rb", "driver_numbers": ["1", "11"], "deviation": -0.02, "deviation_sd": 0.02},
