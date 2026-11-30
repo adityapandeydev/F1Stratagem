@@ -55,6 +55,24 @@ Pre-filled from two kinds of evidence; `verified` stays empty until reviewed:
   source ties them to a turn number. Disagreements are listed in
   `docs/track-attributes/REVIEW.md` (private).
 
+## Second fill 2026-11-30 (for review): web sources with a confidence
+
+Overnight agents searched the web and the archive's FIA documents for what the first fill
+left empty; every value has a source and a `confidence`: `confirmed` (an official source
+for that season: FIA document or formula1.com), `likely` (reliable secondary source, or an
+official source of another season of the same layout with no change reported), `unsure`
+(sources disagree or the value is inferred; the reason is in `notes`). Nothing filled
+before was overwritten.
+
+| File | One row per |
+|---|---|
+| `drs-zones.csv` | DRS zone of an event, 2018-2025: detection and activation points as the sources word them, end and length where stated |
+| `straight-mode-zones-2026.csv` | 2026 straight-line-mode or overtake-mode zone of an event (`zone_type`) |
+| `track-changes.csv` | change of a circuit from a season on: `layout`, `resurfacing`, `kerbs`, `track_limits`, `run_off`, `pit_lane`, `calendar_entry`, `calendar_exit` |
+
+`track-events.csv` gained `pit_loss_s` (pit-stop time loss where a source gives it);
+`overtake_mode_zones` holds the 2026 straight-mode zone count.
+
 ## How to fill `corners.csv`
 
 - **turn**: official FIA turn number for that layout (pre-filled 1..turns). If the
