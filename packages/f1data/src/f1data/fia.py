@@ -170,7 +170,18 @@ def slug(text, limit=80):
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")[:limit].strip("-")
 
 
-def index_season(root, client, season, path, final):
+def index_season(root, client, season, path, final, only_events=None):
+    """The season's document index: one request for the season page, one per event.
+    A final season is reused. With `only_events` (event names, FastF1's or the FIA's
+    spelling), only those events are listed again; the others keep their stored lists
+    (an event never listed is left out until it is named or the season is indexed in
+    full), so a weekend's fetch costs a few requests however far the season is."""
+    from .reference import FIA_EVENT_ALIASES, _event_name_key
+
+    def name_key(name):
+        key = _event_name_key(name)
+        return FIA_EVENT_ALIASES.get(key, key)
+    wanted = None if only_events is None else {name_key(e) for e in only_events}
     out = root / "index" / f"{season}.json"
     if final and out.is_file():
         print(f"SKIP index {season}", flush=True)
@@ -182,8 +193,11 @@ def index_season(root, client, season, path, final):
     rows = []
     for event_id, event_name in sorted(events(page).items()):
         cached = pages / f"event-{event_id}.json"
-        if final and cached.is_file():
+        listed_again = wanted is None or name_key(event_name) in wanted
+        if (final or not listed_again) and cached.is_file():
             payload = json.loads(cached.read_text(encoding="utf-8"))
+        elif not listed_again:
+            continue                           # not named and never listed: left for its own weekend
         else:
             payload = client.request("POST", f"/decision-document-list/ajax/{event_id}").json()
             atomic_json(cached, payload)
@@ -284,6 +298,9 @@ def register(commands, common):
     parser.add_argument("--categories", nargs="+", default=list(DOWNLOAD_CATEGORIES),
                         choices=[name for name, _ in CATEGORIES] + ["other"])
     parser.add_argument("--retry-failed", action="store_true")
+    parser.add_argument("--events", nargs="+", metavar="NAME",
+                        help="index: list only these events again (e.g. \"Qatar Grand Prix\"); others keep their "
+                             "stored lists")
     parser.add_argument("--retry-failed-after", metavar="UTC_TIME",
                         help="download: retry failed documents published at or after this time (ISO 8601)")
     parser.set_defaults(handler=run, parser=parser)
@@ -310,7 +327,7 @@ def run(args):
         for season in sorted(args.seasons or listing):
             if season not in listing:
                 args.parser.error(f"fia.com lists no documents for {season}; available: {sorted(listing)}")
-            index_season(root, client, season, listing[season], final=season < current)
+            index_season(root, client, season, listing[season], final=season < current, only_events=args.events)
         build_index_table(root)
     else:
         after = pd.Timestamp(args.retry_failed_after) if args.retry_failed_after else None

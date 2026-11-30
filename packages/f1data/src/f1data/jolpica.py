@@ -18,6 +18,7 @@ defaults to 250/h and one request per second. Data licence: CC BY-NC-SA 4.0
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import re
 import time
 
 import pandas as pd
@@ -136,13 +137,32 @@ def fetch_all_pages(client, path, directory, pages):
 
 
 def race_rounds(season_dir):
-    rounds = []
+    return sorted(race_dates(season_dir))
+
+
+def race_dates(season_dir):
+    """{round: race date} from the season's stored race pages."""
+    out = {}
     for page in sorted((season_dir / "races").glob("offset-*.json")):
-        rounds += [int(r["round"]) for r in json.loads(page.read_text(encoding="utf-8"))["MRData"]["RaceTable"]["Races"]]
-    return sorted(set(rounds))
+        for r in json.loads(page.read_text(encoding="utf-8"))["MRData"]["RaceTable"]["Races"]:
+            out[int(r["round"])] = datetime.strptime(r["date"], "%Y-%m-%d").date() if r.get("date") else None
+    return out
 
 
-def download_season(root, season, client, laps=False, today=None):
+def _round_of(page_key):
+    """The round of a per-round page key (".../round-07/offset-00000.json"), or None."""
+    match = re.search(r"/round-(\d+)/", page_key)
+    return int(match.group(1)) if match else None
+
+
+def download_season(root, season, client, laps=False, today=None, rounds=None):
+    """One season's pages. A final (past) season reuses verified pages. The current
+    season refetches its season-wide endpoints (races, results, standings, ...: about
+    sixteen requests), and its per-round endpoints (pit stops, laps: ~13 requests a
+    race) for the races in `rounds` only, reusing the verified pages of the others
+    (`rounds` None: every race, as before); races not yet run are not fetched. A
+    weekend's fetch passes the previous and current round, so its cost does not grow
+    with the season."""
     season_dir = root / "raw" / str(season)
     manifest_path = season_dir / "manifest.json"
     try:
@@ -156,8 +176,16 @@ def download_season(root, season, client, laps=False, today=None):
             and all(page_valid(root / name, info) for name, info in manifest["pages"].items())):
         print(f"SKIP jolpica {season}", flush=True)
         return manifest
-    # Provisional seasons are refetched in full; final seasons reuse verified pages.
-    pages = {} if not final else {name: info for name, info in manifest.get("pages", {}).items()}
+    # Final seasons reuse verified pages; a provisional season refetches everything,
+    # or with `rounds` everything but the other rounds' per-round pages
+    kept = manifest.get("pages", {}) if manifest.get("season") == season else {}
+    if final:
+        pages = dict(kept)
+    elif rounds is not None:
+        pages = {name: info for name, info in kept.items()
+                 if _round_of(name) is not None and _round_of(name) not in set(rounds)}
+    else:
+        pages = {}
     absolute = {str((root / name).as_posix()): info for name, info in pages.items()}
     totals = {}
     print(f"FETCH jolpica {season}", flush=True)
@@ -165,10 +193,14 @@ def download_season(root, season, client, laps=False, today=None):
         if first is not None and season < first:
             continue
         totals[endpoint] = fetch_all_pages(client, f"{season}/{endpoint}", season_dir / endpoint, absolute)
+    dates = race_dates(season_dir)
+    today = today or datetime.now(timezone.utc).date()
     for endpoint, first in wanted.items():
         if season < first:
             continue
-        for rnd in race_rounds(season_dir):
+        for rnd in sorted(dates):
+            if not final and dates[rnd] is not None and dates[rnd] > today:
+                continue                       # not raced yet: nothing to fetch
             key = f"{endpoint}/{rnd:02d}"
             totals[key] = fetch_all_pages(client, f"{season}/{rnd}/{endpoint}",
                                           season_dir / endpoint / f"round-{rnd:02d}", absolute)
@@ -254,6 +286,9 @@ def register(commands, common):
     parser.add_argument("command", choices=["download", "tables", "report", "verify"])
     parser.add_argument("--seasons", type=int, nargs="+", help="seasons to download (default: all from 1950)")
     parser.add_argument("--laps", action="store_true", help="also download lap times (1996+, ~13 requests per race)")
+    parser.add_argument("--rounds", type=int, nargs="+",
+                        help="current season: refetch the per-race pages (pit stops, laps) of these rounds only; "
+                             "the others keep their verified pages")
     parser.add_argument("--per-hour", type=int, default=250, help="request budget per hour (Jolpica allows 500 in total)")
     parser.set_defaults(handler=run, parser=parser)
 
@@ -272,7 +307,7 @@ def run(args):
         for season in seasons:
             if season < FIRST_SEASON or season > today.year:
                 args.parser.error(f"season {season} outside {FIRST_SEASON}-{today.year}")
-            download_season(root, season, client, laps=args.laps, today=today)
+            download_season(root, season, client, laps=args.laps, today=today, rounds=args.rounds)
     written = build_tables(root)
     print(json.dumps({name: info["rows"] for name, info in written.items()}, indent=2), flush=True)
     print(f"Tables: {root / 'tables'}", flush=True)

@@ -1,3 +1,4 @@
+import json
 import datetime
 
 import pandas as pd
@@ -144,3 +145,25 @@ def test_throttling_and_server_errors_are_retried(tmp_path):
     payload = c.get("2023/races", 0)
     assert payload["MRData"]["total"] == "2"
     assert 7 in clock.slept and 120 in clock.slept
+
+
+def test_a_weekend_refetches_only_its_rounds_per_race_pages(tmp_path):
+    """Review 2026-11-30: the current season's per-race pages (laps: ~13 requests a race)
+    were all refetched at every fetch; with rounds, only those rounds are."""
+    c, _ = client(tmp_path)
+    during = datetime.date(2023, 7, 1)
+    jolpica.download_season(tmp_path, 2023, c, today=during)
+    c.session.calls.clear()
+    jolpica.download_season(tmp_path, 2023, c, today=during, rounds=[2])
+    per_race = [p for p, _ in c.session.calls if p.endswith("/pitstops")]
+    assert per_race == ["2023/2/pitstops"]
+    assert ("2023/results", 0) in c.session.calls                       # season-wide pages are refetched
+    manifest = json.loads((tmp_path / "raw/2023/manifest.json").read_text())
+    assert {k for k in manifest["pages"] if "/pitstops/" in k} == {"raw/2023/pitstops/round-01/offset-00000.json",
+                                                                    "raw/2023/pitstops/round-02/offset-00000.json"}
+
+
+def test_a_race_not_run_yet_is_not_fetched(tmp_path):
+    c, _ = client(tmp_path)
+    jolpica.download_season(tmp_path, 2023, c, today=datetime.date(2023, 3, 1))     # before both races (5 March)
+    assert not [p for p, _ in c.session.calls if p.endswith("/pitstops")]

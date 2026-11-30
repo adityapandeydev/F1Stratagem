@@ -184,3 +184,25 @@ def test_a_weekend_retries_its_own_failed_documents_not_every_failure_of_the_sea
     client.pages[new["url"]] = FakeResponse(content=b"%PDF-1.7 list")
     again = fia.download(tmp_path, client, {"pu_elements"}, retry_failed_after=pd.Timestamp("2024-12-05", tz="UTC"))
     assert again == {"fetched": 1, "present": 0, "failed": 0, "skipped_failed": 1}
+
+
+def test_a_weekend_lists_only_its_events_again(tmp_path):
+    """Review 2026-11-30: a current season's index listed every event at every fetch
+    (10 s each); a weekend names its events (FastF1 spelling) and the rest keep their lists."""
+    pages = {"/season-2025": FakeResponse(text=SEASON_PAGE),
+             "/decision-document-list/ajax/50085": FakeResponse(payload=[{"command": "insert",
+                                                                          "data": row(5, "Entry List")}]),
+             "/decision-document-list/ajax/50086": FakeResponse(payload=[{"command": "insert",
+                                                                          "data": row(12, "Car Presentation Submissions")}])}
+    client = FakeClient(pages)
+    full = fia.index_season(tmp_path, client, 2025, "/season-2025", final=False)
+    assert full["events"] == 2
+    client.calls.clear()
+    pages["/decision-document-list/ajax/50085"] = FakeResponse(payload=[{"command": "insert", "data": row(5, "Entry List")
+                                                                         + row(6, "Final Starting Grid")}])
+    again = fia.index_season(tmp_path, client, 2025, "/season-2025", final=False, only_events=["Qatar Grand Prix"])
+    assert client.calls == [("GET", "/season-2025"), ("POST", "/decision-document-list/ajax/50085")]
+    assert again["events"] == 2 and len(again["documents"]) == 3       # Abu Dhabi kept from its stored list
+    fresh = tmp_path / "fresh"
+    alone = fia.index_season(fresh, client, 2025, "/season-2025", final=False, only_events=["Qatar Grand Prix"])
+    assert alone["events"] == 1                                         # never listed, not named: left out
