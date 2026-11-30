@@ -42,8 +42,14 @@ Pre-filled from two kinds of evidence; `verified` stays empty until reviewed:
   show no braking and throttle never below 95 % from 150 m before to 50 m after the turn
   (bounded at halfway to the neighbouring turns), `n` at 20 % or less, `varies` between;
   `flat_out_events` = flat events / events. A map is used only if it numbers exactly the
-  layout's turns and sits on the lap (median distance 15 m or less). Flat-out turns are
-  turns: they keep their rows even where telemetry shows no braking.
+  layout's turns and sits on the lap (median distance 15 m or less); within it, a turn
+  counts on a lap only if it is matched within 25 m and in sequence around the lap, from
+  each driver's fastest dry, accurate, not deleted lap, and on two laps at least (wet
+  qualifyings leave a turn unmeasured that year). Flat-out turns are turns: they keep
+  their rows even where telemetry shows no braking.
+- These measured columns are **observed qualifying behaviour, for display**. They pool
+  every season of a layout, so they are not a model input as they stand: a forecast may
+  only read a version built from the qualifying sessions available at its cutoff.
 - **Sourced** (`name`, `overtaking_spot`, lap length, overtaking turns, official turn
   counts): web sources and FIA documents, each value with its URL; names only where a
   source ties them to a turn number. Disagreements are listed in
