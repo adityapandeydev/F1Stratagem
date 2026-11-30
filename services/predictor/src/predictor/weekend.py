@@ -818,6 +818,8 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                                                                  example.lineage_ids)],
                                    "band_rank": [int(b) for b in example.band_rank],
                                    "weather": "none read by these models; the condition is asked"},
+                        # each race simulator's tyre wear as given (decision 2026-12-01); [] none
+                        **({"wear": (forecast.metadata or {}).get("wear", [])} if session_type == "R" else {}),
                         "forecast": {"driver_numbers": [str(n) for n in forecast.driver_numbers],
                                      "driver_ids": list(forecast.driver_ids),
                                      "position_probs": forecast.position_probs.tolist(),

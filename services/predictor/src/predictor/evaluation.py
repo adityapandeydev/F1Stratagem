@@ -399,7 +399,9 @@ class ForecastMixture:
         return replace(forecasts[0], position_probs=mix("position_probs"), outcome_probs=mix("outcome_probs"),
                        expected_points=mix("expected_points"), model=self.name,
                        metadata={"weights": self.weights.tolist(), "components": forecasts,
-                                 "served_by": [f.model for f in forecasts]})
+                                 "served_by": [f.model for f in forecasts],
+                                 # the components' wear records (race simulators), kept by a router
+                                 "wear": [w for f in forecasts for w in (f.metadata or {}).get("wear", [])]})
 
 
 def model_registry():

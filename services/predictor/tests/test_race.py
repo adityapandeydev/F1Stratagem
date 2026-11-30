@@ -644,6 +644,51 @@ def test_a_mixture_pools_whole_forecasts_and_reports_its_components():
     assert forecast.model == "mix" and [c.model for c in (one, two)] == ["one", "two"]
 
 
+def test_the_wear_record_is_what_the_simulator_was_given_or_says_why_the_field_rate_served():
+    """Decision 2026-12-01: each race forecast keeps the tyre wear its simulator used, per team, in
+    the simulator's units, and names a fall-back to the field's rate."""
+    from predictor.race import SimulatedRace
+    example = types.SimpleNamespace(driver_numbers=["1", "11", "44", "63", "2"], lineage_ids=["rb", "rb", "merc", "merc", None])
+    strategy = {"wear": 0.06, "team": np.array([1, 1, 0, 0, 2]), "team_mean": np.array([0.01, -0.02, 0.0]),
+                "team_sd": np.array([0.03, 0.02, 0.05]), "wear_source": "this weekend's practice"}
+    model = SimulatedRace(None, "race:test", strategy=True, team_wear=True)
+    record = model._wear_record(example, {"lap_seconds": 92.0, "strategy": strategy})
+    assert record["status"] == "team" and record["units"] == "seconds per lap of tyre age" and record["lap_seconds"] == 92.0
+    assert record["field_wear"] == 0.06 and record["field_wear_source"] == "this weekend's practice"
+    assert record["teams"] == [
+        {"lineage_id": "merc", "driver_numbers": ["44", "63"], "deviation": 0.01, "deviation_sd": 0.03},
+        {"lineage_id": "rb", "driver_numbers": ["1", "11"], "deviation": -0.02, "deviation_sd": 0.02},
+        {"lineage_id": None, "driver_numbers": ["2"], "deviation": 0.0, "deviation_sd": 0.05}]
+    field = {"wear": 0.06}
+    assert model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["reason"] == "no team wear model this season"
+    without = SimulatedRace(None, "race:test", strategy=True)
+    assert without._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["status"] == "field-wide"
+    assert without._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["reason"] == "the model has no team wear"
+    assert without._wear_record(example, {"lap_seconds": 92.0})["status"].startswith("no wear")
+    assert model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["field_wear_source"].startswith("earlier")
+
+
+def test_a_mixture_and_a_router_keep_the_components_wear_records():
+    from predictor.evaluation import ChampionRouter, ForecastMixture
+    from predictor.forecast import Forecast
+    def stub(name, wear):
+        class Stub:
+            def fit(self, history, view_for):
+                return self
+            def predict(self, view, example, **kwargs):
+                return Forecast.from_draws(positions=np.array([[1, 2], [2, 1]]), season=2024, session_type="R",
+                                           event_key="e", cutoff_label="last", cutoff_time="t",
+                                           driver_numbers=["1", "2"], driver_ids=["a", "b"], model=name, seed=0,
+                                           metadata={} if wear is None else {"wear": wear})
+        return Stub
+    registry = {"sim": stub("sim", [{"model": "sim", "status": "team"}]), "pace": stub("pace", None)}
+    mix = lambda: ForecastMixture(["sim", "pace"], [0.5, 0.5], "mix", registry=registry)
+    assert mix().predict(None, None).metadata["wear"] == [{"model": "sim", "status": "team"}]
+    router = ChampionRouter({"pre_weekend": "mix"}, {"mix": mix})
+    served = router.predict(None, types.SimpleNamespace(cutoff_label="pre_weekend", season=2024, event_key="e"))
+    assert "components" not in served.metadata and served.metadata["wear"] == [{"model": "sim", "status": "team"}]
+
+
 def test_the_simulator_computes_the_pit_features_it_was_fitted_on():
     import predictor_race_native
     from predictor import race_sim

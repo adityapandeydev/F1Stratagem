@@ -584,6 +584,7 @@ class RaceModel:
         context.pop("qualified", None)
         return self.forecast(example, positions, seed, {
             "grid": "known" if known_grid else "simulated",
+            "wear": [self._wear_record(example, context)],
             **({"withdrawn": [str(n) for n, w in zip(example.driver_numbers, withdrawn) if w]}
                if withdrawn is not None else {}),
             "context": {k: (v["factor"] if k == "neutral" else
@@ -1155,6 +1156,7 @@ class SimulatedRace(RaceModel):
             weekend = self._wear.predict(self._practice_wear(view, example.event_key), past)
             if weekend is not None:
                 strategy["wear"] = weekend * lap / 100
+                strategy["wear_source"] = "this weekend's practice"
         if self._pit is not None and self._pit.coef is not None:
             rate = self._circuit_passing(view, circuit, example.event_key)
             strategy.update(pit_coef=self._pit.coef, passing=0.0 if rate is None else rate - self._pit.centre)
@@ -1170,6 +1172,37 @@ class SimulatedRace(RaceModel):
                 index, mean, sd = teams
                 strategy.update(team=np.asarray(index), team_mean=mean * lap / 100, team_sd=sd * lap / 100)
         return strategy
+
+    def _wear_record(self, example, context):
+        """The tyre wear this forecast's simulator was given, for the ledger (decision
+        2026-12-01: kept so team degradation can be scored prospectively): the field's rate
+        and its source, and each team's predicted deviation and spread, in seconds per lap of
+        tyre age (the simulator's units; `lap_seconds` converts), or the reason the
+        simulator used the field's rate for every team."""
+        record = {"model": self.name, "units": "seconds per lap of tyre age",
+                  "lap_seconds": float(context["lap_seconds"])}
+        strategy = context.get("strategy")
+        if strategy is None:
+            return {**record, "status": "no wear: the model has no strategy simulation"}
+        record["field_wear"] = float(strategy["wear"])
+        record["field_wear_source"] = strategy.get("wear_source", "earlier races (this circuit, else the field)")
+        if strategy.get("team") is None:
+            reason = ("the model has no team wear" if not self.team_wear else
+                      "no team wear model this season" if self._team is None else
+                      "the team wear model is not fitted (too few earlier races of the tyre era)")
+            return {**record, "status": "field-wide", "reason": reason}
+        index = [int(i) for i in strategy["team"]]
+        lineages = list(example.lineage_ids) if len(example.lineage_ids) == len(index) else [None] * len(index)
+        teams = []
+        for slot in sorted(set(index)):
+            cars = [i for i, k in enumerate(index) if k == slot]
+            teams.append({"lineage_id": lineages[cars[0]],
+                          "driver_numbers": [str(example.driver_numbers[i]) for i in cars],
+                          "deviation": float(strategy["team_mean"][slot]),
+                          "deviation_sd": float(strategy["team_sd"][slot])})
+        return {**record, "status": "team", "teams": teams,
+                "note": "a car's slope: field_wear + its team's deviation (spread deviation_sd), floored at 0; "
+                        "lineage_id null: a team without history, the field's spread"}
 
     def _shape(self, view, race):
         if race.session_id not in self._race_shape:
