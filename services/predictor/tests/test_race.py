@@ -771,6 +771,24 @@ def test_the_trace_only_observes():
     assert (visits <= stops).all() and (visits[~red] == stops[~red]).all()
 
 
+def test_the_traced_wear_age_is_the_wear_counter():
+    """`wear_age` is the age the wear used on a lap: the lap-start age, which a neutralised lap does
+    not advance (NaN there, as pace and wear do not act), while `tyre` (laps on the set) does. A
+    forced three-lap VSC from lap 5, everyone stopping at lap 15, no traffic."""
+    from predictor import race_sim
+    pace, grid, model, _, strategy = _strategy_race()
+    neutral = {"hazard": np.r_[np.zeros(4), 1.0, np.zeros(25)], "kinds": np.array([0.0, 1.0, 0.0]),
+               "lengths": {"sc": np.array([3]), "vsc": np.array([3]), "red": np.array([2])}, "red_end": 0.0}
+    traced = race_sim.simulate(pace, grid, model, 0.0, 30, 90.0, 0.3, np.random.default_rng(2), neutral=neutral,
+                               strategy=strategy, trace=True, keyed=True, free_traffic=True,
+                               stop_laps=np.full((10, 1), 15, dtype=np.int64))
+    used, tyre = traced["wear_age"][0, :, 0], traced["tyre"][0, :, 0]
+    assert np.isnan(used[4:7]).all() and np.isfinite(np.r_[used[:4], used[7:]]).all()
+    expected = np.r_[np.arange(4), np.arange(4, 12), np.arange(15)]   # 4 laps, VSC (not counted), to lap 15, new set
+    assert np.array_equal(np.r_[used[:4], used[7:]], expected)
+    assert tyre[7] == 8 and used[7] == 4                                # the first green lap after the VSC
+
+
 def test_keyed_variants_share_their_scenarios():
     """With keyed random numbers, a race without traffic and one with it differ
     only through traffic: no traffic and no stops gives each car its own laps."""

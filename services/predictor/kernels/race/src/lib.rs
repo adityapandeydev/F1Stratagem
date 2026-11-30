@@ -545,29 +545,37 @@ struct Diag<'a> {
 /// What happened in one draw, lap by lap (`lap * n + car`): race time at the lap's
 /// end, tyre age (laps on the set), the stop made at its end (0 none, 1 green, 2
 /// under a neutralisation, 3 called in to make the race's stop, 4 a new set under a
-/// red flag) and the time lost being held up (s, against the lap the car would
-/// have run alone). `run`: laps run (a red flag can end the race early).
+/// red flag), the time lost being held up (s, against the lap the car would
+/// have run alone) and the tyre age the wear used on the lap (`age` at the lap's start: it
+/// does not count neutralised laps, unlike `tyre`; NaN where pace and wear do not act, i.e.
+/// neutralised laps and races without pit stops). `run`: laps run (a red flag can end the
+/// race early).
 struct Trace {
     n: usize,
     time: Vec<f64>,
     tyre: Vec<f64>,
     event: Vec<i64>,
     held: Vec<f64>,
+    wear_age: Vec<f64>,
     run: usize,
 }
 
 impl Trace {
     fn new(laps: usize, n: usize) -> Self {
         Trace { n, time: vec![0.0; laps * n], tyre: vec![0.0; laps * n], event: vec![0; laps * n],
-                held: vec![0.0; laps * n], run: 0 }
+                held: vec![0.0; laps * n], wear_age: vec![f64::NAN; laps * n], run: 0 }
     }
 
-    fn record(&mut self, lap: usize, time: &[f64], tyre: &[f64], event: &[i64], held: &[f64]) {
+    fn record(&mut self, lap: usize, time: &[f64], tyre: &[f64], event: &[i64], held: &[f64],
+              wear_age: Option<&[f64]>) {
         let at = lap * self.n;
         self.time[at..at + self.n].copy_from_slice(time);
         self.tyre[at..at + self.n].copy_from_slice(tyre);
         self.event[at..at + self.n].copy_from_slice(event);
         self.held[at..at + self.n].copy_from_slice(held);
+        if let Some(used) = wear_age {
+            self.wear_age[at..at + self.n].copy_from_slice(used);
+        }
         self.run = lap + 1;
     }
 }
@@ -776,7 +784,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
             }
             neutral_left -= 1; // neutralised: nobody passes, pace does not act
             if let Some(t) = trace.as_deref_mut() {
-                t.record(lap, &time, &tyre_laps, &event, &held);
+                t.record(lap, &time, &tyre_laps, &event, &held, None);
             }
             continue;
         }
@@ -845,6 +853,8 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
         for car in 0..n {
             held[car] = time[car] - intended[car];
         }
+        // the age the wear used on this lap, before the stops and the age update below (traced only)
+        let used_age: Option<Vec<f64>> = if trace.is_some() && pits { Some(age.clone()) } else { None };
         if hazard {
             for car in 0..n {
                 if boxed[car] {
@@ -878,7 +888,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
             }
         }
         if let Some(t) = trace.as_deref_mut() {
-            t.record(lap, &time, &tyre_laps, &event, &held);
+            t.record(lap, &time, &tyre_laps, &event, &held, used_age.as_deref());
         }
     }
     (time, if hazard { stops } else { next })
@@ -1065,6 +1075,7 @@ fn simulate<'py>(
         out.set_item("tyre", array3f(runs.iter().flat_map(|r| r.2.tyre.clone()).collect())?)?;
         out.set_item("event", array3i(runs.iter().flat_map(|r| r.2.event.clone()).collect())?)?;
         out.set_item("held", array3f(runs.iter().flat_map(|r| r.2.held.clone()).collect())?)?;
+        out.set_item("wear_age", array3f(runs.iter().flat_map(|r| r.2.wear_age.clone()).collect())?)?;
         out.set_item("run", runs.iter().map(|r| r.2.run as i64).collect::<Vec<i64>>())?;
         return Ok(out.into_py(py));
     }
