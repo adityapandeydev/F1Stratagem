@@ -1407,6 +1407,25 @@ def test_the_fit_options_hold_how_race_laps_are_read_and_the_stint_scale():
     assert len(set(options)) == 3
 
 
+def test_dry_evolution_changes_the_fit_cache_key_with_name_and_start_held(tmp_path):
+    """Review 2026-12-02: it changes the qualifying covariances, so two models of one name
+    and one start that differ only in it must not share a cached fit; off, the options
+    are those of before (the other models' cached fits stay valid)."""
+    from predictor.fitcache import FitCache
+    root = tmp_path / "archive"
+    write_circuit_archive(root)
+    write_session_manifests(root, (2021, 2022))
+    (root / "reference" / "manifest.json").write_text(
+        json.dumps({"built_at_utc": "now", "files": {"events": {"sha256": "e"}}}))
+    plain = PaceModel(ALL_SESSIONS, "pace:same", knockout=True)
+    evolving = PaceModel(ALL_SESSIONS, "pace:same", knockout=True)
+    evolving.dry_evolution = True
+    start = Hyper(evolution_scale=1.0)
+    cache = FitCache(tmp_path / "fits")
+    assert cache.key(plain, 2022, start, None, root) != cache.key(evolving, 2022, start, None, root)
+    assert "dry_evolution" not in plain.options() and evolving.options()["dry_evolution"] is True
+
+
 def test_the_code_fingerprint_covers_the_modules_fits_read():
     from predictor.fitcache import CODE_MODULES
     assert {"pace.py", "laps.py", "cleanair.py", "race_sim.py"} <= set(CODE_MODULES)

@@ -1125,6 +1125,8 @@ class PaceModel:
                 # final review 2026-11-26: both change the fit (were kept apart only by the name)
                 **({"race_read": dict(self.race_read)} if self.race_read else {}),
                 **({"stint_scale": True} if self.stint_scale else {}),
+                # review 2026-12-02: changes the qualifying covariances, not only the name
+                **({"dry_evolution": True} if self.dry_evolution else {}),
                 "screen_base": None if self.screen_base is None else
                 [self.screen_base.name, self.screen_base.options()]}
 
