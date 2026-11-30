@@ -229,7 +229,11 @@ def pdf_path(row):
     return Path("pdf") / str(row["season"]) / slug(row["event"]) / f"doc-{number}-{name}.pdf"
 
 
-def download(root, client, categories, seasons=None, retry_failed=False):
+def download(root, client, categories, seasons=None, retry_failed=False, retry_failed_after=None):
+    """Fetch the indexed documents of `categories` (and `seasons`). A document whose
+    download failed before is skipped unless retry_failed, or unless it was published
+    at or after `retry_failed_after` (a weekend's fetch retries its own event's
+    documents every time, not every failure of the season)."""
     manifest_path, failed_path = root / "manifest.json", root / "failed.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.is_file() else {"files": {}}
     failed = json.loads(failed_path.read_text(encoding="utf-8"))["entries"] if failed_path.is_file() else {}
@@ -245,7 +249,8 @@ def download(root, client, categories, seasons=None, retry_failed=False):
                     and (root / relative).stat().st_size == entry["bytes"]:
                 counts["present"] += 1
                 continue
-            if key in failed and not retry_failed:
+            recent = retry_failed_after is not None and pd.Timestamp(row["published_utc"]) >= retry_failed_after
+            if key in failed and not (retry_failed or recent):
                 counts["skipped_failed"] += 1
                 continue
             try:
@@ -279,6 +284,8 @@ def register(commands, common):
     parser.add_argument("--categories", nargs="+", default=list(DOWNLOAD_CATEGORIES),
                         choices=[name for name, _ in CATEGORIES] + ["other"])
     parser.add_argument("--retry-failed", action="store_true")
+    parser.add_argument("--retry-failed-after", metavar="UTC_TIME",
+                        help="download: retry failed documents published at or after this time (ISO 8601)")
     parser.set_defaults(handler=run, parser=parser)
 
 
@@ -306,8 +313,11 @@ def run(args):
             index_season(root, client, season, listing[season], final=season < current)
         build_index_table(root)
     else:
+        after = pd.Timestamp(args.retry_failed_after) if args.retry_failed_after else None
+        if after is not None and after.tzinfo is None:
+            after = after.tz_localize("UTC")
         print(json.dumps(download(root, client, set(args.categories), set(args.seasons or []),
-                                  args.retry_failed)), flush=True)
+                                  args.retry_failed, after)), flush=True)
     print_index_summary(root)
     return 0
 

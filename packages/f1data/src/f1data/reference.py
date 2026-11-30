@@ -538,6 +538,8 @@ def grid_penalties(root, sessions, events):
 
 def build(root):
     """Rebuild every reference table from the archive. Returns the manifest."""
+    from .sessions import recover_replacements
+    recover_replacements(root)                # no session missing from its folder after a stopped refresh
     out = root / "reference"
     races, drivers, constructors, circuits = jolpica_tables(root)
     sessions = session_rows(root)

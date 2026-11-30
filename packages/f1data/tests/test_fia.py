@@ -166,3 +166,21 @@ def test_base64_served_pdf_is_decoded():
     assert fia.pdf_bytes(base64.b64encode(raw) + b"\r\n") == (raw, "base64")
     with pytest.raises(ValueError):
         fia.pdf_bytes(b"<html>maintenance</html>")
+
+
+def test_a_weekend_retries_its_own_failed_documents_not_every_failure_of_the_season(tmp_path):
+    """Review 2026-11-30: one failed entry list or grid must not stay failed for the
+    rest of the weekend; a fetch retries the documents published since a time."""
+    import pandas as pd
+    (tmp_path / "index").mkdir()
+    old = {"season": 2024, "event": "Qatar Grand Prix", "event_id": 1, **fia.documents(row(9, "PU elements used"))[0]}
+    new = {"season": 2024, "event": "Abu Dhabi Grand Prix", "event_id": 2, **fia.documents(row(3, "Entry List"))[0]}
+    old["published_utc"], new["published_utc"] = "2024-11-29T10:00:00+00:00", "2024-12-06T10:00:00+00:00"
+    new["category"] = old["category"] = "pu_elements"
+    new["url"] = old["url"] + "?abu"
+    (tmp_path / "index" / "2024.json").write_text(json.dumps({"documents": [old, new]}))
+    client = FakeClient({old["url"]: FakeResponse(status=404), new["url"]: FakeResponse(status=503)})
+    assert fia.download(tmp_path, client, {"pu_elements"})["failed"] == 2
+    client.pages[new["url"]] = FakeResponse(content=b"%PDF-1.7 list")
+    again = fia.download(tmp_path, client, {"pu_elements"}, retry_failed_after=pd.Timestamp("2024-12-05", tz="UTC"))
+    assert again == {"fetched": 1, "present": 0, "failed": 0, "skipped_failed": 1}

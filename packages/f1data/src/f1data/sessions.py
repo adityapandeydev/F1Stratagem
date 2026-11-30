@@ -6,7 +6,9 @@ the source layer, and re-joined to session and driver columns on read.
 """
 
 import json
+import os
 from pathlib import Path
+import shutil
 import threading
 import time
 
@@ -528,6 +530,175 @@ def ingest(item, root, telemetry, attempts):
     return manifest["status"] == "complete"
 
 
+REFRESH_SUFFIX, REPLACED_SUFFIX, LOCK_SUFFIX = ".refresh", ".replaced", ".lock"
+
+
+class SessionBusy(RuntimeError):
+    """Another live process holds the session's lock."""
+
+
+class session_lock:
+    """The lock of one session folder (<session>.lock beside it, holding the owner's
+    process ID): a refresh and a recovery never run on the same session at once. A lock
+    left by a process that no longer runs is taken over."""
+
+    def __init__(self, directory):
+        self.path = Path(directory).with_name(Path(directory).name + LOCK_SUFFIX)
+
+    def __enter__(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        while True:
+            try:
+                handle = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(handle, str(os.getpid()).encode())
+                os.close(handle)
+                return self
+            except FileExistsError:
+                try:
+                    owner = int(self.path.read_text() or 0)
+                except (OSError, ValueError):
+                    owner = 0
+                if owner and owner != os.getpid() and psutil.pid_exists(owner):
+                    raise SessionBusy(f"{self.path.name[:-len(LOCK_SUFFIX)]} is being refreshed by process {owner}")
+                self.path.unlink(missing_ok=True)       # its owner is gone (or is this process)
+
+    def __exit__(self, *exc):
+        self.path.unlink(missing_ok=True)
+        return False
+
+
+def recover_replacement(root, directory):
+    """Finish or undo a refresh stopped between its two renames (the session moved to
+    <session>.replaced, the verified new load in <session>.refresh): with the session
+    folder missing, the new load is installed if it is complete and verified, else the
+    earlier folder is put back; with the folder present, leftovers are removed and the
+    folder's snapshot recorded (the refresh may have stopped before recording it).
+    Call under the session's lock. Returns "installed", "restored", "cleaned" or None."""
+    from .snapshots import record_snapshot
+    directory = Path(directory)
+    fresh = directory.with_name(directory.name + REFRESH_SUFFIX)
+    retired = directory.with_name(directory.name + REPLACED_SUFFIX)
+    if not fresh.exists() and not retired.exists():
+        return None
+    if directory.exists():
+        for left in (fresh, retired):
+            if left.exists():
+                shutil.rmtree(left)
+        outcome = "cleaned"
+    elif fresh.exists() and verified(fresh, False):
+        fresh.rename(directory)
+        if retired.exists():
+            shutil.rmtree(retired)
+        outcome = "installed"
+    elif retired.exists():
+        retired.rename(directory)
+        if fresh.exists():
+            shutil.rmtree(fresh)
+        outcome = "restored"
+    else:                                        # only an unverified new load: nothing to install
+        shutil.rmtree(fresh)
+        return "cleaned"
+    if verified(directory, False):
+        record_snapshot(root, directory)
+    print(f"RECOVERED {directory.name}: {outcome} after an interrupted refresh", flush=True)
+    return outcome
+
+
+def recover_replacements(root):
+    """recover_replacement for every session with refresh leftovers whose lock is free
+    (run before ingesting or building the reference, so no reader finds a session
+    missing from its folder); returns {session ID: outcome}."""
+    out = {}
+    sessions = Path(root) / "sessions"
+    if not sessions.is_dir():
+        return out
+    for year in (p for p in sessions.iterdir() if p.is_dir() and p.name.isdigit()):
+        names = {p.name.rsplit(".", 1)[0] for p in year.iterdir()
+                 if p.name.endswith(REFRESH_SUFFIX) or p.name.endswith(REPLACED_SUFFIX)}
+        for name in sorted(names):
+            try:
+                with session_lock(year / name):
+                    outcome = recover_replacement(root, year / name)
+            except SessionBusy:
+                continue
+            if outcome:
+                out[name] = outcome
+    return out
+
+
+def refresh(item, root, attempts):
+    """Fetch a complete session again from the provider, past the HTTP cache (whose
+    stored responses would return the old content): a provider's later correction (a
+    revised classification) reaches the archive. The session is loaded into a sibling
+    folder; only a complete, checksum-verified load with different core content
+    replaces it, so a failed or unchanged fetch leaves the session as it was. Both
+    contents stay as immutable snapshots (data/snapshots). Telemetry is fetched again
+    when the session has it. Returns "changed", "unchanged" or "failed: ...". Runs
+    under the session's lock; a refresh stopped part-way is finished or undone by the
+    next one, by the next ingest or by the next reference build (recover_replacement)."""
+    directory = root / "sessions" / str(item["year"]) / item["session_id"]
+    with session_lock(directory):
+        recover_replacement(root, directory)
+        return _refresh(item, root, attempts, directory)
+
+
+def _refresh(item, root, attempts, directory):
+    from .snapshots import record_snapshot
+    if not verified(directory, False):
+        raise ValueError(f"{item['session_id']} is not complete in the archive; ingest it instead of refreshing")
+    old = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    telemetry = bool(old.get("telemetry"))
+    record_snapshot(root, directory)                      # the content scored so far stays auditable
+    fresh = directory.with_name(directory.name + REFRESH_SUFFIX)
+    if fresh.exists():
+        shutil.rmtree(fresh)
+    print(f"REFRESH {item['session_id']} {item.get('event_name', '')} / {item.get('session_name', '')}", flush=True)
+    previous = fastf1.Cache._http_tmp_disabled
+    fastf1.Cache._http_tmp_disabled = True                # past the HTTP cache: the provider's current content
+    try:
+        if item.get("is_testing"):
+            session = fastf1.get_testing_session(item["year"], item["test_number"], item["slot"])
+        else:
+            session = fastf1.get_session(item["year"], item["round"], item["slot"])
+        check_access(session, attempts)
+        retry(lambda: session.load(laps=True, telemetry=telemetry, weather=True, messages=True), attempts)
+        manifest = export_session(session, fresh, item, telemetry)
+        manifest["refreshed_from_collected_at_utc"] = old.get("collected_at_utc")
+        manifest["finished_at_utc"] = utcnow()
+        atomic_json(fresh / "manifest.json", manifest)
+    except Exception as error:
+        shutil.rmtree(fresh, ignore_errors=True)
+        print(f"FAILED refresh {item['session_id']}: {type(error).__name__}: {error}", flush=True)
+        return f"failed: {type(error).__name__}: {error}"
+    finally:
+        fastf1.Cache._http_tmp_disabled = previous
+    if not verified(fresh, telemetry):
+        shutil.rmtree(fresh, ignore_errors=True)
+        print(f"FAILED refresh {item['session_id']}: the new load is incomplete; the archived session is kept",
+              flush=True)
+        return "failed: incomplete load"
+    # the tables' contents, not the files' checksums: each export stamps its collection time
+    def content(path):
+        return pd.read_parquet(path).drop(columns=["collected_at_utc"], errors="ignore")
+    if all(content(fresh / name).equals(content(directory / name)) for name in sorted(CORE_FILES)):
+        shutil.rmtree(fresh)
+        print(f"UNCHANGED {item['session_id']}", flush=True)
+        return "unchanged"
+    retired = directory.with_name(directory.name + REPLACED_SUFFIX)
+    if retired.exists():
+        shutil.rmtree(retired)
+    # two renames: a stop between them leaves no folder at the session's path, and
+    # recover_replacement installs the verified new load (or puts the earlier one back)
+    directory.rename(retired)
+    fresh.rename(directory)
+    shutil.rmtree(retired)
+    record_snapshot(root, directory)
+    write_progress(root)
+    print(f"CHANGED {item['session_id']}: the provider's content differs; the earlier one is kept as a snapshot",
+          flush=True)
+    return "changed"
+
+
 WEEKEND_SELECTION_EXAMPLE = CONFIG_DIR / "pilot-weekends.json"
 
 
@@ -549,6 +720,10 @@ def register(commands, common):
     parser.add_argument("--wait-on-rate-limit", type=int, metavar="MINUTES",
                         help="on FastF1's hourly rate limit, wait this long and continue instead of stopping")
     parser.add_argument("--session-id", help="limit ingestion to one discovered session ID")
+    parser.add_argument("--refresh", action="store_true",
+                        help="ingest: fetch the selected sessions that are already complete again, past the HTTP "
+                             "cache (a provider's correction); a changed session is replaced and its earlier content "
+                             "kept as a snapshot. Sessions not yet complete are ingested as usual")
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--max-sessions", type=int, help="maximum new session attempts; verified skips do not consume this limit")
     parser.add_argument("--holdback-minutes", type=int,
@@ -558,6 +733,7 @@ def register(commands, common):
 
 def run(args):
     parser = args.parser
+    recover_replacements(args.data_root)      # a refresh stopped part-way: finish or undo it first
     if args.attempts < 1:
         parser.error("--attempts must be positive")
     if args.max_sessions is not None and args.max_sessions < 1:
@@ -605,6 +781,15 @@ def run(args):
     selected = [i for i in inventory if args.session_id is None or i["session_id"] == args.session_id]
     if not selected:
         parser.error("session ID is not in the selected sessions")
+    refreshed = {}
+    if args.refresh:
+        for item in [i for i in selected if verified(root / "sessions" / str(i["year"]) / i["session_id"], False)]:
+            refreshed[item["session_id"]] = refresh(item, root, args.attempts)
+        ratelimit.save(root)
+        print(json.dumps({"refreshed": refreshed}, indent=2), flush=True)
+        selected = [i for i in selected if i["session_id"] not in refreshed]
+        if not selected:
+            return 1 if any(v.startswith("failed") for v in refreshed.values()) else 0
     from .catalog import TELEMETRY_SCOPES, ingestion_batch
     outcome = ingestion_batch(selected, root, args.telemetry, args.attempts, args.max_sessions,
                               telemetry_scope=TELEMETRY_SCOPES[args.telemetry_scope],
@@ -618,4 +803,5 @@ def run(args):
     summary = report(root)
     print(json.dumps(outcome, indent=2), flush=True)
     print(f"Report: {root / 'report.json'}; cache bytes: {summary['cache_bytes']}", flush=True)
-    return 1 if outcome["failed"] or outcome["stopped_reason"] else 0
+    failed_refresh = any(v.startswith("failed") for v in refreshed.values())
+    return 1 if outcome["failed"] or outcome["stopped_reason"] or failed_refresh else 0

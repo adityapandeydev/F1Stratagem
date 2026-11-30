@@ -383,3 +383,95 @@ def test_verify_does_not_count_tables_the_source_never_had(tmp_path):
     manifest["status"], manifest["missing_tables"] = "partial", ["weather"]
     (directory / "manifest.json").write_text(json.dumps(manifest))
     assert verify_all(tmp_path) == []
+
+
+def test_a_refresh_replaces_a_corrected_session_and_keeps_the_earlier_content(monkeypatch, tmp_path):
+    """Review 2026-11-30: a provider's corrected classification must reach a complete
+    session (ingest skips it, and the HTTP cache would answer with the old content)."""
+    from f1data.sessions import refresh
+    item = {"year": 2023, "round": 1, "slot": 5, "session_id": "2023-01-5", "session_name": "Race", "event_name": "Bahrain"}
+    directory = tmp_path / "sessions" / "2023" / item["session_id"]
+    monkeypatch.setattr("f1data.sessions.check_access", lambda *a: None)
+    original = session()
+    original.load = lambda **kwargs: None
+    monkeypatch.setattr("fastf1.get_session", lambda *a: original)
+    assert ingest(item, tmp_path, False, 1)
+    old_results = (directory / "normalized" / "results.parquet").read_bytes()
+    seen_cache = []
+    import fastf1
+    original.load = lambda **kwargs: seen_cache.append(fastf1.Cache._http_tmp_disabled)
+    assert refresh(item, tmp_path, 1) == "unchanged" and seen_cache == [True]
+    corrected = session()
+    corrected.results = pd.DataFrame({"DriverNumber": ["1", "2"], "Position": [2., 1.]})
+    corrected.load = lambda **kwargs: None
+    monkeypatch.setattr("fastf1.get_session", lambda *a: corrected)
+    assert refresh(item, tmp_path, 1) == "changed"
+    assert verified(directory, False)
+    assert list(pd.read_parquet(directory / "normalized" / "results.parquet").Position) == [2., 1.]
+    receipts = json.loads((tmp_path / "snapshots" / "index.json").read_text())["receipts"]
+    kept = [tmp_path / r["directory"] / "normalized" / "results.parquet" for r in receipts]
+    assert len(receipts) == 2 and old_results in [p.read_bytes() for p in kept]
+    # a failed fetch leaves the session as it was
+    def broken(**kwargs):
+        raise RuntimeError("timeout")
+    corrected.load = broken
+    assert refresh(item, tmp_path, 1).startswith("failed") and verified(directory, False)
+    assert not directory.with_name(directory.name + ".refresh").exists()
+
+
+def test_a_refresh_stopped_between_its_renames_is_finished_or_undone(monkeypatch, tmp_path):
+    """Review 2026-11-30 (second): a stop after the session moved aside and before the
+    new load moved in left no session at its path; the next run installs the verified
+    new load, or puts the earlier session back when there is none."""
+    import pathlib
+    from f1data.sessions import recover_replacements, refresh
+    item = {"year": 2023, "round": 1, "slot": 5, "session_id": "2023-01-5", "session_name": "Race", "event_name": "Bahrain"}
+    directory = tmp_path / "sessions" / "2023" / item["session_id"]
+    monkeypatch.setattr("f1data.sessions.check_access", lambda *a: None)
+    original = session()
+    original.load = lambda **kwargs: None
+    monkeypatch.setattr("fastf1.get_session", lambda *a: original)
+    assert ingest(item, tmp_path, False, 1)
+    corrected = session()
+    corrected.results = pd.DataFrame({"DriverNumber": ["1", "2"], "Position": [2., 1.]})
+    corrected.load = lambda **kwargs: None
+    monkeypatch.setattr("fastf1.get_session", lambda *a: corrected)
+    real_rename, calls = pathlib.Path.rename, []
+
+    def stop_at_second(self, target):
+        calls.append(self.name)
+        if len(calls) == 2:
+            raise OSError("process stopped")
+        return real_rename(self, target)
+    monkeypatch.setattr(pathlib.Path, "rename", stop_at_second)
+    with pytest.raises(OSError):
+        refresh(item, tmp_path, 1)
+    monkeypatch.setattr(pathlib.Path, "rename", real_rename)
+    assert not directory.exists() and directory.with_name("2023-01-5.replaced").is_dir()
+    assert not directory.with_name("2023-01-5.lock").exists()
+    assert recover_replacements(tmp_path) == {"2023-01-5": "installed"}
+    assert verified(directory, False)
+    assert list(pd.read_parquet(directory / "normalized" / "results.parquet").Position) == [2., 1.]
+    assert sorted(p.name for p in directory.parent.iterdir()) == ["2023-01-5"]
+    # no verified new load: the earlier session is put back
+    directory.rename(directory.with_name("2023-01-5.replaced"))
+    (directory.with_name("2023-01-5.refresh") / "normalized").mkdir(parents=True)
+    assert recover_replacements(tmp_path) == {"2023-01-5": "restored"}
+    assert verified(directory, False) and sorted(p.name for p in directory.parent.iterdir()) == ["2023-01-5"]
+
+
+def test_a_session_being_refreshed_by_a_live_process_is_left_alone(tmp_path):
+    import os
+    from f1data.sessions import SessionBusy, recover_replacements, session_lock
+    directory = tmp_path / "sessions" / "2023" / "2023-01-5"
+    (directory.with_name("2023-01-5.refresh")).mkdir(parents=True)
+    lock = directory.with_name("2023-01-5.lock")
+    import psutil
+    other = next(p.pid for p in psutil.process_iter() if p.pid not in (0, os.getpid()) and psutil.pid_exists(p.pid))
+    lock.write_text(str(other))
+    with pytest.raises(SessionBusy):
+        with session_lock(directory):
+            pass
+    assert recover_replacements(tmp_path) == {} and directory.with_name("2023-01-5.refresh").is_dir()
+    lock.write_text("999999")                                  # a process that no longer runs
+    assert recover_replacements(tmp_path) == {"2023-01-5": "cleaned"}
