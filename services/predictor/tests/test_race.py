@@ -666,6 +666,8 @@ def test_the_wear_record_is_what_the_simulator_was_given_or_says_why_the_field_r
     assert without._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["reason"] == "the model has no team wear"
     assert without._wear_record(example, {"lap_seconds": 92.0})["status"].startswith("no wear")
     assert model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["field_wear_source"].startswith("earlier")
+    assert model._wear_records(example, {"lap_seconds": 92.0, "strategy": strategy}) == [record]
+    assert RaceModel(None, "race:simple")._wear_records(example, {}) == []    # no simulation: no record
 
 
 def test_a_mixture_and_a_router_keep_the_components_wear_records():

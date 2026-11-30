@@ -475,6 +475,11 @@ class RaceModel:
             driver_numbers=list(example.driver_numbers), driver_ids=list(example.driver_ids), model=self.name,
             seed=seed, metadata=metadata)
 
+    def _wear_records(self, example, context):
+        """The tyre wear records of this forecast's race simulation for the ledger: none
+        without one (SimulatedRace keeps its own)."""
+        return []
+
     def _fit_inputs(self, view, example):
         """(race pace, grid, context) of an earlier race for fitting the settings."""
         return (*self.draws(view, example, FIT_DRAWS, fit_seed(example, self.stable_fit)),
@@ -584,7 +589,7 @@ class RaceModel:
         context.pop("qualified", None)
         return self.forecast(example, positions, seed, {
             "grid": "known" if known_grid else "simulated",
-            "wear": [self._wear_record(example, context)],
+            "wear": self._wear_records(example, context),
             **({"withdrawn": [str(n) for n, w in zip(example.driver_numbers, withdrawn) if w]}
                if withdrawn is not None else {}),
             "context": {k: (v["factor"] if k == "neutral" else
@@ -1172,6 +1177,9 @@ class SimulatedRace(RaceModel):
                 index, mean, sd = teams
                 strategy.update(team=np.asarray(index), team_mean=mean * lap / 100, team_sd=sd * lap / 100)
         return strategy
+
+    def _wear_records(self, example, context):
+        return [self._wear_record(example, context)]
 
     def _wear_record(self, example, context):
         """The tyre wear this forecast's simulator was given, for the ledger (decision
