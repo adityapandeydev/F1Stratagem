@@ -57,7 +57,9 @@ ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
               "after_grid": ("after_grid",)}
 REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
                    "starting_grids", "grid_penalties", "qualifying_history")
-FETCH_TIMEOUT_S = 3 * 3600
+FETCH_TIMEOUT_S = 3 * 3600            # a supplementary step, or any step of a score's fetch
+ESSENTIAL_TIMEOUT_S = 40 * 60         # a step a capture's forecasts wait for
+MODEL_FIA_CATEGORIES = ("entry_list", "starting_grid", "decision", "infringement")   # what fia_extract reads
 CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its scheduled start
 RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
 DOCUMENTS_FROM_DAYS = 4               # an event's FIA documents: from 4 days before its first session
@@ -372,7 +374,7 @@ class LiveFetch:
     def __init__(self, data_root):
         self.data_root = Path(data_root)
 
-    def steps(self, event_key, now, holdback, results=False):
+    def steps(self, event_key, now, holdback, results=False, stage="all"):
         """The f1data commands of a fetch: every source the archive keeps (FastF1 with
         telemetry, Jolpica with laps, Open-Meteo, FIA documents of every category), for
         the previous and the current event only, at every capture and score (review
@@ -405,31 +407,43 @@ class LiveFetch:
                                                   r.session_id, "--refresh"])
             for r in plan[(plan.event_key == event_key) & plan.session_type.isin(["Q", "R"])].itertuples()
             if verified(self.data_root / "sessions" / s / r.session_id, False)]
-        return [*refresh,
-                ("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
-                                     "--retry-failed", "--holdback-minutes", str(holdback)]),
-                # per race: the two events' per-race pages, the two events' document lists
-                ("jolpica", ["jolpica", "download", "--seasons", s, "--laps", "--rounds", *rounds]),
-                ("open-meteo", ["openmeteo", "download", "--seasons", s]),
-                ("fia index", ["fia", "index", "--seasons", s, "--events", *events]),
-                # documents not yet stored, every category; this event's failed downloads are
-                # tried again at every fetch
-                ("fia download", ["fia", "download", "--seasons", s, "--retry-failed-after", documents_from]),
-                ("fia extract", ["fia", "extract", "--seasons", s]),
-                ("reference build", ["reference", "build"])]
+        # essential (review 2026-11-30): what the forecasts read, before they are written;
+        # supplementary: the rest of every source, after them (a slow provider must not
+        # turn a ready forecast into a late one)
+        essential = [*refresh,
+                     ("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
+                                          "--retry-failed", "--holdback-minutes", str(holdback)]),
+                     ("fia index", ["fia", "index", "--seasons", s, "--events", *events]),
+                     # this event's failed downloads are tried again at every fetch
+                     ("fia download", ["fia", "download", "--seasons", s, "--categories", *MODEL_FIA_CATEGORIES,
+                                       "--retry-failed-after", documents_from]),
+                     ("fia extract", ["fia", "extract", "--seasons", s]),
+                     ("reference build", ["reference", "build"])]
+        supplementary = [
+            # per race: the two events' per-race pages
+            ("jolpica", ["jolpica", "download", "--seasons", s, "--laps", "--rounds", *rounds]),
+            ("open-meteo", ["openmeteo", "download", "--seasons", s]),
+            ("fia download (all categories)", ["fia", "download", "--seasons", s, "--retry-failed-after",
+                                               documents_from]),
+            ("fia extract (all categories)", ["fia", "extract", "--seasons", s]),
+            ("reference build (all sources)", ["reference", "build"])]
+        return {"essential": essential, "supplementary": supplementary,
+                "all": essential + supplementary}[stage]
 
-    def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False):
+    def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False, stage="all"):
         out = []
         env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
-        for name, args in self.steps(event_key, now, holdback, results):
+        timeout = ESSENTIAL_TIMEOUT_S if stage == "essential" else FETCH_TIMEOUT_S
+        for name, args in self.steps(event_key, now, holdback, results, stage):
             started = time.monotonic()
             try:
                 done = subprocess.run([sys.executable, "-m", "f1data", *args, "--data-root", str(self.data_root)],
-                                      capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, env=env)
+                                      capture_output=True, text=True, timeout=timeout, env=env)
                 ok, detail = done.returncode == 0, (done.stdout + done.stderr)[-1500:]
             except (OSError, subprocess.TimeoutExpired) as error:
                 ok, detail = False, f"{type(error).__name__}: {error}"
-            out.append({"step": name, "ok": ok, "seconds": round(time.monotonic() - started), "detail": detail})
+            out.append({"step": name, "ok": ok, "seconds": round(time.monotonic() - started), "detail": detail,
+                        "stage": stage})
         return out
 
 
@@ -437,7 +451,9 @@ class RehearsalFetch(LiveFetch):
     """A rehearsal's fetch: the source archive's sessions available at `now` are linked
     in (junctions), and the reference is rebuilt with f1data as on a live weekend."""
 
-    def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False):
+    def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False, stage="all"):
+        if stage == "supplementary":                  # the archive's sources are already complete
+            return []
         mark = json.loads((self.data_root / REHEARSAL_MARK).read_text(encoding="utf-8"))
         source = Path(mark["source"])
         started = time.monotonic()
@@ -679,22 +695,30 @@ def official_issuance(entries, session_type, label):
 
 
 def capture(data_root, event_key, now=None, fetch=True, log=print):
-    """Fetch, then forecast the current input state of every open route (each model x
-    condition x seed batch) not yet in the ledger. Returns the attempt record (also
-    written to attempts/)."""
+    """Fetch what the forecasts read, forecast the current input state of every open
+    route (each model x condition x seed batch) not yet in the ledger, then fetch the
+    rest of every source (review 2026-11-30: a slow supplementary provider no longer
+    delays an on-time forecast; its failure is reported for a retry). Returns the
+    attempt record (also written to attempts/)."""
     data_root = Path(data_root)
     started = clock(data_root, now)
     season = int(event_key[:4])
     ledger = Ledger(forecasts_root(data_root))
     attempt = {"event_key": event_key, "command": "capture", "started_utc": started.isoformat(), "fetch": [],
                "routes": {}, "written": 0, "errors": []}
-    if fetch:
-        fetcher = RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)
-        attempt["fetch"] = fetcher.run(event_key, started)
-        for step in attempt["fetch"]:
+    fetcher = (RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)) if fetch else None
+
+    def fetch_stage(stage):
+        steps = fetcher.run(event_key, started, stage=stage)
+        attempt["fetch"] += steps
+        for step in steps:
             log(f"fetch {step['step']}: {'ok' if step['ok'] else 'FAILED'} ({step['seconds']} s)")
+    if fetcher:
+        fetch_stage("essential")
     try:
         _capture(data_root, event_key, now, season, ledger, attempt, log)
+        if fetcher:
+            fetch_stage("supplementary")              # after the forecasts are in the ledger
     except Exception as error:                         # recorded, then raised: status shows it
         attempt["errors"].append(f"{type(error).__name__}: {error}")
         raise

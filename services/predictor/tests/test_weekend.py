@@ -441,3 +441,44 @@ def test_a_deep_verify_names_the_session_whose_snapshot_is_damaged(tmp_path):
     assert ledger.verify(2027) == []                               # the routine check does not open snapshots
     deep = ledger.verify(2027, snapshots=tmp_path / "snapshots")
     assert len(deep) == 1 and deep[0].startswith("session 2027-05-1: snapshot")
+
+
+def test_a_slow_supplementary_fetch_never_delays_the_forecasts(tmp_path, monkeypatch):
+    """Review 2026-11-30: capture fetches what the forecasts read, writes them, and only
+    then the rest of every source; a supplementary failure still asks for a retry."""
+    monkeypatch.delenv(weekend.BACKUP_ENV, raising=False)
+    order = []
+
+    class Recording:
+        def __init__(self, root):
+            pass
+
+        def run(self, event_key, now, stage="all", **k):
+            order.append(stage)
+            if stage == "supplementary":            # a throttled provider, failing in the end
+                return [{"step": "jolpica", "ok": False, "seconds": 3600, "detail": "HTTP 429", "stage": stage}]
+            return [{"step": "fastf1 sessions", "ok": True, "seconds": 60, "detail": "", "stage": stage}]
+    monkeypatch.setattr(weekend, "LiveFetch", Recording)
+    monkeypatch.setattr(weekend, "_capture", lambda *a, **k: order.append("forecasts written"))
+    attempt = weekend.capture(tmp_path, "2027-05", log=lambda *a: None)
+    assert order == ["essential", "forecasts written", "supplementary"]
+    assert weekend.retry_steps(attempt) == ["jolpica: HTTP 429"]
+
+
+def test_the_essential_fetch_holds_what_the_forecasts_read(tmp_path):
+    import shutil
+    from pathlib import Path
+    (tmp_path / "schedules").mkdir()
+    source = Path(__file__).resolve().parents[3] / "data" / "schedules" / "2026.parquet"
+    if not source.is_file():
+        pytest.skip("no local archive")
+    shutil.copy(source, tmp_path / "schedules")
+    (tmp_path / "sessions" / "2026").mkdir(parents=True)
+    fetch = weekend.LiveFetch(tmp_path)
+    now = pd.Timestamp("2026-11-27T12:00Z")
+    essential = [n for n, _ in fetch.steps("2026-22", now, 120, stage="essential")]
+    supplementary = [n for n, _ in fetch.steps("2026-22", now, 120, stage="supplementary")]
+    assert essential == ["fastf1 sessions", "fia index", "fia download", "fia extract", "reference build"]
+    assert "jolpica" in supplementary and "open-meteo" in supplementary and "jolpica" not in essential
+    args = dict(fetch.steps("2026-22", now, 120, stage="essential"))["fia download"]
+    assert args[args.index("--categories") + 1:args.index("--retry-failed-after")] == list(weekend.MODEL_FIA_CATEGORIES)
