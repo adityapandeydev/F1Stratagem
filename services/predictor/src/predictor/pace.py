@@ -81,7 +81,7 @@ from .forecast import Forecast
 from . import track
 from .baselines import seed_for
 from .laps import long_run_pace, push_pace, qualifying_trend, race_pace, segment_wet_shares, wet_race, wet_session
-from .program import REFERENCE_TYPES, WET_SUFFIX, Recorder, base_type
+from .program import EVOLUTION_TYPE, REFERENCE_TYPES, WET_SUFFIX, Recorder, base_type
 from .rules import REGULATION_CHANGES, low_fuel_segments
 
 # How much a race pace's estimation variance understates its real error, by the season
@@ -146,6 +146,7 @@ class Hyper:
     driver_winter: float = 0.0
     regulation_multiplier: float = 1.0   # car winter variance multiplier at new regulations
     estimate_scale: float = 0.0  # scales a race's pace estimation covariance into its noise; 0: not used
+    evolution_scale: float = 0.0  # scales a dry qualifying segment's evolution covariance (dry_evolution); 0: not used
     robust_dof: float = 0.0      # Student-t degrees of freedom of observation noise; 0: Gaussian.
     # The likelihood is the multivariate t of the whole innovation; the update rescales
     # its noise part (session noise and any estimation covariance) by (nu + q)/(nu + m),
@@ -167,14 +168,14 @@ class Hyper:
     SCALARS = ("car_drift", "driver_drift", "offset_drift", "car_prior", "driver_prior", "offset_prior",
                "car_winter", "driver_winter", "regulation_multiplier", "weekend_prior",
                "affinity_prior", "affinity_drift", "affinity_winter", "form_prior", "skill_prior", "skill_drift",
-               "season_skill_prior", "estimate_scale", "robust_dof", "wet_prior", "wet_drift",
+               "season_skill_prior", "estimate_scale", "evolution_scale", "robust_dof", "wet_prior", "wet_drift",
                "driver_affinity_prior", "driver_affinity_drift", "driver_affinity_winter")
     SHARED = ("car_drift", "driver_drift", "car_prior", "driver_prior")
 
     @staticmethod
     def fitted(types, winter=False, regulation=False, weekend=False, affinity=False, new_cars=True, new_drivers=True,
                form=False, skills=False, season_skills=False, estimates=False, robust=False, wet=False,
-               driver_affinity=False):
+               driver_affinity=False, evolution=False):
         """Scalars that affect the likelihood. Offsets exist only for non-qualifying
         sessions; winter terms only if the data crosses a season start; the regulation
         multiplier only if it crosses a season that began under new regulations; the
@@ -188,7 +189,8 @@ class Hyper:
                 *(("affinity_prior", "affinity_drift", *(("affinity_winter",) if winter else ())) if affinity else ()),
                 *(("form_prior",) if form else ()),
                 *(("skill_prior", "skill_drift") if skills else ()), *(("season_skill_prior",) if season_skills else ()),
-                *(("estimate_scale",) if estimates else ()), *(("robust_dof",) if robust else ()),
+                *(("estimate_scale",) if estimates else ()), *(("evolution_scale",) if evolution else ()),
+                *(("robust_dof",) if robust else ()),
                 *(("wet_prior", "wet_drift") if wet else ()),
                 *(("driver_affinity_prior", "driver_affinity_drift", *(("driver_affinity_winter",) if winter else ()))
                   if driver_affinity else ()))
@@ -288,21 +290,31 @@ def _lap_groups(session_type, results, laps, trends=None):
         yield pd.DataFrame({"number": best.index, "seconds": best.to_numpy()})
 
 
+def _kept(cars, drivers, seconds):
+    """Which of a group's drivers it keeps: within 107% of its best, with IDs."""
+    seconds = np.asarray(seconds, dtype=float)
+    fast = seconds <= np.nanmin(seconds) * SLOW_CUTOFF
+    return [bool(f) and pd.notna(c) and pd.notna(d) for f, c, d in zip(fast, cars, drivers)]
+
+
 def _group_observation(cars, drivers, seconds):
     """(car keys, driver keys, log times x 100) of one group, without laps beyond 107%
     of its best and drivers without IDs; None if fewer than two remain."""
     seconds = np.asarray(seconds, dtype=float)
-    fast = seconds <= np.nanmin(seconds) * SLOW_CUTOFF
-    keep = [bool(f) and pd.notna(c) and pd.notna(d) for f, c, d in zip(fast, cars, drivers)]
+    keep = _kept(cars, drivers, seconds)
     if sum(keep) < 2:
         return None
     return ([c for c, k in zip(cars, keep) if k], [d for d, k in zip(drivers, keep) if k],
             100 * np.log(seconds[keep]))
 
 
-def session_observations(session_type, results, laps, entrants, trends=None, segments=None):
+def session_observations(session_type, results, laps, entrants, trends=None, segments=None, offsets=None,
+                         covariances=None):
     """[(car keys, driver keys, log times x 100)] for one session. `segments`: a list
-    that receives each group's segment ("Q1".., None for an unsegmented session)."""
+    that receives each group's segment ("Q1".., None for an unsegmented session).
+    `offsets` (`laps.qualifying_trend` of a dry qualifying, not applied to the times) and
+    `covariances`, a list that receives each group's evolution covariance: diag(offset^2)
+    when every kept driver of its segment has an offset, else None (dry_evolution)."""
     ids = entrants.set_index("driver_number")
     observations = []
     for frame in _lap_groups(session_type, results, laps, trends):
@@ -313,7 +325,27 @@ def session_observations(session_type, results, laps, entrants, trends=None, seg
             observations.append(group)
             if segments is not None:
                 segments.append(frame.attrs.get("segment"))
+            if covariances is not None:
+                covariances.append(evolution_covariance(frame, _kept(cars, drivers, frame.seconds.to_numpy()),
+                                                        (offsets or {}).get(frame.attrs.get("segment"))))
     return observations
+
+
+def takes_evolution(dry_evolution, kind, session_type):
+    """Whether a session's groups get the evolution covariance: a Grand Prix qualifying the
+    model reads as dry (type "Q", not "QW"; sprint qualifying never), with dry_evolution."""
+    return bool(dry_evolution) and kind == EVOLUTION_TYPE and session_type == EVOLUTION_TYPE
+
+
+def evolution_covariance(frame, kept, offsets):
+    """diag(offset^2) over a group's kept drivers (log time x 100 squared), or None when the
+    segment has no offsets or a kept driver lacks one (the observation stays as it was)."""
+    if not offsets:
+        return None
+    numbers = [n for n, k in zip(frame.number, kept) if k]
+    if any(n not in offsets or not np.isfinite(offsets[n]) for n in numbers):
+        return None
+    return np.diag([float(offsets[n]) ** 2 for n in numbers])
 
 
 PRACTICE = ("FP1", "FP2", "FP3")
@@ -511,6 +543,7 @@ class PaceModel:
         # (stint_scale, earlier seasons only), so a driver with few clean laps weighs as
         # little as his real error says (set by the evaluation factory)
         self.stint_scale = False
+        self.dry_evolution = False   # dry qualifying evolution covariance (set by the evaluation factory)
         self.race_read = None        # options of laps.race_pace for race laps (set by the evaluation factory)
         # forecasts simulate Q1, Q2 and Q3 (eliminations, a lap per segment) instead of one draw
         self.knockout = knockout
@@ -550,6 +583,7 @@ class PaceModel:
             self.session_types = self.session_types + tuple(
                 f"{t}{WET_SUFFIX}" for t in ("Q", "SQ", "FP1", "FP2", "FP3") if t in self.session_types)
         self._covariances = {}
+        self._evolution_cov = {}   # session -> per group evolution covariance or None (dry_evolution)
         if long_runs and "L" not in self.session_types:
             self.session_types = self.session_types + ("L",)
         if practice_push in ("own", "split"):
@@ -679,8 +713,14 @@ class PaceModel:
                 trends = qualifying_trend(view.laps(session.session_id), results)
                 self._evolution[session.session_id] = [list(v.values()) for v in trends.values()]
             segments = []
+            offsets, covariances = None, None
+            if takes_evolution(self.dry_evolution, kind, session.session_type):
+                # a dry Grand Prix qualifying: each segment's evolution offsets (times unshifted)
+                offsets, covariances = qualifying_trend(view.laps(session.session_id), results), []
             self._observations[session.session_id] = session_observations(
-                kind, results, laps, view.entrants(session.session_id), trends, segments)
+                kind, results, laps, view.entrants(session.session_id), trends, segments, offsets, covariances)
+            if covariances is not None:
+                self._evolution_cov[session.session_id] = covariances
             if self.wet_segments and kind in SEGMENTED and session.session_type != kind:
                 shares = segment_wet_shares(view.laps(session.session_id), results)
                 self._group_types[session.session_id] = [
@@ -845,6 +885,8 @@ class PaceModel:
                     recorder.update(cars, drivers, values, kind)
                 continue
             covariances = self._covariances.get(session.session_id, []) if self.race_estimates else []
+            if self.dry_evolution and session.session_id in self._evolution_cov:
+                covariances = self._evolution_cov[session.session_id]
             for index, (cars, drivers, values) in enumerate(groups):
                 recorder.update(cars, drivers, values, types[index], counted=objective == "all",
                                 covariance=covariances[index] if index < len(covariances) else None)
@@ -927,7 +969,8 @@ class PaceModel:
         scalars = [s for s in Hyper.fitted(types, winter, regulation, self.weekend, affinity, new_cars, new_drivers,
                                            form, skills, season_skills,
                                            self.race_estimates and not self.stint_scale and "R" in types,
-                                           self.robust, wet, driver_affinity)
+                                           self.robust, wet, driver_affinity,
+                                           self.dry_evolution and EVOLUTION_TYPE in types)
                    if s not in frozen]
         noise_types = [t for t in types if f"noise:{t}" not in frozen
                        and not (t.endswith(WET_SUFFIX) and base_type(t) != t and counts.get(t, 0) < MIN_WET_SESSIONS)]
@@ -1058,6 +1101,7 @@ class PaceModel:
                      **({"skill_prior": 0.3, "skill_drift": 0.001} if self.skills else {}),
                      **({"season_skill_prior": 0.2} if self.season_skills else {}),
                      **({"estimate_scale": 1.0} if self.race_estimates else {}),
+                     **({"evolution_scale": 1.0} if self.dry_evolution else {}),
                      **({"robust_dof": 5.0} if self.robust else {}),
                      **({"wet_prior": 0.2, "wet_drift": 0.001} if self.wet_ability else {}),
                      **({"driver_affinity_prior": 0.1, "driver_affinity_drift": 0.0005,

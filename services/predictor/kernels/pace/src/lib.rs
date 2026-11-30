@@ -31,7 +31,7 @@ pub struct Settings<'a> {
     pub multiplied: &'a [f64],
     pub regulation_multiplier: f64,
     pub noise: &'a [f64],
-    pub estimate_scale: f64, // multiplies a group's estimation covariance (laps fitted together)
+    pub estimate_scales: &'a [f64], // per noise type: multiplies a group's estimation covariance
     pub robust_dof: f64,     // Student-t degrees of freedom of a group's noise; 0: Gaussian
 }
 
@@ -343,14 +343,15 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
                         sm[i * m + k] = part - base_part + variance * (if i == k { 2.0 } else { 1.0 });
                     }
                 }
-                if estimate >= 0 && s.estimate_scale > 0.0 {
+                let scale = s.estimate_scales.get(noise_type).copied().unwrap_or(0.0);
+                if estimate >= 0 && scale > 0.0 {
                     // estimation covariance C of the group's values (drivers fitted together):
                     // cov(v_{i+1} - v_0, v_{k+1} - v_0) = C[i+1,k+1] - C[i+1,0] - C[0,k+1] + C[0,0]
                     let d = drivers;
                     let c = &p.floats[estimate as usize..estimate as usize + d * d];
                     for i in 0..m {
                         for k in 0..m {
-                            sm[i * m + k] += s.estimate_scale
+                            sm[i * m + k] += scale
                                 * (c[(i + 1) * d + k + 1] - c[(i + 1) * d] - c[k + 1] + c[0]);
                         }
                     }
@@ -458,7 +459,7 @@ fn replay(
     multiplied: &PyReadonlyArray1<f64>,
     regulation_multiplier: f64,
     noise: &PyReadonlyArray1<f64>,
-    estimate_scale: f64,
+    estimate_scales: &PyReadonlyArray1<f64>,
     robust_dof: f64,
 ) -> PyResult<([f64; TRACKS], State)> {
     let program = Program {
@@ -479,7 +480,7 @@ fn replay(
         multiplied: multiplied.as_slice()?,
         regulation_multiplier,
         noise: noise.as_slice()?,
-        estimate_scale,
+        estimate_scales: estimate_scales.as_slice()?,
         robust_dof,
     };
     py.allow_threads(|| run(&program, &settings)).map_err(PyErr::from)
@@ -505,11 +506,11 @@ fn log_likelihood(
     multiplied: PyReadonlyArray1<f64>,
     regulation_multiplier: f64,
     noise: PyReadonlyArray1<f64>,
-    estimate_scale: f64,
+    estimate_scales: PyReadonlyArray1<f64>,
     robust_dof: f64,
 ) -> PyResult<f64> {
     let (likelihoods, _) = replay(py, &ops, &floats, &ints, &group_rows, &row_starts, &entries, &weights, &values, slots,
-                                  &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, estimate_scale, robust_dof)?;
+                                  &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, &estimate_scales, robust_dof)?;
     Ok(likelihoods.iter().sum())
 }
 
@@ -533,11 +534,11 @@ fn filter_state<'py>(
     multiplied: PyReadonlyArray1<f64>,
     regulation_multiplier: f64,
     noise: PyReadonlyArray1<f64>,
-    estimate_scale: f64,
+    estimate_scales: PyReadonlyArray1<f64>,
     robust_dof: f64,
 ) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>)> {
     let (likelihoods, state) = replay(py, &ops, &floats, &ints, &group_rows, &row_starts, &entries, &weights, &values, slots,
-                                      &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, estimate_scale, robust_dof)?;
+                                      &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, &estimate_scales, robust_dof)?;
     let n = state.n;
     let cov = state.covariance().into_pyarray_bound(py).reshape([n, n])?;
     Ok((likelihoods.to_vec().into_pyarray_bound(py), state.mean.clone().into_pyarray_bound(py), cov))
