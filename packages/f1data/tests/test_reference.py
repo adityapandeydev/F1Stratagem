@@ -227,3 +227,47 @@ def test_a_grid_is_checked_against_the_events_cars_not_only_its_race_entrants(tm
     late = entrants.assign(session_id=["r", "q", "r"])
     kept, rejected = starting_grids(tmp_path, sessions, late)
     assert set(kept.file) == set() and sorted(r["file"] for r in rejected) == ["bad.pdf", "prov.pdf"]
+
+
+def _schedule(root, season, round_number, starts):
+    """A stored FastF1 schedule (data/schedules) of one event: {session name: UTC start}."""
+    row = {"RoundNumber": round_number, "EventName": "Test Grand Prix"}
+    for slot, (name, start) in enumerate(starts.items(), 1):
+        row[f"Session{slot}"], row[f"Session{slot}DateUtc"] = name, pd.Timestamp(start)
+    (root / "schedules").mkdir(parents=True, exist_ok=True)
+    pd.DataFrame([row]).to_parquet(root / "schedules" / f"{season}.parquet")
+
+
+def test_documents_out_before_the_events_data_find_their_event_by_the_schedule(tmp_path):
+    """Live, an entry list comes out before the event's first session is on disk and a
+    starting grid before its race: both were left without an event until after the fact
+    (the 2026-11-30 weekend rehearsal). The schedule places them; an event with
+    sessions on disk is placed by those, as before."""
+    from f1data.reference import entry_lists, scheduled_sessions, starting_grids
+    _schedule(tmp_path, 2025, 9, {"Practice 1": "2025-05-30 11:30", "Qualifying": "2025-05-31 14:00",
+                                  "Race": "2025-06-01 13:00"})
+    scheduled = scheduled_sessions(tmp_path)
+    assert list(scheduled.session_type) == ["FP1", "Q", "R"]
+    assert scheduled.scheduled_start_utc.iloc[2] == pd.Timestamp("2025-06-01 13:00", tz="UTC")
+    tables = tmp_path / "external" / "fia" / "tables"
+    tables.mkdir(parents=True)
+    pd.DataFrame({"season": [2025], "driver_name": ["Oscar Piastri"], "raw_number": ["81"], "role": ["race"],
+                  "team": ["McLaren"], "published_utc": ["2025-05-29T14:00:00+00:00"], "doc_number": [3]}).to_parquet(
+        tables / "entry_lists.parquet")
+    drivers = pd.DataFrame({"driver_id": ["piastri"], "family_name": ["Piastri"], "given_name": ["Oscar"]})
+    no_sessions = pd.DataFrame(columns=["event_key", "session_type", "session_id", "scheduled_start_utc"])
+    no_entrants = pd.DataFrame(columns=["season", "driver_id", "session_id", "event_key", "driver_number"])
+    assert entry_lists(tmp_path, None, drivers, no_entrants, no_sessions).event_key.isna().all()
+    assert list(entry_lists(tmp_path, None, drivers, no_entrants, no_sessions, scheduled).event_key) == ["2025-09"]
+    # the grid after qualifying, the race not on disk yet
+    pd.DataFrame({"file": ["prov.pdf"], "grid_kind": ["provisional"], "grid_position": [1], "raw_number": ["81"],
+                  "status": ["grid"], "season": [2025], "doc_number": [24],
+                  "published_utc": ["2025-05-31T16:00:00+00:00"]}).to_parquet(tables / "starting_grids.parquet")
+    sessions = pd.DataFrame({"event_key": ["2025-09"], "session_type": ["Q"], "session_id": ["q"],
+                             "scheduled_start_utc": [pd.Timestamp("2025-05-31 14:00", tz="UTC")],
+                             "last_lap_end_utc": [pd.Timestamp("2025-05-31 15:00", tz="UTC")]})
+    cars = pd.DataFrame({"session_id": ["q"], "event_key": ["2025-09"], "driver_number": ["81"]})
+    kept, rejected = starting_grids(tmp_path, sessions, cars)
+    assert kept.empty and rejected[0]["event_key"] is None
+    kept, rejected = starting_grids(tmp_path, sessions, cars, scheduled)
+    assert list(kept.event_key) == ["2025-09"] and not rejected

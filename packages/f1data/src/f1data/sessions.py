@@ -387,9 +387,11 @@ def discover(config, root, attempts=3):
         # The stored schedule always includes testing rows so later runs see the full season.
         schedule = retry(lambda: fastf1.get_event_schedule(year, include_testing=True), attempts)
         write_table(schedule, root / "schedules" / f"{year}.parquet", {})
+        holdback = config.get("holdback_minutes")
         found, excluded = select_schedule_sessions(
             schedule, year, weekends=None if explicit_years else [w for w in weekends if w["year"] == year],
-            purpose=config.get("purpose", "consecutive-season corpus"), testing=testing)
+            purpose=config.get("purpose", "consecutive-season corpus"), testing=testing,
+            **({} if holdback is None else {"holdback": pd.Timedelta(minutes=int(holdback))}))
         items.extend(found)
         atomic_json(root / "catalog" / f"{year}.json", {
             "year": year, "discovered_at_utc": utcnow(), "selection": "whole_season" if explicit_years else "selected_weekends",
@@ -549,6 +551,8 @@ def register(commands, common):
     parser.add_argument("--session-id", help="limit ingestion to one discovered session ID")
     parser.add_argument("--attempts", type=int, default=3)
     parser.add_argument("--max-sessions", type=int, help="maximum new session attempts; verified skips do not consume this limit")
+    parser.add_argument("--holdback-minutes", type=int,
+                        help="select a session this long after its scheduled start (default 360; live captures use less)")
     parser.set_defaults(handler=run, parser=parser)
 
 
@@ -580,6 +584,10 @@ def run(args):
               else json.loads(args.weekends.read_text(encoding="utf-8")))
     if config.get("schema_version") != SCHEMA_VERSION:
         parser.error("unsupported weekend selection schema")
+    if args.holdback_minutes is not None:
+        if args.holdback_minutes < 0:
+            parser.error("--holdback-minutes must not be negative")
+        config["holdback_minutes"] = args.holdback_minutes
     (root / "cache").mkdir(exist_ok=True)
     fastf1.Cache.configure(cache_dir=str(root / "cache"))
     # Keep the raw HTTP cache (stage 1, the replayable provider responses) but skip

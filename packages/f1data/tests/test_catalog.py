@@ -28,6 +28,16 @@ def test_whole_season_discovers_dynamic_formats_and_preserves_provider_context()
     assert race["location"] == "Track B" and race["event_format"] == "sprint_shootout"
 
 
+def test_a_shorter_holdback_selects_a_session_that_ended_before_the_next_one():
+    # Sprint Shootout started 10:00; at 13:00 the default six hours have not passed
+    now = "2023-04-02T13:00Z"
+    default, _ = select_schedule_sessions(schedule(), 2023, now=now)
+    short, excluded = select_schedule_sessions(schedule(), 2023, now=now, holdback=pd.Timedelta(minutes=120))
+    assert "2023-02-3" not in {i["session_id"] for i in default}
+    assert "2023-02-3" in {i["session_id"] for i in short}
+    assert "2023-02-4" in {i["session_id"] for i in excluded}     # the sprint (14:00) has not started
+
+
 def test_future_unsupported_and_unknown_dates_are_recorded_separately():
     frame = schedule()
     frame.loc[0, "F1ApiSupport"] = False

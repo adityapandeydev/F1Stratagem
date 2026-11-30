@@ -31,9 +31,11 @@ def validate_year(year):
 
 
 def select_schedule_sessions(schedule, year, weekends=None, now=None, purpose="consecutive-season corpus",
-                             testing=False):
+                             testing=False, holdback=COMPLETION_HOLDBACK):
     """Testing events have RoundNumber 0 and are identified by their order in the
-    season (FastF1's test_number), giving IDs such as 2023-T1-2."""
+    season (FastF1's test_number), giving IDs such as 2023-T1-2. A session is selected
+    once `holdback` has passed since its scheduled start (live weekend captures use a
+    shorter one, so third practice is in before qualifying)."""
     validate_year(year)
     now = pd.Timestamp.now(tz="UTC") if now is None else pd.Timestamp(now)
     if now.tzinfo is None:
@@ -77,7 +79,7 @@ def select_schedule_sessions(schedule, year, weekends=None, now=None, purpose="c
                 reason = "api_unsupported"
             elif pd.isna(date):
                 reason = "date_unknown"
-            elif date + COMPLETION_HOLDBACK > now:
+            elif date + holdback > now:
                 reason = "not_yet_finished"
             if reason:
                 excluded.append({**item, "reason": reason})

@@ -101,6 +101,39 @@ def session_rows(root):
     return pd.DataFrame(rows)
 
 
+def scheduled_sessions(root):
+    """Championship sessions of the stored FastF1 schedules (data/schedules, written by
+    discover): event_key, session_type, scheduled_start_utc. Known before any of an
+    event's data is archived, so a document published before the event's first session
+    (an entry list) or before its race (a starting grid) finds its event on a live
+    weekend; the sessions on disk alone left both out until after the fact."""
+    rows = []
+    for path in sorted((root / "schedules").glob("*.parquet")):
+        season = int(path.stem)
+        if season < FIRST_SEASON:
+            continue
+        schedule = pd.read_parquet(path)
+        for event in schedule[schedule.RoundNumber > 0].itertuples():
+            for slot in range(1, 6):
+                name, start = getattr(event, f"Session{slot}", None), getattr(event, f"Session{slot}DateUtc", None)
+                if name not in SESSION_TYPES or start is None or pd.isna(start):
+                    continue
+                start = pd.Timestamp(start)
+                rows.append({"event_key": f"{season}-{int(event.RoundNumber):02d}", "session_type": SESSION_TYPES[name],
+                             "scheduled_start_utc": start.tz_localize("UTC") if start.tzinfo is None
+                             else start.tz_convert("UTC")})
+    return pd.DataFrame(rows, columns=["event_key", "session_type", "scheduled_start_utc"])
+
+
+def _with_scheduled(sessions, scheduled):
+    """`sessions`, plus the scheduled sessions of events with none on disk (their
+    archived sessions decide where they have any, as before)."""
+    if scheduled is None or scheduled.empty:
+        return sessions
+    extra = scheduled[~scheduled.event_key.isin(set(sessions.event_key))] if len(sessions) else scheduled
+    return pd.concat([sessions, extra], ignore_index=True) if len(sessions) else extra
+
+
 def raw_entrants(root):
     """Every car seen in a session: classification rows plus cars that only set laps."""
     frames = []
@@ -292,13 +325,14 @@ def _name_tokens(text):
     return set(re.findall(r"[a-z]+", plain.lower()))
 
 
-def entry_lists(root, events, driver_table, entrants, sessions):
+def entry_lists(root, events, driver_table, entrants, sessions, scheduled=None):
     """FIA entry lists resolved to event keys and driver IDs: one row per driver per
     published list, with its role ("race": a car's entered driver; "practice": an
     extra driver for first practice) and publication time. A name is matched to the
     drivers of that season (FastF1 entrants), then to every known driver; it must
     contain the driver's family name and the first given name (in either order:
-    "Zhou Guanyu"). Unmatched names keep an empty driver ID."""
+    "Zhou Guanyu"). Unmatched names keep an empty driver ID. An event with no session
+    on disk yet is placed by its `scheduled` sessions (scheduled_sessions)."""
     path = root / "external" / "fia" / "tables" / "entry_lists.parquet"
     if not path.is_file():
         return pd.DataFrame(columns=["event_key", "season", "driver_id", "driver_name", "raw_number", "role", "team",
@@ -307,7 +341,8 @@ def entry_lists(root, events, driver_table, entrants, sessions):
     lists["season"] = lists.season.astype(int)
     # the event whose weekend (3 days before its first session to its last) contains the
     # publication: FIA and FastF1 name some events differently (Brazilian / Sao Paulo)
-    windows = sessions.groupby("event_key").scheduled_start_utc.agg(["min", "max"])
+    windows = _with_scheduled(sessions, scheduled).groupby("event_key").scheduled_start_utc.agg(
+        ["min", "max"])
     published = pd.to_datetime(lists.published_utc, utc=True)
     lists["event_key"] = [next((key for key, (first, last) in windows.iterrows()
                                 if first - pd.Timedelta(days=3) <= when <= last + pd.Timedelta(hours=6)), None)
@@ -332,7 +367,7 @@ def entry_lists(root, events, driver_table, entrants, sessions):
     return lists[columns].sort_values(["published_utc", "doc_number"]).reset_index(drop=True)
 
 
-def starting_grids(root, sessions, entrants):
+def starting_grids(root, sessions, entrants, scheduled=None):
     """FIA race starting grids (provisional and final, grid penalties applied)
     resolved to event keys: one row per car with its grid slot, its status as
     printed (grid, pit_lane, withdrawn: slot empty), the driver number and the
@@ -340,7 +375,8 @@ def starting_grids(root, sessions, entrants):
     part in a session of that event finished before the grid's publication (checked,
     never repaired: a misread number such as "66" rejects it; a car may withdraw after
     the grid is out, Stroll in Spain 2025, and a withdrawn car may have no race entry,
-    Sargeant in Australia 2024); the rest are listed in the manifest."""
+    Sargeant in Australia 2024); the rest are listed in the manifest. A race not on
+    disk yet (the grid comes out before it) is placed by its `scheduled` start."""
     columns = ["event_key", "season", "grid_kind", "grid_position", "status", "driver_number", "published_utc",
                "doc_number", "file"]
     path = root / "external" / "fia" / "tables" / "starting_grids.parquet"
@@ -350,6 +386,9 @@ def starting_grids(root, sessions, entrants):
     grids["season"] = grids.season.astype(int)
     published = pd.to_datetime(grids.published_utc, utc=True)
     races = sessions[sessions.session_type == "R"]
+    if scheduled is not None and len(scheduled):
+        due = scheduled[(scheduled.session_type == "R") & ~scheduled.event_key.isin(set(races.event_key))]
+        races = pd.concat([races, due], ignore_index=True) if len(races) else due
     windows = races.set_index("event_key").scheduled_start_utc
     # the race the grid was published for: the first race start after it, within 3 days
     grids["event_key"] = [next((key for key, start in windows.items()
@@ -522,8 +561,9 @@ def build(root):
                                       "Location_country": "country", "Location_locality": "locality",
                                       "Location_lat": "latitude", "Location_long": "longitude"}))
     history = qualifying_history(root, races, lineage)
-    entries = entry_lists(root, events, driver_table, entrants, sessions)
-    grids, rejected_grids = starting_grids(root, sessions, entrants)
+    scheduled = scheduled_sessions(root)
+    entries = entry_lists(root, events, driver_table, entrants, sessions, scheduled)
+    grids, rejected_grids = starting_grids(root, sessions, entrants, scheduled)
     penalties = grid_penalties(root, sessions, events)
     files = {}
     for name, frame in (("events", events), ("sessions", sessions), ("entrants", entrants),
