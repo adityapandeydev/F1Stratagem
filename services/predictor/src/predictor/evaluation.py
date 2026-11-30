@@ -433,6 +433,12 @@ def model_registry():
             "pace3wru": lambda: _pace_model(3, weekend=True, races=True, race_estimates=True),
             "champion": lambda: ChampionRouter(),
             "race_champion": lambda: ChampionRouter(RACE_CHAMPIONS, name="race_champion"),
+            # shadow challenger on 'last' (2026-12-02, docs/quali-evidence): the serving router with
+            # the dry qualifying evolution mixture at 'last'; where serving falls back (grid not
+            # observed) it falls back to the same 'after_session' champion, so it differs from
+            # serving only where it was tested
+            "race_champion_vof": lambda: ChampionRouter({**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"},
+                                                        name="race_champion_vof"),
             "pace3wrq": lambda: _pace_model(3, weekend=True, races=True, knockout=True),
             "pace3wrqf": lambda: _pace_model(3, weekend=True, races=True, knockout=True, failures=True),
             "pace3wrqw": lambda: _pace_model(3, weekend=True, races=True, knockout=True, wet_noise=True),
@@ -607,6 +613,10 @@ def model_registry():
             "race3ffnps5o": lambda: _grid_input("race3ffnps5", "o", stable_fit=False),
             "race_mix3ffnps51aps5of": lambda: ForecastMixture(["race3ffnps5o", "race1aps5of"], [0.5, 0.5],
                                                               "race:mix3ffnps51aps5of"),
+            # its simple half on dry qualifying evolution pace: passed the registered 3-batch
+            # comparison at 'last' (2026-12-02: RPS -0.00006 [-0.00009, -0.00003], 151 races)
+            "race_mix3ffnps51aps5vof": lambda: ForecastMixture(["race3ffnps5o", "race1aps5vof"], [0.5, 0.5],
+                                                               "race:mix3ffnps51aps5vof"),
             "race1aps5ko": lambda: _grid_input("race1aps5", "ko", published_grid=True, known_penalties=True,
                                                stable_fit=False),
             "race1aps5kqo": lambda: _grid_input("race1aps5", "kqo", published_grid=True, known_penalties=True,

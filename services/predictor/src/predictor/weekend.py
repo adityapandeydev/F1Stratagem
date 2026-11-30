@@ -355,6 +355,10 @@ class SeasonPack:
         missing = sorted(self.wanted() - set(manifest["files"]))
         if missing:
             out.append(f"the season pack lacks {len(missing)} of {len(self.wanted())} files ({missing[0]} ...)")
+        for file, info in sorted(manifest["files"].items()):
+            plan = sorted({name for _, name in shadow.models(info["session_type"], info["cutoff_label"])})
+            if sorted(info["models"]) != plan:
+                out.append(f"season pack file {file} holds {sorted(info['models'])}, the plan {shadow.PLAN} {plan}")
         return out
 
     def load(self, session_type, label, batch, archive):
@@ -682,12 +686,14 @@ def issuances(entries):
 
 def official_issuance(entries, session_type, label):
     """The route's official issuance among `entries` (one event): the latest whose every
-    prescribed slot is in the ledger and live (issued in time, nothing missing), so all
-    on the same inputs; None when there is none (a missed weekend for the route)."""
-    wanted = {(s.condition, s.role, s.model, s.batch) for s in shadow.slots(session_type, label)}
+    slot prescribed by the plan it was captured under (shadow.entry_plan) is in the ledger
+    and live (issued in time, nothing missing), so all on the same inputs; None when there
+    is none (a missed weekend for the route)."""
     best = None
     for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
                                    == (session_type, label)]).items():
+        wanted = {(s.condition, s.role, s.model, s.batch)
+                  for s in shadow.slots(session_type, label, shadow.entry_plan(group))}
         live_slots = {(e["condition"], e["role"], e["model"], e["batch"]) for e in group if e["kind"] == "live"}
         if wanted <= live_slots and (best is None or issued_time(group) >= best[1]):
             best = (ident, issued_time(group))
@@ -799,7 +805,7 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                     entry = {
                         "event_key": event_key, "session_type": session_type, "cutoff_label": label,
                         "condition": slot.condition, "role": role, "model": name, "batch": batch,
-                        "issuance": ident, "kind": kind,
+                        "issuance": ident, "kind": kind, "plan": shadow.PLAN,
                         "issued_at_utc": issued.isoformat(), "window_closes_utc": window["closes"].isoformat(),
                         "missing_inputs": missing, "cutoff_time_utc": cut.time.isoformat(),
                         # what the archive held: the data fetched by the issue time, at most the cutoff's
@@ -990,12 +996,28 @@ def season_scores(data_root, season):
     return frame.sort_values("order").drop_duplicates(list(SCORE_KEY), keep="last").drop(columns="order")
 
 
+def _batch_means(rows):
+    """(3-batch mean RPS, mean outcome log loss, batches scored, batches missing) of one
+    model's scores in an issuance: the means only when exactly the plan's seed batches
+    are scored, once each (review 2026-12-02)."""
+    batches = sorted(int(b) for b in rows.batch) if len(rows) else []
+    missing = [b for b in shadow.SEED_BATCHES if b not in batches]
+    full = batches == sorted(shadow.SEED_BATCHES)
+    rps = float(rows.rps.mean()) if full else np.nan
+    outcome = float(rows.outcome_log_loss.mean()) if full and "outcome_log_loss" in rows \
+        and rows.outcome_log_loss.notna().all() else np.nan
+    return rps, outcome, batches, missing
+
+
 def report(data_root, season):
-    """reports/<season>.csv and .md: per route and weekend, the official issuance's
-    (official_issuance) 3-batch mean RPS and outcome log loss of each role, and the
-    challenger's paired difference: a weekend counts only through its official issuance,
-    every prescribed batch of both models live on the same inputs (descriptive until the
-    season-end decision). A route without one is listed as missed."""
+    """reports/<season>.csv and .md: per route and weekend, one row per model of the plan
+    its official issuance (official_issuance) was captured under: its 3-batch mean RPS and
+    outcome log loss and, for each challenger and diagnostic on its own, the paired
+    difference from the serving router. A pair counts only when both models have exactly
+    the plan's seed batches scored on that official issuance (every slot live on one
+    input state); otherwise the row names the batches missing on either side. A route
+    without an official issuance is listed as missed. Descriptive until the season-end
+    decision."""
     frame = season_scores(data_root, season)
     out = forecasts_root(data_root) / "reports"
     out.mkdir(parents=True, exist_ok=True)
@@ -1004,29 +1026,49 @@ def report(data_root, season):
     entries = Ledger(forecasts_root(data_root)).entries(season)
     rows = []
     for (event, st, label), g in frame.groupby(["event_key", "session_type", "cutoff_label"]):
-        official = official_issuance([e for e in entries if e["event_key"] == event], st, label)
-        row = {"event_key": event, "route": f"{st} {label}", "official_issuance": official,
-               "issuances_scored": int(g.issuance.nunique()) if "issuance" in g else 1}
-        g = g[g.issuance == official] if official else g.iloc[0:0]
-        for role, r in g.groupby("role"):
-            full = len(r) == len(shadow.SEED_BATCHES)
-            row[f"{role}_rps"] = float(r.rps.mean()) if full else np.nan
-            row[f"{role}_outcome_log_loss"] = float(r.outcome_log_loss.mean()) \
-                if full and "outcome_log_loss" in r and r.outcome_log_loss.notna().all() else np.nan
-        if "challenger_rps" in row:
-            row["paired_live"] = True                  # official: every slot live, one input state
-            row["challenger_minus_serving_rps"] = row["challenger_rps"] - row["serving_rps"]
-        rows.append(row)
-    table = pd.DataFrame(rows).sort_values(["route", "event_key"])
+        events = [e for e in entries if e["event_key"] == event]
+        official = official_issuance(events, st, label)
+        base = {"event_key": event, "route": f"{st} {label}", "official_issuance": official,
+                "issuances_scored": int(g.issuance.nunique()) if "issuance" in g else 1}
+        if official is None:
+            rows.append({**base, "plan": None, "role": None, "model": None, "status": "missed: no official issuance"})
+            continue
+        plan = shadow.entry_plan([e for e in events if e.get("issuance") == official
+                                  and (e["session_type"], e["cutoff_label"]) == (st, label)])
+        g = g[g.issuance == official]
+        serving = (g.role == "serving") & (g.model == shadow.SERVING[st])
+        s_rps, s_outcome, _, s_missing = _batch_means(g[serving])
+        for role, model in shadow.models(st, label, plan):
+            rps, outcome, batches, missing = _batch_means(g[(g.role == role) & (g.model == model)])
+            row = {**base, "plan": plan, "role": role, "model": model, "batches_scored": batches,
+                   "rps": rps, "outcome_log_loss": outcome, "serving_rps": s_rps,
+                   "serving_outcome_log_loss": s_outcome}
+            if role == "serving":
+                row["status"] = "complete" if not missing else f"incomplete: serving lacks batches {missing}"
+            else:
+                gaps = ([f"{model} lacks batches {missing}"] if missing else []) + \
+                       ([f"serving lacks batches {s_missing}"] if s_missing else [])
+                row["paired_live"] = not gaps
+                row["status"] = "paired" if not gaps else "incomplete: " + "; ".join(gaps)
+                row["minus_serving_rps"] = rps - s_rps if not gaps else np.nan
+                row["minus_serving_outcome_log_loss"] = outcome - s_outcome if not gaps else np.nan
+            rows.append(row)
+    table = pd.DataFrame(rows).sort_values(["route", "event_key"], kind="stable")
     table.to_csv(out / f"{season}.csv", index=False)
     lines = [f"# Shadow report {season} (descriptive; the decision is taken once, after the last race)", ""]
     for route, g in table.groupby("route"):
         lines.append(f"## {route}")
-        if "challenger_minus_serving_rps" in g:
-            paired = g[g.paired_live.eq(True)]
-            lines.append(f"paired live weekends: {len(paired)}; mean RPS difference challenger - serving: "
-                         f"{paired.challenger_minus_serving_rps.mean():+.6f}" if len(paired) else
-                         "paired live weekends: 0")
+        compared = g[g.role.isin(["challenger", "diagnostic"])]
+        for (role, model), c in compared.groupby(["role", "model"], sort=False):
+            paired = c[c.paired_live.eq(True)]
+            lines.append(f"{role} {model}: paired live weekends {len(paired)}"
+                         + (f"; mean difference from serving: RPS {paired.minus_serving_rps.mean():+.6f}, "
+                            f"outcome log loss {paired.minus_serving_outcome_log_loss.mean():+.6f}"
+                            if len(paired) else ""))
+            for _, r in c[~c.paired_live.eq(True)].iterrows():
+                lines.append(f"  {r.event_key}: {r.status}")
+        for _, r in g[g.status.astype(str).str.startswith("missed")].iterrows():
+            lines.append(f"  {r.event_key}: {r.status}")
         lines.append("")
         lines.append(g.to_string(index=False))
         lines.append("")

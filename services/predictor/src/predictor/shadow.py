@@ -2,11 +2,17 @@
 
 A route is a target session and a cutoff. On every route the serving router forecasts
 (the champions of evaluation.CHAMPIONS / RACE_CHAMPIONS, which stay what is served);
-on some routes one official challenger forecasts beside it, and on one a diagnostic
-model that is never promoted (decided 2026-11-30: docs of the combination result and
-its review). Every model forecasts each route with the seed batches of the promotion
-protocol, at the protocol's draws, so a season-end comparison judges 3-batch means
-exactly as the walk-forward gates did.
+on some routes official challengers forecast beside it, and on one a diagnostic model
+that is never promoted (decided 2026-11-30: docs of the combination result and its
+review; a second challenger on 'last' 2026-12-02: the dry qualifying evolution mixture,
+docs/quali-evidence). Every model forecasts each route with the seed batches of the
+promotion protocol, at the protocol's draws, so a season-end comparison judges 3-batch
+means exactly as the walk-forward gates did; each challenger is compared with the
+serving router on its own.
+
+The plan is versioned (PLANS): every ledger entry records the plan it was captured
+under, and a route's official issuance and its report are judged by that plan, never by
+a later one.
 
 Issue windows (frozen before the first live forecast): a forecast is `live` only when
 it is written inside its route's window and its inputs are complete (`live.inputs`);
@@ -24,9 +30,18 @@ from dataclasses import dataclass
 
 ROUTES = (("Q", "pre_weekend"), ("Q", "last"), ("R", "pre_weekend"), ("R", "last"), ("R", "after_grid"))
 SERVING = {"Q": "champion", "R": "race_champion"}
-CHALLENGERS = {("R", "after_grid"): "race_mix3ffnps51aps5gofs",   # top-three bonus + pooled split
-               ("R", "last"): "race3ffnps5o"}                       # the simulator alone (retest sheet)
-DIAGNOSTICS = {("R", "after_grid"): "race_mix3ffnps51aps5gof"}      # the bonus alone: never promoted
+_AFTER_GRID = {"challengers": ("race_mix3ffnps51aps5gofs",),      # top-three bonus + pooled split
+               "diagnostics": ("race_mix3ffnps51aps5gof",)}       # the bonus alone: never promoted
+PLANS = {
+    "2026-11-30": {("R", "after_grid"): _AFTER_GRID,
+                   ("R", "last"): {"challengers": ("race3ffnps5o",)}},     # the simulator alone (retest sheet)
+    # + the serving router with the dry qualifying evolution mixture at 'last' (it falls back
+    # to the serving 'after_session' champion when the grid is not observed, as serving does)
+    "2026-12-02": {("R", "after_grid"): _AFTER_GRID,
+                   ("R", "last"): {"challengers": ("race3ffnps5o", "race_champion_vof")}},
+}
+PLAN = "2026-12-02"           # what a capture forecasts with now
+FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)
 RACE_DRAWS, RACE_FIT_DRAWS = 20000, 4000     # qualifying forecasts draw pace.DRAWS
 # qualifying is asked in both conditions before it runs; the realised one is scored, as
@@ -45,22 +60,25 @@ class Slot:
     batch: int
 
 
-def models(session_type, cutoff_label):
-    """[(role, model registry name)] forecasting the route."""
-    out = [("serving", SERVING[session_type])]
-    if (session_type, cutoff_label) in CHALLENGERS:
-        out.append(("challenger", CHALLENGERS[(session_type, cutoff_label)]))
-    if (session_type, cutoff_label) in DIAGNOSTICS:
-        out.append(("diagnostic", DIAGNOSTICS[(session_type, cutoff_label)]))
-    return out
+def entry_plan(entries):
+    """The plan a group of ledger entries was captured under: the latest recorded (a
+    capture that completed an issuance under a later plan judges it by that plan)."""
+    return max((e.get("plan") or FIRST_PLAN for e in entries), default=PLAN)
 
 
-def slots(session_type, cutoff_label):
+def models(session_type, cutoff_label, plan=PLAN):
+    """[(role, model registry name)] forecasting the route under `plan`."""
+    route = PLANS[plan].get((session_type, cutoff_label), {})
+    return ([("serving", SERVING[session_type])] + [("challenger", m) for m in route.get("challengers", ())]
+            + [("diagnostic", m) for m in route.get("diagnostics", ())])
+
+
+def slots(session_type, cutoff_label, plan=PLAN):
     return [Slot(session_type, cutoff_label, role, model, condition, batch)
-            for role, model in models(session_type, cutoff_label)
+            for role, model in models(session_type, cutoff_label, plan)
             for condition in CONDITIONS[session_type] for batch in SEED_BATCHES]
 
 
-def all_models():
+def all_models(plan=PLAN):
     """Every registry name the plan forecasts with."""
-    return sorted({m for s, c in ROUTES for _, m in models(s, c)})
+    return sorted({m for s, c in ROUTES for _, m in models(s, c, plan)})
