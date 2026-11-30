@@ -14,6 +14,18 @@ seed batch and saves it; a capture loads it, fits only the in-season parts the
 walk-forward fits at every race (retirements), and forecasts. A pack is refused when
 the predictor's code or the pre-season data differ from those it was built with.
 
+Issuances (review 2026-11-30). Every forecast names the input state it read: a hash of
+its cutoff, roster, grid, the session snapshots in view, the reference tables and the
+inputs still missing. A capture forecasts the current state of every open route if it
+has not been forecast yet, so new information (the entry list, a session that was
+missing, the final grid or a revised one) makes a new issuance and an interrupted one is
+completed under the same identity. An entry issued before its window closes is "live"
+(nothing missing) or "incomplete" (an input due by the cutoff is not in the archive);
+after it, "late". A route's official forecast of a weekend is its latest issuance whose
+every prescribed slot (model, role, condition, seed batch) is live: all on the same
+inputs. The race after the grid waits for the final grid. After the window, a capture
+writes a late issuance only when there is no official one.
+
 Rehearsal. A data root with REHEARSAL.json is a rehearsal: the clock may be set
 (--now) and `capture` fetches by linking the source archive's sessions available at
 that time instead of downloading; everything else runs as on a live weekend.
@@ -34,7 +46,7 @@ import pandas as pd
 
 from . import live, shadow
 from .archive import Archive, ArchiveView
-from .ledger import Ledger, backup as backup_files, canonical, sha256_bytes, sha256_file
+from .ledger import Ledger, backup as backup_files, canonical, key_of, sha256_bytes, sha256_file
 
 FIRST_HISTORY_SEASON = 2018           # the walk-forward's warm-up season
 REHEARSAL_MARK = "REHEARSAL.json"
@@ -49,6 +61,8 @@ FETCH_TIMEOUT_S = 3 * 3600
 FIA_CATEGORIES = ("entry_list", "starting_grid", "decision", "infringement")   # f1data.fia_extract reads these
 CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its scheduled start
 RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
+DOCUMENTS_FROM_DAYS = 4               # an event's FIA documents: from 4 days before its first session
+ISSUANCE_INPUTS = ("roster_source", "roster", "band_rank", "grid", "sessions", "reference_tables")
 
 
 # ----------------------------------------------------------------------------- roots and clock
@@ -363,21 +377,37 @@ class LiveFetch:
         """The f1data commands of a fetch. results (a score's fetch): also Jolpica, whose
         results and driver list feed later weekends' reference (a capture gains nothing
         from it: a debutant is listed only after his first race)."""
+        from f1data.sessions import verified
         season, round_number = int(event_key[:4]), int(event_key[5:])
         frame = pd.read_parquet(self.data_root / "schedules" / f"{season}.parquet")
         names = dict(zip(frame.RoundNumber.astype(int), frame.EventName))
+        plan = live.schedule(self.data_root, season)
+        first = plan[plan.event_key == event_key].scheduled_start_utc.min()
+        documents_from = (first - pd.Timedelta(days=DOCUMENTS_FROM_DAYS)).isoformat()
         weekends = [{"year": season, "round": r, "event_name": names[r]} for r in (round_number - 1, round_number)
                     if r in names and r >= 1]
         selection = forecasts_root(self.data_root) / "attempts" / f"weekends-{event_key}.json"
         selection.parent.mkdir(parents=True, exist_ok=True)
         selection.write_text(json.dumps({"schema_version": 1, "weekends": weekends}), encoding="utf-8")
         s = str(season)
-        return [("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
+        # a score's fetch first fetches the event's qualifying and race again if they are
+        # complete already (a provider's corrected classification: ingest skips complete
+        # sessions and its HTTP cache would answer with the old content); a changed
+        # session is replaced, the earlier content kept as a snapshot (f1data refresh)
+        refresh = [] if not results else [
+            (f"fastf1 refresh {r.session_type}", ["fastf1", "ingest", "--weekends", str(selection), "--session-id",
+                                                  r.session_id, "--refresh"])
+            for r in plan[(plan.event_key == event_key) & plan.session_type.isin(["Q", "R"])].itertuples()
+            if verified(self.data_root / "sessions" / s / r.session_id, False)]
+        return [*refresh,
+                ("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
                                      "--retry-failed", "--holdback-minutes", str(holdback)]),
                 ("fia index", ["fia", "index", "--seasons", s]),
                 # the documents the forecasts read (entry lists, starting grids, grid penalties);
-                # the rest of the season's documents come with the season-end refresh
-                ("fia download", ["fia", "download", "--seasons", s, "--categories", *FIA_CATEGORIES]),
+                # the rest of the season's documents come with the season-end refresh. This
+                # event's failed downloads are tried again at every fetch
+                ("fia download", ["fia", "download", "--seasons", s, "--categories", *FIA_CATEGORIES,
+                                  "--retry-failed-after", documents_from]),
                 ("fia extract", ["fia", "extract", "--seasons", s]),
                 *([("jolpica download", ["jolpica", "download", "--seasons", s]),
                    ("jolpica tables", ["jolpica", "tables"])] if results else []),
@@ -488,11 +518,15 @@ def materialise(data_root, source, season, now):
     """Link the source's `season` sessions whose data was available by `now` (by the
     source archive's own availability, as the evaluation reads it), and unlink those
     linked earlier that were not (a rehearsal clock set back); returns how many
-    sessions of the season are linked."""
+    sessions of the season are linked. REHEARSAL.json may hold sessions back
+    ("withhold": {session ID: UTC time}), as a download that failed until then."""
     sessions = pd.read_parquet(Path(source) / "reference" / "sessions.parquet")
     from .archive import available_at
     sessions["available_at_utc"] = available_at(sessions)
     due = sessions[(sessions.season == season) & (sessions.available_at_utc <= now)]
+    mark = Path(data_root) / REHEARSAL_MARK
+    withhold = json.loads(mark.read_text(encoding="utf-8")).get("withhold", {}) if mark.is_file() else {}
+    due = due[~due.session_id.isin({s for s, until in withhold.items() if now < pd.Timestamp(until)})]
     for entry in os.scandir(Path(data_root) / "sessions" / str(season)):
         if entry.name not in set(due.session_id) and _is_link(Path(entry.path)):
             _unlink(Path(entry.path))
@@ -586,9 +620,63 @@ def _grid_inputs(view, example):
             "grid_session_classified": bool(grid_observed(view, example))}
 
 
+def issuance(cut, missing, inputs):
+    """The identity of an input state (16 hex digits of a SHA-256): the cutoff and its
+    anchor, the inputs due by the cutoff and missing, and what the forecast read."""
+    body = {"cutoff_time_utc": cut.time.isoformat(), "anchor_session": cut.anchor_session,
+            "missing_inputs": list(missing), **{k: inputs[k] for k in ISSUANCE_INPUTS}}
+    return sha256_bytes(canonical(body).encode())[:16]
+
+
+def route_state(archive, plan, data_root, event_key, session_type, cut, reference):
+    """(examples by condition, roster sources, missing inputs, shared inputs, issuance)
+    of a route at `cut`; LookupError when no roster can be formed."""
+    season = int(event_key[:4])
+    missing = live.missing_inputs(archive, plan, cut.time, set(live.declared_missing(data_root)))
+    examples, sources = {}, {}
+    for condition in shadow.CONDITIONS[session_type]:
+        examples[condition], sources[condition] = live.example(archive, event_key, session_type, cut, condition)
+    first = examples[shadow.CONDITIONS[session_type][0]]
+    view = archive.view(cut)
+    shared = {"roster_source": sources[shadow.CONDITIONS[session_type][0]],
+              "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
+                         for n, d, l in zip(first.driver_numbers, first.driver_ids, first.lineage_ids)],
+              "band_rank": [int(b) for b in first.band_rank],
+              "grid": _grid_inputs(view, first) if session_type == "R" else None,
+              "sessions": _session_refs(archive, season, cut.time), "reference_tables": reference}
+    return examples, sources, missing, shared, issuance(cut, missing, shared)
+
+
+def issued_time(entries):
+    return max(pd.Timestamp(e["issued_at_utc"]) for e in entries)
+
+
+def issuances(entries):
+    """{issuance: its entries} in the order issued."""
+    out = {}
+    for e in sorted(entries, key=lambda e: e["issued_at_utc"]):
+        out.setdefault(e.get("issuance") or "unversioned", []).append(e)   # entries before issuances existed
+    return out
+
+
+def official_issuance(entries, session_type, label):
+    """The route's official issuance among `entries` (one event): the latest whose every
+    prescribed slot is in the ledger and live (issued in time, nothing missing), so all
+    on the same inputs; None when there is none (a missed weekend for the route)."""
+    wanted = {(s.condition, s.role, s.model, s.batch) for s in shadow.slots(session_type, label)}
+    best = None
+    for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
+                                   == (session_type, label)]).items():
+        live_slots = {(e["condition"], e["role"], e["model"], e["batch"]) for e in group if e["kind"] == "live"}
+        if wanted <= live_slots and (best is None or issued_time(group) >= best[1]):
+            best = (ident, issued_time(group))
+    return None if best is None else best[0]
+
+
 def capture(data_root, event_key, now=None, fetch=True, log=print):
-    """Fetch, then forecast every due route x model x condition x batch not yet in the
-    ledger. Returns the attempt record (also written to attempts/)."""
+    """Fetch, then forecast the current input state of every open route (each model x
+    condition x seed batch) not yet in the ledger. Returns the attempt record (also
+    written to attempts/)."""
     data_root = Path(data_root)
     started = clock(data_root, now)
     season = int(event_key[:4])
@@ -627,30 +715,38 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
     revised = pack.revised()
     if revised:
         log(f"note: data before the season revised since the pack: {', '.join(revised)}")
-    have = ledger.keys(season)
+    entries = ledger.entries(season, event_key)
+    have = {key_of(e) for e in entries}
     reference = {name: ledger.store_input(data_root / "reference" / f"{name}.parquet")
                  for name in REFERENCE_FILES if (data_root / "reference" / f"{name}.parquet").is_file()}
     commit = _git()
     for (session_type, label), window in windows(archive, plan, event_key, clock(data_root, now)).items():
         route = f"{session_type} {label}"
-        todo = [s for s in shadow.slots(session_type, label)
-                if (event_key, s.session_type, s.cutoff_label, s.condition, s.role, s.model, s.batch) not in have]
-        if not todo:
-            attempt["routes"][route] = "complete"
+        official = official_issuance(entries, session_type, label)
+        closed = clock(data_root, now) >= window["closes"]
+        if closed and official:
+            attempt["routes"][route] = f"complete (official issuance {official})"
             continue
         if window["cut"] is None or not window["open"]:
             attempt["routes"][route] = f"not open: {window['reason']}"
             log(f"{route}: not open ({window['reason']})")
             continue
         cut = window["cut"]
-        missing = live.missing_inputs(archive, plan, cut.time, set(live.declared_missing(data_root)))
+        try:
+            examples, sources, missing, shared, ident = route_state(archive, plan, data_root, event_key,
+                                                                    session_type, cut, reference)
+        except LookupError as error:                 # no roster, or one with a car number twice
+            attempt["routes"][route] = f"not captured: {error}"
+            attempt["errors"].append(f"{route}: {error}")
+            log(f"{route}: NOT CAPTURED ({error})")
+            continue
+        todo = [s for s in shadow.slots(session_type, label)
+                if (event_key, s.session_type, s.cutoff_label, s.condition, s.role, s.model, s.batch, ident) not in have]
+        if not todo:
+            attempt["routes"][route] = f"complete (issuance {ident})"
+            continue
         past = history(archive, session_type, label, season, before=cut.time)
         view = archive.view(cut)
-        examples, sources = {}, {}
-        for condition in shadow.CONDITIONS[session_type]:
-            examples[condition], sources[condition] = live.example(archive, event_key, session_type, cut, condition)
-        sessions = _session_refs(archive, season, cut.time)
-        grid = _grid_inputs(view, examples[shadow.CONDITIONS[session_type][0]]) if session_type == "R" else None
         written = 0
         for batch in shadow.SEED_BATCHES:
             if not any(s.batch == batch for s in todo):
@@ -670,13 +766,15 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                     settings = forecast.metadata.get("served_settings") or {
                         "route": None, "served_by": name, "components": served_settings(forecast)}
                     issued = clock(data_root, now)
-                    on_time = issued < window["closes"] and not missing
+                    kind = "late" if issued >= window["closes"] else "incomplete" if missing else "live"
                     entry = {
                         "event_key": event_key, "session_type": session_type, "cutoff_label": label,
                         "condition": slot.condition, "role": role, "model": name, "batch": batch,
-                        "kind": "live" if on_time else "late",
+                        "issuance": ident, "kind": kind,
                         "issued_at_utc": issued.isoformat(), "window_closes_utc": window["closes"].isoformat(),
                         "missing_inputs": missing, "cutoff_time_utc": cut.time.isoformat(),
+                        # what the archive held: the data fetched by the issue time, at most the cutoff's
+                        "information_cutoff_utc": min(issued, cut.time).isoformat(),
                         "anchor_session": cut.anchor_session,
                         "served_by": forecast.metadata.get("served_by", name), "settings": settings,
                         "provenance": {"git": commit, "package_fingerprint": package,
@@ -685,13 +783,12 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                                        "preseason_revised": revised,
                                        "draws": int(forecast.draws), "fit_draws": shadow.RACE_FIT_DRAWS,
                                        "seed": int(forecast.seed)},
-                        "inputs": {"roster_source": sources[slot.condition],
+                        "inputs": {**shared, "roster_source": sources[slot.condition],
                                    "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
                                               for n, d, l in zip(example.driver_numbers, example.driver_ids,
                                                                  example.lineage_ids)],
-                                   "band_rank": [int(b) for b in example.band_rank], "grid": grid,
-                                   "weather": "none read by these models; the condition is asked",
-                                   "sessions": sessions, "reference_tables": reference},
+                                   "band_rank": [int(b) for b in example.band_rank],
+                                   "weather": "none read by these models; the condition is asked"},
                         "forecast": {"driver_numbers": [str(n) for n in forecast.driver_numbers],
                                      "driver_ids": list(forecast.driver_ids),
                                      "position_probs": forecast.position_probs.tolist(),
@@ -701,8 +798,9 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                                      else forecast.expected_points.tolist()}}
                     if ledger.append(entry) is not None:
                         written += 1
-                        log(f"{route} {role} {name} {slot.condition} batch {batch}: {entry['kind']}")
-        attempt["routes"][route] = f"{written} written"
+                        log(f"{route} {role} {name} {slot.condition} batch {batch}: {entry['kind']} "
+                            f"(issuance {ident})")
+        attempt["routes"][route] = f"{written} written (issuance {ident})"
         attempt["written"] += written
 
 
@@ -723,16 +821,17 @@ def _maybe_backup(data_root, log):
 
 
 # ----------------------------------------------------------------------------- scoring
-def result_version(archive, session_id):
-    """SHA-256 of what a score reads: the session's result and lap tables (f1data
-    manifest checksums) and the reviewed retirement labels."""
-    from f1data.labels import LABELS_PATH
-    manifest = json.loads((archive.root / "sessions" / session_id[:4] / session_id / "manifest.json")
-                          .read_text(encoding="utf-8"))
-    files = {n: e["sha256"] for n, e in manifest.get("files", {}).items()
-             if n in ("normalized/results.parquet", "normalized/laps.parquet")}
-    labels = sha256_file(LABELS_PATH) if Path(LABELS_PATH).is_file() else None
-    return sha256_bytes(canonical({"files": files, "labels": labels}).encode())
+def scoring_target(target, realised):
+    """What a score reads, as stored (review 2026-11-30: the version is the aligned
+    target itself, so a correction of the classification, of the retirement labels or
+    of a driver's identity is a new version): each classified car's number, canonical
+    driver ID, position, outcome and exclusion, and the realised condition."""
+    columns = [c for c in ("driver_number", "driver_id", "position", "outcome", "excluded") if c in target]
+    rows = target[columns].astype(object).where(target[columns].notna(), None)
+    return {"session_id": str(target.session_id.iloc[0]), "realised_condition": realised,
+            "rows": sorted(({k: (int(v) if isinstance(v, (np.integer,)) else bool(v) if isinstance(v, np.bool_)
+                                 else float(v) if isinstance(v, np.floating) else v) for k, v in r.items()}
+                            for r in rows.to_dict("records")), key=lambda r: str(r.get("driver_number")))}
 
 
 def scored_example(entry, target):
@@ -763,9 +862,19 @@ def scored_example(entry, target):
     return forecast, example
 
 
+def retry_steps(attempt):
+    """The fetch steps of an attempt that failed, as lines saying what to run again."""
+    return [f"{s['step']}: {s['detail'][-300:].strip()}" for s in attempt.get("fetch", []) if not s["ok"]]
+
+
 def score(data_root, event_key, now=None, fetch=True, log=print):
-    """Score every ledger forecast of the event whose result is in the archive (each
-    score names its result version; a revised result adds rows), then the season report."""
+    """Score every ledger forecast of the event whose result is in the archive, then the
+    season report. Each score names its result version (the stored aligned target);
+    every run records the version it observes for each session (results/), so the
+    current scores are those of the version observed last, even one seen before (a
+    correction reverted). A failed fetch step (a result refresh above all) still scores
+    what the archive holds, marks the observation and returns it under attempt["retry"]:
+    the command exits non-zero and says what to run again."""
     from .evaluation import score as score_forecast
     from .laps import wet_session
     from .targets import session_target
@@ -778,9 +887,10 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
     if fetch:
         fetcher = RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)
         attempt["fetch"] = fetcher.run(event_key, started, holdback=RESULTS_HOLDBACK_MINUTES, results=True)
+    attempt["retry"] = retry_steps(attempt)
+    failed_steps = {s["step"] for s in attempt["fetch"] if not s["ok"]}
     archive = Archive(data_root)
-    done = {(*[s[k] for k in ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch")],
-             s["result_version"]) for s in ledger.read("scores", season)}
+    done = {(*[s.get(k) for k in SCORE_KEY], s["result_version"]) for s in ledger.read("scores", season)}
     entries = ledger.entries(season, event_key)
     for session_type in sorted({e["session_type"] for e in entries}):
         target = session_target(archive, event_key, session_type, allow_holdout=True)
@@ -788,18 +898,25 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
             attempt["waiting"].append(f"{session_type}: no classification in the archive yet")
             continue
         session_id = target.session_id.iloc[0]
-        version = result_version(archive, session_id)
         realised = "wet" if wet_session(archive._table(session_id, "laps")) else "dry"
+        version = ledger.store_json(scoring_target(target, realised))    # kept: an earlier version stays auditable
+        refresh_failed = f"fastf1 refresh {session_type}" in failed_steps
+        ledger.log("results", season, {
+            "event_key": event_key, "session_type": session_type, "result_session": session_id,
+            "result_version": version, "realised_condition": realised,
+            "observed_utc": clock(data_root, now).isoformat(), "refresh_failed": refresh_failed,
+            "fetch_failed": sorted(failed_steps)})
+        if refresh_failed:
+            log(f"RESULT REFRESH FAILED for {session_type}: scored the archived classification "
+                f"({version[:12]}); a provider correction may be missing")
         for entry in (e for e in entries if e["session_type"] == session_type):
             if session_type == "Q" and entry["condition"] != realised:
                 continue                       # the condition that did not happen is not scored
-            key = tuple(entry[k] for k in ("event_key", "session_type", "cutoff_label", "condition", "role",
-                                           "model", "batch")) + (version,)
+            key = tuple(entry.get(k) for k in SCORE_KEY) + (version,)
             if key in done:
                 continue
             forecast, example = scored_example(entry, target)
-            row = {k: entry[k] for k in ("event_key", "session_type", "cutoff_label", "condition", "role", "model",
-                                          "batch", "kind")}
+            row = {k: entry.get(k) for k in (*SCORE_KEY, "kind")}
             row.update({"entry_sha256": entry["sha256"], "result_session": session_id, "result_version": version,
                         "realised_condition": realised, "scored_utc": clock(data_root, now).isoformat(),
                         **{k: (None if isinstance(v, float) and not np.isfinite(v) else v)
@@ -815,38 +932,58 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
     return attempt
 
 
+def observed_results(data_root, season):
+    """{(event, session type): the latest observation row} from results/."""
+    out = {}
+    for row in Ledger(forecasts_root(data_root)).read("results", season):
+        out[(row["event_key"], row["session_type"])] = row
+    return out
+
+
+SCORE_KEY = ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch", "issuance")
+
+
 def season_scores(data_root, season):
-    """Latest score of every ledger key (the newest result version), one row each."""
+    """The current scores, one row per ledger key: those against the result version
+    observed last for the event's session (results/; a version seen before counts again,
+    and its realised condition with it); without an observation, the last row written.
+    The rows of other versions stay in scores/ with their stored targets."""
     rows = Ledger(forecasts_root(data_root)).read("scores", season)
     if not rows:
         return pd.DataFrame()
-    frame = pd.DataFrame(rows).sort_values("scored_utc")
-    keys = ["event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch"]
-    return frame.drop_duplicates(keys, keep="last")
+    frame = pd.DataFrame(rows).reindex(columns=list(dict.fromkeys([*pd.DataFrame(rows).columns, *SCORE_KEY])))
+    frame["order"] = range(len(frame))                 # the file's order: the last row is the newest
+    observed = observed_results(data_root, season)
+    current = [observed.get((e, s), {}).get("result_version") for e, s in zip(frame.event_key, frame.session_type)]
+    frame = frame[[c is None or v == c for v, c in zip(frame.result_version, current)]]
+    return frame.sort_values("order").drop_duplicates(list(SCORE_KEY), keep="last").drop(columns="order")
 
 
 def report(data_root, season):
-    """reports/<season>.csv and .md: per route and weekend, each role's 3-batch mean RPS
-    and outcome log loss, and the challenger's paired difference on weekends where
-    both were captured live in every batch (descriptive until the season-end decision)."""
+    """reports/<season>.csv and .md: per route and weekend, the official issuance's
+    (official_issuance) 3-batch mean RPS and outcome log loss of each role, and the
+    challenger's paired difference: a weekend counts only through its official issuance,
+    every prescribed batch of both models live on the same inputs (descriptive until the
+    season-end decision). A route without one is listed as missed."""
     frame = season_scores(data_root, season)
     out = forecasts_root(data_root) / "reports"
     out.mkdir(parents=True, exist_ok=True)
     if frame.empty:
         return None
+    entries = Ledger(forecasts_root(data_root)).entries(season)
     rows = []
     for (event, st, label), g in frame.groupby(["event_key", "session_type", "cutoff_label"]):
-        row = {"event_key": event, "route": f"{st} {label}"}
+        official = official_issuance([e for e in entries if e["event_key"] == event], st, label)
+        row = {"event_key": event, "route": f"{st} {label}", "official_issuance": official,
+               "issuances_scored": int(g.issuance.nunique()) if "issuance" in g else 1}
+        g = g[g.issuance == official] if official else g.iloc[0:0]
         for role, r in g.groupby("role"):
             full = len(r) == len(shadow.SEED_BATCHES)
-            row[f"{role}_live_batches"] = int((r.kind == "live").sum())
             row[f"{role}_rps"] = float(r.rps.mean()) if full else np.nan
             row[f"{role}_outcome_log_loss"] = float(r.outcome_log_loss.mean()) \
                 if full and "outcome_log_loss" in r and r.outcome_log_loss.notna().all() else np.nan
         if "challenger_rps" in row:
-            paired = (row.get("serving_live_batches") == len(shadow.SEED_BATCHES)
-                      and row.get("challenger_live_batches") == len(shadow.SEED_BATCHES))
-            row["paired_live"] = bool(paired)
+            row["paired_live"] = True                  # official: every slot live, one input state
             row["challenger_minus_serving_rps"] = row["challenger_rps"] - row["serving_rps"]
         rows.append(row)
     table = pd.DataFrame(rows).sort_values(["route", "event_key"])
@@ -867,9 +1004,26 @@ def report(data_root, season):
 
 
 # ----------------------------------------------------------------------------- status
+def _failed_documents(data_root, plan, event_key):
+    """Lines naming this event's FIA documents whose download failed (f1data's failed
+    list; every capture tries them again)."""
+    path = Path(data_root) / "external" / "fia" / "failed.json"
+    if not path.is_file():
+        return []
+    first = plan[plan.event_key == event_key].scheduled_start_utc.min()
+    since = first - pd.Timedelta(days=DOCUMENTS_FROM_DAYS)
+    out = []
+    for row in json.loads(path.read_text(encoding="utf-8")).get("entries", {}).values():
+        published = pd.Timestamp(row.get("published_utc")) if row.get("published_utc") else None
+        if published is not None and published >= since and row.get("category") in FIA_CATEGORIES:
+            out.append(f"FIA DOWNLOAD FAILED: {row.get('title')} (published {published.isoformat()}): "
+                       f"{str(row.get('error'))[:160]}; every capture tries it again")
+    return out
+
+
 def status(data_root, event_key, now=None):
-    """Lines describing the event's state: pack, each route's window and capture,
-    the last fetch's failures, scoring, backup."""
+    """Lines describing the event's state: pack, the FIA documents, each route's window,
+    issuances and official forecast, the last fetch's failures, scoring, backup."""
     data_root = Path(data_root)
     now = clock(data_root, now)
     season = int(event_key[:4])
@@ -885,29 +1039,49 @@ def status(data_root, event_key, now=None):
     archive = Archive(data_root)
     plan = live.schedule(data_root, season)
     entries = ledger.entries(season, event_key)
-    have = {}
-    for e in entries:
-        have.setdefault((e["session_type"], e["cutoff_label"]), []).append(e)
     lists = archive.entry_lists
     mine = None if lists is None else lists[(lists.event_key == event_key) & (lists.published_utc <= now)]
     lines.append("FIA entry list: " + (f"in the archive (published {mine.published_utc.max().isoformat()})"
                                        if mine is not None and len(mine) else
                                        "not in the archive yet (a capture now takes the roster from the latest "
                                        "session instead; better after the list is out)"))
+    from .race import starting_grids
+    grids = starting_grids(archive.root)
+    grids = grids[(grids.event_key == event_key) & (grids.published_utc <= now)]
+    finals = grids[grids.grid_kind == "final"] if "grid_kind" in grids else grids
+    lines.append("FIA starting grid: " + (
+        "none yet" if grids.empty else
+        f"final published {finals.published_utc.max().isoformat()}" if len(finals) else
+        f"provisional only (published {grids.published_utc.max().isoformat()}); the race after the grid waits "
+        "for the final"))
+    lines += _failed_documents(data_root, plan, event_key)
     attempts = [a for a in ledger.read("attempts", season) if a["event_key"] == event_key]
+    reference = {name: sha256_file(data_root / "reference" / f"{name}.parquet")
+                 for name in REFERENCE_FILES if (data_root / "reference" / f"{name}.parquet").is_file()}
     for (session_type, label), window in windows(archive, plan, event_key, now).items():
         slots = shadow.slots(session_type, label)
-        got = have.get((session_type, label), [])
-        live_n, late_n = sum(e["kind"] == "live" for e in got), sum(e["kind"] == "late" for e in got)
-        if len(got) == len(slots):
-            state = "captured"
-        elif now >= window["closes"]:
-            state = "MISSED" if live_n < len(slots) else "captured"
-        elif window["open"]:
-            state = "DUE NOW"
+        groups = issuances([e for e in entries if (e["session_type"], e["cutoff_label"]) == (session_type, label)])
+        official = official_issuance(entries, session_type, label)
+        closed = now >= window["closes"]
+        current, reason, missing = None, window["reason"], []
+        if window["open"] and window["cut"] is not None and not closed:
+            try:
+                _, _, missing, _, current = route_state(archive, plan, data_root, event_key, session_type,
+                                                        window["cut"], reference)
+            except LookupError as error:
+                reason = str(error)
+        if closed:
+            state = "captured" if official else "MISSED"
+        elif current is None:
+            state = f"not open yet ({reason})" if not window["open"] else f"CANNOT CAPTURE ({reason})"
+        elif len(groups.get(current, [])) >= len(slots):
+            state = "captured" if current == official else \
+                f"captured with inputs missing ({', '.join(missing)}): capture again once they are in"
         else:
-            state = f"not open yet ({window['reason']})"
-        detail = f"{live_n} live, {late_n} late of {len(slots)}"
+            state = "DUE NOW" + (" (new inputs since the official forecast)" if official else "")
+        made = "; ".join(f"{ident} {len(group)}/{len(slots)} {'+'.join(sorted({e['kind'] for e in group}))}"
+                         for ident, group in groups.items())
+        detail = f"official {official or 'none'}" + (f"; issuances: {made}" if made else "")
         if state == "MISSED":
             why = [r for a in attempts for r in [a.get("routes", {}).get(f"{session_type} {label}")] if r]
             failed = [a["errors"][0] for a in attempts if a["command"] == "capture" and a.get("errors")]
@@ -926,8 +1100,17 @@ def status(data_root, event_key, now=None):
             lines.append(f"  error: {error}")
     scores = season_scores(data_root, season)
     mine = scores[scores.event_key == event_key] if not scores.empty else scores
-    lines.append(f"scored: {len(mine)} forecasts" + (f" (result versions {sorted(set(mine.result_version.str[:12]))})"
-                                                     if len(mine) else ""))
+    for (event, session_type), row in sorted(observed_results(data_root, season).items()):
+        if event == event_key:
+            lines.append(f"result {session_type}: version {row['result_version'][:12]} ({row['realised_condition']}), "
+                         f"observed {row['observed_utc']}" + (
+                             "; REFRESH FAILED: run score again (a provider correction may be missing)"
+                             if row.get("refresh_failed") else ""))
+    every = [s for s in ledger.read("scores", season) if s["event_key"] == event_key]
+    current = {(s["session_type"], s["result_version"][:12]) for s in mine.to_dict("records")} if len(mine) else set()
+    older = sorted({(s["session_type"], s["result_version"][:12]) for s in every} - current)
+    lines.append(f"scored: {len(mine)} forecasts" + (f" against result versions {sorted(current)}" if len(mine) else "")
+                 + (f"; earlier versions kept: {older}" if older else ""))
     stamp = forecasts_root(data_root) / "backup.json"
     target = os.environ.get(BACKUP_ENV)
     if is_rehearsal(data_root):

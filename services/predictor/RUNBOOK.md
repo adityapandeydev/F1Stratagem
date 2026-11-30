@@ -18,25 +18,35 @@ You never name a model.
    `predictor weekend prepare-season 2027`. It ends with `season pack ready`.
    Do not change the predictor's code during the season: a changed code refuses the
    pack (`status` says so) and the season's forecasts stop.
-3. Choose a backup folder outside this repository (another drive or a synced folder)
-   and set it for every session: `setx F1_FORECAST_BACKUP D:\f1-forecast-backup`.
-   Captures and scores copy the ledger there; `status` shows when it was last done.
+3. The backup folder is `D:\Aditya\F1_forecasts` (another disk), set for your user as
+   `F1_FORECAST_BACKUP`. Captures and scores copy the forecasts there; `status` shows
+   when it was last done.
+4. If FastF1 reports that access was refused, sign in again (interactive):
+   `python -m fastf1 auth f1tv --authenticate`.
 
 ## Every weekend
 
 | When | Command | Captures |
 |---|---|---|
-| After the previous race is in, before first practice | `predictor weekend capture 2027-05` | qualifying and race before the weekend |
+| After the previous race is in, before first practice (best after the FIA entry list) | `predictor weekend capture 2027-05` | qualifying and race before the weekend |
 | After the last practice is in, before qualifying | the same | qualifying at its last cutoff |
 | After qualifying is in, before the race | the same | race at its last cutoff |
-| After the FIA starting grid is published, before the race | the same | race after the grid |
+| After the FIA **final** starting grid, before the race (usually the last hour) | the same | race after the grid |
 | Once the race results are in (from three hours after the race) | `predictor weekend score 2027-05` | scores, season report |
 
-Run `capture` as often as you like: it fetches what is new (FastF1 sessions from two
-hours after their start, FIA documents, Jolpica, then the reference), forecasts every
-route that is open and not yet in the ledger, and leaves everything already written
-alone. If it stops halfway (a crash, a closed laptop), run it again: it fills only the
-gaps.
+Run `capture` as often as you like. It fetches what is new (FastF1 sessions from two
+hours after their start, FIA documents, then the reference) and forecasts every open
+route whose inputs have changed since its last forecast. Each forecast records exactly
+what it read; new information (the entry list, a late session, the final grid, a
+revised grid) makes a new forecast beside the earlier one, and the official forecast of
+a route is its latest one made in time with every model and seed batch complete. If a
+capture stops halfway (a crash, a closed laptop), run it again: it completes the same
+forecast and leaves everything written alone.
+
+**Exit status.** `capture` and `score` end with the status below. If a fetch step
+failed they print `RETRY: ...` naming the step and exit with a non-zero status: run the
+same command again (later, if a provider is down). The forecasts or scores they could
+make with what the archive holds are kept.
 
 After every command, read what `status` prints (it also runs on its own:
 `predictor weekend status 2027-05`):
@@ -44,26 +54,35 @@ After every command, read what `status` prints (it also runs on its own:
 ```
 2027-05 at 2027-05-02T15:10:00+00:00
 season pack: ready
-  Q pre_weekend captured: 6 live, 0 late of 6; closes 2027-05-01T10:00:00+00:00
-  Q last        DUE NOW: 0 live, 0 late of 6; closes 2027-05-02T14:00:00+00:00
-  R pre_weekend captured: 3 live, 0 late of 3; ...
-  R last        not open yet (waiting for 2027-05-4 (Q) in the archive)
-  R after_grid  not open yet (no FIA starting grid published yet)
+FIA entry list: in the archive (published 2027-05-01T08:00:00+00:00)
+FIA starting grid: none yet
+  Q pre_weekend captured: official 3f2a...; issuances: 3f2a... 6/6 live; closes 2027-05-01T10:00:00+00:00
+  Q last        DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
+  R pre_weekend captured: official 81c0...; issuances: 81c0... 3/3 live; ...
+  R last        not open yet (waiting for 2027-05-4 (Q) in the archive): official none; ...
+  R after_grid  not open yet (waiting for 2027-05-4 (Q) in the archive): official none; ...
 last capture 2027-05-02T15:02: fetch ok
 scored: 0 forecasts
-backup: last 2027-05-02T15:09 to D:\f1-forecast-backup
+backup: last 2027-05-02T15:09 to D:\Aditya\F1_forecasts
 ledger: verified
 ```
 
-- `DUE NOW`: run `capture`.
-- `not open yet (...)`: the reason names what it waits for. Waiting for a session that
-  ended more than two hours ago usually means FastF1 has not published it yet: try
-  again in half an hour.
-- `MISSED`: the window closed without a forecast in it. Nothing can repair that; a
-  later `capture` still writes the forecasts, labelled `late` (kept, but never part of
-  the season-end decision).
-- `FETCH FAILED`: the line shows the step and its last output. A failed FIA or Jolpica
-  step matters only if a route waits on it; rerun `capture`.
+- `DUE NOW`: run `capture`. `DUE NOW (new inputs since the official forecast)`: new
+  information arrived; capturing again keeps the forecast current.
+- `captured with inputs missing (...)`: a session due by the cutoff was not in the
+  archive; the forecast is kept as `incomplete` (never official). Capture again once
+  it is in.
+- `not open yet (...)`: the reason names what it waits for. A session that ended more
+  than two hours ago usually means FastF1 has not published it yet: try again in half
+  an hour. The race after the grid waits for the final grid (`only a provisional ...`).
+- `CANNOT CAPTURE (...)`: no roster could be formed (no entry list and no session), or
+  two drivers share a car number. Fix the cause, then capture.
+- `MISSED`: the window closed without an official forecast. Nothing can repair that; a
+  later `capture` still writes forecasts, labelled `late` (kept, never part of the
+  season-end decision).
+- `FIA DOWNLOAD FAILED: ...`: a document of this event did not download; every capture
+  tries it again.
+- `FETCH FAILED`: the step and its last output; run the command again.
 
 ### A session that never runs
 
@@ -80,14 +99,22 @@ not missing.
 
 ### A changed result
 
-Stewards can change a classification after the race. Run `score` again once the
-change is in the archive: the new scores are added beside the old ones, each naming
-the result version it read; reports use the latest.
+Stewards can change a classification after the race. Run `score` again: it fetches
+the event's qualifying and race again from the provider and scores against what it
+finds. Each score names the result version it read (stored in `inputs/`); the version
+observed by the latest `score` is the current one (`status`: `result R: version ...`),
+earlier versions stay listed. If the refetch failed, `status` says `REFRESH FAILED`
+and `score` exits non-zero: run it again.
 
 ## Checking
 
-- `predictor weekend verify 2027`: every entry's hash and the chain of the season's
-  ledger (also shown by `status`).
+- `predictor weekend verify 2027`: every entry's hash and the chain, and every stored
+  input and result target by its content (also shown by `status`).
+- `predictor weekend verify 2027 --deep`: also that the archive can reproduce every
+  forecast (each session snapshot a forecast read is there and intact); names the
+  session if not. Slower; run it after the season and before trusting a restore.
+- `predictor weekend verify 2027 --backup-dir D:\Aditya\F1_forecasts`: checks the
+  backup itself. To restore, copy that folder to `data/forecasts`.
 - `predictor weekend backup 2027`: copy now.
 - The season report: `data/forecasts/reports/2027.md` (and `.csv`), rewritten by each
   `score`. It is descriptive: the promotion decision is taken once, after the last race.
@@ -95,8 +122,9 @@ the result version it read; reports use the latest.
 ## Where things are
 
 `data/forecasts/`: `ledger/<season>.jsonl` (forecasts, append-only, hash-chained),
-`attempts/` (every capture and score, with fetch output), `scores/`, `inputs/`
-(reference tables the forecasts read, by content), `reports/`, `packs/`.
+`attempts/` (every capture and score, with fetch output), `scores/`, `results/` (the
+result version each score observed), `inputs/` (reference tables and result targets,
+by content), `reports/`, `packs/`.
 Never edit these files by hand: an edit breaks the chain and `verify` reports it.
 
 ## Rehearsal

@@ -6,12 +6,18 @@ writes; design/data-archive.md):
     ledger/<season>.jsonl     forecasts, one JSON object per line, hash-chained
     attempts/<season>.jsonl   what each capture tried, fetched, skipped or failed
     scores/<season>.jsonl     scores of ledger forecasts, each naming its result version
+    results/<season>.jsonl    the result version each score run observed per session (the current one)
     inputs/<sha256>.parquet   reference tables a forecast read, stored by content
+    inputs/<sha256>.json      result targets a score read (driver, position, outcome), by content
     packs/<season>/...        season packs (weekend.py)
 
-An entry's key is (event, target session, cutoff, condition, role, model, seed batch).
-A key is written once: a capture that finds its key in the ledger skips it, so a rerun
-after an interrupted batch fills the gap without touching what is there. Each entry
+An entry's key is (event, target session, cutoff, condition, role, model, seed batch,
+issuance). The issuance is the identity of what the forecast read (weekend.issuance:
+cutoff, roster, grid, session snapshots, reference tables): new information (an entry
+list, a final grid, a session that was missing) makes a new issuance, and the same
+inputs the same one. A key is written once: a capture that finds its key in the ledger
+skips it, so a rerun after an interrupted batch fills the gap without touching what is
+there. Each entry
 holds the full position distribution and five-way outcome vector, the inputs it read
 (by immutable reference: f1data session snapshots, reference tables by content), the
 code and season pack it ran on, when it was issued and whether that was inside its
@@ -29,7 +35,7 @@ import shutil
 import time
 from pathlib import Path
 
-KEY_FIELDS = ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch")
+KEY_FIELDS = ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch", "issuance")
 GENESIS = "0" * 64
 LOCK_WAIT_SECONDS = 600
 
@@ -69,7 +75,7 @@ def sha256_file(path):
 
 
 def key_of(entry):
-    return tuple(entry[k] for k in KEY_FIELDS)
+    return tuple(entry.get(k) for k in KEY_FIELDS)
 
 
 class Ledger:
@@ -178,11 +184,38 @@ class Ledger:
             temporary.replace(target)
         return digest
 
+    def store_json(self, obj):
+        """Store `obj` as canonical JSON in inputs/ under its SHA-256 (once); returns the hash."""
+        data = canonical(obj).encode()
+        digest = sha256_bytes(data)
+        target = self.inputs / f"{digest}.json"
+        if not target.is_file():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_suffix(".json.tmp")
+            temporary.write_bytes(data)
+            temporary.replace(target)
+        return digest
+
+    def stored_ok(self, digest, checked=None):
+        """Whether inputs/ holds a file of `digest` whose content hashes to it."""
+        if checked is not None and digest in checked:
+            return checked[digest]
+        found = list(self.inputs.glob(f"{digest}.*")) if self.inputs.is_dir() else []
+        ok = any(p.suffix != ".tmp" and sha256_file(p) == digest for p in found)
+        if checked is not None:
+            checked[digest] = ok
+        return ok
+
     # checking ----------------------------------------------------------------
-    def verify(self, season):
+    def verify(self, season, snapshots=None):
         """Problems found: a hash that does not match its entry, a broken chain, a key
-        written twice, or an input reference without its stored file."""
-        problems, previous, seen = [], GENESIS, set()
+        written twice, an input reference without its stored file or with a stored file
+        whose content does not hash to the reference, or a score whose result target is
+        not stored intact. With `snapshots` (the archive's snapshots folder), also
+        whether the archive can reproduce the forecasts: every f1data session snapshot an
+        entry read is there and matches its receipt and its files' checksums (deep; the
+        routine check reads the ledger and inputs/ only)."""
+        problems, previous, seen, checked = [], GENESIS, set(), {}
         if self.unfinished("ledger", season):
             problems.append(f"an unfinished last line ({self.unfinished('ledger', season)} bytes) from an interrupted "
                             "capture: not read; the next capture removes it")
@@ -197,8 +230,29 @@ class Ledger:
                 problems.append(f"entry {number}: key written twice {key_of(entry)}")
             seen.add(key_of(entry))
             for name, digest in (entry.get("inputs", {}).get("reference_tables") or {}).items():
-                if not any(self.inputs.glob(f"{digest}.*")):
-                    problems.append(f"entry {number}: reference table {name} ({digest[:12]}) not stored")
+                if not self.stored_ok(digest, checked):
+                    problems.append(f"entry {number}: reference table {name} ({digest[:12]}) not stored intact")
+        for kind in ("scores", "results"):
+            for number, row in enumerate(self.read(kind, season), 1):
+                version = row.get("result_version")
+                if version and not self.stored_ok(version, checked):
+                    problems.append(f"{kind} row {number}: result target {version[:12]} not stored intact")
+        if snapshots is not None:
+            problems += self._verify_snapshots(season, Path(snapshots))
+        return problems
+
+    def _verify_snapshots(self, season, snapshots):
+        from f1data.snapshots import receipt_valid
+        readers = {}
+        for number, entry in enumerate(self.entries(season), 1):
+            for ref in entry.get("inputs", {}).get("sessions") or []:
+                readers.setdefault((ref["session_id"], ref["snapshot"]), []).append(number)
+        problems = []
+        for (session_id, identity), numbers in sorted(readers.items()):
+            folder = snapshots / session_id / identity[:20]
+            if not receipt_valid(folder, identity):
+                problems.append(f"session {session_id}: snapshot {identity[:12]} missing or damaged ({folder}); "
+                                f"read by {len(numbers)} entries (first {numbers[0]})")
         return problems
 
 

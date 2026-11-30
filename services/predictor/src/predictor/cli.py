@@ -139,6 +139,10 @@ def main(argv=None):
     weekend.add_argument("--source", type=Path, help="rehearsal-init: the archive the rehearsal reads; "
                          "prepare-season: fit on this archive (same data before the season)")
     weekend.add_argument("--season", type=int, help="rehearsal-init: the season rehearsed")
+    weekend.add_argument("--backup-dir", type=Path,
+                         help="verify: check the backup in this folder (default: the data root's forecasts)")
+    weekend.add_argument("--deep", action="store_true",
+                         help="verify: also check every session snapshot the forecasts read (slower)")
     args = parser.parse_args(argv)
     if args.command == "weekend":
         return _weekend(args, weekend)
@@ -210,14 +214,17 @@ def _weekend(args, parser):
         problems = pack.problems()
         print("season pack ready" if not problems else "season pack NOT ready: " + "; ".join(problems))
         return 0 if not problems else 1
-    if args.action == "capture":
-        attempt = weekend.capture(root, args.target, now=args.now, fetch=not args.no_fetch)
+    if args.action in ("capture", "score"):
+        run = weekend.capture if args.action == "capture" else weekend.score
+        attempt = run(root, args.target, now=args.now, fetch=not args.no_fetch)
         for line in weekend.status(root, args.target, now=args.now):
             print(line)
-        return 1 if attempt["errors"] else 0
-    if args.action == "score":
-        weekend.score(root, args.target, now=args.now, fetch=not args.no_fetch)
-        return 0
+        retry = weekend.retry_steps(attempt)
+        for line in retry:
+            print(f"RETRY: a fetch step failed ({line}); run `predictor weekend {args.action} {args.target}` again")
+        for error in attempt["errors"]:
+            print(f"ERROR: {error}")
+        return 1 if attempt["errors"] or retry else 0
     if args.action == "status":
         for line in weekend.status(root, args.target, now=args.now):
             print(line)
@@ -229,7 +236,8 @@ def _weekend(args, parser):
         print(f"{args.target} declared missing: {args.reason}")
         return 0
     if args.action == "verify":
-        problems = Ledger(weekend.forecasts_root(root)).verify(int(args.target))
+        problems = Ledger(args.backup_dir or weekend.forecasts_root(root)).verify(
+            int(args.target), snapshots=root / "snapshots" if args.deep else None)
         print("ledger verified" if not problems else "\n".join(problems))
         return 0 if not problems else 1
     if args.action == "backup":

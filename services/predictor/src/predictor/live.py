@@ -109,9 +109,17 @@ def cutoff(archive, plan, event_key, session_type, label, without=()):
         # part of every forecast's random seed (baselines.seed_for), not "after_FP3"
         return Cutoff(event_key, "last", last.time, last.anchor_session), None
     if label == "after_grid":
-        from .race import grid_published
-        if grid_published(archive, event_key, start) is None:
+        # the route waits for the final grid (review 2026-11-30): the walk-forward read the
+        # latest grid before the start, the final one at 171 of the 172 races with a grid
+        # 2018-26; a provisional grid captured on Saturday would stand in for it. A revised
+        # final is a new input state, so a new issuance (weekend.py)
+        from .race import starting_grids
+        grids = starting_grids(archive.root)
+        mine = grids[(grids.event_key == event_key) & (grids.published_utc < start)]
+        if mine.empty:
             return None, "no FIA starting grid published yet"
+        if "grid_kind" in mine and not (mine.grid_kind == "final").any():
+            return None, "only a provisional FIA starting grid so far (waiting for the final grid)"
         return select_cutoff(archive, event_key, "after_grid", start), None
     raise ValueError(label)
 
@@ -184,21 +192,18 @@ def roster(archive, event_key, time):
             "driver_id", keep="last").set_index("driver_id").team
         for driver, printed in entered.items():
             # the car: the driver's seat at this event if he has run, else the entry list's
-            # team, else his latest seat. The number: this event's, else his latest seat's,
-            # unless the printed number does not begin with it (a changed number: Colapinto's
-            # FP1 45 before his 43 at Monza 2024); printed numbers can carry a footnote digit
-            # ("631" for 63), so a printed number that begins with the seat's is the seat's
+            # team, else his latest seat. The number: this event's, else the one printed on
+            # the list, else his latest seat's (review 2026-11-30: reading a printed number
+            # that begins with the seat's as the seat's turned a change from 3 to 33 into 3;
+            # f1data's extractor leaves footnote superscripts out since 2026-11-27, so the
+            # printed number is the car's. Entry lists of 2019-25 extracted before that
+            # still carry footnote digits: a replay of those seasons is not a live capture)
             seat, here = _seat(archive, driver, time), _seat(archive, driver, time, event_key)
             team, lineage = here[1:] if here else _team_of(archive, teams.get(driver), time)
             if team is None and seat:
                 team, lineage = seat[1], seat[2]
             printed = None if printed is None or pd.isna(printed) or not str(printed).isdigit() else str(int(printed))
-            if here:
-                number = here[0]
-            elif seat and (printed is None or printed.startswith(seat[0])):
-                number = seat[0]
-            else:
-                number = printed
+            number = here[0] if here else printed if printed is not None else seat[0] if seat else None
             if number is None:
                 continue
             rows.append({"driver_number": number, "driver_id": driver, "team_id": team, "lineage_id": lineage})
@@ -215,6 +220,12 @@ def roster(archive, event_key, time):
                  "lineage_id": r.lineage_id} for r in entrants.itertuples()]
         source = f"session {chosen.session_id}"
     frame = pd.DataFrame(rows).drop_duplicates("driver_id")
+    shared = frame.driver_number[frame.driver_number.duplicated(keep=False)]
+    if len(shared):
+        # two drivers on one car number: the grid and the results are matched by number
+        clash = frame[frame.driver_number.isin(set(shared))]
+        raise LookupError(f"{event_key}: car numbers shared on the roster ({source}): "
+                          + ", ".join(f"{r.driver_id} {r.driver_number}" for r in clash.itertuples()))
     frame = frame.sort_values("driver_number", key=lambda s: s.astype(int)).reset_index(drop=True)
     return frame, source
 

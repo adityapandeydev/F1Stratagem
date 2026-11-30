@@ -14,7 +14,8 @@ from predictor.ledger import GENESIS, Ledger, backup, canonical, sha256_bytes
 
 def _entry(batch=3, **extra):
     return {"event_key": "2027-05", "session_type": "R", "cutoff_label": "last", "condition": "dry",
-            "role": "serving", "model": "race_champion", "batch": batch, "kind": "live",
+            "role": "serving", "model": "race_champion", "batch": batch, "kind": "live", "issuance": "i1",
+            "issued_at_utc": "2027-05-02T16:00:00+00:00",
             "forecast": {"position_probs": [[0.5, 0.5], [0.5, 0.5]]}, **extra}
 
 
@@ -38,8 +39,9 @@ def test_a_key_is_written_once_and_the_chain_verifies(tmp_path):
     assert ledger.append(_entry()) is None                    # the same key: kept as it was
     second = ledger.append(_entry(batch=4))
     assert second["prev_sha256"] == first["sha256"]
-    assert ledger.keys(2027) == {("2027-05", "R", "last", "dry", "serving", "race_champion", 3),
-                                 ("2027-05", "R", "last", "dry", "serving", "race_champion", 4)}
+    assert ledger.keys(2027) == {("2027-05", "R", "last", "dry", "serving", "race_champion", 3, "i1"),
+                                 ("2027-05", "R", "last", "dry", "serving", "race_champion", 4, "i1")}
+    assert ledger.append(_entry(issuance="i2")) is not None   # the same slot on new inputs: a new issuance
     assert ledger.verify(2027) == []
 
 
@@ -65,8 +67,11 @@ def test_inputs_are_stored_once_by_content_and_checked(tmp_path):
     assert ledger.store_input(table) == digest and len(list(ledger.inputs.iterdir())) == 1
     ledger.append(_entry(inputs={"reference_tables": {"events": digest}}))
     assert ledger.verify(2027) == []
-    next(ledger.inputs.iterdir()).unlink()
-    assert any("not stored" in p for p in ledger.verify(2027))
+    stored = next(ledger.inputs.iterdir())
+    stored.write_bytes(b"damaged, same name")                 # review 2026-11-30: the content is checked
+    assert any("not stored intact" in p for p in ledger.verify(2027))
+    stored.unlink()
+    assert any("not stored intact" in p for p in ledger.verify(2027))
 
 
 def test_a_backup_copies_what_changed_and_leaves_season_packs(tmp_path):
@@ -209,3 +214,230 @@ def test_a_rehearsal_clock_set_back_unlinks_the_sessions_not_yet_available(tmp_p
     assert weekend.materialise(rehearsal, source, 2026, pd.Timestamp("2026-03-06 04:00", tz="UTC")) == 1
     assert sorted(p.name for p in (rehearsal / "sessions" / "2026").iterdir()) == ["2026-01-1"]
     assert (source / "sessions" / "2026" / "2026-01-2" / "laps.parquet").read_bytes() == b"2026-01-2"
+
+
+def _route(session_type, label, kind="live", issuance="i1", issued="2027-05-02T16:00:00+00:00", skip=()):
+    """Entries of every prescribed slot of a route under one issuance."""
+    return [_entry(batch=s.batch, session_type=session_type, cutoff_label=label, condition=s.condition,
+                   role=s.role, model=s.model, kind=kind, issuance=issuance, issued_at_utc=issued)
+            for n, s in enumerate(shadow.slots(session_type, label)) if n not in skip]
+
+
+def test_the_official_forecast_is_the_latest_issuance_with_every_slot_live():
+    """Review 2026-11-30: a weekend counts through one input state, every model and
+    seed batch live on it; an incomplete or interrupted later issuance does not replace
+    an earlier complete one, and a complete later one (a revised final grid) does."""
+    first = _route("R", "after_grid", issuance="final", issued="2027-05-03T11:30:00+00:00")
+    partial = _route("R", "after_grid", issuance="revised", issued="2027-05-03T12:10:00+00:00", skip={0})
+    assert weekend.official_issuance(first + partial, "R", "after_grid") == "final"
+    revised = partial + _route("R", "after_grid", issuance="revised", issued="2027-05-03T12:12:00+00:00")[:1]
+    assert weekend.official_issuance(first + revised, "R", "after_grid") == "revised"
+    missing = _route("Q", "last", kind="incomplete", issuance="no_fp2")
+    assert weekend.official_issuance(missing, "Q", "last") is None
+    later = _route("Q", "last", issuance="with_fp2", issued="2027-05-02T13:00:00+00:00")
+    assert weekend.official_issuance(missing + later, "Q", "last") == "with_fp2"
+    assert weekend.official_issuance(_route("Q", "last", kind="late"), "Q", "last") is None
+
+
+def test_an_issuance_names_what_was_read():
+    from predictor.archive import Cutoff
+    cut = Cutoff("2027-05", "after_grid", pd.Timestamp("2027-05-03T12:00Z"), "2027-05-4")
+    inputs = {"roster_source": "entry_list", "roster": [{"driver_number": "1"}], "band_rank": [1],
+              "grid": {"published_grid": {"doc_number": 40}}, "sessions": [{"session_id": "2027-05-4", "snapshot": "a"}],
+              "reference_tables": {"starting_grids": "x"}}
+    same = weekend.issuance(cut, [], dict(inputs))
+    assert weekend.issuance(cut, [], dict(inputs)) == same
+    assert weekend.issuance(cut, [], {**inputs, "grid": {"published_grid": {"doc_number": 41}}}) != same
+    assert weekend.issuance(cut, ["2027-05-2"], inputs) != same
+    assert weekend.issuance(cut, [], {**inputs, "sessions": [{"session_id": "2027-05-4", "snapshot": "b"}]}) != same
+
+
+def test_the_race_after_the_grid_waits_for_the_final_grid(monkeypatch):
+    from predictor.archive import Cutoff
+    plan = _plan()
+    archive = type("A", (), {"sessions": pd.DataFrame({"session_id": [f"2027-05-{i}" for i in range(1, 5)]}),
+                             "root": None})()
+    monkeypatch.setattr("predictor.evaluation.select_cutoff", lambda a, e, label, start: Cutoff(
+        e, label, pd.Timestamp("2027-05-03T11:00Z"), "2027-05-4"))
+    grids = pd.DataFrame({"event_key": ["2027-05"], "grid_kind": ["provisional"], "doc_number": [30],
+                          "published_utc": [pd.Timestamp("2027-05-02T19:00Z")]})
+    monkeypatch.setattr("predictor.race.starting_grids", lambda root: grids)
+    cut, reason = live.cutoff(archive, plan, "2027-05", "R", "after_grid")
+    assert cut is None and "provisional" in reason
+    grids.loc[1] = ["2027-05", "final", 41, pd.Timestamp("2027-05-03T11:00Z")]
+    cut, reason = live.cutoff(archive, plan, "2027-05", "R", "after_grid")
+    assert reason is None and cut.label == "after_grid"
+
+
+def _listed(numbers, seats):
+    """A fake archive: an entry list printing `numbers` (driver d<i>), each driver's
+    earlier seat number in `seats` (None: never raced)."""
+    t0, listed = pd.Timestamp("2027-04-20T12:00Z"), pd.Timestamp("2027-05-01T08:00Z")
+    lists = pd.DataFrame({"event_key": "2027-05", "driver_id": [f"d{i}" for i in range(len(numbers))],
+                          "raw_number": numbers, "role": "race", "team": "Team", "doc_number": 3,
+                          "published_utc": listed})
+    seated = [(f"d{i}", s) for i, s in enumerate(seats) if s is not None]
+    entrants = pd.DataFrame({"session_id": "2027-04-5", "driver_id": [d for d, _ in seated],
+                             "driver_number": [s for _, s in seated], "team_id": "team", "lineage_id": "team",
+                             "team_name": "Team"})
+    sessions = pd.DataFrame({"session_id": ["2027-04-5"], "event_key": ["2027-04"], "available_at_utc": [t0],
+                             "session_type": ["R"], "season": [2027]})
+    from pathlib import Path
+    return type("A", (), {"entry_lists": lists, "entrants": entrants, "sessions": sessions,
+                          "root": Path("no-such-root")})()
+
+
+def test_a_listed_car_number_is_read_as_printed_and_a_shared_number_stops_the_capture():
+    """Review 2026-11-30: a change from 3 to 33 is 33 (the extractor leaves footnote
+    superscripts out); two drivers on one number are refused before forecasting."""
+    numbers = [str(n) for n in range(1, 11)]
+    seats = [None] * 10
+    numbers[2], seats[2] = "33", "3"
+    frame, source = live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+    assert source == "entry_list" and frame.set_index("driver_id").driver_number["d2"] == "33"
+    numbers[4] = "33"
+    with pytest.raises(LookupError, match="shared"):
+        live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+
+
+def test_a_corrected_result_is_a_new_version_and_the_earlier_one_stays_auditable(tmp_path):
+    ledger = Ledger(tmp_path)
+    target = pd.DataFrame({"session_id": "2027-05-5", "driver_number": ["1", "2"], "driver_id": ["a", "b"],
+                           "position": [1, 2], "outcome": ["win", "other_points"], "excluded": [False, False]})
+    first = ledger.store_json(weekend.scoring_target(target, "dry"))
+    assert ledger.store_json(weekend.scoring_target(target.copy(), "dry")) == first
+    renamed = target.assign(driver_id=["a", "c"])            # an identity-only correction
+    assert ledger.store_json(weekend.scoring_target(renamed, "dry")) != first
+    swapped = target.assign(position=[2, 1], outcome=["other_points", "win"])
+    second = ledger.store_json(weekend.scoring_target(swapped, "dry"))
+    assert second != first
+    for version in (first, second):
+        ledger.log("scores", 2027, {**{k: v for k, v in _entry().items() if k in weekend.SCORE_KEY},
+                                    "result_version": version, "rps": 0.1})
+    rows = ledger.read("scores", 2027)
+    assert [r["result_version"] for r in rows] == [first, second]
+    assert json.loads((ledger.inputs / f"{first}.json").read_text())["rows"][0]["position"] == 1
+    assert ledger.verify(2027) == []
+
+
+def test_the_latest_result_version_is_current(tmp_path):
+    (tmp_path / "forecasts").mkdir()
+    ledger = Ledger(tmp_path / "forecasts")
+    for version, rps in (("A", 0.2), ("B", 0.1)):
+        ledger.log("scores", 2027, {**{k: v for k, v in _entry().items() if k in weekend.SCORE_KEY},
+                                    "result_version": version, "rps": rps, "scored_utc": "2027-05-03T18:00:00+00:00"})
+    current = weekend.season_scores(tmp_path, 2027)
+    assert list(current.result_version) == ["B"] and len(ledger.read("scores", 2027)) == 2
+
+
+def test_a_restored_backup_verifies_and_a_damaged_one_does_not(tmp_path):
+    import shutil
+    root = tmp_path / "forecasts"
+    ledger = Ledger(root)
+    table = tmp_path / "events.parquet"
+    table.write_bytes(b"one version")
+    ledger.append(_entry(inputs={"reference_tables": {"events": ledger.store_input(table)}}))
+    backup(root, tmp_path / "backup")
+    restored = tmp_path / "restored" / "forecasts"
+    shutil.copytree(tmp_path / "backup", restored)
+    assert Ledger(restored).verify(2027) == []
+    next((restored / "inputs").iterdir()).write_bytes(b"bit rot")
+    assert any("not stored intact" in p for p in Ledger(restored).verify(2027))
+
+
+def _scorable(tmp_path, monkeypatch):
+    """A data root whose ledger holds qualifying before the weekend (every slot, live)
+    and stubs for the archive's classification and wetness; returns the stub state."""
+    monkeypatch.delenv(weekend.BACKUP_ENV, raising=False)
+    ledger = Ledger(tmp_path / "forecasts")
+    for s in shadow.slots("Q", "pre_weekend"):
+        ledger.append(_entry(batch=s.batch, session_type="Q", cutoff_label="pre_weekend", condition=s.condition,
+                             role=s.role, model=s.model, cutoff_time_utc="2027-05-01T09:59:00+00:00",
+                             provenance={"draws": 100, "seed": 1}, inputs={"band_rank": [1, 2]},
+                             forecast={"driver_numbers": ["1", "2"], "driver_ids": ["a", "b"],
+                                       "position_probs": [[0.7, 0.3], [0.3, 0.7]], "outcome_probs": None,
+                                       "expected_points": None}))
+    state = {"wet": False}
+
+    def target(order):
+        return pd.DataFrame({"session_id": "2027-05-4", "driver_number": ["1", "2"], "driver_id": order,
+                             "position": [1, 2], "outcome": [None, None], "excluded": [False, False]})
+    state["A"], state["B"] = target(["a", "b"]), target(["b", "a"])
+    state["target"] = state["A"]
+    monkeypatch.setattr(weekend, "Archive", lambda root: type("A", (), {"_table": lambda self, s, t: pd.DataFrame()})())
+    monkeypatch.setattr("predictor.targets.session_target", lambda archive, e, st, allow_holdout=False: state["target"])
+    monkeypatch.setattr("predictor.laps.wet_session", lambda laps: state["wet"])
+    return state
+
+
+def test_the_current_scores_follow_the_result_observed_last_even_a_reinstated_one(tmp_path, monkeypatch):
+    """Review 2026-11-30 (third): A -> B -> A left B current (A's rows were skipped as
+    scored); a revised qualifying condition left dry and wet rows both current."""
+    state = _scorable(tmp_path, monkeypatch)
+    quiet = lambda *a: None
+    current = lambda: weekend.season_scores(tmp_path, 2027)
+    weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
+    first = set(current().result_version)
+    assert len(current()) == 3 and set(current().condition) == {"dry"}
+    state["target"] = state["B"]
+    weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
+    assert len(current()) == 3 and set(current().result_version) != first
+    state["target"] = state["A"]
+    assert weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)["scored"] == 0      # A's rows are there
+    assert set(current().result_version) == first and len(current()) == 3
+    state["wet"] = True
+    weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
+    assert len(current()) == 3 and set(current().condition) == {"wet"}
+    report = pd.read_csv(tmp_path / "forecasts" / "reports" / "2027.csv")
+    assert len(report) == 1 and report.serving_rps.notna().all()
+    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 9
+
+
+def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_path, monkeypatch):
+    """Review 2026-11-30 (third): with a valid older result on disk, a refresh that
+    failed must not pass as success."""
+    _scorable(tmp_path, monkeypatch)
+
+    class Failing:
+        def __init__(self, root):
+            pass
+
+        def run(self, *a, **k):
+            return [{"step": "fastf1 refresh Q", "ok": False, "seconds": 3, "detail": "HTTP 503 from the provider"},
+                    {"step": "reference build", "ok": True, "seconds": 30, "detail": ""}]
+    monkeypatch.setattr(weekend, "LiveFetch", Failing)
+    attempt = weekend.score(tmp_path, "2027-05", log=lambda *a: None)
+    assert attempt["scored"] == 3                                  # the archived result is still scored
+    assert weekend.retry_steps(attempt) == ["fastf1 refresh Q: HTTP 503 from the provider"]
+    observed = weekend.observed_results(tmp_path, 2027)[("2027-05", "Q")]
+    assert observed["refresh_failed"] and observed["fetch_failed"] == ["fastf1 refresh Q"]
+
+
+def test_a_deep_verify_names_the_session_whose_snapshot_is_damaged(tmp_path):
+    """Review 2026-11-30 (third): the routine check reads the ledger and inputs/; the
+    deep one checks that the archive can reproduce the forecasts."""
+    import hashlib
+    from types import SimpleNamespace
+    from f1data.sessions import CORE_FILES, export_session
+    from f1data.snapshots import record_snapshot
+    data = SimpleNamespace(
+        laps=pd.DataFrame({"DriverNumber": ["1"], "LapNumber": [1.], "LapTime": pd.to_timedelta([90], unit="s")}),
+        results=pd.DataFrame({"DriverNumber": ["1"], "Position": [1.]}),
+        weather_data=pd.DataFrame({"Time": pd.to_timedelta([1], unit="s"), "Rainfall": [False]}),
+        track_status=pd.DataFrame({"Time": pd.to_timedelta([1], unit="s"), "Status": ["1"]}),
+        session_status=pd.DataFrame({"Time": pd.to_timedelta([1], unit="s"), "Status": ["Started"]}),
+        race_control_messages=pd.DataFrame({"Time": pd.to_datetime(["2027-05-01T10:00:00"]), "Message": ["CLEAR"]}))
+    item = {"year": 2027, "round": 5, "slot": 1, "session_id": "2027-05-1", "session_name": "Practice 1"}
+    folder = tmp_path / "sessions" / "2027" / "2027-05-1"
+    manifest = export_session(data, folder, item, False)
+    (folder / "manifest.json").write_text(json.dumps(manifest))
+    record_snapshot(tmp_path, folder)
+    identity = hashlib.sha256(json.dumps({n: manifest["files"][n]["sha256"] for n in sorted(CORE_FILES)},
+                                         sort_keys=True).encode()).hexdigest()
+    ledger = Ledger(tmp_path / "forecasts")
+    ledger.append(_entry(inputs={"sessions": [{"session_id": "2027-05-1", "snapshot": identity}]}))
+    assert ledger.verify(2027, snapshots=tmp_path / "snapshots") == []
+    next((tmp_path / "snapshots" / "2027-05-1" / identity[:20] / "normalized").iterdir()).unlink()
+    assert ledger.verify(2027) == []                               # the routine check does not open snapshots
+    deep = ledger.verify(2027, snapshots=tmp_path / "snapshots")
+    assert len(deep) == 1 and deep[0].startswith("session 2027-05-1: snapshot")
