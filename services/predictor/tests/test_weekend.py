@@ -113,6 +113,91 @@ def test_a_missing_batch_names_the_comparison_it_leaves_incomplete(tmp_path):
     assert "2027-05: incomplete: serving lacks batches [5]" in text
 
 
+def test_a_score_counts_only_with_the_exact_batches_and_finite_values():
+    """Review 2026-12-02: [0.1, NaN, 0.3] gave a mean of two batches and [3, 4, 5, 6] no reason."""
+    frame = lambda batches, rps, outcome=1.0: pd.DataFrame({"batch": batches, "rps": rps,
+                                                           "outcome_log_loss": outcome})
+    means, batches, reasons, _ = weekend._batch_means(frame([3, 4, 5], [0.1, np.nan, 0.3]))
+    assert np.isnan(means["rps"]) and reasons == ["RPS not finite in batches [4]"]
+    means, _, reasons, _ = weekend._batch_means(frame([3, 4, 5, 6], [0.1] * 4))
+    assert np.isnan(means["rps"]) and reasons == ["unexpected batches [6]"]
+    means, _, reasons, _ = weekend._batch_means(frame([3, 4, 4, 5], [0.1] * 4))
+    assert np.isnan(means["rps"]) and reasons == ["batches scored more than once [4]"]
+    means, _, reasons, no_outcome = weekend._batch_means(frame([3, 4, 5], [0.1, 0.2, 0.3], [1.0, np.inf, 1.0]))
+    assert means["rps"] == pytest.approx(0.2) and np.isnan(means["outcome_log_loss"]) and not reasons
+    assert no_outcome == [4]
+
+
+def test_a_pair_without_its_outcome_guardrail_is_reported_as_rps_only(tmp_path):
+    _scores(tmp_path)
+    rows = Ledger(tmp_path / "forecasts").read("scores", 2027)
+    target = next(r for r in rows if r["model"] == "race_champion_vof" and r["batch"] == 5)
+    Ledger(tmp_path / "forecasts").log("scores", 2027, {**target, "outcome_log_loss": None})
+    table = weekend.report(tmp_path, 2027).set_index("model")
+    vof = table.loc["race_champion_vof"]
+    assert not vof.paired_live and vof.minus_serving_rps == pytest.approx(-0.001)
+    assert vof.status == "RPS only (not counted): race_champion_vof outcome log loss not finite in batches [5]"
+    assert table.loc["race3ffnps5o", "status"] == "paired"
+
+
+def test_a_later_plan_slot_on_the_same_inputs_keeps_the_earlier_official_forecast():
+    """Review 2026-12-02: one new-plan slot appended to an issuance the old plan completed
+    (then an interruption) must not undo it; complete under the new plan, it is judged by it."""
+    old = [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
+                  issuance="same") for s in shadow.slots("R", "last", "2026-11-30")]
+    one = [_entry(batch=3, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="same",
+                  plan=shadow.PLAN, issued_at_utc="2027-05-02T16:30:00+00:00")]
+    assert weekend.official_plan(old + one, "R", "last") == ("same", "2026-11-30")
+    rest = [_entry(batch=b, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="same",
+                   plan=shadow.PLAN, issued_at_utc="2027-05-02T16:31:00+00:00") for b in (4, 5)]
+    assert weekend.official_plan(old + one + rest, "R", "last") == ("same", shadow.PLAN)
+
+
+def test_the_report_lists_every_owed_route_even_without_scores(tmp_path, monkeypatch):
+    """Review 2026-12-02: a route with no current scores never entered the report."""
+    plan = pd.concat([_plan(), _plan().assign(event_key="2027-06", round=6,
+                                              session_id=lambda f: f.session_id.str.replace("2027-05", "2027-06"),
+                                              scheduled_start_utc=lambda f: f.scheduled_start_utc + pd.Timedelta(days=14))])
+    (tmp_path / "schedules").mkdir()
+    (tmp_path / "schedules" / "2027.parquet").write_bytes(b"")
+    (tmp_path / weekend.REHEARSAL_MARK).write_text("{}")      # a clock set by hand
+    monkeypatch.setattr(live, "schedule", lambda root, season: plan)
+    _scores(tmp_path)                                    # 2027-05 R last: captured and scored
+    ledger = Ledger(tmp_path / "forecasts")
+    for e in _route("Q", "last"):                        # 2027-05 Q last: captured, result observed, no scores
+        ledger.append(e)
+    ledger.log("results", 2027, {"event_key": "2027-05", "session_type": "Q", "result_version": "A"})
+    for e in _route("R", "after_grid"):                  # 2027-05 R after grid: captured, no result yet
+        ledger.append(e)
+    table = weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-20", tz="UTC"))
+    state = {(r.event_key, r.route): r.status for r in table.itertuples() if r.role is None or pd.isna(r.role)}
+    assert state[("2027-05", "Q last")] == "captured, scores missing"
+    assert state[("2027-05", "R after_grid")] == "awaiting result"
+    assert state[("2027-05", "Q pre_weekend")] == "missed: no official capture"
+    assert all(state[("2027-06", route)] == "missed: no official capture"
+               for route in ("Q pre_weekend", "Q last", "R pre_weekend", "R last", "R after_grid"))
+    text = (tmp_path / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
+    assert "2027-06: missed: no official capture" in text
+
+
+def test_the_saved_race_forecast_keeps_its_outcome_vector():
+    """Review 2026-12-02: the rounds 21-23 gates compare outcome vectors, which the standard
+    writer did not save."""
+    from predictor.evaluation import forecast_rows
+    from predictor.forecast import Forecast
+    probs = np.array([[0.7, 0.3], [0.3, 0.7]])
+    outcomes = np.array([[0.7, 0.2, 0.05, 0.03, 0.02], [0.3, 0.5, 0.1, 0.05, 0.05]])
+    forecast = Forecast(event_key="2027-05", session_type="R", cutoff_label="last", cutoff_time="2027-05-02",
+                        driver_numbers=["1", "2"], driver_ids=["a", "b"], position_probs=probs,
+                        outcome_probs=outcomes, expected_points=None, model="race:x", draws=10, seed=1)
+    example = type("E", (), {"event_key": "2027-05", "season": 2027, "positions": np.array([1, 2]),
+                             "excluded": np.array([False, False])})()
+    rows = forecast_rows(forecast, example)
+    assert rows[1]["outcomes"] == outcomes[1].tolist() and rows[0]["probs"] == probs[0].tolist()
+    forecast.outcome_probs = None
+    assert all(r["outcomes"] is None for r in forecast_rows(forecast, example))
+
+
 def test_a_key_is_written_once_and_the_chain_verifies(tmp_path):
     ledger = Ledger(tmp_path)
     first = ledger.append(_entry())

@@ -684,20 +684,30 @@ def issuances(entries):
     return out
 
 
-def official_issuance(entries, session_type, label):
-    """The route's official issuance among `entries` (one event): the latest whose every
-    slot prescribed by the plan it was captured under (shadow.entry_plan) is in the ledger
-    and live (issued in time, nothing missing), so all on the same inputs; None when there
-    is none (a missed weekend for the route)."""
+def official_plan(entries, session_type, label):
+    """(issuance, plan) of the route's official forecast among `entries` (one event): the
+    latest issuance on which every slot one plan prescribes is in the ledger and live
+    (issued in time, nothing missing), so all on the same inputs, with the latest plan it
+    completes; None when there is none (a missed weekend for the route). Each plan that
+    entries of the issuance record is checked on its own (review 2026-12-02): a slot of a
+    later plan appended on the same inputs never undoes an earlier plan's complete
+    issuance; once the later plan's slots are all live, it is judged by that plan."""
     best = None
     for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
                                    == (session_type, label)]).items():
-        wanted = {(s.condition, s.role, s.model, s.batch)
-                  for s in shadow.slots(session_type, label, shadow.entry_plan(group))}
         live_slots = {(e["condition"], e["role"], e["model"], e["batch"]) for e in group if e["kind"] == "live"}
-        if wanted <= live_slots and (best is None or issued_time(group) >= best[1]):
-            best = (ident, issued_time(group))
-    return None if best is None else best[0]
+        complete = [plan for plan in sorted({e.get("plan") or shadow.FIRST_PLAN for e in group})
+                    if {(s.condition, s.role, s.model, s.batch)
+                        for s in shadow.slots(session_type, label, plan)} <= live_slots]
+        if complete and (best is None or issued_time(group) >= best[2]):
+            best = (ident, complete[-1], issued_time(group))
+    return None if best is None else best[:2]
+
+
+def official_issuance(entries, session_type, label):
+    """The issuance of official_plan, or None."""
+    found = official_plan(entries, session_type, label)
+    return None if found is None else found[0]
 
 
 def capture(data_root, event_key, now=None, fetch=True, log=print):
@@ -962,7 +972,7 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
             attempt["scored"] += 1
     attempt["finished_utc"] = clock(data_root, now).isoformat()
     ledger.log("attempts", season, attempt)
-    report(data_root, season)
+    report(data_root, season, now)
     _maybe_backup(data_root, log)
     log(f"scored {attempt['scored']} forecasts" + (f"; waiting: {'; '.join(attempt['waiting'])}"
                                                     if attempt["waiting"] else ""))
@@ -996,62 +1006,125 @@ def season_scores(data_root, season):
     return frame.sort_values("order").drop_duplicates(list(SCORE_KEY), keep="last").drop(columns="order")
 
 
+METRICS = ("rps", "outcome_log_loss")      # RPS decides; outcome log loss is the guardrail
+
+
 def _batch_means(rows):
-    """(3-batch mean RPS, mean outcome log loss, batches scored, batches missing) of one
-    model's scores in an issuance: the means only when exactly the plan's seed batches
-    are scored, once each (review 2026-12-02)."""
-    batches = sorted(int(b) for b in rows.batch) if len(rows) else []
-    missing = [b for b in shadow.SEED_BATCHES if b not in batches]
-    full = batches == sorted(shadow.SEED_BATCHES)
-    rps = float(rows.rps.mean()) if full else np.nan
-    outcome = float(rows.outcome_log_loss.mean()) if full and "outcome_log_loss" in rows \
-        and rows.outcome_log_loss.notna().all() else np.nan
-    return rps, outcome, batches, missing
+    """One model's scores in an issuance: {metric: 3-batch mean or NaN}, the batches scored
+    and the reasons it cannot count (review 2026-12-02): the batches must be exactly the
+    plan's seed batches, each once, and a metric counts only when finite in every batch."""
+    batches = [int(b) for b in rows.batch] if len(rows) else []
+    wanted = sorted(shadow.SEED_BATCHES)
+    reasons = []
+    missing = [b for b in wanted if b not in batches]
+    if missing:
+        reasons.append(f"lacks batches {missing}")
+    unexpected = sorted({b for b in batches if b not in wanted})
+    if unexpected:
+        reasons.append(f"unexpected batches {unexpected}")
+    repeated = sorted({b for b in batches if batches.count(b) > 1})
+    if repeated:
+        reasons.append(f"batches scored more than once {repeated}")
+    exact = sorted(batches) == wanted
+    means, invalid = {}, {}
+    for metric in METRICS:
+        values = pd.to_numeric(rows[metric], errors="coerce") if metric in rows else pd.Series(np.nan, index=rows.index)
+        bad = sorted(int(b) for b, v in zip(rows.batch, values) if not np.isfinite(v)) if len(rows) else []
+        invalid[metric] = bad
+        means[metric] = float(values.mean()) if exact and not bad else np.nan
+    if invalid["rps"]:
+        reasons.append(f"RPS not finite in batches {invalid['rps']}")
+    return means, sorted(batches), reasons, invalid["outcome_log_loss"]
 
 
-def report(data_root, season):
-    """reports/<season>.csv and .md: per route and weekend, one row per model of the plan
-    its official issuance (official_issuance) was captured under: its 3-batch mean RPS and
-    outcome log loss and, for each challenger and diagnostic on its own, the paired
-    difference from the serving router. A pair counts only when both models have exactly
-    the plan's seed batches scored on that official issuance (every slot live on one
-    input state); otherwise the row names the batches missing on either side. A route
-    without an official issuance is listed as missed. Descriptive until the season-end
-    decision."""
+def _expected_routes(data_root, season, entries, frame, now):
+    """{(event, session type, cutoff label): closes} of every route the season's weekends owe
+    by `now`: from the schedule (a route whose window closed after the season pack was built)
+    and from what the ledger and the scores hold, so a weekend whose capture or scoring
+    failed is still listed."""
+    out = {}
+    path = Path(data_root) / "schedules" / f"{season}.parquet"
+    pack = SeasonPack(data_root, season).manifest()
+    since = pd.Timestamp(pack["built_utc"]) if pack else None      # nothing is owed before the pack exists
+    if path.is_file():
+        plan = live.schedule(data_root, season)
+        for event in sorted(set(plan.event_key)):
+            first = plan[plan.event_key == event].scheduled_start_utc.min()
+            for session_type, label in shadow.ROUTES:
+                closes = first if label == "pre_weekend" else live.target_start(plan, event, session_type)
+                if closes is not None and pd.notna(closes) and closes <= now and (since is None or closes > since):
+                    out[(event, session_type, label)] = closes
+    for e in entries:
+        out.setdefault((e["event_key"], e["session_type"], e["cutoff_label"]), None)
+    if not frame.empty:
+        for key in frame[["event_key", "session_type", "cutoff_label"]].drop_duplicates().itertuples(index=False):
+            out.setdefault(tuple(key), None)
+    return out
+
+
+def report(data_root, season, now=None):
+    """reports/<season>.csv and .md: every route the season's weekends owe by now (the
+    schedule, the ledger and the scores), one row per model of the plan its official
+    issuance (official_plan) was captured under: its 3-batch mean RPS and outcome log loss
+    and, for each challenger and diagnostic on its own, the paired difference from the
+    serving router. A pair counts (paired_live) only when both models have exactly the
+    plan's seed batches scored on that official issuance with finite RPS and outcome log
+    loss; RPS alone is reported as such. Otherwise the row says why. A route is listed as
+    'missed: no official capture', 'awaiting result' or 'captured, scores missing' when it
+    has no scores to show (review 2026-12-02). Descriptive until the season-end decision."""
+    now = clock(data_root, now)
     frame = season_scores(data_root, season)
     out = forecasts_root(data_root) / "reports"
     out.mkdir(parents=True, exist_ok=True)
-    if frame.empty:
-        return None
     entries = Ledger(forecasts_root(data_root)).entries(season)
+    observed = observed_results(data_root, season)
+    expected = _expected_routes(data_root, season, entries, frame, now)
+    if not expected:
+        return None
     rows = []
-    for (event, st, label), g in frame.groupby(["event_key", "session_type", "cutoff_label"]):
+    for (event, st, label) in sorted(expected):
         events = [e for e in entries if e["event_key"] == event]
-        official = official_issuance(events, st, label)
-        base = {"event_key": event, "route": f"{st} {label}", "official_issuance": official,
-                "issuances_scored": int(g.issuance.nunique()) if "issuance" in g else 1}
-        if official is None:
-            rows.append({**base, "plan": None, "role": None, "model": None, "status": "missed: no official issuance"})
+        found = official_plan(events, st, label)
+        g = frame[(frame.event_key == event) & (frame.session_type == st) & (frame.cutoff_label == label)] \
+            if not frame.empty else frame
+        base = {"event_key": event, "route": f"{st} {label}", "official_issuance": found and found[0],
+                "issuances_scored": int(g.issuance.nunique()) if len(g) and "issuance" in g else 0}
+        if found is None:
+            closes = expected[(event, st, label)]
+            state = "missed: no official capture" if closes is not None or not events else \
+                "no official capture yet"
+            rows.append({**base, "plan": None, "role": None, "model": None, "status": state})
             continue
-        plan = shadow.entry_plan([e for e in events if e.get("issuance") == official
-                                  and (e["session_type"], e["cutoff_label"]) == (st, label)])
-        g = g[g.issuance == official]
-        serving = (g.role == "serving") & (g.model == shadow.SERVING[st])
-        s_rps, s_outcome, _, s_missing = _batch_means(g[serving])
+        official, plan = found
+        g = g[g.issuance == official] if len(g) else g
+        if (event, st) not in observed and not len(g):
+            rows.append({**base, "plan": plan, "role": None, "model": None, "status": "awaiting result"})
+            continue
+        if not len(g):
+            rows.append({**base, "plan": plan, "role": None, "model": None, "status": "captured, scores missing"})
+            continue
+        serving = _batch_means(g[(g.role == "serving") & (g.model == shadow.SERVING[st])])
         for role, model in shadow.models(st, label, plan):
-            rps, outcome, batches, missing = _batch_means(g[(g.role == role) & (g.model == model)])
+            means, batches, reasons, no_outcome = serving if role == "serving" else \
+                _batch_means(g[(g.role == role) & (g.model == model)])
             row = {**base, "plan": plan, "role": role, "model": model, "batches_scored": batches,
-                   "rps": rps, "outcome_log_loss": outcome, "serving_rps": s_rps,
-                   "serving_outcome_log_loss": s_outcome}
+                   "rps": means["rps"], "outcome_log_loss": means["outcome_log_loss"],
+                   "serving_rps": serving[0]["rps"], "serving_outcome_log_loss": serving[0]["outcome_log_loss"]}
             if role == "serving":
-                row["status"] = "complete" if not missing else f"incomplete: serving lacks batches {missing}"
-            else:
-                gaps = ([f"{model} lacks batches {missing}"] if missing else []) + \
-                       ([f"serving lacks batches {s_missing}"] if s_missing else [])
-                row["paired_live"] = not gaps
-                row["status"] = "paired" if not gaps else "incomplete: " + "; ".join(gaps)
-                row["minus_serving_rps"] = rps - s_rps if not gaps else np.nan
-                row["minus_serving_outcome_log_loss"] = outcome - s_outcome if not gaps else np.nan
+                row["status"] = "complete" if not reasons else "incomplete: serving " + "; ".join(reasons)
+                rows.append(row)
+                continue
+            gaps = [f"{model} {r}" for r in reasons] + [f"serving {r}" for r in serving[2]]
+            outcome_gaps = ([f"{model} outcome log loss not finite in batches {no_outcome}"] if no_outcome else []) + \
+                ([f"serving outcome log loss not finite in batches {serving[3]}"] if serving[3] else [])
+            rps_ok = not gaps
+            row["paired_live"] = rps_ok and not outcome_gaps
+            row["minus_serving_rps"] = means["rps"] - serving[0]["rps"] if rps_ok else np.nan
+            row["minus_serving_outcome_log_loss"] = means["outcome_log_loss"] - serving[0]["outcome_log_loss"] \
+                if row["paired_live"] else np.nan
+            row["status"] = ("paired" if row["paired_live"] else
+                             "RPS only (not counted): " + "; ".join(outcome_gaps) if rps_ok else
+                             "incomplete: " + "; ".join(gaps + outcome_gaps))
             rows.append(row)
     table = pd.DataFrame(rows).sort_values(["route", "event_key"], kind="stable")
     table.to_csv(out / f"{season}.csv", index=False)
@@ -1067,7 +1140,7 @@ def report(data_root, season):
                             if len(paired) else ""))
             for _, r in c[~c.paired_live.eq(True)].iterrows():
                 lines.append(f"  {r.event_key}: {r.status}")
-        for _, r in g[g.status.astype(str).str.startswith("missed")].iterrows():
+        for _, r in g[g.role.isna()].iterrows():
             lines.append(f"  {r.event_key}: {r.status}")
         lines.append("")
         lines.append(g.to_string(index=False))

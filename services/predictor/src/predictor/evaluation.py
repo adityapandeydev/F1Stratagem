@@ -1065,16 +1065,19 @@ def walk_forward(examples, models, archive, train_examples=(), fit_cache=None, s
 
 def forecast_rows(forecast, example):
     """One row per entrant: its position distribution, expected position and spread,
-    and what happened (for error analysis)."""
+    its five-way outcome probabilities (races; None otherwise) and what happened (for
+    error analysis and the rounds 21-23 reproduction gates)."""
     n = forecast.position_probs.shape[1]
     places = np.arange(1, n + 1)
     expected = forecast.position_probs @ places
     spread = np.sqrt(np.clip(forecast.position_probs @ places ** 2 - expected ** 2, 0, None))
     return [{"event_key": example.event_key, "season": example.season, "model": forecast.model,
              "driver_number": str(d), "actual": int(a), "excluded": bool(x), "expected": float(e), "spread": float(s),
-             "probs": p.tolist()}
-            for d, a, x, e, s, p in zip(forecast.driver_numbers, example.positions, example.excluded, expected, spread,
-                                        forecast.position_probs)]
+             "probs": p.tolist(), "outcomes": None if o is None else o.tolist()}
+            for d, a, x, e, s, p, o in zip(forecast.driver_numbers, example.positions, example.excluded, expected, spread,
+                                           forecast.position_probs,
+                                           [None] * len(forecast.driver_numbers) if forecast.outcome_probs is None
+                                           else forecast.outcome_probs)]
 
 
 def common_events(scores):
