@@ -281,6 +281,24 @@ class SeasonPack:
     def manifest_path(self):
         return self.root / "manifest.json"
 
+    @property
+    def coverage_path(self):
+        return self.root / "coverage.json"
+
+    def coverage_start(self):
+        """When the season's shadow coverage began: the first pack build, written once and
+        never moved by a later build (review 2026-12-02); None before any pack."""
+        if not self.coverage_path.is_file():
+            return None
+        return pd.Timestamp(json.loads(self.coverage_path.read_text(encoding="utf-8"))["coverage_start_utc"])
+
+    def mark_coverage(self, at):
+        if not self.coverage_path.is_file():
+            self.root.mkdir(parents=True, exist_ok=True)
+            self.coverage_path.write_text(json.dumps({"season": self.season, "coverage_start_utc": at.isoformat()}),
+                                          encoding="utf-8")
+        return self.coverage_start()
+
     def manifest(self):
         return json.loads(self.manifest_path.read_text(encoding="utf-8")) if self.manifest_path.is_file() else None
 
@@ -310,6 +328,7 @@ class SeasonPack:
                     "draws": shadow.RACE_DRAWS, "fit_draws": shadow.RACE_FIT_DRAWS,
                     "files": dict(old["files"]) if keep else {}}
         self.root.mkdir(parents=True, exist_ok=True)
+        self.mark_coverage(pd.Timestamp(manifest["built_utc"]))
         view = archive.view(pd.Timestamp(f"{self.season}-01-01", tz="UTC"))
         registry = model_registry()
         for session_type, label in shadow.ROUTES:
@@ -691,16 +710,24 @@ def official_plan(entries, session_type, label):
     completes; None when there is none (a missed weekend for the route). Each plan that
     entries of the issuance record is checked on its own (review 2026-12-02): a slot of a
     later plan appended on the same inputs never undoes an earlier plan's complete
-    issuance; once the later plan's slots are all live, it is judged by that plan."""
+    issuance; once the later plan's slots are all live, it is judged by that plan. An
+    issuance ranks by the time a plan's required slots became complete (the latest of
+    their first live entries), never by a later entry that completed nothing (review
+    2026-12-02, second): a partial capture never makes an older issuance official again."""
     best = None
     for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
                                    == (session_type, label)]).items():
-        live_slots = {(e["condition"], e["role"], e["model"], e["batch"]) for e in group if e["kind"] == "live"}
-        complete = [plan for plan in sorted({e.get("plan") or shadow.FIRST_PLAN for e in group})
-                    if {(s.condition, s.role, s.model, s.batch)
-                        for s in shadow.slots(session_type, label, plan)} <= live_slots]
-        if complete and (best is None or issued_time(group) >= best[2]):
-            best = (ident, complete[-1], issued_time(group))
+        first_live = {}
+        for e in group:
+            if e["kind"] == "live":
+                slot, at = (e["condition"], e["role"], e["model"], e["batch"]), pd.Timestamp(e["issued_at_utc"])
+                first_live[slot] = min(first_live.get(slot, at), at)
+        for plan in sorted({e.get("plan") or shadow.FIRST_PLAN for e in group}):
+            required = {(s.condition, s.role, s.model, s.batch) for s in shadow.slots(session_type, label, plan)}
+            if required <= set(first_live):
+                completed = max(first_live[slot] for slot in required)
+                if best is None or (completed, plan) >= (best[2], best[1]):
+                    best = (ident, plan, completed)
     return None if best is None else best[:2]
 
 
@@ -1039,20 +1066,19 @@ def _batch_means(rows):
 
 def _expected_routes(data_root, season, entries, frame, now):
     """{(event, session type, cutoff label): closes} of every route the season's weekends owe
-    by `now`: from the schedule (a route whose window closed after the season pack was built)
+    by `now`: from the schedule (a route whose window closed after coverage began)
     and from what the ledger and the scores hold, so a weekend whose capture or scoring
     failed is still listed."""
     out = {}
     path = Path(data_root) / "schedules" / f"{season}.parquet"
-    pack = SeasonPack(data_root, season).manifest()
-    since = pd.Timestamp(pack["built_utc"]) if pack else None      # nothing is owed before the pack exists
-    if path.is_file():
+    since = SeasonPack(data_root, season).coverage_start()       # nothing is owed before coverage began
+    if path.is_file() and since is not None:
         plan = live.schedule(data_root, season)
         for event in sorted(set(plan.event_key)):
             first = plan[plan.event_key == event].scheduled_start_utc.min()
             for session_type, label in shadow.ROUTES:
                 closes = first if label == "pre_weekend" else live.target_start(plan, event, session_type)
-                if closes is not None and pd.notna(closes) and closes <= now and (since is None or closes > since):
+                if closes is not None and pd.notna(closes) and since < closes <= now:
                     out[(event, session_type, label)] = closes
     for e in entries:
         out.setdefault((e["event_key"], e["session_type"], e["cutoff_label"]), None)
@@ -1111,7 +1137,9 @@ def report(data_root, season, now=None):
                    "rps": means["rps"], "outcome_log_loss": means["outcome_log_loss"],
                    "serving_rps": serving[0]["rps"], "serving_outcome_log_loss": serving[0]["outcome_log_loss"]}
             if role == "serving":
-                row["status"] = "complete" if not reasons else "incomplete: serving " + "; ".join(reasons)
+                state = reasons + ([f"outcome log loss not finite in batches {no_outcome}"]
+                                   if no_outcome and st == "R" else [])
+                row["status"] = "complete" if not state else "incomplete: serving " + "; ".join(state)
                 rows.append(row)
                 continue
             gaps = [f"{model} {r}" for r in reasons] + [f"serving {r}" for r in serving[2]]

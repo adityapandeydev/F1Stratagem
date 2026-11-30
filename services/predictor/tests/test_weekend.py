@@ -153,15 +153,24 @@ def test_a_later_plan_slot_on_the_same_inputs_keeps_the_earlier_official_forecas
     assert weekend.official_plan(old + one + rest, "R", "last") == ("same", shadow.PLAN)
 
 
-def test_the_report_lists_every_owed_route_even_without_scores(tmp_path, monkeypatch):
-    """Review 2026-12-02: a route with no current scores never entered the report."""
-    plan = pd.concat([_plan(), _plan().assign(event_key="2027-06", round=6,
+def _two_weekends():
+    return pd.concat([_plan(), _plan().assign(event_key="2027-06", round=6,
                                               session_id=lambda f: f.session_id.str.replace("2027-05", "2027-06"),
                                               scheduled_start_utc=lambda f: f.scheduled_start_utc + pd.Timedelta(days=14))])
-    (tmp_path / "schedules").mkdir()
+
+
+def _scheduled(tmp_path, monkeypatch, coverage="2027-04-01"):
+    (tmp_path / "schedules").mkdir(exist_ok=True)
     (tmp_path / "schedules" / "2027.parquet").write_bytes(b"")
     (tmp_path / weekend.REHEARSAL_MARK).write_text("{}")      # a clock set by hand
-    monkeypatch.setattr(live, "schedule", lambda root, season: plan)
+    monkeypatch.setattr(live, "schedule", lambda root, season: _two_weekends())
+    if coverage:
+        weekend.SeasonPack(tmp_path, 2027).mark_coverage(pd.Timestamp(coverage, tz="UTC"))
+
+
+def test_the_report_lists_every_owed_route_even_without_scores(tmp_path, monkeypatch):
+    """Review 2026-12-02: a route with no current scores never entered the report."""
+    _scheduled(tmp_path, monkeypatch)
     _scores(tmp_path)                                    # 2027-05 R last: captured and scored
     ledger = Ledger(tmp_path / "forecasts")
     for e in _route("Q", "last"):                        # 2027-05 Q last: captured, result observed, no scores
@@ -648,3 +657,48 @@ def test_the_essential_fetch_holds_what_the_forecasts_read(tmp_path):
     assert "jolpica" in supplementary and "open-meteo" in supplementary and "jolpica" not in essential
     args = dict(fetch.steps("2026-22", now, 120, stage="essential"))["fia download"]
     assert args[args.index("--categories") + 1:args.index("--retry-failed-after")] == list(weekend.MODEL_FIA_CATEGORIES)
+
+
+def test_a_partial_capture_never_makes_an_older_issuance_official_again():
+    """Review 2026-12-02 (second): A complete at 10:00, B at 11:00; a later-plan slot appended
+    to A at 12:00 completes nothing, so B stays official."""
+    def issued(ident, at):
+        return [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
+                       issuance=ident, issued_at_utc=at) for s in shadow.slots("R", "last", "2026-11-30")]
+    a, b = issued("A", "2027-05-02T10:00:00+00:00"), issued("B", "2027-05-02T11:00:00+00:00")
+    assert weekend.official_plan(a + b, "R", "last") == ("B", "2026-11-30")
+    late = [_entry(batch=3, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="A",
+                   plan=shadow.PLAN, issued_at_utc="2027-05-02T12:00:00+00:00")]
+    assert weekend.official_plan(a + b + late, "R", "last") == ("B", "2026-11-30")
+    rest = [_entry(batch=n, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="A",
+                   plan=shadow.PLAN, issued_at_utc="2027-05-02T12:05:00+00:00") for n in (4, 5)]
+    assert weekend.official_plan(a + b + late + rest, "R", "last") == ("A", shadow.PLAN)   # completed at 12:05
+
+
+def test_a_missed_round_stays_in_the_report_after_the_pack_is_built_again(tmp_path, monkeypatch):
+    """Review 2026-12-02 (second): a rebuild moved the start of what is owed past the miss."""
+    _scheduled(tmp_path, monkeypatch, coverage="2027-04-01")
+    pack = weekend.SeasonPack(tmp_path, 2027)
+    assert pack.mark_coverage(pd.Timestamp("2027-05-25", tz="UTC")) == pd.Timestamp("2027-04-01", tz="UTC")
+    pack.manifest_path.write_text(json.dumps({"built_utc": "2027-05-25T00:00:00+00:00", "files": {}}))
+    table = weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-30", tz="UTC"))
+    assert set(table[table.event_key == "2027-05"].status) == {"missed: no official capture"}
+    assert len(table[table.event_key == "2027-05"]) == len(shadow.ROUTES)
+
+
+def test_a_scheduled_season_without_a_pack_owes_nothing_yet(tmp_path, monkeypatch):
+    _scheduled(tmp_path, monkeypatch, coverage=None)
+    assert weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-30", tz="UTC")) is None
+
+
+def test_the_serving_row_names_a_missing_race_outcome_score(tmp_path):
+    """Review 2026-12-02 (second): the serving row said complete while the pairs refused."""
+    _scores(tmp_path)
+    rows = Ledger(tmp_path / "forecasts").read("scores", 2027)
+    target = next(r for r in rows if r["model"] == "race_champion" and r["batch"] == 4)
+    Ledger(tmp_path / "forecasts").log("scores", 2027, {**target, "outcome_log_loss": None})
+    table = weekend.report(tmp_path, 2027).set_index("model")
+    assert table.loc["race_champion", "status"] == "incomplete: serving outcome log loss not finite in batches [4]"
+    assert table.loc["race_champion", "rps"] == pytest.approx(0.100)
+    assert all(table.loc[m, "status"].startswith("RPS only (not counted): serving outcome log loss")
+               for m in ("race3ffnps5o", "race_champion_vof"))
