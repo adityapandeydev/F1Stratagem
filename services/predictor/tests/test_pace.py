@@ -1068,14 +1068,18 @@ def test_every_model_draws_the_same_random_numbers_for_an_example():
     assert "seed = seed_for(example)" in inspect.getsource(PaceModel.predict)
 
 
-def test_a_groups_estimation_covariance_enters_its_noise():
+@pytest.mark.parametrize("kind, scales", [("H", {"estimate_scale": 1.7, "evolution_scale": 0.4}),
+                                          ("Q", {"estimate_scale": 0.4, "evolution_scale": 1.7})])
+def test_a_groups_estimation_covariance_enters_its_noise(kind, scales):
     """A group carrying the estimation covariance C of its values: the innovation
-    covariance gains scale x cov(v_i - v_0, v_k - v_0), checked against numpy."""
+    covariance gains scale x cov(v_i - v_0, v_k - v_0), checked against numpy; the scale is
+    its noise type's: evolution_scale for dry qualifying ("Q"), estimate_scale otherwise ("H": a
+    type without offsets, as the reference here has none)."""
     covariance = np.array([[0.04, 0.01, 0.0], [0.01, 0.09, 0.02], [0.0, 0.02, 0.16]])
-    hyper = Hyper(estimate_scale=1.7)
-    recorder = Recorder(("Q",))
+    hyper = Hyper(noise={"Q": 0.3, "H": 0.3}, **scales)
+    recorder = Recorder((kind,))
     recorder.advance(pd.Timestamp("2021-07-01", tz=UTC))
-    recorder.update(["c", "c", "d"], ["a", "b", "e"], [0.0, 0.6, 1.1], covariance=covariance)
+    recorder.update(["c", "c", "d"], ["a", "b", "e"], [0.0, 0.6, 1.1], kind, covariance=covariance)
     state = recorder.replay(hyper)
     index = {key: i for i, key in enumerate(state.keys)}
     prior = np.diag([hyper.car_prior ** 2 if kind == "car" else hyper.driver_prior ** 2 for kind, _ in state.keys])
@@ -1084,16 +1088,18 @@ def test_a_groups_estimation_covariance_enters_its_noise():
         rows[i, index[("car", car)]] = rows[i, index[("driver", driver)]] = 1
     h = rows[1:] - rows[0]
     difference = np.array([[-1, 1, 0], [-1, 0, 1]], dtype=float)
-    s = h @ prior @ h.T + hyper.noise["Q"] ** 2 * (np.eye(2) + 1) + 1.7 * difference @ covariance @ difference.T
+    s = h @ prior @ h.T + hyper.noise[kind] ** 2 * (np.eye(2) + 1) + 1.7 * difference @ covariance @ difference.T
     innovation = np.array([0.6, 1.1])
     gain = prior @ h.T @ np.linalg.inv(s)
     assert np.allclose(state.mean, gain @ innovation, atol=1e-12)
     assert state.objective == pytest.approx(-0.5 * innovation @ np.linalg.solve(s, innovation)
                                             - 0.5 * np.log(np.linalg.det(s)) - np.log(2 * np.pi), rel=1e-12)
-    plain = Recorder(("Q",))
+    plain = Recorder((kind,))
     plain.advance(pd.Timestamp("2021-07-01", tz=UTC))
-    plain.update(["c", "c", "d"], ["a", "b", "e"], [0.0, 0.6, 1.1], covariance=covariance)
-    assert plain.replay(Hyper()).objective == recorder.replay(Hyper(estimate_scale=0.0)).objective   # scale 0: unused
+    plain.update(["c", "c", "d"], ["a", "b", "e"], [0.0, 0.6, 1.1], kind)
+    own = "evolution_scale" if kind == "Q" else "estimate_scale"
+    zero = Hyper(noise=hyper.noise, **{**scales, own: 0.0})
+    assert plain.replay(zero).objective == recorder.replay(zero).objective   # its scale 0: unused
 
 
 def test_a_screen_inherits_and_freezes_the_estimate_scale(tmp_path, monkeypatch):
@@ -1421,3 +1427,69 @@ def test_each_lower_bound_stays_with_its_setting_after_the_nested_reorder():
     assert all(v == LOG_BOUNDS[0] for k, v in floors.items() if k not in ("robust_dof", "noise:H"))
     plain = [s for s in fitted if not s.startswith(("affinity", "skill"))]
     assert _fit_order(["Q"], plain)[0] == plain                            # no nested term: order unchanged
+
+
+def _evolution_run(q_cov, evolution_scale, outlier=0.0):
+    """Ten weekends of a qualifying segment and a race (with its race estimation covariance);
+    the last qualifying has driver a `outlier` slower; `q_cov(n)`: the qualifying groups'
+    evolution covariance (None: none). Returns driver a's pace estimate and the state."""
+    rng = np.random.default_rng(7)
+    recorder = Recorder(("Q", "R"))
+    cars, drivers = [c for _, c in LINEUP], [d for d, _ in LINEUP]
+    truth = np.array([CARS[c] + DRIVERS[d] for d, c in LINEUP])
+    start = pd.Timestamp("2023-03-01", tz=UTC)
+    for week in range(10):
+        recorder.advance(start + pd.Timedelta(weeks=2 * week))
+        values = truth + rng.normal(0, 0.1, 6) + (np.r_[outlier, np.zeros(5)] if week == 9 else 0.0)
+        recorder.update(cars, drivers, values, "Q", covariance=q_cov(6))
+        recorder.update(cars, drivers, truth + rng.normal(0, 0.2, 6), "R", covariance=np.eye(6) * 0.01)
+    hyper = Hyper(noise={"Q": 0.1, "R": 0.2}, car_drift=1e-4, driver_drift=1e-4, car_prior=2.0, driver_prior=0.5,
+                  estimate_scale=1.0, evolution_scale=evolution_scale)
+    pace, state = estimate(recorder, hyper, cars, drivers)
+    return pace[0] - pace.mean(), state
+
+
+def test_a_zero_evolution_scale_is_the_filter_without_evolution_covariance():
+    """docs/quali-evidence stage 1: evolution_scale 0 reproduces the champion exactly (the race
+    covariance keeps its own scale); a positive scale changes the estimate."""
+    offsets = np.diag([0.04, 0.0, 0.25, 0.01, 0.09, 0.16])
+    _, plain = _evolution_run(lambda n: None, 0.0)
+    _, zero = _evolution_run(lambda n: offsets, 0.0)
+    assert np.array_equal(plain.mean, zero.mean) and np.array_equal(plain.cov, zero.cov)
+    assert plain.objective == zero.objective
+    _, scaled = _evolution_run(lambda n: offsets, 1.0)
+    assert not np.allclose(plain.mean, scaled.mean)
+
+
+def test_a_larger_evolution_variance_reduces_that_drivers_influence():
+    """Driver a's last qualifying time 0.5 slower: with a larger variance on his time alone, his
+    estimate moves less (the normal filter path)."""
+    def moved(q_cov, scale):                     # the estimate's move from the outlier, same settings
+        return _evolution_run(q_cov, scale, outlier=0.5)[0] - _evolution_run(q_cov, scale)[0]
+    weak = lambda n: np.diag([0.5 ** 2] + [0.0] * 5)
+    assert 0 < moved(weak, 1.0) < 0.8 * moved(lambda n: None, 0.0)
+    assert moved(weak, 0.0) == moved(lambda n: None, 0.0)
+
+
+def test_only_a_dry_grand_prix_qualifying_segment_with_every_offset_gets_evolution_covariance():
+    from predictor.pace import evolution_covariance, session_observations, takes_evolution
+    assert takes_evolution(True, "Q", "Q")
+    assert not takes_evolution(True, "Q", "QW") and not takes_evolution(True, "SQ", "SQ")
+    assert not takes_evolution(False, "Q", "Q")
+    results = pd.DataFrame({"DriverNumber": ["1", "2", "3"], "Q1": ["0 days 00:01:30", "0 days 00:01:30.5",
+                                                                     "0 days 00:01:31"],
+                            "Q2": ["0 days 00:01:29.5", "0 days 00:01:30", None], "Q3": [None, None, None]})
+    entrants = pd.DataFrame({"driver_number": ["1", "2", "3"], "lineage_id": ["x", "y", "z"],
+                             "driver_id": ["a", "b", "c"]})
+    covs = []
+    groups = session_observations("Q", results, None, entrants, offsets={"Q1": {"1": 0.1, "2": -0.2, "3": 0.3},
+                                                                          "Q2": {"1": 0.1}}, covariances=covs)
+    assert len(groups) == len(covs) == 2
+    assert np.allclose(covs[0], np.diag([0.01, 0.04, 0.09]))
+    assert covs[1] is None                                  # driver 2 has no Q2 offset: unchanged
+    none = []
+    session_observations("Q", results, None, entrants, offsets={}, covariances=none)
+    assert none == [None, None]
+    frame = pd.DataFrame({"number": ["1", "2"]})
+    assert evolution_covariance(frame, [True, True], None) is None
+    assert evolution_covariance(frame, [True, False], {"1": 0.2}).shape == (1, 1)   # dropped drivers ignored

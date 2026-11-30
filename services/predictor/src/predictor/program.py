@@ -98,6 +98,9 @@ def _weighted(entry):
     return entry if isinstance(entry, tuple) else (entry, 1.0)
 
 
+EVOLUTION_TYPE = "Q"     # the noise type whose estimation covariance evolution_scale scales
+
+
 def settings(hyper, noise_types):
     """Settings as the arrays the native filter reads."""
     priors = [hyper.car_prior, hyper.driver_prior, hyper.offset_prior, hyper.weekend_prior, hyper.affinity_prior,
@@ -110,9 +113,12 @@ def settings(hyper, noise_types):
     # which kinds the regulation multiplier scales: the car's, not the driver's
     multiplied = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     noise = [hyper.noise.get(t, 0.0) for t in noise_types]
+    # the scale of a group's estimation covariance, per noise type: dry qualifying ("Q") its
+    # evolution covariance (pace.dry_evolution), every other type the race estimates'
+    scales = [hyper.evolution_scale if t == EVOLUTION_TYPE else hyper.estimate_scale for t in noise_types]
     return (np.array(priors, dtype=np.float64), np.array(drifts, dtype=np.float64),
             np.array(winters, dtype=np.float64), np.array(multiplied, dtype=np.float64),
-            float(hyper.regulation_multiplier), np.array(noise, dtype=np.float64), float(hyper.estimate_scale),
+            float(hyper.regulation_multiplier), np.array(noise, dtype=np.float64), np.array(scales, dtype=np.float64),
             float(hyper.robust_dof))
 
 

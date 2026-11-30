@@ -79,7 +79,7 @@ def _pace_model(stage, objective="all", weekend=False, shared=False, affinity=Fa
                 skills=(), season_skills=(), races=False, driver_race=False, push=False, long_runs=False,
                 race_estimates=False, knockout=False, failures=False, wet_noise=False, robust=False,
                 wet_forecast=False, wet_ability=False, wet_races=False, wet_evolution=False,
-                wet_segments=False, driver_affinity=False, race_read=None, stint_scale=False):
+                wet_segments=False, driver_affinity=False, race_read=None, stint_scale=False, dry_evolution=False):
     from .pace import ALL_SESSIONS, QUALIFYING_ONLY, WITH_RACES, PaceModel
     if stage == 1:
         return PaceModel(QUALIFYING_ONLY, "pace:v1")
@@ -109,6 +109,11 @@ def _pace_model(stage, objective="all", weekend=False, shared=False, affinity=Fa
         assert race_estimates, "the stint scale scales the race estimation covariance"
         model.stint_scale = True
         model.name += "s"
+    if dry_evolution:
+        # dry qualifying segment times weighted by the track condition they were set on
+        # (docs/quali-evidence/spec.md stage 1); its own fits: the name carries it
+        model.dry_evolution = True
+        model.name += "-v"
     # the wet forecast mode changes no fit: a model with it shares the fits of the one without
     if forecast == "c":
         model.fit_name = model.name
@@ -529,6 +534,12 @@ def model_registry():
                                                            "race:mix3fwpm52apm5"),
             # C on races: the champions' components on the 5-lap stint-scale pace
             "race1aps5": lambda: _race_model("pace3wrqwtrps5", "race:v1aps5"),
+            # stage 1 of docs/quali-evidence/spec.md: the simple race model on pace with dry_evolution
+            "pace3wrqwtrps5v": lambda: _pace_model(3, weekend=True, races=True, knockout=True, wet_noise=True,
+                                                   robust=True, race_estimates=True, stint_scale=True,
+                                                   race_read={"partial": True, "min_laps": 5}, dry_evolution=True),
+            "race1aps5v": lambda: _race_model("pace3wrqwtrps5v", "race:v1aps5v"),
+            "race1aps5vo": lambda: _grid_input("race1aps5v", "o", stable_fit=False),
             "race2aps5": lambda: _race_model("pace3wrqwtrps5", "race:v2aps5", simulated=True),
             "race3ffnps5": lambda: _race_model("pace3wrqwtrps5", "race:v3ffnps5", simulated=True, forecast_battles=True,
                                                neutralisations=True, weekend_lap=True, detailed_retirements=True,
