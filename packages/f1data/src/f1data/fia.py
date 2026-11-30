@@ -175,7 +175,10 @@ def index_season(root, client, season, path, final, only_events=None):
     A final season is reused. With `only_events` (event names, FastF1's or the FIA's
     spelling), only those events are listed again; the others keep their stored lists
     (an event never listed is left out until it is named or the season is indexed in
-    full), so a weekend's fetch costs a few requests however far the season is."""
+    full), so a weekend's fetch costs a few requests however far the season is.
+    The index records the events it listed and whether it is complete (every event of
+    a past season); only a complete index is reused as final. A partial or mid-season
+    index of a season now past lists every event again (review 2026-11-30)."""
     from .reference import FIA_EVENT_ALIASES, _event_name_key
 
     def name_key(name):
@@ -183,18 +186,23 @@ def index_season(root, client, season, path, final, only_events=None):
         return FIA_EVENT_ALIASES.get(key, key)
     wanted = None if only_events is None else {name_key(e) for e in only_events}
     out = root / "index" / f"{season}.json"
-    if final and out.is_file():
+    stored = json.loads(out.read_text(encoding="utf-8")) if out.is_file() else None
+    # indexes written before "complete" was recorded came from full fetches; one cut to
+    # named events by hand says so
+    complete = stored is not None and stored.get("complete", bool(stored.get("final")) and "cut_to_events" not in stored)
+    if final and complete:
         print(f"SKIP index {season}", flush=True)
-        return json.loads(out.read_text(encoding="utf-8"))
+        return stored
+    renew = final and stored is not None             # a partial or mid-season index of a past season
     pages = root / "raw" / "pages" / str(season)
     page = client.request("GET", path).text
     pages.mkdir(parents=True, exist_ok=True)
     (pages / "season.html").write_text(page, encoding="utf-8")
-    rows = []
+    rows, listed = [], []
     for event_id, event_name in sorted(events(page).items()):
         cached = pages / f"event-{event_id}.json"
         listed_again = wanted is None or name_key(event_name) in wanted
-        if (final or not listed_again) and cached.is_file():
+        if ((final and not renew) or not listed_again) and cached.is_file():
             payload = json.loads(cached.read_text(encoding="utf-8"))
         elif not listed_again:
             continue                           # not named and never listed: left for its own weekend
@@ -202,10 +210,12 @@ def index_season(root, client, season, path, final, only_events=None):
             payload = client.request("POST", f"/decision-document-list/ajax/{event_id}").json()
             atomic_json(cached, payload)
         found = documents(ajax_fragment(payload))
+        listed.append(event_id)
         print(f"INDEX {season} {event_name}: {len(found)} documents", flush=True)
         rows += [{"season": season, "event": event_name, "event_id": event_id, **row} for row in found]
     result = {"season": season, "final": final, "indexed_at_utc": utcnow(), "source": BASE_URL + path,
-              "events": len({r["event_id"] for r in rows}), "documents": rows}
+              "events": len({r["event_id"] for r in rows}), "listed_event_ids": sorted(listed),
+              "complete": final and set(listed) == set(events(page)), "documents": rows}
     atomic_json(out, result)
     return result
 

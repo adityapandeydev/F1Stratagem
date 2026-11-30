@@ -206,3 +206,24 @@ def test_a_weekend_lists_only_its_events_again(tmp_path):
     fresh = tmp_path / "fresh"
     alone = fia.index_season(fresh, client, 2025, "/season-2025", final=False, only_events=["Qatar Grand Prix"])
     assert alone["events"] == 1                                         # never listed, not named: left out
+
+
+def test_a_partial_index_of_a_season_now_past_is_completed(tmp_path):
+    """Review 2026-11-30: a weekend's index (Qatar alone) must not pass as the finished
+    season once the year has changed: the whole season is listed, Abu Dhabi included."""
+    pages = {"/season-2025": FakeResponse(text=SEASON_PAGE),
+             "/decision-document-list/ajax/50085": FakeResponse(payload=[{"command": "insert",
+                                                                          "data": row(5, "Entry List")}]),
+             "/decision-document-list/ajax/50086": FakeResponse(payload=[{"command": "insert",
+                                                                          "data": row(12, "Car Presentation Submissions")}])}
+    client = FakeClient(pages)
+    weekend = fia.index_season(tmp_path, client, 2025, "/season-2025", final=False, only_events=["Qatar Grand Prix"])
+    assert weekend["events"] == 1 and not weekend["complete"]
+    client.calls.clear()
+    season = fia.index_season(tmp_path, client, 2025, "/season-2025", final=True)
+    assert ("POST", "/decision-document-list/ajax/50086") in client.calls      # Abu Dhabi fetched
+    assert ("POST", "/decision-document-list/ajax/50085") in client.calls      # Qatar's mid-season list renewed
+    assert season["events"] == 2 and season["complete"]
+    client.calls.clear()
+    assert fia.index_season(tmp_path, client, 2025, "/season-2025", final=True)["complete"]
+    assert client.calls == []                                                   # complete: reused
