@@ -540,6 +540,8 @@ def model_registry():
                                                    race_read={"partial": True, "min_laps": 5}, dry_evolution=True),
             "race1aps5v": lambda: _race_model("pace3wrqwtrps5v", "race:v1aps5v"),
             "race1aps5vo": lambda: _grid_input("race1aps5v", "o", stable_fit=False),
+            # its finishing-order test (review): the served simple component race1aps5of on that pace
+            "race1aps5vof": lambda: _grid_input("race1aps5v", "of", stable_fit=False, front_bonus=True),
             "race2aps5": lambda: _race_model("pace3wrqwtrps5", "race:v2aps5", simulated=True),
             "race3ffnps5": lambda: _race_model("pace3wrqwtrps5", "race:v3ffnps5", simulated=True, forecast_battles=True,
                                                neutralisations=True, weekend_lap=True, detailed_retirements=True,
