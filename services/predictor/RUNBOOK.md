@@ -34,8 +34,10 @@ You never name a model.
 | After the FIA **final** starting grid, before the race (usually the last hour) | the same | race after the grid |
 | Once the race results are in (from three hours after the race) | `predictor weekend score 2027-05` | scores, season report |
 
-Run `capture` as often as you like. It fetches what is new (FastF1 sessions from two
-hours after their start, FIA documents, then the reference) and forecasts every open
+Run `capture` as often as you like. It fetches what is new for the previous and the
+current event from every source the archive keeps (FastF1 sessions with telemetry from
+two hours after their start, Jolpica with laps, Open-Meteo for weekends a week past,
+FIA documents of every category), rebuilds the reference, and forecasts every open
 route whose inputs have changed since its last forecast. Each forecast records exactly
 what it read; new information (the entry list, a late session, the final grid, a
 revised grid) makes a new forecast beside the earlier one, and the official forecast of

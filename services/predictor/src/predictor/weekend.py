@@ -58,7 +58,6 @@ ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
 REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
                    "starting_grids", "grid_penalties", "qualifying_history")
 FETCH_TIMEOUT_S = 3 * 3600
-FIA_CATEGORIES = ("entry_list", "starting_grid", "decision", "infringement")   # f1data.fia_extract reads these
 CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its scheduled start
 RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
 DOCUMENTS_FROM_DAYS = 4               # an event's FIA documents: from 4 days before its first session
@@ -374,9 +373,14 @@ class LiveFetch:
         self.data_root = Path(data_root)
 
     def steps(self, event_key, now, holdback, results=False):
-        """The f1data commands of a fetch. results (a score's fetch): also Jolpica, whose
-        results and driver list feed later weekends' reference (a capture gains nothing
-        from it: a debutant is listed only after his first race)."""
+        """The f1data commands of a fetch: every source the archive keeps (FastF1 with
+        telemetry, Jolpica with laps, Open-Meteo, FIA documents of every category), for
+        the previous and the current event only, at every capture and score (review
+        2026-11-30: whatever a model reads is in the archive, and a fetch costs the same
+        at the last round as at the first). results (a score's fetch): first the event's
+        qualifying and race fetched again (a corrected classification). Open-Meteo stores a
+        weekend once its reanalysis settles (seven days after), so a live weekend adds the
+        earlier ones; a forecast-as-issued at the cutoff would need its own live fetch."""
         from f1data.sessions import verified
         season, round_number = int(event_key[:4]), int(event_key[5:])
         frame = pd.read_parquet(self.data_root / "schedules" / f"{season}.parquet")
@@ -386,6 +390,8 @@ class LiveFetch:
         documents_from = (first - pd.Timedelta(days=DOCUMENTS_FROM_DAYS)).isoformat()
         weekends = [{"year": season, "round": r, "event_name": names[r]} for r in (round_number - 1, round_number)
                     if r in names and r >= 1]
+        rounds = [str(w["round"]) for w in weekends]
+        events = [w["event_name"] for w in weekends]
         selection = forecasts_root(self.data_root) / "attempts" / f"weekends-{event_key}.json"
         selection.parent.mkdir(parents=True, exist_ok=True)
         selection.write_text(json.dumps({"schema_version": 1, "weekends": weekends}), encoding="utf-8")
@@ -402,15 +408,14 @@ class LiveFetch:
         return [*refresh,
                 ("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
                                      "--retry-failed", "--holdback-minutes", str(holdback)]),
-                ("fia index", ["fia", "index", "--seasons", s]),
-                # the documents the forecasts read (entry lists, starting grids, grid penalties);
-                # the rest of the season's documents come with the season-end refresh. This
-                # event's failed downloads are tried again at every fetch
-                ("fia download", ["fia", "download", "--seasons", s, "--categories", *FIA_CATEGORIES,
-                                  "--retry-failed-after", documents_from]),
+                # per race: the two events' per-race pages, the two events' document lists
+                ("jolpica", ["jolpica", "download", "--seasons", s, "--laps", "--rounds", *rounds]),
+                ("open-meteo", ["openmeteo", "download", "--seasons", s]),
+                ("fia index", ["fia", "index", "--seasons", s, "--events", *events]),
+                # documents not yet stored, every category; this event's failed downloads are
+                # tried again at every fetch
+                ("fia download", ["fia", "download", "--seasons", s, "--retry-failed-after", documents_from]),
                 ("fia extract", ["fia", "extract", "--seasons", s]),
-                *([("jolpica download", ["jolpica", "download", "--seasons", s]),
-                   ("jolpica tables", ["jolpica", "tables"])] if results else []),
                 ("reference build", ["reference", "build"])]
 
     def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False):
@@ -1015,7 +1020,7 @@ def _failed_documents(data_root, plan, event_key):
     out = []
     for row in json.loads(path.read_text(encoding="utf-8")).get("entries", {}).values():
         published = pd.Timestamp(row.get("published_utc")) if row.get("published_utc") else None
-        if published is not None and published >= since and row.get("category") in FIA_CATEGORIES:
+        if published is not None and published >= since:
             out.append(f"FIA DOWNLOAD FAILED: {row.get('title')} (published {published.isoformat()}): "
                        f"{str(row.get('error'))[:160]}; every capture tries it again")
     return out
