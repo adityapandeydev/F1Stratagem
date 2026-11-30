@@ -1,0 +1,234 @@
+"""Forecast examples for a session that has not run yet.
+
+evaluation.prepare builds an example from the target's classification (the roster,
+aligned with the result). Live there is none: the roster comes from the FIA entry list
+published by the cutoff (`_entry_list_at`), as in evaluation, or without one from the
+event's latest session other than first practice, or else from the previous race; the
+cutoffs come from the season's schedule (data/schedules, written by f1data discover)
+and the sessions in the archive. Everything else (championship bands, the condition
+asked) is what prepare sets, so a capture of a past race forecasts exactly what the
+walk-forward forecast (checked by the weekend rehearsal).
+"""
+
+import json
+
+import numpy as np
+import pandas as pd
+
+from .archive import NOMINAL_DURATION, PUBLICATION_DELAY, Cutoff
+from .baselines import Example, dense_ranks, rank_championship
+
+SESSION_TYPES = {"Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3", "Qualifying": "Q",
+                 "Sprint Shootout": "SQ", "Sprint Qualifying": "SQ", "Sprint": "S", "Race": "R"}   # f1data reference
+
+
+def schedule(root, season):
+    """event_key, round, session_type, session_id, scheduled_start_utc, expected_available_utc
+    of every championship session of `season` in the stored FastF1 schedule."""
+    frame = pd.read_parquet(root / "schedules" / f"{season}.parquet")
+    rows = []
+    for event in frame[frame.EventFormat != "testing"].itertuples():
+        round_number = int(event.RoundNumber)
+        for slot in range(1, 6):
+            name = getattr(event, f"Session{slot}")
+            start = pd.to_datetime(getattr(event, f"Session{slot}DateUtc"), utc=True, errors="coerce")
+            if not isinstance(name, str) or name not in SESSION_TYPES or pd.isna(start):
+                continue
+            kind = SESSION_TYPES[name]
+            rows.append({"event_key": f"{season}-{round_number:02}", "round": round_number, "session_type": kind,
+                         "session_id": f"{season}-{round_number:02}-{slot}", "scheduled_start_utc": start,
+                         "expected_available_utc": start + NOMINAL_DURATION[kind] + PUBLICATION_DELAY[kind]})
+    return pd.DataFrame(rows)
+
+
+def target_start(plan, event_key, session_type):
+    rows = plan[(plan.event_key == event_key) & (plan.session_type == session_type)]
+    return None if rows.empty else rows.scheduled_start_utc.iloc[0]
+
+
+def anchor(plan, event_key, session_type, without=()):
+    """The session a 'last' cutoff waits for: the latest of the event scheduled to be
+    available before the target starts, other than sessions declared missing."""
+    start = target_start(plan, event_key, session_type)
+    rows = plan[(plan.event_key == event_key) & (plan.expected_available_utc < start)
+                & ~plan.session_id.isin(set(without))]
+    return None if rows.empty else rows.sort_values("scheduled_start_utc").iloc[-1]
+
+
+DECLARED = "declared-missing.json"
+
+
+def declared_missing(root):
+    """{session ID: reason} the owner declared will never have data (a cancelled
+    session), in <data root>/forecasts/declared-missing.json. f1data's missed-sessions
+    list is not enough: a session fetched too early fails too, then arrives."""
+    path = root / "forecasts" / DECLARED
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def declare_missing(root, session_id, reason):
+    path = root / "forecasts" / DECLARED
+    path.parent.mkdir(parents=True, exist_ok=True)
+    declared = {**declared_missing(root), session_id: reason}
+    path.write_text(json.dumps(declared, indent=1, sort_keys=True), encoding="utf-8")
+    return declared
+
+
+def missing_inputs(archive, plan, time, without=()):
+    """Sessions of the season scheduled to be available by `time` that the archive does
+    not have and that were not declared missing."""
+    due = plan[plan.expected_available_utc <= time]
+    have = set(archive.sessions.session_id) | set(without)
+    return sorted(set(due.session_id) - have)
+
+
+def cutoff(archive, plan, event_key, session_type, label, without=()):
+    """(Cutoff, None) for the route, or (None, reason) when it cannot be taken yet:
+    'pre_weekend' one minute before the first scheduled session (as Archive.cutoffs);
+    'last' once its anchor is in the archive, at the anchor's availability; 'after_grid'
+    once a starting grid is published, as evaluation.select_cutoff."""
+    from .evaluation import select_cutoff
+    start = target_start(plan, event_key, session_type)
+    if start is None:
+        return None, f"no {session_type} in the schedule"
+    if label == "pre_weekend":
+        first = plan[plan.event_key == event_key].scheduled_start_utc.min()
+        return Cutoff(event_key, "pre_weekend", first - pd.Timedelta(minutes=1), None), None
+    expected = anchor(plan, event_key, session_type, without)
+    if expected is None:
+        return None, "no session scheduled before the target"
+    if expected.session_id not in set(archive.sessions.session_id):
+        return None, f"waiting for {expected.session_id} ({expected.session_type}) in the archive"
+    last = select_cutoff(archive, event_key, "last", start)
+    if last is None or last.anchor_session != expected.session_id:
+        # an unscheduled or undeclared session after the anchor, or the anchor not yet
+        # available by its own availability time
+        return None, f"the latest cutoff is not after {expected.session_id}"
+    if label == "last":
+        # labelled as the route, as evaluation.prepare labels its examples: the label is
+        # part of every forecast's random seed (baselines.seed_for), not "after_FP3"
+        return Cutoff(event_key, "last", last.time, last.anchor_session), None
+    if label == "after_grid":
+        from .race import grid_published
+        if grid_published(archive, event_key, start) is None:
+            return None, "no FIA starting grid published yet"
+        return select_cutoff(archive, event_key, "after_grid", start), None
+    raise ValueError(label)
+
+
+def _seat(archive, driver_id, time, event_key=None):
+    """(number, team, lineage) of the driver's latest session available by `time` (of
+    `event_key` only, when given)."""
+    seen = archive.entrants[archive.entrants.driver_id == driver_id].drop(columns=["event_key"], errors="ignore")
+    seen = seen.merge(archive.sessions[["session_id", "event_key", "available_at_utc"]], on="session_id")
+    seen = seen[(seen.available_at_utc <= time) & ((seen.event_key == event_key) if event_key else True)]
+    seen = seen.sort_values("available_at_utc")
+    if seen.empty:
+        return None
+    last = seen.iloc[-1]
+    return str(last.driver_number), last.team_id, last.lineage_id
+
+
+def _team_of(archive, team_name, time):
+    """(team, lineage) of the entry list's team text: the entrant team name (as the
+    archive spells it, latest per team) found earliest in the text, the longer on a tie.
+    The text runs team, chassis, power unit ("TGR Haas F1 Team Haas Ferrari"); a name
+    only in the closing words is the power unit's. (None, None) without a match."""
+    if team_name is None or pd.isna(team_name):
+        return None, None
+    text = str(team_name).lower()
+    rows = archive.entrants.merge(archive.sessions[["session_id", "available_at_utc"]], on="session_id")
+    rows = rows[rows.available_at_utc <= time].sort_values("available_at_utc").drop_duplicates("team_id", keep="last")
+    # entrant names (FastF1, as raced) first; the season's constructor names (Jolpica,
+    # shorter: "Red Bull" inside "Red Bull Toro Rosso Honda") only when none matches,
+    # for a team renamed over the winter ("Aston Martin" before any Aston Martin entrant)
+    for names in ([(r.team_name, r.team_id, r.lineage_id) for r in rows.itertuples()],
+                  [(r.name, r.constructor_id, r.lineage_id) for r in _season_teams(archive.root, time.year).itertuples()]):
+        found = [(at, -len(str(n)), team, lineage) for n, team, lineage in names if pd.notna(n)
+                 for at in [_first_not_last(text, str(n).lower())] if at is not None]
+        if found:
+            _, _, team, lineage = min(found)
+            return team, lineage
+    return None, None
+
+
+def _first_not_last(text, name):
+    """Where `name` first occurs in `text` other than as its closing words (the power
+    unit: "TGR Haas F1 Team Haas Ferrari"), or None."""
+    text = text.rstrip()
+    at = text.find(name)
+    while at >= 0:
+        if at + len(name) < len(text):
+            return at
+        at = text.find(name, at + 1)
+    return None
+
+
+def _season_teams(root, season):
+    """The reference's constructors of `season` (Jolpica names and lineages), if any."""
+    path = root / "reference" / "teams.parquet"
+    if not path.is_file():
+        return pd.DataFrame(columns=["name", "constructor_id", "lineage_id"])
+    teams = pd.read_parquet(path)
+    return teams[teams.season == season]
+
+
+def roster(archive, event_key, time):
+    """(rows of driver_number, driver_id, team_id, lineage_id; source) known at `time`."""
+    from .evaluation import _entry_list_at
+    entered = _entry_list_at(archive, event_key, time)
+    rows = []
+    if entered is not None:
+        lists = archive.entry_lists
+        teams = lists[(lists.event_key == event_key) & (lists.published_utc <= time)].drop_duplicates(
+            "driver_id", keep="last").set_index("driver_id").team
+        for driver, printed in entered.items():
+            # the car: the driver's seat at this event if he has run, else the entry list's
+            # team, else his latest seat. The number: this event's, else his latest seat's,
+            # unless the printed number does not begin with it (a changed number: Colapinto's
+            # FP1 45 before his 43 at Monza 2024); printed numbers can carry a footnote digit
+            # ("631" for 63), so a printed number that begins with the seat's is the seat's
+            seat, here = _seat(archive, driver, time), _seat(archive, driver, time, event_key)
+            team, lineage = here[1:] if here else _team_of(archive, teams.get(driver), time)
+            if team is None and seat:
+                team, lineage = seat[1], seat[2]
+            printed = None if printed is None or pd.isna(printed) or not str(printed).isdigit() else str(int(printed))
+            if here:
+                number = here[0]
+            elif seat and (printed is None or printed.startswith(seat[0])):
+                number = seat[0]
+            else:
+                number = printed
+            if number is None:
+                continue
+            rows.append({"driver_number": number, "driver_id": driver, "team_id": team, "lineage_id": lineage})
+        source = "entry_list"
+    else:
+        sessions = archive.sessions[(archive.sessions.available_at_utc <= time)]
+        here = sessions[(sessions.event_key == event_key) & (sessions.session_type != "FP1")]
+        races = sessions[(sessions.session_type == "R") & (sessions.season == int(event_key[:4]))]
+        chosen = here.iloc[-1] if not here.empty else (races.iloc[-1] if not races.empty else None)
+        if chosen is None:
+            raise LookupError(f"{event_key}: no entry list and no session to take the roster from at {time}")
+        entrants = archive.entrants[archive.entrants.session_id == chosen.session_id]
+        rows = [{"driver_number": str(r.driver_number), "driver_id": r.driver_id, "team_id": r.team_id,
+                 "lineage_id": r.lineage_id} for r in entrants.itertuples()]
+        source = f"session {chosen.session_id}"
+    frame = pd.DataFrame(rows).drop_duplicates("driver_id")
+    frame = frame.sort_values("driver_number", key=lambda s: s.astype(int)).reset_index(drop=True)
+    return frame, source
+
+
+def example(archive, event_key, session_type, cut, condition=None):
+    """An Example of the session at `cut` without its result (positions 0, nothing
+    excluded, no outcome): models never read those."""
+    frame, source = roster(archive, event_key, cut.time)
+    n = len(frame)
+    out = Example(event_key=event_key, season=int(event_key[:4]), session_type=session_type,
+                  cutoff_label=cut.label, cutoff_time=cut.time, target_available_at=pd.NaT,
+                  driver_numbers=frame.driver_number.tolist(), driver_ids=frame.driver_id.tolist(),
+                  positions=np.zeros(n, dtype=int), outcomes=[None] * n, excluded=np.zeros(n, dtype=bool),
+                  band_rank=np.array([]), cutoff_session=cut.anchor_session, team_ids=frame.team_id.tolist(),
+                  lineage_ids=frame.lineage_id.tolist(), condition=condition)
+    out.band_rank = dense_ranks(rank_championship(archive.view(cut), out))
+    return out, source

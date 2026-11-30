@@ -1,0 +1,944 @@
+"""Operating a race weekend: the season pack, capture, score and status (RUNBOOK.md).
+
+    predictor weekend prepare-season 2027      once, before the season's first event
+    predictor weekend capture 2027-05          at every cutoff (the same command each time)
+    predictor weekend score 2027-05            once the results are in (again after a revision)
+    predictor weekend status 2027-05           what was captured, what is due or missed and why
+
+Season pack. A season's settings are fitted on data before 1 January of the season, at
+every cutoff, as the walk-forward fits them (pace settings chain, race settings per
+route cutoff, the simulator's per-season tables). Fitting them in every capture would
+take hours (the fit-cache key hashes whole reference tables, which every in-season
+ingest rewrites), so `prepare-season` fits each model of the plan once per cutoff and
+seed batch and saves it; a capture loads it, fits only the in-season parts the
+walk-forward fits at every race (retirements), and forecasts. A pack is refused when
+the predictor's code or the pre-season data differ from those it was built with.
+
+Rehearsal. A data root with REHEARSAL.json is a rehearsal: the clock may be set
+(--now) and `capture` fetches by linking the source archive's sessions available at
+that time instead of downloading; everything else runs as on a live weekend.
+"""
+
+import hashlib
+import io
+import json
+import os
+import pickle
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+from . import live, shadow
+from .archive import Archive, ArchiveView
+from .ledger import Ledger, backup as backup_files, canonical, sha256_bytes, sha256_file
+
+FIRST_HISTORY_SEASON = 2018           # the walk-forward's warm-up season
+REHEARSAL_MARK = "REHEARSAL.json"
+BACKUP_ENV = "F1_FORECAST_BACKUP"
+# the router keys that can serve a cutoff (ChampionRouter.route), warmed in the pack
+ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
+              "last": ("last", "after_session", "after_session_wet"),
+              "after_grid": ("after_grid",)}
+REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
+                   "starting_grids", "grid_penalties", "qualifying_history")
+FETCH_TIMEOUT_S = 3 * 3600
+FIA_CATEGORIES = ("entry_list", "starting_grid", "decision", "infringement")   # f1data.fia_extract reads these
+CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its scheduled start
+RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
+
+
+# ----------------------------------------------------------------------------- roots and clock
+def forecasts_root(data_root):
+    return Path(data_root) / "forecasts"
+
+
+def is_rehearsal(data_root):
+    return (Path(data_root) / REHEARSAL_MARK).is_file()
+
+
+def clock(data_root, now=None):
+    """The time a command runs at: the real time, or `now` in a rehearsal only."""
+    if now is None:
+        return pd.Timestamp.now(tz="UTC")
+    if not is_rehearsal(data_root):
+        raise PermissionError("--now is only for a rehearsal data root (REHEARSAL.json): a live entry's issue "
+                              "time is the real time")
+    out = pd.Timestamp(now)
+    return out.tz_localize("UTC") if out.tzinfo is None else out.tz_convert("UTC")
+
+
+# ----------------------------------------------------------------------------- fingerprints
+OPERATIONS = frozenset({"weekend.py", "ledger.py", "live.py", "cli.py"})   # run the models, fit nothing
+
+
+def package_fingerprint(models_only=False):
+    """Everything a forecast's code is: every source file of the predictor package, the
+    native modules, and the Python and library versions. models_only: without the
+    modules that only operate weekends (OPERATIONS): the code a season pack's fits ran,
+    so a pack stays valid when only those change (every entry records the full one)."""
+    import numpy
+    import pandas
+    import predictor_native
+    import predictor_race_native
+    import scipy
+    package = Path(__file__).resolve().parent
+    parts = [(p.name, sha256_file(p)) for p in sorted(package.iterdir()) if p.suffix in (".py", ".csv")
+             and not (models_only and p.name in OPERATIONS)]
+    for module in (predictor_native, predictor_race_native):
+        folder = Path(module.__file__).resolve().parent
+        parts += [(p.name, sha256_file(p)) for p in sorted(folder.iterdir()) if p.suffix in (".pyd", ".so", ".dll")]
+    parts += [("python", sys.version), ("numpy", numpy.__version__), ("scipy", scipy.__version__),
+              ("pandas", pandas.__version__)]
+    return sha256_bytes(json.dumps(parts).encode())
+
+
+def _season_of(frame):
+    if "season" in frame:
+        return pd.to_numeric(frame.season, errors="coerce")
+    if "event_key" in frame:
+        return pd.to_numeric(frame.event_key.astype(str).str[:4], errors="coerce")
+    return None
+
+
+def preseason_parts(root, season):
+    """{part: SHA-256} of the data a season pack is fitted on: the reference rows of
+    earlier seasons, table by table, and every archived session before `season` (its
+    files' SHA-256 in the f1data manifests)."""
+    from .fitcache import READ_FILES
+    root = Path(root)
+    parts = {}
+    for name in REFERENCE_FILES:
+        path = root / "reference" / f"{name}.parquet"
+        if not path.is_file():
+            continue
+        frame = pd.read_parquet(path)
+        seasons = _season_of(frame)
+        if seasons is None:
+            continue
+        frame = frame[seasons < season].astype(str)
+        frame = frame.sort_values(list(frame.columns), kind="stable").reset_index(drop=True)
+        parts[f"reference/{name}"] = hashlib.sha256(
+            pd.util.hash_pandas_object(frame, index=False).to_numpy().tobytes()).hexdigest()
+    sessions = []
+    for folder in sorted(p for p in (root / "sessions").iterdir() if p.is_dir() and p.name.isdigit()
+                         and int(p.name) < season):
+        for manifest in sorted(folder.glob("*/manifest.json")):
+            files = json.loads(manifest.read_text(encoding="utf-8")).get("files", {})
+            sessions.append((manifest.parent.name, sorted((n, e.get("sha256")) for n, e in files.items()
+                                                          if n.startswith(READ_FILES))))
+    parts["sessions"] = sha256_bytes(json.dumps(sessions).encode())
+    return parts
+
+
+def preseason_fingerprint(root, season):
+    return sha256_bytes(canonical(preseason_parts(root, season)).encode())
+
+
+def revised_parts(pack_parts, root, season):
+    """The parts of the pre-season data that differ now from the pack's. Earlier rows
+    can be revised after the pack is built (f1data resolves a driver of an earlier
+    season from a later one: Hirakawa's practice outings of 2024-25); the forecasts then
+    read the revised rows while the pack's settings stay the season-start fit, as in
+    the walk-forward, and every entry records which parts were revised."""
+    now = preseason_parts(root, season)
+    return sorted(k for k in set(now) | set(pack_parts) if now.get(k) != pack_parts.get(k))
+
+
+# ----------------------------------------------------------------------------- season pack
+class ViewFor:
+    """view_for of a model's fit: the archive at an example's cutoff (picklable by
+    reference, so a pack never carries an archive)."""
+
+    def __init__(self, archive):
+        self.archive = archive
+
+    def __call__(self, example):
+        return self.archive.view(example.cutoff_time)
+
+
+class _PackPickler(pickle.Pickler):
+    def persistent_id(self, obj):
+        from .fitcache import FitCache
+        if isinstance(obj, Archive):
+            return "archive"
+        if isinstance(obj, ArchiveView):
+            return ("view", obj.cutoff.isoformat())
+        if isinstance(obj, ViewFor):
+            return "view_for"
+        if isinstance(obj, FitCache):
+            return "fit_cache"
+        return None
+
+
+class _PackUnpickler(pickle.Unpickler):
+    def __init__(self, handle, archive):
+        super().__init__(handle)
+        self.archive = archive
+
+    def persistent_load(self, pid):
+        if pid == "archive":
+            return self.archive
+        if pid == "view_for":
+            return ViewFor(self.archive)
+        if pid == "fit_cache":
+            return None
+        if isinstance(pid, tuple) and pid[0] == "view":
+            return self.archive.view(pd.Timestamp(pid[1]))
+        raise pickle.UnpicklingError(f"unknown reference {pid!r}")
+
+
+def _nodes(model, label):
+    """The models a capture at `label` can run: a router's route models for it, a
+    mixture's components, or the model itself."""
+    from .evaluation import ChampionRouter, ForecastMixture
+    if isinstance(model, ChampionRouter):
+        keys = [k for k in ROUTE_KEYS[label] if k in model.models]
+        out = []
+        for key in keys:
+            out += [m for m in _nodes(model.models[key], label) if all(m is not o for o in out)]
+        return out
+    if isinstance(model, ForecastMixture):
+        return [n for c in model.components for n in _nodes(c, label)]
+    return [model]
+
+
+def _warm(model, season, label, view):
+    """Fit what the model fits once per season at `label`, as its first forecast of the
+    season would (RaceModel.predict, PaceModel.predict)."""
+    for node in _nodes(model, label):
+        if hasattr(node, "settings") and hasattr(node, "_fit_season"):        # race models
+            node.pace._ensure_hyper(view, season)
+            key = (season, label)
+            if key not in node.settings:
+                node.prepare_season(*key)
+                node._fit_season(*key)
+        elif hasattr(node, "_ensure_hyper"):                                   # pace models
+            node._ensure_hyper(view, season)
+
+
+def history(archive, session_type, label, season, before=None):
+    """The walk-forward's history for a forecast of `season` at `label`: every example
+    from FIRST_HISTORY_SEASON whose target was available before `before` (default: the
+    season's start)."""
+    from .evaluation import prepare
+    before = pd.Timestamp(f"{season}-01-01", tz="UTC") if before is None else before
+    examples = prepare(archive, session_type, label, list(range(FIRST_HISTORY_SEASON, season + 1)),
+                       allow_holdout=True)
+    return sorted([e for e in examples if e.target_available_at < before], key=lambda e: e.target_available_at)
+
+
+def _set_batch(batch):
+    from . import baselines, race
+    baselines.SEED_BATCH = batch
+    race.DRAWS, race.FIT_DRAWS = shadow.RACE_DRAWS, shadow.RACE_FIT_DRAWS
+
+
+def _share(models):
+    """{name: model} with every leaf model (a race or pace model) of the same class and
+    name made one instance: the router's route models and a challenger often contain
+    the same simulator, which is then fitted once and pickled once."""
+    from .evaluation import ChampionRouter, ForecastMixture
+    seen = {}
+
+    def visit(node):
+        if isinstance(node, ChampionRouter):
+            node.models = {key: visit(m) for key, m in node.models.items()}
+            return node
+        if isinstance(node, ForecastMixture):
+            node.components = [visit(c) for c in node.components]
+            return node
+        return seen.setdefault((type(node).__name__, node.name), node)
+
+    return {name: visit(model) for name, model in models.items()}
+
+
+class SeasonPack:
+    def __init__(self, data_root, season):
+        self.root = forecasts_root(data_root) / "packs" / str(season)
+        self.season = season
+        self.data_root = Path(data_root)
+
+    @property
+    def manifest_path(self):
+        return self.root / "manifest.json"
+
+    def manifest(self):
+        return json.loads(self.manifest_path.read_text(encoding="utf-8")) if self.manifest_path.is_file() else None
+
+    @staticmethod
+    def file_name(session_type, label, batch):
+        return f"{session_type}__{label}__b{batch}.pkl"
+
+    def wanted(self):
+        return {self.file_name(s, c, b) for s, c in shadow.ROUTES for b in shadow.SEED_BATCHES}
+
+    def build(self, fit_cache=None, log=print, source=None, only=None):
+        """Fit and save every route x seed batch of the plan (`only`: the files whose name
+        contains it); resumes (a saved file is kept while the model code and the
+        pre-season data are those of the manifest). `source`: fit on another archive with
+        the same data before the season (a rehearsal's pack from the archive it reads;
+        revised() then names any part that differs)."""
+        from .evaluation import git_revision, model_registry
+        source = Path(source) if source is not None else self.data_root
+        archive = Archive(source)
+        package, parts = package_fingerprint(models_only=True), preseason_parts(source, self.season)
+        data = sha256_bytes(canonical(parts).encode())
+        old = self.manifest()
+        keep = old is not None and old["package_fingerprint"] == package and old["preseason_fingerprint"] == data
+        manifest = {"season": self.season, "package_fingerprint": package, "preseason_fingerprint": data,
+                    "preseason_parts": parts, "git_revision": git_revision(),
+                    "built_utc": pd.Timestamp.now(tz="UTC").isoformat(), "built_from": str(source),
+                    "draws": shadow.RACE_DRAWS, "fit_draws": shadow.RACE_FIT_DRAWS,
+                    "files": dict(old["files"]) if keep else {}}
+        self.root.mkdir(parents=True, exist_ok=True)
+        view = archive.view(pd.Timestamp(f"{self.season}-01-01", tz="UTC"))
+        registry = model_registry()
+        for session_type, label in shadow.ROUTES:
+            past = None
+            for batch in shadow.SEED_BATCHES:
+                file = self.file_name(session_type, label, batch)
+                if (file in manifest["files"] and (self.root / file).is_file()) or (only and only not in file):
+                    continue
+                past = past if past is not None else history(archive, session_type, label, self.season)
+                started = time.monotonic()
+                _set_batch(batch)
+                models = _share({name: registry[name]() for _, name in shadow.models(session_type, label)})
+                for model in models.values():
+                    if fit_cache is not None and hasattr(model, "fit_cache"):
+                        model.fit_cache = fit_cache
+                    model.fit(past, ViewFor(archive))
+                    _warm(model, self.season, label, view)
+                buffer = io.BytesIO()
+                _PackPickler(buffer, protocol=pickle.HIGHEST_PROTOCOL).dump(models)
+                (self.root / file).write_bytes(buffer.getvalue())
+                manifest["files"][file] = {"session_type": session_type, "cutoff_label": label, "batch": batch,
+                                           "models": sorted(models), "sha256": sha256_bytes(buffer.getvalue()),
+                                           "history_events": len(past), "seconds": round(time.monotonic() - started)}
+                self.manifest_path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+                log(f"pack {file}: {len(buffer.getvalue()) / 1e6:.1f} MB, {time.monotonic() - started:.0f} s")
+        self.manifest_path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
+        return manifest
+
+    def revised(self):
+        """Parts of the pre-season data revised since the pack was built (a warning)."""
+        manifest = self.manifest()
+        return [] if manifest is None else revised_parts(manifest["preseason_parts"], self.data_root, self.season)
+
+    def problems(self):
+        """Why the pack cannot serve ([] when it can): the model code must stay the pack's
+        all season; a revision of earlier data is reported by revised()."""
+        manifest = self.manifest()
+        if manifest is None:
+            return [f"no season pack for {self.season}: run `predictor weekend prepare-season {self.season}`"]
+        out = []
+        if manifest["package_fingerprint"] != package_fingerprint(models_only=True):
+            out.append("the predictor's model code changed since the season pack was built")
+        missing = sorted(self.wanted() - set(manifest["files"]))
+        if missing:
+            out.append(f"the season pack lacks {len(missing)} of {len(self.wanted())} files ({missing[0]} ...)")
+        return out
+
+    def load(self, session_type, label, batch, archive):
+        """{model name: fitted model} of the route and seed batch."""
+        file = self.file_name(session_type, label, batch)
+        data = (self.root / file).read_bytes()
+        if sha256_bytes(data) != self.manifest()["files"][file]["sha256"]:
+            raise ValueError(f"season pack file {file} does not match its manifest")
+        return _PackUnpickler(io.BytesIO(data), archive).load()
+
+
+# ----------------------------------------------------------------------------- fetching
+class LiveFetch:
+    """Brings the event's inputs into the archive with f1data (each step its own
+    process; a failure is recorded and the others still run)."""
+
+    def __init__(self, data_root):
+        self.data_root = Path(data_root)
+
+    def steps(self, event_key, now, holdback, results=False):
+        """The f1data commands of a fetch. results (a score's fetch): also Jolpica, whose
+        results and driver list feed later weekends' reference (a capture gains nothing
+        from it: a debutant is listed only after his first race)."""
+        season, round_number = int(event_key[:4]), int(event_key[5:])
+        frame = pd.read_parquet(self.data_root / "schedules" / f"{season}.parquet")
+        names = dict(zip(frame.RoundNumber.astype(int), frame.EventName))
+        weekends = [{"year": season, "round": r, "event_name": names[r]} for r in (round_number - 1, round_number)
+                    if r in names and r >= 1]
+        selection = forecasts_root(self.data_root) / "attempts" / f"weekends-{event_key}.json"
+        selection.parent.mkdir(parents=True, exist_ok=True)
+        selection.write_text(json.dumps({"schema_version": 1, "weekends": weekends}), encoding="utf-8")
+        s = str(season)
+        return [("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
+                                     "--retry-failed", "--holdback-minutes", str(holdback)]),
+                ("fia index", ["fia", "index", "--seasons", s]),
+                # the documents the forecasts read (entry lists, starting grids, grid penalties);
+                # the rest of the season's documents come with the season-end refresh
+                ("fia download", ["fia", "download", "--seasons", s, "--categories", *FIA_CATEGORIES]),
+                ("fia extract", ["fia", "extract", "--seasons", s]),
+                *([("jolpica download", ["jolpica", "download", "--seasons", s]),
+                   ("jolpica tables", ["jolpica", "tables"])] if results else []),
+                ("reference build", ["reference", "build"])]
+
+    def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False):
+        out = []
+        env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
+        for name, args in self.steps(event_key, now, holdback, results):
+            started = time.monotonic()
+            try:
+                done = subprocess.run([sys.executable, "-m", "f1data", *args, "--data-root", str(self.data_root)],
+                                      capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, env=env)
+                ok, detail = done.returncode == 0, (done.stdout + done.stderr)[-1500:]
+            except (OSError, subprocess.TimeoutExpired) as error:
+                ok, detail = False, f"{type(error).__name__}: {error}"
+            out.append({"step": name, "ok": ok, "seconds": round(time.monotonic() - started), "detail": detail})
+        return out
+
+
+class RehearsalFetch(LiveFetch):
+    """A rehearsal's fetch: the source archive's sessions available at `now` are linked
+    in (junctions), and the reference is rebuilt with f1data as on a live weekend."""
+
+    def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False):
+        mark = json.loads((self.data_root / REHEARSAL_MARK).read_text(encoding="utf-8"))
+        source = Path(mark["source"])
+        started = time.monotonic()
+        try:
+            linked = materialise(self.data_root, source, int(mark["season"]), now)
+            out = [{"step": "rehearsal sessions", "ok": True, "seconds": round(time.monotonic() - started),
+                    "detail": f"{linked} sessions of {mark['season']} available by {now.isoformat()}"}]
+        except OSError as error:
+            return [{"step": "rehearsal sessions", "ok": False, "seconds": 0, "detail": str(error)}]
+        env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
+        started = time.monotonic()
+        done = subprocess.run([sys.executable, "-m", "f1data", "reference", "build", "--data-root", str(self.data_root)],
+                              capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, env=env)
+        out.append({"step": "reference build", "ok": done.returncode == 0, "seconds": round(time.monotonic() - started),
+                    "detail": (done.stdout + done.stderr)[-1500:]})
+        if done.returncode == 0:
+            dropped = gate_documents(self.data_root, now)
+            out.append({"step": "rehearsal documents", "ok": True, "seconds": 0,
+                        "detail": f"FIA documents published after {now.isoformat()} left out: {dropped}"})
+        return out
+
+
+DOCUMENT_TABLES = ("entry_lists", "starting_grids", "grid_penalties")
+
+
+def gate_documents(data_root, now):
+    """A rehearsal's reference without the FIA documents published after `now`: a live
+    archive has not downloaded them yet (the source's tables hold the whole season).
+    Rewrites the tables and their manifest entries; returns {table: rows left out}."""
+    from f1data.storage import atomic_json, write_table
+    reference = Path(data_root) / "reference"
+    manifest = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
+    dropped = {}
+    for name in DOCUMENT_TABLES:
+        path = reference / f"{name}.parquet"
+        if not path.is_file():
+            continue
+        frame = pd.read_parquet(path)
+        keep = pd.to_datetime(frame.published_utc, utc=True, errors="coerce") <= now
+        dropped[name] = int((~keep).sum())
+        manifest["files"][name] = write_table(frame[keep], path, {})
+    manifest["rehearsal_documents_as_of"] = now.isoformat()
+    atomic_json(reference / "manifest.json", manifest)
+    return dropped
+
+
+def _junction(link, target):
+    link, target = Path(link), Path(target)
+    if link.exists() or link.is_symlink():
+        return
+    link.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def init_rehearsal(data_root, source, season):
+    """A rehearsal data root linking `source` (read only): earlier seasons' sessions,
+    schedules, catalog, external sources and f1data snapshots; the season's sessions
+    are linked in by each capture as they become available."""
+    data_root, source = Path(data_root), Path(source).resolve()
+    if data_root.exists() and any(data_root.iterdir()):
+        raise FileExistsError(f"{data_root} is not empty")
+    data_root.mkdir(parents=True, exist_ok=True)
+    for folder in ("schedules", "catalog", "external", "snapshots", "labels"):
+        if (source / folder).exists():
+            _junction(data_root / folder, source / folder)
+    for year in sorted(p for p in (source / "sessions").iterdir() if p.is_dir() and p.name.isdigit()):
+        if int(year.name) < season:
+            _junction(data_root / "sessions" / year.name, year)
+    (data_root / "sessions" / str(season)).mkdir(parents=True, exist_ok=True)
+    for name in ("missed-sessions.json", "inventory.json"):
+        if (source / name).is_file():
+            (data_root / name).write_bytes((source / name).read_bytes())
+    (data_root / REHEARSAL_MARK).write_text(json.dumps({"source": str(source), "season": season,
+                                                        "created_utc": pd.Timestamp.now(tz="UTC").isoformat()},
+                                                       indent=1), encoding="utf-8")
+
+
+def materialise(data_root, source, season, now):
+    """Link the source's `season` sessions whose data was available by `now` (by the
+    source archive's own availability, as the evaluation reads it), and unlink those
+    linked earlier that were not (a rehearsal clock set back); returns how many
+    sessions of the season are linked."""
+    sessions = pd.read_parquet(Path(source) / "reference" / "sessions.parquet")
+    from .archive import available_at
+    sessions["available_at_utc"] = available_at(sessions)
+    due = sessions[(sessions.season == season) & (sessions.available_at_utc <= now)]
+    for entry in os.scandir(Path(data_root) / "sessions" / str(season)):
+        if entry.name not in set(due.session_id) and _is_link(Path(entry.path)):
+            _unlink(Path(entry.path))
+    for session_id in due.session_id:
+        target = Path(source) / "sessions" / str(season) / session_id
+        if target.is_dir():
+            _junction(Path(data_root) / "sessions" / str(season) / session_id, target)
+    return sum(1 for _ in (Path(data_root) / "sessions" / str(season)).iterdir())
+
+
+def remove_rehearsal(data_root):
+    """Unlink a rehearsal's junctions (never following them) and delete its own files."""
+    data_root = Path(data_root)
+    if not is_rehearsal(data_root) or _is_link(data_root):
+        raise PermissionError(f"{data_root} is not a rehearsal data root")
+    _remove_tree(data_root)
+
+
+def _remove_tree(folder):
+    """Delete `folder`: a link (junction or symlink) inside is unlinked, never entered,
+    so the source archive a rehearsal links is not touched."""
+    for entry in os.scandir(folder):
+        path = Path(entry.path)
+        if _is_link(path):
+            _unlink(path)
+        elif entry.is_dir(follow_symlinks=False):
+            _remove_tree(path)
+        else:
+            path.unlink()
+    os.rmdir(folder)
+
+
+def _unlink(link):
+    """Remove a junction or symlink itself, never its target."""
+    if os.name == "nt" and not Path(link).is_symlink():
+        os.rmdir(link)                          # a junction: removes the link, not the folder it points to
+    else:
+        Path(link).unlink()
+
+
+def _is_link(path):
+    """A symlink or a Windows junction (a reparse point)."""
+    try:
+        if Path(path).is_symlink():
+            return True
+        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & 0x400)   # FILE_ATTRIBUTE_REPARSE_POINT
+    except OSError:
+        return False
+
+
+# ----------------------------------------------------------------------------- capture
+def windows(archive, plan, event_key, now):
+    """{(session type, cutoff): {cut, reason, closes, open}} for the plan's routes."""
+    out, without = {}, set(live.declared_missing(archive.root))
+    first = plan[plan.event_key == event_key].scheduled_start_utc.min()
+    previous = plan[(plan["round"] == int(event_key[5:]) - 1) & (plan.session_type == "R")]
+    for session_type, label in shadow.ROUTES:
+        closes = first if label == "pre_weekend" else live.target_start(plan, event_key, session_type)
+        cut, reason = live.cutoff(archive, plan, event_key, session_type, label, without)
+        opened = cut is not None
+        if label == "pre_weekend" and not previous.empty and previous.session_id.iloc[0] not in set(
+                archive.sessions.session_id):
+            opened, reason = False, f"waiting for the previous race {previous.session_id.iloc[0]} in the archive"
+        out[(session_type, label)] = {"cut": cut, "reason": reason, "closes": closes, "open": opened}
+    return out
+
+
+def _session_refs(archive, season, time):
+    """[{session_id, snapshot}] of the season's sessions a view at `time` reads: the
+    f1data snapshot identity of each (content-addressed, data/snapshots)."""
+    from f1data.sessions import CORE_FILES
+    rows = []
+    for session_id in archive.sessions[(archive.sessions.season == season)
+                                       & (archive.sessions.available_at_utc <= time)].session_id:
+        manifest = archive.root / "sessions" / str(season) / session_id / "manifest.json"
+        files = json.loads(manifest.read_text(encoding="utf-8")).get("files", {}) if manifest.is_file() else {}
+        identity = hashlib.sha256(json.dumps({n: files[n]["sha256"] for n in sorted(CORE_FILES) if n in files},
+                                             sort_keys=True).encode()).hexdigest()
+        rows.append({"session_id": session_id, "snapshot": identity,
+                     "snapshot_stored": (archive.root / "snapshots" / session_id / identity[:20]).is_dir()})
+    return rows
+
+
+def _grid_inputs(view, example):
+    from .race import grid_observed, starting_grids
+    grids = starting_grids(view.archive.root)
+    out = grids[(grids.event_key == example.event_key) & (grids.published_utc <= view.cutoff)]
+    doc = None if out.empty else out.sort_values(["published_utc", "doc_number"]).iloc[-1]
+    return {"published_grid": None if doc is None else {"doc_number": int(doc.doc_number),
+                                                         "published_utc": doc.published_utc.isoformat()},
+            "grid_session_classified": bool(grid_observed(view, example))}
+
+
+def capture(data_root, event_key, now=None, fetch=True, log=print):
+    """Fetch, then forecast every due route x model x condition x batch not yet in the
+    ledger. Returns the attempt record (also written to attempts/)."""
+    data_root = Path(data_root)
+    started = clock(data_root, now)
+    season = int(event_key[:4])
+    ledger = Ledger(forecasts_root(data_root))
+    attempt = {"event_key": event_key, "command": "capture", "started_utc": started.isoformat(), "fetch": [],
+               "routes": {}, "written": 0, "errors": []}
+    if fetch:
+        fetcher = RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)
+        attempt["fetch"] = fetcher.run(event_key, started)
+        for step in attempt["fetch"]:
+            log(f"fetch {step['step']}: {'ok' if step['ok'] else 'FAILED'} ({step['seconds']} s)")
+    try:
+        _capture(data_root, event_key, now, season, ledger, attempt, log)
+    except Exception as error:                         # recorded, then raised: status shows it
+        attempt["errors"].append(f"{type(error).__name__}: {error}")
+        raise
+    finally:
+        attempt["finished_utc"] = clock(data_root, now).isoformat()
+        ledger.log("attempts", season, attempt)
+        _maybe_backup(data_root, log)
+    return attempt
+
+
+def _capture(data_root, event_key, now, season, ledger, attempt, log):
+    from .evaluation import served_settings
+    archive = Archive(data_root)
+    plan = live.schedule(data_root, season)
+    pack = SeasonPack(data_root, season)
+    problems = pack.problems()
+    if problems:
+        attempt["errors"] += problems
+        for p in problems:
+            log(f"NOT CAPTURED: {p}")
+        return
+    package = package_fingerprint()
+    revised = pack.revised()
+    if revised:
+        log(f"note: data before the season revised since the pack: {', '.join(revised)}")
+    have = ledger.keys(season)
+    reference = {name: ledger.store_input(data_root / "reference" / f"{name}.parquet")
+                 for name in REFERENCE_FILES if (data_root / "reference" / f"{name}.parquet").is_file()}
+    commit = _git()
+    for (session_type, label), window in windows(archive, plan, event_key, clock(data_root, now)).items():
+        route = f"{session_type} {label}"
+        todo = [s for s in shadow.slots(session_type, label)
+                if (event_key, s.session_type, s.cutoff_label, s.condition, s.role, s.model, s.batch) not in have]
+        if not todo:
+            attempt["routes"][route] = "complete"
+            continue
+        if window["cut"] is None or not window["open"]:
+            attempt["routes"][route] = f"not open: {window['reason']}"
+            log(f"{route}: not open ({window['reason']})")
+            continue
+        cut = window["cut"]
+        missing = live.missing_inputs(archive, plan, cut.time, set(live.declared_missing(data_root)))
+        past = history(archive, session_type, label, season, before=cut.time)
+        view = archive.view(cut)
+        examples, sources = {}, {}
+        for condition in shadow.CONDITIONS[session_type]:
+            examples[condition], sources[condition] = live.example(archive, event_key, session_type, cut, condition)
+        sessions = _session_refs(archive, season, cut.time)
+        grid = _grid_inputs(view, examples[shadow.CONDITIONS[session_type][0]]) if session_type == "R" else None
+        written = 0
+        for batch in shadow.SEED_BATCHES:
+            if not any(s.batch == batch for s in todo):
+                continue
+            _set_batch(batch)
+            models = pack.load(session_type, label, batch, archive)
+            for model in models.values():
+                model.fit(past, ViewFor(archive))          # the in-season parts (retirements), as each race
+            for role, name in shadow.models(session_type, label):
+                model = models[name]
+                wanted = [s for s in todo if s.batch == batch and s.model == name and s.role == role]
+                for slot in wanted:
+                    example = examples[slot.condition]
+                    forecast = model.predict(view, example)
+                    if forecast is None:
+                        raise RuntimeError(f"{name} gave no forecast for {event_key} {route}")
+                    settings = forecast.metadata.get("served_settings") or {
+                        "route": None, "served_by": name, "components": served_settings(forecast)}
+                    issued = clock(data_root, now)
+                    on_time = issued < window["closes"] and not missing
+                    entry = {
+                        "event_key": event_key, "session_type": session_type, "cutoff_label": label,
+                        "condition": slot.condition, "role": role, "model": name, "batch": batch,
+                        "kind": "live" if on_time else "late",
+                        "issued_at_utc": issued.isoformat(), "window_closes_utc": window["closes"].isoformat(),
+                        "missing_inputs": missing, "cutoff_time_utc": cut.time.isoformat(),
+                        "anchor_session": cut.anchor_session,
+                        "served_by": forecast.metadata.get("served_by", name), "settings": settings,
+                        "provenance": {"git": commit, "package_fingerprint": package,
+                                       "pack_model_code": pack.manifest()["package_fingerprint"],
+                                       "season_pack": pack.manifest()["preseason_fingerprint"],
+                                       "preseason_revised": revised,
+                                       "draws": int(forecast.draws), "fit_draws": shadow.RACE_FIT_DRAWS,
+                                       "seed": int(forecast.seed)},
+                        "inputs": {"roster_source": sources[slot.condition],
+                                   "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
+                                              for n, d, l in zip(example.driver_numbers, example.driver_ids,
+                                                                 example.lineage_ids)],
+                                   "band_rank": [int(b) for b in example.band_rank], "grid": grid,
+                                   "weather": "none read by these models; the condition is asked",
+                                   "sessions": sessions, "reference_tables": reference},
+                        "forecast": {"driver_numbers": [str(n) for n in forecast.driver_numbers],
+                                     "driver_ids": list(forecast.driver_ids),
+                                     "position_probs": forecast.position_probs.tolist(),
+                                     "outcome_probs": None if forecast.outcome_probs is None
+                                     else forecast.outcome_probs.tolist(),
+                                     "expected_points": None if forecast.expected_points is None
+                                     else forecast.expected_points.tolist()}}
+                    if ledger.append(entry) is not None:
+                        written += 1
+                        log(f"{route} {role} {name} {slot.condition} batch {batch}: {entry['kind']}")
+        attempt["routes"][route] = f"{written} written"
+        attempt["written"] += written
+
+
+def _git():
+    from .evaluation import git_revision
+    return git_revision()
+
+
+def _maybe_backup(data_root, log):
+    target = os.environ.get(BACKUP_ENV)
+    if not target or is_rehearsal(data_root):
+        return
+    try:
+        copied = backup_files(forecasts_root(data_root), target)
+        log(f"backup to {target}: {copied} files")
+    except OSError as error:
+        log(f"BACKUP FAILED ({target}): {error}")
+
+
+# ----------------------------------------------------------------------------- scoring
+def result_version(archive, session_id):
+    """SHA-256 of what a score reads: the session's result and lap tables (f1data
+    manifest checksums) and the reviewed retirement labels."""
+    from f1data.labels import LABELS_PATH
+    manifest = json.loads((archive.root / "sessions" / session_id[:4] / session_id / "manifest.json")
+                          .read_text(encoding="utf-8"))
+    files = {n: e["sha256"] for n, e in manifest.get("files", {}).items()
+             if n in ("normalized/results.parquet", "normalized/laps.parquet")}
+    labels = sha256_file(LABELS_PATH) if Path(LABELS_PATH).is_file() else None
+    return sha256_bytes(canonical({"files": files, "labels": labels}).encode())
+
+
+def scored_example(entry, target):
+    """The entry's forecast and an Example aligned with its roster: a listed driver
+    without a classification is excluded (withdrew), a classified driver it did not
+    list is not scored (as evaluation._roster_at_cutoff)."""
+    from .baselines import Example
+    from .forecast import Forecast
+    by_driver = {r.driver_id: r for r in target.itertuples() if pd.notna(r.driver_id)}
+    rows = [by_driver.get(d) for d in entry["forecast"]["driver_ids"]]
+    positions = np.array([0 if r is None or pd.isna(r.position) else int(r.position) for r in rows])
+    excluded = np.array([r is None or bool(r.excluded) or pd.isna(r.position) for r in rows])
+    outcomes = [None if r is None or pd.isna(r.outcome) else r.outcome for r in rows]
+    f = entry["forecast"]
+    example = Example(event_key=entry["event_key"], season=int(entry["event_key"][:4]),
+                      session_type=entry["session_type"], cutoff_label=entry["cutoff_label"],
+                      cutoff_time=pd.Timestamp(entry["cutoff_time_utc"]), target_available_at=pd.NaT,
+                      driver_numbers=f["driver_numbers"], driver_ids=f["driver_ids"], positions=positions,
+                      outcomes=outcomes, excluded=excluded, band_rank=np.array(entry["inputs"]["band_rank"]),
+                      condition=entry["condition"])
+    forecast = Forecast(event_key=entry["event_key"], session_type=entry["session_type"],
+                        cutoff_label=entry["cutoff_label"], cutoff_time=entry["cutoff_time_utc"],
+                        driver_numbers=f["driver_numbers"], driver_ids=f["driver_ids"],
+                        position_probs=np.array(f["position_probs"]),
+                        outcome_probs=None if f["outcome_probs"] is None else np.array(f["outcome_probs"]),
+                        expected_points=None if f["expected_points"] is None else np.array(f["expected_points"]),
+                        model=entry["model"], draws=entry["provenance"]["draws"], seed=entry["provenance"]["seed"])
+    return forecast, example
+
+
+def score(data_root, event_key, now=None, fetch=True, log=print):
+    """Score every ledger forecast of the event whose result is in the archive (each
+    score names its result version; a revised result adds rows), then the season report."""
+    from .evaluation import score as score_forecast
+    from .laps import wet_session
+    from .targets import session_target
+    data_root = Path(data_root)
+    season = int(event_key[:4])
+    ledger = Ledger(forecasts_root(data_root))
+    started = clock(data_root, now)
+    attempt = {"event_key": event_key, "command": "score", "started_utc": started.isoformat(), "fetch": [],
+               "scored": 0, "waiting": [], "errors": []}
+    if fetch:
+        fetcher = RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)
+        attempt["fetch"] = fetcher.run(event_key, started, holdback=RESULTS_HOLDBACK_MINUTES, results=True)
+    archive = Archive(data_root)
+    done = {(*[s[k] for k in ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch")],
+             s["result_version"]) for s in ledger.read("scores", season)}
+    entries = ledger.entries(season, event_key)
+    for session_type in sorted({e["session_type"] for e in entries}):
+        target = session_target(archive, event_key, session_type, allow_holdout=True)
+        if target is None or target.empty:
+            attempt["waiting"].append(f"{session_type}: no classification in the archive yet")
+            continue
+        session_id = target.session_id.iloc[0]
+        version = result_version(archive, session_id)
+        realised = "wet" if wet_session(archive._table(session_id, "laps")) else "dry"
+        for entry in (e for e in entries if e["session_type"] == session_type):
+            if session_type == "Q" and entry["condition"] != realised:
+                continue                       # the condition that did not happen is not scored
+            key = tuple(entry[k] for k in ("event_key", "session_type", "cutoff_label", "condition", "role",
+                                           "model", "batch")) + (version,)
+            if key in done:
+                continue
+            forecast, example = scored_example(entry, target)
+            row = {k: entry[k] for k in ("event_key", "session_type", "cutoff_label", "condition", "role", "model",
+                                          "batch", "kind")}
+            row.update({"entry_sha256": entry["sha256"], "result_session": session_id, "result_version": version,
+                        "realised_condition": realised, "scored_utc": clock(data_root, now).isoformat(),
+                        **{k: (None if isinstance(v, float) and not np.isfinite(v) else v)
+                           for k, v in score_forecast(forecast, example).items()}})
+            ledger.log("scores", season, row)
+            attempt["scored"] += 1
+    attempt["finished_utc"] = clock(data_root, now).isoformat()
+    ledger.log("attempts", season, attempt)
+    report(data_root, season)
+    _maybe_backup(data_root, log)
+    log(f"scored {attempt['scored']} forecasts" + (f"; waiting: {'; '.join(attempt['waiting'])}"
+                                                    if attempt["waiting"] else ""))
+    return attempt
+
+
+def season_scores(data_root, season):
+    """Latest score of every ledger key (the newest result version), one row each."""
+    rows = Ledger(forecasts_root(data_root)).read("scores", season)
+    if not rows:
+        return pd.DataFrame()
+    frame = pd.DataFrame(rows).sort_values("scored_utc")
+    keys = ["event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch"]
+    return frame.drop_duplicates(keys, keep="last")
+
+
+def report(data_root, season):
+    """reports/<season>.csv and .md: per route and weekend, each role's 3-batch mean RPS
+    and outcome log loss, and the challenger's paired difference on weekends where
+    both were captured live in every batch (descriptive until the season-end decision)."""
+    frame = season_scores(data_root, season)
+    out = forecasts_root(data_root) / "reports"
+    out.mkdir(parents=True, exist_ok=True)
+    if frame.empty:
+        return None
+    rows = []
+    for (event, st, label), g in frame.groupby(["event_key", "session_type", "cutoff_label"]):
+        row = {"event_key": event, "route": f"{st} {label}"}
+        for role, r in g.groupby("role"):
+            full = len(r) == len(shadow.SEED_BATCHES)
+            row[f"{role}_live_batches"] = int((r.kind == "live").sum())
+            row[f"{role}_rps"] = float(r.rps.mean()) if full else np.nan
+            row[f"{role}_outcome_log_loss"] = float(r.outcome_log_loss.mean()) \
+                if full and "outcome_log_loss" in r and r.outcome_log_loss.notna().all() else np.nan
+        if "challenger_rps" in row:
+            paired = (row.get("serving_live_batches") == len(shadow.SEED_BATCHES)
+                      and row.get("challenger_live_batches") == len(shadow.SEED_BATCHES))
+            row["paired_live"] = bool(paired)
+            row["challenger_minus_serving_rps"] = row["challenger_rps"] - row["serving_rps"]
+        rows.append(row)
+    table = pd.DataFrame(rows).sort_values(["route", "event_key"])
+    table.to_csv(out / f"{season}.csv", index=False)
+    lines = [f"# Shadow report {season} (descriptive; the decision is taken once, after the last race)", ""]
+    for route, g in table.groupby("route"):
+        lines.append(f"## {route}")
+        if "challenger_minus_serving_rps" in g:
+            paired = g[g.paired_live.eq(True)]
+            lines.append(f"paired live weekends: {len(paired)}; mean RPS difference challenger - serving: "
+                         f"{paired.challenger_minus_serving_rps.mean():+.6f}" if len(paired) else
+                         "paired live weekends: 0")
+        lines.append("")
+        lines.append(g.to_string(index=False))
+        lines.append("")
+    (out / f"{season}.md").write_text("\n".join(lines), encoding="utf-8")
+    return table
+
+
+# ----------------------------------------------------------------------------- status
+def status(data_root, event_key, now=None):
+    """Lines describing the event's state: pack, each route's window and capture,
+    the last fetch's failures, scoring, backup."""
+    data_root = Path(data_root)
+    now = clock(data_root, now)
+    season = int(event_key[:4])
+    ledger = Ledger(forecasts_root(data_root))
+    lines = [f"{event_key} at {now.isoformat()}" + ("  [REHEARSAL]" if is_rehearsal(data_root) else "")]
+    pack = SeasonPack(data_root, season)
+    problems = pack.problems()
+    lines.append("season pack: " + ("ready" if not problems else "; ".join(problems)))
+    revised = pack.revised() if not problems else []
+    if revised:
+        lines.append(f"  note: data before the season revised since the pack ({', '.join(revised)}); "
+                     "forecasts read the revised rows and record it")
+    archive = Archive(data_root)
+    plan = live.schedule(data_root, season)
+    entries = ledger.entries(season, event_key)
+    have = {}
+    for e in entries:
+        have.setdefault((e["session_type"], e["cutoff_label"]), []).append(e)
+    lists = archive.entry_lists
+    mine = None if lists is None else lists[(lists.event_key == event_key) & (lists.published_utc <= now)]
+    lines.append("FIA entry list: " + (f"in the archive (published {mine.published_utc.max().isoformat()})"
+                                       if mine is not None and len(mine) else
+                                       "not in the archive yet (a capture now takes the roster from the latest "
+                                       "session instead; better after the list is out)"))
+    attempts = [a for a in ledger.read("attempts", season) if a["event_key"] == event_key]
+    for (session_type, label), window in windows(archive, plan, event_key, now).items():
+        slots = shadow.slots(session_type, label)
+        got = have.get((session_type, label), [])
+        live_n, late_n = sum(e["kind"] == "live" for e in got), sum(e["kind"] == "late" for e in got)
+        if len(got) == len(slots):
+            state = "captured"
+        elif now >= window["closes"]:
+            state = "MISSED" if live_n < len(slots) else "captured"
+        elif window["open"]:
+            state = "DUE NOW"
+        else:
+            state = f"not open yet ({window['reason']})"
+        detail = f"{live_n} live, {late_n} late of {len(slots)}"
+        if state == "MISSED":
+            why = [r for a in attempts for r in [a.get("routes", {}).get(f"{session_type} {label}")] if r]
+            failed = [a["errors"][0] for a in attempts if a["command"] == "capture" and a.get("errors")]
+            detail += f"; window closed {window['closes'].isoformat()}" + (
+                f"; last attempt: {why[-1]}" if why else f"; capture failed: {failed[-1]}" if failed
+                else "; never attempted")
+        else:
+            detail += f"; closes {window['closes'].isoformat()}"
+        lines.append(f"  {session_type} {label:11} {state}: {detail}")
+    if attempts:
+        last = attempts[-1]
+        failed = [f"{s['step']}: {s['detail'][-300:]}" for s in last.get("fetch", []) if not s["ok"]]
+        lines.append(f"last {last['command']} {last['started_utc']}: "
+                     + ("fetch ok" if not failed else "FETCH FAILED " + " | ".join(failed)))
+        for error in last.get("errors", []):
+            lines.append(f"  error: {error}")
+    scores = season_scores(data_root, season)
+    mine = scores[scores.event_key == event_key] if not scores.empty else scores
+    lines.append(f"scored: {len(mine)} forecasts" + (f" (result versions {sorted(set(mine.result_version.str[:12]))})"
+                                                     if len(mine) else ""))
+    stamp = forecasts_root(data_root) / "backup.json"
+    target = os.environ.get(BACKUP_ENV)
+    if is_rehearsal(data_root):
+        lines.append("backup: not taken in a rehearsal")
+    elif not target:
+        lines.append(f"backup: NOT CONFIGURED (set {BACKUP_ENV} to a folder outside this repository)")
+    elif not stamp.is_file():
+        lines.append(f"backup: never taken (target {target})")
+    else:
+        info = json.loads(stamp.read_text(encoding="utf-8"))
+        lines.append(f"backup: last {info['at_utc']} to {info['target']}")
+    problems = ledger.verify(season)
+    lines.append("ledger: " + ("verified" if not problems else f"{len(problems)} PROBLEMS: {problems[0]}"))
+    return lines

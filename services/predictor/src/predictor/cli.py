@@ -1,6 +1,7 @@
-"""`predictor`: evaluate models walk-forward.
+"""`predictor`: evaluate models walk-forward, and operate live weekends.
 
     predictor evaluate --session R --cutoff after_Q --models uniform championship qualifying
+    predictor weekend capture 2027-05     (RUNBOOK.md: prepare-season, capture, score, status)
 """
 
 import argparse
@@ -125,7 +126,22 @@ def main(argv=None):
     calibrate = commands.add_parser("calibrate", help="randomised PIT calibration of a run's saved forecasts")
     calibrate.add_argument("--run", required=True, help="run folder (data/runs/...) with forecasts.parquet")
     calibrate.add_argument("--models", nargs="+", required=True)
+    weekend = commands.add_parser("weekend", help="live weekend: season pack, capture, score, status (RUNBOOK.md)")
+    weekend.add_argument("action", choices=["prepare-season", "capture", "score", "status", "declare-missing",
+                                            "verify", "backup", "rehearsal-init", "rehearsal-remove"])
+    weekend.add_argument("target", nargs="?",
+                         help="event key (2027-05), season for prepare-season/verify/backup, session ID for "
+                              "declare-missing")
+    weekend.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
+    weekend.add_argument("--now", help="rehearsal only: the time the command runs at (UTC)")
+    weekend.add_argument("--no-fetch", action="store_true", help="capture/score with what the archive has")
+    weekend.add_argument("--reason", help="declare-missing: why the session will never have data")
+    weekend.add_argument("--source", type=Path, help="rehearsal-init: the archive the rehearsal reads; "
+                         "prepare-season: fit on this archive (same data before the season)")
+    weekend.add_argument("--season", type=int, help="rehearsal-init: the season rehearsed")
     args = parser.parse_args(argv)
+    if args.command == "weekend":
+        return _weekend(args, weekend)
     if args.command == "calibrate":
         return _calibrate(args)
     if args.command == "compare-batches":
@@ -169,6 +185,61 @@ def main(argv=None):
         print(evaluation.common_events(scores).pivot_table(index="season", columns="model", values="rps").round(4))
     print(f"Run: {out}")
     return 0
+
+
+def _weekend(args, parser):
+    from f1data.paths import default_data_root
+    from . import live, weekend
+    from .ledger import Ledger, backup
+    root = (args.data_root or default_data_root()).resolve()
+    if args.action not in ("rehearsal-init", "rehearsal-remove") and not args.target:
+        parser.error(f"{args.action} needs a target")
+    if args.action == "rehearsal-init":
+        if not (args.source and args.season and args.data_root):
+            parser.error("rehearsal-init needs --data-root (the new rehearsal), --source and --season")
+        weekend.init_rehearsal(root, args.source, args.season)
+        print(f"rehearsal data root {root} reads {args.source} (season {args.season})")
+        return 0
+    if args.action == "rehearsal-remove":
+        weekend.remove_rehearsal(root)
+        print(f"removed {root}")
+        return 0
+    if args.action == "prepare-season":
+        pack = weekend.SeasonPack(root, int(args.target))
+        pack.build(FitCache(SERVICE_ROOT / "data" / "fits"), source=args.source)
+        problems = pack.problems()
+        print("season pack ready" if not problems else "season pack NOT ready: " + "; ".join(problems))
+        return 0 if not problems else 1
+    if args.action == "capture":
+        attempt = weekend.capture(root, args.target, now=args.now, fetch=not args.no_fetch)
+        for line in weekend.status(root, args.target, now=args.now):
+            print(line)
+        return 1 if attempt["errors"] else 0
+    if args.action == "score":
+        weekend.score(root, args.target, now=args.now, fetch=not args.no_fetch)
+        return 0
+    if args.action == "status":
+        for line in weekend.status(root, args.target, now=args.now):
+            print(line)
+        return 0
+    if args.action == "declare-missing":
+        if not args.reason:
+            parser.error("declare-missing needs --reason")
+        live.declare_missing(root, args.target, args.reason)
+        print(f"{args.target} declared missing: {args.reason}")
+        return 0
+    if args.action == "verify":
+        problems = Ledger(weekend.forecasts_root(root)).verify(int(args.target))
+        print("ledger verified" if not problems else "\n".join(problems))
+        return 0 if not problems else 1
+    if args.action == "backup":
+        import os
+        target = os.environ.get(weekend.BACKUP_ENV)
+        if not target:
+            parser.error(f"set {weekend.BACKUP_ENV} to the backup folder")
+        print(f"{backup(weekend.forecasts_root(root), target)} files copied to {target}")
+        return 0
+    return 1
 
 
 if __name__ == "__main__":
