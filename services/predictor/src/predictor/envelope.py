@@ -246,6 +246,12 @@ def fit_session(laps_by_team, path, curv, slope, field=None, lat_prior=None):
                 rows_t.append(np.column_stack([v[selt], a[selt] + G * sl[selt]]))
         p = np.vstack(rows_p) if rows_p else np.empty((0, 4))
         res = {k_: None for k_ in PARAMS}
+        # diagnostics (never used by the physics): evidence behind each fit
+        drs_col = p[:, 2] != 0 if len(p) else np.array([], bool)
+        diag = {"n_power": int(len(p)), "n_power_drs_open": int(drs_col.sum()),
+                "v_power_min_kmh": float(3.6 / p[:, 0].max()) if len(p) else None,
+                "v_power_max_kmh": float(3.6 / p[:, 0].min()) if len(p) else None,
+                "n_apex": int(len(rows_lat)), "laps": len(traces)}
         if len(p) > 50:
             coef, *_ = np.linalg.lstsq(p[:, :3], p[:, 3], rcond=None)
             res.update(power=float(coef[0]), drag=float(coef[1]), drag_drs=float(coef[2]), loss=0.0)
@@ -273,8 +279,19 @@ def fit_session(laps_by_team, path, curv, slope, field=None, lat_prior=None):
             t_ = np.vstack(rows_t) if rows_t else np.empty((0, 2))
             env = _envelope(t_[:, 0], t_[:, 1] + res["drag"] * t_[:, 0] ** 2, 20) if len(t_) >= MIN_ENVELOPE_SAMPLES else []
             res["traction_mu"] = float(np.clip(np.median(env.y / load(env.v)), *TRACTION_MU)) if len(env) >= 2 else field["traction_mu"]
+        diag["n_brake"] = int(sum(len(x) for x in rows_b))
+        diag["n_traction"] = int(sum(len(x) for x in rows_t))
+        diag["at_bound"] = [k_ for k_, (lo, hi) in (("aero", AERO), ("lat_mu", LAT_MU), ("traction_mu", TRACTION_MU),
+                                                    ("brake_mu", BRAKE_MU))
+                            if res.get(k_) is not None and (abs(res[k_] - lo) < 1e-9 or abs(res[k_] - hi) < 1e-9)]
+        res["diag"] = diag
         out[team] = res
     return out
+
+
+def car_of(fit):
+    """lapsim.Car from a fit (diagnostics dropped)."""
+    return Car(**{p: fit[p] for p in PARAMS})
 
 
 def field_of(fits, defaults=None):

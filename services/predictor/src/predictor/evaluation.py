@@ -409,6 +409,11 @@ class ForecastMixture:
                                  "wear": [w for f in forecasts for w in (f.metadata or {}).get("wear", [])]})
 
 
+def _calibrated_pace(arm, w_override):
+    from .calibrated import calibrated
+    return calibrated(model_registry()["pace3wrqwtrps"](), arm[0], w_override)
+
+
 def model_registry():
     return {**{name: (lambda name=name: RankBaseline(name)) for name in RANKERS},
             "pace": lambda: _pace_model(1), "pace2": lambda: _pace_model(2),
@@ -437,6 +442,13 @@ def model_registry():
             # the dry qualifying evolution mixture at 'last'; where serving falls back (grid not
             # observed) it falls back to the same 'after_session' champion, so it differs from
             # serving only where it was tested
+            # M4 (docs/model-completion/A23/m4/spec.md): the qualifying pre-weekend champion with its
+            # team gaps calibrated (B), plus frozen lap-simulator evidence (C); C0: C with w = 0 (= B)
+            **{f"pace3wrqwtrps_cal{arm}": (lambda arm=arm, wo=wo: _calibrated_pace(arm, wo))
+               for arm, wo in (("B", None), ("C", None), ("C0", 0.0))},
+            **{f"champion_cal{arm}": (lambda arm=arm: ChampionRouter({**CHAMPIONS, "pre_weekend": f"pace3wrqwtrps_cal{arm}"},
+                                                                     name=f"champion_cal{arm}"))
+               for arm in ("B", "C", "C0")},
             "race_champion_vof": lambda: ChampionRouter({**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"},
                                                         name="race_champion_vof"),
             "pace3wrq": lambda: _pace_model(3, weekend=True, races=True, knockout=True),
