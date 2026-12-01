@@ -175,8 +175,10 @@ race's figure; both are reported.
 
 Separating car from driver is an estimate, and it has limits we state openly:
 
-- **Car and driver interact.** A car built around one driver's style, or a team
-  giving one car new parts first, shows up as a difference between drivers.
+- **Car and driver interact.** Some drivers live with a car's balance, such as a
+  loose rear, better than others, so a driver's measured skill partly reflects how
+  well that driver suits the car's character. When a team gives one car new
+  parts first, that also shows up as a difference between drivers.
 - **Skills rest on links.** Teams are placed on one scale through drivers who
   changed teams. Where those links are few, skills are less certain, which the
   ranges and the shrinking reflect.
