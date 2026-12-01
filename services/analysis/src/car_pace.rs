@@ -551,12 +551,14 @@ fn to_skills(cols: &Columns, solved: &Solved, groups: &[Vec<&DriverObs>], drift:
             races_of.entry(o.driver.as_str()).or_default().insert(o.race.as_str());
         }
     }
-    let mut size: HashMap<usize, usize> = HashMap::new();
-    for d in &drivers {
+    // Size of each part, and its alphabetically first driver (drivers are sorted, so the first
+    // seen). Equal-sized parts are broken by that driver, so the choice never depends on map order.
+    let mut size: HashMap<usize, (usize, usize)> = HashMap::new();
+    for (i, d) in drivers.iter().enumerate() {
         let root = find(&mut parent, index[d]);
-        *size.entry(root).or_default() += races_of[d].len();
+        size.entry(root).or_insert((0, i)).0 += races_of[d].len();
     }
-    let main = size.iter().max_by_key(|(_, s)| **s).map(|(r, _)| *r);
+    let main = size.iter().max_by_key(|(_, (s, first))| (*s, std::cmp::Reverse(*first))).map(|(r, _)| *r);
     for d in &drivers {
         if Some(find(&mut parent, index[d])) == main {
             skills.linked.insert(d.to_string());
