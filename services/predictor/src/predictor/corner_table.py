@@ -44,6 +44,8 @@ def lap_lag(car, pos, start, end):
     positions at t (RMS over the lap); None if too few samples."""
     car = car.drop_duplicates("Date").sort_values("Date")
     pos = pos.drop_duplicates("Date").sort_values("Date")
+    if len(pos) < 2 or len(car) < 2:
+        return None
     pt = (pos.Date - start).dt.total_seconds().to_numpy()
     x, y = pos.X.to_numpy(float) / 10, pos.Y.to_numpy(float) / 10
     ok = (pt > 1.0) & (pt < (end - start).total_seconds() - 1.0)
