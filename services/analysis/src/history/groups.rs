@@ -129,8 +129,11 @@ impl Engines {
     /// Version of the engine rows of a season and of the builders file.
     pub fn season_version(&self, season: i64) -> String {
         let mut s = self.lines.get(&season).cloned().unwrap_or_default().join("\n");
-        s.push('\n');
-        s.push_str(BUILDERS);
+        // line by line, so a checkout that rewrites line endings keeps the same version
+        for l in BUILDERS.lines() {
+            s.push('\n');
+            s.push_str(l);
+        }
         sha256(s.as_bytes())
     }
 }
