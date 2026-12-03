@@ -7,12 +7,16 @@ package commands
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
 
 type Arg struct {
@@ -41,6 +45,16 @@ type Command struct {
 	Env []string `json:"-"`
 	// Progress matches progress lines; its first two groups are done and total.
 	Progress *regexp.Regexp `json:"-"`
+	// Check validates what patterns cannot (e.g. sealed events); nil = nothing more.
+	Check func(args map[string]string) error `json:"-"`
+	// Then are the jobs requested when a job of this command succeeds.
+	Then []FollowUp `json:"then"`
+}
+
+// FollowUp is a job requested by a succeeded job.
+type FollowUp struct {
+	Command string            `json:"command"`
+	Args    map[string]string `json:"args"`
 }
 
 type Registry struct {
@@ -67,7 +81,18 @@ func New(cmds ...Command) *Registry {
 		for j := range c.Args {
 			c.Args[j].re = regexp.MustCompile("^(?:" + c.Args[j].Pattern + ")$")
 		}
+		if c.Then == nil {
+			c.Then = []FollowUp{}
+		}
 		r.byName[c.Name] = &c
+	}
+	for _, c := range r.byName {
+		for _, f := range c.Then {
+			next, ok := r.byName[f.Command]
+			if !ok || next.Validate(f.Args) != nil {
+				panic("commands: " + c.Name + " is followed by an invalid request for " + f.Command)
+			}
+		}
 	}
 	return r
 }
@@ -117,6 +142,9 @@ func (c *Command) Validate(args map[string]string) error {
 			return fmt.Errorf("argument %s is required", a.Name)
 		}
 	}
+	if c.Check != nil {
+		return c.Check(args)
+	}
 	return nil
 }
 
@@ -147,6 +175,12 @@ func analysisBin(root string) string {
 	return filepath.Join(root, "services", "analysis", "target", "release", exe("analysis"))
 }
 
+// GroupArchive is the group of every command that reads or writes the data archive:
+// one at a time, so a reader never sees a download half-applied (the analysis reads
+// results, sprint and qualifying tables and session files, which a download replaces
+// one by one) and the archive keeps one writer.
+const GroupArchive = "archive"
+
 // Analysis are the analysis service's commands. Generate is safe to retry: it holds
 // a lock, reconciles abandoned jobs and publishes in one transaction.
 func Analysis() []Command {
@@ -155,7 +189,7 @@ func Analysis() []Command {
 			Name:        "analysis.generate",
 			Help:        "Compute and publish every analysis output whose inputs or algorithm changed.",
 			Args:        []Arg{{Name: "kind", Help: "only outputs of this kind (e.g. standings)", Pattern: `[a-z]+(\.[a-z]+)*`}},
-			Group:       "analysis",
+			Group:       GroupArchive,
 			MaxAttempts: 2,
 			RetryDelay:  time.Minute,
 			Timeout:     6 * time.Hour,
@@ -171,7 +205,7 @@ func Analysis() []Command {
 		{
 			Name:        "analysis.standings-check",
 			Help:        "Compare every season's final standings with the results source's table; fails on an undocumented difference.",
-			Group:       "analysis",
+			Group:       GroupArchive,
 			MaxAttempts: 1,
 			Timeout:     30 * time.Minute,
 			Argv: func(root string, _ map[string]string) []string {
@@ -181,5 +215,67 @@ func Analysis() []Command {
 	}
 }
 
+// F1data are the data download commands (packages/f1data), the archive's only writers.
+func F1data() []Command {
+	const source = `fastf1|jolpica|openmeteo|fia`
+	return []Command{
+		{
+			Name: "f1data.race-download",
+			Help: "Download everything the archive keeps for one race weekend (and the one before it), " +
+				"rebuild the reference, then update the analysis.",
+			Args: []Arg{
+				{Name: "event", Help: "season and round, e.g. 2027-05", Pattern: `\d{4}-\d{2}`, Required: true},
+				{Name: "sources", Help: "only these sources, comma-separated (default: all)",
+					Pattern: `(` + source + `)(,(` + source + `))*`},
+				{Name: "previous", Help: "also the event before it (default yes)", Pattern: `yes|no`},
+				{Name: "refresh_results", Help: "fetch the classified sessions again first (a corrected result)", Pattern: `yes|no`},
+			},
+			Check:       checkRaceDownload,
+			Group:       GroupArchive,
+			MaxAttempts: 3,
+			RetryDelay:  15 * time.Minute, // a provider down or a FastF1 hourly limit; every step resumes
+			Timeout:     12 * time.Hour,
+			Argv: func(_ string, a map[string]string) []string {
+				argv := []string{f1dataPython(), "-m", "f1data", "race", "download", a["event"]}
+				if s, ok := a["sources"]; ok {
+					argv = append(append(argv, "--sources"), strings.Split(s, ",")...)
+				}
+				if a["previous"] == "no" {
+					argv = append(argv, "--no-previous")
+				}
+				if a["refresh_results"] == "yes" {
+					argv = append(argv, "--refresh-results")
+				}
+				return argv
+			},
+			Progress: regexp.MustCompile(`step (\d+) of (\d+)`),
+			Then:     []FollowUp{{Command: "analysis.generate"}},
+		},
+	}
+}
+
+// checkRaceDownload refuses rounds that cannot exist and any download in a season
+// with a sealed event: besides the event itself, a download refetches the season's
+// results and standings pages (which list every round run so far), its weather and its
+// documents, so any event of that season would bring the sealed rounds in.
+func checkRaceDownload(a map[string]string) error {
+	if round, _ := strconv.Atoi(a["event"][5:]); round < 1 {
+		return fmt.Errorf("event %s: rounds start at 1", a["event"])
+	}
+	if season := a["event"][:4]; sealed.Season(season) {
+		return fmt.Errorf("season %s has sealed events: no download may run in it until they are unsealed", season)
+	}
+	return nil
+}
+
+// f1dataPython is the interpreter with f1data installed (F1DATA_PYTHON, read on the
+// runner's machine), else python on the path.
+func f1dataPython() string {
+	if p := os.Getenv("F1DATA_PYTHON"); p != "" {
+		return p
+	}
+	return "python"
+}
+
 // Default is the registry the API and runner use.
-func Default() *Registry { return New(Analysis()...) }
+func Default() *Registry { return New(append(Analysis(), F1data()...)...) }

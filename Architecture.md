@@ -288,7 +288,7 @@ F1Stratagem/
   whole-race track-map mode does not exist yet.
 - The Go API was erased and is being rebuilt from scratch
   ([design/backend.md](design/backend.md)): skeleton, accounts and login sessions
-  the history read API and the job queue with its runner (analysis commands) are built;
+  the history read API and the job queue with its runner (analysis commands, and the race download that triggers the analysis) are built;
   schedules, pages, forecasts and calendar follow.
 - The frontend predates the archive and prediction design and will be redone.
 - The prediction engine forecasts qualifying and races from the archive, is

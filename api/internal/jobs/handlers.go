@@ -224,10 +224,6 @@ func requireRunner(token string, h http.HandlerFunc) http.Handler {
 	})
 }
 
-type runnerIdentity struct {
-	Name string `json:"name"`
-}
-
 func checkName(name string) error {
 	if name == "" || len(name) > 100 {
 		return web.Errorf(http.StatusUnprocessableEntity, "invalid_runner", "a runner name is required")
@@ -285,7 +281,7 @@ func (s *Service) claim(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) heartbeat(w http.ResponseWriter, r *http.Request) {
 	id, err := jobID(r)
-	var in runnerIdentity
+	var in Holder
 	if err == nil {
 		err = web.Decode(w, r, &in)
 	}
@@ -293,7 +289,7 @@ func (s *Service) heartbeat(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, err)
 		return
 	}
-	cancel, err := s.Heartbeat(r.Context(), id, in.Name)
+	cancel, err := s.Heartbeat(r.Context(), id, in)
 	if err != nil {
 		web.Fail(w, r, err)
 		return
@@ -304,7 +300,7 @@ func (s *Service) heartbeat(w http.ResponseWriter, r *http.Request) {
 func (s *Service) log(w http.ResponseWriter, r *http.Request) {
 	id, err := jobID(r)
 	var in struct {
-		Name     string    `json:"name"`
+		Holder
 		Lines    []Line    `json:"lines"`
 		Progress *Progress `json:"progress"`
 	}
@@ -315,7 +311,7 @@ func (s *Service) log(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, err)
 		return
 	}
-	if err := s.AppendLog(r.Context(), id, in.Name, in.Lines, in.Progress); err != nil {
+	if err := s.AppendLog(r.Context(), id, in.Holder, in.Lines, in.Progress); err != nil {
 		web.Fail(w, r, err)
 		return
 	}
@@ -325,7 +321,7 @@ func (s *Service) log(w http.ResponseWriter, r *http.Request) {
 func (s *Service) finish(w http.ResponseWriter, r *http.Request) {
 	id, err := jobID(r)
 	var in struct {
-		Name string `json:"name"`
+		Holder
 		Outcome
 	}
 	if err == nil {
@@ -335,5 +331,5 @@ func (s *Service) finish(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, err)
 		return
 	}
-	reply(w, r)(s.Finish(r.Context(), id, in.Name, in.Outcome))
+	reply(w, r)(s.Finish(r.Context(), id, in.Holder, in.Outcome))
 }

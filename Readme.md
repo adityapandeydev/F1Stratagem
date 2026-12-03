@@ -17,7 +17,7 @@ frontend will be redone once the backend serves its data.
 |---|---|
 | Data archive: FastF1 2018–2026, Jolpica 1950–2026, Open-Meteo, FIA documents 2019–2026 | Built, verified (37 GB) |
 | Analysis service (Rust) | Publishing to Postgres: Grand Prix, sprint and qualifying results per event from 1950; championship standings after every event with each season's scoring rules and sourced notes; driver and constructor statistics as of any event. Race pace and the car performance envelope run from the command line |
-| Backend (Go API) | Rebuilt from scratch: skeleton, accounts and secure login sessions, the history read API (seasons, events, results, standings, statistics as of any event), and the job queue with its runner (analysis commands) done; schedules next |
+| Backend (Go API) | Rebuilt from scratch: skeleton, accounts and secure login sessions, the history read API (seasons, events, results, standings, statistics as of any event), and the job queue with its runner (analysis commands, and the race download that triggers the analysis) done; schedules next |
 | Prediction engine | Qualifying and race forecasts (pace model, lap-by-lap race simulation in Rust), evaluated walk-forward; forecast ledger with weekend capture and scoring from the command line |
 | Frontend | Old prototype, to be redone |
 | Calendar builder, community | Designed, built after the API and pages |

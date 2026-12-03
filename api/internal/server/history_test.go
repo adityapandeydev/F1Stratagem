@@ -451,3 +451,30 @@ func TestPublishNotificationUpdatesTheVersion(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// On a sprint weekend the sprint is published a day before the race: the event is not
+// served (nor the default "latest" moved to it) until its Grand Prix result is.
+func TestASprintBeforeItsRaceIsNotTheLatestEvent(t *testing.T) {
+	e := newHistory(t)
+	f := &fixture{t: t, e: e, ctx: context.Background()}
+	if err := e.pool.QueryRow(f.ctx, `select max(id) from analysis.jobs`).Scan(&f.job); err != nil {
+		t.Fatal(err)
+	}
+	e5 := ev{"2024-03", 2024, 3, "Australian Grand Prix", "albert_park", "2024-03-24"}
+	sp := f.output("results.sprint", e5.key, true)
+	f.result(sp, "sprint", e5, ver, rbr, 1, 8)
+	b := e.browser()
+	stats := get[history.SeasonStatsResponse](t, b, "/api/v1/seasons/2024/stats", "season-stats")
+	if stats.AsOf.EventKey != "2024-02" {
+		t.Fatalf("season stats as of %s", stats.AsOf.EventKey)
+	}
+	driver := get[history.DriverResponse](t, b, "/api/v1/drivers/max_verstappen", "driver")
+	if driver.AsOf.EventKey != "2024-02" {
+		t.Fatalf("driver as of %s", driver.AsOf.EventKey)
+	}
+	last := get[history.EventResponse](t, b, "/api/v1/events/2024-02", "event")
+	if last.Next != nil {
+		t.Fatalf("next points at a weekend without a race: %s", *last.Next)
+	}
+	want(t, b.do("GET", "/api/v1/events/2024-03", ""), 404, "not_found")
+}

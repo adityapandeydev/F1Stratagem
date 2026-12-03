@@ -9,6 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -182,6 +185,7 @@ func (s *Service) Enqueue(ctx context.Context, req Request) (job *Job, joined bo
 	if err := cmd.Validate(req.Args); err != nil {
 		return nil, false, invalid("%v", err)
 	}
+	req.DependsOn = slices.Compact(slices.Sorted(slices.Values(req.DependsOn)))
 	if req.DependsOn == nil {
 		req.DependsOn = []int64{}
 	}
@@ -194,13 +198,13 @@ func (s *Service) Enqueue(ctx context.Context, req Request) (job *Job, joined bo
 			return nil, false, invalid("depends_on names an unknown job")
 		}
 	}
-	key := cmd.DedupeKey(req.Args)
+	key := dedupeKey(cmd, req.Args, req.DependsOn)
 	for range 3 {
 		job, err = scanJob(s.pool.QueryRow(ctx, `
 			insert into ops.jobs (command, args, status, priority, dedupe_key, concurrency_group, requested_by,
 				depends_on, max_attempts, retry_delay_s)
 			values ($1, $2, 'queued', $3, $4, $5, $6, $7, $8, $9)
-			on conflict (dedupe_key) where status in ('queued', 'running') do nothing
+			on conflict (dedupe_key) where status = 'queued' do nothing
 			returning `+jobCols,
 			cmd.Name, req.Args, req.Priority, key, cmd.Group, req.RequestedBy, req.DependsOn, cmd.MaxAttempts,
 			int(cmd.RetryDelay.Seconds())))
@@ -212,14 +216,14 @@ func (s *Service) Enqueue(ctx context.Context, req Request) (job *Job, joined bo
 			return nil, false, err
 		}
 		job, err = scanJob(s.pool.QueryRow(ctx, `
-			select `+jobCols+` from ops.jobs where dedupe_key = $1 and status in ('queued', 'running')`, key))
+			select `+jobCols+` from ops.jobs where dedupe_key = $1 and status = 'queued'`, key))
 		if err == nil {
 			return job, true, nil
 		}
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return nil, false, err
 		}
-		// the active job ended in between: try again
+		// the queued job started in between: try again
 	}
 	return nil, false, fmt.Errorf("enqueue %s: conflicting job kept changing", key)
 }
@@ -313,9 +317,8 @@ func (s *Service) Retry(ctx context.Context, id int64) (*Job, error) {
 		}
 		return nil, web.Errorf(http.StatusConflict, "job_not_retryable", "only failed or cancelled jobs can be retried")
 	}
-	var pgErr interface{ SQLState() string }
-	if errors.As(err, &pgErr) && pgErr.SQLState() == "23505" {
-		return nil, web.Errorf(http.StatusConflict, "job_active", "an identical job is already queued or running")
+	if isUniqueViolation(err) {
+		return nil, web.Errorf(http.StatusConflict, "job_active", "an identical job is already queued")
 	}
 	if err == nil {
 		s.appendRunnerLine(ctx, id, "--- retried by hand")
@@ -372,6 +375,7 @@ func (s *Service) Claim(ctx context.Context, name string, cmds []string) (*Job, 
 				  and (j.concurrency_group = '' or not exists (
 				      select 1 from ops.jobs r where r.status = 'running' and r.concurrency_group = j.concurrency_group))
 				  and not exists (select 1 from ops.jobs d where d.id = any(j.depends_on) and d.status <> 'succeeded')
+				  and not exists (select 1 from ops.jobs r where r.status = 'running' and r.dedupe_key = j.dedupe_key)
 				order by j.priority desc, j.id
 				limit 1 for update skip locked)
 			returning `+jobCols, name, cmds, Lease.Seconds()))
@@ -408,17 +412,25 @@ func (s *Service) WaitClaim(ctx context.Context, name string, cmds []string, wai
 	}
 }
 
+// Holder names the attempt a runner reports on: its name and the attempt number it
+// claimed. A report about any other attempt (an earlier one, by a runner of the same
+// name) is refused.
+type Holder struct {
+	Name    string `json:"name"`
+	Attempt int    `json:"attempt"`
+}
+
 // Heartbeat renews the runner's lease; it reports whether the job should be cancelled.
-func (s *Service) Heartbeat(ctx context.Context, id int64, name string) (cancel bool, err error) {
+func (s *Service) Heartbeat(ctx context.Context, id int64, h Holder) (cancel bool, err error) {
 	err = s.pool.QueryRow(ctx, `
-		update ops.jobs set lease_until = now() + make_interval(secs => $3), heartbeat_at = now()
-		where id = $1 and status = 'running' and runner = $2
-		returning cancel_requested`, id, name, Lease.Seconds()).Scan(&cancel)
+		update ops.jobs set lease_until = now() + make_interval(secs => $4), heartbeat_at = now()
+		where id = $1 and status = 'running' and runner = $2 and attempt = $3
+		returning cancel_requested`, id, h.Name, h.Attempt, Lease.Seconds()).Scan(&cancel)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return false, ErrLost
 	}
 	if err == nil {
-		s.pool.Exec(ctx, `update ops.runners set last_seen_at = now() where name = $1`, name)
+		s.pool.Exec(ctx, `update ops.runners set last_seen_at = now() where name = $1`, h.Name)
 	}
 	return cancel, err
 }
@@ -429,11 +441,12 @@ type Line struct {
 }
 
 // AppendLog stores the runner's log lines (and progress) for a job it holds.
-func (s *Service) AppendLog(ctx context.Context, id int64, name string, lines []Line, p *Progress) error {
+func (s *Service) AppendLog(ctx context.Context, id int64, h Holder, lines []Line, p *Progress) error {
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var have int
 		err := tx.QueryRow(ctx, `
-			select log_lines from ops.jobs where id = $1 and status = 'running' and runner = $2 for update`, id, name).Scan(&have)
+			select log_lines from ops.jobs where id = $1 and status = 'running' and runner = $2 and attempt = $3
+			for update`, id, h.Name, h.Attempt).Scan(&have)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrLost
 		}
@@ -496,11 +509,30 @@ type Outcome struct {
 
 // Finish records the outcome of a job the runner holds: succeeded, cancelled, failed,
 // or back in the queue after the retry delay while attempts remain.
-func (s *Service) Finish(ctx context.Context, id int64, name string, o Outcome) (*Job, error) {
+func (s *Service) Finish(ctx context.Context, id int64, h Holder, o Outcome) (job *Job, err error) {
+	// a request queued in between can collide with a requeue (one queued job per
+	// identity): the next try sees it and does not requeue
+	for range 3 {
+		if job, err = s.finishOnce(ctx, id, h, o); !isUniqueViolation(err) {
+			return job, err
+		}
+	}
+	return job, err
+}
+
+func isUniqueViolation(err error) bool {
+	var pgErr interface{ SQLState() string }
+	return errors.As(err, &pgErr) && pgErr.SQLState() == "23505"
+}
+
+func (s *Service) finishOnce(ctx context.Context, id int64, h Holder, o Outcome) (*Job, error) {
 	var job *Job
+	var followed []string
+	var twin *int64
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		cur, err := scanJob(tx.QueryRow(ctx, `
-			select `+jobCols+` from ops.jobs where id = $1 and status = 'running' and runner = $2 for update`, id, name))
+			select `+jobCols+` from ops.jobs where id = $1 and status = 'running' and runner = $2 and attempt = $3
+			for update`, id, h.Name, h.Attempt))
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrLost
 		}
@@ -527,7 +559,20 @@ func (s *Service) Finish(ctx context.Context, id int64, name string, o Outcome) 
 		case ok:
 			status = "succeeded"
 		case cur.Attempt < cur.MaxAttempts:
-			status, requeue = "queued", true
+			// an identical job already queued does this work: this one is not requeued
+			twin = nil
+			if err := tx.QueryRow(ctx, `
+				select q.id from ops.jobs q join ops.jobs j on j.id = $1
+				where q.dedupe_key = j.dedupe_key and q.status = 'queued' limit 1`, id).Scan(&twin); err != nil &&
+				!errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			if twin == nil {
+				status, requeue = "queued", true
+			} else {
+				msg := fmt.Sprintf("%s; not retried: identical job %d is queued", *errText, *twin)
+				errText = &msg
+			}
 		}
 		job, err = scanJob(tx.QueryRow(ctx, `
 			update ops.jobs set status = $2, exit_code = $3, summary = $4, error = $5,
@@ -535,15 +580,97 @@ func (s *Service) Finish(ctx context.Context, id int64, name string, o Outcome) 
 				run_after = case when $6 then now() + make_interval(secs => retry_delay_s) else run_after end,
 				finished_at = case when $6 then null else now() end
 			where id = $1 returning `+jobCols, id, status, o.ExitCode, summary, errText, requeue))
+		if err != nil || status != "succeeded" {
+			return err
+		}
+		followed, err = s.followUps(ctx, tx, job)
 		return err
 	})
 	if err == nil {
 		if job.Status == "queued" {
 			s.appendRunnerLine(ctx, id, fmt.Sprintf("--- attempt %d failed (%s); retrying", job.Attempt, *job.Error))
 		}
+		if job.Status == "failed" && twin != nil {
+			s.appendRunnerLine(ctx, id, fmt.Sprintf("--- attempt %d failed; not retried: identical job %d is queued", job.Attempt, *twin))
+		}
+		for _, f := range followed {
+			s.appendRunnerLine(ctx, id, "--- then "+f)
+		}
 		s.changed()
 	}
 	return job, err
+}
+
+// followUps requests the jobs that follow a succeeded job (in its finishing
+// transaction): each joins an identical queued job, else is queued. It returns what
+// happened, for the log.
+func (s *Service) followUps(ctx context.Context, tx pgx.Tx, parent *Job) ([]string, error) {
+	cmd, ok := s.reg.Get(parent.Command)
+	if !ok {
+		return nil, nil
+	}
+	var out []string
+	for _, f := range cmd.Then {
+		next, ok := s.reg.Get(f.Command)
+		if !ok {
+			continue
+		}
+		args := f.Args
+		if args == nil {
+			args = map[string]string{}
+		}
+		key := dedupeKey(next, args, nil)
+		// insert, else join the queued twin; a twin claimed in between is no longer
+		// queued, so the next round inserts
+		done := false
+		for range 3 {
+			var id int64
+			err := tx.QueryRow(ctx, `
+				insert into ops.jobs (command, args, status, priority, dedupe_key, concurrency_group, requested_by,
+					depends_on, max_attempts, retry_delay_s)
+				values ($1, $2, 'queued', $3, $4, $5, $6, '{}', $7, $8)
+				on conflict (dedupe_key) where status = 'queued' do nothing
+				returning id`,
+				next.Name, args, parent.Priority, key, next.Group, fmt.Sprintf("job:%d", parent.ID), next.MaxAttempts,
+				int(next.RetryDelay.Seconds())).Scan(&id)
+			if err == nil {
+				out, done = append(out, fmt.Sprintf("%s requested (job %d)", key, id)), true
+				break
+			}
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+			err = tx.QueryRow(ctx, `select id from ops.jobs where dedupe_key = $1 and status = 'queued'`, key).Scan(&id)
+			if err == nil {
+				out, done = append(out, fmt.Sprintf("%s already queued (job %d)", key, id)), true
+				break
+			}
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return nil, err
+			}
+		}
+		if !done {
+			return nil, fmt.Errorf("follow-up %s: the queued job kept changing", key)
+		}
+	}
+	return out, nil
+}
+
+// dedupeKey identifies identical requests: the command, its sorted arguments and its
+// sorted prerequisites (a request after a download is not the same as one without).
+func dedupeKey(c *commands.Command, args map[string]string, deps []int64) string {
+	key := c.DedupeKey(args)
+	if len(deps) == 0 {
+		return key
+	}
+	sorted := slices.Clone(deps)
+	slices.Sort(sorted)
+	sorted = slices.Compact(sorted)
+	parts := make([]string, len(sorted))
+	for i, d := range sorted {
+		parts[i] = strconv.FormatInt(d, 10)
+	}
+	return key + " after=" + strings.Join(parts, ",")
 }
 
 func exitText(code *int) string {
@@ -562,38 +689,78 @@ func (s *Service) Reap(ctx context.Context) (int, error) {
 // release frees running jobs: those of the named runner, or (runner nil) those whose
 // lease expired.
 func (s *Service) release(ctx context.Context, runner *string, reason string) (int, error) {
-	rows, err := s.pool.Query(ctx, `
-		update ops.jobs set
-			status = case when attempt < max_attempts then 'queued' else 'failed' end,
-			run_after = now(), runner = null, lease_until = null, error = $2,
-			finished_at = case when attempt < max_attempts then null else now() end
-		where status = 'running' and (($1::text is null and lease_until < now()) or runner = $1::text)
-		returning id, status`, runner, reason)
+	var list []struct {
+		id     int64
+		status string
+		twin   *int64
+	}
+	var err error
+	// a request queued in between can collide with a requeue: the next try sees it
+	for range 3 {
+		if list, err = s.releaseOnce(ctx, runner, reason); !isUniqueViolation(err) {
+			break
+		}
+	}
 	if err != nil {
 		return 0, err
 	}
-	type released struct {
-		id     int64
-		status string
-	}
-	var list []released
-	for rows.Next() {
-		var r released
-		if err := rows.Scan(&r.id, &r.status); err != nil {
-			return 0, err
-		}
-		list = append(list, r)
-	}
-	if err := rows.Err(); err != nil {
-		return 0, err
-	}
 	for _, r := range list {
-		s.appendRunnerLine(ctx, r.id, "--- "+reason+"; "+map[string]string{"queued": "requeued", "failed": "no attempts left"}[r.status])
+		what := map[string]string{"queued": "requeued", "failed": "no attempts left"}[r.status]
+		if r.twin != nil {
+			what = fmt.Sprintf("not retried: identical job %d is queued", *r.twin)
+		}
+		s.appendRunnerLine(ctx, r.id, "--- "+reason+"; "+what)
 	}
 	if len(list) > 0 {
 		s.changed()
 	}
 	return len(list), nil
+}
+
+// releaseOnce frees the jobs in one statement. A job with attempts left goes back to
+// the queue unless an identical job is already queued (that one does the work; this
+// one fails, naming it).
+func (s *Service) releaseOnce(ctx context.Context, runner *string, reason string) ([]struct {
+	id     int64
+	status string
+	twin   *int64
+}, error) {
+	rows, err := s.pool.Query(ctx, `
+		with gone as (
+			select j.id, j.attempt < j.max_attempts as left,
+			       (select q.id from ops.jobs q where q.dedupe_key = j.dedupe_key and q.status = 'queued' limit 1) as twin
+			from ops.jobs j
+			where j.status = 'running' and (($1::text is null and j.lease_until < now()) or j.runner = $1::text)
+			for update of j)
+		update ops.jobs j set
+			status = case when g.left and g.twin is null then 'queued' else 'failed' end,
+			run_after = now(), runner = null, lease_until = null,
+			error = case when g.left and g.twin is not null
+			             then $2 || '; not retried: identical job ' || g.twin || ' is queued' else $2 end,
+			finished_at = case when g.left and g.twin is null then null else now() end
+		from gone g where j.id = g.id
+		returning j.id, j.status, case when g.left then g.twin end`, runner, reason)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []struct {
+		id     int64
+		status string
+		twin   *int64
+	}
+	for rows.Next() {
+		var r struct {
+			id     int64
+			status string
+			twin   *int64
+		}
+		if err := rows.Scan(&r.id, &r.status, &r.twin); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 // Maintain reaps expired leases every 30 seconds until ctx ends.

@@ -146,7 +146,7 @@ func (r *Runner) Execute(ctx context.Context, job *jobs.Job) {
 	}
 	finish := func(o jobs.Outcome) {
 		report(func(c context.Context) {
-			if _, err := r.post(c, path+"finish", map[string]any{"name": r.cfg.Name, "exit_code": o.ExitCode, "error": o.Error,
+			if _, err := r.post(c, path+"finish", map[string]any{"name": r.cfg.Name, "attempt": job.Attempt, "exit_code": o.ExitCode, "error": o.Error,
 				"summary": o.Summary, "cancelled": o.Cancelled}, nil); err != nil {
 				log.Warn("report outcome", "err", err)
 			}
@@ -169,6 +169,8 @@ func (r *Runner) Execute(ctx context.Context, job *jobs.Job) {
 	proc.Dir = filepath.Join(r.cfg.Root, cmd.Dir)
 	proc.Env = append(os.Environ(), cmd.Env...)
 	proc.WaitDelay = 5 * time.Second
+	prepare(proc)
+	proc.Cancel = func() error { return killTree(proc.Process) }
 	stdout, _ := proc.StdoutPipe()
 	stderr, _ := proc.StderrPipe()
 
@@ -207,7 +209,7 @@ func (r *Runner) Execute(ctx context.Context, job *jobs.Job) {
 			if len(batch) == 0 && p == nil {
 				return true
 			}
-			status, err := r.post(c, path+"log", map[string]any{"name": r.cfg.Name, "lines": batch, "progress": p}, nil)
+			status, err := r.post(c, path+"log", map[string]any{"name": r.cfg.Name, "attempt": job.Attempt, "lines": batch, "progress": p}, nil)
 			if status == http.StatusConflict {
 				return false
 			}
@@ -270,7 +272,7 @@ loop:
 			var hb struct {
 				Cancel bool `json:"cancel"`
 			}
-			status, err := r.post(ctx, path+"heartbeat", map[string]any{"name": r.cfg.Name}, &hb)
+			status, err := r.post(ctx, path+"heartbeat", map[string]any{"name": r.cfg.Name, "attempt": job.Attempt}, &hb)
 			switch {
 			case status == http.StatusConflict:
 				lost = true

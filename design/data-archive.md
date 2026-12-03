@@ -124,6 +124,7 @@ classDiagram
     class audit { verify_source() report_source() }
     class reference { build() resolve_entrants() lineage_table() }
     class labels { export() import_workbook() load_labels() }
+    class race { run() steps() weekends() }
 
     cli --> sessions
     cli --> jolpica
@@ -133,6 +134,7 @@ classDiagram
     cli --> paths
     cli --> reference
     cli --> labels
+    cli --> race
     reference --> paths
     labels --> storage
     labels --> paths

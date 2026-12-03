@@ -1,0 +1,137 @@
+import datetime
+import json
+import os
+
+import pandas as pd
+import pytest
+
+from f1data import cli, jolpica, race
+
+
+def schedule_frame(season=2027):
+    """A three-round season: a conventional weekend, a sprint weekend, another conventional one."""
+    rows = []
+    for rnd, fmt in ((1, "conventional"), (2, "sprint_qualifying"), (3, "conventional")):
+        sessions = (["Practice 1", "Practice 2", "Practice 3", "Qualifying", "Race"] if fmt == "conventional"
+                    else ["Practice 1", "Sprint Qualifying", "Sprint", "Qualifying", "Race"])
+        day = pd.Timestamp(f"{season}-03-{rnd * 7:02d} 10:00")
+        row = {"RoundNumber": rnd, "EventName": f"Grand Prix {rnd}", "EventFormat": fmt, "EventDate": day}
+        for slot, name in enumerate(sessions, 1):
+            row[f"Session{slot}"] = name
+            row[f"Session{slot}DateUtc"] = day + pd.Timedelta(hours=6 * slot)
+        rows.append(row)
+    testing = {"RoundNumber": 0, "EventName": "Pre-Season Testing", "EventFormat": "testing",
+               "EventDate": pd.Timestamp(f"{season}-02-20")}
+    return pd.DataFrame([testing, *rows])
+
+
+@pytest.fixture
+def root(tmp_path):
+    (tmp_path / "schedules").mkdir()
+    schedule_frame().to_parquet(tmp_path / "schedules" / "2027.parquet")
+    return tmp_path
+
+
+def run_download(root, *extra, fail=()):
+    """Runs `f1data race download` with a recording step runner; returns (status, calls)."""
+    calls = []
+
+    def runner(argv, data_root):
+        assert data_root == root.resolve()
+        selection = None
+        if "--weekends" in argv:
+            selection = json.loads(open(argv[argv.index("--weekends") + 1], encoding="utf-8").read())
+        calls.append((argv, selection))
+        return not any(" ".join(argv).startswith(f) for f in fail)
+
+    args = cli.build_parser().parse_args(["race", "download", *extra, "--data-root", str(root)])
+    args.data_root = args.data_root.resolve()
+    return race.run(args, runner=runner), calls
+
+
+def test_event_keys():
+    assert race.parse_event("2027-05") == (2027, 5)
+    for bad in ("2027-5", "2027-00", "27-05", "2027-05x", "", None):
+        with pytest.raises(ValueError):
+            race.parse_event(bad)
+
+
+def test_weekends_and_classified_sessions():
+    frame = schedule_frame()
+    assert [w["round"] for w in race.weekends(frame, 2027, 3)] == [2, 3]
+    assert [w["round"] for w in race.weekends(frame, 2027, 1)] == [1]         # no round 0: testing is not an event
+    assert [w["round"] for w in race.weekends(frame, 2027, 3, previous=False)] == [3]
+    assert race.weekends(frame, 2027, 2)[1] == {"year": 2027, "round": 2, "event_name": "Grand Prix 2"}
+    with pytest.raises(ValueError, match="no round 4"):
+        race.weekends(frame, 2027, 4)
+    assert race.classified_sessions(frame, 2027, 1) == ["2027-01-4", "2027-01-5"]
+    assert race.classified_sessions(frame, 2027, 2) == ["2027-02-2", "2027-02-3", "2027-02-4", "2027-02-5"]
+    # documents from four days before the first session (UTC)
+    assert race.documents_from(frame, 3) == "2027-03-17T16:00:00+00:00"
+
+
+def test_every_source_in_order(root, capsys):
+    status, calls = run_download(root, "2027-03")
+    assert status == 0
+    names = [argv[:2] for argv, _ in calls]
+    assert names == [["fastf1", "ingest"], ["jolpica", "download"], ["openmeteo", "download"], ["fia", "index"],
+                     ["fia", "download"], ["fia", "extract"], ["reference", "build"]]
+    fastf1, selection = calls[0]
+    assert selection["weekends"] == [{"year": 2027, "round": 2, "event_name": "Grand Prix 2"},
+                                     {"year": 2027, "round": 3, "event_name": "Grand Prix 3"}]
+    assert {"--telemetry", "--retry-failed"} <= set(fastf1) and fastf1[fastf1.index("--holdback-minutes") + 1] == "180"
+    laps = [] if jolpica.season_final(2027) else ["--laps"]
+    assert calls[1][0] == ["jolpica", "download", "--seasons", "2027", *laps, "--rounds", "2", "3"]
+    assert calls[2][0] == ["openmeteo", "download", "--seasons", "2027"]
+    assert calls[3][0][-2:] == ["Grand Prix 2", "Grand Prix 3"]
+    assert calls[4][0][-1] == "2027-03-17T16:00:00+00:00"
+    out = capsys.readouterr().out
+    assert "step 1 of 7: fastf1 sessions" in out and out.strip().endswith("race download 2027-03: all 7 steps done")
+
+
+def test_a_finished_season_downloads_no_laps():
+    selected = {"path": "w.json", "weekends": [{"year": 2025, "round": 24, "event_name": "Abu Dhabi Grand Prix"}]}
+    for today, laps in ((datetime.date(2025, 12, 8), True), (datetime.date(2026, 1, 2), False)):
+        plan = dict(race.steps(selected, selected, {"jolpica"}, [], 180, "x", today=today))
+        assert ("--laps" in plan["jolpica"]) is laps and plan["jolpica"][-2:] == ["--rounds", "24"]
+
+
+def test_a_failed_step_does_not_stop_the_others(root, capsys):
+    status, calls = run_download(root, "2027-03", fail=("jolpica", "fia download"))
+    assert status == 1 and len(calls) == 7
+    last = capsys.readouterr().out.strip().splitlines()[-1]
+    assert last == "race download 2027-03: 2 of 7 steps failed (jolpica, fia download); run it again to resume"
+
+
+def test_sources_previous_and_refresh(root):
+    _, calls = run_download(root, "2027-03", "--sources", "fia", "--no-previous")
+    assert [argv[:2] for argv, _ in calls] == [["fia", "index"], ["fia", "download"], ["fia", "extract"],
+                                               ["reference", "build"]]
+    assert calls[0][0][-1] == "Grand Prix 3" and "Grand Prix 2" not in calls[0][0]
+
+    _, calls = run_download(root, "2027-02", "--sources", "fastf1", "--refresh-results", "--holdback-minutes", "120")
+    refreshes = [(argv, sel) for argv, sel in calls if "--refresh" in argv]
+    assert [argv[argv.index("--session-id") + 1] for argv, _ in refreshes] == \
+        ["2027-02-2", "2027-02-3", "2027-02-4", "2027-02-5"]
+    assert all(sel["weekends"] == [{"year": 2027, "round": 2, "event_name": "Grand Prix 2"}] for _, sel in refreshes)
+    ingest = [argv for argv, _ in calls if "--telemetry" in argv][0]
+    assert ingest[ingest.index("--holdback-minutes") + 1] == "120"
+    assert calls[-1][0] == ["reference", "build"]
+
+
+def test_bad_requests_are_refused_before_any_step(root):
+    for extra in (["2027-3"], ["2027-09"], ["2027-03", "--holdback-minutes", "-1"]):
+        with pytest.raises(SystemExit):
+            run_download(root, *extra)
+
+
+def test_steps_run_in_process_and_report_failure(root):
+    # an argument error inside a step is a failed step, not the end of the download
+    assert race.run_step(["race", "download", "nonsense"], root) is False
+    assert race.run_step(["race", "download", "2027-01", "--sources", "nothing"], root) is False
+
+
+def test_the_selection_files_are_removed(root):
+    _, calls = run_download(root, "2027-03", "--sources", "fastf1")
+    path = calls[0][0][calls[0][0].index("--weekends") + 1]
+    assert not os.path.exists(path)

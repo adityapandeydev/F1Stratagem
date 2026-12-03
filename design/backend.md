@@ -54,6 +54,7 @@ the code that runs it.
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `RUNNER_TOKEN` | none | secret shared by the API and its runners; without it the runner routes answer 503 |
 | `RUNNER_NAME`, `RUNNER_API_URL` | computer name, `http://127.0.0.1:API_PORT` | the runner's identity and where it finds the API |
+| `F1DATA_PYTHON` | `python` | the runner's Python interpreter with `f1data` installed |
 
 Values already in the environment win over the `.env` file (`F1S_ENV_FILE` names
 another file). Secrets are never logged.
@@ -181,7 +182,9 @@ Event keys are `YYYY-RR` (`2024-05`); IDs are the results source's (`max_verstap
 Every season, driver and constructor view can be seen as it stood after any event.
 
 - `as_of` defaults to the latest event (of the season, for season routes); on a season
-  route it must belong to that season.
+  route it must belong to that season. An event counts (as a default, an `as_of`, and in
+  previous/next links) once its Grand Prix result is published: on a sprint weekend the
+  sprint comes a day earlier.
 - Standings: the rows of that event.
 - Statistics: for each driver or constructor, their latest row at or before the event.
   A driver who missed the event keeps the figures after their last one.
@@ -228,9 +231,9 @@ runs its own, declaring the commands it can run. Nothing else changes.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> queued: requested (identical active request joins it)
-    queued --> running: claimed by a runner (dependencies succeeded, group free)
-    running --> succeeded: exit status 0
+    [*] --> queued: requested (an identical queued request joins it)
+    queued --> running: claimed by a runner (dependencies succeeded, group free, no identical job running)
+    running --> succeeded: exit status 0 (its follow-up jobs are requested)
     running --> queued: failed or lease lost, attempts left (after the retry delay)
     running --> failed: failed or lease lost with no attempts left, or timed out
     running --> cancelled: cancel requested, process stopped
@@ -252,11 +255,46 @@ shell.
 
 | Command | Runs | Group | Attempts | Timeout |
 |---|---|---|---|---|
-| `analysis.generate` | `analysis generate [--kind K]` | analysis | 2 (retry after 1 min) | 6 h |
-| `analysis.standings-check` | `analysis standings-check` | analysis | 1 | 30 min |
+| `analysis.generate` | `analysis generate [--kind K]` | archive | 2 (retry after 1 min) | 6 h |
+| `analysis.standings-check` | `analysis standings-check` | archive | 1 | 30 min |
+| `f1data.race-download` | `python -m f1data race download EVENT [--sources ...] [--no-previous] [--refresh-results]`, then `analysis.generate` | archive | 3 (retry after 15 min) | 12 h |
 
-The data download (`f1data`) and the prediction engine's commands are added when they
-are wired in.
+**One archive group.** Every command that reads or writes the data archive is in the
+group `archive`: one at a time. The analysis reads the results, sprint and qualifying
+tables and the session files, which a download replaces one by one; sharing the group
+means it never reads a download half-applied (one table from before, another from
+after), and the archive keeps one writer. An analysis requested during a download
+waits for it, which is what it should do anyway.
+
+The prediction engine's commands are added when they are wired in.
+
+**Follow-ups.** A command can name the jobs to request when one of its jobs succeeds.
+They are requested in the transaction that records the success (requested by
+`job:<id>`), so a finished race download always leads to an analysis run: it joins a
+queued `analysis.generate`, else a new one is queued. A failed or cancelled job requests
+nothing.
+
+**Identical requests.** A job's identity is its command, its arguments and its
+prerequisites (`depends_on`, sorted, duplicates removed): a request to analyse after a
+download is not the same as one without. A request joins an identical job only while
+that job is still queued. Once it runs, a new request queues behind it and starts after
+it ends: its inputs may have changed meanwhile. A failed attempt that would go back to
+the queue while an identical job is already queued is not requeued: it fails, naming
+the queued job, which does the work (the same when its lease expires).
+
+**The race download** (`f1data race download`, see `packages/f1data/README.md`) brings
+in everything the archive keeps for one race weekend and the one before it: FastF1
+sessions with telemetry, Jolpica results and standings (laps for the season in
+progress), Open-Meteo weather, FIA documents, then the reference tables. Every step
+runs even when one fails; the job fails if any did, and its retry resumes (verified files
+are skipped). Arguments: `event` (`2027-05`), `sources` (comma-separated subset of
+`fastf1,jolpica,openmeteo,fia`), `previous` and `refresh_results` (`yes`/`no`).
+
+**Sealed seasons.** While a season has sealed events (2026 rounds 21-23), no race
+download may run in it: besides the event, a download refetches the season's results
+and standings pages (which list every round run so far), weather and documents, so any
+event of that season would bring the sealed rounds into the archive. The list is in
+`internal/sealed`, shared with the history API.
 
 ### The runner
 
@@ -273,10 +311,14 @@ are wired in.
 5. **Finish.** Exit status, error and the last output line as a summary. A failure
    with attempts left goes back to the queue after the retry delay.
 
+Stopping a job (cancel, timeout, lost lease, runner shutdown) stops the process and
+every process it started (the process tree on Windows, the process group elsewhere),
+so no child of a download keeps writing to the archive.
+
 The API releases jobs whose lease expired every 30 s: back to the queue while attempts
 remain, else failed ("runner lost"). This is safe because every registered command can
 run again (analysis generate holds its own lock, reconciles abandoned work and publishes
-in one transaction). The runner authenticates with `RUNNER_TOKEN`; it has no database
+in one transaction; every f1data step resumes and writes files atomically). The runner authenticates with `RUNNER_TOKEN`; it has no database
 access and accepts no connections.
 
 ### Routes
@@ -303,13 +345,15 @@ POST /internal/runner/claim
 POST /internal/runner/jobs/{id}/heartbeat | log | finish
 ```
 
-Stale reports (a runner that lost its lease) answer 409 `job_lost`.
+Every report names the runner and the attempt it claimed. A report about any other
+attempt (a runner that lost its lease, or a second process with the same name) answers
+409 `job_lost`.
 
 ### Database
 
 Schema `ops`: `jobs` (one row per job, with its rules copied from the registry at
 request time, its lease, progress, outcome), `job_logs` (lines by sequence number) and
-`runners`. A unique index over active jobs makes identical requests join.
+`runners`. A unique index over queued jobs makes identical requests join.
 
 ## Testing
 
@@ -330,15 +374,24 @@ older unpublished version and a sealed event present in the data) and check ever
 route against its contract: as-of rules (a driver absent from an event keeps their
 earlier figures), titles only after the finale, unpublished versions and sealed events
 never served, parameter errors, cache hits until a new version and 304 revalidation,
-and the publish notification updating the version.
+the publish notification updating the version, and a sprint published before its race
+(the event is not served, nor the default "latest", until its Grand Prix result is).
 
 The job tests use a fake command (the test binary run again in a chosen mode) and a
 runner in the same process: admin-only and token-only access, validation, identical
-requests joining, a full run with log and progress, retries then failure, retry by hand,
-cancellation stopping the process within seconds, timeouts, lost runners (lease
-expiry, stale reports refused, restart release), groups and dependencies ordering the
-queue, and the live stream to its end. A live run on this PC put the real
-`analysis standings-check` and `analysis generate` through the API and a runner.
+requests joining while queued and queueing behind a running one, a full run with log
+and progress, retries then failure, retry by hand, cancellation stopping the process
+(and the processes it started) within seconds, timeouts, lost runners (lease expiry,
+stale reports refused, restart release), groups and dependencies ordering the queue,
+follow-ups requested on success only and joining a queued twin, a failure or an expired
+lease with an identical job queued (not requeued), reports about an earlier attempt of
+the same runner refused, requests with other prerequisites not joined, the race
+download's arguments, shared group and sealed-season refusal, and the live stream to
+its end. A live run on this
+PC put the real `analysis standings-check` and `analysis generate` through the API and a
+runner. The race download was run for real into an isolated archive (a copy of the
+small sources in a temporary folder) and a throwaway database, with its follow-up
+analysis; the real archive was checked unchanged afterwards.
 
 ## Running
 

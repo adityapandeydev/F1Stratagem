@@ -4,21 +4,21 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"slices"
 	"sort"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	sealedpkg "github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
 // sealed events are never served, whatever the database holds (the analysis service
-// never computes them; this is the second line). Removed when the owner unseals them.
-var sealed = []string{"2026-21", "2026-22", "2026-23"}
+// never computes them; this is the second line). The list is in package sealed.
+var sealed = sealedpkg.Events
 
 // IsSealed reports whether an event key is sealed.
-func IsSealed(eventKey string) bool { return slices.Contains(sealed, eventKey) }
+func IsSealed(eventKey string) bool { return sealedpkg.Is(eventKey) }
 
 const notSealed = `not (event_key = any($1))`
 
@@ -67,12 +67,14 @@ func (s *Store) event(ctx context.Context, key string) (Event, error) {
 	return e, err
 }
 
-// latestEvent is the latest unsealed event of the season (season 0: of all seasons).
+// latestEvent is the latest unsealed event of the season (season 0: of all seasons)
+// with a Grand Prix result: on a sprint weekend the sprint is published a day before
+// the race, and an event is served only once its race is.
 func (s *Store) latestEvent(ctx context.Context, season int) (string, error) {
 	var key *string
 	err := s.pool.QueryRow(ctx, `
 		select max(event_key) from analysis.event_results_current
-		where `+notSealed+` and ($2 = 0 or season = $2)`, sealed, season).Scan(&key)
+		where `+notSealed+` and session = 'race' and ($2 = 0 or season = $2)`, sealed, season).Scan(&key)
 	if err != nil {
 		return "", err
 	}
@@ -423,8 +425,10 @@ func (s *Store) Event(ctx context.Context, key string) (EventResponse, error) {
 		out.Winners = w[key]
 	}
 	err = s.pool.QueryRow(ctx, `
-		select (select max(event_key) from analysis.event_results_current where `+notSealed+` and event_key < $2),
-		       (select min(event_key) from analysis.event_results_current where `+notSealed+` and event_key > $2)`,
+		select (select max(event_key) from analysis.event_results_current
+		        where `+notSealed+` and session = 'race' and event_key < $2),
+		       (select min(event_key) from analysis.event_results_current
+		        where `+notSealed+` and session = 'race' and event_key > $2)`,
 		sealed, key).Scan(&out.Previous, &out.Next)
 	return out, err
 }

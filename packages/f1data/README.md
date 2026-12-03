@@ -52,10 +52,28 @@ request per 10 s). A full FastF1 download takes one to two days.
 | `f1data reference build\|report\|verify` | Canonical events, sessions, entrants, drivers, teams, circuits and team lineages (Ergast IDs) |
 | `f1data labels export --seasons ...` | Workbook of race and sprint retirements and suspicious finishes, to label by hand |
 | `f1data labels import --workbook FILE` | Merge the reviewed rows into `config/race-incident-labels.json` |
+| `f1data race download EVENT` | Everything for one race weekend (and the one before it): FastF1 sessions, Jolpica, Open-Meteo, FIA documents, then the reference |
 | `f1data verify` | Checksum audit of every source; exits non-zero on any mismatch, missing or unlisted file |
 
 `f1data fastf1 ingest` takes `--years` (whole seasons) or `--weekends FILE` (a
 selection like `src/f1data/config/pilot-weekends.json`).
+
+## One race weekend
+
+```powershell
+f1data race download 2027-05                       # every source, this event and the one before it
+f1data race download 2027-05 --sources fia         # only the FIA documents (and the reference)
+f1data race download 2027-05 --refresh-results     # a corrected classification: fetch Q/sprint/race again first
+```
+
+It runs the source commands above in order: FastF1 sessions with telemetry (a session
+three hours after its scheduled start, `--holdback-minutes`), Jolpica (the two events'
+per-race pages; laps only for the season in progress), Open-Meteo for the season, the
+FIA index of the two events with every document from four days before the event, table
+extraction, then `reference build`. Every step runs even if one fails; the command
+exits non-zero naming the failed steps, and running it again resumes. The steps run in
+one process, so stopping it stops every write. The backend runs it as the job
+`f1data.race-download`, followed by the analysis.
 
 ## Configuration
 

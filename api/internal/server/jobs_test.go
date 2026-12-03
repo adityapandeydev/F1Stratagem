@@ -8,6 +8,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -49,6 +51,24 @@ func TestHelperProcess(t *testing.T) {
 		}
 	case "echo":
 		fmt.Println("hello", strings.Join(args[2:], " "))
+	case "parent": // starts a child that keeps writing, then waits
+		child := exec.Command(os.Args[0], "-test.run=^TestHelperProcess$", "--", "ticker")
+		child.Env = os.Environ()
+		if err := child.Start(); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(4)
+		}
+		fmt.Println("child started")
+		child.Wait()
+	case "ticker": // appends to F1S_TICK_FILE for a minute
+		for i := 0; i < 1200; i++ {
+			f, err := os.OpenFile(os.Getenv("F1S_TICK_FILE"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+			if err == nil {
+				f.WriteString("x")
+				f.Close()
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
 	}
 	os.Exit(0)
 }
@@ -73,6 +93,12 @@ func testRegistry() *commands.Registry {
 		commands.Command{Name: "test.timeout", Argv: helper("slow"), Env: env, Timeout: time.Second},
 		commands.Command{Name: "test.echo", Argv: helper("echo"), Env: env, Timeout: time.Minute,
 			Args: []commands.Arg{{Name: "name", Pattern: `[a-z]+`, Required: true}}},
+		commands.Command{Name: "test.slowfree", Argv: helper("slow"), Env: env, Timeout: time.Minute},
+		commands.Command{Name: "test.parent", Argv: helper("parent"), Env: env, Timeout: time.Minute},
+		commands.Command{Name: "test.chain", Argv: helper("ok"), Env: env, Timeout: time.Minute,
+			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}}}},
+		commands.Command{Name: "test.chainfail", Argv: helper("fail"), Env: env, Timeout: time.Minute,
+			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}}}},
 	)
 }
 
@@ -195,8 +221,14 @@ func (e *jobsEnv) claim(name string) *jobs.Job {
 	return &j
 }
 
+// finish reports an outcome for the job's current attempt, as its runner would.
 func (e *jobsEnv) finish(name string, id int64, code int) (int, string) {
-	return e.runnerCall(fmt.Sprintf("/internal/runner/jobs/%d/finish", id), map[string]any{"name": name, "exit_code": code})
+	return e.finishAttempt(name, id, e.job(id).Attempt, code)
+}
+
+func (e *jobsEnv) finishAttempt(name string, id int64, attempt, code int) (int, string) {
+	return e.runnerCall(fmt.Sprintf("/internal/runner/jobs/%d/finish", id),
+		map[string]any{"name": name, "attempt": attempt, "exit_code": code})
 }
 
 // ---- tests -------------------------------------------------------------------------
@@ -381,7 +413,7 @@ func TestLostRunnersReleaseTheirJobs(t *testing.T) {
 	if status != 409 || !strings.Contains(body, "job_lost") {
 		t.Fatalf("stale finish: %d %s", status, body)
 	}
-	if status, _ := e.runnerCall(fmt.Sprintf("/internal/runner/jobs/%d/heartbeat", j.ID), map[string]any{"name": "ghost"}); status != 409 {
+	if status, _ := e.runnerCall(fmt.Sprintf("/internal/runner/jobs/%d/heartbeat", j.ID), map[string]any{"name": "ghost", "attempt": 1}); status != 409 {
 		t.Fatalf("stale heartbeat: %d", status)
 	}
 	// Second claim and loss: no attempts left.
@@ -490,7 +522,7 @@ func TestProgressStreamsUntilTheEnd(t *testing.T) {
 func TestAnalysisCommands(t *testing.T) {
 	reg := commands.Default()
 	gen, ok := reg.Get("analysis.generate")
-	if !ok || gen.Group != "analysis" || gen.MaxAttempts != 2 {
+	if !ok || gen.Group != commands.GroupArchive || gen.MaxAttempts != 2 {
 		t.Fatalf("generate: %+v", gen)
 	}
 	if err := gen.Validate(map[string]string{"kind": "standings.event"}); err != nil {
@@ -514,7 +546,254 @@ func TestAnalysisCommands(t *testing.T) {
 	if gen.DedupeKey(map[string]string{"kind": "standings"}) == gen.DedupeKey(nil) {
 		t.Fatal("dedupe keys collide")
 	}
-	if names := reg.Names(); len(names) != 2 || names[0] != "analysis.generate" || names[1] != "analysis.standings-check" {
-		t.Fatalf("commands %v (only the analysis service's are registered)", names)
+	if names := strings.Join(reg.Names(), " "); names != "analysis.generate analysis.standings-check f1data.race-download" {
+		t.Fatalf("commands %v (the analysis service's and the race download only)", names)
+	}
+}
+
+func TestRaceDownloadCommand(t *testing.T) {
+	t.Setenv("F1DATA_PYTHON", `C:\venv\python.exe`)
+	dl, ok := commands.Default().Get("f1data.race-download")
+	if check, _ := commands.Default().Get("analysis.standings-check"); check.Group != commands.GroupArchive {
+		t.Fatal("the standings check reads the archive: it must share its group")
+	}
+	if !ok || dl.Group != commands.GroupArchive || dl.MaxAttempts != 3 || len(dl.Then) != 1 || dl.Then[0].Command != "analysis.generate" {
+		t.Fatalf("race download: %+v", dl)
+	}
+	for args, want := range map[string]string{
+		`{"event":"2027-05"}`: `C:\venv\python.exe -m f1data race download 2027-05`,
+		`{"event":"2027-05","sources":"fia,jolpica","previous":"no","refresh_results":"yes"}`: `C:\venv\python.exe -m f1data race download 2027-05 --sources fia jolpica --no-previous --refresh-results`,
+		`{"event":"2027-01","previous":"yes","refresh_results":"no"}`:                         `C:\venv\python.exe -m f1data race download 2027-01`,
+	} {
+		var a map[string]string
+		json.Unmarshal([]byte(args), &a)
+		if err := dl.Validate(a); err != nil {
+			t.Fatalf("%s: %v", args, err)
+		}
+		if got := strings.Join(dl.Argv("ROOT", a), " "); got != want {
+			t.Errorf("%s:\n got %s\nwant %s", args, got, want)
+		}
+	}
+	for _, args := range []string{
+		`{}`, `{"event":"2027-5"}`, `{"event":"2027-00"}`, `{"event":"2027-05; rm"}`,
+		`{"event":"2027-05","sources":"fia,"}`, `{"event":"2027-05","sources":"all"}`, `{"event":"2027-05","previous":"maybe"}`,
+		`{"event":"2026-21"}`, `{"event":"2026-23","previous":"no"}`, `{"event":"2026-24"}`,
+		`{"event":"2026-20"}`, `{"event":"2026-01","sources":"fastf1","previous":"no"}`, // a sealed season
+	} {
+		var a map[string]string
+		json.Unmarshal([]byte(args), &a)
+		if dl.Validate(a) == nil {
+			t.Errorf("%s accepted", args)
+		}
+	}
+	for _, ok := range []string{"2025-24", "2027-01"} {
+		if err := dl.Validate(map[string]string{"event": ok}); err != nil {
+			t.Errorf("%s: %v", ok, err)
+		}
+	}
+	if m := dl.Progress.FindStringSubmatch("step 3 of 7: open-meteo"); len(m) != 3 || m[1] != "3" || m[2] != "7" {
+		t.Fatalf("progress %v", m)
+	}
+}
+
+func TestSealedDownloadsAreRefusedByTheAPI(t *testing.T) {
+	e := newJobsEnv(t)
+	// the test registry has no race download; the API checks with the real one in
+	// TestRaceDownloadCommand, and refuses unknown commands here
+	_, r := e.enqueue(`{"command":"f1data.race-download","args":{"event":"2026-21"}}`)
+	want(t, r, 422, "invalid_job")
+}
+
+func TestSuccessRequestsTheFollowUps(t *testing.T) {
+	e := newJobsEnv(t)
+	countEcho := func() int {
+		var n int
+		e.pool.QueryRow(context.Background(), `select count(*) from ops.jobs where command = 'test.echo'`).Scan(&n)
+		return n
+	}
+	// a follow-up joins an identical queued job
+	queued, _ := e.enqueue(`{"command":"test.echo","args":{"name":"after"}}`)
+	first, _ := e.enqueue(`{"command":"test.chain"}`)
+	if c := e.claim("r1"); c == nil || c.ID != queued.ID {
+		t.Fatalf("claim: %+v", c)
+	}
+	e.finish("r1", queued.ID, 0)
+	queued2, _ := e.enqueue(`{"command":"test.echo","args":{"name":"after"}}`)
+	if c := e.claim("r1"); c == nil || c.ID != first.ID {
+		t.Fatalf("claim: %+v", c)
+	}
+	e.finish("r1", first.ID, 0)
+	if n := countEcho(); n != 2 || !strings.Contains(e.logText(first.ID), fmt.Sprintf("--- then test.echo name=after already queued (job %d)", queued2.ID)) {
+		t.Fatalf("%d echo jobs; log:\n%s", n, e.logText(first.ID))
+	}
+	e.claim("r1")
+	e.finish("r1", queued2.ID, 0)
+
+	// with a runner: success requests a new job that runs; failure requests nothing
+	e.startRunner("r1")
+	chain, _ := e.enqueue(`{"command":"test.chain"}`)
+	e.waitStatus(chain.ID, "succeeded", 10*time.Second)
+	var next jobs.Job
+	r := e.admin.do("GET", "/api/v1/admin/jobs?command=test.echo&limit=1", "")
+	var list struct {
+		Jobs []jobs.Job `json:"jobs"`
+	}
+	json.Unmarshal([]byte(r.raw), &list)
+	next = list.Jobs[0]
+	if next.RequestedBy != fmt.Sprintf("job:%d", chain.ID) || next.Args["name"] != "after" {
+		t.Fatalf("follow-up: %+v", next)
+	}
+	e.waitStatus(next.ID, "succeeded", 10*time.Second)
+	before := countEcho()
+	bad, _ := e.enqueue(`{"command":"test.chainfail"}`)
+	e.waitStatus(bad.ID, "failed", 10*time.Second)
+	if countEcho() != before || strings.Contains(e.logText(bad.ID), "--- then") {
+		t.Fatal("a failed job requested its follow-up")
+	}
+}
+
+func TestARequestWhileRunningQueuesBehindIt(t *testing.T) {
+	e := newJobsEnv(t)
+	a, _ := e.enqueue(`{"command":"test.slowfree"}`)
+	if c := e.claim("r1"); c == nil || c.ID != a.ID {
+		t.Fatalf("claim: %+v", c)
+	}
+	b, r := e.enqueue(`{"command":"test.slowfree"}`)
+	if r.status != 201 || b.ID == a.ID {
+		t.Fatalf("request while running: %d %+v", r.status, b)
+	}
+	c, r := e.enqueue(`{"command":"test.slowfree"}`)
+	if r.status != 200 || c.ID != b.ID {
+		t.Fatalf("second request while queued should join: %d %d", r.status, c.ID)
+	}
+	if got := e.claim("r2"); got != nil {
+		t.Fatal("started a job while an identical one runs")
+	}
+	e.finish("r1", a.ID, 0)
+	if got := e.claim("r2"); got == nil || got.ID != b.ID {
+		t.Fatalf("after the first ended: %+v", got)
+	}
+}
+
+func TestCancelStopsChildProcesses(t *testing.T) {
+	tick := filepath.Join(t.TempDir(), "ticks")
+	t.Setenv("F1S_TICK_FILE", tick)
+	e := newJobsEnv(t)
+	e.startRunner("r1")
+	j, _ := e.enqueue(`{"command":"test.parent"}`)
+	e.waitStatus(j.ID, "running", 10*time.Second)
+	size := func() int64 {
+		st, err := os.Stat(tick)
+		if err != nil {
+			return 0
+		}
+		return st.Size()
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for size() < 5 && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if size() < 5 {
+		t.Fatal("the child never started writing")
+	}
+	e.admin.do("POST", fmt.Sprintf("/api/v1/admin/jobs/%d/cancel", j.ID), "")
+	e.waitStatus(j.ID, "cancelled", 10*time.Second)
+	stopped := size()
+	time.Sleep(time.Second)
+	if size() != stopped {
+		t.Fatalf("the child kept writing after the cancel (%d -> %d bytes)", stopped, size())
+	}
+}
+
+func TestAFailureWithAnIdenticalJobQueuedIsNotRequeued(t *testing.T) {
+	e := newJobsEnv(t)
+	ctx := context.Background()
+	// finish: the failing attempt would go back to the queue, but its twin is there
+	a, _ := e.enqueue(`{"command":"test.fail"}`) // 2 attempts
+	e.claim("r1")
+	twin, r := e.enqueue(`{"command":"test.fail"}`)
+	if r.status != 201 || twin.ID == a.ID {
+		t.Fatalf("twin: %d %+v", r.status, twin)
+	}
+	if status, body := e.finish("r1", a.ID, 3); status != 200 {
+		t.Fatalf("finish: %d %s", status, body)
+	}
+	got := e.job(a.ID)
+	if got.Status != "failed" || *got.Error != fmt.Sprintf("exit status 3; not retried: identical job %d is queued", twin.ID) ||
+		e.job(twin.ID).Status != "queued" {
+		t.Fatalf("after the failure: %+v", got)
+	}
+
+	// lease expiry: the same, and the twin then runs
+	if c := e.claim("r2"); c == nil || c.ID != twin.ID {
+		t.Fatalf("claim twin: %+v", c)
+	}
+	third, _ := e.enqueue(`{"command":"test.fail"}`)
+	e.pool.Exec(ctx, `update ops.jobs set lease_until = now() - interval '1 second' where id = $1`, twin.ID)
+	if n, err := e.srv.Jobs.Reap(ctx); n != 1 || err != nil {
+		t.Fatalf("reap: %d %v", n, err)
+	}
+	got = e.job(twin.ID)
+	if got.Status != "failed" || !strings.Contains(*got.Error, fmt.Sprintf("not retried: identical job %d is queued", third.ID)) ||
+		!strings.Contains(e.logText(twin.ID), "runner lost (no heartbeat); not retried") {
+		t.Fatalf("after the lease expired: %+v", got)
+	}
+	if c := e.claim("r3"); c == nil || c.ID != third.ID {
+		t.Fatalf("the queued twin must still run: %+v", c)
+	}
+	// without a twin, a failure with attempts left is requeued as before
+	e.finish("r3", third.ID, 3)
+	if s := e.job(third.ID).Status; s != "queued" {
+		t.Fatalf("without a twin: %s", s)
+	}
+}
+
+func TestReportsAboutAnEarlierAttemptAreRefused(t *testing.T) {
+	e := newJobsEnv(t)
+	ctx := context.Background()
+	j, _ := e.enqueue(`{"command":"test.fail"}`)
+	e.claim("pc")
+	e.pool.Exec(ctx, `update ops.jobs set lease_until = now() - interval '1 second'`)
+	e.srv.Jobs.Reap(ctx)
+	if c := e.claim("pc"); c == nil || c.Attempt != 2 { // the same runner name holds it again
+		t.Fatalf("reclaim: %+v", c)
+	}
+	path := fmt.Sprintf("/internal/runner/jobs/%d/", j.ID)
+	for _, call := range []struct {
+		route string
+		body  map[string]any
+	}{
+		{"heartbeat", map[string]any{"name": "pc", "attempt": 1}},
+		{"log", map[string]any{"name": "pc", "attempt": 1, "lines": []map[string]string{{"stream": "stdout", "line": "old"}}}},
+		{"finish", map[string]any{"name": "pc", "attempt": 1, "exit_code": 0}},
+		{"finish", map[string]any{"name": "pc", "exit_code": 0}}, // no attempt at all
+	} {
+		if status, body := e.runnerCall(path+call.route, call.body); status != 409 || !strings.Contains(body, "job_lost") {
+			t.Fatalf("%s from attempt 1: %d %s", call.route, status, body)
+		}
+	}
+	if got := e.job(j.ID); got.Status != "running" || got.Attempt != 2 || strings.Contains(e.logText(j.ID), "old") {
+		t.Fatalf("the current attempt was disturbed: %+v", got)
+	}
+	if status, _ := e.finishAttempt("pc", j.ID, 2, 0); status != 200 || e.job(j.ID).Status != "succeeded" {
+		t.Fatalf("current attempt's finish: %d", status)
+	}
+}
+
+func TestRequestsWithOtherPrerequisitesAreNotJoined(t *testing.T) {
+	e := newJobsEnv(t)
+	dl, _ := e.enqueue(`{"command":"test.echo","args":{"name":"download"}}`)
+	plain, _ := e.enqueue(`{"command":"test.ok"}`)
+	after, r := e.enqueue(fmt.Sprintf(`{"command":"test.ok","depends_on":[%d]}`, dl.ID))
+	if r.status != 201 || after.ID == plain.ID || len(after.DependsOn) != 1 {
+		t.Fatalf("a request after the download joined one without it: %d %+v", r.status, after)
+	}
+	again, r := e.enqueue(fmt.Sprintf(`{"command":"test.ok","depends_on":[%d,%d]}`, dl.ID, dl.ID))
+	if r.status != 200 || again.ID != after.ID {
+		t.Fatalf("the same prerequisites must join: %d %d", r.status, again.ID)
+	}
+	plain2, r := e.enqueue(`{"command":"test.ok"}`)
+	if r.status != 200 || plain2.ID != plain.ID {
+		t.Fatalf("no prerequisites joins the plain one: %d %d", r.status, plain2.ID)
 	}
 }
