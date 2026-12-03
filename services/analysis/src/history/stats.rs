@@ -1,0 +1,490 @@
+//! Driver and constructor statistics after every event: what each did at the event,
+//! its season to date and its career to date. One row set per participant of the event;
+//! the figures of anyone as of an event are their latest rows at or before it.
+//!
+//! Counting rules:
+//! - a start is a Grand Prix row that is not a withdrawal (`W`); a driver who shared
+//!   several cars in one race (1950s) has one start, and is credited with the best
+//!   result among them (a shared win counts as a win for each driver);
+//! - pole position: the car that started from grid position 1, so a fastest qualifier
+//!   who took a grid penalty or was excluded from qualifying does not have it; on the
+//!   2022 sprint weekends the fastest qualifier has it (the sprint set the grid); where
+//!   no car started from grid position 1, the fastest qualifier;
+//! - fastest laps from 2004 (earlier seasons are not in the results source): null for
+//!   events before then, and a career total only when the whole career is from 2004;
+//! - points are as awarded at each race and sprint, before dropped results;
+//! - championship titles and runner-up places are credited at the last event of a
+//!   finished season, from the standings (constructors' from 1958). A season counts as
+//!   finished once a later season is in the data.
+//!
+//! Every event's version chains in the previous event's, so a corrected result
+//! recomputes that event and every later one (their career figures changed).
+
+use std::cell::OnceCell;
+use std::collections::{BTreeMap, HashMap};
+
+use anyhow::{Context, Result};
+
+use super::results::{EventTable, Row};
+use super::standings::{self, Championship, Seasons};
+use crate::pipeline::fingerprint::sha256;
+use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
+
+// Row positions (see results::COMMON and RESULT).
+const DRIVER: usize = 3;
+const GIVEN: usize = 5;
+const FAMILY: usize = 6;
+const CONSTRUCTOR: usize = 10;
+const CONSTRUCTOR_NAME: usize = 11;
+const POSITION: usize = 13;
+const POSITION_TEXT: usize = 14;
+const GRID: usize = 15;
+const POINTS: usize = 16;
+const LAPS: usize = 17;
+const FASTEST_LAP_RANK: usize = 21;
+
+/// First season with fastest laps in the results source.
+const FASTEST_LAPS_FROM: i64 = 2004;
+
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub enum Entity {
+    Driver,
+    Constructor,
+}
+
+impl Entity {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Entity::Driver => "driver",
+            Entity::Constructor => "constructor",
+        }
+    }
+}
+
+/// Counts for one scope (the event, the season to date, the career to date).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Counts {
+    pub entries: i32,
+    pub starts: i32,
+    pub wins: i32,
+    pub podiums: i32,
+    pub poles: i32,
+    /// None while any counted event predates fastest-lap data.
+    pub fastest_laps: Option<i32>,
+    pub points: f64,
+    pub points_finishes: i32,
+    pub classified: i32,
+    pub retirements: i32,
+    pub disqualifications: i32,
+    pub laps: i64,
+    pub sprint_starts: i32,
+    pub sprint_wins: i32,
+    pub sprint_podiums: i32,
+    /// Constructors: events where its cars finished first and second.
+    pub one_twos: i32,
+    pub titles: i32,
+    pub runner_ups: i32,
+    pub best_finish: Option<i32>,
+    pub best_grid: Option<i32>,
+}
+
+fn min_opt(a: Option<i32>, b: Option<i32>) -> Option<i32> {
+    match (a, b) {
+        (Some(x), Some(y)) => Some(x.min(y)),
+        (x, None) => x,
+        (None, y) => y,
+    }
+}
+
+impl Counts {
+    fn add(&mut self, e: &Counts) {
+        self.entries += e.entries;
+        self.starts += e.starts;
+        self.wins += e.wins;
+        self.podiums += e.podiums;
+        self.poles += e.poles;
+        self.fastest_laps = match (self.fastest_laps, e.fastest_laps) {
+            (Some(a), Some(b)) => Some(a + b),
+            _ => None,
+        };
+        self.points += e.points;
+        self.points_finishes += e.points_finishes;
+        self.classified += e.classified;
+        self.retirements += e.retirements;
+        self.disqualifications += e.disqualifications;
+        self.laps += e.laps;
+        self.sprint_starts += e.sprint_starts;
+        self.sprint_wins += e.sprint_wins;
+        self.sprint_podiums += e.sprint_podiums;
+        self.one_twos += e.one_twos;
+        self.titles += e.titles;
+        self.runner_ups += e.runner_ups;
+        self.best_finish = min_opt(self.best_finish, e.best_finish);
+        self.best_grid = min_opt(self.best_grid, e.best_grid);
+    }
+
+    fn empty(season: i64) -> Counts {
+        Counts { fastest_laps: (season >= FASTEST_LAPS_FROM).then_some(0), ..Default::default() }
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct StatRow {
+    pub entity: Entity,
+    pub id: String,
+    pub name: String,
+    /// "event", "season", "career".
+    pub scope: &'static str,
+    pub counts: Counts,
+}
+
+fn text(r: &Row, i: usize) -> Option<&str> {
+    r[i].as_deref()
+}
+
+fn int(r: &Row, i: usize) -> Option<i32> {
+    text(r, i).and_then(|s| s.trim().parse().ok())
+}
+
+fn finish(r: &Row) -> Option<i32> {
+    int(r, POSITION_TEXT).filter(|p| *p >= 1)
+}
+
+fn num(r: &Row, i: usize) -> f64 {
+    text(r, i).and_then(|s| s.parse().ok()).unwrap_or(0.0)
+}
+
+/// One event's counts per driver and per constructor.
+fn event_counts(
+    season: i64,
+    race: &[Row],
+    sprint: Option<&Vec<Row>>,
+    qualifying: Option<&Vec<Row>>,
+) -> BTreeMap<(Entity, String), (String, Counts)> {
+    let mut out: BTreeMap<(Entity, String), (String, Counts)> = BTreeMap::new();
+    let fastest_qualifier =
+        || qualifying.and_then(|q| q.iter().find(|r| int(r, POSITION) == Some(1)).and_then(|r| r[DRIVER].clone()));
+    let pole: Option<String> = if season == 2022 && sprint.is_some() {
+        fastest_qualifier()
+    } else {
+        race.iter().find(|r| int(r, GRID) == Some(1)).and_then(|r| r[DRIVER].clone()).or_else(fastest_qualifier)
+    };
+    let pole_of = |r: &Row| -> bool { pole.is_some() && r[DRIVER] == pole };
+    let name = |entity: Entity, r: &Row| -> String {
+        match entity {
+            Entity::Driver => format!("{} {}", text(r, GIVEN).unwrap_or(""), text(r, FAMILY).unwrap_or("")).trim().to_string(),
+            Entity::Constructor => text(r, CONSTRUCTOR_NAME).unwrap_or("").to_string(),
+        }
+    };
+    let fl_known = season >= FASTEST_LAPS_FROM;
+    for entity in [Entity::Driver, Entity::Constructor] {
+        let idx = if entity == Entity::Driver { DRIVER } else { CONSTRUCTOR };
+        let mut groups: BTreeMap<String, Vec<&Row>> = BTreeMap::new();
+        for r in race {
+            if let Some(id) = r[idx].clone() {
+                groups.entry(id).or_default().push(r);
+            }
+        }
+        for (id, rows) in groups {
+            let started: Vec<&&Row> = rows.iter().filter(|r| text(r, POSITION_TEXT) != Some("W")).collect();
+            let best = started.iter().filter_map(|r| finish(r)).min();
+            let mut c = Counts::empty(season);
+            c.entries = 1;
+            c.starts = (!started.is_empty()) as i32;
+            c.best_finish = best;
+            c.best_grid = started.iter().filter_map(|r| int(r, GRID)).filter(|g| *g >= 1).min();
+            c.points = rows.iter().map(|r| num(r, POINTS)).sum();
+            c.laps = started.iter().map(|r| int(r, LAPS).unwrap_or(0) as i64).sum();
+            c.poles = rows.iter().any(|r| pole_of(r)) as i32;
+            if fl_known {
+                c.fastest_laps = Some(rows.iter().any(|r| text(r, FASTEST_LAP_RANK) == Some("1")) as i32);
+            }
+            match entity {
+                Entity::Driver => {
+                    c.wins = (best == Some(1)) as i32;
+                    c.podiums = best.is_some_and(|b| b <= 3) as i32;
+                    c.points_finishes = (c.points > 0.0) as i32;
+                    c.classified = best.is_some() as i32;
+                    c.retirements = (best.is_none() && started.iter().any(|r| text(r, POSITION_TEXT) == Some("R"))) as i32;
+                    c.disqualifications = rows.iter().any(|r| text(r, POSITION_TEXT) == Some("D")) as i32;
+                }
+                Entity::Constructor => {
+                    let finishes: Vec<i32> = started.iter().filter_map(|r| finish(r)).collect();
+                    c.wins = finishes.contains(&1) as i32;
+                    c.podiums = finishes.iter().filter(|p| **p <= 3).count() as i32;
+                    c.one_twos = (finishes.contains(&1) && finishes.contains(&2)) as i32;
+                    c.points_finishes = rows.iter().filter(|r| num(r, POINTS) > 0.0).count() as i32;
+                    c.classified = finishes.len() as i32;
+                    c.retirements = started.iter().filter(|r| text(r, POSITION_TEXT) == Some("R")).count() as i32;
+                    c.disqualifications = rows.iter().filter(|r| text(r, POSITION_TEXT) == Some("D")).count() as i32;
+                }
+            }
+            out.insert((entity, id), (name(entity, rows[0]), c));
+        }
+        for r in sprint.map(|s| s.as_slice()).unwrap_or(&[]) {
+            let Some(id) = r[idx].clone() else { continue };
+            let e = out.entry((entity, id)).or_insert_with(|| (name(entity, r), Counts::empty(season)));
+            let pos = finish(r);
+            e.1.points += num(r, POINTS);
+            e.1.sprint_starts = 1;
+            if entity == Entity::Driver {
+                e.1.sprint_wins = (pos == Some(1)) as i32;
+                e.1.sprint_podiums = pos.is_some_and(|p| p <= 3) as i32;
+            } else {
+                e.1.sprint_wins = e.1.sprint_wins.max((pos == Some(1)) as i32);
+                e.1.sprint_podiums += pos.is_some_and(|p| p <= 3) as i32;
+            }
+        }
+    }
+    out
+}
+
+/// Every event's rows of statistics, in event order.
+pub struct History {
+    pub events: BTreeMap<String, Vec<StatRow>>,
+    /// Event key -> version of its own inputs (results, sprint, qualifying, rules,
+    /// whether it closed a finished season), before chaining.
+    pub own_versions: BTreeMap<String, String>,
+}
+
+fn split(key: &str) -> Result<(i64, i64)> {
+    let (s, r) = key.split_once('-').context("event key")?;
+    Ok((s.parse()?, r.parse()?))
+}
+
+impl History {
+    pub fn build(data: &DataVersions) -> Result<History> {
+        let (race, sprint, quali) = (EventTable::race(), EventTable::sprint(), EventTable::qualifying());
+        let (races, sprints, qualis) = (race.events(data)?, sprint.events(data)?, quali.events(data)?);
+        let version = |t: &EventTable| -> Result<HashMap<String, String>> {
+            Ok(t.targets(data)?.into_iter().map(|x| (x.scope_key, x.inputs.into_values().next().unwrap_or_default())).collect())
+        };
+        let (rv, sv, qv) = (version(&race)?, version(&sprint)?, version(&quali)?);
+        let seasons = Seasons::load(data)?;
+        let (rules, penalties) = (standings::rules()?, standings::penalties()?);
+        let latest = races.keys().filter_map(|k| split(k).ok()).map(|(s, _)| s).max().unwrap_or(0);
+        let mut last_round: BTreeMap<i64, i64> = BTreeMap::new();
+        for k in races.keys() {
+            let (s, r) = split(k)?;
+            let e = last_round.entry(s).or_default();
+            *e = (*e).max(r);
+        }
+        let mut season_tot: HashMap<(Entity, String), Counts> = HashMap::new();
+        let mut career: HashMap<(Entity, String), Counts> = HashMap::new();
+        let mut names: HashMap<(Entity, String), String> = HashMap::new();
+        let mut events = BTreeMap::new();
+        let mut own_versions = BTreeMap::new();
+        let mut current_season = 0;
+        for (key, rows) in races {
+            let (season, round) = split(key)?;
+            if season != current_season {
+                season_tot.clear();
+                current_season = season;
+            }
+            let mut counts = event_counts(season, rows, sprints.get(key), qualis.get(key));
+            let closes = round == last_round[&season] && season < latest;
+            if closes {
+                for (c, table) in seasons.tables(season, round, &rules, &penalties) {
+                    let entity = if c == Championship::Drivers { Entity::Driver } else { Entity::Constructor };
+                    for e in table {
+                        let slot = match e.position {
+                            Some(1) => 0,
+                            Some(2) => 1,
+                            _ => continue,
+                        };
+                        let entry = counts
+                            .entry((entity, e.id.clone()))
+                            .or_insert_with(|| (e.name.clone(), Counts::empty(season)));
+                        if slot == 0 {
+                            entry.1.titles += 1;
+                        } else {
+                            entry.1.runner_ups += 1;
+                        }
+                    }
+                }
+            }
+            let mut out = vec![];
+            for ((entity, id), (name, c)) in counts {
+                let k = (entity, id.clone());
+                names.insert(k.clone(), name.clone());
+                let s = season_tot.entry(k.clone()).or_insert_with(|| Counts::empty(season));
+                s.add(&c);
+                let cr = career.entry(k).or_insert_with(|| Counts::empty(season));
+                cr.add(&c);
+                for (scope, counts) in [("event", c.clone()), ("season", s.clone()), ("career", cr.clone())] {
+                    out.push(StatRow { entity, id: id.clone(), name: name.clone(), scope, counts });
+                }
+            }
+            let own = [
+                format!("results {}", rv.get(key).cloned().unwrap_or_default()),
+                format!("sprint {}", sv.get(key).cloned().unwrap_or_default()),
+                format!("qualifying {}", qv.get(key).cloned().unwrap_or_default()),
+                format!("closes_season {closes}"),
+                if closes { format!("rules {}", standings::season_config(season, &rules, &penalties)?) } else { String::new() },
+            ];
+            own_versions.insert(key.clone(), sha256(own.join("\n").as_bytes()));
+            events.insert(key.clone(), out);
+        }
+        Ok(History { events, own_versions })
+    }
+}
+
+pub struct Stats {
+    history: OnceCell<History>,
+}
+
+impl Stats {
+    pub fn new() -> Self {
+        Stats { history: OnceCell::new() }
+    }
+
+    fn history(&self, data: &DataVersions) -> Result<&History> {
+        if let Some(h) = self.history.get() {
+            return Ok(h);
+        }
+        let h = History::build(data)?;
+        Ok(self.history.get_or_init(|| h))
+    }
+}
+
+impl Default for Stats {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Product for Stats {
+    fn kind(&self) -> &'static str {
+        "stats.event"
+    }
+
+    fn stage(&self) -> Stage {
+        Stage::Measurement
+    }
+
+    fn algorithm_version(&self) -> i32 {
+        2
+    }
+
+    fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
+        let h = self.history(data)?;
+        let mut chain = String::new();
+        let mut out = vec![];
+        for (key, own) in &h.own_versions {
+            chain = sha256(format!("{chain}\n{key} {own}").as_bytes());
+            out.push(Target {
+                scope_key: key.clone(),
+                as_of_event: String::new(),
+                inputs: Inputs::from([(format!("history/{key}"), own.clone()), ("history/chain".to_string(), chain.clone())]),
+            });
+        }
+        Ok(out)
+    }
+
+    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
+        let h = self.history(data)?;
+        let (season, round) = split(&target.scope_key)?;
+        let insert = tx.prepare(
+            "insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+                 entries, starts, wins, podiums, poles, fastest_laps, points, points_finishes, classified, retirements,
+                 disqualifications, laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups,
+                 best_finish, best_grid)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+                 $22, $23, $24, $25, $26, $27, $28)",
+        )?;
+        for r in &h.events[&target.scope_key] {
+            let c = &r.counts;
+            tx.execute(
+                &insert,
+                &[
+                    &output_id,
+                    &target.scope_key,
+                    &(season as i32),
+                    &(round as i32),
+                    &r.entity.as_str(),
+                    &r.id,
+                    &r.name,
+                    &r.scope,
+                    &c.entries,
+                    &c.starts,
+                    &c.wins,
+                    &c.podiums,
+                    &c.poles,
+                    &c.fastest_laps,
+                    &c.points,
+                    &c.points_finishes,
+                    &c.classified,
+                    &c.retirements,
+                    &c.disqualifications,
+                    &c.laps,
+                    &c.sprint_starts,
+                    &c.sprint_wins,
+                    &c.sprint_podiums,
+                    &c.one_twos,
+                    &c.titles,
+                    &c.runner_ups,
+                    &c.best_finish,
+                    &c.best_grid,
+                ],
+            )?;
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(driver: &str, constructor: &str, pos: &str, grid: &str, pts: &str) -> Row {
+        let mut r: Row = vec![None; 24];
+        r[DRIVER] = Some(driver.into());
+        r[CONSTRUCTOR] = Some(constructor.into());
+        r[POSITION] = Some(pos.into());
+        r[POSITION_TEXT] = Some(pos.into());
+        r[GRID] = Some(grid.into());
+        r[POINTS] = Some(pts.into());
+        r[LAPS] = Some("50".into());
+        r
+    }
+
+    #[test]
+    fn shared_cars_count_one_start_and_the_best_result() {
+        let mut r3 = row("a", "x", "3", "4", "2");
+        r3[POSITION_TEXT] = Some("3".into());
+        let race = vec![row("a", "x", "1", "1", "4"), r3, row("b", "y", "2", "2", "6")];
+        let c = event_counts(1955, &race, None, None);
+        let a = &c[&(Entity::Driver, "a".into())].1;
+        assert_eq!((a.starts, a.wins, a.podiums, a.poles, a.points, a.laps), (1, 1, 1, 1, 6.0, 100));
+        assert_eq!(a.fastest_laps, None, "no fastest-lap data before 2004");
+        let x = &c[&(Entity::Constructor, "x".into())].1;
+        assert_eq!((x.wins, x.podiums, x.one_twos), (1, 2, 0));
+    }
+
+    #[test]
+    fn pole_is_grid_one_except_2022_sprint_weekends() {
+        let race = vec![row("a", "x", "1", "1", "25"), row("b", "y", "2", "2", "18")];
+        let quali = vec![row("b", "y", "1", "", ""), row("a", "x", "2", "", "")];
+        let sprint = vec![row("a", "x", "1", "2", "3")];
+        let c = event_counts(2019, &race, None, Some(&quali));
+        assert_eq!(c[&(Entity::Driver, "a".into())].1.poles, 1, "the fastest qualifier took a grid penalty");
+        let c = event_counts(2022, &race, Some(&sprint), Some(&quali));
+        assert_eq!(c[&(Entity::Driver, "b".into())].1.poles, 1, "2022 sprint weekend: the fastest qualifier");
+        let c = event_counts(2021, &race, Some(&sprint), Some(&quali));
+        assert_eq!(c[&(Entity::Driver, "a".into())].1.poles, 1, "2021 sprint weekend: grid position 1");
+        assert_eq!(c[&(Entity::Driver, "a".into())].1.points, 28.0);
+        assert_eq!(c[&(Entity::Driver, "a".into())].1.sprint_wins, 1);
+        let no_grid_one = vec![row("a", "x", "1", "2", "25"), row("b", "y", "2", "3", "18")];
+        let c = event_counts(2010, &no_grid_one, None, Some(&quali));
+        assert_eq!(c[&(Entity::Driver, "b".into())].1.poles, 1, "nobody started from grid 1");
+    }
+
+    #[test]
+    fn withdrawals_are_not_starts() {
+        let mut w = row("a", "x", "W", "0", "0");
+        w[POSITION] = Some("20".into());
+        let c = event_counts(2010, &[w], None, None);
+        let a = &c[&(Entity::Driver, "a".into())].1;
+        assert_eq!((a.entries, a.starts, a.retirements), (1, 0, 0));
+    }
+}

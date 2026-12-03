@@ -481,7 +481,7 @@ impl Seasons {
 }
 
 /// Version of the rules and penalties that apply to a season.
-fn season_config(season: i64, rules: &HashMap<(i64, Championship), Rule>, penalties: &[Penalty]) -> Result<String> {
+pub fn season_config(season: i64, rules: &HashMap<(i64, Championship), Rule>, penalties: &[Penalty]) -> Result<String> {
     let mut parts: Vec<String> =
         Championship::of(season).iter().filter_map(|c| rules.get(&(season, *c)).map(|r| r.line.clone())).collect();
     for p in penalties.iter().filter(|p| p.season == season) {

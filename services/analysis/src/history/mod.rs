@@ -3,3 +3,4 @@
 
 pub mod results;
 pub mod standings;
+pub mod stats;
