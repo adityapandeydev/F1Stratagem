@@ -2,3 +2,4 @@
 //! records built on them.
 
 pub mod results;
+pub mod standings;

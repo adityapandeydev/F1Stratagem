@@ -54,7 +54,7 @@ enum Session {
     Qualifying,
 }
 
-type Row = Vec<Option<String>>;
+pub(crate) type Row = Vec<Option<String>>;
 
 /// `2024-05` from season and round.
 pub fn event_key(season: i64, round: i64) -> String {
@@ -80,7 +80,7 @@ impl EventTable {
         Self { session: Session::Qualifying, events: OnceCell::new() }
     }
 
-    fn file(&self) -> &'static str {
+    pub(crate) fn file(&self) -> &'static str {
         match self.session {
             Session::Race => "results",
             Session::Sprint => "sprint_results",
@@ -96,7 +96,7 @@ impl EventTable {
         COMMON.iter().chain(tail).copied().filter(|c| !c.is_empty()).collect()
     }
 
-    fn events(&self, data: &DataVersions) -> Result<&BTreeMap<String, Vec<Row>>> {
+    pub(crate) fn events(&self, data: &DataVersions) -> Result<&BTreeMap<String, Vec<Row>>> {
         if let Some(e) = self.events.get() {
             return Ok(e);
         }

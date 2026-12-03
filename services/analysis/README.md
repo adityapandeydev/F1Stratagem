@@ -42,6 +42,9 @@ Two views of race pace, each documented in full:
 | `car_pace` | Car-only race pace: driver skills per season from teammate comparisons, shrunk towards the average, removed race by race |
 | `calibrate` | Runs every team-pace recipe on an event and ranks them by agreement with a reference table |
 | `envelope` | Car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade and circuit demand per session; the coverage gate and the teammate-transfer validation |
+| `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
+| `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
+| `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`) |
 
 ## Commands
 
@@ -88,3 +91,17 @@ low); comparisons are made as deviations from the session's field.
 `envelope-validate` runs the coverage gate and the teammate-transfer check on
 those tables. The transfer factor it fits across seasons exists only inside this
 validation and is never published.
+
+```powershell
+analysis db-migrate
+analysis db-status
+analysis generate [--preview] [--kind standings]
+analysis standings-check
+```
+
+`generate` computes every output whose inputs or algorithm version changed and
+publishes them in one job; `--preview` only lists them. `standings-check` compares
+every season's final standings with the results source's own table and passes when
+every difference is recorded, with its sources, in `config/standings-notes.json`.
+Positions shared because of a full tie (equal points and countback) are shown as
+shared rather than ordered.

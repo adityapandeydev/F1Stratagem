@@ -1,0 +1,150 @@
+[
+  {
+    "season": 1955,
+    "championship": "drivers",
+    "note": "Trintignant and Farina each shared two cars at the Argentine Grand Prix that both finished in the points; under the 1950-57 rule each driver scored his share of both cars. The results source's standings table gives Trintignant 10 and Farina 9.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1955_Formula_One_season",
+      "https://www.formulaonehistory.com/results/1955-f1-drivers-championship-standings/"
+    ],
+    "differences": [
+      {"id": "trintignant", "ours": 11.3333, "results_source": 10},
+      {"id": "farina", "ours": 10.3333, "results_source": 9}
+    ]
+  },
+  {
+    "season": 1967,
+    "championship": "drivers",
+    "note": "Brabham's championship total is 46 after his dropped result; the results source's standings table shows his 48 points before the drop.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1967_Formula_One_season",
+      "https://www.formula1.com/en/results/1967/drivers"
+    ],
+    "differences": [{"id": "jack_brabham", "ours": 46, "results_source": 48}]
+  },
+  {
+    "season": 1977,
+    "championship": "drivers",
+    "note": "The results source's standings table gives Lauda 70 and Reutemann 41; the counted totals under the season's rule (best 8 of rounds 1-9, best 7 of rounds 10-17) are 72 and 42.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1977_Formula_One_season",
+      "https://chicanef1.com/dchmps.pl?year=1977"
+    ],
+    "differences": [
+      {"id": "lauda", "ours": 72, "results_source": 70},
+      {"id": "reutemann", "ours": 42, "results_source": 41}
+    ]
+  },
+  {
+    "season": 1961,
+    "championship": "constructors",
+    "note": "The constructors' cup gave 8 points for a win (drivers received 9). The results source's standings table uses the drivers' scale.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1961_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1961"
+    ],
+    "differences": [
+      {"id": "ferrari", "ours": 40, "results_source": 45},
+      {"id": "lotus-climax", "ours": 32, "results_source": 35}
+    ]
+  },
+  {
+    "season": 1967,
+    "championship": "constructors",
+    "note": "The results source's standings table shows Brabham-Repco's total before dropped results (67); the counted total is 63.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1967_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1967"
+    ],
+    "differences": [{"id": "brabham-repco", "ours": 63, "results_source": 67}]
+  },
+  {
+    "season": 1969,
+    "championship": "constructors",
+    "note": "The results source's standings table shows Brabham-Ford's total before dropped results (51); the counted total is 49.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1969_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1969"
+    ],
+    "differences": [{"id": "brabham-ford", "ours": 49, "results_source": 51}]
+  },
+  {
+    "season": 1970,
+    "championship": "constructors",
+    "note": "The results source's standings table shows Ferrari's total before dropped results (55); the counted total is 52.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1970_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1970"
+    ],
+    "differences": [{"id": "ferrari", "ours": 52, "results_source": 55}]
+  },
+  {
+    "season": 1971,
+    "championship": "constructors",
+    "note": "The results source's standings table shows March-Ford's total before dropped results (34); the counted total is 33, level with Ferrari, who are third on countback (two wins to none).",
+    "sources": ["https://en.wikipedia.org/wiki/1971_Formula_One_season"],
+    "differences": [{"id": "march-ford", "ours": 33, "results_source": 34}],
+    "position_differences": [{"id": "ferrari", "ours": 3, "results_source": 4}]
+  },
+  {
+    "season": 1972,
+    "championship": "constructors",
+    "note": "The results source's standings table shows McLaren's total before dropped results (49); the counted total is 47.",
+    "sources": ["https://en.wikipedia.org/wiki/1972_Formula_One_season"],
+    "differences": [{"id": "mclaren", "ours": 47, "results_source": 49}]
+  },
+  {
+    "season": 1973,
+    "championship": "constructors",
+    "note": "Under the season's rule (best 7 of rounds 1-8, best 6 of rounds 9-15, best car only) Lotus score 92 and Tyrrell 82; the results source's standings table gives 91 and 80.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1973_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1973"
+    ],
+    "differences": [
+      {"id": "team_lotus", "ours": 92, "results_source": 91},
+      {"id": "tyrrell", "ours": 82, "results_source": 80}
+    ]
+  },
+  {
+    "season": 1974,
+    "championship": "constructors",
+    "note": "Under the season's rule (best 7 of rounds 1-8, best 6 of rounds 9-15, best car only) McLaren score 73 and Tyrrell 52; the results source's standings table gives 72 and 51.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1974_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1974"
+    ],
+    "differences": [
+      {"id": "mclaren", "ours": 73, "results_source": 72},
+      {"id": "tyrrell", "ours": 52, "results_source": 51}
+    ]
+  },
+  {
+    "season": 1977,
+    "championship": "constructors",
+    "note": "Under the season's rule (best 8 of rounds 1-9, best 7 of rounds 10-17, best car only) Ferrari score 95 and McLaren 60; the results source's standings table gives 84 and 56.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1977_Formula_One_season",
+      "https://chicanef1.com/consts.pl?year=1977"
+    ],
+    "differences": [
+      {"id": "ferrari", "ours": 95, "results_source": 84},
+      {"id": "mclaren", "ours": 60, "results_source": 56}
+    ]
+  },
+  {
+    "season": 1984,
+    "championship": "constructors",
+    "note": "Tyrrell were excluded from the 1984 championship after the Detroit Grand Prix (fuel irregularities). The results source lists their results without points, which is what these standings use; sources differ on whether every 1984 result was removed or only the points gained up to Detroit.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1984_Formula_One_World_Championship",
+      "https://en.wikipedia.org/wiki/Tyrrell_Racing"
+    ]
+  },
+  {
+    "season": 2018,
+    "championship": "constructors",
+    "note": "Force India were excluded from the Constructors' Championship after the Hungarian Grand Prix when the team went into administration; the new entry, Racing Point Force India, started from zero points at the Belgian Grand Prix. The drivers kept their points.",
+    "sources": ["https://en.wikipedia.org/wiki/2018_Formula_One_World_Championship"]
+  }
+]

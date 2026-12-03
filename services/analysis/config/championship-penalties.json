@@ -1,0 +1,49 @@
+[
+  {
+    "season": 2007,
+    "championship": "constructors",
+    "id": "mclaren",
+    "from_round": 11,
+    "action": "void_round",
+    "note": "McLaren were not eligible for Constructors' Championship points at the Hungarian Grand Prix (after Alonso held up Hamilton in the pit lane in qualifying); the drivers kept their points.",
+    "sources": ["https://en.wikipedia.org/wiki/2007_Formula_One_World_Championship"]
+  },
+  {
+    "season": 2007,
+    "championship": "constructors",
+    "id": "mclaren",
+    "from_round": 14,
+    "action": "exclude",
+    "points_removed": true,
+    "note": "Excluded from the 2007 Constructors' Championship, with all its points removed, by the FIA World Motor Sport Council on 13 September 2007 (after the Italian Grand Prix); the drivers kept their points. Standings after earlier rounds show McLaren as they stood at the time.",
+    "sources": [
+      "https://www.autosport.com/f1/news/62313/mclaren-lose-2007-points-fined-100m",
+      "https://en.wikipedia.org/wiki/2007_Formula_One_espionage_controversy"
+    ]
+  },
+  {
+    "season": 2020,
+    "championship": "constructors",
+    "id": "racing_point",
+    "from_round": 5,
+    "action": "deduct",
+    "points": 15,
+    "note": "15 Constructors' Championship points deducted (7.5 per car) by the stewards on 7 August 2020, upholding Renault's protest over the brake ducts at the Styrian Grand Prix; the drivers kept their points.",
+    "sources": [
+      "https://www.formula1.com/en/latest/article/breaking-racing-point-deducted-15-points-and-fined-heavily-as-renault.7j9tsLSAm7rXnWHxH1Uy9c.html"
+    ]
+  },
+  {
+    "season": 1997,
+    "championship": "drivers",
+    "id": "michael_schumacher",
+    "from_round": 17,
+    "action": "exclude",
+    "points_removed": false,
+    "note": "Disqualified from the 1997 Drivers' Championship on 11 November 1997 after the collision with Villeneuve at the European Grand Prix; his race results and points (78) remain on record, and Ferrari's constructors' points were not affected.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/1997_European_Grand_Prix",
+      "https://en.wikipedia.org/wiki/1997_Formula_One_World_Championship"
+    ]
+  }
+]

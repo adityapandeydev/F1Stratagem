@@ -109,6 +109,8 @@ enum Command {
         #[arg(long)]
         kind: Option<String>,
     },
+    /// Compare every season's final standings with the results source's own table.
+    StandingsCheck,
     /// Validate envelope tables: the coverage gate and the teammate-transfer check.
     EnvelopeValidate {
         /// Directory holding bins_*.parquet and sessions_*.parquet.
@@ -498,6 +500,14 @@ fn main() -> Result<()> {
                 })?;
                 println!("job {}: computed {}, up to date {}; published", report.job_id, report.computed, report.up_to_date);
             }
+        }
+        Command::StandingsCheck => {
+            let data = analysis::pipeline::DataVersions::load(&archive)?;
+            let (lines, ok) = analysis::history::standings::check(&data)?;
+            for l in &lines {
+                println!("{l}");
+            }
+            println!("{}", if ok { "PASS: every difference is documented" } else { "FAIL" });
         }
         Command::Envelope { season, out } => {
             for s in season {
