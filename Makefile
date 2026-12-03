@@ -1,12 +1,12 @@
 ﻿.PHONY: api api-build api-test analysis analysis-test frontend frontend-install frontend-build \
-        f1data-install f1data-test archive-verify predictor-install predictor-native predictor-test migrate-up migrate-down dev setup
+        f1data-install f1data-test archive-verify predictor-install predictor-native predictor-test migrate dev setup
 
 # --- API ---
 api:
-	cd api && go run ./cmd/server
+	cd api && go run ./cmd/api
 
 api-build:
-	cd api && go build -o bin/server.exe ./cmd/server
+	cd api && go build -o bin/api.exe ./cmd/api && go build -o bin/migrate.exe ./cmd/migrate
 
 api-test:
 	cd api && go test ./...
@@ -53,11 +53,8 @@ frontend-build:
 	cd frontend && bun run build
 
 # --- Database ---
-migrate-up:
-	cd api && go run ./cmd/migrate up
-
-migrate-down:
-	cd api && go run ./cmd/migrate down
+migrate:
+	cd api && go run ./cmd/migrate
 
 # --- Dev (all services) ---
 dev:
@@ -70,7 +67,7 @@ dev:
 setup:
 	@echo "1. Copy .env.example to .env and configure"
 	@echo "2. Create PostgreSQL database: f1stratagem"
-	@echo "3. Run: make migrate-up"
+	@echo "3. Run: make migrate"
 	@echo "4. Run: make analysis f1data-install"
 	@echo "5. Run: make frontend-install"
 	@echo "6. Start services: make dev"

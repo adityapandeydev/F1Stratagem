@@ -1,82 +1,56 @@
-﻿package server
+// Package server assembles the API: routes of every package and the middleware every
+// request goes through.
+package server
 
 import (
 	"context"
-	"fmt"
-	"log"
 	"net/http"
-	"os"
-	"os/signal"
-	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/aditya/f1stratagem/api/internal/auth"
 	"github.com/aditya/f1stratagem/api/internal/config"
-	"github.com/aditya/f1stratagem/api/internal/handler"
-	"github.com/aditya/f1stratagem/api/internal/middleware"
+	"github.com/aditya/f1stratagem/api/internal/db"
+	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
 type Server struct {
-	cfg    *config.Config
-	router http.Handler
+	Handler http.Handler
+	Auth    *auth.Service
 }
 
-func New(cfg *config.Config, h *handler.Handler) (*Server, error) {
+func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
+	authSvc, err := auth.New(pool, cfg.SessionIdle, cfg.SessionMax)
+	if err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
-
-	// Health check
-	mux.HandleFunc("GET /health", h.HealthCheck)
-
-	// API v1 routes
-	mux.HandleFunc("GET /api/v1/seasons", h.GetSeasons)
-	mux.HandleFunc("POST /api/v1/seasons/{year}/sync", h.SyncSeasonSchedule)
-	mux.HandleFunc("GET /api/v1/seasons/{year}", h.GetSeasonByYear)
-	mux.HandleFunc("GET /api/v1/seasons/{year}/events", h.GetEventsBySeason)
-	mux.HandleFunc("GET /api/v1/events/{eventId}/sessions", h.GetSessionsByEvent)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}", h.GetSession)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}/results", h.GetSessionResults)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}/laps", h.GetSessionLaps)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}/telemetry", h.GetTelemetryComparison)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}/weather", h.GetSessionWeather)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}/stints", h.GetSessionStints)
-	mux.HandleFunc("POST /api/v1/sessions/{sessionId}/ingest", h.TriggerIngestion)
-	mux.HandleFunc("GET /api/v1/sessions/{sessionId}/ingest/status", h.GetIngestionStatus)
-	mux.HandleFunc("GET /api/v1/drivers", h.GetDrivers)
-	mux.HandleFunc("GET /api/v1/teams", h.GetTeams)
-	mux.HandleFunc("GET /api/v1/circuits", h.GetCircuits)
-
-	// Apply middleware
-	routes := middleware.CORS(middleware.Logger(middleware.Recover(mux)))
-
-	return &Server{cfg: cfg, router: routes}, nil
-}
-
-func (s *Server) Start() error {
-	addr := fmt.Sprintf("%s:%s", s.cfg.APIHost, s.cfg.APIPort)
-	httpServer := &http.Server{
-		Addr:         addr,
-		Handler:      s.router,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 60 * time.Second,
-		IdleTimeout:  120 * time.Second,
-	}
-
-	// Graceful shutdown channel
-	shutdown := make(chan os.Signal, 1)
-	signal.Notify(shutdown, os.Interrupt, syscall.SIGTERM)
-
-	serverErrors := make(chan error, 1)
-	go func() {
-		log.Printf("[server] Starting F1Stratagem API on %s", addr)
-		serverErrors <- httpServer.ListenAndServe()
-	}()
-
-	select {
-	case err := <-serverErrors:
-		return fmt.Errorf("server error: %w", err)
-	case sig := <-shutdown:
-		log.Printf("[server] Shutdown signal received: %v", sig)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		web.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
-		return httpServer.Shutdown(ctx)
-	}
+		pending, err := db.Pending(ctx, pool)
+		if err != nil || pending > 0 {
+			web.JSON(w, http.StatusServiceUnavailable, map[string]any{"status": "not ready", "pending_migrations": pending})
+			return
+		}
+		web.JSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	})
+	// 10 password checks at once per address, then one every 6 seconds.
+	authSvc.Routes(mux, web.NewLimiter(6*time.Second, 10))
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
+	})
+	h := web.Chain(mux,
+		web.Recover,
+		web.WithRequestID,
+		web.Logging,
+		web.SecurityHeaders,
+		web.CheckOrigin(cfg.AllowedOrigins),
+		authSvc.Load,
+	)
+	return &Server{Handler: h, Auth: authSvc}, nil
 }

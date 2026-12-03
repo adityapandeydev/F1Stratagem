@@ -150,7 +150,7 @@ cd services/predictor/kernels/pace; maturin develop --release
 cd services/predictor/kernels/race; maturin develop --release
 
 # services, each in its own terminal
-cd api; go run ./cmd/server                                   # :8080
+cd api; go run ./cmd/migrate; go run ./cmd/api                 # :8080
 cd services/analysis; pip install -r requirements.txt
 python -m uvicorn src.main:app --port 8081 --reload           # :8081
 cd frontend; bun install; bun run dev                          # :5173

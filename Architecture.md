@@ -52,7 +52,7 @@ use-case notation, so those views are drawn as flowcharts.
 | Historical source of record | Own archive | FastF1 requires an F1TV subscription since October 2026; data is needed for retraining, backtests, replay and analysis. |
 | Live data | OpenF1 (provisional) + FastF1 (authoritative), both kept | Post-session corrections; real receipt times enable strict backtests. |
 | Charts | Apache ECharts; Three.js / React Three Fiber for 3D | Large telemetry series; 3D track and globe. |
-| Authentication | Phase 4 (JWT) | Analysis is public; accounts arrive with the calendar builder and community. |
+| Authentication | Server-side sessions in a `__Host-` cookie (HttpOnly, Secure, SameSite=Lax), Argon2id passwords, Origin + CSRF-token checks; built | Reading the site needs no account; logins exist only to save calendars and run simulations on them. Rejected JWT: every request passes through the one API, so self-verifying tokens bring nothing, while a server-side session can be ended at once. See [design/backend.md](design/backend.md). |
 
 ---
 
@@ -269,8 +269,7 @@ F1Stratagem/
   other service only reads. Services import `f1data`'s readers. Services keep their own caches under
   `services/<name>/data/`.
 - `contracts/` holds JSON Schemas for every service endpoint. Go types and
-  Pydantic models are tested against them, replacing the untyped
-  `map[string]interface{}` responses in `api/internal/worker`.
+  Pydantic models are tested against them.
 - Each service and package has its own dependencies and is built and deployed
   alone. FastF1 is pinned to 3.9.0 everywhere, the version the archive was written
   with.
@@ -326,8 +325,10 @@ Holds data that user content joins to or that the API serves transactionally:
 - Reference: `seasons`, `circuits`, `circuit_layouts`, `events`, `sessions`,
   `drivers`, `teams`, `team_seasons`, `driver_seasons`, `regulation_eras`.
 - Operations: `ingestion_jobs`.
-- Users and community: `users`, `user_search_history`, `calendar_posts`,
-  `calendar_entries`, `calendar_rotations`, `calendar_variants`.
+- Accounts (schema `app`, written only by the API; built): `users`, `sessions`,
+  `login_failures`. See [design/backend.md](design/backend.md).
+- Calendars: to be designed with the calendar builder (a versioned calendar
+  document per save; rotations of 2 venues alternating years, later up to 3).
 - Predictions: `forecast_index` (event, cutoff, model version, archive path) for
   listing; forecast payloads stay in the archive.
 
@@ -336,9 +337,8 @@ Canonical IDs for drivers, teams and circuit layouts are shared by Postgres, the
 archive, the prediction engine and the calendar builder. A layout change (new
 chicane, reprofiled corner) creates a new layout ID under the same circuit.
 
-Target schema. Migration `001_core_schema` still differs (it also holds laps,
-stints, weather and session results); attributes are shown only where the DDL
-below defines them.
+Target reference schema (not yet built; the old API's migration was deleted with
+it). Attributes are shown only where the DDL below defines them.
 
 ```mermaid
 erDiagram
@@ -353,13 +353,6 @@ erDiagram
     SEASONS ||--o{ DRIVER_SEASONS : covers
     TEAMS ||--o{ TEAM_SEASONS : "competes as"
     SEASONS ||--o{ TEAM_SEASONS : covers
-    USERS ||--o{ CALENDAR_POSTS : authors
-    USERS ||--o{ USER_SEARCH_HISTORY : records
-    CALENDAR_POSTS ||--o{ CALENDAR_ENTRIES : "slots"
-    CALENDAR_POSTS ||--o{ CALENDAR_ROTATIONS : "rotation pairs"
-    CALENDAR_POSTS ||--o{ CALENDAR_VARIANTS : "generated variants"
-    CIRCUIT_LAYOUTS ||--o{ CALENDAR_ENTRIES : "placed in"
-    CIRCUIT_LAYOUTS ||--o{ CALENDAR_ROTATIONS : "alternates in"
 
     CIRCUITS {
         int id PK
@@ -395,30 +388,6 @@ erDiagram
         text cutoff
         text model_version
         text archive_path
-    }
-    CALENDAR_POSTS {
-        uuid id PK
-        int author_id FK
-        text title
-        int num_races
-        float logistics_score
-    }
-    CALENDAR_ENTRIES {
-        int id PK
-        uuid calendar_id FK
-        int slot_number
-        int circuit_layout_id FK
-    }
-    CALENDAR_ROTATIONS {
-        int id PK
-        uuid calendar_id FK
-        int circuit_a_layout_id FK
-        int circuit_b_layout_id FK
-    }
-    CALENDAR_VARIANTS {
-        int id PK
-        uuid calendar_id FK
-        jsonb race_sequence
     }
 ```
 
@@ -475,52 +444,6 @@ CREATE TABLE regulation_eras (
 );
 ```
 
-Calendar builder tables:
-
-```sql
-CREATE TABLE calendar_posts (
-    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    author_id       INT REFERENCES users(id),
-    title           TEXT NOT NULL,
-    description     TEXT,
-    is_featured     BOOLEAN DEFAULT false,
-    is_published    BOOLEAN DEFAULT false,
-    num_races       INT NOT NULL,              -- 16–24
-    calendar_rules  JSONB,
-    logistics_score DOUBLE PRECISION,
-    total_distance_km DOUBLE PRECISION,
-    created_at      TIMESTAMPTZ DEFAULT now(),
-    updated_at      TIMESTAMPTZ DEFAULT now()
-);
-
-CREATE TABLE calendar_entries (
-    id              SERIAL PRIMARY KEY,
-    calendar_id     UUID REFERENCES calendar_posts(id) ON DELETE CASCADE,
-    slot_number     INT NOT NULL,
-    circuit_layout_id INT REFERENCES circuit_layouts(id),
-    is_permanent    BOOLEAN DEFAULT true,
-    scheduled_month INT,
-    scheduled_week  INT
-);
-
-CREATE TABLE calendar_rotations (            -- e.g. Spa / Hockenheim
-    id              SERIAL PRIMARY KEY,
-    calendar_id     UUID REFERENCES calendar_posts(id) ON DELETE CASCADE,
-    slot_number     INT NOT NULL,
-    circuit_a_layout_id INT REFERENCES circuit_layouts(id),
-    circuit_b_layout_id INT REFERENCES circuit_layouts(id),
-    geo_distance_km DOUBLE PRECISION
-);
-
-CREATE TABLE calendar_variants (             -- generated when rotations change logistics
-    id              SERIAL PRIMARY KEY,
-    calendar_id     UUID REFERENCES calendar_posts(id) ON DELETE CASCADE,
-    variant_label   TEXT NOT NULL,
-    race_sequence   JSONB NOT NULL,
-    total_distance_km DOUBLE PRECISION,
-    logistics_score DOUBLE PRECISION
-);
-```
 
 ---
 
@@ -749,26 +672,20 @@ Two separate paths:
 
 ## API
 
-Implemented routes (`api/internal/server/server.go`):
+The API is being rebuilt from scratch in Go (`net/http`), step by step; its
+design and what is built so far are in [design/backend.md](design/backend.md).
+
+Implemented routes:
 
 ```
-GET  /health
-GET  /api/v1/seasons
-GET  /api/v1/seasons/{year}
-POST /api/v1/seasons/{year}/sync
-GET  /api/v1/seasons/{year}/events
-GET  /api/v1/events/{eventId}/sessions
-GET  /api/v1/sessions/{sessionId}
-GET  /api/v1/sessions/{sessionId}/results
-GET  /api/v1/sessions/{sessionId}/laps
-GET  /api/v1/sessions/{sessionId}/stints
-GET  /api/v1/sessions/{sessionId}/weather
-GET  /api/v1/sessions/{sessionId}/telemetry
-POST /api/v1/sessions/{sessionId}/ingest
-GET  /api/v1/sessions/{sessionId}/ingest/status
-GET  /api/v1/drivers
-GET  /api/v1/teams
-GET  /api/v1/circuits
+GET  /healthz                                   process up
+GET  /readyz                                    database reachable, migrations applied
+POST /api/v1/auth/register                      create an account, sign in
+POST /api/v1/auth/login
+POST /api/v1/auth/logout                        end this session
+POST /api/v1/auth/logout-all                    end every session of the account
+POST /api/v1/auth/password                      change password (ends every session)
+GET  /api/v1/auth/me                            signed-in user and CSRF token
 ```
 
 Planned:
@@ -787,7 +704,6 @@ WS   /ws/ingestion/{jobId}                      ingestion progress
 GET  /api/v1/news                               verified news
 
 Phase 4
-POST /api/v1/auth/register, /auth/login; GET /auth/me
 GET|POST /api/v1/user/history
 GET|POST /api/v1/calendar/posts; GET|PUT /calendar/posts/{id}
 GET  /api/v1/calendar/circuits

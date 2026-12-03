@@ -1,73 +1,131 @@
+// Package config reads the API's settings from the environment. Values not already set
+// in the environment are taken from the repository's .env file (found by walking up from
+// the working directory, or named by F1S_ENV_FILE). Secrets are never printed.
 package config
 
 import (
+	"bufio"
+	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
-
-	"github.com/joho/godotenv"
+	"path/filepath"
+	"strings"
+	"time"
 )
 
 type Config struct {
-	// Database
+	// DatabaseURL is the Postgres connection string (DATABASE_URL).
 	DatabaseURL string
-	DBHost      string
-	DBPort      string
-	DBUser      string
-	DBPassword  string
-	DBName      string
-
-	// API
-	APIPort string
-	APIHost string
-
-	// Analysis service
-	WorkerURL string
-
-	// Storage
-	StorageProvider string
-
-	// Logging
-	LogLevel string
+	// Addr is where the API listens (API_HOST:API_PORT); local by default.
+	Addr string
+	// AllowedOrigins are the browser origins allowed to send requests that change
+	// something (API_ALLOWED_ORIGINS, comma-separated).
+	AllowedOrigins []string
+	// LogLevel (LOG_LEVEL: debug, info, warn, error).
+	LogLevel slog.Level
+	// SessionIdle and SessionMax bound a login session: it ends after SessionIdle without
+	// use, and after SessionMax in any case.
+	SessionIdle time.Duration
+	SessionMax  time.Duration
 }
 
-func Load() (*Config, error) {
-	// The repository's .env, found from the API directory or the repository root.
-	// godotenv.Load stops at the first missing file, so load only one that exists.
-	for _, path := range []string{".env", "../.env", "../../.env"} {
-		if _, err := os.Stat(path); err == nil {
-			if err := godotenv.Load(path); err != nil {
-				return nil, fmt.Errorf("load %s: %w", path, err)
-			}
-			break
-		}
+// Load reads the configuration. It fails when a required value is missing.
+func Load() (Config, error) {
+	if err := loadEnvFile(); err != nil {
+		return Config{}, err
 	}
-
-	cfg := &Config{
-		DatabaseURL:     getEnv("DATABASE_URL", ""),
-		DBHost:          getEnv("DB_HOST", "localhost"),
-		DBPort:          getEnv("DB_PORT", "5432"),
-		DBUser:          getEnv("DB_USER", "postgres"),
-		DBPassword:      getEnv("DB_PASSWORD", ""),
-		DBName:          getEnv("DB_NAME", "f1"),
-		APIPort:         getEnv("API_PORT", "8080"),
-		APIHost:         getEnv("API_HOST", "0.0.0.0"),
-		WorkerURL:       getEnv("WORKER_URL", "http://localhost:8081"),
-		StorageProvider: getEnv("STORAGE_PROVIDER", "local"),
-		LogLevel:        getEnv("LOG_LEVEL", "debug"),
+	c := Config{
+		DatabaseURL:    os.Getenv("DATABASE_URL"),
+		Addr:           get("API_HOST", "127.0.0.1") + ":" + get("API_PORT", "8080"),
+		AllowedOrigins: split(get("API_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8080")),
+		SessionIdle:    30 * 24 * time.Hour,
+		SessionMax:     90 * 24 * time.Hour,
 	}
-
-	if cfg.DatabaseURL == "" {
-		return nil, fmt.Errorf("DATABASE_URL is not set; copy .env.example to .env")
+	if c.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL is not set")
 	}
-
-	log.Printf("[config] Loaded configuration with DB host: %s, port: %s, db: %s", cfg.DBHost, cfg.DBPort, cfg.DBName)
-	return cfg, nil
+	switch strings.ToLower(get("LOG_LEVEL", "info")) {
+	case "debug":
+		c.LogLevel = slog.LevelDebug
+	case "warn":
+		c.LogLevel = slog.LevelWarn
+	case "error":
+		c.LogLevel = slog.LevelError
+	default:
+		c.LogLevel = slog.LevelInfo
+	}
+	return c, nil
 }
 
-func getEnv(key, fallback string) string {
-	if val, ok := os.LookupEnv(key); ok && val != "" {
-		return val
+func get(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
 	}
 	return fallback
+}
+
+func split(s string) []string {
+	var out []string
+	for _, p := range strings.Split(s, ",") {
+		if p = strings.TrimRight(strings.TrimSpace(p), "/"); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// loadEnvFile sets every KEY=VALUE of the .env file that is not already in the
+// environment. A missing file is not an error (production sets the environment).
+func loadEnvFile() error {
+	path := os.Getenv("F1S_ENV_FILE")
+	if path == "" {
+		path = findUp(".env")
+		if path == "" {
+			return nil
+		}
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return fmt.Errorf("open env file: %w", err)
+	}
+	defer f.Close()
+	sc := bufio.NewScanner(f)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key = strings.TrimSpace(strings.TrimPrefix(key, "export "))
+		value = strings.TrimSpace(value)
+		if len(value) >= 2 && (value[0] == '"' && value[len(value)-1] == '"' || value[0] == '\'' && value[len(value)-1] == '\'') {
+			value = value[1 : len(value)-1]
+		}
+		if _, set := os.LookupEnv(key); !set {
+			os.Setenv(key, value)
+		}
+	}
+	return sc.Err()
+}
+
+func findUp(name string) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return ""
+	}
+	for {
+		p := filepath.Join(dir, name)
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return ""
+		}
+		dir = parent
+	}
 }
