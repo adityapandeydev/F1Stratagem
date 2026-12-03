@@ -52,7 +52,12 @@ impl Lap {
 }
 
 pub fn read(path: &Path) -> Result<Vec<Lap>> {
-    let t = Table::read(path)?;
+    Ok(from_table(&Table::read(path)?)?.into_iter().map(|(_, lap)| lap).collect())
+}
+
+/// Every lap of a laps table with its row index (rows without a driver or a lap
+/// number are skipped), so other columns of the same row can be read alongside.
+pub fn from_table(t: &Table) -> Result<Vec<(usize, Lap)>> {
     let seconds = |name: &str| -> Result<Vec<Option<f64>>> {
         Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / NS_PER_S)).collect())
     };
@@ -76,7 +81,7 @@ pub fn read(path: &Path) -> Result<Vec<Lap>> {
 
     Ok((0..t.len())
         .filter_map(|i| {
-            Some(Lap {
+            Some((i, Lap {
                 driver: driver[i].clone()?,
                 team: team[i].clone().unwrap_or_default(),
                 lap_number: lap_number[i]? as u32,
@@ -94,7 +99,7 @@ pub fn read(path: &Path) -> Result<Vec<Lap>> {
                 position: position[i].map(|p| p as u32),
                 deleted: deleted[i].unwrap_or(false),
                 accurate: accurate[i].unwrap_or(false),
-            })
+            }))
         })
         .collect())
 }
