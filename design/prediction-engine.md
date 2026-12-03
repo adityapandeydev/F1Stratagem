@@ -839,6 +839,10 @@ corrections are new versions.
 - Published: frozen forecasts, calibration and interval coverage, and the
   methodology. Fixed seeds make any forecast reproducible from its recorded inputs.
 - Betting-market odds, where licensable, are a benchmark only, never a model input.
+- From 2027 each live forecast is captured in seed batches 3, 4 and 5; the published
+  forecast is their average. The ledger also keeps the challengers' forecasts and each
+  mixture component's probabilities, so later combinations can be scored without
+  re-running anything.
 - Results far from the forecast are surfaced as "against the forecast" moments
   (a race win from a low pre-race probability, a title won against a season of
   low title probability), shown with the full frozen probability history so the
@@ -1357,6 +1361,45 @@ stay descriptive (six champions).
 | Before the weekend | pace:v3wrqwt-rps (wet: -rpc) | race:mix3fwp2apk: race:v3fwp and race:v2ap 50/50, known penalties, stable fit |
 | After a session (to qualifying) | pace:v3wrqwt-rp (wet: -rpc) | race:mix3ffnps51aps5o: race:v3ffnps5 and race:v1aps5 50/50, old fit |
 | Starting grid published | — | race:mix3ffnps51aps5go: the same with the published grid |
+
+#### The race after qualifying: 2027 challengers (2026-12-03)
+
+Serving stays race:mix3ffnps51aps5of (the simulator race:v3ffnps5 and the simple
+race:v1aps5 with the top-three starter bonus, 50/50). Three official challengers
+forecast every live 2027 weekend beside it, unseen by visitors. Each is compared with
+serving on its own: full-season paired RPS, 90% paired block bootstrap, outcome log loss
+guardrail.
+
+| Challenger | What changes | Evidence before the season |
+|---|---|---|
+| race3ffnps5o | the simulator alone | the re-test after the sealed check |
+| race_champion_vof | the simple half reads dry qualifying with track evolution | −0.00006 [−0.00009, −0.00003], 151 races |
+| race_champion_e | driver battles in the simulator half | −0.000232 [−0.000373, −0.000092], 131 races of 2020–2025, better in 6 of 6 seasons |
+
+The choice among them is fixed before round one: the first two are settled between
+themselves as before; driver battles are promoted if they alone clear the gate, or if
+they also beat the other winner head-to-head on the same weekends. If nobody clears the
+gate, serving stays.
+
+**Driver battles.** From official timing, two cars crossing a timing line within 2.5 s
+of each other on a green lap form a battle opportunity, and the outcome is whether the
+car behind is ahead at the next line. A logistic model of the gap, the pace difference
+and the sector gives each driver an attack (as the car behind) and a defence (as the car
+ahead), shrunk towards zero (prior SD 0.3) and capped at ±0.6. In the simulation the
+attack of the car behind and the defence of the car ahead shift that pair's pass
+chance. Only races before the forecast count; a driver without history gets zero.
+Drivers are identified by their stable id, so a reused car number never carries
+another driver's traits.
+
+**A section-level race engine** (each lap raced sector by sector, with DRS at the
+published detection points and team car profiles) did not beat serving: +0.00059 RPS,
+better in 1 of 6 seasons. Measured against the real races, it makes about five times
+too many pairs of cars within half a second of each other (5.0 per lap against 1.0).
+The next race-simulator work targets how gaps open and close.
+
+**Published forecast.** Every forecast is computed in three seed batches. The site
+shows their average, one forecast from 60,000 simulated races. Promotion tests keep
+scoring each batch separately.
 
 #### Parked features
 

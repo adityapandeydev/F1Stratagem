@@ -5,10 +5,10 @@ three commands. Everything runs from the repository root with the project's Pyth
 environment (`predictor` and `f1data` on the path).
 
 What gets forecast, and when, is fixed in `src/predictor/shadow.py`: the serving
-champions on every route, the official challenger where there is one (race after the
-published grid: the top-three bonus with the pooled split; race at the last cutoff:
-the simulator alone), the bonus alone as a diagnostic, each in seed batches 3, 4 and 5.
-You never name a model.
+champions on every route, the official challengers where there are any (race after the
+published grid: the top-three bonus with the pooled split; race at the last cutoff: the
+simulator alone, dry qualifying with track evolution, and driver battles), the bonus
+alone as a diagnostic, each in seed batches 3, 4 and 5. You never name a model.
 
 ## Once before the season
 
