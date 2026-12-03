@@ -456,8 +456,16 @@ fn main() -> Result<()> {
         }
         Command::Generate { preview, kind } => {
             use analysis::pipeline::{self, Status};
-            let data = pipeline::DataVersions::load(&archive)?;
             let mut client = analysis::store::connect()?;
+            if !preview {
+                // held from before the data versions are read until the job has published
+                pipeline::run::lock(&mut client)?;
+                let abandoned = pipeline::run::reconcile_abandoned(&mut client)?;
+                if abandoned > 0 {
+                    println!("marked {abandoned} abandoned job(s) failed and deleted their unpublished outputs");
+                }
+            }
+            let data = pipeline::DataVersions::load(&archive)?;
             let current = pipeline::plan::current_outputs(&mut client)?;
             let products: Vec<_> = pipeline::products()
                 .into_iter()
@@ -475,17 +483,18 @@ fn main() -> Result<()> {
             }
             let items = pipeline::plan(&products, &data, &current)?;
             println!("output kinds: {}", products.len());
-            let mut summary: std::collections::BTreeMap<(&str, &str), [usize; 3]> = Default::default();
+            let mut summary: std::collections::BTreeMap<(&str, &str), [usize; 4]> = Default::default();
             for i in &items {
                 let slot = match i.status {
                     Status::New => 0,
                     Status::Changed => 1,
                     Status::UpToDate => 2,
+                    Status::Removed => 3,
                 };
                 summary.entry((i.stage, i.kind)).or_default()[slot] += 1;
             }
-            for ((stage, kind), [new, changed, same]) in &summary {
-                println!("  {stage:<11} {kind:<32} new {new:>5}  changed {changed:>5}  up to date {same:>5}");
+            for ((stage, kind), [new, changed, same, removed]) in &summary {
+                println!("  {stage:<11} {kind:<32} new {new:>5}  changed {changed:>5}  up to date {same:>5}  removed {removed:>4}");
             }
             let todo = items.iter().filter(|i| i.status != Status::UpToDate).count();
             println!("to compute: {todo}");
@@ -498,7 +507,10 @@ fn main() -> Result<()> {
                         last = std::time::Instant::now();
                     }
                 })?;
-                println!("job {}: computed {}, up to date {}; published", report.job_id, report.computed, report.up_to_date);
+                println!(
+                    "job {}: computed {}, removed {}, up to date {}; published",
+                    report.job_id, report.computed, report.removed, report.up_to_date
+                );
             }
         }
         Command::StandingsCheck => {
@@ -507,7 +519,10 @@ fn main() -> Result<()> {
             for l in &lines {
                 println!("{l}");
             }
-            println!("{}", if ok { "PASS: every difference is documented" } else { "FAIL" });
+            if !ok {
+                anyhow::bail!("standings check failed: differences above are not documented");
+            }
+            println!("PASS: every difference is documented");
         }
         Command::Envelope { season, out } => {
             for s in season {

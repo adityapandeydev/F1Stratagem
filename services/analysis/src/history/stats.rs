@@ -13,9 +13,10 @@
 //! - fastest laps from 2004 (earlier seasons are not in the results source): null for
 //!   events before then, and a career total only when the whole career is from 2004;
 //! - points are as awarded at each race and sprint, before dropped results;
-//! - championship titles and runner-up places are credited at the last event of a
-//!   finished season, from the standings (constructors' from 1958). A season counts as
-//!   finished once a later season is in the data.
+//! - championship titles and runner-up places are credited at a season's finale, from
+//!   the standings (constructors' from 1958). The finale is the last round of the
+//!   season's schedule (`reference/events.parquet`, from 2018); earlier seasons are
+//!   complete in the results source, so their last round is the finale.
 //!
 //! Every event's version chains in the previous event's, so a corrected result
 //! recomputes that event and every later one (their career figures changed).
@@ -247,6 +248,32 @@ pub struct History {
     pub own_versions: BTreeMap<String, String>,
 }
 
+/// Last scheduled round of every season the schedule covers (testing excluded).
+fn scheduled_finales(data: &DataVersions) -> Result<BTreeMap<i64, i64>> {
+    let t = crate::table::Table::read(&data.root().join("reference/events.parquet"))?;
+    let (season, round, testing) = (t.i64s("season")?, t.i64s("round")?, t.bools("is_testing")?);
+    let mut out: BTreeMap<i64, i64> = BTreeMap::new();
+    for i in 0..t.len() {
+        let (Some(s), Some(r)) = (season[i], round[i]) else { continue };
+        if testing[i] == Some(true) || r < 1 {
+            continue;
+        }
+        let e = out.entry(s).or_default();
+        *e = (*e).max(r);
+    }
+    Ok(out)
+}
+
+/// Whether `round` is the finale of `season`: the schedule's last round where the
+/// schedule covers the season (a season still running, or with its finale sealed, has
+/// no finale yet); otherwise the last round in the results source.
+fn is_finale(season: i64, round: i64, last_in_results: i64, finales: &BTreeMap<i64, i64>) -> bool {
+    match finales.get(&season) {
+        Some(&finale) => round == finale,
+        None => finales.keys().next().is_none_or(|&first| season < first) && round == last_in_results,
+    }
+}
+
 fn split(key: &str) -> Result<(i64, i64)> {
     let (s, r) = key.split_once('-').context("event key")?;
     Ok((s.parse()?, r.parse()?))
@@ -262,7 +289,7 @@ impl History {
         let (rv, sv, qv) = (version(&race)?, version(&sprint)?, version(&quali)?);
         let seasons = Seasons::load(data)?;
         let (rules, penalties) = (standings::rules()?, standings::penalties()?);
-        let latest = races.keys().filter_map(|k| split(k).ok()).map(|(s, _)| s).max().unwrap_or(0);
+        let finales = scheduled_finales(data)?;
         let mut last_round: BTreeMap<i64, i64> = BTreeMap::new();
         for k in races.keys() {
             let (s, r) = split(k)?;
@@ -282,7 +309,7 @@ impl History {
                 current_season = season;
             }
             let mut counts = event_counts(season, rows, sprints.get(key), qualis.get(key));
-            let closes = round == last_round[&season] && season < latest;
+            let closes = is_finale(season, round, last_round[&season], &finales);
             if closes {
                 for (c, table) in seasons.tables(season, round, &rules, &penalties) {
                     let entity = if c == Championship::Drivers { Entity::Driver } else { Entity::Constructor };
@@ -363,7 +390,7 @@ impl Product for Stats {
     }
 
     fn algorithm_version(&self) -> i32 {
-        2
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -477,6 +504,16 @@ mod tests {
         let no_grid_one = vec![row("a", "x", "1", "2", "25"), row("b", "y", "2", "3", "18")];
         let c = event_counts(2010, &no_grid_one, None, Some(&quali));
         assert_eq!(c[&(Entity::Driver, "b".into())].1.poles, 1, "nobody started from grid 1");
+    }
+
+    #[test]
+    fn titles_wait_for_the_scheduled_finale() {
+        let finales: BTreeMap<i64, i64> = [(2018, 21), (2026, 23)].into();
+        assert!(is_finale(1999, 16, 16, &finales), "before the schedule: the last round in the results");
+        assert!(is_finale(2018, 21, 21, &finales));
+        assert!(!is_finale(2026, 20, 20, &finales), "2026 has three more scheduled rounds");
+        assert!(is_finale(2026, 23, 23, &finales), "closes as soon as the finale is in");
+        assert!(!is_finale(2027, 5, 5, &finales), "a season after the schedule's coverage never closes early");
     }
 
     #[test]

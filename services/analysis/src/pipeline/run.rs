@@ -1,8 +1,14 @@
 //! Running a plan: a job row records the run; every target that is not up to date is
 //! computed as an unpublished output version; when all succeeded, one transaction
 //! publishes them together (each replaces the current version of its key, which is
-//! kept). If any target fails, this run's unpublished versions are deleted and nothing
-//! published changes.
+//! kept), and unpublishes the outputs whose targets are gone. If any target fails, this
+//! run's unpublished versions are deleted and nothing published changes.
+//!
+//! One generate job at a time: the job holds a Postgres advisory lock on its connection
+//! from before the plan is made until it has published, so a slower job can never
+//! publish an older plan over a newer one. The lock goes when the connection does, so a
+//! job whose worker stopped leaves no lock behind; the next job finds it still marked
+//! running, marks it abandoned and deletes its unpublished outputs.
 
 use std::collections::HashMap;
 
@@ -15,7 +21,41 @@ use super::{DataVersions, PlanItem, Product, Status};
 pub struct RunReport {
     pub job_id: i64,
     pub computed: usize,
+    pub removed: usize,
     pub up_to_date: usize,
+}
+
+/// Advisory lock key of generate jobs.
+const GENERATE_LOCK: i64 = 0x0f1a_0001;
+
+/// Takes the generate lock for this connection's session, or fails when another job
+/// holds it. Hold it from before the plan is made until `run` returns.
+pub fn lock(client: &mut Client) -> Result<()> {
+    let got: bool = client.query_one("select pg_try_advisory_lock($1)", &[&GENERATE_LOCK])?.get(0);
+    if !got {
+        anyhow::bail!("another generate job is running; try again when it has finished");
+    }
+    Ok(())
+}
+
+/// With the lock held, no other job can be live: any job still marked running was
+/// abandoned by a worker that stopped. Marks those failed and deletes their outputs
+/// (a job publishes and succeeds in one transaction, so none were published).
+/// Returns how many jobs were reconciled.
+pub fn reconcile_abandoned(client: &mut Client) -> Result<u64> {
+    let mut tx = client.transaction()?;
+    let ids: Vec<i64> = tx.query("select id from analysis.jobs where status = 'running'", &[])?.iter().map(|r| r.get(0)).collect();
+    if !ids.is_empty() {
+        tx.execute("delete from analysis.outputs where job_id = any($1) and not current", &[&ids])?;
+        tx.execute(
+            "update analysis.jobs set status = 'failed', finished_at = now(),
+                 error = 'abandoned: the worker stopped before publishing; its unpublished outputs were deleted'
+             where id = any($1)",
+            &[&ids],
+        )?;
+    }
+    tx.commit()?;
+    Ok(ids.len() as u64)
 }
 
 fn fail(client: &mut Client, job_id: i64, error: &anyhow::Error) {
@@ -34,18 +74,21 @@ pub fn run(
     args: serde_json::Value,
     progress: &mut dyn FnMut(usize, usize),
 ) -> Result<RunReport> {
-    let todo: Vec<&PlanItem> = items.iter().filter(|i| i.status != Status::UpToDate).collect();
-    let mut summary: HashMap<&str, [usize; 3]> = HashMap::new();
+    let todo: Vec<&PlanItem> = items.iter().filter(|i| matches!(i.status, Status::New | Status::Changed)).collect();
+    let gone: Vec<&PlanItem> = items.iter().filter(|i| i.status == Status::Removed).collect();
+    let up_to_date = items.iter().filter(|i| i.status == Status::UpToDate).count();
+    let mut summary: HashMap<&str, [usize; 4]> = HashMap::new();
     for i in items {
         summary.entry(i.kind).or_default()[match i.status {
             Status::New => 0,
             Status::Changed => 1,
             Status::UpToDate => 2,
+            Status::Removed => 3,
         }] += 1;
     }
     let plan = json!(summary
         .iter()
-        .map(|(k, [n, c, u])| (k.to_string(), json!({"new": n, "changed": c, "up_to_date": u})))
+        .map(|(k, [n, c, u, r])| (k.to_string(), json!({"new": n, "changed": c, "up_to_date": u, "removed": r})))
         .collect::<serde_json::Map<_, _>>());
     let job_id: i64 = client
         .query_one(
@@ -92,9 +135,16 @@ pub fn run(
             &[&made],
         )?;
         tx.execute("update analysis.outputs set current = true where id = any($1)", &[&made])?;
+        for i in &gone {
+            tx.execute(
+                "update analysis.outputs set current = false
+                 where current and stage = $1 and kind = $2 and scope_key = $3 and as_of_event = $4",
+                &[&i.stage, &i.kind, &i.target.scope_key, &i.target.as_of_event],
+            )?;
+        }
         tx.execute(
             "update analysis.jobs set status = 'succeeded', finished_at = now(), log = $2 where id = $1",
-            &[&job_id, &format!("computed {}, up to date {}", made.len(), items.len() - todo.len())],
+            &[&job_id, &format!("computed {}, removed {}, up to date {}", made.len(), gone.len(), up_to_date)],
         )?;
         tx.commit()?;
         Ok(())
@@ -103,5 +153,5 @@ pub fn run(
         fail(client, job_id, &error);
         return Err(error);
     }
-    Ok(RunReport { job_id, computed: made.len(), up_to_date: items.len() - todo.len() })
+    Ok(RunReport { job_id, computed: made.len(), removed: gone.len(), up_to_date })
 }
