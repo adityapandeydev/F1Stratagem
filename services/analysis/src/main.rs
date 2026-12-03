@@ -96,6 +96,10 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Create or update the output database schema (Postgres at DATABASE_URL).
+    DbMigrate,
+    /// The output database: applied migrations and counts.
+    DbStatus,
     /// Validate envelope tables: the coverage gate and the teammate-transfer check.
     EnvelopeValidate {
         /// Directory holding bins_*.parquet and sessions_*.parquet.
@@ -419,6 +423,25 @@ fn main() -> Result<()> {
             if let Some(path) = json {
                 write_json(&path, &s)?;
             }
+        }
+        Command::DbMigrate => {
+            let mut client = analysis::store::connect()?;
+            let applied = analysis::store::migrate(&mut client)?;
+            if applied.is_empty() {
+                println!("schema up to date");
+            }
+            for name in applied {
+                println!("applied {name}");
+            }
+        }
+        Command::DbStatus => {
+            let mut client = analysis::store::connect()?;
+            let s = analysis::store::status(&mut client)?;
+            println!("database {}", s.database);
+            for (name, _) in &s.migrations {
+                println!("migration {name}");
+            }
+            println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
         }
         Command::Envelope { season, out } => {
             for s in season {

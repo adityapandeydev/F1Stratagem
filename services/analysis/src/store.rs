@@ -1,0 +1,71 @@
+//! The output database (Postgres): connection and schema migrations.
+//!
+//! The connection string is `DATABASE_URL`, read from the environment or the
+//! repository's `.env`. It is never printed.
+
+use std::time::SystemTime;
+
+use anyhow::{Context, Result};
+use postgres::{Client, NoTls};
+
+/// Schema migrations in order; each runs once, in one transaction.
+const MIGRATIONS: &[(&str, &str)] = &[("0001_outputs", include_str!("../migrations/0001_outputs.sql"))];
+
+pub fn connect() -> Result<Client> {
+    let env = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.env");
+    if env.exists() {
+        dotenvy::from_path(&env).ok();
+    }
+    let url = std::env::var("DATABASE_URL").context("DATABASE_URL is not set (environment or the repository's .env)")?;
+    Client::connect(&url, NoTls).context("connecting to the output database")
+}
+
+/// Applies the migrations not yet applied; returns their names.
+pub fn migrate(client: &mut Client) -> Result<Vec<String>> {
+    client.batch_execute(
+        "create schema if not exists analysis_meta;
+         create table if not exists analysis_meta.migrations (
+             name text primary key, applied_at timestamptz not null default now())",
+    )?;
+    let mut applied = Vec::new();
+    for (name, sql) in MIGRATIONS {
+        let done = client.query_opt("select 1 from analysis_meta.migrations where name = $1", &[name])?.is_some();
+        if done {
+            continue;
+        }
+        let mut tx = client.transaction()?;
+        tx.batch_execute(sql).with_context(|| format!("migration {name}"))?;
+        tx.execute("insert into analysis_meta.migrations (name) values ($1)", &[name])?;
+        tx.commit()?;
+        applied.push(name.to_string());
+    }
+    Ok(applied)
+}
+
+/// Applied migrations, and counts of outputs, cards and jobs.
+pub struct Status {
+    pub database: String,
+    pub migrations: Vec<(String, SystemTime)>,
+    pub outputs: i64,
+    pub cards: i64,
+    pub jobs: i64,
+}
+
+pub fn status(client: &mut Client) -> Result<Status> {
+    let database: String = client.query_one("select current_database()", &[])?.get(0);
+    let migrations = client
+        .query("select name, applied_at from analysis_meta.migrations order by name", &[])?
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect();
+    let count = |client: &mut Client, table: &str| -> Result<i64> {
+        Ok(client.query_one(&format!("select count(*) from {table}"), &[])?.get(0))
+    };
+    Ok(Status {
+        database,
+        migrations,
+        outputs: count(client, "analysis.outputs")?,
+        cards: count(client, "analysis.cards")?,
+        jobs: count(client, "analysis.jobs")?,
+    })
+}

@@ -10,4 +10,5 @@ pub mod envelope;
 pub mod laps;
 pub mod pace;
 pub mod season;
+pub mod store;
 pub mod table;
