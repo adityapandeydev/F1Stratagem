@@ -229,6 +229,34 @@ func RequireUser(h http.HandlerFunc) http.Handler {
 	})
 }
 
+// RequireAdmin is RequireUser for accounts with the admin role (403 otherwise).
+func RequireAdmin(h http.HandlerFunc) http.Handler {
+	return RequireUser(func(w http.ResponseWriter, r *http.Request) {
+		if sess, _ := FromContext(r.Context()); sess.User.Role != "admin" {
+			web.Fail(w, r, web.Errorf(http.StatusForbidden, "not_admin", "this needs an admin account"))
+			return
+		}
+		h(w, r)
+	})
+}
+
+// SetRole gives the account with this email address a role (member or admin). Used by
+// the manage command; there is no route for it.
+func SetRole(ctx context.Context, pool *pgxpool.Pool, email, role string) error {
+	if role != "member" && role != "admin" {
+		return errors.New("role must be member or admin")
+	}
+	tag, err := pool.Exec(ctx, `update app.users set role = $2, updated_at = now() where email_normalized = $1`,
+		normalizeEmail(email), role)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		return errors.New("no account with that email address")
+	}
+	return nil
+}
+
 // Cleanup deletes ended sessions and old login failures; run periodically.
 func (s *Service) Cleanup(ctx context.Context) error {
 	if _, err := s.pool.Exec(ctx, `

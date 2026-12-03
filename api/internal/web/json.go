@@ -53,11 +53,16 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 // Decode reads a JSON request body into dst: it must be application/json, at most
 // MaxBody bytes, a single object, with no unknown fields.
 func Decode(w http.ResponseWriter, r *http.Request, dst any) error {
+	return DecodeLimit(w, r, dst, MaxBody)
+}
+
+// DecodeLimit is Decode with another size limit.
+func DecodeLimit(w http.ResponseWriter, r *http.Request, dst any, limit int64) error {
 	mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || mt != "application/json" {
 		return Errorf(http.StatusUnsupportedMediaType, "unsupported_media_type", "the body must be application/json")
 	}
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, MaxBody))
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
 		var tooBig *http.MaxBytesError

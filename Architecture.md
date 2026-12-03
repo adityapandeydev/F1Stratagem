@@ -288,8 +288,8 @@ F1Stratagem/
   whole-race track-map mode does not exist yet.
 - The Go API was erased and is being rebuilt from scratch
   ([design/backend.md](design/backend.md)): skeleton, accounts and login sessions
-  and the history read API are built; the job runner, pages, forecasts and calendar
-  follow.
+  the history read API and the job queue with its runner (analysis commands) are built;
+  schedules, pages, forecasts and calendar follow.
 - The frontend predates the archive and prediction design and will be redone.
 - The prediction engine forecasts qualifying and races from the archive, is
   evaluated walk-forward, and keeps its forecast ledger from the command line; it
@@ -698,6 +698,13 @@ GET  /api/v1/events/{event}/results             ?session=race|sprint
 GET  /api/v1/events/{event}/qualifying
 GET  /api/v1/drivers/{id}                       ?as_of=
 GET  /api/v1/constructors/{id}                  ?as_of=
+GET  /api/v1/admin/commands                     admin: runnable commands
+POST /api/v1/admin/jobs                         admin: run a command (job)
+GET  /api/v1/admin/jobs[/{id}[/log|/events]]    admin: queue, job, log, live stream
+POST /api/v1/admin/jobs/{id}/cancel|retry       admin
+GET  /api/v1/admin/runners                      admin
+POST /internal/runner/hello|claim               runner token
+POST /internal/runner/jobs/{id}/heartbeat|log|finish
 ```
 
 Planned:
@@ -773,7 +780,7 @@ archive, predictions and community features.
 |---|---|
 | 1 | Core analysis: session browser, telemetry comparison (in place, to be rebuilt) |
 | 1b | Monorepo and shared archive, canonical driver, team, circuit and lineage IDs (done); analysis service on the archive (in progress); typed contracts |
-| 2b | Backend rebuilt from scratch, step by step (accounts and history read API done; jobs, pages and cards, forecasts, track map next); new frontend |
+| 2b | Backend rebuilt from scratch, step by step (accounts, history read API and job runner done; schedules, pages and cards, forecasts, track map next); new frontend |
 | 2 | (In progress: race model; qualifying pace model in place) Prediction engine, built one feature at a time: pace model, circuit and car profiles, envelope and lap simulator, qualifying and race simulators; forecasts published per cutoff; forecast ledger; championship forecast after every race |
 | 3 | Deep analytics: driver, car and circuit profiles, sharing the prediction engine's profile pipeline (corner classes, track mixes, car profiles) |
 | 4 | Calendar builder, accounts, community sharing and news feed; championship simulation on user calendars |

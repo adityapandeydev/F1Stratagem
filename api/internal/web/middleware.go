@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -103,11 +104,12 @@ func unsafe(method string) bool {
 
 // CheckOrigin refuses requests that change something unless they come from an allowed
 // origin. Browsers send Origin on every such request; another site's page can't forge
-// it. Requests without Origin (scripts, forms from nowhere) are refused too.
+// it. Requests without Origin (scripts, forms from nowhere) are refused too. Routes
+// under /internal/ (runners, authenticated by their token, never by cookies) are exempt.
 func CheckOrigin(allowed []string) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if unsafe(r.Method) && !slices.Contains(allowed, r.Header.Get("Origin")) {
+			if unsafe(r.Method) && !strings.HasPrefix(r.URL.Path, "/internal/") && !slices.Contains(allowed, r.Header.Get("Origin")) {
 				Fail(w, r, Errorf(http.StatusForbidden, "bad_origin", "requests that change something must come from the site"))
 				return
 			}

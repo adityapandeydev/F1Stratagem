@@ -49,6 +49,7 @@ func run() error {
 		return fmt.Errorf("read the analysis version (is the analysis schema migrated?): %w", err)
 	}
 	go srv.Version.Watch(ctx, pool)
+	go srv.Jobs.Maintain(ctx, func(format string, args ...any) { slog.Warn(fmt.Sprintf(format, args...)) })
 	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()

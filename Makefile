@@ -1,12 +1,15 @@
-﻿.PHONY: api api-build api-test analysis analysis-test frontend frontend-install frontend-build \
+﻿.PHONY: api runner api-build api-test analysis analysis-test frontend frontend-install frontend-build \
         f1data-install f1data-test archive-verify predictor-install predictor-native predictor-test migrate dev setup
 
 # --- API ---
 api:
 	cd api && go run ./cmd/api
 
+runner:
+	cd api && go run ./cmd/runner
+
 api-build:
-	cd api && go build -o bin/api.exe ./cmd/api && go build -o bin/migrate.exe ./cmd/migrate
+	cd api && go build -o bin/api.exe ./cmd/api && go build -o bin/runner.exe ./cmd/runner && go build -o bin/migrate.exe ./cmd/migrate && go build -o bin/manage.exe ./cmd/manage
 
 api-test:
 	cd api && go test ./...
@@ -60,6 +63,7 @@ migrate:
 dev:
 	@echo "Start each service in a separate terminal:"
 	@echo "  make api"
+	@echo "  make runner"
 	@echo "  make analysis"
 	@echo "  make frontend"
 

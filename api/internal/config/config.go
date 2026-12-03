@@ -28,6 +28,8 @@ type Config struct {
 	// use, and after SessionMax in any case.
 	SessionIdle time.Duration
 	SessionMax  time.Duration
+	// RunnerToken authenticates runners (RUNNER_TOKEN); empty disables the runner routes.
+	RunnerToken string
 }
 
 // Load reads the configuration. It fails when a required value is missing.
@@ -41,6 +43,7 @@ func Load() (Config, error) {
 		AllowedOrigins: split(get("API_ALLOWED_ORIGINS", "http://localhost:5173,http://localhost:8080")),
 		SessionIdle:    30 * 24 * time.Hour,
 		SessionMax:     90 * 24 * time.Hour,
+		RunnerToken:    os.Getenv("RUNNER_TOKEN"),
 	}
 	if c.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set")
@@ -56,6 +59,30 @@ func Load() (Config, error) {
 		c.LogLevel = slog.LevelInfo
 	}
 	return c, nil
+}
+
+// LoadEnv reads the .env file into the environment (values already set win), for
+// commands that need a few variables but not the whole configuration.
+func LoadEnv() error { return loadEnvFile() }
+
+// Get returns an environment variable, or fallback when it is empty.
+func Get(key, fallback string) string { return get(key, fallback) }
+
+// RepoRoot is the repository root: the nearest directory above the working directory
+// holding .git.
+func RepoRoot() (string, error) {
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", err
+	}
+	for d := dir; ; d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, ".git")); err == nil {
+			return d, nil
+		}
+		if filepath.Dir(d) == d {
+			return "", errors.New("not inside the repository (no .git above " + dir + ")")
+		}
+	}
 }
 
 func get(key, fallback string) string {

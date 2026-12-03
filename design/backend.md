@@ -14,6 +14,7 @@ processes and data live, not the design.
 |---|---|
 | 1. Skeleton | Configuration, Postgres pool, migrations, middleware, JSON and errors, health checks |
 | 2. Accounts | Users, password hashing, login sessions, CSRF and Origin checks, login limits |
+| 4. Jobs | Job queue, runner, command registry (the analysis service's commands), retries, cancellation, lost-runner recovery, live progress, admin routes |
 | 3. History read API | Seasons, events, results, standings and statistics as of any event, from the analysis service's published outputs; response cache per data version; JSON Schema contracts |
 
 ## Process and code layout
@@ -22,6 +23,8 @@ processes and data live, not the design.
 api/
   cmd/api/            HTTP server (net/http); refuses to start on an unmigrated database
   cmd/migrate/        applies the API's migrations
+  cmd/runner/         runs the API's jobs on this machine
+  cmd/manage/         account administration without a web route (set-role)
   internal/
     config/           settings from the environment, else the repository .env
     db/               pgx pool, migration runner, published analysis version (LISTEN)
@@ -29,6 +32,9 @@ api/
     auth/             accounts, passwords, sessions, account routes
     history/          seasons, events, results, standings, statistics (reads schema analysis)
     contract/         JSON Schemas from the response types, and a validator for tests
+    commands/         registry of the service commands jobs may run (shared with the runner)
+    jobs/             queue, claims and leases, retries, logs, admin and runner routes, live stream
+    runner/           the runner: claim, run the process, stream its output, heartbeat, report
     server/           assembles routes and middleware
     testdb/           a throwaway migrated database per test
   migrations/         SQL, embedded in the binaries
@@ -46,6 +52,8 @@ the code that runs it.
 | `API_HOST`, `API_PORT` | `127.0.0.1`, `8080` | where the API listens |
 | `API_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:8080` | browser origins allowed to send requests that change something |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
+| `RUNNER_TOKEN` | none | secret shared by the API and its runners; without it the runner routes answer 503 |
+| `RUNNER_NAME`, `RUNNER_API_URL` | computer name, `http://127.0.0.1:API_PORT` | the runner's identity and where it finds the API |
 
 Values already in the environment win over the `.env` file (`F1S_ENV_FILE` names
 another file). Secrets are never logged.
@@ -211,6 +219,98 @@ A test fails when a schema and its type differ; after changing a type, regenerat
 `go test ./internal/history -run Contracts -update` and review the diff. The frontend
 generates its TypeScript types from these files.
 
+## Jobs
+
+The backend starts the services' commands as jobs: today from admin buttons, later from
+schedules (race weekends) and users' simulations. A **runner** on the machine that has
+the service executes them. Today one runner runs on this PC; at deployment each machine
+runs its own, declaring the commands it can run. Nothing else changes.
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: requested (identical active request joins it)
+    queued --> running: claimed by a runner (dependencies succeeded, group free)
+    running --> succeeded: exit status 0
+    running --> queued: failed or lease lost, attempts left (after the retry delay)
+    running --> failed: failed or lease lost with no attempts left, or timed out
+    running --> cancelled: cancel requested, process stopped
+    queued --> cancelled: cancelled before it started
+    failed --> queued: retried by hand
+    cancelled --> queued: retried by hand
+    succeeded --> [*]
+    failed --> [*]
+    cancelled --> [*]
+```
+
+### Commands
+
+Only commands in the registry (`internal/commands`) can run. Each entry has its
+arguments (each checked against a pattern in full), how many attempts it gets, the delay
+before a retry, a timeout, its group (one running job per group) and how to recognise
+progress lines. The runner passes arguments as an argument vector, never through a
+shell.
+
+| Command | Runs | Group | Attempts | Timeout |
+|---|---|---|---|---|
+| `analysis.generate` | `analysis generate [--kind K]` | analysis | 2 (retry after 1 min) | 6 h |
+| `analysis.standings-check` | `analysis standings-check` | analysis | 1 | 30 min |
+
+The data download (`f1data`) and the prediction engine's commands are added when they
+are wired in.
+
+### The runner
+
+1. **Hello.** At start it registers its name and commands; jobs it held before a
+   restart are released at once.
+2. **Claim.** It long-polls `POST /internal/runner/claim` (up to 20 s). Claims are
+   serialised; a job is given only when it is due, its dependencies succeeded and no
+   job of its group is running. The claim holds a 2-minute lease.
+3. **Run.** The command runs in the repository root with the registry's arguments and
+   timeout. Standard output and error go up line by line (once a second, at most 20,000
+   lines per job); progress lines (`computed 340 of 1169`) update the job's progress.
+4. **Heartbeat.** Every 20 s it renews the lease; the answer can ask it to cancel. If
+   the job is no longer its own (lease expired and reassigned), it stops the process.
+5. **Finish.** Exit status, error and the last output line as a summary. A failure
+   with attempts left goes back to the queue after the retry delay.
+
+The API releases jobs whose lease expired every 30 s: back to the queue while attempts
+remain, else failed ("runner lost"). This is safe because every registered command can
+run again (analysis generate holds its own lock, reconciles abandoned work and publishes
+in one transaction). The runner authenticates with `RUNNER_TOKEN`; it has no database
+access and accepts no connections.
+
+### Routes
+
+Admin (signed in with the admin role; `manage set-role <email> admin` grants it):
+
+```
+GET  /api/v1/admin/commands                 the registry: commands, arguments, patterns
+POST /api/v1/admin/jobs                     {command, args, priority, depends_on} → 201 job, or 200 {joined: true}
+GET  /api/v1/admin/jobs?status=&command=&before=&limit=
+GET  /api/v1/admin/jobs/{id}
+GET  /api/v1/admin/jobs/{id}/log?after=&limit=
+GET  /api/v1/admin/jobs/{id}/events         live stream (Server-Sent Events): job, log, end
+POST /api/v1/admin/jobs/{id}/cancel
+POST /api/v1/admin/jobs/{id}/retry
+GET  /api/v1/admin/runners                  runners and when each was last seen
+```
+
+Runner (bearer `RUNNER_TOKEN`; exempt from the Origin check, never accepts cookies):
+
+```
+POST /internal/runner/hello
+POST /internal/runner/claim
+POST /internal/runner/jobs/{id}/heartbeat | log | finish
+```
+
+Stale reports (a runner that lost its lease) answer 409 `job_lost`.
+
+### Database
+
+Schema `ops`: `jobs` (one row per job, with its rules copied from the registry at
+request time, its lease, progress, outcome), `job_logs` (lines by sequence number) and
+`runners`. A unique index over active jobs makes identical requests join.
+
 ## Testing
 
 `go test ./...` runs the unit tests and, when `DATABASE_URL` is set, the HTTP tests
@@ -232,6 +332,14 @@ earlier figures), titles only after the finale, unpublished versions and sealed 
 never served, parameter errors, cache hits until a new version and 304 revalidation,
 and the publish notification updating the version.
 
+The job tests use a fake command (the test binary run again in a chosen mode) and a
+runner in the same process: admin-only and token-only access, validation, identical
+requests joining, a full run with log and progress, retries then failure, retry by hand,
+cancellation stopping the process within seconds, timeouts, lost runners (lease
+expiry, stale reports refused, restart release), groups and dependencies ordering the
+queue, and the live stream to its end. A live run on this PC put the real
+`analysis standings-check` and `analysis generate` through the API and a runner.
+
 ## Running
 
 ```
@@ -242,6 +350,6 @@ make api-test
 
 ## Next steps
 
-The job queue and runner that start the services' commands on
+Schedules (time rules and the race-weekend timeline) and the data download commands, then that start the services' commands on
 demand and on a schedule, then pages and cards, forecasts, the track map, and the
 calendar builder.

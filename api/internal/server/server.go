@@ -10,9 +10,11 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/aditya/f1stratagem/api/internal/auth"
+	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
 	"github.com/aditya/f1stratagem/api/internal/history"
+	"github.com/aditya/f1stratagem/api/internal/jobs"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -23,9 +25,17 @@ type Server struct {
 	Version *db.Version
 	// Cache holds history responses for the current version.
 	Cache *web.Cache
+	// Jobs is the queue; main runs its maintenance (Maintain).
+	Jobs *jobs.Service
 }
 
+// New assembles the API with the default command registry.
 func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
+	return NewWith(cfg, pool, commands.Default())
+}
+
+// NewWith assembles the API with the given command registry (tests use their own).
+func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Server, error) {
 	authSvc, err := auth.New(pool, cfg.SessionIdle, cfg.SessionMax)
 	if err != nil {
 		return nil, err
@@ -50,6 +60,9 @@ func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
 	version := &db.Version{}
 	cache := web.NewCache(64 << 20)
 	history.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
+
+	jobsSvc := jobs.New(pool, reg)
+	jobsSvc.Routes(mux, cfg.RunnerToken)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
 	})
@@ -61,5 +74,5 @@ func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
 		web.CheckOrigin(cfg.AllowedOrigins),
 		authSvc.Load,
 	)
-	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache}, nil
+	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache, Jobs: jobsSvc}, nil
 }
