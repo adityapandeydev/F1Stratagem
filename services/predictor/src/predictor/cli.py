@@ -128,10 +128,11 @@ def main(argv=None):
     calibrate.add_argument("--models", nargs="+", required=True)
     weekend = commands.add_parser("weekend", help="live weekend: season pack, capture, score, status (RUNBOOK.md)")
     weekend.add_argument("action", choices=["prepare-season", "capture", "score", "status", "declare-missing",
-                                            "verify", "backup", "rehearsal-init", "rehearsal-remove"])
+                                            "verify", "backup", "rehearsal-init", "rehearsal-remove",
+                                            "publish", "publish-scores", "publish-head"])
     weekend.add_argument("target", nargs="?",
-                         help="event key (2027-05), season for prepare-season/verify/backup, session ID for "
-                              "declare-missing")
+                         help="event key (2027-05), season for prepare-season/verify/backup/publish-head, session ID "
+                              "for declare-missing")
     weekend.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     weekend.add_argument("--now", help="rehearsal only: the time the command runs at (UTC)")
     weekend.add_argument("--no-fetch", action="store_true", help="capture/score with what the archive has")
@@ -191,6 +192,9 @@ def main(argv=None):
     return 0
 
 
+RETRY_LATER = 75          # EX_TEMPFAIL: run the same command again later (a fetch step failed)
+
+
 def _weekend(args, parser):
     from f1data.paths import default_data_root
     from . import live, weekend
@@ -224,7 +228,9 @@ def _weekend(args, parser):
             print(f"RETRY: a fetch step failed ({line}); run `predictor weekend {args.action} {args.target}` again")
         for error in attempt["errors"]:
             print(f"ERROR: {error}")
-        return 1 if attempt["errors"] or retry else 0
+        # 1: something failed that a rerun alone will not fix; RETRY_LATER: only a fetch step
+        # failed (a provider down or slow), the same command later resumes it
+        return 1 if attempt["errors"] else RETRY_LATER if retry else 0
     if args.action == "status":
         for line in weekend.status(root, args.target, now=args.now):
             print(line)
@@ -240,6 +246,16 @@ def _weekend(args, parser):
             int(args.target), snapshots=root / "snapshots" if args.deep else None)
         print("ledger verified" if not problems else "\n".join(problems))
         return 0 if not problems else 1
+    if args.action in ("publish", "publish-scores", "publish-head"):
+        # the website's copy of the ledger (contracts/import/v1): one JSON document per line
+        from . import publish
+        if args.action == "publish-head":
+            docs = [publish.ledger_head(root, int(args.target))]
+        else:
+            docs = (publish.forecasts if args.action == "publish" else publish.scores)(root, args.target)
+        for line in publish.lines(docs):
+            print(line)
+        return 0
     if args.action == "backup":
         import os
         target = os.environ.get(weekend.BACKUP_ENV)

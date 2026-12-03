@@ -1,0 +1,9 @@
+{
+  "entries": 9,
+  "head_sha256": "0e2a520346f3969bb50f690993c9b298f130ee23ef69bf422b0b03afe084075e",
+  "last_event_key": "2026-20",
+  "last_issued_at_utc": "2026-11-07T21:30:00+00:00",
+  "schema": "f1stratagem.import.ledger_head.v1",
+  "season": 2026,
+  "verified": true
+}

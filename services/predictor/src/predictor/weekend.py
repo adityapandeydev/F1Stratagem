@@ -87,7 +87,13 @@ def clock(data_root, now=None):
 
 
 # ----------------------------------------------------------------------------- fingerprints
-OPERATIONS = frozenset({"weekend.py", "ledger.py", "live.py", "cli.py"})   # run the models, fit nothing
+OPERATIONS = frozenset({"weekend.py", "ledger.py", "live.py", "cli.py", "publish.py", "__main__.py"})   # fit nothing
+
+
+def source_hash(path):
+    """SHA-256 of a source file with its line endings as LF: a git checkout or merge that
+    rewrites line endings (core.autocrlf) is not a change of the code."""
+    return sha256_bytes(Path(path).read_bytes().replace(b"\r\n", b"\n"))
 
 
 def package_fingerprint(models_only=False):
@@ -101,7 +107,7 @@ def package_fingerprint(models_only=False):
     import predictor_race_native
     import scipy
     package = Path(__file__).resolve().parent
-    parts = [(p.name, sha256_file(p)) for p in sorted(package.iterdir()) if p.suffix in (".py", ".csv")
+    parts = [(p.name, source_hash(p)) for p in sorted(package.iterdir()) if p.suffix in (".py", ".csv")
              and not (models_only and p.name in OPERATIONS)]
     for module in (predictor_native, predictor_race_native):
         folder = Path(module.__file__).resolve().parent

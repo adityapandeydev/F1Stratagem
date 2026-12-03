@@ -37,7 +37,9 @@ alone as a diagnostic, each in seed batches 3, 4 and 5. You never name a model.
 Run `capture` as often as you like. It fetches what is new for the previous and the
 current event from every source the archive keeps (FastF1 sessions with telemetry from
 two hours after their start, Jolpica with laps, Open-Meteo for weekends a week past,
-FIA documents of every category), rebuilds the reference, and forecasts every open
+FIA documents of every category) with `f1data race download`, the same download the
+backend runs: first what the forecasts read, then, after they are written, the rest. It
+rebuilds the reference, and forecasts every open
 route whose inputs have changed since its last forecast. Each forecast records exactly
 what it read; new information (the entry list, a late session, the final grid, a
 revised grid) makes a new forecast beside the earlier one, and the official forecast of
@@ -45,10 +47,11 @@ a route is its latest one made in time with every model and seed batch complete.
 capture stops halfway (a crash, a closed laptop), run it again: it completes the same
 forecast and leaves everything written alone.
 
-**Exit status.** `capture` and `score` end with the status below. If a fetch step
-failed they print `RETRY: ...` naming the step and exit with a non-zero status: run the
-same command again (later, if a provider is down). The forecasts or scores they could
-make with what the archive holds are kept.
+**Exit status.** `capture` and `score` exit with 0 when everything worked. If only a
+fetch step failed they print `RETRY: ...` naming the step and exit with 75: run the
+same command again (later, if a provider is down). Any other failure (`ERROR: ...`, for
+example no season pack) exits with 1: a rerun alone will not fix it. The forecasts or
+scores they could make with what the archive holds are kept either way.
 
 After every command, read what `status` prints (it also runs on its own:
 `predictor weekend status 2027-05`):
@@ -107,6 +110,20 @@ finds. Each score names the result version it read (stored in `inputs/`); the ve
 observed by the latest `score` is the current one (`status`: `result R: version ...`),
 earlier versions stay listed. If the refetch failed, `status` says `REFRESH FAILED`
 and `score` exits non-zero: run it again.
+
+## Publishing for the website
+
+The website gets a published copy of the ledger, one JSON document per line
+(contracts in `contracts/import/v1/`); the same ledger always prints the same documents:
+
+```
+predictor weekend publish 2027-05          the official forecasts: serving model only, its three seed batches averaged
+predictor weekend publish-scores 2027-05   those forecasts scored against the result observed last
+predictor weekend publish-head 2027        the ledger's head (commits to every forecast, challengers too)
+```
+
+A route with no official forecast (none made in time, or inputs missing) publishes
+nothing. Challengers and diagnostics are never published.
 
 ## Checking
 

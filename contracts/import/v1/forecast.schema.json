@@ -1,0 +1,256 @@
+{
+  "$defs": {
+    "Driver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver_id": {
+          "type": "string"
+        },
+        "driver_number": {
+          "type": "string"
+        },
+        "expected_points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lineage_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "outcome_probs": {
+          "description": "in the order of outcome_names",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "position_probs": {
+          "description": "probability of each finishing position, 1 first",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "driver_id",
+        "driver_number",
+        "expected_points",
+        "lineage_id",
+        "outcome_probs",
+        "position_probs"
+      ],
+      "type": "object"
+    },
+    "Forecast": {
+      "additionalProperties": false,
+      "properties": {
+        "anchor_session": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "condition": {
+          "description": "qualifying is forecast for both; races dry only",
+          "enum": [
+            "dry",
+            "wet"
+          ],
+          "type": "string"
+        },
+        "cutoff_time_utc": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "event_key": {
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "type": "string"
+        },
+        "information_cutoff_utc": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "issuance": {
+          "type": "string"
+        },
+        "issued_at_utc": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "ledger": {
+          "$ref": "#/$defs/Ledger"
+        },
+        "model": {
+          "description": "the serving router (champion, race_champion)",
+          "type": "string"
+        },
+        "outcome_names": {
+          "items": {
+            "type": "string"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "plan": {
+          "type": "string"
+        },
+        "publication_id": {
+          "description": "SHA-256 of the sorted ledger entry hashes it averages",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "pre_weekend",
+            "last",
+            "after_grid"
+          ],
+          "type": "string"
+        },
+        "schema": {
+          "const": "f1stratagem.import.forecast.v1"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "served_by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session_type": {
+          "enum": [
+            "Q",
+            "R"
+          ],
+          "type": "string"
+        },
+        "simulated_races": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "window_closes_utc": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "anchor_session",
+        "condition",
+        "cutoff_time_utc",
+        "drivers",
+        "event_key",
+        "information_cutoff_utc",
+        "issuance",
+        "issued_at_utc",
+        "ledger",
+        "model",
+        "outcome_names",
+        "plan",
+        "publication_id",
+        "route",
+        "schema",
+        "season",
+        "served_by",
+        "session_type",
+        "simulated_races",
+        "window_closes_utc"
+      ],
+      "type": "object"
+    },
+    "Ledger": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "additionalProperties": false,
+          "properties": {
+            "git_head": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "package_fingerprint": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "uncommitted_changes": {
+              "type": [
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "git_head",
+            "package_fingerprint",
+            "uncommitted_changes"
+          ],
+          "type": "object"
+        },
+        "entries": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "batch": {
+                "type": "integer"
+              },
+              "sha256": {
+                "pattern": "^[0-9a-f]{64}$",
+                "type": "string"
+              }
+            },
+            "required": [
+              "batch",
+              "sha256"
+            ],
+            "type": "object"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "issuance_head_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "entries",
+        "issuance_head_sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/Forecast",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "One published forecast: the serving model's official issuance of a route (target session and cutoff) and condition, its seed batches averaged. Unique on publication_id.",
+  "title": "forecast"
+}

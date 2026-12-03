@@ -1,0 +1,56 @@
+{
+  "$defs": {
+    "LedgerHead": {
+      "additionalProperties": false,
+      "properties": {
+        "entries": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "head_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_event_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_issued_at_utc": {
+          "format": "date-time",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "schema": {
+          "const": "f1stratagem.import.ledger_head.v1"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "verified": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "entries",
+        "head_sha256",
+        "last_event_key",
+        "last_issued_at_utc",
+        "schema",
+        "season",
+        "verified"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/LedgerHead",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The season's forecast ledger head: the SHA-256 of its last entry commits to every entry before it (challengers included). Published each weekend.",
+  "title": "ledger_head"
+}

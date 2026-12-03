@@ -1,0 +1,29 @@
+{
+  "condition": "dry",
+  "event_key": "2026-20",
+  "issuance": "795ce564b5077fb3",
+  "metrics": {
+    "brier_top10": 0.04120131630011351,
+    "brier_top3": 0.12613182793304484,
+    "coverage_80": 0.9523809523809523,
+    "interval_mass": 0.8626689516895008,
+    "interval_width": 14.047619047619047,
+    "outcome_log_loss": 0.39844312017524547,
+    "position_mae": 2.1995439910544157,
+    "position_mae_back": 2.2422406657444913,
+    "position_mae_front": 1.9950269153209004,
+    "position_mae_midfield": 2.29073189197683,
+    "retirement_brier": 0.05191882001201127,
+    "rps": 0.07618159544217523,
+    "winner_log_loss": 1.212243368210579
+  },
+  "observed_utc": "2026-11-09T12:00:00+00:00",
+  "publication_id": "76e137a0bd706d989f412846e9ed8d3e21a9d57ba3b7c9eca69c6a53e13c75d4",
+  "realised_condition": "wet",
+  "refresh_failed": false,
+  "result_session": "2026-20-5",
+  "result_version": "5f16a7e47827effc829e7720a285bb2b15d1d8d39b144a57fadc28d27c33de8c",
+  "route": "last",
+  "schema": "f1stratagem.import.score.v1",
+  "session_type": "R"
+}
