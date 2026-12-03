@@ -278,19 +278,21 @@ F1Stratagem/
 
 ### Current state
 
-- The analysis service restarted as a Rust crate that reads the archive (team race
-  pace from a race's own laps is in place, command line only); the old Python worker
-  was deleted. Its HTTP server, precompute and track-map endpoint are not built yet.
-- The API's `GET /sessions/{id}/telemetry` route, used by the track map
-  (ComparePage, InteractiveTrack3D: up to 4 drivers, one lap each), has nothing to
-  call until then. It will not be restored: the analysis service's track-map
-  endpoint replaces it. A whole-race track-map mode does not exist yet.
-- Migration `001_core_schema` stores laps, stints and weather in Postgres. These
-  are served from the archive instead; Postgres keeps reference tables.
-- The frontend and API predate the archive and prediction design and are being
-  rebuilt around it.
-- The prediction engine forecasts qualifying and races from the archive and is
-  evaluated walk-forward; it does not serve forecasts over HTTP yet.
+- The analysis service is a Rust crate that reads the archive and publishes its
+  outputs to Postgres (schema `analysis`): results per event from 1950,
+  championship standings after every event, driver and constructor statistics as of
+  any event. Race pace and the car envelope run from the command line. Its HTTP
+  server, precompute and track-map endpoint are not built yet.
+- The track map (ComparePage, InteractiveTrack3D: up to 4 drivers, one lap each) has
+  nothing to call until the analysis service's track-map endpoint exists. A
+  whole-race track-map mode does not exist yet.
+- The Go API was erased and is being rebuilt from scratch
+  ([design/backend.md](design/backend.md)): skeleton, accounts and login sessions
+  are built; the read API, job runner, pages, forecasts and calendar follow.
+- The frontend predates the archive and prediction design and will be redone.
+- The prediction engine forecasts qualifying and races from the archive, is
+  evaluated walk-forward, and keeps its forecast ledger from the command line; it
+  does not serve forecasts over HTTP yet.
 
 ---
 
@@ -760,7 +762,8 @@ archive, predictions and community features.
 | Phase | Focus |
 |---|---|
 | 1 | Core analysis: session browser, telemetry comparison (in place, to be rebuilt) |
-| 1b | Monorepo and shared archive, canonical driver, team, circuit and lineage IDs (done); analysis on archive reads; typed contracts |
+| 1b | Monorepo and shared archive, canonical driver, team, circuit and lineage IDs (done); analysis service on the archive (in progress); typed contracts |
+| 2b | Backend rebuilt from scratch, step by step (accounts done; read API, jobs, pages and cards, forecasts, track map next); new frontend |
 | 2 | (In progress: race model; qualifying pace model in place) Prediction engine, built one feature at a time: pace model, circuit and car profiles, envelope and lap simulator, qualifying and race simulators; forecasts published per cutoff; forecast ledger; championship forecast after every race |
 | 3 | Deep analytics: driver, car and circuit profiles, sharing the prediction engine's profile pipeline (corner classes, track mixes, car profiles) |
 | 4 | Calendar builder, accounts, community sharing and news feed; championship simulation on user calendars |

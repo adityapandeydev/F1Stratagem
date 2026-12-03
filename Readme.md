@@ -7,18 +7,20 @@ engine and a calendar builder where fans design, simulate and share their own
 seasons.
 
 The project is under active development. The data archive is complete and
-verified; the prediction engine is the current focus; the analysis frontend and
-API are being rebuilt around the archive.
+verified; the prediction engine and the analysis service are being built on it;
+the backend has been restarted from scratch and is built step by step; the
+frontend will be redone once the backend serves its data.
 
 ## Status
 
 | Area | State |
 |---|---|
 | Data archive: FastF1 2018–2026, Jolpica 1950–2026, Open-Meteo, FIA documents 2019–2026 | Built, verified (37 GB) |
-| Session analysis and multi-driver telemetry comparison | Prototype, being rebuilt on the archive |
-| Go API | Prototype, being reworked as the orchestrator of all services |
-| Prediction engine | Qualifying pace model implemented and evaluated walk-forward; race model next |
-| Calendar builder, community | Planned |
+| Analysis service (Rust) | Publishing to Postgres: Grand Prix, sprint and qualifying results per event from 1950; championship standings after every event with each season's scoring rules and sourced notes; driver and constructor statistics as of any event. Race pace and the car performance envelope run from the command line |
+| Backend (Go API) | Rebuilt from scratch: skeleton, accounts and secure login sessions done; read API over the analysis results next |
+| Prediction engine | Qualifying and race forecasts (pace model, lap-by-lap race simulation in Rust), evaluated walk-forward; forecast ledger with weekend capture and scoring from the command line |
+| Frontend | Old prototype, to be redone |
+| Calendar builder, community | Designed, built after the API and pages |
 | News and contextual intelligence | Planned |
 
 ## Features
@@ -67,13 +69,15 @@ track strengths, weaknesses and trends over time.
 
 ### Calendar builder
 
-Design a season: choose the number of races, add or remove circuits on a 3D
-globe, order them, define rotating slots (for example Monza in even years and
-Imola in odd years), and generate multi-year schedules. Calendars are scored for
-freight distance, backtracking, regional clustering, timezone transitions,
-environmental impact and seasonal weather suitability, with suggestions for
-better sequencing. Any calendar can be published, compared with others, and used
-to simulate a championship.
+Design a season on a revolving 3D globe: pick the circuits, press a button and
+the program suggests the best order and weeks, the shortest travel that avoids
+back-and-forth trips and respects the season's rules. Snow rules a circuit out
+for those weeks (Canada in winter, for example); extreme heat gives a warning.
+Rotations let circuits take turns by year (Zandvoort and Baku, Suzuka and Fuji),
+so a calendar shows a line per year of its cycle and repeats from its first
+season. Calendars are scored for travel, regional flow and weather risk; signed-in
+users can save as many as they like, publish them, and run a championship
+simulation on them with a button.
 
 ### News and contextual intelligence
 
@@ -92,36 +96,47 @@ Public profiles, calendar sharing, voting and discussions.
 
 ## Architecture
 
-A monorepo of independently deployable services. A Go API is the single public
-entry point; Python services handle analysis and prediction; the data archive is
-shared by every service, and each dataset in it has exactly one writer.
+A monorepo of independently deployable processes that talk only through HTTP and
+the database, so each can move to its own machine without changing the design.
+Today everything runs on one PC, which plays the production server.
 
-| Component | Path | Technology |
-|---|---|---|
-| Frontend | `frontend/` | React 19, TypeScript, Vite, Bun, Tailwind CSS, ECharts, Three.js |
-| API | `api/` | Go, PostgreSQL (pgx) |
-| Analysis service | `services/analysis/` | Python, FastAPI, FastF1, pandas |
-| Prediction engine | `services/predictor/` | Python, NumPy, SciPy; Rust (PyO3) for the pace model's Kalman filter and the race simulation |
-| Data archive | `packages/f1data/` | Python, Parquet, DuckDB |
+| Component | Path | Technology | Role |
+|---|---|---|---|
+| Frontend | `frontend/` | React, TypeScript, Vite, Bun, ECharts, Three.js | The website (to be redone) |
+| Backend | `api/` | Go (`net/http`), PostgreSQL (pgx) | The only public entry point: serves every page's data, owns accounts and calendars, and starts the services' jobs on demand and on a schedule |
+| Analysis service | `services/analysis/` | Rust (arrow-rs, Parquet, Postgres) | The only website-facing reader of the raw archive: computes results, standings, statistics, race pace and telemetry measurements, and publishes them to Postgres |
+| Prediction engine | `services/predictor/` | Python (NumPy, SciPy) with Rust kernels (PyO3) | Qualifying, race and championship forecasts; the append-only, hash-chained forecast ledger |
+| Data archive | `packages/f1data/` | Python, Parquet, DuckDB | Sole writer of the archive: collection, extraction, verification, readers |
 
-Under consideration, adopted only where they prove their value: Redis for
-caching, gradient boosting or neural models where they beat simpler models in
-walk-forward evaluation, and a vector store for the retrieval layer.
+How data flows:
 
-System context, deployment, network, sequence and schema diagrams are in
-[Architecture.md](Architecture.md).
+1. `f1data` downloads and verifies sessions into the Parquet archive in `data/`.
+2. The analysis service reads the archive and publishes its outputs into Postgres
+   (schema `analysis`). Every output is fingerprinted by its inputs and algorithm
+   version, so a run recomputes only what changed and publishes it in one
+   transaction.
+3. The prediction engine reads the archive (through a cutoff gate, so a forecast
+   only sees data available at its time) and writes forecasts to its ledger;
+   published forecasts will reach Postgres through the backend.
+4. The backend reads Postgres and serves the website; it never reads the raw
+   archive. Accounts and calendars live in its own schema (`app`).
+
+Each dataset has exactly one writer. Diagrams (system context, deployment, request
+flows, schema) are in [Architecture.md](Architecture.md); the backend's design is
+in [design/backend.md](design/backend.md).
 
 ## Repository layout
 
 ```
 F1Stratagem/
 ├── frontend/              web application
-├── api/                   Go API
+├── api/                   Go backend (cmd/api, cmd/migrate, internal/, migrations/)
 ├── services/
-│   └── analysis/          session analysis service
+│   ├── analysis/          Rust analysis service (outputs in Postgres)
+│   └── predictor/         prediction engine (Python, Rust kernels in kernels/)
 ├── packages/
 │   └── f1data/            data archive: collection, verification, readers
-├── design/                subsystem designs
+├── design/                subsystem designs (backend, analysis, prediction engine, archive, news)
 ├── data/                  the archive (not in version control)
 ├── Architecture.md        platform architecture and diagrams
 └── DataUsePlan.md         catalogue of metrics and views
@@ -129,31 +144,36 @@ F1Stratagem/
 
 ## Getting started
 
-Requirements: Go 1.27+, Python 3.10+ with [uv](https://docs.astral.sh/uv/),
-Bun, PostgreSQL, a Rust toolchain for the prediction engine, and optionally GNU
-make (the Makefile wraps the commands below).
+Requirements: Go 1.27+, a Rust toolchain, Python 3.10+ with
+[uv](https://docs.astral.sh/uv/), Bun, PostgreSQL, and optionally GNU make (the
+Makefile wraps the commands below).
 
 ```powershell
 # configuration
-copy .env.example .env                      # then set DATABASE_URL and the DB_* values
-
-# database schema (a migration runner is planned)
-psql -d f1stratagem -f api/migrations/001_core_schema.up.sql
+copy .env.example .env                      # then set DATABASE_URL
 
 # data archive tooling
 uv pip install -e "packages/f1data[dev]"
 f1data verify                               # audit an existing archive in data/
+
+# analysis service: build, create its schema, compute and publish its outputs
+cd services/analysis
+cargo build --release
+cargo run --release -- db-migrate
+cargo run --release -- generate             # --preview lists what would be computed
+
+# backend: create its schema, then serve on :8080
+cd api
+go run ./cmd/migrate
+go run ./cmd/api
 
 # prediction engine: the Python package, then its Rust modules
 uv pip install -e "services/predictor[dev]"
 cd services/predictor/kernels/pace; maturin develop --release
 cd services/predictor/kernels/race; maturin develop --release
 
-# services, each in its own terminal
-cd api; go run ./cmd/migrate; go run ./cmd/api                 # :8080
-cd services/analysis; pip install -r requirements.txt
-python -m uvicorn src.main:app --port 8081 --reload           # :8081
-cd frontend; bun install; bun run dev                          # :5173
+# frontend
+cd frontend; bun install; bun run dev       # :5173
 ```
 
 The archive is not distributed with the repository. Building it from scratch
@@ -163,9 +183,11 @@ takes one to two days and requires an F1TV account for FastF1; see
 Tests:
 
 ```powershell
-cd api; go test ./...
+cd api; go test ./...                       # uses a throwaway database when DATABASE_URL is set
+cd services/analysis; cargo test --release
 python -m pytest packages/f1data
 python -m pytest services/predictor
+cd services/predictor/kernels/race; cargo test --release
 ```
 
 ## Data sources
@@ -186,21 +208,27 @@ commercial release.
 | Document | Contents |
 |---|---|
 | [Architecture.md](Architecture.md) | Services, data stores, deployment, request flows, schema, roadmap |
+| [design/backend.md](design/backend.md) | The Go backend: what is built, accounts and logins, database, testing |
+| [design/analysis/team-race-pace.md](design/analysis/team-race-pace.md) | Team race pace from a race's own laps |
+| [design/analysis/car-only-race-pace.md](design/analysis/car-only-race-pace.md) | Race pace with each driver's contribution removed |
 | [design/data-archive.md](design/data-archive.md) | Sources, layout, integrity, extraction, time semantics |
 | [design/prediction-engine.md](design/prediction-engine.md) | Model components, simulators, forecast ledger, evaluation |
 | [design/news-intelligence.md](design/news-intelligence.md) | News pipeline and upgrade measurement |
 | [DataUsePlan.md](DataUsePlan.md) | Metrics and views the platform will offer |
+| [services/analysis/README.md](services/analysis/README.md) | Analysis modules and commands |
+| [services/predictor/README.md](services/predictor/README.md) | Prediction engine modules and commands |
 | [packages/f1data/README.md](packages/f1data/README.md) | Building and verifying the archive |
 
 ## Roadmap
 
 | Phase | Focus |
 |---|---|
-| 1 | Core analysis: session browser and telemetry comparison |
-| 1b | Monorepo, data archive and canonical driver, team, circuit and lineage identifiers (done); analysis on the archive; typed service contracts |
-| 2 | Prediction engine, built and evaluated one component at a time (in progress: qualifying); forecast ledger; championship odds after every race |
+| 1 | Core analysis: session browser and telemetry comparison (prototype, to be rebuilt) |
+| 1b | Monorepo, data archive and canonical driver, team, circuit and lineage identifiers (done); analysis service on the archive (in progress) |
+| 2 | Prediction engine, built and evaluated one component at a time (in progress); forecast ledger; championship odds after every race |
+| 2b | Backend rebuilt from scratch (in progress: accounts done; read API, jobs, pages and cards, forecasts, track map next); new frontend |
 | 3 | Driver, car and circuit profiling |
-| 4 | Calendar builder, accounts and community; championship simulation on user calendars |
+| 4 | Calendar builder and community; championship simulation on user calendars |
 | 5 | Live forecasting and replay; news and contextual intelligence |
 | 6 | Strategy tools and user-defined scenarios |
 
