@@ -1,0 +1,159 @@
+{
+  "$defs": {
+    "Driver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "family_name": {
+          "type": "string"
+        },
+        "given_name": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "nationality": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "family_name",
+        "given_name",
+        "id",
+        "nationality",
+        "number"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "QualifyingResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/QualifyingRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event",
+        "results"
+      ],
+      "type": "object"
+    },
+    "QualifyingRow": {
+      "additionalProperties": false,
+      "properties": {
+        "constructor": {
+          "$ref": "#/$defs/Ref"
+        },
+        "driver": {
+          "$ref": "#/$defs/Driver"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "q1": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "q2": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "q3": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "constructor",
+        "driver",
+        "position",
+        "q1",
+        "q2",
+        "q3"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/QualifyingResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-qualifying"
+}

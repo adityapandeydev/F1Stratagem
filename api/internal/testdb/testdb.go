@@ -9,6 +9,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,7 +37,8 @@ func New(t *testing.T) *pgxpool.Pool {
 	}
 	b := make([]byte, 6)
 	rand.Read(b)
-	name := "f1s_api_test_" + hex.EncodeToString(b)
+	// the creation time in the name lets later runs remove databases a crashed run left
+	name := prefix + strconv.FormatInt(time.Now().Unix(), 10) + "_" + hex.EncodeToString(b)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
@@ -42,6 +49,7 @@ func New(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("connect to postgres: %v", err)
 	}
 	defer conn.Close(ctx)
+	sweep.Do(func() { removeStale(ctx, t, conn) })
 	if _, err := conn.Exec(ctx, "create database "+pgx.Identifier{name}.Sanitize()); err != nil {
 		t.Fatalf("create test database: %v", err)
 	}
@@ -70,4 +78,60 @@ func New(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("migrate test database: %v", err)
 	}
 	return pool
+}
+
+// WithAnalysis creates the analysis service's schema in the test database, from the
+// analysis service's own migration files (its owner), so tests read the same tables
+// and views as production.
+func WithAnalysis(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	dir := ""
+	wd, _ := os.Getwd()
+	for d := wd; ; d = filepath.Dir(d) {
+		if st, err := os.Stat(filepath.Join(d, "services", "analysis", "migrations")); err == nil && st.IsDir() {
+			dir = filepath.Join(d, "services", "analysis", "migrations")
+			break
+		}
+		if filepath.Dir(d) == d {
+			t.Fatal("services/analysis/migrations not found above " + wd)
+		}
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*.sql"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("analysis migrations: %v", err)
+	}
+	sort.Strings(files)
+	ctx := context.Background()
+	for _, f := range files {
+		sql, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, string(sql)); err != nil {
+			t.Fatalf("%s: %v", filepath.Base(f), err)
+		}
+	}
+}
+
+const prefix = "f1s_api_test_"
+
+var sweep sync.Once
+
+// removeStale drops test databases more than an hour old: left by a run that crashed
+// before its cleanup (a panic skips t.Cleanup).
+func removeStale(ctx context.Context, t *testing.T, conn *pgx.Conn) {
+	rows, err := conn.Query(ctx, `select datname from pg_database where starts_with(datname, $1)`, prefix)
+	if err != nil {
+		return
+	}
+	names, _ := pgx.CollectRows(rows, pgx.RowTo[string])
+	for _, n := range names {
+		stamp, _, _ := strings.Cut(strings.TrimPrefix(n, prefix), "_")
+		created, err := strconv.ParseInt(stamp, 10, 64)
+		if err != nil || time.Since(time.Unix(created, 0)) > time.Hour {
+			if _, err := conn.Exec(ctx, "drop database if exists "+pgx.Identifier{n}.Sanitize()+" with (force)"); err == nil {
+				t.Logf("removed stale test database %s", n)
+			}
+		}
+	}
 }

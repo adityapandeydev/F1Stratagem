@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SeasonSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "constructors_champion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "drivers_champion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "has_notes": {
+          "type": "boolean"
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "sprints": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "constructors_champion",
+        "drivers_champion",
+        "has_notes",
+        "rounds",
+        "season",
+        "sprints"
+      ],
+      "type": "object"
+    },
+    "SeasonsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/SeasonSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seasons"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "seasons"
+}

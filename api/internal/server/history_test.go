@@ -1,0 +1,453 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/aditya/f1stratagem/api/internal/contract"
+	"github.com/aditya/f1stratagem/api/internal/history"
+)
+
+// ---- a small published history -----------------------------------------------------
+
+type fixture struct {
+	t   *testing.T
+	e   *env
+	ctx context.Context
+	job int64
+}
+
+type ev struct {
+	key           string
+	season, round int
+	name, circuit string
+	date          string
+}
+
+type person struct{ id, code, given, family string }
+type team struct{ id, name string }
+
+var (
+	e1 = ev{"2023-01", 2023, 1, "Bahrain Grand Prix", "bahrain", "2023-03-05"}
+	e2 = ev{"2023-02", 2023, 2, "Saudi Arabian Grand Prix", "jeddah", "2023-03-19"}
+	e3 = ev{"2024-01", 2024, 1, "Bahrain Grand Prix", "bahrain", "2024-03-02"}
+	e4 = ev{"2024-02", 2024, 2, "Saudi Arabian Grand Prix", "jeddah", "2024-03-09"}
+	// a sealed event that must never be served, even though the database has it
+	sealedEv = ev{"2026-21", 2026, 21, "Las Vegas Grand Prix", "vegas", "2026-11-21"}
+
+	ver = person{"max_verstappen", "VER", "Max", "Verstappen"}
+	ham = person{"hamilton", "HAM", "Lewis", "Hamilton"}
+	bea = person{"bearman", "BEA", "Oliver", "Bearman"}
+	rbr = team{"red_bull", "Red Bull"}
+	mer = team{"mercedes", "Mercedes"}
+	fer = team{"ferrari", "Ferrari"}
+)
+
+func (f *fixture) exec(sql string, args ...any) {
+	f.t.Helper()
+	if _, err := f.e.pool.Exec(f.ctx, sql, args...); err != nil {
+		f.t.Fatalf("%v\n%s", err, sql)
+	}
+}
+
+func (f *fixture) output(kind, scope string, current bool) int64 {
+	f.t.Helper()
+	var id int64
+	if err := f.e.pool.QueryRow(f.ctx, `
+		insert into analysis.outputs (stage, kind, scope_key, algorithm_version, fingerprint, inputs, job_id, current)
+		values ('measurement', $1, $2, 1, 'test', '{}', $3, $4) returning id`, kind, scope, f.job, current).Scan(&id); err != nil {
+		f.t.Fatal(err)
+	}
+	return id
+}
+
+func (f *fixture) result(out int64, session string, e ev, d person, c team, pos int, points float64) {
+	f.exec(`
+		insert into analysis.event_results (output_id, session, event_key, season, round, race_name, circuit_id, race_date,
+			driver_id, driver_code, driver_given_name, driver_family_name, driver_nationality,
+			constructor_id, constructor_name, grid, position, position_text, points, laps, status, fastest_lap_rank)
+		values ($1, $2, $3, $4, $5, $6, $7, $8::date, $9, $10, $11, $12, 'Somewhere', $13, $14, $15::int, $15::int, $15::int::text, $16, 57, 'Finished',
+			case when $15::int = 1 and $2 = 'race' then 1 end)`,
+		out, session, e.key, e.season, e.round, e.name, e.circuit, e.date, d.id, d.code, d.given, d.family, c.id, c.name, pos, points)
+}
+
+func (f *fixture) qualifying(out int64, e ev, d person, c team, pos int, q3 string) {
+	f.exec(`
+		insert into analysis.qualifying_results (output_id, event_key, season, round, race_name, circuit_id, race_date,
+			driver_id, driver_code, driver_given_name, driver_family_name, constructor_id, constructor_name, position, q1, q2, q3)
+		values ($1, $2, $3, $4, $5, $6, $7::date, $8, $9, $10, $11, $12, $13, $14, '1:31.000', '1:30.500', $15)`,
+		out, e.key, e.season, e.round, e.name, e.circuit, e.date, d.id, d.code, d.given, d.family, c.id, c.name, pos, q3)
+}
+
+func (f *fixture) standing(out int64, e ev, champ, id, name string, pos int, points float64, wins int) {
+	f.exec(`
+		insert into analysis.standings (output_id, event_key, season, round, championship, entity_id, entity_name,
+			position, position_text, points, gross_points, wins)
+		values ($1, $2, $3, $4, $5, $6, $7, $8::int, $8::int::text, $9, $9, $10)`,
+		out, e.key, e.season, e.round, champ, id, name, pos, points, wins)
+}
+
+type st struct {
+	wins            int
+	points          float64
+	titles, runners int
+}
+
+func (f *fixture) stat(out int64, e ev, typ, id, name, scope string, s st) {
+	f.exec(`
+		insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
+			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups, best_finish)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, 1, 1, $9, 1, 0, $10, 1, 1, 0, 0, 57, 0, 0, 0, 0, $11, $12, 1)`,
+		out, e.key, e.season, e.round, typ, id, name, scope, s.wins, s.points, s.titles, s.runners)
+}
+
+func newHistory(t *testing.T) *env {
+	e := newEnv(t)
+	f := &fixture{t: t, e: e, ctx: context.Background()}
+	if err := e.pool.QueryRow(f.ctx, `
+		insert into analysis.jobs (command, status, finished_at) values ('generate', 'succeeded', now()) returning id`).Scan(&f.job); err != nil {
+		t.Fatal(err)
+	}
+	race := func(e ev) int64 { return f.output("results.race", e.key, true) }
+	r1, r2, r3, r4, rs := race(e1), race(e2), race(e3), race(e4), race(sealedEv)
+	f.result(r1, "race", e1, ver, rbr, 1, 25)
+	f.result(r1, "race", e1, ham, mer, 2, 18)
+	f.result(r2, "race", e2, ham, mer, 1, 25)
+	f.result(r2, "race", e2, ver, rbr, 2, 18)
+	f.result(r3, "race", e3, ver, rbr, 1, 25)
+	f.result(r3, "race", e3, ham, mer, 2, 18)
+	f.result(r4, "race", e4, ver, rbr, 1, 25)
+	f.result(r4, "race", e4, bea, fer, 3, 15)
+	f.result(rs, "race", sealedEv, ver, rbr, 1, 25)
+	// an older, unpublished version of 2023-01 with another winner: never served
+	old := f.output("results.race", e1.key, false)
+	f.result(old, "race", e1, ham, mer, 1, 25)
+
+	sp := f.output("results.sprint", e2.key, true)
+	f.result(sp, "sprint", e2, ver, rbr, 1, 8)
+	f.result(sp, "sprint", e2, ham, mer, 2, 7)
+	q := f.output("results.qualifying", e1.key, true)
+	f.qualifying(q, e1, ver, rbr, 1, "1:29.708")
+	f.qualifying(q, e1, ham, mer, 2, "1:30.000")
+
+	stand := func(e ev, rows ...func(int64)) {
+		out := f.output("standings.event", e.key, true)
+		for _, r := range rows {
+			r(out)
+		}
+	}
+	d := func(e ev, p person, pos int, pts float64, wins int) func(int64) {
+		return func(out int64) { f.standing(out, e, "drivers", p.id, p.given+" "+p.family, pos, pts, wins) }
+	}
+	c := func(e ev, tm team, pos int, pts float64, wins int) func(int64) {
+		return func(out int64) { f.standing(out, e, "constructors", tm.id, tm.name, pos, pts, wins) }
+	}
+	stand(e1, d(e1, ver, 1, 25, 1), d(e1, ham, 2, 18, 0), c(e1, rbr, 1, 25, 1), c(e1, mer, 2, 18, 0))
+	stand(e2, d(e2, ver, 1, 51, 1), d(e2, ham, 2, 50, 1), c(e2, rbr, 1, 51, 1), c(e2, mer, 2, 50, 1))
+	stand(e3, d(e3, ver, 1, 25, 1), d(e3, ham, 2, 18, 0), c(e3, rbr, 1, 25, 1), c(e3, mer, 2, 18, 0))
+	stand(e4, d(e4, ver, 1, 50, 2), d(e4, ham, 2, 18, 0), d(e4, bea, 3, 15, 0),
+		c(e4, rbr, 1, 50, 2), c(e4, mer, 2, 18, 0), c(e4, fer, 3, 15, 0))
+	stand(sealedEv, d(sealedEv, ver, 1, 999, 20))
+
+	stats := func(e ev, rows ...func(int64)) {
+		out := f.output("stats.event", e.key, true)
+		for _, r := range rows {
+			r(out)
+		}
+	}
+	dr := func(e ev, p person, scope string, s st) func(int64) {
+		return func(out int64) { f.stat(out, e, "driver", p.id, p.given+" "+p.family, scope, s) }
+	}
+	co := func(e ev, tm team, scope string, s st) func(int64) {
+		return func(out int64) { f.stat(out, e, "constructor", tm.id, tm.name, scope, s) }
+	}
+	stats(e1, dr(e1, ver, "season", st{1, 25, 0, 0}), dr(e1, ver, "career", st{1, 25, 0, 0}),
+		dr(e1, ham, "season", st{0, 18, 0, 0}), dr(e1, ham, "career", st{0, 18, 0, 0}),
+		co(e1, rbr, "season", st{1, 25, 0, 0}), co(e1, rbr, "career", st{1, 25, 0, 0}))
+	stats(e2, dr(e2, ver, "season", st{1, 51, 1, 0}), dr(e2, ver, "career", st{1, 51, 1, 0}),
+		dr(e2, ham, "season", st{1, 50, 0, 1}), dr(e2, ham, "career", st{1, 50, 0, 1}),
+		co(e2, rbr, "season", st{1, 51, 1, 0}), co(e2, rbr, "career", st{1, 51, 1, 0}),
+		co(e2, mer, "season", st{1, 50, 0, 1}), co(e2, mer, "career", st{1, 50, 0, 1}))
+	stats(e3, dr(e3, ver, "season", st{1, 25, 0, 0}), dr(e3, ver, "career", st{2, 76, 1, 0}),
+		dr(e3, ham, "season", st{0, 18, 0, 0}), dr(e3, ham, "career", st{1, 68, 0, 1}))
+	stats(e4, dr(e4, ver, "season", st{2, 50, 0, 0}), dr(e4, ver, "career", st{3, 101, 1, 0}),
+		dr(e4, bea, "season", st{0, 15, 0, 0}), dr(e4, bea, "career", st{0, 15, 0, 0}),
+		co(e4, rbr, "season", st{2, 50, 0, 0}), co(e4, rbr, "career", st{3, 101, 1, 0}))
+	stats(sealedEv, dr(sealedEv, ver, "season", st{20, 999, 1, 0}), dr(sealedEv, ver, "career", st{99, 9999, 9, 0}))
+
+	noteOut := map[int]int64{2023: f.output("standings.notes", "2023", true), 2024: f.output("standings.notes", "2024", true)}
+	notes := func(season int, champ, note, sources, diffs string) {
+		out := noteOut[season]
+		var n any
+		if note != "" {
+			n = note
+		}
+		f.exec(`insert into analysis.standings_notes (output_id, season, championship, rules_text, note, sources, differences, penalties)
+			values ($1, $2, $3, 'Every result counted.', $4, $5::jsonb, $6::jsonb, '[]')`, out, season, champ, n, sources, diffs)
+	}
+	notes(2023, "drivers", "Test note.", `["https://example.com/a"]`, `[{"id":"hamilton","ours":50,"results_source":49}]`)
+	notes(2023, "constructors", "", `[]`, `[]`)
+	notes(2024, "drivers", "", `[]`, `[]`)
+	notes(2024, "constructors", "", `[]`, `[]`)
+
+	if err := e.srv.Version.Load(f.ctx, e.pool); err != nil {
+		t.Fatal(err)
+	}
+	return e
+}
+
+// get fetches path, requires 200 and the response to satisfy its contract, and decodes it.
+func get[T any](t *testing.T, b *browser, path, name string) T {
+	t.Helper()
+	r := b.do("GET", path, "")
+	if r.status != http.StatusOK {
+		t.Fatalf("GET %s: %d %s", path, r.status, r.raw)
+	}
+	if err := contract.Validate(contract.Schema(name, history.Contracts[name]), []byte(r.raw)); err != nil {
+		t.Fatalf("GET %s breaks contract %s: %v\n%s", path, name, err, r.raw)
+	}
+	var out T
+	if err := json.Unmarshal([]byte(r.raw), &out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// ---- tests -------------------------------------------------------------------------
+
+func TestSeasonsList(t *testing.T) {
+	e := newHistory(t)
+	out := get[history.SeasonsResponse](t, e.browser(), "/api/v1/seasons", "seasons")
+	if len(out.Seasons) != 2 {
+		t.Fatalf("seasons %+v (the sealed-only 2026 must not be listed)", out.Seasons)
+	}
+	s23, s24 := out.Seasons[0], out.Seasons[1]
+	if s23.Season != 2023 || s23.Rounds != 2 || s23.Sprints != 1 || !s23.HasNotes ||
+		s23.DriversChampion == nil || s23.DriversChampion.ID != "max_verstappen" ||
+		s23.ConstructorsChampion == nil || s23.ConstructorsChampion.ID != "red_bull" {
+		t.Fatalf("2023: %+v", s23)
+	}
+	if s24.Season != 2024 || s24.Rounds != 2 || s24.Sprints != 0 || s24.HasNotes || s24.DriversChampion != nil {
+		t.Fatalf("2024 (title not decided yet): %+v", s24)
+	}
+}
+
+func TestSeasonDetail(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	s := get[history.SeasonResponse](t, b, "/api/v1/seasons/2023", "season")
+	if len(s.Events) != 2 {
+		t.Fatalf("events %+v", s.Events)
+	}
+	first, second := s.Events[0], s.Events[1]
+	if first.EventKey != "2023-01" || first.Date != "2023-03-05" || !first.HasQualifying || first.HasSprint ||
+		len(first.Winners) != 1 || first.Winners[0].Driver.ID != "max_verstappen" || first.Winners[0].Driver.Name != "Max Verstappen" {
+		t.Fatalf("2023-01 (the unpublished version's winner must not show): %+v", first)
+	}
+	if !second.HasSprint || second.HasQualifying || second.Winners[0].Driver.ID != "hamilton" {
+		t.Fatalf("2023-02: %+v", second)
+	}
+	if len(s.Championships) != 2 || s.Championships[0].Championship != "drivers" {
+		t.Fatalf("championships %+v", s.Championships)
+	}
+	d := s.Championships[0]
+	if d.Note == nil || *d.Note != "Test note." || len(d.Sources) != 1 || len(d.Differences) != 1 ||
+		d.Differences[0].ResultsSource != 49 || d.Champion == nil || d.Champion.ID != "max_verstappen" {
+		t.Fatalf("drivers' championship notes: %+v", d)
+	}
+	want(t, b.do("GET", "/api/v1/seasons/2026", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/seasons/1949", ""), 422, "invalid_season")
+	want(t, b.do("GET", "/api/v1/seasons/abc", ""), 422, "invalid_season")
+}
+
+func TestStandingsAsOfAnyEvent(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	latest := get[history.StandingsResponse](t, b, "/api/v1/seasons/2023/standings", "season-standings")
+	if latest.AsOf.EventKey != "2023-02" || latest.LatestEventKey != "2023-02" || latest.Standings[0].Points != 51 {
+		t.Fatalf("latest: %+v", latest)
+	}
+	early := get[history.StandingsResponse](t, b, "/api/v1/seasons/2023/standings?as_of=2023-01", "season-standings")
+	if early.AsOf.EventKey != "2023-01" || early.Standings[0].Points != 25 || early.Standings[1].ID != "hamilton" {
+		t.Fatalf("after 2023-01: %+v", early)
+	}
+	cons := get[history.StandingsResponse](t, b, "/api/v1/seasons/2024/standings?championship=constructors", "season-standings")
+	if len(cons.Standings) != 3 || cons.Standings[2].ID != "ferrari" {
+		t.Fatalf("constructors: %+v", cons)
+	}
+	want(t, b.do("GET", "/api/v1/seasons/2023/standings?as_of=2024-01", ""), 422, "invalid_as_of")
+	want(t, b.do("GET", "/api/v1/seasons/2023/standings?as_of=2023-09", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/seasons/2023/standings?as_of=bad", ""), 422, "invalid_as_of")
+	want(t, b.do("GET", "/api/v1/seasons/2023/standings?championship=teams", ""), 422, "invalid_championship")
+	want(t, b.do("GET", "/api/v1/seasons/2026/standings", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/seasons/2026/standings?as_of=2026-21", ""), 404, "not_found")
+}
+
+func TestSeasonStatsUseEachEntitysLatestRow(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	out := get[history.SeasonStatsResponse](t, b, "/api/v1/seasons/2024/stats?as_of=2024-02", "season-stats")
+	byID := map[string]history.EntityStat{}
+	for _, r := range out.Rows {
+		byID[r.ID] = r
+	}
+	// Hamilton did not race 2024-02: his figures are those after 2024-01.
+	if len(out.Rows) != 3 || out.Rows[0].ID != "max_verstappen" || byID["hamilton"].EventKey != "2024-01" ||
+		byID["hamilton"].Counts.Points != 18 || byID["max_verstappen"].Counts.Wins != 2 {
+		t.Fatalf("as of 2024-02: %+v", out.Rows)
+	}
+	early := get[history.SeasonStatsResponse](t, b, "/api/v1/seasons/2024/stats?as_of=2024-01", "season-stats")
+	if len(early.Rows) != 2 {
+		t.Fatalf("as of 2024-01 (Bearman not yet): %+v", early.Rows)
+	}
+	cons := get[history.SeasonStatsResponse](t, b, "/api/v1/seasons/2023/stats?entity=constructor", "season-stats")
+	if len(cons.Rows) != 2 || cons.Rows[0].ID != "red_bull" || cons.Rows[0].Counts.Titles != 1 {
+		t.Fatalf("constructors: %+v", cons.Rows)
+	}
+	want(t, b.do("GET", "/api/v1/seasons/2024/stats?entity=team", ""), 422, "invalid_entity")
+}
+
+func TestEventsAndResults(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	ev := get[history.EventResponse](t, b, "/api/v1/events/2023-02", "event")
+	if ev.Name != "Saudi Arabian Grand Prix" || len(ev.Sessions) != 2 || ev.Sessions[1] != "sprint" ||
+		ev.Previous == nil || *ev.Previous != "2023-01" || ev.Next == nil || *ev.Next != "2024-01" {
+		t.Fatalf("event: %+v", ev)
+	}
+	last := get[history.EventResponse](t, b, "/api/v1/events/2024-02", "event")
+	if last.Next != nil {
+		t.Fatalf("next after 2024-02 must not be the sealed event: %v", *last.Next)
+	}
+	first := get[history.EventResponse](t, b, "/api/v1/events/2023-01", "event")
+	if first.Previous != nil || len(first.Sessions) != 2 || first.Sessions[1] != "qualifying" {
+		t.Fatalf("first: %+v", first)
+	}
+
+	race := get[history.ResultsResponse](t, b, "/api/v1/events/2023-01/results", "event-results")
+	if len(race.Results) != 2 || race.Results[0].Driver.ID != "max_verstappen" || race.Results[0].FastestLap == nil ||
+		*race.Results[0].FastestLap.Rank != 1 || race.Results[1].FastestLap != nil {
+		t.Fatalf("race: %+v", race.Results)
+	}
+	sprint := get[history.ResultsResponse](t, b, "/api/v1/events/2023-02/results?session=sprint", "event-results")
+	if sprint.Session != "sprint" || *sprint.Results[0].Points != 8 {
+		t.Fatalf("sprint: %+v", sprint)
+	}
+	q := get[history.QualifyingResponse](t, b, "/api/v1/events/2023-01/qualifying", "event-qualifying")
+	if len(q.Results) != 2 || *q.Results[0].Q3 != "1:29.708" {
+		t.Fatalf("qualifying: %+v", q)
+	}
+	want(t, b.do("GET", "/api/v1/events/2023-01/results?session=sprint", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/events/2023-02/qualifying", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/events/2023-03", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/events/23-1", ""), 422, "invalid_event")
+	want(t, b.do("GET", "/api/v1/events/2023-01/results?session=fp1", ""), 422, "invalid_session")
+	for _, p := range []string{"/api/v1/events/2026-21", "/api/v1/events/2026-21/results", "/api/v1/events/2026-21/qualifying"} {
+		want(t, b.do("GET", p, ""), 404, "not_found")
+	}
+}
+
+func TestDriverAndConstructorAsOfAnyEvent(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	// Default: as of the latest unsealed event, so the sealed rows are invisible.
+	v := get[history.DriverResponse](t, b, "/api/v1/drivers/max_verstappen", "driver")
+	if v.AsOf.EventKey != "2024-02" || v.Career.Wins != 3 || v.Career.Titles != 1 || len(v.Seasons) != 2 ||
+		v.Driver.Code == nil || *v.Driver.Code != "VER" || v.FirstEvent.EventKey != "2023-01" || v.LastEvent.EventKey != "2024-02" {
+		t.Fatalf("max now: %+v", v)
+	}
+	if s := v.Seasons[0]; s.Season != 2023 || *s.Position != 1 || *s.ChampionshipPoints != 51 || s.Counts.Titles != 1 ||
+		len(s.Constructors) != 1 || s.Constructors[0].ID != "red_bull" {
+		t.Fatalf("max 2023: %+v", s)
+	}
+	h := get[history.DriverResponse](t, b, "/api/v1/drivers/hamilton?as_of=2024-02", "driver")
+	if h.Career.Points != 68 || h.LastEvent.EventKey != "2024-01" || len(h.Seasons) != 2 || *h.Seasons[1].Position != 2 {
+		t.Fatalf("hamilton as of 2024-02: %+v", h)
+	}
+	hEarly := get[history.DriverResponse](t, b, "/api/v1/drivers/hamilton?as_of=2023-01", "driver")
+	if hEarly.Career.Points != 18 || len(hEarly.Seasons) != 1 || hEarly.Seasons[0].Counts.RunnerUps != 0 {
+		t.Fatalf("hamilton as of 2023-01: %+v", hEarly)
+	}
+	want(t, b.do("GET", "/api/v1/drivers/bearman?as_of=2024-01", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/drivers/nobody", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/drivers/max%20verstappen", ""), 422, "invalid_id")
+	want(t, b.do("GET", "/api/v1/drivers/max_verstappen?as_of=2026-21", ""), 404, "not_found")
+
+	c := get[history.ConstructorResponse](t, b, "/api/v1/constructors/red_bull", "constructor")
+	if c.Constructor.Name != "Red Bull" || c.Career.Wins != 3 || len(c.Seasons) != 2 ||
+		len(c.Seasons[0].Drivers) != 1 || c.Seasons[0].Drivers[0].Name != "Max Verstappen" || *c.Seasons[0].Position != 1 {
+		t.Fatalf("red bull: %+v", c)
+	}
+}
+
+func TestResponsesAreCachedPerAnalysisVersion(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	ctx := context.Background()
+	path := "/api/v1/seasons/2023/standings"
+	r1 := b.do("GET", path, "")
+	etag := r1.header.Get("ETag")
+	if r1.status != 200 || etag == "" || r1.header.Get("Cache-Control") != "no-cache" {
+		t.Fatalf("first: %d %v", r1.status, r1.header)
+	}
+	ifNone := func(tag string) func(*http.Request) {
+		return func(r *http.Request) { r.Header.Set("If-None-Match", tag) }
+	}
+	if r := b.do("GET", path, "", ifNone(etag)); r.status != http.StatusNotModified || r.raw != "" {
+		t.Fatalf("revalidation: %d %q", r.status, r.raw)
+	}
+	// A change without a new published version is not seen (served from the cache) ...
+	e.pool.Exec(ctx, `update analysis.standings set points = 52 where entity_id = 'max_verstappen' and event_key = '2023-02'`)
+	if got := get[history.StandingsResponse](t, b, path, "season-standings"); got.Standings[0].Points != 51 {
+		t.Fatal("cache bypassed")
+	}
+	// ... until the analysis service publishes (a new succeeded job).
+	e.pool.Exec(ctx, `insert into analysis.jobs (command, status) values ('generate', 'succeeded')`)
+	if err := e.srv.Version.Load(ctx, e.pool); err != nil {
+		t.Fatal(err)
+	}
+	r2 := b.do("GET", path, "", ifNone(etag))
+	var got history.StandingsResponse
+	json.Unmarshal([]byte(r2.raw), &got)
+	if r2.status != 200 || r2.header.Get("ETag") == etag || got.Standings[0].Points != 52 {
+		t.Fatalf("after publish: %d %s", r2.status, r2.raw)
+	}
+	// Errors are never cached.
+	n := e.srv.Cache.Len()
+	want(t, b.do("GET", "/api/v1/events/2099-01", ""), 404, "not_found")
+	if e.srv.Cache.Len() != n {
+		t.Fatalf("a 404 was cached")
+	}
+}
+
+func TestPublishNotificationUpdatesTheVersion(t *testing.T) {
+	e := newHistory(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go e.srv.Version.Watch(ctx, e.pool)
+	before := e.srv.Version.Get()
+	// Publish the way the analysis service does: the job and the notification commit together.
+	tx, err := e.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var id int64
+	tx.QueryRow(ctx, `insert into analysis.jobs (command, status) values ('generate', 'succeeded') returning id`).Scan(&id)
+	// give the listener time to subscribe before the notification is sent
+	time.Sleep(300 * time.Millisecond)
+	tx.Exec(ctx, `select pg_notify('analysis_published', $1)`, "test")
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for e.srv.Version.Get() != id {
+		if time.Now().After(deadline) {
+			t.Fatalf("version stayed %d (before %d), want %d", e.srv.Version.Get(), before, id)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}

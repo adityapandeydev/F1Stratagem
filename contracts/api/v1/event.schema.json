@@ -1,0 +1,99 @@
+{
+  "$defs": {
+    "EventResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previous": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "sessions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/EventWinner"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "next",
+        "previous",
+        "round",
+        "season",
+        "sessions",
+        "winners"
+      ],
+      "type": "object"
+    },
+    "EventWinner": {
+      "additionalProperties": false,
+      "properties": {
+        "constructor": {
+          "$ref": "#/$defs/Ref"
+        },
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "constructor",
+        "driver"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event"
+}

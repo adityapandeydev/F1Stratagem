@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -44,6 +45,10 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	if err := srv.Version.Load(ctx, pool); err != nil {
+		return fmt.Errorf("read the analysis version (is the analysis schema migrated?): %w", err)
+	}
+	go srv.Version.Watch(ctx, pool)
 	go func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()

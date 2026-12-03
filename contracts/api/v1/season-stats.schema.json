@@ -1,0 +1,187 @@
+{
+  "$defs": {
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "best_finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "best_grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "classified": {
+          "type": "integer"
+        },
+        "disqualifications": {
+          "type": "integer"
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "fastest_laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "one_twos": {
+          "type": "integer"
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_finishes": {
+          "type": "integer"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "retirements": {
+          "type": "integer"
+        },
+        "runner_ups": {
+          "type": "integer"
+        },
+        "sprint_podiums": {
+          "type": "integer"
+        },
+        "sprint_starts": {
+          "type": "integer"
+        },
+        "sprint_wins": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "best_finish",
+        "best_grid",
+        "classified",
+        "disqualifications",
+        "entries",
+        "fastest_laps",
+        "laps",
+        "one_twos",
+        "podiums",
+        "points",
+        "points_finishes",
+        "poles",
+        "retirements",
+        "runner_ups",
+        "sprint_podiums",
+        "sprint_starts",
+        "sprint_wins",
+        "starts",
+        "titles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "EntityStat": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "counts",
+        "event_key",
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "SeasonStatsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Event"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/EntityStat"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "entity",
+        "rows",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonStatsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-stats"
+}

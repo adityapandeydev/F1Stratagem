@@ -1,0 +1,109 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Standing": {
+      "additionalProperties": false,
+      "properties": {
+        "gross_points": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "position_text": {
+          "type": "string"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "gross_points",
+        "id",
+        "name",
+        "points",
+        "position",
+        "position_text",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "StandingsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Event"
+        },
+        "championship": {
+          "type": "string"
+        },
+        "latest_event_key": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "standings": {
+          "items": {
+            "$ref": "#/$defs/Standing"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "championship",
+        "latest_event_key",
+        "season",
+        "standings"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/StandingsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-standings"
+}

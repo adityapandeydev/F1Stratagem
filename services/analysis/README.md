@@ -100,7 +100,9 @@ analysis standings-check
 ```
 
 `generate` computes every output whose inputs or algorithm version changed and
-publishes them in one job; `--preview` only lists them. `standings-check` compares
+publishes them in one job; `--preview` only lists them. A publish sends `NOTIFY analysis_published`
+(payload: the job id) in the same transaction, so readers such as the API refresh their
+caches only when it commits. `standings-check` compares
 every season's final standings with the results source's own table and passes when
 every difference is recorded, with its sources, in `config/standings-notes.json`.
 Positions shared because of a full tie (equal points and countback) are shown as

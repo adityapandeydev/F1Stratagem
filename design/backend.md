@@ -14,6 +14,7 @@ processes and data live, not the design.
 |---|---|
 | 1. Skeleton | Configuration, Postgres pool, migrations, middleware, JSON and errors, health checks |
 | 2. Accounts | Users, password hashing, login sessions, CSRF and Origin checks, login limits |
+| 3. History read API | Seasons, events, results, standings and statistics as of any event, from the analysis service's published outputs; response cache per data version; JSON Schema contracts |
 
 ## Process and code layout
 
@@ -23,9 +24,11 @@ api/
   cmd/migrate/        applies the API's migrations
   internal/
     config/           settings from the environment, else the repository .env
-    db/               pgx pool, migration runner
-    web/              JSON in and out, error body, middleware, rate limiter
+    db/               pgx pool, migration runner, published analysis version (LISTEN)
+    web/              JSON in and out, error body, middleware, rate limiter, response cache
     auth/             accounts, passwords, sessions, account routes
+    history/          seasons, events, results, standings, statistics (reads schema analysis)
+    contract/         JSON Schemas from the response types, and a validator for tests
     server/           assembles routes and middleware
     testdb/           a throwaway migrated database per test
   migrations/         SQL, embedded in the binaries
@@ -142,17 +145,92 @@ GET  /readyz                                                   → database up, 
 The frontend keeps the CSRF token in memory and sends it on every change; after a
 reload it calls `/me` to get it back.
 
+## History
+
+The championship history from 1950: everything the analysis service publishes into
+schema `analysis`. The API reads only the published versions (the `*_current` views)
+and never computes: it selects, joins, orders and caches.
+
+### Routes
+
+```
+GET /api/v1/seasons                                        every season: rounds, sprints, champions, "?" flag
+GET /api/v1/seasons/{season}                               events with winners, scoring rules, notes, sources, differences, penalties
+GET /api/v1/seasons/{season}/standings?championship=&as_of=  drivers (default) or constructors
+GET /api/v1/seasons/{season}/stats?entity=&as_of=          driver (default) or constructor, season to date
+GET /api/v1/events/{event}                                 event, published sessions, winners, previous and next event
+GET /api/v1/events/{event}/results?session=                race (default) or sprint classification
+GET /api/v1/events/{event}/qualifying                      qualifying classification (from 1994)
+GET /api/v1/drivers/{id}?as_of=                            profile, career and every season as of an event
+GET /api/v1/constructors/{id}?as_of=                       the same for a constructor
+```
+
+Event keys are `YYYY-RR` (`2024-05`); IDs are the results source's (`max_verstappen`,
+`lotus-climax`). Invalid parameters answer 422, unknown things 404.
+
+### As of an event
+
+Every season, driver and constructor view can be seen as it stood after any event.
+
+- `as_of` defaults to the latest event (of the season, for season routes); on a season
+  route it must belong to that season.
+- Standings: the rows of that event.
+- Statistics: for each driver or constructor, their latest row at or before the event.
+  A driver who missed the event keeps the figures after their last one.
+- Driver and constructor pages: profile from their latest result, career from their
+  latest career row, and per season the latest season row, the championship position
+  at that point, and their teams (or drivers) in order of first appearance.
+- A season's champion is known only once the title is credited, at the scheduled
+  finale; until then it is null.
+
+### Sealed events
+
+2026 rounds 21-23 are never served. The analysis service never computes them; the API
+also refuses them (404) and excludes them from every list, "next event" link and
+default, even if the database held them. The list is in `internal/history/store.go`
+and is removed when the owner unseals them.
+
+### Versions and caching
+
+- The analysis service sends `NOTIFY analysis_published` in the transaction that
+  publishes a job. The API listens on its own connection and also re-reads the version
+  every minute, so a missed notification costs a minute at most.
+- The version is the id of the latest succeeded analysis job.
+- Successful history responses are cached in memory (64 MiB, least recently used
+  dropped first) for the current version; a new version empties the cache. Errors are
+  never cached.
+- Responses carry `ETag` (process start and version) and `Cache-Control: no-cache`:
+  browsers revalidate and get `304 Not Modified` until the data or the API changes.
+- Measured on this PC against the full history: under 20 ms uncached, about 1 ms cached.
+
+### Contracts
+
+`contracts/api/v1/*.schema.json` are JSON Schemas generated from the Go response types
+(`internal/contract`): every field required, nullable fields marked, no extra fields.
+A test fails when a schema and its type differ; after changing a type, regenerate with
+`go test ./internal/history -run Contracts -update` and review the diff. The frontend
+generates its TypeScript types from these files.
+
 ## Testing
 
 `go test ./...` runs the unit tests and, when `DATABASE_URL` is set, the HTTP tests
 against a fresh database per test (created on the same Postgres server, migrated, and
-dropped afterwards). The HTTP tests go through the full middleware stack and cover:
+dropped afterwards; a crashed run's leftovers are removed by the next run after an
+hour). Tests that need schema `analysis` create it from the analysis service's own
+migration files. The HTTP tests go through the full middleware stack and cover:
 cookie flags; the stored password and token being hashes; one account per address
 whatever its case; validation; one user's password, cookie or CSRF token never opening
 another account; signing out one user leaving others signed in; the same answer for
 unknown addresses; the account lock and its expiry; the per-address rate limit;
 other-origin and token-less requests refused; session replacement at login; idle,
 absolute and disabled-account expiry; password change ending every session.
+
+The history tests build a small published history (two seasons, a sprint, notes, an
+older unpublished version and a sealed event present in the data) and check every
+route against its contract: as-of rules (a driver absent from an event keeps their
+earlier figures), titles only after the finale, unpublished versions and sealed events
+never served, parameter errors, cache hits until a new version and 304 revalidation,
+and the publish notification updating the version.
 
 ## Running
 
@@ -164,7 +242,6 @@ make api-test
 
 ## Next steps
 
-Read API over the analysis results (seasons, events, results, standings and statistics
-as of any event), then the job queue and runner that start the services' commands on
+The job queue and runner that start the services' commands on
 demand and on a schedule, then pages and cards, forecasts, the track map, and the
 calendar builder.

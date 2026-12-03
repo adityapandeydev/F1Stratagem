@@ -17,7 +17,7 @@ frontend will be redone once the backend serves its data.
 |---|---|
 | Data archive: FastF1 2018–2026, Jolpica 1950–2026, Open-Meteo, FIA documents 2019–2026 | Built, verified (37 GB) |
 | Analysis service (Rust) | Publishing to Postgres: Grand Prix, sprint and qualifying results per event from 1950; championship standings after every event with each season's scoring rules and sourced notes; driver and constructor statistics as of any event. Race pace and the car performance envelope run from the command line |
-| Backend (Go API) | Rebuilt from scratch: skeleton, accounts and secure login sessions done; read API over the analysis results next |
+| Backend (Go API) | Rebuilt from scratch: skeleton, accounts and secure login sessions, and the history read API (seasons, events, results, standings, statistics as of any event) done; job runner next |
 | Prediction engine | Qualifying and race forecasts (pace model, lap-by-lap race simulation in Rust), evaluated walk-forward; forecast ledger with weekend capture and scoring from the command line |
 | Frontend | Old prototype, to be redone |
 | Calendar builder, community | Designed, built after the API and pages |
@@ -226,7 +226,7 @@ commercial release.
 | 1 | Core analysis: session browser and telemetry comparison (prototype, to be rebuilt) |
 | 1b | Monorepo, data archive and canonical driver, team, circuit and lineage identifiers (done); analysis service on the archive (in progress) |
 | 2 | Prediction engine, built and evaluated one component at a time (in progress); forecast ledger; championship odds after every race |
-| 2b | Backend rebuilt from scratch (in progress: accounts done; read API, jobs, pages and cards, forecasts, track map next); new frontend |
+| 2b | Backend rebuilt from scratch (in progress: accounts and history read API done; jobs, pages and cards, forecasts, track map next); new frontend |
 | 3 | Driver, car and circuit profiling |
 | 4 | Calendar builder and community; championship simulation on user calendars |
 | 5 | Live forecasting and replay; news and contextual intelligence |

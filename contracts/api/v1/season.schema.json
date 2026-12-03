@@ -1,0 +1,230 @@
+{
+  "$defs": {
+    "Championship": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "championship": {
+          "type": "string"
+        },
+        "differences": {
+          "items": {
+            "$ref": "#/$defs/Difference"
+          },
+          "type": "array"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "penalties": {
+          "items": {
+            "$ref": "#/$defs/Penalty"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "type": "string"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "champion",
+        "championship",
+        "differences",
+        "note",
+        "penalties",
+        "rules",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "Difference": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "ours": {
+          "type": "number"
+        },
+        "results_source": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "ours",
+        "results_source"
+      ],
+      "type": "object"
+    },
+    "EventWinner": {
+      "additionalProperties": false,
+      "properties": {
+        "constructor": {
+          "$ref": "#/$defs/Ref"
+        },
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "constructor",
+        "driver"
+      ],
+      "type": "object"
+    },
+    "Penalty": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "championship": {
+          "type": "string"
+        },
+        "from_round": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_removed": {
+          "type": "boolean"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "action",
+        "championship",
+        "from_round",
+        "id",
+        "note",
+        "points",
+        "points_removed",
+        "sources"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SeasonEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "has_qualifying": {
+          "type": "boolean"
+        },
+        "has_sprint": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/EventWinner"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "has_qualifying",
+        "has_sprint",
+        "name",
+        "round",
+        "season",
+        "winners"
+      ],
+      "type": "object"
+    },
+    "SeasonResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "championships": {
+          "items": {
+            "$ref": "#/$defs/Championship"
+          },
+          "type": "array"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/SeasonEvent"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "championships",
+        "events",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season"
+}

@@ -146,6 +146,9 @@ pub fn run(
             "update analysis.jobs set status = 'succeeded', finished_at = now(), log = $2 where id = $1",
             &[&job_id, &format!("computed {}, removed {}, up to date {}", made.len(), gone.len(), up_to_date)],
         )?;
+        // tell readers (the API's caches) that published outputs changed; delivered only
+        // if this transaction commits
+        tx.execute("select pg_notify('analysis_published', $1)", &[&job_id.to_string()])?;
         tx.commit()?;
         Ok(())
     })();

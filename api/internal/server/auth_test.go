@@ -26,16 +26,18 @@ type env struct {
 	t    *testing.T
 	pool *pgxpool.Pool
 	h    http.Handler
+	srv  *Server
 }
 
 func newEnv(t *testing.T) *env {
 	pool := testdb.New(t)
+	testdb.WithAnalysis(t, pool)
 	cfg := config.Config{AllowedOrigins: []string{origin}, SessionIdle: 30 * 24 * time.Hour, SessionMax: 90 * 24 * time.Hour}
 	srv, err := New(cfg, pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &env{t: t, pool: pool, h: srv.Handler}
+	return &env{t: t, pool: pool, h: srv.Handler, srv: srv}
 }
 
 var ipCounter atomic.Int64

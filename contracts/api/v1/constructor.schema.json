@@ -1,0 +1,254 @@
+{
+  "$defs": {
+    "ConstructorProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nationality": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "nationality"
+      ],
+      "type": "object"
+    },
+    "ConstructorResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Event"
+        },
+        "career": {
+          "$ref": "#/$defs/Counts"
+        },
+        "constructor": {
+          "$ref": "#/$defs/ConstructorProfile"
+        },
+        "first_event": {
+          "$ref": "#/$defs/Event"
+        },
+        "last_event": {
+          "$ref": "#/$defs/Event"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/ConstructorSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "career",
+        "constructor",
+        "first_event",
+        "last_event",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "ConstructorSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "championship_points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "type": "array"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "position_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "championship_points",
+        "counts",
+        "drivers",
+        "position",
+        "position_text",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "best_finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "best_grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "classified": {
+          "type": "integer"
+        },
+        "disqualifications": {
+          "type": "integer"
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "fastest_laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "one_twos": {
+          "type": "integer"
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_finishes": {
+          "type": "integer"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "retirements": {
+          "type": "integer"
+        },
+        "runner_ups": {
+          "type": "integer"
+        },
+        "sprint_podiums": {
+          "type": "integer"
+        },
+        "sprint_starts": {
+          "type": "integer"
+        },
+        "sprint_wins": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "best_finish",
+        "best_grid",
+        "classified",
+        "disqualifications",
+        "entries",
+        "fastest_laps",
+        "laps",
+        "one_twos",
+        "podiums",
+        "points",
+        "points_finishes",
+        "poles",
+        "retirements",
+        "runner_ups",
+        "sprint_podiums",
+        "sprint_starts",
+        "sprint_wins",
+        "starts",
+        "titles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ConstructorResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "constructor"
+}

@@ -12,12 +12,17 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/auth"
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
+	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
 type Server struct {
 	Handler http.Handler
 	Auth    *auth.Service
+	// Version is the published analysis version; main keeps it current (Watch).
+	Version *db.Version
+	// Cache holds history responses for the current version.
+	Cache *web.Cache
 }
 
 func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
@@ -41,6 +46,10 @@ func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
 	})
 	// 10 password checks at once per address, then one every 6 seconds.
 	authSvc.Routes(mux, web.NewLimiter(6*time.Second, 10))
+
+	version := &db.Version{}
+	cache := web.NewCache(64 << 20)
+	history.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
 	})
@@ -52,5 +61,5 @@ func New(cfg config.Config, pool *pgxpool.Pool) (*Server, error) {
 		web.CheckOrigin(cfg.AllowedOrigins),
 		authSvc.Load,
 	)
-	return &Server{Handler: h, Auth: authSvc}, nil
+	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache}, nil
 }

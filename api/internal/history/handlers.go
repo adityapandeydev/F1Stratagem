@@ -1,0 +1,154 @@
+package history
+
+import (
+	"context"
+	"net/http"
+	"regexp"
+	"strconv"
+
+	"github.com/aditya/f1stratagem/api/internal/web"
+)
+
+var (
+	eventKeyRe = regexp.MustCompile(`^\d{4}-\d{2}$`)
+	idRe       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+)
+
+// Routes registers the history routes; wrap is applied to each (the response cache).
+func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
+	route := func(pattern string, f func(*http.Request) (any, error)) {
+		mux.Handle(pattern, wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			out, err := f(r)
+			if err != nil {
+				web.Fail(w, r, err)
+				return
+			}
+			web.JSON(w, http.StatusOK, out)
+		})))
+	}
+	route("GET /api/v1/seasons", func(r *http.Request) (any, error) { return s.Seasons(r.Context()) })
+	route("GET /api/v1/seasons/{season}", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Season(r.Context(), season)
+	})
+	route("GET /api/v1/seasons/{season}/standings", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		champ, err := oneOf(r, "championship", "drivers", "drivers", "constructors")
+		if err != nil {
+			return nil, err
+		}
+		asOf, err := eventParam(r.URL.Query().Get("as_of"), "as_of")
+		if err != nil {
+			return nil, err
+		}
+		return s.Standings(r.Context(), season, champ, asOf)
+	})
+	route("GET /api/v1/seasons/{season}/stats", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		entity, err := oneOf(r, "entity", "driver", "driver", "constructor")
+		if err != nil {
+			return nil, err
+		}
+		asOf, err := eventParam(r.URL.Query().Get("as_of"), "as_of")
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonStats(r.Context(), season, entity, asOf)
+	})
+	route("GET /api/v1/events/{event}", func(r *http.Request) (any, error) {
+		return withEvent(r, s.Event)
+	})
+	route("GET /api/v1/events/{event}/results", func(r *http.Request) (any, error) {
+		session, err := oneOf(r, "session", "race", "race", "sprint")
+		if err != nil {
+			return nil, err
+		}
+		return withEvent(r, func(ctx context.Context, key string) (ResultsResponse, error) { return s.Results(ctx, key, session) })
+	})
+	route("GET /api/v1/events/{event}/qualifying", func(r *http.Request) (any, error) {
+		return withEvent(r, s.Qualifying)
+	})
+	route("GET /api/v1/drivers/{id}", func(r *http.Request) (any, error) {
+		id, asOf, err := entityParams(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Driver(r.Context(), id, asOf)
+	})
+	route("GET /api/v1/constructors/{id}", func(r *http.Request) (any, error) {
+		id, asOf, err := entityParams(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Constructor(r.Context(), id, asOf)
+	})
+}
+
+func invalidParam(name, format string, args ...any) error {
+	return web.Errorf(http.StatusUnprocessableEntity, "invalid_"+name, format, args...)
+}
+
+func seasonParam(r *http.Request) (int, error) {
+	season, err := strconv.Atoi(r.PathValue("season"))
+	if err != nil || season < 1950 || season > 2100 {
+		return 0, invalidParam("season", "season must be a year from 1950")
+	}
+	return season, nil
+}
+
+// eventParam checks an event key (empty allowed: the caller's default). Sealed events
+// are answered as not found.
+func eventParam(value, name string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+	if !eventKeyRe.MatchString(value) {
+		return "", invalidParam(name, "%s must be an event key like 2024-05", name)
+	}
+	if IsSealed(value) {
+		return "", notFound("no event %s", value)
+	}
+	return value, nil
+}
+
+func withEvent[T any](r *http.Request, f func(context.Context, string) (T, error)) (any, error) {
+	key := r.PathValue("event")
+	if !eventKeyRe.MatchString(key) {
+		return nil, invalidParam("event", "the event must be a key like 2024-05")
+	}
+	if IsSealed(key) {
+		return nil, notFound("no event %s", key)
+	}
+	return f(r.Context(), key)
+}
+
+func oneOf(r *http.Request, name, fallback string, allowed ...string) (string, error) {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return fallback, nil
+	}
+	for _, a := range allowed {
+		if v == a {
+			return v, nil
+		}
+	}
+	return "", invalidParam(name, "%s must be one of %v", name, allowed)
+}
+
+func entityParams(r *http.Request) (string, string, error) {
+	id := r.PathValue("id")
+	if !idRe.MatchString(id) {
+		return "", "", invalidParam("id", "unknown id format")
+	}
+	asOf, err := eventParam(r.URL.Query().Get("as_of"), "as_of")
+	return id, asOf, err
+}
