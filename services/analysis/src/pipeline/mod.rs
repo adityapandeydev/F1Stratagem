@@ -71,7 +71,8 @@ pub trait Product {
 
 /// Every registered output kind, in computation order (measurements before cards).
 pub fn products() -> Vec<Box<dyn Product>> {
-    vec![Box::new(crate::history::results::RaceResults::default())]
+    use crate::history::results::EventTable;
+    vec![Box::new(EventTable::race()), Box::new(EventTable::sprint()), Box::new(EventTable::qualifying())]
 }
 
 #[cfg(test)]
