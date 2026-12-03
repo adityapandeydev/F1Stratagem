@@ -135,3 +135,56 @@ def test_the_selection_files_are_removed(root):
     _, calls = run_download(root, "2027-03", "--sources", "fastf1")
     path = calls[0][0][calls[0][0].index("--weekends") + 1]
     assert not os.path.exists(path)
+
+
+def test_fia_categories_limit_the_download_only(root):
+    _, calls = run_download(root, "2027-03", "--sources", "fia")
+    download = next(argv for argv, _ in calls if argv[:2] == ["fia", "download"])
+    assert "--categories" not in download                      # the default: the download's own categories
+    _, calls = run_download(root, "2027-03", "--sources", "fia", "--fia-categories", "entry_list", "starting_grid")
+    download = next(argv for argv, _ in calls if argv[:2] == ["fia", "download"])
+    assert download[download.index("--categories") + 1:download.index("--retry-failed-after")] == \
+        ["entry_list", "starting_grid"]
+    index = next(argv for argv, _ in calls if argv[:2] == ["fia", "index"])
+    assert "--categories" not in index
+    with pytest.raises(SystemExit):
+        run_download(root, "2027-03", "--fia-categories", "not_a_category")
+
+
+def test_the_report_records_every_step_with_the_end_of_its_output(root, tmp_path):
+    report = tmp_path / "out" / "report.json"
+    seen = []
+
+    def runner(argv, data_root):
+        # the report names the running step before it runs
+        seen.append(json.loads(report.read_text(encoding="utf-8"))["running"])
+        print(f"working on {argv[0]} {argv[1]}")
+        return argv[0] != "jolpica"
+
+    args = cli.build_parser().parse_args(["race", "download", "2027-03", "--report", str(report),
+                                          "--data-root", str(root)])
+    args.data_root = args.data_root.resolve()
+    assert race.run(args, runner=runner) == 1
+    record = json.loads(report.read_text(encoding="utf-8"))
+    assert record["finished"] and record["running"] is None and record["failed"] == ["jolpica"]
+    assert [s["step"] for s in record["steps"]] == record["planned"] == seen
+    jolpica_step = next(s for s in record["steps"] if s["step"] == "jolpica")
+    assert not jolpica_step["ok"] and "working on jolpica download" in jolpica_step["detail"]
+    assert all(s["ok"] for s in record["steps"] if s["step"] != "jolpica")
+    assert record["events"] == ["2027-02", "2027-03"] and record["sources"] == list(race.SOURCES)
+    assert not report.with_name(report.name + ".tmp").exists()
+
+
+def test_a_long_step_output_keeps_only_its_end(root, tmp_path):
+    report = tmp_path / "r.json"
+
+    def runner(argv, data_root):
+        print("x" * 5000 + "THE END")
+        return True
+
+    args = cli.build_parser().parse_args(["race", "download", "2027-03", "--sources", "openmeteo",
+                                          "--report", str(report), "--data-root", str(root)])
+    args.data_root = args.data_root.resolve()
+    race.run(args, runner=runner)
+    detail = json.loads(report.read_text(encoding="utf-8"))["steps"][0]["detail"]
+    assert len(detail) == race.DETAIL_CHARS and detail.rstrip().endswith("THE END")

@@ -57,8 +57,8 @@ ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
               "after_grid": ("after_grid",)}
 REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
                    "starting_grids", "grid_penalties", "qualifying_history")
-FETCH_TIMEOUT_S = 3 * 3600            # a supplementary step, or any step of a score's fetch
-ESSENTIAL_TIMEOUT_S = 40 * 60         # a step a capture's forecasts wait for
+FETCH_TIMEOUT_S = 6 * 3600            # a whole supplementary download, or a score's
+ESSENTIAL_TIMEOUT_S = 90 * 60         # the whole download a capture's forecasts wait for
 MODEL_FIA_CATEGORIES = ("entry_list", "starting_grid", "decision", "infringement")   # what fia_extract reads
 CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its scheduled start
 RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
@@ -391,83 +391,103 @@ class SeasonPack:
 
 # ----------------------------------------------------------------------------- fetching
 class LiveFetch:
-    """Brings the event's inputs into the archive with f1data (each step its own
-    process; a failure is recorded and the others still run)."""
+    """Brings the event's inputs into the archive with `f1data race download`, the one
+    download command of the operator, the backend's job runner and the predictor: every
+    source the archive keeps, for the previous and the current event (review 2026-11-30:
+    whatever a model reads is in the archive, and a fetch costs the same at the last round
+    as at the first). The download runs as one process, its steps one after another; a
+    failed step is recorded and the others still run; a stage that runs past its timeout
+    is stopped with every process it started.
+
+    Stages (review 2026-11-30): "essential" is what the forecasts read, fetched before
+    they are written (FastF1 sessions with telemetry, the FIA documents of
+    MODEL_FIA_CATEGORIES, the reference); "supplementary" is the rest of every source,
+    after them, so a slow provider never turns a ready forecast into a late one (Jolpica,
+    Open-Meteo, FIA documents of every category, the reference again); "all" is one
+    download of everything (a score's). results (a score's fetch): first the event's
+    classified sessions are fetched again past the HTTP cache (a corrected classification;
+    a session not yet complete is simply ingested). Open-Meteo stores a weekend once its
+    reanalysis settles (seven days after), so a live weekend adds the earlier ones; a
+    forecast-as-issued at the cutoff would need its own live fetch."""
 
     def __init__(self, data_root):
         self.data_root = Path(data_root)
 
-    def steps(self, event_key, now, holdback, results=False, stage="all"):
-        """The f1data commands of a fetch: every source the archive keeps (FastF1 with
-        telemetry, Jolpica with laps, Open-Meteo, FIA documents of every category), for
-        the previous and the current event only, at every capture and score (review
-        2026-11-30: whatever a model reads is in the archive, and a fetch costs the same
-        at the last round as at the first). results (a score's fetch): first the event's
-        qualifying and race fetched again (a corrected classification). Open-Meteo stores a
-        weekend once its reanalysis settles (seven days after), so a live weekend adds the
-        earlier ones; a forecast-as-issued at the cutoff would need its own live fetch."""
-        from f1data.sessions import verified
-        season, round_number = int(event_key[:4]), int(event_key[5:])
-        frame = pd.read_parquet(self.data_root / "schedules" / f"{season}.parquet")
-        names = dict(zip(frame.RoundNumber.astype(int), frame.EventName))
-        plan = live.schedule(self.data_root, season)
-        first = plan[plan.event_key == event_key].scheduled_start_utc.min()
-        documents_from = (first - pd.Timedelta(days=DOCUMENTS_FROM_DAYS)).isoformat()
-        weekends = [{"year": season, "round": r, "event_name": names[r]} for r in (round_number - 1, round_number)
-                    if r in names and r >= 1]
-        rounds = [str(w["round"]) for w in weekends]
-        events = [w["event_name"] for w in weekends]
-        selection = forecasts_root(self.data_root) / "attempts" / f"weekends-{event_key}.json"
-        selection.parent.mkdir(parents=True, exist_ok=True)
-        selection.write_text(json.dumps({"schema_version": 1, "weekends": weekends}), encoding="utf-8")
-        s = str(season)
-        # a score's fetch first fetches the event's qualifying and race again if they are
-        # complete already (a provider's corrected classification: ingest skips complete
-        # sessions and its HTTP cache would answer with the old content); a changed
-        # session is replaced, the earlier content kept as a snapshot (f1data refresh)
-        refresh = [] if not results else [
-            (f"fastf1 refresh {r.session_type}", ["fastf1", "ingest", "--weekends", str(selection), "--session-id",
-                                                  r.session_id, "--refresh"])
-            for r in plan[(plan.event_key == event_key) & plan.session_type.isin(["Q", "R"])].itertuples()
-            if verified(self.data_root / "sessions" / s / r.session_id, False)]
-        # essential (review 2026-11-30): what the forecasts read, before they are written;
-        # supplementary: the rest of every source, after them (a slow provider must not
-        # turn a ready forecast into a late one)
-        essential = [*refresh,
-                     ("fastf1 sessions", ["fastf1", "ingest", "--weekends", str(selection), "--telemetry",
-                                          "--retry-failed", "--holdback-minutes", str(holdback)]),
-                     ("fia index", ["fia", "index", "--seasons", s, "--events", *events]),
-                     # this event's failed downloads are tried again at every fetch
-                     ("fia download", ["fia", "download", "--seasons", s, "--categories", *MODEL_FIA_CATEGORIES,
-                                       "--retry-failed-after", documents_from]),
-                     ("fia extract", ["fia", "extract", "--seasons", s]),
-                     ("reference build", ["reference", "build"])]
-        supplementary = [
-            # per race: the two events' per-race pages
-            ("jolpica", ["jolpica", "download", "--seasons", s, "--laps", "--rounds", *rounds]),
-            ("open-meteo", ["openmeteo", "download", "--seasons", s]),
-            ("fia download (all categories)", ["fia", "download", "--seasons", s, "--retry-failed-after",
-                                               documents_from]),
-            ("fia extract (all categories)", ["fia", "extract", "--seasons", s]),
-            ("reference build (all sources)", ["reference", "build"])]
-        return {"essential": essential, "supplementary": supplementary,
-                "all": essential + supplementary}[stage]
+    @staticmethod
+    def argv(event_key, holdback, results=False, stage="all"):
+        """The `f1data` arguments of a stage's download (without the data root and report)."""
+        out = ["race", "download", event_key, "--holdback-minutes", str(holdback)]
+        if stage == "essential":
+            out += ["--sources", "fastf1", "fia", "--fia-categories", *MODEL_FIA_CATEGORIES]
+        elif stage == "supplementary":
+            out += ["--sources", "jolpica", "openmeteo", "fia"]
+        elif stage != "all":
+            raise ValueError(f"unknown fetch stage {stage!r}")
+        return out + (["--refresh-results"] if results else [])
+
+    def _step_name(self, event_key):
+        """The download's step names as the ledger records them: a refresh by its session
+        type ("fastf1 refresh Q"), so a score can tell which result was refreshed."""
+        try:
+            plan = live.schedule(self.data_root, int(event_key[:4]))
+            kinds = dict(zip(plan.session_id, plan.session_type))
+        except (OSError, ValueError, KeyError):
+            kinds = {}
+
+        def name(step):
+            if step and step.startswith("fastf1 refresh "):
+                session_id = step.split(" ", 2)[2]
+                return f"fastf1 refresh {kinds.get(session_id, session_id)}"
+            return step
+        return name
 
     def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False, stage="all"):
-        out = []
-        env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
+        attempts = forecasts_root(self.data_root) / "attempts"
+        attempts.mkdir(parents=True, exist_ok=True)
+        report = attempts / f"download-{event_key}-{stage}.json"
+        report.unlink(missing_ok=True)
         timeout = ESSENTIAL_TIMEOUT_S if stage == "essential" else FETCH_TIMEOUT_S
-        for name, args in self.steps(event_key, now, holdback, results, stage):
-            started = time.monotonic()
-            try:
-                done = subprocess.run([sys.executable, "-m", "f1data", *args, "--data-root", str(self.data_root)],
-                                      capture_output=True, text=True, timeout=timeout, env=env)
-                ok, detail = done.returncode == 0, (done.stdout + done.stderr)[-1500:]
-            except (OSError, subprocess.TimeoutExpired) as error:
-                ok, detail = False, f"{type(error).__name__}: {error}"
-            out.append({"step": name, "ok": ok, "seconds": round(time.monotonic() - started), "detail": detail,
+        argv = [sys.executable, "-m", "f1data", *self.argv(event_key, holdback, results, stage),
+                "--data-root", str(self.data_root), "--report", str(report)]
+        env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
+        started = time.monotonic()
+        code, output, timed_out = run_process_tree(argv, timeout, env)
+        try:
+            record = json.loads(report.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            record = {}
+        name = self._step_name(event_key)
+        out = [{"step": name(s["step"]), "ok": bool(s["ok"]), "seconds": s["seconds"], "detail": s.get("detail", ""),
+                "stage": stage} for s in record.get("steps", [])]
+        if timed_out:
+            out.append({"step": name(record.get("running")) or "race download", "ok": False,
+                        "seconds": round(time.monotonic() - started),
+                        "detail": f"stopped: the {stage} download ran past {timeout // 60} min; {output[-1000:]}",
                         "stage": stage})
+        elif code != 0 and all(s["ok"] for s in out):        # refused before or outside any step
+            out.append({"step": "race download", "ok": False, "seconds": round(time.monotonic() - started),
+                        "detail": output[-1500:], "stage": stage})
         return out
+
+
+def run_process_tree(argv, timeout, env):
+    """(exit status, output, timed out): `argv` run to its end or stopped after `timeout`
+    seconds with every process it started (on Windows the venv's launcher starts the
+    interpreter as a child, which killing the launcher alone would leave writing)."""
+    kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    process = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
+                               encoding="utf-8", errors="replace", **kwargs)
+    try:
+        output, _ = process.communicate(timeout=timeout)
+        return process.returncode, output or "", False
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True)
+        else:
+            import signal
+            os.killpg(process.pid, signal.SIGKILL)
+        output, _ = process.communicate()
+        return process.returncode, output or "", True
 
 
 class RehearsalFetch(LiveFetch):

@@ -658,23 +658,162 @@ def test_a_slow_supplementary_fetch_never_delays_the_forecasts(tmp_path, monkeyp
     assert weekend.retry_steps(attempt) == ["jolpica: HTTP 429"]
 
 
-def test_the_essential_fetch_holds_what_the_forecasts_read(tmp_path):
+def _old_steps(data_root, event_key, holdback, results, stage):
+    """The predictor's own fetch steps before it used `f1data race download` (frozen copy of
+    LiveFetch.steps at 9a79ba7, kept only as the reference of the equivalence test)."""
+    from f1data.sessions import verified
+    from predictor import live
+    season, round_number = int(event_key[:4]), int(event_key[5:])
+    frame = pd.read_parquet(data_root / "schedules" / f"{season}.parquet")
+    names = dict(zip(frame.RoundNumber.astype(int), frame.EventName))
+    plan = live.schedule(data_root, season)
+    first = plan[plan.event_key == event_key].scheduled_start_utc.min()
+    documents_from = (first - pd.Timedelta(days=weekend.DOCUMENTS_FROM_DAYS)).isoformat()
+    weekends = [{"year": season, "round": r, "event_name": names[r]} for r in (round_number - 1, round_number)
+                if r in names and r >= 1]
+    rounds = [str(w["round"]) for w in weekends]
+    events = [w["event_name"] for w in weekends]
+    s = str(season)
+    refresh = [] if not results else [
+        (f"fastf1 refresh {r.session_type}", ["fastf1", "ingest", "--weekends", "SEL", "--session-id", r.session_id,
+                                              "--refresh"])
+        for r in plan[(plan.event_key == event_key) & plan.session_type.isin(["Q", "R"])].itertuples()
+        if verified(data_root / "sessions" / s / r.session_id, False)]
+    essential = [*refresh,
+                 ("fastf1 sessions", ["fastf1", "ingest", "--weekends", "SEL", "--telemetry", "--retry-failed",
+                                      "--holdback-minutes", str(holdback)]),
+                 ("fia index", ["fia", "index", "--seasons", s, "--events", *events]),
+                 ("fia download", ["fia", "download", "--seasons", s, "--categories", *weekend.MODEL_FIA_CATEGORIES,
+                                   "--retry-failed-after", documents_from]),
+                 ("fia extract", ["fia", "extract", "--seasons", s]),
+                 ("reference build", ["reference", "build"])]
+    supplementary = [("jolpica", ["jolpica", "download", "--seasons", s, "--laps", "--rounds", *rounds]),
+                     ("open-meteo", ["openmeteo", "download", "--seasons", s]),
+                     ("fia download (all categories)", ["fia", "download", "--seasons", s, "--retry-failed-after",
+                                                        documents_from]),
+                     ("fia extract (all categories)", ["fia", "extract", "--seasons", s]),
+                     ("reference build (all sources)", ["reference", "build"])]
+    return {"essential": essential, "supplementary": supplementary, "all": essential + supplementary}[stage]
+
+
+def _new_steps(data_root, event_key, holdback, results, stage):
+    """What `f1data race download` runs for LiveFetch's arguments (a recording step runner)."""
+    from f1data import cli, race
+    calls = []
+
+    def runner(argv, root):
+        argv = list(argv)
+        if "--weekends" in argv:
+            argv[argv.index("--weekends") + 1] = "SEL"
+        calls.append(argv)
+        return True
+    args = cli.build_parser().parse_args([*weekend.LiveFetch.argv(event_key, holdback, results, stage),
+                                          "--data-root", str(data_root)])
+    assert race.run(args, runner=runner) == 0
+    return calls
+
+
+def _schedule_copy(tmp_path, season=2026):
     import shutil
     from pathlib import Path
-    (tmp_path / "schedules").mkdir()
-    source = Path(__file__).resolve().parents[3] / "data" / "schedules" / "2026.parquet"
-    if not source.is_file():
+    # the repository's archive (from a git worktree under .worktrees too)
+    found = [p / "data" / "schedules" / f"{season}.parquet" for p in Path(__file__).resolve().parents]
+    source = next((f for f in found if f.is_file()), None)
+    if source is None:
         pytest.skip("no local archive")
+    (tmp_path / "schedules").mkdir()
     shutil.copy(source, tmp_path / "schedules")
-    (tmp_path / "sessions" / "2026").mkdir(parents=True)
-    fetch = weekend.LiveFetch(tmp_path)
-    now = pd.Timestamp("2026-11-27T12:00Z")
-    essential = [n for n, _ in fetch.steps("2026-22", now, 120, stage="essential")]
-    supplementary = [n for n, _ in fetch.steps("2026-22", now, 120, stage="supplementary")]
-    assert essential == ["fastf1 sessions", "fia index", "fia download", "fia extract", "reference build"]
-    assert "jolpica" in supplementary and "open-meteo" in supplementary and "jolpica" not in essential
-    args = dict(fetch.steps("2026-22", now, 120, stage="essential"))["fia download"]
-    assert args[args.index("--categories") + 1:args.index("--retry-failed-after")] == list(weekend.MODEL_FIA_CATEGORIES)
+    (tmp_path / "sessions" / str(season)).mkdir(parents=True)
+
+
+def test_the_race_download_runs_what_the_predictor_fetched_before(tmp_path, monkeypatch):
+    """Review (backend session, 2026-12-03): one download command. The f1data commands run
+    for a capture's two stages and a score are those of the predictor's own former list,
+    except the differences listed here."""
+    from f1data import jolpica
+    _schedule_copy(tmp_path)
+    # the season in progress (the old list always asked for laps; f1data drops them once a season is final)
+    monkeypatch.setattr(jolpica, "season_final", lambda season, today=None: False)
+    event = "2026-20"
+    # a capture's essential stage: exactly the same commands (the weekend selection file aside)
+    old = [argv for _, argv in _old_steps(tmp_path, event, 120, False, "essential")]
+    assert _new_steps(tmp_path, event, 120, False, "essential") == old
+    # supplementary: the same, plus one "fia index" of the two events (it lists only those two again;
+    # the predictor's essential stage had just run it)
+    old = [argv for _, argv in _old_steps(tmp_path, event, 120, False, "supplementary")]
+    new = _new_steps(tmp_path, event, 120, False, "supplementary")
+    index = [argv for argv in new if argv[:2] == ["fia", "index"]]
+    assert len(index) == 1 and [argv for argv in new if argv[:2] != ["fia", "index"]] == old
+    # a score: one download of everything instead of the two stages: the FIA documents of every
+    # category in one download (a superset of the model's categories first, then the rest) and one
+    # reference build; the result refresh covers every classified session (sprint and sprint
+    # qualifying too, a superset of Q and R) and a session not yet complete is ingested, not skipped
+    old = [argv for _, argv in _old_steps(tmp_path, event, 180, True, "all")]
+    new = _new_steps(tmp_path, event, 180, True, "all")
+    refreshed = [argv[argv.index("--session-id") + 1] for argv in new if "--refresh" in argv]
+    plan = live.schedule(tmp_path, 2026)
+    classified = plan[(plan.event_key == event) & plan.session_type.isin(["Q", "SQ", "S", "R"])].session_id
+    assert refreshed == sorted(classified)
+    body = [argv for argv in new if "--refresh" not in argv]
+    old_body = [argv for argv in old if "--refresh" not in argv]
+    assert body[0] == old_body[0]                                   # FastF1 sessions, 180 min holdback
+    assert {tuple(argv) for argv in body} - {tuple(argv) for argv in old_body} == set()
+    assert [argv[:2] for argv in body] == [["fastf1", "ingest"], ["jolpica", "download"], ["openmeteo", "download"],
+                                           ["fia", "index"], ["fia", "download"], ["fia", "extract"],
+                                           ["reference", "build"]]
+
+
+def test_the_fetch_records_each_step_of_the_download(tmp_path, monkeypatch):
+    """The download's report becomes the attempt's steps; a refresh is named by its session
+    type, as the score reads it."""
+    _schedule_copy(tmp_path)
+    seen = {}
+
+    def fake(argv, timeout, env):
+        seen.update(argv=argv, timeout=timeout)
+        report = argv[argv.index("--report") + 1]
+        Path(report).write_text(json.dumps({"steps": [
+            {"step": "fastf1 refresh 2026-20-4", "ok": False, "seconds": 3, "detail": "HTTP 503"},
+            {"step": "fastf1 sessions", "ok": True, "seconds": 60, "detail": ""}], "running": None, "finished": True}))
+        return 1, "", False
+    from pathlib import Path
+    monkeypatch.setattr(weekend, "run_process_tree", fake)
+    steps = weekend.LiveFetch(tmp_path).run("2026-20", None, holdback=180, results=True)
+    assert [s["step"] for s in steps] == ["fastf1 refresh Q", "fastf1 sessions"]
+    assert not steps[0]["ok"] and steps[0]["detail"] == "HTTP 503" and seen["timeout"] == weekend.FETCH_TIMEOUT_S
+    assert seen["argv"][1:4] == ["-m", "f1data", "race"] and "--refresh-results" in seen["argv"]
+    assert weekend.retry_steps({"fetch": steps}) == ["fastf1 refresh Q: HTTP 503"]
+
+
+def test_a_download_past_its_timeout_is_a_failed_step(tmp_path, monkeypatch):
+    def fake(argv, timeout, env):
+        report = argv[argv.index("--report") + 1]
+        from pathlib import Path
+        Path(report).write_text(json.dumps({"steps": [{"step": "fastf1 sessions", "ok": True, "seconds": 9, "detail": ""}],
+                                            "running": "fia download", "finished": False}))
+        return -9, "partial output", True
+    monkeypatch.setattr(weekend, "run_process_tree", fake)
+    steps = weekend.LiveFetch(tmp_path).run("2027-05", None, stage="essential")
+    assert [(s["step"], s["ok"]) for s in steps] == [("fastf1 sessions", True), ("fia download", False)]
+    assert "ran past 90 min" in steps[1]["detail"] and all(s["stage"] == "essential" for s in steps)
+    # refused before any step (no report): one failed step with the output
+    monkeypatch.setattr(weekend, "run_process_tree", lambda argv, timeout, env: (2, "error: bad event", False))
+    steps = weekend.LiveFetch(tmp_path).run("2027-05", None, stage="supplementary")
+    assert steps == [{"step": "race download", "ok": False, "seconds": steps[0]["seconds"],
+                      "detail": "error: bad event", "stage": "supplementary"}]
+
+
+def test_a_stage_names_its_sources():
+    essential = weekend.LiveFetch.argv("2027-05", 120, stage="essential")
+    assert essential[:5] == ["race", "download", "2027-05", "--holdback-minutes", "120"]
+    assert essential[essential.index("--sources") + 1:essential.index("--fia-categories")] == ["fastf1", "fia"]
+    assert essential[essential.index("--fia-categories") + 1:] == list(weekend.MODEL_FIA_CATEGORIES)
+    supplementary = weekend.LiveFetch.argv("2027-05", 120, stage="supplementary")
+    assert supplementary[supplementary.index("--sources") + 1:] == ["jolpica", "openmeteo", "fia"]
+    assert weekend.LiveFetch.argv("2027-05", 180, results=True) == ["race", "download", "2027-05",
+                                                                     "--holdback-minutes", "180", "--refresh-results"]
+    with pytest.raises(ValueError):
+        weekend.LiveFetch.argv("2027-05", 120, stage="everything")
 
 
 def test_a_partial_capture_never_makes_an_older_issuance_official_again():
@@ -721,3 +860,17 @@ def test_the_serving_row_names_a_missing_race_outcome_score(tmp_path):
     assert table.loc["race_champion", "rps"] == pytest.approx(0.100)
     assert all(table.loc[m, "status"].startswith("RPS only (not counted): serving outcome log loss")
                for m in ("race3ffnps5o", "race_champion_vof", "race_champion_e"))
+
+
+def test_a_timed_out_download_is_stopped_with_the_processes_it_started():
+    """On Windows the venv's launcher runs the interpreter as a child: the timeout stops the
+    whole tree, so nothing keeps writing to the archive."""
+    import sys
+    import time
+    child = "import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); " \
+            "print('started', flush=True); time.sleep(60)"
+    started = time.monotonic()
+    code, output, timed_out = weekend.run_process_tree([sys.executable, "-c", child], 3, None)
+    assert timed_out and "started" in output and time.monotonic() - started < 30
+    code, output, timed_out = weekend.run_process_tree([sys.executable, "-c", "print('ok')"], 30, None)
+    assert (code, output.strip(), timed_out) == (0, "ok", False)

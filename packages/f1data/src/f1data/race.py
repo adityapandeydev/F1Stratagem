@@ -2,6 +2,7 @@
 
     f1data race download 2027-05 [--sources fastf1 jolpica openmeteo fia]
                                  [--no-previous] [--refresh-results] [--holdback-minutes N]
+                                 [--fia-categories CAT ...] [--report PATH]
 
 One command per race for the operator and the backend's job runner. It runs, in order,
 the same source commands an operator would type, for the event and (by default) the
@@ -22,11 +23,21 @@ The steps run in this process, one after another, so stopping the command stops 
 write. `--refresh-results` first fetches the event's classified sessions (qualifying,
 sprint, race) again past the HTTP cache, for a provider's corrected classification;
 a changed session is replaced and its earlier content kept as a snapshot.
+
+`--fia-categories` limits the FIA download to those document categories (the prediction
+engine's first, fast fetch takes only what its forecasts read). `--report PATH` writes a
+JSON record of the download, rewritten after every step so a stopped download still
+leaves one: each step's name, whether it succeeded, its seconds and the end of its
+output, the step running, and whether the download finished.
 """
 
+import contextlib
+import io
 import json
+import os
 from pathlib import Path
 import re
+import sys
 import tempfile
 import time
 
@@ -37,6 +48,7 @@ HOLDBACK_MINUTES = 180          # a session is fetched three hours after its sch
 DOCUMENTS_FROM_DAYS = 4         # an event's FIA documents: from 4 days before its first session
 CLASSIFIED = {"Qualifying", "Sprint Qualifying", "Sprint Shootout", "Sprint", "Race"}
 EVENT = re.compile(r"^(\d{4})-(\d{2})$")
+DETAIL_CHARS = 1500             # the end of a step's output kept in the report
 
 
 def register(commands, common):
@@ -51,6 +63,12 @@ def register(commands, common):
                         help="fetch this event's classified sessions again first (a corrected classification)")
     parser.add_argument("--holdback-minutes", type=int, default=HOLDBACK_MINUTES,
                         help=f"fetch a session this long after its scheduled start (default {HOLDBACK_MINUTES})")
+    from .fia import CATEGORIES
+    parser.add_argument("--fia-categories", nargs="+", metavar="CATEGORY",
+                        choices=[name for name, _ in CATEGORIES] + ["other"],
+                        help="FIA documents of these categories only (default: the download's default categories)")
+    parser.add_argument("--report", type=Path, metavar="PATH",
+                        help="write a JSON record of the steps (rewritten after each step)")
     parser.set_defaults(handler=run, parser=parser)
 
 
@@ -99,7 +117,7 @@ def documents_from(schedule, round_number):
     return (first - pd.Timedelta(days=DOCUMENTS_FROM_DAYS)).isoformat()
 
 
-def steps(selected, current, sources, refresh_ids, holdback, docs_from, today=None):
+def steps(selected, current, sources, refresh_ids, holdback, docs_from, today=None, fia_categories=None):
     """The (name, f1data arguments) of a download, in order. `selected` is the weekend
     selection file of every selected event, `current` the one of the event alone."""
     from .jolpica import season_final
@@ -122,7 +140,9 @@ def steps(selected, current, sources, refresh_ids, holdback, docs_from, today=No
         out.append(("open-meteo", ["openmeteo", "download", "--seasons", season]))
     if "fia" in sources:
         out += [("fia index", ["fia", "index", "--seasons", season, "--events", *names]),
-                ("fia download", ["fia", "download", "--seasons", season, "--retry-failed-after", docs_from]),
+                ("fia download", ["fia", "download", "--seasons", season,
+                                  *(["--categories", *fia_categories] if fia_categories else []),
+                                  "--retry-failed-after", docs_from]),
                 ("fia extract", ["fia", "extract", "--seasons", season])]
     out.append(("reference build", ["reference", "build"]))
     return out
@@ -140,6 +160,31 @@ def run_step(argv, root):
     except Exception as error:                       # noqa: BLE001 - recorded, the next step still runs
         print(f"error: {type(error).__name__}: {error}", flush=True)
         return False
+
+
+class _Tail(io.TextIOBase):
+    """Writes through to `stream` and keeps the last DETAIL_CHARS characters."""
+
+    def __init__(self, stream, tail):
+        self.stream, self.tail = stream, tail
+
+    def write(self, text):
+        self.stream.write(text)
+        self.tail[0] = (self.tail[0] + text)[-DETAIL_CHARS:]
+        return len(text)
+
+    def flush(self):
+        self.stream.flush()
+
+
+def write_report(path, record):
+    """The report, replaced in one step (a reader never sees half a file)."""
+    if path is None:
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(json.dumps(record, indent=1), encoding="utf-8")
+    os.replace(temporary, path)
 
 
 def run(args, runner=run_step):
@@ -163,19 +208,29 @@ def run(args, runner=run_step):
         for item in (selected, current):
             item["path"].write_text(json.dumps({"schema_version": 1, "weekends": item["weekends"]}), encoding="utf-8")
         plan = steps(selected, current, set(args.sources), refresh_ids, args.holdback_minutes,
-                     documents_from(schedule, round_number))
+                     documents_from(schedule, round_number), fia_categories=args.fia_categories)
         events = ", ".join(f"{w['year']}-{w['round']:02d} {w['event_name']}" for w in selection)
         print(f"race download {args.event}: {events}; sources {', '.join(s for s in SOURCES if s in args.sources)}; "
               f"archive {root}", flush=True)
         failed = []
+        record = {"event": args.event, "events": [f"{w['year']}-{w['round']:02d}" for w in selection],
+                  "sources": [s for s in SOURCES if s in args.sources], "planned": [name for name, _ in plan],
+                  "steps": [], "running": None, "finished": False}
         for number, (name, argv) in enumerate(plan, 1):
+            record["running"] = name
+            write_report(args.report, record)
             print(f"step {number} of {len(plan)}: {name}", flush=True)
             started = time.monotonic()
-            ok = runner(argv, root)
-            print(f"step {number} of {len(plan)}: {name} {'done' if ok else 'FAILED'} "
-                  f"in {round(time.monotonic() - started)} s", flush=True)
+            tail = [""]
+            with contextlib.redirect_stdout(_Tail(sys.stdout, tail)), contextlib.redirect_stderr(_Tail(sys.stderr, tail)):
+                ok = runner(argv, root)
+            seconds = round(time.monotonic() - started)
+            print(f"step {number} of {len(plan)}: {name} {'done' if ok else 'FAILED'} in {seconds} s", flush=True)
+            record["steps"].append({"step": name, "ok": bool(ok), "seconds": seconds, "detail": tail[0]})
             if not ok:
                 failed.append(name)
+        record.update({"running": None, "finished": True, "failed": failed})
+        write_report(args.report, record)
     if failed:
         print(f"race download {args.event}: {len(failed)} of {len(plan)} steps failed ({', '.join(failed)}); "
               "run it again to resume", flush=True)
