@@ -25,14 +25,16 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                                 ("challenger", "race_mix3ffnps51aps5gofs"),
                                                 ("diagnostic", "race_mix3ffnps51aps5gof")]
     assert shadow.models("Q", "last") == [("serving", "champion")]
-    # review 2026-12-02: two challengers on the race's last route, each compared on its own
+    # reviews 2026-12-02 and 2026-12-03: three challengers on the race's last route, each
+    # compared with serving on its own
     assert shadow.models("R", "last") == [("serving", "race_champion"), ("challenger", "race3ffnps5o"),
-                                          ("challenger", "race_champion_vof")]
+                                          ("challenger", "race_champion_vof"), ("challenger", "race_champion_e")]
     # qualifying in both conditions, races dry only; every model in every seed batch
     assert len(shadow.slots("Q", "pre_weekend")) == 2 * 3
     assert len(shadow.slots("R", "after_grid")) == 3 * 3
-    assert len(shadow.slots("R", "last")) == 3 * 3
-    assert len(shadow.slots("R", "last", "2026-11-30")) == 2 * 3          # the plan before
+    assert len(shadow.slots("R", "last")) == 4 * 3
+    assert len(shadow.slots("R", "last", "2026-12-02")) == 3 * 3          # the plans before
+    assert len(shadow.slots("R", "last", "2026-11-30")) == 2 * 3
     for plan in shadow.PLANS:
         for session_type, label in shadow.ROUTES:
             models = [m for _, m in shadow.models(session_type, label, plan)]
@@ -56,6 +58,20 @@ def test_the_challenger_router_differs_from_serving_only_at_last():
     assert router.route(example, None) == "last"
 
 
+def test_the_driver_battles_router_differs_from_serving_only_in_its_simulator_at_last():
+    """Review 2026-12-03: race_champion_e is serving with each driver's attack and defence
+    in the simulator half at 'last'; it falls back like serving."""
+    from predictor.evaluation import RACE_CHAMPIONS, model_registry
+    router = model_registry()["race_champion_e"]()
+    assert router.champions == {**RACE_CHAMPIONS, "last": "race_mix3ffnps5e1aps5of"}
+    sim, simple = router.models["last"].components
+    assert sim.name == "race:v3ffnps5oe" and sim.driver_battles
+    assert simple.name == "race:v1aps5of" and not getattr(simple, "driver_battles", False)
+    served = model_registry()["race_mix3ffnps51aps5of"]().components[0]
+    assert not served.driver_battles
+    assert all(not getattr(m, "driver_battles", False) for k, m in router.models.items() if k != "last")
+
+
 def test_an_issuance_is_judged_by_the_plan_it_was_captured_under():
     """Review 2026-12-02: entries of the plan before (no 'plan' recorded) stay official
     under that plan; under the current one the second challenger's slots are needed."""
@@ -74,7 +90,7 @@ def _scores(tmp_path, skip=()):
     """Ledger entries and scores of one live official issuance of the race's last route;
     `skip`: (model, batch) pairs whose score is missing."""
     ledger = Ledger(tmp_path / "forecasts")
-    rps = {"race_champion": 0.100, "race3ffnps5o": 0.102, "race_champion_vof": 0.099}
+    rps = {"race_champion": 0.100, "race3ffnps5o": 0.102, "race_champion_vof": 0.099, "race_champion_e": 0.0995}
     for s in shadow.slots("R", "last"):
         entry = _entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
                        plan=shadow.PLAN)
@@ -88,14 +104,15 @@ def _scores(tmp_path, skip=()):
 def test_the_report_compares_each_challenger_with_serving_on_its_own(tmp_path):
     _scores(tmp_path)
     table = weekend.report(tmp_path, 2027).set_index("model")
-    assert list(table.role) == ["serving", "challenger", "challenger"]
+    assert list(table.role) == ["serving", "challenger", "challenger", "challenger"]
     assert table.loc["race_champion", "status"] == "complete"
-    for model, diff in (("race3ffnps5o", 0.002), ("race_champion_vof", -0.001)):
+    for model, diff in (("race3ffnps5o", 0.002), ("race_champion_vof", -0.001), ("race_champion_e", -0.0005)):
         assert table.loc[model, "status"] == "paired" and table.loc[model, "paired_live"]
         assert table.loc[model, "minus_serving_rps"] == pytest.approx(diff)
     text = (tmp_path / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
     assert "challenger race3ffnps5o: paired live weekends 1" in text
     assert "challenger race_champion_vof: paired live weekends 1" in text
+    assert "challenger race_champion_e: paired live weekends 1" in text
 
 
 def test_a_missing_batch_names_the_comparison_it_leaves_incomplete(tmp_path):
@@ -108,7 +125,7 @@ def test_a_missing_batch_names_the_comparison_it_leaves_incomplete(tmp_path):
     _scores(tmp_path / "s", skip={("race_champion", 5)})
     table = weekend.report(tmp_path / "s", 2027).set_index("model")
     assert all(table.loc[m, "status"] == "incomplete: serving lacks batches [5]"
-               for m in ("race3ffnps5o", "race_champion_vof"))
+               for m in ("race3ffnps5o", "race_champion_vof", "race_champion_e"))
     text = (tmp_path / "s" / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
     assert "2027-05: incomplete: serving lacks batches [5]" in text
 
@@ -142,15 +159,16 @@ def test_a_pair_without_its_outcome_guardrail_is_reported_as_rps_only(tmp_path):
 
 def test_a_later_plan_slot_on_the_same_inputs_keeps_the_earlier_official_forecast():
     """Review 2026-12-02: one new-plan slot appended to an issuance the old plan completed
-    (then an interruption) must not undo it; complete under the new plan, it is judged by it."""
+    (then an interruption) must not undo it; complete under the new plan, it is judged by it.
+    Pinned to the 2026-11-30 -> 2026-12-02 transition it was written for."""
     old = [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
                   issuance="same") for s in shadow.slots("R", "last", "2026-11-30")]
     one = [_entry(batch=3, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="same",
-                  plan=shadow.PLAN, issued_at_utc="2027-05-02T16:30:00+00:00")]
+                  plan="2026-12-02", issued_at_utc="2027-05-02T16:30:00+00:00")]
     assert weekend.official_plan(old + one, "R", "last") == ("same", "2026-11-30")
     rest = [_entry(batch=b, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="same",
-                   plan=shadow.PLAN, issued_at_utc="2027-05-02T16:31:00+00:00") for b in (4, 5)]
-    assert weekend.official_plan(old + one + rest, "R", "last") == ("same", shadow.PLAN)
+                   plan="2026-12-02", issued_at_utc="2027-05-02T16:31:00+00:00") for b in (4, 5)]
+    assert weekend.official_plan(old + one + rest, "R", "last") == ("same", "2026-12-02")
 
 
 def _two_weekends():
@@ -661,18 +679,19 @@ def test_the_essential_fetch_holds_what_the_forecasts_read(tmp_path):
 
 def test_a_partial_capture_never_makes_an_older_issuance_official_again():
     """Review 2026-12-02 (second): A complete at 10:00, B at 11:00; a later-plan slot appended
-    to A at 12:00 completes nothing, so B stays official."""
+    to A at 12:00 completes nothing, so B stays official. Pinned to the 2026-11-30 ->
+    2026-12-02 transition it was written for."""
     def issued(ident, at):
         return [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
                        issuance=ident, issued_at_utc=at) for s in shadow.slots("R", "last", "2026-11-30")]
     a, b = issued("A", "2027-05-02T10:00:00+00:00"), issued("B", "2027-05-02T11:00:00+00:00")
     assert weekend.official_plan(a + b, "R", "last") == ("B", "2026-11-30")
     late = [_entry(batch=3, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="A",
-                   plan=shadow.PLAN, issued_at_utc="2027-05-02T12:00:00+00:00")]
+                   plan="2026-12-02", issued_at_utc="2027-05-02T12:00:00+00:00")]
     assert weekend.official_plan(a + b + late, "R", "last") == ("B", "2026-11-30")
     rest = [_entry(batch=n, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="A",
-                   plan=shadow.PLAN, issued_at_utc="2027-05-02T12:05:00+00:00") for n in (4, 5)]
-    assert weekend.official_plan(a + b + late + rest, "R", "last") == ("A", shadow.PLAN)   # completed at 12:05
+                   plan="2026-12-02", issued_at_utc="2027-05-02T12:05:00+00:00") for n in (4, 5)]
+    assert weekend.official_plan(a + b + late + rest, "R", "last") == ("A", "2026-12-02")   # completed at 12:05
 
 
 def test_a_missed_round_stays_in_the_report_after_the_pack_is_built_again(tmp_path, monkeypatch):
@@ -701,4 +720,4 @@ def test_the_serving_row_names_a_missing_race_outcome_score(tmp_path):
     assert table.loc["race_champion", "status"] == "incomplete: serving outcome log loss not finite in batches [4]"
     assert table.loc["race_champion", "rps"] == pytest.approx(0.100)
     assert all(table.loc[m, "status"].startswith("RPS only (not counted): serving outcome log loss")
-               for m in ("race3ffnps5o", "race_champion_vof"))
+               for m in ("race3ffnps5o", "race_champion_vof", "race_champion_e"))

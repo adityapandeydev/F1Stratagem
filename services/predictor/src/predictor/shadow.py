@@ -5,7 +5,8 @@ A route is a target session and a cutoff. On every route the serving router fore
 on some routes official challengers forecast beside it, and on one a diagnostic model
 that is never promoted (decided 2026-11-30: docs of the combination result and its
 review; a second challenger on 'last' 2026-12-02: the dry qualifying evolution mixture,
-docs/quali-evidence). Every model forecasts each route with the seed batches of the
+docs/quali-evidence; a third 2026-12-03: driver battles in
+the simulator half, docs/model-completion/A4 Part 4b). Every model forecasts each route with the seed batches of the
 promotion protocol, at the protocol's draws, so a season-end comparison judges 3-batch
 means exactly as the walk-forward gates did; each challenger is compared with the
 serving router on its own.
@@ -39,8 +40,12 @@ PLANS = {
     # to the serving 'after_session' champion when the grid is not observed, as serving does)
     "2026-12-02": {("R", "after_grid"): _AFTER_GRID,
                    ("R", "last"): {"challengers": ("race3ffnps5o", "race_champion_vof")}},
+    # + the serving router with each driver's attack and defence in its simulator half at
+    # 'last' (it falls back like serving, so it equals serving where the grid is not observed)
+    "2026-12-03": {("R", "after_grid"): _AFTER_GRID,
+                   ("R", "last"): {"challengers": ("race3ffnps5o", "race_champion_vof", "race_champion_e")}},
 }
-PLAN = "2026-12-02"           # what a capture forecasts with now
+PLAN = "2026-12-03"           # what a capture forecasts with now
 FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)
 RACE_DRAWS, RACE_FIT_DRAWS = 20000, 4000     # qualifying forecasts draw pace.DRAWS

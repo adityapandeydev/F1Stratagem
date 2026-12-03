@@ -440,6 +440,8 @@ class RaceModel:
             sub["strategy"] = {**strategy, "team": np.asarray(strategy["team"])[active]}
         if context.get("qualified") is not None:              # split grid: the qualifying slots
             sub["qualified"] = np.asarray(context["qualified"])[active]
+        if context.get("battles") is not None:                # driver battles: per entrant
+            sub["battles"] = tuple(np.asarray(x)[active] for x in context["battles"])
         positions = self.order(race[:, active], grid[:, active], setting, sub, seed)
         full = np.empty((len(positions), len(withdrawn)), dtype=positions.dtype)
         full[:, active] = positions
@@ -479,6 +481,11 @@ class RaceModel:
         """The tyre wear records of this forecast's race simulation for the ledger: none
         without one (SimulatedRace keeps its own)."""
         return []
+
+    def forecast_context(self, view, example, context):
+        """`context` for the forecast itself (never for fitting): inputs that apply only
+        to the race being forecast (SimulatedRace: driver battles)."""
+        return context
 
     def _fit_inputs(self, view, example):
         """(race pace, grid, context) of an earlier race for fitting the settings."""
@@ -582,11 +589,13 @@ class RaceModel:
         chosen = self.settings[key]
         seed = seed_for(example)
         race, grid = self.draws(view, example, draws, seed)
-        context = self.start_context(view, example)
+        context = self.forecast_context(view, example, self.start_context(view, example))
         positions = self.run(race, grid, chosen, context, seed)
         known_grid = grid.shape[0] == 1
         withdrawn = context.pop("withdrawn", None)
         context.pop("qualified", None)
+        context.pop("battles", None)
+        battles = context.pop("battles_record", None)
         return self.forecast(example, positions, seed, {
             "grid": "known" if known_grid else "simulated",
             "wear": self._wear_records(example, context),
@@ -601,7 +610,8 @@ class RaceModel:
             **({"retire_factors": dict(zip(("incident", "mechanical"), map(list, self.retirements.chances(example))))}
                if self.detailed_retirements else {}),
             **({"grid_beta": self.retirements.grid_beta} if self.grid_retirements else {}),
-            **({"half_life": self.retirements.half_life} if self.recent_retirements else {})}, withdrawn, grid=grid)
+            **({"half_life": self.retirements.half_life} if self.recent_retirements else {}),
+            **({"battles": battles} if battles is not None else {})}, withdrawn, grid=grid)
 
 
 def regulation_era(season):
@@ -695,8 +705,9 @@ class SimulatedRace(RaceModel):
                  weekend_lap=False, detailed_retirements=False, strategy=False, pit_lane=False,
                  car_strategies=False, pit_noise=False, weekend_wear=False, team_wear=False, pit_model=False,
                  following=False, follow_penalty=False, lap_effect_wear=False, fresh_peak=False, windows=False,
-                 start_roles=False, gambles=False):
+                 start_roles=False, gambles=False, driver_battles=False):
         super().__init__(pace, name, detailed_retirements=detailed_retirements)
+        self.driver_battles = driver_battles      # predictor.battles: forecasts only, never the fit
         self.strategy = strategy
         self.pit_lane, self.car_strategies = pit_lane, car_strategies
         self.pit_noise = pit_noise
@@ -1229,9 +1240,19 @@ class SimulatedRace(RaceModel):
                                      self._race_strategy(context.get("strategy"), setting),
                                      follow=self._follow, follow_release=self._release, follow_penalty=self._penalty,
                                      fresh_peak=self._peak, windows=self._window, roles=self._role,
-                                     keyed=self.stable_fit)
+                                     keyed=self.stable_fit, battles=context.get("battles"))
         except ValueError as error:          # the input contract (race_sim.check_native_inputs)
             raise ValueError(f"{context.get('event_key', 'race')}: {error}") from error
+
+    def forecast_context(self, view, example, context):
+        """With `driver_battles`: each entrant's attack and defence from the races before
+        the cutoff (predictor.battles), for the forecast only; the fit runs without them,
+        so the fitted settings are those of the model without the flag."""
+        if not getattr(self, "driver_battles", False):     # a model saved before the flag existed
+            return context
+        from . import battles
+        offsets, record = battles.offsets(view, example)
+        return {**context, "battles": offsets, "battles_record": record}
 
     @staticmethod
     def _race_strategy(strategy, setting):

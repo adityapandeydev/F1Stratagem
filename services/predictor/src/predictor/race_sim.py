@@ -193,7 +193,7 @@ def circuit_propensity(frame, base):
 def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, rng, pass_shift=0.0, neutral=None,
              strategy=None, with_stops=False, trace=False, keyed=False, free_traffic=False, fixed_counts=None,
              stop_laps=None, follow=None, follow_release=0.0, follow_penalty=None, fresh_peak=None, windows=None,
-             roles=None):
+             roles=None, battles=None):
     """Finishing order (draws x entrants, 1 = first) of `laps` laps, run natively
     (`predictor_race_native.simulate`, its own random numbers seeded from `rng`).
 
@@ -218,7 +218,9 @@ def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, r
     only; None: none); `windows`: learned share of the race of each planned stop (`pooled_windows`; None:
     evenly spread stints); `fresh_peak`: % of a lap faster on the 1st, 2nd, ... green lap of a set fitted at
     a stop (None: none); `follow_penalty`: lap-time penalties (% of a lap) of a lap begun within 1, 2, 3 s
-    of the car ahead (None: none)."""
+    of the car ahead (None: none). `battles`: (attack, defence) per entrant, added to the
+    log-odds of each pass as the car behind (attack) and subtracted as the car ahead
+    (defence) (`battles.offsets`; None: none, the call is unchanged)."""
     laps = int(laps)
     if neutral is None:
         neutral = {"hazard": np.zeros(laps), "kinds": np.array([1.0, 0.0, 0.0]),
@@ -269,7 +271,10 @@ def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, r
                                           np.asarray(() if roles is None or windows is None else roles[0], dtype=float).ravel(),
                                           np.asarray(() if roles is None or windows is None else roles[1], dtype=float).ravel())
     check_native_inputs(args)
-    return predictor_race_native.simulate(*args)
+    if battles is None:
+        return predictor_race_native.simulate(*args)
+    attack, defence = (np.asarray(x, dtype=float) for x in battles)
+    return predictor_race_native.simulate(*args, offsets=(attack.tolist(), defence.tolist()))
 
 
 def check_native_inputs(args):

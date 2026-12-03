@@ -323,10 +323,12 @@ class ChampionRouter:
             # the route, its model, the cutoff and each component's weight and settings
             served = {"route": key, "served_by": self.champions[key], "cutoff": example.cutoff_label,
                       "components": served_settings(forecast)}
+            parts = component_forecasts(forecast)
             # scored under the router's name only: components differ between routes, so
             # reporting them would leave no event common to all names (final review)
             metadata = {k: v for k, v in (forecast.metadata or {}).items() if k != "components"}
-            forecast.metadata = {**metadata, "served_by": self.champions[key], "served_settings": served}
+            forecast.metadata = {**metadata, "served_by": self.champions[key], "served_settings": served,
+                                 **({"component_forecasts": parts} if parts else {})}
             forecast.model = self.name
         return forecast
 
@@ -345,10 +347,33 @@ def served_settings(forecast):
     metadata = forecast.metadata or {}
     parts = metadata.get("components")
     if not parts:
-        return [{"component": forecast.model, "weight": 1.0, "settings": fitted_settings(forecast)}]
+        return [{"component": forecast.model, "weight": 1.0, "settings": fitted_settings(forecast),
+                 **_battles_record(forecast)}]
     weights = metadata.get("weights") or [None] * len(parts)
     return [{"component": getattr(part, "model", str(part)), "weight": None if w is None else float(w),
-             "settings": fitted_settings(part)} for part, w in zip(parts, weights)]
+             "settings": fitted_settings(part), **_battles_record(part)} for part, w in zip(parts, weights)]
+
+
+def _battles_record(forecast):
+    """{"battles": ...}: a driver-battles simulator's record (driver ids, attack and defence,
+    races and fit status, cutoff), else {}."""
+    record = (getattr(forecast, "metadata", None) or {}).get("battles")
+    return {"battles": record} if record is not None else {}
+
+
+def component_forecasts(forecast):
+    """[{component, weight, position_probs, outcome_probs}] of a mixture's components (the
+    ledger keeps them, so a combination of components can be scored later without
+    reconstructing forecasts; review 2026-12-03); [] for a single model."""
+    metadata = forecast.metadata or {}
+    parts = metadata.get("components") or []
+    if not all(getattr(part, "position_probs", None) is not None for part in parts):
+        return []                         # not forecasts (a summary of components): nothing to keep
+    weights = metadata.get("weights") or [None] * len(parts)
+    return [{"component": part.model, "weight": None if w is None else float(w),
+             "position_probs": np.asarray(part.position_probs).tolist(),
+             "outcome_probs": None if part.outcome_probs is None else np.asarray(part.outcome_probs).tolist()}
+            for part, w in zip(parts, weights)]
 
 
 def record_settings(settings, forecast, example):
@@ -451,6 +476,10 @@ def model_registry():
                for arm in ("B", "C", "C0")},
             "race_champion_vof": lambda: ChampionRouter({**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"},
                                                         name="race_champion_vof"),
+            # the serving router with driver battles in the simulator half at 'last' (A4 Part 4b arm E:
+            # 131 races, 3 batches, RPS -0.000258 [-0.000404, -0.000111] after the identity fix)
+            "race_champion_e": lambda: ChampionRouter({**RACE_CHAMPIONS, "last": "race_mix3ffnps5e1aps5of"},
+                                                      name="race_champion_e"),
             "pace3wrq": lambda: _pace_model(3, weekend=True, races=True, knockout=True),
             "pace3wrqf": lambda: _pace_model(3, weekend=True, races=True, knockout=True, failures=True),
             "pace3wrqw": lambda: _pace_model(3, weekend=True, races=True, knockout=True, wet_noise=True),
@@ -625,6 +654,10 @@ def model_registry():
             "race3ffnps5o": lambda: _grid_input("race3ffnps5", "o", stable_fit=False),
             "race_mix3ffnps51aps5of": lambda: ForecastMixture(["race3ffnps5o", "race1aps5of"], [0.5, 0.5],
                                                               "race:mix3ffnps51aps5of"),
+            # the simulator half with each driver's attack and defence (predictor.battles), forecasts only
+            "race3ffnps5oe": lambda: _grid_input("race3ffnps5", "oe", stable_fit=False, driver_battles=True),
+            "race_mix3ffnps5e1aps5of": lambda: ForecastMixture(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
+                                                               "race:mix3ffnps5e1aps5of"),
             # its simple half on dry qualifying evolution pace: passed the registered 3-batch
             # comparison at 'last' (2026-12-02: RPS -0.00006 [-0.00009, -0.00003], 151 races)
             "race_mix3ffnps51aps5vof": lambda: ForecastMixture(["race3ffnps5o", "race1aps5vof"], [0.5, 0.5],

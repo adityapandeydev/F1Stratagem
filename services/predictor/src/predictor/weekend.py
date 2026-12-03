@@ -773,7 +773,7 @@ def capture(data_root, event_key, now=None, fetch=True, log=print):
 
 
 def _capture(data_root, event_key, now, season, ledger, attempt, log):
-    from .evaluation import served_settings
+    from .evaluation import component_forecasts, served_settings
     archive = Archive(data_root)
     plan = live.schedule(data_root, season)
     pack = SeasonPack(data_root, season)
@@ -869,7 +869,11 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                                      "outcome_probs": None if forecast.outcome_probs is None
                                      else forecast.outcome_probs.tolist(),
                                      "expected_points": None if forecast.expected_points is None
-                                     else forecast.expected_points.tolist()}}
+                                     else forecast.expected_points.tolist(),
+                                     # a mixture's components (review 2026-12-03), so a combination of
+                                     # components can be scored later; absent for a single model
+                                     **({"components": parts} if (parts := (forecast.metadata or {}).get(
+                                         "component_forecasts") or component_forecasts(forecast)) else {})}}
                     if ledger.append(entry) is not None:
                         written += 1
                         log(f"{route} {role} {name} {slot.condition} batch {batch}: {entry['kind']} "
