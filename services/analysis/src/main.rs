@@ -100,6 +100,15 @@ enum Command {
     DbMigrate,
     /// The output database: applied migrations and counts.
     DbStatus,
+    /// Compute every output whose inputs or algorithm changed since it was last made.
+    Generate {
+        /// Only list what would be computed, and why.
+        #[arg(long)]
+        preview: bool,
+        /// Only output kinds whose name starts with this.
+        #[arg(long)]
+        kind: Option<String>,
+    },
     /// Validate envelope tables: the coverage gate and the teammate-transfer check.
     EnvelopeValidate {
         /// Directory holding bins_*.parquet and sessions_*.parquet.
@@ -442,6 +451,45 @@ fn main() -> Result<()> {
                 println!("migration {name}");
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
+        }
+        Command::Generate { preview, kind } => {
+            use analysis::pipeline::{self, Status};
+            let data = pipeline::DataVersions::load(&archive)?;
+            let mut client = analysis::store::connect()?;
+            let current = pipeline::plan::current_outputs(&mut client)?;
+            let products: Vec<_> = pipeline::products()
+                .into_iter()
+                .filter(|p| kind.as_deref().is_none_or(|k| p.kind().starts_with(k)))
+                .collect();
+            let mut by_season: std::collections::BTreeMap<i64, (usize, usize)> = Default::default();
+            for s in data.sessions.values() {
+                let e = by_season.entry(s.season).or_default();
+                e.0 += 1;
+                e.1 += data.session_versions.contains_key(&s.session_id) as usize;
+            }
+            println!("archive: {} sessions (sealed rounds excluded), {} with a data version", data.sessions.len(), data.session_versions.len());
+            for (season, (n, v)) in &by_season {
+                println!("  {season}: {n} sessions, {v} versioned");
+            }
+            let items = pipeline::plan(&products, &data, &current)?;
+            println!("output kinds: {}", products.len());
+            let mut summary: std::collections::BTreeMap<(&str, &str), [usize; 3]> = Default::default();
+            for i in &items {
+                let slot = match i.status {
+                    Status::New => 0,
+                    Status::Changed => 1,
+                    Status::UpToDate => 2,
+                };
+                summary.entry((i.stage, i.kind)).or_default()[slot] += 1;
+            }
+            for ((stage, kind), [new, changed, same]) in &summary {
+                println!("  {stage:<11} {kind:<32} new {new:>5}  changed {changed:>5}  up to date {same:>5}");
+            }
+            let todo = items.iter().filter(|i| i.status != Status::UpToDate).count();
+            println!("to compute: {todo}");
+            if !preview {
+                anyhow::bail!("only --preview is available until the first output kind is added");
+            }
         }
         Command::Envelope { season, out } => {
             for s in season {

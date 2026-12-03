@@ -1,0 +1,83 @@
+//! Generate: compute only the outputs whose inputs or algorithm changed.
+//!
+//! Every output kind (a set of measurements or a card) lists its targets: what it
+//! would be computed for (a session, an event, a season as of an event) and the
+//! versions of the data each target reads. The fingerprint of a target covers its
+//! kind, algorithm version and input versions. A target is computed when no current
+//! output has that fingerprint; otherwise it is up to date. The first run computes
+//! everything; each later run only what a new event or a correction changed.
+
+pub mod fingerprint;
+pub mod plan;
+pub mod versions;
+
+use anyhow::Result;
+
+pub use fingerprint::{fingerprint, Inputs};
+pub use plan::{plan, PlanItem, Status};
+pub use versions::DataVersions;
+
+/// Rounds of a season that are sealed: never read, never computed.
+const SEALED: &[(i64, std::ops::RangeInclusive<i64>)] = &[(2026, 21..=23)];
+
+/// Whether an event (`2026-21`) is sealed.
+pub fn is_sealed(event_key: &str) -> bool {
+    let mut parts = event_key.split('-');
+    let (Some(Ok(season)), Some(Ok(round))) = (parts.next().map(str::parse::<i64>), parts.next().map(str::parse::<i64>))
+    else {
+        return false;
+    };
+    SEALED.iter().any(|(s, rounds)| *s == season && rounds.contains(&round))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+    Measurement,
+    Card,
+}
+
+impl Stage {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Stage::Measurement => "measurement",
+            Stage::Card => "card",
+        }
+    }
+}
+
+/// What one output would be computed for, and the data it reads.
+#[derive(Clone, Debug)]
+pub struct Target {
+    /// Session id, event key or season.
+    pub scope_key: String,
+    /// Season cards: the latest event included; empty otherwise.
+    pub as_of_event: String,
+    pub inputs: Inputs,
+}
+
+/// One kind of output.
+pub trait Product {
+    /// Stable name, e.g. `results.event`.
+    fn kind(&self) -> &'static str;
+    fn stage(&self) -> Stage;
+    /// Raised whenever the method changes; every target of the kind is then recomputed.
+    fn algorithm_version(&self) -> i32;
+    /// Every target this kind is computed for, given the archive's data versions.
+    fn targets(&self, data: &DataVersions) -> Result<Vec<Target>>;
+}
+
+/// Every registered output kind, in computation order (measurements before cards).
+pub fn products() -> Vec<Box<dyn Product>> {
+    Vec::new()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn sealed_rounds() {
+        assert!(super::is_sealed("2026-21"));
+        assert!(super::is_sealed("2026-23"));
+        assert!(!super::is_sealed("2026-20"));
+        assert!(!super::is_sealed("2025-22"));
+    }
+}

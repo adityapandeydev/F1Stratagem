@@ -9,6 +9,7 @@ pub mod car_pace;
 pub mod envelope;
 pub mod laps;
 pub mod pace;
+pub mod pipeline;
 pub mod season;
 pub mod store;
 pub mod table;
