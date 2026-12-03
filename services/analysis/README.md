@@ -41,6 +41,7 @@ Two views of race pace, each documented in full:
 | `season` | A recipe over every race of a season: per-race results, mean and median summaries over all and common races |
 | `car_pace` | Car-only race pace: driver skills per season from teammate comparisons, shrunk towards the average, removed race by race |
 | `calibrate` | Runs every team-pace recipe on an event and ranks them by agreement with a reference table |
+| `envelope` | Car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade and circuit demand per session; the coverage gate and the teammate-transfer validation |
 
 ## Commands
 
@@ -73,3 +74,17 @@ prints each race's car-only gaps and the season summaries. Driver skills come
 from every Grand Prix and sprint race since 2018 up to the race measured. The
 internal driver skill table is printed with `--show-skills`; it is not part of
 the published outputs.
+
+```powershell
+analysis envelope --season 2024 [--season 2025 ...] --out <dir>
+analysis envelope-validate --bins <dir> --json validation.json
+```
+
+`envelope` writes `bins_<season>.parquet` (one row per driver and qualifying or
+sprint qualifying session) and `sessions_<season>.parquet` (one row per session:
+dry, measured or why not, sampling rate, circuit demand) into `<dir>`. Absolute
+values are this program's measure (car telemetry at about 4 Hz reads g levels
+low); comparisons are made as deviations from the session's field.
+`envelope-validate` runs the coverage gate and the teammate-transfer check on
+those tables. The transfer factor it fits across seasons exists only inside this
+validation and is never published.

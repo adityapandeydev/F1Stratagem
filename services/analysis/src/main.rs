@@ -87,6 +87,24 @@ enum Command {
         #[arg(long)]
         event: String,
     },
+    /// Car performance envelope of every qualifying and sprint qualifying session of
+    /// the seasons: bins per driver-session and status per session (parquet).
+    Envelope {
+        #[arg(long, required = true)]
+        season: Vec<i64>,
+        /// Directory for bins_<season>.parquet and sessions_<season>.parquet.
+        #[arg(long)]
+        out: PathBuf,
+    },
+    /// Validate envelope tables: the coverage gate and the teammate-transfer check.
+    EnvelopeValidate {
+        /// Directory holding bins_*.parquet and sessions_*.parquet.
+        #[arg(long)]
+        bins: PathBuf,
+        /// Write the full result as JSON to this file.
+        #[arg(long)]
+        json: PathBuf,
+    },
 }
 
 /// Every season driver skills for `season` come from.
@@ -401,6 +419,38 @@ fn main() -> Result<()> {
             if let Some(path) = json {
                 write_json(&path, &s)?;
             }
+        }
+        Command::Envelope { season, out } => {
+            for s in season {
+                let (sessions, measured, rows) = analysis::envelope::extract_season(&archive, s, &out)?;
+                println!("{s} {sessions} sessions, {measured} measured, {rows} rows");
+            }
+        }
+        Command::EnvelopeValidate { bins, json } => {
+            use analysis::envelope::{extract, validate};
+            let rows = validate::load_bins(&bins)?;
+            let sessions = validate::load_sessions(&bins)?;
+            let gate = validate::gate(&rows, &sessions, &extract::entrants(&archive)?);
+            println!(
+                "gate: {} of {} team-sessions covered, pass {}",
+                gate["covered"], gate["denominator_team_sessions"], gate["pass"]
+            );
+            let check = validate::check1(&rows);
+            for key in ["a_field", "b_control"] {
+                let r = &check[key];
+                println!(
+                    "{key}: mean {:.4} [{:.3}, {:.3}] over {} weekends, {} of {} seasons better",
+                    r["mean"].as_f64().unwrap_or(f64::NAN),
+                    r["interval_90"][0].as_f64().unwrap_or(f64::NAN),
+                    r["interval_90"][1].as_f64().unwrap_or(f64::NAN),
+                    r["weekends"],
+                    r["seasons_better"],
+                    r["seasons_present"].as_array().map_or(0, |a| a.len())
+                );
+            }
+            println!("verdict: {}", check["verdict"]);
+            println!("structural checks: {}", check["smoke"]["pass"]);
+            write_json(&json, &serde_json::json!({"gate": gate, "check1": check}))?;
         }
         Command::CarRace { event } => {
             let season: i64 = event.split('-').next().unwrap_or("").parse()?;

@@ -6,6 +6,7 @@
 pub mod archive;
 pub mod calibrate;
 pub mod car_pace;
+pub mod envelope;
 pub mod laps;
 pub mod pace;
 pub mod season;
