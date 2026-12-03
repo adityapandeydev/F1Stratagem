@@ -9,6 +9,7 @@
 
 pub mod fingerprint;
 pub mod plan;
+pub mod run;
 pub mod versions;
 
 use anyhow::Result;
@@ -64,11 +65,13 @@ pub trait Product {
     fn algorithm_version(&self) -> i32;
     /// Every target this kind is computed for, given the archive's data versions.
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>>;
+    /// Computes one target and writes its rows (or card payload) for `output_id`.
+    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()>;
 }
 
 /// Every registered output kind, in computation order (measurements before cards).
 pub fn products() -> Vec<Box<dyn Product>> {
-    Vec::new()
+    vec![Box::new(crate::history::results::RaceResults::default())]
 }
 
 #[cfg(test)]

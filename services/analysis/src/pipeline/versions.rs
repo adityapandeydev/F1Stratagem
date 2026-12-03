@@ -75,6 +75,10 @@ impl DataVersions {
         Ok(Self { root: archive.root().to_path_buf(), sessions, session_versions, tables: Default::default() })
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
     /// Version of a table file under the archive root (e.g. `external/jolpica/tables/results.parquet`),
     /// hashed once per run.
     pub fn table(&self, relative: &str) -> Result<String> {

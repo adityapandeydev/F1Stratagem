@@ -487,8 +487,16 @@ fn main() -> Result<()> {
             }
             let todo = items.iter().filter(|i| i.status != Status::UpToDate).count();
             println!("to compute: {todo}");
-            if !preview {
-                anyhow::bail!("only --preview is available until the first output kind is added");
+            if !preview && todo > 0 {
+                let args = serde_json::json!({"kind": kind});
+                let mut last = std::time::Instant::now();
+                let report = pipeline::run::run(&mut client, &products, &data, &items, args, &mut |done, total| {
+                    if done == total || last.elapsed().as_secs() >= 5 {
+                        println!("  computed {done} of {total}");
+                        last = std::time::Instant::now();
+                    }
+                })?;
+                println!("job {}: computed {}, up to date {}; published", report.job_id, report.computed, report.up_to_date);
             }
         }
         Command::Envelope { season, out } => {

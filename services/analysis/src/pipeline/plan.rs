@@ -71,6 +71,9 @@ mod tests {
         fn algorithm_version(&self) -> i32 {
             self.0
         }
+        fn compute(&self, _: &Target, _: &DataVersions, _: &mut postgres::Transaction, _: i64) -> Result<()> {
+            Ok(())
+        }
         fn targets(&self, _: &DataVersions) -> Result<Vec<Target>> {
             Ok(["2024-01", "2024-02"]
                 .iter()

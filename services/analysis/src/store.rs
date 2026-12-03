@@ -9,7 +9,10 @@ use anyhow::{Context, Result};
 use postgres::{Client, NoTls};
 
 /// Schema migrations in order; each runs once, in one transaction.
-const MIGRATIONS: &[(&str, &str)] = &[("0001_outputs", include_str!("../migrations/0001_outputs.sql"))];
+const MIGRATIONS: &[(&str, &str)] = &[
+    ("0001_outputs", include_str!("../migrations/0001_outputs.sql")),
+    ("0002_race_results", include_str!("../migrations/0002_race_results.sql")),
+];
 
 pub fn connect() -> Result<Client> {
     let env = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.env");
