@@ -516,6 +516,8 @@ fn main() -> Result<()> {
         Command::StandingsCheck => {
             let data = analysis::pipeline::DataVersions::load(&archive)?;
             let (lines, ok) = analysis::history::standings::check(&data)?;
+            analysis::history::groups::GroupStandings::new().check_coverage(&data)?;
+            println!("engines: every car of every event has an engine");
             for l in &lines {
                 println!("{l}");
             }

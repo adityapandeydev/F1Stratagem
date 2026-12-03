@@ -44,7 +44,7 @@ Two views of race pace, each documented in full:
 | `envelope` | Car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade and circuit demand per session; the coverage gate and the teammate-transfer validation |
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
-| `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
+| `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
 
 ## Commands
 
@@ -105,5 +105,13 @@ publishes them in one job; `--preview` only lists them. A publish sends `NOTIFY 
 caches only when it commits. `standings-check` compares
 every season's final standings with the results source's own table and passes when
 every difference is recorded, with its sources, in `config/standings-notes.json`.
+It also checks that every car of every event has an engine in f1data's `config/engines/engines.csv`.
+
+The engine tables add every point awarded for a car in a Grand Prix or sprint to the
+engine it used in that race, with no results dropped (there is no official engine
+championship). Where a driver who shared several cars scored only for the best of them,
+only that car's points count. The nation tables add up the drivers' championship points
+of each nationality, as in the drivers' table after the event. Where the engine data comes from:
+`packages/f1data/src/f1data/config/engines/SOURCES.md`.
 Positions shared because of a full tie (equal points and countback) are shown as
 shared rather than ordered.

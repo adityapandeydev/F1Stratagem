@@ -235,6 +235,13 @@ pub struct Entry {
     countback: Vec<i32>,
 }
 
+#[cfg(test)]
+impl Entry {
+    pub fn test(id: &str, name: &str, points: f64) -> Self {
+        Entry { id: id.into(), name: name.into(), points, gross: points, wins: 0, position: None, position_text: String::new(), countback: vec![] }
+    }
+}
+
 fn finish(row: &Row) -> Option<usize> {
     row[POSITION_TEXT].as_deref().and_then(|s| s.parse().ok()).filter(|&p: &usize| p >= 1)
 }
@@ -463,6 +470,11 @@ impl Seasons {
         Ok(Seasons { races: by_season(&race, data)?, sprints: by_season(&sprint, data)?, versions })
     }
 
+    /// Versions of the season's race and sprint events up to `round`.
+    pub fn event_versions(&self, season: i64, round: i64) -> Inputs {
+        self.versions.iter().filter(|(se, r, _, _)| *se == season && *r <= round).map(|(_, _, n, v)| (n.clone(), v.clone())).collect()
+    }
+
     pub fn tables(
         &self,
         season: i64,
@@ -538,12 +550,7 @@ impl Product for Standings {
                 if is_sealed(&key) {
                     continue;
                 }
-                let mut inputs: Inputs = s
-                    .versions
-                    .iter()
-                    .filter(|(se, r, _, _)| *se == season && *r <= round)
-                    .map(|(_, _, n, v)| (n.clone(), v.clone()))
-                    .collect();
+                let mut inputs: Inputs = s.event_versions(season, round);
                 inputs.insert(format!("config/standings/{season}"), config.clone());
                 out.push(Target { scope_key: key, as_of_event: String::new(), inputs });
             }

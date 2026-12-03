@@ -86,6 +86,10 @@ one process, so stopping it stops every write. The backend runs it as the job
 - `src/f1data/config/race-incident-labels.json`: hand-reviewed causes of race and
   sprint retirements and poor finishes, with sources. Reviewed human work; keep it
   under version control.
+- `src/f1data/config/engines/`: the engine of every car in every Grand Prix and sprint
+  from 1950 (`engines.csv`) and engines entered under another company's name
+  (`engine-builders.csv`); sources, checks and decisions in `SOURCES.md`. Read by the
+  analysis service's tables by engine.
 
 ## Rules
 
