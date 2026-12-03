@@ -100,7 +100,8 @@ pub fn wet_running(laps: &[TimedLap]) -> bool {
 }
 
 /// Every clean lap (timed, accurate, not deleted, not an in or out lap, dry tyres,
-/// green throughout), fastest first.
+/// green throughout), fastest first; laps with equal times in the order they were run
+/// (the earlier lap counts first).
 pub fn clean_all(laps: &[TimedLap]) -> Vec<usize> {
     let mut keep: Vec<usize> = (0..laps.len())
         .filter(|&i| {
@@ -591,4 +592,45 @@ pub fn session_rows(archive: &Archive, session: &ScheduledSession, entrants: &[E
 fn column_mean(values: impl Iterator<Item = f64>) -> f64 {
     let v: Vec<f64> = values.collect();
     nanmean(&v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lap(driver: &str, lap_time_ms: i64) -> TimedLap {
+        TimedLap {
+            driver: driver.into(),
+            lap_time: Some(lap_time_ms * 1_000_000),
+            start_date: Some(0),
+            time: None,
+            s1: None,
+            s2: None,
+            pit_in: false,
+            pit_out: false,
+            accurate: true,
+            deleted: false,
+            compound: "SOFT".into(),
+            track_status: "1".into(),
+        }
+    }
+
+    #[test]
+    fn equal_lap_times_keep_the_earlier_lap_first() {
+        let laps = vec![lap("20", 82_519), lap("20", 82_099), lap("20", 82_519), lap("20", 82_221)];
+        assert_eq!(clean_all(&laps), vec![1, 3, 0, 2]);
+    }
+
+    #[test]
+    fn unclean_laps_are_left_out() {
+        let mut wet = lap("1", 90_000);
+        wet.compound = "INTERMEDIATE".into();
+        let mut yellow = lap("1", 90_000);
+        yellow.track_status = "12".into();
+        let mut out = lap("1", 90_000);
+        out.pit_out = true;
+        let laps = vec![wet, yellow, out, lap("1", 91_000)];
+        assert_eq!(clean_all(&laps), vec![3]);
+        assert!(wet_running(&laps));
+    }
 }
