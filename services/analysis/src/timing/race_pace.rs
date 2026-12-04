@@ -272,7 +272,8 @@ impl RacePaceSeason {
         Ok(m)
     }
     /// The season tables over the races up to and including round `as_of_round`, and
-    /// each team's id (from its quicker driver; the latest race wins).
+    /// each team's id (from its quicker driver; the latest race wins). Teams merged for the
+    /// season (`config/season-team-merges.csv`) are one team.
     fn season_as_of(
         &self,
         data: &DataVersions,
@@ -297,7 +298,7 @@ impl RacePaceSeason {
             let m = self.measured(data, info)?;
             if let Some(p) = &m.pace {
                 for t in &p.teams {
-                    team_ids.insert(t.team.clone(), m.cars.get(&t.driver).and_then(|c| c.team_id.clone()));
+                    team_ids.insert(season::season_team(season, &t.team), m.cars.get(&t.driver).and_then(|c| c.team_id.clone()));
                 }
             }
             entries.push(season::race_entry(info.event_key.clone(), info.session_id.clone(), m.pace.clone()));
@@ -322,7 +323,7 @@ impl Product for RacePaceSeason {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -330,6 +331,7 @@ impl Product for RacePaceSeason {
         let mut out = vec![];
         for (season, races) in races_by_season(data)? {
             let mut inputs = Inputs::new();
+            inputs.insert("config/season-team-merges".to_string(), season::merges_version(season));
             for (_, info) in races {
                 race_inputs(&mut inputs, data, entrants, &info.session_id);
                 out.push(Target { scope_key: season.to_string(), as_of_event: info.event_key.clone(), inputs: inputs.clone() });
@@ -436,7 +438,7 @@ mod tests {
             .map(|r| r.split('-').next().unwrap().parse().unwrap())
             .collect();
         assert_eq!(rounds, vec![1, 2, 3, 4, 5]);
-        assert_eq!(t.inputs.len(), 10, "a session and an entrants version per race");
+        assert_eq!(t.inputs.len(), 11, "a session and an entrants version per race, and the season's team merges");
     }
 
     #[test]
@@ -493,6 +495,25 @@ mod tests {
         let rounds: Vec<i32> = s.races.iter().map(|r| round_of(&r.event_key).unwrap()).collect();
         assert_eq!(rounds, vec![1, 2, 3, 4, 5]);
         assert!(s.all_races.races.iter().all(|e| round_of(e).unwrap() <= 5));
+    }
+
+    #[test]
+    fn force_india_and_racing_point_are_one_team_in_2018() {
+        let (_, data) = data();
+        let (s, ids) = RacePaceSeason::new().season_as_of(&data, 2018, 21).unwrap();
+        let names: Vec<&str> = s.all_races.teams.iter().map(|t| t.team.as_str()).collect();
+        assert!(names.contains(&"Racing Point Force India"), "{names:?}");
+        assert!(!names.contains(&"Force India") && !names.contains(&"Racing Point"), "{names:?}");
+        let rpfi = s.all_races.teams.iter().find(|t| t.team == "Racing Point Force India").unwrap();
+        assert_eq!(rpfi.races_measured, 19, "11 races as Force India and 8 as Racing Point");
+        assert!(!s.common_races.races.is_empty());
+        assert!(ids["Racing Point Force India"].is_some());
+        // races keep the name they were entered under
+        let r5 = s.races.iter().find(|r| r.event_key == "2018-05").unwrap();
+        assert!(r5.pace.as_ref().unwrap().teams.iter().any(|t| t.team == "Force India"));
+        // other seasons have no merges
+        assert_eq!(season::season_team(2019, "Racing Point"), "Racing Point");
+        assert_eq!(season::season_team(2018, "Racing Point"), "Racing Point Force India");
     }
 
     /// Every season from 2018 (about a minute in release mode).

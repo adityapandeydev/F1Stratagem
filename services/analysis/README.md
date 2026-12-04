@@ -121,3 +121,7 @@ The race pace outputs run the same code as the `race` and `season` commands with
 standard recipe, so a stored race or season table equals the command's result. A
 season table as of an event uses the races up to and including that event. A race
 with no lap data in the archive is listed in the season with that reason.
+A team entered under two names in one season is one team in that season's tables when
+`config/season-team-merges.csv` says so (2018: Force India and Racing Point Force India);
+each race keeps the name it was entered under, and the championship standings keep the
+entries apart.

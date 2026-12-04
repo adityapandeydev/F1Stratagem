@@ -360,7 +360,7 @@ fn main() -> Result<()> {
             for team in &teams {
                 print!("{team:<18}");
                 for r in &s.races {
-                    let g = r.pace.as_ref().filter(|_| r.counted).and_then(|p| p.teams.iter().find(|t| &t.team == team));
+                    let g = r.pace.as_ref().filter(|_| r.counted).and_then(|p| p.teams.iter().find(|t| &season::season_team(season, &t.team) == team));
                     match g {
                         Some(t) => print!(" {:>6.2}", t.gap_pct),
                         None => print!(" {:>6}", "-"),

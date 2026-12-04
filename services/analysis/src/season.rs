@@ -15,6 +15,42 @@ use serde::Serialize;
 use crate::archive::Archive;
 use crate::pace::{self, RacePace, Recipe};
 
+/// Teams entered under two names in one season that are the same team: their races are
+/// summarised as one team in that season's tables (`season,team,shown_as,note`).
+pub const TEAM_MERGES: &str = include_str!("../config/season-team-merges.csv");
+
+fn merges(season: i64) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
+    TEAM_MERGES.lines().skip(1).filter_map(move |line| {
+        let mut f = line.trim_end_matches('\r').splitn(4, ',');
+        let (y, team, shown) = (f.next()?, f.next()?, f.next()?);
+        (y.parse::<i64>().ok()? == season).then_some((line.trim_end_matches('\r'), team, shown))
+    })
+}
+
+/// The name a team's races are summarised under in a season's tables.
+pub fn season_team(season: i64, team: &str) -> String {
+    merges(season).find(|(_, t, _)| *t == team).map_or_else(|| team.to_string(), |(_, _, shown)| shown.to_string())
+}
+
+/// Version of a season's merge rows (independent of line endings).
+pub fn merges_version(season: i64) -> String {
+    let rows: Vec<&str> = merges(season).map(|(line, _, _)| line).collect();
+    crate::pipeline::fingerprint::sha256(rows.join("\n").as_bytes())
+}
+
+/// A counted race's team gaps (percent, seconds) under the season's team names; when two
+/// entries of one race share a name, the quicker counts, as for a team's two cars.
+fn race_teams(season: i64, race: &RaceEntry) -> BTreeMap<String, (f64, f64)> {
+    let mut out: BTreeMap<String, (f64, f64)> = BTreeMap::new();
+    for t in &race.pace.as_ref().expect("counted races are measured").teams {
+        let e = out.entry(season_team(season, &t.team)).or_insert((t.gap_pct, t.gap_s));
+        if t.gap_s < e.1 {
+            *e = (t.gap_pct, t.gap_s);
+        }
+    }
+    out
+}
+
 /// One race of the season and whether it counts.
 #[derive(Debug, Clone, Serialize)]
 pub struct RaceEntry {
@@ -98,27 +134,26 @@ pub fn race_entry(event_key: String, session_id: String, pace: Option<RacePace>)
 /// The season tables over the given races (in round order).
 pub fn summarise(season: i64, races: Vec<RaceEntry>) -> SeasonPace {
     let counted: Vec<&RaceEntry> = races.iter().filter(|r| r.counted).collect();
-    let season_teams: BTreeSet<&str> =
-        counted.iter().flat_map(|r| r.pace.as_ref().unwrap().teams.iter().map(|t| t.team.as_str())).collect();
+    let season_teams: BTreeSet<String> = counted.iter().flat_map(|r| race_teams(season, r).into_keys()).collect();
     let common: Vec<&RaceEntry> = counted
         .iter()
         .copied()
         .filter(|r| {
-            let measured: BTreeSet<&str> = r.pace.as_ref().unwrap().teams.iter().map(|t| t.team.as_str()).collect();
+            let measured: BTreeSet<String> = race_teams(season, r).into_keys().collect();
             season_teams.is_subset(&measured)
         })
         .collect();
-    let (all_races, common_races) = (table(&counted), table(&common));
+    let (all_races, common_races) = (table(season, &counted), table(season, &common));
     SeasonPace { season, interval: [pace::INTERVAL.0, pace::INTERVAL.1], all_races, common_races, races }
 }
 
-fn table(races: &[&RaceEntry]) -> SeasonTable {
+fn table(season: i64, races: &[&RaceEntry]) -> SeasonTable {
     let mut pct: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     let mut secs: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     for race in races {
-        for t in &race.pace.as_ref().expect("counted races are measured").teams {
-            pct.entry(t.team.clone()).or_default().push(t.gap_pct);
-            secs.entry(t.team.clone()).or_default().push(t.gap_s);
+        for (team, (gap_pct, gap_s)) in race_teams(season, race) {
+            pct.entry(team.clone()).or_default().push(gap_pct);
+            secs.entry(team).or_default().push(gap_s);
         }
     }
     let stats = |values: &[f64]| {
