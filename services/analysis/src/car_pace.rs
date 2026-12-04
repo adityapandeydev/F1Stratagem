@@ -1000,6 +1000,7 @@ mod tests {
                 resamples_used: 0,
                 teams,
                 drivers,
+                historical_wear: None,
             },
         }
     }

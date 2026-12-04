@@ -101,7 +101,15 @@ pub struct SeasonPace {
     pub races: Vec<RaceEntry>,
 }
 
-pub fn season_pace(archive: &Archive, season: i64, recipe: &Recipe, resamples: usize) -> Result<SeasonPace> {
+/// `history`: historical tyre wear for races that cannot measure their own (the adopted
+/// method; `None` for comparisons with other recipes).
+pub fn season_pace(
+    archive: &Archive,
+    season: i64,
+    recipe: &Recipe,
+    resamples: usize,
+    history: Option<&crate::tyre_history::WearHistory>,
+) -> Result<SeasonPace> {
     let mut races = Vec::new();
     for event_key in archive.season_events(season)? {
         if crate::pipeline::is_sealed(&event_key) {
@@ -109,7 +117,7 @@ pub fn season_pace(archive: &Archive, season: i64, recipe: &Recipe, resamples: u
         }
         let Some(race) = archive.session_of_type(&event_key, "R")? else { continue };
         let laps = archive.laps(&race.session_id)?;
-        let pace = pace::race_pace(&laps, recipe, resamples, pace::seed_for(&race.session_id));
+        let (pace, _) = crate::tyre_history::race_pace(&laps, recipe, resamples, pace::seed_for(&race.session_id), &event_key, history);
         races.push(race_entry(event_key, race.session_id, pace));
     }
     Ok(summarise(season, races))
@@ -119,7 +127,9 @@ pub fn season_pace(archive: &Archive, season: i64, recipe: &Recipe, resamples: u
 pub fn not_counted(pace: Option<&RacePace>) -> Option<String> {
     match pace {
         None => Some("no laps could be measured".to_string()),
-        Some(p) if !p.tyre_corrected => Some("cars could only be compared without the tyre-wear term".to_string()),
+        Some(p) if !p.tyre_corrected && p.historical_wear.is_none() => {
+            Some("cars could only be compared without the tyre-wear term".to_string())
+        }
         Some(p) if 2 * p.teams.len() < p.teams_in_race => Some("fewer than half of the teams measured".to_string()),
         Some(_) => None,
     }

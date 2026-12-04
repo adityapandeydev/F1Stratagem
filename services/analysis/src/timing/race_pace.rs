@@ -19,7 +19,9 @@ use crate::pace::{self, RacePace, Recipe};
 use crate::pipeline::versions::SessionInfo;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::season::{self, RaceEntry, SeasonTable};
+use crate::archive::Archive;
 use crate::table::Table;
+use crate::tyre_history::{self, WearHistory};
 
 const FIRST_SEASON: i64 = 2018;
 /// Stint resamples behind a race's intervals (the race command's default).
@@ -55,9 +57,59 @@ struct Car {
 struct Measured {
     pace: Option<RacePace>,
     cars: HashMap<String, Car>,
+    /// Why historical tyre wear was not used, when the race needed it.
+    wear_note: Option<String>,
 }
 
-fn measure(data: &DataVersions, entrants: &Entrants, info: &SessionInfo, resamples: usize) -> Result<Measured> {
+/// Historical tyre wear and track layouts, built once per run.
+#[derive(Default)]
+struct Tyres {
+    history: OnceCell<WearHistory>,
+    layouts: OnceCell<HashMap<String, String>>,
+}
+
+impl Tyres {
+    fn archive(data: &DataVersions) -> Result<Archive> {
+        Archive::locate(Some(data.root()))
+    }
+
+    fn history(&self, data: &DataVersions) -> Result<&WearHistory> {
+        if let Some(h) = self.history.get() {
+            return Ok(h);
+        }
+        let h = WearHistory::build(&Self::archive(data)?, &Recipe::standard())?;
+        Ok(self.history.get_or_init(|| h))
+    }
+
+    fn layouts(&self, data: &DataVersions) -> Result<&HashMap<String, String>> {
+        if let Some(l) = self.layouts.get() {
+            return Ok(l);
+        }
+        let l = tyre_history::layouts(&Self::archive(data)?)?;
+        Ok(self.layouts.get_or_init(|| l))
+    }
+
+    /// What a race's historical tyre wear depends on: the tyre tables, the layout table
+    /// and every earlier race from 2018 on the same layout.
+    fn inputs(&self, inputs: &mut Inputs, data: &DataVersions, event: &str, races: &[&SessionInfo]) -> Result<()> {
+        inputs.insert("config/tyres".to_string(), tyre_history::config_version());
+        inputs.insert(format!("table/{}", tyre_history::LAYOUTS), data.table(tyre_history::LAYOUTS)?);
+        let earlier = tyre_history::earlier_on_layout(self.layouts(data)?, event, races.iter().map(|r| r.event_key.as_str()));
+        for r in races.iter().filter(|r| earlier.contains(&r.event_key.as_str())) {
+            let version = data.session_versions.get(&r.session_id).cloned().unwrap_or_else(|| "none".to_string());
+            inputs.insert(format!("session/{}", r.session_id), version);
+        }
+        Ok(())
+    }
+}
+
+fn measure(
+    data: &DataVersions,
+    entrants: &Entrants,
+    history: &WearHistory,
+    info: &SessionInfo,
+    resamples: usize,
+) -> Result<Measured> {
     let path = data
         .root()
         .join("sessions")
@@ -77,8 +129,10 @@ fn measure(data: &DataVersions, entrants: &Entrants, info: &SessionInfo, resampl
         });
     }
     let session: Vec<Lap> = rows.into_iter().map(|(_, l)| l).collect();
-    let pace = pace::race_pace(&session, &Recipe::standard(), resamples, pace::seed_for(&info.session_id));
-    Ok(Measured { pace, cars })
+    let seed = pace::seed_for(&info.session_id);
+    let (pace, wear_note) =
+        tyre_history::race_pace(&session, &Recipe::standard(), resamples, seed, &info.event_key, Some(history));
+    Ok(Measured { pace, cars, wear_note })
 }
 
 fn race_inputs(inputs: &mut Inputs, data: &DataVersions, entrants: &Entrants, session_id: &str) {
@@ -94,11 +148,12 @@ fn bounds(i: Option<[f64; 2]>) -> (Option<f64>, Option<f64>) {
 /// `pace.race`: one race's team race pace with intervals and evidence.
 pub struct RacePaceRace {
     entrants: OnceCell<Entrants>,
+    tyres: Tyres,
 }
 
 impl RacePaceRace {
     pub fn new() -> Self {
-        RacePaceRace { entrants: OnceCell::new() }
+        RacePaceRace { entrants: OnceCell::new(), tyres: Tyres::default() }
     }
 }
 
@@ -126,18 +181,20 @@ impl Product for RacePaceRace {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = entrants(&self.entrants, data)?;
+        let all: Vec<&SessionInfo> = races_by_season(data)?.into_values().flatten().map(|(_, i)| i).collect();
         let mut out = vec![];
-        for (_, info) in races_by_season(data)?.into_values().flatten() {
+        for info in &all {
             if !data.session_versions.contains_key(&info.session_id) {
                 continue;
             }
             let mut inputs = Inputs::new();
             race_inputs(&mut inputs, data, entrants, &info.session_id);
+            self.tyres.inputs(&mut inputs, data, &info.event_key, &all)?;
             out.push(Target { scope_key: info.session_id.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -145,7 +202,7 @@ impl Product for RacePaceRace {
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
-        let m = measure(data, entrants(&self.entrants, data)?, info, RACE_RESAMPLES)?;
+        let m = measure(data, entrants(&self.entrants, data)?, self.tyres.history(data)?, info, RACE_RESAMPLES)?;
         let round = round_of(&info.event_key)?;
         let season = info.season as i32;
         let reason = season::not_counted(m.pace.as_ref());
@@ -154,8 +211,8 @@ impl Product for RacePaceRace {
         tx.execute(
             "insert into analysis.race_pace (output_id, session_id, event_key, season, round, measured, counted,
                  reason, tyre_corrected, base_lap_s, percent_base_s, laps_candidates, laps_unknown_traffic, laps_kept,
-                 teams_in_race, teams_measured, resamples, resamples_used)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
+                 teams_in_race, teams_measured, resamples, resamples_used, historical_wear, wear_note)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
             &[
                 &output_id,
                 &info.session_id,
@@ -175,6 +232,8 @@ impl Product for RacePaceRace {
                 &(p.map_or(0, |p| p.teams.len()) as i32),
                 &(RACE_RESAMPLES as i32),
                 &int(p.map(|p| p.resamples_used)),
+                &p.and_then(|p| p.historical_wear.as_ref()).map(serde_json::to_value).transpose()?,
+                &m.wear_note,
             ],
         )?;
         let Some(p) = p else { return Ok(()) };
@@ -254,20 +313,21 @@ impl Product for RacePaceRace {
 /// `pace.season`: a season's team race pace tables as of one event.
 pub struct RacePaceSeason {
     entrants: OnceCell<Entrants>,
+    tyres: Tyres,
     /// Races measured without resamples in this run, by session id.
     measured: RefCell<HashMap<String, Rc<Measured>>>,
 }
 
 impl RacePaceSeason {
     pub fn new() -> Self {
-        RacePaceSeason { entrants: OnceCell::new(), measured: RefCell::new(HashMap::new()) }
+        RacePaceSeason { entrants: OnceCell::new(), tyres: Tyres::default(), measured: RefCell::new(HashMap::new()) }
     }
 
     fn measured(&self, data: &DataVersions, info: &SessionInfo) -> Result<Rc<Measured>> {
         if let Some(m) = self.measured.borrow().get(&info.session_id) {
             return Ok(m.clone());
         }
-        let m = Rc::new(measure(data, entrants(&self.entrants, data)?, info, 0)?);
+        let m = Rc::new(measure(data, entrants(&self.entrants, data)?, self.tyres.history(data)?, info, 0)?);
         self.measured.borrow_mut().insert(info.session_id.clone(), m.clone());
         Ok(m)
     }
@@ -323,17 +383,21 @@ impl Product for RacePaceSeason {
     }
 
     fn algorithm_version(&self) -> i32 {
-        2
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = entrants(&self.entrants, data)?;
         let mut out = vec![];
-        for (season, races) in races_by_season(data)? {
+        let by_season = races_by_season(data)?;
+        let all: Vec<&SessionInfo> = by_season.values().flatten().map(|(_, i)| *i).collect();
+        for (season, races) in &by_season {
+            let season = *season;
             let mut inputs = Inputs::new();
             inputs.insert("config/season-team-merges".to_string(), season::merges_version(season));
             for (_, info) in races {
                 race_inputs(&mut inputs, data, entrants, &info.session_id);
+                self.tyres.inputs(&mut inputs, data, &info.event_key, &all)?;
                 out.push(Target { scope_key: season.to_string(), as_of_event: info.event_key.clone(), inputs: inputs.clone() });
             }
         }
@@ -382,8 +446,8 @@ impl Product for RacePaceSeason {
         }
         let race = tx.prepare(
             "insert into analysis.season_pace_races (output_id, season, as_of_event, as_of_round, event_key,
-                 session_id, round, counted, reason, in_common, teams_measured)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+                 session_id, round, counted, reason, in_common, teams_measured, historical_wear)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
         )?;
         for r in &s.races {
             tx.execute(
@@ -400,6 +464,7 @@ impl Product for RacePaceSeason {
                     &r.reason,
                     &s.common_races.races.contains(&r.event_key),
                     &(r.pace.as_ref().map_or(0, |p| p.teams.len()) as i32),
+                    &r.pace.as_ref().is_some_and(|p| p.historical_wear.is_some()),
                 ],
             )?;
         }
@@ -438,7 +503,11 @@ mod tests {
             .map(|r| r.split('-').next().unwrap().parse().unwrap())
             .collect();
         assert_eq!(rounds, vec![1, 2, 3, 4, 5]);
-        assert_eq!(t.inputs.len(), 11, "a session and an entrants version per race, and the season's team merges");
+        // a session and an entrants version per race, the season's team merges, the tyre and
+        // layout tables, and earlier races on the same layouts
+        assert!(t.inputs.contains_key("config/tyres") && t.inputs.contains_key("config/season-team-merges"));
+        assert!(t.inputs.contains_key("session/2022-03-5"), "Australia 2024 depends on the earlier races on its layout");
+        assert!(!t.inputs.contains_key("session/2019-01-5"), "the pre-2022 Albert Park layout is another layout");
     }
 
     #[test]
@@ -454,11 +523,12 @@ mod tests {
     fn a_race_is_measured_exactly_as_the_race_command_measures_it() {
         let (archive, data) = data();
         let entrants = Entrants::load(data.root()).unwrap();
-        for id in ["2018-01-5", "2021-12-5", "2024-05-5"] {
+        let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
+        for id in ["2018-01-5", "2020-04-5", "2021-12-5", "2024-05-5"] {
             let info = &data.sessions[id];
-            let m = measure(&data, &entrants, info, RACE_RESAMPLES).unwrap();
+            let m = measure(&data, &entrants, &history, info, RACE_RESAMPLES).unwrap();
             let laps = archive.laps(id).unwrap();
-            let cli = pace::race_pace(&laps, &Recipe::standard(), RACE_RESAMPLES, pace::seed_for(id));
+            let (cli, _) = tyre_history::race_pace(&laps, &Recipe::standard(), RACE_RESAMPLES, pace::seed_for(id), &info.event_key, Some(&history));
             assert_eq!(json(&m.pace), json(&cli), "{id}");
             if let Some(p) = &m.pace {
                 for d in &p.drivers {
@@ -469,11 +539,11 @@ mod tests {
         }
     }
 
-    fn same_as_season_command(archive: &Archive, data: &DataVersions, season: i64) {
+    fn same_as_season_command(archive: &Archive, data: &DataVersions, history: &WearHistory, season: i64) {
         let product = RacePaceSeason::new();
         let last = *races_by_season(data).unwrap()[&season].iter().map(|(r, _)| r).max().unwrap();
         let (ours, ids) = product.season_as_of(data, season, last).unwrap();
-        let cli = season::season_pace(archive, season, &Recipe::standard(), 0).unwrap();
+        let cli = season::season_pace(archive, season, &Recipe::standard(), 0, Some(history)).unwrap();
         assert_eq!(json(&ours.all_races), json(&cli.all_races), "{season} all races");
         assert_eq!(json(&ours.common_races), json(&cli.common_races), "{season} common races");
         let keys = |s: &season::SeasonPace| s.races.iter().map(|r| (r.event_key.clone(), r.counted)).collect::<Vec<_>>();
@@ -484,7 +554,8 @@ mod tests {
     #[test]
     fn season_tables_are_the_season_commands_tables() {
         let (archive, data) = data();
-        same_as_season_command(&archive, &data, 2024);
+        let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
+        same_as_season_command(&archive, &data, &history, 2024);
     }
 
     #[test]
@@ -521,8 +592,31 @@ mod tests {
     #[ignore]
     fn every_season_table_is_the_season_commands_table() {
         let (archive, data) = data();
+        let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
         for season in races_by_season(&data).unwrap().keys() {
-            same_as_season_command(&archive, &data, *season);
+            same_as_season_command(&archive, &data, &history, *season);
         }
+    }
+}
+
+#[cfg(test)]
+mod historical_wear {
+    use super::*;
+
+    #[test]
+    fn britain_2020_counts_with_the_wear_of_silverstone_2019() {
+        let archive = Archive::locate(None).unwrap();
+        let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
+        let laps = archive.laps("2020-04-5").unwrap();
+        let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2020-04", Some(&history));
+        let p = p.unwrap();
+        assert!(why.is_none() && !p.tyre_corrected);
+        let w = p.historical_wear.as_ref().unwrap();
+        assert!(w.iter().all(|h| h.from_event == "2019-10"), "{w:?}");
+        assert!(season::not_counted(Some(&p)).is_none());
+        // Monaco 2022 has no earlier race on the 18-inch tyres there
+        let laps = archive.laps("2022-07-5").unwrap();
+        let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2022-07", Some(&history));
+        assert!(p.unwrap().historical_wear.is_none() && why.is_some());
     }
 }

@@ -15,4 +15,5 @@ pub mod season;
 pub mod store;
 pub mod table;
 pub mod timing;
+pub mod tyre_history;
 pub mod wear_test;

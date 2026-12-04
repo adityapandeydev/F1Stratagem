@@ -522,17 +522,74 @@ pub struct RacePace {
     pub teams: Vec<TeamPace>,
     /// Quickest driver first.
     pub drivers: Vec<DriverPace>,
+    /// When the race could not measure tyre wear itself: the wear each compound showed
+    /// at an earlier race on the same layout, used instead (see `tyre_history`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub historical_wear: Option<Vec<HistoricalWear>>,
+}
+
+/// The tyre wear of one compound taken from an earlier race.
+#[derive(Debug, Clone, Serialize)]
+pub struct HistoricalWear {
+    /// The race's label (e.g. `HARD`).
+    pub compound: String,
+    /// The physical tyre (f1data `compound-specs.csv`).
+    pub spec: String,
+    pub from_event: String,
+    /// Seconds per lap of tyre age.
+    pub rate: f64,
 }
 
 /// Full race pace of one race under a recipe, with `resamples` stint resamples for
 /// the intervals (deterministic for a given `seed`).
 pub fn race_pace(race: &[Lap], recipe: &Recipe, resamples: usize, seed: u64) -> Option<RacePace> {
+    race_pace_impl(race, recipe, resamples, seed, None)
+}
+
+/// [`race_pace`] with the tyre wear of every kept compound given instead of fitted: each
+/// kept lap's time has `rate x tyre age` taken off and the cars are compared without a
+/// wear term. `None` when a kept compound has no rate.
+pub fn race_pace_with_wear(
+    race: &[Lap],
+    recipe: &Recipe,
+    resamples: usize,
+    seed: u64,
+    wear: &[HistoricalWear],
+) -> Option<RacePace> {
+    race_pace_impl(race, recipe, resamples, seed, Some(wear))
+}
+
+fn race_pace_impl(
+    race: &[Lap],
+    recipe: &Recipe,
+    resamples: usize,
+    seed: u64,
+    fixed: Option<&[HistoricalWear]>,
+) -> Option<RacePace> {
     let teams_in_race = laps::driver_teams(race).into_values().collect::<BTreeSet<_>>().len();
-    let (obs, counts) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    let (mut obs, counts) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
     if obs.is_empty() {
         return None;
     }
-    let measured = measure(obs.clone(), &recipe.model, recipe.min_laps);
+    let rates: Option<BTreeMap<&str, f64>> = fixed.map(|w| w.iter().map(|h| (h.compound.as_str(), h.rate)).collect());
+    let measured = match &rates {
+        None => measure(obs.clone(), &recipe.model, recipe.min_laps),
+        Some(rates) => {
+            for o in obs.iter_mut() {
+                o.time -= rates.get(o.compound.as_str())? * o.age;
+            }
+            let mut fit = fit_cars(obs.clone(), &recipe.model, false, recipe.min_laps);
+            // the anchor stays the race's real median kept lap, not the adjusted one
+            let mut real: Vec<f64> = fit.obs.iter().map(|o| o.time + rates[o.compound.as_str()] * o.age).collect();
+            let mut adjusted: Vec<f64> = fit.obs.iter().map(|o| o.time).collect();
+            if !fit.obs.is_empty() {
+                let shift = median(&mut real) - median(&mut adjusted);
+                fit.cars.iter_mut().for_each(|c| c.time += shift);
+                fit.obs.iter_mut().for_each(|o| o.time += rates[o.compound.as_str()] * o.age);
+            }
+            Measured { fit, tyre_corrected: false }
+        }
+    };
     if measured.fit.cars.is_empty() {
         return None;
     }
@@ -662,6 +719,7 @@ pub fn race_pace(race: &[Lap], recipe: &Recipe, resamples: usize, seed: u64) -> 
         resamples_used: used,
         teams: team_rows,
         drivers: driver_rows,
+        historical_wear: fixed.map(<[HistoricalWear]>::to_vec),
     })
 }
 

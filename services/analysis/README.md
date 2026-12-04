@@ -45,6 +45,7 @@ Two views of race pace, each documented in full:
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
 | `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
+| `tyre_history` | Historical tyre wear per track layout and physical tyre, for races that cannot measure their own |
 | `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`); the team race pace of every race from 2018 (teams and drivers, gaps, intervals from 200 stint resamples, lap counts, and whether the race counts in a season) and the season tables as of every event (all counted races and common races, mean and median, percent and seconds, as measured and rebased) |
 
 ## Commands
@@ -125,3 +126,11 @@ A team entered under two names in one season is one team in that season's tables
 `config/season-team-merges.csv` says so (2018: Force India and Racing Point Force India);
 each race keeps the name it was entered under, and the championship standings keep the
 entries apart.
+
+Historical tyre wear: a race whose cars can only be compared without the tyre-wear term
+(nearly every car changed tyres on the same lap) takes each kept compound's wear from the
+most recent earlier race on the same track layout with the same physical tyre (f1data
+`config/tyres/`), and then counts in the season; the race records which races the wear came
+from. When a compound has no such race (a first visit, or intermediate and wet tyres) the
+race stays measured without the wear term, with the reason, and does not count. `race` and
+`season` apply it with the standard recipe; `wear-test` is the test behind it.

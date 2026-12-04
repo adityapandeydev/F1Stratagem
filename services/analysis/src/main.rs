@@ -175,6 +175,23 @@ struct RecipeArgs {
 }
 
 impl RecipeArgs {
+    /// No part of the standard recipe changed: the adopted method, with historical tyre wear.
+    fn is_standard(&self) -> bool {
+        self.compounds.is_none()
+            && self.min_gap.is_none()
+            && self.skip_after_neutral.is_none()
+            && !self.team_wear
+            && self.trend.is_none()
+            && self.trim.is_none()
+            && !self.traffic_term
+            && self.agg.is_none()
+    }
+
+    /// Historical tyre wear for the adopted method; none for comparison recipes.
+    fn history(&self, archive: &Archive) -> Result<Option<analysis::tyre_history::WearHistory>> {
+        Ok(if self.is_standard() { Some(analysis::tyre_history::WearHistory::build(archive, &Recipe::standard())?) } else { None })
+    }
+
     fn recipe(&self) -> Result<Recipe> {
         let mut r = Recipe::standard();
         if let Some(c) = &self.compounds {
@@ -237,6 +254,9 @@ fn print_race(p: &RacePace) {
         p.resamples,
         p.resamples_used
     );
+    for w in p.historical_wear.iter().flatten() {
+        println!("historical tyre wear: {} = {} from {}: {:.4} s per lap of tyre age", w.compound, w.spec, w.from_event, w.rate);
+    }
     println!("{:<18} {:<5} {:>8} {:>15} {:>8} {:>15} {:>7}", "team", "drv", "gap %", "80% %", "gap s", "80% s", "P(best)");
     for t in &p.teams {
         println!(
@@ -345,13 +365,19 @@ fn main() -> Result<()> {
                 }
             }
         }
-        Command::Race { event, recipe, resamples, json } => {
-            let recipe = recipe.recipe()?;
+        Command::Race { event, recipe: args, resamples, json } => {
+            let recipe = args.recipe()?;
             let Some(race) = archive.session_of_type(&event, "R")? else {
                 anyhow::bail!("{event} has no archived race")
             };
             let laps = archive.laps(&race.session_id)?;
-            match pace::race_pace(&laps, &recipe, resamples, pace::seed_for(&race.session_id)) {
+            let history = args.history(&archive)?;
+            let seed = pace::seed_for(&race.session_id);
+            let (p, why) = analysis::tyre_history::race_pace(&laps, &recipe, resamples, seed, &event, history.as_ref());
+            if let Some(why) = why {
+                println!("no historical tyre wear: {why}");
+            }
+            match p {
                 Some(p) => {
                     print_race(&p);
                     if let Some(path) = json {
@@ -361,9 +387,10 @@ fn main() -> Result<()> {
                 None => println!("no laps could be measured"),
             }
         }
-        Command::Season { season, recipe, resamples, json } => {
-            let recipe = recipe.recipe()?;
-            let s = season::season_pace(&archive, season, &recipe, resamples)?;
+        Command::Season { season, recipe: args, resamples, json } => {
+            let recipe = args.recipe()?;
+            let history = args.history(&archive)?;
+            let s = season::season_pace(&archive, season, &recipe, resamples, history.as_ref())?;
             let teams: Vec<String> = s.all_races.teams.iter().map(|t| t.team.clone()).collect();
             print!("{:<18}", "race gap %");
             for r in &s.races {
