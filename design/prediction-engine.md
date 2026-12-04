@@ -1152,8 +1152,10 @@ pre-weekend simulator stays simpler.
 Measured and closed without a model change: used tyre sets (26.7% of stints after a
 stop) are not slower once tyre age is counted (−0.12%, se 0.016); compound identity
 (C1–C5) predicts per-compound wear no better than the weekend's hard, medium and soft
-labels. The nominations table (`tyre_compounds.csv`, 149 Grands Prix) stays for
-strategy and the wet crossover.
+labels. The nominations table stays for strategy and the wet crossover; since
+2026-12-04 it is f1data's (`packages/f1data/src/f1data/config/tyres/`: the compounds of
+every Grand Prix from 2018, and `compound-specs.csv`, the physical tyre each compound name
+stood for), one copy that the predictor's `tyres.py` and the analysis service both read.
 
 #### Calibration and seed noise
 
