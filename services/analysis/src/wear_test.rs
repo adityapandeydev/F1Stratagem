@@ -48,8 +48,12 @@ pub struct Case {
 pub struct Summary {
     pub cases: usize,
     pub races: usize,
+    /// Cases left out because a team of the race's own measurement is not in the test fit
+    /// (compared by team name, not by count).
     pub cases_missing_a_team: usize,
     pub team_gaps: usize,
+    /// Share of the scored team gaps whose own measurement has an 80 % interval.
+    pub interval_available: f64,
     pub median_abs_pct: f64,
     pub p90_abs_pct: f64,
     pub no_wear_median_abs_pct: f64,
@@ -75,8 +79,9 @@ pub struct Report {
     pub strict: Option<Summary>,
     pub dropped: Option<Summary>,
     pub related: Option<Summary>,
-    /// B on exactly the cases A could handle.
-    pub related_on_dropped_cases: Option<Summary>,
+    /// A and B on exactly the same cases and teams.
+    pub dropped_matched: Option<Summary>,
+    pub related_matched: Option<Summary>,
     pub real: Vec<RealRace>,
     pub strict_cases: Vec<Case>,
     pub dropped_cases: Vec<Case>,
@@ -94,18 +99,24 @@ fn q(sorted: &[f64], p: f64) -> f64 {
     sorted[((sorted.len() - 1) as f64 * p).round() as usize]
 }
 
-pub fn summarise(cases: &[&Case]) -> Option<Summary> {
+/// Scores the cases in which every team of the race's own measurement is in the test fit;
+/// `only` limits each case to those teams (for comparisons on the same teams).
+pub fn summarise(all: &[&Case], only: Option<&dyn Fn(&Case) -> Vec<String>>) -> Option<Summary> {
+    let cases: Vec<&Case> = all.iter().copied().filter(|c| c.all_teams).collect();
     if cases.is_empty() {
         return None;
     }
     let (mut d, mut dn, mut inside, mut inside_n, mut n) = (vec![], vec![], 0usize, 0usize, 0usize);
+    let mut with_interval = 0usize;
     let (mut agree, mut agree_n, mut pairs) = (0usize, 0usize, 0usize);
-    for c in cases {
+    for c in &cases {
+        let keep: Option<Vec<String>> = only.map(|f| f(c));
         let test: HashMap<&str, f64> = c.test.iter().map(|(t, p)| (t.as_str(), *p)).collect();
         let nw: HashMap<&str, f64> = c.no_wear.iter().map(|(t, p)| (t.as_str(), *p)).collect();
         let rows: Vec<(f64, f64, f64, Option<[f64; 2]>)> = c
             .own
             .iter()
+            .filter(|(t, _, _)| keep.as_ref().is_none_or(|k| k.contains(t)))
             .filter_map(|(t, own, i)| Some((*own, *test.get(t.as_str())?, *nw.get(t.as_str())?, *i)))
             .collect();
         for (own, t, w, i) in &rows {
@@ -113,6 +124,7 @@ pub fn summarise(cases: &[&Case]) -> Option<Summary> {
             d.push((t - own).abs());
             dn.push((w - own).abs());
             if let Some([lo, hi]) = i {
+                with_interval += 1;
                 inside += usize::from(t >= lo && t <= hi);
                 inside_n += usize::from(w >= lo && w <= hi);
             }
@@ -137,13 +149,14 @@ pub fn summarise(cases: &[&Case]) -> Option<Summary> {
     Some(Summary {
         cases: cases.len(),
         races: races.len(),
-        cases_missing_a_team: cases.iter().filter(|c| !c.all_teams).count(),
+        cases_missing_a_team: all.iter().filter(|c| !c.all_teams).count(),
         team_gaps: n,
+        interval_available: with_interval as f64 / n as f64,
         median_abs_pct: q(&d, 0.5),
         p90_abs_pct: q(&d, 0.9),
         no_wear_median_abs_pct: q(&dn, 0.5),
-        inside_own_interval: inside as f64 / n as f64,
-        no_wear_inside_own_interval: inside_n as f64 / n as f64,
+        inside_own_interval: inside as f64 / with_interval as f64,
+        no_wear_inside_own_interval: inside_n as f64 / with_interval as f64,
         pair_order_agreement: agree as f64 / pairs as f64,
         no_wear_pair_order_agreement: agree_n as f64 / pairs as f64,
         rate_abs_diff_s: [q(&rd, 0.5), q(&rd, 0.9)],
@@ -199,7 +212,7 @@ pub fn run(archive: &Archive, seasons: std::ops::RangeInclusive<i64>) -> Result<
                 event_key: event.clone(),
                 missing: missing.cloned(),
                 share_of_laps: share,
-                all_teams: test.len() >= own_rows.len(),
+                all_teams: own_rows.iter().all(|(t, _, _)| test.iter().any(|(u, _)| u == t)),
                 test,
                 estimated_rate: est,
                 own_rate: missing.and_then(|m| w.wear.get(m).copied()),
@@ -230,18 +243,56 @@ pub fn run(archive: &Archive, seasons: std::ops::RangeInclusive<i64>) -> Result<
             }
         }
     }
-    let on_dropped: Vec<&Case> = related_cases
-        .iter()
-        .filter(|r| dropped_cases.iter().any(|d| d.event_key == r.event_key && d.missing == r.missing))
-        .collect();
+    // A and B on the same cases (A eligible: every team still compared) and the same teams
+    let pair = |r: &Case| dropped_cases.iter().find(|d| d.all_teams && d.event_key == r.event_key && d.missing == r.missing);
+    let matched_b: Vec<&Case> = related_cases.iter().filter(|r| pair(r).is_some()).collect();
+    let matched_a: Vec<&Case> = matched_b.iter().map(|r| pair(r).unwrap()).collect();
+    let common = |c: &Case| -> Vec<String> {
+        let other: Vec<&Case> = if c.estimated_rate.is_some() {
+            pair(c).into_iter().collect()
+        } else {
+            related_cases.iter().filter(|r| r.event_key == c.event_key && r.missing == c.missing).collect()
+        };
+        c.test.iter().map(|(t, _)| t.clone()).filter(|t| other.iter().all(|o| o.test.iter().any(|(u, _)| u == t))).collect()
+    };
     Ok(Report {
-        strict: summarise(&refs(&strict_cases)),
-        dropped: summarise(&refs(&dropped_cases)),
-        related: summarise(&refs(&related_cases)),
-        related_on_dropped_cases: summarise(&on_dropped),
+        strict: summarise(&refs(&strict_cases), None),
+        dropped: summarise(&refs(&dropped_cases), None),
+        related: summarise(&refs(&related_cases), None),
+        dropped_matched: summarise(&matched_a, Some(&common)),
+        related_matched: summarise(&matched_b, Some(&common)),
         real,
         strict_cases,
         dropped_cases,
         related_cases,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn case(own: &[(&str, f64, Option<[f64; 2]>)], test: &[(&str, f64)], all_teams: bool) -> Case {
+        Case {
+            event_key: "2024-01".into(),
+            missing: None,
+            share_of_laps: None,
+            test: test.iter().map(|(t, p)| (t.to_string(), *p)).collect(),
+            all_teams,
+            estimated_rate: None,
+            own_rate: None,
+            own: own.iter().map(|(t, p, i)| (t.to_string(), *p, *i)).collect(),
+            no_wear: test.iter().map(|(t, p)| (t.to_string(), *p)).collect(),
+        }
+    }
+
+    #[test]
+    fn a_case_that_swaps_a_team_is_left_out_and_missing_intervals_are_not_misses() {
+        let lost = case(&[("X", 0.0, None), ("Y", 1.0, None)], &[("X", 0.0), ("Z", 1.0)], false);
+        let kept = case(&[("X", 0.0, Some([0.0, 0.0])), ("Y", 1.0, None)], &[("X", 0.0), ("Y", 1.2)], true);
+        let s = summarise(&[&lost, &kept], None).unwrap();
+        assert_eq!((s.cases, s.cases_missing_a_team, s.team_gaps), (1, 1, 2));
+        assert_eq!(s.interval_available, 0.5);
+        assert_eq!(s.inside_own_interval, 1.0, "the team without an interval is not scored as a miss");
+    }
 }

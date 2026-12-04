@@ -561,7 +561,8 @@ fn main() -> Result<()> {
                 ("strict (adopted)", &r.strict),
                 ("A, laps left out", &r.dropped),
                 ("B, relation rule", &r.related),
-                ("B on A's cases", &r.related_on_dropped_cases),
+                ("A, same cases and teams as B", &r.dropped_matched),
+                ("B, same cases and teams as A", &r.related_matched),
             ] {
                 println!("{name}: {}", serde_json::to_string_pretty(summary)?);
             }
