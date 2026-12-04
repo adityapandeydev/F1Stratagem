@@ -1,41 +1,40 @@
-"""Pirelli's dry compounds per Grand Prix (`tyre_compounds.csv`, 2018-2024).
+"""Pirelli's dry compounds per Grand Prix and the tyre each compound name stood for.
 
-A race's soft, medium and hard are labels for three compounds Pirelli nominates
-from its range: the C3 can be the hard at one track and the soft at another. A
-compound's identity is its place in the range of its tyre generation:
-- "2018": superhard (hardest) to hypersoft (softest), seven compounds;
-- "13in": C1 (hardest) to C5, 13-inch tyres 2019-2021;
-- "18in": C0/C1 (hardest) to C5, 18-inch tyres from 2022.
-A compound with the same name in two generations is a different tyre, and a name
-can change tyre within a generation: Pirelli's 2023 notice says "Last year's C1 tyre
-has become the C0 for 2023", with a new C1 between the old C1 and the C2; its 2024
-notice omits the C0 ("All five compounds homologated for 2024 - with the C0 now
-having been omitted"). `spec` follows the tyre, not the name: the 2022 C1 and the
-2023 C0 are one specification, the 2023-2024 C1 another. C2-C5 of 2022-2024 are
-taken as one specification each (Pirelli says the C2 remains; it states no change
-to C3-C5), and so are C1-C5 of 2019-2021 (assumed: no documented renaming).
+The data is f1data's (`f1data/config/tyres/`, one copy for every service; sources in its SOURCES.md):
+- `compounds.csv`: the hard, medium and soft of every Grand Prix from 2018 (2018 to the first race of 2022
+  researched by hand, then each event's FIA nomination document);
+- `compound-specs.csv`: per season and compound name, the physical tyre ("spec") the name stood for, each row
+  "stated" by a source or "assumed" (no change documented).
 
-Sources (per row): the FIA event notes with Pirelli's preview (2022-2024 where
-published), Pirelli's press previews, race articles and news reports; rows from a
-single news report are marked so. Nothing after 2024 is in the table."""
+A race's soft, medium and hard are labels for three compounds Pirelli nominates from its range: the C3 can be the
+hard at one track and the soft at another. A compound name can change tyre across seasons: the 2022 C1 and the
+2023 C0 are one tyre, the 2023 C1 another, the 2025 C1, C2 and C6 are new, and every 2026 compound is a new narrower
+tyre. `spec` follows the tyre, not the name; its prefix is the tyre generation ("2018", "13in", "18in", "2026")."""
 import functools
 from pathlib import Path
 
 import pandas as pd
 
-TABLE = Path(__file__).with_name("tyre_compounds.csv")
 RANGE_2018 = ("superhard", "hard", "medium", "soft", "supersoft", "ultrasoft", "hypersoft")
 LABELS = ("HARD", "MEDIUM", "SOFT")
+
+
+def _folder():
+    import f1data
+    return Path(f1data.__file__).resolve().parent / "config" / "tyres"
 
 
 @functools.lru_cache(maxsize=1)
 def compounds():
     """The nominations: event_key, season, round, event_name, hard, medium, soft, source."""
-    return pd.read_csv(TABLE)
+    return pd.read_csv(_folder() / "compounds.csv")
 
 
-def generation(season):
-    return "2018" if season <= 2018 else "13in" if season <= 2021 else "18in"
+@functools.lru_cache(maxsize=1)
+def specs():
+    """{(season, compound name): spec} from compound-specs.csv."""
+    table = pd.read_csv(_folder() / "compound-specs.csv")
+    return {(int(r.season), str(r.compound)): str(r.spec) for r in table.itertuples()}
 
 
 def softness(name):
@@ -45,20 +44,22 @@ def softness(name):
 
 
 def spec(season, name):
-    """A stable identifier of the tyre a compound name stood for in `season`."""
-    season, name = int(season), str(name)
-    gen = generation(season)
-    if gen == "18in" and ((season == 2022 and name == "C1") or (season >= 2023 and name == "C0")):
-        return "18in-C1-2022"          # the 2022 C1, renamed C0 for 2023
-    if gen == "18in" and season >= 2023 and name == "C1":
-        return "18in-C1-2023"          # new for 2023
-    return f"{gen}-{name}"
+    """The physical tyre a compound name stood for in `season` (compound-specs.csv); a name the table does not list
+    for that season is refused rather than guessed."""
+    key = (int(season), str(name))
+    if key not in specs():
+        raise KeyError(f"compound-specs.csv has no {name} for {season}")
+    return specs()[key]
+
+
+def generation(season, name):
+    """The tyre generation of a compound name in `season`: the prefix of its spec."""
+    return spec(season, name).split("-")[0]
 
 
 def identity(event_key, label):
-    """(generation, compound name, softness, specification) of a race's
-    "HARD"/"MEDIUM"/"SOFT" label; None for another label or an event outside the
-    table."""
+    """(generation, compound name, softness, specification) of a race's "HARD"/"MEDIUM"/"SOFT" label; None for another
+    label or an event outside the table."""
     label = str(label).upper()
     table = compounds()
     row = table[table.event_key == event_key]
@@ -66,4 +67,5 @@ def identity(event_key, label):
         return None
     row = row.iloc[0]
     name = row[label.lower()]
-    return generation(int(row.season)), name, softness(name), spec(int(row.season), name)
+    season = int(row.season)
+    return generation(season, name), name, softness(name), spec(season, name)

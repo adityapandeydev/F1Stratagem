@@ -868,9 +868,11 @@ def test_the_state_after_a_stop_has_the_whole_stop_behind_the_car():
 
 def test_race_labels_map_to_the_nominated_compound():
     from predictor import tyres
-    t = tyres.compounds()
-    assert t.season.between(2018, 2024).all() and t.event_key.is_unique
-    assert t.groupby("season").size().to_dict() == {2018: 21, 2019: 21, 2020: 17, 2021: 22, 2022: 22, 2023: 22, 2024: 24}
+    t = tyres.compounds()          # f1data's table (config/tyres/compounds.csv): 2018 to 2026 round 20
+    assert t.season.between(2018, 2026).all() and t.event_key.is_unique
+    sizes = t.groupby("season").size().to_dict()
+    assert {s: sizes[s] for s in range(2018, 2025)} == {2018: 21, 2019: 21, 2020: 17, 2021: 22, 2022: 22, 2023: 22, 2024: 24}
+    assert not ((t.season == 2026) & (t["round"] > 20)).any()          # sealed rounds never in the table
     # hard is the hardest of the three nominated, soft the softest, at every race
     assert (t.apply(lambda r: tyres.softness(r.hard) < tyres.softness(r.medium) < tyres.softness(r.soft), axis=1)).all()
     key = t[(t.season == 2023) & (t.event_name.str.startswith("Bahrain"))].event_key.iloc[0]
@@ -878,6 +880,21 @@ def test_race_labels_map_to_the_nominated_compound():
     monaco = t[(t.season == 2018) & (t.event_name.str.startswith("Monaco"))].event_key.iloc[0]
     assert tyres.identity(monaco, "SOFT")[:3] == ("2018", "hypersoft", 6)
     assert tyres.identity(key, "INTERMEDIATE") is None
+
+
+def test_a_compound_name_follows_the_physical_tyre():
+    """compound-specs.csv (f1data): the 2022 C1 became the 2023 C0; the 2023 C1 is new and stays in 2024; 2025 adds a
+    new C1, C2 and C6; every 2026 compound is a new tyre; a name the table lacks is refused, not guessed."""
+    import pytest
+    from predictor import tyres
+    assert tyres.spec(2022, "C1") == tyres.spec(2023, "C0") == "18in-C1-2022"
+    assert tyres.spec(2023, "C1") == tyres.spec(2024, "C1") == "18in-C1-2023" != tyres.spec(2025, "C1")
+    assert tyres.spec(2024, "C3") == tyres.spec(2022, "C3") and tyres.spec(2020, "C3") == tyres.spec(2019, "C3")
+    assert tyres.spec(2019, "C3") != tyres.spec(2022, "C3")                        # 13-inch vs 18-inch
+    assert tyres.generation(2026, "C3") == "2026" and tyres.generation(2025, "C6") == "18in"
+    assert tyres.softness("C6") == 6
+    with pytest.raises(KeyError):
+        tyres.spec(2024, "C6")
 
 
 def test_a_held_up_car_keeps_a_gap_of_its_own():
