@@ -33,11 +33,25 @@ session and is left out. Sealed rounds are dropped by event before any row is us
   Bruni 2004 (grid session) stays ambiguous.
 - From 2018 the analysis takes qualifying from the FastF1 sessions; 9 F1DB/Jolpica differences there
   are kept as `differ` with no value to use.
+- Times only the results source holds (13; e.g. both Toyotas at Australia 2009, whose qualifying times
+  were excluded) are kept as `results source only` and not used unless a resolution chooses them.
+- A resolution applies only while both sources still hold the times it reviewed; a changed pair is
+  flagged `review: the reviewed times changed` and not used until it is reviewed again.
 - Fuel not stated by the sources read (marked `assumed`): 1996-2002, the first session of 2003 and
   2004, Q1 and Q2 of 2006-2009. A fit can be tested with and without the assumed sessions.
 - 2005 rounds 7-19 (one lap on race fuel) and Q3 of 2006-2009 are not comparable.
 
 ## Updating
 
-`f1data f1db download --release <tag>` then `f1data f1db tables --release <tag>`. A newer release must
-not bring 2026 rounds 21-23 into any table before the sealed check (they are dropped by event).
+`f1data f1db download --release <tag>` then `f1data f1db tables --release <tag>`. While 2026 rounds
+21-23 are sealed only releases in `f1db.ALLOWED_RELEASES` (none holds any 2026 race) can be downloaded.
+
+## Pit stops (same release)
+
+`external/f1db/tables/pit_stops.parquet`: every stop F1DB records from 1996 (lap, pit-lane time) with
+its source, next to the results source's record (which starts in 2011); `pit_stop_events.parquet`: one
+row per Grand Prix with where its stops come from. 1996-2017: 394 of 395 Grands Prix have stops; Italy
+1997 has none (`coverage = none`: a driver's missing stop there is unknown, not proof he stayed out).
+2011-2025: 12,138 stops agree on lap and time, 53 only in the results source, 8 only in F1DB, 1 differs
+in time, none in lap. F1DB does not state where its pre-2011 stops come from. How a recorded stop maps
+to the in-lap and out-lap is checked on modern races before it is used for older ones.

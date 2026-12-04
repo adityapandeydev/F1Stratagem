@@ -59,22 +59,43 @@ def test_rows_keep_both_values_settle_differences_and_mark_comparable(tmp_path):
     jolpica = pd.DataFrame([
         {"season": "1997", "round": "2", "Driver_driverId": "frentzen", "Q1": "1:16.971", "Q2": None, "Q3": None},
         {"season": "1997", "round": "2", "Driver_driverId": "villeneuve", "Q1": "1:16.004", "Q2": None, "Q3": None},
-        {"season": "2004", "round": "15", "Driver_driverId": "bruni", "Q1": "1:24.910", "Q2": None, "Q3": None}])
+        {"season": "2004", "round": "15", "Driver_driverId": "bruni", "Q1": "1:24.910", "Q2": None, "Q3": None},
+        # a time F1DB does not hold, and a season outside the release
+        {"season": "1997", "round": "2", "Driver_driverId": "panis", "Q1": "1:17.500", "Q2": None, "Q3": None},
+        {"season": "2026", "round": "5", "Driver_driverId": "panis", "Q1": "1:17.500", "Q2": None, "Q3": None}])
+    jolpica["number"], jolpica["Constructor_constructorId"] = "1", "team"
     resolutions = [
         {"season": "1997", "round": "2", "driver_id": "frentzen", "session": "qualifying", "segment": "Q",
-         "chosen_ms": "76924", "basis": "third source"},
+         "f1db_ms": "76924", "jolpica_ms": "76971", "chosen_ms": "76924", "basis": "third source"},
         {"season": "2004", "round": "15", "driver_id": "bruni", "session": "qualifying_2", "segment": "Q",
-         "chosen_ms": "", "basis": "ambiguous"}]
+         "f1db_ms": "84940", "jolpica_ms": "84910", "chosen_ms": "", "basis": "ambiguous"},
+        # reviewed when the sources held other times: flagged, not applied
+        {"season": "1997", "round": "2", "driver_id": "villeneuve", "session": "qualifying", "segment": "Q",
+         "f1db_ms": "76000", "jolpica_ms": "76100", "chosen_ms": "76000", "basis": "third source"}]
     rows = f1db.qualifying_rows(z, RESULTS_DRIVERS, jolpica, FORMATS, resolutions).set_index(["season", "driver_id", "session"])
     assert (2026, "villeneuve", "qualifying") not in rows.index, "sealed rounds never become rows"
     assert (2004, "bruni", "qualifying") not in rows.index, "the 2003-2004 main table repeats the grid session"
     fr = rows.loc[(1997, "frentzen", "qualifying")]
     assert (fr.f1db_ms, fr.results_source_ms, fr.time_ms, fr.check, fr.comparable) == (76924, 76971, 76924, "settled: third source", True)
     jv = rows.loc[(1997, "villeneuve", "qualifying")]
-    assert (jv.check, jv.time_ms, jv.comparable) == ("agree", 76004, True)
+    assert (jv.check, pd.isna(jv.time_ms), jv.comparable) == ("review: the reviewed times changed", True, False)
     gb = rows.loc[(2004, "bruni", "qualifying_2")]
     assert gb.check == "settled: ambiguous" and pd.isna(gb.time_ms) and not gb.comparable
     assert gb.results_source_ms == 84910, "2003-2004: the results source's time is the grid session's"
+    op = rows.loc[(1997, "panis", "qualifying")]
+    assert (op.check, op.results_source_ms, pd.isna(op.time_ms), op.comparable) == ("results source only", 77500, True, False)
+    assert (2026, "panis", "qualifying") not in rows.index, "only the seasons the release covers"
+
+
+def test_only_allowed_releases_are_downloaded(tmp_path):
+    import pytest
+
+    def never(*args, **kwargs):
+        raise AssertionError("nothing may be fetched")
+
+    with pytest.raises(ValueError, match="not an allowed release"):
+        f1db.download(tmp_path, "v2026.22.0", get=never)
+    assert not (tmp_path / "external").exists()
 
 
 def test_session_compared_with_the_results_source():
@@ -96,3 +117,28 @@ def test_the_config_covers_every_mapped_session_and_settles_every_listed_case():
     assert f1db.format_of(formats, 2012, 1, "qualifying", "Q3")["eligible"] == "yes"
     resolutions = list(csv.DictReader(open(f1db.CONFIG / "resolutions.csv", encoding="utf-8")))
     assert len(resolutions) == 42 and sum(1 for r in resolutions if not r["chosen_ms"]) == 1
+    assert all(r["f1db_ms"] and r["jolpica_ms"] for r in resolutions), "every resolution records the pair it reviewed"
+
+
+def test_pit_stops_keep_their_source_compare_from_2011_and_mark_events_without_stops(tmp_path):
+    columns = ["raceId", "year", "round", "driverNumber", "driverId", "constructorId", "stop", "lap", "time", "timeMillis"]
+    with zipfile.ZipFile(tmp_path / "a.zip", "w") as z:
+        z.writestr("f1db-races.csv", table([{"id": "1", "year": "2005", "round": "1"}, {"id": "2", "year": "2012", "round": "1"},
+                                            {"id": "3", "year": "2012", "round": "2"}], ["id", "year", "round"]))
+        z.writestr("f1db-drivers.csv", table([{"id": "jacques-villeneuve", "lastName": "Villeneuve", "dateOfBirth": "1971-04-09"}],
+                                             ["id", "lastName", "dateOfBirth"]))
+        z.writestr("f1db-races-pit-stops.csv", table([
+            {"raceId": "1", "driverNumber": "3", "driverId": "jacques-villeneuve", "constructorId": "sauber", "stop": "1", "lap": "20", "timeMillis": "30000"},
+            {"raceId": "2", "driverNumber": "3", "driverId": "jacques-villeneuve", "constructorId": "x", "stop": "1", "lap": "12", "timeMillis": "22000"},
+            {"raceId": "2", "driverNumber": "3", "driverId": "jacques-villeneuve", "constructorId": "x", "stop": "2", "lap": "30", "timeMillis": "22000"}], columns))
+    jolpica = pd.DataFrame([
+        {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "1", "lap": "12", "duration": "22.000"},
+        {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "2", "lap": "31", "duration": "22.000"},
+        {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "3", "lap": "40", "duration": "1:02.500"}])
+    stops, events = f1db.pit_stop_rows(zipfile.ZipFile(tmp_path / "a.zip"), RESULTS_DRIVERS, jolpica)
+    checks = dict(zip(zip(stops.season, stops.stop), stops.check))
+    assert checks[(2005, 1)].startswith("f1db only (no results-source record")
+    assert (checks[(2012, 1)], checks[(2012, 2)], checks[(2012, 3)]) == ("agree", "lap differs", "results source only")
+    assert stops[stops.stop == 3].results_source_pit_lane_ms.iloc[0] == 62500
+    coverage = dict(zip(events.event_key, events.coverage))
+    assert coverage == {"2005-01": "f1db", "2012-01": "f1db and results source", "2012-02": "none"}

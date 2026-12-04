@@ -4,6 +4,8 @@
       raw/<release>/f1db-csv.zip        the release archive, unchanged
       raw/<release>/manifest.json       release, URL, SHA-256 (checked against the release's checksums)
       tables/qualifying_times.parquet   one row per driver, event, session and segment, 1996 onward
+      tables/pit_stops.parquet          every pit stop from 1996 (lap, pit-lane time), next to the results source's
+      tables/pit_stop_events.parquet    one row per Grand Prix: where its stops come from (`none` = unknown)
       tables/manifest.json
 
     f1data f1db download [--release v2025.24.2]
@@ -31,6 +33,9 @@ import requests
 from .storage import atomic_json, checksum, utcnow, write_table
 
 RELEASE = "v2025.24.2"
+# Releases allowed while 2026 rounds 21-23 are sealed: none of them holds any 2026 race, so no sealed
+# row is ever downloaded. Add a release here only after checking that.
+ALLOWED_RELEASES = {"v2025.24.2"}
 URL = "https://github.com/f1db/f1db/releases/download/{release}/{name}"
 ARCHIVE = "f1db-csv.zip"
 FIRST_SEASON = 1996
@@ -48,6 +53,8 @@ def source_root(data_root):
 
 def download(data_root, release=RELEASE, get=requests.get):
     """Fetch the release's CSV archive and checksums; keep it only when the SHA-256 matches."""
+    if release not in ALLOWED_RELEASES:
+        raise ValueError(f"{release} is not an allowed release while rounds are sealed: {sorted(ALLOWED_RELEASES)}")
     directory = source_root(data_root) / "raw" / release
     directory.mkdir(parents=True, exist_ok=True)
     sums = get(URL.format(release=release, name="checksums_sha256.txt"), timeout=60)
@@ -126,15 +133,48 @@ def format_of(formats, season, round_, session, segment):
     return None
 
 
+def decide(f1db_ms, other, fix):
+    """(check, time to use) for one driver, session and segment. A resolution applies only while
+    both sources still hold the times it reviewed; otherwise the pair is flagged for review.
+    A time only the results source holds is kept but not used unless a resolution chooses it."""
+    if fix is not None:
+        reviewed = (int(fix["f1db_ms"]) if fix.get("f1db_ms") else None, int(fix["jolpica_ms"]) if fix.get("jolpica_ms") else None)
+        if reviewed != (f1db_ms, other):
+            return "review: the reviewed times changed", None
+        return f"settled: {fix['basis']}", int(fix["chosen_ms"]) if fix["chosen_ms"] else None
+    if f1db_ms is None:
+        return "results source only", None
+    if other is None:
+        return "f1db only", f1db_ms
+    if abs(other - f1db_ms) <= 1:
+        return "agree", f1db_ms
+    return "differ", None
+
+
 def qualifying_rows(archive, results_source_drivers, results_source_qualifying, formats, resolutions):
     """One row per driver, event, session and segment from 1996, with both sources' values."""
     races = {r["id"]: (int(r["year"]), int(r["round"])) for r in _csv(archive, "f1db-races.csv")}
     ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
     jolpica = {}
     for r in results_source_qualifying.itertuples():
-        jolpica[(int(r.season), int(r.round), r.Driver_driverId)] = {s: _ms(getattr(r, s)) for s in ("Q1", "Q2", "Q3")}
+        jolpica[(int(r.season), int(r.round), r.Driver_driverId)] = (
+            {s: _ms(getattr(r, s)) for s in ("Q1", "Q2", "Q3")}, str(r.number), r.Constructor_constructorId)
     settled = {(int(r["season"]), int(r["round"]), r["driver_id"], r["session"], r["segment"]): r for r in resolutions}
     rows = []
+    seen = set()
+
+    def row(season, round_, session, segment, driver, f1db_driver, number, constructor, f1db_ms, other):
+        check, use = decide(f1db_ms, other, settled.get((season, round_, driver, session, segment)))
+        fmt = format_of(formats, season, round_, session, segment)
+        seen.add((season, round_, driver, session, segment))
+        rows.append({
+            "season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "session": session,
+            "segment": segment, "driver_id": driver, "f1db_driver_id": f1db_driver, "car_number": number,
+            "constructor_id": constructor, "f1db_ms": f1db_ms, "results_source_ms": other, "time_ms": use,
+            "check": check, "fuel": fmt["fuel"] if fmt else None, "fuel_basis": fmt["basis"] if fmt else None,
+            "comparable": bool(fmt and fmt["eligible"] == "yes" and use is not None and driver is not None),
+        })
+
     for session, name in SESSIONS.items():
         for r in _csv(archive, name):
             season, round_ = races[r["raceId"]]
@@ -147,29 +187,75 @@ def qualifying_rows(archive, results_source_drivers, results_source_qualifying, 
                 (s, r[f"{s.lower()}Millis"], s) for s in ("Q1", "Q2", "Q3")]
             for segment, value, jolpica_segment in segments:
                 f1db_ms = int(value) if value else None
-                if f1db_ms is None:
-                    continue
-                other = (jolpica.get((season, round_, driver), {}).get(jolpica_segment)
+                other = (jolpica.get((season, round_, driver), ({}, None, None))[0].get(jolpica_segment)
                          if session == compared_session(season, round_) else None)
-                fix = settled.get((season, round_, driver, session, segment))
-                if other is None:
-                    check, use = "f1db only", f1db_ms
-                elif abs(other - f1db_ms) <= 1:
-                    check, use = "agree", f1db_ms
-                elif fix is not None:
-                    check, use = f"settled: {fix['basis']}", int(fix["chosen_ms"]) if fix["chosen_ms"] else None
-                else:
-                    check, use = "differ", None
-                fmt = format_of(formats, season, round_, session, segment)
-                rows.append({
-                    "season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "session": session,
-                    "segment": segment, "driver_id": driver, "f1db_driver_id": r["driverId"],
-                    "car_number": r["driverNumber"], "f1db_constructor_id": r["constructorId"],
-                    "f1db_ms": f1db_ms, "results_source_ms": other, "time_ms": use, "check": check,
-                    "fuel": fmt["fuel"] if fmt else None, "fuel_basis": fmt["basis"] if fmt else None,
-                    "comparable": bool(fmt and fmt["eligible"] == "yes" and use is not None and driver is not None),
-                })
+                if f1db_ms is None and other is None:
+                    continue
+                row(season, round_, session, segment, driver, r["driverId"], r["driverNumber"], r["constructorId"],
+                    f1db_ms, other)
+    # times only the results source holds, in the seasons the release covers
+    last = max(s for s, r in races.values() if (s, r) not in SEALED)
+    for (season, round_, driver), (times, number, constructor) in jolpica.items():
+        if not FIRST_SEASON <= season <= last or (season, round_) in SEALED:
+            continue
+        session = compared_session(season, round_)
+        for segment, jolpica_segment in ([("Q", "Q1")] if season <= 2005 else [(s, s) for s in ("Q1", "Q2", "Q3")]):
+            if times.get(jolpica_segment) is not None and (season, round_, driver, session, segment) not in seen:
+                row(season, round_, session, segment, driver, None, number, constructor, None, times[jolpica_segment])
     return pd.DataFrame(rows).sort_values(["season", "round", "session", "segment", "time_ms"]).reset_index(drop=True)
+
+
+def pit_stop_rows(archive, results_source_drivers, results_source_pitstops):
+    """Every pit stop F1DB records from 1996 (lap and pit-lane time), next to the results source's
+    own record (which starts in 2011), and one row per Grand Prix saying where its stops come from.
+    An event without any recorded stop has coverage `none`: a driver's missing stop there is unknown,
+    not proof that he stayed out."""
+    races = {r["id"]: (int(r["year"]), int(r["round"])) for r in _csv(archive, "f1db-races.csv")}
+    ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
+    jolpica = {}
+    for r in results_source_pitstops.itertuples():
+        jolpica[(int(r.season), int(r.round), r.driverId, int(r.stop))] = (int(r.lap), _ms(str(r.duration)) if ":" in str(r.duration) else (round(float(r.duration) * 1000) if str(r.duration) not in ("", "None", "nan") else None))
+    first_results_season = min((k[0] for k in jolpica), default=None)
+    stops, seen = [], set()
+    for r in _csv(archive, "f1db-races-pit-stops.csv"):
+        season, round_ = races[r["raceId"]]
+        if season < FIRST_SEASON or (season, round_) in SEALED:
+            continue
+        driver, stop = ids.get(r["driverId"]), int(r["stop"])
+        lap, duration = int(r["lap"]), int(r["timeMillis"]) if r["timeMillis"] else None
+        other = jolpica.get((season, round_, driver, stop))
+        seen.add((season, round_, driver, stop))
+        if first_results_season is None or season < first_results_season:
+            check = "f1db only (no results-source record before %s)" % first_results_season
+        elif other is None:
+            check = "f1db only"
+        elif other[0] != lap:
+            check = "lap differs"
+        elif duration is not None and other[1] is not None and abs(other[1] - duration) > 1:
+            check = "time differs"
+        else:
+            check = "agree"
+        stops.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "driver_id": driver,
+                      "f1db_driver_id": r["driverId"], "car_number": r["driverNumber"], "constructor_id": r["constructorId"],
+                      "stop": stop, "lap": lap, "pit_lane_ms": duration,
+                      "results_source_lap": other[0] if other else None,
+                      "results_source_pit_lane_ms": other[1] if other else None, "check": check, "source": "f1db"})
+    last = max(s for s, r in races.values() if (s, r) not in SEALED)
+    for (season, round_, driver, stop), (lap, duration) in jolpica.items():
+        if FIRST_SEASON <= season <= last and (season, round_) not in SEALED and (season, round_, driver, stop) not in seen:
+            stops.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "driver_id": driver,
+                          "f1db_driver_id": None, "car_number": None, "constructor_id": None, "stop": stop, "lap": lap,
+                          "pit_lane_ms": None, "results_source_lap": lap, "results_source_pit_lane_ms": duration,
+                          "check": "results source only", "source": "results source"})
+    frame = pd.DataFrame(stops).sort_values(["season", "round", "driver_id", "stop"], na_position="last").reset_index(drop=True)
+    events = []
+    for season, round_ in sorted(v for v in races.values() if FIRST_SEASON <= v[0] <= last and v not in SEALED):
+        here = frame[(frame.season == season) & (frame["round"] == round_)]
+        f, j = int((here.source == "f1db").sum()), int(here.results_source_lap.notna().sum())
+        events.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "f1db_stops": f,
+                       "results_source_stops": j,
+                       "coverage": "f1db and results source" if f and j else "f1db" if f else "results source" if j else "none"})
+    return frame, pd.DataFrame(events)
 
 
 def build_tables(data_root, release=RELEASE):
@@ -183,14 +269,18 @@ def build_tables(data_root, release=RELEASE):
         frame = qualifying_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
                                 pd.read_parquet(tables / "qualifying.parquet"),
                                 _config("formats.csv"), _config("resolutions.csv"))
-    info = write_table(frame, root / "tables" / "qualifying_times.parquet", {"f1db_release": release})
-    atomic_json(root / "tables" / "manifest.json", {"release": release, "built_at_utc": utcnow(),
-                                                    "files": {"qualifying_times": info}})
-    return info
+        stops, events = pit_stop_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
+                                      pd.read_parquet(tables / "pitstops.parquet"))
+    meta = {"f1db_release": release}
+    files = {"qualifying_times": write_table(frame, root / "tables" / "qualifying_times.parquet", meta),
+             "pit_stops": write_table(stops, root / "tables" / "pit_stops.parquet", meta),
+             "pit_stop_events": write_table(events, root / "tables" / "pit_stop_events.parquet", meta)}
+    atomic_json(root / "tables" / "manifest.json", {"release": release, "built_at_utc": utcnow(), "files": files})
+    return files
 
 
 def register(commands, common):
-    parser = commands.add_parser("f1db", parents=[common], help="F1DB releases (CC BY 4.0): qualifying times",
+    parser = commands.add_parser("f1db", parents=[common], help="F1DB releases (CC BY 4.0): qualifying times and pit stops",
                                  description=__doc__.splitlines()[0])
     parser.add_argument("command", choices=["download", "tables", "report", "verify"])
     parser.add_argument("--release", default=RELEASE)
@@ -204,6 +294,6 @@ def run(args):
     if args.command == "download":
         print(json.dumps(download(args.data_root, args.release), indent=2), flush=True)
         return 0
-    info = build_tables(args.data_root, args.release)
-    print(json.dumps({"qualifying_times": {k: info[k] for k in ("rows", "sha256")}}, indent=2), flush=True)
+    files = build_tables(args.data_root, args.release)
+    print(json.dumps({name: {k: info[k] for k in ("rows", "sha256")} for name, info in files.items()}, indent=2), flush=True)
     return 0
