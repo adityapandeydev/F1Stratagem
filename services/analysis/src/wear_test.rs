@@ -53,16 +53,25 @@ pub struct Summary {
     pub cases_missing_a_team: usize,
     pub team_gaps: usize,
     /// Share of the scored team gaps whose own measurement has an 80 % interval.
-    pub interval_available: f64,
-    pub median_abs_pct: f64,
-    pub p90_abs_pct: f64,
-    pub no_wear_median_abs_pct: f64,
-    pub inside_own_interval: f64,
-    pub no_wear_inside_own_interval: f64,
-    pub pair_order_agreement: f64,
-    pub no_wear_pair_order_agreement: f64,
+    pub interval_available: Option<f64>,
+    pub median_abs_pct: Option<f64>,
+    pub p90_abs_pct: Option<f64>,
+    pub no_wear_median_abs_pct: Option<f64>,
+    pub inside_own_interval: Option<f64>,
+    pub no_wear_inside_own_interval: Option<f64>,
+    pub pair_order_agreement: Option<f64>,
+    pub no_wear_pair_order_agreement: Option<f64>,
     /// Estimated (or borrowed) rate vs the race's own, s per lap: median, 90th percentile.
-    pub rate_abs_diff_s: [f64; 2],
+    pub rate_abs_diff_s: [Option<f64>; 2],
+    /// The pass marks set before the test (closer to own than no wear, at least 80 % inside
+    /// the own interval, at least 90 % of pairs in order); `None` when a score is unavailable.
+    pub passes: Option<bool>,
+}
+
+/// The pre-set pass marks; unavailable when any score cannot be measured.
+fn passes(median: Option<f64>, no_wear: Option<f64>, inside: Option<f64>, order: Option<f64>) -> Option<bool> {
+    let (median, no_wear, inside, order) = (median?, no_wear?, inside?, order?);
+    Some(median < no_wear && inside >= 0.80 && order >= 0.90)
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -92,11 +101,14 @@ fn refs(v: &[Case]) -> Vec<&Case> {
     v.iter().collect()
 }
 
-fn q(sorted: &[f64], p: f64) -> f64 {
-    if sorted.is_empty() {
-        return f64::NAN;
-    }
-    sorted[((sorted.len() - 1) as f64 * p).round() as usize]
+/// A quantile; `None` when there is nothing to measure.
+fn q(sorted: &[f64], p: f64) -> Option<f64> {
+    (!sorted.is_empty()).then(|| sorted[((sorted.len() - 1) as f64 * p).round() as usize])
+}
+
+/// A share; `None` when nothing could be scored.
+fn share(part: usize, whole: usize) -> Option<f64> {
+    (whole > 0).then(|| part as f64 / whole as f64)
 }
 
 /// Scores the cases in which every team of the race's own measurement is in the test fit;
@@ -146,19 +158,21 @@ pub fn summarise(all: &[&Case], only: Option<&dyn Fn(&Case) -> Vec<String>>) -> 
         v.sort_by(|a, b| a.total_cmp(b));
     }
     let races: std::collections::BTreeSet<&str> = cases.iter().map(|c| c.event_key.as_str()).collect();
+    let pass = passes(q(&d, 0.5), q(&dn, 0.5), share(inside, with_interval), share(agree, pairs));
     Some(Summary {
+        passes: pass,
         cases: cases.len(),
         races: races.len(),
         cases_missing_a_team: all.iter().filter(|c| !c.all_teams).count(),
         team_gaps: n,
-        interval_available: with_interval as f64 / n as f64,
+        interval_available: share(with_interval, n),
         median_abs_pct: q(&d, 0.5),
         p90_abs_pct: q(&d, 0.9),
         no_wear_median_abs_pct: q(&dn, 0.5),
-        inside_own_interval: inside as f64 / with_interval as f64,
-        no_wear_inside_own_interval: inside_n as f64 / with_interval as f64,
-        pair_order_agreement: agree as f64 / pairs as f64,
-        no_wear_pair_order_agreement: agree_n as f64 / pairs as f64,
+        inside_own_interval: share(inside, with_interval),
+        no_wear_inside_own_interval: share(inside_n, with_interval),
+        pair_order_agreement: share(agree, pairs),
+        no_wear_pair_order_agreement: share(agree_n, pairs),
         rate_abs_diff_s: [q(&rd, 0.5), q(&rd, 0.9)],
     })
 }
@@ -243,9 +257,9 @@ pub fn run(archive: &Archive, seasons: std::ops::RangeInclusive<i64>) -> Result<
             }
         }
     }
-    // A and B on the same cases (A eligible: every team still compared) and the same teams
+    // A and B on the same cases (both eligible: every team still compared) and the same teams
     let pair = |r: &Case| dropped_cases.iter().find(|d| d.all_teams && d.event_key == r.event_key && d.missing == r.missing);
-    let matched_b: Vec<&Case> = related_cases.iter().filter(|r| pair(r).is_some()).collect();
+    let matched_b: Vec<&Case> = related_cases.iter().filter(|r| r.all_teams && pair(r).is_some()).collect();
     let matched_a: Vec<&Case> = matched_b.iter().map(|r| pair(r).unwrap()).collect();
     let common = |c: &Case| -> Vec<String> {
         let other: Vec<&Case> = if c.estimated_rate.is_some() {
@@ -292,7 +306,13 @@ mod tests {
         let kept = case(&[("X", 0.0, Some([0.0, 0.0])), ("Y", 1.0, None)], &[("X", 0.0), ("Y", 1.2)], true);
         let s = summarise(&[&lost, &kept], None).unwrap();
         assert_eq!((s.cases, s.cases_missing_a_team, s.team_gaps), (1, 1, 2));
-        assert_eq!(s.interval_available, 0.5);
-        assert_eq!(s.inside_own_interval, 1.0, "the team without an interval is not scored as a miss");
+        assert_eq!(s.interval_available, Some(0.5));
+        assert_eq!(s.inside_own_interval, Some(1.0), "the team without an interval is not scored as a miss");
+        // nothing to score: unavailable, not a number
+        let alone = case(&[("X", 0.0, None)], &[("X", 0.0)], true);
+        let s = summarise(&[&alone], None).unwrap();
+        assert_eq!((s.inside_own_interval, s.pair_order_agreement), (None, None));
+        assert_eq!(s.rate_abs_diff_s, [None, None]);
+        assert_eq!(s.passes, None, "no pass without a measurable score");
     }
 }
