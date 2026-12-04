@@ -34,14 +34,14 @@ season,compound,spec,basis,source
 2023,C5,18in-C5,assumed,no change documented; taken as the 2022 tyre
 2024,C1,18in-C1-2023,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
 2024,C2,18in-C2,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
-2024,C3,18in-C3,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
+2024,C3,18in-C3,stated,"Pirelli, 10 March 2025 (https://press.pirelli.com/under-starters-orders-in-melbourne-and-something-new-on-the-podium/): the 2025 C3 is substantially the same as in the previous two seasons (2023, 2024)"
 2024,C4,18in-C4,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
 2024,C5,18in-C5,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
 2025,C1,18in-C1-2025,stated,"Pirelli (Mario Isola) to GPblog, 14 January 2025: new C1 and C2 compounds for 2025 (https://www.gpblog.com/en/news/323028/pirelli-reveals-changes-to-f1-tyres-for-the-2025-season.html)"
 2025,C2,18in-C2-2025,stated,"Pirelli (Mario Isola) to GPblog, 14 January 2025: new C1 and C2 compounds for 2025 (https://www.gpblog.com/en/news/323028/pirelli-reveals-changes-to-f1-tyres-for-the-2025-season.html)"
-2025,C3,18in-C3,assumed,no change documented for this compound; taken as the 2024 tyre
-2025,C4,18in-C4,assumed,no change documented for this compound; taken as the 2024 tyre
-2025,C5,18in-C5,assumed,no change documented for this compound; taken as the 2024 tyre
+2025,C3,18in-C3,stated,"Pirelli, 10 March 2025 (https://press.pirelli.com/under-starters-orders-in-melbourne-and-something-new-on-the-podium/): the C3 ""is substantially the same as the version used for the previous two seasons""; the construction of every 2025 tyre was slightly modified"
+2025,C4,18in-C4-2025,stated,"Pirelli, 10 March 2025 (https://press.pirelli.com/under-starters-orders-in-melbourne-and-something-new-on-the-podium/): the C4 ""has been modified to reduce the possibility of graining"" and degradation"
+2025,C5,18in-C5-2025,stated,"Pirelli, 10 March 2025 (https://press.pirelli.com/under-starters-orders-in-melbourne-and-something-new-on-the-podium/): the C4 changes were ""also applied to the C5"""
 2025,C6,18in-C6-2025,stated,added to the range for 2025 (https://www.formula1.com/en/latest/article/insight-how-tyre-suppliers-pirelli-make-f1s-wheels-go-round-at-pre-season.y6VFAiDjgCeAeywhi1fRO)
 2026,C1,2026-C1,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"
 2026,C2,2026-C2,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"

@@ -293,7 +293,8 @@ mod tests {
         assert_eq!(h.spec("2020-04", "HARD").as_deref(), Some("13in-C1"));
         assert_eq!(h.spec("2018-01", "ULTRASOFT").as_deref(), Some("2018-ultrasoft"));
         assert_eq!(h.spec("2020-04", "INTERMEDIATE"), None);
-        assert_eq!(h.spec("2025-21", "SOFT").as_deref(), Some("18in-C4"));
+        assert_eq!(h.spec("2025-21", "SOFT").as_deref(), Some("18in-C4-2025"), "the 2025 C4 was modified");
+        assert_eq!(h.spec("2025-21", "MEDIUM").as_deref(), Some("18in-C3"), "the 2025 C3 is the 2023-24 tyre");
         assert_eq!(h.spec("2026-05", "HARD").map(|s| s.starts_with("2026-")), Some(true));
     }
 

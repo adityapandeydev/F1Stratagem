@@ -26,8 +26,10 @@ and the soft at another, and a name can stand for a different tyre in another se
 - **2025 São Paulo GP:** the FIA index holds no Pirelli preview for it; the row comes from
   Pirelli's press release of 3 November 2025 and formula1.com.
 - **Sealed rounds** (2026 rounds 21-23) are dropped by event before any nomination is used.
-- **Specifications:** Pirelli's range notices and interviews, as cited per row. Open: no
-  source says whether the 2025 C3-C5 changed (taken as the 2024 tyres, marked `assumed`).
+- **Specifications:** Pirelli's range notices, race releases and interviews, as cited per row.
+  2025: new C1 and C2 and the added C6 (Pirelli to GPblog, January 2025); C3 substantially the
+  same as in 2023-2024, C4 and C5 modified (Pirelli, 10 March 2025). Rows marked `assumed` have no
+  documented change.
 
 ## Updating
 
