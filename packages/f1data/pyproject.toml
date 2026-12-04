@@ -28,7 +28,7 @@ f1data = "f1data.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-f1data = ["config/*.json"]
+f1data = ["config/*.json", "config/**/*.csv", "config/**/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

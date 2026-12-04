@@ -1,0 +1,50 @@
+season,compound,spec,basis,source
+2018,superhard,2018-superhard,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2018,hard,2018-hard,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2018,medium,2018-medium,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2018,soft,2018-soft,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2018,supersoft,2018-supersoft,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2018,ultrasoft,2018-ultrasoft,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2018,hypersoft,2018-hypersoft,stated,Pirelli's 2018 range of seven named compounds (replaced by C1-C5 in 2019)
+2019,C1,13in-C1,stated,Pirelli's 2019 range: 13-inch C1 (hardest) to C5
+2019,C2,13in-C2,stated,Pirelli's 2019 range: 13-inch C1 (hardest) to C5
+2019,C3,13in-C3,stated,Pirelli's 2019 range: 13-inch C1 (hardest) to C5
+2019,C4,13in-C4,stated,Pirelli's 2019 range: 13-inch C1 (hardest) to C5
+2019,C5,13in-C5,stated,Pirelli's 2019 range: 13-inch C1 (hardest) to C5
+2020,C1,13in-C1,assumed,no change documented; taken as the 2019 tyre
+2020,C2,13in-C2,assumed,no change documented; taken as the 2019 tyre
+2020,C3,13in-C3,assumed,no change documented; taken as the 2019 tyre
+2020,C4,13in-C4,assumed,no change documented; taken as the 2019 tyre
+2020,C5,13in-C5,assumed,no change documented; taken as the 2019 tyre
+2021,C1,13in-C1,assumed,no change documented; taken as the 2019 tyre
+2021,C2,13in-C2,assumed,no change documented; taken as the 2019 tyre
+2021,C3,13in-C3,assumed,no change documented; taken as the 2019 tyre
+2021,C4,13in-C4,assumed,no change documented; taken as the 2019 tyre
+2021,C5,13in-C5,assumed,no change documented; taken as the 2019 tyre
+2022,C1,18in-C1-2022,stated,"Pirelli's 18-inch range, new for 2022"
+2022,C2,18in-C2,stated,"Pirelli's 18-inch range, new for 2022"
+2022,C3,18in-C3,stated,"Pirelli's 18-inch range, new for 2022"
+2022,C4,18in-C4,stated,"Pirelli's 18-inch range, new for 2022"
+2022,C5,18in-C5,stated,"Pirelli's 18-inch range, new for 2022"
+2023,C0,18in-C1-2022,stated,"Pirelli's 2023 range notice: ""Last year's C1 tyre has become the C0 for 2023"", with a new C1 between it and the C2; the C2 remains"
+2023,C1,18in-C1-2023,stated,"Pirelli's 2023 range notice: ""Last year's C1 tyre has become the C0 for 2023"", with a new C1 between it and the C2; the C2 remains"
+2023,C2,18in-C2,stated,"Pirelli's 2023 range notice: ""Last year's C1 tyre has become the C0 for 2023"", with a new C1 between it and the C2; the C2 remains"
+2023,C3,18in-C3,assumed,no change documented; taken as the 2022 tyre
+2023,C4,18in-C4,assumed,no change documented; taken as the 2022 tyre
+2023,C5,18in-C5,assumed,no change documented; taken as the 2022 tyre
+2024,C1,18in-C1-2023,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
+2024,C2,18in-C2,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
+2024,C3,18in-C3,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
+2024,C4,18in-C4,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
+2024,C5,18in-C5,assumed,"Pirelli's 2024 range notice: all five compounds homologated, the C0 omitted; no change documented"
+2025,C1,18in-C1-2025,stated,"Pirelli (Mario Isola) to GPblog, 14 January 2025: new C1 and C2 compounds for 2025 (https://www.gpblog.com/en/news/323028/pirelli-reveals-changes-to-f1-tyres-for-the-2025-season.html)"
+2025,C2,18in-C2-2025,stated,"Pirelli (Mario Isola) to GPblog, 14 January 2025: new C1 and C2 compounds for 2025 (https://www.gpblog.com/en/news/323028/pirelli-reveals-changes-to-f1-tyres-for-the-2025-season.html)"
+2025,C3,18in-C3,assumed,no change documented for this compound; taken as the 2024 tyre
+2025,C4,18in-C4,assumed,no change documented for this compound; taken as the 2024 tyre
+2025,C5,18in-C5,assumed,no change documented for this compound; taken as the 2024 tyre
+2025,C6,18in-C6-2025,stated,added to the range for 2025 (https://www.formula1.com/en/latest/article/insight-how-tyre-suppliers-pirelli-make-f1s-wheels-go-round-at-pre-season.y6VFAiDjgCeAeywhi1fRO)
+2026,C1,2026-C1,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"
+2026,C2,2026-C2,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"
+2026,C3,2026-C3,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"
+2026,C4,2026-C4,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"
+2026,C5,2026-C5,stated,"Pirelli, 24 November 2025: C1-C5 for 2026, C6 dropped; the 2026 cars run narrower 18-inch tyres (https://press.pirelli.com/the-range-of-compounds-for-the-2026-season-has-been-set/)"

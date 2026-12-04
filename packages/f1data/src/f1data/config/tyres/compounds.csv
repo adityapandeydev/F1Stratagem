@@ -1,0 +1,194 @@
+event_key,season,round,event_name,hard,medium,soft,source
+2018-01,2018,1,Australian Grand Prix,soft,supersoft,ultrasoft,wikipedia race article
+2018-02,2018,2,Bahrain Grand Prix,medium,soft,supersoft,formula1.com
+2018-03,2018,3,Chinese Grand Prix,medium,soft,ultrasoft,formula1.com
+2018-04,2018,4,Azerbaijan Grand Prix,soft,supersoft,ultrasoft,wikipedia race article
+2018-05,2018,5,Spanish Grand Prix,medium,soft,supersoft,news report (one source)
+2018-06,2018,6,Monaco Grand Prix,supersoft,ultrasoft,hypersoft,news reports
+2018-07,2018,7,Canadian Grand Prix,supersoft,ultrasoft,hypersoft,wikipedia race article
+2018-08,2018,8,French Grand Prix,soft,supersoft,ultrasoft,wikipedia race article
+2018-09,2018,9,Austrian Grand Prix,soft,supersoft,ultrasoft,racefans.net/crash.net
+2018-10,2018,10,British Grand Prix,hard,medium,soft,news report (one source)
+2018-11,2018,11,German Grand Prix,medium,soft,ultrasoft,wikipedia race article
+2018-12,2018,12,Hungarian Grand Prix,medium,soft,ultrasoft,news report (one source)
+2018-13,2018,13,Belgian Grand Prix,medium,soft,supersoft,autosport.com
+2018-14,2018,14,Italian Grand Prix,medium,soft,supersoft,news reports
+2018-15,2018,15,Singapore Grand Prix,soft,ultrasoft,hypersoft,wikipedia race article
+2018-16,2018,16,Russian Grand Prix,soft,ultrasoft,hypersoft,news reports
+2018-17,2018,17,Japanese Grand Prix,medium,soft,supersoft,wikipedia race article
+2018-18,2018,18,United States Grand Prix,soft,supersoft,ultrasoft,wikipedia race article
+2018-19,2018,19,Mexican Grand Prix,supersoft,ultrasoft,hypersoft,news report (one source)
+2018-20,2018,20,Brazilian Grand Prix,medium,soft,supersoft,news report (one source)
+2018-21,2018,21,Abu Dhabi Grand Prix,supersoft,ultrasoft,hypersoft,news report (one source)
+2019-01,2019,1,Australian Grand Prix,C2,C3,C4,wikipedia race article
+2019-02,2019,2,Bahrain Grand Prix,C1,C2,C3,crash.net/autosport.com
+2019-03,2019,3,Chinese Grand Prix,C2,C3,C4,crash.net/autosport.com
+2019-04,2019,4,Azerbaijan Grand Prix,C2,C3,C4,crash.net/autosport.com
+2019-05,2019,5,Spanish Grand Prix,C1,C2,C3,news reports
+2019-06,2019,6,Monaco Grand Prix,C3,C4,C5,news reports
+2019-07,2019,7,Canadian Grand Prix,C3,C4,C5,news reports
+2019-08,2019,8,French Grand Prix,C2,C3,C4,Pirelli press preview
+2019-09,2019,9,Austrian Grand Prix,C2,C3,C4,Pirelli press preview
+2019-10,2019,10,British Grand Prix,C1,C2,C3,news report (one source)
+2019-11,2019,11,German Grand Prix,C2,C3,C4,Pirelli press preview
+2019-12,2019,12,Hungarian Grand Prix,C2,C3,C4,Pirelli press preview
+2019-13,2019,13,Belgian Grand Prix,C1,C2,C3,Pirelli press preview
+2019-14,2019,14,Italian Grand Prix,C2,C3,C4,Pirelli press preview
+2019-15,2019,15,Singapore Grand Prix,C3,C4,C5,Pirelli press preview
+2019-16,2019,16,Russian Grand Prix,C2,C3,C4,Pirelli press preview
+2019-17,2019,17,Japanese Grand Prix,C1,C2,C3,Pirelli press preview
+2019-18,2019,18,Mexican Grand Prix,C2,C3,C4,Pirelli press preview
+2019-19,2019,19,United States Grand Prix,C2,C3,C4,Pirelli press preview
+2019-20,2019,20,Brazilian Grand Prix,C1,C2,C3,Pirelli press preview
+2019-21,2019,21,Abu Dhabi Grand Prix,C3,C4,C5,Pirelli press preview
+2020-01,2020,1,Austrian Grand Prix,C2,C3,C4,wikipedia race article
+2020-02,2020,2,Styrian Grand Prix,C2,C3,C4,wikipedia race article
+2020-03,2020,3,Hungarian Grand Prix,C2,C3,C4,wikipedia race article
+2020-04,2020,4,British Grand Prix,C1,C2,C3,wikipedia race article
+2020-05,2020,5,70th Anniversary Grand Prix,C2,C3,C4,wikipedia race article
+2020-06,2020,6,Spanish Grand Prix,C1,C2,C3,wikipedia race article
+2020-07,2020,7,Belgian Grand Prix,C2,C3,C4,wikipedia race article
+2020-08,2020,8,Italian Grand Prix,C2,C3,C4,wikipedia race article
+2020-09,2020,9,Tuscan Grand Prix,C1,C2,C3,wikipedia race article
+2020-10,2020,10,Russian Grand Prix,C3,C4,C5,wikipedia race article
+2020-11,2020,11,Eifel Grand Prix,C2,C3,C4,wikipedia race article
+2020-12,2020,12,Portuguese Grand Prix,C1,C2,C3,wikipedia race article
+2020-13,2020,13,Emilia Romagna Grand Prix,C2,C3,C4,wikipedia race article
+2020-14,2020,14,Turkish Grand Prix,C1,C2,C3,wikipedia race article
+2020-15,2020,15,Bahrain Grand Prix,C2,C3,C4,wikipedia race article
+2020-16,2020,16,Sakhir Grand Prix,C2,C3,C4,wikipedia race article
+2020-17,2020,17,Abu Dhabi Grand Prix,C3,C4,C5,wikipedia race article
+2021-01,2021,1,Bahrain Grand Prix,C2,C3,C4,wikipedia race article
+2021-02,2021,2,Emilia Romagna Grand Prix,C2,C3,C4,wikipedia race article
+2021-03,2021,3,Portuguese Grand Prix,C1,C2,C3,wikipedia race article
+2021-04,2021,4,Spanish Grand Prix,C1,C2,C3,wikipedia race article
+2021-05,2021,5,Monaco Grand Prix,C3,C4,C5,wikipedia race article
+2021-06,2021,6,Azerbaijan Grand Prix,C3,C4,C5,wikipedia race article
+2021-07,2021,7,French Grand Prix,C2,C3,C4,wikipedia race article
+2021-08,2021,8,Styrian Grand Prix,C2,C3,C4,wikipedia race article
+2021-09,2021,9,Austrian Grand Prix,C3,C4,C5,wikipedia race article
+2021-10,2021,10,British Grand Prix,C1,C2,C3,wikipedia race article
+2021-11,2021,11,Hungarian Grand Prix,C2,C3,C4,wikipedia race article
+2021-12,2021,12,Belgian Grand Prix,C2,C3,C4,wikipedia race article
+2021-13,2021,13,Dutch Grand Prix,C1,C2,C3,wikipedia race article
+2021-14,2021,14,Italian Grand Prix,C2,C3,C4,wikipedia race article
+2021-15,2021,15,Russian Grand Prix,C3,C4,C5,wikipedia race article
+2021-16,2021,16,Turkish Grand Prix,C2,C3,C4,wikipedia race article
+2021-17,2021,17,United States Grand Prix,C2,C3,C4,wikipedia race article
+2021-18,2021,18,Mexico City Grand Prix,C2,C3,C4,wikipedia race article
+2021-19,2021,19,São Paulo Grand Prix,C2,C3,C4,wikipedia race article
+2021-20,2021,20,Qatar Grand Prix,C1,C2,C3,wikipedia race article
+2021-21,2021,21,Saudi Arabian Grand Prix,C2,C3,C4,Pirelli press preview
+2021-22,2021,22,Abu Dhabi Grand Prix,C3,C4,C5,wikipedia race article
+2022-01,2022,1,Bahrain Grand Prix,C1,C2,C3,wikipedia race article
+2022-02,2022,2,Saudi Arabian Grand Prix,C2,C3,C4,"FIA Saudi Arabian Grand Prix document 1648114260: Pirelli Preview, published 2022-03-24"
+2022-03,2022,3,Australian Grand Prix,C2,C3,C5,"FIA Australian Grand Prix document 1649204175: Event Notes - Red Zone and Pirelli Preview, published 2022-04-06"
+2022-04,2022,4,Emilia Romagna Grand Prix,C2,C3,C4,"FIA Emilia Romagna Grand Prix document 1650536793: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-04-21"
+2022-05,2022,5,Miami Grand Prix,C2,C3,C4,"FIA Miami Grand Prix document 1651764488: Event Notes - Red Zone and Pirelli Preview, published 2022-05-05"
+2022-06,2022,6,Spanish Grand Prix,C1,C2,C3,"FIA Spanish Grand Prix document 1652960785: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-05-19"
+2022-07,2022,7,Monaco Grand Prix,C3,C4,C5,"FIA Monaco Grand Prix document 1653554166: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-05-26"
+2022-08,2022,8,Azerbaijan Grand Prix,C3,C4,C5,"FIA Azerbaijan Grand Prix document 1654934772: Event Notes - Pirelli Preview V2, published 2022-06-11"
+2022-09,2022,9,Canadian Grand Prix,C3,C4,C5,"FIA Canadian Grand Prix document 1655399472: Event Notes - Red Zone and Pirelli Preview, published 2022-06-16"
+2022-10,2022,10,British Grand Prix,C1,C2,C3,"FIA British Grand Prix document 1656580281: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-06-30"
+2022-11,2022,11,Austrian Grand Prix,C3,C4,C5,"FIA Austrian Grand Prix document 1657180083: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-07-07"
+2022-12,2022,12,French Grand Prix,C2,C3,C4,"FIA French Grand Prix document 1658401609: Event Notes - Pirelli Preview V2, published 2022-07-21"
+2022-13,2022,13,Hungarian Grand Prix,C2,C3,C4,"FIA Hungarian Grand Prix document 1659002451: Event Notes - Red Zone and Pirelli Preview, published 2022-07-28"
+2022-14,2022,14,Belgian Grand Prix,C2,C3,C4,"FIA Belgian Grand Prix document 1661437536: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-08-25"
+2022-15,2022,15,Dutch Grand Prix,C1,C2,C3,"FIA Dutch Grand Prix document 1662047482: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-09-01"
+2022-16,2022,16,Italian Grand Prix,C2,C3,C4,"FIA Italian Grand Prix document 1662630081: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-09-08"
+2022-17,2022,17,Singapore Grand Prix,C3,C4,C5,"FIA Singapore Grand Prix document 1664446579: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-09-29"
+2022-18,2022,18,Japanese Grand Prix,C1,C2,C3,"FIA Japanese Grand Prix document 1665031933: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview., published 2022-10-06"
+2022-19,2022,19,United States Grand Prix,C2,C3,C4,"FIA United States Grand Prix document 1666281095: Event Notes - Pit Lane Drawing, Red Zone and Pirelli Preview, published 2022-10-20"
+2022-20,2022,20,Mexico City Grand Prix,C2,C3,C4,"FIA Mexican Grand Prix document 1666819800: Event Notes - Pirelli Preview, published 2022-10-26"
+2022-21,2022,21,São Paulo Grand Prix,C2,C3,C4,"FIA Brazilian Grand Prix document 1668004914: Event Notes - Pirelli Preview, published 2022-11-09"
+2022-22,2022,22,Abu Dhabi Grand Prix,C3,C4,C5,"FIA Abu Dhabi Grand Prix document 1668604294: Event Notes - Pirelli Preview, published 2022-11-16"
+2023-01,2023,1,Bahrain Grand Prix,C1,C2,C3,"FIA Bahrain Grand Prix document 1677756092: Event Notes - Red Zone and Pirelli Preview, published 2023-03-02"
+2023-02,2023,2,Saudi Arabian Grand Prix,C2,C3,C4,"FIA Saudi Arabian Grand Prix document 1679130955: Event Notes - Pirelli Preview v2, published 2023-03-18"
+2023-03,2023,3,Australian Grand Prix,C2,C3,C4,"FIA Australian Grand Prix document 1680049302: Event Notes - Pirelli Preview, published 2023-03-29"
+2023-04,2023,4,Azerbaijan Grand Prix,C3,C4,C5,"FIA Azerbaijan Grand Prix document 1682750514: Event Notes - Pirelli Preview V2, published 2023-04-29"
+2023-05,2023,5,Miami Grand Prix,C2,C3,C4,"FIA Miami Grand Prix document 1683131669: Event Notes - Pirelli Preview, published 2023-05-03"
+2023-06,2023,6,Monaco Grand Prix,C3,C4,C5,"FIA Monaco Grand Prix document 1685004657: Event Notes - Pirelli Preview V2, published 2023-05-25"
+2023-07,2023,7,Spanish Grand Prix,C1,C2,C3,"FIA Spanish Grand Prix document 1685778985: Event Notes - Pirelli Preview V2, published 2023-06-03"
+2023-08,2023,8,Canadian Grand Prix,C3,C4,C5,"FIA Canadian Grand Prix document 1686760282: Event Notes - Pirelli Preview, published 2023-06-14"
+2023-09,2023,9,Austrian Grand Prix,C3,C4,C5,"FIA Austrian Grand Prix document 1687948657: Event Notes - Pirelli Preview, published 2023-06-28"
+2023-10,2023,10,British Grand Prix,C1,C2,C3,"FIA British Grand Prix document 1688571715: Event Notes - Pirelli Preview, published 2023-07-05"
+2023-11,2023,11,Hungarian Grand Prix,C3,C4,C5,"FIA Hungarian Grand Prix document 1689760887: Event Notes - Pirelli Preview, published 2023-07-19"
+2023-12,2023,12,Belgian Grand Prix,C2,C3,C4,"FIA Belgian Grand Prix document 1690364441: Event Notes - Pirelli Preview, published 2023-07-26"
+2023-13,2023,13,Dutch Grand Prix,C1,C2,C3,"FIA Dutch Grand Prix document 1692803561: Event Notes - Pirelli Preview, published 2023-08-23"
+2023-14,2023,14,Italian Grand Prix,C3,C4,C5,"FIA Italian Grand Prix document 1693389756: Event Notes - Pirelli Preview, published 2023-08-30"
+2023-15,2023,15,Singapore Grand Prix,C3,C4,C5,"FIA Singapore Grand Prix document 1694578560: Event Notes - Pirelli Preview, published 2023-09-13"
+2023-16,2023,16,Japanese Grand Prix,C1,C2,C3,"FIA Japanese Grand Prix document 1695181067: Event Notes - Pirelli Preview, published 2023-09-20"
+2023-17,2023,17,Qatar Grand Prix,C1,C2,C3,"FIA Qatar Grand Prix document 1696775168: Event Notes - Pirelli Preview V2, published 2023-10-08"
+2023-18,2023,18,United States Grand Prix,C2,C3,C4,"FIA United States Grand Prix document 1697652966: Event Notes - Pirelli Preview, published 2023-10-18"
+2023-19,2023,19,Mexico City Grand Prix,C3,C4,C5,"FIA Mexico City Grand Prix document 1698255900: Event Notes - Pirelli Preview, published 2023-10-25"
+2023-20,2023,20,São Paulo Grand Prix,C2,C3,C4,"FIA SÃO PAULO GRAND PRIX document 1698852600: Event Notes - Pirelli Preview, published 2023-11-01"
+2023-21,2023,21,Las Vegas Grand Prix,C3,C4,C5,"FIA Las Vegas Grand Prix document 1700273396: Event Notes - Pirelli Preview V2, published 2023-11-18"
+2023-22,2023,22,Abu Dhabi Grand Prix,C3,C4,C5,"FIA Abu Dhabi Grand Prix document 1700646998: Event Notes - Pirelli Preview, published 2023-11-22"
+2024-01,2024,1,Bahrain Grand Prix,C1,C2,C3,"FIA Bahrain Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-02-27"
+2024-02,2024,2,Saudi Arabian Grand Prix,C2,C3,C4,"FIA Saudi Arabian Grand Prix document 20: Event Notes - Pirelli Preview V2, published 2024-03-08"
+2024-03,2024,3,Australian Grand Prix,C3,C4,C5,"FIA Australian Grand Prix document 18: Event Notes - Pirelli Preview V2, published 2024-03-22"
+2024-04,2024,4,Japanese Grand Prix,C1,C2,C3,"FIA Japanese Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-04-03"
+2024-05,2024,5,Chinese Grand Prix,C2,C3,C4,"FIA Chinese Grand Prix document 55: Event Notes - Pirelli Preview V2, published 2024-04-21"
+2024-06,2024,6,Miami Grand Prix,C2,C3,C4,"FIA Miami Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-05-01"
+2024-07,2024,7,Emilia Romagna Grand Prix,C3,C4,C5,"FIA Emilia Romagna Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-05-15"
+2024-08,2024,8,Monaco Grand Prix,C3,C4,C5,"FIA Monaco Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-05-22"
+2024-09,2024,9,Canadian Grand Prix,C3,C4,C5,"FIA Canadian Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-06-05"
+2024-10,2024,10,Spanish Grand Prix,C1,C2,C3,"FIA Spanish Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-06-19"
+2024-11,2024,11,Austrian Grand Prix,C3,C4,C5,"FIA Austrian Grand Prix document 24: Event Notes - Pirelli Preview V2, published 2024-06-28"
+2024-12,2024,12,British Grand Prix,C1,C2,C3,"FIA British Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-07-03"
+2024-13,2024,13,Hungarian Grand Prix,C3,C4,C5,"FIA Hungarian Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-07-17"
+2024-14,2024,14,Belgian Grand Prix,C2,C3,C4,"FIA Belgian Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-07-24"
+2024-15,2024,15,Dutch Grand Prix,C1,C2,C3,"FIA Dutch Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-08-21"
+2024-16,2024,16,Italian Grand Prix,C3,C4,C5,"FIA Italian Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-08-28"
+2024-17,2024,17,Azerbaijan Grand Prix,C3,C4,C5,"FIA Azerbaijan Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-09-11"
+2024-18,2024,18,Singapore Grand Prix,C3,C4,C5,"FIA Singapore Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-09-18"
+2024-19,2024,19,United States Grand Prix,C2,C3,C4,"FIA United States Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-10-16"
+2024-20,2024,20,Mexico City Grand Prix,C3,C4,C5,"FIA Mexico City Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-10-24"
+2024-21,2024,21,São Paulo Grand Prix,C3,C4,C5,"FIA São Paulo Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-10-30"
+2024-22,2024,22,Las Vegas Grand Prix,C3,C4,C5,"FIA Las Vegas Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-11-19"
+2024-23,2024,23,Qatar Grand Prix,C1,C2,C3,"FIA Qatar Grand Prix document 1: Event Notes - Pirelli Preview, published 2024-11-27"
+2024-24,2024,24,Abu Dhabi Grand Prix,C3,C4,C5,"FIA Abu Dhabi Grand Prix document 29: Event Notes - Pirelli Preview V2, published 2024-12-07"
+2025-01,2025,1,Australian Grand Prix,C3,C4,C5,"FIA Australian Grand Prix document 16: Event Notes - Pirelli Preview V2, published 2025-03-14"
+2025-02,2025,2,Chinese Grand Prix,C2,C3,C4,"FIA Chinese Grand Prix document 34: Event Notes - Pirelli Preview V2, published 2025-03-21"
+2025-03,2025,3,Japanese Grand Prix,C1,C2,C3,"FIA Japanese Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-04-02"
+2025-04,2025,4,Bahrain Grand Prix,C1,C2,C3,"FIA Bahrain Grand Prix document 22: Event Notes - Pirelli Preview V2, published 2025-04-12"
+2025-05,2025,5,Saudi Arabian Grand Prix,C3,C4,C5,"FIA Saudi Arabian Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-04-16"
+2025-06,2025,6,Miami Grand Prix,C3,C4,C5,"FIA Miami Grand Prix document 32: Event Notes - Pirelli Preview V2, published 2025-05-03"
+2025-07,2025,7,Emilia Romagna Grand Prix,C4,C5,C6,"FIA Emilia Romagna Grand Prix document 21: Event Notes - Pirelli Preview V2, published 2025-05-17"
+2025-08,2025,8,Monaco Grand Prix,C4,C5,C6,"FIA Monaco Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-05-21"
+2025-09,2025,9,Spanish Grand Prix,C1,C2,C3,"FIA Spanish Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-05-28"
+2025-10,2025,10,Canadian Grand Prix,C4,C5,C6,"FIA Canadian Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-06-11"
+2025-11,2025,11,Austrian Grand Prix,C3,C4,C5,"FIA Austrian Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-06-25"
+2025-12,2025,12,British Grand Prix,C2,C3,C4,"FIA British Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-07-02"
+2025-13,2025,13,Belgian Grand Prix,C1,C3,C4,"FIA Belgian Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-07-23"
+2025-14,2025,14,Hungarian Grand Prix,C3,C4,C5,"FIA Hungarian Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-07-30"
+2025-15,2025,15,Dutch Grand Prix,C2,C3,C4,"FIA Dutch Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-08-28"
+2025-16,2025,16,Italian Grand Prix,C3,C4,C5,"FIA Italian Grand Prix document 18: Event Notes - Pirelli Preview, published 2025-09-06"
+2025-17,2025,17,Azerbaijan Grand Prix,C4,C5,C6,"FIA Azerbaijan Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-09-17"
+2025-18,2025,18,Singapore Grand Prix,C3,C4,C5,"FIA Singapore Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-10-01"
+2025-19,2025,19,United States Grand Prix,C1,C3,C4,"FIA United States Grand Prix document 22: Event Notes - Pirelli Preview V2, published 2025-10-18"
+2025-20,2025,20,Mexico City Grand Prix,C2,C4,C5,"FIA Mexico City Grand Prix document 1: Event Notes - Pirelli Preview, published 2025-10-22"
+2025-21,2025,21,São Paulo Grand Prix,C2,C3,C4,"Pirelli press release, 3 November 2025 (https://press.pirelli.com/harder-compounds-for-the-sao-paulo-sprint-weekend/); formula1.com tyre preview"
+2025-22,2025,22,Las Vegas Grand Prix,C3,C4,C5,"FIA Las Vegas Grand Prix document 19: Event Notes - Pirelli Preview Issue V2, published 2025-11-21"
+2025-23,2025,23,Qatar Grand Prix,C1,C2,C3,"FIA Qatar Grand Prix document 23: Event Notes - Pirelli Preview V3, published 2025-11-28"
+2025-24,2025,24,Abu Dhabi Grand Prix,C3,C4,C5,"FIA Abu Dhabi Grand Prix document 14: Event Notes - Pirelli Preview V2, published 2025-12-06"
+2026-01,2026,1,Australian Grand Prix,C3,C4,C5,"FIA Australian Grand Prix document 12: Event Notes - Pirelli Preview V2, published 2026-03-05"
+2026-02,2026,2,Chinese Grand Prix,C2,C3,C4,"FIA Chinese Grand Prix document 5: Competition Notes - Pirelli Preview, published 2026-03-12"
+2026-03,2026,3,Japanese Grand Prix,C1,C2,C3,"FIA Japanese Grand Prix document 35: Competition Notes - Pirelli Preview V2, published 2026-03-27"
+2026-04,2026,4,Miami Grand Prix,C3,C4,C5,"FIA Miami Grand Prix document 46: Competition Notes - Pirelli Preview V2, published 2026-05-02"
+2026-05,2026,5,Canadian Grand Prix,C3,C4,C5,"FIA Canadian Grand Prix document 3: Competition Notes - Pirelli Preview, published 2026-05-20"
+2026-06,2026,6,Monaco Grand Prix,C3,C4,C5,"FIA Monaco Grand Prix document 3: Competition Notes - Pirelli Preview, published 2026-06-03"
+2026-07,2026,7,Barcelona Grand Prix,C2,C3,C4,"FIA Barcelona-Catalunya Grand Prix document 27: Competition Notes - Pirelli Preview V2, published 2026-06-13"
+2026-08,2026,8,Austrian Grand Prix,C3,C4,C5,"FIA Austrian Grand Prix document 3: Competition Notes - Pirelli Preview, published 2026-06-24"
+2026-09,2026,9,British Grand Prix,C1,C2,C3,"FIA British Grand Prix document 1: Competition Notes - Pirelli Preview, published 2026-07-02"
+2026-10,2026,10,Belgian Grand Prix,C2,C3,C4,"FIA Belgian Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-07-15"
+2026-11,2026,11,Hungarian Grand Prix,C3,C4,C5,"FIA Hungarian Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-07-22"
+2026-12,2026,12,Dutch Grand Prix,C2,C3,C4,"FIA Dutch Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-08-19"
+2026-13,2026,13,Italian Grand Prix,C3,C4,C5,"FIA Italian Grand Prix document 3: Competition Notes - Pirelli Preview, published 2026-09-02"
+2026-14,2026,14,Spanish Grand Prix,C2,C3,C4,"FIA Spanish Grand Prix document 1: Competition Notes - Pirelli Preview, published 2026-09-09"
+2026-15,2026,15,Azerbaijan Grand Prix,C3,C4,C5,"FIA Azerbaijan Grand Prix document 1: Competition Notes - Pirelli Preview, published 2026-09-22"
+2026-16,2026,16,Bahrain Grand Prix,C2,C3,C4,"FIA Bahrain Grand Prix document 1: Competition Notes - Pirelli Preview, published 2026-09-30"
+2026-17,2026,17,Singapore Grand Prix,C3,C4,C5,"FIA Singapore Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-10-07"
+2026-18,2026,18,United States Grand Prix,C2,C3,C4,"FIA United States Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-10-21"
+2026-19,2026,19,Mexico City Grand Prix,C3,C4,C5,"FIA Mexico City Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-10-28"
+2026-20,2026,20,São Paulo Grand Prix,C3,C4,C5,"FIA São Paulo Grand Prix document 2: Competition Notes - Pirelli Preview, published 2026-11-05"
