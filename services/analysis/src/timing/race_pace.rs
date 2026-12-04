@@ -65,7 +65,6 @@ struct Measured {
 #[derive(Default)]
 struct Tyres {
     history: OnceCell<WearHistory>,
-    layouts: OnceCell<HashMap<String, String>>,
 }
 
 impl Tyres {
@@ -81,21 +80,13 @@ impl Tyres {
         Ok(self.history.get_or_init(|| h))
     }
 
-    fn layouts(&self, data: &DataVersions) -> Result<&HashMap<String, String>> {
-        if let Some(l) = self.layouts.get() {
-            return Ok(l);
-        }
-        let l = tyre_history::layouts(&Self::archive(data)?)?;
-        Ok(self.layouts.get_or_init(|| l))
-    }
-
     /// What a race's historical tyre wear depends on: the tyre tables, the layout table
-    /// and every earlier race from 2018 on the same layout.
+    /// and every earlier race from 2018 (the same layout lends its wear; every layout
+    /// gives the typical differences between tyres).
     fn inputs(&self, inputs: &mut Inputs, data: &DataVersions, event: &str, races: &[&SessionInfo]) -> Result<()> {
         inputs.insert("config/tyres".to_string(), tyre_history::config_version());
         inputs.insert(format!("table/{}", tyre_history::LAYOUTS), data.table(tyre_history::LAYOUTS)?);
-        let earlier = tyre_history::earlier_on_layout(self.layouts(data)?, event, races.iter().map(|r| r.event_key.as_str()));
-        for r in races.iter().filter(|r| earlier.contains(&r.event_key.as_str())) {
+        for r in races.iter().filter(|r| r.event_key.as_str() < event) {
             let version = data.session_versions.get(&r.session_id).cloned().unwrap_or_else(|| "none".to_string());
             inputs.insert(format!("session/{}", r.session_id), version);
         }
@@ -181,7 +172,7 @@ impl Product for RacePaceRace {
     }
 
     fn algorithm_version(&self) -> i32 {
-        2
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -383,7 +374,7 @@ impl Product for RacePaceSeason {
     }
 
     fn algorithm_version(&self) -> i32 {
-        3
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -506,8 +497,8 @@ mod tests {
         // a session and an entrants version per race, the season's team merges, the tyre and
         // layout tables, and earlier races on the same layouts
         assert!(t.inputs.contains_key("config/tyres") && t.inputs.contains_key("config/season-team-merges"));
-        assert!(t.inputs.contains_key("session/2022-03-5"), "Australia 2024 depends on the earlier races on its layout");
-        assert!(!t.inputs.contains_key("session/2019-01-5"), "the pre-2022 Albert Park layout is another layout");
+        assert!(t.inputs.contains_key("session/2022-03-5") && t.inputs.contains_key("session/2018-01-5"), "earlier races lend wear");
+        assert!(!t.inputs.contains_key("session/2024-06-5"), "later races never do");
     }
 
     #[test]
@@ -612,11 +603,18 @@ mod historical_wear {
         let p = p.unwrap();
         assert!(why.is_none() && !p.tyre_corrected);
         let w = p.historical_wear.as_ref().unwrap();
-        assert!(w.iter().all(|h| h.from_event == "2019-10"), "{w:?}");
+        assert!(w.iter().all(|h| h.from_event.as_deref() == Some("2019-10")), "{w:?}");
         assert!(season::not_counted(Some(&p)).is_none());
         // Monaco 2022 has no earlier race on the 18-inch tyres there
         let laps = archive.laps("2022-07-5").unwrap();
         let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2022-07", Some(&history));
         assert!(p.unwrap().historical_wear.is_none() && why.is_some());
+        // Australia 2023: hard and medium from 2022, the C4 soft by the relation rule
+        let laps = archive.laps("2023-03-5").unwrap();
+        let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2023-03", Some(&history));
+        let w = p.unwrap().historical_wear.unwrap();
+        assert!(why.is_none());
+        let soft = w.iter().find(|h| h.compound == "SOFT").unwrap();
+        assert!(soft.from_event.is_none() && soft.related_to.is_some(), "{soft:?}");
     }
 }

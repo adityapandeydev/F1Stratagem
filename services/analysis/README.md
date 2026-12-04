@@ -131,6 +131,9 @@ Historical tyre wear: a race whose cars can only be compared without the tyre-we
 (nearly every car changed tyres on the same lap) takes each kept compound's wear from the
 most recent earlier race on the same track layout with the same physical tyre (f1data
 `config/tyres/`), and then counts in the season; the race records which races the wear came
-from. When a compound has no such race (a first visit, or intermediate and wet tyres) the
-race stays measured without the wear term, with the reason, and does not count. `race` and
-`season` apply it with the standard recipe; `wear-test` is the test behind it.
+from. A compound with no such race takes the wear of the race's other borrowed compounds plus
+the typical difference between the two tyres (the median over at least 3 earlier races that
+measured both). A race with an unknown layout, intermediate or wet laps, or a compound neither
+rule covers stays measured without the wear term, with the reason, and does not count.
+`race` and `season` apply it with the standard recipe; `wear-test` is the test behind it,
+through the same fit and lookup.

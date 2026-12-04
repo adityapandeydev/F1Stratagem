@@ -111,22 +111,12 @@ enum Command {
     },
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
-    /// Test two ways to handle a compound with no earlier race on the layout: leave its laps
-    /// out, or estimate its wear from the other compounds.
-    WearMissingTest {
-        #[arg(long)]
-        json: PathBuf,
-    },
-    /// Test a historical tyre-wear term: races borrow each compound's wear from the most
-    /// recent earlier race on the same layout; compared with their own measured wear.
+    /// Tests behind historical tyre wear, through the production fit and lookup.
     WearTest {
         #[arg(long, default_value_t = 2018)]
         from: i64,
-        #[arg(long, default_value_t = 2024)]
+        #[arg(long, default_value_t = 2026)]
         to: i64,
-        /// Pirelli compounds per event (event_key,season,round,event_name,hard,medium,soft,...).
-        #[arg(long)]
-        compounds: PathBuf,
         #[arg(long)]
         json: PathBuf,
     },
@@ -261,7 +251,12 @@ fn print_race(p: &RacePace) {
         p.resamples_used
     );
     for w in p.historical_wear.iter().flatten() {
-        println!("historical tyre wear: {} = {} from {}: {:.4} s per lap of tyre age", w.compound, w.spec, w.from_event, w.rate);
+        let source = match (&w.from_event, &w.related_to) {
+            (Some(e), _) => format!("from {e}"),
+            (None, Some(o)) => format!("related to {} (typical difference over {}+ earlier races)", o.join(", "), w.related_races.unwrap_or(0)),
+            _ => String::new(),
+        };
+        println!("historical tyre wear: {} = {} {source}: {:.4} s per lap of tyre age", w.compound, w.spec, w.rate);
     }
     println!("{:<18} {:<5} {:>8} {:>15} {:>8} {:>15} {:>7}", "team", "drv", "gap %", "80% %", "gap s", "80% s", "P(best)");
     for t in &p.teams {
@@ -559,34 +554,25 @@ fn main() -> Result<()> {
                 );
             }
         }
-        Command::WearTest { from, to, compounds, json } => {
-            let r = analysis::wear_test::run(&archive, from..=to, &compounds)?;
+        Command::WearTest { from, to, json } => {
+            let r = analysis::wear_test::run(&archive, from..=to)?;
             write_json(&json, &r)?;
-            println!("{}", serde_json::to_string_pretty(&r.substitution)?);
-            for race in r.races.iter().filter(|r| !r.tyre_corrected) {
-                println!("{} ({}): {}", race.event_key, race.layout, race.not_borrowed.as_deref().unwrap_or("borrowed"));
-                for b in &race.borrowed {
-                    println!("  {} = {} from {}: {:.4} s/lap", b.compound, b.spec, b.from_event, b.rate);
-                }
-                for t in &race.teams {
-                    let f = |v: Option<f64>| v.map_or("-".to_string(), |v| format!("{v:.3}"));
-                    println!("  {:<26} no wear {:>7}  borrowed {:>7}", t.team, f(t.no_wear_pct), f(t.borrowed_pct));
-                }
+            for (name, summary) in [
+                ("strict (adopted)", &r.strict),
+                ("A, laps left out", &r.dropped),
+                ("B, relation rule", &r.related),
+                ("B on A's cases", &r.related_on_dropped_cases),
+            ] {
+                println!("{name}: {}", serde_json::to_string_pretty(summary)?);
             }
-        }
-        Command::WearMissingTest { json } => {
-            let r = analysis::wear_test::missing::run(&archive)?;
-            write_json(&json, &r)?;
-            println!("A, laps left out: {}", serde_json::to_string_pretty(&r.dropped)?);
-            println!("B, related wear: {}", serde_json::to_string_pretty(&r.related)?);
-            println!("B rate vs own, median and 90th percentile (s/lap): {:?}", r.related_rate_abs_diff_s);
             for race in &r.real {
-                println!("{}: {}; related rates {:?}", race.event_key, race.strict, race.related_rates);
-                let f = |v: &Option<Vec<(String, f64)>>, t: &str| {
-                    v.as_ref().and_then(|v| v.iter().find(|x| x.0 == t)).map_or("-".to_string(), |x| format!("{:.3}", x.1))
-                };
+                println!("{}: {}", race.event_key, race.why_not.as_deref().unwrap_or("historical wear used"));
+                for w in race.historical_wear.iter().flatten() {
+                    println!("  {} {} {:.4} s/lap from {:?} related to {:?}", w.compound, w.spec, w.rate, w.from_event, w.related_to);
+                }
                 for (t, nw) in &race.no_wear {
-                    println!("  {:<26} no wear {:>7.3}  A {:>7}  B {:>7}", t, nw, f(&race.dropped, t), f(&race.related, t));
+                    let g = race.gaps.iter().find(|x| &x.0 == t).map_or("-".to_string(), |x| format!("{:.3}", x.1));
+                    println!("  {:<26} no wear {:>7.3}  published {:>7}", t, nw, g);
                 }
             }
         }

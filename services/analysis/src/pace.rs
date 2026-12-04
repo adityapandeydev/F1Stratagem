@@ -528,22 +528,27 @@ pub struct RacePace {
     pub historical_wear: Option<Vec<HistoricalWear>>,
 }
 
-/// The tyre wear of one compound taken from an earlier race.
+/// The tyre wear of one compound when the race could not measure it.
 #[derive(Debug, Clone, Serialize)]
 pub struct HistoricalWear {
     /// The race's label (e.g. `HARD`).
     pub compound: String,
     /// The physical tyre (f1data `compound-specs.csv`).
     pub spec: String,
-    pub from_event: String,
     /// Seconds per lap of tyre age.
     pub rate: f64,
+    /// The earlier race on the same layout it was measured at.
+    pub from_event: Option<String>,
+    /// Otherwise: the race's other tyres it was estimated from, by their typical difference.
+    pub related_to: Option<Vec<String>>,
+    /// The fewest earlier races behind one of those differences.
+    pub related_races: Option<usize>,
 }
 
 /// Full race pace of one race under a recipe, with `resamples` stint resamples for
 /// the intervals (deterministic for a given `seed`).
 pub fn race_pace(race: &[Lap], recipe: &Recipe, resamples: usize, seed: u64) -> Option<RacePace> {
-    race_pace_impl(race, recipe, resamples, seed, None)
+    race_pace_impl(race, recipe, resamples, seed, None, false)
 }
 
 /// [`race_pace`] with the tyre wear of every kept compound given instead of fitted: each
@@ -556,7 +561,19 @@ pub fn race_pace_with_wear(
     seed: u64,
     wear: &[HistoricalWear],
 ) -> Option<RacePace> {
-    race_pace_impl(race, recipe, resamples, seed, Some(wear))
+    race_pace_impl(race, recipe, resamples, seed, Some(wear), false)
+}
+
+/// [`race_pace_with_wear`], leaving out the laps on compounds without a given wear (the
+/// lap minimum is checked again). For tests of that option only.
+pub fn race_pace_dropping(
+    race: &[Lap],
+    recipe: &Recipe,
+    resamples: usize,
+    seed: u64,
+    wear: &[HistoricalWear],
+) -> Option<RacePace> {
+    race_pace_impl(race, recipe, resamples, seed, Some(wear), true)
 }
 
 fn race_pace_impl(
@@ -565,13 +582,18 @@ fn race_pace_impl(
     resamples: usize,
     seed: u64,
     fixed: Option<&[HistoricalWear]>,
+    drop_missing: bool,
 ) -> Option<RacePace> {
     let teams_in_race = laps::driver_teams(race).into_values().collect::<BTreeSet<_>>().len();
     let (mut obs, counts) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    let rates: Option<BTreeMap<&str, f64>> = fixed.map(|w| w.iter().map(|h| (h.compound.as_str(), h.rate)).collect());
+    if let (true, Some(rates)) = (drop_missing, &rates) {
+        obs.retain(|o| rates.contains_key(o.compound.as_str()));
+        retain_min_laps(&mut obs, recipe.min_laps);
+    }
     if obs.is_empty() {
         return None;
     }
-    let rates: Option<BTreeMap<&str, f64>> = fixed.map(|w| w.iter().map(|h| (h.compound.as_str(), h.rate)).collect());
     let measured = match &rates {
         None => measure(obs.clone(), &recipe.model, recipe.min_laps),
         Some(rates) => {
@@ -753,50 +775,6 @@ pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
     }
     let wear = if m.tyre_corrected { m.fit.wear } else { BTreeMap::new() };
     Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds, laps })
-}
-
-/// Team gaps (percent, seconds; quickest first) with the tyre wear of every compound
-/// given instead of fitted: each kept lap's time has `wear x tyre age` taken off and the
-/// cars are compared without a wear term. `None` when a kept compound has no wear given
-/// or no car can be compared. With every wear set to zero this is the fit without the
-/// wear term.
-pub fn team_gaps_with_wear(race: &[Lap], recipe: &Recipe, wear: &BTreeMap<String, f64>) -> Option<Vec<(String, f64, f64)>> {
-    team_gaps_given_wear(race, recipe, wear, false)
-}
-
-/// [`team_gaps_with_wear`], leaving out the laps on compounds without a given wear (the
-/// lap minimum is checked again) instead of giving up.
-pub fn team_gaps_dropping(race: &[Lap], recipe: &Recipe, wear: &BTreeMap<String, f64>) -> Option<Vec<(String, f64, f64)>> {
-    team_gaps_given_wear(race, recipe, wear, true)
-}
-
-fn team_gaps_given_wear(
-    race: &[Lap],
-    recipe: &Recipe,
-    wear: &BTreeMap<String, f64>,
-    drop_missing: bool,
-) -> Option<Vec<(String, f64, f64)>> {
-    let (mut obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
-    if drop_missing {
-        obs.retain(|o| wear.contains_key(&o.compound));
-        retain_min_laps(&mut obs, recipe.min_laps);
-    }
-    if obs.is_empty() {
-        return None;
-    }
-    for o in obs.iter_mut() {
-        o.time -= wear.get(&o.compound)? * o.age;
-    }
-    let fit = fit_cars(obs, &recipe.model, false, recipe.min_laps);
-    if fit.cars.is_empty() {
-        return None;
-    }
-    let teams = team_times(&fit.cars, recipe.agg);
-    let quickest = teams.values().copied().fold(f64::INFINITY, f64::min);
-    let mut out: Vec<(String, f64, f64)> =
-        teams.into_iter().map(|(t, v)| (t, (v - quickest) / quickest * 100.0, v - quickest)).collect();
-    out.sort_by(|a, b| a.2.total_cmp(&b.2));
-    Some(out)
 }
 
 /// A small deterministic random number generator for resampling.

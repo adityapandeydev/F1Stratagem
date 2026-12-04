@@ -9,7 +9,7 @@
 //! measured without the wear term and does not count in a season. The test behind the
 //! adoption: `wear-test` (borrowed gaps closer to each race's own than the no-wear gaps).
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
 
@@ -51,21 +51,31 @@ pub fn layouts(archive: &Archive) -> Result<HashMap<String, String>> {
         .collect())
 }
 
+/// One race that measured its own wear: each physical tyre's rate.
+#[derive(Debug, Clone)]
+pub struct Record {
+    pub event: String,
+    pub layout: String,
+    pub rates: BTreeMap<String, f64>,
+}
+
 pub struct WearHistory {
     layouts: HashMap<String, String>,
     /// Event key -> compound names of its hard, medium and soft.
     nominations: HashMap<String, [String; 3]>,
     /// (season, compound name) -> physical tyre.
     specs: HashMap<(i64, String), String>,
-    /// (layout, spec) -> (event, rate) of races that measured their own wear, in race order.
-    rates: HashMap<(String, String), Vec<(String, f64)>>,
+    /// Races with a known layout that measured their own wear, in race order.
+    records: Vec<Record>,
 }
 
+/// Earlier races that measured both tyres, needed for their typical difference.
+pub const MIN_PAIRS: usize = 3;
+
 impl WearHistory {
-    /// Every race from 2018 (sealed rounds excluded) fitted under `recipe`.
-    pub fn build(archive: &Archive, recipe: &Recipe) -> Result<Self> {
-        let mut h = WearHistory {
-            layouts: layouts(archive)?,
+    fn empty(layouts: HashMap<String, String>) -> Self {
+        WearHistory {
+            layouts,
             nominations: lines(COMPOUNDS)
                 .filter_map(|l| {
                     let f = fields(l, 7);
@@ -78,29 +88,37 @@ impl WearHistory {
                     Some(((f.first()?.parse().ok()?, f.get(1)?.to_ascii_lowercase()), f.get(2)?.to_string()))
                 })
                 .collect(),
-            rates: HashMap::new(),
-        };
+            records: vec![],
+        }
+    }
+
+    /// Every race from 2018 (sealed rounds excluded) fitted under `recipe`. A race with an
+    /// unknown layout never lends its wear.
+    pub fn build(archive: &Archive, recipe: &Recipe) -> Result<Self> {
+        let mut h = Self::empty(layouts(archive)?);
         let last = h.nominations.keys().filter_map(|k| k.split('-').next()?.parse::<i64>().ok()).max().unwrap_or(FIRST_SEASON);
         for season in FIRST_SEASON..=last {
             for event in archive.season_events(season)? {
                 if crate::pipeline::is_sealed(&event) {
                     continue;
                 }
+                let Some(layout) = h.layout(&event).map(str::to_string) else { continue };
                 let Some(race) = archive.session_of_type(&event, "R")? else { continue };
                 let Ok(laps) = archive.laps(&race.session_id) else { continue };
                 let Some(w) = pace::race_wear(&laps, recipe) else { continue };
                 if !w.tyre_corrected {
                     continue;
                 }
-                let layout = h.layouts.get(&event).cloned().unwrap_or_default();
-                for (compound, rate) in &w.wear {
-                    if let Some(spec) = h.spec(&event, compound) {
-                        h.rates.entry((layout.clone(), spec)).or_default().push((event.clone(), *rate));
-                    }
-                }
+                let rates = w.wear.iter().filter_map(|(c, r)| Some((h.spec(&event, c)?, *r))).collect();
+                h.records.push(Record { event, layout, rates });
             }
         }
         Ok(h)
+    }
+
+    /// The event's track layout, when known.
+    pub fn layout(&self, event: &str) -> Option<&str> {
+        self.layouts.get(event).map(String::as_str).filter(|l| !l.is_empty())
     }
 
     /// The physical tyre a race's compound label stood for; `None` for intermediate and
@@ -117,25 +135,89 @@ impl WearHistory {
         self.specs.get(&(season, name)).cloned()
     }
 
-    /// The wear to use for a race's kept compounds, or why there is none.
+    /// Strict rule: the wear of `spec` at the most recent race before `event` on its layout.
+    pub fn earlier(&self, event: &str, spec: &str) -> Option<(&str, f64)> {
+        let layout = self.layout(event)?;
+        self.records
+            .iter()
+            .rev()
+            .filter(|r| r.event.as_str() < event && r.layout == layout)
+            .find_map(|r| Some((r.event.as_str(), *r.rates.get(spec)?)))
+    }
+
+    /// Relation rule: the wear of `spec` from other tyres' wear at this race (`others`,
+    /// spec -> rate) plus the typical difference between the two tyres: the median of
+    /// (rate of `spec` - rate of the other) over races before `event` that measured both,
+    /// when there are at least [`MIN_PAIRS`]; averaged over the other tyres. Returns the
+    /// rate, the tyres it came from and the fewest races behind a difference.
+    pub fn related(&self, event: &str, spec: &str, others: &BTreeMap<String, f64>) -> Option<(f64, Vec<String>, usize)> {
+        let mut estimates = vec![];
+        let mut used = vec![];
+        let mut fewest = usize::MAX;
+        for (other, rate) in others {
+            let mut diffs: Vec<f64> = self
+                .records
+                .iter()
+                .filter(|r| r.event.as_str() < event)
+                .filter_map(|r| Some(r.rates.get(spec)? - r.rates.get(other)?))
+                .collect();
+            if diffs.len() >= MIN_PAIRS {
+                fewest = fewest.min(diffs.len());
+                estimates.push(rate + pace::median(&mut diffs));
+                used.push(other.clone());
+            }
+        }
+        (!estimates.is_empty()).then(|| (estimates.iter().sum::<f64>() / estimates.len() as f64, used, fewest))
+    }
+
+    /// The wear to use for a race's kept compounds, or why there is none: each compound's
+    /// wear at the most recent earlier race on the layout; a compound without one takes
+    /// the relation rule from the compounds that have one.
     pub fn borrow(&self, event: &str, compounds: &BTreeSet<String>) -> std::result::Result<Vec<HistoricalWear>, String> {
-        let layout = self.layouts.get(event).cloned().unwrap_or_default();
-        let mut out = vec![];
+        if self.layout(event).is_none() {
+            return Err("no track layout for this event".into());
+        }
+        let mut specs = vec![];
         let mut missing = vec![];
         for c in compounds {
-            let Some(spec) = self.spec(event, c) else {
-                missing.push(format!("{c}: no dry compound data"));
-                continue;
-            };
-            let earlier = self
-                .rates
-                .get(&(layout.clone(), spec.clone()))
-                .and_then(|v| v.iter().filter(|(e, _)| e.as_str() < event).next_back());
-            match earlier {
+            match self.spec(event, c) {
+                Some(s) => specs.push((c.clone(), s)),
+                None => missing.push(format!("{c}: no dry compound data")),
+            }
+        }
+        if !missing.is_empty() {
+            return Err(missing.join("; "));
+        }
+        let mut out = vec![];
+        let mut strict: BTreeMap<String, f64> = BTreeMap::new();
+        let mut unborrowed = vec![];
+        for (c, s) in &specs {
+            match self.earlier(event, s) {
                 Some((from, rate)) => {
-                    out.push(HistoricalWear { compound: c.clone(), spec, from_event: from.clone(), rate: *rate })
+                    strict.insert(s.clone(), rate);
+                    out.push(HistoricalWear {
+                        compound: c.clone(),
+                        spec: s.clone(),
+                        rate,
+                        from_event: Some(from.to_string()),
+                        related_to: None,
+                        related_races: None,
+                    });
                 }
-                None => missing.push(format!("{c} ({spec}): no earlier race on this layout measured it")),
+                None => unborrowed.push((c, s)),
+            }
+        }
+        for (c, s) in unborrowed {
+            match self.related(event, s, &strict) {
+                Some((rate, others, races)) => out.push(HistoricalWear {
+                    compound: c.clone(),
+                    spec: s.clone(),
+                    rate,
+                    from_event: None,
+                    related_to: Some(others),
+                    related_races: Some(races),
+                }),
+                None => missing.push(format!("{c} ({s}): no earlier race on this layout measured it, nor a tyre related to it")),
             }
         }
         if missing.is_empty() {
@@ -170,13 +252,6 @@ pub fn race_pace(
         },
         Err(why) => (own, Some(why)),
     }
-}
-
-/// Races from 2018 on the same layout as `event` and before it: their data decides the
-/// historical wear `event` may take.
-pub fn earlier_on_layout<'a>(layouts: &HashMap<String, String>, event: &str, races: impl Iterator<Item = &'a str>) -> Vec<&'a str> {
-    let Some(layout) = layouts.get(event) else { return vec![] };
-    races.filter(|e| *e < event && layouts.get(*e) == Some(layout)).collect()
 }
 
 /// Seasons' compound names check: every nominated compound has a physical tyre.
@@ -214,26 +289,40 @@ mod tests {
     #[test]
     fn labels_resolve_to_physical_tyres() {
         let archive = Archive::locate(None).unwrap();
-        let h = WearHistory { layouts: layouts(&archive).unwrap(), nominations: HashMap::new(), specs: HashMap::new(), rates: HashMap::new() };
-        let h = WearHistory {
-            nominations: lines(COMPOUNDS)
-                .filter_map(|l| {
-                    let f = fields(l, 7);
-                    (f.len() == 7).then(|| (f[0].to_string(), [f[4].to_string(), f[5].to_string(), f[6].to_string()]))
-                })
-                .collect(),
-            specs: lines(SPECS)
-                .filter_map(|l| {
-                    let f = fields(l, 3);
-                    Some(((f.first()?.parse().ok()?, f.get(1)?.to_ascii_lowercase()), f.get(2)?.to_string()))
-                })
-                .collect(),
-            ..h
-        };
+        let h = WearHistory::empty(layouts(&archive).unwrap());
         assert_eq!(h.spec("2020-04", "HARD").as_deref(), Some("13in-C1"));
         assert_eq!(h.spec("2018-01", "ULTRASOFT").as_deref(), Some("2018-ultrasoft"));
         assert_eq!(h.spec("2020-04", "INTERMEDIATE"), None);
         assert_eq!(h.spec("2025-21", "SOFT").as_deref(), Some("18in-C4"));
         assert_eq!(h.spec("2026-05", "HARD").map(|s| s.starts_with("2026-")), Some(true));
+    }
+
+    fn record(event: &str, layout: &str, rates: &[(&str, f64)]) -> Record {
+        Record { event: event.into(), layout: layout.into(), rates: rates.iter().map(|(s, r)| (s.to_string(), *r)).collect() }
+    }
+
+    #[test]
+    fn strict_then_related_wear_and_unknown_layouts() {
+        let mut layouts = HashMap::new();
+        for (e, l) in [("2022-01", "a"), ("2022-02", "b"), ("2022-03", "c"), ("2022-04", "a"), ("2022-05", "")] {
+            layouts.insert(e.to_string(), l.to_string());
+        }
+        let mut h = WearHistory::empty(layouts);
+        h.records = vec![
+            record("2022-01", "a", &[("x2", 0.02), ("x3", 0.05)]),
+            record("2022-02", "b", &[("x2", 0.01), ("x3", 0.05), ("x4", 0.09)]),
+            record("2022-03", "c", &[("x3", 0.04), ("x4", 0.07)]),
+        ];
+        assert_eq!(h.earlier("2022-04", "x2"), Some(("2022-01", 0.02)));
+        assert_eq!(h.earlier("2022-04", "x4"), None, "no earlier race on layout a ran x4");
+        assert_eq!(h.earlier("2022-01", "x2"), None, "only earlier races lend");
+        assert_eq!(h.earlier("2022-05", "x2"), None, "an unknown layout never borrows");
+        // x4 from x3 at layout a (0.05) + typical x4 - x3; only 2 races measured both
+        let others: BTreeMap<String, f64> = [("x3".to_string(), 0.05)].into();
+        assert_eq!(h.related("2022-04", "x4", &others), None, "fewer than MIN_PAIRS races");
+        h.records.insert(2, record("2022-025", "d", &[("x3", 0.06), ("x4", 0.09)]));
+        let (rate, used, races) = h.related("2022-04", "x4", &others).unwrap();
+        assert!((rate - (0.05 + 0.03)).abs() < 1e-12, "{rate}");
+        assert_eq!((used, races), (vec!["x3".to_string()], 3));
     }
 }

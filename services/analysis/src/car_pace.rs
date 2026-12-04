@@ -129,6 +129,9 @@ fn condition_recipe(condition: Condition) -> Recipe {
 pub fn season_runs(archive: &Archive, season: i64) -> Result<Vec<RaceRun>> {
     let mut runs = Vec::new();
     for event_key in archive.season_events(season)? {
+        if crate::pipeline::is_sealed(&event_key) {
+            continue;
+        }
         for (session_type, sprint) in [("R", false), ("S", true)] {
             let Some(race) = archive.session_of_type(&event_key, session_type)? else { continue };
             runs.extend(session_runs(archive, &event_key, &race.session_id, sprint)?);
