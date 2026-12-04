@@ -322,6 +322,8 @@ struct FitResult {
     all_compared: bool,
     /// The laps the final fit used.
     obs: Vec<Obs>,
+    /// Tyre wear per compound (seconds per lap of tyre age) where the laps determine it.
+    wear: BTreeMap<String, f64>,
 }
 
 struct Measured {
@@ -360,17 +362,17 @@ fn team_times(cars: &[CarFit], agg: Agg) -> TeamTimes {
 }
 
 /// One fit: each comparable entity's time, and whether every entity was comparable.
-fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear: bool, min_laps: usize) -> FitResult {
+fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear_term: bool, min_laps: usize) -> FitResult {
     if model.lap_trend == LapTrend::TimeBlocks {
         obs.retain(|o| o.clock.is_finite());
     }
-    let empty = || FitResult { cars: Vec::new(), all_compared: false, obs: Vec::new() };
+    let empty = || FitResult { cars: Vec::new(), all_compared: false, obs: Vec::new(), wear: BTreeMap::new() };
     if obs.is_empty() {
         return empty();
     }
     let mut trimmed = false;
     let (design, beta, svd) = loop {
-        let design = Design::new(&obs, model, wear);
+        let design = Design::new(&obs, model, wear_term);
         let (x, y) = design.matrix(&obs);
         let svd = x.clone().svd(true, true);
         let Ok(beta) = svd.solve(&y, 1e-10) else { return empty() };
@@ -448,9 +450,19 @@ fn fit_cars(mut obs: Vec<Obs>, model: &RaceModel, wear: bool, min_laps: usize) -
         })
         .collect();
     let all_compared = cars.len() == counts.len();
+    let mut wear = BTreeMap::new();
+    if wear_term && !model.team_wear {
+        for (j, compound) in design.compounds.iter().enumerate() {
+            let mut unit = vec![0.0; design.width()];
+            unit[design.wear_start() + j] = 1.0;
+            if row_space.contains(&unit) {
+                wear.insert(compound.clone(), beta[design.wear_start() + j]);
+            }
+        }
+    }
     let compared: BTreeSet<&str> = cars.iter().map(|c| c.entity.as_str()).collect();
     let obs = obs.into_iter().filter(|o| compared.contains(o.entity.as_str())).collect();
-    FitResult { cars, all_compared, obs }
+    FitResult { cars, all_compared, obs, wear }
 }
 
 /// Uncertainty of a gap: the 10th and 90th percentiles over stint resamples of the
@@ -651,6 +663,57 @@ pub fn race_pace(race: &[Lap], recipe: &Recipe, resamples: usize, seed: u64) -> 
         teams: team_rows,
         drivers: driver_rows,
     })
+}
+
+/// A race's fit under a recipe, for tyre-wear comparisons.
+#[derive(Debug, Clone)]
+pub struct RaceWear {
+    /// The cars were compared with the tyre-wear term.
+    pub tyre_corrected: bool,
+    /// Wear per compound (seconds per lap of tyre age) where the laps determine it;
+    /// empty when the race was not tyre-corrected.
+    pub wear: BTreeMap<String, f64>,
+    /// Compounds of the kept laps.
+    pub compounds: BTreeSet<String>,
+}
+
+pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
+    let (obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    if obs.is_empty() {
+        return None;
+    }
+    let compounds = obs.iter().map(|o| o.compound.clone()).collect();
+    let m = measure(obs, &recipe.model, recipe.min_laps);
+    if m.fit.cars.is_empty() {
+        return None;
+    }
+    let wear = if m.tyre_corrected { m.fit.wear } else { BTreeMap::new() };
+    Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds })
+}
+
+/// Team gaps (percent, seconds; quickest first) with the tyre wear of every compound
+/// given instead of fitted: each kept lap's time has `wear x tyre age` taken off and the
+/// cars are compared without a wear term. `None` when a kept compound has no wear given
+/// or no car can be compared. With every wear set to zero this is the fit without the
+/// wear term.
+pub fn team_gaps_with_wear(race: &[Lap], recipe: &Recipe, wear: &BTreeMap<String, f64>) -> Option<Vec<(String, f64, f64)>> {
+    let (mut obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    if obs.is_empty() {
+        return None;
+    }
+    for o in obs.iter_mut() {
+        o.time -= wear.get(&o.compound)? * o.age;
+    }
+    let fit = fit_cars(obs, &recipe.model, false, recipe.min_laps);
+    if fit.cars.is_empty() {
+        return None;
+    }
+    let teams = team_times(&fit.cars, recipe.agg);
+    let quickest = teams.values().copied().fold(f64::INFINITY, f64::min);
+    let mut out: Vec<(String, f64, f64)> =
+        teams.into_iter().map(|(t, v)| (t, (v - quickest) / quickest * 100.0, v - quickest)).collect();
+    out.sort_by(|a, b| a.2.total_cmp(&b.2));
+    Some(out)
 }
 
 /// A small deterministic random number generator for resampling.

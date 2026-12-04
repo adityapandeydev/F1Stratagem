@@ -111,6 +111,19 @@ enum Command {
     },
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
+    /// Test a historical tyre-wear term: races borrow each compound's wear from the most
+    /// recent earlier race on the same layout; compared with their own measured wear.
+    WearTest {
+        #[arg(long, default_value_t = 2018)]
+        from: i64,
+        #[arg(long, default_value_t = 2024)]
+        to: i64,
+        /// Pirelli compounds per event (event_key,season,round,event_name,hard,medium,soft,...).
+        #[arg(long)]
+        compounds: PathBuf,
+        #[arg(long)]
+        json: PathBuf,
+    },
     /// Validate envelope tables: the coverage gate and the teammate-transfer check.
     EnvelopeValidate {
         /// Directory holding bins_*.parquet and sessions_*.parquet.
@@ -511,6 +524,21 @@ fn main() -> Result<()> {
                     "job {}: computed {}, removed {}, up to date {}; published",
                     report.job_id, report.computed, report.removed, report.up_to_date
                 );
+            }
+        }
+        Command::WearTest { from, to, compounds, json } => {
+            let r = analysis::wear_test::run(&archive, from..=to, &compounds)?;
+            write_json(&json, &r)?;
+            println!("{}", serde_json::to_string_pretty(&r.substitution)?);
+            for race in r.races.iter().filter(|r| !r.tyre_corrected) {
+                println!("{} ({}): {}", race.event_key, race.layout, race.not_borrowed.as_deref().unwrap_or("borrowed"));
+                for b in &race.borrowed {
+                    println!("  {} = {} from {}: {:.4} s/lap", b.compound, b.spec, b.from_event, b.rate);
+                }
+                for t in &race.teams {
+                    let f = |v: Option<f64>| v.map_or("-".to_string(), |v| format!("{v:.3}"));
+                    println!("  {:<26} no wear {:>7}  borrowed {:>7}", t.team, f(t.no_wear_pct), f(t.borrowed_pct));
+                }
             }
         }
         Command::StandingsCheck => {
