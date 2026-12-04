@@ -34,6 +34,33 @@
     ]
   },
   {
+    "season": 2018,
+    "championship": "constructors",
+    "id": "force_india",
+    "from_round": 13,
+    "action": "new_entry",
+    "new_id": "racing_point_force_india",
+    "new_name": "Racing Point Force India",
+    "note": "From the Belgian Grand Prix the team raced as a new entry, Racing Point Force India, which started the Constructors' Championship from zero points; the drivers kept their points.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/2018_Formula_One_World_Championship",
+      "https://www.formula1.com/en/results/2018/team"
+    ]
+  },
+  {
+    "season": 2018,
+    "championship": "constructors",
+    "id": "force_india",
+    "from_round": 13,
+    "action": "exclude",
+    "points_removed": true,
+    "note": "Force India were excluded from the Constructors' Championship after the Hungarian Grand Prix, when the team went into administration and could not continue; their 59 points were removed.",
+    "sources": [
+      "https://en.wikipedia.org/wiki/2018_Formula_One_World_Championship",
+      "https://www.formula1.com/en/results/2018/team"
+    ]
+  },
+  {
     "season": 1997,
     "championship": "drivers",
     "id": "michael_schumacher",

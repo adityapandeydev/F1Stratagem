@@ -175,13 +175,19 @@ pub struct Penalty {
     pub championship: Championship,
     pub id: String,
     /// `exclude` and `deduct`: applied in the standings after this round and every
-    /// later one. `void_round`: this round's points do not count.
+    /// later one. `void_round`: this round's points do not count. `new_entry`: from this
+    /// round on, the results of `id` belong to a new entry (`new_id`, `new_name`) that
+    /// starts from zero.
     pub from_round: i64,
     pub action: String,
     #[serde(default)]
     pub points_removed: bool,
     #[serde(default)]
     pub points: f64,
+    #[serde(default)]
+    pub new_id: Option<String>,
+    #[serde(default)]
+    pub new_name: Option<String>,
     pub note: String,
     #[serde(default)]
     pub sources: Vec<String>,
@@ -190,8 +196,11 @@ pub struct Penalty {
 pub fn penalties() -> Result<Vec<Penalty>> {
     let p: Vec<Penalty> = serde_json::from_str(PENALTIES).context("championship-penalties.json")?;
     for x in &p {
-        if !["exclude", "deduct", "void_round"].contains(&x.action.as_str()) {
+        if !["exclude", "deduct", "void_round", "new_entry"].contains(&x.action.as_str()) {
             bail!("championship-penalties.json: unknown action {:?}", x.action);
+        }
+        if x.action == "new_entry" && (x.new_id.is_none() || x.new_name.is_none()) {
+            bail!("championship-penalties.json: new_entry for {} needs new_id and new_name", x.id);
         }
     }
     Ok(p)
@@ -294,13 +303,28 @@ pub fn table(
 ) -> Vec<Entry> {
     let default = Rule::all();
     let rule = rule.unwrap_or(&default);
-    let key = |r: &Row| -> Option<String> {
-        match championship {
+    let new_entries: Vec<&Penalty> = penalties
+        .iter()
+        .filter(|p| p.season == season && p.championship == championship && p.action == "new_entry")
+        .collect();
+    // the entry a row of round `rd` belongs to
+    let key = |r: &Row, rd: i64| -> Option<String> {
+        let id = match championship {
             Championship::Drivers => r[DRIVER].clone(),
             Championship::Constructors => r[CONSTRUCTOR].clone(),
-        }
+        }?;
+        Some(
+            new_entries
+                .iter()
+                .find(|p| p.id == id && rd >= p.from_round)
+                .and_then(|p| p.new_id.clone())
+                .unwrap_or(id),
+        )
     };
-    let name = |r: &Row| -> String {
+    let name = |id: &str, r: &Row| -> String {
+        if let Some(p) = new_entries.iter().find(|p| p.new_id.as_deref() == Some(id)) {
+            return p.new_name.clone().unwrap_or_default();
+        }
         match championship {
             Championship::Drivers => {
                 format!("{} {}", r[GIVEN].as_deref().unwrap_or(""), r[FAMILY].as_deref().unwrap_or("")).trim().to_string()
@@ -312,7 +336,7 @@ pub fn table(
     let mut add = |id: &str, r: &Row| -> () {
         entries.entry(id.to_string()).or_insert_with(|| Entry {
             id: id.to_string(),
-            name: name(r),
+            name: name(id, r),
             points: 0.0,
             gross: 0.0,
             wins: 0,
@@ -336,7 +360,7 @@ pub fn table(
         }
         let mut cars: BTreeMap<String, Vec<f64>> = BTreeMap::new();
         for r in rows.iter() {
-            let Some(id) = key(r) else { continue };
+            let Some(id) = key(r, rd) else { continue };
             add(&id, r);
             let pos = finish(r);
             if let Some(p) = pos {
@@ -353,7 +377,7 @@ pub fn table(
             cars.entry(id).or_default().push(p);
         }
         // a constructor wins a round once, however many cars it ran
-        let won: BTreeSet<String> = rows.iter().filter(|r| finish(r) == Some(1)).filter_map(key).collect();
+        let won: BTreeSet<String> = rows.iter().filter(|r| finish(r) == Some(1)).filter_map(|r| key(r, rd)).collect();
         winners.extend(won);
         let max_only = rule.best_car_only || rule.shared_best_finish;
         for (id, v) in cars {
@@ -363,7 +387,7 @@ pub fn table(
     }
     for &(rd, rows) in sprints.iter().filter(|(rd, _)| *rd <= round) {
         for r in rows.iter() {
-            let Some(id) = key(r) else { continue };
+            let Some(id) = key(r, rd) else { continue };
             add(&id, r);
             *scores.entry(id).or_default().entry(rd).or_default() += points(r);
         }
@@ -833,6 +857,8 @@ mod tests {
             action: action.into(),
             points_removed: true,
             points: 15.0,
+            new_id: None,
+            new_name: None,
             note: String::new(),
             sources: vec![],
         };
@@ -844,6 +870,58 @@ mod tests {
         assert_eq!((t[0].id.as_str(), t[1].id.as_str(), t[1].points), ("y", "x", 35.0));
         let t = table(Championship::Constructors, 2020, 2, &races, &[], None, &[pen("void_round")]);
         assert_eq!((t[0].id.as_str(), t[0].points, t[1].points), ("y", 36.0, 25.0));
+    }
+
+    #[test]
+    fn a_new_entry_takes_the_results_from_its_round_and_starts_from_zero() {
+        let r1 = vec![row("a", "x", "1", "25"), row("b", "y", "2", "18")];
+        let races = vec![(1, &r1), (2, &r1), (3, &r1)];
+        let mut split = Penalty {
+            season: 2020,
+            championship: Championship::Constructors,
+            id: "x".into(),
+            from_round: 2,
+            action: "new_entry".into(),
+            points_removed: false,
+            points: 0.0,
+            new_id: Some("x2".into()),
+            new_name: Some("X Two".into()),
+            note: String::new(),
+            sources: vec![],
+        };
+        let t = table(Championship::Constructors, 2020, 1, &races, &[], None, std::slice::from_ref(&split));
+        assert_eq!(t.iter().map(|e| e.id.as_str()).collect::<Vec<_>>(), ["x", "y"]);
+        let t = table(Championship::Constructors, 2020, 3, &races, &[], None, std::slice::from_ref(&split));
+        let x2 = t.iter().find(|e| e.id == "x2").unwrap();
+        assert_eq!((x2.name.as_str(), x2.points, x2.wins), ("X Two", 50.0, 2));
+        assert_eq!(t.iter().find(|e| e.id == "x").unwrap().points, 25.0);
+        // drivers are untouched
+        split.championship = Championship::Drivers;
+        let t = table(Championship::Drivers, 2020, 3, &races, &[], None, std::slice::from_ref(&split));
+        assert_eq!(t.iter().find(|e| e.id == "a").unwrap().points, 75.0);
+    }
+
+    #[test]
+    fn force_india_2018_follows_the_official_classification() {
+        let archive = crate::archive::Archive::locate(None).unwrap();
+        let data = DataVersions::load(&archive).unwrap();
+        let s = Seasons::load(&data).unwrap();
+        let (rules, penalties) = (rules().unwrap(), penalties().unwrap());
+        let get = |round: i64, c: Championship| -> Vec<Entry> {
+            s.tables(2018, round, &rules, &penalties).into_iter().find(|(cc, _)| *cc == c).unwrap().1
+        };
+        let after12 = get(12, Championship::Constructors);
+        let fi = after12.iter().find(|e| e.id == "force_india").unwrap();
+        assert_eq!((fi.points, fi.position_text.as_str()), (59.0, "6"));
+        assert!(after12.iter().all(|e| e.id != "racing_point_force_india"));
+        let end = get(21, Championship::Constructors);
+        let rpfi = end.iter().find(|e| e.id == "racing_point_force_india").unwrap();
+        assert_eq!((rpfi.name.as_str(), rpfi.points, rpfi.position_text.as_str()), ("Racing Point Force India", 52.0, "7"));
+        let fi = end.iter().find(|e| e.id == "force_india").unwrap();
+        assert_eq!((fi.points, fi.gross, fi.position_text.as_str()), (0.0, 59.0, "EX"));
+        let drivers = get(21, Championship::Drivers);
+        assert_eq!(drivers.iter().find(|e| e.id == "perez").unwrap().points, 62.0);
+        assert_eq!(drivers.iter().find(|e| e.id == "ocon").unwrap().points, 49.0);
     }
 
     #[test]

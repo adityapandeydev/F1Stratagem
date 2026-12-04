@@ -144,7 +144,17 @@
   {
     "season": 2018,
     "championship": "constructors",
-    "note": "Force India were excluded from the Constructors' Championship after the Hungarian Grand Prix when the team went into administration; the new entry, Racing Point Force India, started from zero points at the Belgian Grand Prix. The drivers kept their points.",
-    "sources": ["https://en.wikipedia.org/wiki/2018_Formula_One_World_Championship"]
+    "note": "Force India were excluded from the Constructors' Championship after the Hungarian Grand Prix, when the team went into administration, and their 59 points were removed; the new entry, Racing Point Force India, started from zero at the Belgian Grand Prix and finished seventh with 52. The drivers kept their points. This table follows the official classification; the results source lists both entries as one team (Force India, 111 points, fifth).",
+    "sources": [
+      "https://en.wikipedia.org/wiki/2018_Formula_One_World_Championship",
+      "https://www.formula1.com/en/results/2018/team"
+    ],
+    "differences": [
+      {"id": "force_india", "ours": 0, "results_source": 111}
+    ],
+    "position_differences": [
+      {"id": "haas", "ours": 5, "results_source": 6},
+      {"id": "mclaren", "ours": 6, "results_source": 7}
+    ]
   }
 ]
