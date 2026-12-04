@@ -12,7 +12,7 @@ import json
 from .storage import checksum
 
 SOURCES = {"jolpica": "external/jolpica", "openmeteo": "external/open-meteo", "fia": "external/fia",
-           "reference": "reference"}
+           "reference": "reference", "f1db": "external/f1db"}
 
 
 def _load(path):
@@ -43,6 +43,12 @@ def recorded_files(source, root):
     if source == "fia":
         files = _load(root / "manifest.json").get("files", {})
         return {name: info["sha256"] for name, info in files.items()}, ["pdf/**/*"]
+    if source == "f1db":
+        expected = {}
+        for manifest in sorted((root / "raw").glob("*/manifest.json")):
+            for name, info in _load(manifest).get("files", {}).items():
+                expected[f"raw/{manifest.parent.name}/{name}"] = info["sha256"]
+        return {**expected, **_table_hashes(root)}, ["raw/*/*.zip"]
     if source == "reference":
         files = _load(root / "manifest.json").get("files", {})
         return {f"{name}.parquet": info["sha256"] for name, info in files.items()}, ["*.parquet"]

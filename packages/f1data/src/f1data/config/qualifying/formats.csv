@@ -1,0 +1,15 @@
+season_from,season_to,round_from,round_to,session,segment,fuel,basis,eligible,source
+1996,2002,,,qualifying,Q,free,assumed,yes,"one Saturday session, 12 laps (formula1.com qualifying history); fuel not stated: refuelling allowed and no fuel freeze before 2003"
+2003,2004,,,qualifying_1,Q,free,assumed,yes,"first one-lap session (2003 Friday, 2004 Saturday); fuel not stated by the sources read; the 2003 fuel freeze ran from the grid session to the race"
+2003,2004,,,qualifying_2,Q,race,stated,no,"grid session on race fuel (2003: formula1.com, Wikipedia race weekend article; 2004 taken as the same rule)"
+2003,2004,,,qualifying,Q,race,stated,no,F1DB main table = the grid session (equal to session 2 for every timed 2003-2004 row)
+2005,2005,1,6,qualifying_1,Q,low,stated,yes,Saturday low-fuel run of the aggregate format (formula1.com qualifying history)
+2005,2005,1,6,qualifying_2,Q,race,stated,no,Sunday morning race-fuel run of the aggregate format
+2005,2005,1,6,qualifying,Q,aggregate,stated,no,sum of the two runs
+2005,2005,7,19,qualifying,Q,race,stated,no,one flying lap on race fuel on Saturday (formula1.com qualifying history)
+2006,2009,,,qualifying,Q1,free,assumed,yes,knockout; fuel not stated for Q1 and Q2 by the sources read (eliminated cars could change fuel)
+2006,2009,,,qualifying,Q2,free,assumed,yes,as Q1
+2006,2009,,,qualifying,Q3,race,stated,no,Q3 on starting fuel loads (formula1.com qualifying history)
+2010,2025,,,qualifying,Q1,low,stated,yes,refuelling ban: low fuel throughout qualifying (formula1.com qualifying history)
+2010,2025,,,qualifying,Q2,low,stated,yes,as Q1
+2010,2025,,,qualifying,Q3,low,stated,yes,as Q1

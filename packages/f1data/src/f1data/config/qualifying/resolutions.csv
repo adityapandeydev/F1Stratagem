@@ -1,0 +1,43 @@
+season,round,driver_id,session,segment,f1db_ms,jolpica_ms,chosen_ms,basis,source
+1997,2,frentzen,qualifying,Q,76924,76971,76924,third source,Wikipedia race article qualifying table
+1997,3,diniz,qualifying,Q,88969,88696,88969,third source,Wikipedia race article qualifying table
+1997,4,larini,qualifying,Q,85544,85554,85554,third source,Wikipedia race article qualifying table
+1997,8,nakano,qualifying,Q,75857,75876,75857,third source,Wikipedia race article qualifying table
+1998,1,panis,qualifying,Q,93851,95215,95215,third source,Wikipedia race article qualifying table
+1998,3,diniz,qualifying,Q,90022,89617,90022,third source,Wikipedia race article qualifying table
+2000,3,barrichello,qualifying,Q,85242,85871,85242,third source,Wikipedia race article qualifying table
+2001,16,hakkinen,qualifying,Q,71945,72309,72309,third source,Wikipedia (lap deleted by the stewards; the official time)
+2004,15,bruni,qualifying_2,Q,84940,84910,,ambiguous,formula1.com shows source A for the grid session; Wikipedia shows source B in its second-session column
+2006,5,alonso,qualifying,Q3,89819,89816,89816,third source,Wikipedia race article qualifying table
+2006,5,villeneuve,qualifying,Q3,96998,91542,96998,third source,Wikipedia (lap deleted by the stewards; the official time)
+2006,5,liuzzi,qualifying,Q1,92621,92651,92651,third source,Wikipedia race article qualifying table
+2006,16,barrichello,qualifying,Q2,105288,105228,105228,third source,Wikipedia race article qualifying table
+2007,2,kubica,qualifying,Q3,96896,96839,96839,third source,Wikipedia race article qualifying table
+2007,3,hamilton,qualifying,Q2,91732,91752,91752,third source,Wikipedia race article qualifying table
+2007,9,albers,qualifying,Q1,82589,82586,82586,third source,Wikipedia race article qualifying table
+2007,12,kovalainen,qualifying,Q2,87784,87039,87039,third source,Wikipedia race article qualifying table
+2007,14,yamamoto,qualifying,Q1,109577,109557,109557,third source,Wikipedia race article qualifying table
+2007,15,sato,qualifying,Q1,88792,88762,88792,official and second source,formula1.com results archive and a second site
+2008,2,trulli,qualifying,Q2,94825,94960,94960,third source,Wikipedia race article qualifying table
+2008,5,heidfeld,qualifying,Q2,86607,87607,86607,third source,Wikipedia race article qualifying table
+2009,4,trulli,qualifying,Q1,92779,92799,92799,third source,Wikipedia race article qualifying table
+2009,11,hamilton,qualifying,Q3,99498,99489,99498,third source,Wikipedia race article qualifying table
+2009,12,alguersuari,qualifying,Q1,106032,106302,106302,third source,Wikipedia race article qualifying table
+2009,15,raikkonen,qualifying,Q1,91228,91288,91288,third source,Wikipedia race article qualifying table
+2009,17,sutil,qualifying,Q1,101863,101836,101863,third source,Wikipedia race article qualifying table
+2010,1,liuzzi,qualifying,Q2,115653,115623,115623,third source,Wikipedia race article qualifying table
+2010,1,bruno_senna,qualifying,Q1,123240,123204,123240,third source,Wikipedia race article qualifying table
+2010,4,webber,qualifying,Q3,94806,94808,94806,third source,Wikipedia race article qualifying table
+2010,15,kobayashi,qualifying,Q2,107599,107559,107559,third source,Wikipedia race article qualifying table
+2010,15,glock,qualifying,Q1,110721,110271,110721,third source,Wikipedia race article qualifying table
+2012,1,webber,qualifying,Q2,86297,86597,86297,third source,Wikipedia race article qualifying table
+2012,4,resta,qualifying,Q1,94624,96624,94624,third source,Wikipedia race article qualifying table
+2013,1,perez,qualifying,Q1,104300,104400,104300,official and second source,formula1.com results archive and a second site
+2013,13,webber,qualifying,Q2,103727,103272,103272,third source,Wikipedia race article qualifying table
+2013,16,gutierrez,qualifying,Q2,86336,86366,86336,third source,Wikipedia race article qualifying table
+2013,19,gutierrez,qualifying,Q1,87445,87455,87445,third source,Wikipedia race article qualifying table
+2014,1,vettel,qualifying,Q2,104668,104688,104668,official and second source,formula1.com results archive and a second site
+2014,2,kevin_magnussen,qualifying,Q1,120358,120356,120358,third source,Wikipedia race article qualifying table
+2015,3,rosberg,qualifying,Q3,95824,95828,95824,third source,Wikipedia race article qualifying table
+2015,13,button,qualifying,Q1,106891,105891,106891,official and second source,formula1.com results archive and a second site
+2015,16,perez,qualifying,Q1,119284,119264,119284,third source,Wikipedia race article qualifying table
