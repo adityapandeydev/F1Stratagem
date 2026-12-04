@@ -10,14 +10,14 @@
 //! Sprint laps are judged by the same rules.
 
 use std::cell::OnceCell;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
 
 use crate::laps::{self, Gap, Lap};
 use crate::pace::{Compounds, RaceFilter};
-use crate::pipeline::fingerprint::sha256;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
+use super::entrants::Entrants;
 use crate::table::Table;
 
 const NS_PER_S: f64 = 1e9;
@@ -116,15 +116,8 @@ pub fn judge(session: &[Lap], gaps: &[[Gap; 3]]) -> Vec<Option<Excluded>> {
         .collect()
 }
 
-/// A session's driver ids and team ids, by car number.
-#[derive(Clone, Debug, Default)]
-struct Entrant {
-    driver_id: Option<String>,
-    team_id: Option<String>,
-}
-
 pub struct SessionLaps {
-    entrants: OnceCell<HashMap<String, Vec<(String, Entrant, String)>>>,
+    entrants: OnceCell<Entrants>,
 }
 
 impl SessionLaps {
@@ -132,21 +125,12 @@ impl SessionLaps {
         SessionLaps { entrants: OnceCell::new() }
     }
 
-    /// Session id -> (car number, ids, row text for the version) from `reference/entrants.parquet`.
-    fn entrants(&self, data: &DataVersions) -> Result<&HashMap<String, Vec<(String, Entrant, String)>>> {
+    fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
         if let Some(e) = self.entrants.get() {
             return Ok(e);
         }
-        let t = Table::read(&data.root().join("reference/entrants.parquet"))?;
-        let (sid, num, drv, team) =
-            (t.strings("session_id")?, t.strings("driver_number")?, t.strings("driver_id")?, t.strings("team_id")?);
-        let mut out: HashMap<String, Vec<(String, Entrant, String)>> = HashMap::new();
-        for i in 0..t.len() {
-            let (Some(s), Some(n)) = (sid[i].clone(), num[i].clone()) else { continue };
-            let text = format!("{n}\u{1f}{}\u{1f}{}", drv[i].as_deref().unwrap_or(""), team[i].as_deref().unwrap_or(""));
-            out.entry(s).or_default().push((n, Entrant { driver_id: drv[i].clone(), team_id: team[i].clone() }, text));
-        }
-        Ok(self.entrants.get_or_init(|| out))
+        let e = Entrants::load(data.root())?;
+        Ok(self.entrants.get_or_init(|| e))
     }
 
     fn sessions<'a>(&self, data: &'a DataVersions) -> impl Iterator<Item = &'a crate::pipeline::versions::SessionInfo> {
@@ -186,12 +170,9 @@ impl Product for SessionLaps {
         let mut out = vec![];
         for s in self.sessions(data) {
             let Some(v) = data.session_versions.get(&s.session_id) else { continue };
-            let mut rows: Vec<&str> =
-                entrants.get(&s.session_id).map(|e| e.iter().map(|(_, _, t)| t.as_str()).collect()).unwrap_or_default();
-            rows.sort_unstable();
             let mut inputs = Inputs::new();
             inputs.insert(format!("session/{}", s.session_id), v.clone());
-            inputs.insert(format!("entrants/{}", s.session_id), sha256(rows.join("\n").as_bytes()));
+            inputs.insert(format!("entrants/{}", s.session_id), entrants.version(&s.session_id));
             out.push(Target { scope_key: s.session_id.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -221,11 +202,7 @@ impl Product for SessionLaps {
         let generated = if t.has("FastF1Generated") { t.bools("FastF1Generated")? } else { vec![None; t.len()] };
         let (i1, i2, fl, st) = (opt_f64("SpeedI1")?, opt_f64("SpeedI2")?, opt_f64("SpeedFL")?, opt_f64("SpeedST")?);
 
-        let entrants: HashMap<&str, &Entrant> = self
-            .entrants(data)?
-            .get(&info.session_id)
-            .map(|v| v.iter().map(|(n, e, _)| (n.as_str(), e)).collect())
-            .unwrap_or_default();
+        let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let gap = |g: Gap| match g {
             Gap::Behind(s) => Some(s),

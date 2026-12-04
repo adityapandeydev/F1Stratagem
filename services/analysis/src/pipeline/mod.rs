@@ -74,6 +74,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
     use crate::history::results::EventTable;
     use crate::history::standings::{Standings, StandingsNotes};
     use crate::history::groups::GroupStandings;
+    use crate::timing::race_pace::{RacePaceRace, RacePaceSeason};
     use crate::timing::session_laps::SessionLaps;
     use crate::history::stats::Stats;
     vec![Box::new(EventTable::race()), Box::new(EventTable::sprint()), Box::new(EventTable::qualifying()),
@@ -82,6 +83,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(GroupStandings::new()),
         Box::new(Stats::new()),
         Box::new(SessionLaps::new()),
+        Box::new(RacePaceRace::new()),
+        Box::new(RacePaceSeason::new()),
     ]
 }
 

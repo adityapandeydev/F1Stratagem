@@ -45,7 +45,7 @@ Two views of race pace, each documented in full:
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
 | `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
-| `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`) |
+| `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`); the team race pace of every race from 2018 (teams and drivers, gaps, intervals from 200 stint resamples, lap counts, and whether the race counts in a season) and the season tables as of every event (all counted races and common races, mean and median, percent and seconds, as measured and rebased) |
 
 ## Commands
 
@@ -116,3 +116,8 @@ of each nationality, as in the drivers' table after the event. Where the engine 
 `packages/f1data/src/f1data/config/engines/SOURCES.md`.
 Positions shared because of a full tie (equal points and countback) are shown as
 shared rather than ordered.
+
+The race pace outputs run the same code as the `race` and `season` commands with the
+standard recipe, so a stored race or season table equals the command's result. A
+season table as of an event uses the races up to and including that event. A race
+with no lap data in the archive is listed in the season with that reason.

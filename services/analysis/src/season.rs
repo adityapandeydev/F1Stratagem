@@ -68,19 +68,35 @@ pub struct SeasonPace {
 pub fn season_pace(archive: &Archive, season: i64, recipe: &Recipe, resamples: usize) -> Result<SeasonPace> {
     let mut races = Vec::new();
     for event_key in archive.season_events(season)? {
+        if crate::pipeline::is_sealed(&event_key) {
+            continue;
+        }
         let Some(race) = archive.session_of_type(&event_key, "R")? else { continue };
         let laps = archive.laps(&race.session_id)?;
         let pace = pace::race_pace(&laps, recipe, resamples, pace::seed_for(&race.session_id));
-        let reason = match &pace {
-            None => Some("no laps could be measured".to_string()),
-            Some(p) if !p.tyre_corrected => {
-                Some("cars could only be compared without the tyre-wear term".to_string())
-            }
-            Some(p) if 2 * p.teams.len() < p.teams_in_race => Some("fewer than half of the teams measured".to_string()),
-            Some(_) => None,
-        };
-        races.push(RaceEntry { event_key, session_id: race.session_id, counted: reason.is_none(), reason, pace });
+        races.push(race_entry(event_key, race.session_id, pace));
     }
+    Ok(summarise(season, races))
+}
+
+/// Why a measured race does not count in a season, if it does not.
+pub fn not_counted(pace: Option<&RacePace>) -> Option<String> {
+    match pace {
+        None => Some("no laps could be measured".to_string()),
+        Some(p) if !p.tyre_corrected => Some("cars could only be compared without the tyre-wear term".to_string()),
+        Some(p) if 2 * p.teams.len() < p.teams_in_race => Some("fewer than half of the teams measured".to_string()),
+        Some(_) => None,
+    }
+}
+
+/// One race of a season with whether it counts.
+pub fn race_entry(event_key: String, session_id: String, pace: Option<RacePace>) -> RaceEntry {
+    let reason = not_counted(pace.as_ref());
+    RaceEntry { event_key, session_id, counted: reason.is_none(), reason, pace }
+}
+
+/// The season tables over the given races (in round order).
+pub fn summarise(season: i64, races: Vec<RaceEntry>) -> SeasonPace {
     let counted: Vec<&RaceEntry> = races.iter().filter(|r| r.counted).collect();
     let season_teams: BTreeSet<&str> =
         counted.iter().flat_map(|r| r.pace.as_ref().unwrap().teams.iter().map(|t| t.team.as_str())).collect();
@@ -92,13 +108,8 @@ pub fn season_pace(archive: &Archive, season: i64, recipe: &Recipe, resamples: u
             season_teams.is_subset(&measured)
         })
         .collect();
-    Ok(SeasonPace {
-        season,
-        interval: [pace::INTERVAL.0, pace::INTERVAL.1],
-        all_races: table(&counted),
-        common_races: table(&common),
-        races,
-    })
+    let (all_races, common_races) = (table(&counted), table(&common));
+    SeasonPace { season, interval: [pace::INTERVAL.0, pace::INTERVAL.1], all_races, common_races, races }
 }
 
 fn table(races: &[&RaceEntry]) -> SeasonTable {

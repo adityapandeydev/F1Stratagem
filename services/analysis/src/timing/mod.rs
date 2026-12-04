@@ -1,4 +1,7 @@
 //! Laps and timing (from 2018): every lap of every race and sprint as recorded by the
-//! timing feed, with the team race pace method's lap rules applied to each lap.
+//! timing feed, with the team race pace method's lap rules applied to each lap, and
+//! the team race pace of every race and of every season as of each event.
 
+pub mod entrants;
+pub mod race_pace;
 pub mod session_laps;
