@@ -548,7 +548,7 @@ pub struct HistoricalWear {
 /// Full race pace of one race under a recipe, with `resamples` stint resamples for
 /// the intervals (deterministic for a given `seed`).
 pub fn race_pace(race: &[Lap], recipe: &Recipe, resamples: usize, seed: u64) -> Option<RacePace> {
-    race_pace_impl(race, recipe, resamples, seed, None, false)
+    race_pace_impl(race, recipe, resamples, seed, None)
 }
 
 /// [`race_pace`] with the tyre wear of every kept compound given instead of fitted: each
@@ -561,19 +561,7 @@ pub fn race_pace_with_wear(
     seed: u64,
     wear: &[HistoricalWear],
 ) -> Option<RacePace> {
-    race_pace_impl(race, recipe, resamples, seed, Some(wear), false)
-}
-
-/// [`race_pace_with_wear`], leaving out the laps on compounds without a given wear (the
-/// lap minimum is checked again). For tests of that option only.
-pub fn race_pace_dropping(
-    race: &[Lap],
-    recipe: &Recipe,
-    resamples: usize,
-    seed: u64,
-    wear: &[HistoricalWear],
-) -> Option<RacePace> {
-    race_pace_impl(race, recipe, resamples, seed, Some(wear), true)
+    race_pace_impl(race, recipe, resamples, seed, Some(wear))
 }
 
 fn race_pace_impl(
@@ -582,15 +570,10 @@ fn race_pace_impl(
     resamples: usize,
     seed: u64,
     fixed: Option<&[HistoricalWear]>,
-    drop_missing: bool,
 ) -> Option<RacePace> {
     let teams_in_race = laps::driver_teams(race).into_values().collect::<BTreeSet<_>>().len();
     let (mut obs, counts) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
     let rates: Option<BTreeMap<&str, f64>> = fixed.map(|w| w.iter().map(|h| (h.compound.as_str(), h.rate)).collect());
-    if let (true, Some(rates)) = (drop_missing, &rates) {
-        obs.retain(|o| rates.contains_key(o.compound.as_str()));
-        retain_min_laps(&mut obs, recipe.min_laps);
-    }
     if obs.is_empty() {
         return None;
     }
@@ -745,7 +728,7 @@ fn race_pace_impl(
     })
 }
 
-/// A race's fit under a recipe, for tyre-wear comparisons.
+/// A race's fit under a recipe: whether it measured tyre wear, and the wear it measured.
 #[derive(Debug, Clone)]
 pub struct RaceWear {
     /// The cars were compared with the tyre-wear term.
@@ -755,8 +738,6 @@ pub struct RaceWear {
     pub wear: BTreeMap<String, f64>,
     /// Compounds of the kept laps.
     pub compounds: BTreeSet<String>,
-    /// Kept laps per compound (before the fit's trim).
-    pub laps: BTreeMap<String, usize>,
 }
 
 pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
@@ -765,16 +746,12 @@ pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
         return None;
     }
     let compounds = obs.iter().map(|o| o.compound.clone()).collect();
-    let mut laps: BTreeMap<String, usize> = BTreeMap::new();
-    for o in &obs {
-        *laps.entry(o.compound.clone()).or_default() += 1;
-    }
     let m = measure(obs, &recipe.model, recipe.min_laps);
     if m.fit.cars.is_empty() {
         return None;
     }
     let wear = if m.tyre_corrected { m.fit.wear } else { BTreeMap::new() };
-    Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds, laps })
+    Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds })
 }
 
 /// A small deterministic random number generator for resampling.

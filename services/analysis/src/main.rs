@@ -111,15 +111,6 @@ enum Command {
     },
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
-    /// Tests behind historical tyre wear, through the production fit and lookup.
-    WearTest {
-        #[arg(long, default_value_t = 2018)]
-        from: i64,
-        #[arg(long, default_value_t = 2026)]
-        to: i64,
-        #[arg(long)]
-        json: PathBuf,
-    },
     /// Validate envelope tables: the coverage gate and the teammate-transfer check.
     EnvelopeValidate {
         /// Directory holding bins_*.parquet and sessions_*.parquet.
@@ -552,29 +543,6 @@ fn main() -> Result<()> {
                     "job {}: computed {}, removed {}, up to date {}; published",
                     report.job_id, report.computed, report.removed, report.up_to_date
                 );
-            }
-        }
-        Command::WearTest { from, to, json } => {
-            let r = analysis::wear_test::run(&archive, from..=to)?;
-            write_json(&json, &r)?;
-            for (name, summary) in [
-                ("strict (adopted)", &r.strict),
-                ("A, laps left out", &r.dropped),
-                ("B, relation rule", &r.related),
-                ("A, same cases and teams as B", &r.dropped_matched),
-                ("B, same cases and teams as A", &r.related_matched),
-            ] {
-                println!("{name}: {}", serde_json::to_string_pretty(summary)?);
-            }
-            for race in &r.real {
-                println!("{}: {}", race.event_key, race.why_not.as_deref().unwrap_or("historical wear used"));
-                for w in race.historical_wear.iter().flatten() {
-                    println!("  {} {} {:.4} s/lap from {:?} related to {:?}", w.compound, w.spec, w.rate, w.from_event, w.related_to);
-                }
-                for (t, nw) in &race.no_wear {
-                    let g = race.gaps.iter().find(|x| &x.0 == t).map_or("-".to_string(), |x| format!("{:.3}", x.1));
-                    println!("  {:<26} no wear {:>7.3}  published {:>7}", t, nw, g);
-                }
             }
         }
         Command::StandingsCheck => {

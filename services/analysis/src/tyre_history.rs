@@ -7,7 +7,8 @@
 //! (f1data `config/tyres/`), from races that measured their own wear. Intermediate and wet
 //! tyres are never borrowed. When any kept compound has no such race, the race stays
 //! measured without the wear term and does not count in a season. The test behind the
-//! adoption: `wear-test` (borrowed gaps closer to each race's own than the no-wear gaps).
+//! adoption (borrowed gaps closer to each race's own than the no-wear gaps) is recorded in
+//! the private research notes; the test code was removed once the rule was adopted.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

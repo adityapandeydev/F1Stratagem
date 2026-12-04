@@ -135,5 +135,4 @@ from. A compound with no such race takes the wear of the race's other borrowed c
 the typical difference between the two tyres (the median over at least 3 earlier races that
 measured both). A race with an unknown layout, intermediate or wet laps, or a compound neither
 rule covers stays measured without the wear term, with the reason, and does not count.
-`race` and `season` apply it with the standard recipe; `wear-test` is the test behind it,
-through the same fit and lookup.
+`race` and `season` apply it with the standard recipe.
