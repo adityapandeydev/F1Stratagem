@@ -30,6 +30,10 @@ def archive(tmp_path):
     write(fia / "pdf/2020/austria/doc-001.pdf", b"%PDF")
     (fia / "manifest.json").write_text(json.dumps(
         {"files": {"pdf/2020/austria/doc-001.pdf": {"sha256": sha(b"%PDF")}}}))
+    f1db = tmp_path / "external" / "f1db"
+    write(f1db / "raw/v2025.24.2/f1db-csv.zip", b"zip")
+    (f1db / "raw/v2025.24.2/manifest.json").write_text(json.dumps(
+        {"release": "v2025.24.2", "files": {"f1db-csv.zip": {"sha256": sha(b"zip")}}}))
     reference = tmp_path / "reference"
     write(reference / "events.parquet", b"events")
     (reference / "manifest.json").write_text(json.dumps({"files": {"events": {"rows": 1, "sha256": sha(b"events")}}}))
