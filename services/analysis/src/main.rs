@@ -111,6 +111,12 @@ enum Command {
     },
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
+    /// Test two ways to handle a compound with no earlier race on the layout: leave its laps
+    /// out, or estimate its wear from the other compounds.
+    WearMissingTest {
+        #[arg(long)]
+        json: PathBuf,
+    },
     /// Test a historical tyre-wear term: races borrow each compound's wear from the most
     /// recent earlier race on the same layout; compared with their own measured wear.
     WearTest {
@@ -565,6 +571,22 @@ fn main() -> Result<()> {
                 for t in &race.teams {
                     let f = |v: Option<f64>| v.map_or("-".to_string(), |v| format!("{v:.3}"));
                     println!("  {:<26} no wear {:>7}  borrowed {:>7}", t.team, f(t.no_wear_pct), f(t.borrowed_pct));
+                }
+            }
+        }
+        Command::WearMissingTest { json } => {
+            let r = analysis::wear_test::missing::run(&archive)?;
+            write_json(&json, &r)?;
+            println!("A, laps left out: {}", serde_json::to_string_pretty(&r.dropped)?);
+            println!("B, related wear: {}", serde_json::to_string_pretty(&r.related)?);
+            println!("B rate vs own, median and 90th percentile (s/lap): {:?}", r.related_rate_abs_diff_s);
+            for race in &r.real {
+                println!("{}: {}; related rates {:?}", race.event_key, race.strict, race.related_rates);
+                let f = |v: &Option<Vec<(String, f64)>>, t: &str| {
+                    v.as_ref().and_then(|v| v.iter().find(|x| x.0 == t)).map_or("-".to_string(), |x| format!("{:.3}", x.1))
+                };
+                for (t, nw) in &race.no_wear {
+                    println!("  {:<26} no wear {:>7.3}  A {:>7}  B {:>7}", t, nw, f(&race.dropped, t), f(&race.related, t));
                 }
             }
         }

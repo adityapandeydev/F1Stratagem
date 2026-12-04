@@ -733,6 +733,8 @@ pub struct RaceWear {
     pub wear: BTreeMap<String, f64>,
     /// Compounds of the kept laps.
     pub compounds: BTreeSet<String>,
+    /// Kept laps per compound (before the fit's trim).
+    pub laps: BTreeMap<String, usize>,
 }
 
 pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
@@ -741,12 +743,16 @@ pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
         return None;
     }
     let compounds = obs.iter().map(|o| o.compound.clone()).collect();
+    let mut laps: BTreeMap<String, usize> = BTreeMap::new();
+    for o in &obs {
+        *laps.entry(o.compound.clone()).or_default() += 1;
+    }
     let m = measure(obs, &recipe.model, recipe.min_laps);
     if m.fit.cars.is_empty() {
         return None;
     }
     let wear = if m.tyre_corrected { m.fit.wear } else { BTreeMap::new() };
-    Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds })
+    Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds, laps })
 }
 
 /// Team gaps (percent, seconds; quickest first) with the tyre wear of every compound
@@ -755,7 +761,26 @@ pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
 /// or no car can be compared. With every wear set to zero this is the fit without the
 /// wear term.
 pub fn team_gaps_with_wear(race: &[Lap], recipe: &Recipe, wear: &BTreeMap<String, f64>) -> Option<Vec<(String, f64, f64)>> {
+    team_gaps_given_wear(race, recipe, wear, false)
+}
+
+/// [`team_gaps_with_wear`], leaving out the laps on compounds without a given wear (the
+/// lap minimum is checked again) instead of giving up.
+pub fn team_gaps_dropping(race: &[Lap], recipe: &Recipe, wear: &BTreeMap<String, f64>) -> Option<Vec<(String, f64, f64)>> {
+    team_gaps_given_wear(race, recipe, wear, true)
+}
+
+fn team_gaps_given_wear(
+    race: &[Lap],
+    recipe: &Recipe,
+    wear: &BTreeMap<String, f64>,
+    drop_missing: bool,
+) -> Option<Vec<(String, f64, f64)>> {
     let (mut obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    if drop_missing {
+        obs.retain(|o| wear.contains_key(&o.compound));
+        retain_min_laps(&mut obs, recipe.min_laps);
+    }
     if obs.is_empty() {
         return None;
     }

@@ -296,3 +296,269 @@ mod tests {
         assert_eq!(spec(2025, "2025-01", "HARD", &t), None, "no table yet");
     }
 }
+
+/// Part 2: a compound with no history at the layout. See docs PLAN.md, part 2.
+pub mod missing {
+    use std::collections::{BTreeMap, HashMap};
+
+    use anyhow::Result;
+    use serde::Serialize;
+
+    use crate::archive::Archive;
+    use crate::pace::{self, Recipe};
+    use crate::tyre_history::{self, WearHistory};
+
+    /// A compound may be left out when it holds at most this share of the kept laps.
+    pub const MAX_DROPPED_SHARE: f64 = 0.10;
+    /// Earlier races needed for a typical difference between two compounds.
+    pub const MIN_PAIRS: usize = 3;
+
+    #[derive(Debug, Clone, Serialize)]
+    pub struct Case {
+        pub event_key: String,
+        pub missing: String,
+        pub spec: String,
+        pub share_of_laps: f64,
+        /// A: the compound's laps left out (when eligible).
+        pub dropped: Option<Vec<(String, f64)>>,
+        /// B: the compound's wear estimated from the others.
+        pub related: Option<Vec<(String, f64)>>,
+        pub related_rate: Option<f64>,
+        pub own_rate: Option<f64>,
+        pub own: Vec<(String, f64, Option<[f64; 2]>)>,
+        pub no_wear: Vec<(String, f64)>,
+    }
+
+    #[derive(Debug, Clone, Serialize)]
+    pub struct Summary {
+        pub cases: usize,
+        pub team_gaps: usize,
+        pub median_abs_pct: f64,
+        pub p90_abs_pct: f64,
+        pub no_wear_median_abs_pct: f64,
+        pub inside_own_interval: f64,
+        pub no_wear_inside_own_interval: f64,
+        pub pair_order_agreement: f64,
+        pub no_wear_pair_order_agreement: f64,
+    }
+
+    #[derive(Debug, Clone, Serialize)]
+    pub struct RealRace {
+        pub event_key: String,
+        pub strict: String,
+        pub dropped: Option<Vec<(String, f64)>>,
+        pub related: Option<Vec<(String, f64)>>,
+        pub related_rates: Vec<(String, f64)>,
+        pub no_wear: Vec<(String, f64)>,
+    }
+
+    #[derive(Debug, Clone, Serialize)]
+    pub struct Report {
+        pub cases: Vec<Case>,
+        pub dropped: Option<Summary>,
+        pub related: Option<Summary>,
+        /// B's estimated rate vs the race's own: median and 90th percentile of the difference.
+        pub related_rate_abs_diff_s: [f64; 2],
+        pub real: Vec<RealRace>,
+    }
+
+    fn gaps(v: Option<Vec<(String, f64, f64)>>) -> Option<Vec<(String, f64)>> {
+        v.map(|v| v.into_iter().map(|(t, p, _)| (t, p)).collect())
+    }
+
+    fn median(v: &mut [f64]) -> f64 {
+        v.sort_by(|a, b| a.total_cmp(b));
+        let n = v.len();
+        if n % 2 == 1 { v[n / 2] } else { (v[n / 2 - 1] + v[n / 2]) / 2.0 }
+    }
+
+    fn q(sorted: &[f64], p: f64) -> f64 {
+        if sorted.is_empty() {
+            return f64::NAN;
+        }
+        sorted[((sorted.len() - 1) as f64 * p).round() as usize]
+    }
+
+    /// One measured race: its layout and each physical tyre's own wear.
+    struct Record {
+        layout: String,
+        rates: BTreeMap<String, f64>,
+    }
+
+    /// The wear of `spec` at the most recent earlier race on `layout`.
+    fn strict(records: &[Record], layout: &str, spec: &str) -> Option<f64> {
+        records.iter().rev().find(|r| r.layout == layout && r.rates.contains_key(spec)).map(|r| r.rates[spec])
+    }
+
+    /// B: the wear of `target` from the other compounds' borrowed wear plus the typical
+    /// difference (earlier races that measured both).
+    fn related(records: &[Record], target: &str, borrowed: &BTreeMap<String, f64>) -> Option<f64> {
+        let mut estimates = vec![];
+        for (other, rate) in borrowed {
+            let mut diffs: Vec<f64> = records
+                .iter()
+                .filter_map(|r| Some(r.rates.get(target)? - r.rates.get(other)?))
+                .collect();
+            if diffs.len() >= super::missing::MIN_PAIRS {
+                estimates.push(rate + median(&mut diffs));
+            }
+        }
+        (!estimates.is_empty()).then(|| estimates.iter().sum::<f64>() / estimates.len() as f64)
+    }
+
+    pub fn run(archive: &Archive) -> Result<Report> {
+        let recipe = Recipe::standard();
+        let history = WearHistory::build(archive, &recipe)?;
+        let layouts = tyre_history::layouts(archive)?;
+        let mut records: Vec<Record> = vec![];
+        let mut cases = vec![];
+        let mut real = vec![];
+        for season in 2018..=2026 {
+            for event in archive.season_events(season)? {
+                if crate::pipeline::is_sealed(&event) {
+                    continue;
+                }
+                let Some(session) = archive.session_of_type(&event, "R")? else { continue };
+                let Ok(laps) = archive.laps(&session.session_id) else { continue };
+                let Some(w) = pace::race_wear(&laps, &recipe) else { continue };
+                let layout = layouts.get(&event).cloned().unwrap_or_default();
+                let specs: BTreeMap<String, Option<String>> =
+                    w.compounds.iter().map(|c| (c.clone(), history.spec(&event, c))).collect();
+                let all_dry = specs.values().all(Option::is_some);
+                let label_rates = |rates: &BTreeMap<String, f64>| -> BTreeMap<String, f64> {
+                    specs.iter().filter_map(|(c, s)| Some((c.clone(), *rates.get(s.as_ref()?)?))).collect()
+                };
+                // strict borrowing by physical tyre
+                let mut borrowed_by_spec: BTreeMap<String, f64> = BTreeMap::new();
+                for s in specs.values().flatten() {
+                    if let Some(r) = strict(&records, &layout, s) {
+                        borrowed_by_spec.insert(s.clone(), r);
+                    }
+                }
+                let zeros: BTreeMap<String, f64> = w.compounds.iter().map(|c| (c.clone(), 0.0)).collect();
+                if w.tyre_corrected && all_dry && borrowed_by_spec.len() == specs.len() {
+                    let seed = pace::seed_for(&session.session_id);
+                    if let Some(own) = pace::race_pace(&laps, &recipe, super::RESAMPLES, seed) {
+                        let no_wear = gaps(pace::team_gaps_with_wear(&laps, &recipe, &zeros)).unwrap_or_default();
+                        let own_rows: Vec<(String, f64, Option<[f64; 2]>)> =
+                            own.teams.iter().map(|t| (t.team.clone(), t.gap_pct, t.interval_pct)).collect();
+                        let total: usize = w.laps.values().sum();
+                        for (x, sx) in &specs {
+                            let sx = sx.clone().unwrap();
+                            let mut others = borrowed_by_spec.clone();
+                            others.remove(&sx);
+                            let share = w.laps[x] as f64 / total as f64;
+                            let dropped = (share <= MAX_DROPPED_SHARE)
+                                .then(|| gaps(pace::team_gaps_dropping(&laps, &recipe, &label_rates(&others))))
+                                .flatten()
+                                .filter(|g| g.len() == own_rows.len());
+                            let est = related(&records, &sx, &others);
+                            let related_gaps = est.and_then(|e| {
+                                let mut all = others.clone();
+                                all.insert(sx.clone(), e);
+                                gaps(pace::team_gaps_with_wear(&laps, &recipe, &label_rates(&all)))
+                            });
+                            cases.push(Case {
+                                event_key: event.clone(),
+                                missing: x.clone(),
+                                spec: sx.clone(),
+                                share_of_laps: share,
+                                dropped,
+                                related: related_gaps,
+                                related_rate: est,
+                                own_rate: w.wear.get(x).copied(),
+                                own: own_rows.clone(),
+                                no_wear: no_wear.clone(),
+                            });
+                        }
+                    }
+                }
+                if !w.tyre_corrected && all_dry && borrowed_by_spec.len() < specs.len() && !borrowed_by_spec.is_empty() {
+                    // a real race the strict rule cannot help
+                    let missing: Vec<String> = specs.values().flatten().filter(|s| !borrowed_by_spec.contains_key(*s)).cloned().collect();
+                    let mut filled = borrowed_by_spec.clone();
+                    let mut related_rates = vec![];
+                    for m in &missing {
+                        if let Some(e) = related(&records, m, &borrowed_by_spec) {
+                            filled.insert(m.clone(), e);
+                            related_rates.push((m.clone(), e));
+                        }
+                    }
+                    let total: usize = w.laps.values().sum();
+                    let missing_laps: usize = specs.iter().filter(|(_, s)| missing.contains(s.as_ref().unwrap())).map(|(c, _)| w.laps[c]).sum();
+                    real.push(RealRace {
+                        event_key: event.clone(),
+                        strict: format!("no history for {}", missing.join(", ")),
+                        dropped: ((missing_laps as f64) <= MAX_DROPPED_SHARE * total as f64)
+                            .then(|| gaps(pace::team_gaps_dropping(&laps, &recipe, &label_rates(&borrowed_by_spec))))
+                            .flatten(),
+                        related: (filled.len() == specs.len())
+                            .then(|| gaps(pace::team_gaps_with_wear(&laps, &recipe, &label_rates(&filled))))
+                            .flatten(),
+                        related_rates,
+                        no_wear: gaps(pace::team_gaps_with_wear(&laps, &recipe, &zeros)).unwrap_or_default(),
+                    });
+                }
+                if w.tyre_corrected {
+                    let rates = w.wear.iter().filter_map(|(c, r)| Some((history.spec(&event, c)?, *r))).collect();
+                    records.push(Record { layout, rates });
+                }
+            }
+        }
+        let summarise = |pick: &dyn Fn(&Case) -> Option<&Vec<(String, f64)>>| -> Option<Summary> {
+            let used: Vec<&Case> = cases.iter().filter(|c| pick(c).is_some()).collect();
+            if used.is_empty() {
+                return None;
+            }
+            let (mut d, mut dn, mut inside, mut inside_n, mut n) = (vec![], vec![], 0usize, 0usize, 0usize);
+            let (mut agree, mut agree_n, mut pairs) = (0usize, 0usize, 0usize);
+            for c in &used {
+                let test: HashMap<&str, f64> = pick(c).unwrap().iter().map(|(t, p)| (t.as_str(), *p)).collect();
+                let nw: HashMap<&str, f64> = c.no_wear.iter().map(|(t, p)| (t.as_str(), *p)).collect();
+                let rows: Vec<(f64, f64, f64, Option<[f64; 2]>)> = c
+                    .own
+                    .iter()
+                    .filter_map(|(t, own, i)| Some((*own, *test.get(t.as_str())?, *nw.get(t.as_str())?, *i)))
+                    .collect();
+                for (own, t, w, i) in &rows {
+                    n += 1;
+                    d.push((t - own).abs());
+                    dn.push((w - own).abs());
+                    if let Some([lo, hi]) = i {
+                        inside += usize::from(t >= lo && t <= hi);
+                        inside_n += usize::from(w >= lo && w <= hi);
+                    }
+                }
+                for a in 0..rows.len() {
+                    for b in a + 1..rows.len() {
+                        let own = rows[a].0 - rows[b].0;
+                        if own == 0.0 {
+                            continue;
+                        }
+                        pairs += 1;
+                        agree += usize::from(own.signum() == (rows[a].1 - rows[b].1).signum());
+                        agree_n += usize::from(own.signum() == (rows[a].2 - rows[b].2).signum());
+                    }
+                }
+            }
+            d.sort_by(|a, b| a.total_cmp(b));
+            dn.sort_by(|a, b| a.total_cmp(b));
+            Some(Summary {
+                cases: used.len(),
+                team_gaps: n,
+                median_abs_pct: q(&d, 0.5),
+                p90_abs_pct: q(&d, 0.9),
+                no_wear_median_abs_pct: q(&dn, 0.5),
+                inside_own_interval: inside as f64 / n as f64,
+                no_wear_inside_own_interval: inside_n as f64 / n as f64,
+                pair_order_agreement: agree as f64 / pairs as f64,
+                no_wear_pair_order_agreement: agree_n as f64 / pairs as f64,
+            })
+        };
+        let dropped = summarise(&|c: &Case| c.dropped.as_ref());
+        let related_s = summarise(&|c: &Case| c.related.as_ref());
+        let mut rd: Vec<f64> = cases.iter().filter_map(|c| Some((c.related_rate? - c.own_rate?).abs())).collect();
+        rd.sort_by(|a, b| a.total_cmp(b));
+        Ok(Report { dropped, related: related_s, related_rate_abs_diff_s: [q(&rd, 0.5), q(&rd, 0.9)], cases, real })
+    }
+}
