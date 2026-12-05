@@ -81,6 +81,12 @@ enum Command {
         #[arg(long)]
         show_skills: bool,
     },
+    /// Qualifying teammate gaps 1996 on, every segment's condition and every driver's time with its validity, written in
+    /// the canonical comparison format (sorted, 6 decimals, empty nulls) to a folder.
+    TeammatesQualifying {
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Car-only race pace of one race: driver skills removed.
     CarRace {
         /// Event key, e.g. 2024-20.
@@ -589,6 +595,11 @@ fn main() -> Result<()> {
             println!("verdict: {}", check["verdict"]);
             println!("structural checks: {}", check["smoke"]["pass"]);
             write_json(&json, &serde_json::json!({"gate": gate, "check1": check}))?;
+        }
+        Command::TeammatesQualifying { out } => {
+            let o = analysis::teammates::qualifying::compute(&archive)?;
+            analysis::teammates::qualifying::write_canonical(&o, &out)?;
+            println!("{} gaps, {} segment conditions, {} driver times -> {}", o.gaps.len(), o.conditions.len(), o.valid.len(), out.display());
         }
         Command::CarRace { event } => {
             let season: i64 = event.split('-').next().unwrap_or("").parse()?;

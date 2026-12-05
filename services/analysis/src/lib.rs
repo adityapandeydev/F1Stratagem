@@ -14,5 +14,6 @@ pub mod pipeline;
 pub mod season;
 pub mod store;
 pub mod table;
+pub mod teammates;
 pub mod timing;
 pub mod tyre_history;
