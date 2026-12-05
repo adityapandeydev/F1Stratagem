@@ -263,6 +263,12 @@ pub struct DriverRow {
     pub est: f64,
     pub projected: bool,
     pub strong: bool,
+    /// Why a driver is or is not strongly linked: main teammate grid, bridge side, skill SD, SD relative to the weekend's
+    /// non-bridge main-grid drivers (bridge-side drivers only).
+    pub in_main: bool,
+    pub bridge_side: bool,
+    pub skill_sd: f64,
+    pub rel_sd: Option<f64>,
 }
 
 /// What the combined (race + qualifying) car-only index needs from one qualifying session, stored exactly (JSON).
@@ -458,7 +464,8 @@ pub fn session(
     for (i, l) in used.iter().enumerate() {
         res.drivers.push(DriverRow { team: l.team.clone(), driver: l.driver.clone(), segment: l.segment.clone(), actual_ms: l.time,
                                      projected_ms: l.proj, gap: gap[i], skill: m[i], est: est[i], projected: !miss[&l.driver].is_empty(),
-                                     strong: strong[i] });
+                                     strong: strong[i], in_main: in_main(&l.driver), bridge_side: on_bridge(&l.driver), skill_sd: q_sd[i],
+                                     rel_sd: rel.get(&i).copied() });
     }
     let drivers_in_v: BTreeMap<&str, BTreeSet<&str>> = v.iter().fold(BTreeMap::new(), |mut m, r| {
         m.entry(r.team.as_str()).or_default().insert(r.driver.as_str());
@@ -779,7 +786,8 @@ impl crate::pipeline::Product for CarQualifyingPace {
     fn algorithm_version(&self) -> i32 {
         // 2: also stores each session's ingredients for the combined index (figures unchanged)
         // 3: records each session's input hash (figures unchanged)
-        3
+        // 4: stores each driver's link facts (main grid, bridge side, skill SD, relative SD) for the reasons (figures unchanged)
+        4
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -925,9 +933,10 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
         for d in &r.drivers {
             tx.execute(
                 "insert into analysis.car_quali_drivers (output_id, event_key, session, team_id, driver_id, segment, actual_ms, projected_ms, gap_pct,
-                     skill_term, car_estimate, projected, strongly_linked_c) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
+                     skill_term, car_estimate, projected, strongly_linked_c, in_main, bridge_side, skill_sd, rel_sd)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)",
                 &[&out_id, &r.event, &r.session, &d.team, &d.driver, &d.segment, &d.actual_ms, &d.projected_ms, &d.gap, &d.skill, &d.est,
-                  &d.projected, &d.strong],
+                  &d.projected, &d.strong, &d.in_main, &d.bridge_side, &d.skill_sd, &d.rel_sd],
             )?;
         }
     }

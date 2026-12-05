@@ -10,6 +10,11 @@
   (f) the race-wide wet training label (teammate table) and the car-only race per-driver wet share keep their own definitions
       after a correction (Germany 2018: its wet-tyre laps lose their tyre age -> out of the final fit; the race stays wet)
   (g) a new calibration version reaches only events from its effective event: unit test calibration::tests
+  (h) a year-end sweep makes final only the events it covered (partial boundary); a summer sweep marks them swept
+  (i) a status-only change reaches the serving database (a local stand-in for the cloud copy) without recomputing anything
+  (j) correcting an event that no season table uses (a mixed qualifying) leaves later season snapshots on their versions
+  (k) a withdrawn card stays published as withdrawn, with the reasons of its team-events
+  (l) a results-only correction (classification changed, laps unchanged) leaves the race's pace cards on their versions
 
 Corrections go into an OVERLAY archive (junctions to the real archive; only corrected session files are copied); the real
 archive and the main database are never written. Needs DATABASE_URL (main, local), the analysis binary built (release), the
@@ -51,8 +56,10 @@ def psql(url, sql, *extra):
     return [l.split("\t") for l in r.stdout.splitlines() if l]
 
 
-def analysis(db, *args, root=None):
-    env = dict(os.environ, DATABASE_URL=url_for(db), F1DATA_HISTORY=str(HISTORY), NEON_SYNC_SOURCE_DB="never-sync")
+def analysis(db, *args, root=None, serving=None):
+    """Run the binary on a scratch database. The cloud copy target is always a local scratch database (or none)."""
+    env = dict(os.environ, DATABASE_URL=url_for(db), F1DATA_HISTORY=str(HISTORY), NEON_SYNC_SOURCE_DB=db if serving else "never-sync",
+               NEON_DATABASE_URL=url_for(serving) if serving else "")
     if root:
         env["F1_DATA_ROOT"] = str(root)
     t = time.time()
@@ -155,6 +162,26 @@ def slower_stint(t):
     return t.set_column(t.schema.get_field_index("LapTime"), "LapTime", pa.array(new, type=pa.int64()).cast(t.schema.field("LapTime").type))
 
 
+def results_reclassified(t):
+    """2024-15 race: the first two classified positions swapped (a post-race penalty); laps untouched."""
+    col = "Position" if "Position" in t.schema.names else "ClassifiedPosition"
+    v = t.column(col).to_pylist()
+    v[0], v[1] = v[1], v[0]
+    return t.set_column(t.schema.get_field_index(col), col, pa.array(v, type=t.schema.field(col).type))
+
+
+def rewrite_file(root, sid, rel, change):
+    d = root / "sessions" / sid[:4] / sid
+    f = d / rel
+    t = change(pq.read_table(f))
+    os.chmod(f, 0o666)
+    pq.write_table(t, f)
+    m = json.loads((d / "manifest.json").read_text(encoding="utf-8"))
+    m["files"][rel]["sha256"] = hashlib.sha256(f.read_bytes()).hexdigest()
+    os.chmod(d / "manifest.json", 0o666)
+    (d / "manifest.json").write_text(json.dumps(m, indent=2), encoding="utf-8")
+
+
 def wet_laps_without_tyre_age(t):
     """Germany 2018 race: the intermediate/wet-tyre laps lose their recorded tyre age. They still pass the lap rules (the
     race-wide training label stays wet) but cannot enter the final pace fit (no tyre age): the per-driver wet share becomes 0."""
@@ -182,14 +209,18 @@ def snapshot(db):
 
 
 def cards(db):
-    """(measure, card key) -> (version, input hash, event key) of the published cards."""
-    return {(r[0], r[1]): (int(r[2]), r[3], r[4]) for r in psql(url_for(db), "select measure, card_key, version, input_hash, event_key from analysis.cards_current")}
+    """(measure, card key) -> (version, input hash, event key, withdrawn) of the published cards."""
+    return {(r[0], r[1]): (int(r[2]), r[3], r[4], r[5] == "t")
+            for r in psql(url_for(db), "select measure, card_key, version, input_hash, event_key, withdrawn from analysis.cards_current")}
 
 
 def run(db, root, label):
     out, secs = analysis(db, "generate", root=root)
     print(f"  {label}: {out.strip().splitlines()[-1]} ({secs:.0f} s)", flush=True)
-    return int(psql(url_for(db), "select max(id) from analysis.jobs")[0][0])
+    job = int(psql(url_for(db), "select max(id) from analysis.jobs")[0][0])
+    made = psql(url_for(db), f"select kind, count(*), min(scope_key), max(scope_key) from analysis.outputs where job_id = {job} group by 1 order by 1")
+    print("    recomputed: " + "; ".join(f"{k} {n} ({a}..{z})" for k, n, a, z in made), flush=True)
+    return job
 
 
 def versions_follow_inputs(before, after, label):
@@ -204,7 +235,7 @@ def versions_follow_inputs(before, after, label):
 def main():
     work = Path(tempfile.mkdtemp(prefix="f21-versioning-"))
     root = work / "archive"
-    dbs = {"a": "f1stratagem_scratch_a", "b": "f1stratagem_scratch_b", "c": "f1stratagem_scratch_c"}
+    dbs = {"a": "f1stratagem_scratch_a", "b": "f1stratagem_scratch_b", "c": "f1stratagem_scratch_c", "s": "f1stratagem_scratch_serving"}
     print("overlay archive:", root, flush=True)
     corrected = {"2023-13-4", "2024-15-5", "2018-11-5"}
     for sid in list(corrected):
@@ -237,8 +268,24 @@ def main():
         check(q4[0] == "0" and q4[1] != "0", f"(b) E17b 2023-13 qualifying follows the new window (measured {q4[0]} of {q4[1]} teams)")
         for m in ("2 team qualifying pace", "4 car-only qualifying pace", "6 combined car-only pace"):
             k = (m, "2023-13")
-            check(k in c0 and (k not in c1 or c1[k][0] == c0[k][0] + 1), f"(b) card {m} 2023-13 revised or withdrawn ({c0.get(k, ('-',))[0]} -> {c1.get(k, ('withdrawn',))[0]})")
+            check(k in c0 and k in c1 and c1[k][0] == c0[k][0] + 1, f"(b) card {m} 2023-13 revised ({c0.get(k, ('-',))[0]} -> {c1.get(k, ('missing',))[0]})")
+        for m, code in (("2 team qualifying pace", "no_uniform_segment"), ("4 car-only qualifying pace", "no_common_segment")):
+            k = (m, "2023-13")
+            why = psql(A, f"select distinct code from analysis.measure_reasons_current where measure = '{m}' and event_key = '2023-13' and session = 'qualifying'")
+            check(c1.get(k, (0, "", "", False))[3] and [code] in why, f"(k) card {m} 2023-13 published as withdrawn with reason {code} (withdrawn={c1.get(k, (0, '', '', None))[3]}, codes {why})")
+        snaps = [k for k, v in c0.items() if k[0] == "2 team qualifying pace / season" and v[2].startswith("2023-") and v[2] >= "2023-13"]
+        moved = [k for k in snaps if c1.get(k, (None,))[0] != c0[k][0]]
+        check(snaps and not moved, f"(j) team qualifying season snapshots of 2023 from round 13 keep their versions ({len(snaps)} checked, {len(moved)} moved)")
         versions_follow_inputs(c0, c1, "(b)")
+        # (l) a results-only correction of the 2024-15 race (classification swapped, laps untouched)
+        rewrite_file(root, "2024-15-5", "normalized/results.parquet", results_reclassified)
+        run(dbs["a"], root, "run 1b (2024 round-15 results only)")
+        c1b = cards(dbs["a"])
+        for m in ("1 team race pace", "3 car-only race pace", "5 combined team pace", "6 combined car-only pace"):
+            k = (m, "2024-15")
+            check(c1b.get(k, (None,))[0] == c1[k][0], f"(l) card {m} 2024-15 keeps its version after a results-only correction ({c1[k][0]} -> {c1b.get(k, (None,))[0]})")
+        versions_follow_inputs(c1, c1b, "(l)")
+        c1 = c1b
         # (c) the round-15 race correction, alone in one run
         rewrite_laps(root, "2024-15-5", slower_stint)
         run(dbs["a"], root, "run 2 (2024 round-15 race laps)")
@@ -268,6 +315,17 @@ def main():
         # (e) second run
         n2 = to_compute(dbs["a"], root)
         check(n2 == 0, f"(e) second run computes nothing ({n2})")
+        # (h) + (i) sweeps: explicit boundaries, status-only change reaches the serving database without recomputing
+        psql(MAIN_URL, f"create database {dbs['s']}")
+        jobs0 = psql(A, "select count(*) from analysis.jobs")[0][0]; outs0 = psql(A, "select count(*) from analysis.outputs")[0][0]
+        analysis(dbs["a"], "record-sweep", "--kind", "year_end", "--season", "2024", "--through", "2024-10", serving=dbs["s"])
+        analysis(dbs["a"], "record-sweep", "--kind", "summer", "--season", "2025", "--through", "2025-12", "--no-cloud-sync")
+        st = dict(tuple(r) for r in psql(A, "select event_key, status from analysis.event_status where event_key in ('2024-10', '2024-11', '2025-12', '2025-13')"))
+        check(st == {"2024-10": "final", "2024-11": "provisional", "2025-12": "swept", "2025-13": "provisional"}, f"(h) sweep boundaries respected: {st}")
+        jobs1 = psql(A, "select count(*) from analysis.jobs")[0][0]; outs1 = psql(A, "select count(*) from analysis.outputs")[0][0]
+        check((jobs0, outs0) == (jobs1, outs1), f"(i) recording sweeps recomputed nothing (jobs {jobs0} -> {jobs1}, outputs {outs0} -> {outs1})")
+        served = dict(tuple(r) for r in psql(url_for(dbs["s"]), "select event_key, status from analysis.event_status where event_key in ('2024-10', '2024-11')"))
+        check(served == {"2024-10": "final", "2024-11": "provisional"}, f"(i) the serving copy shows the new status: {served}")
         # (a) clean rebuild from the corrected data == incremental
         psql(MAIN_URL, f"create database {dbs['b']}")
         analysis(dbs["b"], "db-migrate", root=root)

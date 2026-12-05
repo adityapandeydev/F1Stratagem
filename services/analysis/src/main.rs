@@ -108,18 +108,21 @@ enum Command {
         #[arg(long)]
         n: usize,
     },
-    /// Record a sweep of the source data (after re-downloading and correcting): summer = covers the season's events through
-    /// --through; year-end = the whole season becomes final.
+    /// Record a sweep of the source data (after re-downloading and correcting) covering the season's events through
+    /// --through: summer -> those events become swept, year_end -> final. Then copies the database to the cloud (status only:
+    /// nothing is recomputed).
     RecordSweep {
         #[arg(long, value_parser = ["summer", "year_end"])]
         kind: String,
         #[arg(long)]
         season: i32,
-        /// Last event the sweep covered (summer sweeps).
+        /// Last event the sweep covered (event key of the season, e.g. 2026-24).
         #[arg(long)]
-        through: Option<String>,
+        through: String,
         #[arg(long, default_value = "")]
         note: String,
+        #[arg(long)]
+        no_cloud_sync: bool,
     },
     /// Today's data-derived calibration values (shortest exact form), to propose a new pinned calibration version.
     CalibrationValues,
@@ -698,16 +701,18 @@ fn main() -> Result<()> {
                 println!("{}", hexf(g.normal()));
             }
         }
-        Command::RecordSweep { kind, season, through, note } => {
+        Command::RecordSweep { kind, season, through, note, no_cloud_sync } => {
+            anyhow::ensure!(through.starts_with(&format!("{season}-")) && through.len() == 7, "--through must be an event key of {season} (e.g. {season}-24)");
             let mut client = analysis::store::connect()?;
-            let through = match (kind.as_str(), through) {
-                ("summer", Some(t)) => t,
-                ("summer", None) => anyhow::bail!("a summer sweep needs --through <event key>"),
-                (_, t) => t.unwrap_or_else(|| format!("{season}-99")),
-            };
             client.execute("insert into analysis.data_sweeps (kind, season, through_event, note) values ($1, $2, $3, $4)",
                            &[&kind, &season, &through, &note])?;
             println!("recorded {kind} sweep of {season} through {through}");
+            if !no_cloud_sync {
+                let t = std::time::Instant::now();
+                if analysis::cloud::sync(&mut client)?.is_some() {
+                    println!("cloud copy updated ({} s)", t.elapsed().as_secs());
+                }
+            }
         }
         Command::CalibrationValues => {
             let mut client = analysis::store::connect()?;

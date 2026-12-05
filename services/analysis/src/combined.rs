@@ -602,8 +602,11 @@ pub fn load_m5<C: postgres::GenericClient>(c: &mut C, inp: &mut Inputs, race_out
         e.1.push(RaceDriverPace { team: r.get(2), driver: r.get(3), gap_pct: r.get(4), interval: lo.zip(hi) });
     }
     for r in c.query(
-        "select event_key, team_id, counted, p_gap_pct, p_driver_id from analysis.team_quali_pace
-         where output_id = any($1) and session = 'qualifying' and season >= 2018 order by event_key, team_id",
+        "select t.event_key, t.team_id, t.counted, t.p_gap_pct, t.p_driver_id from analysis.team_quali_pace t
+         where t.output_id = any($1) and t.session = 'qualifying' and t.season >= 2018
+           and not exists (select 1 from analysis.team_quali_sessions s where s.output_id = t.output_id and s.event_key = t.event_key
+                                                                      and s.session = t.session and s.unmeasured is not null)
+         order by t.event_key, t.team_id",
         &[&e15_outputs],
     )? {
         let ev: String = r.get(0);
@@ -738,7 +741,9 @@ impl crate::pipeline::Product for CombinedPace {
     fn algorithm_version(&self) -> i32 {
         // 2: pinned day-form calibration; records each weekend's input hashes (figures unchanged)
         // 3: the race pace part of the hash names the inputs actually used (figures unchanged)
-        3
+        // 4: of the race session, only its lap file counts (figures unchanged)
+        // 5: team rows of unmeasured qualifying sessions (kept for their reasons) stay out of the weekend's team list
+        5
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -798,7 +803,7 @@ impl crate::pipeline::Product for CombinedPace {
         let y: i32 = season.parse()?;
         let mut rows = Vec::new();
         let ups = crate::pipeline::fingerprint::upstream_inputs(tx, &[e15.clone(), e16.clone(), e17b.clone()].concat())?;
-        let rfp = crate::pipeline::fingerprint::race_inputs_used(tx, &race)?;
+        let rfp = crate::pipeline::fingerprint::race_inputs_used(tx, &race, _data.root())?;
         let get = |kind: &str, ev: &str, s: &str| ups.get(&(kind.to_string(), ev.to_string(), s.to_string())).cloned().unwrap_or_else(|| "-".into());
         for ev in inp.events().into_iter().filter(|e| e.starts_with(&season)) {
             // what each index of the weekend used: M5 the race pace output and E15's qualifying session; M6 the car-only race

@@ -467,7 +467,8 @@ impl Product for CarRacePace {
         // 2: also stores the race's ingredients for the combined index (figures unchanged)
         // 3: historical variance from the pinned calibration; reads only seasons up to the race (figures unchanged)
         // 4: input hash names the race pace inputs actually used, not the race pace fingerprint (figures unchanged)
-        4
+        // 5: of the race session, only its lap file counts (a results-only correction keeps the hash; figures unchanged)
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -506,7 +507,7 @@ impl Product for CarRacePace {
         let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx)? };
         // what this race used: its race pace output, the skill rows available before the weekend, the calibration in force
         let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("{}/v{}", self.kind(), self.algorithm_version()));
-        let used = crate::pipeline::fingerprint::race_inputs_used(tx, &[up_id])?;
+        let used = crate::pipeline::fingerprint::race_inputs_used(tx, &[up_id], data.root())?;
         h.text(event).text(used.get(event.as_str()).map(|s| s.as_str()).unwrap_or("-")).text(&cutoff.to_string())
             .text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event).id);
         for o in obs.iter().filter(|o| o.available_ns < cutoff) {

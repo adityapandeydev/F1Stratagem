@@ -102,21 +102,29 @@ pub fn upstream_inputs<C: postgres::GenericClient>(c: &mut C, outputs: &[i64]) -
         .collect())
 }
 
-/// What each race's pace output actually used, per event: its algorithm version, its own session's data version and the
-/// earlier-race tyre wear it borrowed (donor events and rates, when the race could not measure its own). Narrower than the
-/// output fingerprint, which covers every earlier race because any could have been a donor.
-pub fn race_inputs_used<C: postgres::GenericClient>(c: &mut C, race_outputs: &[i64]) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
-    Ok(c.query(
-        "select p.event_key, o.algorithm_version, coalesce(o.inputs ->> ('session/' || p.session_id), 'none'), coalesce(p.historical_wear::text, '-')
+/// What each race's pace output actually used, per event: its algorithm version, the checksum of the one session file it reads
+/// (normalized/laps.parquet, from the session manifest), the entrant list version, and the earlier-race tyre wear it borrowed
+/// (donor events and rates). Narrower than the output fingerprint, which covers the whole session folder (a results-only
+/// correction) and every earlier race (any could have lent tyre wear).
+pub fn race_inputs_used<C: postgres::GenericClient>(c: &mut C, race_outputs: &[i64], root: &std::path::Path)
+    -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    let mut out = std::collections::BTreeMap::new();
+    for r in c.query(
+        "select p.event_key, p.session_id, p.season, o.algorithm_version, coalesce(o.inputs ->> ('entrants/' || p.session_id), 'none'),
+                coalesce(p.historical_wear::text, '-')
          from analysis.race_pace p join analysis.outputs o on o.id = p.output_id where p.output_id = any($1)",
         &[&race_outputs],
-    )?
-    .iter()
-    .map(|r| {
-        let (ev, v, s, w): (String, i32, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3));
-        (ev, format!("pace.race/v{v}|{s}|{w}"))
-    })
-    .collect())
+    )? {
+        let (ev, sid, season, v, ent, w): (String, String, i32, i32, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5));
+        let manifest = root.join("sessions").join(season.to_string()).join(&sid).join("manifest.json");
+        let laps = std::fs::read(&manifest)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
+            .and_then(|m| m["files"]["normalized/laps.parquet"]["sha256"].as_str().map(String::from))
+            .unwrap_or_else(|| "none".into());
+        out.insert(ev, format!("pace.race/v{v}|laps {laps}|entrants {ent}|{w}"));
+    }
+    Ok(out)
 }
 
 /// The race pace output ids a target declares ("pace.race/<session id>" inputs), by fingerprint.

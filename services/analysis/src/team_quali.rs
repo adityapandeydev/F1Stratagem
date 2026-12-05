@@ -150,9 +150,11 @@ pub fn measure(v: &[ValidTime], cond: &Conditions) -> (SessionInfo, Vec<TeamRow>
         links: Vec::new(),
         s_status: None,
     };
+    // an unmeasured session keeps one row per entered team, carrying the session's reason
     let unmeasured = |mut info: SessionInfo, why: &str| {
         info.unmeasured = Some(why.into());
-        (info, Vec::new())
+        let rows = teams_all.iter().map(|t| TeamRow { team: t.clone(), unmeasured: Some(why.into()), ..Default::default() }).collect();
+        (info, rows)
     };
     if ok.is_empty() {
         info.class = "no valid laps".into();
@@ -424,7 +426,8 @@ impl Product for TeamQualifyingPace {
 
     fn algorithm_version(&self) -> i32 {
         // 2: records each session's input hash (figures unchanged)
-        2
+        // 3: an unmeasured session keeps a row per entered team with the session's reason (figures unchanged)
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -571,6 +574,8 @@ mod tests {
         let v = vec![vt("Q", "a", "x", Some(80000.0))];
         let (i, rows) = measure(&v, &HashMap::new());
         assert_eq!((i.class.as_str(), i.unmeasured.as_deref()), ("unknown", Some("segment conditions unknown")));
-        assert!(rows.is_empty());
+        // the entered team keeps a row that carries the session's reason, and no figure
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].unmeasured.as_deref(), rows[0].p_gap_pct), (Some("segment conditions unknown"), None));
     }
 }

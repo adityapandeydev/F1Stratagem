@@ -64,6 +64,54 @@ pub struct SeasonData {
     pub calendar: BTreeSet<String>,
     /// The season has car-only race outputs (rows of any kind).
     pub has_e16: bool,
+    /// Why team-events are unmeasured, hidden, or left out of the season tables.
+    pub reasons: Vec<Reason>,
+    /// race entry lists per event (teams), part of what the race cards' reasons use
+    pub entrants: BTreeMap<String, BTreeSet<String>>,
+}
+
+/// One reason row: state unmeasured / hidden / not_in_season_table, a stable code, and the facts behind it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Reason {
+    pub measure: &'static str,
+    pub event: String,
+    pub session: String,
+    pub team: String,
+    pub input: String,
+    pub state: &'static str,
+    pub code: &'static str,
+    pub detail: String,
+}
+
+/// Stable code of a stored unmeasured text (the texts come from the measurement outputs).
+pub fn unmeasured_code(text: &str) -> &'static str {
+    match text {
+        t if t.starts_with("no valid laps") => "no_valid_laps",
+        t if t.starts_with("mixed session before 2018") => "mixed_before_2018",
+        t if t.starts_with("mixed session: no uniform segment") => "no_uniform_segment",
+        t if t.starts_with("segment conditions unknown") => "conditions_unknown",
+        t if t.starts_with("no valid lap") => "no_valid_lap",
+        t if t.starts_with("no common segment") => "no_common_segment",
+        t if t.starts_with("no driver with race data before the weekend") => "no_prior_race_data",
+        t if t.starts_with("no driver with qualifying data before the weekend") => "no_prior_qualifying_data",
+        t if t.starts_with("segment improvement unknown") => "segment_improvement_unknown",
+        _ => "other",
+    }
+}
+
+/// Why a driver is not strongly linked: (driver, in main grid, bridge side, skill SD, relative SD) -> "driver=..; check=..; ..".
+fn link_failures(links: &[(String, bool, bool, f64, Option<f64>)]) -> String {
+    let mut out = Vec::new();
+    for (d, main, bridge, sd, rel) in links {
+        if !main {
+            out.push(format!("driver={d}; check=main_grid"));
+        } else if *sd > 0.25 {
+            out.push(format!("driver={d}; check=skill_sd; value={sd:.3}; limit=0.25"));
+        } else if *bridge && !rel.is_some_and(|r| r <= 0.25) {
+            out.push(format!("driver={d}; check=bridge_side; relative_sd={}; limit=0.25", rel.map(|r| format!("{r:.3}")).unwrap_or("none".into())));
+        }
+    }
+    out.join(" | ")
 }
 
 fn opt_str(s: Option<String>) -> Option<String> {
@@ -77,6 +125,8 @@ pub struct Outputs {
     pub e16: Vec<i64>,
     pub e17b: Vec<i64>,
     pub e18: Vec<i64>,
+    /// race results (entry lists)
+    pub results: Vec<i64>,
 }
 
 pub fn load<C: postgres::GenericClient>(c: &mut C, o: &Outputs, calendar: BTreeSet<String>) -> Result<SeasonData> {
@@ -214,7 +264,109 @@ pub fn load<C: postgres::GenericClient>(c: &mut C, o: &Outputs, calendar: BTreeS
             _ => true,
         };
     }
+    reasons(c, o, &mut d)?;
     Ok(d)
+}
+
+/// Every reason of the season: unmeasured team-events, measured but hidden ones, published ones left out of the season tables.
+fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonData) -> Result<()> {
+    let mut out: Vec<Reason> = Vec::new();
+    let rs = |measure, event: &str, session: &str, team: &str, input: &str, state, code, detail: String| Reason {
+        measure, event: event.into(), session: session.into(), team: team.into(), input: input.into(), state, code, detail };
+    // race entry lists and race-level pace status
+    for r in c.query("select distinct event_key, constructor_id from analysis.event_results where output_id = any($1) and session = 'race' and constructor_id is not null order by 1, 2",
+                     &[&o.results])? {
+        d.entrants.entry(r.get(0)).or_default().insert(r.get(1));
+    }
+    let mut race: BTreeMap<String, (bool, bool, Option<String>)> = BTreeMap::new();
+    for r in c.query("select event_key, measured, counted, reason from analysis.race_pace where output_id = any($1)", &[&o.race])? {
+        let ev: String = r.get(0);
+        if !crate::pipeline::is_sealed(&ev) {
+            race.insert(ev, (r.get(1), r.get(2), r.get(3)));
+        }
+    }
+    // 1 team race pace (and 3 car-only race pace when the race itself is unmeasured)
+    let m1_teams: BTreeSet<(String, String)> = d.rows.iter().filter(|r| r.measure == M1).map(|r| (r.event.clone(), r.team.clone())).collect();
+    for (ev, (measured, counted, why)) in &race {
+        let why = why.clone().unwrap_or_default();
+        for team in d.entrants.get(ev).into_iter().flatten() {
+            if !measured {
+                out.push(rs(M1, ev, "race", team, "race", "unmeasured", "race_not_measured", format!("reason={why}")));
+                out.push(rs(M3, ev, "race", team, "race", "unmeasured", "race_not_measured", format!("reason={why}")));
+            } else if !m1_teams.contains(&(ev.clone(), team.clone())) {
+                out.push(rs(M1, ev, "race", team, "race", "unmeasured", "team_not_measured", String::new()));
+            }
+        }
+        if *measured && !counted {
+            for r in d.rows.iter().filter(|r| (r.measure == M1 || r.measure == M3) && &r.event == ev) {
+                out.push(rs(r.measure, ev, "race", &r.team, "race", "not_in_season_table", "race_not_counted", format!("reason={why}")));
+            }
+        }
+    }
+    // 2 team qualifying pace
+    for r in c.query("select event_key, session, team_id, class, unmeasured, p_gap_pct, counted from analysis.team_quali_pace where output_id = any($1)", &[&o.e15])? {
+        let (ev, ses, team, class): (String, String, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3));
+        let un: Option<String> = r.get(4);
+        if let Some(u) = un {
+            out.push(rs(M2, &ev, &ses, &team, "qualifying", "unmeasured", unmeasured_code(&u), format!("class={class}; reason={u}")));
+        } else if r.get::<_, Option<f64>>(5).is_some() && !r.get::<_, bool>(6) {
+            out.push(rs(M2, &ev, &ses, &team, "qualifying", "not_in_season_table", "session_not_dry", format!("class={class}")));
+        }
+    }
+    // 3 car-only race pace
+    let mut links16: BTreeMap<(String, String), Vec<(String, bool, bool, f64, Option<f64>)>> = BTreeMap::new();
+    for r in c.query("select event_key, team_id, driver_id, in_main, bridge_side, dry_skill_sd, rel_sd from analysis.car_race_pace_drivers
+                      where output_id = any($1) and seen order by event_key, team_id, driver_id", &[&o.e16])? {
+        links16.entry((r.get(0), r.get(1))).or_default().push((r.get(2), r.get(3), r.get(4), r.get(5), r.get(6)));
+    }
+    for r in c.query("select event_key, team_id, unmeasured from analysis.car_race_pace where output_id = any($1) and unmeasured is not null", &[&o.e16])? {
+        let (ev, team, u): (String, String, String) = (r.get(0), r.get(1), r.get(2));
+        out.push(rs(M3, &ev, "race", &team, "race", "unmeasured", unmeasured_code(&u), format!("reason={u}")));
+    }
+    // 4 car-only qualifying pace
+    let mut links17: BTreeMap<(String, String, String), Vec<(String, bool, bool, f64, Option<f64>)>> = BTreeMap::new();
+    for r in c.query("select event_key, session, team_id, driver_id, coalesce(in_main, false), coalesce(bridge_side, false), coalesce(skill_sd, 0), rel_sd
+                      from analysis.car_quali_drivers where output_id = any($1) order by event_key, session, team_id, driver_id", &[&o.e17b])? {
+        links17.entry((r.get(0), r.get(1), r.get(2))).or_default().push((r.get(3), r.get(4), r.get(5), r.get(6), r.get(7)));
+    }
+    for r in c.query("select event_key, session, team_id, unmeasured from analysis.car_quali_pace where output_id = any($1) and unmeasured is not null", &[&o.e17b])? {
+        let (ev, ses, team, u): (String, String, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3));
+        out.push(rs(M4, &ev, &ses, &team, "qualifying", "unmeasured", unmeasured_code(&u), format!("reason={u}")));
+    }
+    // measured rows: hidden (not published) and left out of the season table (not counted)
+    for r in &d.rows {
+        let session = r.segment_or_basis.as_ref().and_then(|s| s.rsplit_once(" (").map(|x| x.1.trim_end_matches(')').to_string()))
+            .unwrap_or_else(|| if r.input == "race" { "race".into() } else { String::new() });
+        if !r.published {
+            let detail = match r.measure {
+                M3 => link_failures(links16.get(&(r.event.clone(), r.team.clone())).map(|v| v.as_slice()).unwrap_or(&[])),
+                M4 => link_failures(links17.get(&(r.event.clone(), session.clone(), r.team.clone())).map(|v| v.as_slice()).unwrap_or(&[])),
+                _ => {
+                    let k = (r.event.clone(), r.team.clone());
+                    let fail: Vec<&str> = [("race", d.s16.get(&k).copied()), ("qualifying", d.s17.get(&k).copied())]
+                        .iter().filter(|(_, s)| *s == Some(false)).map(|(n, _)| *n).collect();
+                    format!("inputs_not_strongly_linked={}", fail.join(","))
+                }
+            };
+            let code = match (r.measure, r.input.as_str()) {
+                (M6, "both") => "source_rules_not_met",
+                (M6, _) => "source_not_strongly_linked",
+                _ => "not_strongly_linked",
+            };
+            out.push(rs(r.measure, &r.event, &session, &r.team, &r.input, "hidden", code, detail));
+        }
+        if !r.counted && matches!(r.measure, M5 | M6) {
+            out.push(rs(r.measure, &r.event, "", &r.team, &r.input, "not_in_season_table", "single_input", format!("input={}", r.input)));
+        } else if !r.counted && r.measure == M4 {
+            let class = r.flags.rsplit("; ").next().unwrap_or("").to_string();
+            out.push(rs(M4, &r.event, &session, &r.team, &r.input, "not_in_season_table", "session_not_dry", format!("class={class}")));
+        }
+    }
+    out.sort_by(|a, b| (a.measure, &a.event, &a.session, &a.team, &a.input, a.state, a.code, &a.detail)
+        .cmp(&(b.measure, &b.event, &b.session, &b.team, &b.input, b.state, b.code, &b.detail)));
+    out.dedup();
+    d.reasons = out;
+    Ok(())
 }
 
 #[derive(Debug, Clone)]
@@ -393,8 +545,9 @@ const EVENTS_TABLE: &str = "reference/events.parquet";
 const RACES_TABLE: &str = "external/jolpica/tables/races.parquet";
 
 pub struct MeasurementTables {
-    /// pace.race (session id), pace.team_qualifying (season), pace.car_race (event), pace.car_qualifying (season), pace.combined (season)
-    up: std::cell::OnceCell<[HashMap<String, String>; 5]>,
+    /// pace.race (session id), pace.team_qualifying (season), pace.car_race (event), pace.car_qualifying (season), pace.combined (season),
+    /// results.race (event)
+    up: std::cell::OnceCell<[HashMap<String, String>; 6]>,
 }
 
 impl MeasurementTables {
@@ -402,7 +555,7 @@ impl MeasurementTables {
         MeasurementTables { up: Default::default() }
     }
 
-    fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 5]> {
+    fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 6]> {
         use crate::pipeline::fingerprint::fingerprint;
         use crate::pipeline::Product;
         if self.up.get().is_none() {
@@ -415,6 +568,7 @@ impl MeasurementTables {
                 fp(&crate::car_race::CarRacePace::new())?,
                 fp(&crate::car_quali::CarQualifyingPace::new())?,
                 fp(&crate::combined::CombinedPace::new())?,
+                fp(&crate::history::results::EventTable::race())?,
             ]);
         }
         Ok(self.up.get().unwrap())
@@ -439,11 +593,15 @@ impl crate::pipeline::Product for MeasurementTables {
     fn algorithm_version(&self) -> i32 {
         // 2: card versions (input and content hashes, revision ledger); status moved out of the rows
         // 3: race pace cards hashed on the inputs actually used (own session, borrowed tyre wear)
-        3
+        // 4: reasons (unmeasured / hidden / not in the season table), published-row counts (withdrawn cards), season snapshots
+        //    hashed on the rows their views use, race entry lists from the race results
+        // 5: same output; every season re-registers its cards after the ledger reset (2026-12-06)
+        // 6: reason details in a fixed order (driver links and entry lists read sorted)
+        6
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
-        let [race, e15, e16, e17b, e18] = self.upstream(data)?;
+        let [race, e15, e16, e17b, e18, results] = self.upstream(data)?;
         let mut out = Vec::new();
         for season in e15.keys() {
             let y: i64 = season.parse()?;
@@ -460,6 +618,9 @@ impl crate::pipeline::Product for MeasurementTables {
                 if let Some(fp) = e16.get(&s.event_key) {
                     inputs.insert(format!("pace.car_race/{}", s.event_key), fp.clone());
                 }
+                if let Some(fp) = results.get(&s.event_key) {
+                    inputs.insert(format!("results.race/{}", s.event_key), fp.clone());
+                }
             }
             inputs.insert(if y >= 2018 { EVENTS_TABLE } else { RACES_TABLE }.into(), data.table(if y >= 2018 { EVENTS_TABLE } else { RACES_TABLE })?);
             out.push(crate::pipeline::Target { scope_key: season.clone(), as_of_event: String::new(), inputs });
@@ -472,7 +633,7 @@ impl crate::pipeline::Product for MeasurementTables {
                out_id: i64) -> Result<()> {
         let archive = crate::archive::Archive::locate(Some(data.root()))?;
         let season: i64 = target.scope_key.parse()?;
-        let mut o = Outputs { race: vec![], e15: vec![], e16: vec![], e17b: vec![], e18: vec![] };
+        let mut o = Outputs { race: vec![], e15: vec![], e16: vec![], e17b: vec![], e18: vec![], results: vec![] };
         for (key, fp) in &target.inputs {
             let Some((kind, scope)) = key.split_once('/') else { continue };
             let v = match kind {
@@ -481,6 +642,7 @@ impl crate::pipeline::Product for MeasurementTables {
                 "pace.car_race" => &mut o.e16,
                 "pace.car_qualifying" => &mut o.e17b,
                 "pace.combined" => &mut o.e18,
+                "results.race" => &mut o.results,
                 _ => continue,
             };
             let id: i64 = tx
@@ -494,34 +656,46 @@ impl crate::pipeline::Product for MeasurementTables {
         let d = load(tx, &o, cal)?;
         write(tx, out_id, season, &d)?;
         let ups = crate::pipeline::fingerprint::upstream_inputs(tx, &[o.e15.clone(), o.e16.clone(), o.e17b.clone(), o.e18.clone()].concat())?;
-        let rfp = crate::pipeline::fingerprint::race_inputs_used(tx, &o.race)?;
+        let rfp = crate::pipeline::fingerprint::race_inputs_used(tx, &o.race, data.root())?;
         let cards = cards(&d, season, &ups, &rfp, &format!("{}/v{}", self.kind(), self.algorithm_version()));
         version_cards(tx, out_id, &target.scope_key, &cards)
     }
 }
 
-/// One published card: (measure, card key, event, input hash, content hash).
-pub type Card = (String, String, String, String, String);
+/// One published card: (measure, card key, event, input hash, content hash, published team-events).
+pub type Card = (String, String, String, String, String, i32);
 
-/// Every card of a season with what it used (input hash) and what it shows (content hash). Event cards: measure x event, built
-/// from the upstream records of exactly that weekend (race pace output; E15, E16, E17b sessions; combined M5 / M6). Season
-/// snapshots: measure x as-of, from the cards they summarise and the calendar up to the as-of round.
+/// The rows a season snapshot's views use as of an event: published, counted team-events up to it (all and common events), and
+/// for the combined indexes every published team-event up to it (any input).
+fn snapshot_rows<'a>(d: &'a SeasonData, measure: &str, as_of: &str) -> Vec<&'a EventRow> {
+    d.rows
+        .iter()
+        .filter(|r| r.measure == measure && r.published && r.event.as_str() <= as_of && (r.counted || measure == M5 || measure == M6))
+        .collect()
+}
+
+/// Every card of a season with what it used (input hash), what it shows (content hash) and how many team-events it publishes.
+/// Event cards: measure x event (rows and reasons), from the upstream records of exactly that weekend (race pace inputs and
+/// entry list; E15, E16, E17b sessions; combined M5 / M6). Season snapshots: measure x as-of, from the rows their views use.
 pub fn cards(d: &SeasonData, season: i64, ups: &BTreeMap<(String, String, String), String>, rfp: &BTreeMap<String, String>, label: &str) -> Vec<Card> {
     use crate::pipeline::fingerprint::{sha256, InputHash};
     let up = |kind: &str, ev: &str| -> Vec<&String> { ups.iter().filter(|(k, _)| k.0 == kind && k.1 == ev).map(|(_, v)| v).collect() };
-    let mut by: BTreeMap<(&str, &str), Vec<&EventRow>> = BTreeMap::new();
-    for r in &d.rows {
-        by.entry((r.measure, &r.event)).or_default().push(r);
-    }
+    let mut keys: BTreeSet<(&str, &str)> = d.rows.iter().map(|r| (r.measure, r.event.as_str())).collect();
+    keys.extend(d.reasons.iter().map(|r| (r.measure, r.event.as_str())));
     let mut out: Vec<Card> = Vec::new();
-    let mut event_hashes: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
-    for ((m, ev), rows) in &by {
+    for (m, ev) in keys {
+        let rows: Vec<&EventRow> = d.rows.iter().filter(|r| r.measure == m && r.event == ev).collect();
+        let why: Vec<&Reason> = d.reasons.iter().filter(|r| r.measure == m && r.event == ev).collect();
         let mut h = InputHash::new(label);
         h.text(m).text(ev);
-        let src: Vec<&String> = match *m {
-            M1 => rfp.get(*ev).into_iter().collect(),
+        let src: Vec<&String> = match m {
+            M1 => rfp.get(ev).into_iter().collect(),
             M2 => up("pace.team_qualifying", ev),
-            M3 => up("pace.car_race", ev),
+            M3 => {
+                let mut v = up("pace.car_race", ev);
+                v.extend(rfp.get(ev));
+                v
+            }
             M4 => up("pace.car_qualifying", ev),
             M5 => up("pace.combined/M5", ev),
             _ => up("pace.combined/M6", ev),
@@ -529,27 +703,24 @@ pub fn cards(d: &SeasonData, season: i64, ups: &BTreeMap<(String, String, String
         for s in src {
             h.text(s);
         }
-        let ih = h.finish();
-        let content = sha256(rows.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join("\n").as_bytes());
-        event_hashes.entry(m).or_default().push((ev.to_string(), ih.clone()));
-        out.push((m.to_string(), ev.to_string(), ev.to_string(), ih, content));
+        if m == M1 || m == M3 {
+            h.text(&d.entrants.get(ev).map(|t| t.iter().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default());
+        }
+        let content = sha256(rows.iter().map(|r| format!("{r:?}")).chain(why.iter().map(|r| format!("{r:?}"))).collect::<Vec<_>>().join("\n").as_bytes());
+        out.push((m.to_string(), ev.to_string(), ev.to_string(), h.finish(), content, rows.iter().filter(|r| r.published).count() as i32));
     }
     let mut snaps: BTreeMap<(&str, String), Vec<SeasonRow>> = BTreeMap::new();
     for t in all_season_tables(d) {
         snaps.entry((t.measure, t.as_of.clone())).or_default().push(t);
     }
     for ((m, as_of), rows) in snaps {
-        let as_of = as_of.as_str();
         let mut h = InputHash::new(label);
-        h.text(m).text("season").text(as_of);
-        for (ev, ih) in event_hashes.get(m).into_iter().flatten().filter(|(e, _)| e.as_str() <= as_of) {
-            h.text(ev).text(ih);
-        }
-        for ev in d.calendar.iter().filter(|e| e.as_str() <= as_of) {
-            h.text(ev);
+        h.text(m).text("season").text(&as_of);
+        for r in snapshot_rows(d, m, &as_of) {
+            h.text(&format!("{r:?}"));
         }
         let content = sha256(rows.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join("\n").as_bytes());
-        out.push((format!("{m} / season"), format!("{season} as of {as_of}"), as_of.to_string(), h.finish(), content));
+        out.push((format!("{m} / season"), format!("{season} as of {as_of}"), as_of.clone(), h.finish(), content, rows.len() as i32));
     }
     out
 }
@@ -571,7 +742,7 @@ pub fn version_cards(tx: &mut postgres::Transaction, out_id: i64, season: &str, 
                       &[&format!("{season} as of%"), &format!("{season}-%")])? {
         latest.insert((r.get(0), r.get(1)), r.get(2));
     }
-    for (m, key, ev, ih, ch) in cards {
+    for (m, key, ev, ih, ch, published) in cards {
         let k = (m.clone(), key.clone());
         let version = match current.get(&k) {
             Some((v, i, c)) if i == ih => {
@@ -581,16 +752,17 @@ pub fn version_cards(tx: &mut postgres::Transaction, out_id: i64, season: &str, 
             prev => {
                 let v = latest.get(&k).copied().unwrap_or(0) + 1;
                 tx.execute(
-                    "insert into analysis.card_versions (measure, card_key, event_key, version, input_hash, content_hash, output_id, revises_version)
-                     values ($1,$2,$3,$4,$5,$6,$7,$8)",
-                    &[m, key, ev, &v, ih, ch, &out_id, &prev.map(|p| p.0)],
+                    "insert into analysis.card_versions (measure, card_key, event_key, version, input_hash, content_hash, output_id, revises_version,
+                         published_rows) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+                    &[m, key, ev, &v, ih, ch, &out_id, &prev.map(|p| p.0), published],
                 )?;
                 v
             }
         };
         tx.execute(
-            "insert into analysis.measure_cards (output_id, measure, card_key, event_key, version, input_hash, content_hash) values ($1,$2,$3,$4,$5,$6,$7)",
-            &[&out_id, m, key, ev, &version, ih, ch],
+            "insert into analysis.measure_cards (output_id, measure, card_key, event_key, version, input_hash, content_hash, published_rows)
+             values ($1,$2,$3,$4,$5,$6,$7,$8)",
+            &[&out_id, m, key, ev, &version, ih, ch, published],
         )?;
     }
     Ok(())
@@ -612,6 +784,13 @@ fn write(tx: &mut postgres::Transaction, out_id: i64, season: i64, d: &SeasonDat
             &[&out_id, &r.measure, &r.event, &y, &round, &r.team, &r.input, &r.counted, &r.gap_pct, &r.gap_s, &r.lo80, &r.hi80, &r.interval_reference,
               &r.p_quickest, &r.rank_lo80, &r.rank_hi80, &r.strongly_linked, &r.flags, &r.drivers, &r.segment_or_basis, &r.w_qualifying, &r.source,
               &r.source_session, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.diagnostic_s_gap_pct, &r.published],
+        )?;
+    }
+    for r in &d.reasons {
+        tx.execute(
+            "insert into analysis.measure_reasons (output_id, measure, event_key, session, team_id, input, state, code, detail)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+            &[&out_id, &r.measure, &r.event, &r.session, &r.team, &r.input, &r.state, &r.code, &r.detail],
         )?;
     }
     for t in all_season_tables(d) {
@@ -657,6 +836,7 @@ pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, o
         let pick = |v: &Vec<(String, i64)>, pre: &str| v.iter().filter(|x| x.0.starts_with(pre)).map(|x| x.1).collect::<Vec<_>>();
         let race_ids: BTreeSet<i64> = race_season.iter().filter(|x| x.1.starts_with(season.as_str())).map(|x| x.0).collect();
         let o = Outputs {
+            results: vec![],
             race: race.iter().map(|x| x.1).filter(|i| race_ids.contains(i)).collect(),
             e15: pick(&e15, season),
             e16: pick(&e16, &format!("{season}-")),
