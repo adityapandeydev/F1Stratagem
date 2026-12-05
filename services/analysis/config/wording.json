@@ -70,7 +70,10 @@
     "not_in_season_table": {
       "race_not_counted": "Shown for this race but not counted in the season table: {reason}.",
       "session_not_dry": "Shown for this session but not counted in the season table: the session was {class}, and the season table compares dry sessions only.",
-      "single_input": "Shown beside the weekend ranking, not in it: only its {input} could be measured."
+      "single_input": "Shown beside the weekend ranking, not in it: only its {input} could be measured.",
+      "single_input.wet": "Race only in the combined index. Wet qualifying pace is shown separately.",
+      "single_input.mixed": "Race only in the combined index. Conditions changed during qualifying; its pace is shown separately where the teams could be compared.",
+      "single_input.uncertain": "Race only in the combined index. Qualifying conditions are uncertain; its pace is shown separately."
     }
   },
   "notes": {

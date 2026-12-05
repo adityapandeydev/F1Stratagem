@@ -56,6 +56,18 @@ pub fn sync(client: &mut Client) -> Result<Option<f64>> {
     if db != main {
         bail!("refusing to copy database {db} to the cloud: only the main database ({main}) is copied");
     }
+    // one copy at a time, from its dump to its restore: a later copy waits, then dumps the newer data, so an older dump can
+    // never be restored over a newer one (generate, db-sync-cloud, record-sweep and launch-baseline all copy)
+    client.execute("select pg_advisory_lock($1)", &[&CLOUD_LOCK])?;
+    let result = copy(&dest);
+    let _ = client.execute("select pg_advisory_unlock($1)", &[&CLOUD_LOCK]);
+    result.map(Some)
+}
+
+/// Advisory lock key held by a cloud copy from its dump to its restore.
+pub const CLOUD_LOCK: i64 = 0x0f1a_0002;
+
+fn copy(dest: &str) -> Result<f64> {
     let source = std::env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
     let started = Instant::now();
     let dump = std::env::temp_dir().join(format!("f1stratagem-cloud-{}.dump", std::process::id()));
@@ -84,7 +96,7 @@ pub fn sync(client: &mut Client) -> Result<Option<f64>> {
     let mut last_error = String::new();
     let mut ok = false;
     for attempt in 1..=3 {
-        let dest_ip = with_hostaddr(&dest)?;
+        let dest_ip = with_hostaddr(dest)?;
         let out = Command::new(pg_bin("psql"))
             .args(["-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-d", &dest_ip, "-f"])
             .arg(&script)
@@ -104,7 +116,7 @@ pub fn sync(client: &mut Client) -> Result<Option<f64>> {
     if !ok {
         bail!("the cloud restore failed 3 times (the previous cloud copy is unchanged): {last_error}");
     }
-    Ok(Some(started.elapsed().as_secs_f64()))
+    Ok(started.elapsed().as_secs_f64())
 }
 
 #[cfg(test)]

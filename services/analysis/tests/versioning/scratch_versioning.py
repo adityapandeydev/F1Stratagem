@@ -17,6 +17,9 @@
   (l) a results-only correction (classification changed, laps unchanged) leaves the race's pace cards on their versions
   (m) a roster correction (a driver added to a weekend's race results) changes that weekend's skill fits; the stored skills and
       the car-only adjustments stay identical everywhere, and the weekend's car-only cards get new versions
+  (n) the launch baseline refuses while another connection holds the generate lock (nothing deleted), then runs
+  (o) a cloud copy waits while another copy holds the copy lock (the serving database untouched), then lands in full
+  `--locks` runs only (n) and (o) (a few minutes).
 
 Corrections go into an OVERLAY archive (junctions to the real archive; only corrected session files are copied); the real
 archive and the main database are never written. Needs DATABASE_URL (main, local), the analysis binary built (release), the
@@ -275,7 +278,71 @@ def versions_follow_inputs(before, after, label):
     return changed
 
 
+GENERATE_LOCK, CLOUD_LOCK = 0x0F1A0001, 0x0F1A0002
+
+
+def hold_lock(db, key, seconds):
+    """Another connection holding an advisory lock for a while."""
+    return subprocess.Popen([str(PSQL / "psql.exe"), url_for(db), "-At", "-c", f"select pg_advisory_lock({key})", "-c", f"select pg_sleep({seconds})"],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def env_for(db, serving):
+    return dict(os.environ, DATABASE_URL=url_for(db), F1DATA_HISTORY=str(HISTORY), NEON_SYNC_SOURCE_DB=db, NEON_DATABASE_URL=url_for(serving))
+
+
+def lock_tests():
+    names = {"l": "f1stratagem_scratch_lock", "src": "f1stratagem_scratch_copysrc", "srv": "f1stratagem_scratch_copysrv"}
+    for db in names.values():
+        psql(MAIN_URL, f"drop database if exists {db} with (force)")
+    try:
+        # (n) baseline vs a running generate
+        main_db = urllib.parse.urlsplit(MAIN_URL).path.lstrip("/")
+        psql(MAIN_URL, f"create database {names['l']} template {main_db}")
+        L = url_for(names["l"])
+        analysis(names["l"], "db-migrate")
+        before = psql(L, "select count(*) from analysis.outputs")[0][0]
+        holder = hold_lock(names["l"], GENERATE_LOCK, 20)
+        time.sleep(3)
+        r1 = subprocess.run([str(BIN), "launch-baseline", "--confirm-launch", "--no-cloud-sync"], capture_output=True, encoding="utf-8", errors="replace",
+                            env=dict(os.environ, DATABASE_URL=L, NEON_SYNC_SOURCE_DB="never"))
+        mid = psql(L, "select count(*) from analysis.outputs")[0][0]
+        check(r1.returncode != 0 and "another generate job is running" in r1.stderr and mid == before,
+              f"(n) baseline refused while the generate lock is held (outputs {before} -> {mid})")
+        holder.wait()
+        r2 = subprocess.run([str(BIN), "launch-baseline", "--confirm-launch", "--no-cloud-sync"], capture_output=True, encoding="utf-8", errors="replace",
+                            env=dict(os.environ, DATABASE_URL=L, NEON_SYNC_SOURCE_DB="never"))
+        live = psql(L, "select count(*) from analysis.site_state")[0][0]
+        check(r2.returncode == 0 and live == "1", f"(n) baseline runs once the lock is free ({r2.stdout.strip()})")
+        # (o) a copy waits for the copy in progress
+        psql(MAIN_URL, f"create database {names['src']}")
+        psql(MAIN_URL, f"create database {names['srv']}")
+        subprocess.run([str(BIN), "db-migrate"], check=True, capture_output=True, env=env_for(names["src"], names["srv"]))
+        psql(url_for(names["src"]), "insert into analysis.data_sweeps (kind, season, through_event, note) values ('summer', 2030, '2030-10', 'copy marker')")
+        holder = hold_lock(names["src"], CLOUD_LOCK, 15)
+        time.sleep(3)
+        copy = subprocess.Popen([str(BIN), "db-sync-cloud"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env_for(names["src"], names["srv"]))
+        time.sleep(6)
+        during = psql(url_for(names["srv"]), "select count(*) from information_schema.schemata where schema_name = 'analysis'")[0][0]
+        check(copy.poll() is None and during == "0", f"(o) the second copy waits while another copy holds the lock (serving analysis schema present: {during})")
+        holder.wait()
+        out, err = copy.communicate(timeout=600)
+        marker = psql(url_for(names["srv"]), "select count(*) from analysis.data_sweeps where note = 'copy marker'")[0][0]
+        check(copy.returncode == 0 and marker == "1", f"(o) it then lands in full (serving has the newest rows: {marker})")
+    finally:
+        if not KEEP:
+            for db in names.values():
+                try:
+                    psql(MAIN_URL, f"drop database if exists {db} with (force)")
+                except Exception as e:
+                    print("  cleanup:", e)
+
+
 def main():
+    if "--locks" in sys.argv:
+        lock_tests()
+        print("RESULT:", "ALL PASS" if not FAIL else f"{len(FAIL)} FAILED", flush=True)
+        sys.exit(1 if FAIL else 0)
     work = Path(tempfile.mkdtemp(prefix="f21-versioning-"))
     root = work / "archive"
     dbs = {"a": "f1stratagem_scratch_a", "b": "f1stratagem_scratch_b", "c": "f1stratagem_scratch_c", "s": "f1stratagem_scratch_serving"}
@@ -405,6 +472,7 @@ def main():
         out, secs = analysis(dbs["c"], "generate", "--kind", "pace.car_race", root=root)
         line = out.strip().splitlines()[-1]
         check(f"computed {n18}," in line, f"(d) car-only race rebuilt for 2018 ({n18} races) with the 2025-2026 teammate tables missing: {line}")
+        lock_tests()
         same = psql(url_for(dbs["c"]), "select count(*) from analysis.car_race_pace_current") == psql(url_for(dbs["a"]), "select count(*) from analysis.car_race_pace_current")
         check(same, "(d) the rebuilt 2018 car-only race rows match the copy's row count")
     finally:

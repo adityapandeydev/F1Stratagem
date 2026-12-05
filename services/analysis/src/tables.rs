@@ -348,6 +348,12 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
         let (ev, ses, team, u): (String, String, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3));
         out.push(rs(M4, &ev, &ses, &team, "qualifying", "unmeasured", unmeasured_code(&u), format!("reason={u}")));
     }
+    let quali_class: HashMap<String, String> = c
+        .query("select event_key, class from analysis.team_quali_sessions where output_id = any($1) and session = 'qualifying' and unmeasured is null",
+               &[&o.e15])?
+        .iter()
+        .map(|r| (r.get(0), r.get(1)))
+        .collect();
     // measured rows: hidden (not published) and left out of the season table (not counted)
     for r in &d.rows {
         let session = r.segment_or_basis.as_ref().and_then(|s| s.rsplit_once(" (").map(|x| x.1.trim_end_matches(')').to_string()))
@@ -371,7 +377,13 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
             out.push(rs(r.measure, &r.event, &session, &r.team, &r.input, "hidden", code, detail));
         }
         if !r.counted && matches!(r.measure, M5 | M6) {
-            out.push(rs(r.measure, &r.event, "", &r.team, &r.input, "not_in_season_table", "single_input", format!("input={}", r.input)));
+            // race-only because qualifying was measured but not dry: say so (its pace is shown on the qualifying cards)
+            let q = quali_class.get(&r.event).filter(|c| c.as_str() != "dry" && r.input.starts_with("race"));
+            let detail = match q {
+                Some(c) => format!("input={}; qualifying_class={c}", r.input),
+                None => format!("input={}", r.input),
+            };
+            out.push(rs(r.measure, &r.event, "", &r.team, &r.input, "not_in_season_table", "single_input", detail));
         } else if !r.counted && r.measure == M4 {
             let class = r.flags.rsplit("; ").next().unwrap_or("").to_string();
             out.push(rs(M4, &r.event, &session, &r.team, &r.input, "not_in_season_table", "session_not_dry", format!("class={class}")));
@@ -630,7 +642,8 @@ impl crate::pipeline::Product for MeasurementTables {
         // 5: same output; every season re-registers its cards after the ledger reset (2026-12-06)
         // 6: reason details in a fixed order (driver links and entry lists read sorted)
         // 7: reasons for entrants with no car-only race row and for weekend teams with neither combined input
-        7
+        // 8: a race-only combined row names the qualifying class when qualifying was measured but not dry
+        8
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {

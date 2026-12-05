@@ -100,6 +100,8 @@ pub fn status(client: &mut Client) -> Result<Status> {
 /// with its rows), puts every published card at version 1 with a fresh ledger, and records the launch. Refuses when the site
 /// is already live. Returns (outputs removed, cards at version 1).
 pub fn launch_baseline(client: &mut Client, note: &str) -> Result<(u64, u64)> {
+    // the generate lock (held until this process ends): a running generate job's outputs are non-current until it publishes
+    crate::pipeline::run::lock(client)?;
     let mut tx = client.transaction()?;
     if tx.query_opt("select 1 from analysis.site_state where id = 1", &[])?.is_some() {
         anyhow::bail!("the site is already live: the launch baseline runs only once");
