@@ -1,0 +1,394 @@
+//! Driver skills from teammate gaps (the unified teammate table), fitted per event on everything available before the event
+//! weekend, with posterior uncertainty. Penalties are Gaussian priors, so one weighted least-squares solve gives the posterior
+//! mean (the normal equations) and covariance (their inverse).
+//!
+//! Race skill (adopted: D13 M0 settings + older dry race history, no qualifying transfer): per driver and season a dry skill
+//! r[d,s], per driver a wet adjustment w[d]. A gap = (r_b - r_a) + wet x (w_b - w_a). Observation variance: c x (stated range
+//! variance of both drivers) + tau^2 for 2018-on races; for 1996-2017 times-only gaps the median 2018-on variance + 0.29^2.
+//! Priors: season drift (r[d,s] - r[d,s'])^2 / (D^2 |s - s'|) between a driver's consecutive seasons, r^2 / L^2, w^2 / W^2.
+//! A race driver's term = r + share x w (share = the driver's laps on intermediate or wet tyres).
+//!
+//! Qualifying skill (adopted: D13 correction settings): q[d,s] and a qualifying wet adjustment, the same structure, pair spreads
+//! 0.45 % (dry segments) and 1.40 % (wet segments).
+
+use anyhow::{Context, Result};
+use nalgebra::{DMatrix, DVector};
+use std::collections::{BTreeMap, HashMap};
+
+pub const Z80: f64 = 1.2816;
+
+#[derive(Debug, Clone, Copy)]
+pub struct Settings {
+    pub c: f64,
+    pub tau: f64,
+    pub drift_d: f64,
+    pub shrink_l: f64,
+    pub wet_w: f64,
+    pub history_extra_var: f64,
+    pub tau_q_dry: f64,
+    pub tau_q_wet: f64,
+}
+
+/// The adopted race-skill settings (D14).
+pub const RACE: Settings =
+    Settings { c: 0.33, tau: 0.36, drift_d: 0.1, shrink_l: 0.5, wet_w: 0.25, history_extra_var: 0.29 * 0.29, tau_q_dry: 0.0, tau_q_wet: 0.0 };
+/// The adopted qualifying-skill settings (D13 correction).
+pub const QUALI: Settings =
+    Settings { c: 0.0, tau: 0.0, drift_d: 0.1, shrink_l: 0.375, wet_w: 0.25, history_extra_var: 0.0, tau_q_dry: 0.45, tau_q_wet: 1.40 };
+
+/// One teammate gap usable for skills.
+#[derive(Debug, Clone)]
+pub struct Obs {
+    pub season: i64,
+    pub driver_a: String,
+    pub driver_b: String,
+    pub gap_pct: f64,
+    pub wet: bool,
+    /// Nanoseconds since 1970 when the result became available.
+    pub available_ns: i64,
+    pub var: f64,
+}
+
+/// A driver to report: id, season, and the multiplier of the wet adjustment in the driver's term (race: share of wet laps;
+/// qualifying: 1 in a wet segment, else 0).
+#[derive(Debug, Clone)]
+pub struct Want {
+    pub driver: String,
+    pub season: i64,
+    pub wet_weight: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct DriverSkill {
+    pub driver: String,
+    pub seen: bool,
+    pub skill_mean: f64,
+    pub skill_var: f64,
+    pub wet_mean: Option<f64>,
+    pub wet_var: Option<f64>,
+    pub term_mean: f64,
+}
+
+#[derive(Debug, Clone)]
+pub struct EventSkills {
+    pub drivers: Vec<DriverSkill>,
+    /// Covariance of the drivers' terms (skill + wet_weight x wet), in `drivers` order.
+    pub cov: DMatrix<f64>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Debug)]
+enum Key<'a> {
+    Skill(&'a str, i64),
+    Wet(&'a str),
+}
+
+/// Fit on the observations available before `cutoff_ns` and report `want` (the wet terms exist for drivers with wet
+/// observations, and for wanted drivers whose wet weight is not zero).
+pub fn fit(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings) -> Result<EventSkills> {
+    let used: Vec<&Obs> = obs.iter().filter(|o| o.available_ns < cutoff_ns).collect();
+    let mut idx: HashMap<Key, usize> = HashMap::new();
+    let mut order: Vec<Key> = Vec::new();
+    // collect parameters in a deterministic order
+    let mut keys: Vec<Key> = Vec::new();
+    for o in &used {
+        keys.push(Key::Skill(&o.driver_b, o.season));
+        keys.push(Key::Skill(&o.driver_a, o.season));
+        if o.wet {
+            keys.push(Key::Wet(&o.driver_b));
+            keys.push(Key::Wet(&o.driver_a));
+        }
+    }
+    for w in want {
+        keys.push(Key::Skill(&w.driver, w.season));
+        if w.wet_weight != 0.0 {
+            keys.push(Key::Wet(&w.driver));
+        }
+    }
+    for k in keys {
+        if !idx.contains_key(&k) {
+            idx.insert(k, order.len());
+            order.push(k);
+        }
+    }
+    let p = order.len();
+    let mut n = DMatrix::<f64>::zeros(p, p);
+    let mut b = DVector::<f64>::zeros(p);
+    // data: each gap is a row with +1 / -1 entries, weight 1 / var
+    for o in &used {
+        let w = 1.0 / o.var;
+        let mut row: Vec<(usize, f64)> = vec![(idx[&Key::Skill(&o.driver_b, o.season)], 1.0), (idx[&Key::Skill(&o.driver_a, o.season)], -1.0)];
+        if o.wet {
+            row.push((idx[&Key::Wet(&o.driver_b)], 1.0));
+            row.push((idx[&Key::Wet(&o.driver_a)], -1.0));
+        }
+        for &(i, vi) in &row {
+            b[i] += w * vi * o.gap_pct;
+            for &(j, vj) in &row {
+                n[(i, j)] += w * vi * vj;
+            }
+        }
+    }
+    // priors: drift between a driver's consecutive seasons, level of every skill, wet adjustments
+    let mut seasons: BTreeMap<&str, Vec<i64>> = BTreeMap::new();
+    for k in &order {
+        if let Key::Skill(d, s_) = k {
+            seasons.entry(d).or_default().push(*s_);
+        }
+    }
+    for (d, ss) in seasons.iter_mut() {
+        ss.sort();
+        for pair in ss.windows(2) {
+            let (i, j) = (idx[&Key::Skill(d, pair[1])], idx[&Key::Skill(d, pair[0])]);
+            let w = 1.0 / (s.drift_d * s.drift_d * (pair[1] - pair[0]) as f64);
+            n[(i, i)] += w;
+            n[(j, j)] += w;
+            n[(i, j)] -= w;
+            n[(j, i)] -= w;
+        }
+    }
+    for (k, &i) in &idx {
+        n[(i, i)] += match k {
+            Key::Skill(..) => 1.0 / (s.shrink_l * s.shrink_l),
+            Key::Wet(_) => 1.0 / (s.wet_w * s.wet_w),
+        };
+    }
+    let chol = n.cholesky().context("the posterior precision is not positive definite")?;
+    let beta = chol.solve(&b);
+    let seen: std::collections::HashSet<&str> = used.iter().flat_map(|o| [o.driver_a.as_str(), o.driver_b.as_str()]).collect();
+    // posterior covariance of the wanted parameters and of their terms
+    let wk: Vec<Key> = want.iter().map(|w| Key::Skill(&w.driver, w.season)).collect();
+    let wetk: Vec<Option<Key>> = want.iter().map(|w| idx.contains_key(&Key::Wet(&w.driver)).then_some(Key::Wet(&w.driver))).collect();
+    let mut cols: Vec<usize> = wk.iter().map(|k| idx[k]).collect();
+    let wet_cols: Vec<Option<usize>> = wetk.iter().map(|k| k.map(|k| idx[&k])).collect();
+    cols.extend(wet_cols.iter().flatten().copied());
+    let mut e = DMatrix::<f64>::zeros(p, cols.len());
+    for (j, &c) in cols.iter().enumerate() {
+        e[(c, j)] = 1.0;
+    }
+    let sol = chol.solve(&e);
+    let cov_k = e.transpose() * sol; // covariance of the selected parameters
+    let pos = |c: usize| cols.iter().position(|&x| x == c).unwrap();
+    let m = want.len();
+    // terms: A = [I | wet weights on the wet columns]
+    let mut a = DMatrix::<f64>::zeros(m, cols.len());
+    for (i, w) in want.iter().enumerate() {
+        a[(i, i)] = 1.0;
+        if w.wet_weight != 0.0 {
+            if let Some(c) = wet_cols[i] {
+                a[(i, pos(c))] = w.wet_weight;
+            }
+        }
+    }
+    let cov = &a * &cov_k * a.transpose();
+    let drivers = want
+        .iter()
+        .enumerate()
+        .map(|(i, w)| {
+            let sc = idx[&wk[i]];
+            let (wm, wv) = match wet_cols[i] {
+                Some(c) => (Some(beta[c]), Some(cov_k[(pos(c), pos(c))])),
+                None => (None, None),
+            };
+            DriverSkill {
+                driver: w.driver.clone(),
+                seen: seen.contains(w.driver.as_str()),
+                skill_mean: beta[sc],
+                skill_var: cov_k[(i, i)],
+                wet_mean: wm,
+                wet_var: wv,
+                term_mean: beta[sc] + if w.wet_weight != 0.0 { w.wet_weight * wm.unwrap_or(0.0) } else { 0.0 },
+            }
+        })
+        .collect();
+    Ok(EventSkills { drivers, cov })
+}
+
+/// Variance of one stated 80 % range expressed as a normal variance.
+pub fn range_var(width: Option<f64>) -> f64 {
+    width.map_or(0.0, |w| (w / (2.0 * Z80)).powi(2))
+}
+
+/// "YYYY-MM-DDTHH:MM:SS(.ffffff)Z" -> nanoseconds since 1970.
+pub fn iso_ns(s: &str) -> Option<i64> {
+    let (date, time) = s.trim_end_matches('Z').split_once('T')?;
+    let mut d = date.split('-');
+    let (y, m, day): (i64, i64, i64) = (d.next()?.parse().ok()?, d.next()?.parse().ok()?, d.next()?.parse().ok()?);
+    let (hms, frac) = time.split_once('.').unwrap_or((time, "0"));
+    let mut t = hms.split(':');
+    let (hh, mm, ss): (i64, i64, i64) = (t.next()?.parse().ok()?, t.next()?.parse().ok()?, t.next()?.parse().ok()?);
+    let ns_frac: i64 = format!("{:0<9}", &frac[..frac.len().min(9)]).parse().ok()?;
+    // days from civil (H. Hinnant)
+    let y2 = if m <= 2 { y - 1 } else { y };
+    let era = y2.div_euclid(400);
+    let yoe = y2 - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    let days = era * 146_097 + doe - 719_468;
+    Some(((days * 86_400 + hh * 3600 + mm * 60 + ss) * 1_000_000_000) + ns_frac)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn iso_times_round_trip() {
+        let ns = 1_521_960_250_918_000_000;
+        assert_eq!(iso_ns(&crate::teammates::race_modern::utc_iso(ns)), Some(ns));
+        assert_eq!(iso_ns("1996-03-11T00:00:00.000000Z"), Some(826_502_400_000_000_000));
+    }
+
+    #[test]
+    fn a_driver_compared_more_often_is_known_more_precisely() {
+        let o = |a: &str, b: &str, g: f64, t: i64| Obs { season: 2020, driver_a: a.into(), driver_b: b.into(), gap_pct: g, wet: false,
+                                                       available_ns: t, var: 0.1 };
+        let obs = vec![o("a", "b", 0.3, 1), o("a", "b", 0.5, 2), o("a", "b", 0.4, 3), o("b", "c", 0.2, 4)];
+        let want = vec![Want { driver: "a".into(), season: 2020, wet_weight: 0.0 }, Want { driver: "b".into(), season: 2020, wet_weight: 0.0 },
+                        Want { driver: "c".into(), season: 2020, wet_weight: 0.0 }];
+        let s = fit(&obs, 10, &want, &RACE).unwrap();
+        assert!(s.drivers[1].skill_mean > s.drivers[0].skill_mean); // b slower than a
+        assert!(s.cov.is_square() && (s.cov[(0, 1)] - s.cov[(1, 0)]).abs() < 1e-15);
+        let late = fit(&obs, 0, &want, &RACE).unwrap(); // nothing available yet: prior only
+        assert!(late.drivers.iter().all(|d| !d.seen && d.skill_mean.abs() < 1e-15));
+    }
+}
+
+// ---------- parity check against the research reference (F21 step 1c) ----------
+pub mod check {
+    use super::*;
+    use crate::archive::Archive;
+    use crate::table::Table;
+    use crate::teammates::qualifying::read_csv;
+    use std::fmt::Write as _;
+    use std::path::Path;
+
+    /// The unified teammate rows usable for skills, as (race observations, qualifying observations).
+    pub fn observations(client: &mut postgres::Client) -> Result<(Vec<(String, Obs)>, Vec<(String, Obs)>)> {
+        let rows = client.query(
+            "select event_key, season, session, era, driver_a, driver_b, gap_pct, fit_condition, available_utc, range_a_pct, range_b_pct
+             from analysis.teammate_gaps_current where skill_training_eligible and available_utc is not null",
+            &[],
+        )?;
+        struct R { event: String, season: i64, session: String, modern: bool, a: String, b: String, gap: f64, wet: bool, t: i64, m2: f64 }
+        let rs: Vec<R> = rows
+            .iter()
+            .map(|x| {
+                let t: String = x.get(8);
+                R {
+                    event: x.get(0),
+                    season: x.get::<_, i32>(1) as i64,
+                    session: x.get(2),
+                    modern: x.get::<_, String>(3) == "2018+ full lap data",
+                    a: x.get(4),
+                    b: x.get(5),
+                    gap: x.get(6),
+                    wet: x.get::<_, String>(7) == "wet or mixed",
+                    t: iso_ns(&t).unwrap_or(i64::MAX),
+                    m2: range_var(x.get(9)) + range_var(x.get(10)),
+                }
+            })
+            .collect();
+        let mut m2s: Vec<f64> = rs.iter().filter(|r| r.modern && r.session == "race" && r.season <= 2025).map(|r| r.m2).collect();
+        m2s.sort_by(|a, b| a.total_cmp(b));
+        let n = m2s.len();
+        let med = if n % 2 == 1 { m2s[n / 2] } else { (m2s[n / 2 - 1] + m2s[n / 2]) / 2.0 };
+        let (mut race, mut quali) = (Vec::new(), Vec::new());
+        for r in rs {
+            let ob = |var: f64| Obs { season: r.season, driver_a: r.a.clone(), driver_b: r.b.clone(), gap_pct: r.gap, wet: r.wet, available_ns: r.t, var };
+            if r.session == "race" && (r.modern || !r.wet) {
+                let var = if r.modern { RACE.c * r.m2 + RACE.tau.powi(2) } else { RACE.c * med + RACE.tau.powi(2) + RACE.history_extra_var };
+                race.push((r.event.clone(), ob(var)));
+            } else if r.session.starts_with("qualifying") {
+                let tq = if r.wet { QUALI.tau_q_wet } else { QUALI.tau_q_dry };
+                quali.push((r.event.clone(), ob(tq * tq)));
+            }
+        }
+        Ok((race, quali))
+    }
+
+    /// Event -> the start of its weekend (ns): the first scheduled session from 2018; before, the race date - 2 days at 00:00 UTC.
+    pub fn weekend_starts(archive: &Archive) -> Result<HashMap<String, i64>> {
+        let mut out: HashMap<String, i64> = HashMap::new();
+        let s = Table::read(&archive.root().join("reference/sessions.parquet"))?;
+        let (e, st, test, season) = (s.strings("event_key")?, s.i64s("scheduled_start_utc")?, s.bools("is_testing")?, s.i64s("season")?);
+        for i in 0..s.len() {
+            let (Some(ev), Some(t)) = (e[i].clone(), st[i]) else { continue };
+            if test[i] == Some(true) || !season[i].is_some_and(|y| (2018..=2026).contains(&y)) || crate::pipeline::is_sealed(&ev) {
+                continue;
+            }
+            let x = out.entry(ev).or_insert(i64::MAX);
+            *x = (*x).min(t);
+        }
+        let r = Table::read(&archive.root().join("external/jolpica/tables/races.parquet"))?;
+        let (rs, rr, rd) = (r.i64s("season")?, r.i64s("round")?, r.strings("date")?);
+        for i in 0..r.len() {
+            let (Some(y), Some(n), Some(d)) = (rs[i], rr[i], rd[i].clone()) else { continue };
+            if y < 2018 {
+                if let Some(ns) = iso_ns(&format!("{d}T00:00:00Z")) {
+                    out.insert(format!("{y}-{n:02}"), ns - 2 * 86_400 * 1_000_000_000);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    fn f(v: f64) -> String {
+        format!("{v:.17e}")
+    }
+
+    pub fn run(archive: &Archive, client: &mut postgres::Client, reference: &Path, out: &Path) -> Result<(usize, usize)> {
+        std::fs::create_dir_all(out)?;
+        let (race_obs, quali_obs) = observations(client)?;
+        let race_obs: Vec<Obs> = race_obs.into_iter().map(|(_, o)| o).collect();
+        let quali_obs: Vec<Obs> = quali_obs.into_iter().map(|(_, o)| o).collect();
+        let start = weekend_starts(archive)?;
+        // race: wanted drivers and their wet shares per event, from the reference
+        let mut want: BTreeMap<String, Vec<Want>> = BTreeMap::new();
+        for r in read_csv(&reference.join("race_skills.csv"))? {
+            let ev = r["event"].clone();
+            let season: i64 = ev[..4].parse()?;
+            want.entry(ev).or_default().push(Want { driver: r["driver_id"].clone(), season, wet_weight: r["share"].parse()? });
+        }
+        let (mut sk, mut cv) = (String::from("event,driver_id,seen,r_mean,r_var,w_mean,w_var,term_mean\n"), String::from("event,driver_i,driver_j,cov_term\n"));
+        for (ev, w) in &want {
+            let e = fit(&race_obs, start[ev], w, &RACE)?;
+            for (i, d) in e.drivers.iter().enumerate() {
+                let _ = writeln!(sk, "{ev},{},{},{},{},{},{},{}", d.driver, d.seen, f(d.skill_mean), f(d.skill_var),
+                                 d.wet_mean.map(f).unwrap_or_default(), d.wet_var.map(f).unwrap_or_default(), f(d.term_mean));
+                for j in i..e.drivers.len() {
+                    let _ = writeln!(cv, "{ev},{},{},{}", d.driver, e.drivers[j].driver, f(e.cov[(i, j)]));
+                }
+            }
+        }
+        std::fs::write(out.join("race_skills.csv"), sk)?;
+        std::fs::write(out.join("race_skill_cov.csv"), cv)?;
+        // qualifying: wanted drivers per session; a session is wet when the reference's terms include the wet adjustment
+        let mut qwant: BTreeMap<(String, String), (Vec<String>, bool)> = BTreeMap::new();
+        for r in read_csv(&reference.join("quali_skills.csv"))? {
+            let e = qwant.entry((r["event"].clone(), r["session"].clone())).or_default();
+            e.0.push(r["driver_id"].clone());
+            let (q, t): (f64, f64) = (r["q_mean"].parse()?, r["skill_term"].parse()?);
+            if (q - t).abs() > 1e-12 {
+                e.1 = true;
+            }
+        }
+        let (mut sk, mut cv) = (String::from("event,session,driver_id,q_mean,q_var,wq_mean,wq_var,skill_term\n"),
+                                String::from("event,session,driver_i,driver_j,cov_term\n"));
+        for ((ev, ses), (drivers, wet)) in &qwant {
+            let season: i64 = ev[..4].parse()?;
+            let w: Vec<Want> = drivers.iter().map(|d| Want { driver: d.clone(), season, wet_weight: if *wet { 1.0 } else { 0.0 } }).collect();
+            let e = fit(&quali_obs, start[ev], &w, &QUALI)?;
+            for (i, d) in e.drivers.iter().enumerate() {
+                let _ = writeln!(sk, "{ev},{ses},{},{},{},{},{},{}", d.driver, f(d.skill_mean), f(d.skill_var),
+                                 d.wet_mean.map(f).unwrap_or_default(), d.wet_var.map(f).unwrap_or_default(), f(d.term_mean));
+                for j in i..e.drivers.len() {
+                    let _ = writeln!(cv, "{ev},{ses},{},{},{}", d.driver, e.drivers[j].driver, f(e.cov[(i, j)]));
+                }
+            }
+        }
+        std::fs::write(out.join("quali_skills.csv"), sk)?;
+        std::fs::write(out.join("quali_skill_cov.csv"), cv)?;
+        Ok((want.len(), qwant.len()))
+    }
+}

@@ -93,6 +93,14 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Race and qualifying skills (means, variances, covariance of the drivers' terms) for every event of a reference folder,
+    /// written beside it for the parity check.
+    SkillsCheck {
+        #[arg(long)]
+        reference: PathBuf,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Car-only race pace of one race: driver skills removed.
     CarRace {
         /// Event key, e.g. 2024-20.
@@ -631,6 +639,11 @@ fn main() -> Result<()> {
             let (results, gaps) = analysis::teammates::race_history::compute(&archive)?;
             analysis::teammates::race_history::write_check(&results, &gaps, &out)?;
             println!("{} races, {} teammate gaps -> {}", results.len(), gaps.len(), out.display());
+        }
+        Command::SkillsCheck { reference, out } => {
+            let mut client = analysis::store::connect()?;
+            let (r, q) = analysis::skills::check::run(&archive, &mut client, &reference, &out)?;
+            println!("{r} races, {q} qualifying sessions -> {}", out.display());
         }
         Command::CarRace { event } => {
             let season: i64 = event.split('-').next().unwrap_or("").parse()?;

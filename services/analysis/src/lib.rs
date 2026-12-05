@@ -13,6 +13,7 @@ pub mod laps;
 pub mod pace;
 pub mod pipeline;
 pub mod season;
+pub mod skills;
 pub mod store;
 pub mod table;
 pub mod teammates;
