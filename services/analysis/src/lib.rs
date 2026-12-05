@@ -20,6 +20,7 @@ pub mod pipeline;
 pub mod season;
 pub mod skills;
 pub mod team_quali;
+pub mod weekend_skills;
 pub mod store;
 pub mod table;
 pub mod tables;
