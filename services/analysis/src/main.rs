@@ -87,6 +87,12 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Race teammate gaps 1996-2017 (times-only method) with every race's stop laps, neutral laps and kept laps, written to
+    /// a folder for checks.
+    TeammatesHistory {
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Car-only race pace of one race: driver skills removed.
     CarRace {
         /// Event key, e.g. 2024-20.
@@ -600,6 +606,11 @@ fn main() -> Result<()> {
             let o = analysis::teammates::qualifying::compute(&archive)?;
             analysis::teammates::qualifying::write_canonical(&o, &out)?;
             println!("{} gaps, {} segment conditions, {} driver times -> {}", o.gaps.len(), o.conditions.len(), o.valid.len(), out.display());
+        }
+        Command::TeammatesHistory { out } => {
+            let (results, gaps) = analysis::teammates::race_history::compute(&archive)?;
+            analysis::teammates::race_history::write_check(&results, &gaps, &out)?;
+            println!("{} races, {} teammate gaps -> {}", results.len(), gaps.len(), out.display());
         }
         Command::CarRace { event } => {
             let season: i64 = event.split('-').next().unwrap_or("").parse()?;
