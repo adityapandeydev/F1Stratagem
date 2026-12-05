@@ -6,6 +6,7 @@
 pub mod archive;
 pub mod calibrate;
 pub mod car_pace;
+pub mod calibration;
 pub mod car_quali;
 pub mod car_race;
 pub mod cloud;

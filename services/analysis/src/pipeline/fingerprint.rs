@@ -54,3 +54,61 @@ mod tests {
         assert_ne!(fingerprint("k", 1, &c), fingerprint("k", 1, &d));
     }
 }
+
+/// Canonical text of what one card or weekend used, hashed (floats by their exact bits).
+#[derive(Default)]
+pub struct InputHash(String);
+
+impl InputHash {
+    pub fn new(label: &str) -> Self {
+        InputHash(format!("{label}|"))
+    }
+
+    pub fn text(&mut self, s: &str) -> &mut Self {
+        self.0.push_str(s);
+        self.0.push('|');
+        self
+    }
+
+    pub fn num(&mut self, v: f64) -> &mut Self {
+        self.0.push_str(&format!("{:016x}|", v.to_bits()));
+        self
+    }
+
+    pub fn opt(&mut self, v: Option<f64>) -> &mut Self {
+        match v {
+            Some(x) => self.num(x),
+            None => self.text("-"),
+        }
+    }
+
+    pub fn finish(&self) -> String {
+        sha256(self.0.as_bytes())
+    }
+}
+
+/// Insert one input hash row of an output.
+pub fn record_input(tx: &mut postgres::Transaction, output_id: i64, kind: &str, event: &str, session: &str, hash: &str) -> anyhow::Result<()> {
+    tx.execute("insert into analysis.event_inputs (output_id, kind, event_key, session, input_hash) values ($1,$2,$3,$4,$5)",
+               &[&output_id, &kind, &event, &session, &hash])?;
+    Ok(())
+}
+
+/// Upstream input hashes of the given outputs: (kind, event, session) -> hash.
+pub fn upstream_inputs<C: postgres::GenericClient>(c: &mut C, outputs: &[i64]) -> anyhow::Result<std::collections::BTreeMap<(String, String, String), String>> {
+    Ok(c.query("select kind, event_key, session, input_hash from analysis.event_inputs where output_id = any($1)", &[&outputs])?
+        .iter()
+        .map(|r| ((r.get(0), r.get(1), r.get(2)), r.get(3)))
+        .collect())
+}
+
+/// event -> the fingerprint of its race pace output, from a target's "pace.race/<session id>" inputs.
+pub fn race_fingerprints<C: postgres::GenericClient>(c: &mut C, inputs: &Inputs) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    let sids: Vec<String> = inputs.keys().filter_map(|k| k.strip_prefix("pace.race/").map(String::from)).collect();
+    let mut out = std::collections::BTreeMap::new();
+    for r in c.query("select distinct session_id, event_key from analysis.race_pace where session_id = any($1)", &[&sids])? {
+        let (sid, ev): (String, String) = (r.get(0), r.get(1));
+        out.insert(ev, inputs[&format!("pace.race/{sid}")].clone());
+    }
+    Ok(out)
+}

@@ -6,8 +6,8 @@
 //! inputs (no randomness in the gaps); the combined quickest team = 0. Ranges, P(quickest) and rank ranges from 4,000 joint
 //! draws (shared normals keyed "e18:<event>:M5" / ":M6", lower Cholesky factors, drivers in id order), each draw rebased to its
 //! own quickest team. Teams with one input stay beside the combined ranking (gap on the same reference, range against the
-//! combined leader) and never enter it. The day-form correlation of a driver's race and qualifying (rho_day 0.4867) is a frozen
-//! setting chosen on 2019-2021.
+//! combined leader) and never enter it. The day-form correlation of a driver's race and qualifying is a pinned calibration
+//! (calibration::RHO_DAY, the version in force at the weekend).
 
 use crate::car_quali::QualiIngredients;
 use crate::car_race::{cholesky_lower, percentile, RaceIngredients};
@@ -17,7 +17,6 @@ use nalgebra::{DMatrix, DVector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
-pub const RHO_DAY: f64 = 0.486670146373939;
 const Z80: f64 = 1.2816;
 const C: f64 = 0.33;
 const TAU: f64 = 0.36;
@@ -231,6 +230,8 @@ pub struct QualiTeamPace {
 
 /// M5 for one weekend.
 pub fn m5(event: &str, race: &[RaceDriverPace], race_counted: bool, quali: &[QualiTeamPace], quali_class: Option<&str>) -> Result<Vec<Row>> {
+    #[allow(non_snake_case)]
+    let RHO_DAY = crate::calibration::in_force(crate::calibration::RHO_DAY, event).value;
     let vq = if matches!(quali_class, Some("wet") | Some("mixed")) { TQW * TQW / 2.0 } else { TQ * TQ / 2.0 };
     let teams: Vec<String> = race.iter().map(|r| r.team.clone()).chain(quali.iter().map(|q| q.team.clone())).collect::<BTreeSet<_>>().into_iter().collect();
     if teams.is_empty() {
@@ -281,6 +282,8 @@ pub fn m5(event: &str, race: &[RaceDriverPace], race_counted: bool, quali: &[Qua
 
 /// M6 for one weekend from the stored car-only ingredients; `race_counted`: the race counts in a season.
 pub fn m6(event: &str, ri: Option<&RaceIngredients>, race_counted: bool, qi: Option<&QualiIngredients>) -> Result<Vec<Row>> {
+    #[allow(non_snake_case)]
+    let RHO_DAY = crate::calibration::in_force(crate::calibration::RHO_DAY, event).value;
     let empty_r = RaceIngredients { drivers: vec![], teams: vec![], est: vec![], meas_var: vec![], strong_c: vec![], cov: vec![], weights: BTreeMap::new() };
     let empty_q = QualiIngredients { drivers: vec![], teams: vec![], time_ms: vec![], gap: vec![], skill: vec![], noise: vec![], strong: vec![],
                                      miss: vec![], adj: BTreeMap::new(), tref: 1.0, class: String::new(), wet: false, cov: vec![], weights: BTreeMap::new() };
@@ -733,7 +736,8 @@ impl crate::pipeline::Product for CombinedPace {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: pinned day-form calibration; records each weekend's input hashes (figures unchanged)
+        2
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -743,6 +747,7 @@ impl crate::pipeline::Product for CombinedPace {
             let y: i64 = season.parse()?;
             let mut inputs = crate::pipeline::fingerprint::Inputs::new();
             inputs.insert(format!("pace.car_qualifying/{season}"), q.clone());
+            inputs.insert("calibration/rho-day".into(), crate::calibration::identity(crate::calibration::RHO_DAY));
             if let Some(fp) = e15.get(season) {
                 inputs.insert(format!("pace.team_qualifying/{season}"), fp.clone());
             }
@@ -766,6 +771,9 @@ impl crate::pipeline::Product for CombinedPace {
         let (mut race, mut e15, mut e16, mut e17b) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         for (key, fp) in &target.inputs {
             let (kind, scope) = key.split_once('/').context("input key")?;
+            if !matches!(kind, "pace.race" | "pace.team_qualifying" | "pace.car_race" | "pace.car_qualifying") {
+                continue; // pinned calibrations are inputs, not outputs
+            }
             let id = exact_output(tx, kind, scope, fp)?;
             match kind {
                 "pace.race" => race.push(id),
@@ -788,7 +796,20 @@ impl crate::pipeline::Product for CombinedPace {
         }
         let y: i32 = season.parse()?;
         let mut rows = Vec::new();
+        let ups = crate::pipeline::fingerprint::upstream_inputs(tx, &[e15.clone(), e16.clone(), e17b.clone()].concat())?;
+        let rfp = crate::pipeline::fingerprint::race_fingerprints(tx, &target.inputs)?;
+        let get = |kind: &str, ev: &str, s: &str| ups.get(&(kind.to_string(), ev.to_string(), s.to_string())).cloned().unwrap_or_else(|| "-".into());
         for ev in inp.events().into_iter().filter(|e| e.starts_with(&season)) {
+            // what each index of the weekend used: M5 the race pace output and E15's qualifying session; M6 the car-only race
+            // and qualifying inputs; both the day-form calibration in force
+            let rho = crate::calibration::in_force(crate::calibration::RHO_DAY, &ev).id;
+            let label = format!("{}/v{}", self.kind(), self.algorithm_version());
+            let mut h5 = crate::pipeline::fingerprint::InputHash::new(&label);
+            h5.text("M5").text(&ev).text(rfp.get(&ev).map(|s| s.as_str()).unwrap_or("-")).text(&get("pace.team_qualifying", &ev, "qualifying")).text(rho);
+            let mut h6 = crate::pipeline::fingerprint::InputHash::new(&label);
+            h6.text("M6").text(&ev).text(&get("pace.car_race", &ev, "")).text(&get("pace.car_qualifying", &ev, "qualifying")).text(rho);
+            crate::pipeline::fingerprint::record_input(tx, out_id, "pace.combined/M5", &ev, "", &h5.finish())?;
+            crate::pipeline::fingerprint::record_input(tx, out_id, "pace.combined/M6", &ev, "", &h6.finish())?;
             rows.extend(inp.weekend(&ev)?);
         }
         for r in &rows {

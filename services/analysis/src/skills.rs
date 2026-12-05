@@ -308,9 +308,14 @@ pub fn history_m2(rows: &[GapRow]) -> f64 {
     if n % 2 == 1 { m2s[n / 2] } else { (m2s[n / 2 - 1] + m2s[n / 2]) / 2.0 }
 }
 
-/// Race-skill observations: modern Grand Prix rows (dry and wet) and older dry Grand Prix rows.
+/// Race-skill observations: modern Grand Prix rows (dry and wet) and older dry Grand Prix rows, the older rows' measurement
+/// variance from the data (research form; production uses the pinned calibration, `race_observations_with`).
 pub fn race_observations(rows: &[GapRow]) -> Vec<Obs> {
-    let med = history_m2(rows);
+    race_observations_with(rows, history_m2(rows))
+}
+
+/// Race-skill observations with a given historical measurement variance (the pinned calibration in force).
+pub fn race_observations_with(rows: &[GapRow], med: f64) -> Vec<Obs> {
     rows.iter()
         .filter(|r| r.session == "race" && (r.modern || !r.wet))
         .map(|r| r.obs(if r.modern { RACE.c * r.m2 + RACE.tau.powi(2) } else { RACE.c * med + RACE.tau.powi(2) + RACE.history_extra_var }))

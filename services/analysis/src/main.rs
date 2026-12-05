@@ -108,6 +108,21 @@ enum Command {
         #[arg(long)]
         n: usize,
     },
+    /// Record a sweep of the source data (after re-downloading and correcting): summer = covers the season's events through
+    /// --through; year-end = the whole season becomes final.
+    RecordSweep {
+        #[arg(long, value_parser = ["summer", "year_end"])]
+        kind: String,
+        #[arg(long)]
+        season: i32,
+        /// Last event the sweep covered (summer sweeps).
+        #[arg(long)]
+        through: Option<String>,
+        #[arg(long, default_value = "")]
+        note: String,
+    },
+    /// Today's data-derived calibration values (shortest exact form), to propose a new pinned calibration version.
+    CalibrationValues,
     /// The published measurement tables of every season of the current outputs, for the parity check.
     TablesCheck {
         #[arg(long)]
@@ -682,6 +697,27 @@ fn main() -> Result<()> {
             for _ in 0..n {
                 println!("{}", hexf(g.normal()));
             }
+        }
+        Command::RecordSweep { kind, season, through, note } => {
+            let mut client = analysis::store::connect()?;
+            let through = match (kind.as_str(), through) {
+                ("summer", Some(t)) => t,
+                ("summer", None) => anyhow::bail!("a summer sweep needs --through <event key>"),
+                (_, t) => t.unwrap_or_else(|| format!("{season}-99")),
+            };
+            client.execute("insert into analysis.data_sweeps (kind, season, through_event, note) values ($1, $2, $3, $4)",
+                           &[&kind, &season, &through, &note])?;
+            println!("recorded {kind} sweep of {season} through {through}");
+        }
+        Command::CalibrationValues => {
+            let mut client = analysis::store::connect()?;
+            let rows: Vec<analysis::skills::GapRow> = client
+                .query(&format!("select {} from analysis.teammate_gaps_current where {} order by {}", analysis::skills::GAP_COLUMNS,
+                                analysis::skills::GAP_FILTER, analysis::skills::GAP_ORDER), &[])?
+                .iter()
+                .map(analysis::skills::GapRow::from_row)
+                .collect();
+            println!("race-history variance median (modern Grand Prix rows through 2025): {:?}", analysis::skills::history_m2(&rows));
         }
         Command::TablesCheck { out } => {
             let mut client = analysis::store::connect()?;

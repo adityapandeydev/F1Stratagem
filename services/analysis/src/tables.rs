@@ -437,7 +437,8 @@ impl crate::pipeline::Product for MeasurementTables {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: card versions (input and content hashes, revision ledger); status moved out of the rows
+        2
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -490,8 +491,108 @@ impl crate::pipeline::Product for MeasurementTables {
         }
         let cal = calendars(&archive)?.remove(&season).unwrap_or_default();
         let d = load(tx, &o, cal)?;
-        write(tx, out_id, season, &d)
+        write(tx, out_id, season, &d)?;
+        let ups = crate::pipeline::fingerprint::upstream_inputs(tx, &[o.e15.clone(), o.e16.clone(), o.e17b.clone(), o.e18.clone()].concat())?;
+        let rfp = crate::pipeline::fingerprint::race_fingerprints(tx, &target.inputs)?;
+        let cards = cards(&d, season, &ups, &rfp, &format!("{}/v{}", self.kind(), self.algorithm_version()));
+        version_cards(tx, out_id, &target.scope_key, &cards)
     }
+}
+
+/// One published card: (measure, card key, event, input hash, content hash).
+pub type Card = (String, String, String, String, String);
+
+/// Every card of a season with what it used (input hash) and what it shows (content hash). Event cards: measure x event, built
+/// from the upstream records of exactly that weekend (race pace output; E15, E16, E17b sessions; combined M5 / M6). Season
+/// snapshots: measure x as-of, from the cards they summarise and the calendar up to the as-of round.
+pub fn cards(d: &SeasonData, season: i64, ups: &BTreeMap<(String, String, String), String>, rfp: &BTreeMap<String, String>, label: &str) -> Vec<Card> {
+    use crate::pipeline::fingerprint::{sha256, InputHash};
+    let up = |kind: &str, ev: &str| -> Vec<&String> { ups.iter().filter(|(k, _)| k.0 == kind && k.1 == ev).map(|(_, v)| v).collect() };
+    let mut by: BTreeMap<(&str, &str), Vec<&EventRow>> = BTreeMap::new();
+    for r in &d.rows {
+        by.entry((r.measure, &r.event)).or_default().push(r);
+    }
+    let mut out: Vec<Card> = Vec::new();
+    let mut event_hashes: BTreeMap<&str, Vec<(String, String)>> = BTreeMap::new();
+    for ((m, ev), rows) in &by {
+        let mut h = InputHash::new(label);
+        h.text(m).text(ev);
+        let src: Vec<&String> = match *m {
+            M1 => rfp.get(*ev).into_iter().collect(),
+            M2 => up("pace.team_qualifying", ev),
+            M3 => up("pace.car_race", ev),
+            M4 => up("pace.car_qualifying", ev),
+            M5 => up("pace.combined/M5", ev),
+            _ => up("pace.combined/M6", ev),
+        };
+        for s in src {
+            h.text(s);
+        }
+        let ih = h.finish();
+        let content = sha256(rows.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join("\n").as_bytes());
+        event_hashes.entry(m).or_default().push((ev.to_string(), ih.clone()));
+        out.push((m.to_string(), ev.to_string(), ev.to_string(), ih, content));
+    }
+    let mut snaps: BTreeMap<(&str, String), Vec<SeasonRow>> = BTreeMap::new();
+    for t in all_season_tables(d) {
+        snaps.entry((t.measure, t.as_of.clone())).or_default().push(t);
+    }
+    for ((m, as_of), rows) in snaps {
+        let as_of = as_of.as_str();
+        let mut h = InputHash::new(label);
+        h.text(m).text("season").text(as_of);
+        for (ev, ih) in event_hashes.get(m).into_iter().flatten().filter(|(e, _)| e.as_str() <= as_of) {
+            h.text(ev).text(ih);
+        }
+        for ev in d.calendar.iter().filter(|e| e.as_str() <= as_of) {
+            h.text(ev);
+        }
+        let content = sha256(rows.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join("\n").as_bytes());
+        out.push((format!("{m} / season"), format!("{season} as of {as_of}"), as_of.to_string(), h.finish(), content));
+    }
+    out
+}
+
+/// Version the season's cards against the currently published ones: same inputs keep their version (same content required:
+/// otherwise the computation is not deterministic and the run fails); changed inputs get the next version, recorded in the
+/// ledger with the version they revise.
+pub fn version_cards(tx: &mut postgres::Transaction, out_id: i64, season: &str, cards: &[Card]) -> Result<()> {
+    let mut current: HashMap<(String, String), (i32, String, String)> = HashMap::new();
+    for r in tx.query(
+        "select c.measure, c.card_key, c.version, c.input_hash, c.content_hash from analysis.measure_cards c
+         join analysis.outputs o on o.id = c.output_id where o.current and o.kind = 'tables.measurements' and o.scope_key = $1",
+        &[&season],
+    )? {
+        current.insert((r.get(0), r.get(1)), (r.get(2), r.get(3), r.get(4)));
+    }
+    let mut latest: HashMap<(String, String), i32> = HashMap::new();
+    for r in tx.query("select measure, card_key, max(version) from analysis.card_versions where card_key like $1 or event_key like $2 group by 1, 2",
+                      &[&format!("{season} as of%"), &format!("{season}-%")])? {
+        latest.insert((r.get(0), r.get(1)), r.get(2));
+    }
+    for (m, key, ev, ih, ch) in cards {
+        let k = (m.clone(), key.clone());
+        let version = match current.get(&k) {
+            Some((v, i, c)) if i == ih => {
+                anyhow::ensure!(c == ch, "card {m} {key}: same inputs, different content (the computation is not deterministic)");
+                *v
+            }
+            prev => {
+                let v = latest.get(&k).copied().unwrap_or(0) + 1;
+                tx.execute(
+                    "insert into analysis.card_versions (measure, card_key, event_key, version, input_hash, content_hash, output_id, revises_version)
+                     values ($1,$2,$3,$4,$5,$6,$7,$8)",
+                    &[m, key, ev, &v, ih, ch, &out_id, &prev.map(|p| p.0)],
+                )?;
+                v
+            }
+        };
+        tx.execute(
+            "insert into analysis.measure_cards (output_id, measure, card_key, event_key, version, input_hash, content_hash) values ($1,$2,$3,$4,$5,$6,$7)",
+            &[&out_id, m, key, ev, &version, ih, ch],
+        )?;
+    }
+    Ok(())
 }
 
 pub fn all_season_tables(d: &SeasonData) -> Vec<SeasonRow> {
@@ -505,8 +606,8 @@ fn write(tx: &mut postgres::Transaction, out_id: i64, season: i64, d: &SeasonDat
         tx.execute(
             "insert into analysis.measure_events (output_id, measure, event_key, season, round, team_id, input, counted, gap_pct, gap_s, lo80_pct,
                  hi80_pct, interval_reference, p_quickest, rank_lo80, rank_hi80, strongly_linked, flags, drivers, segment_or_basis, w_qualifying,
-                 source, source_session, source_gap_pct, source_lo80_pct, source_hi80_pct, diagnostic_s_gap_pct, published, status)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,'final')",
+                 source, source_session, source_gap_pct, source_lo80_pct, source_hi80_pct, diagnostic_s_gap_pct, published)
+             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)",
             &[&out_id, &r.measure, &r.event, &y, &round, &r.team, &r.input, &r.counted, &r.gap_pct, &r.gap_s, &r.lo80, &r.hi80, &r.interval_reference,
               &r.p_quickest, &r.rank_lo80, &r.rank_hi80, &r.strongly_linked, &r.flags, &r.drivers, &r.segment_or_basis, &r.w_qualifying, &r.source,
               &r.source_session, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.diagnostic_s_gap_pct, &r.published],

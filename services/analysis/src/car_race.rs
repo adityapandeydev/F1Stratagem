@@ -413,13 +413,13 @@ impl CarRacePace {
         Ok(self.up.get().unwrap())
     }
 
-    /// The unified seasons a race's fit depends on: every season up to its own (the pre-weekend rows) and 2018-2025 (the
-    /// historical variance calibration).
+    /// The unified seasons a race's fit depends on: every season up to its own (the pre-weekend rows; the historical
+    /// variance is a pinned calibration, not read from later seasons).
     fn unified_inputs<'a>(&'a self, data: &DataVersions, season: i64) -> Result<Vec<(&'a String, &'a String)>> {
         let mut out = Vec::new();
         for (y, fp) in &self.upstream(data)?.1 {
             let n: i64 = y.parse()?;
-            if n <= season || (2018..=2025).contains(&n) {
+            if n <= season {
                 out.push((y, fp));
             }
         }
@@ -443,7 +443,8 @@ impl CarRacePace {
             }
             rows.extend(self.rows.borrow()[&id].iter().cloned());
         }
-        Ok(skills::race_observations(&rows))
+        let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &target.scope_key);
+        Ok(skills::race_observations_with(&rows, cal.value))
     }
 }
 
@@ -464,7 +465,8 @@ impl Product for CarRacePace {
 
     fn algorithm_version(&self) -> i32 {
         // 2: also stores the race's ingredients for the combined index (figures unchanged)
-        2
+        // 3: historical variance from the pinned calibration; reads only seasons up to the race (figures unchanged)
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -479,6 +481,7 @@ impl Product for CarRacePace {
             for (season, ufp) in self.unified_inputs(data, s.season)? {
                 inputs.insert(format!("teammates.unified/{season}"), ufp.clone());
             }
+            inputs.insert("calibration/race-history-m2".into(), crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &s.event_key).id.into());
             out.push(Target { scope_key: s.event_key.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -499,10 +502,19 @@ impl Product for CarRacePace {
             let _ = self.starts.set(skills::check::weekend_starts(&archive)?);
         }
         let cutoff = *self.starts.get().unwrap().get(event.as_str()).with_context(|| format!("no weekend start for {event}"))?;
+        let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx)? };
+        // what this race used: its race pace output, the skill rows available before the weekend, the calibration in force
+        let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("{}/v{}", self.kind(), self.algorithm_version()));
+        h.text(event).text(fp).text(&cutoff.to_string())
+            .text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event).id);
+        for o in obs.iter().filter(|o| o.available_ns < cutoff) {
+            h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })
+                .text(&o.available_ns.to_string()).num(o.var);
+        }
+        crate::pipeline::fingerprint::record_input(tx, output_id, self.kind(), event, "", &h.finish())?;
         let (cars, dr, ing) = if drivers.is_empty() {
             (Vec::new(), Vec::new(), None)
         } else {
-            let obs = self.observations(target, tx)?;
             race(event, &drivers, &obs, cutoff, base.context("measured race without a percentage base")?)?
         };
         write(tx, output_id, event, counted, &cars, &dr)?;
