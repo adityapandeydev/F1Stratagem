@@ -6,6 +6,10 @@ be added and checks it, `apply` writes it into the session's normalized laps (th
 extract unchanged) and records it in the session manifest, so its data version changes and only consumers of that
 session rebuild. Re-ingesting the session (a FastF1 refresh) re-applies approved fills.
 
+Sources: "jolpica" (lap time and position) or "openf1" (owner 2026-12-06: FastF1 stays the main source; OpenF1 adds
+lap and sector times, speed traps, tyres, track status and deletions, each field only where it reproduces FastF1 on
+the laps both have; positions and a lap-time cross-check from Jolpica).
+
 Rules (2026-12-06, agreed with the owner and the analysis service):
   1 gaps only: a (driver, lap) FastF1 has is never changed;
   2 unknown stays unknown: added laps get lap time and position only; tyre, tyre life, stint, sectors, speeds,
@@ -95,19 +99,26 @@ def build(data_root, fill):
     new["Position"] = add.position.astype(float).to_numpy()
     new["Team"] = add.DriverNumber.map(team).to_numpy()
     new["FastF1Generated"] = False
+    source = fill.get("source", "jolpica")
+    validation, extra_problems = {}, []
+    if source == "openf1":
+        values, validation, extra_problems = _openf1_fields(data_root, fill, laps, add)
+        for c, v in values.items():
+            new[c] = v
     for c, v in meta.items():
         new[c] = v
     old = laps.copy()
     for c in UNKNOWN_BOOL:
         if c in old:
             old[c] = old[c].astype("boolean")
-            new[c] = pd.array([pd.NA] * len(new), dtype="boolean")
-    old["LapSource"], new["LapSource"] = "fastf1", "jolpica"
+            new[c] = pd.array(list(values[c]) if source == "openf1" and c in values else [pd.NA] * len(new),
+                              dtype="boolean")
+    old["LapSource"], new["LapSource"] = "fastf1", source
     merged = pd.concat([old, new.astype({c: old[c].dtype for c in old.columns if c in new and c not in UNKNOWN_BOOL},
                                         errors="ignore")], ignore_index=True)
     merged = merged.sort_values(["LapNumber", "Position"], na_position="last", kind="stable").reset_index(drop=True)
     # checks
-    problems = []
+    problems = list(extra_problems)
     unchanged = merged[merged.LapSource == "fastf1"].drop(columns="LapSource").sort_values(
         ["DriverNumber", "LapNumber"]).reset_index(drop=True)
     base = laps.sort_values(["DriverNumber", "LapNumber"]).reset_index(drop=True)
@@ -127,9 +138,10 @@ def build(data_root, fill):
     off = {d: (int(last_lap.get(d, 0)), int(n)) for d, n in classified.items() if pd.notna(n) and int(last_lap.get(d, 0)) != int(n)}
     if off:
         problems.append(f"last lap differs from the classification's laps: {off}")
-    filled = ("Compound", "TyreLife", "Stint", "Sector1Time", "Time", "LapStartTime", "PitInTime", "PitOutTime",
-              "TrackStatus", "SpeedST")
-    added = merged[merged.LapSource == "jolpica"]
+    filled = (("Time", "LapStartTime", "LapStartDate", "PitInTime", "PitOutTime", "SpeedFL") if source == "openf1" else
+              ("Compound", "TyreLife", "Stint", "Sector1Time", "Time", "LapStartTime", "PitInTime", "PitOutTime",
+               "TrackStatus", "SpeedST"))
+    added = merged[merged.LapSource == source]
     not_empty = [c for c in filled if c in added and added[c].notna().any()]
     if not_empty:
         problems.append(f"added laps carry values in {not_empty}")
@@ -137,9 +149,184 @@ def build(data_root, fill):
               "rows_after": len(merged), "added_per_lap": {int(k): int(v) for k, v in added.groupby("LapNumber").size().items()},
               "overlap_checked": {"laps_compared": len(diffs), "max_abs_lap_time_diff_s": max(diffs) if diffs else None,
                                   "position_mismatches": pos_mismatch},
+              "source": source, "openf1_validation": validation,
+              "filled_fields": {c: int(added[c].notna().sum()) for c in added.columns
+                                if c not in meta_cols and c != "LapSource" and added[c].notna().any()},
               "unknown_bool_columns_now_nullable": list(UNKNOWN_BOOL), "new_column": "LapSource",
               "problems": problems}
     return merged, report
+
+
+GREEN_AGREEMENT_MIN = 0.99           # rebuilt track status must agree with FastF1 (green or not) on this share
+EDGE_S = 1.0                         # a flag change this close to a lap's start or end: its status stays unknown
+DELETED_RE = r"CAR (\d+) \(\w+\) TIME [\d:.]+ DELETED - (.*?) LAP (\d+)"
+
+
+def status_changes(race_control):
+    """[(UTC time, code)] from race-control messages: 1 clear, 2 yellow somewhere, 4 safety car, 5 red, 6 VSC,
+    7 VSC ending (FastF1's track-status codes)."""
+    rc = pd.DataFrame(race_control)
+    rc["t"] = pd.to_datetime(rc.date, utc=True, format="ISO8601").dt.tz_localize(None)
+    rc = rc.sort_values("t", kind="stable")
+    yellow, sc, red, out = set(), None, False, [(pd.Timestamp.min, "1")]
+    for r in rc.itertuples():
+        m, cat, flag, scope = str(r.message), r.category, r.flag, r.scope
+        if cat == "Flag" and flag in ("YELLOW", "DOUBLE YELLOW") and scope == "Sector":
+            yellow.add(r.sector)
+        elif cat == "Flag" and flag == "CLEAR" and scope == "Sector":
+            yellow.discard(r.sector)
+        elif cat == "Flag" and flag in ("CLEAR", "GREEN") and scope == "Track":
+            yellow.clear()
+            sc = None if sc in ("4e", "7") else sc
+        elif cat == "Flag" and flag == "RED":
+            red = True
+        elif cat == "SafetyCar":
+            sc = ("6" if "VSC DEPLOYED" in m or "VIRTUAL SAFETY CAR DEPLOYED" in m else
+                  "7" if "VSC ENDING" in m or "VIRTUAL SAFETY CAR ENDING" in m else
+                  "4" if "SAFETY CAR DEPLOYED" in m else "4e" if "IN THIS LAP" in m else sc)
+        elif cat == "SessionStatus" and "ABORTED" in m:
+            red = True
+        elif cat == "SessionStatus" and ("STARTED" in m or "RESUMED" in m):
+            red, sc = False, None
+            yellow.clear()
+        code = "5" if red else (sc or "").replace("4e", "4") or ("2" if yellow else "1")
+        if code != out[-1][1]:
+            out.append((r.t, code))
+    return out
+
+
+def lap_status(changes, start, end):
+    """FastF1-style lap status (codes in order of appearance) or None if unknown (no window, or a change within
+    EDGE_S of either end)."""
+    if pd.isna(start) or pd.isna(end):
+        return None
+    times = [t for t, _ in changes]
+    if any(abs((t - start).total_seconds()) < EDGE_S or abs((t - end).total_seconds()) < EDGE_S for t in times[1:]):
+        return None
+    codes = [c for t, c in changes if t <= start][-1:] + [c for t, c in changes if start < t < end]
+    out = []
+    for c in codes:
+        if c not in out:
+            out.append(c)
+    return "".join(out)
+
+
+def _openf1_fields(data_root, fill, laps, add):
+    """Values for the added rows from OpenF1, each field only if it reproduces FastF1 on the laps both have."""
+    import re
+    from . import openf1
+    data, manifest = openf1.load(data_root / "external" / "openf1", fill["openf1_session_key"])
+    problems, val = [], {"session_key": fill["openf1_session_key"], "fetched_at_utc": manifest["fetched_at_utc"]}
+    # OpenF1's race-control page also carries messages of earlier sessions: keep the race's own (from an hour
+    # before the start, when the pit exit opens)
+    start = pd.Timestamp(manifest["session"]["date_start"]).tz_convert(None) - pd.Timedelta(hours=1)
+    race_control = [m_ for m_ in data["race_control"]
+                    if pd.Timestamp(m_["date"]).tz_convert(None) >= start]
+    val["race_control_messages_kept"] = [len(race_control), len(data["race_control"])]
+    O = pd.DataFrame(data["laps"])
+    O["dn"], O["ln"] = O.driver_number.astype(str), O.lap_number.astype(int)
+    O = O.set_index(["dn", "ln"])
+    L = laps.assign(dn=laps.DriverNumber.astype(str), ln=laps.LapNumber.astype(int))
+    ov = L[L.ln > 1].join(O, on=["dn", "ln"], how="inner")
+
+    def agree(a, b, tol):
+        d = (a - b).abs()
+        return {"compared": int(d.notna().sum()), "differ": int((d > tol).sum())}
+    val["lap_time_laps_2_on"] = agree(ov.LapTime.dt.total_seconds(), ov.lap_duration, 0.001)
+    keys = [(d, int(l)) for d, l in zip(add.DriverNumber, add.lap)]
+    rows = O.reindex(keys)
+    if rows.lap_duration.isna().any():
+        problems.append(f"OpenF1 has no timed lap for {[k for k, v in zip(keys, rows.lap_duration) if pd.isna(v)]}")
+    jdiff = (rows.lap_duration.to_numpy() - add.seconds.to_numpy())
+    if (np.abs(jdiff) > 0.001).any():
+        problems.append("OpenF1 lap time differs from Jolpica on an added lap")
+    val["added_laps_openf1_vs_jolpica_max_diff_s"] = float(np.nanmax(np.abs(jdiff))) if len(jdiff) else None
+    out = {"LapTime": pd.to_timedelta(rows.lap_duration.to_numpy(), unit="s")}
+    for k in (1, 2, 3):
+        a = agree(ov[f"Sector{k}Time"].dt.total_seconds(), ov[f"duration_sector_{k}"], 0.001)
+        val[f"sector{k}"] = a
+        if a["differ"] == 0:
+            out[f"Sector{k}Time"] = pd.to_timedelta(rows[f"duration_sector_{k}"].to_numpy(), unit="s")
+    for col, src in (("SpeedI1", "i1_speed"), ("SpeedI2", "i2_speed"), ("SpeedST", "st_speed")):
+        a = agree(ov[col], ov[src], 0.0)
+        val[col] = a
+        if a["differ"] == 0:
+            out[col] = rows[src].astype(float).to_numpy()
+    # tyres: per driver, OpenF1's stint must equal FastF1's on the driver's last FastF1 lap before the fill, and
+    # every stint change inside the fill must follow an OpenF1 pit stop
+    S = pd.DataFrame(data["stints"]).dropna(subset=["lap_start", "lap_end"])
+    tyre = {}
+    for s_ in S.itertuples():
+        for lap in range(int(s_.lap_start), int(s_.lap_end) + 1):
+            tyre[(str(s_.driver_number), lap)] = (float(s_.stint_number), s_.compound,
+                                                   float(s_.tyre_age_at_start + lap - s_.lap_start + 1),
+                                                   bool(s_.tyre_age_at_start == 0))
+    pits = {(str(p_["driver_number"]), int(p_["lap_number"])) for p_ in data["pit"]}
+    first = fill["laps"][0]
+    tyre_ok, tyre_refused = {}, {}
+    for d in sorted(set(add.DriverNumber)):
+        mine = L[(L.dn == d) & (L.ln < first)].sort_values("ln")
+        if mine.empty:
+            tyre_refused[d] = "no FastF1 lap before the fill"
+            continue
+        r = mine.iloc[-1]
+        ff = (float(r.Stint), r.Compound, float(r.TyreLife), bool(r.FreshTyre))
+        if tyre.get((d, int(r.ln))) != ff:
+            tyre_refused[d] = f"lap {int(r.ln)}: FastF1 {ff} vs OpenF1 {tyre.get((d, int(r.ln)))}"
+            continue
+        laps_d = sorted(int(l) for dn, l in keys if dn == d)
+        prev, ok = tyre.get((d, int(r.ln))), True
+        for lap in laps_d:
+            cur = tyre.get((d, lap))
+            if cur is None or (cur[0] != prev[0] and (d, lap - 1) not in pits):
+                ok = False
+                break
+            prev = cur
+        if ok:
+            tyre_ok[d] = True
+        else:
+            tyre_refused[d] = "stint change without a pit stop, or a lap without a stint"
+    val["tyres_refused"] = tyre_refused
+    for i, col in enumerate(("Stint", "Compound", "TyreLife", "FreshTyre")):
+        out[col] = [tyre[k][i] if k[0] in tyre_ok else None for k in keys]
+    # track status: rebuilt from race control, checked against FastF1 on laps that end before FastF1's own
+    # track-status record stops
+    changes = status_changes(race_control)
+    t0 = (laps.LapStartDate - laps.LapStartTime).dropna()
+    track = pd.read_parquet(_session_dir(data_root, fill["session_id"]) / "normalized" / "track_status.parquet")
+    ff_end = t0.iloc[0] + track.Time.max() if len(t0) and len(track) else None
+    chk = L[(L.ln > 1) & L.LapStartDate.notna() & L.LapTime.notna()]
+    chk = chk[chk.LapStartDate + chk.LapTime <= ff_end] if ff_end is not None else chk.iloc[:0]
+    rebuilt = [lap_status(changes, s0, s0 + lt) for s0, lt in zip(chk.LapStartDate, chk.LapTime)]
+    known = [(str(f), r_) for f, r_ in zip(chk.TrackStatus, rebuilt) if r_ is not None]
+    g = sum((f == "1") == (r_ == "1") for f, r_ in known) / max(len(known), 1)
+    val["track_status"] = {"compared": len(known), "green_or_not_agree": g,
+                           "exact": sum(f == r_ for f, r_ in known) / max(len(known), 1),
+                           "fastf1_record_ends_utc": str(ff_end)}
+    if known and g >= GREEN_AGREEMENT_MIN:
+        starts = pd.to_datetime(rows.date_start, utc=True, format="ISO8601").dt.tz_localize(None)
+        out["TrackStatus"] = [lap_status(changes, s0, s0 + pd.Timedelta(seconds=float(d_)))
+                              for s0, d_ in zip(starts, rows.lap_duration)]
+    # pit laps in the fill must not be green (their pit times stay unknown)
+    status = out.get("TrackStatus", [None] * len(keys))
+    pit_laps = [k for k in keys if k in pits or bool(O.loc[k].is_pit_out_lap if k in O.index else False)]
+    green_pits = [k for k, st in zip(keys, status) if k in pit_laps and st == "1"]
+    if green_pits:
+        problems.append(f"pit laps marked green: {green_pits}")
+    val["pit_laps_in_fill"] = [list(k) for k in pit_laps]
+    # deletions from race control, if they reproduce FastF1's on its laps
+    dele = {}
+    for m_ in race_control:
+        hit = re.search(DELETED_RE, str(m_.get("message", "")))
+        if hit:
+            dele[(hit.group(1), int(hit.group(3)))] = hit.group(2).strip()
+    ff_del = {(d, int(l)) for d, l, x in zip(L.dn, L.ln, L.Deleted) if pd.notna(x) and bool(x)}
+    rc_del = {k for k in dele if k[1] < first}
+    val["deletions"] = {"fastf1": len(ff_del), "race_control": len(rc_del), "same": ff_del == rc_del}
+    if ff_del == rc_del:
+        out["Deleted"] = [k in dele for k in keys]
+        out["DeletedReason"] = [dele.get(k) for k in keys]
+    return out, val, problems
 
 
 def apply(data_root, fill):

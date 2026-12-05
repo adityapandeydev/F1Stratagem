@@ -20,7 +20,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import audit, f1db, fia, jolpica, labels, lapfill, openmeteo, race, reference, sessions, tyres
+from . import audit, f1db, fia, jolpica, labels, lapfill, openf1, openmeteo, race, reference, sessions, tyres
 from .paths import default_data_root
 
 
@@ -31,7 +31,7 @@ def build_parser():
     parser = argparse.ArgumentParser(prog="f1data", description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     commands = parser.add_subparsers(dest="source", required=True, metavar="SOURCE")
-    for module in (sessions, jolpica, openmeteo, fia, f1db, reference, labels, race, tyres, lapfill):
+    for module in (sessions, jolpica, openmeteo, fia, f1db, reference, labels, race, tyres, openf1, lapfill):
         module.register(commands, common)
     everything = commands.add_parser("verify", parents=[common], help="verify every source")
     everything.set_defaults(handler=verify_all)

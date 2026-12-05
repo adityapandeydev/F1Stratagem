@@ -2,7 +2,16 @@
   "schema_version": 1,
   "note": "Race laps FastF1 lacks, filled from Jolpica (f1data lapfill). Gap-only; 'approved' must name who approved and when before apply runs.",
   "fills": [
-    {"session_id": "2026-19-5", "source": "jolpica", "laps": [56, 71], "approved": "",
-     "reason": "FastF1 3.9 lacks laps 57-71 and four lap-56 records (live-timing gap); Jolpica has 1-71, identical to FastF1 on all 1,084 laps both have"}
+    {
+      "session_id": "2026-19-5",
+      "source": "openf1",
+      "laps": [
+        56,
+        71
+      ],
+      "approved": "",
+      "reason": "FastF1 3.9 lacks laps 57-71 and four lap-56 records (live-timing gap). OpenF1 (live capture) has them; FastF1 stays the main source; Jolpica gives positions and a lap-time cross-check",
+      "openf1_session_key": 11404
+    }
   ]
 }
