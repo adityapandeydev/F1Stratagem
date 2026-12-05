@@ -10,7 +10,7 @@
 //! (the race is counted; sprints none) and skill training (counted and the race's own tyre wear; sprints yes).
 
 use crate::archive::Archive;
-use crate::car_pace::{self, Condition};
+use crate::sprint_runs::{self, Condition};
 use crate::pace;
 use crate::pipeline::fingerprint::{fingerprint, Inputs};
 use crate::pipeline::versions::DataVersions;
@@ -201,7 +201,7 @@ pub fn event_pairs(archive: &Archive, event: &str, gp: Option<(&[DriverRow], &Ra
         }
     }
     if let Some(s) = archive.session_of_type(event, "S")? {
-        let runs = car_pace::sprint_runs(archive, event)?;
+        let runs = sprint_runs::sprint_runs(archive, event)?;
         if !runs.is_empty() {
             let cond = conditions(archive, &s.session_id).unwrap_or(("unknown".into(), "unknown".into()));
             let ent = Table::read(&archive.root().join(ENTRANTS))?;

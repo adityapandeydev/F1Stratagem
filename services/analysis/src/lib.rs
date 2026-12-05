@@ -5,7 +5,6 @@
 
 pub mod archive;
 pub mod calibrate;
-pub mod car_pace;
 pub mod calibration;
 pub mod car_quali;
 pub mod car_race;
@@ -19,6 +18,7 @@ pub mod pace;
 pub mod pipeline;
 pub mod season;
 pub mod skills;
+pub mod sprint_runs;
 pub mod team_quali;
 pub mod weekend_skills;
 pub mod store;

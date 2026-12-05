@@ -43,7 +43,7 @@ repository's `data/`.
 | `laps` | Laps in seconds, green/slick/pit tests, gap to the car ahead from lap completion times |
 | `pace` | Team race pace from a per-race lap-time regression, stint-resampled intervals, per-driver evidence |
 | `season` | A recipe over every race of a season: per-race results, mean and median summaries over all and common races |
-| `car_pace` | Car-only race pace: driver skills per season from teammate comparisons, shrunk towards the average, removed race by race |
+| `sprint_runs` | A sprint measured on its dry-tyre and wet-tyre laps separately, for the sprint teammate gaps |
 | `calibrate` | Runs every team-pace recipe on an event and ranks them by agreement with a reference table |
 | `envelope` | Car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade and circuit demand per session; the coverage gate and the teammate-transfer validation |
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
@@ -82,17 +82,6 @@ one part of the standard recipe for comparisons: `--compounds all|slick|inter`,
 `--min-gap S` (0 keeps all laps), `--trim K` (0 = no
 trim), `--trend linear|lapxcomp|perlap|timeblocks`, `--team-wear`,
 `--traffic-term`, `--skip-after-neutral N`, `--agg best|mean|lapbest`.
-
-```powershell
-analysis car-race --event 2024-20
-analysis car-season --season 2024 [--json car-season.json]
-```
-
-`car-race` prints one race's car-only figures for dry and wet laps; `car-season`
-prints each race's car-only gaps and the season summaries. Driver skills come
-from every Grand Prix and sprint race since 2018 up to the race measured. The
-internal driver skill table is printed with `--show-skills`; it is not part of
-the published outputs.
 
 ```powershell
 analysis envelope --season 2024 [--season 2025 ...] --out <dir>
