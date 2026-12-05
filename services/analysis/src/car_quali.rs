@@ -245,6 +245,29 @@ pub struct DriverRow {
     pub strong: bool,
 }
 
+/// What the combined (race + qualifying) car-only index needs from one qualifying session, stored exactly (JSON).
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct QualiIngredients {
+    /// Drivers used (with qualifying data before the weekend), in the session's order.
+    pub drivers: Vec<String>,
+    pub teams: Vec<String>,
+    pub time_ms: Vec<f64>,
+    /// Projected gap %, skill term, single-lap noise variance, rule-C link per driver.
+    pub gap: Vec<f64>,
+    pub skill: Vec<f64>,
+    pub noise: Vec<f64>,
+    pub strong: Vec<bool>,
+    /// Transitions each driver's lap was projected through ("Q1-Q2"), and each transition's (improvement %, SE).
+    pub miss: Vec<Vec<String>>,
+    pub adj: BTreeMap<String, (f64, f64)>,
+    pub tref: f64,
+    pub class: String,
+    pub wet: bool,
+    pub cov: Vec<Vec<f64>>,
+    /// Team -> (driver index, GLS weight) in the session's order.
+    pub weights: BTreeMap<String, Vec<(usize, f64)>>,
+}
+
 #[derive(Debug, Clone)]
 pub struct SessionResult {
     pub event: String,
@@ -256,6 +279,7 @@ pub struct SessionResult {
     pub cars: Vec<CarRow>,
     pub drivers: Vec<DriverRow>,
     pub adjustments: Vec<Adjustment>,
+    pub ingredients: Option<QualiIngredients>,
 }
 
 struct Lap {
@@ -282,7 +306,7 @@ pub fn session(
     let entered: BTreeSet<String> = v.iter().map(|r| r.team.clone()).collect();
     let mut res = SessionResult { event: ev.clone(), session: ses.clone(), class: info.class.clone(), basis: None, entered_teams: entered.len(),
                                   cars: Vec::new(), drivers: Vec::new(),
-                                  adjustments: knock.as_ref().map(|(_, a)| a.clone()).unwrap_or_default() };
+                                  adjustments: knock.as_ref().map(|(_, a)| a.clone()).unwrap_or_default(), ingredients: None };
     let ok: Vec<&&ValidTime> = v.iter().filter(|r| r.time_ms.is_some()).collect();
     let unavailable: Vec<String> = knock.as_ref().map(|(_, a)| a.iter().filter(|x| x.improvement.is_none()).map(|x| format!("{}-{}", x.tr.0, x.tr.1)).collect())
         .unwrap_or_default();
@@ -421,6 +445,7 @@ pub fn session(
         m
     });
     let mut teams: Vec<(usize, Vec<(usize, f64)>, f64)> = Vec::new();
+    let mut weights: BTreeMap<String, Vec<(usize, f64)>> = BTreeMap::new();
     for t in &entered {
         let ii: Vec<usize> = (0..n).filter(|&i| &used[i].team == t).collect();
         if ii.is_empty() {
@@ -441,6 +466,7 @@ pub fn session(
         let total: f64 = wv.iter().sum();
         let pairs: Vec<(usize, f64)> = ii.iter().copied().zip(wv.iter().map(|w| w / total)).collect();
         let raw: f64 = pairs.iter().map(|&(i, w)| w * est[i]).sum();
+        weights.insert(t.clone(), pairs.clone());
         let measured = measured_by_team.get(t).map(|s| s.len()).unwrap_or(0);
         let mut flags: Vec<String> = Vec::new();
         let dropped = not_projectable.get(t).map(|v| v.len()).unwrap_or(0);
@@ -482,6 +508,23 @@ pub fn session(
         sorted.sort_by(|a, b| used[a.0].driver.cmp(&used[b.0].driver));
         teams.push((res.cars.len() - 1, sorted, raw));
     }
+    let label = |t: &Transition| format!("{}-{}", t.0, t.1);
+    res.ingredients = Some(QualiIngredients {
+        drivers: used.iter().map(|l| l.driver.clone()).collect(),
+        teams: used.iter().map(|l| l.team.clone()).collect(),
+        time_ms: used.iter().map(|l| l.time).collect(),
+        gap: gap.clone(),
+        skill: m.clone(),
+        noise: vec![noise; n],
+        strong: strong.clone(),
+        miss: used.iter().map(|l| miss[&l.driver].iter().map(label).collect()).collect(),
+        adj: adj.iter().map(|(t, a)| (label(t), *a)).collect(),
+        tref,
+        class: info.class.clone(),
+        wet: wseg,
+        cov: (0..n).map(|i| (0..n).map(|j| fit.cov[(i, j)]).collect()).collect(),
+        weights: weights.clone(),
+    });
     // joint draws: drivers in id order, Cholesky of the skill terms, shared normals (skills, noise, transitions in label order)
     let mut all: Vec<usize> = teams.iter().flat_map(|t| t.1.iter().map(|p| p.0)).collect::<BTreeSet<_>>().into_iter().collect();
     all.sort_by(|&a, &b| used[a].driver.cmp(&used[b].driver));
@@ -714,7 +757,8 @@ impl crate::pipeline::Product for CarQualifyingPace {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: also stores each session's ingredients for the combined index (figures unchanged)
+        2
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -830,6 +874,10 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
                   &(a.calibration_sessions as i32), &a.building],
             )?;
         }
+        if let Some(ing) = &r.ingredients {
+            tx.execute("insert into analysis.car_quali_ingredients (output_id, event_key, session, ingredients) values ($1,$2,$3,$4)",
+                       &[&out_id, &r.event, &r.session, &serde_json::to_string(ing)?])?;
+        }
         for d in &r.drivers {
             tx.execute(
                 "insert into analysis.car_quali_drivers (output_id, event_key, session, team_id, driver_id, segment, actual_ms, projected_ms, gap_pct,
@@ -869,6 +917,12 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
 // ---------- parity check against the research reference ----------
 /// Every qualifying session of the current outputs (retrospective era statistics, as the reference).
 pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, out: &std::path::Path) -> Result<usize> {
+    Ok(check_with(archive, client, out, true)?.0)
+}
+
+/// The check, returning every session's retrospective result too (the fixture the combined index's check uses).
+pub fn check_with(archive: &crate::archive::Archive, client: &mut postgres::Client, out: &std::path::Path, causality: bool)
+    -> Result<(usize, Vec<SessionResult>)> {
     use crate::team_quali::{season_inputs, SeasonInputs};
     use crate::teammates::unified::Aliases;
     use std::fmt::Write as _;
@@ -940,7 +994,7 @@ pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, o
     // causality (production form): each session computed with the calibration of every session, and again with only the
     // sessions up to its own weekend, must be bit-identical (a later session never moves an earlier card)
     let mut full = Calibration::default();
-    for s in &all {
+    for s in all.iter().filter(|_| causality) {
         if let Some(ko) = &s.ko {
             full.add(&(s.info.event.clone(), s.info.session.clone()), &s.info.class, ko);
         }
@@ -951,7 +1005,7 @@ pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, o
             .collect::<Vec<_>>().join(";")
     };
     let (mut same, mut differ) = (0, 0);
-    for s in &all {
+    for s in all.iter().filter(|_| causality) {
         let k = (s.info.event.clone(), s.info.session.clone());
         let mut upto = Calibration::default();
         for t in all.iter().filter(|t| t.info.event <= s.info.event) {
@@ -963,10 +1017,12 @@ pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, o
         let b = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, upto.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key)?;
         if row(&a) == row(&b) { same += 1 } else { differ += 1; eprintln!("causality: {} {} differs", k.0, k.1) }
     }
-    println!("causality: {same} sessions identical with only earlier sessions known, {differ} differ");
+    if causality {
+        println!("causality: {same} sessions identical with only earlier sessions known, {differ} differ");
+    }
     std::fs::write(out.join("sessions.csv"), ses)?;
     std::fs::write(out.join("driver_links.csv"), drv)?;
     std::fs::write(out.join("season.csv"), sea)?;
     std::fs::write(out.join("publication.csv"), pubs)?;
-    Ok(all.len())
+    Ok((all.len(), by_season.into_values().flatten().collect()))
 }

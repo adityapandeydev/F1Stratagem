@@ -56,6 +56,22 @@ pub struct CarRow {
     pub strong_c: bool,
 }
 
+/// What the combined (race + qualifying) car-only index needs from one race, stored exactly (JSON) with the output.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+pub struct RaceIngredients {
+    /// Every measured driver of the race (seen or not), in the race output's order.
+    pub drivers: Vec<String>,
+    pub teams: Vec<String>,
+    /// Car estimate (race gap - skill term) and calibrated measurement variance (c x m2) per driver.
+    pub est: Vec<f64>,
+    pub meas_var: Vec<f64>,
+    pub strong_c: Vec<bool>,
+    /// Posterior covariance of the drivers' skill terms.
+    pub cov: Vec<Vec<f64>>,
+    /// Team -> (driver index, GLS weight) in the race output's order.
+    pub weights: BTreeMap<String, Vec<(usize, f64)>>,
+}
+
 #[derive(Debug, Clone)]
 pub struct DriverRow {
     pub driver: String,
@@ -165,7 +181,8 @@ pub fn cholesky_lower(s: &DMatrix<f64>) -> Result<DMatrix<f64>> {
 
 /// One race. `obs`: the race-skill observations (all seasons); `cutoff`: the weekend start (ns).
 /// `percent_base_s`: the race's stored percentage base (the quickest team's fitted lap), for the seconds conversion.
-pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, percent_base_s: f64) -> Result<(Vec<CarRow>, Vec<DriverRow>)> {
+pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, percent_base_s: f64)
+    -> Result<(Vec<CarRow>, Vec<DriverRow>, Option<RaceIngredients>)> {
     let season: i64 = event[..4].parse()?;
     let want: Vec<Want> = drivers.iter().map(|d| Want { driver: d.driver.clone(), season, wet_weight: d.share }).collect();
     let fit = skills::fit(obs, cutoff, &want, &RACE)?;
@@ -227,6 +244,7 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
     }
     let mut rows: Vec<CarRow> = Vec::new();
     let mut teams: Vec<(usize, Vec<(usize, f64)>, f64)> = Vec::new(); // (row index, (driver, weight) in id order, raw car)
+    let mut weights: BTreeMap<String, Vec<(usize, f64)>> = BTreeMap::new();
     for (team, members) in &by_team {
         let used: Vec<usize> = members.iter().copied().filter(|&i| seen[i]).collect();
         let mut flags = Vec::new();
@@ -251,6 +269,7 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
         let total: f64 = wv.iter().sum();
         let pairs: Vec<(usize, f64)> = used.iter().copied().zip(wv.iter().map(|w| w / total)).collect();
         let raw: f64 = pairs.iter().map(|&(i, w)| w * est[i]).sum();
+        weights.insert(team.to_string(), pairs.clone());
         if used.iter().any(|&i| weak_flag[i]) {
             flags.push("weakly linked");
         }
@@ -267,8 +286,17 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
         teams.push((rows.len() - 1, sorted, raw));
     }
     if teams.is_empty() {
-        return Ok((rows, driver_rows));
+        return Ok((rows, driver_rows, None));
     }
+    let ingredients = RaceIngredients {
+        drivers: drivers.iter().map(|d| d.driver.clone()).collect(),
+        teams: drivers.iter().map(|d| d.team.clone()).collect(),
+        est: est.clone(),
+        meas_var: drivers.iter().map(|d| RACE.c * d.m2).collect(),
+        strong_c: strong_c.clone(),
+        cov: (0..n).map(|i| (0..n).map(|j| fit.cov[(i, j)]).collect()).collect(),
+        weights: weights.clone(),
+    };
     // joint draws: drivers in id order, lower Cholesky factor of their terms' covariance, shared normals (skills, then noise)
     let mut all: Vec<usize> = teams.iter().flat_map(|(_, p, _)| p.iter().map(|&(i, _)| i)).collect::<BTreeSet<_>>().into_iter().collect();
     all.sort_by(|&a, &b| drivers[a].driver.cmp(&drivers[b].driver));
@@ -315,7 +343,7 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, perce
         r.lo80 = Some(percentile(&mut reb, 10.0));
         r.hi80 = Some(percentile(&mut reb, 90.0));
     }
-    Ok((rows, driver_rows))
+    Ok((rows, driver_rows, Some(ingredients)))
 }
 
 /// The race's measured drivers from one stored team race pace output, with their wet shares (wet-tyre laps of the final fit);
@@ -435,7 +463,8 @@ impl Product for CarRacePace {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: also stores the race's ingredients for the combined index (figures unchanged)
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -470,13 +499,18 @@ impl Product for CarRacePace {
             let _ = self.starts.set(skills::check::weekend_starts(&archive)?);
         }
         let cutoff = *self.starts.get().unwrap().get(event.as_str()).with_context(|| format!("no weekend start for {event}"))?;
-        let (cars, dr) = if drivers.is_empty() {
-            (Vec::new(), Vec::new())
+        let (cars, dr, ing) = if drivers.is_empty() {
+            (Vec::new(), Vec::new(), None)
         } else {
             let obs = self.observations(target, tx)?;
             race(event, &drivers, &obs, cutoff, base.context("measured race without a percentage base")?)?
         };
-        write(tx, output_id, event, counted, &cars, &dr)
+        write(tx, output_id, event, counted, &cars, &dr)?;
+        if let Some(ing) = ing {
+            tx.execute("insert into analysis.car_race_ingredients (output_id, event_key, counted_race, ingredients) values ($1,$2,$3,$4)",
+                       &[&output_id, event, &counted, &serde_json::to_string(&ing)?])?;
+        }
+        Ok(())
     }
 }
 
@@ -532,7 +566,7 @@ pub fn check(archive: &Archive, client: &mut postgres::Client, out: &std::path::
         if drivers.is_empty() {
             continue;
         }
-        let (cars, dr) = race(&event, &drivers, &obs, starts[&event], base.context("percentage base")?)?;
+        let (cars, dr, _) = race(&event, &drivers, &obs, starts[&event], base.context("percentage base")?)?;
         for c in &cars {
             let _ = writeln!(cars_csv, "{event},{},{},{},{},{},{},{},\"{}\",{},{},{},{counted}", c.team, c.unmeasured.clone().unwrap_or_default(),
                              f(c.car_gap_pct), f(c.car_gap_s), f(c.lo80), f(c.hi80), f(c.p_quickest), c.drivers, c.flags, c.strong, c.strong_c);

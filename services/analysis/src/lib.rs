@@ -9,6 +9,7 @@ pub mod car_pace;
 pub mod car_quali;
 pub mod car_race;
 pub mod cloud;
+pub mod combined;
 pub mod envelope;
 pub mod history;
 pub mod laps;
