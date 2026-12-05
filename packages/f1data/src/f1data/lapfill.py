@@ -11,7 +11,8 @@ lap and sector times, speed traps, tyres, track status and deletions, each field
 the laps both have; positions and a lap-time cross-check from Jolpica).
 
 Rules (2026-12-06, agreed with the owner and the analysis service):
-  1 gaps only: a (driver, lap) FastF1 has is never changed;
+  1 add missing driver-laps; a separately approved track-status repair may correct existing laps strictly after
+    the status feed ends. Record the original status and its replacement source on those rows;
   2 unknown stays unknown: added laps get lap time and position only; tyre, tyre life, stint, sectors, speeds,
     line-crossing times, pit times and track status stay empty (never green by default); IsAccurate, Deleted,
     IsPersonalBest and FreshTyre are empty (nullable), FastF1Generated is False;
@@ -59,6 +60,10 @@ def build(data_root, fill):
         laps = laps[laps.LapSource == "fastf1"].drop(columns="LapSource")      # re-apply from the FastF1 rows
     elif "LapSource" in laps:
         laps = laps.drop(columns="LapSource")
+    if "FastF1TrackStatus" in laps:
+        repaired = laps.TrackStatusSource.eq("openf1")
+        laps.loc[repaired, "TrackStatus"] = laps.loc[repaired, "FastF1TrackStatus"]
+        laps = laps.drop(columns=["FastF1TrackStatus", "TrackStatusSource"])
     results = pd.read_parquet(directory / "normalized" / "results.parquet")
     season, rnd = int(session_id[:4]), int(session_id.split("-")[1])
     jol = pd.read_parquet(data_root / "external" / "jolpica" / "tables" / "laps.parquet")
@@ -138,6 +143,16 @@ def build(data_root, fill):
     off = {d: (int(last_lap.get(d, 0)), int(n)) for d, n in classified.items() if pd.notna(n) and int(last_lap.get(d, 0)) != int(n)}
     if off:
         problems.append(f"last lap differs from the classification's laps: {off}")
+    if fill.get("track_status_repair_laps"):
+        changes = validation.get("existing_status_repairs", [])
+        merged["FastF1TrackStatus"] = pd.Series(None, index=merged.index, dtype="string")
+        merged["TrackStatusSource"] = merged.LapSource.where(merged.TrackStatus.notna())
+        indices = merged.set_index(["DriverNumber", "LapNumber"]).index
+        for driver, lap, code in changes:
+            i = indices.get_loc((driver, lap))
+            merged.at[i, "FastF1TrackStatus"] = merged.at[i, "TrackStatus"]
+            merged.at[i, "TrackStatus"] = code
+            merged.at[i, "TrackStatusSource"] = "openf1"
     filled = (("Time", "LapStartTime", "LapStartDate", "PitInTime", "PitOutTime", "SpeedFL") if source == "openf1" else
               ("Compound", "TyreLife", "Stint", "Sector1Time", "Time", "LapStartTime", "PitInTime", "PitOutTime",
                "TrackStatus", "SpeedST"))
@@ -154,7 +169,8 @@ def build(data_root, fill):
                                 if c not in meta_cols and c != "LapSource" and added[c].notna().any()},
               "unknown_bool_columns_now_nullable": list(UNKNOWN_BOOL), "new_column": "LapSource",
               "problems": problems}
-    return merged, report
+    provenance = [c for c in ("LapSource", "FastF1TrackStatus", "TrackStatusSource") if c in merged]
+    return merged[[c for c in merged if c not in provenance] + provenance], report
 
 
 GREEN_AGREEMENT_MIN = 0.99           # rebuilt track status must agree with FastF1 (green or not) on this share
@@ -245,12 +261,12 @@ def _openf1_fields(data_root, fill, laps, add):
     for k in (1, 2, 3):
         a = agree(ov[f"Sector{k}Time"].dt.total_seconds(), ov[f"duration_sector_{k}"], 0.001)
         val[f"sector{k}"] = a
-        if a["differ"] == 0:
+        if a["compared"] and a["differ"] == 0:
             out[f"Sector{k}Time"] = pd.to_timedelta(rows[f"duration_sector_{k}"].to_numpy(), unit="s")
     for col, src in (("SpeedI1", "i1_speed"), ("SpeedI2", "i2_speed"), ("SpeedST", "st_speed")):
         a = agree(ov[col], ov[src], 0.0)
         val[col] = a
-        if a["differ"] == 0:
+        if a["compared"] and a["differ"] == 0:
             out[col] = rows[src].astype(float).to_numpy()
     # tyres: per driver, OpenF1's stint must equal FastF1's on the driver's last FastF1 lap before the fill, and
     # every stint change inside the fill must follow an OpenF1 pit stop
@@ -307,6 +323,18 @@ def _openf1_fields(data_root, fill, laps, add):
         starts = pd.to_datetime(rows.date_start, utc=True, format="ISO8601").dt.tz_localize(None)
         out["TrackStatus"] = [lap_status(changes, s0, s0 + pd.Timedelta(seconds=float(d_)))
                               for s0, d_ in zip(starts, rows.lap_duration)]
+    if fill.get("track_status_repair_laps"):
+        if "TrackStatus" not in out:
+            problems.append("existing status repair lacks validated overlap")
+        else:
+            lo, hi = fill["track_status_repair_laps"]
+            candidates = L[L.ln.between(lo, hi) & (L.LapStartDate > ff_end) & L.LapTime.notna()]
+            repairs = []
+            for row in candidates.itertuples():
+                code = lap_status(changes, row.LapStartDate, row.LapStartDate + row.LapTime)
+                if code is not None and code != row.TrackStatus:
+                    repairs.append((row.dn, row.ln, code))
+            val["existing_status_repairs"] = repairs
     # pit laps in the fill must not be green (their pit times stay unknown)
     status = out.get("TrackStatus", [None] * len(keys))
     pit_laps = [k for k in keys if k in pits or bool(O.loc[k].is_pit_out_lap if k in O.index else False)]
@@ -346,9 +374,15 @@ def apply(data_root, fill):
     jroot = data_root / "external" / "jolpica"
     for page in sorted((jroot / "raw" / season / "laps" / f"round-{rnd:02d}").glob("offset-*.json")):
         pages[page.relative_to(jroot).as_posix()] = checksum(page)
-    manifest["lap_fills"] = [{"applied_at_utc": utcnow(), "source": "jolpica", "laps": fill["laps"],
+    manifest["lap_fills"] = [{"applied_at_utc": utcnow(), "source": report["source"], "laps": fill["laps"],
                               "rows_added": report["rows_added"], "approved": fill["approved"],
                               "jolpica_pages": pages, "laps_sha256": info["sha256"]}]
+    if report["source"] == "openf1":
+        key = fill["openf1_session_key"]
+        source_manifest = data_root / "external" / "openf1" / "raw" / str(key) / "manifest.json"
+        manifest["lap_fills"][0].update(openf1_session_key=key, openf1_manifest_sha256=checksum(source_manifest),
+                                        track_status_repair_laps=fill.get("track_status_repair_laps"),
+                                        existing_status_rows_changed=len(report["openf1_validation"].get("existing_status_repairs", [])))
     atomic_json(manifest_path, manifest)
     return report
 
@@ -380,7 +414,7 @@ def run(args):
         if args.csv:
             cols = ["LapNumber", "Position", "Driver", "DriverNumber", "Team", "LapTime", "LapSource", "TrackStatus",
                     "Compound", "PitInTime"]
-            merged[merged.LapSource == "jolpica"][cols].to_csv(args.csv, index=False)
+            merged[merged.LapSource == report["source"]][cols].to_csv(args.csv, index=False)
         print(json.dumps(report, indent=2, default=str))
         return 1 if report["problems"] else 0
     print(json.dumps(apply(args.data_root, fill), indent=2, default=str))

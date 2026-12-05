@@ -9,7 +9,8 @@
         56,
         71
       ],
-      "approved": "",
+      "approved": "Owner, 2026-12-06: fill Mexico to lap 71 and repair track status from lap 48 after the feed cut",
+      "track_status_repair_laps": [48, 71],
       "reason": "FastF1 3.9 lacks laps 57-71 and four lap-56 records (live-timing gap). OpenF1 (live capture) has them; FastF1 stays the main source; Jolpica gives positions and a lap-time cross-check",
       "openf1_session_key": 11404
     }

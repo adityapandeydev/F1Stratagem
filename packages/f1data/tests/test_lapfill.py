@@ -49,3 +49,53 @@ def test_apply_needs_approval_and_records_the_fill(tmp_path):
     assert manifest["lap_fills"][0]["rows_added"] == 3 and "normalized/laps.parquet" in manifest["files"]
     again, report = lapfill.build(tmp_path / "x", fill)                     # re-applying is idempotent
     assert report["rows_added"] == 3 and len(again) == 6
+
+
+def test_openf1_rebuilds_a_cut_status_and_preserves_the_original(tmp_path):
+    from f1data.storage import checksum
+
+    fill = dict(make(tmp_path), source="openf1", openf1_session_key=123, track_status_repair_laps=[2, 3])
+    directory = tmp_path / "sessions/2026/2026-19-5/normalized"
+    laps = pd.read_parquet(directory / "laps.parquet")
+    epoch = pd.Timestamp("2026-11-01T20:00:00")
+    laps["LapStartTime"] = laps.Time - laps.LapTime
+    laps["LapStartDate"] = epoch + laps.LapStartTime
+    last = laps.iloc[[-1]].copy()
+    last["LapNumber"], last["TrackStatus"] = 3., "2"
+    last["LapStartTime"], last["LapTime"] = pd.Timedelta(seconds=182), pd.Timedelta(seconds=89)
+    last["Time"], last["LapStartDate"] = last.LapStartTime + last.LapTime, epoch + last.LapStartTime
+    laps = pd.concat([laps, last], ignore_index=True)
+    laps["Stint"], laps["TyreLife"], laps["FreshTyre"] = 1., laps.LapNumber, True
+    for col in ("Sector1Time", "Sector2Time", "Sector3Time"):
+        laps[col] = pd.Timedelta(seconds=30)
+    for col in ("SpeedI1", "SpeedI2", "SpeedST"):
+        laps[col] = 300.
+    laps.to_parquet(directory / "laps.parquet")
+    pd.DataFrame({"Time": [pd.Timedelta(seconds=181)]}).to_parquet(directory / "track_status.parquet")
+    pages = {"race_control": [dict(date="2026-11-01T20:00:00Z", message="GREEN", category="Flag", flag="GREEN",
+                                   scope="Track", sector=None)], "stints": [], "pit": [], "laps": []}
+    for driver in (1, 2):
+        pages["stints"].append(dict(driver_number=driver, stint_number=1, compound="SOFT", tyre_age_at_start=0,
+                                    lap_start=1, lap_end=3))
+        for lap, seconds in enumerate(([90,90,89] if driver == 1 else [91,92,93]), 1):
+            pages["laps"].append(dict(driver_number=driver, lap_number=lap, lap_duration=seconds,
+                                      date_start=(epoch + pd.Timedelta(seconds=90*(lap-1))).isoformat()+"Z",
+                                      duration_sector_1=30, duration_sector_2=30, duration_sector_3=30,
+                                      i1_speed=300, i2_speed=300, st_speed=300, is_pit_out_lap=False))
+    raw = tmp_path / "external/openf1/raw/123"
+    raw.mkdir(parents=True)
+    manifest = {"session": {"date_start": "2026-11-01T20:00:00Z"}, "fetched_at_utc": "test", "pages": {}}
+    for name, data in pages.items():
+        path = raw / f"{name}.json"
+        path.write_text(json.dumps(data))
+        manifest["pages"][name] = {"sha256": checksum(path)}
+    (raw / "manifest.json").write_text(json.dumps(manifest))
+    lapfill.apply(tmp_path, fill)
+    merged = pd.read_parquet(directory / "laps.parquet")
+    repaired = merged[(merged.DriverNumber == "1") & (merged.LapNumber == 3)].iloc[0]
+    assert (repaired.LapSource, repaired.FastF1TrackStatus, repaired.TrackStatus, repaired.TrackStatusSource) == (
+        "fastf1", "2", "1", "openf1")
+    assert (merged.loc[merged.LapSource == "openf1", "SpeedST"] == 300).all()
+    rebuilt, report = lapfill.build(tmp_path, fill)
+    assert not report["problems"]
+    pd.testing.assert_frame_equal(rebuilt, merged)
