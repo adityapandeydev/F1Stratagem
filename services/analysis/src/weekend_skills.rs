@@ -5,7 +5,7 @@
 //! relative to the average driver of the model's scale). Nothing after the weekend start is ever read.
 
 use crate::pipeline::fingerprint::{InputHash, Inputs};
-use crate::skills::{self, GapRow, Obs, Want, QUALI, RACE};
+use crate::skills::{self, GapRow, Obs, QUALI, RACE};
 use anyhow::{Context, Result};
 use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -30,12 +30,10 @@ pub struct Row {
 /// Both skills of the entered drivers before one weekend.
 pub fn weekend(event: &str, drivers: &[String], race_obs: &[Obs], quali_obs: &[Obs], cutoff: i64) -> Result<Vec<Row>> {
     let season: i64 = event[..4].parse()?;
-    // every entered driver's current-season skill and wet adjustment (the whole grid: a current-season skill exists for every
-    // driver racing this season)
-    let want: Vec<Want> = drivers.iter().map(|d| Want { driver: d.clone(), season, wet_weight: 1.0 }).collect();
     let mut out = Vec::new();
+    // the weekend's canonical fits (the same function and inputs the car-only measurements use)
     for (kind, obs, settings) in [("race", race_obs, &RACE), ("qualifying", quali_obs, &QUALI)] {
-        let fit = skills::fit(obs, cutoff, &want, settings)?;
+        let fit = skills::weekend_fit(obs, cutoff, season, drivers, settings)?;
         let mut n: HashMap<&str, i32> = HashMap::new();
         for o in obs.iter().filter(|o| o.available_ns < cutoff) {
             *n.entry(&o.driver_a).or_default() += 1;
@@ -59,8 +57,8 @@ pub fn weekend(event: &str, drivers: &[String], race_obs: &[Obs], quali_obs: &[O
 }
 
 pub struct WeekendSkills {
-    /// teammates.unified (season), results.race (event)
-    up: OnceCell<[HashMap<String, String>; 2]>,
+    /// teammates.unified (season), results.race (event), teammates.qualifying (season)
+    up: OnceCell<[HashMap<String, String>; 3]>,
     rows: RefCell<HashMap<i64, Vec<GapRow>>>,
 }
 
@@ -69,14 +67,15 @@ impl WeekendSkills {
         WeekendSkills { up: Default::default(), rows: Default::default() }
     }
 
-    fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 2]> {
+    fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 3]> {
         use crate::pipeline::fingerprint::fingerprint;
         use crate::pipeline::Product;
         if self.up.get().is_none() {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
             };
-            let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?]);
+            let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?,
+                                 fp(&crate::teammates::qualifying::TeammatesQualifying::new())?]);
         }
         Ok(self.up.get().unwrap())
     }
@@ -106,11 +105,12 @@ impl crate::pipeline::Product for WeekendSkills {
     }
 
     fn algorithm_version(&self) -> i32 {
-        3
+        // 4: the weekend's canonical fit over its entry list (race entrants and every driver with a qualifying time)
+        4
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
-        let [uni, results] = self.upstream(data)?;
+        let [uni, results, b6] = self.upstream(data)?;
         let mut out = Vec::new();
         for season in uni.keys() {
             let y: i64 = season.parse()?;
@@ -127,6 +127,9 @@ impl crate::pipeline::Product for WeekendSkills {
                 continue;
             }
             inputs.insert("calibration/race-history-m2".into(), crate::calibration::identity(crate::calibration::RACE_HISTORY_M2));
+            if let Some(fp) = b6.get(season) {
+                inputs.insert(format!("teammates.qualifying/{season}"), fp.clone());
+            }
             inputs.insert(SESSIONS_TABLE.into(), data.table(SESSIONS_TABLE)?);
             inputs.insert(RACES_TABLE.into(), data.table(RACES_TABLE)?);
             out.push(crate::pipeline::Target { scope_key: season.clone(), as_of_event: String::new(), inputs });
@@ -139,7 +142,7 @@ impl crate::pipeline::Product for WeekendSkills {
                out_id: i64) -> Result<()> {
         let archive = crate::archive::Archive::locate(Some(data.root()))?;
         let mut rows: Vec<GapRow> = Vec::new();
-        let mut results = Vec::new();
+        let (mut results, mut quali) = (Vec::new(), Vec::new());
         for (key, fp) in &target.inputs {
             let Some((kind, scope)) = key.split_once('/') else { continue };
             match kind {
@@ -153,13 +156,16 @@ impl crate::pipeline::Product for WeekendSkills {
                     rows.extend(self.rows.borrow()[&id].iter().cloned());
                 }
                 "results.race" => results.push(exact(tx, kind, scope, fp)?),
+                "teammates.qualifying" => quali.push(exact(tx, kind, scope, fp)?),
                 _ => {}
             }
         }
-        let mut entrants: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        for r in tx.query("select event_key, driver_id from analysis.event_results where output_id = any($1) and session = 'race' and driver_id is not null
-                           order by 1, 2", &[&results])? {
-            entrants.entry(r.get(0)).or_default().insert(r.get(1));
+        let mut entrants: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let events: BTreeSet<String> = tx.query("select distinct event_key from analysis.event_results where output_id = any($1) and session = 'race'",
+                                                &[&results])?.iter().map(|r| r.get(0)).collect();
+        for ev in events {
+            let e = skills::entry_list(tx, &results, &quali, &ev)?;
+            entrants.insert(ev, e);
         }
         let starts = skills::check::weekend_starts(&archive)?;
         let label = format!("{}/v{}", self.kind(), self.algorithm_version());
@@ -169,7 +175,7 @@ impl crate::pipeline::Product for WeekendSkills {
             let Some(&cutoff) = starts.get(ev) else { continue };
             let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, ev);
             let race_obs = race_by_cal.entry(cal.id).or_insert_with(|| skills::race_observations_with(&rows, cal.value)).clone();
-            let drivers: Vec<String> = drivers.iter().cloned().collect();
+            let drivers: Vec<String> = drivers.clone();
             // what this weekend used: its entry list, the teammate comparisons available before it, the calibration in force
             let mut h = InputHash::new(&label);
             h.text(ev).text(&cutoff.to_string()).text(&drivers.join(",")).text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, ev).id);

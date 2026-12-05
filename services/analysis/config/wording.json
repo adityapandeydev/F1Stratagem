@@ -9,7 +9,7 @@
     },
     "2 team qualifying pace": {
       "title": "Team qualifying pace",
-      "what": "Each team's quickest valid lap from either driver, as the gap to the quickest team. In a dry session the quickest lap may come from any part of qualifying, so a team knocked out early had fewer chances to set a time on a faster track. When conditions changed during the session, only the part every team ran in the same conditions is compared. A single lap has no range.",
+      "what": "Each team's quickest valid lap across the eligible segments, from either driver, as the gap to the quickest team. A team knocked out early had fewer chances to set a time on a faster track. When conditions changed during the session, only the segment every team ran in the same conditions is compared. A single lap has no range.",
       "historical": "Before 2018 these come from the official lap times. Before 2006 qualifying ran in a different format, so compare those seasons with each other rather than with later ones.",
       "field": "All teams with a valid lap in the part of the session compared."
     },
@@ -76,6 +76,10 @@
   "notes": {
     "field": "Gaps, ranges, the chance of being quickest and rank ranges refer to the field named on each card, including teams not shown there.",
     "retrospective_settings": "Driver skills use only the teammate comparisons made before each weekend; the pace itself is measured from that weekend's laps. The method's settings were chosen with the data available in 2026.",
-    "open_method": "To my knowledge this is the best way to compute this. Better ways are welcome."
+    "open_method": "To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome."
+  },
+  "driver_skill": {
+    "no_prior_estimate": "No prior estimate: this driver had not been compared with a teammate before this weekend. The model starts them at the average, and that starting point is not shown as a measured skill.",
+    "estimate": "Driver skill before this weekend, from {comparisons} teammate comparisons made before it (lower is quicker)."
   }
 }

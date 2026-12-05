@@ -72,6 +72,10 @@ pub struct DriverSkill {
 #[derive(Debug, Clone)]
 pub struct EventSkills {
     pub drivers: Vec<DriverSkill>,
+    /// Joint posterior covariance of the wanted parameters: skills first (want order), then the wet adjustments present
+    /// (`wet_pos[i]` = position of driver i's wet adjustment).
+    pub param_cov: DMatrix<f64>,
+    pub wet_pos: Vec<Option<usize>>,
     /// Covariance of the drivers' terms (skill + wet_weight x wet), in `drivers` order.
     pub cov: DMatrix<f64>,
 }
@@ -180,6 +184,7 @@ pub fn fit(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings) -> Result<E
         }
     }
     let cov = &a * &cov_k * a.transpose();
+    let wet_pos: Vec<Option<usize>> = wet_cols.iter().map(|c| c.map(pos)).collect();
     let drivers = want
         .iter()
         .enumerate()
@@ -200,7 +205,56 @@ pub fn fit(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings) -> Result<E
             }
         })
         .collect();
-    Ok(EventSkills { drivers, cov })
+    Ok(EventSkills { drivers, cov, param_cov: cov_k, wet_pos })
+}
+
+/// A weekend's canonical skill fit (one per skill type): every driver of the weekend's entry list (sorted) with a
+/// current-season skill and a wet adjustment, fitted on the comparisons available before the weekend. Every measurement and
+/// the stored driver skills take their numbers from this fit, so a driver's shown skill and the one that adjusts their car are
+/// the same.
+pub fn weekend_fit(obs: &[Obs], cutoff_ns: i64, season: i64, entries: &[String], s: &Settings) -> Result<EventSkills> {
+    let want: Vec<Want> = entries.iter().map(|d| Want { driver: d.clone(), season, wet_weight: 1.0 }).collect();
+    fit(obs, cutoff_ns, &want, s)
+}
+
+impl EventSkills {
+    /// Position of a driver in the fit.
+    pub fn index(&self, driver: &str) -> Option<usize> {
+        self.drivers.iter().position(|d| d.driver == driver)
+    }
+
+    /// Means and covariance of the terms skill_i + wet_i x wet adjustment_i of the given drivers (positions in the fit).
+    pub fn terms(&self, at: &[usize], wet: &[f64]) -> (Vec<f64>, DMatrix<f64>) {
+        let k = at.len();
+        let mut a = DMatrix::<f64>::zeros(k, self.param_cov.ncols());
+        let mut m = Vec::with_capacity(k);
+        for (r, (&i, &w)) in at.iter().zip(wet).enumerate() {
+            a[(r, i)] = 1.0;
+            let d = &self.drivers[i];
+            let mut mean = d.skill_mean;
+            if w != 0.0 {
+                if let Some(p) = self.wet_pos[i] {
+                    a[(r, p)] = w;
+                    mean += w * d.wet_mean.unwrap_or(0.0);
+                }
+            }
+            m.push(mean);
+        }
+        (m, &a * &self.param_cov * a.transpose())
+    }
+}
+
+/// A weekend's entry list: the race entrants and every driver with a qualifying time that weekend (sorted, unique).
+pub fn entry_list<C: postgres::GenericClient>(c: &mut C, results: &[i64], quali: &[i64], event: &str) -> Result<Vec<String>> {
+    let mut out: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for r in c.query("select driver_id from analysis.event_results where output_id = any($1) and event_key = $2 and session = 'race' and driver_id is not null",
+                     &[&results, &event])? {
+        out.insert(r.get(0));
+    }
+    for r in c.query("select driver_id from analysis.qualifying_valid_times where output_id = any($1) and event_key = $2", &[&quali, &event])? {
+        out.insert(r.get(0));
+    }
+    Ok(out.into_iter().collect())
 }
 
 /// Variance of one stated 80 % range expressed as a normal variance.

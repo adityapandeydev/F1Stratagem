@@ -17,7 +17,7 @@
 
 use crate::car_race::{cholesky_lower, graph, percentile};
 use crate::normals::Normals;
-use crate::skills::{self, Obs, Settings, Want, QUALI};
+use crate::skills::{self, Obs, Settings, QUALI};
 use crate::team_quali::{segment_order, Conditions, SessionInfo, ValidTime};
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
@@ -327,6 +327,7 @@ pub fn session(
     obs: &[Obs],
     cutoff: i64,
     draw_key: &str,
+    entries: &[String],
 ) -> Result<SessionResult> {
     let (ev, ses) = (info.event.clone(), info.session.clone());
     let entered: BTreeSet<String> = v.iter().map(|r| r.team.clone()).collect();
@@ -419,10 +420,15 @@ pub fn session(
     let n = used.len();
     let wseg = (info.class == "wet" || info.class == "mixed")
         && cond.get(&(ev.clone(), ses.clone(), used[0].segment.clone())).is_some_and(|c| c.0 == "wet or mixed");
-    let want: Vec<Want> = used.iter().map(|l| Want { driver: l.driver.clone(), season, wet_weight: if wseg { 1.0 } else { 0.0 } }).collect();
-    let fit = skills::fit(obs, cutoff, &want, &QUALI)?;
-    let m: Vec<f64> = fit.drivers.iter().map(|d| d.term_mean).collect();
-    let q_sd: Vec<f64> = fit.drivers.iter().map(|d| d.skill_var.sqrt()).collect();
+    // the weekend's canonical qualifying-skill fit over its entry list; the session's drivers take their terms from it
+    let mut entries: Vec<String> = entries.to_vec();
+    entries.extend(used.iter().map(|l| l.driver.clone()));
+    entries.sort();
+    entries.dedup();
+    let wf = skills::weekend_fit(obs, cutoff, season, &entries, &QUALI)?;
+    let at: Vec<usize> = used.iter().map(|l| wf.index(&l.driver).expect("entry")).collect();
+    let (m, fit_cov) = wf.terms(&at, &vec![if wseg { 1.0 } else { 0.0 }; n]);
+    let q_sd: Vec<f64> = at.iter().map(|&i| wf.drivers[i].skill_var.sqrt()).collect();
     let gap: Vec<f64> = used.iter().map(|l| 100.0 * (l.proj / tref - 1.0)).collect();
     let est: Vec<f64> = (0..n).map(|i| gap[i] - m[i]).collect();
     let tq = if wseg { QUALI.tau_q_wet } else { QUALI.tau_q_dry };
@@ -441,15 +447,15 @@ pub fn session(
     let bridged: Vec<usize> = (0..n).filter(|&i| on_bridge(&used[i].driver) && in_main(&used[i].driver)).collect();
     let mut rel: HashMap<usize, f64> = HashMap::new();
     if !bridged.is_empty() && !refs.is_empty() {
-        let w: Vec<Want> = used.iter().map(|l| Want { driver: l.driver.clone(), season, wet_weight: 0.0 }).collect();
-        let f = skills::fit(obs, cutoff, &w, &Settings { shrink_l: 100.0, ..QUALI })?;
+        // the same weekend fit with the zero-centred skill prior removed
+        let f = skills::weekend_fit(obs, cutoff, season, &entries, &Settings { shrink_l: 100.0, ..QUALI })?;
         for &b in &bridged {
-            let mut g = DVector::<f64>::zeros(n);
-            g[b] += 1.0;
+            let mut g = DVector::<f64>::zeros(f.param_cov.ncols());
+            g[at[b]] += 1.0;
             for &r in &refs {
-                g[r] -= 1.0 / refs.len() as f64;
+                g[at[r]] -= 1.0 / refs.len() as f64;
             }
-            rel.insert(b, (g.transpose() * &f.cov * &g)[(0, 0)].sqrt());
+            rel.insert(b, (g.transpose() * &f.param_cov * &g)[(0, 0)].sqrt());
         }
     }
     let strong: Vec<bool> = (0..n)
@@ -488,7 +494,7 @@ pub fn session(
             continue;
         }
         let k = ii.len();
-        let sig = DMatrix::from_fn(k, k, |a, b| fit.cov[(ii[a], ii[b])] + adj_cov[(ii[a], ii[b])] + if a == b { noise } else { 0.0 });
+        let sig = DMatrix::from_fn(k, k, |a, b| fit_cov[(ii[a], ii[b])] + adj_cov[(ii[a], ii[b])] + if a == b { noise } else { 0.0 });
         let wv = sig.lu().solve(&DVector::from_element(k, 1.0)).context("team weights")?;
         let total: f64 = wv.iter().sum();
         let pairs: Vec<(usize, f64)> = ii.iter().copied().zip(wv.iter().map(|w| w / total)).collect();
@@ -549,14 +555,14 @@ pub fn session(
         tref,
         class: info.class.clone(),
         wet: wseg,
-        cov: (0..n).map(|i| (0..n).map(|j| fit.cov[(i, j)]).collect()).collect(),
+        cov: (0..n).map(|i| (0..n).map(|j| fit_cov[(i, j)]).collect()).collect(),
         weights: weights.clone(),
     });
     // joint draws: drivers in id order, Cholesky of the skill terms, shared normals (skills, noise, transitions in label order)
     let mut all: Vec<usize> = teams.iter().flat_map(|t| t.1.iter().map(|p| p.0)).collect::<BTreeSet<_>>().into_iter().collect();
     all.sort_by(|&a, &b| used[a].driver.cmp(&used[b].driver));
     let na = all.len();
-    let l = cholesky_lower(&DMatrix::from_fn(na, na, |a, b| fit.cov[(all[a], all[b])]))?;
+    let l = cholesky_lower(&DMatrix::from_fn(na, na, |a, b| fit_cov[(all[a], all[b])]))?;
     let mut gen = Normals::new(&format!("e17b:{draw_key}"));
     let a_mat = gen.matrix(DRAWS, na);
     let b_mat = gen.matrix(DRAWS, na);
@@ -787,7 +793,8 @@ impl crate::pipeline::Product for CarQualifyingPace {
         // 2: also stores each session's ingredients for the combined index (figures unchanged)
         // 3: records each session's input hash (figures unchanged)
         // 4: stores each driver's link facts (main grid, bridge side, skill SD, relative SD) for the reasons (figures unchanged)
-        4
+        // 5: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
+        5
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -795,6 +802,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
         let archive = crate::archive::Archive::locate(Some(data.root()))?;
         let aliases = crate::pipeline::fingerprint::sha256(&std::fs::read(
             crate::teammates::qualifying::history_dir(&archive).join(crate::teammates::unified::ALIASES))?);
+        let (results, _) = crate::car_race::entry_sources(data)?;
         let mut out = Vec::new();
         for season in b6.keys() {
             let y: i64 = season.parse()?;
@@ -812,6 +820,10 @@ impl crate::pipeline::Product for CarQualifyingPace {
             inputs.insert("f1data/history/team-aliases".into(), aliases.clone());
             inputs.insert(SESSIONS_TABLE.into(), data.table(SESSIONS_TABLE)?);
             inputs.insert(RACES_TABLE.into(), data.table(RACES_TABLE)?);
+            // the season's race results: with the season's qualifying times, the weekends' entry lists
+            for (ev, fp) in results.iter().filter(|(e, _)| e.starts_with(&format!("{season}-"))) {
+                inputs.insert(format!("results.race/{ev}"), fp.clone());
+            }
             out.push(crate::pipeline::Target { scope_key: season.clone(), as_of_event: String::new(), inputs });
         }
         out.sort_by(|a, b| a.scope_key.cmp(&b.scope_key));
@@ -825,6 +837,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
         let season: i64 = target.scope_key.parse()?;
         let aliases = crate::teammates::unified::Aliases::load(&archive)?;
         // the era's seasons up to this one: their sessions feed the calibration (earlier dry sessions only)
+        let mut own_b6: i64 = 0;
         let mut cal = Calibration::default();
         let mut own: Vec<(SessKey, Vec<ValidTime>, SessionInfo, Option<Knockout>)> = Vec::new();
         let mut cond_all: Conditions = HashMap::new();
@@ -832,6 +845,9 @@ impl crate::pipeline::Product for CarQualifyingPace {
         for z in era_start(season)..=season {
             let z = z.to_string();
             let b6 = output_id(tx, "teammates.qualifying", &z, &target.inputs[&format!("teammates.qualifying/{z}")])?;
+            if z == target.scope_key {
+                own_b6 = b6;
+            }
             let e15 = output_id(tx, "pace.team_qualifying", &z, &target.inputs[&format!("pace.team_qualifying/{z}")])?;
             let inp = season_inputs(tx, &aliases, b6)?;
             let infos = e15_sessions(tx, e15)?;
@@ -870,8 +886,15 @@ impl crate::pipeline::Product for CarQualifyingPace {
             let _ = self.starts.set(skills::check::weekend_starts(&archive)?);
         }
         let starts = self.starts.get().unwrap();
+        let mut result_ids = Vec::new();
+        for (key, fp) in &target.inputs {
+            if let Some(ev) = key.strip_prefix("results.race/") {
+                result_ids.push(output_id(tx, "results.race", ev, fp)?);
+            }
+        }
         let mut results = Vec::new();
         for (k, v, info, ko) in &own {
+            let entries = skills::entry_list(tx, &result_ids, &[own_b6], &k.0)?;
             let refs: Vec<&ValidTime> = v.iter().collect();
             let knock = ko.as_ref().map(|ko| (ko, cal.production(k, ko)));
             let key = ids_all.get(k).cloned().unwrap_or_else(|| format!("{}/{}", k.0, k.1));
@@ -898,8 +921,9 @@ impl crate::pipeline::Product for CarQualifyingPace {
                 h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })
                     .text(&o.available_ns.to_string()).num(o.var);
             }
+            h.text(&entries.join(","));
             crate::pipeline::fingerprint::record_input(tx, out_id, self.kind(), &k.0, &k.1, &h.finish())?;
-            results.push(session(&refs, info, knock, &cond_all, &obs, cutoff, &key)?);
+            results.push(session(&refs, info, knock, &cond_all, &obs, cutoff, &key, &entries)?);
         }
         write_season(tx, out_id, season, &results)
     }
@@ -1023,7 +1047,7 @@ pub fn check_with(archive: &crate::archive::Archive, client: &mut postgres::Clie
     for s in &all {
         let k = (s.info.event.clone(), s.info.session.clone());
         let knock = s.ko.as_ref().map(|ko| (ko, cal.adjustments(&k, ko)));
-        let r = session(&s.v, &s.info, knock, s.cond, &obs, starts[&s.info.event], &s.key)?;
+        let r = session(&s.v, &s.info, knock, s.cond, &obs, starts[&s.info.event], &s.key, &[])?;
         for c in &r.cars {
             let _ = writeln!(ses, "{},{},{},{},\"{}\",{},{},\"{}\",{},{},{},{},{},{},{},{},{}", r.event, r.session, c.team, r.class,
                              c.unmeasured.clone().unwrap_or_default(), r.basis.clone().unwrap_or_default(), f(c.car_raw), c.drivers, c.flags,
@@ -1066,8 +1090,8 @@ pub fn check_with(archive: &crate::archive::Archive, client: &mut postgres::Clie
                 upto.add(&(t.info.event.clone(), t.info.session.clone()), &t.info.class, ko);
             }
         }
-        let a = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, full.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key)?;
-        let b = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, upto.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key)?;
+        let a = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, full.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key, &[])?;
+        let b = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, upto.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key, &[])?;
         if row(&a) == row(&b) { same += 1 } else { differ += 1; eprintln!("causality: {} {} differs", k.0, k.1) }
     }
     if causality {
