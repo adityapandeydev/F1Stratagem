@@ -466,7 +466,8 @@ impl Product for CarRacePace {
     fn algorithm_version(&self) -> i32 {
         // 2: also stores the race's ingredients for the combined index (figures unchanged)
         // 3: historical variance from the pinned calibration; reads only seasons up to the race (figures unchanged)
-        3
+        // 4: input hash names the race pace inputs actually used, not the race pace fingerprint (figures unchanged)
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -505,7 +506,8 @@ impl Product for CarRacePace {
         let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx)? };
         // what this race used: its race pace output, the skill rows available before the weekend, the calibration in force
         let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("{}/v{}", self.kind(), self.algorithm_version()));
-        h.text(event).text(fp).text(&cutoff.to_string())
+        let used = crate::pipeline::fingerprint::race_inputs_used(tx, &[up_id])?;
+        h.text(event).text(used.get(event.as_str()).map(|s| s.as_str()).unwrap_or("-")).text(&cutoff.to_string())
             .text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event).id);
         for o in obs.iter().filter(|o| o.available_ns < cutoff) {
             h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })

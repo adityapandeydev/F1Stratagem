@@ -102,13 +102,32 @@ pub fn upstream_inputs<C: postgres::GenericClient>(c: &mut C, outputs: &[i64]) -
         .collect())
 }
 
-/// event -> the fingerprint of its race pace output, from a target's "pace.race/<session id>" inputs.
-pub fn race_fingerprints<C: postgres::GenericClient>(c: &mut C, inputs: &Inputs) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
-    let sids: Vec<String> = inputs.keys().filter_map(|k| k.strip_prefix("pace.race/").map(String::from)).collect();
-    let mut out = std::collections::BTreeMap::new();
-    for r in c.query("select distinct session_id, event_key from analysis.race_pace where session_id = any($1)", &[&sids])? {
-        let (sid, ev): (String, String) = (r.get(0), r.get(1));
-        out.insert(ev, inputs[&format!("pace.race/{sid}")].clone());
+/// What each race's pace output actually used, per event: its algorithm version, its own session's data version and the
+/// earlier-race tyre wear it borrowed (donor events and rates, when the race could not measure its own). Narrower than the
+/// output fingerprint, which covers every earlier race because any could have been a donor.
+pub fn race_inputs_used<C: postgres::GenericClient>(c: &mut C, race_outputs: &[i64]) -> anyhow::Result<std::collections::BTreeMap<String, String>> {
+    Ok(c.query(
+        "select p.event_key, o.algorithm_version, coalesce(o.inputs ->> ('session/' || p.session_id), 'none'), coalesce(p.historical_wear::text, '-')
+         from analysis.race_pace p join analysis.outputs o on o.id = p.output_id where p.output_id = any($1)",
+        &[&race_outputs],
+    )?
+    .iter()
+    .map(|r| {
+        let (ev, v, s, w): (String, i32, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3));
+        (ev, format!("pace.race/v{v}|{s}|{w}"))
+    })
+    .collect())
+}
+
+/// The race pace output ids a target declares ("pace.race/<session id>" inputs), by fingerprint.
+pub fn race_outputs<C: postgres::GenericClient>(c: &mut C, inputs: &Inputs) -> anyhow::Result<Vec<i64>> {
+    let mut ids = Vec::new();
+    for (k, fp) in inputs {
+        let Some(sid) = k.strip_prefix("pace.race/") else { continue };
+        if let Some(r) = c.query_opt("select id from analysis.outputs where kind = 'pace.race' and scope_key = $1 and fingerprint = $2 order by id desc limit 1",
+                                     &[&sid, fp])? {
+            ids.push(r.get(0));
+        }
     }
-    Ok(out)
+    Ok(ids)
 }

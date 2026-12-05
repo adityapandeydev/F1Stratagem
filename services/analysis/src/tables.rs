@@ -438,7 +438,8 @@ impl crate::pipeline::Product for MeasurementTables {
 
     fn algorithm_version(&self) -> i32 {
         // 2: card versions (input and content hashes, revision ledger); status moved out of the rows
-        2
+        // 3: race pace cards hashed on the inputs actually used (own session, borrowed tyre wear)
+        3
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -493,7 +494,7 @@ impl crate::pipeline::Product for MeasurementTables {
         let d = load(tx, &o, cal)?;
         write(tx, out_id, season, &d)?;
         let ups = crate::pipeline::fingerprint::upstream_inputs(tx, &[o.e15.clone(), o.e16.clone(), o.e17b.clone(), o.e18.clone()].concat())?;
-        let rfp = crate::pipeline::fingerprint::race_fingerprints(tx, &target.inputs)?;
+        let rfp = crate::pipeline::fingerprint::race_inputs_used(tx, &o.race)?;
         let cards = cards(&d, season, &ups, &rfp, &format!("{}/v{}", self.kind(), self.algorithm_version()));
         version_cards(tx, out_id, &target.scope_key, &cards)
     }

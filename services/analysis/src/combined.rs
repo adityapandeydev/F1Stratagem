@@ -737,7 +737,8 @@ impl crate::pipeline::Product for CombinedPace {
 
     fn algorithm_version(&self) -> i32 {
         // 2: pinned day-form calibration; records each weekend's input hashes (figures unchanged)
-        2
+        // 3: the race pace part of the hash names the inputs actually used (figures unchanged)
+        3
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -797,7 +798,7 @@ impl crate::pipeline::Product for CombinedPace {
         let y: i32 = season.parse()?;
         let mut rows = Vec::new();
         let ups = crate::pipeline::fingerprint::upstream_inputs(tx, &[e15.clone(), e16.clone(), e17b.clone()].concat())?;
-        let rfp = crate::pipeline::fingerprint::race_fingerprints(tx, &target.inputs)?;
+        let rfp = crate::pipeline::fingerprint::race_inputs_used(tx, &race)?;
         let get = |kind: &str, ev: &str, s: &str| ups.get(&(kind.to_string(), ev.to_string(), s.to_string())).cloned().unwrap_or_else(|| "-".into());
         for ev in inp.events().into_iter().filter(|e| e.starts_with(&season)) {
             // what each index of the weekend used: M5 the race pace output and E15's qualifying session; M6 the car-only race
