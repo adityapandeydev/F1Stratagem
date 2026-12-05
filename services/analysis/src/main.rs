@@ -108,6 +108,11 @@ enum Command {
         #[arg(long)]
         n: usize,
     },
+    /// Car-only qualifying pace of every session of the current outputs (retrospective era statistics), for the parity check.
+    CarQualiCheck {
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Team qualifying pace of every season of the current teammate qualifying outputs, for the parity check.
     TeamQualiCheck {
         #[arg(long)]
@@ -667,6 +672,11 @@ fn main() -> Result<()> {
             for _ in 0..n {
                 println!("{}", hexf(g.normal()));
             }
+        }
+        Command::CarQualiCheck { out } => {
+            let mut client = analysis::store::connect()?;
+            let n = analysis::car_quali::check(&archive, &mut client, &out)?;
+            println!("{n} sessions -> {}", out.display());
         }
         Command::TeamQualiCheck { out } => {
             let mut client = analysis::store::connect()?;

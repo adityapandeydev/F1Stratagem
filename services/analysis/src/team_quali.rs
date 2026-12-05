@@ -37,6 +37,8 @@ pub struct ValidTime {
     pub driver: String,
     pub team: String,
     pub time_ms: Option<f64>,
+    /// The tyre of the lap (2018 on; none before).
+    pub compound: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -91,7 +93,7 @@ pub fn segment_order(s: &str) -> u8 {
     }
 }
 
-fn class(event: &str, session: &str, segs: &[String], cond: &HashMap<(String, String, String), (String, Option<bool>)>) -> String {
+fn class(event: &str, session: &str, segs: &[String], cond: &Conditions) -> String {
     let cs: Vec<(String, Option<bool>)> = segs
         .iter()
         .map(|s| cond.get(&(event.to_string(), session.to_string(), s.clone())).cloned().unwrap_or(("unknown".into(), None)))
@@ -131,7 +133,7 @@ fn quickest<'a, K: Ord + Clone>(rows: &[&'a ValidTime], key: impl Fn(&ValidTime)
 }
 
 /// One session (all its stored valid-time rows).
-pub fn measure(v: &[ValidTime], cond: &HashMap<(String, String, String), (String, Option<bool>)>) -> (SessionInfo, Vec<TeamRow>) {
+pub fn measure(v: &[ValidTime], cond: &Conditions) -> (SessionInfo, Vec<TeamRow>) {
     let (event, session) = (v[0].event.clone(), v[0].session.clone());
     let ok: Vec<&ValidTime> = v.iter().filter(|r| r.time_ms.is_some()).collect();
     let mut segs: Vec<String> = ok.iter().map(|r| r.segment.clone()).collect::<BTreeSet<_>>().into_iter().collect();
@@ -320,32 +322,44 @@ pub fn season_tables(sessions: &[(SessionInfo, Vec<TeamRow>)], measure: &'static
     out
 }
 
-/// The season's stored valid times (teams mapped) and segment conditions, from one teammates.qualifying output.
-pub fn season_inputs<C: GenericClient>(
-    c: &mut C,
-    aliases: &Aliases,
-    b6_output: i64,
-) -> Result<(Vec<ValidTime>, HashMap<(String, String, String), (String, Option<bool>)>)> {
+/// Segment conditions: (event, session, segment) -> (condition, uniform).
+pub type Conditions = HashMap<(String, String, String), (String, Option<bool>)>;
+
+/// One season's stored teammate qualifying inputs.
+pub struct SeasonInputs {
+    pub valid: Vec<ValidTime>,
+    pub cond: Conditions,
+    /// (event, session) -> archive session id (2018 on).
+    pub session_ids: HashMap<(String, String), String>,
+}
+
+/// The season's stored valid times (teams mapped), segment conditions and archive session ids, from one teammates.qualifying
+/// output.
+pub fn season_inputs<C: GenericClient>(c: &mut C, aliases: &Aliases, b6_output: i64) -> Result<SeasonInputs> {
     let mut v = Vec::new();
     for r in c.query(
-        "select event_key, session, segment, driver_id, team_source_id, team_id_kind, time_ms from analysis.qualifying_valid_times
+        "select event_key, session, segment, driver_id, team_source_id, team_id_kind, time_ms, compound from analysis.qualifying_valid_times
          where output_id = $1 order by event_key, session, segment, driver_id",
         &[&b6_output],
     )? {
         let (event, src, kind): (String, String, String) = (r.get(0), r.get(4), r.get(5));
         let team = if kind == "f1db" { aliases.map_or_season(&src, &event)? } else { src };
-        v.push(ValidTime { event, session: r.get(1), segment: r.get(2), driver: r.get(3), team, time_ms: r.get(6) });
+        v.push(ValidTime { event, session: r.get(1), segment: r.get(2), driver: r.get(3), team, time_ms: r.get(6), compound: r.get(7) });
     }
-    let cond = c
-        .query("select event_key, session, segment, condition, uniform from analysis.qualifying_segment_conditions where output_id = $1", &[&b6_output])?
-        .iter()
-        .map(|r| ((r.get(0), r.get(1), r.get(2)), (r.get(3), r.get(4))))
-        .collect();
-    Ok((v, cond))
+    let (mut cond, mut session_ids) = (HashMap::new(), HashMap::new());
+    for r in c.query("select event_key, session, segment, condition, uniform, session_id from analysis.qualifying_segment_conditions
+                      where output_id = $1", &[&b6_output])? {
+        let (e, s): (String, String) = (r.get(0), r.get(1));
+        if let Some(id) = r.get::<_, Option<String>>(5) {
+            session_ids.insert((e.clone(), s.clone()), id);
+        }
+        cond.insert((e, s, r.get(2)), (r.get(3), r.get(4)));
+    }
+    Ok(SeasonInputs { valid: v, cond, session_ids })
 }
 
 /// Every session of a season, in (event, session) order.
-pub fn season(v: &[ValidTime], cond: &HashMap<(String, String, String), (String, Option<bool>)>) -> Vec<(SessionInfo, Vec<TeamRow>)> {
+pub fn season(v: &[ValidTime], cond: &Conditions) -> Vec<(SessionInfo, Vec<TeamRow>)> {
     let mut by: BTreeMap<(&str, &str), Vec<ValidTime>> = BTreeMap::new();
     for r in v {
         if crate::pipeline::is_sealed(&r.event) {
@@ -419,8 +433,8 @@ impl Product for TeamQualifyingPace {
             .with_context(|| format!("no teammates.qualifying output for {season} with the fingerprint this target declares"))?
             .get(0);
         let aliases = Aliases::load(&archive)?;
-        let (v, cond) = season_inputs(tx, &aliases, b6)?;
-        let sessions = self::season(&v, &cond);
+        let inp = season_inputs(tx, &aliases, b6)?;
+        let sessions = self::season(&inp.valid, &inp.cond);
         write(tx, output_id, &sessions)
     }
 }
@@ -478,8 +492,8 @@ pub fn check(archive: &Archive, client: &mut postgres::Client, out: &std::path::
     let outputs = client.query("select id, scope_key from analysis.outputs where kind = 'teammates.qualifying' and current order by scope_key", &[])?;
     for r in &outputs {
         let (id, season): (i64, String) = (r.get(0), r.get(1));
-        let (v, cond) = season_inputs(client, &aliases, id)?;
-        let sessions = self::season(&v, &cond);
+        let inp = season_inputs(client, &aliases, id)?;
+        let sessions = self::season(&inp.valid, &inp.cond);
         for (i, rows) in &sessions {
             let window = i.window.as_ref().map(|w| w.join(",")).unwrap_or_default();
             let links = i.links.iter().map(|(k, n)| format!("{k}:{n}")).collect::<Vec<_>>().join(";");
@@ -510,7 +524,7 @@ mod tests {
     use super::*;
 
     fn vt(seg: &str, d: &str, team: &str, t: Option<f64>) -> ValidTime {
-        ValidTime { event: "2020-01".into(), session: "qualifying".into(), segment: seg.into(), driver: d.into(), team: team.into(), time_ms: t }
+        ValidTime { event: "2020-01".into(), session: "qualifying".into(), segment: seg.into(), driver: d.into(), team: team.into(), time_ms: t, compound: None }
     }
 
     #[test]
