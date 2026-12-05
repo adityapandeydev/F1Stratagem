@@ -34,6 +34,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0022_driver_skills", include_str!("../migrations/0022_driver_skills.sql")),
     ("0023_view_refresh", include_str!("../migrations/0023_view_refresh.sql")),
     ("0024_drop_superseded_season_tables", include_str!("../migrations/0024_drop_superseded_season_tables.sql")),
+    ("0025_site_state", include_str!("../migrations/0025_site_state.sql")),
 ];
 
 pub fn connect() -> Result<Client> {
@@ -93,4 +94,26 @@ pub fn status(client: &mut Client) -> Result<Status> {
         cards: count(client, "analysis.cards")?,
         jobs: count(client, "analysis.jobs")?,
     })
+}
+
+/// The launch baseline, once, when the site goes live: removes the development history (every output that is not current,
+/// with its rows), puts every published card at version 1 with a fresh ledger, and records the launch. Refuses when the site
+/// is already live. Returns (outputs removed, cards at version 1).
+pub fn launch_baseline(client: &mut Client, note: &str) -> Result<(u64, u64)> {
+    let mut tx = client.transaction()?;
+    if tx.query_opt("select 1 from analysis.site_state where id = 1", &[])?.is_some() {
+        anyhow::bail!("the site is already live: the launch baseline runs only once");
+    }
+    let removed = tx.execute("delete from analysis.outputs where not current", &[])?;
+    tx.execute("delete from analysis.card_versions", &[])?;
+    let cards = tx.execute("update analysis.measure_cards c set version = 1 from analysis.outputs o where o.id = c.output_id and o.current", &[])?;
+    tx.execute(
+        "insert into analysis.card_versions (measure, card_key, event_key, version, input_hash, content_hash, output_id, revises_version, published_rows)
+         select c.measure, c.card_key, c.event_key, 1, c.input_hash, c.content_hash, c.output_id, null, c.published_rows
+         from analysis.measure_cards c join analysis.outputs o on o.id = c.output_id and o.current",
+        &[],
+    )?;
+    tx.execute("insert into analysis.site_state (id, note) values (1, $1)", &[&note])?;
+    tx.commit()?;
+    Ok((removed, cards))
 }

@@ -85,6 +85,17 @@ enum Command {
         #[arg(long)]
         no_cloud_sync: bool,
     },
+    /// ONCE, when the site goes live: remove the development history (outputs that are not current), put every published
+    /// card at version 1, record the launch, copy to the cloud. Refuses once the site is live.
+    LaunchBaseline {
+        /// Required: confirms this is the launch.
+        #[arg(long)]
+        confirm_launch: bool,
+        #[arg(long, default_value = "")]
+        note: String,
+        #[arg(long)]
+        no_cloud_sync: bool,
+    },
     /// Today's data-derived calibration values (shortest exact form), to propose a new pinned calibration version.
     CalibrationValues,
     /// Car performance envelope of every qualifying and sprint qualifying session of
@@ -550,6 +561,18 @@ fn main() -> Result<()> {
             client.execute("insert into analysis.data_sweeps (kind, season, through_event, note) values ($1, $2, $3, $4)",
                            &[&kind, &season, &through, &note])?;
             println!("recorded {kind} sweep of {season} through {through}");
+            if !no_cloud_sync {
+                let t = std::time::Instant::now();
+                if analysis::cloud::sync(&mut client)?.is_some() {
+                    println!("cloud copy updated ({} s)", t.elapsed().as_secs());
+                }
+            }
+        }
+        Command::LaunchBaseline { confirm_launch, note, no_cloud_sync } => {
+            anyhow::ensure!(confirm_launch, "the launch baseline runs once, at launch: add --confirm-launch");
+            let mut client = analysis::store::connect()?;
+            let (removed, cards) = analysis::store::launch_baseline(&mut client, &note)?;
+            println!("launch baseline: {removed} development outputs removed, {cards} cards at version 1; the site is live");
             if !no_cloud_sync {
                 let t = std::time::Instant::now();
                 if analysis::cloud::sync(&mut client)?.is_some() {
