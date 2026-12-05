@@ -387,102 +387,29 @@ pub fn quali_observations(rows: &[GapRow]) -> Vec<Obs> {
         .collect()
 }
 
-// ---------- parity check against the research reference (F21 step 1c) ----------
-pub mod check {
-    use super::*;
-    use crate::archive::Archive;
-    use crate::table::Table;
-    use crate::teammates::qualifying::read_csv;
-    use std::fmt::Write as _;
-    use std::path::Path;
-
-    /// The current unified teammate rows usable for skills, as (race observations, qualifying observations).
-    pub fn observations(client: &mut postgres::Client) -> Result<(Vec<Obs>, Vec<Obs>)> {
-        let rows = client.query(&format!("select {GAP_COLUMNS} from analysis.teammate_gaps_current where {GAP_FILTER} order by {GAP_ORDER}"), &[])?;
-        let g: Vec<GapRow> = rows.iter().map(GapRow::from_row).collect();
-        Ok((race_observations(&g), quali_observations(&g)))
+/// Event -> the start of its weekend (ns): the first scheduled session from 2018; before, the race date - 2 days at 00:00 UTC.
+pub fn weekend_starts(archive: &crate::archive::Archive) -> Result<HashMap<String, i64>> {
+    let mut out: HashMap<String, i64> = HashMap::new();
+    let s = crate::table::Table::read(&archive.root().join("reference/sessions.parquet"))?;
+    let (e, st, test, season) = (s.strings("event_key")?, s.i64s("scheduled_start_utc")?, s.bools("is_testing")?, s.i64s("season")?);
+    for i in 0..s.len() {
+        let (Some(ev), Some(t)) = (e[i].clone(), st[i]) else { continue };
+        if test[i] == Some(true) || !season[i].is_some_and(|y| (2018..=2026).contains(&y)) || crate::pipeline::is_sealed(&ev) {
+            continue;
+        }
+        let x = out.entry(ev).or_insert(i64::MAX);
+        *x = (*x).min(t);
     }
-
-    /// Event -> the start of its weekend (ns): the first scheduled session from 2018; before, the race date - 2 days at 00:00 UTC.
-    pub fn weekend_starts(archive: &Archive) -> Result<HashMap<String, i64>> {
-        let mut out: HashMap<String, i64> = HashMap::new();
-        let s = Table::read(&archive.root().join("reference/sessions.parquet"))?;
-        let (e, st, test, season) = (s.strings("event_key")?, s.i64s("scheduled_start_utc")?, s.bools("is_testing")?, s.i64s("season")?);
-        for i in 0..s.len() {
-            let (Some(ev), Some(t)) = (e[i].clone(), st[i]) else { continue };
-            if test[i] == Some(true) || !season[i].is_some_and(|y| (2018..=2026).contains(&y)) || crate::pipeline::is_sealed(&ev) {
-                continue;
-            }
-            let x = out.entry(ev).or_insert(i64::MAX);
-            *x = (*x).min(t);
-        }
-        let r = Table::read(&archive.root().join("external/jolpica/tables/races.parquet"))?;
-        let (rs, rr, rd) = (r.i64s("season")?, r.i64s("round")?, r.strings("date")?);
-        for i in 0..r.len() {
-            let (Some(y), Some(n), Some(d)) = (rs[i], rr[i], rd[i].clone()) else { continue };
-            if y < 2018 {
-                if let Some(ns) = iso_ns(&format!("{d}T00:00:00Z")) {
-                    out.insert(format!("{y}-{n:02}"), ns - 2 * 86_400 * 1_000_000_000);
-                }
+    let r = crate::table::Table::read(&archive.root().join("external/jolpica/tables/races.parquet"))?;
+    let (rs, rr, rd) = (r.i64s("season")?, r.i64s("round")?, r.strings("date")?);
+    for i in 0..r.len() {
+        let (Some(y), Some(n), Some(d)) = (rs[i], rr[i], rd[i].clone()) else { continue };
+        if y < 2018 {
+            if let Some(ns) = iso_ns(&format!("{d}T00:00:00Z")) {
+                out.insert(format!("{y}-{n:02}"), ns - 2 * 86_400 * 1_000_000_000);
             }
         }
-        Ok(out)
     }
-
-    fn f(v: f64) -> String {
-        format!("{v:.17e}")
-    }
-
-    pub fn run(archive: &Archive, client: &mut postgres::Client, reference: &Path, out: &Path) -> Result<(usize, usize)> {
-        std::fs::create_dir_all(out)?;
-        let (race_obs, quali_obs) = observations(client)?;
-        let start = weekend_starts(archive)?;
-        // race: wanted drivers and their wet shares per event, from the reference
-        let mut want: BTreeMap<String, Vec<Want>> = BTreeMap::new();
-        for r in read_csv(&reference.join("race_skills.csv"))? {
-            let ev = r["event"].clone();
-            let season: i64 = ev[..4].parse()?;
-            want.entry(ev).or_default().push(Want { driver: r["driver_id"].clone(), season, wet_weight: r["share"].parse()? });
-        }
-        let (mut sk, mut cv) = (String::from("event,driver_id,seen,r_mean,r_var,w_mean,w_var,term_mean\n"), String::from("event,driver_i,driver_j,cov_term\n"));
-        for (ev, w) in &want {
-            let e = fit(&race_obs, start[ev], w, &RACE)?;
-            for (i, d) in e.drivers.iter().enumerate() {
-                let _ = writeln!(sk, "{ev},{},{},{},{},{},{},{}", d.driver, d.seen, f(d.skill_mean), f(d.skill_var),
-                                 d.wet_mean.map(f).unwrap_or_default(), d.wet_var.map(f).unwrap_or_default(), f(d.term_mean));
-                for j in i..e.drivers.len() {
-                    let _ = writeln!(cv, "{ev},{},{},{}", d.driver, e.drivers[j].driver, f(e.cov[(i, j)]));
-                }
-            }
-        }
-        std::fs::write(out.join("race_skills.csv"), sk)?;
-        std::fs::write(out.join("race_skill_cov.csv"), cv)?;
-        // qualifying: wanted drivers per session; a session is wet when the reference's terms include the wet adjustment
-        let mut qwant: BTreeMap<(String, String), (Vec<String>, bool)> = BTreeMap::new();
-        for r in read_csv(&reference.join("quali_skills.csv"))? {
-            let e = qwant.entry((r["event"].clone(), r["session"].clone())).or_default();
-            e.0.push(r["driver_id"].clone());
-            let (q, t): (f64, f64) = (r["q_mean"].parse()?, r["skill_term"].parse()?);
-            if (q - t).abs() > 1e-12 {
-                e.1 = true;
-            }
-        }
-        let (mut sk, mut cv) = (String::from("event,session,driver_id,q_mean,q_var,wq_mean,wq_var,skill_term\n"),
-                                String::from("event,session,driver_i,driver_j,cov_term\n"));
-        for ((ev, ses), (drivers, wet)) in &qwant {
-            let season: i64 = ev[..4].parse()?;
-            let w: Vec<Want> = drivers.iter().map(|d| Want { driver: d.clone(), season, wet_weight: if *wet { 1.0 } else { 0.0 } }).collect();
-            let e = fit(&quali_obs, start[ev], &w, &QUALI)?;
-            for (i, d) in e.drivers.iter().enumerate() {
-                let _ = writeln!(sk, "{ev},{ses},{},{},{},{},{},{}", d.driver, f(d.skill_mean), f(d.skill_var),
-                                 d.wet_mean.map(f).unwrap_or_default(), d.wet_var.map(f).unwrap_or_default(), f(d.term_mean));
-                for j in i..e.drivers.len() {
-                    let _ = writeln!(cv, "{ev},{ses},{},{},{}", d.driver, e.drivers[j].driver, f(e.cov[(i, j)]));
-                }
-            }
-        }
-        std::fs::write(out.join("quali_skills.csv"), sk)?;
-        std::fs::write(out.join("quali_skill_cov.csv"), cv)?;
-        Ok((want.len(), qwant.len()))
-    }
+    Ok(out)
 }
+

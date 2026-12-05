@@ -610,50 +610,6 @@ pub fn compute(archive: &Archive) -> Result<Output> {
 }
 
 // ---------- canonical export (parity format: sorted keys, 6 decimals, empty nulls, true/false) ----------
-fn f6(v: f64) -> String {
-    format!("{v:.6}")
-}
-
-fn opt(v: &Option<String>) -> String {
-    v.clone().unwrap_or_default()
-}
-
-fn esc(s: &str) -> String {
-    if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s.to_string() }
-}
-
-pub fn write_canonical(out: &Output, dir: &Path) -> Result<()> {
-    std::fs::create_dir_all(dir)?;
-    let mut gaps = out.gaps.clone();
-    gaps.sort_by(|a, b| (&a.event, &a.session, &a.team).cmp(&(&b.event, &b.session, &b.team)));
-    let mut s = String::from("event,season,team,driver_a,driver_b,session,segment,time_a_ms,time_b_ms,gap_pct,condition,rejected,source\n");
-    for g in &gaps {
-        s += &[g.event.clone(), g.season.to_string(), esc(&g.team), esc(&g.driver_a), esc(&g.driver_b), esc(&g.session), esc(&g.segment),
-               f6(g.time_a_ms), f6(g.time_b_ms), f6(g.gap_pct), esc(&g.condition), esc(&g.rejected), esc(&g.source)].join(",");
-        s.push('\n');
-    }
-    std::fs::write(dir.join("qualifying_gaps.csv"), s)?;
-    let mut c = out.conditions.clone();
-    c.sort_by(|a, b| (&a.event, &a.session, &a.segment).cmp(&(&b.event, &b.session, &b.segment)));
-    let mut s = String::from("event,session,segment,session_id,condition,uniform\n");
-    for x in &c {
-        let u = x.uniform.map(|u| if u { "true" } else { "false" }).unwrap_or("");
-        s += &[x.event.clone(), esc(&x.session), esc(&x.segment), esc(&opt(&x.session_id)), esc(&x.condition), u.to_string()].join(",");
-        s.push('\n');
-    }
-    std::fs::write(dir.join("qualifying_segment_conditions.csv"), s)?;
-    let mut v = out.valid.clone();
-    v.sort_by(|a, b| (&a.event, &a.session, &a.segment, &a.driver_id).cmp(&(&b.event, &b.session, &b.segment, &b.driver_id)));
-    let mut s = String::from("event,session,segment,driver_id,team_source_id,team_id_kind,time_ms,reason,source,compound\n");
-    for x in &v {
-        s += &[x.event.clone(), esc(&x.session), esc(&x.segment), esc(&x.driver_id), esc(&x.team_source_id), esc(&x.team_id_kind),
-               x.time_ms.map(f6).unwrap_or_default(), esc(&x.reason), esc(&x.source), esc(&opt(&x.compound))].join(",");
-        s.push('\n');
-    }
-    std::fs::write(dir.join("qualifying_valid_times.csv"), s)?;
-    Ok(())
-}
-
 // ---------- pipeline output: `teammates.qualifying`, one target per season ----------
 use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;

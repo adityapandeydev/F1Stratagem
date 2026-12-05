@@ -451,65 +451,6 @@ pub struct SeasonRow {
     pub rebased_median_common_weight: Option<f64>,
 }
 
-/// Season tables of one season's rows: per measure, a snapshot as of every weekend with rows, over the teams with both inputs
-/// (headline) and over any input.
-pub fn season_tables(rows: &[Row]) -> Vec<SeasonRow> {
-    let mut out = Vec::new();
-    for kind in ["M5 team", "M6 car-only"] {
-        let g: Vec<&Row> = rows.iter().filter(|r| r.measure == kind).collect();
-        let events: BTreeSet<&str> = g.iter().map(|r| r.event.as_str()).collect();
-        for as_of in events {
-            let d0: Vec<&Row> = g.iter().copied().filter(|r| r.event.as_str() <= as_of).collect();
-            for (view, d) in [("both inputs", d0.iter().copied().filter(|r| r.input == "both").collect::<Vec<_>>()), ("any input", d0.clone())] {
-                if d.is_empty() {
-                    continue;
-                }
-                let mut by: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
-                for r in &d {
-                    by.entry(&r.team).or_default().push(r);
-                }
-                let mut t: Vec<SeasonRow> = by
-                    .into_iter()
-                    .map(|(team, rs)| {
-                        let mut gaps: Vec<f64> = rs.iter().map(|r| r.gap_pct).collect();
-                        let both = view == "both inputs";
-                        let med = |f: &dyn Fn(&Row) -> Option<f64>| -> Option<f64> {
-                            let mut v: Vec<f64> = rs.iter().filter_map(|r| f(r)).collect();
-                            (!v.is_empty()).then(|| crate::pace::median(&mut v))
-                        };
-                        SeasonRow {
-                            measure: kind,
-                            as_of: as_of.to_string(),
-                            view,
-                            team: team.to_string(),
-                            weekends: rs.len(),
-                            mean_pct: gaps.iter().sum::<f64>() / gaps.len() as f64,
-                            median_pct: crate::pace::median(&mut gaps),
-                            median_equal_weight: if both { med(&|r| r.gap_equal_weight) } else { None },
-                            median_common_weight: if both { med(&|r| r.gap_common_weight) } else { None },
-                            mean_w_qualifying: if both { Some(rs.iter().map(|r| r.w_qualifying.unwrap()).sum::<f64>() / rs.len() as f64) } else { None },
-                            rebased_mean_pct: 0.0,
-                            rebased_median_pct: 0.0,
-                            rebased_median_equal_weight: None,
-                            rebased_median_common_weight: None,
-                        }
-                    })
-                    .collect();
-                let lo = |f: &dyn Fn(&SeasonRow) -> Option<f64>| t.iter().filter_map(f).fold(f64::INFINITY, f64::min);
-                let (a, b, c, e) = (lo(&|r| Some(r.mean_pct)), lo(&|r| Some(r.median_pct)), lo(&|r| r.median_equal_weight), lo(&|r| r.median_common_weight));
-                for r in t.iter_mut() {
-                    r.rebased_mean_pct = r.mean_pct - a;
-                    r.rebased_median_pct = r.median_pct - b;
-                    r.rebased_median_equal_weight = r.median_equal_weight.map(|x| x - c);
-                    r.rebased_median_common_weight = r.median_common_weight.map(|x| x - e);
-                }
-                out.extend(t);
-            }
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -643,48 +584,6 @@ pub fn csv_row(r: &Row) -> String {
 }
 
 pub const CSV_HEADER: &str = "event,measure,team,input,gap_pct,w_qualifying,q_ref,r_ref,contrib_qualifying,contrib_race,lo80,hi80,p_quickest,rank_lo80,rank_hi80,gap_equal_weight,gap_common_weight,vs_combined_leader_lo80,vs_combined_leader_hi80,both_rules_pass,source_gap_pct,source_lo80,source_hi80";
-
-/// Parity check: every weekend from the current outputs, car-only qualifying in its retrospective form (as the reference).
-pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, out: &std::path::Path) -> Result<usize> {
-    use std::fmt::Write as _;
-    std::fs::create_dir_all(out)?;
-    let ids = |c: &mut postgres::Client, kind: &str| -> Result<Vec<i64>> {
-        Ok(c.query("select id from analysis.outputs where kind = $1 and current", &[&kind])?.iter().map(|r| r.get(0)).collect())
-    };
-    let mut inp = Inputs::default();
-    let (rp, e15, e16) = (ids(client, "pace.race")?, ids(client, "pace.team_qualifying")?, ids(client, "pace.car_race")?);
-    load_m5(client, &mut inp, &rp, &e15)?;
-    load_e16(client, &mut inp, &e16)?;
-    let (_, retro) = crate::car_quali::check_with(archive, client, &out.join("e17b"), false)?;
-    for r in retro.iter().filter(|r| r.session == "qualifying" && r.event.as_str() >= "2018") {
-        if let Some(ing) = &r.ingredients {
-            inp.q_ing.insert(r.event.clone(), ing.clone());
-        }
-        for c in &r.cars {
-            inp.e17b.insert((r.event.clone(), c.team.clone()), (c.car_gap_pct, c.lo80, c.hi80));
-        }
-    }
-    let mut w = format!("{CSV_HEADER}\n");
-    let mut by_season: BTreeMap<String, Vec<Row>> = BTreeMap::new();
-    let events = inp.events();
-    for ev in &events {
-        for r in inp.weekend(ev)? {
-            let _ = writeln!(w, "{}", csv_row(&r));
-            by_season.entry(ev[..4].to_string()).or_default().push(r);
-        }
-    }
-    let mut s = String::from("measure,season,as_of,view,team,weekends,mean_pct,median_pct,median_equal_weight,median_common_weight,mean_w_qualifying\n");
-    let f = |v: Option<f64>| v.map(|x| format!("{x:.17e}")).unwrap_or_default();
-    for (season, rows) in &by_season {
-        for t in season_tables(rows) {
-            let _ = writeln!(s, "{},{season},{},{},{},{},{},{},{},{},{}", t.measure, t.as_of, t.view, t.team, t.weekends, f(Some(t.mean_pct)),
-                             f(Some(t.median_pct)), f(t.median_equal_weight), f(t.median_common_weight), f(t.mean_w_qualifying));
-        }
-    }
-    std::fs::write(out.join("weekends.csv"), w)?;
-    std::fs::write(out.join("season.csv"), s)?;
-    Ok(events.len())
-}
 
 // ---------- pipeline output: `pace.combined`, one target per season from 2018 ----------
 pub struct CombinedPace {
@@ -827,17 +726,6 @@ impl crate::pipeline::Product for CombinedPace {
                 &[&out_id, &r.event, &y, &r.measure, &r.team, &r.input, &r.gap_pct, &r.w_qualifying, &r.q_ref, &r.r_ref, &r.contrib_qualifying,
                   &r.contrib_race, &r.lo80, &r.hi80, &r.p_quickest, &r.rank_lo80, &r.rank_hi80, &r.gap_equal_weight, &r.gap_common_weight,
                   &r.vs_leader_lo80, &r.vs_leader_hi80, &r.both_rules_pass, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.source],
-            )?;
-        }
-        for t in season_tables(&rows) {
-            tx.execute(
-                "insert into analysis.combined_season (output_id, season, measure, as_of_event, view, team_id, weekends, mean_pct, median_pct,
-                     median_equal_weight, median_common_weight, mean_w_qualifying, rebased_mean_pct, rebased_median_pct,
-                     rebased_median_equal_weight, rebased_median_common_weight)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
-                &[&out_id, &y, &t.measure, &t.as_of, &t.view, &t.team, &(t.weekends as i32), &t.mean_pct, &t.median_pct, &t.median_equal_weight,
-                  &t.median_common_weight, &t.mean_w_qualifying, &t.rebased_mean_pct, &t.rebased_median_pct, &t.rebased_median_equal_weight,
-                  &t.rebased_median_common_weight],
             )?;
         }
         Ok(())

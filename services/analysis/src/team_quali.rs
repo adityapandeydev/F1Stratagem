@@ -245,85 +245,6 @@ pub fn measure(v: &[ValidTime], cond: &Conditions) -> (SessionInfo, Vec<TeamRow>
     (info, rows)
 }
 
-fn mean(v: &[f64]) -> f64 {
-    v.iter().sum::<f64>() / v.len() as f64
-}
-
-/// Season tables of one measure ("P" with seconds, "S" percent-only) as of every event of the season.
-pub fn season_tables(sessions: &[(SessionInfo, Vec<TeamRow>)], measure: &'static str) -> Vec<SeasonRow> {
-    // counted rows: (event, team, gap %, gap s)
-    let mut counted: Vec<(&str, &str, f64, Option<f64>)> = Vec::new();
-    for (info, rows) in sessions {
-        if info.class != "dry" {
-            continue;
-        }
-        for r in rows.iter().filter(|r| r.p_gap_pct.is_some()) {
-            let g = if measure == "P" { r.p_gap_pct } else { r.s_gap_pct };
-            if let Some(g) = g {
-                counted.push((&info.event, &r.team, g, if measure == "P" { r.p_gap_s } else { None }));
-            }
-        }
-    }
-    let events: BTreeSet<&str> = sessions.iter().map(|(i, _)| i.event.as_str()).collect();
-    let mut out = Vec::new();
-    for as_of in events {
-        let d: Vec<&(&str, &str, f64, Option<f64>)> = counted.iter().filter(|c| c.0 <= as_of).collect();
-        if d.is_empty() {
-            continue;
-        }
-        let teams: BTreeSet<&str> = d.iter().map(|c| c.1).collect();
-        let evs: BTreeSet<&str> = d.iter().map(|c| c.0).collect();
-        let common: BTreeSet<&str> =
-            evs.iter().copied().filter(|e| d.iter().filter(|c| c.0 == *e).map(|c| c.1).collect::<BTreeSet<_>>().is_superset(&teams)).collect();
-        for (view, dd) in [("all events", d.clone()), ("common events", d.iter().copied().filter(|c| common.contains(c.0)).collect::<Vec<_>>())] {
-            if dd.is_empty() {
-                continue;
-            }
-            let mut by: BTreeMap<&str, (Vec<f64>, Vec<f64>)> = BTreeMap::new();
-            for c in &dd {
-                let e = by.entry(c.1).or_default();
-                e.0.push(c.2);
-                if let Some(s) = c.3 {
-                    e.1.push(s);
-                }
-            }
-            let n_ev = dd.iter().map(|c| c.0).collect::<BTreeSet<_>>().len();
-            let mut rows: Vec<SeasonRow> = by
-                .into_iter()
-                .map(|(team, (mut p, mut s))| SeasonRow {
-                    measure,
-                    as_of: as_of.to_string(),
-                    view,
-                    team: team.to_string(),
-                    events: p.len(),
-                    mean_pct: mean(&p),
-                    median_pct: crate::pace::median(&mut p),
-                    mean_s: (measure == "P").then(|| mean(&s)),
-                    median_s: (measure == "P").then(|| crate::pace::median(&mut s)),
-                    rebased_mean_pct: 0.0,
-                    rebased_median_pct: 0.0,
-                    rebased_mean_s: None,
-                    rebased_median_s: None,
-                    events_in_view: n_ev,
-                })
-                .collect();
-            let lo = |f: &dyn Fn(&SeasonRow) -> f64| rows.iter().map(f).fold(f64::INFINITY, f64::min);
-            let (a, b) = (lo(&|r| r.mean_pct), lo(&|r| r.median_pct));
-            let (c, e) = (lo(&|r| r.mean_s.unwrap_or(f64::NAN)), lo(&|r| r.median_s.unwrap_or(f64::NAN)));
-            for r in rows.iter_mut() {
-                r.rebased_mean_pct = r.mean_pct - a;
-                r.rebased_median_pct = r.median_pct - b;
-                if measure == "P" {
-                    r.rebased_mean_s = r.mean_s.map(|v| v - c);
-                    r.rebased_median_s = r.median_s.map(|v| v - e);
-                }
-            }
-            out.extend(rows);
-        }
-    }
-    out
-}
-
 /// Segment conditions: (event, session, segment) -> (condition, uniform).
 pub type Conditions = HashMap<(String, String, String), (String, Option<bool>)>;
 
@@ -488,60 +409,7 @@ fn write(tx: &mut Transaction, output_id: i64, sessions: &[(SessionInfo, Vec<Tea
             )?;
         }
     }
-    let Some(season) = sessions.first().map(|(i, _)| i.event[..4].parse::<i32>()).transpose()? else { return Ok(()) };
-    for m in ["P", "S"] {
-        for r in season_tables(sessions, m) {
-            tx.execute(
-                "insert into analysis.team_quali_season (output_id, season, measure, as_of_event, view, team_id, events, mean_pct, median_pct, mean_s,
-                     median_s, rebased_mean_pct, rebased_median_pct, rebased_mean_s, rebased_median_s, events_in_view)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
-                &[&output_id, &season, &r.measure, &r.as_of, &r.view, &r.team, &(r.events as i32), &r.mean_pct, &r.median_pct, &r.mean_s,
-                  &r.median_s, &r.rebased_mean_pct, &r.rebased_median_pct, &r.rebased_mean_s, &r.rebased_median_s, &(r.events_in_view as i32)],
-            )?;
-        }
-    }
     Ok(())
-}
-
-// ---------- parity check against the research reference ----------
-/// Every season of the current teammates.qualifying outputs, written as e15-style CSVs (sessions, team rows, season tables).
-pub fn check(archive: &Archive, client: &mut postgres::Client, out: &std::path::Path) -> Result<usize> {
-    use std::fmt::Write as _;
-    std::fs::create_dir_all(out)?;
-    let aliases = Aliases::load(archive)?;
-    let f = |v: Option<f64>| v.map(|x| format!("{x:.17e}")).unwrap_or_default();
-    let o = |v: &Option<String>| v.clone().unwrap_or_default();
-    let mut info_csv = String::from("event,session,segments,entered_teams,cls,window,unmeasured,links,S\n");
-    let mut ev_csv = String::from("event,session,team,cls,window,counted,unmeasured,P_gap_pct,P_gap_s,P_time_ms,P_driver,P_segment,S_gap_pct\n");
-    let mut se_csv = String::from("measure,season,as_of,view,team,events,mean_pct,median_pct,mean_s,median_s,rebased_mean_pct,rebased_median_pct,rebased_mean_s,rebased_median_s,events_in_view\n");
-    let outputs = client.query("select id, scope_key from analysis.outputs where kind = 'teammates.qualifying' and current order by scope_key", &[])?;
-    for r in &outputs {
-        let (id, season): (i64, String) = (r.get(0), r.get(1));
-        let inp = season_inputs(client, &aliases, id)?;
-        let sessions = self::season(&inp.valid, &inp.cond);
-        for (i, rows) in &sessions {
-            let window = i.window.as_ref().map(|w| w.join(",")).unwrap_or_default();
-            let links = i.links.iter().map(|(k, n)| format!("{k}:{n}")).collect::<Vec<_>>().join(";");
-            let _ = writeln!(info_csv, "{},{},{},{},{},{},\"{}\",{},{}", i.event, i.session, i.segments.join(";"), i.entered_teams, i.class,
-                             window.replace(',', ";"), o(&i.unmeasured), links, o(&i.s_status));
-            for t in rows {
-                let _ = writeln!(ev_csv, "{},{},{},{},{},{},\"{}\",{},{},{},{},{},{}", i.event, i.session, t.team, i.class, window.replace(',', ";"),
-                                 i.class == "dry" && t.p_gap_pct.is_some(), o(&t.unmeasured), f(t.p_gap_pct), f(t.p_gap_s), f(t.p_time_ms),
-                                 o(&t.p_driver), o(&t.p_segment), f(t.s_gap_pct));
-            }
-        }
-        for m in ["P", "S"] {
-            for t in season_tables(&sessions, m) {
-                let _ = writeln!(se_csv, "{m},{season},{},{},{},{},{},{},{},{},{},{},{},{},{}", t.as_of, t.view, t.team, t.events, f(Some(t.mean_pct)),
-                                 f(Some(t.median_pct)), f(t.mean_s), f(t.median_s), f(Some(t.rebased_mean_pct)), f(Some(t.rebased_median_pct)),
-                                 f(t.rebased_mean_s), f(t.rebased_median_s), t.events_in_view);
-            }
-        }
-    }
-    std::fs::write(out.join("sessions.csv"), info_csv)?;
-    std::fs::write(out.join("events.csv"), ev_csv)?;
-    std::fs::write(out.join("season.csv"), se_csv)?;
-    Ok(outputs.len())
 }
 
 #[cfg(test)]

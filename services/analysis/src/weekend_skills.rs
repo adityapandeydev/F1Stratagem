@@ -167,7 +167,7 @@ impl crate::pipeline::Product for WeekendSkills {
             let e = skills::entry_list(tx, &results, &quali, &ev)?;
             entrants.insert(ev, e);
         }
-        let starts = skills::check::weekend_starts(&archive)?;
+        let starts = skills::weekend_starts(&archive)?;
         let label = format!("{}/v{}", self.kind(), self.algorithm_version());
         let quali_obs = skills::quali_observations(&rows);
         let mut race_by_cal: HashMap<&str, Vec<Obs>> = HashMap::new();

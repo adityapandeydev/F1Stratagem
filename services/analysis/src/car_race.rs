@@ -545,7 +545,7 @@ impl Product for CarRacePace {
             .get(0);
         let (drivers, counted, base) = race_drivers(tx, up_id)?;
         if self.starts.get().is_none() {
-            let _ = self.starts.set(skills::check::weekend_starts(&archive)?);
+            let _ = self.starts.set(skills::weekend_starts(&archive)?);
         }
         let cutoff = *self.starts.get().unwrap().get(event.as_str()).with_context(|| format!("no weekend start for {event}"))?;
         let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx)? };
@@ -596,52 +596,6 @@ fn write(tx: &mut Transaction, output_id: i64, event: &str, counted: bool, cars:
         )?;
     }
     Ok(())
-}
-
-// ---------- parity check against the research reference (F21 1d) ----------
-/// Every race of the current outputs (current team race pace, current unified table), written as e16_races-style CSVs.
-pub fn check(archive: &Archive, client: &mut postgres::Client, out: &std::path::Path) -> Result<usize> {
-    use std::fmt::Write as _;
-    std::fs::create_dir_all(out)?;
-    let ids: Vec<i64> = client.query("select id from analysis.outputs where kind = 'teammates.unified' and current order by scope_key", &[])?
-        .iter().map(|r| r.get(0)).collect();
-    let mut rows = Vec::new();
-    for id in ids {
-        rows.extend(unified_rows(client, id)?);
-    }
-    let obs = skills::race_observations(&rows);
-    let starts = skills::check::weekend_starts(archive)?;
-    let races = client.query(
-        "select o.id, p.session_id, p.event_key from analysis.outputs o join analysis.race_pace p on p.output_id = o.id
-         where o.kind = 'pace.race' and o.current and p.season >= 2018 order by p.event_key", &[])?;
-    let mut cars_csv = String::from("event,team,unmeasured,car_gap_pct,car_gap_s,lo80,hi80,p_quickest,drivers,flags,strong,strong_c,counted_race\n");
-    let mut drv_csv = String::from("event,team,driver,seen,wet_share,kept,kept_wet,term,dry_skill_sd,in_main,bridge_side,rel_sd,strong,strong_c\n");
-    let f = |v: Option<f64>| v.map(|x| format!("{x:.17e}")).unwrap_or_default();
-    let mut n = 0;
-    for r in races {
-        let (up, event): (i64, String) = (r.get(0), r.get(2));
-        if crate::pipeline::is_sealed(&event) {
-            continue;
-        }
-        let (drivers, counted, base) = race_drivers(client, up)?;
-        if drivers.is_empty() {
-            continue;
-        }
-        let ids: Vec<String> = drivers.iter().map(|d| d.driver.clone()).collect();
-        let (cars, dr, _) = race(&event, &drivers, &obs, starts[&event], base.context("percentage base")?, &ids)?;
-        for c in &cars {
-            let _ = writeln!(cars_csv, "{event},{},{},{},{},{},{},{},\"{}\",{},{},{},{counted}", c.team, c.unmeasured.clone().unwrap_or_default(),
-                             f(c.car_gap_pct), f(c.car_gap_s), f(c.lo80), f(c.hi80), f(c.p_quickest), c.drivers, c.flags, c.strong, c.strong_c);
-        }
-        for (d, rd) in dr.iter().zip(&drivers) {
-            let _ = writeln!(drv_csv, "{event},{},{},{},{},{},{},{},{},{},{},{},{},{}", d.team, d.driver, d.seen, f(Some(d.share)), rd.laps, rd.wet_laps,
-                             f(Some(d.term)), f(Some(d.dry_sd)), d.in_main, d.bridge_side, f(d.rel_sd), d.strong, d.strong_c);
-        }
-        n += 1;
-    }
-    std::fs::write(out.join("car_races.csv"), cars_csv)?;
-    std::fs::write(out.join("car_race_drivers.csv"), drv_csv)?;
-    Ok(n)
 }
 
 #[cfg(test)]

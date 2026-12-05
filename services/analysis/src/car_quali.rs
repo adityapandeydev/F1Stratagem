@@ -662,42 +662,6 @@ pub struct SeasonRow {
     pub median_s: f64,
 }
 
-/// Season tables as of every event that has a session result: dry sessions with a figure, all sessions and the sessions
-/// every team was measured in; the caller rebases.
-pub fn season_tables(results: &[SessionResult]) -> Vec<SeasonRow> {
-    let counted: Vec<(&str, &str, f64, f64)> = results
-        .iter()
-        .filter(|r| r.class == "dry")
-        .flat_map(|r| r.cars.iter().filter_map(move |c| c.car_gap_pct.map(|g| (r.event.as_str(), c.team.as_str(), g, c.car_gap_s.unwrap()))))
-        .collect();
-    let events: BTreeSet<&str> = results.iter().filter(|r| r.basis.is_some()).map(|r| r.event.as_str()).collect();
-    let mut out = Vec::new();
-    for as_of in events {
-        let d: Vec<&(&str, &str, f64, f64)> = counted.iter().filter(|c| c.0 <= as_of).collect();
-        if d.is_empty() {
-            continue;
-        }
-        let teams: BTreeSet<&str> = d.iter().map(|c| c.1).collect();
-        let evs: BTreeSet<&str> = d.iter().map(|c| c.0).collect();
-        let common: BTreeSet<&str> =
-            evs.into_iter().filter(|e| d.iter().filter(|c| c.0 == *e).map(|c| c.1).collect::<BTreeSet<_>>().is_superset(&teams)).collect();
-        for (view, dd) in [("all sessions", d.clone()), ("common sessions", d.iter().copied().filter(|c| common.contains(c.0)).collect())] {
-            let mut by: BTreeMap<&str, (Vec<f64>, Vec<f64>)> = BTreeMap::new();
-            for c in &dd {
-                let e = by.entry(c.1).or_default();
-                e.0.push(c.2);
-                e.1.push(c.3);
-            }
-            for (team, (p, s)) in by {
-                out.push(SeasonRow { as_of: as_of.to_string(), view, team: team.to_string(), sessions: p.len(),
-                                     mean_pct: p.iter().sum::<f64>() / p.len() as f64, median_pct: median(&p),
-                                     mean_s: s.iter().sum::<f64>() / s.len() as f64, median_s: median(&s) });
-            }
-        }
-    }
-    out
-}
-
 // ---------- pipeline output: `pace.car_qualifying`, one target per season ----------
 const SESSIONS_TABLE: &str = "reference/sessions.parquet";
 const RACES_TABLE: &str = "external/jolpica/tables/races.parquet";
@@ -883,7 +847,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
         }
         let obs = skills::quali_observations(&rows);
         if self.starts.get().is_none() {
-            let _ = self.starts.set(skills::check::weekend_starts(&archive)?);
+            let _ = self.starts.set(skills::weekend_starts(&archive)?);
         }
         let starts = self.starts.get().unwrap();
         let mut result_ids = Vec::new();
@@ -964,24 +928,6 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
             )?;
         }
     }
-    let rows = season_tables(results);
-    let mut groups: BTreeMap<(&str, &str), Vec<&SeasonRow>> = BTreeMap::new();
-    for t in &rows {
-        groups.entry((&t.as_of, t.view)).or_default().push(t);
-    }
-    for g in groups.values() {
-        let lo = |f: &dyn Fn(&SeasonRow) -> f64| g.iter().map(|t| f(t)).fold(f64::INFINITY, f64::min);
-        let (a, b, c, d) = (lo(&|t| t.mean_pct), lo(&|t| t.median_pct), lo(&|t| t.mean_s), lo(&|t| t.median_s));
-        for t in g {
-            tx.execute(
-                "insert into analysis.car_quali_season (output_id, season, as_of_event, view, team_id, sessions, mean_pct, median_pct, mean_s,
-                     median_s, rebased_mean_pct, rebased_median_pct, rebased_mean_s, rebased_median_s)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
-                &[&out_id, &y, &t.as_of, &t.view, &t.team, &(t.sessions as i32), &t.mean_pct, &t.median_pct, &t.mean_s, &t.median_s,
-                  &(t.mean_pct - a), &(t.median_pct - b), &(t.mean_s - c), &(t.median_s - d)],
-            )?;
-        }
-    }
     let (n, strong) = publication(results);
     let share = (n > 0).then(|| strong as f64 / n as f64);
     tx.execute(
@@ -991,115 +937,3 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
     Ok(())
 }
 
-// ---------- parity check against the research reference ----------
-/// Every qualifying session of the current outputs (retrospective era statistics, as the reference).
-pub fn check(archive: &crate::archive::Archive, client: &mut postgres::Client, out: &std::path::Path) -> Result<usize> {
-    Ok(check_with(archive, client, out, true)?.0)
-}
-
-/// The check, returning every session's retrospective result too (the fixture the combined index's check uses).
-pub fn check_with(archive: &crate::archive::Archive, client: &mut postgres::Client, out: &std::path::Path, causality: bool)
-    -> Result<(usize, Vec<SessionResult>)> {
-    use crate::team_quali::{season_inputs, SeasonInputs};
-    use crate::teammates::unified::Aliases;
-    use std::fmt::Write as _;
-    std::fs::create_dir_all(out)?;
-    let aliases = Aliases::load(archive)?;
-    let mut seasons: Vec<SeasonInputs> = Vec::new();
-    for r in client.query("select id from analysis.outputs where kind = 'teammates.qualifying' and current order by scope_key", &[])? {
-        seasons.push(season_inputs(client, &aliases, r.get(0))?);
-    }
-    let ids: Vec<i64> = client.query("select id from analysis.outputs where kind = 'teammates.unified' and current order by scope_key", &[])?
-        .iter().map(|r| r.get(0)).collect();
-    let mut rows = Vec::new();
-    for id in ids {
-        rows.extend(client.query(&format!("select {} from analysis.teammate_gaps where output_id = $1 and {} order by {}", skills::GAP_COLUMNS,
-                                          skills::GAP_FILTER, skills::GAP_ORDER), &[&id])?.iter().map(skills::GapRow::from_row));
-    }
-    let obs = skills::quali_observations(&rows);
-    let starts = skills::check::weekend_starts(archive)?;
-    // sessions, E15 info and knockout data, then the era statistics over every knockout session
-    struct S<'a> { v: Vec<&'a ValidTime>, info: SessionInfo, ko: Option<Knockout>, cond: &'a Conditions, key: String }
-    let mut all: Vec<S> = Vec::new();
-    let mut cal = Calibration::default();
-    for inp in &seasons {
-        let mut by: BTreeMap<SessKey, Vec<&ValidTime>> = BTreeMap::new();
-        for r in inp.valid.iter().filter(|r| !crate::pipeline::is_sealed(&r.event)) {
-            by.entry((r.event.clone(), r.session.clone())).or_default().push(r);
-        }
-        for (k, v) in by {
-            let owned: Vec<ValidTime> = v.iter().map(|r| (*r).clone()).collect();
-            let (info, _) = crate::team_quali::measure(&owned, &inp.cond);
-            let ko = knockout(&v, &info.class);
-            if let Some(ko) = &ko {
-                cal.add(&k, &info.class, ko);
-            }
-            let key = inp.session_ids.get(&k).cloned().unwrap_or_else(|| format!("{}/{}", k.0, k.1));
-            all.push(S { v, info, ko, cond: &inp.cond, key });
-        }
-    }
-    let f = |v: Option<f64>| v.map(|x| format!("{x:.17e}")).unwrap_or_default();
-    let mut ses = String::from("event,session,team,cls,unmeasured,basis,car_raw,drivers,flags,strong,car_gap_pct,car_gap_s,lo80,hi80,p_quickest,rank_lo80,rank_hi80\n");
-    let mut drv = String::from("event,session,team,driver,segment,actual_ms,projected_ms,gap,skill,est,projected,strong\n");
-    let mut sea = String::from("season,as_of,view,team,sessions,mean_pct,median_pct,mean_s,median_s\n");
-    let mut pubs = String::from("season,team_sessions,strong\n");
-    let mut by_season: BTreeMap<String, Vec<SessionResult>> = BTreeMap::new();
-    for s in &all {
-        let k = (s.info.event.clone(), s.info.session.clone());
-        let knock = s.ko.as_ref().map(|ko| (ko, cal.adjustments(&k, ko)));
-        let r = session(&s.v, &s.info, knock, s.cond, &obs, starts[&s.info.event], &s.key, &[])?;
-        for c in &r.cars {
-            let _ = writeln!(ses, "{},{},{},{},\"{}\",{},{},\"{}\",{},{},{},{},{},{},{},{},{}", r.event, r.session, c.team, r.class,
-                             c.unmeasured.clone().unwrap_or_default(), r.basis.clone().unwrap_or_default(), f(c.car_raw), c.drivers, c.flags,
-                             c.strong, f(c.car_gap_pct), f(c.car_gap_s), f(c.lo80), f(c.hi80), f(c.p_quickest),
-                             c.rank_lo80.map(|x| x.to_string()).unwrap_or_default(), c.rank_hi80.map(|x| x.to_string()).unwrap_or_default());
-        }
-        for d in &r.drivers {
-            let _ = writeln!(drv, "{},{},{},{},{},{},{},{},{},{},{},{}", r.event, r.session, d.team, d.driver, d.segment, d.actual_ms,
-                             f(Some(d.projected_ms)), f(Some(d.gap)), f(Some(d.skill)), f(Some(d.est)), d.projected, d.strong);
-        }
-        by_season.entry(r.event[..4].to_string()).or_default().push(r);
-    }
-    for (season, rs) in &by_season {
-        for t in season_tables(rs) {
-            let _ = writeln!(sea, "{season},{},{},{},{},{},{},{},{}", t.as_of, t.view, t.team, t.sessions, f(Some(t.mean_pct)), f(Some(t.median_pct)),
-                             f(Some(t.mean_s)), f(Some(t.median_s)));
-        }
-        let (n, s) = publication(rs);
-        let _ = writeln!(pubs, "{season},{n},{s}");
-    }
-    // causality (production form): each session computed with the calibration of every session, and again with only the
-    // sessions up to its own weekend, must be bit-identical (a later session never moves an earlier card)
-    let mut full = Calibration::default();
-    for s in all.iter().filter(|_| causality) {
-        if let Some(ko) = &s.ko {
-            full.add(&(s.info.event.clone(), s.info.session.clone()), &s.info.class, ko);
-        }
-    }
-    let row = |r: &SessionResult| -> String {
-        r.cars.iter().map(|c| format!("{}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{}|{}", c.team, c.unmeasured, c.car_gap_pct.map(f64::to_bits),
-            c.lo80.map(f64::to_bits), c.hi80.map(f64::to_bits), c.p_quickest.map(f64::to_bits), c.rank_lo80, c.rank_hi80, c.flags, c.strong))
-            .collect::<Vec<_>>().join(";")
-    };
-    let (mut same, mut differ) = (0, 0);
-    for s in all.iter().filter(|_| causality) {
-        let k = (s.info.event.clone(), s.info.session.clone());
-        let mut upto = Calibration::default();
-        for t in all.iter().filter(|t| t.info.event <= s.info.event) {
-            if let Some(ko) = &t.ko {
-                upto.add(&(t.info.event.clone(), t.info.session.clone()), &t.info.class, ko);
-            }
-        }
-        let a = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, full.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key, &[])?;
-        let b = session(&s.v, &s.info, s.ko.as_ref().map(|ko| (ko, upto.production(&k, ko))), s.cond, &obs, starts[&s.info.event], &s.key, &[])?;
-        if row(&a) == row(&b) { same += 1 } else { differ += 1; eprintln!("causality: {} {} differs", k.0, k.1) }
-    }
-    if causality {
-        println!("causality: {same} sessions identical with only earlier sessions known, {differ} differ");
-    }
-    std::fs::write(out.join("sessions.csv"), ses)?;
-    std::fs::write(out.join("driver_links.csv"), drv)?;
-    std::fs::write(out.join("season.csv"), sea)?;
-    std::fs::write(out.join("publication.csv"), pubs)?;
-    Ok((all.len(), by_season.into_values().flatten().collect()))
-}

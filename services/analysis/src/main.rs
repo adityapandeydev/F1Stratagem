@@ -81,33 +81,6 @@ enum Command {
         #[arg(long)]
         show_skills: bool,
     },
-    /// Qualifying teammate gaps 1996 on, every segment's condition and every driver's time with its validity, written in
-    /// the canonical comparison format (sorted, 6 decimals, empty nulls) to a folder.
-    TeammatesQualifying {
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Race teammate gaps 1996-2017 (times-only method) with every race's stop laps, neutral laps and kept laps, written to
-    /// a folder for checks.
-    TeammatesHistory {
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Race and qualifying skills (means, variances, covariance of the drivers' terms) for every event of a reference folder,
-    /// written beside it for the parity check.
-    SkillsCheck {
-        #[arg(long)]
-        reference: PathBuf,
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Print the shared standard normals of a key (hex floats), for the cross-language check.
-    NormalsSample {
-        #[arg(long)]
-        key: String,
-        #[arg(long)]
-        n: usize,
-    },
     /// Record a sweep of the source data (after re-downloading and correcting) covering the season's events through
     /// --through: summer -> those events become swept, year_end -> final. Then copies the database to the cloud (status only:
     /// nothing is recomputed).
@@ -126,31 +99,6 @@ enum Command {
     },
     /// Today's data-derived calibration values (shortest exact form), to propose a new pinned calibration version.
     CalibrationValues,
-    /// The published measurement tables of every season of the current outputs, for the parity check.
-    TablesCheck {
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Combined weekend indexes of every weekend of the current outputs (car-only qualifying retrospective), for the parity check.
-    CombinedCheck {
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Car-only qualifying pace of every session of the current outputs (retrospective era statistics), for the parity check.
-    CarQualiCheck {
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Team qualifying pace of every season of the current teammate qualifying outputs, for the parity check.
-    TeamQualiCheck {
-        #[arg(long)]
-        out: PathBuf,
-    },
-    /// Car-only race pace (driver skills removed) of every race of the current outputs, for the parity check.
-    CarRaceCheck {
-        #[arg(long)]
-        out: PathBuf,
-    },
     /// Car-only race pace of one race: driver skills removed.
     CarRace {
         /// Event key, e.g. 2024-20.
@@ -680,27 +628,6 @@ fn main() -> Result<()> {
             println!("structural checks: {}", check["smoke"]["pass"]);
             write_json(&json, &serde_json::json!({"gate": gate, "check1": check}))?;
         }
-        Command::TeammatesQualifying { out } => {
-            let o = analysis::teammates::qualifying::compute(&archive)?;
-            analysis::teammates::qualifying::write_canonical(&o, &out)?;
-            println!("{} gaps, {} segment conditions, {} driver times -> {}", o.gaps.len(), o.conditions.len(), o.valid.len(), out.display());
-        }
-        Command::TeammatesHistory { out } => {
-            let (results, gaps) = analysis::teammates::race_history::compute(&archive)?;
-            analysis::teammates::race_history::write_check(&results, &gaps, &out)?;
-            println!("{} races, {} teammate gaps -> {}", results.len(), gaps.len(), out.display());
-        }
-        Command::SkillsCheck { reference, out } => {
-            let mut client = analysis::store::connect()?;
-            let (r, q) = analysis::skills::check::run(&archive, &mut client, &reference, &out)?;
-            println!("{r} races, {q} qualifying sessions -> {}", out.display());
-        }
-        Command::NormalsSample { key, n } => {
-            let mut g = analysis::normals::Normals::new(&key);
-            for _ in 0..n {
-                println!("{}", hexf(g.normal()));
-            }
-        }
         Command::RecordSweep { kind, season, through, note, no_cloud_sync } => {
             anyhow::ensure!(through.starts_with(&format!("{season}-")) && through.len() == 7, "--through must be an event key of {season} (e.g. {season}-24)");
             let mut client = analysis::store::connect()?;
@@ -723,31 +650,6 @@ fn main() -> Result<()> {
                 .map(analysis::skills::GapRow::from_row)
                 .collect();
             println!("race-history variance median (modern Grand Prix rows through 2025): {:?}", analysis::skills::history_m2(&rows));
-        }
-        Command::TablesCheck { out } => {
-            let mut client = analysis::store::connect()?;
-            let n = analysis::tables::check(&archive, &mut client, &out)?;
-            println!("{n} seasons -> {}", out.display());
-        }
-        Command::CombinedCheck { out } => {
-            let mut client = analysis::store::connect()?;
-            let n = analysis::combined::check(&archive, &mut client, &out)?;
-            println!("{n} weekends -> {}", out.display());
-        }
-        Command::CarQualiCheck { out } => {
-            let mut client = analysis::store::connect()?;
-            let n = analysis::car_quali::check(&archive, &mut client, &out)?;
-            println!("{n} sessions -> {}", out.display());
-        }
-        Command::TeamQualiCheck { out } => {
-            let mut client = analysis::store::connect()?;
-            let n = analysis::team_quali::check(&archive, &mut client, &out)?;
-            println!("{n} seasons -> {}", out.display());
-        }
-        Command::CarRaceCheck { out } => {
-            let mut client = analysis::store::connect()?;
-            let n = analysis::car_race::check(&archive, &mut client, &out)?;
-            println!("{n} races -> {}", out.display());
         }
         Command::CarRace { event } => {
             let season: i64 = event.split('-').next().unwrap_or("").parse()?;
@@ -780,19 +682,3 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// A float as Python's float.hex() writes it.
-fn hexf(v: f64) -> String {
-    if v == 0.0 {
-        return if v.is_sign_negative() { "-0x0.0p+0".into() } else { "0x0.0p+0".into() };
-    }
-    let bits = v.to_bits();
-    let sign = if bits >> 63 == 1 { "-" } else { "" };
-    let exp = ((bits >> 52) & 0x7ff) as i64;
-    let mant = bits & ((1u64 << 52) - 1);
-    let (lead, e) = if exp == 0 { (0, -1022) } else { (1, exp - 1023) };
-    let mut m = format!("{mant:013x}");
-    while m.len() > 1 && m.ends_with('0') {
-        m.pop();
-    }
-    format!("{sign}0x{lead}.{m}p{}{}", if e >= 0 { "+" } else { "" }, e)
-}
