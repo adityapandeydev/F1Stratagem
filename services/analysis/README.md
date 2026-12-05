@@ -1,9 +1,10 @@
 # Analysis service
 
 Measurements computed from the archive's raw data (laps, timing, telemetry,
-weather). Every number describes the recorded data of the session(s) it covers:
-no priors, no weighting or smoothing across sessions. Smoothed estimates are the
-prediction engine's job.
+weather) and the published tables built from them. Team figures describe the
+recorded laps of the session they cover. Car-only figures adjust for the drivers
+with skills estimated only from teammate comparisons made before the weekend.
+Forecasts are the prediction engine's job.
 
 Written in Rust. It reads the archive (`data/`, written by `packages/f1data`)
 and never writes to it.
@@ -20,15 +21,18 @@ repository's `data/`.
 
 ## Methodology
 
-Two views of race pace, each documented in full:
-
 - [Team race pace](../../design/analysis/team-race-pace.md): each car with its
-  quicker driver, measured from one race's own laps on equal tyres and fuel, in
-  clear air.
-- [Car-only race pace](../../design/analysis/car-only-race-pace.md): the same
-  measurement with each driver's contribution removed, using teammate
-  comparisons in Grands Prix and sprints since 2018; each race measured with
-  earlier races only.
+  quicker driver, from one race's own laps on equal tyres and fuel, in clear air.
+- [Driver skills](../../design/analysis/driver-skills.md): teammate gaps from
+  1996 and the race and qualifying skill models, one fit per weekend.
+- [Car-only race pace](../../design/analysis/car-only-race-pace.md): race pace
+  after adjusting for the drivers' estimated contributions.
+- [Qualifying pace](../../design/analysis/qualifying-pace.md): team qualifying
+  pace and car-only qualifying pace from 1996.
+- [Combined pace](../../design/analysis/combined-pace.md): one number per team
+  per weekend from qualifying and race.
+- [Published tables](../../design/analysis/published-tables.md): the event and
+  season tables, publication, reasons, versions and status.
 
 ## Modules
 
@@ -46,6 +50,16 @@ Two views of race pace, each documented in full:
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
 | `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
 | `tyre_history` | Historical tyre wear per track layout and physical tyre, for races that cannot measure their own |
+| `teammates` | Teammate gaps: qualifying 1996 on, races 2018 on (from team race pace and sprints), races 1996-2017 (times-only), one unified table |
+| `skills` | Race and qualifying skill models, one fit per weekend over its entry list, joint uncertainty |
+| `weekend_skills` | Every entered driver's race and qualifying skill before every weekend |
+| `team_quali` | Team qualifying pace per session: class, comparison segment, achieved pace, segment-adjusted diagnostic |
+| `car_race` | Car-only race pace per race, strong-link rule |
+| `car_quali` | Car-only qualifying pace per session: segment improvements and their calibration from earlier sessions |
+| `combined` | Combined team and car-only pace per weekend |
+| `tables` | The published event and season tables, publication, reasons, card versions |
+| `calibration` | Pinned calibration versions with the first weekend each applies to |
+| `normals` | The fixed generator behind every range (same inputs, same draws) |
 | `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`); the team race pace of every race from 2018 (teams and drivers, gaps, intervals from 200 stint resamples, lap counts, and whether the race counts in a season) and the season tables as of every event (all counted races and common races, mean and median, percent and seconds, as measured and rebased) |
 
 ## Commands
@@ -102,7 +116,19 @@ analysis standings-check
 ```
 
 `generate` computes every output whose inputs or algorithm version changed and
-publishes them in one job; `--preview` only lists them. A publish sends `NOTIFY analysis_published`
+publishes them in one job; `--preview` only lists them. After a publish the whole
+database is copied to the cloud database (`NEON_DATABASE_URL`; `--no-cloud-sync`
+skips it, `db-sync-cloud` copies on demand).
+
+```powershell
+analysis record-sweep --kind summer|year_end --season 2026 --through 2026-14
+analysis calibration-values
+```
+
+`record-sweep` records a re-download and correction of the season's data through
+an event (summer: those events become swept; year_end: final) and copies the
+database to the cloud without recomputing anything. `calibration-values` prints
+today's data-derived calibration values, to propose a new pinned version. A publish sends `NOTIFY analysis_published`
 (payload: the job id) in the same transaction, so readers such as the API refresh their
 caches only when it commits. `standings-check` compares
 every season's final standings with the results source's own table and passes when

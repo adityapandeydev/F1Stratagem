@@ -1,201 +1,48 @@
 # Car-only race pace
 
-Car-only race pace answers the question behind every pace table: how fast was
-the car itself, with the drivers taken out?
+The [team race pace](team-race-pace.md) measures a car together with its quicker driver. Car-only race pace estimates the
+car's pace after adjusting for its drivers' estimated contributions, so two cars can be compared as if driven equally well.
+From 2018.
 
-The [team race pace](team-race-pace.md) measures a car together with its
-quicker driver. That is the right figure for what happened in a race, but a
-team with an exceptional driver looks faster than its car is, and a team with
-two inexperienced drivers looks slower. Car-only race pace measures each
-driver's contribution from evidence and removes it.
+## The car estimate from one driver
 
-It is published as a separate view next to the team race pace, never in place
-of it, and it is clearly labelled as using information from more than one race.
+For each driver measured in the race:
 
-## A note on this view
+    car estimate = driver's race gap - (race skill + wet share x wet adjustment)
 
-This view is an experiment, built to the best of my ability. For some seasons
-its results run against the general consensus, and in places turn it upside
-down. Every choice in the method below was made because I believed it would best
-represent the pace of the car alone. None was made to show any driver or team as
-better or worse than they were or are.
+- The driver's race gap is their own pace in the team race pace of that race.
+- The race skill and wet adjustment come from the weekend's race-skill fit (see [driver skills](driver-skills.md)), estimated
+  only from teammate comparisons made before the weekend.
+- The wet share is the fraction of the driver's laps in the race pace fit that were on intermediate or wet tyres, so the wet
+  adjustment applies exactly as much as the driver's measured laps ran in the wet.
 
-That is why I still consider the team race pace the more reliable figure, and
-why this view should be read as an experiment rather than a verdict. If you
-disagree with the method, I would welcome your suggestions on how car-only pace
-could be measured more accurately.
+## The team's car
 
-## The idea
+A team's car combines its drivers' estimates by generalised least squares. Each driver's uncertainty has two parts: the
+uncertainty of their skill (with the joint uncertainty between teammates, whose skills are estimated together), and their
+race-day variation (0.33 x the stated range variance + 0.36^2 / 2). A driver with no teammate comparison before the weekend is
+left out and the team is flagged "rookie in the car". The quickest car of the race is 0.
 
-Teammates drive the same car in the same race. The gap between them is
-therefore a difference between drivers, not cars. Collected over many races,
-these teammate gaps measure every driver's race pace relative to their teammates.
+## Ranges and the chance of being quickest
 
-Teammate gaps alone only compare drivers within a team. Drivers change teams,
-and every move links two teams: if Driver A beat Driver B at Team X, and Driver
-B later matched Driver C at Team Y, then A, B and C are on one scale. Over
-several seasons these links connect the whole grid, and every driver gets a
-skill on a common scale.
+The 80 % range and the chance of being the quickest car come from 4,000 joint draws per race: every driver's skill from the
+fit's joint uncertainty, plus each driver's race-day variation. Every draw is rebased to its own quickest car. The draws use a
+fixed generator keyed by the race, so the same inputs always give the same ranges.
 
-A car's pace in a race is then each driver's measured gap with that driver's skill
-removed.
+## Which teams are published
 
-## Step 1: every driver's gap in every race
+A team-race is published when every driver used is strongly linked:
 
-The team race pace method is run on every Grand Prix and every sprint race, with
-dry-tyre laps and wet-tyre laps measured separately, so a driver's pace in the
-wet is kept apart from the same driver's pace in the dry. Sprint races are extra
-teammate comparisons in the same cars; car-only figures are published for the
-Grand Prix. Each driver's gap comes with its precision from the stint rebuilds of
-that method. More precise gaps count for more in the next step.
+- the driver belongs to the main group of the teammate network (connected to the rest of the grid through teammates);
+- the driver's skill uncertainty is at most 0.25 %;
+- a driver joined to the main group only through a single teammate pairing passes when their skill relative to the weekend's
+  other main-group drivers, without the pull towards the average, is known to within 0.25 %.
 
-## Step 2: driver skills from teammate comparisons
-
-For every team in every race, each driver's gap is compared with the team's
-average gap. The car is the same for both, so it cancels out and what remains is
-the difference between the drivers. Every such comparison asks for:
-
-> driver's skill − team average of skills = driver's gap − team average gap
-
-Skills are found that satisfy all comparisons as closely as possible, with
-precise comparisons weighted more.
-
-**Skills change, but gradually.** Each driver has one skill per season, and a
-driver's skill in one season is expected to be close to the previous season's.
-How close is not chosen by us. Several allowances are tried, from almost no
-change to large changes, and the one that best predicts teammate gaps in races
-held out of the fit is used. A driver who improves over the years is followed
-without letting a single season distort everything linked to that driver.
-
-**Every season counts.** Skills use every season of our records, from 2018 up
-to the race being measured. Driver pairings often stay unchanged for years, and
-only moves between teams link those teams to the rest of the grid, so the longest
-history gives the strongest links. Because skills may change from season to
-season, old seasons connect teams without imposing old form on today's drivers.
-
-**The average driver is zero.** Skills are stated against the average driver of
-the grid. Moving that zero moves every car by the same amount, so it never
-changes a gap between cars.
-
-## Wet skill
-
-Some drivers are distinctly stronger or weaker in the wet. A driver gets a
-separate wet adjustment only when all of these hold:
-
-- at least five wet races against a teammate;
-- wet races against at least two different teammates, so that a pair who only
-  ever meet each other in the wet cannot set each other's level;
-- the adjustment is larger than twice its own uncertainty.
-
-Otherwise the driver's dry skill is used in the wet as well.
-
-## Measured with what was known at the time
-
-A race's car-only figure is computed only from races before it: earlier
-seasons, earlier races of the same season, and the sprint race of the same
-weekend, which has already been run. It is never
-recomputed with later results.
-
-This matters because drivers improve. If later races were used, a driver's
-improvement over the season would be applied to races run before the improvement,
-and too much would be removed from those races. Each race is measured with the
-driver as known at that point, and its figure stays fixed once
-published.
-
-Season figures are the average of these fixed race figures, updated after every
-race.
-
-## Shrinking skills towards the average
-
-Every skill is measured with some uncertainty. Ranking many uncertain
-measurements makes the extremes look more extreme than they are: the quickest
-measured driver is usually a little less quick than measured, and the slowest a
-little less slow. Left alone, this overstates how much drivers differ and
-removes too much from the cars at both ends of the grid.
-
-Skills are therefore pulled towards the average driver of the race by an amount
-measured from the data:
-
-> kept share = real spread / (real spread + driver's measurement uncertainty)
-
-The real spread is how much the grid's skills differ beyond what their
-uncertainty explains. A driver with plenty of evidence keeps most of their
-distance from the average. A driver with little evidence is pulled in more.
-Nobody is moved past the average, and the order of drivers with similar
-evidence is unchanged. Wet adjustments are shrunk the same way by their own
-uncertainty, so a clear wet specialist keeps most of the adjustment.
-
-## The car figure
-
-For each team in each race, each driver's gap minus that driver's shrunk skill estimates
-the car. Both drivers measure the same car, so their estimates are combined,
-weighted by precision. Unlike the team race pace, there is no choice of the
-quicker driver: with the drivers removed, both are evidence for the car.
-
-Gaps are given against the quickest car of the race, in percent and in
-seconds, with an approximate 80% range combining the uncertainty of the gaps and
-of the skills.
-
-## Rookies and drivers without enough data
-
-A driver's skill is used only when the driver is established:
-
-- at least eight races with a measured teammate, and
-- linked to the rest of the grid through teammates.
-
-When one driver of a team is not established, the race uses only the
-established teammate, and the figure is marked: *rookie in the car: not enough
-comparative data to remove the driver; measured from the established teammate
-only.* When neither driver is established, the team has no car-only figure for
-that race.
-
-## Example
-
-At a race, Team A's drivers are 0.10% and 0.60% behind the quickest car; Team
-B's are 0.30% and 0.40%.
-
-- Before the race, Team A's first driver has a shrunk skill of −0.40% (faster
-  than average) and the teammate +0.10%. Team B's drivers are at 0.00% and
-  +0.10%.
-- Team A's car: 0.10 − (−0.40) = 0.50 and 0.60 − 0.10 = 0.50, so 0.50.
-- Team B's car: 0.30 − 0.00 = 0.30 and 0.40 − 0.10 = 0.30, so 0.30.
-
-On team race pace, Team A was quicker by 0.20%. With the drivers removed, Team
-B's car was quicker by 0.20%: Team A's figure was carried by its first driver.
-
-## Season figures
-
-As for team race pace: mean and median, as measured and rebased, over all
-counted races and over the common races in which every team was measured. A
-race counts when at least half of its teams have a car-only figure. When a race
-has both dry and wet running, the condition with more measured laps is the
-race's figure; both are reported.
+Other team-races stay visible with the reason. A race counts in the season tables when its team race pace counts.
 
 ## What the figure does not show
 
-Separating car from driver is an estimate, and it has limits we state openly:
+It does not separate a driver's race-day form from the car beyond the race-day variation the uncertainty allows. A driver
+whose level changed sharply within a season is estimated from their season so far.
 
-- **Car and driver interact.** Some drivers live with a car's balance, such as a
-  loose rear, better than others, so a driver's measured skill partly reflects how
-  well that driver suits the car's character. When a team gives one car new
-  parts first, that also shows up as a difference between drivers.
-- **Skills rest on links.** Teams are placed on one scale through drivers who
-  changed teams. Where those links are few, skills are less certain, which the
-  ranges and the shrinking reflect.
-- **Early in a season the evidence is thinner.** The first races of a season
-  rely mostly on earlier seasons, and ranges are wider.
-- **Our records start in 2018.** The first seasons have less history behind
-  them, and some teams can only be linked in part of a season.
-- **Race pace only.** Qualifying is not part of a driver's skill here.
-
-## Reproducing a figure
-
-The method is implemented in [`services/analysis`](../../services/analysis):
-
-```powershell
-analysis car-race --event 2024-20
-analysis car-season --season 2024
-```
-
-`--json` writes the full result, including every race's figures, the drivers
-used and the notes.
+To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.
