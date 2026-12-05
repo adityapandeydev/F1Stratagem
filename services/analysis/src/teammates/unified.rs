@@ -22,7 +22,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const SESSIONS: &str = "reference/sessions.parquet";
 const RACES: &str = "external/jolpica/tables/races.parquet";
-const ALIASES: &str = "team-aliases-f1db-jolpica.csv";
+pub(crate) const ALIASES: &str = "team-aliases-f1db-jolpica.csv";
 
 #[derive(Debug, Clone, Default)]
 pub struct Row {
@@ -77,10 +77,10 @@ fn overall(c: &BTreeSet<String>) -> String {
     .into()
 }
 
-struct Aliases(Vec<(String, String, String, String)>);
+pub struct Aliases(Vec<(String, String, String, String)>);
 
 impl Aliases {
-    fn load(archive: &Archive) -> Result<Self> {
+    pub fn load(archive: &Archive) -> Result<Self> {
         Ok(Self(
             read_csv(&history_dir(archive).join(ALIASES))?
                 .into_iter()
@@ -95,6 +95,25 @@ impl Aliases {
         match hits.as_slice() {
             [one] => Ok((*one).clone()),
             _ => bail!("no single team alias for {f1db} at {event}"),
+        }
+    }
+
+    /// As `map`; an event outside every evidence range (e.g. a team that did not qualify, so no race result) takes the
+    /// same F1DB id's alias in the same season, when that season maps to one Jolpica id.
+    pub fn map_or_season(&self, f1db: &str, event: &str) -> Result<String> {
+        if let Ok(t) = self.map(f1db, event) {
+            return Ok(t);
+        }
+        let y = &event[..4];
+        let hits: BTreeSet<&String> = self
+            .0
+            .iter()
+            .filter(|(f, _, a, b)| f == f1db && &a[..4] <= y && y <= &b[..4])
+            .map(|(_, j, _, _)| j)
+            .collect();
+        match hits.len() {
+            1 => Ok(hits.into_iter().next().unwrap().clone()),
+            _ => bail!("no single alias for {f1db} at {event}"),
         }
     }
 }

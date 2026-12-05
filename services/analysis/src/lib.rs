@@ -16,6 +16,7 @@ pub mod pace;
 pub mod pipeline;
 pub mod season;
 pub mod skills;
+pub mod team_quali;
 pub mod store;
 pub mod table;
 pub mod teammates;
