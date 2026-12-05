@@ -18,7 +18,7 @@ use nalgebra::{DMatrix, DVector};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const THRESHOLD: f64 = 1.05;
-const MIN_GAP_S: f64 = 2.0;
+const MIN_GAP_MS: i64 = 2000;
 const MIN_LAPS: usize = 5;
 const TRIM: f64 = 3.0;
 
@@ -77,6 +77,11 @@ pub fn lap_ms(t: Option<&str>) -> f64 {
     total * 1000.0
 }
 
+/// A lap time in whole milliseconds (the archive records exactly three decimals), None when missing.
+fn lap_int_ms(ms: f64) -> Option<i64> {
+    (!ms.is_nan()).then(|| ms.round() as i64)
+}
+
 fn median(v: &mut [f64]) -> f64 {
     if v.is_empty() {
         return f64::NAN;
@@ -108,44 +113,46 @@ pub fn neutral_laps(laps: &[HistLap], threshold: f64) -> BTreeSet<i64> {
 pub fn kept_laps(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, threshold: f64) -> Vec<Kept> {
     let mut sorted: Vec<&HistLap> = laps.iter().collect();
     sorted.sort_by(|a, b| (&a.driver, a.lap).cmp(&(&b.driver, b.lap)));
-    // crossing times per driver: cumulative times, unknown after a missing time or a gap in the lap numbers
-    let mut cross = vec![f64::NAN; sorted.len()];
+    // crossing times per driver in whole milliseconds (the recorded precision): cumulative times, unknown after a missing time
+    // or a gap in the lap numbers. Integers, so two cars whose recorded times add to the same total are exactly tied.
+    let mut cross: Vec<Option<i64>> = vec![None; sorted.len()];
     let mut i = 0;
     while i < sorted.len() {
         let mut j = i;
         while j < sorted.len() && sorted[j].driver == sorted[i].driver {
             j += 1;
         }
-        let (mut sum, mut broken) = (0.0f64, false);
+        let (mut sum, mut broken) = (0i64, false);
         for (n, k) in (i..j).enumerate() {
-            let t = sorted[k].lap_ms / 1000.0;
-            if t.is_nan() {
-                broken = true;
-            } else {
-                sum += t;
+            match lap_int_ms(sorted[k].lap_ms) {
+                Some(t) if !broken => sum += t,
+                _ => broken = true,
             }
             let contiguous = sorted[k].lap == (n as i64) + 1;
-            cross[k] = if broken || !contiguous { f64::NAN } else { sum };
+            cross[k] = if broken || !contiguous { None } else { Some(sum) };
         }
         i = j;
     }
-    // seconds behind the last OTHER car to cross before (NaN: unknown; inf: nobody ahead)
-    let mut order: Vec<usize> = (0..sorted.len()).filter(|&k| !cross[k].is_nan()).collect();
-    order.sort_by(|&a, &b| cross[a].total_cmp(&cross[b]));
-    let mut gap = vec![f64::NAN; sorted.len()];
+    // milliseconds behind the last OTHER car to cross before (None: unknown; i64::MAX: nobody ahead); two cars crossing at the
+    // same recorded time are side by side: each is 0 ms behind the other (owner-confirmed 2026-12-05)
+    let mut order: Vec<usize> = (0..sorted.len()).filter(|&k| cross[k].is_some()).collect();
+    order.sort_by_key(|&k| cross[k]);
+    let mut gap: Vec<Option<i64>> = vec![None; sorted.len()];
     for (pos, &k) in order.iter().enumerate() {
-        // two cars crossing at exactly the same time are side by side: each is 0 s behind the other (owner-confirmed tie rule
-        // replacing the research's sort-order tie break, which was arbitrary)
-        let tied = order[pos + 1..].iter().take_while(|&&j| cross[j] == cross[k]).any(|&j| sorted[j].driver != sorted[k].driver);
+        let ck = cross[k].unwrap();
+        let tied = order[pos + 1..].iter().take_while(|&&j| cross[j] == Some(ck)).any(|&j| sorted[j].driver != sorted[k].driver)
+            || order[..pos].iter().rev().take_while(|&&j| cross[j] == Some(ck)).any(|&j| sorted[j].driver != sorted[k].driver);
         let ahead = order[..pos].iter().rev().find(|&&j| sorted[j].driver != sorted[k].driver);
-        gap[k] = if tied { 0.0 } else { ahead.map_or(f64::INFINITY, |&j| cross[k] - cross[j]) };
+        gap[k] = Some(if tied { 0 } else { ahead.map_or(i64::MAX, |&j| ck - cross[j].unwrap()) });
     }
     let neutral = neutral_laps(laps, threshold);
     let none = Vec::new();
     let mut out = Vec::new();
     for (k, l) in sorted.iter().enumerate() {
         let s = stops.get(&l.driver).unwrap_or(&none);
-        if l.lap == 1 || l.lap_ms.is_nan() || neutral.contains(&l.lap) || s.contains(&l.lap) || s.contains(&(l.lap - 1)) || !(gap[k] > MIN_GAP_S) {
+        if l.lap == 1 || l.lap_ms.is_nan() || neutral.contains(&l.lap) || s.contains(&l.lap) || s.contains(&(l.lap - 1))
+            || !gap[k].is_some_and(|g| g > MIN_GAP_MS)
+        {
             continue;
         }
         let last = s.iter().copied().filter(|&x| x < l.lap).max().unwrap_or(0);
@@ -443,7 +450,8 @@ impl Product for TeammatesRaceHistory {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: crossings in whole milliseconds; identical crossings are both traffic (owner-confirmed 2026-12-05)
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
