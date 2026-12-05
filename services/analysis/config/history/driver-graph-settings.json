@@ -1,0 +1,46 @@
+{
+  "race_skill": {
+    "c": 0.33,
+    "tau_pair": 0.36,
+    "drift_D": 0.1,
+    "shrink_L": 0.5,
+    "wet_W": 0.25,
+    "history_weight": 1.0,
+    "history_extra_var": 0.0841,
+    "source": "D13 M0 + D14 owner decision (older dry race history)"
+  },
+  "qualifying_skill": {
+    "drift_D": 0.1,
+    "shrink_L": 0.375,
+    "wet_W": 0.25,
+    "tau_pair_dry": 0.45,
+    "tau_pair_wet": 1.4,
+    "history_weight": 1.0,
+    "source": "D13 correction (dev 2019-2021) + E17 owner approval"
+  },
+  "team_race_pace_calibration_c": {
+    "value": 0.33,
+    "source": "E19 (adopted)"
+  },
+  "strong_link": {
+    "max_skill_sd_pct": 0.25,
+    "bridge_exception_prior_L": 100.0,
+    "source": "E16 rule C / E17"
+  },
+  "segment_adjustment": {
+    "bubble_q1_q2": 5,
+    "bubble_q2_q3": 3,
+    "min_bubble": 2,
+    "source": "E17 revision (validated)"
+  },
+  "sparse_wet_min_comparisons": 3,
+  "shared_day_form_rho": {
+    "value": 0.4866695491236645,
+    "boot90": [
+      0.30645557048958083,
+      0.669537047622118
+    ],
+    "source": "E18 (2019-2021)"
+  },
+  "draws": 4000
+}

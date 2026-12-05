@@ -1,0 +1,148 @@
+event,verdict,second_source_read,reason
+1996-02,exclude,no,heavy rain
+1996-04,include,yes,AtlasF1: the weather was to remain dry for the duration of the race
+1996-06,exclude,no,run in wet conditions
+1996-07,exclude,no,torrential rain
+1996-10,include,yes,atlasf1: the afternoon was cool and dry
+1996-13,uncertain,no,infobox Overcast and dry; text silent
+1996-16,include,yes,formulaonehistory: the weather then cleared for a dry race
+1997-04,uncertain,no,"infobox Cloudy, Dry; race text silent"
+1997-05,exclude,no,"wet conditions, rain"
+1997-06,uncertain,no,infobox Clear; text silent; second source not read
+1997-08,exclude,no,"rain in the closing stages, wet tyres"
+1997-10,uncertain,yes,"infobox Sunny, dry track; no narrative statement"
+1997-17,include,no,in dry and sunny weather
+1998-02,uncertain,no,text silent
+1998-03,exclude,no,drizzle at the end of the race
+1998-06,uncertain,no,infobox Hot and sunny; text silent
+1998-07,uncertain,yes,text silent; AtlasF1 silent
+1998-09,exclude,no,"rain, intermediates and full wets"
+1998-10,uncertain,yes,infobox Sunny; text silent
+1998-11,uncertain,yes,infobox Cloudy but dry; no narrative statement
+1998-13,exclude,no,ran entirely in extremely wet weather
+1998-14,uncertain,no,infobox Sunny; text silent
+1999-03,include (label only),yes,"infobox Sunny, mild, dry only"
+1999-04,include,no,The conditions for the race were dry
+1999-07,exclude,no,"rain from lap 21, wet tyres"
+1999-11,include (label only),yes,"infobox hot, dry; AtlasF1 sunny and warm; no sentence saying dry throughout"
+1999-14,exclude,no,"rain, wet tyres"
+1999-15,uncertain,yes,"infobox Cloudy, hot, dry; no narrative statement"
+2000-02,uncertain,yes,hot and dry at the start only
+2000-04,uncertain,no,dry before the race; no in-race statement
+2000-05,include,yes,"65 laps on a dry track; warm, dry conditions"
+2000-06,exclude,no,"rain from lap 10, whole field to wet tyres lap 12"
+2000-08,exclude,no,"light rain from lap 23, wet tyres"
+2000-11,exclude,no,"light rain from lap 32, wet tyres"
+2000-12,uncertain,yes,"infobox very hot, dry; no statement"
+2000-13,exclude,no,"wet at start, wet tyres"
+2000-15,exclude,no,"wet track, intermediates"
+2000-16,exclude,no,light rain from about lap 30
+2001-02,exclude,no,monsoon shower lap 3
+2001-03,exclude,no,"rain from lap 35, intermediates"
+2001-13,uncertain,yes,"infobox Hot, dry; text silent"
+2002-01,uncertain,yes,dry at the start only
+2002-02,uncertain,yes,infobox hot and dry; no statement
+2002-04,include,no,"brief shower before the start, but the circuit remained dry"
+2002-06,include,no,The weather was clear and dry
+2002-10,exclude,no,"rain after lap one, intermediates"
+2003-01,exclude,no,"damp start, intermediates"
+2003-03,exclude,no,"wet track at the start, drying"
+2003-06,exclude,no,light rain after 11 laps
+2003-07,uncertain,yes,text silent
+2003-15,exclude,no,"light rain from lap 2, intermediates"
+2003-16,exclude,no,track still damp at the start
+2004-02,exclude,no,rain from lap 2
+2004-06,uncertain,no,infobox Dry and sunny; text silent
+2004-11,uncertain,yes,no statement for the race
+2004-15,exclude,no,all cars on wet-weather tyres at the start
+2004-16,uncertain,no,infobox Sunny; text silent; second source failed
+2004-17,uncertain,yes,dry at the start only
+2004-18,exclude,no,"damp track, intermediates"
+2005-08,uncertain,yes,infobox Cloudy and hot; no statement
+2005-12,include,no,infobox: staying dry during the race
+2005-14,uncertain,no,infobox Sunny; text silent
+2005-15,include,yes,Autosport: not affected by weather
+2005-16,uncertain,no,infobox Wet and dry; race text silent
+2005-17,exclude,yes,damp patches during the race (Autosport)
+2006-02,uncertain,yes,"Cloudy, no rain mentioned, no dry statement"
+2006-13,exclude,no,intermediates and wets
+2006-16,exclude,no,"drying track, switch to dry tyres"
+2006-18,uncertain,yes,sunny on Sunday morning only
+2007-02,include,no,the track was dry for the duration of the race
+2007-05,uncertain,yes,text silent
+2007-06,uncertain,no,text silent
+2007-08,exclude,yes,track wet from morning rain at the start
+2007-15,exclude,no,"very heavy rain, safety car start"
+2007-16,exclude,no,"wet, intermediates"
+2007-17,uncertain,yes,text silent
+2008-02,uncertain,yes,Weather: Sunny only
+2008-06,exclude,no,"wet at the start, wet tyres"
+2008-07,uncertain,yes,no weather statement (track breakdown)
+2008-08,exclude,no,light rain from lap 55
+2008-09,exclude,no,"intermediates, extreme wets"
+2008-13,exclude,no,"heavy rain from lap 41, intermediates"
+2008-14,exclude,no,extreme wets
+2008-17,uncertain,yes,dry on the grid before the race only
+2008-18,exclude,no,"intermediates, rain from lap 63"
+2009-02,exclude,no,"rain from lap 19, wets and intermediates"
+2009-03,exclude,no,"heavy rain, wets"
+2009-09,uncertain,no,text silent
+2009-14,include (label only),yes,infobox Hot and Dry; Autosport Weather: Dry
+2009-16,include (label only),yes,infobox Partially cloudy and dry; text silent
+2010-03,include,yes,Autosport: without a drop from the sky
+2010-04,exclude,no,"intermediates, rain"
+2010-05,include (label only),yes,infobox dry; Autosport Weather: Dry
+2010-06,uncertain,no,"infobox Mainly cloudy, dry; text silent"
+2010-13,exclude,no,"rain from lap 16, wet tyres"
+2010-15,not checked,no,fetch limit
+2010-17,exclude,no,"rain, full wets"
+2010-19,include (label only),yes,Autosport header Weather: Dry; no rain in the race
+2011-02,uncertain,yes,spots of moisture appeared
+2011-07,exclude,no,"full wets, torrential rain"
+2011-10,exclude,no,"light rain at the start, wet grass"
+2011-11,exclude,no,all drivers started on intermediates
+2011-12,include (label only),yes,Autosport header Dry conditions; Sunday dawned dry
+2011-14,uncertain,no,text silent
+2011-19,uncertain,yes,infobox Fine; Autosport Cloudy
+2012-02,exclude,no,"heavy rain, full wets"
+2012-05,uncertain,yes,infobox dry; no statement
+2012-06,exclude,yes,"Vergne on intermediates, spots of rain"
+2012-09,include,yes,Pirelli: a fully dry race
+2012-11,uncertain,no,infobox Fine and Dry; text silent
+2012-14,uncertain,yes,header Clear only
+2012-20,exclude,no,intermediates
+2013-01,uncertain,yes,infobox Fine and Dry; FIA silent
+2013-02,exclude,no,all cars on intermediate tyres
+2013-07,uncertain,yes,text silent
+2013-11,include,yes,Motorsport Magazine: the rain never materialised
+2013-12,uncertain,yes,text silent
+2013-13,uncertain,no,infobox Dry; text silent
+2013-19,uncertain,yes,sources conflict: spots of rain vs rain stayed away
+2014-02,uncertain,no,infobox Dry; text silent
+2014-06,uncertain,yes,dry and overcast at the start only
+2014-08,uncertain,no,page identity unclear; second source blocked
+2014-11,exclude,no,intermediates at the start
+2014-12,uncertain,yes,dry at the start; damp patch lap 5
+2014-14,uncertain,yes,dry and clear at the start only
+2014-15,exclude,no,full wet tyres
+2014-18,uncertain,yes,dry at the start; forecast rain did not materialise; no explicit race statement
+2015-02,uncertain,no,text silent
+2015-08,uncertain,yes,text silent; F1.com slick tyres only
+2015-09,uncertain,no,page identity unclear (content suggested intermediates); re-fetch
+2015-11,uncertain,yes,text silent
+2015-13,uncertain,yes,infobox Dry only
+2015-16,exclude,no,"track wet, intermediates"
+2015-17,uncertain,no,text silent
+2015-18,include (label only),yes,infobox Dry only
+2016-06,exclude,no,full wet tyres at the start
+2016-07,uncertain,yes,text silent
+2016-09,uncertain,no,text silent; second source blocked
+2016-10,exclude,no,full wets at the start
+2016-15,uncertain,yes,text silent
+2016-19,uncertain,yes,infobox Sunny only
+2016-20,exclude,no,very wet at the start
+2017-02,exclude,no,"wet track at the start, intermediates"
+2017-07,uncertain,no,text silent
+2017-09,uncertain,no,text silent; second source mismatched
+2017-14,exclude,no,"wet at start, full wets and intermediates"
+2017-15,uncertain,yes,text silent

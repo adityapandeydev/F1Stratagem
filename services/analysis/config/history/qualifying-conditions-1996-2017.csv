@@ -1,0 +1,764 @@
+event,session,segment,condition,override_basis,decided_by
+1996-01,qualifying,Q,dry,,screens: not flagged (dry)
+1996-02,qualifying,Q,uncertain,,review verdict
+1996-03,qualifying,Q,dry,,screens: not flagged (dry)
+1996-04,qualifying,Q,dry,,screens: not flagged (dry)
+1996-05,qualifying,Q,uncertain,,review verdict
+1996-06,qualifying,Q,dry,,review verdict
+1996-07,qualifying,Q,dry,,review verdict
+1996-08,qualifying,Q,dry,,screens: not flagged (dry)
+1996-09,qualifying,Q,dry,,screens: not flagged (dry)
+1996-10,qualifying,Q,dry,,screens: not flagged (dry)
+1996-11,qualifying,Q,dry,,screens: not flagged (dry)
+1996-12,qualifying,Q,dry,,screens: not flagged (dry)
+1996-13,qualifying,Q,wet or mixed,,review verdict
+1996-14,qualifying,Q,dry,,screens: not flagged (dry)
+1996-15,qualifying,Q,wet or mixed,,review verdict
+1996-16,qualifying,Q,uncertain,,review verdict
+1997-01,qualifying,Q,dry,,screens: not flagged (dry)
+1997-02,qualifying,Q,uncertain,,review verdict
+1997-03,qualifying,Q,dry,,screens: not flagged (dry)
+1997-04,qualifying,Q,dry,,screens: not flagged (dry)
+1997-05,qualifying,Q,dry,,screens: not flagged (dry)
+1997-06,qualifying,Q,dry,,screens: not flagged (dry)
+1997-07,qualifying,Q,dry,,screens: not flagged (dry)
+1997-08,qualifying,Q,dry,,screens: not flagged (dry)
+1997-09,qualifying,Q,dry,,screens: not flagged (dry)
+1997-10,qualifying,Q,uncertain,,review verdict
+1997-11,qualifying,Q,uncertain,,review verdict
+1997-12,qualifying,Q,dry,,screens: not flagged (dry)
+1997-13,qualifying,Q,dry,,screens: not flagged (dry)
+1997-14,qualifying,Q,dry,,screens: not flagged (dry)
+1997-15,qualifying,Q,dry,,screens: not flagged (dry)
+1997-16,qualifying,Q,dry,,screens: not flagged (dry)
+1997-17,qualifying,Q,dry,,screens: not flagged (dry)
+1998-01,qualifying,Q,dry,,screens: not flagged (dry)
+1998-02,qualifying,Q,uncertain,,review verdict
+1998-03,qualifying,Q,dry,,screens: not flagged (dry)
+1998-04,qualifying,Q,dry,,screens: not flagged (dry)
+1998-05,qualifying,Q,dry,,screens: not flagged (dry)
+1998-06,qualifying,Q,uncertain,,review verdict
+1998-07,qualifying,Q,dry,,screens: not flagged (dry)
+1998-08,qualifying,Q,dry,,screens: not flagged (dry)
+1998-09,qualifying,Q,uncertain,,review verdict
+1998-10,qualifying,Q,wet or mixed,,review verdict
+1998-11,qualifying,Q,uncertain,,review verdict
+1998-12,qualifying,Q,dry,,screens: not flagged (dry)
+1998-13,qualifying,Q,uncertain,,review verdict
+1998-14,qualifying,Q,wet or mixed,,review verdict
+1998-15,qualifying,Q,wet or mixed,,review verdict
+1998-16,qualifying,Q,dry,,screens: not flagged (dry)
+1999-01,qualifying,Q,dry,,review verdict
+1999-02,qualifying,Q,wet or mixed,,review verdict
+1999-03,qualifying,Q,dry,,screens: not flagged (dry)
+1999-04,qualifying,Q,uncertain,,review verdict
+1999-05,qualifying,Q,dry,,screens: not flagged (dry)
+1999-06,qualifying,Q,dry,,screens: not flagged (dry)
+1999-07,qualifying,Q,wet or mixed,,review verdict
+1999-08,qualifying,Q,dry,,screens: not flagged (dry)
+1999-09,qualifying,Q,dry,,screens: not flagged (dry)
+1999-10,qualifying,Q,dry,,screens: not flagged (dry)
+1999-11,qualifying,Q,dry,,screens: not flagged (dry)
+1999-12,qualifying,Q,dry,,screens: not flagged (dry)
+1999-13,qualifying,Q,dry,,screens: not flagged (dry)
+1999-14,qualifying,Q,wet or mixed,,review verdict
+1999-15,qualifying,Q,dry,,review verdict
+1999-16,qualifying,Q,dry,,screens: not flagged (dry)
+2000-01,qualifying,Q,dry,,screens: not flagged (dry)
+2000-02,qualifying,Q,wet or mixed,,review verdict
+2000-03,qualifying,Q,dry,,screens: not flagged (dry)
+2000-04,qualifying,Q,wet or mixed,,review verdict
+2000-05,qualifying,Q,dry,,screens: not flagged (dry)
+2000-06,qualifying,Q,wet or mixed,,review verdict
+2000-07,qualifying,Q,dry,,screens: not flagged (dry)
+2000-08,qualifying,Q,dry,,review verdict
+2000-09,qualifying,Q,dry,,review verdict
+2000-10,qualifying,Q,wet or mixed,,review verdict
+2000-11,qualifying,Q,wet or mixed,,review verdict
+2000-12,qualifying,Q,dry,,screens: not flagged (dry)
+2000-13,qualifying,Q,dry,,screens: not flagged (dry)
+2000-14,qualifying,Q,dry,,screens: not flagged (dry)
+2000-15,qualifying,Q,wet or mixed,,review verdict
+2000-16,qualifying,Q,dry,,screens: not flagged (dry)
+2000-17,qualifying,Q,dry,,review verdict
+2001-01,qualifying,Q,dry,,screens: not flagged (dry)
+2001-02,qualifying,Q,dry,,screens: not flagged (dry)
+2001-03,qualifying,Q,uncertain,,review verdict
+2001-04,qualifying,Q,wet or mixed,,review verdict
+2001-05,qualifying,Q,dry,,screens: not flagged (dry)
+2001-06,qualifying,Q,dry,,screens: not flagged (dry)
+2001-07,qualifying,Q,uncertain,,review verdict
+2001-08,qualifying,Q,dry,,screens: not flagged (dry)
+2001-09,qualifying,Q,dry,,screens: not flagged (dry)
+2001-10,qualifying,Q,dry,,screens: not flagged (dry)
+2001-11,qualifying,Q,wet or mixed,,review verdict
+2001-12,qualifying,Q,dry,,screens: not flagged (dry)
+2001-13,qualifying,Q,dry,,screens: not flagged (dry)
+2001-14,qualifying,Q,wet or mixed,,review verdict
+2001-15,qualifying,Q,dry,,screens: not flagged (dry)
+2001-16,qualifying,Q,dry,,screens: not flagged (dry)
+2001-17,qualifying,Q,dry,,screens: not flagged (dry)
+2002-01,qualifying,Q,wet or mixed,,review verdict
+2002-02,qualifying,Q,uncertain,,review verdict
+2002-03,qualifying,Q,dry,,screens: not flagged (dry)
+2002-04,qualifying,Q,dry,,review verdict
+2002-05,qualifying,Q,dry,,screens: not flagged (dry)
+2002-06,qualifying,Q,dry,,review verdict
+2002-07,qualifying,Q,uncertain,,review verdict
+2002-08,qualifying,Q,wet or mixed,,review verdict
+2002-09,qualifying,Q,dry,,screens: not flagged (dry)
+2002-10,qualifying,Q,dry,,screens: not flagged (dry)
+2002-11,qualifying,Q,dry,,screens: not flagged (dry)
+2002-12,qualifying,Q,dry,,screens: not flagged (dry)
+2002-13,qualifying,Q,uncertain,,review verdict
+2002-14,qualifying,Q,dry,,review verdict
+2002-15,qualifying,Q,dry,,screens: not flagged (dry)
+2002-16,qualifying,Q,uncertain,,review verdict
+2002-17,qualifying,Q,dry,,screens: not flagged (dry)
+2003-01,qualifying_1,Q,uncertain,,review verdict
+2003-02,qualifying_1,Q,dry,,review verdict
+2003-03,qualifying_1,Q,wet or mixed,,review verdict
+2003-04,qualifying_1,Q,dry,,screens: not flagged (dry)
+2003-05,qualifying_1,Q,dry,,screens: not flagged (dry)
+2003-06,qualifying_1,Q,dry,,screens: not flagged (dry)
+2003-07,qualifying_1,Q,uncertain,,review verdict
+2003-08,qualifying_1,Q,wet or mixed,,review verdict
+2003-09,qualifying_1,Q,wet or mixed,,review verdict
+2003-10,qualifying_1,Q,wet or mixed,,review verdict
+2003-11,qualifying_1,Q,dry,,review verdict
+2003-12,qualifying_1,Q,dry,,screens: not flagged (dry)
+2003-13,qualifying_1,Q,dry,,review verdict
+2003-14,qualifying_1,Q,dry,,screens: not flagged (dry)
+2003-15,qualifying_1,Q,wet or mixed,,review verdict
+2003-16,qualifying_1,Q,dry,,review verdict
+2004-01,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-02,qualifying_1,Q,uncertain,,review verdict
+2004-03,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-04,qualifying_1,Q,uncertain,,review verdict
+2004-05,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-06,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-07,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-08,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-09,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-10,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-11,qualifying_1,Q,dry,,review verdict
+2004-12,qualifying_1,Q,uncertain,,review verdict
+2004-13,qualifying_1,Q,dry,,review verdict
+2004-14,qualifying_1,Q,wet or mixed,,review verdict
+2004-15,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-16,qualifying_1,Q,dry,,screens: not flagged (dry)
+2004-17,qualifying_1,Q,wet or mixed,,review verdict
+2004-18,qualifying_1,Q,uncertain,,review verdict
+2005-01,qualifying_1,Q,wet or mixed,,review verdict
+2005-02,qualifying_1,Q,dry,,screens: not flagged (dry)
+2005-03,qualifying_1,Q,dry,,screens: not flagged (dry)
+2005-04,qualifying_1,Q,uncertain,,review verdict
+2005-05,qualifying_1,Q,dry,,screens: not flagged (dry)
+2005-06,qualifying_1,Q,dry,,screens: not flagged (dry)
+2006-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-02,qualifying,Q1,uncertain,,review verdict
+2006-02,qualifying,Q2,uncertain,,review verdict
+2006-03,qualifying,Q1,wet or mixed,,review verdict
+2006-03,qualifying,Q2,wet or mixed,,review verdict
+2006-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-06,qualifying,Q1,uncertain,,review verdict
+2006-06,qualifying,Q2,uncertain,,review verdict
+2006-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-09,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-09,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-10,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-10,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-12,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-12,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-13,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-13,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-16,qualifying,Q1,wet or mixed,,review verdict
+2006-16,qualifying,Q2,wet or mixed,,review verdict
+2006-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2006-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2006-18,qualifying,Q1,uncertain,,review verdict
+2006-18,qualifying,Q2,uncertain,,review verdict
+2007-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-02,qualifying,Q1,dry,,review verdict
+2007-02,qualifying,Q2,dry,,review verdict
+2007-03,qualifying,Q1,dry,,review verdict
+2007-03,qualifying,Q2,dry,,review verdict
+2007-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-05,qualifying,Q1,wet or mixed,,review verdict
+2007-05,qualifying,Q2,wet or mixed,,review verdict
+2007-06,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-06,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-08,qualifying,Q1,uncertain,,review verdict
+2007-08,qualifying,Q2,uncertain,,review verdict
+2007-09,qualifying,Q1,uncertain,,review verdict
+2007-09,qualifying,Q2,uncertain,,review verdict
+2007-10,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-10,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-11,qualifying,Q1,uncertain,,review verdict
+2007-11,qualifying,Q2,uncertain,,review verdict
+2007-12,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-12,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-13,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-13,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-15,qualifying,Q1,wet or mixed,,review verdict
+2007-15,qualifying,Q2,wet or mixed,,review verdict
+2007-16,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-16,qualifying,Q2,dry,,screens: not flagged (dry)
+2007-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2007-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-02,qualifying,Q1,dry,,review verdict
+2008-02,qualifying,Q2,dry,,review verdict
+2008-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-05,qualifying,Q1,uncertain,,review verdict
+2008-05,qualifying,Q2,uncertain,,review verdict
+2008-06,qualifying,Q1,dry,,review verdict
+2008-06,qualifying,Q2,dry,,review verdict
+2008-07,qualifying,Q1,dry,,review verdict
+2008-07,qualifying,Q2,dry,,review verdict
+2008-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-09,qualifying,Q1,wet or mixed,,review verdict
+2008-09,qualifying,Q2,wet or mixed,,review verdict
+2008-10,qualifying,Q1,dry,,review verdict
+2008-10,qualifying,Q2,dry,,review verdict
+2008-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-12,qualifying,Q1,uncertain,,review verdict
+2008-12,qualifying,Q2,uncertain,,review verdict
+2008-13,qualifying,Q1,uncertain,,review verdict
+2008-13,qualifying,Q2,uncertain,,review verdict
+2008-14,qualifying,Q1,wet or mixed,,review verdict
+2008-14,qualifying,Q2,wet or mixed,,review verdict
+2008-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-16,qualifying,Q1,dry,,review verdict
+2008-16,qualifying,Q2,dry,,review verdict
+2008-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2008-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2008-18,qualifying,Q1,uncertain,,review verdict
+2008-18,qualifying,Q2,uncertain,,review verdict
+2009-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-02,qualifying,Q1,uncertain,,review verdict
+2009-02,qualifying,Q2,uncertain,,review verdict
+2009-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-06,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-06,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-08,qualifying,Q1,uncertain,,review verdict
+2009-08,qualifying,Q2,uncertain,,review verdict
+2009-09,qualifying,Q1,wet or mixed,,review verdict
+2009-09,qualifying,Q2,wet or mixed,,review verdict
+2009-10,qualifying,Q1,uncertain,,review verdict
+2009-10,qualifying,Q2,uncertain,,review verdict
+2009-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-12,qualifying,Q1,uncertain,,review verdict
+2009-12,qualifying,Q2,uncertain,,review verdict
+2009-13,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-13,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2009-16,qualifying,Q1,wet or mixed,,review verdict
+2009-16,qualifying,Q2,wet or mixed,,review verdict
+2009-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2009-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2010-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-01,qualifying,Q3,dry,,screens: not flagged (dry)
+2010-02,qualifying,Q1,uncertain,,review verdict
+2010-02,qualifying,Q2,uncertain,,review verdict
+2010-02,qualifying,Q3,uncertain,,review verdict
+2010-03,qualifying,Q1,wet or mixed,,review verdict
+2010-03,qualifying,Q2,wet or mixed,,review verdict
+2010-03,qualifying,Q3,wet or mixed,,review verdict
+2010-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2010-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2010-05,qualifying,Q1,uncertain,,review verdict
+2010-05,qualifying,Q2,uncertain,,review verdict
+2010-05,qualifying,Q3,uncertain,,review verdict
+2010-06,qualifying,Q1,uncertain,,review verdict
+2010-06,qualifying,Q2,uncertain,,review verdict
+2010-06,qualifying,Q3,uncertain,,review verdict
+2010-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2010-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-07,qualifying,Q3,dry,,screens: not flagged (dry)
+2010-08,qualifying,Q1,uncertain,,review verdict
+2010-08,qualifying,Q2,uncertain,,review verdict
+2010-08,qualifying,Q3,uncertain,,review verdict
+2010-09,qualifying,Q1,dry,,screens: not flagged (dry)
+2010-09,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-09,qualifying,Q3,dry,,screens: not flagged (dry)
+2010-10,qualifying,Q1,dry,,screens: not flagged (dry)
+2010-10,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-10,qualifying,Q3,dry,,screens: not flagged (dry)
+2010-11,qualifying,Q1,uncertain,,review verdict
+2010-11,qualifying,Q2,uncertain,,review verdict
+2010-11,qualifying,Q3,uncertain,,review verdict
+2010-12,qualifying,Q1,dry,,review verdict
+2010-12,qualifying,Q2,dry,,review verdict
+2010-12,qualifying,Q3,dry,,review verdict
+2010-13,qualifying,Q1,wet or mixed,,review verdict
+2010-13,qualifying,Q2,dry,review: Q2 was sunny with dry compounds,segment statement (override)
+2010-13,qualifying,Q3,wet or mixed,,review verdict
+2010-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2010-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2010-14,qualifying,Q3,dry,,screens: not flagged (dry)
+2010-15,qualifying,Q1,wet or mixed,,review verdict
+2010-15,qualifying,Q2,wet or mixed,,review verdict
+2010-15,qualifying,Q3,wet or mixed,,review verdict
+2010-16,qualifying,Q1,wet or mixed,,review verdict
+2010-16,qualifying,Q2,wet or mixed,,review verdict
+2010-16,qualifying,Q3,wet or mixed,,review verdict
+2010-17,qualifying,Q1,uncertain,,review verdict
+2010-17,qualifying,Q2,uncertain,,review verdict
+2010-17,qualifying,Q3,uncertain,,review verdict
+2010-18,qualifying,Q1,wet or mixed,,review verdict
+2010-18,qualifying,Q2,wet or mixed,,review verdict
+2010-18,qualifying,Q3,wet or mixed,,review verdict
+2010-19,qualifying,Q1,uncertain,,review verdict
+2010-19,qualifying,Q2,uncertain,,review verdict
+2010-19,qualifying,Q3,uncertain,,review verdict
+2011-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-01,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-02,qualifying,Q1,dry,,review verdict
+2011-02,qualifying,Q2,dry,,review verdict
+2011-02,qualifying,Q3,dry,,review verdict
+2011-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-03,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-05,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-06,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-06,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-06,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-07,qualifying,Q1,uncertain,,review verdict
+2011-07,qualifying,Q2,uncertain,,review verdict
+2011-07,qualifying,Q3,uncertain,,review verdict
+2011-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-08,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-09,qualifying,Q1,wet or mixed,,review verdict
+2011-09,qualifying,Q2,wet or mixed,,review verdict
+2011-09,qualifying,Q3,wet or mixed,,review verdict
+2011-10,qualifying,Q1,uncertain,,review verdict
+2011-10,qualifying,Q2,uncertain,,review verdict
+2011-10,qualifying,Q3,uncertain,,review verdict
+2011-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-11,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-12,qualifying,Q1,wet or mixed,,review verdict
+2011-12,qualifying,Q2,wet or mixed,,review verdict
+2011-12,qualifying,Q3,wet or mixed,,review verdict
+2011-13,qualifying,Q1,dry,,review verdict
+2011-13,qualifying,Q2,dry,,review verdict
+2011-13,qualifying,Q3,dry,,review verdict
+2011-14,qualifying,Q1,dry,,review verdict
+2011-14,qualifying,Q2,dry,,review verdict
+2011-14,qualifying,Q3,dry,,review verdict
+2011-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-15,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-16,qualifying,Q1,dry,,review verdict
+2011-16,qualifying,Q2,dry,,review verdict
+2011-16,qualifying,Q3,dry,,review verdict
+2011-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-17,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-18,qualifying,Q1,dry,,screens: not flagged (dry)
+2011-18,qualifying,Q2,dry,,screens: not flagged (dry)
+2011-18,qualifying,Q3,dry,,screens: not flagged (dry)
+2011-19,qualifying,Q1,dry,,review verdict
+2011-19,qualifying,Q2,dry,,review verdict
+2011-19,qualifying,Q3,dry,,review verdict
+2012-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-01,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-02,qualifying,Q1,dry,,review verdict
+2012-02,qualifying,Q2,dry,,review verdict
+2012-02,qualifying,Q3,dry,,review verdict
+2012-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-03,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-05,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-06,qualifying,Q1,uncertain,,review verdict
+2012-06,qualifying,Q2,uncertain,,review verdict
+2012-06,qualifying,Q3,uncertain,,review verdict
+2012-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-07,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-08,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-09,qualifying,Q1,wet or mixed,,review verdict
+2012-09,qualifying,Q2,wet or mixed,,review verdict
+2012-09,qualifying,Q3,wet or mixed,,review verdict
+2012-10,qualifying,Q1,wet or mixed,,review verdict
+2012-10,qualifying,Q2,wet or mixed,,review verdict
+2012-10,qualifying,Q3,wet or mixed,,review verdict
+2012-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-11,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-12,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-12,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-12,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-13,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-13,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-13,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-14,qualifying,Q1,uncertain,,review verdict
+2012-14,qualifying,Q2,uncertain,,review verdict
+2012-14,qualifying,Q3,uncertain,,review verdict
+2012-15,qualifying,Q1,dry,,review verdict
+2012-15,qualifying,Q2,dry,,review verdict
+2012-15,qualifying,Q3,dry,,review verdict
+2012-16,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-16,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-16,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-17,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-18,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-18,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-18,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-19,qualifying,Q1,dry,,screens: not flagged (dry)
+2012-19,qualifying,Q2,dry,,screens: not flagged (dry)
+2012-19,qualifying,Q3,dry,,screens: not flagged (dry)
+2012-20,qualifying,Q1,wet or mixed,,review verdict
+2012-20,qualifying,Q2,wet or mixed,,review verdict
+2012-20,qualifying,Q3,dry,review: Q3 was dry on mediums,segment statement (override)
+2013-01,qualifying,Q1,wet or mixed,,review verdict
+2013-01,qualifying,Q2,wet or mixed,,review verdict
+2013-01,qualifying,Q3,wet or mixed,,review verdict
+2013-02,qualifying,Q1,wet or mixed,,review verdict
+2013-02,qualifying,Q2,wet or mixed,,review verdict
+2013-02,qualifying,Q3,wet or mixed,,review verdict
+2013-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-03,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-05,qualifying,Q1,uncertain,,review verdict
+2013-05,qualifying,Q2,uncertain,,review verdict
+2013-05,qualifying,Q3,uncertain,,review verdict
+2013-06,qualifying,Q1,wet or mixed,,review verdict
+2013-06,qualifying,Q2,wet or mixed,,review verdict
+2013-06,qualifying,Q3,dry,review: all Q3 drivers used supersofts from the start (complete slick record),segment statement (override)
+2013-07,qualifying,Q1,wet or mixed,,review verdict
+2013-07,qualifying,Q2,wet or mixed,,review verdict
+2013-07,qualifying,Q3,wet or mixed,,review verdict
+2013-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-08,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-09,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-09,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-09,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-10,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-10,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-10,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-11,qualifying,Q1,wet or mixed,,review verdict
+2013-11,qualifying,Q2,dry,review: Q2 stayed dry on slicks (Pirelli),segment statement (override)
+2013-11,qualifying,Q3,wet or mixed,,review verdict
+2013-12,qualifying,Q1,dry,,review verdict
+2013-12,qualifying,Q2,dry,,review verdict
+2013-12,qualifying,Q3,dry,,review verdict
+2013-13,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-13,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-13,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-14,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-15,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-16,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-16,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-16,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-17,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-18,qualifying,Q1,dry,,screens: not flagged (dry)
+2013-18,qualifying,Q2,dry,,screens: not flagged (dry)
+2013-18,qualifying,Q3,dry,,screens: not flagged (dry)
+2013-19,qualifying,Q1,wet or mixed,,review verdict
+2013-19,qualifying,Q2,wet or mixed,,review verdict
+2013-19,qualifying,Q3,wet or mixed,,review verdict
+2014-01,qualifying,Q1,wet or mixed,,review verdict
+2014-01,qualifying,Q2,wet or mixed,,review verdict
+2014-01,qualifying,Q3,wet or mixed,,review verdict
+2014-02,qualifying,Q1,wet or mixed,,review verdict
+2014-02,qualifying,Q2,wet or mixed,,review verdict
+2014-02,qualifying,Q3,wet or mixed,,review verdict
+2014-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-03,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-04,qualifying,Q1,wet or mixed,,review verdict
+2014-04,qualifying,Q2,wet or mixed,,review verdict
+2014-04,qualifying,Q3,wet or mixed,,review verdict
+2014-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-05,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-06,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-06,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-06,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-07,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-08,qualifying,Q1,uncertain,,review verdict
+2014-08,qualifying,Q2,uncertain,,review verdict
+2014-08,qualifying,Q3,uncertain,,review verdict
+2014-09,qualifying,Q1,wet or mixed,,review verdict
+2014-09,qualifying,Q2,wet or mixed,,review verdict
+2014-09,qualifying,Q3,wet or mixed,,review verdict
+2014-10,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-10,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-10,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-11,qualifying,Q1,dry,addendum: Q1 used medium and soft slicks (complete record),segment statement (override)
+2014-11,qualifying,Q2,dry,addendum: all Q2 drivers on soft slicks before the Q3 shower,segment statement (override)
+2014-11,qualifying,Q3,wet or mixed,,review verdict
+2014-12,qualifying,Q1,wet or mixed,,review verdict
+2014-12,qualifying,Q2,wet or mixed,,review verdict
+2014-12,qualifying,Q3,wet or mixed,,review verdict
+2014-13,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-13,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-13,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-14,qualifying,Q1,uncertain,,review verdict
+2014-14,qualifying,Q2,uncertain,,review verdict
+2014-14,qualifying,Q3,uncertain,,review verdict
+2014-15,qualifying,Q1,dry,,review verdict
+2014-15,qualifying,Q2,dry,,review verdict
+2014-15,qualifying,Q3,dry,,review verdict
+2014-16,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-16,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-16,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-17,qualifying,Q3,dry,,screens: not flagged (dry)
+2014-18,qualifying,Q1,dry,,review verdict
+2014-18,qualifying,Q2,dry,,review verdict
+2014-18,qualifying,Q3,dry,,review verdict
+2014-19,qualifying,Q1,dry,,screens: not flagged (dry)
+2014-19,qualifying,Q2,dry,,screens: not flagged (dry)
+2014-19,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-01,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-02,qualifying,Q1,dry,review: Q1 was dry on hard and medium tyres,segment statement (override)
+2015-02,qualifying,Q2,wet or mixed,,review verdict
+2015-02,qualifying,Q3,wet or mixed,,review verdict
+2015-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-03,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-05,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-06,qualifying,Q1,dry,,review verdict
+2015-06,qualifying,Q2,dry,,review verdict
+2015-06,qualifying,Q3,dry,,review verdict
+2015-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-07,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-08,qualifying,Q1,wet or mixed,,review verdict
+2015-08,qualifying,Q2,dry,review: Q2 was dry,segment statement (override)
+2015-08,qualifying,Q3,wet or mixed,,review verdict
+2015-09,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-09,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-09,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-10,qualifying,Q1,dry,,review verdict
+2015-10,qualifying,Q2,dry,,review verdict
+2015-10,qualifying,Q3,dry,,review verdict
+2015-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-11,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-12,qualifying,Q1,dry,,review verdict
+2015-12,qualifying,Q2,dry,,review verdict
+2015-12,qualifying,Q3,dry,,review verdict
+2015-13,qualifying,Q1,dry,,review verdict
+2015-13,qualifying,Q2,dry,,review verdict
+2015-13,qualifying,Q3,dry,,review verdict
+2015-14,qualifying,Q1,dry,,review verdict
+2015-14,qualifying,Q2,dry,,review verdict
+2015-14,qualifying,Q3,dry,,review verdict
+2015-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-15,qualifying,Q3,dry,,screens: not flagged (dry)
+2015-16,qualifying,Q1,wet or mixed,,review verdict
+2015-16,qualifying,Q2,wet or mixed,,review verdict
+2015-17,qualifying,Q1,dry,,review verdict
+2015-17,qualifying,Q2,dry,,review verdict
+2015-17,qualifying,Q3,dry,,review verdict
+2015-18,qualifying,Q1,dry,,review verdict
+2015-18,qualifying,Q2,dry,,review verdict
+2015-18,qualifying,Q3,dry,,review verdict
+2015-19,qualifying,Q1,dry,,screens: not flagged (dry)
+2015-19,qualifying,Q2,dry,,screens: not flagged (dry)
+2015-19,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-01,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-02,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-02,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-02,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-03,qualifying,Q1,wet or mixed,,review verdict
+2016-03,qualifying,Q2,wet or mixed,,review verdict
+2016-03,qualifying,Q3,wet or mixed,,review verdict
+2016-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-05,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-06,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-06,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-06,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-07,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-08,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-09,qualifying,Q1,wet or mixed,,review verdict
+2016-09,qualifying,Q2,wet or mixed,,review verdict
+2016-09,qualifying,Q3,wet or mixed,,review verdict
+2016-10,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-10,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-10,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-11,qualifying,Q1,wet or mixed,,review verdict
+2016-11,qualifying,Q2,wet or mixed,,review verdict
+2016-11,qualifying,Q3,wet or mixed,,review verdict
+2016-12,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-12,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-12,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-13,qualifying,Q1,dry,,review verdict
+2016-13,qualifying,Q2,dry,,review verdict
+2016-13,qualifying,Q3,dry,,review verdict
+2016-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-14,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-15,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-15,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-15,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-16,qualifying,Q1,dry,,review verdict
+2016-16,qualifying,Q2,dry,,review verdict
+2016-16,qualifying,Q3,dry,,review verdict
+2016-17,qualifying,Q1,dry,,review verdict
+2016-17,qualifying,Q2,dry,,review verdict
+2016-17,qualifying,Q3,dry,,review verdict
+2016-18,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-18,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-18,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-19,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-19,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-19,qualifying,Q3,dry,,screens: not flagged (dry)
+2016-20,qualifying,Q1,dry,,review verdict
+2016-20,qualifying,Q2,dry,,review verdict
+2016-20,qualifying,Q3,dry,,review verdict
+2016-21,qualifying,Q1,dry,,screens: not flagged (dry)
+2016-21,qualifying,Q2,dry,,screens: not flagged (dry)
+2016-21,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-01,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-01,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-01,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-02,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-02,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-02,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-03,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-03,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-03,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-04,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-04,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-04,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-05,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-05,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-05,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-06,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-06,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-06,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-07,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-07,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-07,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-08,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-08,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-08,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-09,qualifying,Q1,dry,,review verdict
+2017-09,qualifying,Q2,dry,,review verdict
+2017-09,qualifying,Q3,dry,,review verdict
+2017-10,qualifying,Q1,wet or mixed,,review verdict
+2017-10,qualifying,Q2,wet or mixed,,review verdict
+2017-10,qualifying,Q3,wet or mixed,,review verdict
+2017-11,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-11,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-11,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-12,qualifying,Q1,dry,review: the published summary explicitly confirms dry Q1,segment statement (override)
+2017-12,qualifying,Q2,uncertain,,review verdict
+2017-12,qualifying,Q3,uncertain,,review verdict
+2017-13,qualifying,Q1,wet or mixed,,review verdict
+2017-13,qualifying,Q2,wet or mixed,,review verdict
+2017-13,qualifying,Q3,wet or mixed,,review verdict
+2017-14,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-14,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-14,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-15,qualifying,Q1,dry,,review verdict
+2017-15,qualifying,Q2,dry,,review verdict
+2017-15,qualifying,Q3,dry,,review verdict
+2017-16,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-16,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-16,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-17,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-17,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-17,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-18,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-18,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-18,qualifying,Q3,dry,,screens: not flagged (dry)
+2017-19,qualifying,Q1,wet or mixed,,review verdict
+2017-19,qualifying,Q2,wet or mixed,,review verdict
+2017-19,qualifying,Q3,wet or mixed,,review verdict
+2017-20,qualifying,Q1,dry,,screens: not flagged (dry)
+2017-20,qualifying,Q2,dry,,screens: not flagged (dry)
+2017-20,qualifying,Q3,dry,,screens: not flagged (dry)
