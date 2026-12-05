@@ -1,0 +1,81 @@
+{
+  "_about": "Reader-facing wording for the published measurement cards (F22, 2026-12-06). Codes are the stable identifiers stored with the data (analysis.measure_reasons, analysis.cards_current); {placeholders} come from the reason's detail (key=value). No service names on the site.",
+  "measures": {
+    "1 team race pace": {
+      "title": "Team race pace",
+      "what": "Each team's pace over the race on clean laps (green flag, no pit laps, more than 2 seconds clear of the car ahead), from its quicker driver, as the gap to the quickest team in percent and seconds. Laps are compared lap number by lap number, which takes out the changing track and fuel load, and tyre age is corrected for where the race allows it; races where it could not be are flagged.",
+      "range": "The 80 % range shows how much the pace estimate varies when the stints of this race are resampled.",
+      "field": "All teams measured in this race."
+    },
+    "2 team qualifying pace": {
+      "title": "Team qualifying pace",
+      "what": "Each team's quickest valid lap from either driver, as the gap to the quickest team. In a dry session the quickest lap may come from any part of qualifying, so a team knocked out early had fewer chances to set a time on a faster track. When conditions changed during the session, only the part every team ran in the same conditions is compared. A single lap has no range.",
+      "historical": "Before 2018 these come from the official lap times. Before 2006 qualifying ran in a different format, so compare those seasons with each other rather than with later ones.",
+      "field": "All teams with a valid lap in the part of the session compared."
+    },
+    "3 car-only race pace": {
+      "title": "Car-only race pace",
+      "what": "An estimate of each car's race pace after adjusting for its drivers' estimated contributions. Each driver's contribution is estimated only from teammate comparisons made before that weekend.",
+      "range": "The 80 % range and the chance of being the quickest car include the uncertainty of the race pace and of the driver estimates.",
+      "field": "All teams whose car could be estimated in this race, including those not shown."
+    },
+    "4 car-only qualifying pace": {
+      "title": "Car-only qualifying pace",
+      "what": "An estimate of each car's qualifying pace after adjusting for its drivers' estimated contributions. A driver knocked out early has their lap moved to the final part of qualifying by how much the track improved for the drivers who went through.",
+      "range": "The 80 % range, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.",
+      "field": "All teams whose car could be estimated in this session, including those not shown."
+    },
+    "5 combined team pace": {
+      "title": "Combined team pace",
+      "what": "One number per team for the weekend, from its qualifying and race pace, each weighted by its estimated uncertainty, which includes how much a team's form varies from one session to the next.",
+      "field": "The ranking covers the teams with both a qualifying and a race figure. Teams with only one are shown beside it, against the same reference, not in it."
+    },
+    "6 combined car-only pace": {
+      "title": "Combined car-only pace",
+      "what": "One car-only number per team for the weekend, from car-only qualifying and car-only race pace, each weighted by its estimated uncertainty, which includes how much a team's form varies from one session to the next.",
+      "field": "The ranking covers the teams with both car-only figures. Teams with only one are shown beside it, against the same reference, not in it."
+    }
+  },
+  "statuses": {
+    "provisional": "Provisional: computed from the timing data published after the weekend. It may still be corrected.",
+    "swept": "Checked: the timing data of this weekend was downloaded again and corrected mid-season.",
+    "final": "Final: the timing data of this weekend was checked again after the season ended.",
+    "revised": "Revised (version {version}): a correction to this weekend's data, or to an earlier weekend this card relied on, changed it. Earlier versions stay available.",
+    "withdrawn": "This card no longer has a publishable figure after a correction to the data. The reasons below say why. The earlier version stays available."
+  },
+  "reasons": {
+    "unmeasured": {
+      "race_not_measured": "The race could not be measured: {reason}.",
+      "team_not_measured": "The team took part but did not complete enough clean laps for its race pace to be measured.",
+      "no_valid_laps": "No valid lap was recorded in this session.",
+      "no_valid_lap": "Neither driver set a valid lap in the part of the session being compared.",
+      "mixed_before_2018": "Conditions changed during this session, and before 2018 there is no tyre record to find a part of it run in the same conditions by every team.",
+      "no_uniform_segment": "Conditions changed during this session, and no part of it was run in the same conditions by every team.",
+      "conditions_unknown": "The conditions of this session are not known well enough to compare the teams.",
+      "no_common_segment": "No part of this session was run by every team in the same conditions, so the cars cannot be compared.",
+      "no_prior_race_data": "Neither driver had raced against a teammate before this weekend, so the car cannot be separated from the drivers yet.",
+      "no_prior_qualifying_data": "Neither driver had qualified against a teammate before this weekend, so the car cannot be separated from the drivers yet.",
+      "segment_improvement_unknown": "The driver's lap would need to be moved to a later part of qualifying, but too few drivers ran both parts in comparable conditions to know by how much.",
+      "other": "This could not be measured.",
+      "no_input": "Neither the qualifying nor the race figure could be measured for this team this weekend."
+    },
+    "hidden": {
+      "not_strongly_linked": "Not shown: the car cannot yet be separated reliably from the drivers.",
+      "not_strongly_linked.main_grid": "{driver} has only ever been compared with drivers outside the main group of teammates, so their level against the rest of the grid is not known.",
+      "not_strongly_linked.skill_sd": "{driver}'s level is still too uncertain ({value} %, the limit is {limit} %).",
+      "not_strongly_linked.bridge_side": "{driver} is linked to the rest of the grid through a single teammate pairing, too loosely to separate driver from car.",
+      "source_rules_not_met": "Not shown: one of its two parts (race or qualifying) cannot yet separate the car from the drivers.",
+      "source_not_strongly_linked": "Not shown: its only part cannot yet separate the car from the drivers."
+    },
+    "not_in_season_table": {
+      "race_not_counted": "Shown for this race but not counted in the season table: {reason}.",
+      "session_not_dry": "Shown for this session but not counted in the season table: the session was {class}, and the season table compares dry sessions only.",
+      "single_input": "Shown beside the weekend ranking, not in it: only its {input} could be measured."
+    }
+  },
+  "notes": {
+    "field": "Gaps, ranges, the chance of being quickest and rank ranges refer to the field named on each card, including teams not shown there.",
+    "retrospective_settings": "Driver skills use only the teammate comparisons made before each weekend; the pace itself is measured from that weekend's laps. The method's settings were chosen with the data available in 2026.",
+    "open_method": "To my knowledge this is the best way to compute this. Better ways are welcome."
+  }
+}

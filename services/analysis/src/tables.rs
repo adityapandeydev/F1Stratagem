@@ -319,9 +319,24 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
                       where output_id = any($1) and seen order by event_key, team_id, driver_id", &[&o.e16])? {
         links16.entry((r.get(0), r.get(1))).or_default().push((r.get(2), r.get(3), r.get(4), r.get(5), r.get(6)));
     }
-    for r in c.query("select event_key, team_id, unmeasured from analysis.car_race_pace where output_id = any($1) and unmeasured is not null", &[&o.e16])? {
-        let (ev, team, u): (String, String, String) = (r.get(0), r.get(1), r.get(2));
-        out.push(rs(M3, &ev, "race", &team, "race", "unmeasured", unmeasured_code(&u), format!("reason={u}")));
+    let mut m3_teams: BTreeSet<(String, String)> = BTreeSet::new();
+    for r in c.query("select event_key, team_id, unmeasured from analysis.car_race_pace where output_id = any($1)", &[&o.e16])? {
+        let (ev, team, u): (String, String, Option<String>) = (r.get(0), r.get(1), r.get(2));
+        if let Some(u) = u {
+            out.push(rs(M3, &ev, "race", &team, "race", "unmeasured", unmeasured_code(&u), format!("reason={u}")));
+        }
+        m3_teams.insert((ev, team));
+    }
+    // an entrant without any team race pace has no car-only race row either: say so
+    for (ev, (measured, _, _)) in &race {
+        if !measured {
+            continue; // already race_not_measured
+        }
+        for team in d.entrants.get(ev).into_iter().flatten() {
+            if !m3_teams.contains(&(ev.clone(), team.clone())) {
+                out.push(rs(M3, ev, "race", team, "race", "unmeasured", "team_not_measured", "input=team race pace".into()));
+            }
+        }
     }
     // 4 car-only qualifying pace
     let mut links17: BTreeMap<(String, String, String), Vec<(String, bool, bool, f64, Option<f64>)>> = BTreeMap::new();
@@ -360,6 +375,23 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
         } else if !r.counted && r.measure == M4 {
             let class = r.flags.rsplit("; ").next().unwrap_or("").to_string();
             out.push(rs(M4, &r.event, &session, &r.team, &r.input, "not_in_season_table", "session_not_dry", format!("class={class}")));
+        }
+    }
+    // combined indexes: a team entered in the weekend (race entry list or qualifying session) with neither input usable
+    let mut weekend_teams: BTreeMap<String, BTreeSet<String>> = d.entrants.clone();
+    for r in out.iter().filter(|r| r.measure == M2 && r.session == "qualifying") {
+        weekend_teams.entry(r.event.clone()).or_default().insert(r.team.clone());
+    }
+    for r in d.rows.iter().filter(|r| r.measure == M2 && r.segment_or_basis.as_deref().is_some_and(|s| s.ends_with("(qualifying)"))) {
+        weekend_teams.entry(r.event.clone()).or_default().insert(r.team.clone());
+    }
+    for m in [M5, M6] {
+        let events: BTreeSet<&str> = d.rows.iter().filter(|r| r.measure == m).map(|r| r.event.as_str()).collect();
+        for ev in events {
+            let shown: BTreeSet<&str> = d.rows.iter().filter(|r| r.measure == m && r.event == ev).map(|r| r.team.as_str()).collect();
+            for team in weekend_teams.get(ev).into_iter().flatten().filter(|t| !shown.contains(t.as_str())) {
+                out.push(rs(m, ev, "", team, "none", "unmeasured", "no_input", String::new()));
+            }
         }
     }
     out.sort_by(|a, b| (a.measure, &a.event, &a.session, &a.team, &a.input, a.state, a.code, &a.detail)
@@ -597,7 +629,8 @@ impl crate::pipeline::Product for MeasurementTables {
         //    hashed on the rows their views use, race entry lists from the race results
         // 5: same output; every season re-registers its cards after the ledger reset (2026-12-06)
         // 6: reason details in a fixed order (driver links and entry lists read sorted)
-        6
+        // 7: reasons for entrants with no car-only race row and for weekend teams with neither combined input
+        7
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
