@@ -64,16 +64,32 @@ pub fn sync(client: &mut Client) -> Result<Option<f64>> {
     if !out.status.success() {
         bail!("pg_dump failed: {}", hide(&String::from_utf8_lossy(&out.stderr)));
     }
-    // the restore is one transaction, so a retry is safe; the cloud host's name sometimes fails to resolve on the first try
+    // the restore script starts by dropping the whole analysis schema, so objects removed locally disappear from the copy too;
+    // it runs as one transaction (the copy is never half-updated), so a retry is safe; the cloud host's name sometimes fails
+    // to resolve on the first try
+    let script = std::env::temp_dir().join(format!("f1stratagem-cloud-{}.sql", std::process::id()));
+    let out = Command::new(pg_bin("pg_restore"))
+        .args(["--no-owner", "--no-privileges", "--clean", "--if-exists", "-f"])
+        .arg(&script)
+        .arg(&dump)
+        .output()
+        .context("running pg_restore")?;
+    if !out.status.success() {
+        let _ = std::fs::remove_file(&dump);
+        bail!("pg_restore could not read the dump: {}", hide(&String::from_utf8_lossy(&out.stderr)));
+    }
+    let body = std::fs::read_to_string(&script)?;
+    std::fs::write(&script, format!("DROP SCHEMA IF EXISTS analysis CASCADE;
+{body}"))?;
     let mut last_error = String::new();
     let mut ok = false;
     for attempt in 1..=3 {
         let dest_ip = with_hostaddr(&dest)?;
-        let out = Command::new(pg_bin("pg_restore"))
-            .args(["--no-owner", "--no-privileges", "--clean", "--if-exists", "--single-transaction", "-d", &dest_ip])
-            .arg(&dump)
+        let out = Command::new(pg_bin("psql"))
+            .args(["-q", "-v", "ON_ERROR_STOP=1", "--single-transaction", "-d", &dest_ip, "-f"])
+            .arg(&script)
             .output()
-            .context("running pg_restore")?;
+            .context("running psql")?;
         if out.status.success() {
             ok = true;
             break;
@@ -84,8 +100,9 @@ pub fn sync(client: &mut Client) -> Result<Option<f64>> {
         }
     }
     let _ = std::fs::remove_file(&dump);
+    let _ = std::fs::remove_file(&script);
     if !ok {
-        bail!("pg_restore failed 3 times (the previous cloud copy is unchanged): {last_error}");
+        bail!("the cloud restore failed 3 times (the previous cloud copy is unchanged): {last_error}");
     }
     Ok(Some(started.elapsed().as_secs_f64()))
 }
