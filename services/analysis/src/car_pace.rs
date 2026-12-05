@@ -980,6 +980,7 @@ mod tests {
                 laps: 30,
                 stints: 2,
                 overlap_laps: 30,
+                wet_laps: 0,
             })
             .collect();
         let mut teams: BTreeMap<&str, f64> = BTreeMap::new();

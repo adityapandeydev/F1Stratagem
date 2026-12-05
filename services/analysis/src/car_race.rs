@@ -12,7 +12,6 @@
 
 use crate::archive::Archive;
 use crate::normals::Normals;
-use crate::pace;
 use crate::pipeline::fingerprint::{fingerprint, Inputs};
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
@@ -22,7 +21,7 @@ use crate::timing::race_pace::RacePaceRace;
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
 use postgres::{GenericClient, Transaction};
-use std::cell::OnceCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 pub const DRAWS: usize = 4000;
@@ -36,6 +35,9 @@ pub struct RaceDriver {
     pub gap_pct: f64,
     pub gap_s: f64,
     pub m2: f64,
+    /// Laps in the final race pace fit, and of those on intermediate or wet tyres; share = wet / laps.
+    pub laps: i32,
+    pub wet_laps: i32,
     pub share: f64,
 }
 
@@ -162,7 +164,8 @@ pub fn cholesky_lower(s: &DMatrix<f64>) -> Result<DMatrix<f64>> {
 }
 
 /// One race. `obs`: the race-skill observations (all seasons); `cutoff`: the weekend start (ns).
-pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64) -> Result<(Vec<CarRow>, Vec<DriverRow>)> {
+/// `percent_base_s`: the race's stored percentage base (the quickest team's fitted lap), for the seconds conversion.
+pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64, percent_base_s: f64) -> Result<(Vec<CarRow>, Vec<DriverRow>)> {
     let season: i64 = event[..4].parse()?;
     let want: Vec<Want> = drivers.iter().map(|d| Want { driver: d.driver.clone(), season, wet_weight: d.share }).collect();
     let fit = skills::fit(obs, cutoff, &want, &RACE)?;
@@ -216,8 +219,7 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64) -> Re
             strong_c: strong_c[i],
         })
         .collect();
-    let mut ratios: Vec<f64> = drivers.iter().map(|d| d.gap_s / d.gap_pct).filter(|v| v.is_finite()).collect();
-    let s_per_pct = if ratios.is_empty() { f64::NAN } else { crate::pace::median(&mut ratios) };
+    let s_per_pct = percent_base_s / 100.0;
     // teams
     let mut by_team: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
     for (i, d) in drivers.iter().enumerate() {
@@ -316,65 +318,55 @@ pub fn race(event: &str, drivers: &[RaceDriver], obs: &[Obs], cutoff: i64) -> Re
     Ok((rows, driver_rows))
 }
 
-/// Clean laps and wet-tyre clean laps of each driver, keyed by driver code. Clean = the laps the team race pace fit can use:
-/// the standard lap rules and a known tyre age (the stored lap table's `clean`).
-pub fn wet_laps(archive: &Archive, session_id: &str) -> Result<HashMap<String, (usize, usize)>> {
-    let laps = archive.laps(session_id)?;
-    let mut n: HashMap<String, (usize, usize)> = HashMap::new();
-    for (l, _, _) in pace::race_laps(&laps, &pace::Recipe::standard().filter).into_iter().filter(|(l, _, _)| l.tyre_life.is_some()) {
-        let e = n.entry(l.driver.clone()).or_default();
-        e.0 += 1;
-        e.1 += l.is_wet_tyre() as usize;
-    }
-    Ok(n)
-}
-
-/// The race's measured drivers from one stored team race pace output, with their wet shares; and whether the race counts.
-pub fn race_drivers<C: GenericClient>(c: &mut C, archive: &Archive, session_id: &str, pace_output: i64) -> Result<(Vec<RaceDriver>, bool)> {
-    let counted: bool = c.query_one("select counted from analysis.race_pace where output_id = $1", &[&pace_output])?.get(0);
-    let wet = wet_laps(archive, session_id)?;
+/// The race's measured drivers from one stored team race pace output, with their wet shares (wet-tyre laps of the final fit);
+/// whether the race counts; and the race's percentage base (seconds).
+pub fn race_drivers<C: GenericClient>(c: &mut C, pace_output: i64) -> Result<(Vec<RaceDriver>, bool, Option<f64>)> {
+    let r = c.query_one("select counted, percent_base_s from analysis.race_pace where output_id = $1", &[&pace_output])?;
+    let (counted, base): (bool, Option<f64>) = (r.get(0), r.get(1));
     let drivers = c
-        .query("select driver_id, driver_code, team_id, gap_pct, gap_s, interval_pct_lo, interval_pct_hi from analysis.race_pace_drivers
-                where output_id = $1 and driver_id is not null order by position", &[&pace_output])?
+        .query("select driver_id, driver_code, team_id, gap_pct, gap_s, interval_pct_lo, interval_pct_hi, laps, wet_laps
+                from analysis.race_pace_drivers where output_id = $1 and driver_id is not null order by position", &[&pace_output])?
         .iter()
         .map(|x| {
             let (lo, hi): (Option<f64>, Option<f64>) = (x.get(5), x.get(6));
-            let code: String = x.get(1);
-            let share = wet.get(&code).filter(|k| k.0 > 0).map(|k| k.1 as f64 / k.0 as f64).unwrap_or(0.0);
-            RaceDriver {
+            let (laps, wet): (i32, Option<i32>) = (x.get(7), x.get(8));
+            let wet = wet.context("race pace output without wet-lap counts (made before pace.race version 4)")?;
+            Ok(RaceDriver {
                 driver: x.get(0),
-                code,
+                code: x.get(1),
                 team: x.get::<_, Option<String>>(2).unwrap_or_default(),
                 gap_pct: x.get(3),
                 gap_s: x.get(4),
                 m2: skills::range_var(hi.zip(lo).map(|(h, l)| h - l)),
-                share,
-            }
+                laps,
+                wet_laps: wet,
+                share: if laps > 0 { wet as f64 / laps as f64 } else { 0.0 },
+            })
         })
-        .collect();
-    Ok((drivers, counted))
+        .collect::<Result<Vec<_>>>()?;
+    Ok((drivers, counted, base))
 }
 
-/// Race-skill observations from the given unified-table outputs.
-pub fn unified_observations<C: GenericClient>(c: &mut C, outputs: &[i64]) -> Result<Vec<Obs>> {
+/// The unified-table rows that train race skills, of one stored output.
+fn unified_rows<C: GenericClient>(c: &mut C, output: i64) -> Result<Vec<skills::GapRow>> {
     let rows = c.query(
-        &format!("select {} from analysis.teammate_gaps where output_id = any($1) and {}", skills::GAP_COLUMNS, skills::GAP_FILTER),
-        &[&outputs],
+        &format!("select {} from analysis.teammate_gaps where output_id = $1 and {} order by {}", skills::GAP_COLUMNS, skills::GAP_FILTER,
+                 skills::GAP_ORDER),
+        &[&output],
     )?;
-    let g: Vec<skills::GapRow> = rows.iter().map(skills::GapRow::from_row).collect();
-    Ok(skills::race_observations(&g))
+    Ok(rows.iter().map(skills::GapRow::from_row).collect())
 }
 
 // ---------- pipeline output: `pace.car_race`, one target per race ----------
 pub struct CarRacePace {
     up: OnceCell<(HashMap<String, String>, BTreeMap<String, String>)>,
-    obs: OnceCell<Vec<Obs>>,
+    rows: RefCell<HashMap<i64, Vec<skills::GapRow>>>,
     starts: OnceCell<HashMap<String, i64>>,
 }
 
 impl CarRacePace {
     pub fn new() -> Self {
-        CarRacePace { up: OnceCell::new(), obs: OnceCell::new(), starts: OnceCell::new() }
+        CarRacePace { up: OnceCell::new(), rows: RefCell::new(HashMap::new()), starts: OnceCell::new() }
     }
 
     /// (race session id -> pace.race fingerprint, season -> teammates.unified fingerprint) in this run.
@@ -406,22 +398,24 @@ impl CarRacePace {
         Ok(out)
     }
 
-    /// Race-skill observations from the exact unified outputs this run's targets were fingerprinted on (all seasons; each fit
-    /// keeps the rows available before its weekend).
-    fn observations(&self, data: &DataVersions, tx: &mut Transaction) -> Result<&Vec<Obs>> {
-        if self.obs.get().is_none() {
-            let mut ids = Vec::new();
-            for (season, fp) in &self.upstream(data)?.1 {
-                let id: i64 = tx
-                    .query_opt("select id from analysis.outputs where kind = 'teammates.unified' and scope_key = $1 and fingerprint = $2
-                                order by id desc limit 1", &[season, fp])?
-                    .with_context(|| format!("no teammates.unified output for {season} with the fingerprint this run uses"))?
-                    .get(0);
-                ids.push(id);
+    /// The race-skill observations of one target: the rows of exactly the unified outputs its inputs declare (by season and
+    /// fingerprint), in a fixed order. Rows are cached per output; each fit keeps the rows available before its weekend.
+    fn observations(&self, target: &Target, tx: &mut Transaction) -> Result<Vec<Obs>> {
+        let mut rows: Vec<skills::GapRow> = Vec::new();
+        for (key, fp) in &target.inputs {
+            let Some(season) = key.strip_prefix("teammates.unified/") else { continue };
+            let id: i64 = tx
+                .query_opt("select id from analysis.outputs where kind = 'teammates.unified' and scope_key = $1 and fingerprint = $2
+                            order by id desc limit 1", &[&season, fp])?
+                .with_context(|| format!("no teammates.unified output for {season} with the fingerprint this target declares"))?
+                .get(0);
+            if !self.rows.borrow().contains_key(&id) {
+                let r = unified_rows(tx, id)?;
+                self.rows.borrow_mut().insert(id, r);
             }
-            let _ = self.obs.set(unified_observations(tx, &ids)?);
+            rows.extend(self.rows.borrow()[&id].iter().cloned());
         }
-        Ok(self.obs.get().unwrap())
+        Ok(skills::race_observations(&rows))
     }
 }
 
@@ -465,19 +459,23 @@ impl Product for CarRacePace {
         let archive = Archive::locate(Some(data.root()))?;
         let event = &target.scope_key;
         let session = archive.session_of_type(event, "R")?.context("race session")?;
-        let fp = self.upstream(data)?.0[&session.session_id].clone();
+        let fp = target.inputs.get(&format!("pace.race/{}", session.session_id)).context("target without its pace.race input")?;
         let up_id: i64 = tx
             .query_opt("select id from analysis.outputs where kind = 'pace.race' and scope_key = $1 and fingerprint = $2 order by id desc limit 1",
-                       &[&session.session_id, &fp])?
+                       &[&session.session_id, fp])?
             .context("no pace.race output with the fingerprint this target uses")?
             .get(0);
-        let (drivers, counted) = race_drivers(tx, &archive, &session.session_id, up_id)?;
+        let (drivers, counted, base) = race_drivers(tx, up_id)?;
         if self.starts.get().is_none() {
             let _ = self.starts.set(skills::check::weekend_starts(&archive)?);
         }
         let cutoff = *self.starts.get().unwrap().get(event.as_str()).with_context(|| format!("no weekend start for {event}"))?;
-        let obs = self.observations(data, tx)?.clone();
-        let (cars, dr) = if drivers.is_empty() { (Vec::new(), Vec::new()) } else { race(event, &drivers, &obs, cutoff)? };
+        let (cars, dr) = if drivers.is_empty() {
+            (Vec::new(), Vec::new())
+        } else {
+            let obs = self.observations(target, tx)?;
+            race(event, &drivers, &obs, cutoff, base.context("measured race without a percentage base")?)?
+        };
         write(tx, output_id, event, counted, &cars, &dr)
     }
 }
@@ -510,8 +508,13 @@ fn write(tx: &mut Transaction, output_id: i64, event: &str, counted: bool, cars:
 pub fn check(archive: &Archive, client: &mut postgres::Client, out: &std::path::Path) -> Result<usize> {
     use std::fmt::Write as _;
     std::fs::create_dir_all(out)?;
-    let ids: Vec<i64> = client.query("select id from analysis.outputs where kind = 'teammates.unified' and current", &[])?.iter().map(|r| r.get(0)).collect();
-    let obs = unified_observations(client, &ids)?;
+    let ids: Vec<i64> = client.query("select id from analysis.outputs where kind = 'teammates.unified' and current order by scope_key", &[])?
+        .iter().map(|r| r.get(0)).collect();
+    let mut rows = Vec::new();
+    for id in ids {
+        rows.extend(unified_rows(client, id)?);
+    }
+    let obs = skills::race_observations(&rows);
     let starts = skills::check::weekend_starts(archive)?;
     let races = client.query(
         "select o.id, p.session_id, p.event_key from analysis.outputs o join analysis.race_pace p on p.output_id = o.id
@@ -521,23 +524,21 @@ pub fn check(archive: &Archive, client: &mut postgres::Client, out: &std::path::
     let f = |v: Option<f64>| v.map(|x| format!("{x:.17e}")).unwrap_or_default();
     let mut n = 0;
     for r in races {
-        let (up, sid, event): (i64, String, String) = (r.get(0), r.get(1), r.get(2));
+        let (up, event): (i64, String) = (r.get(0), r.get(2));
         if crate::pipeline::is_sealed(&event) {
             continue;
         }
-        let (drivers, counted) = race_drivers(client, archive, &sid, up)?;
+        let (drivers, counted, base) = race_drivers(client, up)?;
         if drivers.is_empty() {
             continue;
         }
-        let wet = wet_laps(archive, &sid)?;
-        let (cars, dr) = race(&event, &drivers, &obs, starts[&event])?;
+        let (cars, dr) = race(&event, &drivers, &obs, starts[&event], base.context("percentage base")?)?;
         for c in &cars {
             let _ = writeln!(cars_csv, "{event},{},{},{},{},{},{},{},\"{}\",{},{},{},{counted}", c.team, c.unmeasured.clone().unwrap_or_default(),
                              f(c.car_gap_pct), f(c.car_gap_s), f(c.lo80), f(c.hi80), f(c.p_quickest), c.drivers, c.flags, c.strong, c.strong_c);
         }
         for (d, rd) in dr.iter().zip(&drivers) {
-            let k = wet.get(&rd.code).copied().unwrap_or_default();
-            let _ = writeln!(drv_csv, "{event},{},{},{},{},{},{},{},{},{},{},{},{},{}", d.team, d.driver, d.seen, f(Some(d.share)), k.0, k.1,
+            let _ = writeln!(drv_csv, "{event},{},{},{},{},{},{},{},{},{},{},{},{},{}", d.team, d.driver, d.seen, f(Some(d.share)), rd.laps, rd.wet_laps,
                              f(Some(d.term)), f(Some(d.dry_sd)), d.in_main, d.bridge_side, f(d.rel_sd), d.strong, d.strong_c);
         }
         n += 1;

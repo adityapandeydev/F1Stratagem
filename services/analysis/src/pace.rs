@@ -484,6 +484,8 @@ pub struct DriverPace {
     pub stints: usize,
     /// Of those laps, how many share their lap number with another measured car.
     pub overlap_laps: usize,
+    /// Of those laps, how many were on intermediate or wet tyres.
+    pub wet_laps: usize,
 }
 
 /// One team's race pace: its quicker driver.
@@ -698,6 +700,7 @@ fn race_pace_impl(
             let mine: Vec<&Obs> = final_obs.iter().filter(|o| o.entity == c.entity).collect();
             let stints = mine.iter().map(|o| o.stint).collect::<BTreeSet<_>>().len();
             let overlap_laps = mine.iter().filter(|o| cars_on_lap[&o.lap].len() > 1).count();
+            let wet_laps = mine.iter().filter(|o| matches!(o.compound.as_str(), "INTERMEDIATE" | "WET")).count();
             let (interval_pct, interval_s) = interval(driver_draws.get(&c.entity));
             DriverPace {
                 driver: c.entity.clone(),
@@ -709,6 +712,7 @@ fn race_pace_impl(
                 laps: mine.len(),
                 stints,
                 overlap_laps,
+                wet_laps,
             }
         })
         .collect();

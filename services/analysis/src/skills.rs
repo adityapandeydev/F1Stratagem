@@ -257,6 +257,8 @@ mod tests {
 /// Columns and filter of the unified teammate table rows that train skills.
 pub const GAP_COLUMNS: &str = "season, session, era, driver_a, driver_b, gap_pct, fit_condition, available_utc, range_a_pct, range_b_pct";
 pub const GAP_FILTER: &str = "skill_training_eligible and available_utc is not null";
+/// A fixed row order, so a fit sums its observations in the same order on every rebuild.
+pub const GAP_ORDER: &str = "season, event_key, session, team_id, driver_a, driver_b";
 
 /// One unified teammate row (B8) as the skill models read it.
 #[derive(Debug, Clone)]
@@ -337,7 +339,7 @@ pub mod check {
 
     /// The current unified teammate rows usable for skills, as (race observations, qualifying observations).
     pub fn observations(client: &mut postgres::Client) -> Result<(Vec<Obs>, Vec<Obs>)> {
-        let rows = client.query(&format!("select {GAP_COLUMNS} from analysis.teammate_gaps_current where {GAP_FILTER}"), &[])?;
+        let rows = client.query(&format!("select {GAP_COLUMNS} from analysis.teammate_gaps_current where {GAP_FILTER} order by {GAP_ORDER}"), &[])?;
         let g: Vec<GapRow> = rows.iter().map(GapRow::from_row).collect();
         Ok((race_observations(&g), quali_observations(&g)))
     }

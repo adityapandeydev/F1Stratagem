@@ -172,7 +172,8 @@ impl Product for RacePaceRace {
     }
 
     fn algorithm_version(&self) -> i32 {
-        3
+        // 4: stores each driver's wet-tyre laps of the final fit (values unchanged)
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -265,8 +266,8 @@ impl Product for RacePaceRace {
         let driver = tx.prepare(
             "insert into analysis.race_pace_drivers (output_id, session_id, event_key, season, round, position,
                  driver_code, driver_number, driver_id, team_name, team_id, gap_pct, gap_s, interval_pct_lo,
-                 interval_pct_hi, interval_s_lo, interval_s_hi, laps, stints, overlap_laps)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
+                 interval_pct_hi, interval_s_lo, interval_s_hi, laps, stints, overlap_laps, wet_laps)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
         )?;
         for (k, d) in p.drivers.iter().enumerate() {
             let car = m.cars.get(&d.driver).unwrap_or(&none);
@@ -294,6 +295,7 @@ impl Product for RacePaceRace {
                     &(d.laps as i32),
                     &(d.stints as i32),
                     &(d.overlap_laps as i32),
+                    &(d.wet_laps as i32),
                 ],
             )?;
         }
