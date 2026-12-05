@@ -15,6 +15,8 @@
   (j) correcting an event that no season table uses (a mixed qualifying) leaves later season snapshots on their versions
   (k) a withdrawn card stays published as withdrawn, with the reasons of its team-events
   (l) a results-only correction (classification changed, laps unchanged) leaves the race's pace cards on their versions
+  (m) a roster correction (a driver added to a weekend's race results) changes that weekend's skill fits; the stored skills and
+      the car-only adjustments stay identical everywhere, and the weekend's car-only cards get new versions
 
 Corrections go into an OVERLAY archive (junctions to the real archive; only corrected session files are copied); the real
 archive and the main database are never written. Needs DATABASE_URL (main, local), the analysis binary built (release), the
@@ -87,25 +89,47 @@ def is_junction(p):
         return False
 
 
+def unlink_tree(path):
+    """Delete the overlay's own folders and files; a link is removed as a link and never entered."""
+    for e in os.scandir(path):
+        p = Path(e.path)
+        if is_junction(p):
+            os.rmdir(p)
+        elif e.is_dir(follow_symlinks=False):
+            unlink_tree(p)
+            os.rmdir(p)
+        else:
+            os.chmod(p, 0o666)
+            os.unlink(p)
+
+
 def remove_overlay(root):
-    """Remove the links only (never their targets), then the overlay's own folders and copies."""
-    if not root.exists():
-        return
-    for e in root.iterdir():
-        if is_junction(e):
-            os.rmdir(e)
-    sess = root / "sessions"
-    for year in (sess.iterdir() if sess.exists() else []):
-        for s in year.iterdir():
-            if is_junction(s):
-                os.rmdir(s)
-            else:
-                for e in s.iterdir():
-                    if is_junction(e):
-                        os.rmdir(e)
-    for p in root.rglob("*"):
-        assert not is_junction(p), f"junction left: {p}"
-    shutil.rmtree(root)
+    if root.exists():
+        unlink_tree(root)
+        os.rmdir(root)
+
+
+def materialize(root, rel):
+    """Make one archive file a real copy in the overlay: every folder on its path becomes real, with links to its other
+    entries (files copied)."""
+    parts = Path(rel).parts
+    cur, src = root, DATA
+    for part in parts[:-1]:
+        cur, src = cur / part, src / part
+        if is_junction(cur):
+            os.rmdir(cur)
+            cur.mkdir()
+            for e in src.iterdir():
+                if e.is_dir():
+                    junction(e, cur / e.name)
+                else:
+                    shutil.copy2(e, cur / e.name)
+    target = root / rel
+    if is_junction(target.parent):
+        raise RuntimeError(f"{target.parent} still a link")
+    if not target.exists():
+        shutil.copy2(DATA / rel, target)
+    return target
 
 
 def overlay(root, corrected):
@@ -180,6 +204,25 @@ def rewrite_file(root, sid, rel, change):
     m["files"][rel]["sha256"] = hashlib.sha256(f.read_bytes()).hexdigest()
     os.chmod(d / "manifest.json", 0o666)
     (d / "manifest.json").write_text(json.dumps(m, indent=2), encoding="utf-8")
+
+
+def add_entrant(t):
+    """2024 Monaco: one more race entry, de Vries (last compared with a teammate in 2023), withdrawn and scoreless."""
+    d = t.to_pylist()
+    row = dict(next(x for x in d if str(x["season"]) == "2024" and str(x["round"]) == "8"))
+    row.update({"Driver_driverId": "de_vries", "Driver_code": "DEV", "Driver_familyName": "de Vries", "Driver_givenName": "Nyck",
+                "Driver_permanentNumber": "21", "number": "21", "points": "0", "position": "21", "positionText": "W", "status": "Withdrawn",
+                "grid": "0", "laps": "0", "Time_millis": None, "Time_time": None})
+    return pa.Table.from_pylist(d + [row], schema=t.schema)
+
+
+AGREEMENT = """select
+  (select count(*) from analysis.driver_skills_current s join analysis.car_race_pace_drivers_current d on d.event_key = s.event_key
+     and d.driver_id = s.driver_id where s.kind = 'race' and d.wet_share = 0 and (s.skill_pct <> d.skill_term or s.skill_sd_pct <> d.dry_skill_sd)),
+  (select count(*) from analysis.driver_skills_current s join analysis.car_quali_drivers_current q on q.event_key = s.event_key
+     and q.driver_id = s.driver_id and q.session = 'qualifying' join analysis.car_quali_pace_current c on c.event_key = q.event_key
+     and c.session = q.session and c.team_id = q.team_id and c.class = 'dry'
+     where s.kind = 'qualifying' and (s.skill_pct <> q.skill_term or s.skill_sd_pct <> q.skill_sd))"""
 
 
 def wet_laps_without_tyre_age(t):
@@ -285,7 +328,21 @@ def main():
             k = (m, "2024-15")
             check(c1b.get(k, (None,))[0] == c1[k][0], f"(l) card {m} 2024-15 keeps its version after a results-only correction ({c1[k][0]} -> {c1b.get(k, (None,))[0]})")
         versions_follow_inputs(c1, c1b, "(l)")
-        c1 = c1b
+        # (m) a roster correction: one more entrant in the 2024 Monaco results
+        f = materialize(root, "external/jolpica/tables/results.parquet")
+        os.chmod(f, 0o666)
+        pq.write_table(add_entrant(pq.read_table(f)), f)
+        run(dbs["a"], root, "run 1c (2024 Monaco roster)")
+        c1c = cards(dbs["a"])
+        roster = psql(A, "select count(*) from analysis.driver_skills_current where event_key = '2024-08' and driver_id = 'de_vries'")[0][0]
+        check(roster == "2", f"(m) de Vries is on the 2024 Monaco roster of both skill fits ({roster} rows)")
+        for m in ("3 car-only race pace", "4 car-only qualifying pace"):
+            k = (m, "2024-08")
+            check(c1c.get(k, (None,))[0] == c1[k][0] + 1, f"(m) card {m} 2024-08 revised by the roster ({c1[k][0]} -> {c1c.get(k, (None,))[0]})")
+        versions_follow_inputs(c1b, c1c, "(m)")
+        bad = psql(A, AGREEMENT)[0]
+        check(bad == ["0", "0"], f"(m) stored skills = car-only adjustments everywhere (race mismatches {bad[0]}, qualifying {bad[1]})")
+        c1 = c1c
         # (c) the round-15 race correction, alone in one run
         rewrite_laps(root, "2024-15-5", slower_stint)
         run(dbs["a"], root, "run 2 (2024 round-15 race laps)")
@@ -337,6 +394,9 @@ def main():
         ca, cb = cards(dbs["a"]), cards(dbs["b"])
         check({k: v[1] for k, v in ca.items()} == {k: v[1] for k, v in cb.items()}, f"(a) card input hashes identical ({len(ca)} cards)")
         check(all(v[0] == 1 for v in cb.values()), "(a) clean rebuild: every card at version 1")
+        for db in ("a", "b"):
+            bad = psql(url_for(dbs[db]), AGREEMENT)[0]
+            check(bad == ["0", "0"], f"(m) {db.upper()}: stored skills = car-only adjustments everywhere (race {bad[0]}, qualifying {bad[1]})")
         # (d) filtered rebuild without later outputs: C = copy of A without the 2025-2026 teammate tables and the 2018 car-only races
         psql(MAIN_URL, f"create database {dbs['c']} template {dbs['a']}")
         psql(url_for(dbs["c"]), "delete from analysis.outputs where (kind = 'teammates.unified' and scope_key in ('2025', '2026')) "

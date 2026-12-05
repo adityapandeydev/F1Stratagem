@@ -70,6 +70,11 @@ every comparison available before the weekend started.
 The car-only measurements take their drivers' numbers and joint uncertainty from these fits, and the stored skills are the
 same numbers. A driver's shown skill and the skill that adjusted their car are the same.
 
+The comparisons are those made before the weekend, but the entry list is the weekend's actual roster, read from its race
+results and qualifying records. The roster takes part in the fit (every listed driver has a current-season skill pulled
+towards the average), so a corrected roster can move other drivers' estimates slightly even when no comparison changed. These
+are retrospective figures; a forecast made before a weekend uses the roster known at that time.
+
 ## Stored skills
 
 For every driver entered in every race since 1996, before that weekend: race and qualifying skill, wet adjustment, the

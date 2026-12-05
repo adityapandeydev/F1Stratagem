@@ -75,7 +75,7 @@
   },
   "notes": {
     "field": "Gaps, ranges, the chance of being quickest and rank ranges refer to the field named on each card, including teams not shown there.",
-    "retrospective_settings": "Driver skills use only the teammate comparisons made before each weekend; the pace itself is measured from that weekend's laps. The method's settings were chosen with the data available in 2026.",
+    "retrospective_settings": "Driver skills use only the teammate comparisons made before each weekend, fitted over that weekend's actual entry list; the pace itself is measured from that weekend's laps. The method's settings were chosen with the data available in 2026.",
     "open_method": "To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome."
   },
   "driver_skill": {
