@@ -140,6 +140,16 @@ pub fn season_runs(archive: &Archive, season: i64) -> Result<Vec<RaceRun>> {
     Ok(runs)
 }
 
+/// The sprint race of one event measured as in `season_runs` (dry-tyre and wet-tyre laps separately, kept only when
+/// tyre-corrected and at least half of the teams were measured); empty when the event has no sprint.
+pub fn sprint_runs(archive: &Archive, event_key: &str) -> Result<Vec<RaceRun>> {
+    if crate::pipeline::is_sealed(event_key) {
+        return Ok(Vec::new());
+    }
+    let Some(s) = archive.session_of_type(event_key, "S")? else { return Ok(Vec::new()) };
+    session_runs(archive, event_key, &s.session_id, true)
+}
+
 fn session_runs(archive: &Archive, event_key: &str, session_id: &str, sprint: bool) -> Result<Vec<RaceRun>> {
     let laps = archive.laps(session_id)?;
     let mut runs = Vec::new();

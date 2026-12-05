@@ -111,9 +111,9 @@ enum Command {
         /// Only list what would be computed, and why.
         #[arg(long)]
         preview: bool,
-        /// Only output kinds whose name starts with this.
+        /// Only output kinds whose name starts with this (repeatable: several kinds in one run).
         #[arg(long)]
-        kind: Option<String>,
+        kind: Vec<String>,
     },
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
@@ -507,7 +507,7 @@ fn main() -> Result<()> {
             let current = pipeline::plan::current_outputs(&mut client)?;
             let products: Vec<_> = pipeline::products()
                 .into_iter()
-                .filter(|p| kind.as_deref().is_none_or(|k| p.kind().starts_with(k)))
+                .filter(|p| kind.is_empty() || kind.iter().any(|k| p.kind().starts_with(k.as_str())))
                 .collect();
             let mut by_season: std::collections::BTreeMap<i64, (usize, usize)> = Default::default();
             for s in data.sessions.values() {
