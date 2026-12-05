@@ -193,6 +193,10 @@ def export_session(session, directory, metadata, telemetry):
         "availability_note": "Collection time is not original historical publication time. Results and lap accuracy flags may include retrospective corrections.",
     }
     atomic_json(directory / "manifest.json", manifest)
+    # an approved lap fill (config/lap-fills.json) is re-applied after every (re)ingestion of its session
+    from .lapfill import apply_configured
+    if apply_configured(directory.parents[2], metadata.get("session_id", "")):
+        manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     return manifest
 
 
