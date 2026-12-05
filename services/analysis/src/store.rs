@@ -28,6 +28,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0016_team_quali_pace", include_str!("../migrations/0016_team_quali_pace.sql")),
     ("0017_car_quali_pace", include_str!("../migrations/0017_car_quali_pace.sql")),
     ("0018_combined_pace", include_str!("../migrations/0018_combined_pace.sql")),
+    ("0019_measure_tables", include_str!("../migrations/0019_measure_tables.sql")),
 ];
 
 pub fn connect() -> Result<Client> {

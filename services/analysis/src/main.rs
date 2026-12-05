@@ -108,6 +108,11 @@ enum Command {
         #[arg(long)]
         n: usize,
     },
+    /// The published measurement tables of every season of the current outputs, for the parity check.
+    TablesCheck {
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Combined weekend indexes of every weekend of the current outputs (car-only qualifying retrospective), for the parity check.
     CombinedCheck {
         #[arg(long)]
@@ -677,6 +682,11 @@ fn main() -> Result<()> {
             for _ in 0..n {
                 println!("{}", hexf(g.normal()));
             }
+        }
+        Command::TablesCheck { out } => {
+            let mut client = analysis::store::connect()?;
+            let n = analysis::tables::check(&archive, &mut client, &out)?;
+            println!("{n} seasons -> {}", out.display());
         }
         Command::CombinedCheck { out } => {
             let mut client = analysis::store::connect()?;

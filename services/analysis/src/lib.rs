@@ -21,6 +21,7 @@ pub mod skills;
 pub mod team_quali;
 pub mod store;
 pub mod table;
+pub mod tables;
 pub mod teammates;
 pub mod timing;
 pub mod tyre_history;
