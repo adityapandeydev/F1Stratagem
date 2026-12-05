@@ -155,6 +155,41 @@ def _round_of(page_key):
     return int(match.group(1)) if match else None
 
 
+def download_round_only(root, season, client, rounds, laps=False):
+    """Only the per-race pages (pit stops, and laps with `laps`) of `rounds`; NO season-wide page is requested
+    (races, results, standings, ...), so nothing about any other round is fetched. For a season whose later rounds
+    must stay unseen (a sealed evaluation), or to fill one race. Needs the season's stored race list (the round
+    must already be known); the other pages and the manifest's status are kept."""
+    if not rounds:
+        raise ValueError("round-only needs --rounds")
+    season_dir = root / "raw" / str(season)
+    manifest_path = season_dir / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    dates = race_dates(season_dir)
+    unknown = sorted(set(rounds) - set(dates))
+    if unknown:
+        raise ValueError(f"rounds {unknown} not in the stored {season} race list")
+    wanted = {**ROUND_ENDPOINTS, **(OPTIONAL_ROUND_ENDPOINTS if laps else {})}
+    kept = {name: info for name, info in manifest.get("pages", {}).items()
+            if not (_round_of(name) in set(rounds) and name.split("/")[2] in wanted)}
+    absolute = {str((root / name).as_posix()): info for name, info in kept.items()}
+    totals = dict(manifest.get("totals", {}))
+    print(f"FETCH jolpica {season} rounds {sorted(rounds)} only (no season-wide pages)", flush=True)
+    for endpoint, first in wanted.items():
+        if season < first:
+            continue
+        for rnd in sorted(rounds):
+            totals[f"{endpoint}/{rnd:02d}"] = fetch_all_pages(client, f"{season}/{rnd}/{endpoint}",
+                                                              season_dir / endpoint / f"round-{rnd:02d}", absolute)
+    manifest.update(
+        totals=totals, round_endpoints=sorted(set(manifest.get("round_endpoints", [])) | set(wanted)),
+        pages={Path(name).relative_to(root).as_posix(): info for name, info in absolute.items()},
+        round_only_updates=[*manifest.get("round_only_updates", []),
+                            {"at_utc": utcnow(), "rounds": sorted(rounds), "endpoints": sorted(wanted)}])
+    atomic_json(manifest_path, manifest)
+    return manifest
+
+
 def download_season(root, season, client, laps=False, today=None, rounds=None):
     """One season's pages. A final (past) season reuses verified pages. The current
     season refetches its season-wide endpoints (races, results, standings, ...: about
@@ -289,6 +324,9 @@ def register(commands, common):
     parser.add_argument("--rounds", type=int, nargs="+",
                         help="current season: refetch the per-race pages (pit stops, laps) of these rounds only; "
                              "the others keep their verified pages")
+    parser.add_argument("--round-only", action="store_true",
+                        help="with one season and --rounds: fetch ONLY those rounds' per-race pages (pit stops, laps); "
+                             "no season-wide page (results, standings, ...) is requested")
     parser.add_argument("--per-hour", type=int, default=250, help="request budget per hour (Jolpica allows 500 in total)")
     parser.set_defaults(handler=run, parser=parser)
 
@@ -304,6 +342,14 @@ def run(args):
         today = datetime.now(timezone.utc).date()
         seasons = args.seasons or list(range(FIRST_SEASON, today.year + 1))
         client = Client(RateLimiter(root / "rate-state.json", per_hour=args.per_hour))
+        if args.round_only:
+            if not args.seasons or len(args.seasons) != 1 or not args.rounds:
+                args.parser.error("--round-only needs exactly one --seasons value and --rounds")
+            try:
+                download_round_only(root, args.seasons[0], client, args.rounds, laps=args.laps)
+            except ValueError as e:
+                args.parser.error(str(e))
+            seasons = []
         for season in seasons:
             if season < FIRST_SEASON or season > today.year:
                 args.parser.error(f"season {season} outside {FIRST_SEASON}-{today.year}")

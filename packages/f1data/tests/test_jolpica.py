@@ -167,3 +167,31 @@ def test_a_race_not_run_yet_is_not_fetched(tmp_path):
     c, _ = client(tmp_path)
     jolpica.download_season(tmp_path, 2023, c, today=datetime.date(2023, 3, 1))     # before both races (5 March)
     assert not [p for p, _ in c.session.calls if p.endswith("/pitstops")]
+
+
+def test_round_only_fetches_just_that_rounds_pages_and_no_season_wide_page(tmp_path):
+    """2026-12-06: a sealed season's later rounds must stay unseen; filling one race must not touch results,
+    standings or any other season-wide page."""
+    c, _ = client(tmp_path)
+    during = datetime.date(2023, 7, 1)
+    jolpica.download_season(tmp_path, 2023, c, today=during)
+    before = json.loads((tmp_path / "raw/2023/manifest.json").read_text())
+    c.session.calls.clear()
+    jolpica.download_round_only(tmp_path, 2023, c, [2], laps=True)
+    paths = [p for p, _ in c.session.calls]
+    assert paths and all(p.startswith("2023/2/") for p in paths)
+    assert {p.split("/")[-1] for p in paths} == {"pitstops", "laps"}
+    after = json.loads((tmp_path / "raw/2023/manifest.json").read_text())
+    assert after["status"] == before["status"] and after["final"] == before["final"]
+    assert {k for k in after["pages"] if "/results/" in k} == {k for k in before["pages"] if "/results/" in k}
+    assert "raw/2023/laps/round-02/offset-00000.json" in after["pages"]
+    assert after["round_only_updates"][-1]["rounds"] == [2]
+
+
+def test_round_only_refuses_a_round_not_in_the_stored_race_list(tmp_path):
+    c, _ = client(tmp_path)
+    jolpica.download_season(tmp_path, 2023, c, today=datetime.date(2023, 7, 1))
+    c.session.calls.clear()
+    with pytest.raises(ValueError):
+        jolpica.download_round_only(tmp_path, 2023, c, [9])
+    assert not c.session.calls
