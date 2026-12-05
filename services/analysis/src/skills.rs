@@ -254,6 +254,78 @@ mod tests {
     }
 }
 
+/// Columns and filter of the unified teammate table rows that train skills.
+pub const GAP_COLUMNS: &str = "season, session, era, driver_a, driver_b, gap_pct, fit_condition, available_utc, range_a_pct, range_b_pct";
+pub const GAP_FILTER: &str = "skill_training_eligible and available_utc is not null";
+
+/// One unified teammate row (B8) as the skill models read it.
+#[derive(Debug, Clone)]
+pub struct GapRow {
+    pub season: i64,
+    pub session: String,
+    pub modern: bool,
+    pub driver_a: String,
+    pub driver_b: String,
+    pub gap_pct: f64,
+    pub wet: bool,
+    pub available_ns: i64,
+    pub m2: f64,
+}
+
+impl GapRow {
+    /// From a row selected with GAP_COLUMNS.
+    pub fn from_row(x: &postgres::Row) -> Self {
+        let t: String = x.get(7);
+        GapRow {
+            season: x.get::<_, i32>(0) as i64,
+            session: x.get(1),
+            modern: x.get::<_, String>(2) == "2018+ full lap data",
+            driver_a: x.get(3),
+            driver_b: x.get(4),
+            gap_pct: x.get(5),
+            wet: x.get::<_, String>(6) == "wet or mixed",
+            available_ns: iso_ns(&t).unwrap_or(i64::MAX),
+            m2: range_var(x.get(8)) + range_var(x.get(9)),
+        }
+    }
+
+    fn obs(&self, var: f64) -> Obs {
+        Obs { season: self.season, driver_a: self.driver_a.clone(), driver_b: self.driver_b.clone(), gap_pct: self.gap_pct, wet: self.wet,
+              available_ns: self.available_ns, var }
+    }
+}
+
+/// Historical-row variance calibration: the median measurement variance of the modern Grand Prix rows through 2025.
+pub fn history_m2(rows: &[GapRow]) -> f64 {
+    let mut m2s: Vec<f64> = rows.iter().filter(|r| r.modern && r.session == "race" && r.season <= 2025).map(|r| r.m2).collect();
+    m2s.sort_by(|a, b| a.total_cmp(b));
+    let n = m2s.len();
+    if n == 0 {
+        return f64::NAN;
+    }
+    if n % 2 == 1 { m2s[n / 2] } else { (m2s[n / 2 - 1] + m2s[n / 2]) / 2.0 }
+}
+
+/// Race-skill observations: modern Grand Prix rows (dry and wet) and older dry Grand Prix rows.
+pub fn race_observations(rows: &[GapRow]) -> Vec<Obs> {
+    let med = history_m2(rows);
+    rows.iter()
+        .filter(|r| r.session == "race" && (r.modern || !r.wet))
+        .map(|r| r.obs(if r.modern { RACE.c * r.m2 + RACE.tau.powi(2) } else { RACE.c * med + RACE.tau.powi(2) + RACE.history_extra_var }))
+        .collect()
+}
+
+/// Qualifying-skill observations: every qualifying row, the dry or wet pair spread as variance.
+pub fn quali_observations(rows: &[GapRow]) -> Vec<Obs> {
+    rows.iter()
+        .filter(|r| r.session.starts_with("qualifying"))
+        .map(|r| {
+            let tq = if r.wet { QUALI.tau_q_wet } else { QUALI.tau_q_dry };
+            r.obs(tq * tq)
+        })
+        .collect()
+}
+
 // ---------- parity check against the research reference (F21 step 1c) ----------
 pub mod check {
     use super::*;
@@ -263,48 +335,11 @@ pub mod check {
     use std::fmt::Write as _;
     use std::path::Path;
 
-    /// The unified teammate rows usable for skills, as (race observations, qualifying observations).
-    pub fn observations(client: &mut postgres::Client) -> Result<(Vec<(String, Obs)>, Vec<(String, Obs)>)> {
-        let rows = client.query(
-            "select event_key, season, session, era, driver_a, driver_b, gap_pct, fit_condition, available_utc, range_a_pct, range_b_pct
-             from analysis.teammate_gaps_current where skill_training_eligible and available_utc is not null",
-            &[],
-        )?;
-        struct R { event: String, season: i64, session: String, modern: bool, a: String, b: String, gap: f64, wet: bool, t: i64, m2: f64 }
-        let rs: Vec<R> = rows
-            .iter()
-            .map(|x| {
-                let t: String = x.get(8);
-                R {
-                    event: x.get(0),
-                    season: x.get::<_, i32>(1) as i64,
-                    session: x.get(2),
-                    modern: x.get::<_, String>(3) == "2018+ full lap data",
-                    a: x.get(4),
-                    b: x.get(5),
-                    gap: x.get(6),
-                    wet: x.get::<_, String>(7) == "wet or mixed",
-                    t: iso_ns(&t).unwrap_or(i64::MAX),
-                    m2: range_var(x.get(9)) + range_var(x.get(10)),
-                }
-            })
-            .collect();
-        let mut m2s: Vec<f64> = rs.iter().filter(|r| r.modern && r.session == "race" && r.season <= 2025).map(|r| r.m2).collect();
-        m2s.sort_by(|a, b| a.total_cmp(b));
-        let n = m2s.len();
-        let med = if n % 2 == 1 { m2s[n / 2] } else { (m2s[n / 2 - 1] + m2s[n / 2]) / 2.0 };
-        let (mut race, mut quali) = (Vec::new(), Vec::new());
-        for r in rs {
-            let ob = |var: f64| Obs { season: r.season, driver_a: r.a.clone(), driver_b: r.b.clone(), gap_pct: r.gap, wet: r.wet, available_ns: r.t, var };
-            if r.session == "race" && (r.modern || !r.wet) {
-                let var = if r.modern { RACE.c * r.m2 + RACE.tau.powi(2) } else { RACE.c * med + RACE.tau.powi(2) + RACE.history_extra_var };
-                race.push((r.event.clone(), ob(var)));
-            } else if r.session.starts_with("qualifying") {
-                let tq = if r.wet { QUALI.tau_q_wet } else { QUALI.tau_q_dry };
-                quali.push((r.event.clone(), ob(tq * tq)));
-            }
-        }
-        Ok((race, quali))
+    /// The current unified teammate rows usable for skills, as (race observations, qualifying observations).
+    pub fn observations(client: &mut postgres::Client) -> Result<(Vec<Obs>, Vec<Obs>)> {
+        let rows = client.query(&format!("select {GAP_COLUMNS} from analysis.teammate_gaps_current where {GAP_FILTER}"), &[])?;
+        let g: Vec<GapRow> = rows.iter().map(GapRow::from_row).collect();
+        Ok((race_observations(&g), quali_observations(&g)))
     }
 
     /// Event -> the start of its weekend (ns): the first scheduled session from 2018; before, the race date - 2 days at 00:00 UTC.
@@ -340,8 +375,6 @@ pub mod check {
     pub fn run(archive: &Archive, client: &mut postgres::Client, reference: &Path, out: &Path) -> Result<(usize, usize)> {
         std::fs::create_dir_all(out)?;
         let (race_obs, quali_obs) = observations(client)?;
-        let race_obs: Vec<Obs> = race_obs.into_iter().map(|(_, o)| o).collect();
-        let quali_obs: Vec<Obs> = quali_obs.into_iter().map(|(_, o)| o).collect();
         let start = weekend_starts(archive)?;
         // race: wanted drivers and their wet shares per event, from the reference
         let mut want: BTreeMap<String, Vec<Want>> = BTreeMap::new();

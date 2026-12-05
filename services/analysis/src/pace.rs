@@ -141,7 +141,7 @@ pub fn gaps_s(times: &TeamTimes) -> BTreeMap<String, f64> {
     times.iter().map(|(team, t)| (team.clone(), t - best)).collect()
 }
 
-pub(crate) fn median(values: &mut [f64]) -> f64 {
+pub fn median(values: &mut [f64]) -> f64 {
     values.sort_by(|a, b| a.total_cmp(b));
     let n = values.len();
     if n % 2 == 1 {

@@ -101,6 +101,18 @@ enum Command {
         #[arg(long)]
         out: PathBuf,
     },
+    /// Print the shared standard normals of a key (hex floats), for the cross-language check.
+    NormalsSample {
+        #[arg(long)]
+        key: String,
+        #[arg(long)]
+        n: usize,
+    },
+    /// Car-only race pace (driver skills removed) of every race of the current outputs, for the parity check.
+    CarRaceCheck {
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Car-only race pace of one race: driver skills removed.
     CarRace {
         /// Event key, e.g. 2024-20.
@@ -645,6 +657,17 @@ fn main() -> Result<()> {
             let (r, q) = analysis::skills::check::run(&archive, &mut client, &reference, &out)?;
             println!("{r} races, {q} qualifying sessions -> {}", out.display());
         }
+        Command::NormalsSample { key, n } => {
+            let mut g = analysis::normals::Normals::new(&key);
+            for _ in 0..n {
+                println!("{}", hexf(g.normal()));
+            }
+        }
+        Command::CarRaceCheck { out } => {
+            let mut client = analysis::store::connect()?;
+            let n = analysis::car_race::check(&archive, &mut client, &out)?;
+            println!("{n} races -> {}", out.display());
+        }
         Command::CarRace { event } => {
             let season: i64 = event.split('-').next().unwrap_or("").parse()?;
             let runs = window_runs(&archive, season)?;
@@ -674,4 +697,21 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// A float as Python's float.hex() writes it.
+fn hexf(v: f64) -> String {
+    if v == 0.0 {
+        return if v.is_sign_negative() { "-0x0.0p+0".into() } else { "0x0.0p+0".into() };
+    }
+    let bits = v.to_bits();
+    let sign = if bits >> 63 == 1 { "-" } else { "" };
+    let exp = ((bits >> 52) & 0x7ff) as i64;
+    let mant = bits & ((1u64 << 52) - 1);
+    let (lead, e) = if exp == 0 { (0, -1022) } else { (1, exp - 1023) };
+    let mut m = format!("{mant:013x}");
+    while m.len() > 1 && m.ends_with('0') {
+        m.pop();
+    }
+    format!("{sign}0x{lead}.{m}p{}{}", if e >= 0 { "+" } else { "" }, e)
 }

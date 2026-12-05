@@ -6,10 +6,12 @@
 pub mod archive;
 pub mod calibrate;
 pub mod car_pace;
+pub mod car_race;
 pub mod cloud;
 pub mod envelope;
 pub mod history;
 pub mod laps;
+pub mod normals;
 pub mod pace;
 pub mod pipeline;
 pub mod season;

@@ -91,6 +91,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::teammates::race_modern::TeammatesRaceModern::new()),
         // after its three upstreams (qualifying, race_history, race_modern): reads their exact outputs by fingerprint
         Box::new(crate::teammates::unified::TeammatesUnified::new()),
+        // after pace.race and teammates.unified: reads their exact outputs by fingerprint
+        Box::new(crate::car_race::CarRacePace::new()),
     ]
 }
 
