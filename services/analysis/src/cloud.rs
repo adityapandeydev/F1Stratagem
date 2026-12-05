@@ -1,0 +1,64 @@
+//! Cloud copy of the output database (Neon). After every published run of the MAIN database the whole database (every schema)
+//! is dumped and restored into the cloud database in one transaction, so the cloud copy is either the new state or, if the
+//! restore fails, the previous one. NEON_DATABASE_URL (repository .env) names the cloud database; Neon's pooled endpoint is
+//! swapped for the direct one (dump and restore need it). Never copies a scratch database: the source must be the main
+//! database (NEON_SYNC_SOURCE_DB, default f1stratagem).
+
+use anyhow::{bail, Context, Result};
+use postgres::Client;
+use std::path::PathBuf;
+use std::process::Command;
+use std::time::Instant;
+
+fn pg_bin(tool: &str) -> PathBuf {
+    let dir = std::env::var("PG_BIN").unwrap_or_else(|_| "C:/Program Files/PostgreSQL/18/bin".to_string());
+    let exe = PathBuf::from(&dir).join(format!("{tool}{}", std::env::consts::EXE_SUFFIX));
+    if exe.exists() { exe } else { PathBuf::from(tool) }
+}
+
+/// Never shown in errors: the URLs hold credentials.
+fn hide(s: &str) -> String {
+    s.split_whitespace().map(|w| if w.contains("://") { "<url>" } else { w }).collect::<Vec<_>>().join(" ")
+}
+
+/// The cloud database URL with Neon's pooled host replaced by the direct one; None when not configured.
+pub fn target() -> Option<String> {
+    let url = std::env::var("NEON_DATABASE_URL").ok().filter(|u| !u.trim().is_empty())?;
+    Some(url.trim().trim_matches('\'').trim_matches('"').replace("-pooler", ""))
+}
+
+/// Copies the connected (main) database to the cloud. Returns Ok(None) when no cloud database is configured.
+pub fn sync(client: &mut Client) -> Result<Option<f64>> {
+    let Some(dest) = target() else { return Ok(None) };
+    let db: String = client.query_one("select current_database()", &[])?.get(0);
+    let main = std::env::var("NEON_SYNC_SOURCE_DB").unwrap_or_else(|_| "f1stratagem".into());
+    if db != main {
+        bail!("refusing to copy database {db} to the cloud: only the main database ({main}) is copied");
+    }
+    let source = std::env::var("DATABASE_URL").context("DATABASE_URL is not set")?;
+    let started = Instant::now();
+    let dump = std::env::temp_dir().join(format!("f1stratagem-cloud-{}.dump", std::process::id()));
+    let out = Command::new(pg_bin("pg_dump")).args(["-Fc", "-Z", "6", "-d", &source, "-f"]).arg(&dump).output()
+        .context("running pg_dump")?;
+    if !out.status.success() {
+        bail!("pg_dump failed: {}", hide(&String::from_utf8_lossy(&out.stderr)));
+    }
+    let out = Command::new(pg_bin("pg_restore"))
+        .args(["--no-owner", "--no-privileges", "--clean", "--if-exists", "--single-transaction", "-d", &dest])
+        .arg(&dump)
+        .output()
+        .context("running pg_restore")?;
+    let _ = std::fs::remove_file(&dump);
+    if !out.status.success() {
+        bail!("pg_restore failed (the previous cloud copy is unchanged): {}", hide(&String::from_utf8_lossy(&out.stderr)));
+    }
+    Ok(Some(started.elapsed().as_secs_f64()))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn credentials_never_appear_in_messages() {
+        assert_eq!(super::hide("could not connect to postgresql://u:secret@host/db now"), "could not connect to <url> now");
+    }
+}

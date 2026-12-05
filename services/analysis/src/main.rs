@@ -120,7 +120,12 @@ enum Command {
         /// Only output kinds whose name starts with this (repeatable: several kinds in one run).
         #[arg(long)]
         kind: Vec<String>,
+        /// Do not copy the database to the cloud after publishing (scratch and test runs).
+        #[arg(long)]
+        no_cloud_sync: bool,
     },
+    /// Copy the whole output database to the cloud database (NEON_DATABASE_URL) now.
+    DbSyncCloud,
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
     /// Validate envelope tables: the coverage gate and the teammate-transfer check.
@@ -498,7 +503,7 @@ fn main() -> Result<()> {
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
         }
-        Command::Generate { preview, kind } => {
+        Command::Generate { preview, kind, no_cloud_sync } => {
             use analysis::pipeline::{self, Status};
             let mut client = analysis::store::connect()?;
             if !preview {
@@ -555,6 +560,21 @@ fn main() -> Result<()> {
                     "job {}: computed {}, removed {}, up to date {}; published",
                     report.job_id, report.computed, report.removed, report.up_to_date
                 );
+                // every finalised run of the main database is copied to the cloud database (owner 2026-12-05)
+                if !no_cloud_sync {
+                    match analysis::cloud::sync(&mut client) {
+                        Ok(Some(secs)) => println!("cloud copy updated ({secs:.0} s)"),
+                        Ok(None) => println!("cloud copy: NEON_DATABASE_URL not set, skipped"),
+                        Err(e) => eprintln!("WARNING: cloud copy NOT updated: {e:#}"),
+                    }
+                }
+            }
+        }
+        Command::DbSyncCloud => {
+            let mut client = analysis::store::connect()?;
+            match analysis::cloud::sync(&mut client)? {
+                Some(secs) => println!("cloud copy updated ({secs:.0} s)"),
+                None => println!("NEON_DATABASE_URL is not set"),
             }
         }
         Command::StandingsCheck => {
