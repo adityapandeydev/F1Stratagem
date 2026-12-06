@@ -1,0 +1,70 @@
+import { useState, type CSSProperties } from 'react'
+import { Card } from '../ui/Card'
+import { Loading } from '../ui/States'
+import { Segments } from './Segments'
+import { curve } from './Progression'
+import { colour, fmt, type Division, type Entry } from './standings'
+
+const modes = ['Points', 'Average finish', 'Points per start'] as const
+const titles: Record<Division, string> = { Drivers: 'Drivers’ championship', Constructors: 'Constructors’ championship',
+  Engines: 'Engine manufacturers', Nations: 'Points by nationality', Teammates: 'Teammate comparison' }
+
+function Sparkline({ series }: {series:Entry['series']}) {
+  const values = series.flatMap(s => s ? s.points : [])
+  if (!values.length) return <>–</>
+  const min = Math.min(0,...values), max = Math.max(...values)
+  const paths: [number,number][][] = []
+  let run: [number, number][] = []
+  series.forEach((point,i) => {
+    if (!point) { run=[]; return }
+    if (!run.length) paths.push(run)
+    run.push([3+i*142/Math.max(1,series.length-1), 32-(point.points-min)*27/Math.max(1,max-min)])
+  })
+  const last = paths.at(-1)!.at(-1)!
+  return <svg className="sparkline" viewBox="0 0 150 38" role="img" aria-label={`Season trend from ${fmt(values[0])} to ${fmt(values.at(-1)!)} points`}>
+    {paths.map((points,i)=><path key={i} d={curve(points)} stroke="currentColor" strokeWidth="2" fill="none"/>)}
+    <circle cx={last[0]} cy={last[1]} r="2.5" fill="currentColor"/>
+  </svg>
+}
+
+export function StandingsTable({ rows, year, division, loading }: {rows:Entry[]; year:number; division:Division; loading:boolean}) {
+  const [mode,setMode] = useState<typeof modes[number]>('Points')
+  const driverView = division === 'Drivers' || division === 'Teammates'
+  const individual = driverView || division === 'Constructors'
+  const metric = individual ? mode : 'Points'
+  const score = (r:Entry) => metric === 'Points' ? r.points : metric === 'Average finish' ? r.average :
+    r.stats?.starts ? r.points / r.stats.starts : null
+  const sorted = metric === 'Points' ? rows : [...rows].sort((a,b) => {
+    const av=score(a), bv=score(b)
+    if(av === null) return bv === null ? 0 : 1
+    if(bv === null) return -1
+    return metric === 'Average finish' ? av-bv : bv-av
+  })
+  const identity = driverView ? 'Driver' : division === 'Constructors' ? 'Constructor' : division === 'Nations' ? 'Nation' : 'Engine'
+  return <Card className="champ-full" eyebrow="Full standings" title={titles[division]} actions={<>
+    {individual && <Segments options={modes} label="Standings order" value={metric} change={setMode}/>}
+    {!!rows.length && <span className="chip">{rows.length} {driverView ? 'drivers' : division.toLowerCase()}</span>}
+  </>}>
+    <div className="standings-scroll" role="region" aria-label="Championship standings" tabIndex={0}>
+      <table><thead><tr>
+        <th scope="col">Pos</th><th scope="col">{identity}</th>{driverView && <th scope="col">Team</th>}
+        <th scope="col">{metric}</th><th scope="col">Gap</th><th scope="col">Wins</th>
+        {individual && <><th scope="col">Podiums</th><th scope="col">Poles</th><th scope="col">Last five races</th></>}
+        <th scope="col">Season trend</th>
+      </tr></thead>
+      <tbody key={metric}>{sorted.map((r,i) => <tr className="tint standing-row" key={r.id}
+        style={{...colour(r.team,year),'--row-delay':Math.min(i,14)*20+'ms'} as CSSProperties}>
+        <td>{r.positionText || '–'}</td><th scope="row"><div className="entry-name"><i/>{r.name}
+          {r.country && <span className="nationality">{r.country}</span>}</div></th>
+        {driverView && <td>{r.team ?? '–'}</td>}
+        <td className="score">{score(r) === null ? '–' : fmt(score(r)!)}</td>
+        <td>{rows[0].points === r.points ? '—' : '−'+fmt(rows[0].points-r.points)}</td>
+        <td>{r.wins ?? '–'}</td>{individual && <><td>{r.stats?.podiums ?? '–'}</td><td>{r.stats?.poles ?? '–'}</td>
+          <td><div className="finish-strip" title={driverView ? 'Race classifications' : 'Best car in each race'}>
+            {r.finishes.map((f,j)=><span key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
+        <td><Sparkline series={r.series}/></td>
+      </tr>)}</tbody></table>
+    </div>
+    {loading ? <Loading label="Loading standings…"/> : !rows.length && <p className="state empty">No standings available for this selection.</p>}
+  </Card>
+}

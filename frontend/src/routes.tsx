@@ -1,12 +1,13 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
+import { ChampionshipPage } from './pages/ChampionshipPage'
 
 /** The site's sections, in navigation order. */
 export const sections = [
   { path: '/', label: 'Weekend' },
-  { path: '/championships', label: 'Championships' },
+  { path: '/championship', label: 'Championship' },
   { path: '/analysis', label: 'Analysis' },
   { path: '/seasons', label: 'Seasons' },
   { path: '/calendar', label: 'Calendar' },
@@ -19,7 +20,9 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <WeekendPage /> },
-      ...sections.slice(1).map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
+      { path: '/championship', element: <ChampionshipPage /> },
+      { path: '/championships', element: <Navigate replace to="/championship" /> },
+      ...sections.slice(2).map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },
