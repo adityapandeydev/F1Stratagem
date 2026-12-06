@@ -89,7 +89,8 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
 
   const cars = drivers.filter(onCircuit)
   const running = cars.filter(d => d.car!.status === 'OnTrack' && !d.in_pit).length
-  const [chip, headline, tone] = trackState(current ? snap!.track_status.code : null)
+  // flags mean something only once the session has started; before that the status is neutral
+  const [chip, headline, tone] = live ? trackState(snap!.track_status.code) : ['Not started', '', 'idle']
   const chosen = selected.map(n => drivers.find(d => d.number === n)).filter((d): d is LiveDriver => !!d)
   const toggle = (n: string) => setSelected(s => s.includes(n) ? s.filter(x => x !== n) : [...s, n].slice(-2))
   const labelled = new Set(chosen.length ? chosen.map(d => d.number) : [...cars].sort((a, b) => a.position - b.position).slice(0, 5).map(d => d.number))
@@ -102,7 +103,7 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
     <section className="card track" aria-labelledby="track-heading">
       <div className="track-head">
         <div><p className="eyebrow">Live track</p>
-          <h2 id="track-heading">{current ? `${running} cars on circuit · ${headline}` : 'No session running'}</h2></div>
+          <h2 id="track-heading">{current ? `${running} cars on circuit${headline ? ` · ${headline}` : ''}` : 'No session running'}</h2></div>
         <div className="track-tools">
           <div className="seg" role="group" aria-label="Track colouring">
             {(['Speed', 'Teams'] as const).map(option => <button key={option} aria-pressed={mode === option} onClick={() => setMode(option)}>{option}</button>)}

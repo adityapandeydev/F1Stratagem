@@ -184,6 +184,7 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 
 /* track card: status tones, selection, cars */
 .chip.yellow .dot { background: #ffd60a; box-shadow: 0 0 0 3px #ffd60a2b; }
+.chip.idle .dot { background: #8a8f9c; box-shadow: none; }
 .chip.red .dot { background: #ff375f; box-shadow: 0 0 0 3px #ff375f2b; }
 .chip.selection { gap: 8px; cursor: pointer; font-weight: 700; }
 .circuit .car { cursor: pointer; outline: none; }
