@@ -1,6 +1,5 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from './Layout'
-import { LivePage } from './live/LivePage'
 import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
 
@@ -21,8 +20,6 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <WeekendPage /> },
       ...sections.slice(1).map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
-      // test page for the 2026 Abu Dhabi race only; its code moves into the Weekend page afterwards
-      { path: '/live', element: <main><LivePage /></main> },
       { path: '*', element: <NotFound /> },
     ],
   },

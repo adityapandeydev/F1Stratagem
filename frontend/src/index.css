@@ -83,7 +83,7 @@ h1 { width: fit-content; margin-top: 12px; font-size: clamp(48px, 4.75vw, 76px);
 .progress i { display: block; width: 36.33%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#ff375f,#ff8a1f); }
 .clock-labels, .session-foot, .track-head, footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .clock-labels { margin-top: 8px; font-size: 12px; color: var(--quiet); }
-.weather { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: clamp(5px,.63vw,10px); margin-top: clamp(16px,1.375vw,22px); }
+.weather { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: clamp(5px,.63vw,10px); margin-top: clamp(16px,1.375vw,22px); }
 .weather div { padding: clamp(9px,.88vw,14px) clamp(6px,.68vw,11px); background: #ffffff09; border: 1px solid var(--line); border-radius: 16px; }
 .weather dt { font-size: clamp(9px,.68vw,11px); letter-spacing: .07em; }
 .weather dd { margin-top: 4px; font-size: clamp(18px,1.38vw,22px); font-weight: 600; line-height: 1.2; }
@@ -166,25 +166,6 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
   footer { flex-wrap: wrap; }
 }
 
-/* live timing */
-.live-page { display: grid; gap: 16px; }
-.live-head { display: grid; grid-template-columns: 1.4fr auto; gap: 16px; align-items: start; }
-.live-head .weather { grid-column: 1 / -1; }
-.live-clock { text-align: right; }
-.live-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-.live-side { display: grid; gap: 16px; }
-.live-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px; }
-.live-table th, .live-table td { padding: 4px 6px; text-align: left; white-space: nowrap; }
-.live-table tbody tr { border-top: 1px solid #ffffff12; }
-.live-table tr.out { opacity: .45; }
-.team-bar { display: inline-block; width: 4px; height: 14px; margin-right: 6px; vertical-align: -2px; border-radius: 2px; }
-.tag { margin-left: 6px; font-size: 10px; padding: 1px 5px; border-radius: 6px; background: #ffffff18; }
-.muted { opacity: .6; }
-.live-map { width: 100%; height: auto; }
-.live-code { font-size: 11px; fill: #e8eaf0; font-weight: 600; }
-.rc { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; font-size: 13px; display: grid; gap: 6px; }
-@media (max-width: 900px) { .live-grid, .live-head { grid-template-columns: 1fr; } .live-clock { text-align: left; } }
-
 /* shared */
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 14px; }
 .card-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; }
@@ -196,4 +177,12 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 .button { justify-self: start; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: rgb(255 255 255 / 6%); color: #fff; font-size: 13px; font-weight: 600; }
 .status-provisional { color: #ffd60a; } .status-swept { color: #9fb0ff; } .status-final { color: #2de2c6; } .status-withdrawn { color: #ff8a9c; }
 .reason { color: var(--muted); font-size: 13px; margin-top: 8px; }
-main > .card + .card { margin-top: 16px; }
+.stack > .card + .card { margin-top: 16px; }
+
+/* track card: status tones, selection, cars */
+.chip.yellow .dot { background: #ffd60a; box-shadow: 0 0 0 3px #ffd60a2b; }
+.chip.red .dot { background: #ff375f; box-shadow: 0 0 0 3px #ff375f2b; }
+.chip.selection { gap: 8px; cursor: pointer; font-weight: 700; }
+.circuit .car { cursor: pointer; outline: none; }
+.circuit .car:hover circle:last-of-type, .circuit .car:focus-visible circle:last-of-type { stroke: #fff; }
+.track-empty { color: var(--muted); font-size: 14px; padding: 40px; text-align: center; margin-block: auto; }

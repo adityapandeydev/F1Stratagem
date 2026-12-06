@@ -1,12 +1,14 @@
 import { SessionCard } from '../components/SessionCard'
 import { TrackCard } from '../components/TrackCard'
+import { useLive } from '../weekend/live'
 
-/** Weekend: still the approved mock-up with illustrative data; wired last (live feed, forecasts, weather, map). */
+/** Weekend: the session and track cards from the live timing feed (tentative until forecasts and the predictor are wired). */
 export function WeekendPage() {
+  const { snap, trails } = useLive()
   return (
     <main id="weekend" className="weekend-grid">
-      <SessionCard />
-      <TrackCard />
+      <SessionCard snap={snap} />
+      <TrackCard snap={snap} trails={trails} />
     </main>
   )
 }

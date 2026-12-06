@@ -1,39 +1,127 @@
 import { useRef } from 'react'
-import { timing, weather } from '../data/weekend'
+import { clockTime, dayTime, fromCircuitLocal } from '../ui/time'
+import { isCurrent, isLive, isRace, secondsLeft, useNow, type LiveSnapshot, type NextSession } from '../weekend/live'
 
-export function SessionCard() {
+const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
+
+/** A session time from the feed (circuit-local plus offset), in the viewer's time zone. */
+const viewerTime = (local: string | null, offset: string | null) => local ? clockTime(fromCircuitLocal(local, offset)) : ''
+
+/** Between sessions: the countdown to the next session's start. */
+function Countdown({ next }: { next: NextSession | null }) {
+  const now = useNow()
+  const left = next ? Math.max(0, (Date.parse(next.start_utc) - now) / 1000) : null
+  const days = left === null ? 0 : Math.floor(left / 86400)
+  const start = next ? new Date(next.start_utc) : null
+  return (
+    <div className="clock">
+      <p className="eyebrow">{next ? `${next.name} starts in` : 'Next session'}</p>
+      <p className="timer" aria-label={left === null ? 'No session scheduled' : `${Math.floor(left / 3600)} hours, ${Math.floor((left % 3600) / 60)} minutes`}>
+        {left === null ? '--' : days > 0 ? <>{days}<span>d </span>{pad((left % 86400) / 3600)}<span>h</span></>
+          : <>{pad(left / 3600)}<span>:</span>{pad((left % 3600) / 60)}<span>:</span>{pad(left % 60)}</>}
+      </p>
+      <div className="progress" aria-hidden="true"><i style={{ width: '0%' }} /></div>
+      <div className="clock-labels">
+        <span>{start ? dayTime(start) : ''}</span>
+        <span>{next ? `Round ${next.round}` : ''}</span>
+        <span>{next?.name ?? ''}</span>
+      </div>
+    </div>
+  )
+}
+
+function Clock({ snap }: { snap: LiveSnapshot }) {
+  const now = useNow()
+  const s = snap.session
+  if (isRace(snap) && snap.lap.total) {
+    const lap = snap.lap.current ?? 0
+    return (
+      <div className="clock">
+        <p className="eyebrow">Lap</p>
+        <p className="timer" aria-label={`Lap ${lap} of ${snap.lap.total}`}>{lap}<span>/</span>{snap.lap.total}</p>
+        <div className="progress" aria-hidden="true"><i style={{ width: `${Math.min(100, (lap / snap.lap.total) * 100)}%` }} /></div>
+        <div className="clock-labels"><span>{viewerTime(s.start, s.gmt_offset)}</span><span>{snap.lap.total - lap} laps to go</span><span>{s.status === 'Started' ? 'Racing' : s.status}</span></div>
+      </div>
+    )
+  }
+  const left = secondsLeft(snap.clock, now)
+  const total = s.start && s.end ? (Date.parse(s.end) - Date.parse(s.start)) / 1000 : null
+  const elapsed = total !== null && left !== null ? Math.max(0, total - left) : null
+  const mins = left === null ? null : left >= 3600 ? `${Math.floor(left / 3600)}:${pad((left % 3600) / 60)}` : pad(left / 60)
+  return (
+    <div className="clock">
+      <p className="eyebrow">Time remaining</p>
+      <p className="timer" aria-label={left === null ? 'No session clock' : `${Math.floor(left / 60)} minutes, ${Math.floor(left % 60)} seconds`}>
+        {left === null ? '--' : <>{mins}<span>:</span>{pad(left % 60)}</>}
+      </p>
+      <div className="progress" aria-hidden="true"><i style={{ width: total && elapsed !== null ? `${(elapsed / total) * 100}%` : '0%' }} /></div>
+      <div className="clock-labels">
+        <span>{viewerTime(s.start, s.gmt_offset)}</span>
+        <span>{elapsed !== null ? `${pad(elapsed / 60)}:${pad(elapsed % 60)} elapsed` : ''}</span>
+        <span>{viewerTime(s.end, s.gmt_offset)}</span>
+      </div>
+    </div>
+  )
+}
+
+/** "Isack HADJAR" (the feed's style) -> "Isack Hadjar". */
+const nice = (name?: string | null) => (name ?? '').split(' ').map(w => w.length > 1 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(' ')
+
+const one = (v: number | null, unit: string, digits = 0) => v === null ? '–' : v.toFixed(digits) + unit
+
+export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
   const timingDialog = useRef<HTMLDialogElement>(null)
+  const live = !!snap && isLive(snap)
+  const current = !!snap && isCurrent(snap)
+  const next = snap?.next_session ?? null
+  // the event shown: the live session's, else the next session's
+  const s = snap?.session
+  const meeting = current ? s!.meeting : next?.meeting ?? s?.meeting ?? ''
+  const where = current ? `${s!.circuit} · ${s!.location}` : next ? `${next.location} · ${next.country}` : ''
+  // "Abu Dhabi" / "Grand Prix", as in the approved design
+  const gp = meeting.match(/^(.*?)\s*(Grand Prix)$/)
+  const [first, second] = gp ? [gp[1], gp[2]] : [meeting, '']
+  const top10 = (snap?.drivers ?? []).filter(d => d.position <= 10).slice(0, 10)
+  // readings are shown only while a session runs; between sessions they would be stale
+  const w = current ? snap!.weather : { air: null, track: null, humidity: null, pressure: null, wind_speed: null }
+  const fastest = live ? snap!.fastest?.lap : null
+  const fastestName = fastest ? nice(snap!.drivers.find(d => d.code === fastest.driver)?.name) : null
+  const weather = [
+    ['Track', one(w.track, '°')], ['Air', one(w.air, '°')], ['Humidity', one(w.humidity, '%')],
+    ['Wind', one(w.wind_speed, '', 1)], ['Pressure', one(w.pressure, '')],
+    // chance of rain comes from the forecast (not connected yet)
+    ['Rain', '–'],
+  ]
   return (
     <section className="card session" aria-labelledby="event-title">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="chip live"><i className="dot" />Live · Practice 1</span>
-        <span className="chip">Round 24 of 24 · Finale</span>
+        <span className={live ? 'chip live' : 'chip'}>{live && <i className="dot" />}{live ? `Live · ${s!.name}` : current ? `${s!.name} · Starting soon` : next ? `Next · ${next.name}` : 'No session scheduled'}</span>
+        {next && !live && <span className="chip">Round {next.round}</span>}
       </div>
       <div className="event">
-        <p className="eyebrow">Yas Marina Circuit · Abu Dhabi</p>
-        <h1 id="event-title">Abu Dhabi<br />Grand Prix</h1>
-        <p className="event-details">58 laps · 5.281 km · 16 turns · Friday 4 – Sunday 6 December</p>
+        <p className="eyebrow">{where}</p>
+        <h1 id="event-title">{first || '–'}{second && <><br />{second}</>}</h1>
+        <p className="event-details">{current ? `${s!.country}${snap!.lap.total ? ` · ${snap!.lap.total} laps` : ''}` : ''}</p>
       </div>
-      <div className="clock">
-        <p className="eyebrow">Time remaining</p>
-        <p className="timer" aria-label="38 minutes, 12 seconds">38<span>:</span>12</p>
-        <div className="progress" aria-hidden="true"><i /></div>
-        <div className="clock-labels"><span>13:30 local · GST</span><span>21:48 elapsed</span><span>14:30</span></div>
-      </div>
+      {live ? <Clock snap={snap!} /> : <Countdown next={next} />}
       <dl className="weather">
         {weather.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
       </dl>
       <div className="session-foot">
-        <div className="fastest"><small>Fastest so far</small><strong>{timing[0][0]} <span>· {timing[0][1]}</span></strong></div>
+        <div className="fastest"><small>Fastest so far</small>
+          <strong>{fastest ? <>{fastestName ?? fastest.driver} <span>· {fastest.time}</span></> : '–'}</strong></div>
         <button className="timing-button" onClick={() => timingDialog.current?.showModal()}>Live timing <span aria-hidden="true">→</span></button>
       </div>
       <dialog ref={timingDialog} aria-labelledby="timing-title">
         <div className="flex items-start justify-between gap-3">
-          <div><p className="eyebrow">Practice 1 · Snapshot</p><h2 id="timing-title">Live timing</h2></div>
+          <div><p className="eyebrow">{s ? `${s.name} · ${live ? 'Live' : 'Final'}` : 'No session'}</p><h2 id="timing-title">Live timing</h2></div>
           <form method="dialog"><button className="close" aria-label="Close timing">×</button></form>
         </div>
         <table><thead><tr>{['P', 'Driver', 'Best lap', 'Gap'].map(label => <th key={label}>{label}</th>)}</tr></thead>
-          <tbody>{timing.map(([name, lap, gap], i) => <tr key={name}><td>{i + 1}</td><th scope="row">{name}</th><td>{lap}</td><td>{gap}</td></tr>)}</tbody>
+          <tbody>{top10.map(d => (
+            <tr key={d.number}><td>{d.position}</td><th scope="row">{nice(d.name)}</th><td>{d.best ?? '–'}</td>
+              <td>{d.position === 1 ? 'Leader' : d.gap ?? '–'}</td></tr>))}
+          </tbody>
         </table>
       </dialog>
     </section>

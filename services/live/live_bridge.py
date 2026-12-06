@@ -75,6 +75,35 @@ def items(x):
     return []
 
 
+def load_schedule() -> list[dict]:
+    """Every session of this season and the next from the archive's schedule files (start times only), oldest first."""
+    try:
+        import pandas as pd
+    except ImportError:
+        return []
+    root = next((d for d in Path(__file__).resolve().parents if (d / "data" / "schedules").is_dir()), None)
+    if root is None:
+        return []
+    year = datetime.now(timezone.utc).year
+    out = []
+    for y in (year, year + 1):
+        f = root / "data" / "schedules" / f"{y}.parquet"
+        if not f.is_file():
+            continue
+        for e in pd.read_parquet(f).itertuples():
+            for i in range(1, 6):
+                name, when = getattr(e, f"Session{i}", None), getattr(e, f"Session{i}DateUtc", None)
+                if name and when is not None and not pd.isna(when):
+                    out.append({"name": name, "start_utc": when.tz_localize("UTC").isoformat(), "meeting": e.EventName,
+                                "location": e.Location, "country": e.Country, "round": int(e.RoundNumber), "season": y})
+    return sorted(out, key=lambda s: s["start_utc"])
+
+
+def next_session(schedule: list[dict]) -> dict | None:
+    now = datetime.now(timezone.utc).isoformat()
+    return next((s for s in schedule if s["start_utc"] > now), None)
+
+
 def seconds(lap):
     """'1:23.956' -> 83.956; None when empty."""
     if not lap:
@@ -88,9 +117,11 @@ def seconds(lap):
 
 class State:
     def __init__(self):
+        self.schedule = load_schedule()
         self.lock = threading.Lock()
         self.topics: dict[str, object] = {}
         self.positions: dict[str, dict] = {}
+        self.trail: dict[str, list] = {}  # position samples since the last snapshot, per car
         self.counts: dict[str, int] = {}
         self.last_message = 0.0
 
@@ -104,12 +135,16 @@ class State:
                     LOG.info("new session; clearing the previous session's state")
                     self.topics.clear()
                     self.positions.clear()
+                    self.trail.clear()
             if topic.endswith(".z"):
                 data, topic = inflate(data), topic[:-2]
             if topic == "Position":
                 for frame in data.get("Position", []):
+                    when = frame.get("Timestamp")
                     for num, e in (frame.get("Entries") or {}).items():
                         self.positions[num] = {"x": e.get("X"), "y": e.get("Y"), "status": e.get("Status")}
+                        if e.get("X") or e.get("Y"):
+                            self.trail.setdefault(num, []).append([when, e.get("X"), e.get("Y")])
                 return
             if topic == "Heartbeat":
                 self.topics[topic] = data
@@ -120,6 +155,7 @@ class State:
         with self.lock:
             t = copy.deepcopy(self.topics)
             pos = dict(self.positions)
+            trail, self.trail = self.trail, {}
             counts = dict(self.counts)
         info = t.get("SessionInfo") or {}
         meeting = info.get("Meeting") or {}
@@ -149,6 +185,8 @@ class State:
                 "stopped": bool(ln.get("Stopped")), "knocked_out": bool(ln.get("KnockedOut")),
                 "tyre": {"compound": last_stint.get("Compound"), "age": last_stint.get("TotalLaps"), "new": str(last_stint.get("New")).lower() == "true"} if last_stint else None,
                 "car": pos.get(num),
+                "trail": trail.get(num, []),
+                "best_sectors": [(b or {}).get("Value") for b in items((stats.get(num) or {}).get("BestSectors"))],
             })
         drivers.sort(key=lambda r: r["position"])
         # practice and qualifying: the stream may carry no gap, so derive it from the best laps
@@ -159,6 +197,15 @@ class State:
                     r["gap"] = f"{bests[i] - bests[0]:+.3f}"
                     if bests[i - 1] is not None and r["interval"] in (None, ""):
                         r["interval"] = f"{bests[i] - bests[i - 1]:+.3f}"
+        fastest = {"lap": None, "sectors": [None, None, None]}
+        for d in drivers:
+            b = seconds(d["best"])
+            if b is not None and (fastest["lap"] is None or b < fastest["lap"]["s"]):
+                fastest["lap"] = {"driver": d["code"], "time": d["best"], "s": b}
+            for i, v in enumerate(d["best_sectors"][:3]):
+                sv = seconds(v)
+                if sv is not None and (fastest["sectors"][i] is None or sv < fastest["sectors"][i]["s"]):
+                    fastest["sectors"][i] = {"driver": d["code"], "time": v, "s": sv}
         w = t.get("WeatherData") or {}
         clock = t.get("ExtrapolatedClock") or {}
         lap = t.get("LapCount") or {}
@@ -180,6 +227,8 @@ class State:
                         "pressure": num(w.get("Pressure")), "rain": w.get("Rainfall") in ("1", 1, True),
                         "wind_speed": num(w.get("WindSpeed")), "wind_dir": num(w.get("WindDirection"))},
             "drivers": drivers,
+            "fastest": fastest,
+            "next_session": next_session(self.schedule),
             "race_control": [{"utc": m.get("Utc"), "lap": m.get("Lap"), "category": m.get("Category"), "flag": m.get("Flag"),
                               "message": m.get("Message")} for m in rc if isinstance(m, dict)],
             "health": {"messages": counts},
@@ -242,7 +291,7 @@ def main():
                     break
                 snap = state.snapshot()
                 if args.dump and time.time() - started > args.dump:
-                    print(json.dumps(snap, indent=1)[:6000])
+                    print(json.dumps(snap))
                     return
                 if time.time() - last_health > 10:
                     last_health = time.time()

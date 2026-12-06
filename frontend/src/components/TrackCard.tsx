@@ -1,11 +1,22 @@
-import { useState } from 'react'
-import circuit from '../data/yas-marina.json'
-import { cars } from '../data/weekend'
+import { useEffect, useMemo, useState } from 'react'
+import { currentMode, teamColourByName, teammateColours } from '../theme/teamColours'
+import { isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
-type Point = { x: number; y: number }
-const scale = 798
-function project({ x, y }: Point): Point {
-  return { x: 40 + x * scale, y: 78 + (y + circuit.height - 1) * scale }
+type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[] }
+
+const W = 878, H = 475, PAD = 46
+
+/** The circuit outline (x, y in the timing feed's units, speed in km/h) for a circuit name such as "Yas Marina Circuit". */
+function useOutline(circuit: string | undefined) {
+  const [outline, setOutline] = useState<Outline | null>(null)
+  useEffect(() => {
+    if (!circuit) return
+    const slug = circuit.toLowerCase().replace(/\bcircuit\b/g, '').trim().replace(/[^a-z0-9]+/g, '_')
+    let gone = false
+    fetch(`/circuits/${slug}.json`).then(r => r.ok ? r.json() : null).then(o => { if (!gone) setOutline(o) }).catch(() => {})
+    return () => { gone = true }
+  }, [circuit])
+  return outline
 }
 
 const stops = [
@@ -17,72 +28,155 @@ function speedColor(speed: number) {
   const index = stops.findIndex(([end], i) => i > 0 && t <= end)
   const a = stops[index - 1], b = stops[index]
   const fraction = (t - a[0]) / (b[0] - a[0])
-  const rgb = [1, 2, 3].map(i => Math.round(a[i] + fraction * (b[i] - a[i])))
-  return 'rgb(' + rgb.join(',') + ')'
+  return 'rgb(' + [1, 2, 3].map(i => Math.round(a[i] + fraction * (b[i] - a[i]))).join(',') + ')'
 }
 
-const samples = circuit.samples.map(sample => ({ ...project(sample), color: speedColor(sample.speed) }))
-const outline = 'M' + samples.map(({ x, y }) => x.toFixed(1) + ',' + y.toFixed(1)).join(' L') + ' Z'
-const start = samples[0]
-const startAngle = Math.atan2(samples[1].y - start.y, samples[1].x - start.x) * 180 / Math.PI
-
-function CircuitMap({ teams }: { teams: boolean }) {
-  return (
-    <svg className="circuit" viewBox="0 0 878 475" role="img" aria-labelledby="track-title track-desc">
-      <title id="track-title">Yas Marina Circuit</title>
-      <desc id="track-desc">{teams ? 'Team-coloured car positions' : 'Speed from violet at 80 to orange at 330 kilometres per hour'}. Sixteen numbered turns and twenty cars in the preview session.</desc>
-      <defs><filter id="track-glow" x="-25%" y="-35%" width="150%" height="170%"><feGaussianBlur stdDeviation="9"/></filter></defs>
-      <g fill="none" strokeLinejoin="round">
-        <path d={outline} stroke="#7c8cff" opacity=".25" strokeWidth="40" filter="url(#track-glow)"/>
-        <path d={outline} stroke="#282b35" strokeWidth="24"/>
-        <path d={outline} stroke="#11131a" strokeWidth="20"/>
-        {teams ? <path d={outline} stroke="#868b9d" strokeWidth="5"/> :
-          samples.map((p, i) => {
-            const next = samples[(i + 1) % samples.length]
-            return <line key={i} x1={p.x} y1={p.y} x2={next.x} y2={next.y} stroke={p.color} strokeWidth="7" strokeLinecap="round"/>
-          })}
-      </g>
-      <g transform={`translate(${start.x} ${start.y}) rotate(${startAngle})`}>
-        {Array.from({ length: 8 }, (_, i) => <rect key={i} x={(i % 2) * 3 - 3} y={Math.floor(i / 2) * 7 - 14} width="3" height="7" fill={(i + Math.floor(i / 2)) % 2 ? 'white' : '#111'}/>)}
-      </g>
-      {circuit.corners.map(corner => {
-        const p = project(corner)
-        const angle = Math.atan2(p.y - (78 + scale * circuit.height / 2), p.x - (40 + scale / 2))
-        const x = p.x + Math.cos(angle) * 29, y = p.y + Math.sin(angle) * 29
-        return <g key={corner.label} transform={`translate(${x} ${y})`}><circle r="10" fill="#101219" stroke="#444754"/><text className="turn-number" y="3.8">{corner.label}</text></g>
-      })}
-      {cars.map(([code, color, fraction], i) => {
-        const p = samples[Math.floor(fraction * samples.length)]
-        const dx = i % 2 ? 13 : -54, dy = i % 2 ? -16 : 18
-        return (
-          <g key={code} transform={`translate(${p.x} ${p.y})`}>
-            <title>{code}</title><circle r="11" fill={color} opacity=".25"/><circle r="6" fill={color} stroke="#0a0b0e" strokeWidth="2.5"/>
-            {i < 5 && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" fill="#0b0d13" stroke={color}/><text x="21" y="4" className="car-code">{code}</text></g>}
-          </g>
-        )
-      })}
-    </svg>
-  )
+/** Rotation to the circuit's map orientation, then a fit into the card. */
+function projector(rotation: number, xs: number[], ys: number[]) {
+  const a = rotation * Math.PI / 180, c = Math.cos(a), s = Math.sin(a)
+  const rot = (x: number, y: number): [number, number] => [x * c - y * s, x * s + y * c]
+  const r = xs.map((x, i) => rot(x, ys[i]))
+  const minX = Math.min(...r.map(p => p[0])), maxX = Math.max(...r.map(p => p[0]))
+  const minY = Math.min(...r.map(p => p[1])), maxY = Math.max(...r.map(p => p[1]))
+  const k = Math.min((W - 2 * PAD) / Math.max(maxX - minX, 1), (H - 2 * PAD) / Math.max(maxY - minY, 1))
+  const ox = (W - (maxX - minX) * k) / 2, oy = (H - (maxY - minY) * k) / 2
+  return (x: number, y: number): [number, number] => { const [u, v] = rot(x, y); return [ox + (u - minX) * k, oy + (maxY - v) * k] }
 }
 
-export function TrackCard() {
+/** Speed along a trail from the distance between position samples (feed units are 1/10 m). */
+function trailSpeeds(points: TrailPoint[]) {
+  return points.map((p, i) => {
+    const q = points[Math.max(0, i - 1)], dt = (p.t - q.t) / 1000
+    return dt > 0 ? Math.hypot(p.x - q.x, p.y - q.y) / 10 / dt * 3.6 : 0
+  })
+}
+
+const onCircuit = (d: LiveDriver) => d.car && (d.car.x || d.car.y) && !d.retired && !d.stopped
+
+export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails: Map<string, TrailPoint[]> }) {
   const [mode, setMode] = useState<'Speed' | 'Teams'>('Speed')
+  const [selected, setSelected] = useState<string[]>([])
+  const live = !!snap && isLive(snap)
+  const current = !!snap && isCurrent(snap)
+  const outline = useOutline(snap?.session.circuit ?? snap?.next_session?.location)
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected([]) }
+    addEventListener('keydown', esc)
+    return () => removeEventListener('keydown', esc)
+  }, [])
+
+  const season = Number((snap?.session.start ?? snap?.next_session?.start_utc ?? String(new Date().getFullYear())).slice(0, 4))
+  const colourMode = currentMode()
+  const drivers = current ? snap!.drivers : []
+  // team colours from the approved palette; the second selected driver of the same team takes the teammate colour
+  const colour = (d: LiveDriver) => teamColourByName(d.team ?? '', season, colourMode)
+  const selColour = (d: LiveDriver, i: number) => {
+    const other = drivers.find(x => x.number === selected[1 - i])
+    return i === 1 && other && other.team === d.team ? teammateColours(season, colourMode)[0] : colour(d)
+  }
+
+  const project = useMemo(() => {
+    if (outline) return projector(outline.rotation, outline.points.map(p => p[0]), outline.points.map(p => p[1]))
+    const cars = drivers.filter(onCircuit)
+    return cars.length ? projector(0, cars.map(d => d.car!.x), cars.map(d => d.car!.y)) : null
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outline, outline ? 0 : drivers.length])
+
+  const samples = outline && project ? outline.points.map(([x, y, v]) => { const [px, py] = project(x, y); return { x: px, y: py, color: speedColor(v) } }) : []
+  const path = samples.length ? 'M' + samples.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' L') + ' Z' : ''
+  const centre = samples.length ? [samples.reduce((a, p) => a + p.x, 0) / samples.length, samples.reduce((a, p) => a + p.y, 0) / samples.length] : [W / 2, H / 2]
+  const start = samples[0], startAngle = samples.length > 1 ? Math.atan2(samples[1].y - start.y, samples[1].x - start.x) * 180 / Math.PI : 0
+
+  const cars = drivers.filter(onCircuit)
+  const running = cars.filter(d => d.car!.status === 'OnTrack' && !d.in_pit).length
+  const [chip, headline, tone] = trackState(current ? snap!.track_status.code : null)
+  const chosen = selected.map(n => drivers.find(d => d.number === n)).filter((d): d is LiveDriver => !!d)
+  const toggle = (n: string) => setSelected(s => s.includes(n) ? s.filter(x => x !== n) : [...s, n].slice(-2))
+  const labelled = new Set(chosen.length ? chosen.map(d => d.number) : [...cars].sort((a, b) => a.position - b.position).slice(0, 5).map(d => d.number))
+  const sectors = live ? snap!.fastest?.sectors ?? [] : []
+  const lap = live ? snap!.fastest?.lap : null
+
   return (
     <section className="card track" aria-labelledby="track-heading">
       <div className="track-head">
-        <div><p className="eyebrow">Live track</p><h2 id="track-heading">20 cars on circuit · Green flag</h2></div>
+        <div><p className="eyebrow">Live track</p>
+          <h2 id="track-heading">{current ? `${running} cars on circuit · ${headline}` : 'No session running'}</h2></div>
         <div className="track-tools">
           <div className="seg" role="group" aria-label="Track colouring">
             {(['Speed', 'Teams'] as const).map(option => <button key={option} aria-pressed={mode === option} onClick={() => setMode(option)}>{option}</button>)}
           </div>
-          <span className="chip clear"><i className="dot" />Track clear</span>
+          {current && <span className={`chip ${tone}`}><i className="dot" />{chip}</span>}
         </div>
       </div>
       <div className="track-well">
-        <CircuitMap teams={mode === 'Teams'} />
+        {project ? (
+          <svg className="circuit" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="track-title"
+            onClick={e => { if (!(e.target as Element).closest('.car')) setSelected([]) }}>
+            <title id="track-title">{snap?.session.circuit ?? 'Circuit'}: car positions</title>
+            <defs><filter id="track-glow" x="-25%" y="-35%" width="150%" height="170%"><feGaussianBlur stdDeviation="9" /></filter></defs>
+            {path && (
+              <g fill="none" strokeLinejoin="round" opacity={chosen.length ? .45 : 1}>
+                <path d={path} stroke="#7c8cff" opacity=".25" strokeWidth="40" filter="url(#track-glow)" />
+                <path d={path} stroke="#282b35" strokeWidth="24" />
+                <path d={path} stroke="#11131a" strokeWidth="20" />
+                {mode === 'Teams' || chosen.length ? <path d={path} stroke="#868b9d" strokeWidth="5" /> :
+                  samples.map((p, i) => {
+                    const next = samples[(i + 1) % samples.length]
+                    return <line key={i} x1={p.x} y1={p.y} x2={next.x} y2={next.y} stroke={p.color} strokeWidth="7" strokeLinecap="round" />
+                  })}
+              </g>
+            )}
+            {start && (
+              <g transform={`translate(${start.x} ${start.y}) rotate(${startAngle})`}>
+                {Array.from({ length: 8 }, (_, i) => <rect key={i} x={(i % 2) * 3 - 3} y={Math.floor(i / 2) * 7 - 14} width="3" height="7" fill={(i + Math.floor(i / 2)) % 2 ? 'white' : '#111'} />)}
+              </g>
+            )}
+            {outline?.corners.map(corner => {
+              const [x0, y0] = project(corner.x, corner.y)
+              const a = Math.atan2(y0 - centre[1], x0 - centre[0])
+              return <g key={corner.label} transform={`translate(${x0 + Math.cos(a) * 29} ${y0 + Math.sin(a) * 29})`}>
+                <circle r="10" fill="#101219" stroke="#444754" /><text className="turn-number" y="3.8">{corner.label}</text></g>
+            })}
+            {chosen.map((d, i) => {
+              const pts = lastLap(trails, d)
+              if (pts.length < 2) return null
+              const xy = pts.map(p => project(p.x, p.y))
+              if (chosen.length === 2) {
+                return <polyline key={d.number} points={xy.map(p => p.join(',')).join(' ')} fill="none" stroke={selColour(d, i)} strokeWidth="5" strokeLinejoin="round" strokeLinecap="round" opacity=".9" />
+              }
+              const v = trailSpeeds(pts)
+              return <g key={d.number}>{xy.slice(1).map((p, j) => <line key={j} x1={xy[j][0]} y1={xy[j][1]} x2={p[0]} y2={p[1]} stroke={speedColor(v[j + 1])} strokeWidth="7" strokeLinecap="round" />)}</g>
+            })}
+            {cars.map((d, i) => {
+              const [x, y] = project(d.car!.x, d.car!.y)
+              const sel = selected.indexOf(d.number)
+              const c = sel >= 0 ? selColour(d, sel) : colour(d)
+              const dim = chosen.length > 0 && sel < 0
+              const dx = i % 2 ? 13 : -54, dy = i % 2 ? -16 : 18
+              return (
+                <g key={d.number} className="car" transform={`translate(${x} ${y})`} opacity={dim ? .25 : d.in_pit ? .55 : 1}
+                  role="button" tabIndex={0} aria-pressed={sel >= 0} aria-label={`${d.code}, P${d.position}`}
+                  onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }}>
+                  <title>{`${d.code} · P${d.position}${d.in_pit ? ' · in the pits' : ''}`}</title>
+                  <circle r="14" fill="transparent" />
+                  <circle r="11" fill={c} opacity=".25" /><circle r={sel >= 0 ? 8 : 6} fill={c} stroke="#0a0b0e" strokeWidth="2.5" />
+                  {labelled.has(d.number) && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" fill="#0b0d13" stroke={c} /><text x="21" y="4" className="car-code">{d.code}</text></g>}
+                </g>
+              )
+            })}
+          </svg>
+        ) : <p className="track-empty">The circuit map appears when the session's data arrives.</p>}
         <div className="track-foot">
-          {mode === 'Speed' ? <div className="speed-key">80 <i /> 330 km/h</div> : <span className="speed-key">Car markers show team colours</span>}
-          <div className="splits">{['S1 · 27.9', 'S2 · 31.2', 'S3 · 25.3'].map(s => <span key={s}>{s}</span>)}</div>
+          {chosen.length ? (
+            <button className="chip selection" onClick={() => setSelected([])} aria-label="Show all cars">
+              {chosen.map((d, i) => <span key={d.number} style={{ color: selColour(d, i) }}>{d.code}</span>)}
+              <span aria-hidden="true">✕</span>
+            </button>
+          ) : mode === 'Speed' ? <div className="speed-key">80 <i /> 330 km/h</div> : <span className="speed-key">Car markers show team colours</span>}
+          <div className="splits">
+            {[0, 1, 2].map(i => <span key={i} title={sectors[i] ? `Fastest sector ${i + 1}: ${sectors[i]!.driver}` : undefined}>S{i + 1} · {sectors[i]?.time ?? '–'}</span>)}
+            <span title={lap ? `Fastest lap: ${lap.driver}` : undefined}>Lap · {lap?.time ?? '–'}</span>
+          </div>
         </div>
       </div>
     </section>
