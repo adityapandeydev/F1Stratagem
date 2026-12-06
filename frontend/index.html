@@ -8,6 +8,14 @@
     <link rel="icon" type="image/svg+xml" sizes="any" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>F1 Stratagem · Race intelligence</title>
+      <script>
+      // the stored theme, else the system's, before the first paint (ThemeSwitch keeps it in sync afterwards)
+      try {
+        var t = localStorage.getItem('f1stratagem.theme')
+        if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

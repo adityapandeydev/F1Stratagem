@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
-import { currentMode, teamColourByName, teammateColours } from '../theme/teamColours'
+import { teamColourByName, teammateColours } from '../theme/teamColours'
 import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
 type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit?: [number, number][] }
@@ -66,7 +66,8 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   }, [])
 
   const season = Number((snap?.session.start ?? snap?.next_session?.start_utc ?? String(new Date().getFullYear())).slice(0, 4))
-  const colourMode = currentMode()
+  // the map panel is dark in both themes, so its cars use the dark-mode team colours
+  const colourMode = 'dark' as const
   const drivers = current ? snap!.drivers : []
   // team colours from the approved palette; the second selected driver of the same team takes the teammate colour
   const colour = (d: LiveDriver) => teamColourByName(d.team ?? '', season, colourMode)
