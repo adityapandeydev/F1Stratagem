@@ -156,9 +156,9 @@ class State:
         if drivers and bests[0] is not None:
             for i, r in enumerate(drivers):
                 if i and r["gap"] in (None, "") and bests[i] is not None:
-                    r["gap"] = f"+{bests[i] - bests[0]:.3f}"
+                    r["gap"] = f"{bests[i] - bests[0]:+.3f}"
                     if bests[i - 1] is not None and r["interval"] in (None, ""):
-                        r["interval"] = f"+{bests[i] - bests[i - 1]:.3f}"
+                        r["interval"] = f"{bests[i] - bests[i - 1]:+.3f}"
         w = t.get("WeatherData") or {}
         clock = t.get("ExtrapolatedClock") or {}
         lap = t.get("LapCount") or {}
