@@ -1,0 +1,6110 @@
+{
+ "version": 2,
+ "approved": "2026-12-03 by the owner",
+ "rules": {
+  "dark": {
+   "canvas": "#0C0E13",
+   "card": "#1C1E24",
+   "min_contrast_canvas": 4.5,
+   "min_contrast_card": 3
+  },
+  "light": {
+   "canvas": "#FFFFFF",
+   "card": "#F2F2F5",
+   "min_contrast_canvas": 3,
+   "min_contrast_card": 3
+  },
+  "distance": "OKLab Euclidean; 0.10 is clearly different, 0.16+ is easy at a glance"
+ },
+ "use": "Driver 1 of a team uses the team colour for the mode. In a comparison, driver 2 of the first team uses the season's teammate colour 1 and driver 2 of the second team uses teammate colour 2.",
+ "teams": [
+  {
+   "id": "ferrari",
+   "name": "Ferrari",
+   "first": 1950,
+   "last": 2026,
+   "seasons": [
+    1950,
+    1951,
+    1952,
+    1953,
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960,
+    1961,
+    1962,
+    1963,
+    1964,
+    1965,
+    1966,
+    1967,
+    1968,
+    1969,
+    1970,
+    1971,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F11B29",
+   "light": "#E80020"
+  },
+  {
+   "id": "mclaren",
+   "name": "McLaren",
+   "first": 1968,
+   "last": 2026,
+   "seasons": [
+    1968,
+    1971,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FF8000",
+   "light": "#C97003"
+  },
+  {
+   "id": "williams",
+   "name": "Williams",
+   "first": 1975,
+   "last": 2026,
+   "seasons": [
+    1975,
+    1976,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#5BCEFB",
+   "light": "#2E94CC"
+  },
+  {
+   "id": "red_bull",
+   "name": "Red Bull Racing",
+   "first": 2005,
+   "last": 2026,
+   "seasons": [
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [
+    "Jaguar"
+   ],
+   "successor": [],
+   "dark": "#4976F2",
+   "light": "#0969D0"
+  },
+  {
+   "id": "mercedes",
+   "name": "Mercedes",
+   "first": 1954,
+   "last": 2026,
+   "seasons": [
+    1954,
+    1955,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [
+    "Brawn"
+   ],
+   "successor": [],
+   "dark": "#27F4D2",
+   "light": "#239987"
+  },
+  {
+   "id": "haas",
+   "name": "Haas",
+   "first": 2016,
+   "last": 2026,
+   "seasons": [
+    2016,
+    2017,
+    2018,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE6D7D",
+   "light": "#B1042D"
+  },
+  {
+   "id": "aston_martin",
+   "name": "Aston Martin",
+   "first": 1959,
+   "last": 2026,
+   "seasons": [
+    1959,
+    1960,
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [
+    "Racing Point"
+   ],
+   "successor": [],
+   "dark": "#4F8784",
+   "light": "#095E55"
+  },
+  {
+   "id": "alpine",
+   "name": "Alpine",
+   "first": 2021,
+   "last": 2026,
+   "seasons": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025,
+    2026
+   ],
+   "predecessor": [
+    "Lotus F1 Team"
+   ],
+   "successor": [],
+   "dark": "#1298D2",
+   "light": "#176F93"
+  },
+  {
+   "id": "racing_bulls",
+   "name": "Racing Bulls",
+   "first": 2025,
+   "last": 2026,
+   "seasons": [
+    2025,
+    2026
+   ],
+   "predecessor": [
+    "Visa Cash App RB"
+   ],
+   "successor": [],
+   "dark": "#9297FE",
+   "light": "#480EFF"
+  },
+  {
+   "id": "audi",
+   "name": "Audi",
+   "first": 2026,
+   "last": 2026,
+   "seasons": [
+    2026
+   ],
+   "predecessor": [
+    "Kick Sauber"
+   ],
+   "successor": [],
+   "dark": "#DE5D13",
+   "light": "#ED5C45"
+  },
+  {
+   "id": "cadillac",
+   "name": "Cadillac",
+   "first": 2026,
+   "last": 2026,
+   "seasons": [
+    2026
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AAA29A",
+   "light": "#3E2E23"
+  },
+  {
+   "id": "kick_sauber",
+   "name": "Kick Sauber",
+   "first": 2024,
+   "last": 2025,
+   "seasons": [
+    2024,
+    2025
+   ],
+   "predecessor": [
+    "Alfa Romeo"
+   ],
+   "successor": [
+    "Audi"
+   ],
+   "dark": "#62DE42",
+   "light": "#00A313"
+  },
+  {
+   "id": "vcarb",
+   "name": "Visa Cash App RB",
+   "first": 2024,
+   "last": 2024,
+   "seasons": [
+    2024
+   ],
+   "predecessor": [
+    "AlphaTauri"
+   ],
+   "successor": [
+    "Racing Bulls"
+   ],
+   "dark": "#AF96D1",
+   "light": "#1B2B52"
+  },
+  {
+   "id": "alfa",
+   "name": "Alfa Romeo",
+   "first": 1950,
+   "last": 2023,
+   "seasons": [
+    1950,
+    1951,
+    1963,
+    1965,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    2019,
+    2020,
+    2021,
+    2022,
+    2023
+   ],
+   "predecessor": [
+    "BMW Sauber"
+   ],
+   "successor": [
+    "Kick Sauber"
+   ],
+   "dark": "#FA1479",
+   "light": "#DD6274"
+  },
+  {
+   "id": "alphatauri",
+   "name": "AlphaTauri",
+   "first": 2020,
+   "last": 2023,
+   "seasons": [
+    2020,
+    2021,
+    2022,
+    2023
+   ],
+   "predecessor": [
+    "Toro Rosso"
+   ],
+   "successor": [
+    "Visa Cash App RB"
+   ],
+   "dark": "#B7E6FF",
+   "light": "#003150"
+  },
+  {
+   "id": "renault",
+   "name": "Renault",
+   "first": 1977,
+   "last": 2020,
+   "seasons": [
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2016,
+    2017,
+    2018,
+    2019,
+    2020
+   ],
+   "predecessor": [
+    "Benetton"
+   ],
+   "successor": [
+    "Lotus F1 Team"
+   ],
+   "dark": "#FFF500",
+   "light": "#5C6C11"
+  },
+  {
+   "id": "racing_point",
+   "name": "Racing Point",
+   "first": 2019,
+   "last": 2020,
+   "seasons": [
+    2019,
+    2020
+   ],
+   "predecessor": [
+    "Racing Point Force India"
+   ],
+   "successor": [
+    "Aston Martin"
+   ],
+   "dark": "#F5A6DE",
+   "light": "#925687"
+  },
+  {
+   "id": "toro_rosso",
+   "name": "Toro Rosso",
+   "first": 2006,
+   "last": 2019,
+   "seasons": [
+    2006,
+    2007,
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018,
+    2019
+   ],
+   "predecessor": [
+    "Minardi"
+   ],
+   "successor": [
+    "AlphaTauri"
+   ],
+   "dark": "#7EA7FC",
+   "light": "#240AF5"
+  },
+  {
+   "id": "sauber",
+   "name": "Sauber",
+   "first": 1993,
+   "last": 2018,
+   "seasons": [
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017,
+    2018
+   ],
+   "predecessor": [],
+   "successor": [
+    "BMW Sauber"
+   ],
+   "dark": "#C65D2B",
+   "light": "#751505"
+  },
+  {
+   "id": "racing_point_force_india",
+   "name": "Racing Point Force India",
+   "first": 2018,
+   "last": 2018,
+   "seasons": [
+    2018
+   ],
+   "predecessor": [
+    "Force India"
+   ],
+   "successor": [
+    "Racing Point"
+   ],
+   "dark": "#F5A6DE",
+   "light": "#925687",
+   "also_named": [
+    {
+     "name": "Force India",
+     "seasons": [
+      2018
+     ],
+     "note": "rounds 1-12 of 2018 were entered as Force India; one team for the whole season (owner decision 2026-12-04)"
+    }
+   ]
+  },
+  {
+   "id": "force_india",
+   "name": "Force India",
+   "first": 2008,
+   "last": 2017,
+   "seasons": [
+    2008,
+    2009,
+    2010,
+    2011,
+    2012,
+    2013,
+    2014,
+    2015,
+    2016,
+    2017
+   ],
+   "predecessor": [
+    "Spyker"
+   ],
+   "successor": [
+    "Racing Point Force India"
+   ],
+   "dark": "#FFBB74",
+   "light": "#A7520A"
+  },
+  {
+   "id": "manor",
+   "name": "Manor",
+   "first": 2015,
+   "last": 2016,
+   "seasons": [
+    2015,
+    2016
+   ],
+   "predecessor": [
+    "Marussia"
+   ],
+   "successor": [],
+   "dark": "#1688AB",
+   "light": "#063D90"
+  },
+  {
+   "id": "lotus_f1",
+   "name": "Lotus F1 Team",
+   "first": 2012,
+   "last": 2015,
+   "seasons": [
+    2012,
+    2013,
+    2014,
+    2015
+   ],
+   "predecessor": [
+    "Renault"
+   ],
+   "successor": [
+    "Alpine"
+   ],
+   "dark": "#B09656",
+   "light": "#5F5620"
+  },
+  {
+   "id": "caterham",
+   "name": "Caterham",
+   "first": 2012,
+   "last": 2014,
+   "seasons": [
+    2012,
+    2013,
+    2014
+   ],
+   "predecessor": [
+    "Lotus Racing / Team Lotus (2010-11)"
+   ],
+   "successor": [],
+   "dark": "#00A65A",
+   "light": "#359F11"
+  },
+  {
+   "id": "marussia",
+   "name": "Marussia",
+   "first": 2012,
+   "last": 2014,
+   "seasons": [
+    2012,
+    2013,
+    2014
+   ],
+   "predecessor": [
+    "Virgin"
+   ],
+   "successor": [
+    "Manor"
+   ],
+   "dark": "#FE669F",
+   "light": "#A61C5A"
+  },
+  {
+   "id": "hrt",
+   "name": "HRT",
+   "first": 2010,
+   "last": 2012,
+   "seasons": [
+    2010,
+    2011,
+    2012
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#64EB41",
+   "light": "#073A07"
+  },
+  {
+   "id": "lotus_racing",
+   "name": "Lotus Racing / Team Lotus (2010-11)",
+   "first": 2010,
+   "last": 2011,
+   "seasons": [
+    2010,
+    2011
+   ],
+   "predecessor": [],
+   "successor": [
+    "Caterham"
+   ],
+   "dark": "#478762",
+   "light": "#2E9A03"
+  },
+  {
+   "id": "virgin",
+   "name": "Virgin",
+   "first": 2010,
+   "last": 2011,
+   "seasons": [
+    2010,
+    2011
+   ],
+   "predecessor": [],
+   "successor": [
+    "Marussia"
+   ],
+   "dark": "#FF80BB",
+   "light": "#A61C5A"
+  },
+  {
+   "id": "bmw_sauber",
+   "name": "BMW Sauber",
+   "first": 2006,
+   "last": 2010,
+   "seasons": [
+    2006,
+    2007,
+    2008,
+    2009,
+    2010
+   ],
+   "predecessor": [
+    "Sauber"
+   ],
+   "successor": [
+    "Alfa Romeo"
+   ],
+   "dark": "#D24D75",
+   "light": "#E55B78"
+  },
+  {
+   "id": "toyota",
+   "name": "Toyota",
+   "first": 2002,
+   "last": 2009,
+   "seasons": [
+    2002,
+    2003,
+    2004,
+    2005,
+    2006,
+    2007,
+    2008,
+    2009
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F669B8",
+   "light": "#A2124E"
+  },
+  {
+   "id": "brawn",
+   "name": "Brawn",
+   "first": 2009,
+   "last": 2009,
+   "seasons": [
+    2009
+   ],
+   "predecessor": [
+    "Honda"
+   ],
+   "successor": [
+    "Mercedes"
+   ],
+   "dark": "#9CDA1D",
+   "light": "#819500"
+  },
+  {
+   "id": "honda",
+   "name": "Honda",
+   "first": 1964,
+   "last": 2008,
+   "seasons": [
+    1964,
+    1965,
+    1966,
+    1967,
+    1968,
+    2006,
+    2007,
+    2008
+   ],
+   "predecessor": [
+    "BAR"
+   ],
+   "successor": [
+    "Brawn"
+   ],
+   "dark": "#5198C1",
+   "light": "#707BF3"
+  },
+  {
+   "id": "super_aguri",
+   "name": "Super Aguri",
+   "first": 2006,
+   "last": 2008,
+   "seasons": [
+    2006,
+    2007,
+    2008
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE0094",
+   "light": "#D0177B"
+  },
+  {
+   "id": "spyker",
+   "name": "Spyker",
+   "first": 2007,
+   "last": 2007,
+   "seasons": [
+    2007
+   ],
+   "predecessor": [
+    "Spyker MF1"
+   ],
+   "successor": [
+    "Force India"
+   ],
+   "dark": "#CE692F",
+   "light": "#B1471D"
+  },
+  {
+   "id": "mf1",
+   "name": "MF1",
+   "first": 2006,
+   "last": 2006,
+   "seasons": [
+    2006
+   ],
+   "predecessor": [
+    "Jordan"
+   ],
+   "successor": [
+    "Spyker MF1"
+   ],
+   "dark": "#C65D2B",
+   "light": "#B1471D"
+  },
+  {
+   "id": "spyker_mf1",
+   "name": "Spyker MF1",
+   "first": 2006,
+   "last": 2006,
+   "seasons": [
+    2006
+   ],
+   "predecessor": [
+    "MF1"
+   ],
+   "successor": [
+    "Spyker"
+   ],
+   "dark": "#F9686F",
+   "light": "#800C0C"
+  },
+  {
+   "id": "minardi",
+   "name": "Minardi",
+   "first": 1985,
+   "last": 2005,
+   "seasons": [
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005
+   ],
+   "predecessor": [],
+   "successor": [
+    "Toro Rosso"
+   ],
+   "dark": "#B77EF7",
+   "light": "#074073"
+  },
+  {
+   "id": "jordan",
+   "name": "Jordan",
+   "first": 1991,
+   "last": 2005,
+   "seasons": [
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005
+   ],
+   "predecessor": [],
+   "successor": [
+    "MF1"
+   ],
+   "dark": "#D7BF16",
+   "light": "#938F0F"
+  },
+  {
+   "id": "bar",
+   "name": "BAR",
+   "first": 1999,
+   "last": 2005,
+   "seasons": [
+    1999,
+    2000,
+    2001,
+    2002,
+    2003,
+    2004,
+    2005
+   ],
+   "predecessor": [
+    "Tyrrell"
+   ],
+   "successor": [
+    "Honda"
+   ],
+   "dark": "#348A5D",
+   "light": "#0D4A15"
+  },
+  {
+   "id": "jaguar",
+   "name": "Jaguar",
+   "first": 2000,
+   "last": 2004,
+   "seasons": [
+    2000,
+    2001,
+    2002,
+    2003,
+    2004
+   ],
+   "predecessor": [
+    "Stewart"
+   ],
+   "successor": [
+    "Red Bull Racing"
+   ],
+   "dark": "#81B18D",
+   "light": "#119673"
+  },
+  {
+   "id": "arrows",
+   "name": "Arrows",
+   "first": 1978,
+   "last": 2002,
+   "seasons": [
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001,
+    2002
+   ],
+   "predecessor": [],
+   "successor": [
+    "Footwork"
+   ],
+   "dark": "#ED6A66",
+   "light": "#AB4217"
+  },
+  {
+   "id": "benetton",
+   "name": "Benetton",
+   "first": 1986,
+   "last": 2001,
+   "seasons": [
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998,
+    1999,
+    2000,
+    2001
+   ],
+   "predecessor": [
+    "Toleman"
+   ],
+   "successor": [
+    "Renault"
+   ],
+   "dark": "#3E7EC5",
+   "light": "#02649C"
+  },
+  {
+   "id": "prost",
+   "name": "Prost",
+   "first": 1997,
+   "last": 2001,
+   "seasons": [
+    1997,
+    1998,
+    1999,
+    2000,
+    2001
+   ],
+   "predecessor": [
+    "Ligier"
+   ],
+   "successor": [],
+   "dark": "#CDB4FD",
+   "light": "#372AC9"
+  },
+  {
+   "id": "stewart",
+   "name": "Stewart",
+   "first": 1997,
+   "last": 1999,
+   "seasons": [
+    1997,
+    1998,
+    1999
+   ],
+   "predecessor": [],
+   "successor": [
+    "Jaguar"
+   ],
+   "dark": "#8E8EC1",
+   "light": "#170F46"
+  },
+  {
+   "id": "tyrrell",
+   "name": "Tyrrell",
+   "first": 1970,
+   "last": 1998,
+   "seasons": [
+    1970,
+    1971,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996,
+    1997,
+    1998
+   ],
+   "predecessor": [],
+   "successor": [
+    "BAR"
+   ],
+   "dark": "#FFFFFF",
+   "light": "#554754"
+  },
+  {
+   "id": "lola",
+   "name": "Lola",
+   "first": 1962,
+   "last": 1997,
+   "seasons": [
+    1962,
+    1963,
+    1967,
+    1968,
+    1974,
+    1975,
+    1985,
+    1986,
+    1991,
+    1993,
+    1997
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F063B3",
+   "light": "#8F0861"
+  },
+  {
+   "id": "ligier",
+   "name": "Ligier",
+   "first": 1976,
+   "last": 1996,
+   "seasons": [
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996
+   ],
+   "predecessor": [],
+   "successor": [
+    "Prost"
+   ],
+   "dark": "#7768EC",
+   "light": "#010B43"
+  },
+  {
+   "id": "footwork",
+   "name": "Footwork",
+   "first": 1991,
+   "last": 1996,
+   "seasons": [
+    1991,
+    1992,
+    1993,
+    1994,
+    1995,
+    1996
+   ],
+   "predecessor": [
+    "Arrows"
+   ],
+   "successor": [],
+   "dark": "#C9B6FF",
+   "light": "#1C16CB"
+  },
+  {
+   "id": "forti",
+   "name": "Forti",
+   "first": 1995,
+   "last": 1996,
+   "seasons": [
+    1995,
+    1996
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#058E46",
+   "light": "#057E31"
+  },
+  {
+   "id": "pacific",
+   "name": "Pacific",
+   "first": 1994,
+   "last": 1995,
+   "seasons": [
+    1994,
+    1995
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#749CF1",
+   "light": "#6D4CDB"
+  },
+  {
+   "id": "simtek",
+   "name": "Simtek",
+   "first": 1994,
+   "last": 1995,
+   "seasons": [
+    1994,
+    1995
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CF49A1",
+   "light": "#621B8F"
+  },
+  {
+   "id": "team_lotus",
+   "name": "Team Lotus",
+   "first": 1958,
+   "last": 1994,
+   "seasons": [
+    1958,
+    1959,
+    1960,
+    1962,
+    1963,
+    1970,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#13B995",
+   "light": "#031E03"
+  },
+  {
+   "id": "larrousse",
+   "name": "Larrousse",
+   "first": 1987,
+   "last": 1994,
+   "seasons": [
+    1987,
+    1988,
+    1989,
+    1990,
+    1991,
+    1992,
+    1993,
+    1994
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#268D2E",
+   "light": "#035D10"
+  },
+  {
+   "id": "brabham",
+   "name": "Brabham",
+   "first": 1962,
+   "last": 1992,
+   "seasons": [
+    1962,
+    1963,
+    1970,
+    1971,
+    1972,
+    1973,
+    1974,
+    1975,
+    1977,
+    1978,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1989,
+    1990,
+    1991,
+    1992
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#359DBC",
+   "light": "#9A62FE"
+  },
+  {
+   "id": "march",
+   "name": "March",
+   "first": 1970,
+   "last": 1992,
+   "seasons": [
+    1970,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1981,
+    1982,
+    1987,
+    1988,
+    1989,
+    1992
+   ],
+   "predecessor": [],
+   "successor": [
+    "Leyton House"
+   ],
+   "dark": "#32EFB9",
+   "light": "#089C7D"
+  },
+  {
+   "id": "dallara",
+   "name": "Dallara",
+   "first": 1988,
+   "last": 1992,
+   "seasons": [
+    1988,
+    1989,
+    1990,
+    1991,
+    1992
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D04A81",
+   "light": "#7A0306"
+  },
+  {
+   "id": "fondmetal",
+   "name": "Fondmetal",
+   "first": 1991,
+   "last": 1992,
+   "seasons": [
+    1991,
+    1992
+   ],
+   "predecessor": [
+    "Osella"
+   ],
+   "successor": [],
+   "dark": "#F8F678",
+   "light": "#87600B"
+  },
+  {
+   "id": "moda",
+   "name": "Andrea Moda",
+   "first": 1992,
+   "last": 1992,
+   "seasons": [
+    1992
+   ],
+   "predecessor": [
+    "Coloni"
+   ],
+   "successor": [],
+   "dark": "#B99B97",
+   "light": "#010103"
+  },
+  {
+   "id": "ags",
+   "name": "AGS",
+   "first": 1986,
+   "last": 1991,
+   "seasons": [
+    1986,
+    1987,
+    1988,
+    1989,
+    1990,
+    1991
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#3097F6",
+   "light": "#0E6AED"
+  },
+  {
+   "id": "coloni",
+   "name": "Coloni",
+   "first": 1987,
+   "last": 1991,
+   "seasons": [
+    1987,
+    1988,
+    1989,
+    1990,
+    1991
+   ],
+   "predecessor": [],
+   "successor": [
+    "Andrea Moda"
+   ],
+   "dark": "#7E80AF",
+   "light": "#1A0E84"
+  },
+  {
+   "id": "leyton",
+   "name": "Leyton House",
+   "first": 1990,
+   "last": 1991,
+   "seasons": [
+    1990,
+    1991
+   ],
+   "predecessor": [
+    "March"
+   ],
+   "successor": [],
+   "dark": "#32EFB9",
+   "light": "#089C7D"
+  },
+  {
+   "id": "lambo",
+   "name": "Lambo",
+   "first": 1991,
+   "last": 1991,
+   "seasons": [
+    1991
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#929EE4",
+   "light": "#7038BB"
+  },
+  {
+   "id": "osella",
+   "name": "Osella",
+   "first": 1980,
+   "last": 1990,
+   "seasons": [
+    1980,
+    1981,
+    1982,
+    1983,
+    1984,
+    1985,
+    1986,
+    1987,
+    1988,
+    1989,
+    1990
+   ],
+   "predecessor": [],
+   "successor": [
+    "Fondmetal"
+   ],
+   "dark": "#C9B6FF",
+   "light": "#1B1BE6"
+  },
+  {
+   "id": "eurobrun",
+   "name": "EuroBrun",
+   "first": 1988,
+   "last": 1990,
+   "seasons": [
+    1988,
+    1989,
+    1990
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FAC558",
+   "light": "#DA6569"
+  },
+  {
+   "id": "onyx",
+   "name": "Onyx",
+   "first": 1989,
+   "last": 1990,
+   "seasons": [
+    1989,
+    1990
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#929EE4",
+   "light": "#4B3BA5"
+  },
+  {
+   "id": "life",
+   "name": "Life",
+   "first": 1990,
+   "last": 1990,
+   "seasons": [
+    1990
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C65D2B",
+   "light": "#AE1151"
+  },
+  {
+   "id": "zakspeed",
+   "name": "Zakspeed",
+   "first": 1985,
+   "last": 1989,
+   "seasons": [
+    1985,
+    1986,
+    1987,
+    1988,
+    1989
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FF9DAF",
+   "light": "#B9356A"
+  },
+  {
+   "id": "rial",
+   "name": "Rial",
+   "first": 1988,
+   "last": 1989,
+   "seasons": [
+    1988,
+    1989
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#2978F9",
+   "light": "#6A6DBA"
+  },
+  {
+   "id": "toleman",
+   "name": "Toleman",
+   "first": 1981,
+   "last": 1985,
+   "seasons": [
+    1981,
+    1982,
+    1983,
+    1984,
+    1985
+   ],
+   "predecessor": [],
+   "successor": [
+    "Benetton"
+   ],
+   "dark": "#1980CE",
+   "light": "#0E69A1"
+  },
+  {
+   "id": "ram",
+   "name": "RAM",
+   "first": 1983,
+   "last": 1985,
+   "seasons": [
+    1983,
+    1984,
+    1985
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#268D2E",
+   "light": "#17A128"
+  },
+  {
+   "id": "spirit",
+   "name": "Spirit",
+   "first": 1983,
+   "last": 1985,
+   "seasons": [
+    1983,
+    1984,
+    1985
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#6A96F4",
+   "light": "#2F6AF4"
+  },
+  {
+   "id": "ats",
+   "name": "ATS",
+   "first": 1963,
+   "last": 1984,
+   "seasons": [
+    1963,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982,
+    1983,
+    1984
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C6690B",
+   "light": "#7A0306"
+  },
+  {
+   "id": "theodore",
+   "name": "Theodore",
+   "first": 1978,
+   "last": 1983,
+   "seasons": [
+    1978,
+    1981,
+    1982,
+    1983
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#B182F4",
+   "light": "#14306B"
+  },
+  {
+   "id": "ensign",
+   "name": "Ensign",
+   "first": 1973,
+   "last": 1982,
+   "seasons": [
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#608DFF",
+   "light": "#5D43CA"
+  },
+  {
+   "id": "fittipaldi",
+   "name": "Fittipaldi",
+   "first": 1975,
+   "last": 1982,
+   "seasons": [
+    1975,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980,
+    1981,
+    1982
+   ],
+   "predecessor": [
+    "Wolf"
+   ],
+   "successor": [],
+   "dark": "#7E7CC1",
+   "light": "#0466EF"
+  },
+  {
+   "id": "shadow",
+   "name": "Shadow",
+   "first": 1973,
+   "last": 1980,
+   "seasons": [
+    1973,
+    1974,
+    1976,
+    1977,
+    1978,
+    1979,
+    1980
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#1980CE",
+   "light": "#18549D"
+  },
+  {
+   "id": "brabham-ford",
+   "name": "Brabham-Ford",
+   "first": 1964,
+   "last": 1979,
+   "seasons": [
+    1964,
+    1965,
+    1967,
+    1969,
+    1976,
+    1979
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C2AAF6",
+   "light": "#032382"
+  },
+  {
+   "id": "wolf",
+   "name": "Wolf",
+   "first": 1976,
+   "last": 1979,
+   "seasons": [
+    1976,
+    1977,
+    1978,
+    1979
+   ],
+   "predecessor": [
+    "Iso Marlboro"
+   ],
+   "successor": [
+    "Fittipaldi"
+   ],
+   "dark": "#B8C11B",
+   "light": "#938F0F"
+  },
+  {
+   "id": "brabham-alfa_romeo",
+   "name": "Brabham-Alfa Romeo",
+   "first": 1976,
+   "last": 1979,
+   "seasons": [
+    1976,
+    1979
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE61C3",
+   "light": "#8F0861"
+  },
+  {
+   "id": "merzario",
+   "name": "Merzario",
+   "first": 1978,
+   "last": 1979,
+   "seasons": [
+    1978,
+    1979
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#929621",
+   "light": "#966F22"
+  },
+  {
+   "id": "kauhsen",
+   "name": "Kauhsen",
+   "first": 1979,
+   "last": 1979,
+   "seasons": [
+    1979
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#3FA6CF",
+   "light": "#9B73ED"
+  },
+  {
+   "id": "rebaque",
+   "name": "Rebaque",
+   "first": 1979,
+   "last": 1979,
+   "seasons": [
+    1979
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E7BFA4",
+   "light": "#430902"
+  },
+  {
+   "id": "surtees",
+   "name": "Surtees",
+   "first": 1970,
+   "last": 1978,
+   "seasons": [
+    1970,
+    1971,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977,
+    1978
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FFA74B",
+   "light": "#E75F5F"
+  },
+  {
+   "id": "hesketh",
+   "name": "Hesketh",
+   "first": 1974,
+   "last": 1978,
+   "seasons": [
+    1974,
+    1975,
+    1976,
+    1977,
+    1978
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AB56FB",
+   "light": "#590E8F"
+  },
+  {
+   "id": "martini",
+   "name": "Martini",
+   "first": 1978,
+   "last": 1978,
+   "seasons": [
+    1978
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E1299E",
+   "light": "#B70F74"
+  },
+  {
+   "id": "brm",
+   "name": "BRM",
+   "first": 1951,
+   "last": 1977,
+   "seasons": [
+    1951,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960,
+    1961,
+    1962,
+    1963,
+    1964,
+    1965,
+    1966,
+    1967,
+    1968,
+    1969,
+    1970,
+    1971,
+    1972,
+    1973,
+    1974,
+    1975,
+    1976,
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C9D9E8",
+   "light": "#8A879B"
+  },
+  {
+   "id": "penske",
+   "name": "Penske",
+   "first": 1974,
+   "last": 1977,
+   "seasons": [
+    1974,
+    1975,
+    1976,
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CE596D",
+   "light": "#7A0112"
+  },
+  {
+   "id": "boro",
+   "name": "Boro",
+   "first": 1976,
+   "last": 1977,
+   "seasons": [
+    1976,
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AF84F3",
+   "light": "#1D01D3"
+  },
+  {
+   "id": "kojima",
+   "name": "Kojima",
+   "first": 1976,
+   "last": 1977,
+   "seasons": [
+    1976,
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F61284",
+   "light": "#FD22B0"
+  },
+  {
+   "id": "apollon",
+   "name": "Apollon",
+   "first": 1977,
+   "last": 1977,
+   "seasons": [
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#A1B5FB",
+   "light": "#032382"
+  },
+  {
+   "id": "lec",
+   "name": "LEC",
+   "first": 1977,
+   "last": 1977,
+   "seasons": [
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#0AAEFE",
+   "light": "#616BAD"
+  },
+  {
+   "id": "mcguire",
+   "name": "McGuire",
+   "first": 1977,
+   "last": 1977,
+   "seasons": [
+    1977
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#268D2E",
+   "light": "#024902"
+  },
+  {
+   "id": "maki",
+   "name": "Maki",
+   "first": 1974,
+   "last": 1976,
+   "seasons": [
+    1974,
+    1975,
+    1976
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CA5A02",
+   "light": "#B90A3B"
+  },
+  {
+   "id": "parnelli",
+   "name": "Parnelli",
+   "first": 1974,
+   "last": 1976,
+   "seasons": [
+    1974,
+    1975,
+    1976
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FF6075",
+   "light": "#B24C86"
+  },
+  {
+   "id": "lyncar",
+   "name": "Lyncar",
+   "first": 1974,
+   "last": 1975,
+   "seasons": [
+    1974,
+    1975
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#88806C",
+   "light": "#766E59"
+  },
+  {
+   "id": "hill",
+   "name": "Embassy Hill",
+   "first": 1975,
+   "last": 1975,
+   "seasons": [
+    1975
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F61284",
+   "light": "#EA1581"
+  },
+  {
+   "id": "shadow-ford",
+   "name": "Shadow-Ford",
+   "first": 1975,
+   "last": 1975,
+   "seasons": [
+    1975
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CF992E",
+   "light": "#8C4303"
+  },
+  {
+   "id": "shadow-matra",
+   "name": "Shadow-Matra",
+   "first": 1975,
+   "last": 1975,
+   "seasons": [
+    1975
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#DA7D57",
+   "light": "#B54E17"
+  },
+  {
+   "id": "iso_marlboro",
+   "name": "Iso Marlboro",
+   "first": 1973,
+   "last": 1974,
+   "seasons": [
+    1973,
+    1974
+   ],
+   "predecessor": [],
+   "successor": [
+    "Wolf"
+   ],
+   "dark": "#FC92D0",
+   "light": "#F928BB"
+  },
+  {
+   "id": "amon",
+   "name": "Amon",
+   "first": 1974,
+   "last": 1974,
+   "seasons": [
+    1974
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AAAABC",
+   "light": "#21353D"
+  },
+  {
+   "id": "token",
+   "name": "Token",
+   "first": 1974,
+   "last": 1974,
+   "seasons": [
+    1974
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#268D2E",
+   "light": "#025804"
+  },
+  {
+   "id": "trojan",
+   "name": "Trojan",
+   "first": 1974,
+   "last": 1974,
+   "seasons": [
+    1974
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F61284",
+   "light": "#AF490F"
+  },
+  {
+   "id": "tecno",
+   "name": "Tecno",
+   "first": 1972,
+   "last": 1973,
+   "seasons": [
+    1972,
+    1973
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FD6875",
+   "light": "#88060B"
+  },
+  {
+   "id": "matra",
+   "name": "Matra",
+   "first": 1967,
+   "last": 1972,
+   "seasons": [
+    1967,
+    1968,
+    1970,
+    1971,
+    1972
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#7488FD",
+   "light": "#0464B4"
+  },
+  {
+   "id": "connew",
+   "name": "Connew",
+   "first": 1972,
+   "last": 1972,
+   "seasons": [
+    1972
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CD5C1C",
+   "light": "#B61045"
+  },
+  {
+   "id": "politoys",
+   "name": "Politoys",
+   "first": 1972,
+   "last": 1972,
+   "seasons": [
+    1972
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AAA1D0",
+   "light": "#122655"
+  },
+  {
+   "id": "lotus-ford",
+   "name": "Lotus-Ford",
+   "first": 1963,
+   "last": 1971,
+   "seasons": [
+    1963,
+    1965,
+    1967,
+    1968,
+    1969,
+    1971
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CC5760",
+   "light": "#AF490F"
+  },
+  {
+   "id": "bellasi",
+   "name": "Bellasi",
+   "first": 1970,
+   "last": 1971,
+   "seasons": [
+    1970,
+    1971
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE797D",
+   "light": "#860136"
+  },
+  {
+   "id": "lotus-pw",
+   "name": "Lotus-Pratt &amp; Whitney",
+   "first": 1971,
+   "last": 1971,
+   "seasons": [
+    1971
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#DE31AD",
+   "light": "#B5518E"
+  },
+  {
+   "id": "march-alfa_romeo",
+   "name": "March-Alfa Romeo",
+   "first": 1971,
+   "last": 1971,
+   "seasons": [
+    1971
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D46701",
+   "light": "#F80D79"
+  },
+  {
+   "id": "march-ford",
+   "name": "March-Ford",
+   "first": 1971,
+   "last": 1971,
+   "seasons": [
+    1971
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FC427A",
+   "light": "#B9063C"
+  },
+  {
+   "id": "mclaren-ford",
+   "name": "McLaren-Ford",
+   "first": 1966,
+   "last": 1970,
+   "seasons": [
+    1966,
+    1967,
+    1968,
+    1969,
+    1970
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#B66C0A",
+   "light": "#5B0405"
+  },
+  {
+   "id": "tomaso",
+   "name": "De Tomaso",
+   "first": 1962,
+   "last": 1970,
+   "seasons": [
+    1962,
+    1963,
+    1970
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FD5E15",
+   "light": "#B80238"
+  },
+  {
+   "id": "mclaren-alfa_romeo",
+   "name": "McLaren-Alfa Romeo",
+   "first": 1970,
+   "last": 1970,
+   "seasons": [
+    1970
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C59625",
+   "light": "#A6700E"
+  },
+  {
+   "id": "cooper-maserati",
+   "name": "Cooper-Maserati",
+   "first": 1959,
+   "last": 1969,
+   "seasons": [
+    1959,
+    1960,
+    1961,
+    1963,
+    1965,
+    1966,
+    1967,
+    1968,
+    1969
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#0CAF15",
+   "light": "#057E31"
+  },
+  {
+   "id": "brabham-climax",
+   "name": "Brabham-Climax",
+   "first": 1964,
+   "last": 1969,
+   "seasons": [
+    1964,
+    1965,
+    1966,
+    1967,
+    1968,
+    1969
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#2BBBAC",
+   "light": "#175449"
+  },
+  {
+   "id": "brabham-repco",
+   "name": "Brabham-Repco",
+   "first": 1966,
+   "last": 1969,
+   "seasons": [
+    1966,
+    1967,
+    1968,
+    1969
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#0FDE33",
+   "light": "#0D8F7E"
+  },
+  {
+   "id": "eagle-climax",
+   "name": "Eagle-Climax",
+   "first": 1966,
+   "last": 1969,
+   "seasons": [
+    1966,
+    1967,
+    1969
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#64B4FE",
+   "light": "#030145"
+  },
+  {
+   "id": "matra-ford",
+   "name": "Matra-Ford",
+   "first": 1968,
+   "last": 1969,
+   "seasons": [
+    1968,
+    1969
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#8A71B5",
+   "light": "#682CAD"
+  },
+  {
+   "id": "brm-ford",
+   "name": "BRM-Ford",
+   "first": 1969,
+   "last": 1969,
+   "seasons": [
+    1969
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#558471",
+   "light": "#002B12"
+  },
+  {
+   "id": "cooper-climax",
+   "name": "Cooper-Climax",
+   "first": 1959,
+   "last": 1968,
+   "seasons": [
+    1959,
+    1960,
+    1961,
+    1962,
+    1963,
+    1964,
+    1965,
+    1967,
+    1968
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#04E2C7",
+   "light": "#59704E"
+  },
+  {
+   "id": "eagle-weslake",
+   "name": "Eagle-Weslake",
+   "first": 1966,
+   "last": 1968,
+   "seasons": [
+    1966,
+    1967,
+    1968
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#1B7DD7",
+   "light": "#2110E7"
+  },
+  {
+   "id": "lds",
+   "name": "LDS",
+   "first": 1962,
+   "last": 1968,
+   "seasons": [
+    1962,
+    1963,
+    1968
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#72C1FF",
+   "light": "#103086"
+  },
+  {
+   "id": "mclaren-brm",
+   "name": "McLaren-BRM",
+   "first": 1967,
+   "last": 1968,
+   "seasons": [
+    1967,
+    1968
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FABC5C",
+   "light": "#863129"
+  },
+  {
+   "id": "cooper-brm",
+   "name": "Cooper-BRM",
+   "first": 1968,
+   "last": 1968,
+   "seasons": [
+    1968
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#B5F47E",
+   "light": "#022A11"
+  },
+  {
+   "id": "lotus-climax",
+   "name": "Lotus-Climax",
+   "first": 1961,
+   "last": 1967,
+   "seasons": [
+    1961,
+    1962,
+    1963,
+    1964,
+    1965,
+    1966,
+    1967
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#42886A",
+   "light": "#17A128"
+  },
+  {
+   "id": "lotus-brm",
+   "name": "Lotus-BRM",
+   "first": 1962,
+   "last": 1967,
+   "seasons": [
+    1962,
+    1963,
+    1964,
+    1965,
+    1966,
+    1967
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#82FE98",
+   "light": "#0B3C1E"
+  },
+  {
+   "id": "lds-climax",
+   "name": "LDS-Climax",
+   "first": 1965,
+   "last": 1967,
+   "seasons": [
+    1965,
+    1967
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#9B59F7",
+   "light": "#5F1FA2"
+  },
+  {
+   "id": "cooper-ats",
+   "name": "Cooper-ATS",
+   "first": 1967,
+   "last": 1967,
+   "seasons": [
+    1967
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#A0B73A",
+   "light": "#7E8D4E"
+  },
+  {
+   "id": "protos",
+   "name": "Protos",
+   "first": 1967,
+   "last": 1967,
+   "seasons": [
+    1967
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#B9AC9A",
+   "light": "#2E212D"
+  },
+  {
+   "id": "brabham-brm",
+   "name": "Brabham-BRM",
+   "first": 1964,
+   "last": 1966,
+   "seasons": [
+    1964,
+    1965,
+    1966
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#94CC63",
+   "light": "#195C01"
+  },
+  {
+   "id": "cooper-ferrari",
+   "name": "Cooper-Ferrari",
+   "first": 1966,
+   "last": 1966,
+   "seasons": [
+    1966
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#1CF6F8",
+   "light": "#526643"
+  },
+  {
+   "id": "mclaren-seren",
+   "name": "McLaren-Serenissima",
+   "first": 1966,
+   "last": 1966,
+   "seasons": [
+    1966
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#7CA25B",
+   "light": "#698740"
+  },
+  {
+   "id": "shannon",
+   "name": "Shannon",
+   "first": 1966,
+   "last": 1966,
+   "seasons": [
+    1966
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F5FAC0",
+   "light": "#011B01"
+  },
+  {
+   "id": "cooper-ford",
+   "name": "Cooper-Ford",
+   "first": 1965,
+   "last": 1965,
+   "seasons": [
+    1965
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#8B9C6A",
+   "light": "#1A9482"
+  },
+  {
+   "id": "lds-alfa_romeo",
+   "name": "LDS-Alfa Romeo",
+   "first": 1965,
+   "last": 1965,
+   "seasons": [
+    1965
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#2978F9",
+   "light": "#045BB7"
+  },
+  {
+   "id": "re",
+   "name": "RE",
+   "first": 1965,
+   "last": 1965,
+   "seasons": [
+    1965
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F5FAC0",
+   "light": "#011B01"
+  },
+  {
+   "id": "porsche",
+   "name": "Porsche",
+   "first": 1957,
+   "last": 1964,
+   "seasons": [
+    1957,
+    1958,
+    1959,
+    1960,
+    1961,
+    1962,
+    1963,
+    1964
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F5FADE",
+   "light": "#695464"
+  },
+  {
+   "id": "brp",
+   "name": "BRP",
+   "first": 1963,
+   "last": 1964,
+   "seasons": [
+    1963,
+    1964
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F5A64B",
+   "light": "#A44E7A"
+  },
+  {
+   "id": "scirocco",
+   "name": "Scirocco",
+   "first": 1963,
+   "last": 1964,
+   "seasons": [
+    1963,
+    1964
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#7669EC",
+   "light": "#0C033D"
+  },
+  {
+   "id": "derrington",
+   "name": "Derrington",
+   "first": 1964,
+   "last": 1964,
+   "seasons": [
+    1964
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#EF7892",
+   "light": "#9B1107"
+  },
+  {
+   "id": "gilby",
+   "name": "Gilby",
+   "first": 1961,
+   "last": 1963,
+   "seasons": [
+    1961,
+    1962,
+    1963
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#86C34C",
+   "light": "#1A9482"
+  },
+  {
+   "id": "lotus-borgward",
+   "name": "Lotus-Borgward",
+   "first": 1962,
+   "last": 1963,
+   "seasons": [
+    1962,
+    1963
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#A2C3A1",
+   "light": "#1C5249"
+  },
+  {
+   "id": "lotus-maserati",
+   "name": "Lotus-Maserati",
+   "first": 1961,
+   "last": 1963,
+   "seasons": [
+    1961,
+    1963
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#20E43B",
+   "light": "#025804"
+  },
+  {
+   "id": "de_tomaso-ferrari",
+   "name": "De Tomaso-Ferrari",
+   "first": 1963,
+   "last": 1963,
+   "seasons": [
+    1963
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE857F",
+   "light": "#FF109F"
+  },
+  {
+   "id": "stebro",
+   "name": "Stebro",
+   "first": 1963,
+   "last": 1963,
+   "seasons": [
+    1963
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#8F9A71",
+   "light": "#7D8E42"
+  },
+  {
+   "id": "cooper",
+   "name": "Cooper",
+   "first": 1950,
+   "last": 1962,
+   "seasons": [
+    1950,
+    1952,
+    1953,
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1962
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#089B21",
+   "light": "#057E31"
+  },
+  {
+   "id": "emeryson",
+   "name": "Emeryson",
+   "first": 1956,
+   "last": 1962,
+   "seasons": [
+    1956,
+    1961,
+    1962
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FFCC00",
+   "light": "#D1731F"
+  },
+  {
+   "id": "de_tomaso-alfa_romeo",
+   "name": "De Tomaso-Alfa Romeo",
+   "first": 1961,
+   "last": 1962,
+   "seasons": [
+    1961,
+    1962
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C75C34",
+   "light": "#7A0306"
+  },
+  {
+   "id": "de_tomaso-osca",
+   "name": "De Tomaso-Osca",
+   "first": 1961,
+   "last": 1962,
+   "seasons": [
+    1961,
+    1962
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D3467C",
+   "light": "#D65F99"
+  },
+  {
+   "id": "cooper-alfa_romeo",
+   "name": "Cooper-Alfa Romeo",
+   "first": 1962,
+   "last": 1962,
+   "seasons": [
+    1962
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#8F9A71",
+   "light": "#7D8E42"
+  },
+  {
+   "id": "enb",
+   "name": "ENB",
+   "first": 1962,
+   "last": 1962,
+   "seasons": [
+    1962
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E19F42",
+   "light": "#996824"
+  },
+  {
+   "id": "jbw",
+   "name": "JBW",
+   "first": 1959,
+   "last": 1961,
+   "seasons": [
+    1959,
+    1960,
+    1961
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C6FF75",
+   "light": "#063726"
+  },
+  {
+   "id": "ferguson",
+   "name": "Ferguson",
+   "first": 1961,
+   "last": 1961,
+   "seasons": [
+    1961
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#667DBE",
+   "light": "#143B7C"
+  },
+  {
+   "id": "mbm",
+   "name": "MBM",
+   "first": 1961,
+   "last": 1961,
+   "seasons": [
+    1961
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE8678",
+   "light": "#A90C62"
+  },
+  {
+   "id": "kurtis_kraft",
+   "name": "Kurtis Kraft",
+   "first": 1950,
+   "last": 1960,
+   "seasons": [
+    1950,
+    1951,
+    1952,
+    1953,
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#4F7BC2",
+   "light": "#060456"
+  },
+  {
+   "id": "maserati",
+   "name": "Maserati",
+   "first": 1950,
+   "last": 1960,
+   "seasons": [
+    1950,
+    1951,
+    1952,
+    1953,
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FC8054",
+   "light": "#A6020E"
+  },
+  {
+   "id": "kuzma",
+   "name": "Kuzma",
+   "first": 1951,
+   "last": 1960,
+   "seasons": [
+    1951,
+    1952,
+    1953,
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#A18985",
+   "light": "#010101"
+  },
+  {
+   "id": "lesovsky",
+   "name": "Lesovsky",
+   "first": 1950,
+   "last": 1960,
+   "seasons": [
+    1950,
+    1951,
+    1952,
+    1953,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#58BEFF",
+   "light": "#1E4D9A"
+  },
+  {
+   "id": "watson",
+   "name": "Watson",
+   "first": 1950,
+   "last": 1960,
+   "seasons": [
+    1950,
+    1951,
+    1952,
+    1953,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CD5628",
+   "light": "#A14903"
+  },
+  {
+   "id": "phillips",
+   "name": "Phillips",
+   "first": 1954,
+   "last": 1960,
+   "seasons": [
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D475A8",
+   "light": "#AB5389"
+  },
+  {
+   "id": "vanwall",
+   "name": "Vanwall",
+   "first": 1954,
+   "last": 1960,
+   "seasons": [
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#0FDE33",
+   "light": "#035D10"
+  },
+  {
+   "id": "epperly",
+   "name": "Epperly",
+   "first": 1955,
+   "last": 1960,
+   "seasons": [
+    1955,
+    1957,
+    1958,
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FF99C7",
+   "light": "#700C0B"
+  },
+  {
+   "id": "trevis",
+   "name": "Trevis",
+   "first": 1951,
+   "last": 1960,
+   "seasons": [
+    1951,
+    1952,
+    1955,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FE5BCC",
+   "light": "#FA14C3"
+  },
+  {
+   "id": "ewing",
+   "name": "Ewing",
+   "first": 1950,
+   "last": 1960,
+   "seasons": [
+    1950,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AA6EFD",
+   "light": "#0781E5"
+  },
+  {
+   "id": "vhristensen",
+   "name": "Christensen",
+   "first": 1959,
+   "last": 1960,
+   "seasons": [
+    1959,
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F85D76",
+   "light": "#DF5E74"
+  },
+  {
+   "id": "behra-porsche",
+   "name": "Behra-Porsche",
+   "first": 1960,
+   "last": 1960,
+   "seasons": [
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#0890FF",
+   "light": "#4B39F2"
+  },
+  {
+   "id": "cooper-castellotti",
+   "name": "Cooper-Castellotti",
+   "first": 1960,
+   "last": 1960,
+   "seasons": [
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#A0B73A",
+   "light": "#1A9482"
+  },
+  {
+   "id": "meskowski",
+   "name": "Meskowski",
+   "first": 1960,
+   "last": 1960,
+   "seasons": [
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E03393",
+   "light": "#881A66"
+  },
+  {
+   "id": "scarab",
+   "name": "Scarab",
+   "first": 1960,
+   "last": 1960,
+   "seasons": [
+    1960
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#7E97DA",
+   "light": "#28019D"
+  },
+  {
+   "id": "connaught",
+   "name": "Connaught",
+   "first": 1952,
+   "last": 1959,
+   "seasons": [
+    1952,
+    1953,
+    1954,
+    1955,
+    1956,
+    1957,
+    1958,
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#90C143",
+   "light": "#17A128"
+  },
+  {
+   "id": "dunn",
+   "name": "Dunn",
+   "first": 1957,
+   "last": 1959,
+   "seasons": [
+    1957,
+    1958,
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F604BF",
+   "light": "#EE24BE"
+  },
+  {
+   "id": "moore",
+   "name": "Moore",
+   "first": 1950,
+   "last": 1959,
+   "seasons": [
+    1950,
+    1951,
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#7E97DA",
+   "light": "#3D39F6"
+  },
+  {
+   "id": "cooper-borgward",
+   "name": "Cooper-Borgward",
+   "first": 1959,
+   "last": 1959,
+   "seasons": [
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#A2C3A1",
+   "light": "#198F79"
+  },
+  {
+   "id": "cooper-osca",
+   "name": "Cooper-OSCA",
+   "first": 1959,
+   "last": 1959,
+   "seasons": [
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#829A50",
+   "light": "#7D8E42"
+  },
+  {
+   "id": "elder",
+   "name": "Elder",
+   "first": 1959,
+   "last": 1959,
+   "seasons": [
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F61284",
+   "light": "#890654"
+  },
+  {
+   "id": "fry",
+   "name": "Fry",
+   "first": 1959,
+   "last": 1959,
+   "seasons": [
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#058E48",
+   "light": "#374514"
+  },
+  {
+   "id": "sutton",
+   "name": "Sutton",
+   "first": 1959,
+   "last": 1959,
+   "seasons": [
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#CE4D75",
+   "light": "#D46701"
+  },
+  {
+   "id": "tec-mec",
+   "name": "Tec-Mec",
+   "first": 1959,
+   "last": 1959,
+   "seasons": [
+    1959
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F75807",
+   "light": "#BE025A"
+  },
+  {
+   "id": "osca",
+   "name": "OSCA",
+   "first": 1951,
+   "last": 1958,
+   "seasons": [
+    1951,
+    1952,
+    1953,
+    1958
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F55A5E",
+   "light": "#CE5C02"
+  },
+  {
+   "id": "stevens",
+   "name": "Stevens",
+   "first": 1950,
+   "last": 1956,
+   "seasons": [
+    1950,
+    1952,
+    1953,
+    1954,
+    1955,
+    1956
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FEFBE4",
+   "light": "#1B1214"
+  },
+  {
+   "id": "gordini",
+   "name": "Gordini",
+   "first": 1952,
+   "last": 1956,
+   "seasons": [
+    1952,
+    1953,
+    1954,
+    1955,
+    1956
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#908DE8",
+   "light": "#591CE3"
+  },
+  {
+   "id": "bugatti",
+   "name": "Bugatti",
+   "first": 1956,
+   "last": 1956,
+   "seasons": [
+    1956
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#9E53FB",
+   "light": "#480181"
+  },
+  {
+   "id": "hwm",
+   "name": "HWM",
+   "first": 1951,
+   "last": 1955,
+   "seasons": [
+    1951,
+    1952,
+    1953,
+    1954,
+    1955
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#4E8665",
+   "light": "#132D03"
+  },
+  {
+   "id": "schroeder",
+   "name": "Schroeder",
+   "first": 1951,
+   "last": 1955,
+   "seasons": [
+    1951,
+    1953,
+    1954,
+    1955
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FDA963",
+   "light": "#800757"
+  },
+  {
+   "id": "pawl",
+   "name": "Pawl",
+   "first": 1951,
+   "last": 1955,
+   "seasons": [
+    1951,
+    1954,
+    1955
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C05A77",
+   "light": "#C41755"
+  },
+  {
+   "id": "lancia",
+   "name": "Lancia",
+   "first": 1954,
+   "last": 1955,
+   "seasons": [
+    1954,
+    1955
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D0632F",
+   "light": "#B44A0B"
+  },
+  {
+   "id": "pankratz",
+   "name": "Pankratz",
+   "first": 1954,
+   "last": 1955,
+   "seasons": [
+    1954,
+    1955
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F95B70",
+   "light": "#D76B52"
+  },
+  {
+   "id": "arzani-volpini",
+   "name": "Arzani-Volpini",
+   "first": 1955,
+   "last": 1955,
+   "seasons": [
+    1955
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#ED048A",
+   "light": "#EE4681"
+  },
+  {
+   "id": "bromme",
+   "name": "Bromme",
+   "first": 1951,
+   "last": 1954,
+   "seasons": [
+    1951,
+    1952,
+    1953,
+    1954
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FF99C7",
+   "light": "#700C0B"
+  },
+  {
+   "id": "nichels",
+   "name": "Nichels",
+   "first": 1950,
+   "last": 1954,
+   "seasons": [
+    1950,
+    1954
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FC37CA",
+   "light": "#F42DC3"
+  },
+  {
+   "id": "klenk",
+   "name": "Klenk",
+   "first": 1954,
+   "last": 1954,
+   "seasons": [
+    1954
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#AAC3CB",
+   "light": "#5C656B"
+  },
+  {
+   "id": "simca",
+   "name": "Simca",
+   "first": 1950,
+   "last": 1953,
+   "seasons": [
+    1950,
+    1951,
+    1952,
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#0890FF",
+   "light": "#4A1487"
+  },
+  {
+   "id": "veritas",
+   "name": "Veritas",
+   "first": 1951,
+   "last": 1953,
+   "seasons": [
+    1951,
+    1952,
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#B0B0B0",
+   "light": "#786261"
+  },
+  {
+   "id": "afm",
+   "name": "AFM",
+   "first": 1952,
+   "last": 1953,
+   "seasons": [
+    1952,
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D5D5D5",
+   "light": "#8E88A0"
+  },
+  {
+   "id": "bmw",
+   "name": "BMW",
+   "first": 1952,
+   "last": 1953,
+   "seasons": [
+    1952,
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#14A4C6",
+   "light": "#187CDF"
+  },
+  {
+   "id": "del_roy",
+   "name": "Del Roy",
+   "first": 1953,
+   "last": 1953,
+   "seasons": [
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E76BB9",
+   "light": "#AD4069"
+  },
+  {
+   "id": "emw",
+   "name": "EMW",
+   "first": 1953,
+   "last": 1953,
+   "seasons": [
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F61284",
+   "light": "#E90E95"
+  },
+  {
+   "id": "turner",
+   "name": "Turner",
+   "first": 1953,
+   "last": 1953,
+   "seasons": [
+    1953
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#BC5B83",
+   "light": "#DE5D7C"
+  },
+  {
+   "id": "alta",
+   "name": "Alta",
+   "first": 1950,
+   "last": 1952,
+   "seasons": [
+    1950,
+    1951,
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#19FBD4",
+   "light": "#75894C"
+  },
+  {
+   "id": "deidt",
+   "name": "Deidt",
+   "first": 1950,
+   "last": 1952,
+   "seasons": [
+    1950,
+    1951,
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#6668FF",
+   "light": "#000AB2"
+  },
+  {
+   "id": "era",
+   "name": "ERA",
+   "first": 1950,
+   "last": 1952,
+   "seasons": [
+    1950,
+    1951,
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D0ED67",
+   "light": "#178182"
+  },
+  {
+   "id": "sherman",
+   "name": "Sherman",
+   "first": 1951,
+   "last": 1952,
+   "seasons": [
+    1951,
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#DC79A7",
+   "light": "#CD2A9B"
+  },
+  {
+   "id": "butterworth",
+   "name": "Aston Butterworth",
+   "first": 1952,
+   "last": 1952,
+   "seasons": [
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#01FE39",
+   "light": "#13493E"
+  },
+  {
+   "id": "cisitalia",
+   "name": "Cisitalia",
+   "first": 1952,
+   "last": 1952,
+   "seasons": [
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F61284",
+   "light": "#920868"
+  },
+  {
+   "id": "frazer_nash",
+   "name": "Frazer Nash",
+   "first": 1952,
+   "last": 1952,
+   "seasons": [
+    1952
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#6AAA82",
+   "light": "#035D10"
+  },
+  {
+   "id": "lago",
+   "name": "Talbot-Lago",
+   "first": 1950,
+   "last": 1951,
+   "seasons": [
+    1950,
+    1951
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#BD97FD",
+   "light": "#8F58DA"
+  },
+  {
+   "id": "marchese",
+   "name": "Marchese",
+   "first": 1950,
+   "last": 1951,
+   "seasons": [
+    1950,
+    1951
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D73F9B",
+   "light": "#973E70"
+  },
+  {
+   "id": "hall",
+   "name": "Hall",
+   "first": 1951,
+   "last": 1951,
+   "seasons": [
+    1951
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D77827",
+   "light": "#F80D79"
+  },
+  {
+   "id": "adams",
+   "name": "Adams",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FC99CD",
+   "light": "#5B0242"
+  },
+  {
+   "id": "langley",
+   "name": "Langley",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E56772",
+   "light": "#CC6E16"
+  },
+  {
+   "id": "milano",
+   "name": "Milano",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#F75807",
+   "light": "#CB0889"
+  },
+  {
+   "id": "olson",
+   "name": "Olson",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#FDA963",
+   "light": "#751218"
+  },
+  {
+   "id": "rae",
+   "name": "Rae",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#C05A77",
+   "light": "#890C4F"
+  },
+  {
+   "id": "snowberger",
+   "name": "Snowberger",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#D17C39",
+   "light": "#BD3E50"
+  },
+  {
+   "id": "wetteroth",
+   "name": "Wetteroth",
+   "first": 1950,
+   "last": 1950,
+   "seasons": [
+    1950
+   ],
+   "predecessor": [],
+   "successor": [],
+   "dark": "#E96DB3",
+   "light": "#F80D79"
+  }
+ ],
+ "seasons": {
+  "1950": {
+   "teams": [
+    "ferrari",
+    "alfa",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "lesovsky",
+    "watson",
+    "ewing",
+    "moore",
+    "stevens",
+    "nichels",
+    "simca",
+    "alta",
+    "deidt",
+    "era",
+    "lago",
+    "marchese",
+    "adams",
+    "langley",
+    "milano",
+    "olson",
+    "rae",
+    "snowberger",
+    "wetteroth"
+   ],
+   "teammate": {
+    "dark": [
+     "#27D73B",
+     "#748165"
+    ],
+    "light": [
+     "#05430B",
+     "#9282A8"
+    ]
+   }
+  },
+  "1951": {
+   "teams": [
+    "ferrari",
+    "alfa",
+    "brm",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "trevis",
+    "moore",
+    "osca",
+    "hwm",
+    "schroeder",
+    "pawl",
+    "bromme",
+    "simca",
+    "veritas",
+    "alta",
+    "deidt",
+    "era",
+    "sherman",
+    "lago",
+    "marchese",
+    "hall"
+   ],
+   "teammate": {
+    "dark": [
+     "#22C435",
+     "#CB20FE"
+    ],
+    "light": [
+     "#035D10",
+     "#1E8CF1"
+    ]
+   }
+  },
+  "1952": {
+   "teams": [
+    "ferrari",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "trevis",
+    "connaught",
+    "osca",
+    "stevens",
+    "gordini",
+    "hwm",
+    "bromme",
+    "simca",
+    "veritas",
+    "afm",
+    "bmw",
+    "alta",
+    "deidt",
+    "era",
+    "sherman",
+    "butterworth",
+    "cisitalia",
+    "frazer_nash"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#F9B521"
+    ],
+    "light": [
+     "#A15EF9",
+     "#4A053F"
+    ]
+   }
+  },
+  "1953": {
+   "teams": [
+    "ferrari",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "connaught",
+    "osca",
+    "stevens",
+    "gordini",
+    "hwm",
+    "schroeder",
+    "bromme",
+    "simca",
+    "veritas",
+    "afm",
+    "bmw",
+    "del_roy",
+    "emw",
+    "turner"
+   ],
+   "teammate": {
+    "dark": [
+     "#CDFF48",
+     "#CB20FE"
+    ],
+    "light": [
+     "#B44BFB",
+     "#025446"
+    ]
+   }
+  },
+  "1954": {
+   "teams": [
+    "ferrari",
+    "mercedes",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "phillips",
+    "vanwall",
+    "connaught",
+    "stevens",
+    "gordini",
+    "hwm",
+    "schroeder",
+    "pawl",
+    "lancia",
+    "pankratz",
+    "bromme",
+    "nichels",
+    "klenk"
+   ],
+   "teammate": {
+    "dark": [
+     "#E3F924",
+     "#B23DFC"
+    ],
+    "light": [
+     "#3D85FC",
+     "#1D3D89"
+    ]
+   }
+  },
+  "1955": {
+   "teams": [
+    "ferrari",
+    "mercedes",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "phillips",
+    "vanwall",
+    "epperly",
+    "trevis",
+    "connaught",
+    "stevens",
+    "gordini",
+    "hwm",
+    "schroeder",
+    "pawl",
+    "lancia",
+    "pankratz",
+    "arzani-volpini"
+   ],
+   "teammate": {
+    "dark": [
+     "#E3F924",
+     "#B938F5"
+    ],
+    "light": [
+     "#3D85FC",
+     "#14497D"
+    ]
+   }
+  },
+  "1956": {
+   "teams": [
+    "ferrari",
+    "brm",
+    "cooper",
+    "emeryson",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "phillips",
+    "vanwall",
+    "connaught",
+    "stevens",
+    "gordini",
+    "bugatti"
+   ],
+   "teammate": {
+    "dark": [
+     "#FD3AFE",
+     "#33FBCC"
+    ],
+    "light": [
+     "#E80AFB",
+     "#0A81FD"
+    ]
+   }
+  },
+  "1957": {
+   "teams": [
+    "ferrari",
+    "brm",
+    "porsche",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "phillips",
+    "vanwall",
+    "epperly",
+    "connaught",
+    "dunn"
+   ],
+   "teammate": {
+    "dark": [
+     "#A849FC",
+     "#DEF314"
+    ],
+    "light": [
+     "#8822FD",
+     "#192704"
+    ]
+   }
+  },
+  "1958": {
+   "teams": [
+    "ferrari",
+    "team_lotus",
+    "brm",
+    "porsche",
+    "cooper",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "phillips",
+    "vanwall",
+    "epperly",
+    "connaught",
+    "dunn",
+    "osca"
+   ],
+   "teammate": {
+    "dark": [
+     "#A849FC",
+     "#DEF314"
+    ],
+    "light": [
+     "#8822FD",
+     "#54016C"
+    ]
+   }
+  },
+  "1959": {
+   "teams": [
+    "ferrari",
+    "aston_martin",
+    "team_lotus",
+    "brm",
+    "cooper-maserati",
+    "cooper-climax",
+    "porsche",
+    "jbw",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "phillips",
+    "vanwall",
+    "epperly",
+    "vhristensen",
+    "connaught",
+    "dunn",
+    "moore",
+    "cooper-borgward",
+    "cooper-osca",
+    "elder",
+    "fry",
+    "sutton",
+    "tec-mec"
+   ],
+   "teammate": {
+    "dark": [
+     "#A849FC",
+     "#FABE27"
+    ],
+    "light": [
+     "#9F01EB",
+     "#2888FB"
+    ]
+   }
+  },
+  "1960": {
+   "teams": [
+    "ferrari",
+    "aston_martin",
+    "team_lotus",
+    "brm",
+    "cooper-maserati",
+    "cooper-climax",
+    "porsche",
+    "jbw",
+    "kurtis_kraft",
+    "maserati",
+    "kuzma",
+    "lesovsky",
+    "watson",
+    "phillips",
+    "vanwall",
+    "epperly",
+    "trevis",
+    "ewing",
+    "vhristensen",
+    "behra-porsche",
+    "cooper-castellotti",
+    "meskowski",
+    "scarab"
+   ],
+   "teammate": {
+    "dark": [
+     "#FAC371",
+     "#D907EB"
+    ],
+    "light": [
+     "#AF2BFC",
+     "#988D03"
+    ]
+   }
+  },
+  "1961": {
+   "teams": [
+    "ferrari",
+    "brm",
+    "cooper-maserati",
+    "cooper-climax",
+    "lotus-climax",
+    "porsche",
+    "gilby",
+    "lotus-maserati",
+    "emeryson",
+    "de_tomaso-alfa_romeo",
+    "de_tomaso-osca",
+    "jbw",
+    "ferguson",
+    "mbm"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#F69CFE"
+    ],
+    "light": [
+     "#8416F7",
+     "#3B0537"
+    ]
+   }
+  },
+  "1962": {
+   "teams": [
+    "ferrari",
+    "lola",
+    "team_lotus",
+    "brabham",
+    "brm",
+    "tomaso",
+    "cooper-climax",
+    "lds",
+    "lotus-climax",
+    "lotus-brm",
+    "porsche",
+    "gilby",
+    "lotus-borgward",
+    "cooper",
+    "emeryson",
+    "de_tomaso-alfa_romeo",
+    "de_tomaso-osca",
+    "cooper-alfa_romeo",
+    "enb"
+   ],
+   "teammate": {
+    "dark": [
+     "#8D5FFC",
+     "#FCA4F9"
+    ],
+    "light": [
+     "#033FFF",
+     "#3A063A"
+    ]
+   }
+  },
+  "1963": {
+   "teams": [
+    "ferrari",
+    "alfa",
+    "lola",
+    "team_lotus",
+    "brabham",
+    "ats",
+    "brm",
+    "lotus-ford",
+    "tomaso",
+    "cooper-maserati",
+    "cooper-climax",
+    "lds",
+    "lotus-climax",
+    "lotus-brm",
+    "porsche",
+    "brp",
+    "scirocco",
+    "gilby",
+    "lotus-borgward",
+    "lotus-maserati",
+    "de_tomaso-ferrari",
+    "stebro"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#FCA4F9"
+    ],
+    "light": [
+     "#033FFF",
+     "#E80AFB"
+    ]
+   }
+  },
+  "1964": {
+   "teams": [
+    "ferrari",
+    "honda",
+    "brabham-ford",
+    "brm",
+    "brabham-climax",
+    "cooper-climax",
+    "lotus-climax",
+    "lotus-brm",
+    "brabham-brm",
+    "porsche",
+    "brp",
+    "scirocco",
+    "derrington"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#B97309"
+    ],
+    "light": [
+     "#E80AFB",
+     "#380CFA"
+    ]
+   }
+  },
+  "1965": {
+   "teams": [
+    "ferrari",
+    "alfa",
+    "honda",
+    "brabham-ford",
+    "brm",
+    "lotus-ford",
+    "cooper-maserati",
+    "brabham-climax",
+    "cooper-climax",
+    "lotus-climax",
+    "lotus-brm",
+    "lds-climax",
+    "brabham-brm",
+    "cooper-ford",
+    "lds-alfa_romeo",
+    "re"
+   ],
+   "teammate": {
+    "dark": [
+     "#FF9B6F",
+     "#FB20FC"
+    ],
+    "light": [
+     "#E80AFB",
+     "#6E082D"
+    ]
+   }
+  },
+  "1966": {
+   "teams": [
+    "ferrari",
+    "honda",
+    "brm",
+    "mclaren-ford",
+    "cooper-maserati",
+    "brabham-climax",
+    "brabham-repco",
+    "eagle-climax",
+    "eagle-weslake",
+    "lotus-climax",
+    "lotus-brm",
+    "brabham-brm",
+    "cooper-ferrari",
+    "mclaren-seren",
+    "shannon"
+   ],
+   "teammate": {
+    "dark": [
+     "#E80AFB",
+     "#FE88AF"
+    ],
+    "light": [
+     "#F111E2",
+     "#880794"
+    ]
+   }
+  },
+  "1967": {
+   "teams": [
+    "ferrari",
+    "honda",
+    "lola",
+    "brabham-ford",
+    "brm",
+    "matra",
+    "lotus-ford",
+    "mclaren-ford",
+    "cooper-maserati",
+    "brabham-climax",
+    "brabham-repco",
+    "eagle-climax",
+    "cooper-climax",
+    "eagle-weslake",
+    "mclaren-brm",
+    "lotus-climax",
+    "lotus-brm",
+    "lds-climax",
+    "cooper-ats",
+    "protos"
+   ],
+   "teammate": {
+    "dark": [
+     "#E80AFB",
+     "#FFFFB9"
+    ],
+    "light": [
+     "#F111E2",
+     "#7B1FFC"
+    ]
+   }
+  },
+  "1968": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "honda",
+    "lola",
+    "brm",
+    "matra",
+    "lotus-ford",
+    "mclaren-ford",
+    "cooper-maserati",
+    "brabham-climax",
+    "brabham-repco",
+    "matra-ford",
+    "cooper-climax",
+    "eagle-weslake",
+    "lds",
+    "mclaren-brm",
+    "cooper-brm"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#C39EA1"
+    ],
+    "light": [
+     "#F111E2",
+     "#340449"
+    ]
+   }
+  },
+  "1969": {
+   "teams": [
+    "ferrari",
+    "brabham-ford",
+    "brm",
+    "lotus-ford",
+    "mclaren-ford",
+    "cooper-maserati",
+    "brabham-climax",
+    "brabham-repco",
+    "eagle-climax",
+    "matra-ford",
+    "brm-ford"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#FCF737"
+    ],
+    "light": [
+     "#E80AFB",
+     "#1771FB"
+    ]
+   }
+  },
+  "1970": {
+   "teams": [
+    "ferrari",
+    "tyrrell",
+    "team_lotus",
+    "brabham",
+    "march",
+    "surtees",
+    "brm",
+    "matra",
+    "bellasi",
+    "mclaren-ford",
+    "tomaso",
+    "mclaren-alfa_romeo"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#F3FB19"
+    ],
+    "light": [
+     "#0C007A",
+     "#F205C3"
+    ]
+   }
+  },
+  "1971": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "tyrrell",
+    "brabham",
+    "surtees",
+    "brm",
+    "matra",
+    "lotus-ford",
+    "bellasi",
+    "lotus-pw",
+    "march-alfa_romeo",
+    "march-ford"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#36AB07"
+    ],
+    "light": [
+     "#0A036D",
+     "#2E9A03"
+    ]
+   }
+  },
+  "1972": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "tyrrell",
+    "team_lotus",
+    "brabham",
+    "march",
+    "surtees",
+    "brm",
+    "tecno",
+    "matra",
+    "connew",
+    "politoys"
+   ],
+   "teammate": {
+    "dark": [
+     "#E80AFB",
+     "#F3FB19"
+    ],
+    "light": [
+     "#F205C3",
+     "#7D06AB"
+    ]
+   }
+  },
+  "1973": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "tyrrell",
+    "team_lotus",
+    "brabham",
+    "march",
+    "ensign",
+    "shadow",
+    "surtees",
+    "brm",
+    "iso_marlboro",
+    "tecno"
+   ],
+   "teammate": {
+    "dark": [
+     "#D216F5",
+     "#F3FB19"
+    ],
+    "light": [
+     "#0A036D",
+     "#A81387"
+    ]
+   }
+  },
+  "1974": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "tyrrell",
+    "lola",
+    "team_lotus",
+    "brabham",
+    "march",
+    "ensign",
+    "shadow",
+    "surtees",
+    "hesketh",
+    "brm",
+    "penske",
+    "maki",
+    "parnelli",
+    "lyncar",
+    "iso_marlboro",
+    "amon",
+    "token",
+    "trojan"
+   ],
+   "teammate": {
+    "dark": [
+     "#F3FB19",
+     "#45CF13"
+    ],
+    "light": [
+     "#0C007A",
+     "#1486EB"
+    ]
+   }
+  },
+  "1975": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "tyrrell",
+    "lola",
+    "team_lotus",
+    "brabham",
+    "march",
+    "ensign",
+    "fittipaldi",
+    "surtees",
+    "hesketh",
+    "brm",
+    "penske",
+    "maki",
+    "parnelli",
+    "lyncar",
+    "hill",
+    "shadow-ford",
+    "shadow-matra"
+   ],
+   "teammate": {
+    "dark": [
+     "#F3FB19",
+     "#2D8E0C"
+    ],
+    "light": [
+     "#011560",
+     "#035D10"
+    ]
+   }
+  },
+  "1976": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "march",
+    "ensign",
+    "fittipaldi",
+    "shadow",
+    "brabham-ford",
+    "wolf",
+    "brabham-alfa_romeo",
+    "surtees",
+    "hesketh",
+    "brm",
+    "penske",
+    "boro",
+    "kojima",
+    "maki",
+    "parnelli"
+   ],
+   "teammate": {
+    "dark": [
+     "#E9FE30",
+     "#788401"
+    ],
+    "light": [
+     "#B90EFB",
+     "#33690A"
+    ]
+   }
+  },
+  "1977": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "renault",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "march",
+    "ensign",
+    "fittipaldi",
+    "shadow",
+    "wolf",
+    "surtees",
+    "hesketh",
+    "brm",
+    "penske",
+    "boro",
+    "kojima",
+    "apollon",
+    "lec",
+    "mcguire"
+   ],
+   "teammate": {
+    "dark": [
+     "#FB93BB",
+     "#A77E1B"
+    ],
+    "light": [
+     "#A71F7D",
+     "#41012A"
+    ]
+   }
+  },
+  "1978": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "ats",
+    "theodore",
+    "ensign",
+    "fittipaldi",
+    "shadow",
+    "wolf",
+    "merzario",
+    "surtees",
+    "hesketh",
+    "martini"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#F9B4E8"
+    ],
+    "light": [
+     "#F321D3",
+     "#8C678F"
+    ]
+   }
+  },
+  "1979": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "ats",
+    "ensign",
+    "fittipaldi",
+    "shadow",
+    "brabham-ford",
+    "wolf",
+    "brabham-alfa_romeo",
+    "merzario",
+    "kauhsen",
+    "rebaque"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#CB20FE"
+    ],
+    "light": [
+     "#F111E2",
+     "#0C4711"
+    ]
+   }
+  },
+  "1980": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "osella",
+    "ats",
+    "ensign",
+    "fittipaldi",
+    "shadow"
+   ],
+   "teammate": {
+    "dark": [
+     "#E80AFB",
+     "#16F13A"
+    ],
+    "light": [
+     "#A20682",
+     "#E80AFB"
+    ]
+   }
+  },
+  "1981": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "march",
+    "osella",
+    "toleman",
+    "ats",
+    "theodore",
+    "ensign",
+    "fittipaldi"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#C3BF1E"
+    ],
+    "light": [
+     "#A20682",
+     "#E80AFB"
+    ]
+   }
+  },
+  "1982": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "march",
+    "osella",
+    "toleman",
+    "ats",
+    "theodore",
+    "ensign",
+    "fittipaldi"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#C3BF1E"
+    ],
+    "light": [
+     "#A20682",
+     "#E80AFB"
+    ]
+   }
+  },
+  "1983": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "osella",
+    "toleman",
+    "ram",
+    "spirit",
+    "ats",
+    "theodore"
+   ],
+   "teammate": {
+    "dark": [
+     "#16F13A",
+     "#F50FF6"
+    ],
+    "light": [
+     "#A4178F",
+     "#41012A"
+    ]
+   }
+  },
+  "1984": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "arrows",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "osella",
+    "toleman",
+    "ram",
+    "spirit",
+    "ats"
+   ],
+   "teammate": {
+    "dark": [
+     "#E80AFB",
+     "#16F13A"
+    ],
+    "light": [
+     "#A4178F",
+     "#3E0987"
+    ]
+   }
+  },
+  "1985": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "alfa",
+    "renault",
+    "minardi",
+    "arrows",
+    "tyrrell",
+    "lola",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "osella",
+    "zakspeed",
+    "toleman",
+    "ram",
+    "spirit"
+   ],
+   "teammate": {
+    "dark": [
+     "#16F13A",
+     "#E80AFB"
+    ],
+    "light": [
+     "#F321D3",
+     "#790DC1"
+    ]
+   }
+  },
+  "1986": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "arrows",
+    "benetton",
+    "tyrrell",
+    "lola",
+    "ligier",
+    "team_lotus",
+    "brabham",
+    "ags",
+    "osella",
+    "zakspeed"
+   ],
+   "teammate": {
+    "dark": [
+     "#A0FC30",
+     "#907A07"
+    ],
+    "light": [
+     "#038A1B",
+     "#F819C8"
+    ]
+   }
+  },
+  "1987": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "arrows",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "larrousse",
+    "brabham",
+    "march",
+    "ags",
+    "coloni",
+    "osella",
+    "zakspeed"
+   ],
+   "teammate": {
+    "dark": [
+     "#F3FB19",
+     "#FD0EBD"
+    ],
+    "light": [
+     "#7D06AB",
+     "#F819C8"
+    ]
+   }
+  },
+  "1988": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "arrows",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "larrousse",
+    "march",
+    "dallara",
+    "ags",
+    "coloni",
+    "osella",
+    "eurobrun",
+    "zakspeed",
+    "rial"
+   ],
+   "teammate": {
+    "dark": [
+     "#FD16DC",
+     "#B5FF15"
+    ],
+    "light": [
+     "#E80AFB",
+     "#7D06AB"
+    ]
+   }
+  },
+  "1989": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "arrows",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "larrousse",
+    "brabham",
+    "march",
+    "dallara",
+    "ags",
+    "coloni",
+    "osella",
+    "eurobrun",
+    "onyx",
+    "zakspeed",
+    "rial"
+   ],
+   "teammate": {
+    "dark": [
+     "#FD16DC",
+     "#B5FF15"
+    ],
+    "light": [
+     "#F819C8",
+     "#480643"
+    ]
+   }
+  },
+  "1990": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "arrows",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "team_lotus",
+    "larrousse",
+    "brabham",
+    "dallara",
+    "ags",
+    "coloni",
+    "leyton",
+    "osella",
+    "eurobrun",
+    "onyx",
+    "life"
+   ],
+   "teammate": {
+    "dark": [
+     "#FD16DC",
+     "#B5FF15"
+    ],
+    "light": [
+     "#F819C8",
+     "#8E6597"
+    ]
+   }
+  },
+  "1991": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "jordan",
+    "benetton",
+    "tyrrell",
+    "lola",
+    "ligier",
+    "footwork",
+    "team_lotus",
+    "larrousse",
+    "brabham",
+    "dallara",
+    "fondmetal",
+    "ags",
+    "coloni",
+    "leyton",
+    "lambo"
+   ],
+   "teammate": {
+    "dark": [
+     "#A67532",
+     "#E80AFB"
+    ],
+    "light": [
+     "#FD0EBD",
+     "#966B8F"
+    ]
+   }
+  },
+  "1992": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "minardi",
+    "jordan",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "footwork",
+    "team_lotus",
+    "larrousse",
+    "brabham",
+    "march",
+    "dallara",
+    "fondmetal",
+    "moda"
+   ],
+   "teammate": {
+    "dark": [
+     "#FD16DC",
+     "#A57715"
+    ],
+    "light": [
+     "#FD0EBD",
+     "#8C04A4"
+    ]
+   }
+  },
+  "1993": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "benetton",
+    "tyrrell",
+    "lola",
+    "ligier",
+    "footwork",
+    "team_lotus",
+    "larrousse"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#E80AFB"
+    ],
+    "light": [
+     "#E80AFB",
+     "#6E51F9"
+    ]
+   }
+  },
+  "1994": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "footwork",
+    "pacific",
+    "simtek",
+    "team_lotus",
+    "larrousse"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#FB20FC"
+    ],
+    "light": [
+     "#F111E2",
+     "#9D678F"
+    ]
+   }
+  },
+  "1995": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "footwork",
+    "forti",
+    "pacific",
+    "simtek"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#959E7F"
+    ],
+    "light": [
+     "#F111E2",
+     "#172C00"
+    ]
+   }
+  },
+  "1996": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "benetton",
+    "tyrrell",
+    "ligier",
+    "footwork",
+    "forti"
+   ],
+   "teammate": {
+    "dark": [
+     "#01FE39",
+     "#FD0EBD"
+    ],
+    "light": [
+     "#D823FB",
+     "#7A18A5"
+    ]
+   }
+  },
+  "1997": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "arrows",
+    "benetton",
+    "prost",
+    "stewart",
+    "tyrrell",
+    "lola"
+   ],
+   "teammate": {
+    "dark": [
+     "#118F22",
+     "#01FE39"
+    ],
+    "light": [
+     "#E80AFB",
+     "#076D16"
+    ]
+   }
+  },
+  "1998": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "arrows",
+    "benetton",
+    "prost",
+    "stewart",
+    "tyrrell"
+   ],
+   "teammate": {
+    "dark": [
+     "#118F22",
+     "#01FE39"
+    ],
+    "light": [
+     "#D823FB",
+     "#076D16"
+    ]
+   }
+  },
+  "1999": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "bar",
+    "arrows",
+    "benetton",
+    "prost",
+    "stewart"
+   ],
+   "teammate": {
+    "dark": [
+     "#F5FFDD",
+     "#01FE39"
+    ],
+    "light": [
+     "#D823FB",
+     "#8C008D"
+    ]
+   }
+  },
+  "2000": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "bar",
+    "jaguar",
+    "arrows",
+    "benetton",
+    "prost"
+   ],
+   "teammate": {
+    "dark": [
+     "#F5FFDD",
+     "#01FE39"
+    ],
+    "light": [
+     "#D823FB",
+     "#8C008D"
+    ]
+   }
+  },
+  "2001": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "sauber",
+    "minardi",
+    "jordan",
+    "bar",
+    "jaguar",
+    "arrows",
+    "benetton",
+    "prost"
+   ],
+   "teammate": {
+    "dark": [
+     "#F5FFDD",
+     "#01FE39"
+    ],
+    "light": [
+     "#D823FB",
+     "#8C008D"
+    ]
+   }
+  },
+  "2002": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "renault",
+    "sauber",
+    "toyota",
+    "minardi",
+    "jordan",
+    "bar",
+    "jaguar",
+    "arrows"
+   ],
+   "teammate": {
+    "dark": [
+     "#FDF0F5",
+     "#1DF8A6"
+    ],
+    "light": [
+     "#E80AFB",
+     "#7712F6"
+    ]
+   }
+  },
+  "2003": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "renault",
+    "sauber",
+    "toyota",
+    "minardi",
+    "jordan",
+    "bar",
+    "jaguar"
+   ],
+   "teammate": {
+    "dark": [
+     "#FDF0F5",
+     "#1DF8A6"
+    ],
+    "light": [
+     "#E80AFB",
+     "#7712F6"
+    ]
+   }
+  },
+  "2004": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "renault",
+    "sauber",
+    "toyota",
+    "minardi",
+    "jordan",
+    "bar",
+    "jaguar"
+   ],
+   "teammate": {
+    "dark": [
+     "#FDF0F5",
+     "#1DF8A6"
+    ],
+    "light": [
+     "#E80AFB",
+     "#7712F6"
+    ]
+   }
+  },
+  "2005": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "renault",
+    "sauber",
+    "toyota",
+    "minardi",
+    "jordan",
+    "bar"
+   ],
+   "teammate": {
+    "dark": [
+     "#FDF0F5",
+     "#1DF8A6"
+    ],
+    "light": [
+     "#E80AFB",
+     "#7F04BC"
+    ]
+   }
+  },
+  "2006": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "renault",
+    "toro_rosso",
+    "bmw_sauber",
+    "toyota",
+    "honda",
+    "super_aguri",
+    "mf1",
+    "spyker_mf1"
+   ],
+   "teammate": {
+    "dark": [
+     "#44C21B",
+     "#FDF0F5"
+    ],
+    "light": [
+     "#031959",
+     "#E80AFB"
+    ]
+   }
+  },
+  "2007": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "renault",
+    "toro_rosso",
+    "bmw_sauber",
+    "toyota",
+    "honda",
+    "super_aguri",
+    "spyker"
+   ],
+   "teammate": {
+    "dark": [
+     "#44C21B",
+     "#FDF0F5"
+    ],
+    "light": [
+     "#002243",
+     "#E80AFB"
+    ]
+   }
+  },
+  "2008": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "renault",
+    "toro_rosso",
+    "force_india",
+    "bmw_sauber",
+    "toyota",
+    "honda",
+    "super_aguri"
+   ],
+   "teammate": {
+    "dark": [
+     "#06CC2D",
+     "#877E11"
+    ],
+    "light": [
+     "#002243",
+     "#E80AFB"
+    ]
+   }
+  },
+  "2009": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "renault",
+    "toro_rosso",
+    "force_india",
+    "bmw_sauber",
+    "toyota",
+    "brawn"
+   ],
+   "teammate": {
+    "dark": [
+     "#118D54",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#002243",
+     "#B90EFB"
+    ]
+   }
+  },
+  "2010": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "renault",
+    "toro_rosso",
+    "force_india",
+    "hrt",
+    "lotus_racing",
+    "virgin",
+    "bmw_sauber"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#B90EFB",
+     "#3B0063"
+    ]
+   }
+  },
+  "2011": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "renault",
+    "toro_rosso",
+    "sauber",
+    "force_india",
+    "hrt",
+    "lotus_racing",
+    "virgin"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#E80AFB",
+     "#2C0165"
+    ]
+   }
+  },
+  "2012": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "toro_rosso",
+    "sauber",
+    "force_india",
+    "lotus_f1",
+    "caterham",
+    "marussia",
+    "hrt"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#E80AFB",
+     "#2C0165"
+    ]
+   }
+  },
+  "2013": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "toro_rosso",
+    "sauber",
+    "force_india",
+    "lotus_f1",
+    "caterham",
+    "marussia"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#E80AFB",
+     "#11105F"
+    ]
+   }
+  },
+  "2014": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "toro_rosso",
+    "sauber",
+    "force_india",
+    "lotus_f1",
+    "caterham",
+    "marussia"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#E80AFB",
+     "#11105F"
+    ]
+   }
+  },
+  "2015": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "toro_rosso",
+    "sauber",
+    "force_india",
+    "manor",
+    "lotus_f1"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#FFFFFF"
+    ],
+    "light": [
+     "#E80AFB",
+     "#910E92"
+    ]
+   }
+  },
+  "2016": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "renault",
+    "toro_rosso",
+    "sauber",
+    "force_india",
+    "manor"
+   ],
+   "teammate": {
+    "dark": [
+     "#E80AFB",
+     "#3CB016"
+    ],
+    "light": [
+     "#E80AFB",
+     "#042A07"
+    ]
+   }
+  },
+  "2017": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "renault",
+    "toro_rosso",
+    "sauber",
+    "force_india"
+   ],
+   "teammate": {
+    "dark": [
+     "#17A128",
+     "#E80AFB"
+    ],
+    "light": [
+     "#E80AFB",
+     "#11105F"
+    ]
+   }
+  },
+  "2018": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "renault",
+    "toro_rosso",
+    "sauber",
+    "racing_point_force_india"
+   ],
+   "teammate": {
+    "dark": [
+     "#17A128",
+     "#E80AFB"
+    ],
+    "light": [
+     "#E80AFB",
+     "#11105F"
+    ]
+   }
+  },
+  "2019": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "alfa",
+    "renault",
+    "racing_point",
+    "toro_rosso"
+   ],
+   "teammate": {
+    "dark": [
+     "#118F22",
+     "#CB20FE"
+    ],
+    "light": [
+     "#1A1E3D",
+     "#E80AFB"
+    ]
+   }
+  },
+  "2020": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "alfa",
+    "alphatauri",
+    "renault",
+    "racing_point"
+   ],
+   "teammate": {
+    "dark": [
+     "#118F22",
+     "#CB20FE"
+    ],
+    "light": [
+     "#E80AFB",
+     "#5D09A3"
+    ]
+   }
+  },
+  "2021": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "aston_martin",
+    "alpine",
+    "alfa",
+    "alphatauri"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#F3FB19"
+    ],
+    "light": [
+     "#B90EFB",
+     "#6D058B"
+    ]
+   }
+  },
+  "2022": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "aston_martin",
+    "alpine",
+    "alfa",
+    "alphatauri"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#F3FB19"
+    ],
+    "light": [
+     "#B90EFB",
+     "#6D058B"
+    ]
+   }
+  },
+  "2023": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "aston_martin",
+    "alpine",
+    "alfa",
+    "alphatauri"
+   ],
+   "teammate": {
+    "dark": [
+     "#CB20FE",
+     "#F3FB19"
+    ],
+    "light": [
+     "#B90EFB",
+     "#6D058B"
+    ]
+   }
+  },
+  "2024": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "aston_martin",
+    "alpine",
+    "kick_sauber",
+    "vcarb"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#FFFC6D"
+    ],
+    "light": [
+     "#E80AFB",
+     "#7A089A"
+    ]
+   }
+  },
+  "2025": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "aston_martin",
+    "alpine",
+    "racing_bulls",
+    "kick_sauber"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#FFFC6D"
+    ],
+    "light": [
+     "#E80AFB",
+     "#380143"
+    ]
+   }
+  },
+  "2026": {
+   "teams": [
+    "ferrari",
+    "mclaren",
+    "williams",
+    "red_bull",
+    "mercedes",
+    "haas",
+    "aston_martin",
+    "alpine",
+    "racing_bulls",
+    "audi",
+    "cadillac"
+   ],
+   "teammate": {
+    "dark": [
+     "#F50FF6",
+     "#F3FB19"
+    ],
+    "light": [
+     "#E80AFB",
+     "#10088C"
+    ]
+   }
+  }
+ },
+ "changes": [
+  "v2 (2026-12-04): 2018 is one team, Racing Point Force India, in Racing Point pink for the whole season (Force India rounds 1-12 included); Force India keeps its orange for 2008-2017. Teammate colours unchanged. Checked: same contrast as Racing Point (passes); nearest 2018 team in OKLab 0.151 dark / 0.152 light (v1 orange: 0.133 / 0.101)."
+ ]
+}

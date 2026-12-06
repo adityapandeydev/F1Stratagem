@@ -6,6 +6,7 @@ node_modules/
 vendor/
 
 # Build outputs
+/frontend-old/
 /api/bin/
 /frontend/dist/
 /frontend/.vite/
