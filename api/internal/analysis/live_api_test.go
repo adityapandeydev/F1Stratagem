@@ -1,0 +1,50 @@
+package analysis
+
+import (
+	"io"
+	"net/http"
+	"os"
+	"testing"
+
+	"github.com/aditya/f1stratagem/api/internal/contract"
+)
+
+// TestResponsesMatchContracts checks real responses of a running API against the contracts. It runs only when
+// F1S_API_URL names the API (e.g. http://127.0.0.1:8080), against the data that API serves.
+func TestResponsesMatchContracts(t *testing.T) {
+	base := os.Getenv("F1S_API_URL")
+	if base == "" {
+		t.Skip("F1S_API_URL is not set")
+	}
+	cases := map[string]string{
+		"/api/v1/analysis": "analysis-catalog",
+		"/api/v1/analysis/team-race-pace/events/2024-15":                "analysis-pace-event",
+		"/api/v1/analysis/car-race-pace/events/2018-01":                 "analysis-pace-event",
+		"/api/v1/analysis/combined-team-pace/events/2026-20":            "analysis-pace-event",
+		"/api/v1/analysis/team-qualifying-pace/events/2005-03":          "analysis-pace-event",
+		"/api/v1/analysis/car-qualifying-pace/events/2024-15?version=1": "analysis-pace-event",
+		"/api/v1/analysis/team-race-pace/events/2024-15/versions":       "analysis-card-versions",
+		"/api/v1/analysis/car-qualifying-pace/seasons/2024":             "analysis-pace-season",
+		"/api/v1/analysis/team-race-pace/seasons/2024?as_of=2024-10":    "analysis-pace-season",
+		"/api/v1/analysis/combined-car-pace/seasons/2025/events":        "analysis-pace-season-events",
+		"/api/v1/analysis/driver-race-skill/events/2024-15":             "analysis-skills-event",
+		"/api/v1/analysis/driver-qualifying-skill/drivers/antonelli":    "analysis-skills-driver",
+		"/api/v1/events/2024-15/laps":                                   "event-lap-sessions",
+		"/api/v1/events/2024-15/laps?session=race&drivers=ver,nor":      "event-laps",
+	}
+	for path, name := range cases {
+		res, err := http.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Errorf("%s: status %d: %.200s", path, res.StatusCode, body)
+			continue
+		}
+		if err := contract.Validate(contract.Schema(name, Contracts[name]), body); err != nil {
+			t.Errorf("%s does not match %s: %v", path, name, err)
+		}
+	}
+}

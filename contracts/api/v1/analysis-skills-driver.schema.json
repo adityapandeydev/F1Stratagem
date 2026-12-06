@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "MeasureRef": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SkillPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seen": {
+          "type": "boolean"
+        },
+        "skill_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "skill_sd_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wet_adjustment_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wet_adjustment_sd_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "comparisons",
+        "event_key",
+        "season",
+        "seen",
+        "skill_pct",
+        "skill_sd_pct",
+        "team",
+        "wet_adjustment_pct",
+        "wet_adjustment_sd_pct"
+      ],
+      "type": "object"
+    },
+    "SkillsDriverResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/SkillPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "driver",
+        "measure",
+        "points"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SkillsDriverResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-skills-driver"
+}

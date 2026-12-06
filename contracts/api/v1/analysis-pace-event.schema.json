@@ -1,0 +1,325 @@
+{
+  "$defs": {
+    "Card": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "latest_version": {
+          "type": "integer"
+        },
+        "revises_version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "withdrawn": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "created_at",
+        "current",
+        "key",
+        "latest_version",
+        "revises_version",
+        "status",
+        "version",
+        "withdrawn"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "MeasureRef": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "type": "object"
+    },
+    "PaceEventResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "card": {
+          "$ref": "#/$defs/Card"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef"
+        },
+        "reasons": {
+          "items": {
+            "$ref": "#/$defs/Reason"
+          },
+          "type": "array"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/PaceRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "card",
+        "event",
+        "measure",
+        "reasons",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "PaceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "counted": {
+          "type": "boolean"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/DriverRef"
+          },
+          "type": "array"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gap_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hi80_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "input": {
+          "type": "string"
+        },
+        "interval_reference": {
+          "type": "string"
+        },
+        "lo80_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p_quickest": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rank_hi80": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank_lo80": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "strongly_linked": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "w_qualifying": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "basis",
+        "counted",
+        "drivers",
+        "flags",
+        "gap_pct",
+        "gap_s",
+        "hi80_pct",
+        "input",
+        "interval_reference",
+        "lo80_pct",
+        "p_quickest",
+        "rank_hi80",
+        "rank_lo80",
+        "strongly_linked",
+        "team",
+        "w_qualifying"
+      ],
+      "type": "object"
+    },
+    "Reason": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "details": {
+          "items": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "input": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "text": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "details",
+        "input",
+        "session",
+        "state",
+        "team",
+        "text"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/PaceEventResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-pace-event"
+}

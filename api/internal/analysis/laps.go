@@ -1,0 +1,82 @@
+package analysis
+
+import (
+	"context"
+	"net/http"
+
+	"github.com/aditya/f1stratagem/api/internal/web"
+)
+
+// LapSessions: the sessions of an event with lap data.
+func (s *Store) LapSessions(ctx context.Context, event string) (LapSessionsResponse, error) {
+	ev, err := s.history.EventByKey(ctx, event)
+	if err != nil {
+		return LapSessionsResponse{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		select session, count(*), count(distinct driver_number) from analysis.laps_current where event_key = $1
+		group by session order by min(lap_end_s) nulls last, session`, event)
+	if err != nil {
+		return LapSessionsResponse{}, err
+	}
+	out := LapSessionsResponse{Event: ev, Sessions: []LapSession{}}
+	for rows.Next() {
+		var l LapSession
+		if err := rows.Scan(&l.Session, &l.Laps, &l.Drivers); err != nil {
+			return out, err
+		}
+		out.Sessions = append(out.Sessions, l)
+	}
+	return out, rows.Err()
+}
+
+// Laps: one session's laps, column by column, optionally for some drivers (by driver id or code).
+func (s *Store) Laps(ctx context.Context, event, session string, drivers []string) (LapsResponse, error) {
+	ev, err := s.history.EventByKey(ctx, event)
+	if err != nil {
+		return LapsResponse{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		select coalesce(driver_id, driver_code), coalesce(driver_code, ''), coalesce(driver_number, ''), coalesce(team_id, ''),
+		       coalesce(team_name, ''), lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, position, stint, compound,
+		       tyre_age, coalesce(pit_in, false), coalesce(pit_out, false), track_status, coalesce(deleted, false),
+		       coalesce(clean, false), speed_st
+		from analysis.laps_current
+		where event_key = $1 and session = $2 and (cardinality($3::text[]) = 0 or driver_id = any($3) or lower(driver_code) = any($3))
+		order by driver_number, lap_number`, event, session, drivers)
+	if err != nil {
+		return LapsResponse{}, err
+	}
+	out := LapsResponse{Event: ev, Session: session, Drivers: []LapDriver{}}
+	c := &out.Columns
+	seen := map[string]bool{}
+	for rows.Next() {
+		var id, code, number, teamID, teamName string
+		var lap int
+		var lt, s1, s2, s3, age, trap *float64
+		var pos, stint *int
+		var comp, track *string
+		var pin, pout, del, clean bool
+		if err := rows.Scan(&id, &code, &number, &teamID, &teamName, &lap, &lt, &s1, &s2, &s3, &pos, &stint, &comp, &age,
+			&pin, &pout, &track, &del, &clean, &trap); err != nil {
+			return out, err
+		}
+		if !seen[id] {
+			seen[id] = true
+			out.Drivers = append(out.Drivers, LapDriver{ID: id, Code: code, Number: number, Team: TeamRef{ID: teamID, Name: teamName}})
+		}
+		c.Driver, c.Lap, c.LapTimeS = append(c.Driver, id), append(c.Lap, lap), append(c.LapTimeS, lt)
+		c.Sector1S, c.Sector2S, c.Sector3S = append(c.Sector1S, s1), append(c.Sector2S, s2), append(c.Sector3S, s3)
+		c.Position, c.Stint, c.Compound, c.TyreAge = append(c.Position, pos), append(c.Stint, stint), append(c.Compound, comp), append(c.TyreAge, age)
+		c.PitIn, c.PitOut, c.Track = append(c.PitIn, pin), append(c.PitOut, pout), append(c.Track, track)
+		c.Deleted, c.Clean, c.SpeedTrap = append(c.Deleted, del), append(c.Clean, clean), append(c.SpeedTrap, trap)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Count = len(c.Lap)
+	if out.Count == 0 {
+		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s laps for %s", session, event)
+	}
+	return out, nil
+}

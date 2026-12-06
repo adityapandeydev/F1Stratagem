@@ -1,0 +1,13 @@
+{
+  "_about": "What the site's analysis section serves: one entry per published measure. `key` is the address on the site and in the API, `measure` the stored name, `family` the shape of its cards (one reader per family in the API). Add an entry when a new measure is published; titles and descriptions are in wording.json.",
+  "measures": [
+    {"key": "team-race-pace", "measure": "1 team race pace", "family": "pace", "group": "pace", "session": "race", "first_season": 2018, "event_cards": true, "season_cards": true},
+    {"key": "team-qualifying-pace", "measure": "2 team qualifying pace", "family": "pace", "group": "pace", "session": "qualifying", "first_season": 1996, "event_cards": true, "season_cards": true},
+    {"key": "car-race-pace", "measure": "3 car-only race pace", "family": "pace", "group": "pace", "session": "race", "first_season": 2018, "event_cards": true, "season_cards": true},
+    {"key": "car-qualifying-pace", "measure": "4 car-only qualifying pace", "family": "pace", "group": "pace", "session": "qualifying", "first_season": 1996, "event_cards": true, "season_cards": true},
+    {"key": "combined-team-pace", "measure": "5 combined team pace", "family": "pace", "group": "pace", "session": "weekend", "first_season": 2018, "event_cards": true, "season_cards": true},
+    {"key": "combined-car-pace", "measure": "6 combined car-only pace", "family": "pace", "group": "pace", "session": "weekend", "first_season": 2018, "event_cards": true, "season_cards": true},
+    {"key": "driver-race-skill", "measure": "race", "family": "skills", "group": "drivers", "session": "race", "first_season": 1996, "event_cards": true, "season_cards": false},
+    {"key": "driver-qualifying-skill", "measure": "qualifying", "family": "skills", "group": "drivers", "session": "qualifying", "first_season": 1996, "event_cards": true, "season_cards": false}
+  ]
+}

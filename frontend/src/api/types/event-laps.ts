@@ -1,0 +1,45 @@
+/* Generated from contracts/api/v1/event-laps.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface EventLaps {
+  columns: LapColumns
+  count: number
+  drivers: LapDriver[]
+  event: Event
+  session: string
+}
+export interface LapColumns {
+  clean: boolean[]
+  compound: (string | null)[]
+  deleted: boolean[]
+  driver: string[]
+  lap: number[]
+  lap_time_s: (number | null)[]
+  pit_in: boolean[]
+  pit_out: boolean[]
+  position: (number | null)[]
+  sector1_s: (number | null)[]
+  sector2_s: (number | null)[]
+  sector3_s: (number | null)[]
+  speed_trap: (number | null)[]
+  stint: (number | null)[]
+  track_status: (string | null)[]
+  tyre_age: (number | null)[]
+}
+export interface LapDriver {
+  code: string
+  id: string
+  number: string
+  team: TeamRef
+}
+export interface TeamRef {
+  id: string
+  name: string
+}
+export interface Event {
+  circuit_id: string
+  date: string
+  event_key: string
+  name: string
+  round: number
+  season: number
+}

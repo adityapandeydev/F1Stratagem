@@ -1,0 +1,284 @@
+package analysis
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/aditya/f1stratagem/api/internal/sealed"
+	"github.com/aditya/f1stratagem/api/internal/web"
+)
+
+// paceCols are the published columns of a measurement row (internal method labels and diagnostics are not served).
+const paceCols = `team_id, coalesce(input, ''), counted, gap_pct, gap_s, lo80_pct, hi80_pct, coalesce(interval_reference, ''),
+	p_quickest, rank_lo80, rank_hi80, strongly_linked, coalesce(flags, ''), coalesce(drivers, ''),
+	coalesce(segment_or_basis, ''), w_qualifying`
+
+type paceScan struct {
+	row               PaceRow
+	teamID, flags, ds string
+}
+
+func (p *paceScan) dest() []any {
+	r := &p.row
+	return []any{&p.teamID, &r.Input, &r.Counted, &r.GapPct, &r.GapS, &r.Lo80Pct, &r.Hi80Pct, &r.IntervalReference,
+		&r.PQuickest, &r.RankLo80, &r.RankHi80, &r.StronglyLinked, &p.flags, &p.ds, &r.Basis, &r.WQualifying}
+}
+
+func splitList(s string) []string {
+	out := []string{}
+	for _, f := range strings.Split(s, ",") {
+		if f = strings.TrimSpace(f); f != "" {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// splitFlags: flags are separated by "; " outside parentheses (a flag may hold "; " in its parentheses).
+func splitFlags(s string) []string {
+	out := []string{}
+	depth, start := 0, 0
+	add := func(f string) {
+		if f = strings.TrimSpace(f); f != "" {
+			out = append(out, f)
+		}
+	}
+	for i := 0; i < len(s); i++ {
+		switch s[i] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+		case ';':
+			if depth == 0 {
+				add(s[start:i])
+				start = i + 1
+			}
+		}
+	}
+	add(s[start:])
+	return out
+}
+
+// finish fills team and driver names; drivers are stored as "id" or "id:segment".
+func (s *Store) finish(ctx context.Context, scans []paceScan, names map[string]string) ([]PaceRow, error) {
+	var ids []string
+	for _, p := range scans {
+		for _, d := range splitList(p.ds) {
+			id, _, _ := strings.Cut(d, ":")
+			ids = append(ids, id)
+		}
+	}
+	drivers, err := s.driverNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PaceRow, 0, len(scans))
+	for _, p := range scans {
+		r := p.row
+		r.Team = team(names, p.teamID)
+		r.Flags = splitFlags(p.flags)
+		r.Drivers = []DriverRef{}
+		for _, d := range splitList(p.ds) {
+			id, seg, _ := strings.Cut(d, ":")
+			ref := driver(drivers, id)
+			ref.Segment = seg
+			r.Drivers = append(r.Drivers, ref)
+		}
+		out = append(out, r)
+	}
+	return out, nil
+}
+
+func (s *Store) paceRows(ctx context.Context, where string, args ...any) ([]paceScan, error) {
+	rows, err := s.pool.Query(ctx, `select `+paceCols+`, event_key from analysis.measure_events where `+where+
+		` and published order by event_key, gap_pct nulls last, team_id, input`, args...)
+	if err != nil {
+		return nil, err
+	}
+	var out []paceScan
+	for rows.Next() {
+		var p paceScan
+		var ev string
+		if err := rows.Scan(append(p.dest(), &ev)...); err != nil {
+			return nil, err
+		}
+		out = append(out, p)
+	}
+	return out, rows.Err()
+}
+
+// PaceEvent: a measure's card at one weekend (version 0: the current one).
+func (s *Store) PaceEvent(ctx context.Context, m measure, st site, event string, version int) (PaceEventResponse, error) {
+	ev, err := s.history.EventByKey(ctx, event)
+	if err != nil {
+		return PaceEventResponse{}, err
+	}
+	card, output, err := s.card(ctx, m.stored, event, version)
+	if err != nil {
+		return PaceEventResponse{}, err
+	}
+	names, err := s.teamNames(ctx, event, 0)
+	if err != nil {
+		return PaceEventResponse{}, err
+	}
+	scans, err := s.paceRows(ctx, `output_id = $1 and measure = $2 and event_key = $3`, output, m.stored, event)
+	if err != nil {
+		return PaceEventResponse{}, err
+	}
+	rows, err := s.finish(ctx, scans, names)
+	if err != nil {
+		return PaceEventResponse{}, err
+	}
+	reasons, err := s.reasons(ctx, st, m.stored, output, event, names)
+	if err != nil {
+		return PaceEventResponse{}, err
+	}
+	return PaceEventResponse{Measure: m.ref(), Event: ev, Card: card, Rows: rows, Reasons: reasons}, nil
+}
+
+// PaceSeason: the season table as of an event (empty: the latest), every view.
+func (s *Store) PaceSeason(ctx context.Context, m measure, season int, asOf string, version int) (PaceSeasonResponse, error) {
+	stored := m.stored + " / season"
+	keys, err := s.pool.Query(ctx, `
+		select event_key from analysis.cards_current where measure = $1 and card_key like $2 and not (event_key = any($3))
+		order by event_key`, stored, itoa(season)+" as of %", sealed.Events)
+	if err != nil {
+		return PaceSeasonResponse{}, err
+	}
+	var asOfs []string
+	for keys.Next() {
+		var k string
+		if err := keys.Scan(&k); err != nil {
+			return PaceSeasonResponse{}, err
+		}
+		asOfs = append(asOfs, k)
+	}
+	if err := keys.Err(); err != nil {
+		return PaceSeasonResponse{}, err
+	}
+	if len(asOfs) == 0 {
+		return PaceSeasonResponse{}, notFound("no %s season table for %d", m.Key, season)
+	}
+	if asOf == "" {
+		asOf = asOfs[len(asOfs)-1]
+	} else if !contains(asOfs, asOf) {
+		return PaceSeasonResponse{}, web.Errorf(http.StatusUnprocessableEntity, "invalid_as_of", "no %s season table for %d as of %s", m.Key, season, asOf)
+	}
+	ev, err := s.history.EventByKey(ctx, asOf)
+	if err != nil {
+		return PaceSeasonResponse{}, err
+	}
+	card, output, err := s.card(ctx, stored, itoa(season)+" as of "+asOf, version)
+	if err != nil {
+		return PaceSeasonResponse{}, err
+	}
+	names, err := s.teamNames(ctx, "", season)
+	if err != nil {
+		return PaceSeasonResponse{}, err
+	}
+	rows, err := s.pool.Query(ctx, `
+		select view, team_id, events, events_in_view, mean_pct, median_pct, mean_s, median_s, rebased_mean_pct,
+		       rebased_median_pct, rebased_mean_s, rebased_median_s
+		from analysis.measure_season where output_id = $1 and measure = $2 and season = $3 and as_of_event = $4
+		order by view, rebased_median_pct nulls last, team_id`, output, m.stored, season, asOf)
+	if err != nil {
+		return PaceSeasonResponse{}, err
+	}
+	out := PaceSeasonResponse{Measure: m.ref(), Season: season, AsOf: ev, AsOfEvents: asOfs, Card: card, Views: []PaceSeasonView{}}
+	for rows.Next() {
+		var view, teamID string
+		var r PaceSeasonRow
+		if err := rows.Scan(&view, &teamID, &r.Events, &r.EventsInView, &r.MeanPct, &r.MedianPct, &r.MeanS, &r.MedianS,
+			&r.RebasedMeanPct, &r.RebasedMedianPct, &r.RebasedMeanS, &r.RebasedMedianS); err != nil {
+			return out, err
+		}
+		r.Team = team(names, teamID)
+		if n := len(out.Views); n == 0 || out.Views[n-1].View != view {
+			out.Views = append(out.Views, PaceSeasonView{View: view, Rows: []PaceSeasonRow{}})
+		}
+		out.Views[len(out.Views)-1].Rows = append(out.Views[len(out.Views)-1].Rows, r)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	var p Publication
+	err = s.pool.QueryRow(ctx, `
+		select publishable, coalesce(rule, ''), share, team_events, published_team_events, teams, teams_published
+		from analysis.measure_publication_current where measure = $1 and season = $2`, m.stored, season).
+		Scan(&p.Publishable, &p.Rule, &p.Share, &p.TeamEvents, &p.PublishedTeamEvents, &p.Teams, &p.TeamsPublished)
+	switch {
+	case err == nil:
+		out.Publication = &p
+	case !errors.Is(err, pgx.ErrNoRows):
+		return out, err
+	}
+	return out, nil
+}
+
+// PaceSeasonEvents: every weekend's current published rows of a season, for season charts.
+func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (PaceSeasonEventsResponse, error) {
+	rows, err := s.pool.Query(ctx, `
+		select c.event_key, c.status, c.version from analysis.cards_current c
+		where c.measure = $1 and c.event_key like $2 and not (c.event_key = any($3)) order by c.event_key`,
+		m.stored, itoa(season)+"-%", sealed.Events)
+	if err != nil {
+		return PaceSeasonEventsResponse{}, err
+	}
+	out := PaceSeasonEventsResponse{Measure: m.ref(), Season: season, Events: []PaceSeasonEvent{}}
+	type cardRow struct {
+		key, status string
+		version     int
+	}
+	var cards []cardRow
+	for rows.Next() {
+		var c cardRow
+		if err := rows.Scan(&c.key, &c.status, &c.version); err != nil {
+			return out, err
+		}
+		cards = append(cards, c)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if len(cards) == 0 {
+		return out, notFound("no %s cards in %d", m.Key, season)
+	}
+	names, err := s.teamNames(ctx, "", season)
+	if err != nil {
+		return out, err
+	}
+	for _, c := range cards {
+		ev, err := s.history.EventByKey(ctx, c.key)
+		if err != nil {
+			var we *web.Error
+			if errors.As(err, &we) && we.Status == http.StatusNotFound {
+				continue // a card for a weekend without a published race result (not served)
+			}
+			return out, err
+		}
+		scans, err := s.paceRows(ctx, `output_id in (select o.id from analysis.outputs o where o.current) and measure = $1 and event_key = $2`, m.stored, c.key)
+		if err != nil {
+			return out, err
+		}
+		pr, err := s.finish(ctx, scans, names)
+		if err != nil {
+			return out, err
+		}
+		out.Events = append(out.Events, PaceSeasonEvent{Event: ev, Status: c.status, Version: c.version, Rows: pr})
+	}
+	return out, nil
+}
+
+func contains(xs []string, x string) bool {
+	for _, v := range xs {
+		if v == x {
+			return true
+		}
+	}
+	return false
+}

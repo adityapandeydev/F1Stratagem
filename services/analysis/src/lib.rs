@@ -17,6 +17,7 @@ pub mod normals;
 pub mod pace;
 pub mod pipeline;
 pub mod season;
+pub mod site_copy;
 pub mod skills;
 pub mod sprint_runs;
 pub mod team_quali;

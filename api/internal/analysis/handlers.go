@@ -1,0 +1,193 @@
+package analysis
+
+import (
+	"net/http"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/aditya/f1stratagem/api/internal/sealed"
+	"github.com/aditya/f1stratagem/api/internal/web"
+)
+
+var (
+	eventKeyRe = regexp.MustCompile(`^\d{4}-\d{2}$`)
+	idRe       = regexp.MustCompile(`^[a-z0-9_\-]{1,64}$`)
+	keyRe      = regexp.MustCompile(`^[a-z0-9\-]{1,64}$`)
+)
+
+func invalid(name, format string, args ...any) error {
+	return web.Errorf(http.StatusBadRequest, "invalid_"+name, format, args...)
+}
+
+func eventParam(r *http.Request) (string, error) {
+	key := r.PathValue("event")
+	if !eventKeyRe.MatchString(key) {
+		return "", invalid("event", "the event must be a key like 2024-05")
+	}
+	if sealed.Is(key) {
+		return "", notFound("no event %s", key)
+	}
+	return key, nil
+}
+
+func seasonParam(r *http.Request) (int, error) {
+	season, err := strconv.Atoi(r.PathValue("season"))
+	if err != nil || season < 1950 || season > 2100 {
+		return 0, invalid("season", "season must be a year from 1950")
+	}
+	return season, nil
+}
+
+func intQuery(r *http.Request, name string) (int, error) {
+	v := r.URL.Query().Get(name)
+	if v == "" {
+		return 0, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 {
+		return 0, invalid(name, "%s must be a positive whole number", name)
+	}
+	return n, nil
+}
+
+// Routes: the catalog, and per measure the routes its family serves (listed in the catalog), plus lap data.
+func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler) {
+	route := func(pattern string, f func(*http.Request) (any, error)) {
+		mux.Handle(pattern, wrap(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			out, err := f(r)
+			if err != nil {
+				web.Fail(w, r, err)
+				return
+			}
+			web.JSON(w, http.StatusOK, out)
+		})))
+	}
+	// measureOf resolves the {measure} of a route and checks its family serves the route.
+	measureOf := func(r *http.Request, routeName string) (measure, site, error) {
+		key := r.PathValue("measure")
+		if !keyRe.MatchString(key) {
+			return measure{}, site{}, invalid("measure", "unknown measure format")
+		}
+		st, err := s.site(r.Context())
+		if err != nil {
+			return measure{}, site{}, err
+		}
+		m, err := st.measure(key)
+		if err != nil {
+			return measure{}, site{}, err
+		}
+		if !contains(m.Routes, routeName) {
+			return measure{}, site{}, notFound("%s has no %s route", key, routeName)
+		}
+		return m, st, nil
+	}
+
+	route("GET /api/v1/analysis", func(r *http.Request) (any, error) { return s.Catalog(r.Context()) })
+	route("GET /api/v1/analysis/{measure}/events/{event}", func(r *http.Request) (any, error) {
+		m, st, err := measureOf(r, "events/{event}")
+		if err != nil {
+			return nil, err
+		}
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		switch m.Family {
+		case "skills":
+			return s.SkillsEvent(r.Context(), m, event)
+		default:
+			version, err := intQuery(r, "version")
+			if err != nil {
+				return nil, err
+			}
+			return s.PaceEvent(r.Context(), m, st, event, version)
+		}
+	})
+	route("GET /api/v1/analysis/{measure}/events/{event}/versions", func(r *http.Request) (any, error) {
+		m, _, err := measureOf(r, "events/{event}/versions")
+		if err != nil {
+			return nil, err
+		}
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Versions(r.Context(), m.Key, event)
+	})
+	route("GET /api/v1/analysis/{measure}/seasons/{season}", func(r *http.Request) (any, error) {
+		m, _, err := measureOf(r, "seasons/{season}")
+		if err != nil {
+			return nil, err
+		}
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		asOf := r.URL.Query().Get("as_of")
+		if asOf != "" && (!eventKeyRe.MatchString(asOf) || sealed.Is(asOf)) {
+			return nil, invalid("as_of", "as_of must be the key of a published event like 2024-05")
+		}
+		version, err := intQuery(r, "version")
+		if err != nil {
+			return nil, err
+		}
+		return s.PaceSeason(r.Context(), m, season, asOf, version)
+	})
+	route("GET /api/v1/analysis/{measure}/seasons/{season}/events", func(r *http.Request) (any, error) {
+		m, _, err := measureOf(r, "seasons/{season}/events")
+		if err != nil {
+			return nil, err
+		}
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.PaceSeasonEvents(r.Context(), m, season)
+	})
+	route("GET /api/v1/analysis/{measure}/drivers/{id}", func(r *http.Request) (any, error) {
+		m, _, err := measureOf(r, "drivers/{id}")
+		if err != nil {
+			return nil, err
+		}
+		id := r.PathValue("id")
+		if !idRe.MatchString(id) {
+			return nil, invalid("id", "unknown driver id format")
+		}
+		season := 0
+		if v := r.URL.Query().Get("season"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1950 || n > 2100 {
+				return nil, invalid("season", "season must be a year from 1950")
+			}
+			season = n
+		}
+		return s.SkillsDriver(r.Context(), m, id, season)
+	})
+	route("GET /api/v1/events/{event}/laps", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			return s.LapSessions(r.Context(), event)
+		}
+		if session != "race" && session != "sprint" {
+			return nil, invalid("session", "session must be race or sprint")
+		}
+		var drivers []string
+		for _, d := range strings.Split(strings.ToLower(r.URL.Query().Get("drivers")), ",") {
+			if d = strings.TrimSpace(d); d != "" {
+				if !idRe.MatchString(d) {
+					return nil, invalid("drivers", "drivers must be driver ids or codes, separated by commas")
+				}
+				drivers = append(drivers, d)
+			}
+		}
+		if len(drivers) > 30 {
+			return nil, invalid("drivers", "at most 30 drivers")
+		}
+		return s.Laps(r.Context(), event, session, drivers)
+	})
+}

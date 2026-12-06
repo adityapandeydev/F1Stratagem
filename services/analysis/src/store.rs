@@ -35,6 +35,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0023_view_refresh", include_str!("../migrations/0023_view_refresh.sql")),
     ("0024_drop_superseded_season_tables", include_str!("../migrations/0024_drop_superseded_season_tables.sql")),
     ("0025_site_state", include_str!("../migrations/0025_site_state.sql")),
+    ("0026_site_copy", include_str!("../migrations/0026_site_copy.sql")),
 ];
 
 pub fn connect() -> Result<Client> {

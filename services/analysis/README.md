@@ -58,6 +58,7 @@ repository's `data/`.
 | `car_quali` | Car-only qualifying pace per session: segment improvements and their calibration from earlier sessions |
 | `combined` | Combined team and car-only pace per weekend |
 | `tables` | The published event and season tables, publication, reasons, card versions |
+| `site_copy` | The site's catalog of published measures (`config/catalog.json`: address, card family, session, first season) and the reader-facing wording (`config/wording.json`), published with the data; a new measure is added to the catalog when it is published |
 | `calibration` | Pinned calibration versions with the first weekend each applies to |
 | `normals` | The fixed generator behind every range (same inputs, same draws) |
 | `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`); the team race pace of every race from 2018 (teams and drivers, gaps, intervals from 200 stint resamples, lap counts, and whether the race counts in a season) and the season tables as of every event (all counted races and common races, mean and median, percent and seconds, as measured and rebased) |

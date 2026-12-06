@@ -1,0 +1,14 @@
+package analysis
+
+// Contracts are the published response schemas of the analysis routes (contracts/api/v1).
+var Contracts = map[string]any{
+	"analysis-catalog":            CatalogResponse{},
+	"analysis-card-versions":      CardVersionsResponse{},
+	"analysis-pace-event":         PaceEventResponse{},
+	"analysis-pace-season":        PaceSeasonResponse{},
+	"analysis-pace-season-events": PaceSeasonEventsResponse{},
+	"analysis-skills-event":       SkillsEventResponse{},
+	"analysis-skills-driver":      SkillsDriverResponse{},
+	"event-lap-sessions":          LapSessionsResponse{},
+	"event-laps":                  LapsResponse{},
+}

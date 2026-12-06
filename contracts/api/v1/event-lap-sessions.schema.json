@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "LapSession": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "drivers",
+        "laps",
+        "session"
+      ],
+      "type": "object"
+    },
+    "LapSessionsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/LapSession"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event",
+        "sessions"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/LapSessionsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-lap-sessions"
+}

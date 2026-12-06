@@ -1,0 +1,82 @@
+{
+  "$defs": {
+    "CatalogMeasure": {
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "type": "string"
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "group": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "routes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "text": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "family",
+        "first_season",
+        "group",
+        "key",
+        "routes",
+        "session",
+        "text",
+        "title"
+      ],
+      "type": "object"
+    },
+    "CatalogResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "measures": {
+          "items": {
+            "$ref": "#/$defs/CatalogMeasure"
+          },
+          "type": "array"
+        },
+        "notes": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "statuses": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "measures",
+        "notes",
+        "statuses"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CatalogResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-catalog"
+}

@@ -1,0 +1,245 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "MeasureRef": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "type": "object"
+    },
+    "PaceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "counted": {
+          "type": "boolean"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/DriverRef"
+          },
+          "type": "array"
+        },
+        "flags": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gap_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hi80_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "input": {
+          "type": "string"
+        },
+        "interval_reference": {
+          "type": "string"
+        },
+        "lo80_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "p_quickest": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rank_hi80": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank_lo80": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "strongly_linked": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "w_qualifying": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "basis",
+        "counted",
+        "drivers",
+        "flags",
+        "gap_pct",
+        "gap_s",
+        "hi80_pct",
+        "input",
+        "interval_reference",
+        "lo80_pct",
+        "p_quickest",
+        "rank_hi80",
+        "rank_lo80",
+        "strongly_linked",
+        "team",
+        "w_qualifying"
+      ],
+      "type": "object"
+    },
+    "PaceSeasonEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/PaceRow"
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event",
+        "rows",
+        "status",
+        "version"
+      ],
+      "type": "object"
+    },
+    "PaceSeasonEventsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "items": {
+            "$ref": "#/$defs/PaceSeasonEvent"
+          },
+          "type": "array"
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "events",
+        "measure",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/PaceSeasonEventsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-pace-season-events"
+}

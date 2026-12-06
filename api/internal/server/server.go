@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/aditya/f1stratagem/api/internal/analysis"
 	"github.com/aditya/f1stratagem/api/internal/auth"
 	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/config"
@@ -61,6 +62,7 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	version := &db.Version{}
 	cache := web.NewCache(64 << 20)
 	history.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
+	analysis.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
 
 	jobsSvc := jobs.New(pool, reg)
 	jobsSvc.Routes(mux, cfg.RunnerToken)

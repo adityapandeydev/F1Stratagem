@@ -1,4 +1,13 @@
 // The API client: one typed function per route of contracts/api/v1. Types are generated (bun run gen:api).
+import type { AnalysisCardVersions } from './types/analysis-card-versions'
+import type { AnalysisCatalog } from './types/analysis-catalog'
+import type { AnalysisPaceEvent } from './types/analysis-pace-event'
+import type { AnalysisPaceSeason } from './types/analysis-pace-season'
+import type { AnalysisPaceSeasonEvents } from './types/analysis-pace-season-events'
+import type { AnalysisSkillsDriver } from './types/analysis-skills-driver'
+import type { AnalysisSkillsEvent } from './types/analysis-skills-event'
+import type { EventLapSessions } from './types/event-lap-sessions'
+import type { EventLaps } from './types/event-laps'
 import type { Constructor } from './types/constructor'
 import type { Driver } from './types/driver'
 import type { Event } from './types/event'
@@ -49,4 +58,24 @@ export const api = {
   qualifying: (event: string, signal?: AbortSignal) => getJson<EventQualifying>(`/api/v1/events/${event}/qualifying`, signal),
   driver: (id: string, asOf?: string, signal?: AbortSignal) => getJson<Driver>(`/api/v1/drivers/${id}${q({ as_of: asOf })}`, signal),
   constructor: (id: string, asOf?: string, signal?: AbortSignal) => getJson<Constructor>(`/api/v1/constructors/${id}${q({ as_of: asOf })}`, signal),
+
+  // analysis: the catalog lists every measure, its family and the routes it has (measure = the catalog key)
+  catalog: (signal?: AbortSignal) => getJson<AnalysisCatalog>('/api/v1/analysis', signal),
+  paceEvent: (measure: string, event: string, version?: number, signal?: AbortSignal) =>
+    getJson<AnalysisPaceEvent>(`/api/v1/analysis/${measure}/events/${event}${q({ version: version?.toString() })}`, signal),
+  cardVersions: (measure: string, event: string, signal?: AbortSignal) =>
+    getJson<AnalysisCardVersions>(`/api/v1/analysis/${measure}/events/${event}/versions`, signal),
+  paceSeason: (measure: string, season: number, asOf?: string, signal?: AbortSignal) =>
+    getJson<AnalysisPaceSeason>(`/api/v1/analysis/${measure}/seasons/${season}${q({ as_of: asOf })}`, signal),
+  paceSeasonEvents: (measure: string, season: number, signal?: AbortSignal) =>
+    getJson<AnalysisPaceSeasonEvents>(`/api/v1/analysis/${measure}/seasons/${season}/events`, signal),
+  skillsEvent: (measure: string, event: string, signal?: AbortSignal) =>
+    getJson<AnalysisSkillsEvent>(`/api/v1/analysis/${measure}/events/${event}`, signal),
+  skillsDriver: (measure: string, driver: string, season?: number, signal?: AbortSignal) =>
+    getJson<AnalysisSkillsDriver>(`/api/v1/analysis/${measure}/drivers/${driver}${q({ season: season?.toString() })}`, signal),
+
+  // laps (2018 on): the sessions with laps, then one session column by column
+  lapSessions: (event: string, signal?: AbortSignal) => getJson<EventLapSessions>(`/api/v1/events/${event}/laps`, signal),
+  laps: (event: string, session: 'race' | 'sprint', drivers: string[] = [], signal?: AbortSignal) =>
+    getJson<EventLaps>(`/api/v1/events/${event}/laps${q({ session, drivers: drivers.join(',') || undefined })}`, signal),
 }

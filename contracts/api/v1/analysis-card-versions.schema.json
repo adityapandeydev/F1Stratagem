@@ -1,0 +1,74 @@
+{
+  "$defs": {
+    "CardVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "published_rows": {
+          "type": "integer"
+        },
+        "revises_version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "created_at",
+        "published_rows",
+        "revises_version",
+        "version"
+      ],
+      "type": "object"
+    },
+    "CardVersionsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "card_key": {
+          "type": "string"
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef"
+        },
+        "versions": {
+          "items": {
+            "$ref": "#/$defs/CardVersion"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "card_key",
+        "measure",
+        "versions"
+      ],
+      "type": "object"
+    },
+    "MeasureRef": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CardVersionsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-card-versions"
+}

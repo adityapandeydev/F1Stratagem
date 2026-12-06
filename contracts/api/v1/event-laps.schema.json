@@ -1,0 +1,260 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "LapColumns": {
+      "additionalProperties": false,
+      "properties": {
+        "clean": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "compound": {
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "deleted": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "driver": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "lap": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "lap_time_s": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "pit_in": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "pit_out": {
+          "items": {
+            "type": "boolean"
+          },
+          "type": "array"
+        },
+        "position": {
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "sector1_s": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "sector2_s": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "sector3_s": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "speed_trap": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "stint": {
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "track_status": {
+          "items": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "tyre_age": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "clean",
+        "compound",
+        "deleted",
+        "driver",
+        "lap",
+        "lap_time_s",
+        "pit_in",
+        "pit_out",
+        "position",
+        "sector1_s",
+        "sector2_s",
+        "sector3_s",
+        "speed_trap",
+        "stint",
+        "track_status",
+        "tyre_age"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "LapsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "$ref": "#/$defs/LapColumns"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/LapDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "columns",
+        "count",
+        "drivers",
+        "event",
+        "session"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/LapsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-laps"
+}

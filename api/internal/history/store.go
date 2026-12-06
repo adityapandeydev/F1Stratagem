@@ -687,3 +687,6 @@ func (s *Store) Constructor(ctx context.Context, id, asOfParam string) (Construc
 	}
 	return out, nil
 }
+
+// EventByKey reads one unsealed event (not found for sealed or unknown keys), for other packages.
+func (s *Store) EventByKey(ctx context.Context, key string) (Event, error) { return s.event(ctx, key) }

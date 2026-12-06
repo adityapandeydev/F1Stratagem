@@ -1,0 +1,172 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "MeasureRef": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SkillRow": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "seen": {
+          "type": "boolean"
+        },
+        "skill_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "skill_sd_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wet_adjustment_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wet_adjustment_sd_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "comparisons",
+        "driver",
+        "seen",
+        "skill_pct",
+        "skill_sd_pct",
+        "team",
+        "wet_adjustment_pct",
+        "wet_adjustment_sd_pct"
+      ],
+      "type": "object"
+    },
+    "SkillsEventResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SkillRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event",
+        "measure",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SkillsEventResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-skills-event"
+}

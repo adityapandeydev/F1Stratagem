@@ -1,0 +1,298 @@
+{
+  "$defs": {
+    "Card": {
+      "additionalProperties": false,
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "key": {
+          "type": "string"
+        },
+        "latest_version": {
+          "type": "integer"
+        },
+        "revises_version": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        },
+        "withdrawn": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "created_at",
+        "current",
+        "key",
+        "latest_version",
+        "revises_version",
+        "status",
+        "version",
+        "withdrawn"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "MeasureRef": {
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "key",
+        "title"
+      ],
+      "type": "object"
+    },
+    "PaceSeasonResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "$ref": "#/$defs/Event"
+        },
+        "as_of_events": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "card": {
+          "$ref": "#/$defs/Card"
+        },
+        "measure": {
+          "$ref": "#/$defs/MeasureRef"
+        },
+        "publication": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Publication"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "views": {
+          "items": {
+            "$ref": "#/$defs/PaceSeasonView"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "as_of_events",
+        "card",
+        "measure",
+        "publication",
+        "season",
+        "views"
+      ],
+      "type": "object"
+    },
+    "PaceSeasonRow": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "integer"
+        },
+        "events_in_view": {
+          "type": "integer"
+        },
+        "mean_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "mean_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "median_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rebased_mean_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rebased_mean_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rebased_median_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rebased_median_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "events",
+        "events_in_view",
+        "mean_pct",
+        "mean_s",
+        "median_pct",
+        "median_s",
+        "rebased_mean_pct",
+        "rebased_mean_s",
+        "rebased_median_pct",
+        "rebased_median_s",
+        "team"
+      ],
+      "type": "object"
+    },
+    "PaceSeasonView": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/PaceSeasonRow"
+          },
+          "type": "array"
+        },
+        "view": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rows",
+        "view"
+      ],
+      "type": "object"
+    },
+    "Publication": {
+      "additionalProperties": false,
+      "properties": {
+        "publishable": {
+          "type": "boolean"
+        },
+        "published_team_events": {
+          "type": "integer"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "share": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team_events": {
+          "type": "integer"
+        },
+        "teams": {
+          "type": "integer"
+        },
+        "teams_published": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "publishable",
+        "published_team_events",
+        "rule",
+        "share",
+        "team_events",
+        "teams",
+        "teams_published"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/PaceSeasonResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "analysis-pace-season"
+}
