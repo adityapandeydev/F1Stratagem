@@ -34,18 +34,26 @@ export type TrailPoint = { t: number; x: number; y: number; lap: number }
 export function useLive() {
   const [snap, setSnap] = useState<LiveSnapshot | null>(null)
   const trails = useRef(new Map<string, TrailPoint[]>())
+  // how far the feed's position times run behind this browser's clock (smoothed), for smooth playback
+  const lag = useRef<number | null>(null)
   useEffect(() => {
     let session = ''
     const take = (s: LiveSnapshot) => {
       const key = s.session?.name + s.session?.start
       if (key !== session) { trails.current.clear(); session = key }
+      let newest = 0
       for (const d of s.drivers) {
         if (!d.trail?.length) continue
+        newest = Math.max(newest, Date.parse(d.trail[d.trail.length - 1][0]))
         const lap = d.laps ?? 0
         const list = trails.current.get(d.number) ?? []
         for (const [when, x, y] of d.trail) list.push({ t: Date.parse(when), x, y, lap })
         // keep the lap in progress and the last completed one
         trails.current.set(d.number, list.filter(p => p.lap >= lap - 1))
+      }
+      if (newest) {
+        const l = Date.now() - newest
+        lag.current = lag.current === null ? l : lag.current * .9 + l * .1
       }
       setSnap(s)
     }
@@ -54,7 +62,7 @@ export function useLive() {
     fetch('/api/live').then(r => r.json()).then(s => { if (s.live !== false) take(s) }).catch(() => {})
     return () => es.close()
   }, [])
-  return { snap, trails: trails.current }
+  return { snap, trails: trails.current, lag }
 }
 
 /** The driver's last completed lap if the page saw it, else the lap in progress. */
@@ -96,4 +104,22 @@ const trackTone: Record<string, string> = { '1': 'clear', '2': 'yellow', '4': 'y
 export function trackState(code: string | null): [string, string, string] {
   const [chip, head] = trackStatus[code ?? ''] ?? ['Track status unknown', 'Track status unknown']
   return [chip, head, trackTone[code ?? ''] ?? 'clear']
+}
+
+/** Playback delay behind the newest position sample, so there is always a later sample to move towards. */
+export const PLAYBACK_DELAY = 1500
+
+/** A car's position at time t (feed clock, ms), between its two samples around t; null without samples. */
+export function positionAt(points: TrailPoint[] | undefined, t: number): [number, number] | null {
+  if (!points?.length) return null
+  if (t <= points[0].t) return [points[0].x, points[0].y]
+  for (let i = points.length - 1; i > 0; i--) {
+    const a = points[i - 1], b = points[i]
+    if (a.t <= t && t <= b.t) {
+      const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1
+      return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f]
+    }
+  }
+  const last = points[points.length - 1]
+  return [last.x, last.y]
 }

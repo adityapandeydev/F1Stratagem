@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { currentMode, teamColourByName, teammateColours } from '../theme/teamColours'
-import { isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
+import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
-type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[] }
+type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit?: [number, number][] }
 
 const W = 878, H = 475, PAD = 46
 
@@ -53,7 +53,7 @@ function trailSpeeds(points: TrailPoint[]) {
 
 const onCircuit = (d: LiveDriver) => d.car && (d.car.x || d.car.y) && !d.retired && !d.stopped
 
-export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails: Map<string, TrailPoint[]> }) {
+export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; trails: Map<string, TrailPoint[]>; lag: RefObject<number | null> }) {
   const [mode, setMode] = useState<'Speed' | 'Teams'>('Speed')
   const [selected, setSelected] = useState<string[]>([])
   const live = !!snap && isLive(snap)
@@ -85,6 +85,7 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
   const samples = outline && project ? outline.points.map(([x, y, v]) => { const [px, py] = project(x, y); return { x: px, y: py, color: speedColor(v) } }) : []
   const path = samples.length ? 'M' + samples.map(p => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' L') + ' Z' : ''
   const centre = samples.length ? [samples.reduce((a, p) => a + p.x, 0) / samples.length, samples.reduce((a, p) => a + p.y, 0) / samples.length] : [W / 2, H / 2]
+  const pitPath = outline?.pit?.length && project ? 'M' + outline.pit.map(([x, y]) => project(x, y).map(v => v.toFixed(1)).join(',')).join(' L') : ''
   const start = samples[0], startAngle = samples.length > 1 ? Math.atan2(samples[1].y - start.y, samples[1].x - start.x) * 180 / Math.PI : 0
 
   const cars = drivers.filter(onCircuit)
@@ -113,9 +114,8 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
       </div>
       <div className="track-well">
         {project ? (
-          <svg className="circuit" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="track-title"
+          <svg className="circuit" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${snap?.session.circuit ?? 'Circuit'}: car positions`}
             onClick={e => { if (!(e.target as Element).closest('.car')) setSelected([]) }}>
-            <title id="track-title">{snap?.session.circuit ?? 'Circuit'}: car positions</title>
             <defs><filter id="track-glow" x="-25%" y="-35%" width="150%" height="170%"><feGaussianBlur stdDeviation="9" /></filter></defs>
             {path && (
               <g fill="none" strokeLinejoin="round" opacity={chosen.length ? .45 : 1}>
@@ -129,6 +129,9 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
                   })}
               </g>
             )}
+            {/* the pit lane, on top: at some circuits it runs right beside the straight */}
+            {pitPath && <path d={pitPath} fill="none" stroke="#0b0d13" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" opacity=".9" />}
+            {pitPath && <path d={pitPath} fill="none" stroke="#9aa0b4" strokeWidth="1.6" strokeDasharray="4 4" strokeLinejoin="round" />}
             {start && (
               <g transform={`translate(${start.x} ${start.y}) rotate(${startAngle})`}>
                 {Array.from({ length: 8 }, (_, i) => <rect key={i} x={(i % 2) * 3 - 3} y={Math.floor(i / 2) * 7 - 14} width="3" height="7" fill={(i + Math.floor(i / 2)) % 2 ? 'white' : '#111'} />)}
@@ -150,23 +153,8 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
               const v = trailSpeeds(pts)
               return <g key={d.number}>{xy.slice(1).map((p, j) => <line key={j} x1={xy[j][0]} y1={xy[j][1]} x2={p[0]} y2={p[1]} stroke={speedColor(v[j + 1])} strokeWidth="7" strokeLinecap="round" />)}</g>
             })}
-            {cars.map((d, i) => {
-              const [x, y] = project(d.car!.x, d.car!.y)
-              const sel = selected.indexOf(d.number)
-              const c = sel >= 0 ? selColour(d, sel) : colour(d)
-              const dim = chosen.length > 0 && sel < 0
-              const dx = i % 2 ? 13 : -54, dy = i % 2 ? -16 : 18
-              return (
-                <g key={d.number} className="car" transform={`translate(${x} ${y})`} opacity={dim ? .25 : d.in_pit ? .55 : 1}
-                  role="button" tabIndex={0} aria-pressed={sel >= 0} aria-label={`${d.code}, P${d.position}`}
-                  onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }}>
-                  <title>{`${d.code} · P${d.position}${d.in_pit ? ' · in the pits' : ''}`}</title>
-                  <circle r="14" fill="transparent" />
-                  <circle r="11" fill={c} opacity=".25" /><circle r={sel >= 0 ? 8 : 6} fill={c} stroke="#0a0b0e" strokeWidth="2.5" />
-                  {labelled.has(d.number) && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" fill="#0b0d13" stroke={c} /><text x="21" y="4" className="car-code">{d.code}</text></g>}
-                </g>
-              )
-            })}
+            <Cars cars={cars} trails={trails} lag={lag} project={project} selected={selected} labelled={labelled}
+              colourOf={(d, sel) => sel >= 0 ? selColour(d, sel) : colour(d)} dimOthers={chosen.length > 0} toggle={toggle} />
           </svg>
         ) : <p className="track-empty">The circuit map appears when the session's data arrives.</p>}
         <div className="track-foot">
@@ -194,4 +182,37 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
       </div>
     </section>
   )
+}
+
+/** The cars, moved every frame between their timestamped position samples (about 1.5 s behind the newest sample). */
+function Cars({ cars, trails, lag, project, selected, labelled, colourOf, dimOthers, toggle }: {
+  cars: LiveDriver[]; trails: Map<string, TrailPoint[]>; lag: RefObject<number | null>; project: (x: number, y: number) => [number, number]
+  selected: string[]; labelled: Set<string>; colourOf: (d: LiveDriver, sel: number) => string; dimOthers: boolean; toggle: (n: string) => void
+}) {
+  const [, frame] = useState(0)
+  useEffect(() => {
+    let id = 0
+    const tick = () => { frame(f => (f + 1) % 1_000_000); id = requestAnimationFrame(tick) }
+    id = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(id)
+  }, [])
+  const t = Date.now() - (lag.current ?? 0) - PLAYBACK_DELAY
+  return <>{cars.map((d, i) => {
+    const at = positionAt(trails.get(d.number), t) ?? [d.car!.x, d.car!.y]
+    const [x, y] = project(at[0], at[1])
+    const sel = selected.indexOf(d.number)
+    const c = colourOf(d, sel)
+    const dim = dimOthers && sel < 0
+    const dx = i % 2 ? 13 : -54, dy = i % 2 ? -16 : 18
+    return (
+      <g key={d.number} className="car" transform={`translate(${x} ${y})`} opacity={dim ? .25 : d.in_pit ? .55 : 1}
+        role="button" tabIndex={0} aria-pressed={sel >= 0} aria-label={`${d.code}, P${d.position}${d.in_pit ? ', in the pits' : ''}`}
+        onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }}>
+        <title>{`${d.code} · P${d.position}${d.in_pit ? ' · in the pits' : ''}`}</title>
+        <circle r="14" fill="transparent" />
+        <circle r="11" fill={c} opacity=".25" /><circle r={sel >= 0 ? 8 : 6} fill={c} stroke="#0a0b0e" strokeWidth="2.5" />
+        {labelled.has(d.number) && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" fill="#0b0d13" stroke={c} /><text x="21" y="4" className="car-code">{d.code}</text></g>}
+      </g>
+    )
+  })}</>
 }
