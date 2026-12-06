@@ -99,6 +99,58 @@ def load_schedule() -> list[dict]:
     return sorted(out, key=lambda s: s["start_utc"])
 
 
+def load_circuits() -> list[dict]:
+    """Circuit facts (name, place, country, length, turns, laps of its latest race) from the archive's F1DB release."""
+    try:
+        import io, zipfile
+        import pandas as pd
+    except ImportError:
+        return []
+    root = next((d for d in Path(__file__).resolve().parents if (d / "data" / "external" / "f1db" / "raw").is_dir()), None)
+    if root is None:
+        return []
+    zips = sorted((root / "data" / "external" / "f1db" / "raw").glob("*/f1db-csv.zip"))
+    if not zips:
+        return []
+    with zipfile.ZipFile(zips[-1]) as z:
+        read = lambda name: pd.read_csv(z.open(next(n for n in z.namelist() if n.endswith(name))))
+        circuits, races, countries = read("f1db-circuits.csv"), read("f1db-races.csv"), read("f1db-countries.csv")
+    country = dict(zip(countries.id, countries.name))
+    out = []
+    for c in circuits.itertuples():
+        last = races[races.circuitId == c.id].sort_values(["year", "round"]).tail(1)
+        laps = int(last.scheduledLaps.iloc[0] if not pd.isna(last.scheduledLaps.iloc[0]) else last.laps.iloc[0]) if len(last) else None
+        length = float(last.courseLength.iloc[0]) if len(last) else float(c.length)
+        turns = int(last.turns.iloc[0]) if len(last) else int(c.turns)
+        out.append({"name": c.fullName, "short": c.name, "city": c.placeName, "country": country.get(c.countryId, ""),
+                    "length_km": length, "turns": turns, "laps": laps})
+    return out
+
+
+def find_circuit(circuits: list[dict], *names: str) -> dict | None:
+    """The circuit whose name or place matches one of the names (the feed's circuit name, the schedule's location)."""
+    norm = lambda x: "".join(ch for ch in str(x).lower() if ch.isalnum())
+    for n in filter(None, names):
+        for c in circuits:
+            if norm(n) in (norm(c["name"]), norm(c["short"])) or norm(c["short"]) and norm(c["short"]) in norm(n):
+                return c
+    return None
+
+
+def event_info(schedule: list[dict], circuits: list[dict], meeting: str | None, circuit: str | None, location: str | None) -> dict | None:
+    """Round of the season (counted from the schedule, so cancelled or added races count right) and the circuit's facts."""
+    year = datetime.now(timezone.utc).year
+    sessions = [x for x in schedule if x["meeting"] == meeting] or [x for x in schedule if x["location"] == location]
+    if not sessions:
+        return None
+    season = sessions[-1]["season"]
+    rounds = len({x["round"] for x in schedule if x["season"] == season and x["round"] > 0})
+    c = find_circuit(circuits, circuit, location) or {}
+    return {"round": sessions[-1]["round"], "rounds": rounds, "season": season, "circuit": c.get("name") or circuit or location,
+            "city": c.get("city") or location, "country": c.get("country") or sessions[-1]["country"],
+            "laps": c.get("laps"), "length_km": c.get("length_km"), "turns": c.get("turns")}
+
+
 def next_session(schedule: list[dict]) -> dict | None:
     now = datetime.now(timezone.utc).isoformat()
     return next((s for s in schedule if s["start_utc"] > now), None)
@@ -118,6 +170,7 @@ def seconds(lap):
 class State:
     def __init__(self):
         self.schedule = load_schedule()
+        self.circuits = load_circuits()
         self.lock = threading.Lock()
         self.topics: dict[str, object] = {}
         self.positions: dict[str, dict] = {}
@@ -228,7 +281,8 @@ class State:
                         "wind_speed": num(w.get("WindSpeed")), "wind_dir": num(w.get("WindDirection"))},
             "drivers": drivers,
             "fastest": fastest,
-            "next_session": next_session(self.schedule),
+            "event": event_info(self.schedule, self.circuits, meeting.get("Name"), (meeting.get("Circuit") or {}).get("ShortName"), meeting.get("Location")),
+            "next_session": (lambda n: n and {**n, "event": event_info(self.schedule, self.circuits, n["meeting"], None, n["location"])})(next_session(self.schedule)),
             "race_control": [{"utc": m.get("Utc"), "lap": m.get("Lap"), "category": m.get("Category"), "flag": m.get("Flag"),
                               "message": m.get("Message")} for m in rc if isinstance(m, dict)],
             "health": {"messages": counts},

@@ -8,6 +8,7 @@ export type LiveDriver = {
   laps: number | null; in_pit: boolean; retired: boolean; stopped: boolean; knocked_out: boolean
   car: { x: number; y: number; status?: string } | null
   trail: [string, number, number][]
+  best_sectors: (string | null)[]
 }
 export type Fastest = { driver: string; time: string; s: number } | null
 export type LiveSnapshot = {
@@ -20,8 +21,11 @@ export type LiveSnapshot = {
   drivers: LiveDriver[]
   fastest: { lap: Fastest; sectors: Fastest[] }
   next_session: NextSession | null
+  event: EventInfo | null
 }
-export type NextSession = { name: string; start_utc: string; meeting: string; location: string; country: string; round: number; season: number }
+/** Round of the season (counted from the schedule) and the circuit's facts. */
+export type EventInfo = { round: number; rounds: number; season: number; circuit: string; city: string; country: string; laps: number | null; length_km: number | null; turns: number | null }
+export type NextSession = { name: string; start_utc: string; meeting: string; location: string; country: string; round: number; season: number; event: EventInfo | null }
 
 /** A trail point: page time (ms), position x and y (feed units, 1/10 m), and the driver's completed laps when it arrived. */
 export type TrailPoint = { t: number; x: number; y: number; lap: number }

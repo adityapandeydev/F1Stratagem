@@ -94,6 +94,8 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
   const toggle = (n: string) => setSelected(s => s.includes(n) ? s.filter(x => x !== n) : [...s, n].slice(-2))
   const labelled = new Set(chosen.length ? chosen.map(d => d.number) : [...cars].sort((a, b) => a.position - b.position).slice(0, 5).map(d => d.number))
   const sectors = live ? snap!.fastest?.sectors ?? [] : []
+  // the chips follow the last selected car
+  const focus = chosen.length ? chosen[chosen.length - 1] : null
   const lap = live ? snap!.fastest?.lap : null
 
   return (
@@ -174,8 +176,18 @@ export function TrackCard({ snap, trails }: { snap: LiveSnapshot | null; trails:
             </button>
           ) : mode === 'Speed' ? <div className="speed-key">80 <i /> 330 km/h</div> : <span className="speed-key">Car markers show team colours</span>}
           <div className="splits">
-            {[0, 1, 2].map(i => <span key={i} title={sectors[i] ? `Fastest sector ${i + 1}: ${sectors[i]!.driver}` : undefined}>S{i + 1} · {sectors[i]?.time ?? '–'}</span>)}
-            <span title={lap ? `Fastest lap: ${lap.driver}` : undefined}>Lap · {lap?.time ?? '–'}</span>
+            {/* fastest of the session in purple; with a car selected, that driver's best (purple when it is the session's best) */}
+            {[0, 1, 2].map(i => {
+              const t = focus ? focus.best_sectors?.[i] ?? null : sectors[i]?.time ?? null
+              const overall = !!t && t === sectors[i]?.time && (!focus || sectors[i]?.driver === focus.code)
+              const who = focus ? focus.code : sectors[i]?.driver
+              return <span key={i} className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Sector ${i + 1}: ${who}` : undefined}>S{i + 1} · {t ?? '–'}</span>
+            })}
+            {(() => {
+              const t = focus ? focus.best : lap?.time ?? null
+              const overall = !!t && t === lap?.time && (!focus || lap?.driver === focus.code)
+              return <span className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Best lap: ${focus ? focus.code : lap?.driver}` : undefined}>Lap · {t ?? '–'}</span>
+            })()}
           </div>
         </div>
       </div>

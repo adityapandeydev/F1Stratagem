@@ -1,4 +1,6 @@
 import { useRef } from 'react'
+import { FitTitle } from './FitTitle'
+import { currentMode, teamColourByName } from '../theme/teamColours'
 import { clockTime, dayTime, fromCircuitLocal } from '../ui/time'
 import { isCurrent, isLive, isRace, secondsLeft, useNow, type LiveSnapshot, type NextSession } from '../weekend/live'
 
@@ -77,11 +79,16 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
   // the event shown: the live session's, else the next session's
   const s = snap?.session
   const meeting = current ? s!.meeting : next?.meeting ?? s?.meeting ?? ''
-  const where = current ? `${s!.circuit} · ${s!.location}` : next ? `${next.location} · ${next.country}` : ''
+  // the event's facts: the live session's, else the next session's
+  const ev = (current ? snap!.event : next?.event) ?? null
   // "Abu Dhabi" / "Grand Prix", as in the approved design
   const gp = meeting.match(/^(.*?)\s*(Grand Prix)$/)
   const [first, second] = gp ? [gp[1], gp[2]] : [meeting, '']
   const top10 = (snap?.drivers ?? []).filter(d => d.position <= 10).slice(0, 10)
+  const season = ev?.season ?? new Date().getFullYear()
+  const laps = ev?.laps ?? (current ? snap!.lap.total : null)
+  const details = [laps && `${laps} laps`, ev?.length_km && `${ev.length_km.toFixed(3)} km`, ev?.turns && `${ev.turns} turns`].filter(Boolean).join(' · ')
+  const sessionName = current ? s!.name : next?.name
   // readings are shown only while a session runs; between sessions they would be stale
   const w = current ? snap!.weather : { air: null, track: null, humidity: null, pressure: null, wind_speed: null }
   const fastest = live ? snap!.fastest?.lap : null
@@ -93,15 +100,16 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
     ['Rain', '–'],
   ]
   return (
-    <section className="card session" aria-labelledby="event-title">
+    <section className={live ? 'card session is-live' : 'card session'} aria-labelledby="event-title">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={live ? 'chip live' : 'chip'}>{live && <i className="dot" />}{live ? `Live · ${s!.name}` : current ? `${s!.name} · Starting soon` : next ? `Next · ${next.name}` : 'No session scheduled'}</span>
-        {next && !live && <span className="chip">Round {next.round}</span>}
+        <span className={live ? 'chip live' : 'chip'}>{live && <i className="dot" />}{live ? `Live · ${sessionName}` : sessionName ? `Next · ${sessionName}` : 'No session scheduled'}</span>
+        {ev && <span className="chip">Round {ev.round} of {ev.rounds}{ev.round === ev.rounds ? ' · Finale' : ''}</span>}
       </div>
       <div className="event">
-        <p className="eyebrow">{where}</p>
-        <h1 id="event-title">{first || '–'}{second && <><br />{second}</>}</h1>
-        <p className="event-details">{current ? `${s!.country}${snap!.lap.total ? ` · ${snap!.lap.total} laps` : ''}` : ''}</p>
+        <p className="eyebrow">{ev?.circuit ?? ''}</p>
+        <p className="eyebrow eyebrow-2">{ev ? [ev.city, ev.country].filter(Boolean).join(' · ') : ''}</p>
+        <FitTitle id="event-title">{first || '–'}{second && <><br />{second}</>}</FitTitle>
+        <p className="event-details">{details}</p>
       </div>
       {live ? <Clock snap={snap!} /> : <Countdown next={next} />}
       <dl className="weather">
@@ -119,7 +127,8 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
         </div>
         <table><thead><tr>{['P', 'Driver', 'Best lap', 'Gap'].map(label => <th key={label}>{label}</th>)}</tr></thead>
           <tbody>{top10.map(d => (
-            <tr key={d.number}><td>{d.position}</td><th scope="row">{nice(d.name)}</th><td>{d.best ?? '–'}</td>
+            <tr key={d.number}><td>{d.position}</td>
+              <th scope="row"><i className="team-bar" style={{ background: teamColourByName(d.team ?? '', season, currentMode()) }} />{nice(d.name)}</th><td>{d.best ?? '–'}</td>
               <td>{d.position === 1 ? 'Leader' : d.gap ?? '–'}</td></tr>))}
           </tbody>
         </table>
