@@ -32,10 +32,11 @@ import requests
 
 from .storage import atomic_json, checksum, utcnow, write_table
 
-RELEASE = "v2025.24.2"
-# Releases allowed while 2026 rounds 21-23 are sealed: none of them holds any 2026 race, so no sealed
-# row is ever downloaded. Add a release here only after checking that.
-ALLOWED_RELEASES = {"v2025.24.2"}
+RELEASE = "v2026.22.0"
+# Releases allowed while 2026 rounds 21-23 are sealed. v2025.24.2 holds no 2026 race. From v2026.22.0 (owner, 2026-12-06)
+# a release may hold sealed rounds: they are dropped by event before any row is used (SEALED below), so no table built
+# here carries them, and the predictor never reads F1DB. Add a release only after comparing it with the current one.
+ALLOWED_RELEASES = {"v2025.24.2", "v2026.22.0"}
 URL = "https://github.com/f1db/f1db/releases/download/{release}/{name}"
 ARCHIVE = "f1db-csv.zip"
 FIRST_SEASON = 1996

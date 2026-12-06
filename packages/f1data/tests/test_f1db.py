@@ -94,7 +94,7 @@ def test_only_allowed_releases_are_downloaded(tmp_path):
         raise AssertionError("nothing may be fetched")
 
     with pytest.raises(ValueError, match="not an allowed release"):
-        f1db.download(tmp_path, "v2026.22.0", get=never)
+        f1db.download(tmp_path, "v2026.23.0", get=never)  # a release not compared and listed yet
     assert not (tmp_path / "external").exists()
 
 
