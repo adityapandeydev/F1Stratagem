@@ -15,6 +15,7 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/db"
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/jobs"
+	"github.com/aditya/f1stratagem/api/internal/live"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -63,6 +64,7 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 
 	jobsSvc := jobs.New(pool, reg)
 	jobsSvc.Routes(mux, cfg.RunnerToken)
+	live.New().Routes(mux, cfg.RunnerToken)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
 	})

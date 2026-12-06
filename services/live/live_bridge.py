@@ -1,0 +1,271 @@
+"""Live timing bridge: F1 live timing (through FastF1's client) -> the API, in memory only.
+
+Connects to the F1 live-timing stream with FastF1's SignalR client (F1 TV sign-in), merges the stream into one state in
+memory, and posts a compact snapshot to the API about once a second. Nothing is written to disk: each snapshot replaces the
+previous one, and the state is gone when the process stops.
+
+    python live_bridge.py                 # post to the API in .env (API_HOST:API_PORT, RUNNER_TOKEN)
+    python live_bridge.py --print         # no API: print one line of health per 10 s (message counts, no content)
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import copy
+import json
+import logging
+import os
+import threading
+import time
+import urllib.request
+import zlib
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastf1.livetiming.client import SignalRClient
+from signalrcore.messages.completion_message import CompletionMessage
+
+TOPICS = ["Heartbeat", "DriverList", "ExtrapolatedClock", "RaceControlMessages", "SessionInfo", "SessionStatus",
+          "TimingAppData", "TimingStats", "TrackStatus", "WeatherData", "Position.z", "SessionData", "TimingData",
+          "LapCount", "TopThree"]
+LOG = logging.getLogger("live")
+
+
+def load_env() -> None:
+    """KEY=VALUE lines of the repository .env, for keys not already set."""
+    for d in [Path(__file__).resolve(), *Path(__file__).resolve().parents]:
+        p = d / ".env"
+        if p.is_file():
+            for line in p.read_text(encoding="utf-8").splitlines():
+                k, sep, v = line.partition("=")
+                if sep and not k.strip().startswith("#"):
+                    os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+            return
+
+
+def merge(dst, patch):
+    """F1 live-timing deltas: dicts merge; a dict patching a list sets list items by index."""
+    if isinstance(patch, dict):
+        if isinstance(dst, list):
+            for k, v in patch.items():
+                if k.isdigit():
+                    i = int(k)
+                    while len(dst) <= i:
+                        dst.append({})
+                    dst[i] = merge(dst[i], v)
+            return dst
+        if not isinstance(dst, dict):
+            dst = {}
+        for k, v in patch.items():
+            dst[k] = merge(dst.get(k), v)
+        return dst
+    return copy.deepcopy(patch)
+
+
+def inflate(data: str):
+    return json.loads(zlib.decompress(base64.b64decode(data), -zlib.MAX_WBITS))
+
+
+def items(x):
+    """A list, or a dict keyed by index, as an ordered list."""
+    if isinstance(x, list):
+        return x
+    if isinstance(x, dict):
+        return [x[k] for k in sorted(x, key=lambda k: int(k) if k.isdigit() else 0)]
+    return []
+
+
+def seconds(lap):
+    """'1:23.956' -> 83.956; None when empty."""
+    if not lap:
+        return None
+    m, _, s = str(lap).rpartition(":")
+    try:
+        return (int(m) * 60 if m else 0) + float(s)
+    except ValueError:
+        return None
+
+
+class State:
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.topics: dict[str, object] = {}
+        self.positions: dict[str, dict] = {}
+        self.counts: dict[str, int] = {}
+        self.last_message = 0.0
+
+    def apply(self, topic: str, data, ts=None):
+        with self.lock:
+            self.counts[topic] = self.counts.get(topic, 0) + 1
+            self.last_message = time.time()
+            if topic == "SessionInfo" and isinstance(data, dict) and "Key" in data:
+                old = self.topics.get("SessionInfo") or {}
+                if old.get("Key") not in (None, data.get("Key")):  # a new session: drop everything of the last one
+                    LOG.info("new session; clearing the previous session's state")
+                    self.topics.clear()
+                    self.positions.clear()
+            if topic.endswith(".z"):
+                data, topic = inflate(data), topic[:-2]
+            if topic == "Position":
+                for frame in data.get("Position", []):
+                    for num, e in (frame.get("Entries") or {}).items():
+                        self.positions[num] = {"x": e.get("X"), "y": e.get("Y"), "status": e.get("Status")}
+                return
+            if topic == "Heartbeat":
+                self.topics[topic] = data
+                return
+            self.topics[topic] = merge(self.topics.get(topic), data)
+
+    def snapshot(self) -> dict:
+        with self.lock:
+            t = copy.deepcopy(self.topics)
+            pos = dict(self.positions)
+            counts = dict(self.counts)
+        info = t.get("SessionInfo") or {}
+        meeting = info.get("Meeting") or {}
+        dl = t.get("DriverList") or {}
+        timing = (t.get("TimingData") or {}).get("Lines") or {}
+        app = (t.get("TimingAppData") or {}).get("Lines") or {}
+        stats = (t.get("TimingStats") or {}).get("Lines") or {}
+        drivers = []
+        for num, d in dl.items():
+            if not isinstance(d, dict) or not num.isdigit():
+                continue
+            ln = timing.get(num) or {}
+            stints = items((app.get(num) or {}).get("Stints"))
+            last_stint = stints[-1] if stints else {}
+            gap = ln.get("GapToLeader") or ln.get("TimeDiffToFastest")
+            interval = (ln.get("IntervalToPositionAhead") or {}).get("Value") if isinstance(ln.get("IntervalToPositionAhead"), dict) else ln.get("TimeDiffToPositionAhead")
+            best = (ln.get("BestLapTime") or {}).get("Value") or ((stats.get(num) or {}).get("PersonalBestLapTime") or {}).get("Value")
+            drivers.append({
+                "number": num, "code": d.get("Tla"), "name": d.get("FullName") or d.get("BroadcastName"),
+                "team": d.get("TeamName"), "colour": "#" + d["TeamColour"] if d.get("TeamColour") else None,
+                "position": int(ln["Position"]) if str(ln.get("Position", "")).isdigit() else int(d.get("Line") or 99),
+                "gap": gap, "interval": interval,
+                "last": (ln.get("LastLapTime") or {}).get("Value"), "best": best,
+                "sectors": [(s or {}).get("Value") for s in items(ln.get("Sectors"))],
+                "laps": ln.get("NumberOfLaps"), "pits": ln.get("NumberOfPitStops"),
+                "in_pit": bool(ln.get("InPit")), "pit_out": bool(ln.get("PitOut")), "retired": bool(ln.get("Retired")),
+                "stopped": bool(ln.get("Stopped")), "knocked_out": bool(ln.get("KnockedOut")),
+                "tyre": {"compound": last_stint.get("Compound"), "age": last_stint.get("TotalLaps"), "new": str(last_stint.get("New")).lower() == "true"} if last_stint else None,
+                "car": pos.get(num),
+            })
+        drivers.sort(key=lambda r: r["position"])
+        # practice and qualifying: the stream may carry no gap, so derive it from the best laps
+        bests = [seconds(r["best"]) for r in drivers]
+        if drivers and bests[0] is not None:
+            for i, r in enumerate(drivers):
+                if i and r["gap"] in (None, "") and bests[i] is not None:
+                    r["gap"] = f"+{bests[i] - bests[0]:.3f}"
+                    if bests[i - 1] is not None and r["interval"] in (None, ""):
+                        r["interval"] = f"+{bests[i] - bests[i - 1]:.3f}"
+        w = t.get("WeatherData") or {}
+        clock = t.get("ExtrapolatedClock") or {}
+        lap = t.get("LapCount") or {}
+        status = t.get("TrackStatus") or {}
+        rc = items((t.get("RaceControlMessages") or {}).get("Messages"))[-15:]
+        num = lambda v: float(v) if v not in (None, "") else None
+        return {
+            "received_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "session": {
+                "name": info.get("Name"), "type": info.get("Type"), "start": info.get("StartDate"), "end": info.get("EndDate"),
+                "gmt_offset": info.get("GmtOffset"), "meeting": meeting.get("Name"), "location": meeting.get("Location"),
+                "country": (meeting.get("Country") or {}).get("Name"), "circuit": (meeting.get("Circuit") or {}).get("ShortName"),
+                "status": (t.get("SessionStatus") or {}).get("Status"),
+            },
+            "track_status": {"code": status.get("Status"), "message": status.get("Message")},
+            "clock": {"remaining": clock.get("Remaining"), "running": clock.get("Extrapolating"), "utc": clock.get("Utc")},
+            "lap": {"current": lap.get("CurrentLap"), "total": lap.get("TotalLaps")},
+            "weather": {"air": num(w.get("AirTemp")), "track": num(w.get("TrackTemp")), "humidity": num(w.get("Humidity")),
+                        "pressure": num(w.get("Pressure")), "rain": w.get("Rainfall") in ("1", 1, True),
+                        "wind_speed": num(w.get("WindSpeed")), "wind_dir": num(w.get("WindDirection"))},
+            "drivers": drivers,
+            "race_control": [{"utc": m.get("Utc"), "lap": m.get("Lap"), "category": m.get("Category"), "flag": m.get("Flag"),
+                              "message": m.get("Message")} for m in rc if isinstance(m, dict)],
+            "health": {"messages": counts},
+        }
+
+
+class Bridge(SignalRClient):
+    """FastF1's client, with its file output replaced by the in-memory state."""
+
+    def __init__(self, state: State, no_auth: bool):
+        super().__init__(filename=os.devnull, timeout=0, logger=LOG, no_auth=no_auth)
+        self.topics = TOPICS
+        self.state = state
+
+    def _on_message(self, msg):
+        self._t_last_message = time.time()
+        try:
+            if isinstance(msg, CompletionMessage):  # the subscribe reply: the full current state of every topic
+                for topic, data in (msg.result or {}).items():
+                    self.state.apply(topic, data)
+            elif isinstance(msg, list) and len(msg) >= 2:
+                self.state.apply(msg[0], msg[1], msg[2] if len(msg) > 2 else None)
+        except Exception:
+            LOG.exception("could not apply a live-timing message")
+
+    def _run(self):  # FastF1 opens the output file here; the bridge has none
+        self._output_file = open(os.devnull, "w")
+        super()._run()
+
+
+def post(url: str, token: str, body: bytes) -> int:
+    req = urllib.request.Request(url, data=body, method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {token}"})
+    with urllib.request.urlopen(req, timeout=5) as r:
+        return r.status
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--print", action="store_true", help="no API: print health only")
+    ap.add_argument("--no-auth", action="store_true", help="connect without the F1 TV sign-in")
+    ap.add_argument("--interval", type=float, default=1.0)
+    ap.add_argument("--dump", metavar="SECONDS", type=float, help="print one snapshot after this many seconds and exit")
+    args = ap.parse_args()
+    logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s", level=logging.INFO)
+    load_env()
+    url = f"http://{os.environ.get('API_HOST', '127.0.0.1')}:{os.environ.get('API_PORT', '8080')}/internal/live/snapshot"
+    token = os.environ.get("RUNNER_TOKEN", "")
+    state = State()
+    while True:  # reconnect for as long as the process runs
+        client = Bridge(state, args.no_auth)
+        threading.Thread(target=client._run, daemon=True).start()
+        last_health, failures, started = 0.0, 0, time.time()
+        try:
+            while True:
+                time.sleep(args.interval)
+                quiet = time.time() - max(state.last_message, started)
+                if not client._is_connected and quiet > 30:
+                    LOG.warning("connection lost; reconnecting")
+                    break
+                snap = state.snapshot()
+                if args.dump and time.time() - started > args.dump:
+                    print(json.dumps(snap, indent=1)[:6000])
+                    return
+                if time.time() - last_health > 10:
+                    last_health = time.time()
+                    LOG.info("connected=%s topics=%s drivers=%d", client._is_connected,
+                             ",".join(f"{k}:{v}" for k, v in sorted(snap["health"]["messages"].items())), len(snap["drivers"]))
+                if args.print:
+                    continue
+                try:
+                    post(url, token, json.dumps(snap, separators=(",", ":")).encode())
+                    failures = 0
+                except Exception as e:
+                    failures += 1
+                    if failures in (1, 10) or failures % 60 == 0:
+                        LOG.warning("posting to the API failed (%d): %s", failures, e)
+        except KeyboardInterrupt:
+            return
+        finally:
+            try:
+                client._connection.stop()
+            except Exception:
+                pass
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()
