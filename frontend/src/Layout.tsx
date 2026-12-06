@@ -1,12 +1,82 @@
-import { Outlet } from 'react-router'
+import { forwardRef, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react'
+import { useLocation, useOutlet } from 'react-router'
+import { BootIntro, shouldShowIntro } from './components/BootIntro'
 import { Header } from './components/Header'
+import './motion.css'
+
+const RoutePanel = forwardRef<HTMLDivElement, { children: ReactNode; covered: boolean }>(
+  function RoutePanel({ children, covered }, ref) {
+    const reduced = useReducedMotion()
+    const present = useIsPresent()
+    const enter = { opacity: 0, y: reduced ? 0 : 10 }
+    return (
+      <motion.div ref={ref} className="route-panel" inert={!present} aria-hidden={!present || undefined}
+        initial={enter} animate={covered ? enter : { opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: reduced ? 0 : -5, transition: { duration: reduced ? .09 : .16 } }}
+        transition={{
+          y: { type: 'spring', duration: .4, bounce: .14 },
+          opacity: { duration: reduced ? .09 : .2, ease: 'easeOut' },
+        }}>
+        {children}
+      </motion.div>
+    )
+  }
+)
+
+// The outgoing panel leaves normal flow. Ease the footer to the incoming
+// panel's height, including when a user changes routes again mid-transition.
+function useRouteHeight(pathname: string) {
+  const stage = useRef<HTMLDivElement>(null)
+  const lastHeight = useRef<number | null>(null)
+  const reduced = useReducedMotion()
+  useLayoutEffect(() => {
+    const element = stage.current!
+    const panel = element.querySelector<HTMLElement>('.route-panel:not([inert])')
+    if (!panel) return
+    let animation: Animation | undefined
+    function measure() {
+      const next = panel!.offsetHeight
+      if (lastHeight.current === next) return
+      const previous = animation?.playState === 'running' ? element.offsetHeight : lastHeight.current
+      animation?.cancel()
+      if (previous !== null && !reduced && element.querySelector('.route-panel[inert]')) {
+        animation = element.animate([{ height: previous + 'px' }, { height: next + 'px' }], {
+          duration: 360, easing: 'cubic-bezier(.22,.8,.26,1)',
+        })
+      }
+      lastHeight.current = next
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(panel)
+    return () => {
+      observer.disconnect()
+      if (animation?.playState === 'running') lastHeight.current = element.offsetHeight
+      animation?.cancel()
+    }
+  }, [pathname, reduced])
+  return stage
+}
 
 export function Layout() {
+  const { pathname } = useLocation()
+  const stage = useRouteHeight(pathname)
+  const outlet = useOutlet()
+  const [intro, setIntro] = useState(shouldShowIntro)
+  const finishIntro = useCallback(() => setIntro(false), [])
   return (
-    <div className="page">
-      <Header />
-      <Outlet />
-      <footer>F1 Stratagem</footer>
-    </div>
+    <MotionConfig reducedMotion="user">
+      <div className="page" inert={intro}>
+        <Header />
+        <div className="route-stage" ref={stage}>
+          <AnimatePresence mode="popLayout">
+            <RoutePanel key={pathname} covered={intro}>{outlet}</RoutePanel>
+          </AnimatePresence>
+        </div>
+        <footer>F1 Stratagem</footer>
+      </div>
+      {intro && <BootIntro onFinish={finishIntro} />}
+    </MotionConfig>
   )
 }

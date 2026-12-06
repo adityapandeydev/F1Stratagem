@@ -9,6 +9,7 @@
     "gen:api": "bun scripts/gen-api-types.mjs"
   },
   "dependencies": {
+    "motion": "^15.0.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-router": "7"
