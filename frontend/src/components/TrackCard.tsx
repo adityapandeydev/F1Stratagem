@@ -66,7 +66,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   }, [])
 
   const season = Number((snap?.session.start ?? snap?.next_session?.start_utc ?? String(new Date().getFullYear())).slice(0, 4))
-  // the map panel is dark in both themes, so its cars use the dark-mode team colours
+  // cars sit on the road, which is dark in both themes, so they use the dark-mode team colours
   const colourMode = 'dark' as const
   const drivers = current ? snap!.drivers : []
   // team colours from the approved palette; the second selected driver of the same team takes the teammate colour
@@ -120,10 +120,10 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
             <defs><filter id="track-glow" x="-25%" y="-35%" width="150%" height="170%"><feGaussianBlur stdDeviation="9" /></filter></defs>
             {path && (
               <g fill="none" strokeLinejoin="round" opacity={chosen.length ? .45 : 1}>
-                <path d={path} stroke="#7c8cff" opacity=".25" strokeWidth="40" filter="url(#track-glow)" />
-                <path d={path} stroke="#282b35" strokeWidth="24" />
-                <path d={path} stroke="#11131a" strokeWidth="20" />
-                {mode === 'Teams' || chosen.length ? <path d={path} stroke="#868b9d" strokeWidth="5" /> :
+                <path d={path} className="road-glow" strokeWidth="40" filter="url(#track-glow)" />
+                <path d={path} className="road-edge" strokeWidth="24" />
+                <path d={path} className="road" strokeWidth="20" />
+                {mode === 'Teams' || chosen.length ? <path d={path} className="road-plain" strokeWidth="5" /> :
                   samples.map((p, i) => {
                     const next = samples[(i + 1) % samples.length]
                     return <line key={i} x1={p.x} y1={p.y} x2={next.x} y2={next.y} stroke={p.color} strokeWidth="7" strokeLinecap="round" />
@@ -131,8 +131,8 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
               </g>
             )}
             {/* the pit lane, on top: at some circuits it runs right beside the straight */}
-            {pitPath && <path d={pitPath} fill="none" stroke="#0b0d13" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" opacity=".9" />}
-            {pitPath && <path d={pitPath} fill="none" stroke="#9aa0b4" strokeWidth="1.6" strokeDasharray="4 4" strokeLinejoin="round" />}
+            {pitPath && <path d={pitPath} fill="none" className="pit-under" strokeWidth="6" strokeLinejoin="round" strokeLinecap="round" />}
+            {pitPath && <path d={pitPath} fill="none" className="pit-line" strokeWidth="1.6" strokeDasharray="4 4" strokeLinejoin="round" />}
             {start && (
               <g transform={`translate(${start.x} ${start.y}) rotate(${startAngle})`}>
                 {Array.from({ length: 8 }, (_, i) => <rect key={i} x={(i % 2) * 3 - 3} y={Math.floor(i / 2) * 7 - 14} width="3" height="7" fill={(i + Math.floor(i / 2)) % 2 ? 'white' : '#111'} />)}
@@ -142,7 +142,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
               const [x0, y0] = project(corner.x, corner.y)
               const a = Math.atan2(y0 - centre[1], x0 - centre[0])
               return <g key={corner.label} transform={`translate(${x0 + Math.cos(a) * 29} ${y0 + Math.sin(a) * 29})`}>
-                <circle r="10" fill="#101219" stroke="#444754" /><text className="turn-number" y="3.8">{corner.label}</text></g>
+                <circle r="10" className="turn-dot" /><text className="turn-number" y="3.8">{corner.label}</text></g>
             })}
             {chosen.map((d, i) => {
               const pts = lastLap(trails, d)
@@ -211,8 +211,8 @@ function Cars({ cars, trails, lag, project, selected, labelled, colourOf, dimOth
         onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }}>
         <title>{`${d.code} · P${d.position}${d.in_pit ? ' · in the pits' : ''}`}</title>
         <circle r="14" fill="transparent" />
-        <circle r="11" fill={c} opacity=".25" /><circle r={sel >= 0 ? 8 : 6} fill={c} stroke="#0a0b0e" strokeWidth="2.5" />
-        {labelled.has(d.number) && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" fill="#0b0d13" stroke={c} /><text x="21" y="4" className="car-code">{d.code}</text></g>}
+        <circle r="11" fill={c} opacity=".25" /><circle r={sel >= 0 ? 8 : 6} fill={c} className="car-dot" strokeWidth="2.5" />
+        {labelled.has(d.number) && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" className="car-label" stroke={c} /><text x="21" y="4" className="car-code">{d.code}</text></g>}
       </g>
     )
   })}</>
