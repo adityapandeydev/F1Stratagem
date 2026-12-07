@@ -391,20 +391,25 @@ fn unified_rows<C: GenericClient>(c: &mut C, output: i64) -> Result<Vec<skills::
 
 // ---------- pipeline output: `pace.car_race`, one target per race ----------
 /// results.race (event) and teammates.qualifying (season) fingerprints: the sources of a weekend's entry list.
-pub fn entry_sources(data: &DataVersions) -> Result<(HashMap<String, String>, HashMap<String, String>)> {
+/// Fingerprints of the race results (per event), teammate qualifying (per season) and qualifying classifications (per event).
+pub type EntrySources = (HashMap<String, String>, HashMap<String, String>, HashMap<String, String>);
+
+pub fn entry_sources(data: &DataVersions) -> Result<EntrySources> {
     let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
         Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
     };
-    Ok((fp(&crate::history::results::EventTable::race())?, fp(&crate::teammates::qualifying::TeammatesQualifying::new())?))
+    Ok((fp(&crate::history::results::EventTable::race())?, fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
+        fp(&crate::history::results::EventTable::qualifying())?))
 }
 
 /// The weekend's entry list from the exact results and teammate-qualifying outputs a target declares.
 pub fn target_entries(tx: &mut Transaction, target: &Target, event: &str) -> Result<Vec<String>> {
-    let (mut results, mut quali) = (Vec::new(), Vec::new());
+    let (mut results, mut quali, mut classification) = (Vec::new(), Vec::new(), Vec::new());
     for (key, fp) in &target.inputs {
         let Some((kind, scope)) = key.split_once('/') else { continue };
         let v = match kind {
             "results.race" if scope == event => &mut results,
+            "results.qualifying" if scope == event => &mut classification,
             "teammates.qualifying" if scope == &event[..4] => &mut quali,
             _ => continue,
         };
@@ -415,14 +420,14 @@ pub fn target_entries(tx: &mut Transaction, target: &Target, event: &str) -> Res
             .get(0);
         v.push(id);
     }
-    skills::entry_list(tx, &results, &quali, event)
+    skills::entry_list(tx, &results, &classification, &quali, event)
 }
 
 pub struct CarRacePace {
     up: OnceCell<(HashMap<String, String>, BTreeMap<String, String>)>,
     rows: RefCell<HashMap<i64, Vec<skills::GapRow>>>,
     starts: OnceCell<HashMap<String, i64>>,
-    entries: OnceCell<(HashMap<String, String>, HashMap<String, String>)>,
+    entries: OnceCell<EntrySources>,
 }
 
 impl CarRacePace {
@@ -502,7 +507,8 @@ impl Product for CarRacePace {
         // 4: input hash names the race pace inputs actually used, not the race pace fingerprint (figures unchanged)
         // 5: of the race session, only its lap file counts (a results-only correction keeps the hash; figures unchanged)
         // 6: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
-        6
+        // 7: the entry list starts from the qualifying classification (everyone who took part, with or without a time)
+        7
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -521,9 +527,12 @@ impl Product for CarRacePace {
             if self.entries.get().is_none() {
                 let _ = self.entries.set(entry_sources(data)?);
             }
-            let (results, b6) = self.entries.get().unwrap();
+            let (results, b6, classification) = self.entries.get().unwrap();
             if let Some(fp) = results.get(&s.event_key) {
                 inputs.insert(format!("results.race/{}", s.event_key), fp.clone());
+            }
+            if let Some(fp) = classification.get(&s.event_key) {
+                inputs.insert(format!("results.qualifying/{}", s.event_key), fp.clone());
             }
             if let Some(fp) = b6.get(&s.season.to_string()) {
                 inputs.insert(format!("teammates.qualifying/{}", s.season), fp.clone());

@@ -244,14 +244,27 @@ impl EventSkills {
     }
 }
 
-/// A weekend's entry list: the race entrants and every driver with a qualifying time that weekend (sorted, unique).
-pub fn entry_list<C: postgres::GenericClient>(c: &mut C, results: &[i64], quali: &[i64], event: &str) -> Result<Vec<String>> {
+/// A weekend's qualifying entry list: every driver in the qualifying classification (with or without a time) and every
+/// driver with a valid qualifying time (sorted, unique). Known on Saturday; the qualifying fits use it, so a race result
+/// never changes a qualifying figure. By the FIA rule every driver who starts the race took part in qualifying.
+pub fn qualifying_entries<C: postgres::GenericClient>(c: &mut C, classification: &[i64], quali: &[i64], event: &str) -> Result<Vec<String>> {
     let mut out: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
-    for r in c.query("select driver_id from analysis.event_results where output_id = any($1) and event_key = $2 and session = 'race' and driver_id is not null",
-                     &[&results, &event])? {
+    for r in c.query("select driver_id from analysis.qualifying_results where output_id = any($1) and event_key = $2 and driver_id is not null",
+                     &[&classification, &event])? {
         out.insert(r.get(0));
     }
     for r in c.query("select driver_id from analysis.qualifying_valid_times where output_id = any($1) and event_key = $2", &[&quali, &event])? {
+        out.insert(r.get(0));
+    }
+    Ok(out.into_iter().collect())
+}
+
+/// A weekend's race entry list: the qualifying entry list and the race result's drivers (the same drivers by the FIA rule;
+/// the race result only guards against gaps in old qualifying records). The race fits use it.
+pub fn entry_list<C: postgres::GenericClient>(c: &mut C, results: &[i64], classification: &[i64], quali: &[i64], event: &str) -> Result<Vec<String>> {
+    let mut out: std::collections::BTreeSet<String> = qualifying_entries(c, classification, quali, event)?.into_iter().collect();
+    for r in c.query("select driver_id from analysis.event_results where output_id = any($1) and event_key = $2 and session = 'race' and driver_id is not null",
+                     &[&results, &event])? {
         out.insert(r.get(0));
     }
     Ok(out.into_iter().collect())

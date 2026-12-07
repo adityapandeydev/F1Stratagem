@@ -768,9 +768,10 @@ impl crate::pipeline::Product for CarQualifyingPace {
         // 3: records each session's input hash (figures unchanged)
         // 4: stores each driver's link facts (main grid, bridge side, skill SD, relative SD) for the reasons (figures unchanged)
         // 5: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
-        // 6: report unmeasured teams explicitly (unknown conditions, no usable driver); the entry list stays the weekend's,
-        //    shared with the stored skills (race results that exist plus qualifying times)
-        6
+        // 6: report unmeasured teams explicitly (unknown conditions, no usable driver)
+        // 7: the qualifying entry list (the qualifying classification and qualifying times; no race result), shared with
+        //    the stored qualifying skills, so a race result never changes a qualifying figure
+        7
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -778,7 +779,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
         let archive = crate::archive::Archive::locate(Some(data.root()))?;
         let aliases = crate::pipeline::fingerprint::sha256(&std::fs::read(
             crate::teammates::qualifying::history_dir(&archive).join(crate::teammates::unified::ALIASES))?);
-        let (results, _) = crate::car_race::entry_sources(data)?;
+        let (_, _, classification) = crate::car_race::entry_sources(data)?;
         let mut out = Vec::new();
         for season in b6.keys() {
             let y: i64 = season.parse()?;
@@ -796,11 +797,10 @@ impl crate::pipeline::Product for CarQualifyingPace {
             inputs.insert("f1data/history/team-aliases".into(), aliases.clone());
             inputs.insert(SESSIONS_TABLE.into(), data.table(SESSIONS_TABLE)?);
             inputs.insert(RACES_TABLE.into(), data.table(RACES_TABLE)?);
-            // the season's race results: with the season's qualifying times, the weekends' entry lists (the same list the
-            // stored skills use; on a Saturday a weekend's race result does not exist yet, so its list is the qualifying
-            // entrants until the result lands, and the card is then revised if the roster grew)
-            for (ev, fp) in results.iter().filter(|(e, _)| e.starts_with(&format!("{season}-"))) {
-                inputs.insert(format!("results.race/{ev}"), fp.clone());
+            // the season's qualifying classifications: with the season's qualifying times, the weekends' qualifying entry
+            // lists (the same lists the stored qualifying skills use; all known on Saturday)
+            for (ev, fp) in classification.iter().filter(|(e, _)| e.starts_with(&format!("{season}-")) && !crate::pipeline::is_sealed(e)) {
+                inputs.insert(format!("results.qualifying/{ev}"), fp.clone());
             }
             out.push(crate::pipeline::Target { scope_key: season.clone(), as_of_event: String::new(), inputs });
         }
@@ -866,14 +866,14 @@ impl crate::pipeline::Product for CarQualifyingPace {
         let starts = self.starts.get().unwrap();
         let mut result_ids = Vec::new();
         for (key, fp) in &target.inputs {
-            if let Some(ev) = key.strip_prefix("results.race/") {
-                result_ids.push(output_id(tx, "results.race", ev, fp)?);
+            if let Some(ev) = key.strip_prefix("results.qualifying/") {
+                result_ids.push(output_id(tx, "results.qualifying", ev, fp)?);
             }
         }
         let mut results = Vec::new();
         for (k, v, info, ko) in &own {
-            // the weekend's entry list, the same one the stored skills are fitted over (one fit per weekend)
-            let entries = skills::entry_list(tx, &result_ids, &[own_b6], &k.0)?;
+            // the weekend's qualifying entry list, the same one the stored qualifying skills are fitted over
+            let entries = skills::qualifying_entries(tx, &result_ids, &[own_b6], &k.0)?;
             let refs: Vec<&ValidTime> = v.iter().collect();
             let knock = ko.as_ref().map(|ko| (ko, cal.production(k, ko)));
             let key = ids_all.get(k).cloned().unwrap_or_else(|| format!("{}/{}", k.0, k.1));

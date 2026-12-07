@@ -63,17 +63,19 @@ every skill.
 
 ## One fit per weekend
 
-Each weekend has one race-skill fit and one qualifying-skill fit, over its full entry list: the race entrants and every driver
-with a qualifying time that weekend. Every driver in the list gets a current-season skill and a wet adjustment. The fit uses
-every comparison available before the weekend started.
+Each weekend has one race-skill fit and one qualifying-skill fit. The qualifying fit covers the weekend's qualifying entry
+list: every driver in the qualifying classification, with or without a time. Every driver who starts the race takes part in
+qualifying, so the race fit covers the same list (plus the race result's drivers, which only matters where old qualifying
+records have gaps). Every driver in a list gets a current-season skill and a wet adjustment. Both fits use every comparison
+available before the weekend started.
 
 The car-only measurements take their drivers' numbers and joint uncertainty from these fits, and the stored skills are the
 same numbers. A driver's shown skill and the skill that adjusted their car are the same.
 
-The comparisons are those made before the weekend, but the entry list is the weekend's actual roster, read from its race
-results and qualifying records. The roster takes part in the fit (every listed driver has a current-season skill pulled
-towards the average), so a corrected roster can move other drivers' estimates slightly even when no comparison changed. These
-are retrospective figures; a forecast made before a weekend uses the roster known at that time.
+The comparisons are those made before the weekend, but the entry list is the weekend's actual roster. The roster takes part
+in the fit (every listed driver has a current-season skill pulled towards the average), so a corrected roster can move other
+drivers' estimates slightly even when no comparison changed. The qualifying list is known on Saturday, so a race result never
+changes a qualifying figure. A driver who set no qualifying time has no car-only qualifying figure.
 
 ## Stored skills
 
