@@ -134,11 +134,13 @@ def test_pit_stops_keep_their_source_compare_from_2011_and_mark_events_without_s
     jolpica = pd.DataFrame([
         {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "1", "lap": "12", "duration": "22.000"},
         {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "2", "lap": "31", "duration": "22.000"},
-        {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "3", "lap": "40", "duration": "1:02.500"}])
+        {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "3", "lap": "40", "duration": "1:02.500"},
+        {"season": "2012", "round": "1", "driverId": "villeneuve", "stop": "4", "lap": "48", "duration": pd.NA}])
     stops, events = f1db.pit_stop_rows(zipfile.ZipFile(tmp_path / "a.zip"), RESULTS_DRIVERS, jolpica)
     checks = dict(zip(zip(stops.season, stops.stop), stops.check))
     assert checks[(2005, 1)].startswith("f1db only (no results-source record")
     assert (checks[(2012, 1)], checks[(2012, 2)], checks[(2012, 3)]) == ("agree", "lap differs", "results source only")
     assert stops[stops.stop == 3].results_source_pit_lane_ms.iloc[0] == 62500
+    assert pd.isna(stops[stops.stop == 4].results_source_pit_lane_ms.iloc[0])
     coverage = dict(zip(events.event_key, events.coverage))
     assert coverage == {"2005-01": "f1db", "2012-01": "f1db and results source", "2012-02": "none"}
