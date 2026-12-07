@@ -134,7 +134,7 @@ def _seat(archive, driver_id, time, event_key=None):
     if seen.empty:
         return None
     last = seen.iloc[-1]
-    return str(last.driver_number), last.team_id, last.lineage_id
+    return last.driver_number, last.team_id, last.lineage_id
 
 
 def _team_of(archive, team_name, time):
@@ -142,7 +142,7 @@ def _team_of(archive, team_name, time):
     archive spells it, latest per team) found earliest in the text, the longer on a tie.
     The text runs team, chassis, power unit ("TGR Haas F1 Team Haas Ferrari"); a name
     only in the closing words is the power unit's. (None, None) without a match."""
-    if team_name is None or pd.isna(team_name):
+    if pd.isna(team_name):
         return None, None
     text = str(team_name).lower()
     rows = archive.entrants.merge(archive.sessions[["session_id", "available_at_utc"]], on="session_id")
@@ -155,7 +155,7 @@ def _team_of(archive, team_name, time):
         found = [(at, -len(str(n)), team, lineage) for n, team, lineage in names if pd.notna(n)
                  for at in [_first_not_last(text, str(n).lower())] if at is not None]
         if found:
-            _, _, team, lineage = min(found)
+            _, _, team, lineage = min(found, key=lambda hit: hit[:2])
             return team, lineage
     return None, None
 
@@ -200,11 +200,11 @@ def roster(archive, event_key, time):
             # still carry footnote digits: a replay of those seasons is not a live capture)
             seat, here = _seat(archive, driver, time), _seat(archive, driver, time, event_key)
             team, lineage = here[1:] if here else _team_of(archive, teams.get(driver), time)
-            if team is None and seat:
+            if pd.isna(team) and seat:
                 team, lineage = seat[1], seat[2]
             printed = None if printed is None or pd.isna(printed) or not str(printed).isdigit() else str(int(printed))
-            number = here[0] if here else printed if printed is not None else seat[0] if seat else None
-            if number is None:
+            number = here[0] if here and pd.notna(here[0]) else printed if printed is not None else seat[0] if seat else None
+            if pd.isna(number):
                 continue
             rows.append({"driver_number": number, "driver_id": driver, "team_id": team, "lineage_id": lineage})
         source = "entry_list"
@@ -216,10 +216,15 @@ def roster(archive, event_key, time):
         if chosen is None:
             raise LookupError(f"{event_key}: no entry list and no session to take the roster from at {time}")
         entrants = archive.entrants[archive.entrants.session_id == chosen.session_id]
-        rows = [{"driver_number": str(r.driver_number), "driver_id": r.driver_id, "team_id": r.team_id,
+        rows = [{"driver_number": r.driver_number, "driver_id": r.driver_id, "team_id": r.team_id,
                  "lineage_id": r.lineage_id} for r in entrants.itertuples()]
         source = f"session {chosen.session_id}"
-    frame = pd.DataFrame(rows).drop_duplicates("driver_id")
+    frame = pd.DataFrame(rows, columns=["driver_number", "driver_id", "team_id", "lineage_id"]).drop_duplicates("driver_id")
+    numbers = pd.to_numeric(frame.driver_number, errors="coerce")
+    if (frame.empty or frame.driver_id.isna().any() or numbers.isna().any()
+            or not np.isfinite(numbers).all() or (numbers % 1 != 0).any()):
+        raise LookupError(f"{event_key}: incomplete driver IDs or car numbers on the roster ({source})")
+    frame["driver_number"] = numbers.astype(int).astype(str)
     shared = frame.driver_number[frame.driver_number.duplicated(keep=False)]
     if len(shared):
         # two drivers on one car number: the grid and the results are matched by number

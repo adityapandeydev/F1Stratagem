@@ -41,7 +41,7 @@ APEX_DROP = 0.05
 PRIOR_SPEEDS_KMH = (80.0, 120.0, 160.0, 200.0, 240.0, 280.0)
 PRIOR_SHARE = 0.25
 MIN_ENVELOPE_SAMPLES = 30
-FIRST_PASS_DEFAULTS = {"traction_mu": 1.0, "brake_mu": 1.5, "loss": 0.0}
+FIRST_PASS_DEFAULTS = {"lat_mu": 1.5, "aero": 0.0035, "traction_mu": 1.0, "brake_mu": 1.5, "loss": 0.0}
 
 
 def _interp_state(frame, column, times, start):
@@ -311,6 +311,8 @@ def fit_two_step(laps_by_team, path):
     curv, slope = geometry(path)
     first = fit_session(laps_by_team, path, curv, slope)
     field = field_of(first, FIRST_PASS_DEFAULTS)
+    if field["drag"] is None:
+        raise ValueError("insufficient full-throttle data to calibrate the field drag")
     second = fit_session(laps_by_team, path, curv, slope, field=field)
     field = field_of(second, FIRST_PASS_DEFAULTS)
     keff = calibrated_curvature(path, curv, slope, field)

@@ -148,6 +148,8 @@ def corners(track, result, threshold=1.0 / 350.0, merge_m=40.0):
             groups.append(cur)
             cur = [i]
     groups.append(cur)
+    if len(groups) > 1 and (n + groups[0][0] - groups[-1][-1]) * track.ds <= merge_m:
+        groups[0] = groups.pop() + groups[0]
     out = []
     braking = result["backward"] < result["forward"] - 1e-9       # braking-limited points
     for g_ in groups:

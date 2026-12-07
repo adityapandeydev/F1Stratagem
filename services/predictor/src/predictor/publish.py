@@ -161,6 +161,8 @@ def scores(data_root, event_key):
         metrics = {k: (None if isinstance(v, float) and not np.isfinite(v) else
                        float(v) if isinstance(v, (float, np.floating)) else v)
                    for k, v in score_forecast(forecast, example).items()}
+        if doc["session_type"] == "Q":
+            metrics["outcome_log_loss"] = None
         out.append({"schema": SCORE_SCHEMA, "publication_id": doc["publication_id"], "event_key": event_key,
                     "session_type": doc["session_type"], "route": doc["route"], "condition": doc["condition"],
                     "issuance": doc["issuance"], "result_session": seen["result_session"],

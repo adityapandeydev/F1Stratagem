@@ -174,7 +174,7 @@ def offsets(view, example, sessions=None):
     record kept with the forecast."""
     traits, record = fit(view, sessions)
     ids = list(example.driver_ids)
-    if len(set(ids)) != len(ids) or any(i is None or (isinstance(i, float) and np.isnan(i)) for i in ids):
+    if any(pd.isna(i) for i in ids) or len(set(ids)) != len(ids):
         raise ValueError(f"{example.event_key}: driver battles need one distinct driver_id per entrant")
     pairs = [traits.get(i, (0.0, 0.0)) for i in ids]
     attack, defence = np.array([p[0] for p in pairs]), np.array([p[1] for p in pairs])

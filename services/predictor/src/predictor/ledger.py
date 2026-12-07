@@ -41,7 +41,20 @@ LOCK_WAIT_SECONDS = 600
 
 
 def canonical(obj):
-    return json.dumps(obj, sort_keys=True, separators=(",", ":"), allow_nan=False, default=_default)
+    return json.dumps(_json_values(obj), sort_keys=True, separators=(",", ":"), allow_nan=False)
+
+
+def _json_values(obj):
+    """Treat missing numeric observations as JSON null, including those nested in arrays."""
+    if isinstance(obj, dict):
+        return {key: _json_values(value) for key, value in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [_json_values(value) for value in obj]
+    if isinstance(obj, float):
+        return None if obj != obj else obj
+    if obj is None or isinstance(obj, (bool, str, int)):
+        return obj
+    return _json_values(_default(obj))
 
 
 def _default(value):
@@ -57,7 +70,7 @@ def _default(value):
         return value.tolist()
     if isinstance(value, pd.Timestamp):
         return value.isoformat()
-    if value is pd.NaT or (isinstance(value, float) and value != value):
+    if value is pd.NaT or value is pd.NA:
         return None
     raise TypeError(f"not JSON serialisable: {type(value).__name__}")
 

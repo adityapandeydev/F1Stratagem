@@ -6,6 +6,7 @@
 
 import argparse
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 import sys
@@ -250,7 +251,9 @@ def _weekend(args, parser):
         # the website's copy of the ledger (contracts/import/v1): one JSON document per line
         from . import publish
         if args.action == "publish-head":
-            docs = [publish.ledger_head(root, int(args.target))]
+            if not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2})?", args.target):
+                parser.error("publish-head needs a season or event key")
+            docs = [publish.ledger_head(root, int(args.target[:4]))]
         else:
             docs = (publish.forecasts if args.action == "publish" else publish.scores)(root, args.target)
         for line in publish.lines(docs):

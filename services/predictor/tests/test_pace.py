@@ -1428,7 +1428,7 @@ def test_dry_evolution_changes_the_fit_cache_key_with_name_and_start_held(tmp_pa
 
 def test_the_code_fingerprint_covers_the_modules_fits_read():
     from predictor.fitcache import CODE_MODULES
-    assert {"pace.py", "laps.py", "cleanair.py", "race_sim.py"} <= set(CODE_MODULES)
+    assert {"pace.py", "laps.py", "cleanair.py", "race_sim.py", "tyres.py", "stintnoise.py"} <= set(CODE_MODULES)
 
 
 def test_each_lower_bound_stays_with_its_setting_after_the_nested_reorder():
@@ -1512,3 +1512,29 @@ def test_only_a_dry_grand_prix_qualifying_segment_with_every_offset_gets_evoluti
     frame = pd.DataFrame({"number": ["1", "2"]})
     assert evolution_covariance(frame, [True, True], None) is None
     assert evolution_covariance(frame, [True, False], {"1": 0.2}).shape == (1, 1)   # dropped drivers ignored
+
+
+def test_screen_keeps_the_base_race_reading_and_evolution_terms():
+    from predictor.pace import WITH_RACES
+    base = PaceModel(WITH_RACES, "base", race_estimates=True)
+    candidate = PaceModel(WITH_RACES, "candidate", race_estimates=True)
+    base.dry_evolution = base.stint_scale = True
+    base.race_read = {"partial": True}
+    with pytest.raises(ValueError, match="dry evolution, stint scale, race read"):
+        candidate._check_extends(base)
+    candidate.dry_evolution = candidate.stint_scale = True
+    candidate.race_read = dict(base.race_read)
+    candidate._check_extends(base)
+
+
+def test_packed_pace_rebuilds_circuits_from_the_loaded_archive():
+    import pickle
+    from types import SimpleNamespace
+    model = PaceModel(["Q"], "model")
+    model._circuits = {"2027-01": "outdated"}
+    packed = pickle.dumps(model)
+    assert b"outdated" not in packed
+    loaded = pickle.loads(packed)
+    archive = SimpleNamespace(events=pd.DataFrame({"event_key": ["2027-01"], "circuit_id": ["new"]}),
+                              qualifying_history=None)
+    assert loaded.circuit(SimpleNamespace(archive=archive), "2027-01") == "new"

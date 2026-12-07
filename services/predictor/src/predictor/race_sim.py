@@ -90,7 +90,8 @@ def qualifying_lap(laps):
 def race_shape(laps):
     """(laps completed by the leader, green lap time in s or None) of a race; no lap
     time from a wet or mixed race (slower than a dry one)."""
-    completed = int(laps.LapNumber.max()) if "LapNumber" in laps and len(laps) else 0
+    last = laps.LapNumber.max() if "LapNumber" in laps else None
+    completed = int(last) if pd.notna(last) else 0
     if not len(laps) or wet_session(laps):
         return completed, None
     return completed, green_lap_seconds(laps)
@@ -274,6 +275,8 @@ def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, r
     if battles is None:
         return predictor_race_native.simulate(*args)
     attack, defence = (np.asarray(x, dtype=float) for x in battles)
+    if any(offset.shape != (seconds.shape[1],) or not np.isfinite(offset).all() for offset in (attack, defence)):
+        raise ValueError("battle offsets need one finite value per entrant")
     return predictor_race_native.simulate(*args, offsets=(attack.tolist(), defence.tolist()))
 
 
@@ -379,12 +382,15 @@ def gamble_rows(laps, grid, team_wear):
     """Finishers of a dry race for `GambleModel.fit`: modal, dev, band, wear (from
     `team_wear`: driver number -> the team's expected wear deviation before the race,
     % of a lap per lap; missing: 0); None for a wet race or one without laps."""
+    if "LapNumber" not in laps:
+        return None
+    laps = laps.dropna(subset=["LapNumber"])
     if laps.empty or "PitInTime" not in laps or wet_session(laps):
         return None
     total = int(laps.LapNumber.max())
     cars = []
     for d, g in laps.groupby(laps.DriverNumber.astype(str)):
-        if g.LapNumber.max() < total - 1 or d not in grid or not np.isfinite(grid[d]):
+        if g.LapNumber.max() < total - 1 or pd.isna(grid.get(d)) or not np.isfinite(grid[d]):
             continue
         cars.append((d, int((g.PitInTime.notna() & (g.LapNumber < total)).sum())))
     if len(cars) < 8:
@@ -459,6 +465,9 @@ def stop_record(laps):
     virtual one), stops_per_car (all stops over all cars), modal (the most common
     count among the cars running to the end, None without any); None for a wet race
     or one without laps."""
+    if "LapNumber" not in laps:
+        return None
+    laps = laps.dropna(subset=["LapNumber"])
     if laps.empty or "PitInTime" not in laps or wet_session(laps):
         return None
     periods = neutral_periods(laps) or []
@@ -762,6 +771,9 @@ def pit_decisions(laps, loss, pace, wear=None, sc_ratio=SC_PIT_RATIO):
     typical lap (the median of the cars neither entering nor leaving the pits), its
     stop then wholly behind it as in the simulator. `loss`: the race's green pit loss (s); `pace`: driver -> race
     pace (%); `wear`: the race's tyre wear (%/lap of age; WEAR without)."""
+    if "LapNumber" not in laps:
+        return pd.DataFrame()
+    laps = laps.dropna(subset=["LapNumber"])
     if laps.empty or wet_session(laps) or "PitInTime" not in laps:
         return pd.DataFrame()
     total = int(laps.LapNumber.max())
@@ -1027,6 +1039,9 @@ def stop_windows(laps):
     MAX_WINDOW_STOPS; None for a wet race or one without laps. Measured 2019-2024:
     one stop at 0.42 of the race, two at 0.26 and 0.63 (not evenly spread stints:
     the light-fuel last stint runs longest)."""
+    if "LapNumber" not in laps:
+        return None
+    laps = laps.dropna(subset=["LapNumber"])
     if laps.empty or "PitInTime" not in laps or wet_session(laps):
         return None
     total = int(laps.LapNumber.max())
@@ -1071,6 +1086,9 @@ def start_roles(laps, grid):
     None); None for a wet race or one without laps. Measured 2019-2024: within a race
     and stop count, a car starting on the hard role stops 0.16 of the race later, on
     the soft role 0.035 earlier."""
+    if "LapNumber" not in laps:
+        return None
+    laps = laps.dropna(subset=["LapNumber"])
     if laps.empty or "PitInTime" not in laps or wet_session(laps):
         return None
     total = int(laps.LapNumber.max())
@@ -1081,7 +1099,7 @@ def start_roles(laps, grid):
         g = g.sort_values("LapNumber")
         role = str(g.Compound.iloc[0]).upper()
         slot = grid.get(d)
-        if role not in ROLES or slot is None or not np.isfinite(slot):
+        if role not in ROLES or pd.isna(slot) or not np.isfinite(slot):
             continue
         stops = sorted(int(n) for n in g[g.PitInTime.notna() & (g.LapNumber < total)].LapNumber)
         planned = (g.LapNumber.max() >= total - 1 and 1 <= len(stops) <= MAX_WINDOW_STOPS
@@ -1390,6 +1408,7 @@ def history_neutralisations(root, cutoff, before_season=2018):
     races = races[(start + NOMINAL_DURATION["R"] + PUBLICATION_DELAY["R"] <= cutoff) & (races.season < before_season)]
     laps = pd.read_parquet(tables / "laps.parquet")
     laps = laps[laps.season.astype(int) < before_season]
+    laps = laps.dropna(subset=["lap", "time"])
     laps = laps.assign(season=laps.season.astype(int), round=laps["round"].astype(int), seconds=laps.time.map(_seconds))
     circuit = {(r.season, r.round): r.Circuit_circuitId for r in races.itertuples()}
     rows = []

@@ -1854,3 +1854,23 @@ def test_the_combination_candidate_has_the_bonus_and_the_pooled_split_in_the_sim
     sim, simple = parts["race:v3ffnps5gofs"], parts["race:v1aps5gofs"]
     assert isinstance(sim, SimulatedRace) and not sim.front_bonus and not sim.split_grid
     assert simple.front_bonus is True and simple.split_grid == "alone" and simple.stable_fit is False
+
+
+def test_missing_lap_numbers_do_not_create_a_race_or_pit_evidence():
+    from predictor import race_sim
+    laps = pd.DataFrame({"LapNumber": pd.Series([pd.NA], dtype="Int64"), "PitInTime": [pd.NaT]})
+    assert race_sim.race_shape(laps) == (0, None)
+    assert race_sim.stop_record(laps) is None
+    assert race_sim.stop_windows(laps) is None
+    assert race_sim.gamble_rows(laps, {}, {}) is None
+    assert race_sim.start_roles(laps, {}) is None
+
+
+def test_lap_simulator_groups_a_corner_across_the_timing_line():
+    from predictor import lapsim
+    curvature = np.array([.02, .02, 0., 0., .01, 0., 0., .02])
+    speeds = np.array([30., 42., 60., 70., 40., 65., 70., 45.])
+    track = lapsim.Track(10., curvature, np.zeros(8), np.zeros(8, dtype=bool))
+    result = {"v": speeds, "forward": speeds, "backward": speeds}
+    corners = lapsim.corners(track, result, merge_m=11.)
+    assert [(c["start_m"], c["apex_m"], c["end_m"]) for c in corners] == [(70., 0., 10.), (40., 40., 40.)]

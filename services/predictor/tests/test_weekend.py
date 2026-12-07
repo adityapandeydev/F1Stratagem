@@ -874,3 +874,33 @@ def test_a_timed_out_download_is_stopped_with_the_processes_it_started():
     assert timed_out and "started" in output and time.monotonic() - started < 30
     code, output, timed_out = weekend.run_process_tree([sys.executable, "-c", "print('ok')"], 30, None)
     assert (code, output.strip(), timed_out) == (0, "ok", False)
+
+
+def test_previous_race_declared_missing_opens_pre_weekend(tmp_path):
+    from types import SimpleNamespace
+    plan = _plan()
+    prior = plan[plan.session_type == "R"].assign(event_key="2027-04", round=4, session_id="2027-04-5")
+    plan = pd.concat([prior, plan])
+    archive = SimpleNamespace(root=tmp_path, sessions=pd.DataFrame(columns=["session_id"]))
+    route = ("Q", "pre_weekend")
+    assert not weekend.windows(archive, plan, "2027-05", None)[route]["open"]
+    live.declare_missing(tmp_path, "2027-04-5", "cancelled")
+    assert weekend.windows(archive, plan, "2027-05", None)[route]["open"]
+
+
+def test_score_waits_for_missing_lap_table(tmp_path, monkeypatch):
+    _scorable(tmp_path, monkeypatch)
+    class WithoutLaps:
+        def _table(self, session, name):
+            raise FileNotFoundError(name)
+    monkeypatch.setattr(weekend, "Archive", lambda root: WithoutLaps())
+    attempt = weekend.score(tmp_path, "2027-05", fetch=False, log=lambda *args: None)
+    assert attempt["scored"] == 0 and attempt["waiting"]
+    assert not Ledger(tmp_path / "forecasts").read("results", 2027)
+
+
+def test_ledger_missing_values_are_portable_json():
+    data = {"values": [pd.NA, pd.NaT, float("nan"), np.array([np.float32("nan"), 1])]}
+    assert json.loads(canonical(data)) == {"values": [None, None, None, [None, 1]]}
+    with pytest.raises(ValueError):
+        canonical({"value": np.inf})

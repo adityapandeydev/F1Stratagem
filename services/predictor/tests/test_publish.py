@@ -120,6 +120,7 @@ def test_scores_are_of_the_shown_forecast_and_the_condition_that_happened(root):
     scores = publish.scores(root, "2027-05")
     assert [(s["session_type"], s["condition"]) for s in scores] == [("Q", "wet"), ("R", "dry")]
     q = scores[0]
+    assert q["metrics"]["outcome_log_loss"] is None
     assert q["result_version"] == version and q["realised_condition"] == "wet"
     docs = {d["publication_id"]: d for d in publish.forecasts(root, "2027-05")}
     assert docs[q["publication_id"]]["condition"] == "wet"

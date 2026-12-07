@@ -657,8 +657,8 @@ def windows(archive, plan, event_key, now):
         closes = first if label == "pre_weekend" else live.target_start(plan, event_key, session_type)
         cut, reason = live.cutoff(archive, plan, event_key, session_type, label, without)
         opened = cut is not None
-        if label == "pre_weekend" and not previous.empty and previous.session_id.iloc[0] not in set(
-                archive.sessions.session_id):
+        if label == "pre_weekend" and not previous.empty and previous.session_id.iloc[0] not in (
+                set(archive.sessions.session_id) | without):
             opened, reason = False, f"waiting for the previous race {previous.session_id.iloc[0]} in the archive"
         out[(session_type, label)] = {"cut": cut, "reason": reason, "closes": closes, "open": opened}
     return out
@@ -1002,7 +1002,12 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
             attempt["waiting"].append(f"{session_type}: no classification in the archive yet")
             continue
         session_id = target.session_id.iloc[0]
-        realised = "wet" if wet_session(archive._table(session_id, "laps")) else "dry"
+        try:
+            laps = archive._table(session_id, "laps")
+        except FileNotFoundError:
+            attempt["waiting"].append(f"{session_id}: no lap table to determine the realised condition yet")
+            continue
+        realised = "wet" if wet_session(laps) else "dry"
         version = ledger.store_json(scoring_target(target, realised))    # kept: an earlier version stays auditable
         refresh_failed = f"fastf1 refresh {session_type}" in failed_steps
         ledger.log("results", season, {

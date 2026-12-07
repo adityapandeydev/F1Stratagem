@@ -603,6 +603,13 @@ class PaceModel:
         self._qualifying_hyper = None
         self._observations = {}
 
+    def __getstate__(self):
+        return {**self.__dict__, "_circuits": None}
+
+    def __setstate__(self, state):
+        self.__dict__.update(state)
+        self._circuits = None  # Rebuild from the archive supplied when the season pack is loaded.
+
     def sessions(self, view, before=None):
         sessions = view.sessions[view.sessions.session_type.isin(self.session_types)]
         if self.history:
@@ -1048,7 +1055,8 @@ class PaceModel:
                              affinity=base.affinity, form=base.form, skills=bool(base.skills),
                              season_skills=bool(base.season_skills),
                              estimates=base.race_estimates and "R" in base.session_types, robust=base.robust,
-                             wet=base.wet_ability, driver_affinity=base.driver_affinity)
+                             wet=base.wet_ability, driver_affinity=base.driver_affinity,
+                             evolution=base.dry_evolution and EVOLUTION_TYPE in base.session_types)
         noise = {**start.noise, **{t: base.hyper.noise[t] for t in base.session_types}}
         merged = replace(start, noise=noise, **{name: getattr(base.hyper, name) for name in owned})
         if base.fit_log[season].get("fitted") is None:     # the base kept its starting values: too little data
@@ -1071,6 +1079,12 @@ class PaceModel:
         for flag in ("winter", "weekend", "affinity", "form", "driver_affinity"):
             if getattr(base, flag) and not getattr(self, flag):
                 problems.append(flag)
+        if base.dry_evolution and not self.dry_evolution:
+            problems.append("dry evolution")
+        if base.race_estimates and base.stint_scale != self.stint_scale:
+            problems.append("stint scale")
+        if "R" in base.session_types and (base.race_read or {}) != (self.race_read or {}):
+            problems.append("race read")
         for bands in ("skills", "season_skills"):
             if not set(getattr(base, bands)) <= set(getattr(self, bands)):
                 problems.append(bands)
