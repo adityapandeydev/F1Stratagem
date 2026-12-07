@@ -52,10 +52,18 @@ def nominations(root, ev=None):
     if not path.is_file():
         return pd.DataFrame(columns=columns)
     full = pd.read_parquet(Path(root) / "reference" / "events.parquet")
-    sealed_names = list(full[full.event_key.isin(SEALED)].event_name)
-    sealed_seasons = sorted({int(k.split("-")[0]) for k in SEALED})
-    keep = ~(ds.field("season").isin(sealed_seasons) & ds.field("event").isin(sealed_names))
-    docs = ds.dataset(path).to_table(filter=keep).to_pandas()
+    dataset = ds.dataset(path)
+    keep = ds.scalar(True)
+    for season, sealed in full[full.event_key.isin(SEALED)].groupby("season"):
+        # Read only the event labels to find spelling and punctuation variants.
+        # Exclude their records before reading the nomination columns.
+        same_year = ds.field("season") == int(season)
+        names = dataset.to_table(columns=["event"], filter=same_year)["event"].unique().to_pylist()
+        forbidden = {_norm(name) for name in sealed.event_name}
+        variants = [name for name in names if _norm(name) in forbidden]
+        if variants:
+            keep = keep & ~(same_year & ds.field("event").isin(variants))
+    docs = dataset.to_table(filter=keep).to_pandas()
     if docs.empty:
         return pd.DataFrame(columns=columns)
     docs["season"] = docs.season.astype(int)

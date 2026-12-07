@@ -195,7 +195,7 @@ def export_session(session, directory, metadata, telemetry):
     atomic_json(directory / "manifest.json", manifest)
     # an approved lap fill (config/lap-fills.json) is re-applied after every (re)ingestion of its session
     from .lapfill import apply_configured
-    if apply_configured(directory.parents[2], metadata.get("session_id", "")):
+    if apply_configured(directory.parents[2], metadata.get("session_id", ""), directory=directory):
         manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     return manifest
 

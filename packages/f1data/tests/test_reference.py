@@ -271,3 +271,11 @@ def test_documents_out_before_the_events_data_find_their_event_by_the_schedule(t
     assert kept.empty and rejected[0]["event_key"] is None
     kept, rejected = starting_grids(tmp_path, sessions, cars, scheduled)
     assert list(kept.event_key) == ["2025-09"] and not rejected
+
+def test_partial_weekend_keeps_remaining_schedule_slots():
+    from f1data.reference import _with_scheduled
+
+    slots = pd.DataFrame({"event_key": ["2027-01"] * 3, "session_type": ["FP1", "S", "R"],
+                          "scheduled_start_utc": [1, 2, 3]})
+    observed = slots.iloc[:1].assign(scheduled_start_utc=0)
+    assert _with_scheduled(observed, slots).scheduled_start_utc.tolist() == [0, 2, 3]

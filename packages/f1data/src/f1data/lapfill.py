@@ -51,10 +51,10 @@ def _seconds(text):
     return sum(float(p) * 60 ** i for i, p in enumerate(reversed(parts)))
 
 
-def build(data_root, fill):
+def build(data_root, fill, *, directory=None):
     """(merged laps, report): pure, nothing written."""
     session_id = fill["session_id"]
-    directory = _session_dir(data_root, session_id)
+    directory = directory or _session_dir(data_root, session_id)
     laps = pd.read_parquet(directory / "normalized" / "laps.parquet")
     if "LapSource" in laps and (laps.LapSource != "fastf1").any():
         laps = laps[laps.LapSource == "fastf1"].drop(columns="LapSource")      # re-apply from the FastF1 rows
@@ -107,7 +107,7 @@ def build(data_root, fill):
     source = fill.get("source", "jolpica")
     validation, extra_problems = {}, []
     if source == "openf1":
-        values, validation, extra_problems = _openf1_fields(data_root, fill, laps, add)
+        values, validation, extra_problems = _openf1_fields(data_root, fill, laps, add, directory)
         for c, v in values.items():
             new[c] = v
     for c, v in meta.items():
@@ -147,12 +147,12 @@ def build(data_root, fill):
         changes = validation.get("existing_status_repairs", [])
         merged["FastF1TrackStatus"] = pd.Series(None, index=merged.index, dtype="string")
         merged["TrackStatusSource"] = merged.LapSource.where(merged.TrackStatus.notna())
-        indices = merged.set_index(["DriverNumber", "LapNumber"]).index
         for driver, lap, code in changes:
-            i = indices.get_loc((driver, lap))
-            merged.at[i, "FastF1TrackStatus"] = merged.at[i, "TrackStatus"]
-            merged.at[i, "TrackStatus"] = code
-            merged.at[i, "TrackStatusSource"] = "openf1"
+            mask = (merged.DriverNumber == driver) & (merged.LapNumber == lap)
+            mask &= merged.TrackStatusSource.ne("openf1").fillna(True)
+            merged.loc[mask, "FastF1TrackStatus"] = merged.loc[mask, "TrackStatus"]
+            merged.loc[mask, "TrackStatus"] = code
+            merged.loc[mask, "TrackStatusSource"] = "openf1"
     filled = (("Time", "LapStartTime", "LapStartDate", "PitInTime", "PitOutTime", "SpeedFL") if source == "openf1" else
               ("Compound", "TyreLife", "Stint", "Sector1Time", "Time", "LapStartTime", "PitInTime", "PitOutTime",
                "TrackStatus", "SpeedST"))
@@ -227,7 +227,7 @@ def lap_status(changes, start, end):
     return "".join(out)
 
 
-def _openf1_fields(data_root, fill, laps, add):
+def _openf1_fields(data_root, fill, laps, add, directory):
     """Values for the added rows from OpenF1, each field only if it reproduces FastF1 on the laps both have."""
     import re
     from . import openf1
@@ -309,7 +309,7 @@ def _openf1_fields(data_root, fill, laps, add):
     # track-status record stops
     changes = status_changes(race_control)
     t0 = (laps.LapStartDate - laps.LapStartTime).dropna()
-    track = pd.read_parquet(_session_dir(data_root, fill["session_id"]) / "normalized" / "track_status.parquet")
+    track = pd.read_parquet(directory / "normalized" / "track_status.parquet")
     ff_end = t0.iloc[0] + track.Time.max() if len(t0) and len(track) else None
     chk = L[(L.ln > 1) & L.LapStartDate.notna() & L.LapTime.notna()]
     chk = chk[chk.LapStartDate + chk.LapTime <= ff_end] if ff_end is not None else chk.iloc[:0]
@@ -357,13 +357,13 @@ def _openf1_fields(data_root, fill, laps, add):
     return out, val, problems
 
 
-def apply(data_root, fill):
+def apply(data_root, fill, *, directory=None):
     if not str(fill.get("approved", "")).strip():
         raise ValueError(f"{fill['session_id']}: fill not approved in lap-fills.json")
-    merged, report = build(data_root, fill)
+    directory = directory or _session_dir(data_root, fill["session_id"])
+    merged, report = build(data_root, fill, directory=directory)
     if report["problems"]:
         raise ValueError(f"{fill['session_id']}: checks failed: {report['problems']}")
-    directory = _session_dir(data_root, fill["session_id"])
     path = directory / "normalized" / "laps.parquet"
     info = write_table(merged, path, {})
     manifest_path = directory / "manifest.json"
@@ -387,12 +387,12 @@ def apply(data_root, fill):
     return report
 
 
-def apply_configured(data_root, session_id, path=FILLS):
+def apply_configured(data_root, session_id, path=FILLS, *, directory=None):
     """Re-apply an approved fill after a session is (re)ingested; no-op for sessions without one."""
     if not path.exists():
         return None
     fill = load_fills(path).get(session_id)
-    return apply(data_root, fill) if fill and str(fill.get("approved", "")).strip() else None
+    return apply(data_root, fill, directory=directory) if fill and str(fill.get("approved", "")).strip() else None
 
 
 def register(commands, common):

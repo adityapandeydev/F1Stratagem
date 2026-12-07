@@ -71,3 +71,10 @@ def test_every_nominated_compound_has_a_specification():
     assert specs[(2025, "C1")] != specs[(2024, "C1")]
     assert specs[(2026, "C3")] != specs[(2025, "C3")]
     assert not set(rows.event_key) & tyres.SEALED
+
+def test_sealed_name_variant_cannot_fall_back_to_an_open_race(tmp_path):
+    write_events(tmp_path, EVENTS)
+    write_docs(tmp_path, [
+        doc(2026, "LAS-VEGAS GRAND PRIX", 1, "2026-11-06T10:00:00+00:00", ("C1", "C2", "C3")),
+    ])
+    assert tyres.nominations(tmp_path).empty

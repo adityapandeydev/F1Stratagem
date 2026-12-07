@@ -126,12 +126,14 @@ def scheduled_sessions(root):
 
 
 def _with_scheduled(sessions, scheduled):
-    """`sessions`, plus the scheduled sessions of events with none on disk (their
-    archived sessions decide where they have any, as before)."""
+    """Archived sessions take precedence over their matching schedule slots."""
     if scheduled is None or scheduled.empty:
         return sessions
-    extra = scheduled[~scheduled.event_key.isin(set(sessions.event_key))] if len(sessions) else scheduled
-    return pd.concat([sessions, extra], ignore_index=True) if len(sessions) else extra
+    if sessions.empty:
+        return scheduled
+    keys = ["event_key", "session_type"]
+    extra = scheduled[~scheduled.set_index(keys).index.isin(sessions.set_index(keys).index)]
+    return pd.concat([sessions, extra], ignore_index=True) if len(extra) else sessions
 
 
 def raw_entrants(root):
@@ -566,7 +568,7 @@ def build(root):
     scheduled = scheduled_sessions(root)
     entries = entry_lists(root, events, driver_table, entrants, sessions, scheduled)
     grids, rejected_grids = starting_grids(root, sessions, entrants, scheduled)
-    penalties = grid_penalties(root, sessions, events)
+    penalties = grid_penalties(root, _with_scheduled(sessions, scheduled), events)
     files = {}
     for name, frame in (("events", events), ("sessions", sessions), ("entrants", entrants),
                         ("drivers", driver_table), ("teams", team_table), ("circuits", circuit_table),

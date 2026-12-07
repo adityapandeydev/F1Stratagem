@@ -99,3 +99,15 @@ def test_openf1_rebuilds_a_cut_status_and_preserves_the_original(tmp_path):
     rebuilt, report = lapfill.build(tmp_path, fill)
     assert not report["problems"]
     pd.testing.assert_frame_equal(rebuilt, merged)
+
+def test_fill_targets_the_refresh_copy(tmp_path):
+    import shutil
+
+    fill = make(tmp_path)
+    archived = tmp_path / "sessions" / "2026" / fill["session_id"]
+    fresh = archived.with_name(archived.name + ".refresh")
+    shutil.copytree(archived, fresh)
+    lapfill.apply(tmp_path, fill, directory=fresh)
+    assert len(pd.read_parquet(fresh / "normalized/laps.parquet")) == 6
+    assert len(pd.read_parquet(archived / "normalized/laps.parquet")) == 3
+    assert "lap_fills" not in json.loads((archived / "manifest.json").read_text())

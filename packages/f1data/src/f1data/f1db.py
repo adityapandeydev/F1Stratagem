@@ -215,7 +215,8 @@ def pit_stop_rows(archive, results_source_drivers, results_source_pitstops):
     ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
     jolpica = {}
     for r in results_source_pitstops.itertuples():
-        jolpica[(int(r.season), int(r.round), r.driverId, int(r.stop))] = (int(r.lap), _ms(str(r.duration)) if ":" in str(r.duration) else (round(float(r.duration) * 1000) if str(r.duration) not in ("", "None", "nan") else None))
+        duration = None if pd.isna(r.duration) or str(r.duration) in ("None", "nan", "<NA>") else _ms(str(r.duration))
+        jolpica[(int(r.season), int(r.round), r.driverId, int(r.stop))] = (int(r.lap), duration)
     first_results_season = min((k[0] for k in jolpica), default=None)
     stops, seen = [], set()
     for r in _csv(archive, "f1db-races-pit-stops.csv"):
