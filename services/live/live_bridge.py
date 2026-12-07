@@ -14,11 +14,13 @@ import base64
 import copy
 import json
 import logging
+import math
 import os
 import threading
 import time
 import urllib.request
 import zlib
+from collections import deque
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -102,7 +104,7 @@ def load_schedule() -> list[dict]:
 def load_circuits() -> list[dict]:
     """Circuit facts (name, place, country, length, turns, laps of its latest race) from the archive's F1DB release."""
     try:
-        import io, zipfile
+        import zipfile
         import pandas as pd
     except ImportError:
         return []
@@ -116,20 +118,28 @@ def load_circuits() -> list[dict]:
         read = lambda name: pd.read_csv(z.open(next(n for n in z.namelist() if n.endswith(name))))
         circuits, races, countries = read("f1db-circuits.csv"), read("f1db-races.csv"), read("f1db-countries.csv")
     country = dict(zip(countries.id, countries.name))
+    def first_number(*values):
+        return next((float(v) for v in values if pd.notna(v) and math.isfinite(float(v))), None)
+
+    def text(value):
+        return None if pd.isna(value) else value
+
     out = []
     for c in circuits.itertuples():
         last = races[races.circuitId == c.id].sort_values(["year", "round"]).tail(1)
-        laps = int(last.scheduledLaps.iloc[0] if not pd.isna(last.scheduledLaps.iloc[0]) else last.laps.iloc[0]) if len(last) else None
-        length = float(last.courseLength.iloc[0]) if len(last) else float(c.length)
-        turns = int(last.turns.iloc[0]) if len(last) else int(c.turns)
-        out.append({"name": c.fullName, "short": c.name, "city": c.placeName, "country": country.get(c.countryId, ""),
-                    "length_km": length, "turns": turns, "laps": laps})
+        row = last.iloc[0] if len(last) else {}
+        laps = first_number(row.get("scheduledLaps"), row.get("laps"))
+        length = first_number(row.get("courseLength"), c.length)
+        turns = first_number(row.get("turns"), c.turns)
+        out.append({"name": text(c.fullName), "short": text(c.name), "city": text(c.placeName),
+                    "country": text(country.get(c.countryId)), "length_km": length,
+                    "turns": int(turns) if turns is not None else None, "laps": int(laps) if laps is not None else None})
     return out
 
 
 def find_circuit(circuits: list[dict], *names: str) -> dict | None:
     """The circuit whose name or place matches one of the names (the feed's circuit name, the schedule's location)."""
-    norm = lambda x: "".join(ch for ch in str(x).lower() if ch.isalnum())
+    norm = lambda x: "".join(ch for ch in str(x or "").lower() if ch.isalnum())
     for n in filter(None, names):
         for c in circuits:
             if norm(n) in (norm(c["name"]), norm(c["short"])) or norm(c["short"]) and norm(c["short"]) in norm(n):
@@ -137,13 +147,14 @@ def find_circuit(circuits: list[dict], *names: str) -> dict | None:
     return None
 
 
-def event_info(schedule: list[dict], circuits: list[dict], meeting: str | None, circuit: str | None, location: str | None) -> dict | None:
+def event_info(schedule: list[dict], circuits: list[dict], meeting: str | None, circuit: str | None, location: str | None,
+               season: int | None = None) -> dict | None:
     """Round of the season (counted from the schedule, so cancelled or added races count right) and the circuit's facts."""
-    year = datetime.now(timezone.utc).year
-    sessions = [x for x in schedule if x["meeting"] == meeting] or [x for x in schedule if x["location"] == location]
+    season = season or datetime.now(timezone.utc).year
+    year = [x for x in schedule if x["season"] == season]
+    sessions = [x for x in year if meeting and x["meeting"] == meeting] or [x for x in year if location and x["location"] == location]
     if not sessions:
         return None
-    season = sessions[-1]["season"]
     rounds = len({x["round"] for x in schedule if x["season"] == season and x["round"] > 0})
     c = find_circuit(circuits, circuit, location) or {}
     return {"round": sessions[-1]["round"], "rounds": rounds, "season": season, "circuit": c.get("name") or circuit or location,
@@ -162,7 +173,8 @@ def seconds(lap):
         return None
     m, _, s = str(lap).rpartition(":")
     try:
-        return (int(m) * 60 if m else 0) + float(s)
+        value = (int(m) * 60 if m else 0) + float(s)
+        return value if math.isfinite(value) else None
     except ValueError:
         return None
 
@@ -174,7 +186,7 @@ class State:
         self.lock = threading.Lock()
         self.topics: dict[str, object] = {}
         self.positions: dict[str, dict] = {}
-        self.trail: dict[str, list] = {}  # position samples since the last snapshot, per car
+        self.trail: dict[str, deque] = {}  # position samples since the last snapshot, per car
         self.counts: dict[str, int] = {}
         self.last_message = 0.0
 
@@ -192,12 +204,16 @@ class State:
             if topic.endswith(".z"):
                 data, topic = inflate(data), topic[:-2]
             if topic == "Position":
-                for frame in data.get("Position", []):
+                for frame in items(data.get("Position") if isinstance(data, dict) else None):
+                    if not isinstance(frame, dict):
+                        continue
                     when = frame.get("Timestamp")
                     for num, e in (frame.get("Entries") or {}).items():
+                        if not isinstance(e, dict):
+                            continue
                         self.positions[num] = {"x": e.get("X"), "y": e.get("Y"), "status": e.get("Status")}
                         if e.get("X") or e.get("Y"):
-                            self.trail.setdefault(num, []).append([when, e.get("X"), e.get("Y")])
+                            self.trail.setdefault(num, deque(maxlen=1024)).append([when, e.get("X"), e.get("Y")])
                 return
             if topic == "Heartbeat":
                 self.topics[topic] = data
@@ -208,7 +224,7 @@ class State:
         with self.lock:
             t = copy.deepcopy(self.topics)
             pos = dict(self.positions)
-            trail, self.trail = self.trail, {}
+            trail = {num: list(samples) for num, samples in self.trail.items()}
             counts = dict(self.counts)
         info = t.get("SessionInfo") or {}
         meeting = info.get("Meeting") or {}
@@ -229,7 +245,7 @@ class State:
             drivers.append({
                 "number": num, "code": d.get("Tla"), "name": d.get("FullName") or d.get("BroadcastName"),
                 "team": d.get("TeamName"), "colour": "#" + d["TeamColour"] if d.get("TeamColour") else None,
-                "position": int(ln["Position"]) if str(ln.get("Position", "")).isdigit() else int(d.get("Line") or 99),
+                "position": int(ln["Position"]) if str(ln.get("Position", "")).isdigit() else (int(d["Line"]) if str(d.get("Line", "")).isdigit() else 99),
                 "gap": gap, "interval": interval,
                 "last": (ln.get("LastLapTime") or {}).get("Value"), "best": best,
                 "sectors": [(s or {}).get("Value") for s in items(ln.get("Sectors"))],
@@ -244,12 +260,15 @@ class State:
         drivers.sort(key=lambda r: r["position"])
         # practice and qualifying: the stream may carry no gap, so derive it from the best laps
         bests = [seconds(r["best"]) for r in drivers]
-        if drivers and bests[0] is not None:
+        if info.get("Type") in ("Practice", "Qualifying") or "Qualifying" in (info.get("Name") or ""):
+            reference = min((b for b in bests if b is not None), default=None)
             for i, r in enumerate(drivers):
-                if i and r["gap"] in (None, "") and bests[i] is not None:
-                    r["gap"] = f"{bests[i] - bests[0]:+.3f}"
-                    if bests[i - 1] is not None and r["interval"] in (None, ""):
-                        r["interval"] = f"{bests[i] - bests[i - 1]:+.3f}"
+                if bests[i] is None:
+                    continue
+                if r["gap"] in (None, "") and bests[i] > reference:
+                    r["gap"] = f"{bests[i] - reference:+.3f}"
+                if i and bests[i - 1] is not None and r["interval"] in (None, ""):
+                    r["interval"] = f"{bests[i] - bests[i - 1]:+.3f}"
         fastest = {"lap": None, "sectors": [None, None, None]}
         for d in drivers:
             b = seconds(d["best"])
@@ -264,6 +283,8 @@ class State:
         lap = t.get("LapCount") or {}
         status = t.get("TrackStatus") or {}
         rc = items((t.get("RaceControlMessages") or {}).get("Messages"))[-15:]
+        start = str(info.get("StartDate") or "")
+        season = int(start[:4]) if start[:4].isdigit() else None
         num = lambda v: float(v) if v not in (None, "") else None
         return {
             "received_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -281,12 +302,25 @@ class State:
                         "wind_speed": num(w.get("WindSpeed")), "wind_dir": num(w.get("WindDirection"))},
             "drivers": drivers,
             "fastest": fastest,
-            "event": event_info(self.schedule, self.circuits, meeting.get("Name"), (meeting.get("Circuit") or {}).get("ShortName"), meeting.get("Location")),
-            "next_session": (lambda n: n and {**n, "event": event_info(self.schedule, self.circuits, n["meeting"], None, n["location"])})(next_session(self.schedule)),
+            "event": event_info(self.schedule, self.circuits, meeting.get("Name"), (meeting.get("Circuit") or {}).get("ShortName"), meeting.get("Location"), season),
+            "next_session": (lambda n: n and {**n, "event": event_info(self.schedule, self.circuits, n["meeting"], None, n["location"], n["season"])})(next_session(self.schedule)),
             "race_control": [{"utc": m.get("Utc"), "lap": m.get("Lap"), "category": m.get("Category"), "flag": m.get("Flag"),
                               "message": m.get("Message")} for m in rc if isinstance(m, dict)],
             "health": {"messages": counts},
         }
+
+    def acknowledge(self, snapshot):
+        """Retire only the transmitted prefix, preserving samples received during POST."""
+        with self.lock:
+            for driver in snapshot["drivers"]:
+                sent = driver["trail"]
+                pending = self.trail.get(driver["number"])
+                if not sent or not pending:
+                    continue
+                # Identity distinguishes a new session even if timestamps repeat.
+                count = next((i for i, sample in enumerate(pending, 1) if sample is sent[-1]), 0)
+                for _ in range(count):
+                    pending.popleft()
 
 
 class Bridge(SignalRClient):
@@ -309,8 +343,12 @@ class Bridge(SignalRClient):
             LOG.exception("could not apply a live-timing message")
 
     def _run(self):  # FastF1 opens the output file here; the bridge has none
-        self._output_file = open(os.devnull, "w")
-        super()._run()
+        try:
+            super()._run()
+        finally:
+            output = getattr(self, "_output_file", None)
+            if output is not None:
+                output.close()
 
 
 def post(url: str, token: str, body: bytes) -> int:
@@ -352,9 +390,11 @@ def main():
                     LOG.info("connected=%s topics=%s drivers=%d", client._is_connected,
                              ",".join(f"{k}:{v}" for k, v in sorted(snap["health"]["messages"].items())), len(snap["drivers"]))
                 if args.print:
+                    state.acknowledge(snap)
                     continue
                 try:
                     post(url, token, json.dumps(snap, separators=(",", ":")).encode())
+                    state.acknowledge(snap)
                     failures = 0
                 except Exception as e:
                     failures += 1
