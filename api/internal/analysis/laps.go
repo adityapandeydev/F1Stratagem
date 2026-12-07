@@ -19,6 +19,7 @@ func (s *Store) LapSessions(ctx context.Context, event string) (LapSessionsRespo
 	if err != nil {
 		return LapSessionsResponse{}, err
 	}
+	defer rows.Close()
 	out := LapSessionsResponse{Event: ev, Sessions: []LapSession{}}
 	for rows.Next() {
 		var l LapSession
@@ -47,6 +48,7 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 	if err != nil {
 		return LapsResponse{}, err
 	}
+	defer rows.Close()
 	out := LapsResponse{Event: ev, Session: session, Drivers: []LapDriver{}}
 	c := &out.Columns
 	seen := map[string]bool{}

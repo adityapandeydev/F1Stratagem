@@ -519,10 +519,10 @@ pub fn compute(archive: &Archive) -> Result<Output> {
                     .collect();
                 if hits.is_empty() {
                     *v = (None, "no matching lap in this segment".into());
-                } else if hits.iter().all(|x| x.deleted) {
-                    *v = (None, "lap deleted".into());
+                } else if let Some(lap) = hits.iter().find(|lap| !lap.deleted) {
+                    compound_of.insert(d.clone(), lap.compound.clone());
                 } else {
-                    compound_of.insert(d.clone(), hits[0].compound.clone());
+                    *v = (None, "lap deleted".into());
                 }
             }
             for (d, (t, why)) in &valid {
@@ -654,7 +654,7 @@ impl Product for TeammatesQualifying {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

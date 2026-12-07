@@ -53,6 +53,7 @@ func (s *Store) SkillsEvent(ctx context.Context, m measure, event string) (Skill
 	if err != nil {
 		return SkillsEventResponse{}, err
 	}
+	defer rows.Close()
 	var scans []skillScan
 	var ids []string
 	for rows.Next() {
@@ -90,6 +91,7 @@ func (s *Store) SkillsDriver(ctx context.Context, m measure, id string, season i
 	if err != nil {
 		return SkillsDriverResponse{}, err
 	}
+	defer rows.Close()
 	out := SkillsDriverResponse{Measure: m.ref(), Points: []SkillPoint{}}
 	for rows.Next() {
 		var k skillScan

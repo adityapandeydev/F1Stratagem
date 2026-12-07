@@ -371,7 +371,7 @@ func (s *Service) Claim(ctx context.Context, name string, cmds []string) (*Job, 
 				lease_until = now() + make_interval(secs => $3), heartbeat_at = now(), exit_code = null, summary = null
 			where id = (
 				select j.id from ops.jobs j
-				where j.status = 'queued' and j.run_after <= now() and j.command = any($2)
+				where j.status = 'queued' and not j.cancel_requested and j.run_after <= now() and j.command = any($2)
 				  and (j.concurrency_group = '' or not exists (
 				      select 1 from ops.jobs r where r.status = 'running' and r.concurrency_group = j.concurrency_group))
 				  and not exists (select 1 from ops.jobs d where d.id = any(j.depends_on) and d.status <> 'succeeded')
@@ -393,21 +393,25 @@ func (s *Service) Claim(ctx context.Context, name string, cmds []string) (*Job, 
 
 // WaitClaim claims, waiting up to wait for a job to become available.
 func (s *Service) WaitClaim(ctx context.Context, name string, cmds []string, wait time.Duration) (*Job, error) {
-	deadline := time.NewTimer(wait)
-	defer deadline.Stop()
+	if wait <= 0 {
+		return s.Claim(ctx, name, cmds)
+	}
+	poll, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
 	for {
 		changed := s.waitChange()
-		job, err := s.Claim(ctx, name, cmds)
+		job, err := s.Claim(poll, name, cmds)
+		if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+			return nil, nil
+		}
 		if err != nil || job != nil {
 			return job, err
 		}
 		select {
-		case <-ctx.Done():
-			return nil, nil
-		case <-deadline.C:
-			return nil, nil
+		case <-poll.Done():
+			return nil, ctx.Err()
 		case <-changed:
-		case <-time.After(2 * time.Second): // retry delays and dependencies becoming due
+		case <-time.After(2 * time.Second):
 		}
 	}
 }
@@ -705,7 +709,7 @@ func (s *Service) release(ctx context.Context, runner *string, reason string) (i
 		return 0, err
 	}
 	for _, r := range list {
-		what := map[string]string{"queued": "requeued", "failed": "no attempts left"}[r.status]
+		what := map[string]string{"queued": "requeued", "failed": "no attempts left", "cancelled": "cancelled"}[r.status]
 		if r.twin != nil {
 			what = fmt.Sprintf("not retried: identical job %d is queued", *r.twin)
 		}
@@ -727,13 +731,13 @@ func (s *Service) releaseOnce(ctx context.Context, runner *string, reason string
 }, error) {
 	rows, err := s.pool.Query(ctx, `
 		with gone as (
-			select j.id, j.attempt < j.max_attempts as left,
+			select j.id, j.cancel_requested, j.attempt < j.max_attempts and not j.cancel_requested as left,
 			       (select q.id from ops.jobs q where q.dedupe_key = j.dedupe_key and q.status = 'queued' limit 1) as twin
 			from ops.jobs j
 			where j.status = 'running' and (($1::text is null and j.lease_until < now()) or j.runner = $1::text)
 			for update of j)
 		update ops.jobs j set
-			status = case when g.left and g.twin is null then 'queued' else 'failed' end,
+			status = case when g.cancel_requested then 'cancelled' when g.left and g.twin is null then 'queued' else 'failed' end,
 			run_after = now(), runner = null, lease_until = null,
 			error = case when g.left and g.twin is not null
 			             then $2 || '; not retried: identical job ' || g.twin || ' is queued' else $2 end,

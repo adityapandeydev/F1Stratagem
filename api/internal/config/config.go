@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
@@ -22,6 +23,8 @@ type Config struct {
 	// AllowedOrigins are the browser origins allowed to send requests that change
 	// something (API_ALLOWED_ORIGINS, comma-separated).
 	AllowedOrigins []string
+	// TrustedProxies may supply X-Forwarded-For; default none.
+	TrustedProxies []netip.Prefix
 	// LogLevel (LOG_LEVEL: debug, info, warn, error).
 	LogLevel slog.Level
 	// SessionIdle and SessionMax bound a login session: it ends after SessionIdle without
@@ -44,6 +47,13 @@ func Load() (Config, error) {
 		SessionIdle:    30 * 24 * time.Hour,
 		SessionMax:     90 * 24 * time.Hour,
 		RunnerToken:    os.Getenv("RUNNER_TOKEN"),
+	}
+	for _, value := range split(os.Getenv("API_TRUSTED_PROXIES")) {
+		prefix, err := netip.ParsePrefix(value)
+		if err != nil {
+			return Config{}, fmt.Errorf("API_TRUSTED_PROXIES: invalid CIDR %q", value)
+		}
+		c.TrustedProxies = append(c.TrustedProxies, prefix)
 	}
 	if c.DatabaseURL == "" {
 		return Config{}, errors.New("DATABASE_URL is not set")

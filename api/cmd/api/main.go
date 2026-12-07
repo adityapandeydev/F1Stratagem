@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -48,9 +49,13 @@ func run() error {
 	if err := srv.Version.Load(ctx, pool); err != nil {
 		return fmt.Errorf("read the analysis version (is the analysis schema migrated?): %w", err)
 	}
-	go srv.Version.Watch(ctx, pool)
-	go srv.Jobs.Maintain(ctx, func(format string, args ...any) { slog.Warn(fmt.Sprintf(format, args...)) })
-	go func() {
+	var workers sync.WaitGroup
+	defer func() { stop(); workers.Wait() }()
+	workers.Go(func() { srv.Version.Watch(ctx, pool) })
+	workers.Go(func() {
+		srv.Jobs.Maintain(ctx, func(format string, args ...any) { slog.Warn(fmt.Sprintf(format, args...)) })
+	})
+	workers.Go(func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()
 		for {
@@ -63,7 +68,7 @@ func run() error {
 			case <-t.C:
 			}
 		}
-	}()
+	})
 
 	hs := &http.Server{
 		Addr:              cfg.Addr,

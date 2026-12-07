@@ -334,6 +334,12 @@ pub fn session(
     let mut res = SessionResult { event: ev.clone(), session: ses.clone(), class: info.class.clone(), basis: None, entered_teams: entered.len(),
                                   cars: Vec::new(), drivers: Vec::new(),
                                   adjustments: knock.as_ref().map(|(_, a)| a.clone()).unwrap_or_default(), ingredients: None };
+    if info.class == "unknown" {
+        res.cars.extend(entered.iter().map(|team| CarRow {
+            team: team.clone(), unmeasured: Some("segment conditions unknown".into()), ..Default::default()
+        }));
+        return Ok(res);
+    }
     let ok: Vec<&&ValidTime> = v.iter().filter(|r| r.time_ms.is_some()).collect();
     let unavailable: Vec<String> = knock.as_ref().map(|(_, a)| a.iter().filter(|x| x.improvement.is_none()).map(|x| format!("{}-{}", x.tr.0, x.tr.1)).collect())
         .unwrap_or_default();
@@ -414,7 +420,19 @@ pub fn session(
     });
     laps.retain(|l| seen.contains(l.driver.as_str()));
     let used = laps;
+    let missing = |t: &String| if measured_by_team.contains_key(t) {
+        "no driver with qualifying data before the weekend".to_string()
+    } else if not_projectable.contains_key(t) {
+        format!("segment improvement unknown ({}): too few comparable drivers in the session and segment calibration still building",
+                unavailable.join(", "))
+    } else {
+        "no valid lap".to_string()
+    };
     if used.is_empty() {
+        res.basis = None;
+        res.cars.extend(entered.iter().map(|t| CarRow {
+            team: t.clone(), unmeasured: Some(missing(t)), ..Default::default()
+        }));
         return Ok(res);
     }
     let n = used.len();
@@ -482,15 +500,7 @@ pub fn session(
     for t in &entered {
         let ii: Vec<usize> = (0..n).filter(|&i| &used[i].team == t).collect();
         if ii.is_empty() {
-            let why = if measured_by_team.contains_key(t) {
-                "no driver with qualifying data before the weekend".to_string()
-            } else if not_projectable.contains_key(t) {
-                format!("segment improvement unknown ({}): too few comparable drivers in the session and segment calibration still building",
-                        unavailable.join(", "))
-            } else {
-                "no valid lap".to_string()
-            };
-            res.cars.push(CarRow { team: t.clone(), unmeasured: Some(why), ..Default::default() });
+            res.cars.push(CarRow { team: t.clone(), unmeasured: Some(missing(t)), ..Default::default() });
             continue;
         }
         let k = ii.len();
@@ -758,7 +768,9 @@ impl crate::pipeline::Product for CarQualifyingPace {
         // 3: records each session's input hash (figures unchanged)
         // 4: stores each driver's link facts (main grid, bridge side, skill SD, relative SD) for the reasons (figures unchanged)
         // 5: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
-        5
+        // 6: report unmeasured teams explicitly (unknown conditions, no usable driver); the entry list stays the weekend's,
+        //    shared with the stored skills (race results that exist plus qualifying times)
+        6
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -784,7 +796,9 @@ impl crate::pipeline::Product for CarQualifyingPace {
             inputs.insert("f1data/history/team-aliases".into(), aliases.clone());
             inputs.insert(SESSIONS_TABLE.into(), data.table(SESSIONS_TABLE)?);
             inputs.insert(RACES_TABLE.into(), data.table(RACES_TABLE)?);
-            // the season's race results: with the season's qualifying times, the weekends' entry lists
+            // the season's race results: with the season's qualifying times, the weekends' entry lists (the same list the
+            // stored skills use; on a Saturday a weekend's race result does not exist yet, so its list is the qualifying
+            // entrants until the result lands, and the card is then revised if the roster grew)
             for (ev, fp) in results.iter().filter(|(e, _)| e.starts_with(&format!("{season}-"))) {
                 inputs.insert(format!("results.race/{ev}"), fp.clone());
             }
@@ -858,6 +872,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
         }
         let mut results = Vec::new();
         for (k, v, info, ko) in &own {
+            // the weekend's entry list, the same one the stored skills are fitted over (one fit per weekend)
             let entries = skills::entry_list(tx, &result_ids, &[own_b6], &k.0)?;
             let refs: Vec<&ValidTime> = v.iter().collect();
             let knock = ko.as_ref().map(|ko| (ko, cal.production(k, ko)));
@@ -937,3 +952,24 @@ fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, result
     Ok(())
 }
 
+
+#[cfg(test)]
+mod availability_tests {
+    use super::*;
+
+    #[test]
+    fn unknown_conditions_and_no_prior_driver_observations_retain_the_entrant() {
+        let lap = ValidTime { event: "2027-01".into(), session: "qualifying".into(), segment: "Q1".into(),
+            driver: "driver".into(), team: "team".into(), time_ms: Some(80_000.0), compound: None };
+        for (class, why) in [("unknown", "segment conditions unknown"), ("dry", "no driver with qualifying data before the weekend")] {
+            let info = SessionInfo { event: lap.event.clone(), session: lap.session.clone(), class: class.into(),
+                entered_teams: 1, segments: vec!["Q1".into()], window: Some(vec!["Q1".into()]),
+                unmeasured: None, links: vec![], s_status: None };
+            let result = session(&[&lap], &info, None, &Conditions::new(), &[], 10, "test", &[]).unwrap();
+            assert!(result.basis.is_none());
+            assert_eq!(result.cars.len(), 1);
+            assert_eq!(result.cars[0].unmeasured.as_deref(), Some(why));
+            assert_eq!(result.cars[0].team, lap.team);
+        }
+    }
+}

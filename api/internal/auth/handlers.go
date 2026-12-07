@@ -60,6 +60,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	var out signedIn
+	var cookie *http.Cookie
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		err := tx.QueryRow(ctx, `
 			insert into app.users (email, email_normalized, display_name, password_hash)
@@ -70,7 +71,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
-		out.CSRFToken, err = s.start(ctx, w, r, tx, out.User.ID)
+		out.CSRFToken, cookie, err = s.start(ctx, r, tx, out.User.ID)
 		return err
 	})
 	var pgErr *pgconn.PgError
@@ -82,6 +83,7 @@ func (s *Service) register(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, err)
 		return
 	}
+	http.SetCookie(w, cookie)
 	web.JSON(w, http.StatusCreated, out)
 }
 
@@ -134,19 +136,19 @@ func (s *Service) checkCredentials(w http.ResponseWriter, r *http.Request, email
 		return 0, err
 	}
 	if outdated {
-		s.rehash(ctx, id, password)
+		s.rehash(ctx, id, password, stored)
 	}
 	return id, nil
 }
 
 // rehash stores the password with the current cost after a login with an older hash.
-func (s *Service) rehash(ctx context.Context, id int64, password string) {
+func (s *Service) rehash(ctx context.Context, id int64, password, stored string) {
 	var hash string
 	var herr error
 	if err := s.withSlot(ctx, func() { hash, herr = hashPassword(password, current) }); err != nil || herr != nil {
 		return
 	}
-	s.pool.Exec(ctx, `update app.users set password_hash = $2, updated_at = now() where id = $1`, id, hash)
+	s.pool.Exec(ctx, `update app.users set password_hash = $2, updated_at = now() where id = $1 and password_hash = $3`, id, hash, stored)
 }
 
 func (s *Service) user(ctx context.Context, id int64) (User, error) {
@@ -176,14 +178,20 @@ func (s *Service) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var out signedIn
+	var cookie *http.Cookie
 	if out.User, err = s.user(r.Context(), id); err != nil {
 		web.Fail(w, r, err)
 		return
 	}
-	if out.CSRFToken, err = s.start(r.Context(), w, r, s.pool, id); err != nil {
+	if err = pgx.BeginFunc(r.Context(), s.pool, func(tx pgx.Tx) error {
+		var e error
+		out.CSRFToken, cookie, e = s.start(r.Context(), r, tx, id)
+		return e
+	}); err != nil {
 		web.Fail(w, r, err)
 		return
 	}
+	http.SetCookie(w, cookie)
 	web.JSON(w, http.StatusOK, out)
 }
 
@@ -228,8 +236,19 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, errCredentials)
 		return
 	}
-	if _, err := s.checkCredentials(w, r, sess.User.Email, in.CurrentPassword); err != nil {
+	var stored string
+	if err := s.pool.QueryRow(r.Context(), "select password_hash from app.users where id = $1 and disabled_at is null", sess.User.ID).Scan(&stored); err != nil {
 		web.Fail(w, r, err)
+		return
+	}
+	var verified bool
+	var verifyErr error
+	if err := s.withSlot(r.Context(), func() { verified, _, verifyErr = verifyPassword(in.CurrentPassword, stored) }); err != nil || verifyErr != nil {
+		web.Fail(w, r, errors.Join(err, verifyErr))
+		return
+	}
+	if !verified {
+		web.Fail(w, r, errCredentials)
 		return
 	}
 	if err := checkPassword(in.NewPassword, sess.User.Email, sess.User.DisplayName); err != nil {
@@ -244,22 +263,27 @@ func (s *Service) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	out := signedIn{User: sess.User}
+	var cookie *http.Cookie
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `
-			update app.users set password_hash = $2, password_changed_at = now(), updated_at = now() where id = $1`,
-			sess.User.ID, hash); err != nil {
+		tag, err := tx.Exec(ctx, `
+			update app.users set password_hash = $2, password_changed_at = now(), updated_at = now() where id = $1 and password_hash = $3`,
+			sess.User.ID, hash, stored)
+		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() != 1 {
+			return errCredentials
 		}
 		if _, err := tx.Exec(ctx, `delete from app.sessions where user_id = $1`, sess.User.ID); err != nil {
 			return err
 		}
-		var err error
-		out.CSRFToken, err = s.start(ctx, w, r, tx, sess.User.ID)
+		out.CSRFToken, cookie, err = s.start(ctx, r, tx, sess.User.ID)
 		return err
 	})
 	if err != nil {
 		web.Fail(w, r, err)
 		return
 	}
+	http.SetCookie(w, cookie)
 	web.JSON(w, http.StatusOK, out)
 }

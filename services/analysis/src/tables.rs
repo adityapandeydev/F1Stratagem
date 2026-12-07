@@ -471,7 +471,9 @@ pub fn season_tables(d: &SeasonData, measure: &'static str) -> Vec<SeasonRow> {
     let cal: BTreeSet<&str> = d.calendar.iter().map(|s| s.as_str()).chain(g.iter().map(|r| r.event.as_str())).collect();
     let mut out = Vec::new();
     let mut started = false;
-    for as_of in cal {
+    let latest = d.rows.iter().map(|r| r.event.as_str()).chain(d.reasons.iter().map(|r| r.event.as_str()))
+        .chain(d.entrants.keys().map(String::as_str)).max();
+    for as_of in cal.into_iter().take_while(|ev| Some(*ev) <= latest) {
         let dd: Vec<&EventRow> = g.iter().copied().filter(|r| r.counted && r.event.as_str() <= as_of).collect();
         if dd.is_empty() && !started {
             continue;
@@ -643,7 +645,8 @@ impl crate::pipeline::Product for MeasurementTables {
         // 6: reason details in a fixed order (driver links and entry lists read sorted)
         // 7: reasons for entrants with no car-only race row and for weekend teams with neither combined input
         // 8: a race-only combined row names the qualifying class when qualifying was measured but not dry
-        8
+        // 9: fingerprint combined-card reason inputs and stop snapshots at the latest observed event
+        9
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -749,7 +752,10 @@ pub fn cards(d: &SeasonData, season: i64, ups: &BTreeMap<(String, String, String
         for s in src {
             h.text(s);
         }
-        if m == M1 || m == M3 {
+        if matches!(m, M5 | M6) {
+            for fp in up("pace.team_qualifying", ev) { h.text(fp); }
+        }
+        if matches!(m, M1 | M3 | M5 | M6) {
             h.text(&d.entrants.get(ev).map(|t| t.iter().cloned().collect::<Vec<_>>().join(",")).unwrap_or_default());
         }
         let content = sha256(rows.iter().map(|r| format!("{r:?}")).chain(why.iter().map(|r| format!("{r:?}"))).collect::<Vec<_>>().join("\n").as_bytes());
@@ -859,3 +865,34 @@ fn write(tx: &mut postgres::Transaction, out_id: i64, season: i64, d: &SeasonDat
     Ok(())
 }
 
+
+#[cfg(test)]
+mod boundary_tests {
+    use super::*;
+
+    #[test]
+    fn combined_reasons_depend_on_entrants_and_qualifying_only_in_the_same_weekend() {
+        let ev = "2027-01";
+        let mut data = SeasonData::default();
+        for measure in [M5, M6] {
+            data.rows.push(EventRow { measure, event: ev.into(), counted: true, published: true,
+                                      team: "a".into(), ..Default::default() });
+        }
+        data.calendar.insert("2027-02".into());
+        let hashes = |d: &SeasonData, ups: &BTreeMap<_, _>| {
+            let all = cards(d, 2027, ups, &BTreeMap::new(), "test");
+            assert!(all.iter().all(|c| c.2 == ev), "future calendar round acquired a snapshot");
+            all.into_iter().filter(|c| c.0 == M5 || c.0 == M6).map(|c| c.3).collect::<Vec<_>>()
+        };
+        let mut ups = BTreeMap::new();
+        let initial = hashes(&data, &ups);
+        data.entrants.entry(ev.into()).or_default().insert("b".into());
+        let entrants = hashes(&data, &ups);
+        assert!(initial.iter().zip(&entrants).all(|(a,b)| a != b));
+        ups.insert(("pace.team_qualifying".into(), ev.into(), "qualifying".into()), "changed".into());
+        let qualifying = hashes(&data, &ups);
+        assert!(entrants.iter().zip(&qualifying).all(|(a,b)| a != b));
+        ups.insert(("pace.team_qualifying".into(), "2027-02".into(), "qualifying".into()), "later".into());
+        assert_eq!(qualifying, hashes(&data, &ups));
+    }
+}

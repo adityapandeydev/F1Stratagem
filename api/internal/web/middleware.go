@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -118,9 +119,43 @@ func CheckOrigin(allowed []string) Middleware {
 	}
 }
 
-// ClientIP is the address of the client. Today the API is reached directly; behind a
-// proxy (deployment) this reads the proxy's header for trusted proxies only.
+// WithTrustedProxies resolves the first untrusted hop, walking the forwarded
+// chain back from the socket peer. Invalid chains retain the socket address.
+func WithTrustedProxies(prefixes []netip.Prefix) Middleware {
+	trusted := func(ip netip.Addr) bool {
+		for _, prefix := range prefixes {
+			if prefix.Contains(ip.Unmap()) {
+				return true
+			}
+		}
+		return false
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			ip, err := netip.ParseAddr(ClientIP(r))
+			if err == nil && trusted(ip) {
+				chain := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+				for i := len(chain) - 1; i >= 0 && trusted(ip); i-- {
+					ip, err = netip.ParseAddr(strings.TrimSpace(chain[i]))
+					if err != nil {
+						break
+					}
+				}
+				if err == nil {
+					r = r.WithContext(context.WithValue(r.Context(), clientIPKey, ip.Unmap().String()))
+				}
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+const clientIPKey ctxKey = 1
+
 func ClientIP(r *http.Request) string {
+	if ip, ok := r.Context().Value(clientIPKey).(string); ok {
+		return ip
+	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr

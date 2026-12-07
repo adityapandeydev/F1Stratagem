@@ -106,7 +106,8 @@ impl crate::pipeline::Product for WeekendSkills {
 
     fn algorithm_version(&self) -> i32 {
         // 4: the weekend's canonical fit over its entry list (race entrants and every driver with a qualifying time)
-        4
+        // 5: include weekend starts beyond 2026 and surface missing cutoffs
+        5
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -172,7 +173,7 @@ impl crate::pipeline::Product for WeekendSkills {
         let quali_obs = skills::quali_observations(&rows);
         let mut race_by_cal: HashMap<&str, Vec<Obs>> = HashMap::new();
         for (ev, drivers) in &entrants {
-            let Some(&cutoff) = starts.get(ev) else { continue };
+            let &cutoff = starts.get(ev).with_context(|| format!("no weekend start for {ev}"))?;
             let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, ev);
             let race_obs = race_by_cal.entry(cal.id).or_insert_with(|| skills::race_observations_with(&rows, cal.value)).clone();
             let drivers: Vec<String> = drivers.clone();

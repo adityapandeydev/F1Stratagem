@@ -120,6 +120,7 @@ func (s *Store) Seasons(ctx context.Context) (SeasonsResponse, error) {
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	idx := map[int]int{}
 	for rows.Next() {
 		var x SeasonSummary
@@ -152,6 +153,7 @@ func (s *Store) Seasons(ctx context.Context) (SeasonsResponse, error) {
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var season int
 		var has bool
@@ -179,6 +181,7 @@ func (s *Store) champions(ctx context.Context, season int) (map[champKey]Ref, er
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	out := map[champKey]Ref{}
 	for rows.Next() {
 		var k champKey
@@ -203,6 +206,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	idx := map[string]int{}
 	for rows.Next() {
 		var e SeasonEvent
@@ -224,6 +228,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 		if err != nil {
 			return err
 		}
+		defer rows.Close()
 		for rows.Next() {
 			var key string
 			if err := rows.Scan(&key); err != nil {
@@ -263,6 +268,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var c Championship
 		if err := rows.Scan(&c.Championship, &c.Rules, &c.Note, &c.Sources, &c.Differences, &c.Penalties); err != nil {
@@ -301,6 +307,7 @@ func (s *Store) winners(ctx context.Context, where string, arg any) (map[string]
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	out := map[string][]EventWinner{}
 	for rows.Next() {
 		var key, given, family string
@@ -343,6 +350,7 @@ func (s *Store) Standings(ctx context.Context, season int, championship, asOfPar
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var x Standing
 		if err := rows.Scan(&x.Position, &x.PositionText, &x.ID, &x.Name, &x.Points, &x.GrossPoints, &x.Wins); err != nil {
@@ -374,6 +382,7 @@ func (s *Store) SeasonStats(ctx context.Context, season int, entity, asOfParam s
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var x EntityStat
 		if err := rows.Scan(append([]any{&x.ID, &x.Name, &x.EventKey}, x.Counts.dest()...)...); err != nil {
@@ -450,6 +459,7 @@ func (s *Store) Results(ctx context.Context, key, session string) (ResultsRespon
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var x ResultRow
 		var fl FastestLap
@@ -488,6 +498,7 @@ func (s *Store) Qualifying(ctx context.Context, key string) (QualifyingResponse,
 	if err != nil {
 		return out, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var x QualifyingRow
 		d := &x.Driver
@@ -558,6 +569,7 @@ func (s *Store) seasons(ctx context.Context, entity, id, asOf string) ([]*season
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	var out []*seasonRow
 	by := map[int]*seasonRow{}
 	for rows.Next() {
@@ -578,6 +590,7 @@ func (s *Store) seasons(ctx context.Context, entity, id, asOf string) ([]*season
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var season int
 		var pos *int
@@ -610,6 +623,7 @@ func (s *Store) seasons(ctx context.Context, entity, id, asOf string) ([]*season
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var season int
 		var ref Ref
@@ -688,5 +702,42 @@ func (s *Store) Constructor(ctx context.Context, id, asOfParam string) (Construc
 	return out, nil
 }
 
-// EventByKey reads one unsealed event (not found for sealed or unknown keys), for other packages.
-func (s *Store) EventByKey(ctx context.Context, key string) (Event, error) { return s.event(ctx, key) }
+// PublishedEvents provides metadata for analysis cards. Qualifying and sprint
+// classifications can supply the event before the Sunday race is published.
+func (s *Store) PublishedEvents(ctx context.Context, keys []string) (map[string]Event, error) {
+	rows, err := s.pool.Query(ctx, `
+		select distinct on (event_key) event_key, season, round, coalesce(race_name, ''), coalesce(circuit_id, ''),
+			coalesce(to_char(race_date, 'YYYY-MM-DD'), '')
+		from (
+			select event_key, season, round, race_name, circuit_id, race_date, case session when 'race' then 0 else 2 end as priority
+			from analysis.event_results_current where event_key = any($1)
+			union all
+			select event_key, season, round, race_name, circuit_id, race_date, 1
+			from analysis.qualifying_results_current where event_key = any($1)
+		) e where not (event_key = any($2)) order by event_key, priority`, keys, sealed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	events := make(map[string]Event)
+	for rows.Next() {
+		var e Event
+		if err = rows.Scan(&e.EventKey, &e.Season, &e.Round, &e.Name, &e.CircuitID, &e.Date); err != nil {
+			return nil, err
+		}
+		events[e.EventKey] = e
+	}
+	return events, rows.Err()
+}
+
+// EventByKey reads one unsealed published event for the analysis endpoints.
+func (s *Store) EventByKey(ctx context.Context, key string) (Event, error) {
+	events, err := s.PublishedEvents(ctx, []string{key})
+	if err != nil {
+		return Event{}, err
+	}
+	if e, ok := events[key]; ok {
+		return e, nil
+	}
+	return Event{}, notFound("no event %s", key)
+}

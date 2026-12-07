@@ -12,8 +12,6 @@ use crate::archive::Archive;
 use crate::table::Table;
 
 pub const SESSION_TYPES: [&str; 2] = ["Q", "SQ"];
-/// Rounds 21-23 of 2026 are sealed: never read.
-pub const LAST_ROUND_2026: f64 = 20.0;
 const WITHIN: f64 = 1.01;
 const PER_DRIVER: usize = 3;
 pub const REF_TRACES: usize = 5;
@@ -416,7 +414,7 @@ pub struct ScheduledSession {
     pub available_at: i64,
 }
 
-/// Scheduled Q and SQ sessions of a season, in order of availability (2026: rounds up to 20).
+/// Scheduled Q and SQ sessions of a season, in order of availability, excluding sealed rounds.
 pub fn scheduled_sessions(archive: &Archive, season: i64) -> Result<Vec<ScheduledSession>> {
     let t = Table::read(&archive.root().join("reference/sessions.parquet"))?;
     let ids = t.strings("session_id")?;
@@ -430,7 +428,7 @@ pub fn scheduled_sessions(archive: &Archive, season: i64) -> Result<Vec<Schedule
     let mut out: Vec<ScheduledSession> = (0..t.len())
         .filter(|&i| seasons[i] == Some(season))
         .filter(|&i| types[i].as_deref().is_some_and(|s| SESSION_TYPES.contains(&s)))
-        .filter(|&i| season != 2026 || rounds[i].is_some_and(|r| r <= LAST_ROUND_2026))
+        .filter(|&i| events[i].as_deref().is_some_and(|ev| !crate::pipeline::is_sealed(ev)))
         .map(|i| {
             let kind = types[i].clone().unwrap_or_default();
             let nominal = if kind == "Q" { 75 * minute } else { 60 * minute };

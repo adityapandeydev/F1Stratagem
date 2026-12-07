@@ -394,7 +394,7 @@ pub fn weekend_starts(archive: &crate::archive::Archive) -> Result<HashMap<Strin
     let (e, st, test, season) = (s.strings("event_key")?, s.i64s("scheduled_start_utc")?, s.bools("is_testing")?, s.i64s("season")?);
     for i in 0..s.len() {
         let (Some(ev), Some(t)) = (e[i].clone(), st[i]) else { continue };
-        if test[i] == Some(true) || !season[i].is_some_and(|y| (2018..=2026).contains(&y)) || crate::pipeline::is_sealed(&ev) {
+        if test[i] == Some(true) || !season[i].is_some_and(|y| y >= 2018) || crate::pipeline::is_sealed(&ev) {
             continue;
         }
         let x = out.entry(ev).or_insert(i64::MAX);

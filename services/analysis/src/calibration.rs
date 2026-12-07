@@ -34,6 +34,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn shared_graph_settings_match_the_pinned_rho() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../config/history/driver-graph-settings.json")).unwrap();
+        assert!((config["shared_day_form_rho"]["value"].as_f64().unwrap() - RHO_DAY[0].value).abs() < 1e-15);
+    }
+
+    #[test]
     fn a_new_version_reaches_only_events_from_its_effective_event() {
         static V: &[Version] = &[Version { id: "x/v1", effective_from: "1996-01", value: 1.0 }, Version { id: "x/v2", effective_from: "2027-05", value: 2.0 }];
         assert_eq!(in_force(V, "2026-23").id, "x/v1");

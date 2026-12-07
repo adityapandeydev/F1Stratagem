@@ -5,7 +5,6 @@
 package runner
 
 import (
-	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -133,6 +132,48 @@ func sleep(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// lineSink drains a pipe even when a command emits a very long line. os/exec
+// owns its copy goroutine, so WaitDelay also bounds inherited open pipes.
+type lineSink struct {
+	add       func(string)
+	line      []byte
+	truncated bool
+}
+
+func (s *lineSink) Write(p []byte) (int, error) {
+	n := len(p)
+	for len(p) != 0 {
+		at := bytes.IndexByte(p, '\n')
+		end := at
+		if end < 0 {
+			end = len(p)
+		}
+		keep := min(end, 4000-len(s.line))
+		s.line = append(s.line, p[:keep]...)
+		s.truncated = s.truncated || keep < end
+		if at < 0 {
+			break
+		}
+		s.emit()
+		p = p[at+1:]
+	}
+	return n, nil
+}
+func (s *lineSink) emit() {
+	line := strings.ToValidUTF8(strings.TrimSuffix(string(s.line), "\r"), "")
+	if s.truncated {
+		line += " …"
+	}
+	s.add(line)
+	s.line = s.line[:0]
+	s.truncated = false
+}
+func (s *lineSink) finish() {
+	if len(s.line) > 0 {
+		s.emit()
+	}
+}
+
 // Execute runs one claimed job to its end. When ctx ends first (the runner is
 // stopping) the process is stopped and the job reported as failed, so it is retried.
 func (r *Runner) Execute(ctx context.Context, job *jobs.Job) {
@@ -169,19 +210,11 @@ func (r *Runner) Execute(ctx context.Context, job *jobs.Job) {
 	proc.Dir = filepath.Join(r.cfg.Root, cmd.Dir)
 	proc.Env = append(os.Environ(), cmd.Env...)
 	proc.WaitDelay = 5 * time.Second
-	prepare(proc)
-	proc.Cancel = func() error { return killTree(proc.Process) }
-	stdout, _ := proc.StdoutPipe()
-	stderr, _ := proc.StderrPipe()
-
 	var mu sync.Mutex
 	var pending []jobs.Line
 	var progress *jobs.Progress
 	var lastOut string
 	add := func(stream, line string) {
-		if len(line) > 4000 {
-			line = line[:4000] + " …"
-		}
 		mu.Lock()
 		defer mu.Unlock()
 		pending = append(pending, jobs.Line{Stream: stream, Line: line})
@@ -226,29 +259,24 @@ func (r *Runner) Execute(ctx context.Context, job *jobs.Job) {
 		}
 	}
 
-	if err := proc.Start(); err != nil {
+	stdout := &lineSink{add: func(line string) { add("stdout", line) }}
+	stderr := &lineSink{add: func(line string) { add("stderr", line) }}
+	proc.Stdout, proc.Stderr = stdout, stderr
+	closeTree, err := startTree(proc)
+	if err != nil {
 		add("runner", "cannot start "+argv[0]+": "+err.Error())
 		report(func(c context.Context) { flush(c) })
 		finish(jobs.Outcome{Error: "cannot start: " + err.Error()})
 		return
 	}
+	defer closeTree()
 	add("runner", "started: "+strings.Join(argv, " "))
-	var readers sync.WaitGroup
-	for stream, pipe := range map[string]io.Reader{"stdout": stdout, "stderr": stderr} {
-		readers.Add(1)
-		go func() {
-			defer readers.Done()
-			sc := bufio.NewScanner(pipe)
-			sc.Buffer(make([]byte, 64<<10), 4<<20)
-			for sc.Scan() {
-				add(stream, sc.Text())
-			}
-		}()
-	}
 	exited := make(chan error, 1)
 	go func() {
-		readers.Wait()
-		exited <- proc.Wait()
+		err := proc.Wait()
+		stdout.finish()
+		stderr.finish()
+		exited <- err
 	}()
 
 	flushTick := time.NewTicker(r.cfg.Flush)

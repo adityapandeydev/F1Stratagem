@@ -162,7 +162,8 @@ impl Product for SessionLaps {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: a car crossing a timing line at the same instant counts as alongside (gap 0) in the clean-lap test
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

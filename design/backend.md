@@ -51,6 +51,7 @@ the code that runs it.
 | `DATABASE_URL` | required | Postgres connection string |
 | `API_HOST`, `API_PORT` | `127.0.0.1`, `8080` | where the API listens |
 | `API_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:8080` | browser origins allowed to send requests that change something |
+| `API_TRUSTED_PROXIES` | empty | comma-separated proxy CIDRs allowed to supply client addresses through `X-Forwarded-For` for per-address rate limits |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `RUNNER_TOKEN` | none | secret shared by the API and its runners; without it the runner routes answer 503 |
 | `RUNNER_NAME`, `RUNNER_API_URL` | computer name, `http://127.0.0.1:API_PORT` | the runner's identity and where it finds the API |

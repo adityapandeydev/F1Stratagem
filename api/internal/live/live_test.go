@@ -12,7 +12,10 @@ import (
 
 func server(t *testing.T) *httptest.Server {
 	mux := http.NewServeMux()
-	New().Routes(mux, "secret")
+	hub := New()
+	mux.Handle("POST /internal/live/snapshot", requireToken("secret", hub.post))
+	mux.HandleFunc("GET /api/live", hub.get)
+	mux.HandleFunc("GET /api/live/stream", hub.stream)
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	return s
@@ -61,7 +64,7 @@ func TestLatestSnapshot(t *testing.T) {
 
 func TestStream(t *testing.T) {
 	s := server(t)
-	postSnap(t, s, "secret", `{"lap":1}`)
+	postSnap(t, s, "secret", "{\n  \"lap\": 1\n}")
 	res, err := http.Get(s.URL + "/api/live/stream")
 	if err != nil {
 		t.Fatal(err)
@@ -90,4 +93,19 @@ func TestStream(t *testing.T) {
 	time.Sleep(100 * time.Millisecond)
 	postSnap(t, s, "secret", `{"lap":2}`)
 	want(`{"lap":2}`)
+}
+
+func TestReadsArePublicAndPostingNeedsTheToken(t *testing.T) {
+	mux := http.NewServeMux()
+	New().Routes(mux, "secret")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/live", nil))
+	if w.Code != http.StatusOK {
+		t.Errorf("/api/live without a session returned %d, want 200", w.Code)
+	}
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/internal/live/snapshot", strings.NewReader(`{"a":1}`)))
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("posting without the token returned %d, want 401", w.Code)
+	}
 }

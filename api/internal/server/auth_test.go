@@ -189,6 +189,7 @@ func TestOneAccountPerAddressWhateverTheCase(t *testing.T) {
 func TestRegistrationValidation(t *testing.T) {
 	e := newEnv(t)
 	b := e.browser()
+	want(t, b.register("  spauser@example.com", "spauser racing pass", "Ana"), 422, "invalid_password")
 	want(t, b.register("not-an-email", pwA, "Ana"), 422, "invalid_email")
 	want(t, b.register("ana@example.com", "short", "Ana"), 422, "invalid_password")
 	want(t, b.register("ana@example.com", pwA, "A"), 422, "invalid_display_name")

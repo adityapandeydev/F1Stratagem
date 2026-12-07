@@ -85,6 +85,7 @@ pub fn lap_trace(car: &CarData, pos: &PosData, start: i64, lap_ns: i64) -> Optio
     }
     let t: Vec<f64> = c.iter().map(|&i| (car.date[i] - start) as f64 / 1e9).collect();
     let v: Vec<f64> = c.iter().map(|&i| car.speed[i]).collect();
+    if !v.iter().all(|s| s.is_finite() && *s >= 0.0) { return None; }
     let mut d = Vec::with_capacity(t.len());
     d.push(0.0);
     let mut acc = 0.0;
@@ -94,7 +95,7 @@ pub fn lap_trace(car: &CarData, pos: &PosData, start: i64, lap_ns: i64) -> Optio
     }
     let lap_end = lap_ns as f64 / 1e9;
     let (d0, d1) = (interp(0.0, &t, &d), interp(lap_end, &t, &d));
-    if d1 - d0 < 1000.0 {
+    if !(d1 - d0).is_finite() || d1 - d0 < 1000.0 {
         return None;
     }
     let n = arange_len(d1 - d0, STEP_M);
@@ -243,6 +244,7 @@ pub struct Zone {
 /// Braking zones on the smoothed speed: from a peak to the lowest speed before the car
 /// recovers RECOVERY_KMH above it; kept with a drop of at least `min_drop`.
 pub fn braking_zones(trace: &Trace, min_drop: f64) -> Vec<Zone> {
+    if trace.speed.is_empty() { return Vec::new(); }
     let speed = smooth(&trace.speed, 3);
     let mut zones = Vec::new();
     let (mut top, mut low, mut i_top, mut i_low) = (speed[0], speed[0], 0usize, 0usize);
@@ -265,4 +267,19 @@ pub fn braking_zones(trace: &Trace, min_drop: f64) -> Vec<Zone> {
     }
     zones.push(Zone { peak: i_top, low: i_low, entry: top, drop: top - low });
     zones.into_iter().filter(|z| z.drop >= min_drop && z.low > z.peak).collect()
+}
+
+#[cfg(test)]
+mod trace_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_non_finite_speed_on_an_otherwise_complete_lap() {
+        let date: Vec<i64> = (0..=60).map(|s| s * NS).collect();
+        let mut car = CarData { date: date.clone(), speed: vec![180.0; 61], throttle: vec![90.0; 61], drs: vec![0.0; 61] };
+        let pos = PosData { date, x: vec![0.0; 61], y: vec![0.0; 61] };
+        assert!(lap_trace(&car, &pos, 0, 60 * NS).is_some());
+        car.speed[15] = f64::NAN;
+        assert!(lap_trace(&car, &pos, 0, 60 * NS).is_none());
+    }
 }

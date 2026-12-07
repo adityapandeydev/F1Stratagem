@@ -797,3 +797,23 @@ func TestRequestsWithOtherPrerequisitesAreNotJoined(t *testing.T) {
 		t.Fatalf("no prerequisites joins the plain one: %d %d", r.status, plain2.ID)
 	}
 }
+
+func TestCancelSurvivesLostRunner(t *testing.T) {
+	e := newJobsEnv(t)
+	j, _ := e.enqueue(`{"command":"test.fail"}`)
+	e.claim("lost")
+	r := e.admin.do("POST", fmt.Sprintf("/api/v1/admin/jobs/%d/cancel", j.ID), "")
+	want(t, r, http.StatusOK, "")
+	if _, err := e.pool.Exec(context.Background(), "update ops.jobs set lease_until = now() - interval '1 second' where id = $1", j.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.srv.Jobs.Reap(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.job(j.ID); got.Status != "cancelled" {
+		t.Fatalf("released cancellation: %+v", got)
+	}
+	if got := e.claim("replacement"); got != nil {
+		t.Fatalf("reclaimed cancellation: %+v", got)
+	}
+}

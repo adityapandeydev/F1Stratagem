@@ -173,7 +173,8 @@ impl Product for RacePaceRace {
 
     fn algorithm_version(&self) -> i32 {
         // 4: stores each driver's wet-tyre laps of the final fit (values unchanged)
-        4
+        // 5: a car crossing a timing line at the same instant counts as alongside (gap 0), not as no car ahead
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

@@ -18,10 +18,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
 const Z80: f64 = 1.2816;
-const C: f64 = 0.33;
-const TAU: f64 = 0.36;
-const TQ: f64 = 0.45;
-const TQW: f64 = 1.40;
+// the skill models' adopted noise settings, read from one place (skills.rs)
+const C: f64 = crate::skills::RACE.c;
+const TAU: f64 = crate::skills::RACE.tau;
+const TQ: f64 = crate::skills::QUALI.tau_q_dry;
+const TQW: f64 = crate::skills::QUALI.tau_q_wet;
 
 fn vr() -> f64 {
     TAU * TAU / 2.0

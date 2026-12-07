@@ -33,6 +33,8 @@ const maxSnapshot = 4 << 20
 const stale = 2 * time.Minute
 
 // Routes: POST /internal/live/snapshot (bridge, runner token), GET /api/live (latest), GET /api/live/stream (events).
+// Reading is public: every page of the site is free to use without an account (accounts are only for saving calendars
+// across devices and running calendar simulations).
 func (h *Hub) Routes(mux *http.ServeMux, token string) {
 	mux.Handle("POST /internal/live/snapshot", web.NoStore(requireToken(token, h.post)))
 	mux.Handle("GET /api/live", web.NoStore(http.HandlerFunc(h.get)))
@@ -41,11 +43,12 @@ func (h *Hub) Routes(mux *http.ServeMux, token string) {
 
 func (h *Hub) post(w http.ResponseWriter, r *http.Request) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, maxSnapshot+1))
-	if err != nil || len(body) > maxSnapshot || !json.Valid(body) {
+	var compact bytes.Buffer
+	if err != nil || len(body) > maxSnapshot || json.Compact(&compact, body) != nil {
 		web.Fail(w, r, web.Errorf(http.StatusBadRequest, "bad_snapshot", "the snapshot must be JSON of at most 4 MiB"))
 		return
 	}
-	body = bytes.TrimSpace(body)
+	body = compact.Bytes()
 	h.mu.Lock()
 	h.latest, h.at = body, time.Now()
 	for ch := range h.readers {

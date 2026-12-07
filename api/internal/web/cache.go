@@ -105,12 +105,6 @@ func (c *Cache) Handler(version func() int64, h http.Handler) http.Handler {
 		}
 		v := version()
 		etag := fmt.Sprintf(`"%s.%d"`, c.build, v)
-		if match := r.Header.Get("If-None-Match"); match != "" && etagMatches(match, etag) {
-			w.Header().Set("ETag", etag)
-			w.Header().Set("Cache-Control", "no-cache")
-			w.WriteHeader(http.StatusNotModified)
-			return
-		}
 		key := r.URL.RequestURI()
 		e, ok := c.get(v, key)
 		if !ok {
@@ -126,6 +120,12 @@ func (c *Cache) Handler(version func() int64, h http.Handler) http.Handler {
 			}
 			e = &cached{key: key, body: buf.body.Bytes(), contentType: buf.header.Get("Content-Type")}
 			c.put(v, e)
+		}
+		if match := r.Header.Get("If-None-Match"); match != "" && etagMatches(match, etag) {
+			w.Header().Set("ETag", etag)
+			w.Header().Set("Cache-Control", "no-cache")
+			w.WriteHeader(http.StatusNotModified)
+			return
 		}
 		w.Header().Set("Content-Type", e.contentType)
 		w.Header().Set("ETag", etag)

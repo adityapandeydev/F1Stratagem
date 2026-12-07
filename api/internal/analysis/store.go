@@ -162,6 +162,7 @@ func (s *Store) teamNames(ctx context.Context, event string, season int) (map[st
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	out := map[string]string{}
 	for rows.Next() {
 		var id, name string
@@ -191,6 +192,7 @@ func (s *Store) driverNames(ctx context.Context, ids []string) (map[string]strin
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	for rows.Next() {
 		var id, given, family string
 		if err := rows.Scan(&id, &given, &family); err != nil {
@@ -258,6 +260,7 @@ func (s *Store) Versions(ctx context.Context, key, event string) (CardVersionsRe
 	if err != nil {
 		return CardVersionsResponse{}, err
 	}
+	defer rows.Close()
 	out := CardVersionsResponse{Measure: m.ref(), CardKey: event, Versions: []CardVersion{}}
 	for rows.Next() {
 		var v CardVersion
@@ -347,6 +350,7 @@ func (s *Store) reasons(ctx context.Context, st site, stored string, output int6
 	if err != nil {
 		return nil, err
 	}
+	defer rows.Close()
 	out := []Reason{}
 	var driverIDs []string
 	for rows.Next() {

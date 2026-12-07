@@ -158,7 +158,7 @@ func (s *Service) lookup(ctx context.Context, token string) (*Session, error) {
 		return nil, err
 	}
 	sess.tokenHash = h
-	if time.Since(lastSeen) > touchEvery {
+	if time.Since(lastSeen) >= min(touchEvery, s.idle/4) {
 		if _, err := s.pool.Exec(ctx, `update app.sessions set last_seen_at = now() where token_hash = $1`, h); err != nil {
 			slog.Warn("touch session", "err", err)
 		}
@@ -166,35 +166,35 @@ func (s *Service) lookup(ctx context.Context, token string) (*Session, error) {
 	return &sess, nil
 }
 
-// start creates a session for the user and sets the cookie. Any session the browser
+// start creates a session and prepares its cookie for use after commit. Any session the browser
 // already had is ended first.
-func (s *Service) start(ctx context.Context, w http.ResponseWriter, r *http.Request, q interface {
+func (s *Service) start(ctx context.Context, r *http.Request, q interface {
 	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
-}, userID int64) (string, error) {
+}, userID int64) (string, *http.Cookie, error) {
 	if c, err := r.Cookie(CookieName); err == nil && c.Value != "" {
 		if _, err := q.Exec(ctx, `delete from app.sessions where token_hash = $1`, hashToken(c.Value)); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	}
 	token, err := randomToken()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	csrf, err := randomToken()
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	ua := r.UserAgent()
 	if len(ua) > 512 {
-		ua = ua[:512]
+		ua = strings.ToValidUTF8(ua[:512], "")
 	}
 	if _, err := q.Exec(ctx, `
 		insert into app.sessions (token_hash, user_id, csrf_token, expires_at, ip, user_agent)
 		values ($1, $2, $3, now() + make_interval(secs => $4), $5, $6)`,
 		hashToken(token), userID, csrf, s.max.Seconds(), web.ClientIP(r), ua); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	http.SetCookie(w, &http.Cookie{
+	return csrf, &http.Cookie{
 		Name:     CookieName,
 		Value:    token,
 		Path:     "/",
@@ -203,8 +203,7 @@ func (s *Service) start(ctx context.Context, w http.ResponseWriter, r *http.Requ
 		HttpOnly: true,
 		Secure:   true,
 		SameSite: http.SameSiteLaxMode,
-	})
-	return csrf, nil
+	}, nil
 }
 
 func clearCookie(w http.ResponseWriter) {

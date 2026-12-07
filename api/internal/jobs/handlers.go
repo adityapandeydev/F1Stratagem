@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -164,7 +165,7 @@ func (s *Service) events(w http.ResponseWriter, r *http.Request, j *Job) {
 		if err != nil {
 			return
 		}
-		state := fmt.Sprint(cur.Status, cur.Attempt, cur.Progress, cur.CancelRequested)
+		state := fmt.Sprintf("%s/%d/%#v/%t", cur.Status, cur.Attempt, cur.Progress, cur.CancelRequested)
 		if state != lastState {
 			if send("job", "", cur) != nil {
 				return
@@ -267,6 +268,12 @@ func (s *Service) claim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	wait := time.Duration(min(max(in.WaitSeconds, 0), 25)) * time.Second
+	// A long-poll starts after its request body has been read. Reserve time to
+	// write its response even when the original server write deadline is close.
+	if err := http.NewResponseController(w).SetWriteDeadline(time.Now().Add(wait + 10*time.Second)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		web.Fail(w, r, err)
+		return
+	}
 	job, err := s.WaitClaim(r.Context(), in.Name, in.Commands, wait)
 	if err != nil {
 		web.Fail(w, r, err)

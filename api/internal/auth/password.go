@@ -99,7 +99,7 @@ func checkPassword(password, email, displayName string) error {
 		return errors.New("the password is too repetitive")
 	}
 	lower := strings.ToLower(password)
-	local, _, _ := strings.Cut(strings.ToLower(email), "@")
+	local, _, _ := strings.Cut(normalizeEmail(email), "@")
 	if len(local) >= 4 && strings.Contains(lower, local) {
 		return errors.New("the password must not contain your email address")
 	}

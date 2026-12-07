@@ -35,7 +35,7 @@
   },
   "sparse_wet_min_comparisons": 3,
   "shared_day_form_rho": {
-    "value": 0.4866695491236645,
+    "value": 0.486670146373939,
     "boot90": [
       0.30645557048958083,
       0.669537047622118

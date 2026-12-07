@@ -418,7 +418,7 @@ func TestResponsesAreCachedPerAnalysisVersion(t *testing.T) {
 	}
 	// Errors are never cached.
 	n := e.srv.Cache.Len()
-	want(t, b.do("GET", "/api/v1/events/2099-01", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/events/2099-01", "", ifNone(r2.header.Get("ETag"))), 404, "not_found")
 	if e.srv.Cache.Len() != n {
 		t.Fatalf("a 404 was cached")
 	}

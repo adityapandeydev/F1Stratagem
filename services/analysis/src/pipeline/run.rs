@@ -26,7 +26,7 @@ pub struct RunReport {
 }
 
 /// Advisory lock key of generate jobs.
-const GENERATE_LOCK: i64 = 0x0f1a_0001;
+pub(crate) const GENERATE_LOCK: i64 = 0x0f1a_0001;
 
 /// Takes the generate lock for this connection's session, or fails when another job
 /// holds it. Hold it from before the plan is made until `run` returns.

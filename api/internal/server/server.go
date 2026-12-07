@@ -43,10 +43,11 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 		return nil, err
 	}
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+	root := http.NewServeMux()
+	root.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		web.JSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+	root.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 		pending, err := db.Pending(ctx, pool)
@@ -70,13 +71,14 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
 	})
-	h := web.Chain(mux,
-		web.Recover,
+	root.Handle("/", authSvc.Load(mux))
+	h := web.Chain(root,
 		web.WithRequestID,
+		web.Recover,
 		web.Logging,
 		web.SecurityHeaders,
 		web.CheckOrigin(cfg.AllowedOrigins),
-		authSvc.Load,
+		web.WithTrustedProxies(cfg.TrustedProxies),
 	)
 	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache, Jobs: jobsSvc}, nil
 }

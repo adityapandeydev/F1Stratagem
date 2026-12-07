@@ -138,7 +138,8 @@ pub fn gaps_at_timing_lines(laps: &[Lap]) -> Vec<[Gap; 3]> {
         laps.iter()
             .map(|lap| {
                 let Some(t) = crossing(lap) else { return Gap::Unknown };
-                let before = all.partition_point(|(c, _)| *c < t);
+                // another car crossing at the same instant is alongside (a gap of 0), so ties count as ahead
+                let before = all.partition_point(|(c, _)| *c <= t);
                 match all[..before].iter().rev().find(|(_, d)| *d != lap.driver) {
                     Some((c, _)) => Gap::Behind(t - c),
                     None => Gap::NoCarAhead,
@@ -195,6 +196,15 @@ mod tests {
         assert_eq!(gaps[0], Gap::NoCarAhead);
         assert!(matches!(gaps[1], Gap::Behind(g) if (g - 0.8).abs() < 1e-9));
         assert!(matches!(gaps[2], Gap::Behind(g) if (g - 9.2).abs() < 1e-9));
+    }
+
+    #[test]
+    fn cars_crossing_at_the_same_instant_are_alongside() {
+        // A and B cross the line at the same recorded time: each has the other alongside (gap 0), not clear air.
+        let laps = vec![crossing("AHEAD", 7, 995.0, 1), crossing("A", 7, 1000.0, 2), crossing("B", 7, 1000.0, 3)];
+        let gaps: Vec<Gap> = gaps_at_timing_lines(&laps).iter().map(|g| g[2]).collect();
+        assert!(matches!(gaps[1], Gap::Behind(g) if g == 0.0), "{:?}", gaps[1]);
+        assert!(matches!(gaps[2], Gap::Behind(g) if g == 0.0), "{:?}", gaps[2]);
     }
 
     #[test]
