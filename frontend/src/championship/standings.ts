@@ -18,11 +18,13 @@ export interface Entry {
   points: number
   wins: number | null
   stats?: Counts
+  contributions?: { id: string; name: string; points: number }[]
   finishes: (string | null)[]
   average: number | null
   series: ({ points: number; position: number | null; gap: number } | null)[]
 }
-export const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 })
+const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+export const fmt = (n: number) => numberFormat.format(n)
 
 // Optional published fields for the two mockup panels outside the current read API.
 export interface RoundExtras {
@@ -86,12 +88,27 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
     const driver = driverView ? profiles.get(r.id) : undefined
     const results = rounds.map(round => round.results.filter(result => driverView ? result.driver.id === r.id :
       division === 'Constructors' && result.constructor.id === r.id))
+    const contributions = new Map<string, { id: string; name: string; points: number }>()
+    if (division === 'Constructors') {
+      for (const round of rounds) {
+        for (const row of [...round.results, ...round.sprintResults]) {
+          if (row.constructor.id !== r.id || row.points == null || row.points <= 0) continue
+          const driver = row.driver
+          const member = contributions.get(driver.id) ?? {
+            id: driver.id, name: driver.given_name + ' ' + driver.family_name, points: 0,
+          }
+          member.points += row.points
+          contributions.set(driver.id, member)
+        }
+      }
+    }
     const classified = results.flat().flatMap(row => row.position !== null && /^\d+$/.test(finished(row)) ? [row.position] : [])
     return {
       id: r.id, name: r.name, label: driver?.driver.code || r.name,
       team: driver?.constructor.name ?? (division === 'Constructors' ? r.name : undefined),
       country: driver?.driver.nationality ?? undefined, number: driver?.driver.number ?? undefined,
       position: r.position, positionText: r.position_text, points: r.points, wins: r.wins,
+      contributions: division === 'Constructors' ? [...contributions.values()].sort((a,b) => b.points-a.points) : undefined,
       finishes: results.slice(-5).map(([best]) => best ? finished(best) : null),
       average: classified.length ? classified.reduce((a, b) => a + b, 0) / classified.length : null,
       series: histories.map(rows => {

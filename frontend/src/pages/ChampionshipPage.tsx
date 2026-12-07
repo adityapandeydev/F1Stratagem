@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ErrorState } from '../ui/States'
 import { Breakdowns, Leader } from '../championship/Cards'
-import { Progression } from '../championship/Progression'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import { raceCodes, Progression } from '../championship/Progression'
 import { Segments } from '../championship/Segments'
 import { StandingsTable } from '../championship/StandingsTable'
 import { divisions, engineStandings, makeStandings, type Division, type RoundExtras } from '../championship/standings'
@@ -39,22 +40,37 @@ export function ChampionshipPage({ year = new Date().getFullYear(), extras }: {
     return standings.map(r => ({...r,stats:counts.get(r.id)}))
   },[drivers,constructors,nations,division,rounds,selectedTeam,stats,eventKey,entity,extras])
   const loading = season.status === 'loading'
+  const heading = useRef<HTMLElement>(null)
+  const [desktop, setDesktop] = useState(() => matchMedia('(min-width: 781px)').matches)
+  useEffect(() => {
+    const query = matchMedia('(min-width: 781px)')
+    const sync = () => setDesktop(query.matches)
+    query.addEventListener('change', sync)
+    return () => query.removeEventListener('change', sync)
+  }, [])
+  const [docked, setDocked] = useState(false)
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setDocked(entry.boundingClientRect.bottom <= 48), { rootMargin: '-48px 0px 0px' })
+    observer.observe(heading.current!)
+    return () => observer.disconnect()
+  }, [])
   const retry = () => setAttempt(n => n+1)
   return <main className="championship" aria-labelledby="champ-title">
-    <header className="champ-heading">
+    <header className="champ-heading" ref={heading}>
       <div><p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
         <h1 id="champ-title">Championship</h1></div>
       <div className="champ-actions">
         <Segments label="Championship division" options={divisions} value={division} change={setDivision}/>
-        {division === 'Teammates' && <select aria-label="Team to compare" value={selectedTeam ?? ''} onChange={e => setTeam(e.target.value)}>
-          {current?.constructors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>}
-        <select aria-label="Standings as of round" value={eventKey ?? ''} disabled={season.rounds.length < 2}
-          onChange={e=>setAsOf(e.target.value)}>
-          {!current && <option value="">As of · Latest round</option>}
-          {[...season.rounds].reverse().map(({event}) => <option value={event.event_key} key={event.event_key}>
-            As of · {event.name.replace(/Grand Prix$/,'GP')}</option>)}
-        </select>
+        <div className="champ-filter-bar" data-pinned={desktop && docked}>
+        {division === 'Teammates' && <ChampionshipPicker docked={docked && !desktop} team label="Team to compare" value={selectedTeam}
+          caption={current?.constructors.find(c => c.id === selectedTeam)?.name ?? 'Select team'}
+          options={current?.constructors.map(c => ({ id: c.id, label: c.name })) ?? []} onChange={setTeam}/>}
+        <ChampionshipPicker docked={docked && !desktop} label="Standings as of round" value={eventKey}
+          caption={'As of · ' + (current?.event.name.replace(/Grand Prix$/, 'GP') ?? 'Latest round')}
+          options={[...season.rounds].reverse().map(({ event }) => ({
+            id: event.event_key, label: event.name.replace(/Grand Prix$/, 'GP'), detail: 'R' + event.round, short: raceCodes[event.circuit_id] ?? event.name.slice(0,3).toUpperCase(),
+          }))} onChange={setAsOf}/>
+        </div>
       </div>
     </header>
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
@@ -66,6 +82,6 @@ export function ChampionshipPage({ year = new Date().getFullYear(), extras }: {
     </div>
     <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={extra?.engines}/>
     {stats.status === 'error' && current && <ErrorState message="Season statistics could not be loaded." retry={retry}/>}
-    <StandingsTable key={[division,eventKey,selectedTeam].join('/')} rows={entries} year={year} division={division} loading={loading}/>
+    <StandingsTable key={division} rows={entries} year={year} division={division} loading={loading}/>
   </main>
 }

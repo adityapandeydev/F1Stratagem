@@ -8,7 +8,15 @@ import { Segments } from './Segments'
 
 type Metric = 'Points' | 'Gap to leader' | 'Position'
 type Point = [number, number]
-const left = 52, right = 876, top = 38, bottom = 388, width = 1000
+const left = 55, right = 945, top = 38, bottom = 388, width = 1000
+// Race abbreviations follow the calendar mockup, including distinct stops in Spain and the US.
+export const raceCodes: Record<string, string> = {
+  albert_park: 'AUS', shanghai: 'CHN', suzuka: 'JPN', bahrain: 'BHR', jeddah: 'SAU',
+  miami: 'MIA', villeneuve: 'CAN', monaco: 'MON', catalunya: 'ESP', red_bull_ring: 'AUT',
+  silverstone: 'GBR', spa: 'BEL', hungaroring: 'HUN', zandvoort: 'NED', monza: 'ITA',
+  madring: 'MAD', baku: 'AZE', sepang: 'MYS', marina_bay: 'SGP', americas: 'USA',
+  rodriguez: 'MEX', interlagos: 'BRA', vegas: 'LVG', las_vegas: 'LVG', losail: 'QAT', yas_marina: 'ABU',
+}
 const valueAt = (entry: Entry, round: number, metric: Metric) => {
   const sample = entry.series[round]
   if (!sample) return null
@@ -32,7 +40,8 @@ export function curve(points: Point[]) {
 }
 
 function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Round[]; metric: Metric; year: number }) {
-  const [cursor, setCursor] = useState<number | null>(null)
+  const [cursor, setCursor] = useState(0)
+  const [inspecting, setInspecting] = useState(false)
   const gradientId = useId()
   const values = entries.flatMap(entry => rounds.flatMap((_, i) => valueAt(entry, i, metric) ?? []))
   if (!values.length) return <Empty>No progression published for these rounds.</Empty>
@@ -43,10 +52,10 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
   const step = ([1,2,2.5,5,10].find(n => n*unit >= rough) ?? 10)*unit
   const lo = metric === 'Position' ? 1 : Math.floor(min/step)*step
   const hi = Math.max(lo+1,Math.ceil(max/step)*step)
-  const x = (i: number) => left + i / Math.max(rounds.length - 1, 1) * (right - left)
+  const x = (i: number) => rounds.length === 1 ? width / 2 : left + i / Math.max(rounds.length - 1, 1) * (right - left)
   const y = (v: number) => metric === 'Position' ? top + (v - lo) / (hi - lo) * (bottom - top)
     : bottom - (v - lo) / (hi - lo) * (bottom - top)
-  const at = Math.min(cursor ?? Math.floor((rounds.length - 1) * .68), rounds.length - 1)
+  const at = Math.min(cursor, rounds.length - 1)
   const ticks = Array.from({length:Math.floor((hi-lo)/step)+1}, (_,i) => lo+i*step)
   if (metric === 'Position' && ticks.at(-1) !== hi) ticks.push(hi)
   const seen = new Set<string>()
@@ -79,21 +88,28 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
     const svg = e.currentTarget, matrix = svg.getScreenCTM()
     if (!matrix) return
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse())
+    if (p.x < left || p.x > right || p.y < top || p.y > bottom) {
+      setInspecting(false)
+      return
+    }
+    setInspecting(true)
     setCursor(Math.max(0, Math.min(rounds.length - 1, Math.round((p.x - left) / (right - left) * (rounds.length - 1)))))
   }
   function onKey(e: KeyboardEvent<SVGSVGElement>) {
+    if (e.key === 'Escape') setInspecting(false)
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault()
+      setInspecting(true)
       setCursor(Math.max(0, Math.min(rounds.length - 1, at + (e.key === 'ArrowLeft' ? -1 : 1))))
     }
   }
   return <svg className="progression-svg" viewBox={`0 0 ${width} 430`} tabIndex={0} role="group"
     aria-label={metric + ' by round. Use left and right arrow keys to inspect rounds.'}
-    onPointerMove={onMove} onKeyDown={onKey}>
+    onPointerMove={onMove} onPointerLeave={() => setInspecting(false)} onPointerCancel={() => setInspecting(false)} onBlur={() => setInspecting(false)} onKeyDown={onKey}>
     <title>{metric} by round</title>
     {ticks.map(v => <g key={v}><line x1={left} x2={right} y1={y(v)} y2={y(v)} className="axis-rule"/>
       <text x={left-10} y={y(v)+4} textAnchor="end" className="axis-text">{fmt(v)}</text></g>)}
-    {rounds.map(({event}, i) => <text key={event.event_key} x={x(i)} y={416} textAnchor="middle" className="axis-text">R{event.round}</text>)}
+    {rounds.map(({event}, i) => <text key={event.event_key} x={x(i)} y={416} textAnchor="middle" className="axis-text"><title>{event.name}</title>{raceCodes[event.circuit_id] ?? event.name.slice(0,3).toUpperCase()}</text>)}
     <g className="chart-reveal">
       {lines.map(({entry, runs, last, dashed, style}, index) => <g className="tint" key={entry.id} style={style}>
         {index < 3 && <defs><linearGradient id={gradientId+'-'+index} x1="0" x2="0" y1="0" y2="1">
@@ -106,29 +122,32 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
               strokeDasharray={dashed ? '7 4' : undefined} opacity={index < 3 ? 1 : .72}/>}
         </g>)}
         {last !== null && <circle cx={x(rounds.length-1)} cy={y(last)} r="4" fill="var(--series)"/>}
-        {labelY.has(entry.id) && <text x={right+9} y={labelY.get(entry.id)!+4} className="chart-end">{entry.label.slice(0,13)} {fmt(last!)}</text>}
+        {labelY.has(entry.id) && <text x={x(rounds.length-1)+9} y={labelY.get(entry.id)!+4} className="chart-end">{entry.label.slice(0,13)} {fmt(last!)}</text>}
       </g>)}
     </g>
+    <g className="chart-inspection" data-visible={inspecting} aria-hidden={!inspecting}>
     <line x1={x(at)} x2={x(at)} y1={top} y2={bottom} className="cursor-rule"/>
     <g transform={`translate(${Math.min(x(at)+12, right-172)},27)`}>
       <rect width="166" height={32+tip.length*20} rx="12" className="chart-tip"/>
       <text x="12" y="20" className="tip-heading">{rounds[at].event.name.replace(/ Grand Prix$/,'')} · R{rounds[at].event.round}</text>
       {tip.map(({entry,style}, i) => <text key={entry.id} x="12" y={42+i*20} className="tint chart-end" style={style}>{entry.label} {fmt(valueAt(entry, at, metric)!)}</text>)}
     </g>
-    <desc aria-live="polite">{rounds[at].event.name}: {tip.map(({entry}) => entry.name+' '+fmt(valueAt(entry,at,metric)!)).join(', ')}</desc>
+    </g>
+    {inspecting && <desc aria-live="polite">{rounds[at].event.name}: {tip.map(({entry}) => entry.name+' '+fmt(valueAt(entry,at,metric)!)).join(', ')}</desc>}
   </svg>
 }
 
 export function Progression({ entries, rounds, year, loading }: { entries: Entry[]; rounds: Round[]; year: number; loading: boolean }) {
   const [metric, setMetric] = useState<Metric>('Points')
   const [limit, setLimit] = useState<'Top 6'|'All'>('Top 6')
+  const field = limit === 'All' ? entries : entries.slice(0,6)
   return <Card className="champ-progress" eyebrow="Points progression" title="The championship race" actions={<>
     <Segments label="Chart metric" options={['Points','Gap to leader','Position'] as const} value={metric} change={setMetric}/>
     <Segments label="Chart field" options={['Top 6','All'] as const} value={limit} change={setLimit}/>
   </>}>
     <div className="chart-well">
-      {loading ? <Loading label="Loading round history…"/> : entries.length && rounds.length ?
-        <Plot key={metric+limit+rounds.at(-1)?.event.event_key} metric={metric} entries={limit === 'All' ? entries : entries.slice(0,6)} rounds={rounds} year={year}/> :
+      {loading ? <Loading label="Loading round history…"/> : rounds.at(-1)?.event.round === 1 ? <Empty>Graph not available</Empty> : entries.length && rounds.length ?
+        <Plot key={metric+limit+rounds.at(-1)?.event.event_key} metric={metric} entries={field} rounds={rounds} year={year}/> :
         <Empty>No round history available.</Empty>}
     </div>
   </Card>

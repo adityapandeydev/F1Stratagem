@@ -6,10 +6,8 @@
 .champ-heading h1 { margin-top: 12px; background: none; color: var(--text); font-size: clamp(44px,4.25vw,68px); }
 .champ-actions, .championship .card-actions { flex-wrap: wrap; gap: 8px; }
 .champ-actions { justify-content: flex-end; }
-.champ-actions select { color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 99px; font-size: 13px; font-weight: 600; padding: 8px 12px; max-width: 100%; }
-.champ-actions option { background: var(--dialog); color: var(--text); }
-.champ-actions > .seg, .champ-actions > select { min-height: 40px; }
-.champ-segments { max-width: 100%; width: fit-content; flex-wrap: wrap; }
+.champ-actions > .seg { min-height: 40px; }
+.champ-segments { position: relative; max-width: 100%; width: fit-content; flex-wrap: wrap; }
 .champ-segments button { white-space: nowrap; }
 .champ-lead { display: grid; grid-template-columns: minmax(295px, 420fr) minmax(0,1044fr); gap: var(--section-gap); }
 .champ-three { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--section-gap); }
@@ -22,7 +20,7 @@
 .leader-name strong { font-size: clamp(23px,1.75vw,28px); font-weight: 680; line-height: 1.12; letter-spacing: -.025em; display: block; }
 .leader-name small, .probability small { color: var(--muted); font-size: 14px; }
 .leader-score { margin-top: clamp(20px,1.9vw,30px); font-size: clamp(80px,7.375vw,118px); font-weight: 250; line-height: .92; letter-spacing: -.055em; }
-.leader-score span { color: var(--quiet); font-size: 24px; font-weight: 500; letter-spacing: normal; margin-left: 10px; }
+.leader-score > span:last-child { color: var(--quiet); font-size: 24px; font-weight: 500; letter-spacing: normal; margin-left: 10px; }
 .leader-margins { gap: 7px; margin-top: 18px; flex-wrap: wrap; }
 .leader-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin: 24px 0 18px; padding: 18px 0; border-block: 1px solid var(--line); }
 .leader-stats dt { color: var(--quiet); font-size: 10px; line-height: 1.5; text-transform: uppercase; letter-spacing: .08em; font-weight: 650; }
@@ -92,4 +90,63 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .championship .standing-row, .championship .chart-reveal { animation: none; }
+}
+
+.champ-actions { position: relative; z-index: 3; }
+.round-picker { max-width: 100%; }
+.round-trigger { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 14px; border-radius: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
+.round-trigger svg { transition: transform 180ms ease; }
+.round-trigger[aria-expanded=true] svg { transform: rotate(180deg); }
+.round-options { position: absolute; top: calc(100% + 6px); right: 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 2px; width: min(510px,100%); padding: 6px; border: 1px solid var(--line); border-radius: 16px; background: var(--glass), var(--canvas); box-shadow: var(--card-shadow); transform-origin: top right; opacity: 0; transform: translateY(-5px) scale(.98); visibility: hidden; transition: opacity 160ms ease, transform 180ms ease-out, visibility 0s 180ms; }
+.round-options[data-open=true] { opacity: 1; transform: none; visibility: visible; transition-delay: 0s; }
+.round-options button { width: 100%; display: flex; align-items: baseline; gap: 10px; color: var(--muted); font-size: 13px; padding: 9px 11px; border-radius: 10px; text-align: left; }
+.round-options small { min-width: 3ch; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.round-options button:is(:hover,:focus-visible,[aria-current=true]) { background: var(--surface-hover); color: var(--text); }
+.round-options button[aria-current=true] { background: var(--pressed); font-weight: 650; }
+.nation-scroll { max-height: 396px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
+.nation-scroll::-webkit-scrollbar { display: none; }
+.chart-inspection { pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
+.chart-inspection[data-visible=true] { opacity: 1; }
+.chart-well { overflow: visible; }
+.progression-svg { overflow: visible; }
+.chart-reveal { animation-fill-mode: backwards; }
+.champ-segments button { position: relative; }
+.seg.champ-segments button[aria-pressed=true] { background: transparent; box-shadow: none; }
+.champ-segments .selection-pill { position: absolute; transform-origin: left center; pointer-events: none; border-radius: 8px; background: var(--pressed); box-shadow: inset 0 1px 0 var(--line); }
+@media (prefers-reduced-motion: reduce) {
+  .chart-inspection, .round-options, .round-trigger svg { transition: none; }
+}
+
+.champ-counter { font-variant-numeric: tabular-nums; }
+.leader-name, .leader-margins .chip { animation: standing-enter 240ms ease-out both; }
+.bar-length, .engine-total, .probability-track i { transition: width 440ms cubic-bezier(.23,.75,.22,1); }
+.bar-length i, .engine-total i { transition: flex-grow 440ms ease-out; }
+.filter-fan { position: fixed; z-index: 12; left: 6px; top: calc(50% - 21px); width: 42px; height: 42px; }
+.filter-fan.team-fan { top: calc(50% + 26px); }
+.filter-fan[data-open=true] { z-index: 13; }
+.fan-hub { position: relative; z-index: 1; width: 100%; height: 100%; border-radius: 50%; background: var(--glass), var(--canvas); border: 1px solid var(--line); color: var(--text); font-size: 11px; font-weight: 650; box-shadow: var(--card-shadow); }
+.fan-sweep { position: absolute; left: 50%; top: 50%; transform: translateY(-50%); width: min(220px, 42vh, 62vw); }
+.fan-sweep svg { width: 100%; display: block; overflow: visible; animation: fan-open 220ms cubic-bezier(.2,.8,.2,1); transform-origin: left center; }
+.fan-sweep path { fill: var(--dialog); stroke: var(--line); stroke-width: 1; }
+.fan-sweep g { cursor: pointer; }
+.fan-sweep g:is(:hover,:focus-visible,[aria-pressed=true]) path { fill: var(--text); }
+.fan-sweep text { pointer-events: none; fill: var(--text); font-size: 9px; font-weight: 650; }
+.fan-sweep g:is(:hover,:focus-visible,[aria-pressed=true]) text { fill: var(--canvas); }
+.fan-caption { position: absolute; top: 100%; left: 0; background: var(--dialog); color: var(--text); border-radius: 10px; padding: 4px 9px; font-size: 12px; white-space: nowrap; }
+
+@keyframes fan-open { from { opacity: 0; transform: scaleY(.12); } }
+@media (prefers-reduced-motion: reduce) {
+  .filter-fan, .fan-sweep svg, .leader-name, .leader-margins .chip { animation: none; }
+  .bar-length, .bar-length i, .engine-total, .engine-total i, .probability-track i { transition: none; }
+}
+
+.champ-filter-bar { display: contents; }
+@media (min-width: 781px) {
+  .champ-filter-bar[data-pinned=true] {
+    position: fixed; top: 12px; right: calc(var(--gutter) + max(0px, (100% - 1700px)/2));
+    display: flex; align-items: center; gap: 6px; padding: 4px;
+    background: var(--glass), var(--canvas); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--card-shadow);
+  }
+  .champ-filter-bar[data-pinned=true] .round-options { width: min(510px, 80vw); }
 }

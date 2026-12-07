@@ -1,4 +1,6 @@
 import { useState, type CSSProperties } from 'react'
+import { useRankMotion } from './useRankMotion'
+import { Counter } from './Counter'
 import { Card } from '../ui/Card'
 import { Loading } from '../ui/States'
 import { Segments } from './Segments'
@@ -40,6 +42,7 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
     if(bv === null) return -1
     return metric === 'Average finish' ? av-bv : bv-av
   })
+  const body = useRankMotion<HTMLTableSectionElement>(sorted)
   const identity = driverView ? 'Driver' : division === 'Constructors' ? 'Constructor' : division === 'Nations' ? 'Nation' : 'Engine'
   return <Card className="champ-full" eyebrow="Full standings" title={titles[division]} actions={<>
     {individual && <Segments options={modes} label="Standings order" value={metric} change={setMode}/>}
@@ -52,14 +55,14 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
         {individual && <><th scope="col">Podiums</th><th scope="col">Poles</th><th scope="col">Last five races</th></>}
         <th scope="col">Season trend</th>
       </tr></thead>
-      <tbody key={metric}>{sorted.map((r,i) => <tr className="tint standing-row" key={r.id}
+      <tbody ref={body}>{sorted.map((r,i) => <tr className="tint standing-row" key={r.id}
         style={{...colour(r.team,year),'--row-delay':Math.min(i,14)*20+'ms'} as CSSProperties}>
         <td>{r.positionText || '–'}</td><th scope="row"><div className="entry-name"><i/>{r.name}
           {r.country && <span className="nationality">{r.country}</span>}</div></th>
         {driverView && <td>{r.team ?? '–'}</td>}
-        <td className="score">{score(r) === null ? '–' : fmt(score(r)!)}</td>
-        <td>{rows[0].points === r.points ? '—' : '−'+fmt(rows[0].points-r.points)}</td>
-        <td>{r.wins ?? '–'}</td>{individual && <><td>{r.stats?.podiums ?? '–'}</td><td>{r.stats?.poles ?? '–'}</td>
+        <td className="score"><Counter value={score(r)}/></td>
+        <td><Counter value={r.points-rows[0].points}/></td>
+        <td><Counter value={r.wins}/></td>{individual && <><td><Counter value={r.stats?.podiums}/></td><td><Counter value={r.stats?.poles}/></td>
           <td><div className="finish-strip" title={driverView ? 'Race classifications' : 'Best car in each race'}>
             {r.finishes.map((f,j)=><span key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
         <td><Sparkline series={r.series}/></td>

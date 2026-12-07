@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
-import { api, ApiError } from '../api/client'
+import { api, ApiError, getJson } from '../api/client'
 import type { SeasonEvent } from '../api/types/season'
-import type { ResultRow } from '../api/types/event-results'
+import type { EventResults, ResultRow } from '../api/types/event-results'
 import type { Standing } from '../api/types/season-standings'
 
 export interface Round {
   event: SeasonEvent
   drivers: Standing[]
   constructors: Standing[]
+  sprintResults: ResultRow[]
   results: ResultRow[]
 }
 
@@ -29,11 +30,14 @@ async function published<T>(request: Promise<T>, fallback: T): Promise<T> {
 async function readRound(event: SeasonEvent, signal: AbortSignal, knownDrivers?: Standing[]): Promise<Round> {
   const standings = (group: 'drivers' | 'constructors') =>
     published(api.standings(event.season, group, event.event_key, signal).then(r => r.standings), [])
-  const [drivers, constructors, results] = await Promise.all([
+  const [drivers, constructors, results, sprintResults] = await Promise.all([
     knownDrivers ?? standings('drivers'), standings('constructors'),
     published(api.results(event.event_key, signal).then(r => r.results), []),
+    event.has_sprint ? published(getJson<EventResults>(
+      '/api/v1/events/' + encodeURIComponent(event.event_key) + '/results?session=sprint', signal,
+    ).then(r => r.results), []) : [],
   ])
-  return { event, drivers, constructors, results }
+  return { event, drivers, constructors, results, sprintResults }
 }
 
 /** Show the latest published standings first, then fill in the season history two rounds at a time. */
