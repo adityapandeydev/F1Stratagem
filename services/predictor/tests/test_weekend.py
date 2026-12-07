@@ -493,6 +493,19 @@ def test_a_listed_car_number_is_read_as_printed_and_a_shared_number_stops_the_ca
         live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
 
 
+def test_a_listed_driver_without_any_car_number_stops_the_roster_with_the_driver_named():
+    """Owner 2026-12-07: a driver with no number on the list, at this event or from an earlier seat is not dropped
+    silently (a forecast missing an entrant); the roster is refused with the driver named."""
+    numbers = [str(n) for n in range(1, 11)]
+    seats = [None] * 10
+    numbers[6] = ""
+    with pytest.raises(LookupError, match="driver d6 has no car number"):
+        live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+    seats[6] = "77"                                   # an earlier seat supplies the number: the roster stands
+    frame, _ = live.roster(_listed(numbers, seats), "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+    assert len(frame) == 10 and frame.set_index("driver_id").driver_number["d6"] == "77"
+
+
 def test_a_corrected_result_is_a_new_version_and_the_earlier_one_stays_auditable(tmp_path):
     ledger = Ledger(tmp_path)
     target = pd.DataFrame({"session_id": "2027-05-5", "driver_number": ["1", "2"], "driver_id": ["a", "b"],

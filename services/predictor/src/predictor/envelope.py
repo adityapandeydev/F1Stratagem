@@ -41,7 +41,9 @@ APEX_DROP = 0.05
 PRIOR_SPEEDS_KMH = (80.0, 120.0, 160.0, 200.0, 240.0, 280.0)
 PRIOR_SHARE = 0.25
 MIN_ENVELOPE_SAMPLES = 30
-FIRST_PASS_DEFAULTS = {"lat_mu": 1.5, "aero": 0.0035, "traction_mu": 1.0, "brake_mu": 1.5, "loss": 0.0}
+# starting values of what pass 1 does NOT fit (pass 2 replaces them); the lateral grip (lat_mu, aero) and the drag are
+# fitted in pass 1 and never defaulted: without the data the envelope is not built (owner 2026-12-07)
+FIRST_PASS_DEFAULTS = {"traction_mu": 1.0, "brake_mu": 1.5, "loss": 0.0}
 
 
 def _interp_state(frame, column, times, start):
@@ -313,6 +315,8 @@ def fit_two_step(laps_by_team, path):
     field = field_of(first, FIRST_PASS_DEFAULTS)
     if field["drag"] is None:
         raise ValueError("insufficient full-throttle data to calibrate the field drag")
+    if field["lat_mu"] is None or field["aero"] is None:
+        raise ValueError("insufficient apex data to fit the field's lateral grip")
     second = fit_session(laps_by_team, path, curv, slope, field=field)
     field = field_of(second, FIRST_PASS_DEFAULTS)
     keff = calibrated_curvature(path, curv, slope, field)

@@ -205,7 +205,10 @@ def roster(archive, event_key, time):
             printed = None if printed is None or pd.isna(printed) or not str(printed).isdigit() else str(int(printed))
             number = here[0] if here and pd.notna(here[0]) else printed if printed is not None else seat[0] if seat else None
             if pd.isna(number):
-                continue
+                # a forecast without an entrant spreads every chance over the wrong field: no roster (and no
+                # forecast, its reason shown) rather than a silent gap (owner 2026-12-07)
+                raise LookupError(f"{event_key}: driver {driver} has no car number (entry list, this event or an "
+                                  f"earlier seat) at {time}")
             rows.append({"driver_number": number, "driver_id": driver, "team_id": team, "lineage_id": lineage})
         source = "entry_list"
     else:
