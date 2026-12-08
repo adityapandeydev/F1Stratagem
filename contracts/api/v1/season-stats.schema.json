@@ -30,6 +30,24 @@
             "null"
           ]
         },
+        "finish_n": {
+          "type": "integer"
+        },
+        "finish_sum": {
+          "type": "integer"
+        },
+        "gained_n": {
+          "type": "integer"
+        },
+        "gained_sum": {
+          "type": "integer"
+        },
+        "grid_n": {
+          "type": "integer"
+        },
+        "grid_sum": {
+          "type": "integer"
+        },
         "laps": {
           "type": "integer"
         },
@@ -46,6 +64,12 @@
           "type": "integer"
         },
         "poles": {
+          "type": "integer"
+        },
+        "quali_n": {
+          "type": "integer"
+        },
+        "quali_sum": {
           "type": "integer"
         },
         "retirements": {
@@ -69,8 +93,17 @@
         "titles": {
           "type": "integer"
         },
+        "top10s": {
+          "type": "integer"
+        },
         "wins": {
           "type": "integer"
+        },
+        "worst_finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
@@ -80,12 +113,20 @@
         "disqualifications",
         "entries",
         "fastest_laps",
+        "finish_n",
+        "finish_sum",
+        "gained_n",
+        "gained_sum",
+        "grid_n",
+        "grid_sum",
         "laps",
         "one_twos",
         "podiums",
         "points",
         "points_finishes",
         "poles",
+        "quali_n",
+        "quali_sum",
         "retirements",
         "runner_ups",
         "sprint_podiums",
@@ -93,7 +134,9 @@
         "sprint_wins",
         "starts",
         "titles",
-        "wins"
+        "top10s",
+        "wins",
+        "worst_finish"
       ],
       "type": "object"
     },
@@ -111,13 +154,24 @@
         },
         "name": {
           "type": "string"
+        },
+        "quali_form": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quali_form_n": {
+          "type": "integer"
         }
       },
       "required": [
         "counts",
         "event_key",
         "id",
-        "name"
+        "name",
+        "quali_form",
+        "quali_form_n"
       ],
       "type": "object"
     },

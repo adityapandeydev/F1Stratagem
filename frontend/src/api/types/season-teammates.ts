@@ -1,0 +1,39 @@
+/* Generated from contracts/api/v1/season-teammates.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface SeasonTeammates {
+  as_of_event: string
+  pairs: TeammatePair[]
+  season: number
+}
+export interface TeammatePair {
+  a: Ref
+  b: Ref
+  constructor: Ref
+  quali: Tally2
+  quali_streak: Streak | null
+  race: Tally2
+  race_streak: Streak | null
+  races: PairRace[]
+}
+export interface Ref {
+  id: string
+  name: string
+}
+export interface Tally2 {
+  a: number
+  b: number
+  undecided: number
+}
+export interface Streak {
+  count: number
+  driver: string
+}
+export interface PairRace {
+  event_key: string
+  quali_basis: string | null
+  quali_reason: string
+  quali_winner: string | null
+  race_reason: string
+  race_winner: string | null
+  round: number
+}

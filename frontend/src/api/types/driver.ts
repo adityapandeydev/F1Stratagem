@@ -23,12 +23,20 @@ export interface Counts {
   disqualifications: number
   entries: number
   fastest_laps: number | null
+  finish_n: number
+  finish_sum: number
+  gained_n: number
+  gained_sum: number
+  grid_n: number
+  grid_sum: number
   laps: number
   one_twos: number
   podiums: number
   points: number
   points_finishes: number
   poles: number
+  quali_n: number
+  quali_sum: number
   retirements: number
   runner_ups: number
   sprint_podiums: number
@@ -36,7 +44,9 @@ export interface Counts {
   sprint_wins: number
   starts: number
   titles: number
+  top10s: number
   wins: number
+  worst_finish: number | null
 }
 export interface DriverProfile {
   code: string | null

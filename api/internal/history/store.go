@@ -33,12 +33,14 @@ func notFound(format string, args ...any) error {
 
 const countCols = `entries, starts, wins, podiums, poles, fastest_laps, points, points_finishes, classified,
 	retirements, disqualifications, laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles,
-	runner_ups, best_finish, best_grid`
+	runner_ups, best_finish, best_grid, top10s, finish_sum, finish_n, grid_sum, grid_n, quali_sum, quali_n, gained_sum,
+	gained_n, worst_finish`
 
 func (c *Counts) dest() []any {
 	return []any{&c.Entries, &c.Starts, &c.Wins, &c.Podiums, &c.Poles, &c.FastestLaps, &c.Points, &c.PointsFinishes,
 		&c.Classified, &c.Retirements, &c.Disqualifications, &c.Laps, &c.SprintStarts, &c.SprintWins, &c.SprintPodiums,
-		&c.OneTwos, &c.Titles, &c.RunnerUps, &c.BestFinish, &c.BestGrid}
+		&c.OneTwos, &c.Titles, &c.RunnerUps, &c.BestFinish, &c.BestGrid, &c.Top10s, &c.FinishSum, &c.FinishN, &c.GridSum,
+		&c.GridN, &c.QualiSum, &c.QualiN, &c.GainedSum, &c.GainedN, &c.WorstFinish}
 }
 
 func fullName(given, family string) string {
@@ -441,6 +443,37 @@ func (s *Store) SeasonStats(ctx context.Context, season int, entity, asOfParam s
 		out.Rows = append(out.Rows, x)
 	}
 	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	// qualifying form: the last five races with a qualifying position, up to as_of
+	form, err := s.pool.Query(ctx, `
+		select entity_id, avg(q)::float8, count(*)::int from (
+		  select entity_id, quali_sum::float8 / quali_n q,
+		         row_number() over (partition by entity_id order by event_key desc) n
+		  from analysis.stats_current
+		  where `+notSealed+` and entity_type = $2 and scope = 'event' and season = $3 and event_key <= $4 and quali_n > 0) x
+		where n <= 5 group by entity_id`, sealed, entity, season, asOf.EventKey)
+	if err != nil {
+		return out, err
+	}
+	byID := map[string]int{}
+	for i, r := range out.Rows {
+		byID[r.ID] = i
+	}
+	for form.Next() {
+		var id string
+		var avg float64
+		var n int
+		if err := form.Scan(&id, &avg, &n); err != nil {
+			form.Close()
+			return out, err
+		}
+		if i, ok := byID[id]; ok {
+			out.Rows[i].QualiForm, out.Rows[i].QualiFormN = &avg, n
+		}
+	}
+	form.Close()
+	if err := form.Err(); err != nil {
 		return out, err
 	}
 	sort.SliceStable(out.Rows, func(i, j int) bool {

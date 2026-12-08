@@ -153,6 +153,19 @@ type Counts struct {
 	RunnerUps         int     `json:"runner_ups"`
 	BestFinish        *int    `json:"best_finish"`
 	BestGrid          *int    `json:"best_grid"`
+	// classified finishes in the top ten
+	Top10s int `json:"top10s"`
+	// sums and counts for averages: classified finishes, grid slots (pit-lane starts out),
+	// qualifying positions, places gained (grid minus finish)
+	FinishSum   int64 `json:"finish_sum"`
+	FinishN     int   `json:"finish_n"`
+	GridSum     int64 `json:"grid_sum"`
+	GridN       int   `json:"grid_n"`
+	QualiSum    int64 `json:"quali_sum"`
+	QualiN      int   `json:"quali_n"`
+	GainedSum   int64 `json:"gained_sum"`
+	GainedN     int   `json:"gained_n"`
+	WorstFinish *int  `json:"worst_finish"`
 }
 
 type SeasonStatsResponse struct {
@@ -168,6 +181,11 @@ type EntityStat struct {
 	// the event of the row these figures come from (their latest at or before as_of)
 	EventKey string `json:"event_key"`
 	Counts   Counts `json:"counts"`
+	// average qualifying position over its last five races with one, up to as_of (drivers and
+	// constructors); null without any
+	QualiForm *float64 `json:"quali_form"`
+	// the races counted in quali_form (up to 5)
+	QualiFormN int `json:"quali_form_n"`
 }
 
 // ---- events ------------------------------------------------------------------------

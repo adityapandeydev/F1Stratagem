@@ -1,0 +1,210 @@
+{
+  "$defs": {
+    "CircuitLeaderboard": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "current_season": {
+          "type": "integer"
+        },
+        "entity": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/CircuitRecord"
+          },
+          "type": "array"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "current_season",
+        "entity",
+        "from",
+        "rows",
+        "to"
+      ],
+      "type": "object"
+    },
+    "CircuitRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/Counts"
+        },
+        "current": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "counts",
+        "current",
+        "id",
+        "last_season",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Counts": {
+      "additionalProperties": false,
+      "properties": {
+        "best_finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "best_grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "classified": {
+          "type": "integer"
+        },
+        "disqualifications": {
+          "type": "integer"
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "fastest_laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "finish_n": {
+          "type": "integer"
+        },
+        "finish_sum": {
+          "type": "integer"
+        },
+        "gained_n": {
+          "type": "integer"
+        },
+        "gained_sum": {
+          "type": "integer"
+        },
+        "grid_n": {
+          "type": "integer"
+        },
+        "grid_sum": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "one_twos": {
+          "type": "integer"
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_finishes": {
+          "type": "integer"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "quali_n": {
+          "type": "integer"
+        },
+        "quali_sum": {
+          "type": "integer"
+        },
+        "retirements": {
+          "type": "integer"
+        },
+        "runner_ups": {
+          "type": "integer"
+        },
+        "sprint_podiums": {
+          "type": "integer"
+        },
+        "sprint_starts": {
+          "type": "integer"
+        },
+        "sprint_wins": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "top10s": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "worst_finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "best_finish",
+        "best_grid",
+        "classified",
+        "disqualifications",
+        "entries",
+        "fastest_laps",
+        "finish_n",
+        "finish_sum",
+        "gained_n",
+        "gained_sum",
+        "grid_n",
+        "grid_sum",
+        "laps",
+        "one_twos",
+        "podiums",
+        "points",
+        "points_finishes",
+        "poles",
+        "quali_n",
+        "quali_sum",
+        "retirements",
+        "runner_ups",
+        "sprint_podiums",
+        "sprint_starts",
+        "sprint_wins",
+        "starts",
+        "titles",
+        "top10s",
+        "wins",
+        "worst_finish"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CircuitLeaderboard",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "circuit-leaderboard"
+}

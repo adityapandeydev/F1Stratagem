@@ -29,6 +29,38 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 	}
 	route("GET /api/v1/seasons", func(r *http.Request) (any, error) { return s.Seasons(r.Context()) })
 	route("GET /api/v1/history/circuits", func(r *http.Request) (any, error) { return s.Circuits(r.Context()) })
+	route("GET /api/v1/history/circuits/{circuit}/leaderboard", func(r *http.Request) (any, error) {
+		circuit := r.PathValue("circuit")
+		if !idRe.MatchString(circuit) {
+			return nil, invalidParam("circuit", "circuit must be a circuit id like yas_marina")
+		}
+		entity, err := oneOf(r, "entity", "driver", "driver", "constructor")
+		if err != nil {
+			return nil, err
+		}
+		from, to := 1950, 2100
+		for name, v := range map[string]*int{"from": &from, "to": &to} {
+			if q := r.URL.Query().Get(name); q != "" {
+				n, err := strconv.Atoi(q)
+				if err != nil || n < 1950 || n > 2100 {
+					return nil, invalidParam(name, "%s must be a year from 1950", name)
+				}
+				*v = n
+			}
+		}
+		return s.CircuitLeaderboard(r.Context(), circuit, entity, from, to)
+	})
+	route("GET /api/v1/seasons/{season}/teammates", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		asOf, err := eventParam(r.URL.Query().Get("as_of"), "as_of")
+		if err != nil {
+			return nil, err
+		}
+		return s.Teammates(r.Context(), season, asOf)
+	})
 	route("GET /api/v1/history/circuits/{circuit}", func(r *http.Request) (any, error) {
 		circuit := r.PathValue("circuit")
 		if !idRe.MatchString(circuit) {

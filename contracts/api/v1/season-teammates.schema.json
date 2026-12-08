@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "PairRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "quali_basis": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quali_reason": {
+          "type": "string"
+        },
+        "quali_winner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "race_reason": {
+          "type": "string"
+        },
+        "race_winner": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "quali_basis",
+        "quali_reason",
+        "quali_winner",
+        "race_reason",
+        "race_winner",
+        "round"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Streak": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "driver": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "count",
+        "driver"
+      ],
+      "type": "object"
+    },
+    "Tally2": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "type": "integer"
+        },
+        "b": {
+          "type": "integer"
+        },
+        "undecided": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "undecided"
+      ],
+      "type": "object"
+    },
+    "TeammatePair": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/Ref"
+        },
+        "b": {
+          "$ref": "#/$defs/Ref"
+        },
+        "constructor": {
+          "$ref": "#/$defs/Ref"
+        },
+        "quali": {
+          "$ref": "#/$defs/Tally2"
+        },
+        "quali_streak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Streak"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "race": {
+          "$ref": "#/$defs/Tally2"
+        },
+        "race_streak": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Streak"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/PairRace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "constructor",
+        "quali",
+        "quali_streak",
+        "race",
+        "race_streak",
+        "races"
+      ],
+      "type": "object"
+    },
+    "TeammatesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/TeammatePair"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "pairs",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TeammatesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-teammates"
+}

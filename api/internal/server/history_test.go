@@ -658,3 +658,55 @@ func TestCircuitMap(t *testing.T) {
 		t.Fatalf("no circuit: %d", r.status)
 	}
 }
+
+func TestCircuitLeaderboardAndTeammates(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	ctx := context.Background()
+	for _, q := range []string{
+		`insert into analysis.outputs (stage, kind, scope_key, algorithm_version, fingerprint, inputs, current)
+			values ('measurement', 'circuits.facts', 'circuits', 1, 't', '{}', true), ('measurement', 'teammates.h2h', 'all', 1, 't', '{}', true)`,
+		`insert into analysis.event_circuits (output_id, event_key, season, round, circuit_id, layout_id, facts_source, circuit_type, direction)
+			select o.id, k, left(k, 4)::int, right(k, 2)::int, c, c || '/grand_prix', 'f1db', 'race', 'clockwise'
+			from analysis.outputs o, (values ('2023-01', 'bahrain'), ('2024-01', 'bahrain'), ('2024-02', 'jeddah')) v(k, c)
+			where o.kind = 'circuits.facts'`,
+		`insert into analysis.teammate_h2h (output_id, event_key, season, round, constructor_id, constructor_name, driver_a, driver_b,
+			quali_basis, quali_winner, race_winner, race_reason)
+			select o.id, k, 2024, r, 'red_bull', 'Red Bull', 'max_verstappen', 'perez', 'qualifying', qw, rw, why
+			from analysis.outputs o, (values ('2024-01', 1, 'perez', 'max_verstappen', ''), ('2024-02', 2, 'max_verstappen', null, 'perez retired')) v(k, r, qw, rw, why)
+			where o.kind = 'teammates.h2h'`,
+		// event-scope statistics at Bahrain (the fixture has season and career scopes only)
+		`insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
+			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups, finish_sum, finish_n)
+			select output_id, k, left(k, 4)::int, 1, 'driver', 'max_verstappen', 'Max Verstappen', 'event',
+			1, 1, 1, 1, 1, 25, 1, 1, 0, 0, 57, 0, 0, 0, 0, 0, 0, 1, 1
+			from (select output_id from analysis.stats_current limit 1) o, (values ('2023-01'), ('2024-01')) v(k)`,
+	} {
+		if _, err := e.pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lb := get[history.CircuitLeaderboard](t, b, "/api/v1/history/circuits/bahrain/leaderboard", "circuit-leaderboard")
+	if len(lb.Rows) == 0 || lb.Rows[0].Counts.Starts < 1 {
+		t.Fatalf("leaderboard: %+v", lb)
+	}
+	only := get[history.CircuitLeaderboard](t, b, "/api/v1/history/circuits/bahrain/leaderboard?from=2024&to=2024", "circuit-leaderboard")
+	for _, r := range only.Rows {
+		if r.Counts.Starts != 1 {
+			t.Fatalf("2024 only: %+v", r)
+		}
+	}
+	tm := get[history.TeammatesResponse](t, b, "/api/v1/seasons/2024/teammates", "season-teammates")
+	if len(tm.Pairs) != 1 {
+		t.Fatalf("pairs: %+v", tm)
+	}
+	p := tm.Pairs[0]
+	if p.Quali.A != 1 || p.Quali.B != 1 || p.Race.A != 1 || p.Race.Undecided != 1 || p.QualiStreak == nil || p.QualiStreak.Driver != "max_verstappen" ||
+		p.RaceStreak == nil || p.RaceStreak.Count != 1 {
+		t.Fatalf("pair: %+v", p)
+	}
+	if r := b.do("GET", "/api/v1/history/circuits/bahrain/leaderboard?entity=engine", ""); r.status != http.StatusUnprocessableEntity {
+		t.Fatalf("bad entity: %d", r.status)
+	}
+}
