@@ -36,8 +36,8 @@ const common: Record<string, Column> = {
   wins: { key: 'wins', label: 'Wins', cell: e => e.wins },
   podiums: { key: 'podiums', label: 'Podiums', cell: e => e.podiums },
   poles: { key: 'poles', label: 'Poles', title: 'Started from grid position 1', cell: e => e.poles },
-  fastest: { key: 'fastest_laps', label: 'Fastest laps', title: 'Counted from 2004: earlier fastest laps are not in our data yet',
-    cell: e => e.fastest_laps ?? <span title="Began before 2004: earlier fastest laps are not in our data yet, so there is no complete count">–</span> },
+  fastest: { key: 'fastest_laps', label: 'Fastest laps', title: 'Tied fastest laps count for every driver who set them',
+    cell: e => e.fastest_laps ?? <span title="No fastest lap count published">–</span> },
   points: { key: 'points', label: 'Points', title: 'As scored under each season\'s rules', cell: e => fmt(e.points) },
   titles: { key: 'titles', label: 'Titles', cell: e => titleCell(e.titles, e.title_years) },
 }
@@ -136,8 +136,7 @@ export function Directory({ kind }: { kind: Kind }) {
         {!rows.length && <p className="state empty">No {kind} match this search.</p>}
         {rows.length > shown && <button type="button" className="show-more" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
         <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
-          : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps are counted from 2004 and shown only for
-          careers that began then or later; earlier ones are not in our data yet. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
+          : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps before 2004 are from F1DB (CC BY 4.0); tied fastest laps count for every driver who set them. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
       </Card>}
   </main>
 }

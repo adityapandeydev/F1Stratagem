@@ -15,8 +15,9 @@
 //!   2022 sprint weekends the fastest qualifier has it (the sprint set the grid); where
 //!   no car started from grid position 1, the fastest qualifier; where drivers who shared the pole car all carry grid 1
 //!   (1950s), the driver who started it (`config/history/pole-starters.csv`, from F1DB's starting grids);
-//! - fastest laps from 2004 (earlier seasons are not in the results source): null for
-//!   events before then, and a career total only when the whole career is from 2004;
+//! - fastest laps: from the results source from 2004; before, from F1DB's fastest laps
+//!   (`config/history/fastest-laps-1950-2003.csv`, every race, ties credited to each
+//!   driver; a driver in several cars is credited in the car that set it);
 //! - points are as awarded at each race and sprint, before dropped results;
 //! - championship titles and runner-up places are credited at a season's finale, from
 //!   the standings (constructors' from 1958). The finale is the last round of the
@@ -49,10 +50,42 @@ const POSITION_TEXT: usize = 14;
 const GRID: usize = 15;
 const POINTS: usize = 16;
 const LAPS: usize = 17;
+const CAR_NUMBER: usize = 9;
 const FASTEST_LAP_RANK: usize = 21;
 
-/// First season with fastest laps in the results source.
+/// First season with fastest laps in the results source; earlier ones are curated.
 const FASTEST_LAPS_FROM: i64 = 2004;
+
+/// Fastest laps of the races before 2004 (F1DB): event key, driver id, car number (empty when the driver's car in
+/// our results differs from F1DB's), time, F1DB driver id.
+pub const EARLY_FASTEST_LAPS: &str = include_str!("../../config/history/fastest-laps-1950-2003.csv");
+
+/// Event key -> [(driver id, car number)] of the races before 2004.
+fn early_fastest_laps() -> Result<HashMap<String, Vec<(String, String)>>> {
+    let mut out: HashMap<String, Vec<(String, String)>> = HashMap::new();
+    for line in EARLY_FASTEST_LAPS.lines().skip(1).filter(|l| !l.trim().is_empty()) {
+        let f: Vec<&str> = line.split(',').collect();
+        if f.len() < 3 {
+            bail!("fastest-laps-1950-2003.csv: bad line {line:?}");
+        }
+        out.entry(f[0].trim().to_string()).or_default().push((f[1].trim().to_string(), f[2].trim().to_string()));
+    }
+    Ok(out)
+}
+
+/// Marks the race rows that set the fastest lap of a race before 2004 (as the results source does from 2004).
+fn mark_fastest_laps(race: &[Row], laps: &[(String, String)]) -> Vec<Row> {
+    let mut rows = race.to_vec();
+    for r in rows.iter_mut() {
+        let set = laps.iter().any(|(d, car)| {
+            r[DRIVER].as_deref() == Some(d.as_str()) && (car.is_empty() || text(r, CAR_NUMBER) == Some(car.as_str()))
+        });
+        if set {
+            r[FASTEST_LAP_RANK] = Some("1".into());
+        }
+    }
+    rows
+}
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Entity {
@@ -136,7 +169,9 @@ impl Counts {
     }
 
     fn empty(season: i64) -> Counts {
-        Counts { fastest_laps: (season >= FASTEST_LAPS_FROM).then_some(0), ..Default::default() }
+        // every race has its fastest lap (curated before 2004); a season is counted from its start
+        let _ = season;
+        Counts { fastest_laps: Some(0), ..Default::default() }
     }
 }
 
@@ -246,7 +281,7 @@ fn event_counts(
             _ => groups?.of(season, entity, r),
         }
     };
-    let fl_known = season >= FASTEST_LAPS_FROM;
+    let fl_known = season >= FASTEST_LAPS_FROM || race.iter().any(|r| text(r, FASTEST_LAP_RANK) == Some("1"));
     for entity in [Entity::Driver, Entity::Constructor, Entity::Engine, Entity::Nation] {
         let mut by: BTreeMap<String, (String, Vec<&Row>)> = BTreeMap::new();
         for r in race {
@@ -360,6 +395,7 @@ impl History {
         let finales = scheduled_finales(data)?;
         let starters = pole_starters()?;
         let engines = Engines::load()?;
+        let early = early_fastest_laps()?;
         let mut last_round: BTreeMap<i64, i64> = BTreeMap::new();
         for k in races.keys() {
             let (s, r) = split(k)?;
@@ -384,6 +420,17 @@ impl History {
                 bail!("{key}: drivers {on_grid_one:?} all have grid 1; add the one who started to config/history/pole-starters.csv");
             }
             let groups = Groups { engines: &engines, round };
+            let marked;
+            let rows = if season < FASTEST_LAPS_FROM {
+                let laps = early.get(key).with_context(|| format!("{key}: no fastest lap in fastest-laps-1950-2003.csv"))?;
+                marked = mark_fastest_laps(rows, laps);
+                if !marked.iter().any(|r| text(r, FASTEST_LAP_RANK) == Some("1")) {
+                    bail!("{key}: the fastest lap in fastest-laps-1950-2003.csv matches no car");
+                }
+                &marked
+            } else {
+                rows
+            };
             let mut counts = event_counts(season, rows, sprints.get(key), qualis.get(key), starter, Some(&groups));
             let closes = is_finale(season, round, last_round[&season], &finales);
             if closes {
@@ -450,6 +497,9 @@ impl History {
             if let Some(d) = starter {
                 own.push(format!("pole_starter {d}"));
             }
+            if let Some(laps) = early.get(key) {
+                own.push(format!("fastest_laps {laps:?}"));
+            }
             own_versions.insert(key.clone(), sha256(own.join("\n").as_bytes()));
             events.insert(key.clone(), out);
         }
@@ -491,7 +541,7 @@ impl Product for Stats {
     }
 
     fn algorithm_version(&self) -> i32 {
-        4
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -584,9 +634,28 @@ mod tests {
         let c = event_counts(1955, &race, None, None, None, None);
         let a = &c[&(Entity::Driver, "a".into())].1;
         assert_eq!((a.starts, a.wins, a.podiums, a.poles, a.points, a.laps), (1, 1, 1, 1, 6.0, 100));
-        assert_eq!(a.fastest_laps, None, "no fastest-lap data before 2004");
+        assert_eq!(a.fastest_laps, Some(0), "no fastest lap marked");
         let x = &c[&(Entity::Constructor, "x".into())].1;
         assert_eq!((x.wins, x.podiums, x.one_twos), (1, 2, 0));
+    }
+
+    #[test]
+    fn early_fastest_laps_credit_the_car_that_set_them_and_every_tied_driver() {
+        let car = |mut r: Row, n: &str| {
+            r[CAR_NUMBER] = Some(n.into());
+            r
+        };
+        // a shared two cars (4 for x, 8 for y); b tied the fastest lap
+        let race = vec![car(row("a", "x", "1", "1", "8"), "4"), car(row("a", "y", "5", "6", "0"), "8"), car(row("b", "z", "2", "2", "6"), "12")];
+        let marked = mark_fastest_laps(&race, &[("a".into(), "8".into()), ("b".into(), "".into())]);
+        let c = event_counts(1954, &marked, None, None, None, None);
+        assert_eq!(c[&(Entity::Driver, "a".into())].1.fastest_laps, Some(1));
+        assert_eq!(c[&(Entity::Driver, "b".into())].1.fastest_laps, Some(1));
+        assert_eq!(c[&(Entity::Constructor, "y".into())].1.fastest_laps, Some(1), "the car that set it");
+        assert_eq!(c[&(Entity::Constructor, "x".into())].1.fastest_laps, Some(0));
+        let early = early_fastest_laps().unwrap();
+        assert_eq!(early["1954-05"].len(), 7, "seven drivers shared the 1954 British GP fastest lap");
+        assert_eq!(early.keys().filter(|k| k.as_str() < "2004").count(), early.len());
     }
 
     #[test]

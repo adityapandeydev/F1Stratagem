@@ -16,7 +16,8 @@ type RaceSummary struct {
 	// the car that started from grid position 1 (a fastest qualifier with a grid
 	// penalty does not have pole; 2022 sprint weekends: the fastest qualifier)
 	Pole *Achiever `json:"pole"`
-	// null before 2004 (not in the results source)
+	// before 2004 from the event's statistics (curated from F1DB), without a time; the
+	// first of several drivers when it was tied
 	FastestLap *Achiever `json:"fastest_lap"`
 }
 
@@ -70,7 +71,8 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	// pole: the driver credited with it in the event's statistics; fastest lap: rank 1
+	// pole: the driver credited with it in the event's statistics; fastest lap: rank 1 in
+	// the results from 2004, before then the driver and car credited in the statistics
 	rows, err = s.pool.Query(ctx, `
 		select r.event_key, 'pole', null::text, `+driverCols+`
 		from analysis.event_results_current r
@@ -80,7 +82,15 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 		union all
 		select event_key, 'fastest', fastest_lap_time, `+driverCols+`
 		from analysis.event_results_current
-		where `+notSealed+` and season = $2 and session = 'race' and fastest_lap_rank = 1`, sealed, season)
+		where `+notSealed+` and season = $2 and session = 'race' and fastest_lap_rank = 1
+		union all
+		select r.event_key, 'fastest', null::text, `+driverCols+`
+		from analysis.event_results_current r
+		join analysis.stats_current st on st.event_key = r.event_key and st.entity_type = 'driver'
+		  and st.scope = 'event' and st.entity_id = r.driver_id and st.fastest_laps > 0
+		join analysis.stats_current sc on sc.event_key = r.event_key and sc.entity_type = 'constructor'
+		  and sc.scope = 'event' and sc.entity_id = r.constructor_id and sc.fastest_laps > 0
+		where not (r.event_key = any($1)) and r.season = $2 and r.season < 2004 and r.session = 'race'`, sealed, season)
 	if err != nil {
 		return out, err
 	}

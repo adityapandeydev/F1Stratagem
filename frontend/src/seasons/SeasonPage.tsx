@@ -74,7 +74,7 @@ function RaceCard({ race, year, index }: { race: RaceSummary; year: number; inde
       <dl className="race-firsts">
         <div><dt>Pole</dt><dd className="tint" style={race.pole ? colour(race.pole.constructor.name, year) : undefined}>{race.pole ? who(race.pole) : '–'}</dd></div>
         <div><dt>Fastest lap</dt><dd className="tint" style={race.fastest_lap ? colour(race.fastest_lap.constructor.name, year) : undefined}>
-          {race.fastest_lap ? who(race.fastest_lap) : <span title={year < 2004 ? 'Fastest laps before 2004 are not in our data yet' : 'No fastest lap recorded'}>–</span>}</dd></div>
+          {race.fastest_lap ? who(race.fastest_lap) : <span title="No fastest lap published for this race">–</span>}</dd></div>
       </dl>
     </Link>
   </li>
