@@ -96,3 +96,18 @@ def test_a_sealed_round_under_another_name_is_left_unresolved_not_placed_on_an_o
     assert "C9" not in set(n.hard) | set(n.medium) | set(n.soft)
     assert n.attrs["unresolved"] == [(2026, "Las Vegas GP", 2)]
     assert tuple(got.loc["2025-20", ["hard", "medium", "soft"]]) == ("C2", "C4", "C5"), "date fallback outside"
+
+
+def test_a_calendar_without_the_sealed_rounds_still_protects_their_season(tmp_path):
+    """Review 2026-12-08 (second pass): the protected seasons come from SEALED itself, not from the sealed events being
+    present in the local calendar. With the sealed round missing from events.parquet, "Las Vegas GP" published before
+    the open 2026-20 race is still left unresolved instead of being placed on 2026-20 by date."""
+    write_events(tmp_path, [e for e in EVENTS if e[0] not in tyres.SEALED])
+    write_docs(tmp_path, [
+        doc(2026, "São Paulo Grand Prix", 1, "2026-11-04T10:00:00+00:00", ("C2", "C3", "C4")),
+        doc(2026, "Las Vegas GP", 2, "2026-11-06T10:00:00+00:00", ("C9", "C9", "C9")),
+    ])
+    n = tyres.nominations(tmp_path)
+    assert tuple(n.set_index("event_key").loc["2026-20", ["hard", "medium", "soft"]]) == ("C2", "C3", "C4")
+    assert "C9" not in set(n.hard) | set(n.medium) | set(n.soft)
+    assert n.attrs["unresolved"] == [(2026, "Las Vegas GP", 2)]

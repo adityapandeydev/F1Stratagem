@@ -171,9 +171,11 @@ def derive_gaps(drivers, info, timing, series):
     """Gaps and intervals the stream did not carry (official ones are kept), from COMPARABLE times only
     (review 2026-12-08). Practice: each best lap against the classified leader's best (the order is by best lap; if
     the leader's best is not the fastest the times are not comparable and nothing is derived). Qualifying: within
-    one segment - each driver's best of the segment he was last classified in (the current one, or the one he was
-    knocked out of) against that segment's fastest, the interval against the car ahead's time in the same segment.
-    Without the segment times nothing is derived (session-wide bests can come from different segments)."""
+    one segment - a driver still running is measured only on a time in the CURRENT segment (blank until he sets one, never
+    an earlier segment's time); a knocked-out driver on the segment he was eliminated in, read from his classified
+    position (Q3 holds 10 cars, the rest split evenly between the Q1 and Q2 cuts: 20 cars 5+5, 22 cars 6+6), blank if
+    he set no time there. Gap against that segment's fastest, interval against the car ahead's time in the same
+    segment. Without the segment times nothing is derived (session-wide bests can come from different segments)."""
     kind = info.get("Type")
     qualifying = kind == "Qualifying" or "Qualifying" in (info.get("Name") or "")
     if not qualifying and kind != "Practice":
@@ -197,20 +199,26 @@ def derive_gaps(drivers, info, timing, series):
     if part < 1:
         return
 
-    def last_time(number):
-        """(segment index, time) of the driver's latest segment with a time, up to the current one."""
-        times = segments.get(number, [])[:part]
-        for k in range(len(times) - 1, -1, -1):
-            if times[k] is not None:
-                return k, times[k]
-        return None, None
+    q2_size = 10 + (len(drivers) - 10 + 1) // 2           # positions 11..q2_size went out in Q2, the rest in Q1
+
+    def segment_time(r):
+        """(segment index, time) the driver is measured on, or (None, None)."""
+        if r.get("knocked_out"):
+            pos = r.get("position")
+            if not isinstance(pos, int) or pos <= 10 or pos > len(drivers):
+                return None, None
+            k = min(0 if pos > q2_size else 1, part - 1)
+        else:
+            k = part - 1
+        times = segments.get(r["number"], [])
+        return (k, times[k]) if k < len(times) and times[k] is not None else (None, None)
     fastest = {}
     for times in segments.values():
         for k, v in enumerate(times[:part]):
             if v is not None and (k not in fastest or v < fastest[k]):
                 fastest[k] = v
     for i, r in enumerate(drivers):
-        k, mine = last_time(r["number"])
+        k, mine = segment_time(r)
         if k is None:
             continue
         if r["gap"] in (None, "") and mine > fastest[k]:

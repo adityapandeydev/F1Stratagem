@@ -38,13 +38,14 @@ def test_timing_and_trail_survive_partial_updates_and_retries(monkeypatch):
     assert state.snapshot()["drivers"][0]["trail"] == [[None, 3, 2]]
 
 
-def _qualifying(lines, part, name="Qualifying"):
+def _qualifying(lines, part, name="Qualifying", out=()):
     state = live.State()
     state.apply("SessionInfo", {"Key": 1, "Type": "Qualifying", "Name": name})
     state.apply("SessionData", {"Series": [{"QualifyingPart": k} for k in range(1, part + 1)]})
     state.apply("DriverList", {n: {"Line": i + 1} for i, n in enumerate(lines)})
     state.apply("TimingData", {"Lines": {n: {"Position": str(i + 1), "BestLapTimes": [{"Value": v} for v in times],
-                                             "BestLapTime": {"Value": min((v for v in times if v), default="")}}
+                                             "BestLapTime": {"Value": min((v for v in times if v), default="")},
+                                             "KnockedOut": n in out}
                                          for i, (n, times) in enumerate(lines.items())}})
     return {d["number"]: d for d in state.snapshot()["drivers"]}
 
@@ -54,11 +55,32 @@ def test_qualifying_gaps_compare_times_of_one_segment(monkeypatch):
     on the Q3 fastest - not +1.000 for P1 against a Q2 time. A driver out in Q2 is measured on Q2."""
     monkeypatch.setattr(live, "load_schedule", list)
     monkeypatch.setattr(live, "load_circuits", list)
-    d = _qualifying({"1": ["1:32.0", "1:31.5", "1:31.0"], "2": ["1:31.8", "1:30.0", "1:31.4"],
-                     "3": ["1:32.5", "1:31.9"]}, part=3)
+    lines = {"1": ["1:32.0", "1:31.5", "1:31.0"], "2": ["1:31.8", "1:30.0", "1:31.4"]}
+    lines.update({str(n): ["1:32.0", "1:31.0", "1:31.6"] for n in range(3, 11)})               # the rest of Q3
+    lines.update({"11": ["1:32.5", "1:31.9"]})                                                  # out in Q2
+    lines.update({str(n): ["1:32.6", "1:32.0"] for n in range(12, 16)})
+    lines.update({str(n): ["1:33.0"] for n in range(16, 21)})                                   # out in Q1
+    d = _qualifying(lines, part=3, out={str(n) for n in range(11, 21)})
     assert d["1"]["gap"] in (None, "") and d["1"]["interval"] in (None, "")
     assert d["2"]["gap"] == "+0.400" and d["2"]["interval"] == "+0.400"
-    assert d["3"]["gap"] == "+1.900" and d["3"]["interval"] == "+1.900", "Q2 knock-out against Q2 times"
+    assert d["11"]["gap"] == "+1.900" and d["11"]["interval"] == "+0.900", "Q2 knock-out against Q2 times"
+    assert d["16"]["gap"] == "+1.200" and d["16"]["interval"] == "+0.400", "Q1 knock-out against Q1 times"
+
+
+def test_an_active_qualifier_never_inherits_an_earlier_segment_gap(monkeypatch):
+    """Review 2026-12-08 (second pass): in Q2 a driver who advanced but has no Q2 time yet shows no derived gap (not
+    +2.000 from Q1); a driver knocked out in Q1 is still measured on Q1; when the Q2 time arrives, it is used."""
+    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_circuits", list)
+    lines = {"1": ["1:30.0", "1:29.5"], "2": ["1:32.0", ""]}
+    lines.update({str(n): ["1:31.0", "1:30.0"] for n in range(3, 16)})
+    lines.update({str(n): ["1:33.0"] for n in range(16, 21)})
+    d = _qualifying(lines, part=2, out={str(n) for n in range(16, 21)})
+    assert d["2"]["gap"] in (None, "") and d["2"]["interval"] in (None, ""), "no Q2 time yet: blank"
+    assert d["16"]["gap"] == "+3.000", "Q1 knock-out against the Q1 fastest"
+    lines["2"] = ["1:32.0", "1:30.2"]
+    d = _qualifying(lines, part=2, out={str(n) for n in range(16, 21)})
+    assert d["2"]["gap"] == "+0.700"
 
 
 def test_qualifying_without_segment_times_derives_nothing(monkeypatch):

@@ -63,7 +63,7 @@ def nominations(root, ev=None):
     full = pd.read_parquet(Path(root) / "reference" / "events.parquet")
     sealed_names = {(int(s), _norm(n)) for s, n in zip(full[full.event_key.isin(SEALED)].season,
                                                          full[full.event_key.isin(SEALED)].event_name)}
-    sealed_seasons = {s for s, _ in sealed_names}
+    sealed_seasons = {int(k.split("-")[0]) for k in SEALED}      # from SEALED itself, not the calendar's rows
     dataset = ds.dataset(path)
     ident = ["season", "event", "doc_number", "published_utc"]
     ids = dataset.to_table(columns=ident).to_pandas()
@@ -103,7 +103,8 @@ def nominations(root, ev=None):
         return ds.field(column) == (value.item() if hasattr(value, "item") else value)
     keep = None
     for r in ids[ident].itertuples(index=False):
-        one = same("season", r.season) & same("event", r.event) & same("doc_number", r.doc_number)             & same("published_utc", r.published_utc)
+        one = (same("season", r.season) & same("event", r.event) & same("doc_number", r.doc_number)
+               & same("published_utc", r.published_utc))
         keep = one if keep is None else keep | one
     docs = dataset.to_table(filter=keep).to_pandas()
     docs["season"] = docs.season.astype(int)
