@@ -1,4 +1,5 @@
 import { UpdatedLine } from '../ui/Status'
+import { Method } from '../ui/Method'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -114,7 +115,7 @@ function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit
         <b>{val(r) === 0 ? 'Fastest' : fmtGap(val(r), unit)}</b>
       </li>
     })}</ol>
-    {missing.length > 0 && <p className="dir-foot">Not measured: {missing.map(r => teamDisplayName(r.team.name, year) + (r.flags.length ? ` (${r.flags.join(', ')})` : '')).join(' · ')}</p>}
+    {missing.length > 0 && <Method>Not measured: {missing.map(r => teamDisplayName(r.team.name, year) + (r.flags.length ? ` (${r.flags.join(', ')})` : '')).join(' · ')}</Method>}
     {state.data.reasons.length > 0 && <ul className="pace-reasons">{state.data.reasons.map((x, i) => <li key={i}>{x.text.join(' ')}</li>)}</ul>}
     <UpdatedLine version={state.data.card.version}/>
   </>
@@ -257,7 +258,7 @@ function OrderShift({ m, year, asOf, races }: { m: ReturnType<typeof measures>; 
           </g>
         })}
       </svg>}
-    <p className="dir-foot">Rising lines: the car is better than its drivers made it look. Falling: the drivers lifted it. Season means over {races === 'All races' ? 'every race measured' : 'the races every team was measured at'}.</p>
+    <Method>Rising lines: the car is better than its drivers made it look. Falling: the drivers lifted it. Season means over {races === 'All races' ? 'every race measured' : 'the races every team was measured at'}.</Method>
   </Card>
 }
 
@@ -289,7 +290,7 @@ function CarOnly({ m, year, event, noun, catalogText }: { m: ReturnType<typeof m
           style={{ width: `${Math.abs(r.skill_pct!) / max * 50}%`, [r.skill_pct! < 0 ? 'left' : 'right']: '50%' } as CSSProperties}/></span>
         <b>{r.skill_pct! < 0 ? '−' : '+'}{Math.abs(r.skill_pct!).toFixed(2)} %</b>
       </li>)}</ul>}
-    <p className="dir-foot">Lap time against the average driver; minus is quicker. The three quickest and the three slowest drivers measured.</p>
+    <Method>Lap time against the average driver; minus is quicker. The three quickest and the three slowest drivers measured.</Method>
     {skills.status === 'error' && <ErrorState message="The driver estimates could not be loaded." retry={() => location.reload()}/>}
   </Card>
 }

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -31,8 +32,8 @@ function TeammatesCard({ year, state }: { year: number; state: ReturnType<typeof
         : <ErrorState message="The head-to-heads could not be loaded." retry={() => location.reload()}/>)
       : !pairs.length ? <Empty>No teammates raced together in {year} yet.</Empty>
       : <div className="h2h-list">{pairs.map((p, i) => <Pair key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} index={i}/>)}</div>}
-    <p className="dir-foot">Qualifying: the qualifying classification (the grid before it was published). Race: only when both were classified, so a
-      retirement or disqualification leaves the race undecided. Filled square: the first driver ahead; outlined: the second; dot: undecided.</p>
+    <Method>Qualifying: the qualifying classification (the grid before it was published). Race: only when both were classified, so a
+      retirement or disqualification leaves the race undecided. Filled square: the first driver ahead; outlined: the second; dot: undecided.</Method>
   </Card>
 }
 
@@ -89,9 +90,9 @@ function TeammateGaps({ year, pairs, round }: { year: number; pairs: TeammatePai
       {!round && <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>}
       <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
     </div>
-    <p className="dir-foot">Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
+    <Method>Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
       Race and sprint: each driver's race pace from clean laps, fuel, tyre age and compound taken out, as in the race pace view. Each bar
-      points to the quicker driver.</p>
+      points to the quicker driver.</Method>
     {round ? <RaceGaps year={year} pairs={pairs} round={round} unit={unit} keep={keep}/>
       : <>
         <SeasonGaps year={year} pairs={pairs} unit={unit} how={how} keep={keep}/>
@@ -139,7 +140,7 @@ function SeasonGaps({ year, pairs, unit, how, keep }: { year: number; pairs: Tea
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table>
-  <p className="dir-foot">The number after the gap: sessions measured. Sprints are left out of the season columns: few have enough clean laps.</p></div>
+  <Method>The number after the gap: sessions measured. Sprints are left out of the season columns: few have enough clean laps.</Method></div>
 }
 
 /** One pair through the season: every measured session as a mark, above the line when the first driver was quicker. */

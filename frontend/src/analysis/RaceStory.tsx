@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Method } from '../ui/Method'
 import { RaceSummaryCard, SeasonEventsCards } from './RaceEvents'
 import { Link } from 'react-router'
 import { api } from '../api/client'
@@ -168,7 +169,7 @@ function RaceTrace({ drivers, year, focus }: { drivers: Driver[]; year: number; 
   return <><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines" role="img" aria-label="Gap to the leader lap by lap">
     <Axes laps={laps} y={y} ticks={ticks} label={v => '+' + v + 's'}/>
     {lines(drivers, laps, l => { const g = gap(l); return g == null ? null : y(g) }, focus, year)}
-  </svg>{all.some(v => v > max) && <p className="dir-foot">Gaps beyond {max} s are drawn at the bottom edge.</p>}</>
+  </svg>{all.some(v => v > max) && <Method>Gaps beyond {max} s are drawn at the bottom edge.</Method>}</>
 }
 
 function Smoothed({ drivers, year, focus }: { drivers: Driver[]; year: number; focus: string | null }) {
@@ -189,7 +190,7 @@ function Smoothed({ drivers, year, focus }: { drivers: Driver[]; year: number; f
   return <><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines" role="img" aria-label="Smoothed lap times">
     <Axes laps={laps} y={y} ticks={ticks} label={fmtLap}/>
     {lines(drivers, laps, (l, d) => { const v = smooth.get(d.id)?.get(l.lap); return v == null ? null : y(v) }, focus, year)}
-  </svg><p className="dir-foot">The six highest finishers shown (all drivers with All); a rolling median of five clean laps. Higher is quicker.</p></>
+  </svg><Method>The six highest finishers shown (all drivers with All); a rolling median of five clean laps. Higher is quicker.</Method></>
 }
 
 /** Every clean lap as a dot coloured by compound, with each driver's median and middle half. */
@@ -252,7 +253,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
           className="tint delta" style={tint(v > 0 ? da : db)}><title>Lap {common[i]}: {v > 0 ? da.code : db.code} quicker by {Math.abs(v).toFixed(3)} s</title></rect>)}
         <path d={gap.reduce((p, v, i) => v == null ? p : p + (p ? ' L' : 'M') + x(i).toFixed(1) + ',' + yv(v).toFixed(1), '')} fill="none" stroke="var(--text)" strokeWidth="2"/>
       </svg>
-      <p className="dir-foot">Line: the gap on the road at the end of each lap. Bars: each clean lap's difference (four times larger), in the colour of the quicker driver. Above the middle: {da.code} ahead or quicker.</p>
+      <Method>Line: the gap on the road at the end of each lap. Bars: each clean lap's difference (four times larger), in the colour of the quicker driver. Above the middle: {da.code} ahead or quicker.</Method>
       <div className="stint-cards">{[da, db].map(d => <div key={d.id} className="tint" style={tint(d)}>
         <span className="pace-team"><i/>{d.code}</span>
         {[...new Set(d.laps.map(l => l.stint))].filter(s => s != null).map(s => {

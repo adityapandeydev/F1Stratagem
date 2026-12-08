@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -85,7 +86,7 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
         <td className="fl-num pit-n">{r.laps ?? r.sessions ?? ''}</td>
       </tr>)}</tbody>
     </table></div>
-    <p className="dir-foot">Each figure: against the {round != null ? "session's" : 'session'} field median of the same measure, in % (+ = stronger: more
+    <Method>Each figure: against the {round != null ? "session's" : 'session'} field median of the same measure, in % (+ = stronger: more
       acceleration, harder braking, more sideways grip at the apex); the strongest in each column in purple, shading = how far from the
       median. Measured on each driver's fastest clean laps in free air (up to 3, within 1 % of their best) in dry qualifying and sprint
       qualifying. Acceleration: speed gained per second at full throttle in each speed band{year < 2026 ? ', with DRS shut' : ''};
@@ -95,6 +96,6 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
       {' '}A dash: the band is not on {round != null ? 'this circuit' : 'enough circuits'}, or fewer than 3 drivers had it. The bands above 300 km/h and under
       150 km/h are short and rare, so their percentages move a lot. These figures describe the car as driven: setup, fuel load and the
       driver all play a part, and telemetry at about four samples a second reads the absolute levels low, which is why only comparisons
-      are shown.</p>
+      are shown.</Method>
   </Card>
 }

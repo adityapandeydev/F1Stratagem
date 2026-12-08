@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Method } from '../ui/Method'
 import { api, getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
 import { H, W, projector } from '../components/TrackCard'
@@ -93,7 +94,7 @@ function KindsCard({ d, year }: { d: EventCorners; year: number }) {
       </tr>)}</tbody>
     </table></div>
     {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
-    <p className="dir-foot">Seconds behind the quickest driver over all the session's straights, and over each type of corner. {RULE}</p>
+    <Method>Seconds behind the quickest driver over all the session's straights, and over each type of corner. {RULE}</Method>
   </Card>
 }
 
@@ -127,9 +128,9 @@ function SectionsCard({ d, year }: { d: EventCorners; year: number }) {
         })}
       </tr>)}</tbody>
     </table></div>
-    <p className="dir-foot">Seconds behind the quickest driver in each section; the darker, the more time lost there. Under each section:
+    <Method>Seconds behind the quickest driver in each section; the darker, the more time lost there. Under each section:
       the reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a
-      straight is taken flat out.</p>
+      straight is taken flat out.</Method>
   </Card>
 }
 
@@ -167,7 +168,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
         </div>
       </div>
     </div>
-    <p className="dir-foot">Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest
+    <Method>Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest
       clean lap; in a flat-out turn, the speed through it. The figure after each speed: km/h slower than the fastest through the turn.
       Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest. Click a turn on the map or use
       the arrows to move between turns. Under the ranking: the fastest through the turn on this layout in each season's dry
@@ -175,7 +176,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
       much as drivers. Braking point: how far before their lowest speed in the turn each driver's speed began to fall (the highest speed
       before it, back to the previous turn and at most 600 m), with the speed there; only turns taking 30 km/h or more off. A car
       arriving faster has more speed to lose, so it brakes earlier for the same turn; the figure after each distance: metres earlier
-      than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.</p>
+      than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.</Method>
   </Card>
 }
 
@@ -226,7 +227,7 @@ function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCor
         <span className="fl-num cp-brake-at" title="Speed when braking began, and the lowest speed in the turn">{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
         <span className="fl-num cp-delta">{k === 0 ? '' : '+' + Math.round(m - latest)}</span>
       </li>)}</ol>}
-    {ranked.length > 0 && ranked.length < d.drivers.length && <p className="dir-foot">{d.drivers.length - ranked.length} driver{d.drivers.length - ranked.length === 1 ? '' : 's'} took under 30 km/h off here: no braking point.</p>}
+    {ranked.length > 0 && ranked.length < d.drivers.length && <Method>{d.drivers.length - ranked.length} driver{d.drivers.length - ranked.length === 1 ? '' : 's'} took under 30 km/h off here: no braking point.</Method>}
   </section>
 }
 
@@ -284,9 +285,9 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
         <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <SortHead key={k} id={k} by={by} set={v => setBy(v as (typeof KINDS)[number])}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</SortHead>)}<th>Sessions</th></tr></thead>
         <tbody>{rows.map((r, i) => <SeasonRow key={(r.driver?.id ?? r.team.id) + i} r={r} year={year} best={best} by={by}/>)}</tbody>
       </table></div>
-      <p className="dir-foot">The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that
+      <Method>The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that
         session's quickest time on its straights or in that type of corner (click a column to rank by it): the median over the season's dry qualifying and sprint
-        qualifying sessions, so one bad session does not set the season. {who === 'Teams' ? "A team's lap: its quicker driver's." : ''} {RULE}</p>
+        qualifying sessions, so one bad session does not set the season. {who === 'Teams' ? "A team's lap: its quicker driver's." : ''} {RULE}</Method>
     </Card>
     <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for">
       <p className="pace-legend cp-key-top">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
@@ -299,8 +300,8 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
           <span className="fl-num">{Math.round((c.share.straight ?? 0) * 100)} % flat out</span>
         </> : <span className="pit-note">Not measured: {c.reason}.</span>}
       </li>)}</ul>
-      <p className="dir-foot">Share of the session's quickest lap spent on straights and in each type of corner section (a part under 7 % of the lap is
-        left unlabelled: hover it for its share). Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.</p>
+      <Method>Share of the session's quickest lap spent on straights and in each type of corner section (a part under 7 % of the lap is
+        left unlabelled: hover it for its share). Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.</Method>
     </Card>
   </>
 }

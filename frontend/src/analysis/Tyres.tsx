@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -44,7 +45,7 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
     ? 'Tyre degradation is measured from 2018, when full lap data starts.' : 'No tyre degradation for this session.'}</Empty></Card>
   const d = state.data
   if (d.reason) return <Card className="champ-full" title="Tyre degradation" actions={switcher}><Empty>Not measured: {d.reason}.</Empty>
-    <p className="dir-foot">{METHOD}</p></Card>
+    <Method>{METHOD}</Method></Card>
   const lo = Math.min(0, ...d.stints.map(s => s.rate_s - Z * s.se_s))
   const hi = Math.max(.05, ...d.stints.map(s => s.rate_s + Z * s.se_s))
   const x = (v: number) => (v - lo) / (hi - lo) * 100
@@ -52,7 +53,7 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
   return <>
     <Card className="champ-full" eyebrow="Tyre degradation" title="Time lost per lap of tyre age" actions={switcher}>
       <Compounds compounds={d.compounds}/>
-      <p className="dir-foot">{METHOD} Each compound’s figure comes from all its laps together.</p>
+      <Method>{METHOD} Each compound’s figure comes from all its laps together.</Method>
     </Card>
     <Card className="champ-full" eyebrow="Stints" title="Every stint on its own">
       {!by.length ? <Empty>No stint had {6} clean laps over at least 5 laps of tyre age, so none is measured on its own.</Empty>
@@ -60,9 +61,9 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
           <h3><Tyre compound={g.c.compound}/> <small>race rate {rate(g.c.rate_s)} per lap</small></h3>
           <ol className="wear-list">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
         </section>)}
-      <p className="dir-foot">Bar: seconds lost per lap of tyre age; whisker: 80 % interval; line: the race’s rate on that compound. Stints need 6 clean
+      <Method>Bar: seconds lost per lap of tyre age; whisker: 80 % interval; line: the race’s rate on that compound. Stints need 6 clean
         laps over at least 5 laps of tyre age. A hatched label is a used set. Below zero: the car got quicker as the tyre aged (a drying track,
-        or a driver who was saving the tyres early in the stint).</p>
+        or a driver who was saving the tyres early in the stint).</Method>
     </Card>
   </>
 }

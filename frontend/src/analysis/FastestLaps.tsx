@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -98,9 +99,9 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>
-    <p className="dir-foot">Each driver's quickest lap of the session{qualifying ? ', from any part of qualifying (not the qualifying order)' : ''}; deleted laps
+    <Method>Each driver's quickest lap of the session{qualifying ? ', from any part of qualifying (not the qualifying order)' : ''}; deleted laps
       never count, nor do out-laps and in-laps{qualifying ? ', nor laps more than 10 s off the session’s best (a crash, a flag, a cool-down)' : ''}. Sectors are those of that lap; purple marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
-      added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}).</p>
+      added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}).</Method>
   </Card>
 }
 
@@ -121,7 +122,7 @@ function SectorGaps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
         <span className={'fl-gap' + (gap < 1e-6 ? ' fl-best' : '')}>{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
       </li>)}</ol>
     </div>)}</div>
-    <p className="dir-foot">Each driver's best time in the sector from any flying lap, against the session's best (purple).</p>
+    <Method>Each driver's best time in the sector from any flying lap, against the session's best (purple).</Method>
   </Card>
 }
 
@@ -145,8 +146,8 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
             {t != null && prev != null && <small className={'fl-delta' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
       </tr>)}</tbody>
     </table></div>
-    <p className="dir-foot">Each driver's quickest lap in each part, and the change from the part before (− quicker). Ordered by the furthest part
-      reached, then the time in it. Purple: the quickest in that part.</p>
+    <Method>Each driver's quickest lap in each part, and the change from the part before (− quicker). Ordered by the furthest part
+      reached, then the time in it. Purple: the quickest in that part.</Method>
   </Card>
 }
 
@@ -166,6 +167,6 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
             : r[k] ?? '–'}</td>)}
       </tr>)}</tbody>
     </table></div>}
-    <p className="dir-foot">km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session's highest.</p>
+    <Method>km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session's highest.</Method>
   </Card>
 }

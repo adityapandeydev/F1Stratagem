@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -42,7 +43,7 @@ export function RaceTraffic({ year, round, session }: { year: number; round: num
           <tbody>{state.data.drivers.map((d, i) => <Row key={d.driver.id} d={d} year={year} i={i}/>)}</tbody>
         </table></div>
       </>}
-    <p className="dir-foot">{RULE}</p>
+    <Method>{RULE}</Method>
   </Card>
 }
 

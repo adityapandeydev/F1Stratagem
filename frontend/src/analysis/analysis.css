@@ -441,3 +441,13 @@
 .re-show { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .re-show[aria-pressed=true] { color: var(--text); font-weight: 700; }
 .re-passes { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* method notes, folded */
+.method { margin-top: 12px; }
+.method-lead { margin: 0 0 4px; color: var(--muted); font-size: 12.5px; }
+.method summary { cursor: pointer; color: var(--muted); font-size: 12px; list-style: none; display: inline-flex; align-items: center; gap: 6px; }
+.method summary::-webkit-details-marker { display: none; }
+.method summary::before { content: '+'; display: inline-grid; place-items: center; width: 14px; height: 14px; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; line-height: 1; }
+.method details[open] summary::before { content: '−'; }
+.method summary:hover { color: var(--text); }
+.method .dir-foot { margin-top: 6px; }

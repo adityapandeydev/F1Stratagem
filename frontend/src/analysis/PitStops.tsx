@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -44,10 +45,10 @@ export function RacePitStops({ year, round, session }: { year: number; round: nu
           </tr>)}</tbody>
         </table></div>
       </>}
-    <p className="dir-foot">Pit lane: from the pit entry line to the exit line. Time lost: the in-lap and the out-lap against what the cars that did not stop
+    <Method>Pit lane: from the pit entry line to the exit line. Time lost: the in-lap and the out-lap against what the cars that did not stop
       ran on those two laps (hatched tyre: a used set), with the driver's usual pace against the field taken out; under a safety car the field is slow too, so a stop costs
       less. Long stops (more than 10 s over the race's median pit lane time) are left out of the race's typical cost. When the whole field
-      came through the pit lane together it is not a stop.</p>
+      came through the pit lane together it is not a stop.</Method>
   </Card>
 }
 
@@ -69,8 +70,8 @@ export function SeasonPitStops({ year }: { year: number }) {
           <span className="fl-num">{(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2)} s</span>
           <small>{count(t.stops, 'stop')}{t.long_stops ? ` · ${t.long_stops} long` : ''}</small>
         </li> })}</ol>
-      <p className="dir-foot">Each stop's pit lane time against the median of its race (pit lanes differ in length), the team's median over the season;
-        left of the line is quicker. Long stops (repairs, penalties, problems) are counted apart. Red flags left out.</p>
+      <Method>Each stop's pit lane time against the median of its race (pit lanes differ in length), the team's median over the season;
+        left of the line is quicker. Long stops (repairs, penalties, problems) are counted apart. Red flags left out.</Method>
     </Card>
     <Card eyebrow="Tracks" title="What a stop cost, race by race">
       <div className="tg-table-wrap"><table className="tg-table">
@@ -81,7 +82,7 @@ export function SeasonPitStops({ year }: { year: number }) {
             return <td key={c} className="fl-num">{m?.loss_s != null ? s1(m.loss_s) : '–'}{m && <small className="pit-n"> · {m.stops}</small>}</td> })}
         </tr>)}</tbody>
       </table></div>
-      <p className="dir-foot">Median time lost per stop at each race, and the number of stops behind it. Pick a race above for every stop.</p>
+      <Method>Median time lost per stop at each race, and the number of stops behind it. Pick a race above for every stop.</Method>
     </Card>
   </div>
 }

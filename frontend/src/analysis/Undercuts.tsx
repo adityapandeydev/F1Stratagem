@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -42,7 +43,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
             <tbody>{state.data.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</tbody>
           </table></div>}
       </>}
-    <p className="dir-foot">{RULE} Before and after: how far the first stopper was behind (+) or ahead (−) of the other car.</p>
+    <Method>{RULE} Before and after: how far the first stopper was behind (+) or ahead (−) of the other car.</Method>
   </Card>
 }
 
@@ -82,7 +83,7 @@ export function SeasonUndercuts({ year }: { year: number }) {
           <td className="fl-num">{t.gain_s != null ? signed(t.gain_s) : '–'}<small className="pit-n"> · {count(t.first_stops, 'pair')}</small></td>
         </tr>)}</tbody>
       </table></div>
-      <p className="dir-foot">{RULE} Gain when first: the team’s median over the pairs where its car stopped first (and how many).</p>
+      <Method>{RULE} Gain when first: the team’s median over the pairs where its car stopped first (and how many).</Method>
     </Card>
     <Card eyebrow="Tracks" title="What stopping first gained, race by race">
       <div className="tg-table-wrap"><table className="tg-table">
@@ -95,7 +96,7 @@ export function SeasonUndercuts({ year }: { year: number }) {
           <td className="fl-num">{r.summary.gain_s != null ? signed(r.summary.gain_s) : '–'}</td>
         </tr>)}</tbody>
       </table></div>
-      <p className="dir-foot">Median seconds the first stop made up at each race. A dash: no two cars within 3 s stopped a few laps apart under green.</p>
+      <Method>Median seconds the first stop made up at each race. A dash: no two cars within 3 s stopped a few laps apart under green.</Method>
     </Card>
   </div>
 }

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -43,14 +44,14 @@ export function SaturdaySunday({ year, round }: { year: number; round?: number }
   const season = <Card className={round ? undefined : 'champ-full'} eyebrow="Saturday vs Sunday" title={round ? 'The season to this race' : `${year}: qualifying pace against race pace`}>
     <Shifts year={year} rows={d.teams.map(t => ({ key: t.team.id, team: t.team.name, quali: t.quali_pct, race: t.race_pct, shift: t.shift_pct,
       detail: count(t.races, 'race') }))}/>
-    <p className="dir-foot">Medians over the races. {RULE}</p>
+    <Method>Medians over the races. {RULE}</Method>
   </Card>
   if (!round) return season
   return <div className="pace-pair">
     <Card eyebrow="Saturday vs Sunday" title="This race">
       {race ? <Shifts year={year} rows={race.teams.map(t => ({ key: t.team.id, team: t.team.name, quali: t.quali_pct, race: t.race_pct, shift: t.shift_pct }))}/>
         : <Empty>Not compared here: this race needs a dry qualifying and a measured race.</Empty>}
-      <p className="dir-foot">{RULE}</p>
+      <Method>{RULE}</Method>
     </Card>
     {season}
   </div>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Method } from '../ui/Method'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -47,11 +48,11 @@ function SeasonTopSpeeds({ year }: { year: number }) {
           <span className="fl-num pit-n">best {Math.round(r.best)} · {r.sessions} sessions</span>
         </li>
       })}</ol>
-      <p className="dir-foot">In each qualifying session, the {who === 'Teams' ? "team's" : "driver's"} highest speed at any of the four speed traps on
+      <Method>In each qualifying session, the {who === 'Teams' ? "team's" : "driver's"} highest speed at any of the four speed traps on
         a lap run more than 1 s behind the car ahead at every timing line (no tow), against the median {who === 'Teams' ? 'team' : 'driver'}'s;
         the figure is the average of those over the season, leaving out each one's best and worst session (+ = faster than the median).
         Laps within 107 % of the session's fastest.
-        Top speed shows the car's straight-line trim (wing level and engine), not only its power.</p>
+        Top speed shows the car's straight-line trim (wing level and engine), not only its power.</Method>
     </Card>
     {cornerRows.length > 0 && <TradeCard year={year} rows={rows} corners={cornerRows} who={who}/>}
   </>
@@ -108,10 +109,10 @@ function TradeCard({ year, rows, corners, who }: { year: number; rows: SeasonTop
         <text x={q.left ? q.x + q.w : q.x} y={q.ly + 4} textAnchor={q.left ? 'end' : 'start'} className="ts-label">{name(q.r)}</text>
       </g>)}
     </svg>
-    <p className="dir-foot">Across: qualifying top speed against the median {who === 'Teams' ? 'team' : 'driver'} (km/h, as in the card above).
+    <Method>Across: qualifying top speed against the median {who === 'Teams' ? 'team' : 'driver'} (km/h, as in the card above).
       Up: the typical gap through slow, medium and fast corners to the quickest (the average of the three Car profile columns; higher
       = closer to the quickest). A car trimmed for low drag sits to the right and lower; one with more wing to the left and higher; the
-      best cars are high and to the right.</p>
+      best cars are high and to the right.</Method>
   </Card>
 }
 
@@ -155,10 +156,10 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
       </table></div>
       <p className="pace-legend"><span><i className="ts-key ts-free"/>clear air</span><span><i className="ts-key ts-towed"/>within 1 s of the car ahead</span>
         <span className="pit-n">strip: {Math.round(lo)}–{Math.round(hi)} km/h</span></p>
-      <p className="dir-foot">Top speed: the highest of a lap's four speed traps (first and second intermediate, finish line, speed trap).
+      <Method>Top speed: the highest of a lap's four speed traps (first and second intermediate, finish line, speed trap).
         No tow: laps more than 1 s behind the car ahead at every timing line; a tow{year <= 2025 ? ' (and DRS, in races)' : ''} can add 10 km/h
         or more. {quali ? 'Laps within 107 % of the session’s fastest. Gear and rpm: at the top speed of the driver’s measured lap (Car profile), from car telemetry.'
-          : 'Green laps after the first, without a pit stop.'} Click a column to rank by it; the quickest in each column in purple.</p>
+          : 'Green laps after the first, without a pit stop.'} Click a column to rank by it; the quickest in each column in purple.</Method>
     </Card>
   </>
 }

@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -36,10 +37,10 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
     {state.status === 'loading' ? <Loading/>
       : traces.length < 2 ? <Empty>Both laps are needed: pick two measured drivers.</Empty>
       : <Compare a={traces[0]} b={traces[1]} d={d} year={year} map={map}/>}
-    <p className="dir-foot">Each driver's measured lap (their fastest clean lap in free air), laid on the session's reference lap. Gap: how
+    <Method>Each driver's measured lap (their fastest clean lap in free air), laid on the session's reference lap. Gap: how
       far behind the first driver the second was at each point, building up through the lap (above the line: the second driver behind).
       Map: who was quicker in each of {MINI} equal stretches of the lap. Sectors: the official sector lines, where the measured laps
-      crossed them; the times are from the car's telemetry, so they can differ from the official sector times by a few hundredths.</p>
+      crossed them; the times are from the car's telemetry, so they can differ from the official sector times by a few hundredths.</Method>
   </Card>
 }
 

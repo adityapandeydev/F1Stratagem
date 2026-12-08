@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react'
+import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -75,17 +76,17 @@ export function RaceSummaryCard({ year, round, session }: { year: number; round:
         {start.length === 0 ? <Empty>No lap 1 positions.</Empty> : <ol className="re-list">{[...start.slice(0, 3), ...start.slice(-3).filter(r => !start.slice(0, 3).includes(r))].map(r =>
           <li key={r.driver.number}>{who(r.driver.code)}<span className="pit-n">{r.pit_lane_start ? 'pit lane' : `P${r.grid}`} → P{r.lap1}</span>
             <b className={'fl-num' + (gain(r)! > 0 ? ' re-up' : gain(r)! < 0 ? ' re-down' : '')}>{signed(gain(r)!)}</b></li>)}</ol>}
-        <p className="dir-foot">Places gained from the grid (after penalties) to the end of lap 1. The three who gained most and the three who lost most.</p></section>
+        <Method>Places gained from the grid (after penalties) to the end of lap 1. The three who gained most and the three who lost most.</Method></section>
       <section><h3 className="re-h">Out of the race</h3>
         {out.length === 0 ? <Empty>Every starter finished.</Empty> : <ol className="re-list">{out.map(r =>
           <li key={r.driver.number}>{who(r.driver.code)}<span className="pit-n">{r.cause_group === 'dns' ? 'did not start' : r.cause_group === 'dsq' ? 'disqualified' : `lap ${(r.laps ?? 0) + 1}`}</span>
             <span className={'re-cause re-' + r.cause_group}>{r.cause}</span></li>)}</ol>}
-        <p className="dir-foot">Accidents and collisions in grey, car failures in amber. Causes as recorded for the race.</p></section>
+        <Method>Accidents and collisions in grey, car failures in amber. Causes as recorded for the race.</Method></section>
       <section><h3 className="re-h">Penalties</h3>
         {pens.length === 0 ? <Empty>No penalties.</Empty> : <ol className="re-list">{pens.map((p, k) =>
           <li key={k}>{who(p.code)}<span className="pit-n">{p.lap != null ? `lap ${p.lap}` : 'grid'}</span>
             <span>{penaltyName(p)}{p.reason && <small> · {sentence(p.reason)}</small>}</span></li>)}</ol>}
-        <p className="dir-foot">From race control during the {session}, and grid penalties served here.{warnings > 0 && ` Also ${warnings} black and white flag${warnings === 1 ? '' : 's'} (warnings, mostly track limits).`} Penalties given after the {session} are in the final result but not listed here.</p></section>
+        <Method>From race control during the {session}, and grid penalties served here.{warnings > 0 && ` Also ${warnings} black and white flag${warnings === 1 ? '' : 's'} (warnings, mostly track limits).`} Penalties given after the {session} are in the final result but not listed here.</Method></section>
     </div>
   </Card>
 }
@@ -116,7 +117,7 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
             <td className="re-bar-cell"><span className="re-bar"><i className="re-car" style={{ width: `${t.car / most * 100}%` }}/><i className="re-incident" style={{ width: `${t.incident / most * 100}%` }}/><i className="re-other" style={{ width: `${t.other / most * 100}%` }}/></span></td>
           </tr>)}</tbody></table></div>
         <p className="pace-legend"><span><i className="re-key re-car"/>Car failure</span><span><i className="re-key re-incident"/>Accident or collision</span><span><i className="re-key re-other"/>Disqualified or withdrew</span></p>
-        <p className="dir-foot">Grands prix only (sprints left out). A car that did not start is not counted.</p>
+        <Method>Grands prix only (sprints left out). A car that did not start is not counted.</Method>
       </Card>
       <Card eyebrow="Neutralisations" title="Safety cars by circuit">
         <ol className="re-circuits">{d.circuits.map(c => <li key={c.circuit_id}>
@@ -125,8 +126,8 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
           <b className="fl-num">{Math.round(c.any / c.races * 100)} %</b>
           <small className="pit-n">{c.any} of {c.races} · {[c.sc && `${c.sc} SC`, c.vsc && `${c.vsc} VSC`, c.red && `${c.red} red`].filter(Boolean).join(', ') || 'none'}</small>
         </li>)}</ol>
-        <p className="dir-foot">The circuits of {year}: the share of their grands prix from 2018 up to {year} with a safety car, a virtual safety car or a red flag
-          (each counted once per race; the numbers after: races with each kind). Few races per circuit, so these are rough.</p>
+        <Method>The circuits of {year}: the share of their grands prix from 2018 up to {year} with a safety car, a virtual safety car or a red flag
+          (each counted once per race; the numbers after: races with each kind). Few races per circuit, so these are rough.</Method>
       </Card>
     </div>
     <Card className="champ-full" eyebrow="Race events" title="Every race">
@@ -137,8 +138,8 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
           <td className="fl-num"><span className="re-bar re-inline"><i className="re-pass" style={{ width: `${r.passes / Math.max(...d.races.map(x => x.passes), 1) * 100}%` }}/></span>{r.passes}</td>
           <td className="fl-num">{r.sc || '–'}</td><td className="fl-num">{r.vsc || '–'}</td><td className="fl-num">{r.red || '–'}</td><td className="fl-num">{r.dnf || '–'}</td>
         </tr>)}</tbody></table></div>
-      <p className="dir-foot">Passes on track: position changes between the ends of two laps, both cars running, neither stopping, and the lap green (no
-        safety car, virtual safety car or red flag); lap 1 is the start and is not counted. A dash: none.</p>
+      <Method>Passes on track: position changes between the ends of two laps, both cars running, neither stopping, and the lap green (no
+        safety car, virtual safety car or red flag); lap 1 is the start and is not counted. A dash: none.</Method>
     </Card>
   </>
 }
@@ -175,10 +176,10 @@ function SeasonOvertaking({ year }: { year: number }) {
         <td className={'fl-num' + (by === 'net' ? ' cp-sorted' : '')}>{signed(r.passes_made - r.passes_lost)}</td>
         <td className={'fl-num' + (r.start_gained === best(x => x.start_gained) ? ' fl-best' : '') + (by === 'start' ? ' cp-sorted' : '')}>{signed(r.start_gained)}</td>
       </tr>)}</tbody></table></div>
-    <p className="dir-foot">Grands prix only. Passes made: times the driver moved ahead of another car on track between the ends of two laps, both
+    <Method>Grands prix only. Passes made: times the driver moved ahead of another car on track between the ends of two laps, both
       cars running, neither on an in-lap or out-lap, and the lap green; passed: the other way round. A car slowing with a problem counts as
       passed. Places at the start: grid slot (after penalties; the back of the field for a pit lane start) to the end of lap 1, added over the
-      season. A driver starting further back has more cars to pass, so compare with the grid in mind. Click a column to rank by it.</p>
+      season. A driver starting further back has more cars to pass, so compare with the grid in mind. Click a column to rank by it.</Method>
   </Card>
 }
 
@@ -223,8 +224,8 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
           {p.passer === focus ? <span>passed <span className="pace-team tint" style={colour(team(p.passed), year) as CSSProperties}><i/>{p.passed}</span> for P{p.position}</span>
             : <span>passed by <span className="pace-team tint" style={colour(team(p.passer), year) as CSSProperties}><i/>{p.passer}</span>, down to P{p.position + 1}</span>}
         </li>)}</ol>}</div>}
-      <p className="dir-foot">At the start: places from the grid (after penalties) to the end of lap 1. Passes as in the season table: on track, green laps,
-        no stops. Show passes lists every pass a driver made or lost, with the lap.</p>
+      <Method>At the start: places from the grid (after penalties) to the end of lap 1. Passes as in the season table: on track, green laps,
+        no stops. Show passes lists every pass a driver made or lost, with the lap.</Method>
     </Card>
   </>
 }
