@@ -254,11 +254,11 @@
 .ss-bars .ss-head > span:nth-child(2) { display: flex; justify-content: space-between; }
 .analysis .pace-board + .card, .analysis .pace-board + .pace-pair { margin-top: var(--section-gap); }
 
-/* car profile: straights and corner types, one hue by speed */
-.cp-k-straight { background: color-mix(in srgb, var(--muted) 30%, transparent); }
-.cp-k-slow { background: var(--text); }
-.cp-k-medium { background: color-mix(in srgb, var(--text) 60%, transparent); }
-.cp-k-fast { background: color-mix(in srgb, var(--text) 35%, transparent); }
+/* car profile: straights grey; slow, medium and fast corners three hues (validated for both modes; labelled on the bars) */
+.cp-k-straight { background: color-mix(in srgb, var(--muted) 38%, transparent); }
+.cp-k-slow { background: #3d8bfd; }
+.cp-k-medium { background: #26a69a; }
+.cp-k-fast { background: #d48022; }
 .cp-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .cp-strip { display: flex; gap: 2px; height: 14px; margin: 4px 0 10px; }
 .cp-strip i { display: block; min-width: 2px; border-radius: 3px; }
@@ -305,3 +305,9 @@
 .cp-speedbar { display: block; height: 6px; }
 .cp-speedbar i { display: block; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--muted) 55%, transparent); }
 .cp-delta { color: var(--muted); text-align: right; }
+
+.cp-share { height: 24px; }
+.cp-share i { display: flex; align-items: center; overflow: hidden; padding: 0 7px; font-style: normal; font-size: 11px; font-weight: 650;
+  white-space: nowrap; color: #0b0c0f; }
+.cp-share i.cp-k-straight { color: var(--text); }
+.cp-key-top { margin: 0 0 12px; }

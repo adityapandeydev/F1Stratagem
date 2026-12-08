@@ -221,16 +221,18 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
         qualifying sessions, so one bad session does not set the season. {who === 'Teams' ? "A team's lap: its quicker driver's." : ''} {RULE}</p>
     </Card>
     <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for">
+      <p className="pace-legend cp-key-top">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
       <ul className="cp-circuits">{d.circuits.map(c => <li key={c.event_key + c.session}>
         <span><small>R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n"> · sprint qualifying</small>}</span>
         {c.measured ? <>
           <span className="cp-strip cp-share">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'cp-k-' + k} style={{ flexGrow: c.share[k] }}
-            title={`${KIND_NAMES[k]}: ${Math.round(c.share[k] * 100)} % of the lap, ${count(c.sections[k] ?? 0, 'section')}`}/>)}</span>
+            title={`${KIND_NAMES[k]}: ${Math.round(c.share[k] * 100)} % of the lap, ${count(c.sections[k] ?? 0, 'section')}`}>
+            {c.share[k] >= 0.07 ? `${KIND_SHORT[k]} ${Math.round(c.share[k] * 100)} %` : ''}</i>)}</span>
           <span className="fl-num">{Math.round((c.share.straight ?? 0) * 100)} % flat out</span>
         </> : <span className="pit-note">Not measured: {c.reason}.</span>}
       </li>)}</ul>
-      <p className="pace-legend">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
-      <p className="dir-foot">Share of the session's quickest lap spent on straights and in each type of corner section.</p>
+      <p className="dir-foot">Share of the session's quickest lap spent on straights and in each type of corner section (a part under 7 % of the lap is
+        left unlabelled: hover it for its share). Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.</p>
     </Card>
   </>
 }
