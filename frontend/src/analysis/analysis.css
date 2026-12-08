@@ -99,3 +99,36 @@
 .effect-track::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
 .effect-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; } .effect-bar.good { background: #3fd17a; } .effect-bar.bad { background: #ff6b7a; }
 @media (max-width: 1180px) { .pace-grid, .pace-pair { grid-template-columns: 1fr; } }
+
+/* race story and strategies: per race, built from the lap table */
+.analysis { --c-soft: #e8344a; --c-medium: #f2c230; --c-hard: #e9edf2; --c-intermediate: #3dbb5c; --c-wet: #3a7fe0; --c-unknown: #7b8494; }
+:root[data-theme=light] .analysis { --c-soft: #d4213a; --c-medium: #c99a00; --c-hard: #9aa3ad; --c-intermediate: #23964a; --c-wet: #1f63c6; --c-unknown: #8a93a3; }
+.analysis .c-soft { --compound: var(--c-soft); } .analysis .c-medium { --compound: var(--c-medium); } .analysis .c-hard { --compound: var(--c-hard); }
+.analysis .c-intermediate { --compound: var(--c-intermediate); } .analysis .c-wet { --compound: var(--c-wet); } .analysis .c-unknown { --compound: var(--c-unknown); }
+.story-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: var(--section-gap); }
+.story-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; }
+.story-chips button { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.story-chips button i { width: 3px; height: 12px; border-radius: 2px; background: var(--series); }
+.story-chips button.on { border-color: var(--series); background: color-mix(in srgb, var(--series) 18%, transparent); }
+.story-pair { display: inline-flex; align-items: center; gap: 8px; } .story-pair small { color: var(--muted); }
+.spread { width: 100%; height: auto; }
+.spread .grid { stroke: var(--line); } .spread .axis { fill: var(--muted); font-size: 10px; font-weight: 600; } .spread .bump-label { fill: var(--text); font-size: 11.5px; font-weight: 700; }
+.spread .box { fill: color-mix(in srgb, var(--series) 22%, transparent); stroke: var(--series); stroke-width: 1; }
+.spread .dot { fill: var(--compound); stroke: var(--surface); stroke-width: .8; opacity: .9; }
+.dot-key { display: inline-block; width: 9px !important; height: 9px !important; border-radius: 50% !important; background: var(--compound) !important; }
+.pace-lines .delta { fill: var(--series); }
+.stint-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.stint-cards p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.chip { display: inline-block; min-width: 72px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--text);
+  border: 1.5px solid var(--compound); background: color-mix(in srgb, var(--compound) 16%, transparent); text-align: center; }
+.stints { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.stints li { display: grid; grid-template-columns: 210px minmax(0, 1fr) 64px; align-items: center; gap: 14px; font-size: 13px; }
+.stints li > b { color: var(--muted); font-weight: 600; font-size: 12px; text-align: right; }
+.stint-row { position: relative; height: 20px; border-radius: 6px; background: color-mix(in srgb, var(--line) 40%, transparent); }
+.stint { position: absolute; top: 0; bottom: 0; border-radius: 5px; border: 2px solid var(--surface); box-sizing: border-box;
+  background: color-mix(in srgb, var(--compound) 78%, transparent); color: #0b0d12; font-size: 10.5px; font-weight: 700; display: grid; place-items: center; }
+.race-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.race-pick a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; font-weight: 600; font-size: 13px; }
+.race-pick a:hover { border-color: var(--muted); } .race-pick small { color: var(--muted); min-width: 3.4ch; }
+@media (max-width: 760px) { .stints li { grid-template-columns: 90px minmax(0, 1fr) 48px; } .stints li .pace-team small { display: none; } .stint-cards { grid-template-columns: 1fr; } }

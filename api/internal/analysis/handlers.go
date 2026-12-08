@@ -176,7 +176,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		if session != "race" && session != "sprint" {
 			return nil, invalid("session", "session must be race or sprint")
 		}
-		var drivers []string
+		drivers := []string{} // never nil: a nil slice reaches Postgres as NULL and cardinality(NULL) = 0 is not true
 		for _, d := range strings.Split(strings.ToLower(r.URL.Query().Get("drivers")), ",") {
 			if d = strings.TrimSpace(d); d != "" {
 				if !idRe.MatchString(d) {

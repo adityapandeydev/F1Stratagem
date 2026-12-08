@@ -41,9 +41,9 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		select coalesce(driver_id, driver_code), coalesce(driver_code, ''), coalesce(driver_number, ''), coalesce(team_id, ''),
 		       coalesce(team_name, ''), lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, position, stint, compound,
 		       tyre_age, coalesce(pit_in, false), coalesce(pit_out, false), track_status, coalesce(deleted, false),
-		       coalesce(clean, false), speed_st
+		       coalesce(clean, false), speed_st, lap_end_s, gap_finish, fresh_tyre
 		from analysis.laps_current
-		where event_key = $1 and session = $2 and (cardinality($3::text[]) = 0 or driver_id = any($3) or lower(driver_code) = any($3))
+		where event_key = $1 and session = $2 and (coalesce(cardinality($3::text[]), 0) = 0 or driver_id = any($3) or lower(driver_code) = any($3))
 		order by driver_number, lap_number`, event, session, drivers)
 	if err != nil {
 		return LapsResponse{}, err
@@ -59,8 +59,10 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		var pos, stint *int
 		var comp, track *string
 		var pin, pout, del, clean bool
+		var end, gap *float64
+		var fresh *bool
 		if err := rows.Scan(&id, &code, &number, &teamID, &teamName, &lap, &lt, &s1, &s2, &s3, &pos, &stint, &comp, &age,
-			&pin, &pout, &track, &del, &clean, &trap); err != nil {
+			&pin, &pout, &track, &del, &clean, &trap, &end, &gap, &fresh); err != nil {
 			return out, err
 		}
 		if !seen[id] {
@@ -72,6 +74,7 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		c.Position, c.Stint, c.Compound, c.TyreAge = append(c.Position, pos), append(c.Stint, stint), append(c.Compound, comp), append(c.TyreAge, age)
 		c.PitIn, c.PitOut, c.Track = append(c.PitIn, pin), append(c.PitOut, pout), append(c.Track, track)
 		c.Deleted, c.Clean, c.SpeedTrap = append(c.Deleted, del), append(c.Clean, clean), append(c.SpeedTrap, trap)
+		c.LapEndS, c.GapAheadS, c.FreshTyre = append(c.LapEndS, end), append(c.GapAheadS, gap), append(c.FreshTyre, fresh)
 	}
 	if err := rows.Err(); err != nil {
 		return out, err

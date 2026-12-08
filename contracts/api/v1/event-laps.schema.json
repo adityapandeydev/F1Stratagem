@@ -62,9 +62,36 @@
           },
           "type": "array"
         },
+        "fresh_tyre": {
+          "items": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "gap_ahead_s": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
         "lap": {
           "items": {
             "type": "integer"
+          },
+          "type": "array"
+        },
+        "lap_end_s": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "type": "array"
         },
@@ -167,7 +194,10 @@
         "compound",
         "deleted",
         "driver",
+        "fresh_tyre",
+        "gap_ahead_s",
         "lap",
+        "lap_end_s",
         "lap_time_s",
         "pit_in",
         "pit_out",

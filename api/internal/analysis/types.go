@@ -265,4 +265,10 @@ type LapColumns struct {
 	Deleted   []bool     `json:"deleted"`
 	Clean     []bool     `json:"clean"`
 	SpeedTrap []*float64 `json:"speed_trap"`
+	// session time at the end of the lap (s): the race trace, gaps to the leader
+	LapEndS []*float64 `json:"lap_end_s"`
+	// gap to the car ahead at the finish line (s)
+	GapAheadS []*float64 `json:"gap_ahead_s"`
+	// a new set of tyres for this stint
+	FreshTyre []*bool `json:"fresh_tyre"`
 }
