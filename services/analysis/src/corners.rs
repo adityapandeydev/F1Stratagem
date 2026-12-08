@@ -15,8 +15,8 @@
 //! most halfway to the next turn). Corner type from the reference's lowest speed: slow under 120 km/h, medium 120-200,
 //! fast 200 and over. Per turn also the braking point: the highest speed before the apex (back to the previous turn, at
 //! most 600 m), when the turn takes 30 km/h or more off. Stored too: each driver's lap every 10 m of the reference
-//! (speed, throttle, time) with its top speed and the gear and engine speed there, and the sector lines on the reference
-//! (where the placed laps crossed them, median).
+//! (speed, throttle, time, gear, brake on or off, height from the position feed) with its top speed and the gear and
+//! engine speed there, and the sector lines on the reference (where the placed laps crossed them, median).
 //!
 //! The speed feed can freeze (one value repeated while the car moves on: common in 2026). A lap with one speed repeated
 //! over 4 s, or over 1 s while its positions disagree by more than 10 % (20 % for what could be a held top speed), is set
@@ -24,8 +24,8 @@
 //! with the reason stored, as is a driver whose lap is over 107 % of the session's fastest (an aborted or cooling lap
 //! that happened to be clean, not a qualifying lap).
 //!
-//! Each qualifying run's quickest lap is stored the same way (speed, throttle, time every 10 m of the reference, sector
-//! times), so a driver's runs can be laid over each other. A run is the laps from leaving the pits to coming back in; its
+//! Each qualifying run's quickest lap is stored the same way (speed, throttle, time, gear, brake, height every 10 m of the
+//! reference, sector times), so a driver's runs can be laid over each other. A run is the laps from leaving the pits to coming back in; its
 //! lap is the quickest timed, accurate, undeleted, green lap of the run, kept when within 107 % of the driver's quickest
 //! such lap in the session (an aborted run's cooling lap is not a qualifying lap). Traffic does not exclude a run lap; it
 //! is marked (another car within 2 s ahead at a timing line). The part of qualifying (Q1-Q3, SQ1-SQ3) comes from the
@@ -238,10 +238,27 @@ pub fn braking(at_ref: &[f64], lap: &Trace, from: f64, to: f64, since: f64) -> B
     }
 }
 
-/// Gear and engine speed from a session's car telemetry, by car number.
+/// A car's telemetry samples: time (ns), gear, engine speed, brake; and its position samples: time (ns), height (m).
+struct CarSeries {
+    date: Vec<i64>,
+    gear: Vec<Option<f64>>,
+    rpm: Vec<Option<f64>>,
+    brake: Vec<Option<bool>>,
+    pos_date: Vec<i64>,
+    z: Vec<Option<f64>>,
+}
+
+/// Gear, engine speed, brake and height from a session's car and position telemetry, by car number.
 struct Gears<'a> {
     dir: &'a std::path::Path,
-    cars: HashMap<String, Option<(Vec<i64>, Vec<Option<f64>>, Vec<Option<f64>>)>>,
+    cars: HashMap<String, Option<CarSeries>>,
+}
+
+/// The lap every TRACE_STEP_M: gear, brake on (0 or 1) and height (m, the position feed's vertical axis).
+struct Channels {
+    gear: Vec<Option<i16>>,
+    brake: Vec<Option<f32>>,
+    height: Vec<Option<f32>>,
 }
 
 impl<'a> Gears<'a> {
@@ -249,28 +266,98 @@ impl<'a> Gears<'a> {
         Gears { dir, cars: HashMap::new() }
     }
 
-    /// The gear and engine speed of the sample nearest `when` (ns).
-    fn at(&mut self, number: &str, when: i64) -> Result<(Option<i32>, Option<f64>)> {
+    fn load(&mut self, number: &str) -> Result<Option<&CarSeries>> {
         if !self.cars.contains_key(number) {
             let path = self.dir.join(format!("source/car_data/driver-{number}.parquet"));
             let data = if path.exists() {
                 let t = crate::table::Table::read(&path)?;
                 let ok = t.has("nGear") && t.has("RPM");
                 ok.then(|| -> Result<_> {
-                    Ok((t.i64s("Date")?.into_iter().map(|d| d.unwrap_or(i64::MIN)).collect(), t.f64s("nGear")?, t.f64s("RPM")?))
+                    let pos = self.dir.join(format!("source/pos_data/driver-{number}.parquet"));
+                    let (pos_date, z) = if pos.exists() {
+                        let p = crate::table::Table::read(&pos)?;
+                        if p.has("Z") {
+                            (p.i64s("Date")?.into_iter().map(|d| d.unwrap_or(i64::MIN)).collect(), p.f64s("Z")?)
+                        } else {
+                            (vec![], vec![])
+                        }
+                    } else {
+                        (vec![], vec![])
+                    };
+                    Ok(CarSeries {
+                        date: t.i64s("Date")?.into_iter().map(|d| d.unwrap_or(i64::MIN)).collect(),
+                        gear: t.f64s("nGear")?,
+                        rpm: t.f64s("RPM")?,
+                        brake: if t.has("Brake") { t.bools("Brake")? } else { vec![None; t.len()] },
+                        pos_date,
+                        z,
+                    })
                 }).transpose()?
             } else {
                 None
             };
             self.cars.insert(number.to_string(), data);
         }
-        let Some((date, gear, rpm)) = self.cars[number].as_ref() else { return Ok((None, None)) };
-        let Some(k) = (0..date.len()).min_by_key(|&k| (date[k] - when).abs()) else { return Ok((None, None)) };
-        if (date[k] - when).abs() > 1_000_000_000 {
-            return Ok((None, None));
-        }
-        Ok((gear[k].map(|g| g as i32), rpm[k]))
+        Ok(self.cars[number].as_ref())
     }
+
+    /// The gear and engine speed of the sample nearest `when` (ns).
+    fn at(&mut self, number: &str, when: i64) -> Result<(Option<i32>, Option<f64>)> {
+        let Some(c) = self.load(number)? else { return Ok((None, None)) };
+        let Some(k) = nearest(&c.date, when) else { return Ok((None, None)) };
+        Ok((c.gear[k].map(|g| g as i32), c.rpm[k]))
+    }
+
+    /// Gear and brake (nearest sample within 1 s) and height (positions, linear between samples within 2 s) at each of
+    /// `times` (s from `start` ns).
+    fn channels(&mut self, number: &str, start: i64, times: &[f64]) -> Result<Channels> {
+        let n = times.len();
+        let Some(c) = self.load(number)? else { return Ok(Channels { gear: vec![None; n], brake: vec![None; n], height: vec![None; n] }) };
+        let mut out = Channels { gear: Vec::with_capacity(n), brake: Vec::with_capacity(n), height: Vec::with_capacity(n) };
+        for &t in times {
+            let when = start + (t * 1e9) as i64;
+            match nearest(&c.date, when) {
+                Some(k) => {
+                    out.gear.push(c.gear[k].map(|g| g as i16));
+                    out.brake.push(c.brake[k].map(|b| if b { 1.0 } else { 0.0 }));
+                }
+                None => {
+                    out.gear.push(None);
+                    out.brake.push(None);
+                }
+            }
+            // height: Z is in decimetres
+            let j = c.pos_date.partition_point(|&d| d < when);
+            let h = if j > 0 && j < c.pos_date.len() && c.pos_date[j] - c.pos_date[j - 1] <= 2_000_000_000 {
+                match (c.z[j - 1], c.z[j]) {
+                    (Some(a), Some(b)) => {
+                        let f = (when - c.pos_date[j - 1]) as f64 / (c.pos_date[j] - c.pos_date[j - 1]).max(1) as f64;
+                        Some(((a + (b - a) * f) / 10.0) as f32)
+                    }
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            out.height.push(h);
+        }
+        Ok(out)
+    }
+}
+
+/// The sample of a sorted time series nearest `when`, if within 1 s.
+fn nearest(date: &[i64], when: i64) -> Option<usize> {
+    if date.is_empty() {
+        return None;
+    }
+    let j = date.partition_point(|&d| d < when);
+    let k = match (j.checked_sub(1), (j < date.len()).then_some(j)) {
+        (Some(a), Some(b)) => if (when - date[a]).abs() <= (date[b] - when).abs() { a } else { b },
+        (Some(a), None) => a,
+        (None, Some(b)) => b,
+        (None, None) => return None,
+    };
+    ((date[k] - when).abs() <= 1_000_000_000).then_some(k)
 }
 
 /// A driver's time at a reference distance (`at_ref`: each lap point's reference distance).
@@ -329,7 +416,7 @@ impl Product for Corners {
     }
 
     fn algorithm_version(&self) -> i32 {
-        12
+        13
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -520,12 +607,17 @@ impl Product for Corners {
                 Some(&i) => gears.at(number, laps[i].start_date.unwrap_or(0) + (lap.time[top] * 1e9) as i64)?,
                 None => (None, None),
             };
+            let times = on(&lap.time);
+            let ch = match lap_of.get(number).and_then(|&i| laps[i].start_date) {
+                Some(start) => gears.channels(number, start, &times)?,
+                None => Channels { gear: vec![None; times.len()], brake: vec![None; times.len()], height: vec![None; times.len()] },
+            };
             tx.execute(
                 "insert into analysis.corner_driver_traces (output_id, session_id, driver_number, driver_code, driver_id, team_name,
-                     team_id, lap_time_s, step_m, speed, throttle, time_s, top_speed, top_gear, top_rpm)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+                     team_id, lap_time_s, step_m, speed, throttle, time_s, top_speed, top_gear, top_rpm, gear, brake, height_m)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
                 &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &TRACE_STEP_M,
-                  &on(&lap.speed), &on(&lap.throttle), &on(&lap.time), &lap.speed[top], &gear, &rpm],
+                  &on(&lap.speed), &on(&lap.throttle), &times, &lap.speed[top], &gear, &rpm, &ch.gear, &ch.brake, &ch.height],
             )?;
             for (j, (name, at)) in turn_at.iter().enumerate() {
                 let before = if j > 0 { (at - turn_at[j - 1].1) / 2.0 } else { APEX_WINDOW_M };
@@ -603,12 +695,17 @@ impl Product for Corners {
                 let s2 = l.s1.zip(l.s2).map(|(a, b)| secs(b - a));
                 let s3 = l.s2.map(|b| secs(end - b));
                 let on = |v: &[f64]| -> Vec<f32> { grid.iter().map(|g| interp(*g, &at_ref, v) as f32).collect() };
+                let times = on(&lap.time);
+                let ch = match l.start_date {
+                    Some(sd) => gears.channels(number, sd, &times.iter().map(|&t| t as f64).collect::<Vec<_>>())?,
+                    None => Channels { gear: vec![None; times.len()], brake: vec![None; times.len()], height: vec![None; times.len()] },
+                };
                 tx.execute(
                     "insert into analysis.corner_run_laps (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id,
-                         segment, run, started_s, lap_time_s, s1_s, s2_s, s3_s, compound, free, step_m, speed, throttle, time_s)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
+                         segment, run, started_s, lap_time_s, s1_s, s2_s, s3_s, compound, free, step_m, speed, throttle, time_s, gear, brake, height_m)
+                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)",
                     &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &segment, &*n, &secs(start), &secs(lt),
-                      &s1, &s2, &s3, &l.compound, &free[i], &TRACE_STEP_M, &on(&lap.speed), &on(&lap.throttle), &on(&lap.time)],
+                      &s1, &s2, &s3, &l.compound, &free[i], &TRACE_STEP_M, &on(&lap.speed), &on(&lap.throttle), &times, &ch.gear, &ch.brake, &ch.height],
                 )?;
             }
         }
