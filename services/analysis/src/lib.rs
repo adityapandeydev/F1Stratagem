@@ -8,6 +8,7 @@ pub mod calibrate;
 pub mod calibration;
 pub mod car_quali;
 pub mod car_race;
+pub mod calendar_climate;
 pub mod car_updates;
 pub mod circuit_maps;
 pub mod cloud;
