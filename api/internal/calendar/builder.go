@@ -17,6 +17,22 @@ type BuildRequest struct {
 	Permanent   []string     `json:"permanent"`
 	Rotations   [][]string   `json:"rotations"`
 	Seasons     []UserSeason `json:"seasons"`
+	// the seasons to check (default: the first lines, as many as the largest rotation); at most MaxLines
+	Lines []int `json:"lines"`
+	// find the best order of each line (otherwise only the user's seasons are checked)
+	Search bool `json:"search"`
+}
+
+// MaxLines: the most season lines checked in one request.
+const MaxLines = 6
+
+// lineCount: the season lines a calendar shows: as many as its largest rotation (one without rotations: 1).
+func lineCount(rot [][]string) int {
+	n := 1
+	for _, r := range rot {
+		n = max(n, len(r))
+	}
+	return n
 }
 
 // UserSeason is the user's own order for one season: venue and race Sunday per race.
@@ -63,6 +79,10 @@ type BuiltSeason struct {
 type BuildResponse struct {
 	Problems []string      `json:"problems"`
 	Seasons  []BuiltSeason `json:"seasons"`
+	// seasons after which every rotation is back where it started
+	CycleYears int `json:"cycle_years"`
+	// no problem, and every line checked has the user's own order with no broken rule
+	Publishable bool `json:"publishable"`
 }
 
 func gcd(a, b int) int {
@@ -225,7 +245,25 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 	for _, s := range req.Seasons {
 		user[s.Season] = s
 	}
-	for y := req.FirstSeason; y < req.FirstSeason+cycleYears(req.Rotations); y++ {
+	out.CycleYears = cycleYears(req.Rotations)
+	lines := req.Lines
+	if len(lines) == 0 {
+		for y := req.FirstSeason; y < req.FirstSeason+lineCount(req.Rotations); y++ {
+			lines = append(lines, y)
+		}
+	}
+	if len(lines) > MaxLines {
+		out.Problems = append(out.Problems, fmt.Sprintf("at most %d seasons are checked at once", MaxLines))
+		return out, nil
+	}
+	for _, y := range lines {
+		if y < req.FirstSeason || y > req.FirstSeason+50 {
+			out.Problems = append(out.Problems, fmt.Sprintf("season %d is outside the calendar", y))
+			return out, nil
+		}
+	}
+	out.Publishable = true
+	for _, y := range lines {
 		ids := seasonVenues(req, y)
 		coords := make([][2]float64, len(ids))
 		for i, id := range ids {
@@ -233,12 +271,14 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 		}
 		p := newProblem(y, coords, blockedFn(ids, venues))
 		s := BuiltSeason{Season: y, Venues: ids, Broken: []string{}}
-		r := p.search(searchLimit)
-		if r.Feasible {
-			s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Sundays), r.Proved, math.Round(r.Bound)
-		} else {
-			why := "no order of these venues keeps every rule: a venue's open weeks (climate) leave no room"
-			s.Infeasible = &why
+		if req.Search {
+			r := c.cachedSearch(y, ids, &p)
+			if r.Feasible {
+				s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Sundays), r.Proved, math.Round(r.Bound)
+			} else {
+				why := "no order of these venues keeps every rule: the weeks the climate leaves open to them leave no room"
+				s.Infeasible = &why
+			}
 		}
 		if us, ok := user[y]; ok {
 			at := map[string]int{}
@@ -269,15 +309,40 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 				}
 			}
 		}
+		if _, ok := user[y]; !ok || s.User == nil || len(s.Broken) > 0 || s.Infeasible != nil {
+			out.Publishable = false
+		}
 		out.Seasons = append(out.Seasons, s)
 	}
 	return out, nil
 }
 
+// cachedSearch: the route search of a season's venues, kept (by season and venue set) so that checking again is
+// instant. The cache holds at most searchCacheSize entries and is emptied when full.
+func (c *Calendar) cachedSearch(season int, ids []string, p *problem) route {
+	key := fmt.Sprint(season, ids)
+	c.smu.Lock()
+	r, ok := c.searches[key]
+	c.smu.Unlock()
+	if ok {
+		return r
+	}
+	r = p.search(searchLimit)
+	c.smu.Lock()
+	if c.searches == nil || len(c.searches) >= searchCacheSize {
+		c.searches = map[string]route{}
+	}
+	c.searches[key] = r
+	c.smu.Unlock()
+	return r
+}
+
+const searchCacheSize = 2000
+
 func (c *Calendar) buildRoute(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/calendar/check", func(w http.ResponseWriter, r *http.Request) {
 		var req BuildRequest
-		if err := web.Decode(w, r, &req); err != nil {
+		if err := web.DecodeLimit(w, r, &req, 256<<10); err != nil {
 			web.Fail(w, r, err)
 			return
 		}

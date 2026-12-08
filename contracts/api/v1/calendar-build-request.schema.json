@@ -6,6 +6,12 @@
         "first_season": {
           "type": "integer"
         },
+        "lines": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "permanent": {
           "items": {
             "type": "string"
@@ -21,6 +27,9 @@
           },
           "type": "array"
         },
+        "search": {
+          "type": "boolean"
+        },
         "seasons": {
           "items": {
             "$ref": "#/$defs/UserSeason"
@@ -30,8 +39,10 @@
       },
       "required": [
         "first_season",
+        "lines",
         "permanent",
         "rotations",
+        "search",
         "seasons"
       ],
       "type": "object"

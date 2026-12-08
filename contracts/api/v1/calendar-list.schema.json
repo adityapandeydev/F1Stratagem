@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "CalendarList": {
+      "additionalProperties": false,
+      "properties": {
+        "calendars": {
+          "items": {
+            "$ref": "#/$defs/CalendarListItem"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "calendars"
+      ],
+      "type": "object"
+    },
+    "CalendarListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "rotations": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "updated": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "venues": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "author",
+        "featured",
+        "first_season",
+        "id",
+        "races",
+        "rotations",
+        "status",
+        "title",
+        "updated",
+        "venues"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CalendarList",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-list"
+}

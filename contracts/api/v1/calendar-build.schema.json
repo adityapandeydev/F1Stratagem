@@ -3,11 +3,17 @@
     "BuildResponse": {
       "additionalProperties": false,
       "properties": {
+        "cycle_years": {
+          "type": "integer"
+        },
         "problems": {
           "items": {
             "type": "string"
           },
           "type": "array"
+        },
+        "publishable": {
+          "type": "boolean"
         },
         "seasons": {
           "items": {
@@ -17,7 +23,9 @@
         }
       },
       "required": [
+        "cycle_years",
         "problems",
+        "publishable",
         "seasons"
       ],
       "type": "object"

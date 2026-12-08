@@ -22,6 +22,9 @@ type Calendar struct {
 	pool *pgxpool.Pool
 	src  Sources
 	mu   sync.Mutex
+	// route searches by season and venue set
+	smu      sync.Mutex
+	searches map[string]route
 }
 
 func New(pool *pgxpool.Pool, src Sources) *Calendar { return &Calendar{pool: pool, src: src} }
@@ -91,6 +94,10 @@ var Contracts = map[string]any{
 	"calendar-venues":        VenuesResponse{},
 	"calendar-build":         BuildResponse{},
 	"calendar-build-request": BuildRequest{},
+	"calendar-saved":         SavedCalendar{},
+	"calendar-list":          CalendarList{},
+	"calendar-saved-ref":     SavedRef{},
+	"calendar-document":      Document{},
 }
 
 // ---- reading -------------------------------------------------------------------------
@@ -185,6 +192,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 		web.JSON(w, http.StatusOK, out)
 	})
 	c.buildRoute(mux)
+	c.savedRoutes(mux)
 	// the builder's venues with their climate by week and the rules
 	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
 		out, err := c.Venues(r.Context(), time.Now().UTC())

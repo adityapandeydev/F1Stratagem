@@ -1,0 +1,277 @@
+{
+  "$defs": {
+    "BuildResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "cycle_years": {
+          "type": "integer"
+        },
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "publishable": {
+          "type": "boolean"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/BuiltSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cycle_years",
+        "problems",
+        "publishable",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "BuiltRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "leg_km": {
+          "type": "number"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit",
+        "date",
+        "leg_km",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "BuiltRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/BuiltRace"
+          },
+          "type": "array"
+        },
+        "total_km": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "races",
+        "total_km"
+      ],
+      "type": "object"
+    },
+    "BuiltSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuiltRoute"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "broken": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gap_km": {
+          "type": "number"
+        },
+        "infeasible": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "more_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "proved": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "user": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuiltRoute"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "venues": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "best",
+        "broken",
+        "gap_km",
+        "infeasible",
+        "more_km",
+        "proved",
+        "season",
+        "user",
+        "venues"
+      ],
+      "type": "object"
+    },
+    "Document": {
+      "additionalProperties": false,
+      "properties": {
+        "first_season": {
+          "type": "integer"
+        },
+        "permanent": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "philosophy": {
+          "type": "string"
+        },
+        "rotations": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/UserSeason"
+          },
+          "type": "array"
+        },
+        "title": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "first_season",
+        "permanent",
+        "philosophy",
+        "rotations",
+        "seasons",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SavedCalendar": {
+      "additionalProperties": false,
+      "properties": {
+        "author": {
+          "type": "string"
+        },
+        "check": {
+          "$ref": "#/$defs/BuildResponse"
+        },
+        "document": {
+          "$ref": "#/$defs/Document"
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "integer"
+        },
+        "mine": {
+          "type": "boolean"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "updated": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "author",
+        "check",
+        "document",
+        "featured",
+        "id",
+        "mine",
+        "revision",
+        "status",
+        "updated"
+      ],
+      "type": "object"
+    },
+    "UserRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "circuit",
+        "date"
+      ],
+      "type": "object"
+    },
+    "UserSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/UserRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "races",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SavedCalendar",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-saved"
+}

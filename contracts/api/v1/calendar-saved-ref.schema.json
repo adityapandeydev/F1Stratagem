@@ -1,0 +1,27 @@
+{
+  "$defs": {
+    "SavedRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SavedRef",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-saved-ref"
+}
