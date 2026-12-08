@@ -309,6 +309,53 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.SeasonCorners(r.Context(), season)
 	})
+	route("GET /api/v1/events/{event}/lap-traces", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if session != "qualifying" && session != "sprint_qualifying" {
+			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
+		}
+		drivers := []string{}
+		for _, d := range strings.Split(strings.ToLower(r.URL.Query().Get("drivers")), ",") {
+			if d = strings.TrimSpace(d); d != "" {
+				if !idRe.MatchString(d) {
+					return nil, invalid("drivers", "drivers must be driver ids or codes, separated by commas")
+				}
+				drivers = append(drivers, d)
+			}
+		}
+		if len(drivers) > 4 {
+			return nil, invalid("drivers", "at most 4 drivers")
+		}
+		return s.LapTraces(r.Context(), event, session, drivers)
+	})
+	route("GET /api/v1/events/{event}/top-speeds", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if !lapSessions[session] {
+			return nil, invalid("session", "session must be race, sprint, qualifying or sprint_qualifying")
+		}
+		return s.EventTopSpeeds(r.Context(), event, session)
+	})
+	route("GET /api/v1/seasons/{season}/top-speeds", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonTopSpeeds(r.Context(), season)
+	})
 	route("GET /api/v1/events/{event}/fastest-laps", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

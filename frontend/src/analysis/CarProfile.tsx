@@ -12,6 +12,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { PickRace } from './RaceStory'
 import { count } from './Tyre'
+import { LapCompare } from './LapCompare'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
@@ -47,12 +48,16 @@ function RaceProfile({ year, round, race }: { year: number; round: number; race?
       : state.status === 'ok' ? `Not measured: ${state.data.reason}.` : 'Not measured for this session.'
     return <>{switcher}<Card className="champ-full" eyebrow="Car profile" title="Straights and corners"><Empty>{why}</Empty></Card></>
   }
-  const d = state.data
+  return <>{switcher}<Measured d={state.data} year={year} session={id}/></>
+}
+
+function Measured({ d, year, session }: { d: EventCorners; year: number; session: 'qualifying' | 'sprint_qualifying' }) {
+  const map = useMap(d)
   return <>
-    {switcher}
     <KindsCard d={d} year={year}/>
     <SectionsCard d={d} year={year}/>
-    <TurnsCard d={d} year={year}/>
+    <TurnsCard d={d} year={year} map={map}/>
+    <LapCompare d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
   </>
 }
 
@@ -91,7 +96,7 @@ function KindsCard({ d, year }: { d: EventCorners; year: number }) {
 }
 
 /** A column header that ranks the table by its column when clicked; the chosen one in bold. */
-function SortHead({ id, by, set, children }: { id: string; by: string; set: (id: string) => void; children: ReactNode }) {
+export function SortHead({ id, by, set, children }: { id: string; by: string; set: (id: string) => void; children: ReactNode }) {
   return <th aria-sort={id === by ? 'ascending' : 'none'}>
     <button type="button" className="cp-sort" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
 }
@@ -127,12 +132,11 @@ function SectionsCard({ d, year }: { d: EventCorners; year: number }) {
 }
 
 /** Every numbered turn as a slide: the turn lit on the circuit map, the field ranked by apex speed through it. */
-function TurnsCard({ d, year }: { d: EventCorners; year: number }) {
+function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: ReturnType<typeof useMap> }) {
   const turns = d.turns.filter(t => t.speeds.some(v => v != null))
   const [at, setAt] = useState(0)
   const [mark, setMark] = useState('')
-  const map = useApi(signal => getJson<CircuitMap>(`/api/v1/circuits/${d.event.circuit_id}/map?event=${d.event.event_key}`, signal),
-    [d.event.circuit_id, d.event.event_key])
+  const [measure, setMeasure] = useState<'Apex speed' | 'Braking point'>('Apex speed')
   if (!turns.length) return null
   const i = Math.min(at, turns.length - 1)
   const go = (k: number) => setAt((k + turns.length) % turns.length)
@@ -145,6 +149,7 @@ function TurnsCard({ d, year }: { d: EventCorners; year: number }) {
         <span className="cp-turn-name">Turn {turns[i].turn}<small>{i + 1} of {turns.length}</small></span>
         <button type="button" className="cp-arrow" aria-label="Next turn" onClick={() => go(i + 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
       </div>
+      <Segments label="Measure" options={['Apex speed', 'Braking point'] as const} value={measure} change={setMeasure}/>
       <div className="analysis-pickers cp-mark"><ChampionshipPicker docked={false} label="Highlight a driver"
         caption={marked ? `Highlight: ${marked.driver.code}` : 'Highlight a driver'} value={mark} options={options} onChange={setMark}/></div>
     </div>
@@ -154,7 +159,9 @@ function TurnsCard({ d, year }: { d: EventCorners; year: number }) {
         : <Empty>{map.status === 'loading' ? 'Loading the map…' : 'No map of this layout yet.'}</Empty>}</div>
       <div className="cp-slides" aria-live="polite">
         <div className="cp-track" style={{ transform: `translateX(${-i * 100}%)` }}>
-          {turns.map((t, k) => <TurnSlide key={t.turn} d={d} t={t} year={year} mark={mark} hidden={k !== i}/>)}
+          {turns.map((t, k) => measure === 'Apex speed'
+            ? <TurnSlide key={t.turn} d={d} t={t} year={year} mark={mark} hidden={k !== i}/>
+            : <BrakeSlide key={t.turn} d={d} t={t} year={year} mark={mark} hidden={k !== i}/>)}
         </div>
       </div>
     </div>
@@ -163,7 +170,10 @@ function TurnsCard({ d, year }: { d: EventCorners; year: number }) {
       Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest. Click a turn on the map or use
       the arrows to move between turns. Under the ranking: the fastest through the turn on this layout in each season's dry
       qualifying and sprint qualifying from 2018, up to this weekend; car speeds differ across rule eras, so the years compare cars as
-      much as drivers.</p>
+      much as drivers. Braking point: how far before their lowest speed in the turn each driver's speed began to fall (the highest speed
+      before it, back to the previous turn and at most 600 m), with the speed there; only turns taking 30 km/h or more off. A car
+      arriving faster has more speed to lose, so it brakes earlier for the same turn; the figure after each distance: metres earlier
+      than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.</p>
   </Card>
 }
 
@@ -195,6 +205,32 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
       })}</ol>}
     </div>}
   </section>
+}
+
+/** A turn's braking: each driver's braking point (metres before their apex) and the speed they braked from, latest first. */
+function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorners['turns'][number]; year: number; mark: string; hidden: boolean }) {
+  const ranked = d.drivers.map((o, k) => ({ o, m: t.brake_m[k], v: t.entry_speed[k], apex: t.speeds[k] }))
+    .filter((r): r is { o: CornerDriver; m: number; v: number; apex: number | null } => r.m != null && r.v != null).sort((a, b) => a.m - b.m)
+  const latest = ranked[0]?.m ?? 0, earliest = ranked[ranked.length - 1]?.m ?? 0
+  return <section className="cp-slide" aria-hidden={hidden} inert={hidden}>
+    <p className="cp-slide-head"><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
+      {ranked.length > 0 && <span>Latest <b className="fl-best">{Math.round(latest)} m</b></span>}</p>
+    {ranked.length === 0 ? <Empty>No braking point: no driver took 30 km/h or more off here (a flat turn or a lift).</Empty>
+      : <ol className="cp-rank cp-brake">{ranked.map(({ o, m, v, apex }, k) => <li key={o.driver.number} className={o.driver.number === mark ? 'cp-marked' : ''}>
+        <span className="cp-pos">{k + 1}</span>
+        <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small>{teamDisplayName(o.driver.team.name, year)}</small></span>
+        <span className="cp-speedbar"><i style={{ width: `${8 + (earliest - m) / Math.max(earliest - latest, 1) * 92}%` }}/></span>
+        <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(m)} m</span>
+        <span className="fl-num cp-brake-at" title="Speed when braking began, and the lowest speed in the turn">{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
+        <span className="fl-num cp-delta">{k === 0 ? '' : '+' + Math.round(m - latest)}</span>
+      </li>)}</ol>}
+    {ranked.length > 0 && ranked.length < d.drivers.length && <p className="dir-foot">{d.drivers.length - ranked.length} driver{d.drivers.length - ranked.length === 1 ? '' : 's'} took under 30 km/h off here: no braking point.</p>}
+  </section>
+}
+
+function useMap(d: EventCorners) {
+  return useApi(signal => getJson<CircuitMap>(`/api/v1/circuits/${d.event.circuit_id}/map?event=${d.event.event_key}`, signal),
+    [d.event.circuit_id, d.event.event_key])
 }
 
 /** The layout's road with every turn numbered; the current turn's stretch lit. */

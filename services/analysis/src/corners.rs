@@ -13,7 +13,10 @@
 //! driver's time between its two ends; the sections add up to the official lap time (the last section ends at it). Per
 //! section: time, lowest and highest speed; per numbered turn: the lowest speed within 60 m of it (the apex speed, at
 //! most halfway to the next turn). Corner type from the reference's lowest speed: slow under 120 km/h, medium 120-200,
-//! fast 200 and over.
+//! fast 200 and over. Per turn also the braking point: the highest speed before the apex (back to the previous turn, at
+//! most 600 m), when the turn takes 30 km/h or more off. Stored too: each driver's lap every 10 m of the reference
+//! (speed, throttle, time) with its top speed and the gear and engine speed there, and the sector lines on the reference
+//! (where the placed laps crossed them, median).
 //!
 //! The speed feed can freeze (one value repeated while the car moves on: common in 2026). A lap with one speed repeated
 //! over 4 s, or over 1 s while its positions disagree by more than 10 % (20 % for what could be a held top speed), is set
@@ -52,6 +55,11 @@ const MIN_COVER: f64 = 0.97;
 const IN_STEP_M: f64 = 30.0;
 /// Laps in step needed to draw the line the positions are placed on.
 const MIN_STEPPED: usize = 3;
+/// Trace sample spacing stored for the overlay (m).
+const TRACE_STEP_M: f64 = 10.0;
+/// Braking is looked for at most this far before the apex (m), and counts from this much speed taken off (km/h).
+const BRAKE_REACH_M: f64 = 600.0;
+const MIN_BRAKE_KMH: f64 = 30.0;
 /// Apex search either side of a numbered turn (m).
 const APEX_WINDOW_M: f64 = 60.0;
 /// A driver's laps tried, fastest first, within 1 % of their best clean lap.
@@ -199,6 +207,64 @@ pub fn matched_by_speed(lap: &Trace, reference: &Trace) -> Vec<f64> {
     base.iter().map(|d| (d + shift).clamp(0.0, length)).collect()
 }
 
+/// Braking into a turn: where the driver's lowest speed near it was, and the highest speed before that (back to the
+/// previous turn, at most BRAKE_REACH_M), where braking begins; no braking point when that takes under MIN_BRAKE_KMH off.
+pub struct Braking {
+    pub apex_at: Option<f64>,
+    pub brake_at: Option<f64>,
+    pub entry_speed: Option<f64>,
+}
+
+pub fn braking(at_ref: &[f64], lap: &Trace, from: f64, to: f64, since: f64) -> Braking {
+    let none = Braking { apex_at: None, brake_at: None, entry_speed: None };
+    let Some(apex) = (0..at_ref.len()).filter(|&k| at_ref[k] >= from && at_ref[k] <= to)
+        .min_by(|a, b| lap.speed[*a].total_cmp(&lap.speed[*b])) else { return none };
+    let reach = (at_ref[apex] - BRAKE_REACH_M).max(since);
+    // walking back from the apex: the first point at the highest speed (a held speed brakes at its end)
+    let peak = (0..=apex).rev().take_while(|&k| at_ref[k] >= reach).reduce(|a, b| if lap.speed[b] > lap.speed[a] { b } else { a });
+    match peak {
+        Some(p) if lap.speed[p] - lap.speed[apex] >= MIN_BRAKE_KMH => {
+            Braking { apex_at: Some(at_ref[apex]), brake_at: Some(at_ref[p]), entry_speed: Some(lap.speed[p]) }
+        }
+        _ => Braking { apex_at: Some(at_ref[apex]), ..none },
+    }
+}
+
+/// Gear and engine speed from a session's car telemetry, by car number.
+struct Gears<'a> {
+    dir: &'a std::path::Path,
+    cars: HashMap<String, Option<(Vec<i64>, Vec<Option<f64>>, Vec<Option<f64>>)>>,
+}
+
+impl<'a> Gears<'a> {
+    fn new(dir: &'a std::path::Path) -> Self {
+        Gears { dir, cars: HashMap::new() }
+    }
+
+    /// The gear and engine speed of the sample nearest `when` (ns).
+    fn at(&mut self, number: &str, when: i64) -> Result<(Option<i32>, Option<f64>)> {
+        if !self.cars.contains_key(number) {
+            let path = self.dir.join(format!("source/car_data/driver-{number}.parquet"));
+            let data = if path.exists() {
+                let t = crate::table::Table::read(&path)?;
+                let ok = t.has("nGear") && t.has("RPM");
+                ok.then(|| -> Result<_> {
+                    Ok((t.i64s("Date")?.into_iter().map(|d| d.unwrap_or(i64::MIN)).collect(), t.f64s("nGear")?, t.f64s("RPM")?))
+                }).transpose()?
+            } else {
+                None
+            };
+            self.cars.insert(number.to_string(), data);
+        }
+        let Some((date, gear, rpm)) = self.cars[number].as_ref() else { return Ok((None, None)) };
+        let Some(k) = (0..date.len()).min_by_key(|&k| (date[k] - when).abs()) else { return Ok((None, None)) };
+        if (date[k] - when).abs() > 1_000_000_000 {
+            return Ok((None, None));
+        }
+        Ok((gear[k].map(|g| g as i32), rpm[k]))
+    }
+}
+
 /// A driver's time at a reference distance (`at_ref`: each lap point's reference distance).
 fn time_at(at_ref: &[f64], lap: &Trace, at: f64) -> f64 {
     interp(at, at_ref, &lap.time)
@@ -255,7 +321,7 @@ impl Product for Corners {
     }
 
     fn algorithm_version(&self) -> i32 {
-        9
+        10
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -309,6 +375,7 @@ impl Product for Corners {
         let mut telemetry = Telemetry::new(&dir);
         let mut traces: Vec<(String, i64, Trace)> = vec![];
         let mut left_out: Vec<String> = vec![];
+        let mut lap_of: HashMap<String, usize> = HashMap::new();
         for (driver, rows) in &clean {
             let best = laps[rows[0]].lap_time.unwrap_or(0) as f64;
             let (mut frozen, mut missing) = (0, 0);
@@ -319,6 +386,7 @@ impl Product for Corners {
                     Some(t) if frozen_speed(&t) => frozen += 1,
                     Some(t) => {
                         found = Some((laps[i].lap_time.unwrap_or(0), t));
+                        lap_of.insert(driver.to_string(), i);
                         break;
                     }
                 }
@@ -388,12 +456,23 @@ impl Product for Corners {
             };
             placed.push((number, ns, lap, at_ref));
         }
+        // the sector lines on the reference: where each placed lap was when it crossed them (median over the laps)
+        let sector_at = |which: usize| -> Option<f64> {
+            let mut at: Vec<f64> = placed.iter().filter_map(|(number, _, lap, at_ref)| {
+                let l = &laps[*lap_of.get(number)?];
+                let start = l.time? - l.lap_time?;
+                let line = if which == 1 { l.s1? } else { l.s2? };
+                Some(interp((line - start) as f64 / 1e9, &lap.time, at_ref))
+            }).collect();
+            (!at.is_empty()).then(|| crate::envelope::numeric::median(&std::mem::take(&mut at)))
+        };
+        let (sector1, sector2) = (sector_at(1), sector_at(2));
         tx.execute(
             "insert into analysis.corner_sessions (output_id, session_id, event_key, season, round, session, layout_id, length_m,
-                 reference_drivers, measured, left_out)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10)",
+                 reference_drivers, measured, left_out, sector1_m, sector2_m)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10, $11, $12)",
             &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &layout, &length,
-              &(REFERENCE as i32), &left_out],
+              &(REFERENCE as i32), &left_out, &sector1, &sector2],
         )?;
         for (k, s) in secs.iter().enumerate() {
             let (lo, hi) = speeds_between(&reference.distance, &reference, s.start_m, s.end_m);
@@ -404,6 +483,7 @@ impl Product for Corners {
             )?;
         }
         let entrants = self.entrants(data)?.of(&info.session_id);
+        let mut gears = Gears::new(&dir);
         for (number, lap_ns, lap, at_ref) in &placed {
             let e = entrants.get(number.as_str());
             let (code, team) = names.get(number).cloned().unwrap_or_default();
@@ -421,16 +501,34 @@ impl Product for Corners {
                     &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &(k as i32), &t, &lo, &hi],
                 )?;
             }
+            // the lap every TRACE_STEP_M of the reference, and its top speed with the gear and engine speed there
+            let grid: Vec<f64> = (0..=(length / TRACE_STEP_M) as usize).map(|k| k as f64 * TRACE_STEP_M).collect();
+            let on = |v: &[f64]| -> Vec<f64> { grid.iter().map(|g| interp(*g, at_ref, v)).collect() };
+            let top = (0..lap.speed.len()).max_by(|a, b| lap.speed[*a].total_cmp(&lap.speed[*b])).unwrap_or(0);
+            let (gear, rpm) = match lap_of.get(number) {
+                Some(&i) => gears.at(number, laps[i].start_date.unwrap_or(0) + (lap.time[top] * 1e9) as i64)?,
+                None => (None, None),
+            };
+            tx.execute(
+                "insert into analysis.corner_driver_traces (output_id, session_id, driver_number, driver_code, driver_id, team_name,
+                     team_id, lap_time_s, step_m, speed, throttle, time_s, top_speed, top_gear, top_rpm)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+                &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &TRACE_STEP_M,
+                  &on(&lap.speed), &on(&lap.throttle), &on(&lap.time), &lap.speed[top], &gear, &rpm],
+            )?;
             for (j, (name, at)) in turn_at.iter().enumerate() {
                 let before = if j > 0 { (at - turn_at[j - 1].1) / 2.0 } else { APEX_WINDOW_M };
                 let after = if j + 1 < turn_at.len() { (turn_at[j + 1].1 - at) / 2.0 } else { APEX_WINDOW_M };
                 let (lo, _) = speeds_between(&at_ref, lap, at - before.min(APEX_WINDOW_M), at + after.min(APEX_WINDOW_M));
                 if lo.is_finite() {
+                    let since = if j > 0 { turn_at[j - 1].1 } else { 0.0 };
+                    let b = braking(at_ref, lap, at - before.min(APEX_WINDOW_M), at + after.min(APEX_WINDOW_M), since);
                     tx.execute(
                         "insert into analysis.corner_driver_turns (output_id, session_id, driver_number, driver_code, driver_id, team_name,
-                             team_id, turn, turn_order, distance_m, apex_speed)
-                         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-                        &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, name, &(j as i32), at, &lo],
+                             team_id, turn, turn_order, distance_m, apex_speed, apex_at_m, brake_at_m, entry_speed)
+                         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+                        &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, name, &(j as i32), at, &lo,
+                          &b.apex_at, &b.brake_at, &b.entry_speed],
                     )?;
                 }
             }
@@ -488,6 +586,25 @@ mod tests {
         t.time = (0..100).map(|i| i as f64 * 0.06).collect();
         t.speed = vec![300.0; 100];
         assert!(frozen_speed(&t));
+    }
+
+    #[test]
+    fn braking_starts_at_the_last_high_speed_before_the_apex() {
+        // 310 km/h, braking from 400 m to the 90 km/h apex at 520 m, back up after
+        let mut lap = trace(&vec![100.0; 100]);
+        lap.speed = lap.distance.iter().map(|d| if *d <= 400.0 { 310.0 } else if *d <= 520.0 { 310.0 - (d - 400.0) / 120.0 * 220.0 } else { 90.0 + (d - 520.0) }).collect();
+        lap.speed[20] = 312.0; // the peak, 200 m before the braking: it is still the highest speed within 600 m
+        let at_ref = lap.distance.clone();
+        let b = braking(&at_ref, &lap, 480.0, 560.0, 0.0);
+        assert_eq!(b.apex_at, Some(520.0));
+        assert_eq!(b.brake_at, Some(200.0));
+        // from the previous turn at 300 m on: the braking starts at the end of the straight (the first 310 after 300 m)
+        let b = braking(&at_ref, &lap, 480.0, 560.0, 300.0);
+        assert_eq!((b.brake_at, b.entry_speed), (Some(400.0), Some(310.0)));
+        // a turn taking less than 30 km/h off has no braking point
+        lap.speed = vec![300.0; 100];
+        lap.speed[52] = 280.0;
+        assert_eq!(braking(&at_ref, &lap, 480.0, 560.0, 0.0).brake_at, None);
     }
 
     #[test]

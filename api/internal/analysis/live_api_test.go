@@ -44,6 +44,9 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/seasons/2024/traffic":                                  "season-traffic",
 		"/api/v1/events/2024-15/corners":                                "event-corners",
 		"/api/v1/seasons/2024/corners":                                  "season-corners",
+		"/api/v1/events/2024-15/lap-traces?drivers=ver,nor":             "event-lap-traces",
+		"/api/v1/events/2024-15/top-speeds?session=race":                "event-top-speeds",
+		"/api/v1/seasons/2024/top-speeds":                               "season-top-speeds",
 		"/api/v1/seasons/2024/saturday-sunday?as_of=2024-15":            "season-saturday-sunday",
 	}
 	for path, name := range cases {

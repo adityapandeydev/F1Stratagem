@@ -326,3 +326,43 @@
 .cp-season-bar { display: flex; align-items: flex-end; height: 44px; width: 100%; max-width: 30px; }
 .cp-season-bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .cp-season-bar i.on { background: var(--fastest); }
+
+/* two laps compared */
+.cp-compare-bar { display: flex; gap: 10px; flex-wrap: wrap; }
+.cp-compare-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .cp-compare-grid { grid-template-columns: 1fr; } }
+.cp-chart { width: 100%; height: auto; display: block; }
+.cp-trace { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
+.cp-trace.dashed { stroke-dasharray: 6 4; }
+.cp-trace.thin { stroke-width: 1.6; }
+.cp-zero { stroke: var(--line); stroke-width: 1; }
+.cp-sector-line { stroke: var(--line); stroke-dasharray: 3 4; }
+.cp-axis { fill: var(--muted); font-size: 11px; }
+.cp-turn-tick { font-size: 10px; }
+.cp-mini { stroke: var(--series); }
+.cp-series { background: var(--series); }
+.cp-line-key { display: inline-block; width: 18px; height: 0; border-top: 2.5px solid var(--series); margin-right: 6px; vertical-align: 3px; }
+.cp-line-key.dashed { border-top-style: dashed; }
+.cp-mini-key { justify-content: center; }
+.cp-sector-table { margin-top: 10px; }
+.cp-brake-at { color: var(--muted); }
+.cp-rank.cp-brake li { grid-template-columns: 22px minmax(110px, 1.3fr) minmax(40px, 1fr) 54px 92px 34px; }
+
+/* top speed */
+.ts-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ts-bars li { display: grid; grid-template-columns: minmax(130px, 1.2fr) minmax(120px, 2fr) 90px 150px; gap: 10px; align-items: center; }
+.ts-axis { position: relative; height: 14px; border-left: 0; }
+.ts-axis::before { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; border-left: 1px solid var(--line); }
+.ts-axis i { position: absolute; top: 0; bottom: 0; background: var(--series); }
+.ts-axis i.up { border-radius: 0 4px 4px 0; }
+.ts-axis i.down { border-radius: 4px 0 0 4px; }
+.ts-trade { width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto; }
+.ts-dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
+.ts-label { fill: var(--text); font-size: 12px; }
+.ts-strip-cell { min-width: 220px; }
+.ts-strip { width: 100%; height: 18px; display: block; }
+.ts-free { fill: var(--text); }
+.ts-towed { fill: none; stroke: var(--muted); stroke-width: 1.3; }
+.ts-key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.ts-key.ts-free { background: var(--text); }
+.ts-key.ts-towed { border: 1.3px solid var(--muted); }

@@ -1,0 +1,178 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventTopSpeedsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/TopSpeedDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "session"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TopSpeedDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "number"
+        },
+        "best_free": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "followed": {
+          "type": "integer"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "median": {
+          "type": "number"
+        },
+        "speeds": {
+          "items": {
+            "$ref": "#/$defs/TopSpeedLap"
+          },
+          "type": "array"
+        },
+        "top_gear": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "top_rpm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "best",
+        "best_free",
+        "driver",
+        "followed",
+        "laps",
+        "median",
+        "speeds",
+        "top_gear",
+        "top_rpm"
+      ],
+      "type": "object"
+    },
+    "TopSpeedLap": {
+      "additionalProperties": false,
+      "properties": {
+        "followed": {
+          "type": "boolean"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "speed": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "followed",
+        "lap",
+        "speed"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventTopSpeedsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-top-speeds"
+}

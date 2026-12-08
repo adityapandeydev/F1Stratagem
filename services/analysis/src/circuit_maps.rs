@@ -2,8 +2,8 @@
 //!
 //! - Outline: the newest weekend on the layout with a dry session that draws one, in
 //!   the order qualifying, sprint qualifying, FP3, FP2, FP1 (so a new layout is drawn
-//!   from its first practice); the five quickest drivers' fastest clean laps, averaged
-//!   on distance, every 10 m with the speed along it.
+//!   from its first practice); the five quickest drivers' fastest clean laps (a lap whose
+//!   speed feed froze passed over), averaged on distance, every 10 m with the speed along it.
 //! - Rotation and numbered turns: F1's official map of that weekend when it is the
 //!   layout's own (`track-layouts/events.csv` own_map_ok), else of another weekend on
 //!   the layout, else the owner-signed turn markers (`track-layouts/markers`); the
@@ -121,7 +121,8 @@ fn outline(dir: &Path) -> Result<std::result::Result<(Trace, Vec<Trace>), String
     let mut telemetry = Telemetry::new(dir);
     let mut traces = vec![];
     for i in order {
-        if let Some(t) = telemetry.trace(&laps[i])? {
+        // a lap whose speed feed froze would draw the outline in the wrong place
+        if let Some(t) = telemetry.trace(&laps[i])?.filter(|t| !crate::corners::frozen_speed(t)) {
             traces.push(t);
         }
         if traces.len() == TRACES {
@@ -438,7 +439,7 @@ impl Product for LayoutMaps {
     }
 
     fn algorithm_version(&self) -> i32 {
-        4
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

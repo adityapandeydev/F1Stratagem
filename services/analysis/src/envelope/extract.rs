@@ -508,11 +508,16 @@ pub fn session_rows(archive: &Archive, session: &ScheduledSession, entrants: &[E
         let limit = (best as f64 * WITHIN) as i64;
         let mut pick: Vec<usize> = rows.iter().copied().filter(|&i| laps[i].lap_time.unwrap() <= limit).collect();
         pick.sort_by_key(|&i| laps[i].lap_time);
-        pick.truncate(PER_DRIVER);
+        // the fastest PER_DRIVER laps whose telemetry is usable: a lap whose speed feed froze is passed over
         let mut pairs = Vec::new();
         for i in pick {
             if let Some(tr) = telemetry.trace(&laps[i])? {
-                pairs.push((laps[i].lap_time.unwrap(), tr));
+                if !crate::corners::frozen_speed(&tr) {
+                    pairs.push((laps[i].lap_time.unwrap(), tr));
+                }
+            }
+            if pairs.len() == PER_DRIVER {
+                break;
             }
         }
         if !pairs.is_empty() {

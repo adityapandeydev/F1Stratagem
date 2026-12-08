@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonTopSpeed": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "number"
+        },
+        "delta_kmh": {
+          "type": "number"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "best",
+        "delta_kmh",
+        "sessions",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonTopSpeedsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonTopSpeed"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SeasonTopSpeed"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonTopSpeedsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-top-speeds"
+}

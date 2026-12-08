@@ -86,8 +86,26 @@
         "best": {
           "type": "number"
         },
+        "brake_m": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
         "distance_m": {
           "type": "number"
+        },
+        "entry_speed": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
         },
         "kind": {
           "type": "string"
@@ -123,7 +141,9 @@
       },
       "required": [
         "best",
+        "brake_m",
         "distance_m",
+        "entry_speed",
         "kind",
         "record",
         "seasons",
@@ -203,6 +223,18 @@
           },
           "type": "array"
         },
+        "sector1_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sector2_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "session": {
           "type": "string"
         },
@@ -222,6 +254,8 @@
         "measured",
         "reason",
         "sections",
+        "sector1_m",
+        "sector2_m",
         "session",
         "turns"
       ],

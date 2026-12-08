@@ -9,6 +9,8 @@ export interface EventCorners {
   measured: boolean
   reason: string
   sections: CornerSection[]
+  sector1_m: number | null
+  sector2_m: number | null
   session: string
   turns: CornerTurn[]
 }
@@ -51,7 +53,9 @@ export interface CornerSection {
 }
 export interface CornerTurn {
   best: number
+  brake_m: (number | null)[]
   distance_m: number
+  entry_speed: (number | null)[]
   kind: string
   record: TurnBest | null
   seasons: TurnBest[]

@@ -72,6 +72,10 @@ type CornerTurn struct {
 	// and including this weekend; Record: the fastest of them.
 	Seasons []TurnBest `json:"seasons"`
 	Record  *TurnBest  `json:"record"`
+	// Braking (same order as the drivers): metres before the driver's apex where braking began, and the speed there;
+	// null when the turn took under 30 km/h off (or not measured).
+	BrakeM []*float64 `json:"brake_m"`
+	Entry  []*float64 `json:"entry_speed"`
 }
 
 // TurnBest is the highest apex speed through a turn in a set of sessions, and whose lap it was.
@@ -92,7 +96,10 @@ type EventCornersResponse struct {
 	Reason   string        `json:"reason"`
 	LengthM  *float64      `json:"length_m"`
 	// LeftOut: drivers not measured, each "CODE: why" (e.g. the car's speed feed froze on their clean laps)
-	LeftOut  []string        `json:"left_out"`
+	LeftOut []string `json:"left_out"`
+	// Sector lines on the reference lap (m), where the measured laps crossed them.
+	Sector1M *float64        `json:"sector1_m"`
+	Sector2M *float64        `json:"sector2_m"`
 	Sections []CornerSection `json:"sections"`
 	Drivers  []CornerDriver  `json:"drivers"`
 	Turns    []CornerTurn    `json:"turns"`
@@ -105,8 +112,9 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	}
 	out := EventCornersResponse{Event: ev, Session: session, Sections: []CornerSection{}, Drivers: []CornerDriver{}, Turns: []CornerTurn{}}
 	var sessionID string
-	err = s.pool.QueryRow(ctx, `select session_id, layout_id, measured, reason, length_m, left_out from analysis.corner_sessions_current
-		where event_key = $1 and session = $2`, event, session).Scan(&sessionID, &out.Layout, &out.Measured, &out.Reason, &out.LengthM, &out.LeftOut)
+	err = s.pool.QueryRow(ctx, `select session_id, layout_id, measured, reason, length_m, left_out, sector1_m, sector2_m from analysis.corner_sessions_current
+		where event_key = $1 and session = $2`, event, session).Scan(&sessionID, &out.Layout, &out.Measured, &out.Reason, &out.LengthM, &out.LeftOut,
+		&out.Sector1M, &out.Sector2M)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return out, web.Errorf(http.StatusNotFound, "not_found", "no %s corners for %s", session, event)
@@ -133,8 +141,8 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	for i, d := range out.Drivers {
 		index[d.Driver.Number] = i
 	}
-	rows, err := s.pool.Query(ctx, `select turn, turn_order, distance_m, driver_number, apex_speed from analysis.corner_driver_turns_current
-		where session_id = $1 order by turn_order`, sessionID)
+	rows, err := s.pool.Query(ctx, `select turn, turn_order, distance_m, driver_number, apex_speed, apex_at_m - brake_at_m, entry_speed
+		from analysis.corner_driver_turns_current where session_id = $1 order by turn_order`, sessionID)
 	if err != nil {
 		return out, err
 	}
@@ -143,16 +151,18 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 		var turn, number string
 		var order int
 		var at, speed float64
-		if err := rows.Scan(&turn, &order, &at, &number, &speed); err != nil {
+		var brake, entry *float64
+		if err := rows.Scan(&turn, &order, &at, &number, &speed, &brake, &entry); err != nil {
 			return out, err
 		}
 		if len(out.Turns) == 0 || out.Turns[len(out.Turns)-1].Turn != turn {
-			out.Turns = append(out.Turns, CornerTurn{Turn: turn, DistanceM: at, Speeds: make([]*float64, len(out.Drivers))})
+			n := len(out.Drivers)
+			out.Turns = append(out.Turns, CornerTurn{Turn: turn, DistanceM: at, Speeds: make([]*float64, n), BrakeM: make([]*float64, n), Entry: make([]*float64, n)})
 		}
 		t := &out.Turns[len(out.Turns)-1]
 		if i, ok := index[number]; ok {
 			v := speed
-			t.Speeds[i] = &v
+			t.Speeds[i], t.BrakeM[i], t.Entry[i] = &v, brake, entry
 			t.Best = math.Max(t.Best, speed)
 		}
 	}
@@ -480,6 +490,61 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 	}
 	for _, k := range driverOrder {
 		out.Drivers = append(out.Drivers, entry(drivers[k]))
+	}
+	return out, nil
+}
+
+// LapTrace is a driver's measured lap every StepM metres of the session's reference lap: speed (km/h), throttle (%),
+// time from the line (s), and the lap's top speed with the gear and engine speed there.
+type LapTrace struct {
+	Driver   LapDriver `json:"driver"`
+	LapTimeS float64   `json:"lap_time_s"`
+	StepM    float64   `json:"step_m"`
+	Speed    []float64 `json:"speed"`
+	Throttle []float64 `json:"throttle"`
+	TimeS    []float64 `json:"time_s"`
+	TopSpeed float64   `json:"top_speed"`
+	TopGear  *int      `json:"top_gear"`
+	TopRPM   *float64  `json:"top_rpm"`
+}
+
+type LapTracesResponse struct {
+	Event   history.Event `json:"event"`
+	Session string        `json:"session"`
+	Traces  []LapTrace    `json:"traces"`
+}
+
+// LapTraces: the measured laps of the given drivers (ids or codes), or every driver's when none are given.
+func (s *Store) LapTraces(ctx context.Context, event, session string, drivers []string) (LapTracesResponse, error) {
+	ev, err := s.history.EventByKey(ctx, event)
+	if err != nil {
+		return LapTracesResponse{}, err
+	}
+	out := LapTracesResponse{Event: ev, Session: session, Traces: []LapTrace{}}
+	rows, err := s.pool.Query(ctx, `select coalesce(t.driver_id, t.driver_code), t.driver_code, t.driver_number, coalesce(t.team_id, ''), t.team_name,
+		t.lap_time_s, t.step_m, t.speed, t.throttle, t.time_s, t.top_speed, t.top_gear, t.top_rpm
+		from analysis.corner_driver_traces_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
+		where c.event_key = $1 and c.session = $2
+		  and (cardinality($3::text[]) = 0 or lower(t.driver_code) = any($3) or t.driver_id = any($3))
+		order by t.lap_time_s`, event, session, drivers)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var t LapTrace
+		d := &t.Driver
+		if err := rows.Scan(&d.ID, &d.Code, &d.Number, &d.Team.ID, &d.Team.Name, &t.LapTimeS, &t.StepM, &t.Speed, &t.Throttle, &t.TimeS,
+			&t.TopSpeed, &t.TopGear, &t.TopRPM); err != nil {
+			return out, err
+		}
+		out.Traces = append(out.Traces, t)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if len(out.Traces) == 0 {
+		return out, web.Errorf(http.StatusNotFound, "not_found", "no measured %s laps for %s", session, event)
 	}
 	return out, nil
 }
