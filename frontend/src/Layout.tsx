@@ -59,6 +59,10 @@ function useRouteHeight(pathname: string) {
   return stage
 }
 
+/** The page a path shows: its section and depth. Moving between pages of one level (one season to another, one race to the
+ *  next) keeps the page and animates only the new data; changing section or level is a page transition. */
+const pageKey = (pathname: string) => pathname.split('/').map((part, i) => i >= 2 && part ? '*' : part).join('/')
+
 export function Layout() {
   const { pathname } = useLocation()
   const stage = useRouteHeight(pathname)
@@ -71,7 +75,7 @@ export function Layout() {
         <Header />
         <div className="route-stage" ref={stage}>
           <AnimatePresence mode="popLayout">
-            <RoutePanel key={pathname} covered={intro}>{outlet}</RoutePanel>
+            <RoutePanel key={pageKey(pathname)} covered={intro}>{outlet}</RoutePanel>
           </AnimatePresence>
         </div>
         <footer>F1 Stratagem</footer>

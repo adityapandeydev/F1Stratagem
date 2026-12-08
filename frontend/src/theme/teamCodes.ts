@@ -6,6 +6,7 @@ const codes: Record<string, string> = {
   'alpine': 'ALP', 'renault': 'REN', 'aston martin': 'AMR', 'racing point': 'RP', 'racing point force india': 'FI',
   'force india': 'FI', 'haas': 'HAA', 'haas f1 team': 'HAA', 'audi': 'AUD', 'cadillac': 'CAD', 'kick sauber': 'SAU',
   'sauber': 'SAU', 'alfa romeo': 'ALF', 'bmw sauber': 'BMW', 'brawn': 'BGP', 'lotus f1 team': 'LOT', 'team lotus': 'LOT',
+  'red bull ford': 'RBF', 'red bull powertrains': 'RBP', 'honda': 'HON', 'tag heuer': 'TAG', 'honda rbpt': 'HRB',
   'manor': 'MAN', 'marussia': 'MAR', 'caterham': 'CAT', 'super aguri': 'SA', 'red bull racing honda': 'RBR',
 }
 

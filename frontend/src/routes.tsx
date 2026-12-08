@@ -3,6 +3,9 @@ import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
 import { ChampionshipRoute } from './pages/ChampionshipPage'
+import { SeasonsIndex } from './seasons/SeasonsIndex'
+import { SeasonPage } from './seasons/SeasonPage'
+import { RacePage } from './seasons/RacePage'
 
 /** The site's sections, in navigation order. */
 export const sections = [
@@ -22,7 +25,10 @@ export const router = createBrowserRouter([
       { index: true, element: <WeekendPage /> },
       { path: '/championship', element: <ChampionshipRoute /> },
       { path: '/championships', element: <Navigate replace to="/championship" /> },
-      ...sections.slice(2).map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
+      { path: '/seasons', element: <SeasonsIndex /> },
+      { path: '/seasons/:season', element: <SeasonPage /> },
+      { path: '/seasons/:season/:round', element: <RacePage /> },
+      ...sections.slice(2).filter(s => s.path !== '/seasons').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },

@@ -49,6 +49,13 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Standings(r.Context(), season, champ, asOf)
 	})
+	route("GET /api/v1/seasons/{season}/races", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Races(r.Context(), season)
+	})
 	route("GET /api/v1/seasons/{season}/progression", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {

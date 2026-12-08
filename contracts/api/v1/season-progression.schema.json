@@ -118,6 +118,61 @@
       ],
       "type": "object"
     },
+    "GroupMember": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "points"
+      ],
+      "type": "object"
+    },
+    "GroupStanding": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/GroupMember"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "members",
+        "name",
+        "points",
+        "position",
+        "wins"
+      ],
+      "type": "object"
+    },
     "ProgressionResponse": {
       "additionalProperties": false,
       "properties": {
@@ -160,6 +215,12 @@
           },
           "type": "array"
         },
+        "engines": {
+          "items": {
+            "$ref": "#/$defs/GroupStanding"
+          },
+          "type": "array"
+        },
         "event": {
           "$ref": "#/$defs/SeasonEvent"
         },
@@ -179,6 +240,7 @@
       "required": [
         "constructors",
         "drivers",
+        "engines",
         "event",
         "results",
         "sprint_results"

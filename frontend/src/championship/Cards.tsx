@@ -4,6 +4,8 @@ import { Counter } from './Counter'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
 import { colour, fmt, type Entry, type RoundExtras } from './standings'
+import type { GroupStanding } from '../api/types/season-progression'
+import { teamDisplayName } from '../theme/teamColours'
 
 export function Leader({ entries, year, loading, odds }: { entries: Entry[]; year: number; loading: boolean;
   odds?: NonNullable<RoundExtras['titleProbability']>['Drivers'] }) {
@@ -34,7 +36,7 @@ function RankedBar({ rank, name, points, max, children }: { rank:number; name:Re
 }
 
 export function Breakdowns({ constructors, drivers, nations, year, loading, engines }: {
-  constructors:Entry[]; drivers:Entry[]; nations:Entry[]; year:number; loading:boolean; engines?:RoundExtras['engines']
+  constructors:Entry[]; drivers:Entry[]; nations:Entry[]; year:number; loading:boolean; engines?:GroupStanding[]
 }) {
   const teamsList = useRankMotion<HTMLOListElement>(constructors)
   const nationsList = useRankMotion<HTMLOListElement>(nations)
@@ -51,14 +53,16 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
         })}</ol>}
     </Card>
     <Card eyebrow="Engine manufacturers" title="Points by power unit, split by team">
-      {loading ? <Loading/> : engines?.length ? <ol className="engine-list">{engines.map(engine =>
-        <li key={engine.id}>
-          <div><strong>{engine.name}</strong><small>{engine.teams.length} teams</small><b><Counter value={engine.points}/></b></div>
+      {loading ? <Loading/> : engines?.length ? <ol className="engine-list">{engines.map(engine => {
+        const teams = [...engine.members].sort((a,b) => b.points-a.points)
+        return <li key={engine.id}>
+          <div><strong>{engine.name}</strong><small>{teams.length} {teams.length === 1 ? 'team' : 'teams'}</small><b><Counter value={engine.points}/></b></div>
           <div className="engine-total" style={{width:100*engine.points/(Math.max(...engines.map(e=>e.points)) || 1)+'%'}}>
-            {engine.teams.map(t=><i className="tint" key={t.name} style={{...colour(t.name,year),flex:t.points}}/>)}
+            {teams.map(t=><i className="tint" key={t.id} style={{...colour(t.name,year),flex:t.points,minWidth:t.points ? 1 : 0}}
+              title={teamDisplayName(t.name,year)+' · '+fmt(t.points)+' pts'}/>)}
           </div>
-          <small>{engine.teams.map(t=>t.name+' '+fmt(t.points)).join(' · ')}</small>
-        </li>)}</ol> : <Empty>Power-unit standings have not been published for this round.</Empty>}
+          <small>{teams.map(t=>teamDisplayName(t.name,year)+' '+fmt(t.points)).join(' · ')}</small>
+        </li>})}</ol> : <Empty>No power-unit standings for this round.</Empty>}
     </Card>
     <Card eyebrow="Nations" title="Points by driver nationality">
       {loading ? <Loading/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :

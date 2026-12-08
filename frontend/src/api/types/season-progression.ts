@@ -17,6 +17,7 @@ export interface Event {
 export interface ProgressionRound {
   constructors: Standing[]
   drivers: Standing[]
+  engines: GroupStanding[]
   event: SeasonEvent
   results: ResultRow[]
   sprint_results: ResultRow[]
@@ -29,6 +30,19 @@ export interface Standing {
   position: number | null
   position_text: string
   wins: number
+}
+export interface GroupStanding {
+  id: string
+  members: GroupMember[]
+  name: string
+  points: number
+  position: number
+  wins: number
+}
+export interface GroupMember {
+  id: string
+  name: string
+  points: number
 }
 export interface SeasonEvent {
   circuit_id: string

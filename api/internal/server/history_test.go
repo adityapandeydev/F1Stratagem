@@ -310,6 +310,33 @@ func TestProgressionRoundByRound(t *testing.T) {
 	want(t, b.do("GET", "/api/v1/seasons/2026/progression?as_of=2026-21", ""), 404, "not_found")
 }
 
+func TestSeasonRacesAtAGlance(t *testing.T) {
+	e := newHistory(t)
+	ctx := context.Background()
+	// Hamilton credited with pole at 2023-01 (the event's statistics decide pole)
+	if _, err := e.pool.Exec(ctx, `
+		insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
+			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups)
+		select output_id, '2023-01', 2023, 1, 'driver', 'hamilton', 'Lewis Hamilton', 'event',
+			1, 1, 0, 1, 1, 18, 1, 1, 0, 0, 57, 0, 0, 0, 0, 0, 0 from analysis.stats_current limit 1`); err != nil {
+		t.Fatal(err)
+	}
+	b := e.browser()
+	r := get[history.RacesResponse](t, b, "/api/v1/seasons/2023/races", "season-races")
+	if len(r.Races) != 2 || r.Races[0].Event.EventKey != "2023-01" || len(r.Races[0].Podium) != 2 ||
+		r.Races[0].Podium[0].Driver.ID != "max_verstappen" || r.Races[0].Podium[0].Constructor.ID != "red_bull" {
+		t.Fatalf("races: %+v", r)
+	}
+	if r.Races[0].Pole == nil || r.Races[0].Pole.Driver.ID != "hamilton" || r.Races[0].Pole.Constructor.ID != "mercedes" {
+		t.Fatalf("pole: %+v", r.Races[0].Pole)
+	}
+	if r.Races[1].Pole != nil || !r.Races[1].Event.HasSprint {
+		t.Fatalf("round 2: %+v", r.Races[1])
+	}
+	want(t, b.do("GET", "/api/v1/seasons/2026/races", ""), 404, "not_found")
+}
+
 func TestSeasonStatsUseEachEntitysLatestRow(t *testing.T) {
 	e := newHistory(t)
 	b := e.browser()

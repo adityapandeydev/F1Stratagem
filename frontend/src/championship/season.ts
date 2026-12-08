@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { ApiError, getJson } from '../api/client'
 import type { SeasonEvent } from '../api/types/season'
 import type { ResultRow } from '../api/types/event-results'
-import type { SeasonProgression } from '../api/types/season-progression'
+import type { GroupStanding, SeasonProgression } from '../api/types/season-progression'
 import type { Standing } from '../api/types/season-standings'
 
 export interface Round {
@@ -11,6 +11,8 @@ export interface Round {
   constructors: Standing[]
   sprintResults: ResultRow[]
   results: ResultRow[]
+  /** engine manufacturers after the round, with each team's share */
+  engines: GroupStanding[]
 }
 
 type SeasonState = {
@@ -29,7 +31,7 @@ export function useChampionshipSeason(year: number, attempt: number) {
     getJson<SeasonProgression>('/api/v1/seasons/' + year + '/progression', signal).then(p => {
       if (signal.aborted) return
       const rounds: Round[] = p.rounds.map(r => ({ event: r.event, drivers: r.drivers, constructors: r.constructors,
-        results: r.results, sprintResults: r.sprint_results }))
+        results: r.results, sprintResults: r.sprint_results, engines: r.engines }))
       setState({ status: rounds.length ? 'ready' : 'empty', rounds })
     }, error => {
       if (signal.aborted) return

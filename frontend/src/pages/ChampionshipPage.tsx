@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ErrorState } from '../ui/States'
@@ -19,8 +19,10 @@ export function ChampionshipRoute() {
   return year === null ? <main className="championship"><Loading label="Loading the championship…"/></main> : <ChampionshipPage year={year}/>
 }
 
-export function ChampionshipPage({ year, extras }: {
-  year: number; extras?: Readonly<Record<string, RoundExtras>>
+/** The championship of a season, as of any round. The Seasons pages reuse it with their own title and add sections after
+ *  the standings (`children`). */
+export function ChampionshipPage({ year, extras, title = 'Championship', lead, children }: {
+  year: number; extras?: Readonly<Record<string, RoundExtras>>; title?: ReactNode; lead?: ReactNode; children?: ReactNode
 }) {
   const [attempt, setAttempt] = useState(0)
   const [division,setDivision] = useState<Division>('Drivers')
@@ -40,7 +42,7 @@ export function ChampionshipPage({ year, extras }: {
   const constructors = useMemo(() => makeStandings(rounds,'Constructors'),[rounds])
   const nations = useMemo(() => makeStandings(rounds,'Nations'),[rounds])
   const entries = useMemo(() => {
-    if (division === 'Engines') return engineStandings(rounds, extras)
+    if (division === 'Engines') return engineStandings(rounds)
     const standings = division === 'Drivers' ? drivers : division === 'Constructors' ? constructors : division === 'Nations' ? nations :
       makeStandings(rounds, division, selectedTeam)
     if (stats.status !== 'ok' || stats.data?.as_of.event_key !== eventKey || stats.data?.entity !== entity || division === 'Nations') return standings
@@ -65,8 +67,8 @@ export function ChampionshipPage({ year, extras }: {
   const retry = () => setAttempt(n => n+1)
   return <main className="championship" aria-labelledby="champ-title">
     <header className="champ-heading" ref={heading}>
-      <div><p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
-        <h1 id="champ-title">Championship</h1></div>
+      <div>{lead}<p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
+        <h1 id="champ-title">{title}</h1></div>
       <div className="champ-actions">
         <div className="champ-filter-bar" data-pinned={desktop && docked}>
         {desktop && docked && <p className="dock-summary"><strong>{year}</strong>{current && <span>after round {current.event.round}</span>}</p>}
@@ -89,8 +91,9 @@ export function ChampionshipPage({ year, extras }: {
         odds={division === 'Drivers' || division === 'Constructors' ? extra?.titleProbability?.[division] : undefined}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>
     </div>
-    <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={extra?.engines}/>
+    <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={current?.engines}/>
     {stats.status === 'error' && current && <ErrorState message="Season statistics could not be loaded." retry={retry}/>}
     <StandingsTable key={division} rows={entries} year={year} division={division} loading={loading}/>
+    {children}
   </main>
 }

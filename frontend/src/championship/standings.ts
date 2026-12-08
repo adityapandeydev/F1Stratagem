@@ -30,19 +30,21 @@ export interface Entry {
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 export const fmt = (n: number) => numberFormat.format(n)
 
-// Optional published fields for the two mockup panels outside the current read API.
+// Optional published fields for the mockup panel outside the current read API (title odds come with the forecasts).
 export interface RoundExtras {
-  engines?: { id: string; name: string; points: number; teams: { name: string; points: number }[] }[]
   titleProbability?: Partial<Record<'Drivers' | 'Constructors', { label: string; team: string; percent: number }[]>>
 }
 
-export function engineStandings(rounds: Round[], extras?: Readonly<Record<string, RoundExtras>>): Entry[] {
-  const history = rounds.map(r => [...(extras?.[r.event.event_key]?.engines ?? [])].sort((a,b) => b.points-a.points))
+/** Engine manufacturers' standings; each engine takes the colour of its best-scoring team (Honda in 2026: Aston Martin). */
+export function engineStandings(rounds: Round[]): Entry[] {
+  const history = rounds.map(r => [...r.engines].sort((a,b) => b.points-a.points))
   const current = history.at(-1) ?? []
   return current.map(engine => {
     const position = current.findIndex(e => e.points === engine.points) + 1
-    return { id: engine.id, name: engine.name, label: engine.name, points: engine.points,
-      position, positionText: String(position), wins: null, average: null, finishes: [],
+    const members = [...engine.members].sort((a,b) => b.points-a.points)
+    return { id: engine.id, name: engine.name, label: teamCode(engine.name), team: members[0]?.name, points: engine.points,
+      position, positionText: String(position), wins: engine.wins, average: null, finishes: [],
+      contributions: members.map(m => ({ id: m.id, name: teamDisplayName(m.name, rounds.at(-1)!.event.season), points: m.points })),
       series: history.map(rows => {
         const row = rows.find(e=>e.id === engine.id)
         return row ? { points: row.points, position: rows.findIndex(e=>e.points === row.points)+1, gap: row.points-rows[0].points } : null
