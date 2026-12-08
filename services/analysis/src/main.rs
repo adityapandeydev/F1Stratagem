@@ -97,7 +97,11 @@ enum Command {
         no_cloud_sync: bool,
     },
     /// Today's data-derived calibration values (shortest exact form), to propose a new pinned calibration version.
-    CalibrationValues,
+    CalibrationValues {
+        /// The qualifying noise for every season after the first (reproduces every pinned version), not only the last two.
+        #[arg(long)]
+        all_seasons: bool,
+    },
     /// Car performance envelope of every qualifying and sprint qualifying session of
     /// the seasons: bins per driver-session and status per session (parquet).
     Envelope {
@@ -580,7 +584,7 @@ fn main() -> Result<()> {
                 }
             }
         }
-        Command::CalibrationValues => {
+        Command::CalibrationValues { all_seasons } => {
             let mut client = analysis::store::connect()?;
             let rows: Vec<analysis::skills::GapRow> = client
                 .query(&format!("select {} from analysis.teammate_gaps_current where {} order by {}", analysis::skills::GAP_COLUMNS,
@@ -589,6 +593,18 @@ fn main() -> Result<()> {
                 .map(analysis::skills::GapRow::from_row)
                 .collect();
             println!("race-history variance median (modern Grand Prix rows through 2025): {:?}", analysis::skills::history_m2(&rows));
+            // qualifying noise for the season after each of the last two seasons in the data (season-end recalibration)
+            let archive = Archive::locate(cli.data_root.as_deref())?;
+            let ids: Vec<i64> =
+                client.query("select id from analysis.outputs where current and kind = 'results.race'", &[])?.iter().map(|r| r.get(0)).collect();
+            let mut rows = rows;
+            analysis::skills::Experience::load(&mut client, &ids)?.apply(&mut rows);
+            let starts = analysis::skills::weekend_starts(&archive)?;
+            let last = rows.iter().map(|r| r.season).max().unwrap_or(0);
+            for through in if all_seasons { (rows.iter().map(|r| r.season).min().unwrap_or(last))..=last } else { (last - 1)..=last } {
+                let (dry, wet) = analysis::skills::quali_noise_recalibration(&rows, &starts, through)?;
+                println!("qualifying noise for {} (gaps {}-{through}): dry {dry:?} wet {wet:?}", through + 1, through - analysis::skills::RECAL_SEASONS + 1);
+            }
         }
     }
     Ok(())

@@ -59,7 +59,7 @@ repository's `data/`.
 | `combined` | Combined team and car-only pace per weekend |
 | `tables` | The published event and season tables, publication, reasons, card versions |
 | `site_copy` | The site's catalog of published measures (`config/catalog.json`: address, card family, session, first season) and the reader-facing wording (`config/wording.json`), published with the data; a new measure is added to the catalog when it is published |
-| `calibration` | Pinned calibration versions with the first weekend each applies to |
+| `calibration` | Pinned calibration versions with the first weekend each applies to: the race and qualifying skill settings (qualifying spreads recalibrated every season end), the race-history variance, the race-day and qualifying-day form correlation |
 | `normals` | The fixed generator behind every range (same inputs, same draws) |
 | `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`); the team race pace of every race from 2018 (teams and drivers, gaps, intervals from 200 stint resamples, lap counts, and whether the race counts in a season) and the season tables as of every event (all counted races and common races, mean and median, percent and seconds, as measured and rebased) |
 
@@ -112,14 +112,19 @@ skips it, `db-sync-cloud` copies on demand).
 
 ```powershell
 analysis record-sweep --kind summer|year_end --season 2026 --through 2026-14
-analysis calibration-values
+analysis calibration-values [--all-seasons]
 ```
 
 `record-sweep` records a re-download and correction of the season's data through
 an event (summer: those events become swept; year_end: final) and copies the
 database to the cloud without recomputing anything. `calibration-values` prints
-today's data-derived calibration values, to propose a new pinned version. A publish sends `NOTIFY analysis_published`
-(payload: the job id) in the same transaction, so readers such as the API refresh their
+today's data-derived calibration values, to propose a new pinned version: the
+race-history variance and the qualifying spreads for the season after each of the
+last two seasons (`--all-seasons`: after every season, reproducing every pinned
+qualifying version). At the end of a season its qualifying spreads are added to
+`calibration.rs` as a new version effective from the next season's first event.
+
+A publish sends `NOTIFY analysis_published` (payload: the job id) in the same transaction, so readers such as the API refresh their
 caches only when it commits. `standings-check` compares
 every season's final standings with the results source's own table and passes when
 every difference is recorded, with its sources, in `config/standings-notes.json`.
@@ -151,4 +156,9 @@ from. A compound with no such race takes the wear of the race's other borrowed c
 the typical difference between the two tyres (the median over at least 3 earlier races that
 measured both). A race with an unknown layout, intermediate or wet laps, or a compound neither
 rule covers stays measured without the wear term, with the reason, and does not count.
+Each borrowed rate carries its uncertainty: the robust spread of (a race's own rate - the rate
+it would have borrowed) over every earlier pair of races on one layout with one tyre (at least
+10 pairs; a relation-rule rate adds the spread of its typical difference). The race is refitted
+with the rates drawn from it 200 times; each team's 10th-90th percentile is its wear band,
+combined with the calibrated range on the site (`tables`).
 `race` and `season` apply it with the standard recipe.

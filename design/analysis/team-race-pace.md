@@ -86,9 +86,14 @@ Two checks protect the comparison:
   If some cars ran only at the start of a race and others only at the end, they
   cannot be placed on one scale, and only the larger connected group is
   reported.
-- **Tyre wear must be measurable.** When every car runs a single stint, tyre
-  wear cannot be told apart from the track terms. The race is then reported as
-  not tyre-corrected and does not count towards season figures.
+- **Tyre wear must be measurable.** When nearly every car changes tyres on the
+  same lap, tyre wear cannot be told apart from the track terms. Each kept
+  compound then takes the wear it showed at the most recent earlier race on the
+  same track layout with the same physical tyre (or, for a tyre with no such
+  race, the wear of the race's other tyres plus the typical difference between
+  the two), and the race counts with that noted. When a compound has neither,
+  the race is reported as not tyre-corrected and does not count towards season
+  figures.
 
 ## The team figure
 
@@ -108,7 +113,17 @@ car each time. The share of rebuilds in which each car comes out quickest is
 reported as well.
 
 These figures describe the precision of a gap. They never change the gap
-itself, and no information from outside the race enters them.
+itself, and no information from outside the race enters them, with one
+exception: a race that took its tyre wear from an earlier race also carries
+that wear's own uncertainty. A borrowed rate is typically this far from the rate
+the race itself would have measured (the spread of that difference over every
+earlier pair of races on one layout with one tyre). The race is refitted with
+each borrowed rate drawn from that spread, 200 times, and the middle 80% of the
+resulting gaps is the race's wear band. The range shown on the site combines the
+two in quadrature (each side separately): the calibrated stint range and the
+wear band. The spread needs at least ten such earlier pairs; a race before
+that (with the 2019 tyre names, the 2020 70th Anniversary Grand Prix) has no
+wear band and shows the stint range alone.
 
 For each driver the evidence behind the number is reported too: laps used,
 stints, and laps shared with other measured cars.

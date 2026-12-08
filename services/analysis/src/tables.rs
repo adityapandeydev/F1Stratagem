@@ -12,6 +12,23 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const SC: f64 = 0.574456264653803; // sqrt(0.33)
 
+#[cfg(test)]
+mod m1_range_tests {
+    use super::*;
+
+    #[test]
+    fn the_wear_band_widens_the_calibrated_range_in_quadrature() {
+        let (lo, hi) = m1_range(1.0, Some(0.0), Some(2.0), (None, None));
+        assert!((lo.unwrap() - (1.0 - SC)).abs() < 1e-15 && (hi.unwrap() - (1.0 + SC)).abs() < 1e-15);
+        // a stint range above the gap stays above it without a wear band
+        let (lo, _) = m1_range(1.0, Some(1.1), Some(2.0), (None, None));
+        assert!((lo.unwrap() - (1.0 + SC * 0.1)).abs() < 1e-15);
+        let (lo, hi) = m1_range(1.0, Some(0.0), Some(2.0), (Some(0.7), Some(1.4)));
+        assert!((lo.unwrap() - (1.0 - (0.33f64 + 0.09).sqrt())).abs() < 1e-12);
+        assert!((hi.unwrap() - (1.0 + (0.33f64 + 0.16).sqrt())).abs() < 1e-12);
+    }
+}
+
 pub const M1: &str = "1 team race pace";
 pub const M2: &str = "2 team qualifying pace";
 pub const M3: &str = "3 car-only race pace";
@@ -49,10 +66,27 @@ pub struct EventRow {
 }
 
 /// Everything the tables of one season read (from the stored outputs).
+pub type M1Row = (String, String, Option<String>, f64, f64, Option<f64>, Option<f64>, bool, Option<bool>, bool, Option<f64>, Option<f64>, Option<f64>);
+
+/// A team race pace range on the site: the stint-resample deviations scaled by sqrt(0.33) (E19), combined in quadrature with
+/// the borrowed tyre-wear band when the race used historical wear (test A1, 2026-12-08).
+pub fn m1_range(gap: f64, lo: Option<f64>, hi: Option<f64>, band: (Option<f64>, Option<f64>)) -> (Option<f64>, Option<f64>) {
+    match band {
+        // borrowed tyre wear: each side's calibrated stint half-width and wear band half-width in quadrature
+        (Some(bl), Some(bh)) => {
+            let (wl, wh) = (gap - bl, bh - gap);
+            (lo.map(|l| gap - (SC * SC * (gap - l).powi(2) + wl * wl).sqrt()), hi.map(|h| gap + (SC * SC * (h - gap).powi(2) + wh * wh).sqrt()))
+        }
+        // the race's own wear: the stint range scaled about the gap (a range that lies to one side of the gap stays so)
+        _ => (lo.map(|l| gap - SC * (gap - l)), hi.map(|h| gap + SC * (h - gap))),
+    }
+}
+
 #[derive(Default)]
 pub struct SeasonData {
-    /// race pace teams: (event, team, driver, gap %, gap s, interval lo, interval hi, counted, tyre corrected, historical wear, percent base)
-    pub m1: Vec<(String, String, Option<String>, f64, f64, Option<f64>, Option<f64>, bool, Option<bool>, bool, Option<f64>)>,
+    /// race pace teams: (event, team, driver, gap %, gap s, interval lo, interval hi, counted, tyre corrected, historical wear, percent base,
+    /// wear band lo, wear band hi)
+    pub m1: Vec<M1Row>,
     /// race pace drivers: (event, team) pairs of counted races (the car-only race publication denominator)
     pub counted_race_teams: BTreeSet<(String, String)>,
     pub rows: Vec<EventRow>,
@@ -135,7 +169,7 @@ pub fn load<C: postgres::GenericClient>(c: &mut C, o: &Outputs, calendar: BTreeS
     // 1: team race pace
     for r in c.query(
         "select t.event_key, t.team_id, t.driver_id, t.gap_pct, t.gap_s, t.interval_pct_lo, t.interval_pct_hi, p.counted, p.tyre_corrected,
-                p.historical_wear is not null, p.percent_base_s
+                p.historical_wear is not null, p.percent_base_s, t.wear_band_pct_lo, t.wear_band_pct_hi
          from analysis.race_pace_teams t join analysis.race_pace p using (output_id) where t.output_id = any($1) order by t.event_key, t.gap_pct",
         &[&o.race],
     )? {
@@ -143,7 +177,7 @@ pub fn load<C: postgres::GenericClient>(c: &mut C, o: &Outputs, calendar: BTreeS
         if sealed(&ev) {
             continue;
         }
-        d.m1.push((ev, r.get::<_, Option<String>>(1).unwrap_or_default(), r.get(2), r.get(3), r.get(4), r.get(5), r.get(6), r.get(7), r.get(8), r.get(9), r.get(10)));
+        d.m1.push((ev, r.get::<_, Option<String>>(1).unwrap_or_default(), r.get(2), r.get(3), r.get(4), r.get(5), r.get(6), r.get(7), r.get(8), r.get(9), r.get(10), r.get(11), r.get(12)));
     }
     for r in c.query(
         "select distinct d.event_key, d.team_id from analysis.race_pace_drivers d join analysis.race_pace p using (output_id)
@@ -155,11 +189,16 @@ pub fn load<C: postgres::GenericClient>(c: &mut C, o: &Outputs, calendar: BTreeS
     let pb: HashMap<String, f64> = d.m1.iter().filter_map(|x| x.10.map(|b| (x.0.clone(), b / 100.0))).collect();
     for x in &d.m1 {
         let flags: Vec<&str> = [("tyre wear from an earlier race", x.9), ("not tyre-corrected", x.8 == Some(false))].iter().filter(|f| f.1).map(|f| f.0).collect();
-        let lo = x.5.map(|l| x.3 - SC * (x.3 - l));
+        let (lo, hi) = m1_range(x.3, x.5, x.6, (x.11, x.12));
+        let reference = if x.11.is_some() {
+            "race's quickest team (frozen reference), calibrated c=0.33, with the borrowed tyre wear's uncertainty"
+        } else {
+            "race's quickest team (frozen reference), calibrated c=0.33"
+        };
         d.rows.push(EventRow {
             measure: M1, event: x.0.clone(), team: x.1.clone(), input: "race".into(), counted: x.7, gap_pct: x.3, gap_s: Some(x.4),
-            lo80: lo, hi80: x.6.map(|h| x.3 + SC * (h - x.3)),
-            interval_reference: lo.map(|_| "race's quickest team (frozen reference), calibrated c=0.33"), flags: flags.join("; "),
+            lo80: lo, hi80: hi,
+            interval_reference: lo.map(|_| reference), flags: flags.join("; "),
             drivers: x.2.clone(), source: Some("frozen team race pace".into()), ..Default::default()
         });
     }
@@ -646,7 +685,10 @@ impl crate::pipeline::Product for MeasurementTables {
         // 7: reasons for entrants with no car-only race row and for weekend teams with neither combined input
         // 8: a race-only combined row names the qualifying class when qualifying was measured but not dry
         // 9: fingerprint combined-card reason inputs and stop snapshots at the latest observed event
-        9
+        // 10: team race pace ranges with historical tyre wear include the borrowed wear's uncertainty
+        // 11: a team without a wear band keeps the range exactly as before (the version-10 combination moved a range lying to one
+        //     side of its gap)
+        11
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {

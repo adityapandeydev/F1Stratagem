@@ -15,8 +15,9 @@
   (j) correcting an event that no season table uses (a mixed qualifying) leaves later season snapshots on their versions
   (k) a withdrawn card stays published as withdrawn, with the reasons of its team-events
   (l) a results-only correction (classification changed, laps unchanged) leaves the race's pace cards on their versions
-  (m) a roster correction (a driver added to a weekend's race results) changes that weekend's skill fits; the stored skills and
-      the car-only adjustments stay identical everywhere, and the weekend's car-only cards get new versions
+  (m) a roster correction (a driver added to a weekend's race results) changes that weekend's race skill fit; the stored skills
+      and the car-only adjustments stay identical everywhere, the car-only race card gets a new version and the car-only
+      qualifying card keeps its version (a race result never changes a qualifying figure)
   (n) the launch baseline refuses while another connection holds the generate lock (nothing deleted), then runs
   (o) a cloud copy waits while another copy holds the copy lock (the serving database untouched), then lands in full
   `--locks` runs only (n) and (o) (a few minutes).
@@ -278,7 +279,7 @@ def versions_follow_inputs(before, after, label):
     return changed
 
 
-GENERATE_LOCK, CLOUD_LOCK = 0x0F1A0001, 0x0F1A0002
+GENERATE_LOCK, CLOUD_LOCK = 0x0F1A0001, 0x0F1A0003  # pipeline::run::GENERATE_LOCK, cloud::CLOUD_LOCK
 
 
 def hold_lock(db, key, seconds):
@@ -402,10 +403,12 @@ def main():
         run(dbs["a"], root, "run 1c (2024 Monaco roster)")
         c1c = cards(dbs["a"])
         roster = psql(A, "select count(*) from analysis.driver_skills_current where event_key = '2024-08' and driver_id = 'de_vries'")[0][0]
-        check(roster == "2", f"(m) de Vries is on the 2024 Monaco roster of both skill fits ({roster} rows)")
-        for m in ("3 car-only race pace", "4 car-only qualifying pace"):
-            k = (m, "2024-08")
-            check(c1c.get(k, (None,))[0] == c1[k][0] + 1, f"(m) card {m} 2024-08 revised by the roster ({c1[k][0]} -> {c1c.get(k, (None,))[0]})")
+        # a race result never changes a qualifying figure: he joins the race fit only
+        check(roster == "1", f"(m) de Vries is on the 2024 Monaco race roster only ({roster} rows)")
+        k = ("3 car-only race pace", "2024-08")
+        check(c1c.get(k, (None,))[0] == c1[k][0] + 1, f"(m) card 3 car-only race pace 2024-08 revised by the roster ({c1[k][0]} -> {c1c.get(k, (None,))[0]})")
+        k = ("4 car-only qualifying pace", "2024-08")
+        check(c1c.get(k, (None,))[0] == c1[k][0], f"(m) card 4 car-only qualifying pace 2024-08 keeps its version ({c1[k][0]} -> {c1c.get(k, (None,))[0]})")
         versions_follow_inputs(c1b, c1c, "(m)")
         bad = psql(A, AGREEMENT)[0]
         check(bad == ["0", "0"], f"(m) stored skills = car-only adjustments everywhere (race mismatches {bad[0]}, qualifying {bad[1]})")

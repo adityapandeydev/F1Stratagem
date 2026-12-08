@@ -500,6 +500,9 @@ pub struct TeamPace {
     pub interval_s: Option<[f64; 2]>,
     /// Share of stint resamples in which this team was the quickest.
     pub p_quickest: Option<f64>,
+    /// Historical wear only: 10th-90th percentile of the gap over draws of the borrowed rates (laps fixed).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wear_interval_pct: Option<[f64; 2]>,
 }
 
 /// The full race pace result of one race.
@@ -545,7 +548,13 @@ pub struct HistoricalWear {
     pub related_to: Option<Vec<String>>,
     /// The fewest earlier races behind one of those differences.
     pub related_races: Option<usize>,
+    /// Uncertainty of the borrowed rate (s per lap of tyre age, one standard deviation), when known.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sd: Option<f64>,
 }
+
+/// Draws of the borrowed wear rates behind the wear band of a race with historical wear.
+pub const WEAR_DRAWS: usize = 200;
 
 /// Full race pace of one race under a recipe, with `resamples` stint resamples for
 /// the intervals (deterministic for a given `seed`).
@@ -649,6 +658,31 @@ fn race_pace_impl(
             }
         }
     }
+    // Wear band (historical wear with a known uncertainty): the same laps refitted with each borrowed rate drawn from its
+    // uncertainty; gaps to the same reference team.
+    let mut wear_team: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    if let Some(fixed) = fixed.filter(|w| w.iter().any(|h| h.sd.is_some_and(|s| s > 0.0))) {
+        let mut normals = crate::normals::Normals::new(&format!("wear:{seed}"));
+        for _ in 0..WEAR_DRAWS {
+            let shift: BTreeMap<&str, f64> =
+                fixed.iter().map(|h| (h.compound.as_str(), h.sd.unwrap_or(0.0) * normals.normal())).collect();
+            let sample: Vec<Obs> = obs
+                .iter()
+                .map(|o| Obs { time: o.time - shift.get(o.compound.as_str()).copied().unwrap_or(0.0) * o.age, ..o.clone() })
+                .collect();
+            let fit = fit_cars(sample, &recipe.model, false, recipe.min_laps);
+            let draw_teams = team_times(&fit.cars, recipe.agg);
+            let Some(reference) = draw_teams.get(&quickest_team).copied() else { continue };
+            for (team, t) in &draw_teams {
+                wear_team.entry(team.clone()).or_default().push(t - reference);
+            }
+        }
+    }
+    let wear_band = |draws: Option<&Vec<f64>>| -> Option<[f64; 2]> {
+        let mut d = draws.filter(|d| d.len() >= 10)?.clone();
+        d.sort_by(|a, b| a.total_cmp(b));
+        Some([quantile(&d, INTERVAL.0) / quickest * 100.0, quantile(&d, INTERVAL.1) / quickest * 100.0])
+    };
     let interval = |draws: Option<&Vec<f64>>| -> (Option<[f64; 2]>, Option<[f64; 2]>) {
         match draws {
             Some(d) if d.len() >= 10 => {
@@ -682,6 +716,7 @@ fn race_pace_impl(
                 interval_pct,
                 interval_s,
                 p_quickest,
+                wear_interval_pct: wear_band(wear_team.get(team)),
             }
         })
         .collect();
@@ -1097,6 +1132,25 @@ mod tests {
         assert!(lo <= 1.2 + 1e-6 && hi >= 1.2 - 1e-6, "{lo} {hi}");
         let b2 = pace.drivers.iter().find(|d| d.driver == "B2").unwrap();
         assert_eq!((b2.laps, b2.stints), (49, 2));
+    }
+
+    #[test]
+    fn uncertain_historical_wear_gives_a_wear_band_around_the_gap() {
+        let race = synthetic_race();
+        let wear = |sd: Option<f64>| -> Vec<HistoricalWear> {
+            ["MEDIUM", "HARD"]
+                .iter()
+                .map(|c| HistoricalWear { compound: c.to_string(), spec: c.to_string(), rate: 0.05, from_event: None, related_to: None, related_races: None, sd })
+                .collect()
+        };
+        let exact = race_pace_with_wear(&race, &untimed(), 0, 1, &wear(None)).unwrap();
+        assert!(exact.teams.iter().all(|t| t.wear_interval_pct.is_none()));
+        let p = race_pace_with_wear(&race, &untimed(), 0, 1, &wear(Some(0.03))).unwrap();
+        assert_eq!(p.teams.iter().map(|t| t.gap_pct).collect::<Vec<_>>(), exact.teams.iter().map(|t| t.gap_pct).collect::<Vec<_>>());
+        for t in p.teams.iter().skip(1) {
+            let b = t.wear_interval_pct.unwrap();
+            assert!(b[0] <= t.gap_pct + 1e-9 && t.gap_pct - 1e-9 <= b[1] && b[1] > b[0], "{} {b:?}", t.gap_pct);
+        }
     }
 
     #[test]

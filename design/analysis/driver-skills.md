@@ -37,11 +37,16 @@ race.
 
 Two models with the same shape: race skill and qualifying skill.
 
-For every driver and season a dry skill, and for every driver one wet adjustment. A teammate gap is modelled as
+For every driver and season a dry skill, for every driver one wet adjustment, and one effect per experience level shared by all
+drivers. A teammate gap is modelled as
 
-    gap = (skill_B - skill_A) + wet x (wet adjustment_B - wet adjustment_A)
+    gap = (skill_B + experience_B - skill_A - experience_A) + wet x (wet adjustment_B - wet adjustment_A)
 
-where wet is 1 for a wet or mixed session. All terms are percent of lap time; lower is quicker.
+where wet is 1 for a wet or mixed session. All terms are percent of lap time; lower is quicker. Experience is a driver's
+Grand Prix starts before that race (every result from 1950), in four levels: 0-4, 5-19, 20-59, and 60 or more (the
+reference, no effect). The experience effects are fitted with the skills from the same comparisons, so a newcomer's gap to an
+experienced teammate is expected to be what newcomers have typically lost before, and a driver's skill at a weekend is their
+season skill plus the effect of their experience at that weekend.
 
 Each gap has a measurement variance:
 
@@ -49,14 +54,21 @@ Each gap has a measurement variance:
 |---|---|
 | Race from 2018 | 0.33 x (both drivers' stated range variances) + 0.36^2 |
 | Race 1996-2017 | the pinned historical variance (calibration version) + 0.29^2 |
-| Qualifying, dry | 0.45^2 |
-| Qualifying, wet or mixed | 1.40^2 |
+| Qualifying, dry | the season's dry spread^2 (calibration version) |
+| Qualifying, wet or mixed | the season's wet spread^2 (calibration version) |
+
+The qualifying spreads start at 0.45 (dry) and 1.40 (wet) and are recalibrated at the end of every season: each qualifying
+gap of the three seasons before is predicted from the comparisons available before its weekend, and the spread is set so the
+predictions' stated uncertainty matches their actual errors, weighted towards the starting value when there are few gaps
+(300 gaps weigh as much as the starting value). The new spread applies from the next season's first weekend; earlier weekends
+keep the spread they were computed with. The race model's variances stay fixed: its predictions already match their errors.
 
 Three gentle priors keep the model well behaved:
 
 - a driver's skill drifts between consecutive seasons by about 0.1 % per season;
 - every season skill is pulled towards the average (0.5 % race, 0.375 % qualifying);
-- every wet adjustment is pulled towards zero (0.25 %).
+- every wet adjustment is pulled towards zero (0.25 %);
+- every experience effect is pulled towards zero (0.5 %).
 
 With Gaussian priors one weighted least-squares solve gives the estimate, and its inverse gives the full joint uncertainty of
 every skill.
@@ -81,6 +93,7 @@ changes a qualifying figure. A driver who set no qualifying time has no car-only
 
 For every driver entered in every race since 1996, before that weekend: race and qualifying skill, wet adjustment, the
 uncertainty of each, and the number of teammate comparisons behind them. A driver with no comparison yet has no prior
-estimate: the model starts them at the average, and that starting point is not presented as a measured skill.
+estimate: the model starts them at the average plus the effect of their experience level (a newcomer: what newcomers have
+typically lost to experienced teammates), and that starting point is not presented as a measured skill.
 
 To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.

@@ -18,14 +18,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const DRAWS: usize = 4000;
 const Z80: f64 = 1.2816;
-// the skill models' adopted noise settings, read from one place (skills.rs)
-const C: f64 = crate::skills::RACE.c;
-const TAU: f64 = crate::skills::RACE.tau;
-const TQ: f64 = crate::skills::QUALI.tau_q_dry;
-const TQW: f64 = crate::skills::QUALI.tau_q_wet;
-
-fn vr() -> f64 {
-    TAU * TAU / 2.0
+/// The skill models' noise settings in force at the weekend (calibration.rs): race c and tau, qualifying dry and wet spreads.
+fn noise(event: &str) -> (f64, f64, f64, f64) {
+    let (r, q) = (crate::calibration::race_skill(event).value, crate::calibration::quali_skill(event).value);
+    (r.c, r.tau, q.tau_q_dry, q.tau_q_wet)
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -233,6 +229,9 @@ pub struct QualiTeamPace {
 pub fn m5(event: &str, race: &[RaceDriverPace], race_counted: bool, quali: &[QualiTeamPace], quali_class: Option<&str>) -> Result<Vec<Row>> {
     #[allow(non_snake_case)]
     let RHO_DAY = crate::calibration::in_force(crate::calibration::RHO_DAY, event).value;
+    #[allow(non_snake_case)]
+    let (C, TAU, TQ, TQW) = noise(event);
+    let vr = || TAU * TAU / 2.0;
     let vq = if matches!(quali_class, Some("wet") | Some("mixed")) { TQW * TQW / 2.0 } else { TQ * TQ / 2.0 };
     let teams: Vec<String> = race.iter().map(|r| r.team.clone()).chain(quali.iter().map(|q| q.team.clone())).collect::<BTreeSet<_>>().into_iter().collect();
     if teams.is_empty() {
@@ -285,6 +284,8 @@ pub fn m5(event: &str, race: &[RaceDriverPace], race_counted: bool, quali: &[Qua
 pub fn m6(event: &str, ri: Option<&RaceIngredients>, race_counted: bool, qi: Option<&QualiIngredients>) -> Result<Vec<Row>> {
     #[allow(non_snake_case)]
     let RHO_DAY = crate::calibration::in_force(crate::calibration::RHO_DAY, event).value;
+    let tau = crate::calibration::race_skill(event).value.tau;
+    let vr = || tau * tau / 2.0;
     let empty_r = RaceIngredients { drivers: vec![], teams: vec![], est: vec![], meas_var: vec![], strong_c: vec![], cov: vec![], weights: BTreeMap::new() };
     let empty_q = QualiIngredients { drivers: vec![], teams: vec![], time_ms: vec![], gap: vec![], skill: vec![], noise: vec![], strong: vec![],
                                      miss: vec![], adj: BTreeMap::new(), tref: 1.0, class: String::new(), wet: false, cov: vec![], weights: BTreeMap::new() };
@@ -654,6 +655,7 @@ impl crate::pipeline::Product for CombinedPace {
             let mut inputs = crate::pipeline::fingerprint::Inputs::new();
             inputs.insert(format!("pace.car_qualifying/{season}"), q.clone());
             inputs.insert("calibration/rho-day".into(), crate::calibration::identity(crate::calibration::RHO_DAY));
+            inputs.insert("calibration/skills".into(), crate::calibration::skills_identity());
             if let Some(fp) = e15.get(season) {
                 inputs.insert(format!("pace.team_qualifying/{season}"), fp.clone());
             }

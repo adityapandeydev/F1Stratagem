@@ -16,7 +16,8 @@ race's percentage base), the 80 % range and what it is measured against, the cha
 the measurement has them, flags, the drivers and segment or basis, and whether the row is published.
 
 Team race pace ranges are shown against the race's quickest team, scaled to their calibrated width:
-gap +- sqrt(0.33) x the stated half-widths.
+gap +- sqrt(0.33) x the stated half-widths. A race that took its tyre wear from an earlier race adds its wear band in
+quadrature on each side: gap - sqrt(0.33 x (gap - lo)^2 + (gap - wear lo)^2) and the same above.
 
 **Publication is decided per team-event.** Car-only team-events are published when every driver used is strongly linked; a
 combined car-only team-event when both of its inputs are (a single-input row follows its input). Everything else is published.

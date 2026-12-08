@@ -174,7 +174,8 @@ impl Product for RacePaceRace {
     fn algorithm_version(&self) -> i32 {
         // 4: stores each driver's wet-tyre laps of the final fit (values unchanged)
         // 5: a car crossing a timing line at the same instant counts as alongside (gap 0), not as no car ahead
-        5
+        // 6: historical tyre wear carries its uncertainty: each team's wear band (gaps unchanged)
+        6
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -234,8 +235,8 @@ impl Product for RacePaceRace {
         let team = tx.prepare(
             "insert into analysis.race_pace_teams (output_id, session_id, event_key, season, round, position,
                  team_name, team_id, driver_code, driver_number, driver_id, gap_pct, gap_s, interval_pct_lo,
-                 interval_pct_hi, interval_s_lo, interval_s_hi, p_quickest)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
+                 interval_pct_hi, interval_s_lo, interval_s_hi, p_quickest, wear_band_pct_lo, wear_band_pct_hi)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
         )?;
         for (k, t) in p.teams.iter().enumerate() {
             let car = m.cars.get(&t.driver).unwrap_or(&none);
@@ -261,6 +262,8 @@ impl Product for RacePaceRace {
                     &sl,
                     &sh,
                     &t.p_quickest,
+                    &t.wear_interval_pct.map(|b| b[0]),
+                    &t.wear_interval_pct.map(|b| b[1]),
                 ],
             )?;
         }

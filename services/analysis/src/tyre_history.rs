@@ -73,6 +73,9 @@ pub struct WearHistory {
 /// Earlier races that measured both tyres, needed for their typical difference.
 pub const MIN_PAIRS: usize = 3;
 
+/// Earlier layout-and-tyre pairs needed for the uncertainty of a borrowed rate.
+pub const MIN_SD_PAIRS: usize = 10;
+
 impl WearHistory {
     fn empty(layouts: HashMap<String, String>) -> Self {
         WearHistory {
@@ -171,6 +174,42 @@ impl WearHistory {
         (!estimates.is_empty()).then(|| (estimates.iter().sum::<f64>() / estimates.len() as f64, used, fewest))
     }
 
+    /// How far a borrowed rate is from the rate the race itself would measure (one standard deviation, robust): from
+    /// every earlier pair of races on one layout with one physical tyre, the later race's rate minus the rate it would
+    /// have borrowed. `None` with fewer than [`MIN_SD_PAIRS`] pairs.
+    pub fn predictive_sd(&self, event: &str) -> Option<f64> {
+        let mut diffs = vec![];
+        for (i, r) in self.records.iter().enumerate().filter(|(_, r)| r.event.as_str() < event) {
+            for (spec, rate) in &r.rates {
+                let earlier = self.records[..i].iter().rev().filter(|p| p.layout == r.layout).find_map(|p| p.rates.get(spec));
+                if let Some(e) = earlier {
+                    diffs.push((rate - e).abs());
+                }
+            }
+        }
+        (diffs.len() >= MIN_SD_PAIRS).then(|| 1.4826 * pace::median(&mut diffs))
+    }
+
+    /// Spread (variance, robust) of the typical-difference estimates behind a relation-rule rate, averaged over the tyres
+    /// it came from.
+    fn relation_var(&self, event: &str, spec: &str, others: &[String]) -> f64 {
+        let vars: Vec<f64> = others
+            .iter()
+            .map(|other| {
+                let mut d: Vec<f64> = self
+                    .records
+                    .iter()
+                    .filter(|r| r.event.as_str() < event)
+                    .filter_map(|r| Some(r.rates.get(spec)? - r.rates.get(other)?))
+                    .collect();
+                let m = pace::median(&mut d);
+                let mut dev: Vec<f64> = d.iter().map(|x| (x - m).abs()).collect();
+                (1.4826 * pace::median(&mut dev)).powi(2)
+            })
+            .collect();
+        if vars.is_empty() { 0.0 } else { vars.iter().sum::<f64>() / vars.len() as f64 }
+    }
+
     /// The wear to use for a race's kept compounds, or why there is none: each compound's
     /// wear at the most recent earlier race on the layout; a compound without one takes
     /// the relation rule from the compounds that have one.
@@ -203,6 +242,7 @@ impl WearHistory {
                         from_event: Some(from.to_string()),
                         related_to: None,
                         related_races: None,
+                        sd: self.predictive_sd(event),
                     });
                 }
                 None => unborrowed.push((c, s)),
@@ -210,14 +250,18 @@ impl WearHistory {
         }
         for (c, s) in unborrowed {
             match self.related(event, s, &strict) {
-                Some((rate, others, races)) => out.push(HistoricalWear {
-                    compound: c.clone(),
-                    spec: s.clone(),
-                    rate,
-                    from_event: None,
-                    related_to: Some(others),
-                    related_races: Some(races),
-                }),
+                Some((rate, others, races)) => {
+                    let sd = self.predictive_sd(event).map(|p| (p * p + self.relation_var(event, s, &others)).sqrt());
+                    out.push(HistoricalWear {
+                        compound: c.clone(),
+                        spec: s.clone(),
+                        rate,
+                        from_event: None,
+                        related_to: Some(others),
+                        related_races: Some(races),
+                        sd,
+                    })
+                }
                 None => missing.push(format!("{c} ({s}): no earlier race on this layout measured it, nor a tyre related to it")),
             }
         }
