@@ -1,3 +1,4 @@
+import { seasonRaces } from '../seasons/shared'
 import type { CSSProperties, ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -18,6 +19,7 @@ export function RaceHighlights({ d, year, session }: { d: EventRaceEvents; year:
   const fast = useApi(signal => api.fastestLaps(key, session, signal), [key, session])
   const pits = useApi(signal => api.pitStops(key, session, signal), [key, session])
   const laps = useApi(signal => api.laps(key, session, [], signal), [key, session])
+  const races = useApi(signal => seasonRaces(year, signal), [year])
   const quali = useApi(signal => session === 'race' ? api.qualifying(key, signal) : Promise.reject(new Error('sprint')), [key, session])
   const who = (code: string): Who => ({ code, team: d.drivers.find(r => r.driver.code === code)?.driver.team.name ?? '' })
   const top = <T,>(xs: T[], score: (x: T) => number | null, code: (x: T) => string, show: (v: number, lead: number) => string, take = 3) => {
@@ -32,12 +34,16 @@ export function RaceHighlights({ d, year, session }: { d: EventRaceEvents; year:
     rest: fin.slice(1, 3).map(r => ({ who: who(r.driver.code), value: `P${r.finish} · from ${r.pit_lane_start ? 'pit lane' : 'P' + r.grid}` })) }
     : { label: 'Winner', wide: true, empty: 'No classification yet.' })
   // pole (race) or first on the grid (sprint)
-  if (session === 'race' && quali.status === 'ok') {
+  if (session === 'race' && quali.status === 'ok' && races.status === 'ok') {
     const q = quali.data.results.map(r => ({ code: r.driver.code ?? '', t: parse(r.q3), pos: r.position })).filter(r => r.pos != null).sort((a, b) => a.pos! - b.pos!)
-    const p = q[0]
-    if (p) tiles.push({ label: 'Pole', lead: { who: who(p.code), value: p.t != null ? clock(p.t) : '' },
-      rest: q.slice(1, 3).map(r => ({ who: who(r.code), value: r.t != null && p.t != null ? plus(r.t - p.t) : `P${r.pos}` })) })
-  } else {
+    // pole = the driver credited with it (the car that started first); the fastest qualifier when a grid penalty moved them back
+    const credited = races.data.races.find(r => r.event.round === d.event.round)?.pole?.driver.code ?? null
+    const p = q.find(r => r.code === credited) ?? (credited ? { code: credited, t: null, pos: null } : null), fastest = q[0]
+    if (p && fastest && p.code !== fastest.code) tiles.push({ label: 'Pole', note: 'started first', lead: { who: who(p.code), value: p.pos != null ? `P${p.pos} in qualifying` : '' },
+      rest: [{ who: who(fastest.code), value: `fastest in qualifying${fastest.t != null ? ' · ' + clock(fastest.t) : ''}, moved back on the grid` }] })
+    else if (p) tiles.push({ label: 'Pole', lead: { who: who(p.code), value: p.t != null ? clock(p.t) : '' },
+      rest: q.filter(r => r.code !== p.code).slice(0, 2).map(r => ({ who: who(r.code), value: r.t != null && p.t != null ? plus(r.t - p.t) : `P${r.pos}` })) })
+  } else if (session === 'sprint') {
     const g = d.drivers.filter(r => r.grid != null && r.grid > 0).sort((a, b) => a.grid! - b.grid!)
     if (g[0]) tiles.push({ label: 'First on the grid', lead: { who: who(g[0].driver.code), value: 'P1' }, rest: g.slice(1, 3).map(r => ({ who: who(r.driver.code), value: `P${r.grid}` })) })
   }

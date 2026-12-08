@@ -29,11 +29,17 @@ function defaults(runs: QualiRun[]): [string, string] {
 export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year: number; session: 'qualifying' | 'sprint_qualifying'; map: CircuitMap | null }) {
   const [driver, setDriver] = useState(d.drivers[0]?.driver.code ?? '')
   const [pick, setPick] = useState<[string, string] | null>(null)
-  const state = useApi(signal => api.qualiRuns(d.event.event_key, session, driver.toLowerCase(), signal), [d.event.event_key, session, driver])
+  // every driver's runs first; then the traces of the driver shown (the one picked, or the quickest with runs)
+  const state = useApi(signal => api.qualiRuns(d.event.event_key, session, '', signal), [d.event.event_key, session])
+  const listed = state.status === 'ok' ? [...state.data.drivers].sort((a, b) => best(a) - best(b)) : []
+  const shownCode = (listed.find(x => x.driver.code === driver) ?? listed[0])?.driver.code ?? ''
+  const runsOf = useApi(signal => shownCode ? api.qualiRuns(d.event.event_key, session, shownCode.toLowerCase(), signal) : Promise.resolve(null),
+    [d.event.event_key, session, shownCode])
   const title = 'Run to run'
   if (state.status === 'loading') return <Card className="champ-full" eyebrow="Qualifying" title={title}><Loading/></Card>
   if (state.status === 'error') return null
-  const drivers = [...state.data.drivers].sort((a, b) => best(a) - best(b))
+  const drivers = listed
+  const traces = runsOf.status === 'ok' && runsOf.data ? runsOf.data.traces : []
   const leftOut = state.data.left_out
   const shown = new Set(drivers.map(x => x.driver.code))
   const none = [...new Set(leftOut.map(l => l.split(' ')[0]))].filter(c => !shown.has(c))
@@ -49,7 +55,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const options = drivers.map(x => ({ id: x.driver.code, label: `${x.driver.code} · ${teamDisplayName(x.driver.team.name, year)}`, detail: `${x.runs.length}` }))
   const runOptions = runs.map(r => ({ id: runKey(r), label: `${runName(r)} · ${r.lap_time_s.toFixed(3)}` }))
   const asLap = (key: string): LapTrace | null => {
-    const t = state.data.traces.find(x => runKey(x) === key), r = runs.find(x => runKey(x) === key)
+    const t = traces.find(x => runKey(x) === key), r = runs.find(x => runKey(x) === key)
     if (!t || !r) return null
     return { driver: { ...me.driver, code: runName(r) }, lap_time_s: r.lap_time_s, speed: t.speed, throttle: t.throttle, time_s: t.time_s, step_m: t.step_m,
       top_speed: Math.max(...t.speed), top_gear: null, top_rpm: null }
@@ -82,6 +88,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
     {mineLeft.length > 0 && <p className="qr-left">Not shown: {mineLeft.join('; ')}.</p>}
     {noneLine}
     {runs.length < 2 ? <Empty>{me.driver.code} set one timed run in this session: nothing to compare.</Empty>
+      : runsOf.status === 'loading' ? <Loading/>
       : !a || !b ? <Empty>Pick two runs.</Empty>
       : <Compare a={a} b={b} d={d} year={year} map={map}/>}
     <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them.">Each run's lap is the

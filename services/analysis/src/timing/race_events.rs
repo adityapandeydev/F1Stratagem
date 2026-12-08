@@ -8,8 +8,8 @@
 //!   penalties served at this race from the stewards' decisions.
 //! - Retirements: the cause from f1data's `config/retirements/retirements.csv` (from F1DB), else the timing feed's status.
 //! - Passes on track: car A behind car B at the end of a lap and ahead at the end of the next, both cars on track for
-//!   both laps, neither car on an in-lap or an out-lap, and the lap green for both (no safety car, virtual safety car or
-//!   red flag). Lap 1 is the start and is counted there, not as passes. A position change on track is counted whatever
+//!   both laps, neither car on an in-lap or an out-lap, and the lap's track status known for both and free of safety
+//!   car, virtual safety car and red flag (a local yellow does not stop it; a lap with no status does). Lap 1 is the start and is counted there, not as passes. A position change on track is counted whatever
 //!   its cause, so a car slowing with a problem counts as passed.
 
 use std::cell::OnceCell;
@@ -122,7 +122,12 @@ pub fn passes(laps: &[Lap]) -> Vec<(u32, String, String, u32)> {
     for l in laps {
         at.entry(l.lap_number).or_default().insert(l.driver.as_str(), l);
     }
-    let ok = |l: &Lap| !l.pit_in && !l.pit_out && l.position.is_some() && !l.track_status.as_deref().unwrap_or("").contains(['4', '5', '6', '7']);
+    // the lap's track status must be known and free of safety car, virtual safety car and red flag (4-7); a lap with no
+    // status is not evidence of a pass under racing conditions. Yellow flags (2) stay: they are local to a sector
+    let ok = |l: &Lap| {
+        !l.pit_in && !l.pit_out && l.position.is_some()
+            && l.track_status.as_deref().is_some_and(|t| !t.is_empty() && !t.contains(['4', '5', '6', '7']))
+    };
     let mut out = vec![];
     for (&lap, now) in at.iter().filter(|(&n, _)| n >= 2) {
         let Some(before) = at.get(&(lap - 1)) else { continue };
@@ -184,7 +189,11 @@ fn causes(season: i64, round: i32, session: &str) -> HashMap<String, String> {
 
 /// Grid penalties served at this race (event key, "R" or "S"): car number -> (places, back of grid, pit lane, decision).
 fn grid_penalties(root: &std::path::Path, event: &str, served: &str) -> Result<Vec<(String, Option<i64>, bool, bool, String)>> {
-    let t = Table::read(&root.join("reference/grid_penalties.parquet"))?;
+    penalties_in(&Table::read(&root.join("reference/grid_penalties.parquet"))?, event, served)
+}
+
+/// The penalties in force (not superseded) served at one race, from the grid penalties table.
+fn penalties_in(t: &Table, event: &str, served: &str) -> Result<Vec<(String, Option<i64>, bool, bool, String)>> {
     let (ev, sv, num, places, back, pit, decision, sup) = (
         t.strings("event_key")?,
         t.strings("served")?,
@@ -211,17 +220,13 @@ impl Product for RaceEvents {
     }
 
     fn algorithm_version(&self) -> i32 {
-        // 2: pit lane starts also from the stewards' decisions
-        2
+        // 2: pit lane starts also from the stewards' decisions; 3: no pass counted on a lap without a track status
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let grid = Table::read(&data.root().join("reference/grid_penalties.parquet"))?;
-        let grid_rows: Vec<String> = {
-            let (ev, num, d) = (grid.strings("event_key")?, grid.strings("driver_number")?, grid.strings("decision")?);
-            (0..grid.len()).map(|i| format!("{}|{}|{}", ev[i].clone().unwrap_or_default(), num[i].clone().unwrap_or_default(), d[i].clone().unwrap_or_default())).collect()
-        };
         let mut out = vec![];
         for s in data.sessions.values().filter(|s| s.season >= FIRST_SEASON && matches!(s.session_type.as_str(), "R" | "S")) {
             let Some(v) = data.session_versions.get(&s.session_id) else { continue };
@@ -233,8 +238,9 @@ impl Product for RaceEvents {
             let mut c: Vec<String> = causes(s.season, round, name).into_iter().map(|(k, v)| format!("{k}={v}")).collect();
             c.sort();
             inputs.insert(format!("retirements/{}", s.session_id), c.join(";"));
-            let g: Vec<&String> = grid_rows.iter().filter(|r| r.starts_with(&format!("{}|", s.event_key))).collect();
-            inputs.insert(format!("grid_penalties/{}", s.event_key), g.iter().map(|r| r.as_str()).collect::<Vec<_>>().join(";"));
+            // the same penalty records the calculation reads: served at this session, in force, every field used
+            let g = penalties_in(&grid, &s.event_key, if name == "sprint" { "S" } else { "R" })?;
+            inputs.insert(format!("grid_penalties/{}", s.session_id), format!("{g:?}"));
             out.push(Target { scope_key: s.session_id.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -396,6 +402,16 @@ mod tests {
             sector2_time: None, stint: Some(1), pit_in: false, pit_out: false, compound: None, tyre_life: None, fresh_tyre: None,
             track_status: Some("1".into()), position: Some(pos), deleted: false, accurate: true,
         }
+    }
+
+    #[test]
+    fn no_pass_on_a_lap_without_track_status_but_one_under_a_yellow() {
+        let mut laps = vec![lap("A", 1, 1), lap("B", 1, 2), lap("A", 2, 2), lap("B", 2, 1)];
+        laps[3].track_status = None;
+        assert!(passes(&laps).is_empty());
+        laps[3].track_status = Some("2".into());
+        laps[2].track_status = Some("12".into());
+        assert_eq!(passes(&laps), vec![(2, "B".to_string(), "A".to_string(), 1)]);
     }
 
     #[test]
