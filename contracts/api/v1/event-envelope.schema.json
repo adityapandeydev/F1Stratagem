@@ -1,0 +1,196 @@
+{
+  "$defs": {
+    "EnvelopeColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "band",
+        "group"
+      ],
+      "type": "object"
+    },
+    "EnvelopeDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "fade": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "fade_vs_field": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps_used": {
+          "type": "integer"
+        },
+        "values": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "vs_field": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "driver",
+        "fade",
+        "fade_vs_field",
+        "laps_used",
+        "values",
+        "vs_field"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventEnvelopeResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/EnvelopeColumn"
+          },
+          "type": "array"
+        },
+        "demand": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/EnvelopeDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "columns",
+        "demand",
+        "drivers",
+        "event",
+        "measured",
+        "reason",
+        "session"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventEnvelopeResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-envelope"
+}

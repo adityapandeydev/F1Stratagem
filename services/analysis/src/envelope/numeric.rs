@@ -226,29 +226,6 @@ pub fn nanmean(a: &[f64]) -> f64 {
     }
 }
 
-/// Mean with a compensated running sum in row order (the grouped-mean rule).
-pub fn kahan_mean(values: impl IntoIterator<Item = f64>) -> f64 {
-    let (mut sum, mut comp, mut n) = (0.0f64, 0.0f64, 0usize);
-    for v in values {
-        if v.is_nan() {
-            continue;
-        }
-        n += 1;
-        let y = v - comp;
-        let t = sum + y;
-        comp = t - sum - y;
-        if comp.is_nan() {
-            comp = 0.0;
-        }
-        sum = t;
-    }
-    if n == 0 {
-        f64::NAN
-    } else {
-        sum / n as f64
-    }
-}
-
 /// Median of the non-NaN values; NaN when there are none.
 pub fn median(values: &[f64]) -> f64 {
     let mut v: Vec<f64> = values.iter().copied().filter(|x| !x.is_nan()).collect();
@@ -262,13 +239,6 @@ pub fn median(values: &[f64]) -> f64 {
     } else {
         (0.0 + v[n / 2 - 1] + v[n / 2]) / 2.0
     }
-}
-
-/// Scaled median absolute deviation (MAD × 1.4826) of the non-NaN values.
-pub fn mad_spread(values: &[f64]) -> f64 {
-    let m = median(values);
-    let dev: Vec<f64> = values.iter().filter(|x| !x.is_nan()).map(|x| (x - m).abs()).collect();
-    1.4826 * median(&dev)
 }
 
 /// Linear-interpolation quantile of the values (sorted copy).

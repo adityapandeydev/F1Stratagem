@@ -45,7 +45,7 @@ repository's `data/`.
 | `season` | A recipe over every race of a season: per-race results, mean and median summaries over all and common races |
 | `sprint_runs` | A sprint measured on its dry-tyre and wet-tyre laps separately, for the sprint teammate gaps |
 | `calibrate` | Runs every team-pace recipe on an event and ranks them by agreement with a reference table |
-| `envelope` | Car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade and circuit demand per session; the coverage gate and the teammate-transfer validation |
+| `envelope` | Job `telemetry.envelope`: car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade, and each session's circuit demand |
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
 | `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
@@ -83,20 +83,6 @@ one part of the standard recipe for comparisons: `--compounds all|slick|inter`,
 `--min-gap S` (0 keeps all laps), `--trim K` (0 = no
 trim), `--trend linear|lapxcomp|perlap|timeblocks`, `--team-wear`,
 `--traffic-term`, `--skip-after-neutral N`, `--agg best|mean|lapbest`.
-
-```powershell
-analysis envelope --season 2024 [--season 2025 ...] --out <dir>
-analysis envelope-validate --bins <dir> --json validation.json
-```
-
-`envelope` writes `bins_<season>.parquet` (one row per driver and qualifying or
-sprint qualifying session) and `sessions_<season>.parquet` (one row per session:
-dry, measured or why not, sampling rate, circuit demand) into `<dir>`. Absolute
-values are this program's measure (car telemetry at about 4 Hz reads g levels
-low); comparisons are made as deviations from the session's field.
-`envelope-validate` runs the coverage gate and the teammate-transfer check on
-those tables. The transfer factor it fits across seasons exists only inside this
-validation and is never published.
 
 ```powershell
 analysis db-migrate

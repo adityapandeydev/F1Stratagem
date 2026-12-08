@@ -1,0 +1,139 @@
+{
+  "$defs": {
+    "EnvelopeColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "band",
+        "group"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonEnvelopeEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fade_vs_field": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "vs_field": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "fade_vs_field",
+        "sessions",
+        "team",
+        "vs_field"
+      ],
+      "type": "object"
+    },
+    "SeasonEnvelopeResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/EnvelopeColumn"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonEnvelopeEntry"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SeasonEnvelopeEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "columns",
+        "drivers",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonEnvelopeResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-envelope"
+}

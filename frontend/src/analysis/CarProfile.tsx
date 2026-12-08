@@ -13,6 +13,7 @@ import { eventKey, shortName } from '../seasons/shared'
 import { PickRace } from './RaceStory'
 import { count } from './Tyre'
 import { LapCompare } from './LapCompare'
+import { EnvelopeCard } from './Envelope'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
@@ -32,7 +33,7 @@ const RULE = "Each driver's fastest clean lap of the session (no other car withi
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
 export function CarProfile({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
-  if (round == null) return <><SeasonProfile year={year} races={races}/><PickRace year={year} view="car-profile" races={races}/></>
+  if (round == null) return <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><PickRace year={year} view="car-profile" races={races}/></>
   return <RaceProfile year={year} round={round} race={races.find(r => r.event.round === round)}/>
 }
 
@@ -57,6 +58,7 @@ function Measured({ d, year, session }: { d: EventCorners; year: number; session
     <KindsCard d={d} year={year}/>
     <SectionsCard d={d} year={year}/>
     <TurnsCard d={d} year={year} map={map}/>
+    <EnvelopeCard year={year} round={d.event.round} session={session}/>
     <LapCompare d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
   </>
 }

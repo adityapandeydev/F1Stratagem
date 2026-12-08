@@ -335,6 +335,27 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.LapTraces(r.Context(), event, session, drivers)
 	})
+	route("GET /api/v1/events/{event}/envelope", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if session != "qualifying" && session != "sprint_qualifying" {
+			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
+		}
+		return s.EventEnvelope(r.Context(), event, session)
+	})
+	route("GET /api/v1/seasons/{season}/envelope", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonEnvelope(r.Context(), season)
+	})
 	route("GET /api/v1/events/{event}/top-speeds", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

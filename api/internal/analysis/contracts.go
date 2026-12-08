@@ -21,6 +21,8 @@ var Contracts = map[string]any{
 	"event-lap-traces":            LapTracesResponse{},
 	"event-top-speeds":            EventTopSpeedsResponse{},
 	"season-top-speeds":           SeasonTopSpeedsResponse{},
+	"event-envelope":              EventEnvelopeResponse{},
+	"season-envelope":             SeasonEnvelopeResponse{},
 	"season-saturday-sunday":      SatSunResponse{},
 	"season-traffic":              SeasonTrafficResponse{},
 	"season-undercuts":            SeasonUndercutsResponse{},

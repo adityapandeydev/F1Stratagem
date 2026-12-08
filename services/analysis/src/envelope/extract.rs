@@ -1,5 +1,5 @@
-//! Per driver per scheduled qualifying (Q) and sprint qualifying (SQ) session: the 11
-//! envelope bins, the deployment fade, and each session's circuit demand.
+//! Per driver in a qualifying (Q) or sprint qualifying (SQ) session: the 11 envelope
+//! values, the deployment fade, and the session's circuit demand.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
@@ -8,7 +8,6 @@ use anyhow::{Context, Result};
 
 use super::numeric::{interp, mean, median, nanmean, pairwise_sum};
 use super::track::{self, abs_curvature, braking_zones, corners, lap_trace, reference_lap, CarData, PosData, Trace, Zone};
-use crate::archive::Archive;
 use crate::table::Table;
 
 pub const SESSION_TYPES: [&str; 2] = ["Q", "SQ"];
@@ -230,39 +229,25 @@ impl<'a> Telemetry<'a> {
     }
 }
 
-/// One driver-session row: the 11 bins (NaN = not measured) and the fade.
+/// One driver's envelope in a session: the 11 values (NaN = not measured) and the fade.
 #[derive(Clone, Debug)]
-pub struct DriverRow {
-    pub season: i64,
-    pub event_key: String,
-    pub session_id: String,
-    pub session_type: String,
-    pub driver_number: String,
-    pub driver_id: Option<String>,
-    pub lineage_id: Option<String>,
+pub struct DriverEnvelope {
+    pub number: String,
     pub laps_used: i64,
-    pub bins: [f64; 11],
+    pub values: [f64; 11],
     pub fade: f64,
 }
 
-/// One session row: status for the coverage audit and, when measured, the circuit
-/// demand of its reference lap.
-#[derive(Clone, Debug)]
-pub struct SessionRow {
-    pub season: i64,
-    pub event_key: String,
-    pub session_id: String,
-    pub session_type: String,
-    pub entrants: i64,
-    pub dry: bool,
-    pub measured: bool,
-    pub reason: String,
+/// A session's envelope: why it was not measured, or the drivers and the circuit demand of its reference lap.
+#[derive(Clone, Debug, Default)]
+pub struct SessionEnvelope {
+    pub reason: Option<String>,
     pub sample_hz: f64,
-    pub zones: Option<i64>,
-    pub corners: Option<i64>,
-    pub drivers_measured: Option<i64>,
-    pub reference_drivers: Option<String>,
+    pub zones: i64,
+    pub corners: i64,
+    pub reference_drivers: Vec<String>,
     pub demand: [f64; 11],
+    pub drivers: Vec<DriverEnvelope>,
 }
 
 /// The envelope measurements of one lap trace against the session's reference.
@@ -401,98 +386,15 @@ fn session_demand(reference: &Trace, zones: &[Zone], apex_i: &[usize]) -> [f64; 
     out
 }
 
-/// A scheduled Q/SQ session from the archive's session list.
-#[derive(Clone, Debug)]
-pub struct ScheduledSession {
-    pub session_id: String,
-    pub event_key: String,
-    pub season: i64,
-    pub round: f64,
-    pub session_type: String,
-    /// Estimated availability (ns since epoch): last lap end, else scheduled start plus
-    /// a nominal duration, plus a publication delay.
-    pub available_at: i64,
-}
-
-/// Scheduled Q and SQ sessions of a season, in order of availability, excluding sealed rounds.
-pub fn scheduled_sessions(archive: &Archive, season: i64) -> Result<Vec<ScheduledSession>> {
-    let t = Table::read(&archive.root().join("reference/sessions.parquet"))?;
-    let ids = t.strings("session_id")?;
-    let events = t.strings("event_key")?;
-    let seasons = t.i64s("season")?;
-    let rounds = t.f64s("round")?;
-    let types = t.strings("session_type")?;
-    let last_end = t.i64s("last_lap_end_utc")?;
-    let scheduled = t.i64s("scheduled_start_utc")?;
-    let minute = 60 * 1_000_000_000i64;
-    let mut out: Vec<ScheduledSession> = (0..t.len())
-        .filter(|&i| seasons[i] == Some(season))
-        .filter(|&i| types[i].as_deref().is_some_and(|s| SESSION_TYPES.contains(&s)))
-        .filter(|&i| events[i].as_deref().is_some_and(|ev| !crate::pipeline::is_sealed(ev)))
-        .map(|i| {
-            let kind = types[i].clone().unwrap_or_default();
-            let nominal = if kind == "Q" { 75 * minute } else { 60 * minute };
-            let end = last_end[i].unwrap_or_else(|| scheduled[i].unwrap_or(0) + nominal);
-            ScheduledSession {
-                session_id: ids[i].clone().unwrap_or_default(),
-                event_key: events[i].clone().unwrap_or_default(),
-                season,
-                round: rounds[i].unwrap_or(f64::NAN),
-                session_type: kind,
-                available_at: end + 30 * minute,
-            }
-        })
-        .collect();
-    out.sort_by_key(|s| s.available_at);
-    Ok(out)
-}
-
-/// One entrant of a session: (driver number, driver id, lineage id).
-pub type Entrant = (String, Option<String>, Option<String>);
-
-/// Entrants per session from the archive's entrant list, in file order.
-pub fn entrants(archive: &Archive) -> Result<HashMap<String, Vec<Entrant>>> {
-    let t = Table::read(&archive.root().join("reference/entrants.parquet"))?;
-    let ids = t.strings("session_id")?;
-    let numbers = t.strings("driver_number")?;
-    let drivers = t.strings("driver_id")?;
-    let lineages = t.strings("lineage_id")?;
-    let mut out: HashMap<String, Vec<Entrant>> = HashMap::new();
-    for i in 0..t.len() {
-        let Some(id) = ids[i].clone() else { continue };
-        out.entry(id).or_default().push((numbers[i].clone().unwrap_or_default(), drivers[i].clone(), lineages[i].clone()));
-    }
-    Ok(out)
-}
-
-/// The driver rows and the session row of one session.
-pub fn session_rows(archive: &Archive, session: &ScheduledSession, entrants: &[Entrant]) -> Result<(Vec<DriverRow>, SessionRow)> {
-    let mut srow = SessionRow {
-        season: session.season,
-        event_key: session.event_key.clone(),
-        session_id: session.session_id.clone(),
-        session_type: session.session_type.clone(),
-        entrants: entrants.len() as i64,
-        dry: true,
-        measured: false,
-        reason: String::new(),
-        sample_hz: f64::NAN,
-        zones: None,
-        corners: None,
-        drivers_measured: None,
-        reference_drivers: None,
-        demand: [f64::NAN; 11],
-    };
-    let dir = archive.session_dir(&session.session_id)?;
+/// The envelope of the session in `dir` (season decides whether DRS is set aside: from 2026 there is none).
+pub fn measure_session(dir: &Path, season: i64) -> Result<SessionEnvelope> {
+    let not = |why: &str| Ok(SessionEnvelope { reason: Some(why.to_string()), ..Default::default() });
     let laps = read_laps(&dir.join("normalized/laps.parquet")).context("reading laps")?;
     if laps.is_empty() {
-        srow.reason = "no laps".into();
-        return Ok((Vec::new(), srow));
+        return not("no laps");
     }
     if wet_running(&laps) {
-        srow.dry = false;
-        srow.reason = "wet running".into();
-        return Ok((Vec::new(), srow));
+        return not("a wet or mixed session (intermediate or wet tyres)");
     }
     let free = free_laps(&laps);
     let clean: Vec<usize> = clean_all(&laps).into_iter().filter(|&i| free[i]).collect();
@@ -529,8 +431,7 @@ pub fn session_rows(archive: &Archive, session: &ScheduledSession, entrants: &[E
     order.sort_by_key(|&k| usable[k].1[0].0);
     order.truncate(REF_TRACES);
     if order.len() < REF_TRACES {
-        srow.reason = format!("fewer than {REF_TRACES} reference traces");
-        return Ok((Vec::new(), srow));
+        return not(&format!("fewer than {REF_TRACES} drivers with usable car telemetry"));
     }
     let reference = reference_lap(&order.iter().map(|&k| &usable[k].1[0].1).collect::<Vec<_>>());
     let table = corners(&reference);
@@ -557,38 +458,25 @@ pub fn session_rows(archive: &Archive, session: &ScheduledSession, entrants: &[E
         }
         None => f64::NAN,
     };
-    let team: HashMap<&str, &Entrant> = entrants.iter().map(|e| (e.0.as_str(), e)).collect();
-    let mut rows = Vec::new();
+    let mut drivers = Vec::new();
     for (driver, pairs) in &usable {
-        let per_lap: Vec<([f64; 11], f64)> =
-            pairs.iter().map(|(_, tr)| lap_bins(tr, &reference, &zones, &apexes, &kappa, session.season)).collect();
-        let mut bins = [f64::NAN; 11];
-        for (b, slot) in bins.iter_mut().enumerate() {
+        let per_lap: Vec<([f64; 11], f64)> = pairs.iter().map(|(_, tr)| lap_bins(tr, &reference, &zones, &apexes, &kappa, season)).collect();
+        let mut values = [f64::NAN; 11];
+        for (b, slot) in values.iter_mut().enumerate() {
             *slot = column_mean(per_lap.iter().map(|(v, _)| v[b]));
         }
         let fade = column_mean(per_lap.iter().map(|(_, f)| *f));
-        let entrant = team.get(driver.as_str());
-        rows.push(DriverRow {
-            season: session.season,
-            event_key: session.event_key.clone(),
-            session_id: session.session_id.clone(),
-            session_type: session.session_type.clone(),
-            driver_number: driver.clone(),
-            driver_id: entrant.and_then(|e| e.1.clone()),
-            lineage_id: entrant.and_then(|e| e.2.clone()),
-            laps_used: pairs.len() as i64,
-            bins,
-            fade,
-        });
+        drivers.push(DriverEnvelope { number: driver.clone(), laps_used: pairs.len() as i64, values, fade });
     }
-    srow.measured = true;
-    srow.sample_hz = hz;
-    srow.zones = Some(zones.len() as i64);
-    srow.corners = Some(apexes.len() as i64);
-    srow.drivers_measured = Some(rows.len() as i64);
-    srow.reference_drivers = Some(order.iter().map(|&k| usable[k].0.as_str()).collect::<Vec<_>>().join(";"));
-    srow.demand = demand;
-    Ok((rows, srow))
+    Ok(SessionEnvelope {
+        reason: None,
+        sample_hz: hz,
+        zones: zones.len() as i64,
+        corners: apexes.len() as i64,
+        reference_drivers: order.iter().map(|&k| usable[k].0.clone()).collect(),
+        demand,
+        drivers,
+    })
 }
 
 /// Mean over a driver's laps, skipping laps without the value; NaN if none has it.

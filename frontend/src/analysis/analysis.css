@@ -380,3 +380,12 @@
 .ts-quad { font-style: italic; opacity: .8; }
 .ts-leader { stroke: var(--series); stroke-width: 1; opacity: .6; }
 .ts-trade .cp-axis { font-size: 13px; }
+
+/* car envelope */
+.env-table th.env-group { text-align: center; border-bottom: 1px solid var(--line); }
+.env-table th small { display: block; font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.env-demand { font-size: 10.5px; }
+.env-cell.up { background: color-mix(in srgb, var(--text) calc(var(--h) * 20%), transparent); }
+.env-cell.down { color: var(--muted); }
+.env-none { color: var(--muted); text-align: center; }
+.env-table .cp-sort { flex-direction: column; align-items: center; text-align: center; }
