@@ -2,13 +2,14 @@ package history
 
 // Contracts are the published response schemas of the history routes.
 var Contracts = map[string]any{
-	"seasons":          SeasonsResponse{},
-	"season":           SeasonResponse{},
-	"season-standings": StandingsResponse{},
-	"season-stats":     SeasonStatsResponse{},
-	"event":            EventResponse{},
-	"event-results":    ResultsResponse{},
-	"event-qualifying": QualifyingResponse{},
-	"driver":           DriverResponse{},
-	"constructor":      ConstructorResponse{},
+	"seasons":            SeasonsResponse{},
+	"season":             SeasonResponse{},
+	"season-standings":   StandingsResponse{},
+	"season-stats":       SeasonStatsResponse{},
+	"season-progression": ProgressionResponse{},
+	"event":              EventResponse{},
+	"event-results":      ResultsResponse{},
+	"event-qualifying":   QualifyingResponse{},
+	"driver":             DriverResponse{},
+	"constructor":        ConstructorResponse{},
 }

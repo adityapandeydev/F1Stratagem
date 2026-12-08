@@ -287,6 +287,29 @@ func TestStandingsAsOfAnyEvent(t *testing.T) {
 	want(t, b.do("GET", "/api/v1/seasons/2026/standings?as_of=2026-21", ""), 404, "not_found")
 }
 
+func TestProgressionRoundByRound(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	p := get[history.ProgressionResponse](t, b, "/api/v1/seasons/2023/progression", "season-progression")
+	if p.AsOf.EventKey != "2023-02" || p.LatestEventKey != "2023-02" || len(p.Rounds) != 2 {
+		t.Fatalf("progression: %+v", p)
+	}
+	r1, r2 := p.Rounds[0], p.Rounds[1]
+	if r1.Event.EventKey != "2023-01" || r1.Drivers[0].Points != 25 || len(r1.Results) != 2 || len(r1.SprintResults) != 0 {
+		t.Fatalf("round 1: %+v", r1)
+	}
+	if !r2.Event.HasSprint || len(r2.SprintResults) != 2 || r2.Drivers[0].Points != 51 || r2.Results[0].Driver.ID != "hamilton" {
+		t.Fatalf("round 2: %+v", r2)
+	}
+	early := get[history.ProgressionResponse](t, b, "/api/v1/seasons/2023/progression?as_of=2023-01", "season-progression")
+	if len(early.Rounds) != 1 || early.AsOf.EventKey != "2023-01" {
+		t.Fatalf("as of 2023-01: %+v", early)
+	}
+	want(t, b.do("GET", "/api/v1/seasons/2023/progression?as_of=2024-01", ""), 422, "invalid_as_of")
+	want(t, b.do("GET", "/api/v1/seasons/2026/progression", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/seasons/2026/progression?as_of=2026-21", ""), 404, "not_found")
+}
+
 func TestSeasonStatsUseEachEntitysLatestRow(t *testing.T) {
 	e := newHistory(t)
 	b := e.browser()

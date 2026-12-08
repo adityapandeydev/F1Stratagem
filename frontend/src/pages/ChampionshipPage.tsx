@@ -87,7 +87,7 @@ export function ChampionshipPage({ year, extras }: {
     <div className="champ-lead">
       <Leader entries={entries} year={year} loading={loading}
         odds={division === 'Drivers' || division === 'Constructors' ? extra?.titleProbability?.[division] : undefined}/>
-      <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading || season.historyLoading}/>
+      <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>
     </div>
     <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={extra?.engines}/>
     {stats.status === 'error' && current && <ErrorState message="Season statistics could not be loaded." retry={retry}/>}
