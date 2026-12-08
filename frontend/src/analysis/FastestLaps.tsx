@@ -118,10 +118,10 @@ function SectorGaps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
         title={`${r.driver.code}: ${sec(r[s.k]!)} s`}>
         <span className="fl-code">{r.driver.code}</span>
         <span className="fl-track"><span style={{ width: `${Math.max(1.5, gap / s.max * 100)}%` }}/></span>
-        <span className="fl-gap">{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
+        <span className={'fl-gap' + (gap < 1e-6 ? ' fl-best' : '')}>{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
       </li>)}</ol>
     </div>)}</div>
-    <p className="dir-foot">Each driver's best time in the sector from any lap that stood, against the session's best.</p>
+    <p className="dir-foot">Each driver's best time in the sector from any flying lap, against the session's best (purple).</p>
   </Card>
 }
 
@@ -129,6 +129,7 @@ function SectorGaps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
 function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
   const parts = data.parts
   const time = (r: Row, p: string) => r.parts.find(x => x.part === p)?.time_s
+  const partBest = new Map(parts.map(p => [p, Math.min(...rows.map(r => time(r, p) ?? Infinity))]))
   // furthest part reached first, then the time in it
   const order = [...rows].sort((a, b) => {
     const fa = parts.findLastIndex(p => time(a, p) != null), fb = parts.findLastIndex(p => time(b, p) != null)
@@ -140,12 +141,12 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
       <tbody>{order.map(r => <tr key={r.driver.id}>
         <td><Name r={r} year={year}/></td>
         {parts.map((p, i) => { const t = time(r, p), prev = i > 0 ? time(r, parts[i - 1]) : undefined
-          return <td key={p} className="fl-num">{t != null ? lapTime(t) : '–'}
+          return <td key={p} className="fl-num"><span className={t != null && t === partBest.get(p) ? 'fl-best' : undefined}>{t != null ? lapTime(t) : '–'}</span>
             {t != null && prev != null && <small className={'fl-delta' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
       </tr>)}</tbody>
     </table></div>
     <p className="dir-foot">Each driver's quickest lap in each part, and the change from the part before (− quicker). Ordered by the furthest part
-      reached, then the time in it.</p>
+      reached, then the time in it. Purple: the quickest in that part.</p>
   </Card>
 }
 

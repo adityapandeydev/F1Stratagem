@@ -175,7 +175,7 @@
 .fl-num, .fl-time { font-variant-numeric: tabular-nums; }
 .fl-time { font-weight: 600; }
 /* the session's fastest: purple and bold, as in timing screens */
-.fl-best, .fl-top { font-weight: 800; color: var(--fastest); }
+.analysis .fl-best, .analysis .fl-top { font-weight: 800; color: var(--fastest); }
 .fl-note { text-align: left; white-space: normal; }
 .fl-age { margin-left: 6px; color: var(--muted); font-size: 11.5px; }
 .fl-table .chip { min-width: 54px; }
