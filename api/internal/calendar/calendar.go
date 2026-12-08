@@ -86,9 +86,11 @@ type CheckResult struct {
 
 // Contracts are the published response schemas of the calendar routes.
 var Contracts = map[string]any{
-	"season-calendar": SeasonCalendar{},
-	"calendar-check":  CheckResult{},
-	"calendar-venues": VenuesResponse{},
+	"season-calendar":        SeasonCalendar{},
+	"calendar-check":         CheckResult{},
+	"calendar-venues":        VenuesResponse{},
+	"calendar-build":         BuildResponse{},
+	"calendar-build-request": BuildRequest{},
 }
 
 // ---- reading -------------------------------------------------------------------------
@@ -182,6 +184,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 		w.Header().Set("Cache-Control", "public, max-age=300")
 		web.JSON(w, http.StatusOK, out)
 	})
+	c.buildRoute(mux)
 	// the builder's venues with their climate by week and the rules
 	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
 		out, err := c.Venues(r.Context(), time.Now().UTC())

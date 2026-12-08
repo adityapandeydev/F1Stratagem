@@ -1,0 +1,78 @@
+{
+  "$defs": {
+    "BuildRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "first_season": {
+          "type": "integer"
+        },
+        "permanent": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "rotations": {
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/UserSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "first_season",
+        "permanent",
+        "rotations",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "UserRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "circuit",
+        "date"
+      ],
+      "type": "object"
+    },
+    "UserSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/UserRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "races",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/BuildRequest",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-build-request"
+}

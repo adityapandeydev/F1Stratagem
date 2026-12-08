@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "BuildResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "problems": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/BuiltSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "problems",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "BuiltRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "leg_km": {
+          "type": "number"
+        },
+        "warnings": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit",
+        "date",
+        "leg_km",
+        "warnings"
+      ],
+      "type": "object"
+    },
+    "BuiltRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/BuiltRace"
+          },
+          "type": "array"
+        },
+        "total_km": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "races",
+        "total_km"
+      ],
+      "type": "object"
+    },
+    "BuiltSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuiltRoute"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "broken": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gap_km": {
+          "type": "number"
+        },
+        "infeasible": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "more_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "proved": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "user": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BuiltRoute"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "venues": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "best",
+        "broken",
+        "gap_km",
+        "infeasible",
+        "more_km",
+        "proved",
+        "season",
+        "user",
+        "venues"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/BuildResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-build"
+}
