@@ -514,3 +514,24 @@
 .c2-track b { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: var(--series); box-shadow: 0 0 0 2px var(--surface); }
 .c2-rank, .c2-val { text-align: right; font-variant-numeric: tabular-nums; }
 .c2-rank small { color: var(--muted); font-size: 10.5px; }
+
+/* race highlight tiles */
+.rh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-bottom: 18px; }
+.rh-tile { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; display: grid; align-content: start; gap: 6px; }
+.rh-tile.wide { grid-row: span 2; }
+.rh-label { margin: 0; font-size: 12px; font-weight: 600; color: var(--muted); }
+.rh-label small { font-weight: 400; }
+.rh-lead { margin: 0; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.rh-lead i { align-self: center; width: 4px; height: 20px; border-radius: 2px; background: var(--series); }
+.rh-lead b { font-size: 24px; line-height: 1.1; }
+.rh-tile.wide .rh-lead b { font-size: 34px; }
+.rh-lead span { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rh-rest { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 12.5px; }
+.rh-rest li { display: flex; align-items: center; gap: 6px; }
+.rh-rest li i { width: 3px; height: 11px; border-radius: 1.5px; background: var(--series); }
+.rh-rest li span { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rh-big { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; color: var(--muted); font-size: 13px; }
+.rh-big b { font-size: 24px; color: var(--text); }
+.rh-codes { display: flex; flex-wrap: wrap; gap: 4px 8px; flex-basis: 100%; font-size: 12px; }
+.rh-empty { margin: 0; color: var(--muted); font-size: 13px; }
+.rh-details { margin-top: 4px; }

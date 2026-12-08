@@ -9,6 +9,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
+import { RaceHighlights } from './RaceHighlights'
 import { PickRace, SessionSwitch } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
 import type { EventRaceEvents, RacePenalty } from '../api/types/event-race-events'
@@ -67,6 +68,8 @@ export function RaceSummaryCard({ year, round, session }: { year: number; round:
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
   const who = (code: string) => <span className="pace-team tint" style={colour(team(code), year)}><i/>{code}</span>
   return <Card className="champ-full" eyebrow="Race summary" title="What happened">
+    <RaceHighlights d={d} year={year} session={session}/>
+    <h3 className="re-h rh-details">Lap by lap and the details</h3>
     <LapStrip d={d}/>
     <p className="re-facts"><b>{d.starters}</b> starters · <b>{d.drivers.filter(r => !r.cause).length}</b> finished · <b>{d.passes.length}</b> passes on track ·{' '}
       <b>{d.neutral.filter(n => n.kind === 'sc').length}</b> safety car{d.neutral.filter(n => n.kind === 'sc').length === 1 ? '' : 's'} ·{' '}
