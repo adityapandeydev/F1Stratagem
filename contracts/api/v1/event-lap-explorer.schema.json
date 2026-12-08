@@ -1,0 +1,261 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "ExplorerLap": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "lap_time_s": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "run": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "segment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "traffic": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "compound",
+        "driver",
+        "id",
+        "kind",
+        "lap_time_s",
+        "name",
+        "position",
+        "run",
+        "segment",
+        "traffic"
+      ],
+      "type": "object"
+    },
+    "ExplorerTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "brake": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "gear": {
+          "items": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "height_m": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "speed": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "step_m": {
+          "type": "number"
+        },
+        "throttle": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time_s": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "brake",
+        "gear",
+        "height_m",
+        "id",
+        "speed",
+        "step_m",
+        "throttle",
+        "time_s"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "LapExplorerResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "laps": {
+          "items": {
+            "$ref": "#/$defs/ExplorerLap"
+          },
+          "type": "array"
+        },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "sector1_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sector2_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "session": {
+          "type": "string"
+        },
+        "traces": {
+          "items": {
+            "$ref": "#/$defs/ExplorerTrace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event",
+        "laps",
+        "left_out",
+        "length_m",
+        "sector1_m",
+        "sector2_m",
+        "session",
+        "traces"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/LapExplorerResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-lap-explorer"
+}

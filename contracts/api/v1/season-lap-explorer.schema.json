@@ -1,0 +1,61 @@
+{
+  "$defs": {
+    "ExplorerSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/ExplorerSessionInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "season",
+        "sessions"
+      ],
+      "type": "object"
+    },
+    "ExplorerSessionInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_key",
+        "measured",
+        "name",
+        "reason",
+        "round",
+        "session"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ExplorerSeason",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-lap-explorer"
+}

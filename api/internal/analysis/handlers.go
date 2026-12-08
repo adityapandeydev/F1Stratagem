@@ -335,6 +335,39 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.LapTraces(r.Context(), event, session, drivers)
 	})
+	route("GET /api/v1/seasons/{season}/lap-explorer", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.LapExplorerSeason(r.Context(), season)
+	})
+	route("GET /api/v1/events/{event}/lap-explorer", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if session != "qualifying" && session != "sprint_qualifying" {
+			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
+		}
+		ids := []string{}
+		for _, id := range strings.Split(r.URL.Query().Get("laps"), ",") {
+			if id = strings.TrimSpace(id); id != "" {
+				if !explorerLapRe.MatchString(id) {
+					return nil, invalid("laps", "laps must be lap ids like B1 or R1.Q3.2, separated by commas")
+				}
+				ids = append(ids, id)
+			}
+		}
+		if len(ids) > 3 {
+			return nil, invalid("laps", "at most 3 laps")
+		}
+		return s.LapExplorer(r.Context(), event, session, ids)
+	})
 	route("GET /api/v1/events/{event}/quali-runs", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
