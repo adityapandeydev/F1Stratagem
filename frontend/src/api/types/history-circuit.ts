@@ -57,7 +57,7 @@ export interface CircuitRace {
   pole: Achiever | null
   round: number
   season: number
-  winner: Achiever | null
+  winners: Achiever[]
 }
 export interface Achiever {
   constructor: Ref

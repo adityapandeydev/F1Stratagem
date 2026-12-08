@@ -2,6 +2,7 @@ package history
 
 import (
 	"context"
+	"slices"
 
 	"github.com/aditya/f1stratagem/api/internal/circuits"
 )
@@ -80,14 +81,15 @@ type LayoutSpan struct {
 
 // CircuitRace is a race held at the circuit.
 type CircuitRace struct {
-	EventKey string    `json:"event_key"`
-	Season   int       `json:"season"`
-	Round    int       `json:"round"`
-	Name     string    `json:"name"`
-	Date     string    `json:"date"`
-	LayoutID string    `json:"layout_id"`
-	Winner   *Achiever `json:"winner"`
-	Pole     *Achiever `json:"pole"`
+	EventKey string `json:"event_key"`
+	Season   int    `json:"season"`
+	Round    int    `json:"round"`
+	Name     string `json:"name"`
+	Date     string `json:"date"`
+	LayoutID string `json:"layout_id"`
+	// every driver classified first: in the 1950s drivers could share the winning car
+	Winners []Achiever `json:"winners"`
+	Pole    *Achiever  `json:"pole"`
 }
 
 const circuitEntrySQL = `
@@ -221,11 +223,14 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 		if !ok {
 			i = len(out.Races)
 			idx[key] = i
-			out.Races = append(out.Races, CircuitRace{EventKey: key, Season: season, Round: round, LayoutID: layout})
+			out.Races = append(out.Races, CircuitRace{EventKey: key, Season: season, Round: round, LayoutID: layout, Winners: []Achiever{}})
 		}
 		race := &out.Races[i]
-		if kind == "winner" && race.Winner == nil {
-			race.Winner, race.Name, race.Date = a, name, date
+		if kind == "winner" {
+			race.Name, race.Date = name, date
+			if !slices.ContainsFunc(race.Winners, func(w Achiever) bool { return w.Driver.ID == a.Driver.ID }) {
+				race.Winners = append(race.Winners, *a)
+			}
 		} else if kind == "pole" && race.Pole == nil {
 			race.Pole = a
 		}
@@ -236,21 +241,23 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 	// most wins: drivers and constructors (the latest to reach the count first on a tie)
 	tally := map[string]map[string]*Tally{"driver": {}, "constructor": {}}
 	order := map[string][]string{}
-	for _, r := range out.Races {
-		if r.Winner == nil {
-			continue
+	credit := func(kind string, t Tally) {
+		if tally[kind][t.ID] == nil {
+			c := t
+			tally[kind][t.ID] = &c
+			order[kind] = append(order[kind], t.ID)
 		}
-		w := r.Winner
-		for kind, t := range map[string]Tally{
-			"driver":      {ID: w.Driver.ID, Name: w.Driver.GivenName + " " + w.Driver.FamilyName, Team: w.Constructor, Season: r.Season},
-			"constructor": {ID: w.Constructor.ID, Name: w.Constructor.Name, Team: w.Constructor, Season: r.Season},
-		} {
-			if tally[kind][t.ID] == nil {
-				c := t
-				tally[kind][t.ID] = &c
-				order[kind] = append(order[kind], t.ID)
+		tally[kind][t.ID].Count++
+	}
+	for _, r := range out.Races {
+		// every driver who shared the win; the constructor once per race
+		teams := map[string]bool{}
+		for _, w := range r.Winners {
+			credit("driver", Tally{ID: w.Driver.ID, Name: w.Driver.GivenName + " " + w.Driver.FamilyName, Team: w.Constructor, Season: r.Season})
+			if !teams[w.Constructor.ID] {
+				teams[w.Constructor.ID] = true
+				credit("constructor", Tally{ID: w.Constructor.ID, Name: w.Constructor.Name, Team: w.Constructor, Season: r.Season})
 			}
-			tally[kind][t.ID].Count++
 		}
 	}
 	top := func(kind string) []Tally {

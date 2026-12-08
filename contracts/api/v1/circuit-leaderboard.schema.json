@@ -78,6 +78,9 @@
             "null"
           ]
         },
+        "car_starts": {
+          "type": "integer"
+        },
         "classified": {
           "type": "integer"
         },
@@ -172,6 +175,7 @@
       "required": [
         "best_finish",
         "best_grid",
+        "car_starts",
         "classified",
         "disqualifications",
         "entries",

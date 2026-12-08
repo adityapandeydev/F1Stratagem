@@ -25,6 +25,7 @@ export interface EntityStat {
 export interface Counts {
   best_finish: number | null
   best_grid: number | null
+  car_starts: number
   classified: number
   disqualifications: number
   entries: number

@@ -147,11 +147,11 @@ export function CircuitPage() {
           {d.races.length ? <div className="standings-scroll"><table className="standings-table race-table">
             <thead><tr><th>Year</th><th>Race</th><th>Winner</th><th>Team</th><th>Pole</th></tr></thead>
             <tbody>{d.races.map((r, i) => <tr key={r.event_key} className="standing-row tint"
-              style={{ ...colour(r.winner?.constructor.name, r.season), '--row-delay': Math.min(i, 20) * 18 + 'ms' } as CSSProperties}>
+              style={{ ...colour(r.winners[0]?.constructor.name, r.season), '--row-delay': Math.min(i, 20) * 18 + 'ms' } as CSSProperties}>
               <td><Link to={`/history/seasons/${r.season}/${r.round}`}>{r.season}</Link></td>
               <td>{r.name}</td>
-              <td><div className="entry-name"><i/>{r.winner ? `${r.winner.driver.given_name} ${r.winner.driver.family_name}` : '–'}</div></td>
-              <td>{r.winner ? teamDisplayName(r.winner.constructor.name, r.season) : '–'}</td>
+              <td><div className="entry-name"><i/>{r.winners.length ? r.winners.map(w => `${w.driver.given_name} ${w.driver.family_name}`).join(' / ') : '–'}</div></td>
+              <td>{r.winners.length ? [...new Set(r.winners.map(w => teamDisplayName(w.constructor.name, r.season)))].join(' / ') : '–'}</td>
               <td>{r.pole ? r.pole.driver.family_name : '–'}</td>
             </tr>)}</tbody>
           </table></div> : <Empty>No race has been run here yet.</Empty>}

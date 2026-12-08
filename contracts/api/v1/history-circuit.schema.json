@@ -198,15 +198,11 @@
         "season": {
           "type": "integer"
         },
-        "winner": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/Achiever"
-            },
-            {
-              "type": "null"
-            }
-          ]
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/Achiever"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -217,7 +213,7 @@
         "pole",
         "round",
         "season",
-        "winner"
+        "winners"
       ],
       "type": "object"
     },

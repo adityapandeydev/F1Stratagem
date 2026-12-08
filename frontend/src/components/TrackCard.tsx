@@ -13,7 +13,10 @@ export const W = 878, H = 475, PAD = 46
 /** The map of the layout a weekend runs on (x, y in the timing feed's units, speed in km/h): the weekend's circuit from
  *  the season calendar, then its layout's map (the circuit's newest map until the weekend's own layout is known). */
 function useOutline(season: number | undefined, round: number | undefined) {
-  const [outline, setOutline] = useState<Outline | null>(null)
+  // kept with the weekend it belongs to, so a map never outlives its weekend (a failed fetch leaves none)
+  const [loaded, setLoaded] = useState<{ key: string; outline: Outline | null } | null>(null)
+  const key = `${season}-${round}`
+  const setOutline = (outline: Outline | null) => setLoaded({ key, outline })
   useEffect(() => {
     if (!season || !round) return
     const ctl = new AbortController()
@@ -27,10 +30,11 @@ function useOutline(season: number | undefined, round: number | undefined) {
         zones: m.zones.filter(z => z.kind === (season >= 2026 ? 'straight_mode' : 'drs')),
         note: mapNote(m),
       }))
-      .catch(() => {})
+      .catch(() => { if (!ctl.signal.aborted) setOutline(null) })
     return () => ctl.abort()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [season, round])
-  return outline
+  return loaded?.key === key ? loaded.outline : null
 }
 
 /** Where the map comes from, stated on the card. */
@@ -89,7 +93,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   const [selected, setSelected] = useState<string[]>([])
   const live = !!snap && isLive(snap)
   const current = !!snap && isCurrent(snap)
-  const outline = useOutline(snap?.event?.season ?? snap?.next_session?.season, snap?.event?.round ?? snap?.next_session?.round)
+  const loaded = useOutline(snap?.event?.season ?? snap?.next_session?.season, snap?.event?.round ?? snap?.next_session?.round)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected([]) }
     addEventListener('keydown', esc)
@@ -100,6 +104,8 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   // cars sit on the road, which is dark in both themes, so they use the dark-mode team colours
   const colourMode = 'dark' as const
   const drivers = current ? snap!.drivers : []
+  // a placeholder outline has its own coordinates: with cars on track, the road is drawn from where they run instead
+  const outline = loaded && (loaded.kind === 'telemetry' || !drivers.some(onCircuit)) ? loaded : null
   // team colours from the palette; the second selected driver of the same team takes the lighter teammate shade
   const colour = (d: LiveDriver) => teamColourByName(d.team ?? '', season, colourMode)
   const selColour = (d: LiveDriver, i: number) => {

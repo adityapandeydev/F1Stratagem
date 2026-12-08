@@ -46,7 +46,7 @@ func (s *Store) CircuitLeaderboard(ctx context.Context, circuit, entity string, 
 		       sum(st.laps)::bigint, sum(sprint_starts)::int, sum(sprint_wins)::int, sum(sprint_podiums)::int, sum(one_twos)::int,
 		       0, 0, min(best_finish), min(best_grid), sum(top10s)::int, sum(finish_sum)::bigint, sum(finish_n)::int,
 		       sum(grid_sum)::bigint, sum(grid_n)::int, sum(quali_sum)::bigint, sum(quali_n)::int, sum(gained_sum)::bigint,
-		       sum(gained_n)::int, max(worst_finish)
+		       sum(gained_n)::int, max(worst_finish), sum(car_starts)::int
 		from analysis.stats_current st
 		join analysis.event_circuits_current ec on ec.event_key = st.event_key
 		where not (st.event_key = any($1)) and st.entity_type = $2 and st.scope = 'event' and ec.circuit_id = $3

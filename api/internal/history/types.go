@@ -166,6 +166,8 @@ type Counts struct {
 	GainedSum   int64 `json:"gained_sum"`
 	GainedN     int   `json:"gained_n"`
 	WorstFinish *int  `json:"worst_finish"`
+	// cars started: every car of a constructor, engine or nation; a driver's one start
+	CarStarts int `json:"car_starts"`
 }
 
 type SeasonStatsResponse struct {

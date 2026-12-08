@@ -136,6 +136,8 @@ pub struct Counts {
     pub best_grid: Option<i32>,
     /// Classified finishes in the top ten.
     pub top10s: i32,
+    /// Cars started: every car of a constructor, engine or nation; a driver's one start.
+    pub car_starts: i32,
     /// Sums and counts for averages: classified finishing positions, grid positions (pit-lane starts out), qualifying
     /// positions, places gained (grid minus finish, classified finishers with a grid slot).
     pub finish_sum: i64,
@@ -183,6 +185,7 @@ impl Counts {
         self.best_finish = min_opt(self.best_finish, e.best_finish);
         self.best_grid = min_opt(self.best_grid, e.best_grid);
         self.top10s += e.top10s;
+        self.car_starts += e.car_starts;
         self.finish_sum += e.finish_sum;
         self.finish_n += e.finish_n;
         self.grid_sum += e.grid_sum;
@@ -335,6 +338,7 @@ fn event_counts(
             } else {
                 started.clone()
             };
+            c.car_starts = cars.len() as i32;
             for r in &cars {
                 let (f, g) = (finish(r), int(r, GRID).filter(|g| *g >= 1));
                 if let Some(f) = f {
@@ -596,7 +600,7 @@ impl Product for Stats {
     }
 
     fn algorithm_version(&self) -> i32 {
-        6
+        7
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -622,9 +626,9 @@ impl Product for Stats {
                  entries, starts, wins, podiums, poles, fastest_laps, points, points_finishes, classified, retirements,
                  disqualifications, laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups,
                  best_finish, best_grid, top10s, finish_sum, finish_n, grid_sum, grid_n, quali_sum, quali_n, gained_sum,
-                 gained_n, worst_finish)
+                 gained_n, worst_finish, car_starts)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)",
+                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39)",
         )?;
         for r in &h.events[&target.scope_key] {
             let c = &r.counts;
@@ -669,6 +673,7 @@ impl Product for Stats {
                     &c.gained_sum,
                     &c.gained_n,
                     &c.worst_finish,
+                    &c.car_starts,
                 ],
             )?;
         }
@@ -717,6 +722,7 @@ mod tests {
         assert_eq!((a.finish_sum, a.finish_n, a.grid_sum, a.gained_sum, a.top10s, a.worst_finish), (2, 1, 3, 1, 1, Some(2)));
         let x = &c[&(Entity::Constructor, "x".into())].1;
         assert_eq!((x.finish_n, x.grid_sum, x.grid_n, x.gained_n), (1, 7, 2, 1), "the retired car has a grid slot, no finish");
+        assert_eq!((x.starts, x.car_starts, a.car_starts), (1, 2, 1), "a constructor's weekend start, its two cars; a driver's best car");
     }
 
     #[test]
