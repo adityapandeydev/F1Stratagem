@@ -11,7 +11,7 @@ export function Leader({ entries, year, loading, odds }: { entries: Entry[]; yea
   return <Card className="champ-leader" eyebrow="Leader">
     {loading ? <Loading label="Loading leader…"/> : !leader ? <Empty>No leader published.</Empty> : <>
       <div key={leader.id} className="leader-name tint" style={colour(leader.team, year)}>
-        <strong>{leader.name}</strong><small>{[leader.team !== leader.name && leader.team, leader.number && '#'+leader.number, leader.country].filter(Boolean).join(' · ')}</small>
+        <strong>{leader.name}</strong><small>{[leader.teamName !== leader.name && leader.teamName, leader.number && '#'+leader.number, leader.country].filter(Boolean).join(' · ')}</small>
       </div>
       <p className="leader-score"><Counter value={leader.points}/><span>pts</span></p>
       <div className="leader-margins">{entries.slice(1,3).map(r => <span key={r.id} className="chip">
@@ -45,8 +45,8 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
           const members = team.contributions ?? []
           const split = members.length && members.reduce((sum,d)=>sum+d.points,0) === team.points
           return <RankedBar key={team.id} rank={i+1} name={team.name} points={team.points} max={constructors[0].points}>
-            {split ? members.map((driver,j) => <i key={driver.id} className="tint" style={{...colour(team.name,year), flex:driver.points, minWidth:1, opacity: j === 0 ? 1 : j === 1 ? .58 : .32}}
-              title={driver.name+' · '+fmt(driver.points)+' pts'}/>) : <i className="tint" style={colour(team.name,year)} title={team.name}/>}
+            {split ? members.map((driver,j) => <i key={driver.id} className="tint" style={{...colour(team.team,year,j), flex:driver.points, minWidth:1}}
+              title={driver.name+' · '+fmt(driver.points)+' pts'}/>) : <i className="tint" style={colour(team.team,year)} title={team.name}/>}
           </RankedBar>
         })}</ol>}
     </Card>

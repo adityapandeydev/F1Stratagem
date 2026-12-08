@@ -2,7 +2,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
-import { ChampionshipPage } from './pages/ChampionshipPage'
+import { ChampionshipRoute } from './pages/ChampionshipPage'
 
 /** The site's sections, in navigation order. */
 export const sections = [
@@ -20,7 +20,7 @@ export const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { index: true, element: <WeekendPage /> },
-      { path: '/championship', element: <ChampionshipPage /> },
+      { path: '/championship', element: <ChampionshipRoute /> },
       { path: '/championships', element: <Navigate replace to="/championship" /> },
       ...sections.slice(2).map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
       { path: '*', element: <NotFound /> },

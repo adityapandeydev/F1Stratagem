@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Counts } from '../api/types/season-stats'
 import type { ResultRow } from '../api/types/event-results'
-import { teamColourByName, teammateColours } from '../theme/teamColours'
+import { teamColourByName, teamDisplayName } from '../theme/teamColours'
 import type { Round } from './season'
 
 export const divisions = ['Drivers', 'Constructors', 'Engines', 'Nations', 'Teammates'] as const
@@ -10,7 +10,10 @@ export interface Entry {
   id: string
   name: string
   label: string
+  /** The team as the results source names it (matches the colour palette). */
   team?: string
+  /** The team's display name (drivers). */
+  teamName?: string
   country?: string
   number?: string
   position: number | null
@@ -47,12 +50,24 @@ export function engineStandings(rounds: Round[], extras?: Readonly<Record<string
   })
 }
 
-export function colour(team: string | undefined, year: number, teammate?: 0 | 1): CSSProperties {
-  // Historical results retain the RB name after the entrant was renamed.
-  const name = team === 'RB F1 Team' && year >= 2025 ? 'Racing Bulls' : team
-  const tint = (mode: 'light' | 'dark') => teammate !== undefined ? teammateColours(year, mode)[teammate] :
-    name ? teamColourByName(name, year, mode) : 'var(--status-swept)'
+/** A team's colour as CSS variables for both modes; `step` is the driver's place among the team's drivers (0 = the team
+ *  colour, then lighter shades). */
+export function colour(team: string | undefined, year: number, step = 0): CSSProperties {
+  const tint = (mode: 'light' | 'dark') => team ? teamColourByName(team, year, mode, step) : 'var(--status-swept)'
   return { '--team-dark': tint('dark'), '--team-light': tint('light') } as CSSProperties
+}
+
+/** Each entry's place among the entries of its team (in standings order), for its shade of the team colour. */
+export function teammateSteps(entries: Entry[]): Map<string, number> {
+  const seen = new Map<string, number>()
+  const steps = new Map<string, number>()
+  for (const e of entries) {
+    if (!e.team) continue
+    const n = seen.get(e.team) ?? 0
+    steps.set(e.id, n)
+    seen.set(e.team, n + 1)
+  }
+  return steps
 }
 
 function finished(row: ResultRow) {
@@ -104,8 +119,11 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
     }
     const classified = results.flat().flatMap(row => row.position !== null && /^\d+$/.test(finished(row)) ? [row.position] : [])
     return {
-      id: r.id, name: r.name, label: driver?.driver.code || r.name,
+      id: r.id, name: division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : r.name,
+      label: driver?.driver.code || (division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : r.name),
       team: driver?.constructor.name ?? (division === 'Constructors' ? r.name : undefined),
+      teamName: driver ? teamDisplayName(driver.constructor.name, rounds.at(-1)!.event.season)
+        : division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : undefined,
       country: driver?.driver.nationality ?? undefined, number: driver?.driver.number ?? undefined,
       position: r.position, positionText: r.position_text, points: r.points, wins: r.wins,
       contributions: division === 'Constructors' ? [...contributions.values()].sort((a,b) => b.points-a.points) : undefined,

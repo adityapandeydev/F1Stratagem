@@ -1,40 +1,112 @@
-// Team colours v2 (approved 2026-12-03/04), copied unchanged from the colour selector. A change makes a new version.
-// Driver 1 of a team uses the team colour. In a comparison, driver 2 of the first team uses the season's teammate colour 1
-// and driver 2 of the second team uses teammate colour 2.
+// Team colours (owner, 2026-12-08): ONE palette for both modes = the approved v2 light-mode team colours. In dark mode a
+// colour that would read poorly on the dark cards (contrast under 3) is lifted in lightness just enough to reach 3, keeping
+// its hue. Teammates use shades of the team colour: the first driver the colour itself, the next ones lighter (mixed
+// with white), as the constructors bars split a team's points. The two special teammate colours in the data file are kept for
+// the lab explorer, where they apply only when two chosen colours are too close.
 import data from './team-colours-v2.json'
 
 export type Mode = 'dark' | 'light'
-type Team = { id: string; name: string; dark: string; light: string }
-type Season = { teams: string[]; teammate: Record<Mode, [string, string]> }
+type Team = { id: string; name: string; light: string }
+type Season = { teams: string[] }
 
 const teams = data.teams as unknown as Team[]
 const seasons = data.seasons as unknown as Record<string, Season>
 const byId = new Map(teams.map(t => [t.id, t]))
 const byName = new Map(teams.map(t => [t.name.toLowerCase(), t]))
 const unknown = '#8a8f9c'
+/** Dark-mode card, the darkest surface a team colour sits on, and the contrast a colour needs on it. */
+const darkCard = '#1C1E24'
+const minContrast = 3
+/** How far each further teammate's shade is mixed towards white (first driver: the team colour). */
+const shades = [0, .4, .62, .78]
 
-/** The colour of a team (by id, or by name) in a mode; grey when the team is unknown. */
-export function teamColour(team: string, mode: Mode = 'dark'): string {
-  const t = byId.get(team) ?? byName.get(team.toLowerCase())
-  return t ? t[mode] : unknown
+type Lab = [number, number, number]
+const toLinear = (c: number) => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4
+const fromLinear = (c: number) => c <= .0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - .055
+function rgb(hex: string): Lab {
+  const h = hex.replace('#', '')
+  return [0, 2, 4].map(i => toLinear(parseInt(h.slice(i, i + 2), 16) / 255)) as Lab
+}
+function hex([r, g, b]: Lab): string {
+  return '#' + [r, g, b].map(c => Math.round(Math.max(0, Math.min(1, fromLinear(c))) * 255).toString(16).padStart(2, '0')).join('').toUpperCase()
+}
+function oklab([r, g, b]: Lab): Lab {
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b)
+  const m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b)
+  const s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b)
+  return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s,
+    .0259040371 * l + .7827717662 * m - .808675766 * s]
+}
+function linear([L, a, b]: Lab): Lab {
+  const l = (L + .3963377774 * a + .2158037573 * b) ** 3
+  const m = (L - .1055613458 * a - .0638541728 * b) ** 3
+  const s = (L - .0894841775 * a - 1.291485548 * b) ** 3
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s,
+    -.0041960863 * l - .7034186147 * m + 1.707614701 * s]
+}
+const luminance = ([r, g, b]: Lab) => .2126 * r + .7152 * g + .0722 * b
+const contrast = (a: Lab, b: Lab) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + .05) / (y + .05) }
+const inGamut = (c: Lab) => c.every(v => v >= -1e-6 && v <= 1 + 1e-6)
+
+/** Lightness raised (hue kept, chroma reduced only to stay displayable) until the colour reaches the contrast on dark cards. */
+function lift(base: string): string {
+  const card = rgb(darkCard)
+  if (contrast(rgb(base), card) >= minContrast) return base
+  const [L0, a0, b0] = oklab(rgb(base))
+  for (let L = L0; L <= 1; L += .005) {
+    let k = 1
+    let c = linear([L, a0 * k, b0 * k])
+    while (!inGamut(c) && k > 0) { k -= .02; c = linear([L, a0 * k, b0 * k]) }
+    if (contrast(c, card) >= minContrast) return hex(c)
+  }
+  return base
 }
 
-/** The season's two teammate colours, for the second driver of the first and second team in a comparison. */
-export function teammateColours(season: number, mode: Mode = 'dark'): [string, string] {
-  return seasons[String(season)]?.teammate[mode] ?? [unknown, unknown]
+/** A shade of a colour: `step` 0 is the colour itself, each further step lighter (mixed with white in OKLab). */
+function shade(colour: string, step: number): string {
+  const t = shades[Math.max(0, Math.min(shades.length - 1, step))]
+  if (!t) return colour
+  const [L, a, b] = oklab(rgb(colour))
+  return hex(linear([L + (1 - L) * t, a * (1 - t), b * (1 - t)]))
+}
+
+const lifted = new Map<string, string>()
+function inMode(base: string, mode: Mode): string {
+  if (mode === 'light' || base === unknown) return base
+  let c = lifted.get(base)
+  if (!c) { c = lift(base); lifted.set(base, c) }
+  return c
+}
+
+/** The colour of a team (by id, or by name) in a mode, as the `step`-th driver of the team; grey when unknown. */
+export function teamColour(team: string, mode: Mode = 'dark', step = 0): string {
+  const t = byId.get(team) ?? byName.get(team.toLowerCase())
+  return shade(inMode(t ? t.light : unknown, mode), step)
 }
 
 const normal = (s: string) => s.toLowerCase().replace(/\b(f1 team|formula one team|team|scuderia)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
-/** The team colour for a team name as another source writes it (e.g. the timing feed's "Haas F1 Team"), matched among the
- *  season's teams; grey when no team matches. */
-export function teamColourByName(name: string, season: number, mode: Mode = 'dark'): string {
+/** The season's team for a name as another source writes it (e.g. the results source's "Haas F1 Team"). */
+function match(name: string, season: number): Team | undefined {
+  // historical results keep the RB name after the entrant was renamed
+  if (name === 'RB F1 Team' && season >= 2025) name = 'Racing Bulls'
   const ids = seasons[String(season)]?.teams ?? []
   const want = normal(name)
   const cands = ids.map(id => byId.get(id)).filter((t): t is Team => !!t)
-  const t = cands.find(t => normal(t.name) === want) ?? cands.find(t => normal(t.name).startsWith(want) || want.startsWith(normal(t.name)))
+  return cands.find(t => normal(t.name) === want) ?? cands.find(t => normal(t.name).startsWith(want) || want.startsWith(normal(t.name)))
     ?? cands.find(t => normal(t.id.replace(/_/g, ' ')) === want)
-  return t ? t[mode] : unknown
+}
+
+/** The team colour for a team name as another source writes it, matched among the season's teams; grey when none
+ *  matches. `step`: the driver's place among the team's drivers (0 = the team colour, then lighter shades). */
+export function teamColourByName(name: string, season: number, mode: Mode = 'dark', step = 0): string {
+  const t = match(name, season)
+  return shade(inMode(t ? t.light : unknown, mode), step)
+}
+
+/** The name shown for a team: the season's team name (e.g. "Haas" for "Haas F1 Team"); the source's name when unmatched. */
+export function teamDisplayName(name: string, season: number): string {
+  return match(name, season)?.name ?? name
 }
 
 /** The page's colour mode (set by the theme switch). */

@@ -4,15 +4,23 @@ import { useApi } from '../api/useApi'
 import { ErrorState } from '../ui/States'
 import { Breakdowns, Leader } from '../championship/Cards'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
-import { raceCodes, Progression } from '../championship/Progression'
+import { raceCode, Progression } from '../championship/Progression'
 import { Segments } from '../championship/Segments'
 import { StandingsTable } from '../championship/StandingsTable'
 import { divisions, engineStandings, makeStandings, type Division, type RoundExtras } from '../championship/standings'
 import { useChampionshipSeason } from '../championship/season'
+import { useDefaultSeason } from '../championship/defaultSeason'
+import { Loading } from '../ui/States'
 import '../championship/championship.css'
 
-export function ChampionshipPage({ year = new Date().getFullYear(), extras }: {
-  year?: number; extras?: Readonly<Record<string, RoundExtras>>
+/** The Championship page on its default season (the previous season until two weeks before the next one starts). */
+export function ChampionshipRoute() {
+  const year = useDefaultSeason()
+  return year === null ? <main className="championship"><Loading label="Loading the championship…"/></main> : <ChampionshipPage year={year}/>
+}
+
+export function ChampionshipPage({ year, extras }: {
+  year: number; extras?: Readonly<Record<string, RoundExtras>>
 }) {
   const [attempt, setAttempt] = useState(0)
   const [division,setDivision] = useState<Division>('Drivers')
@@ -60,15 +68,16 @@ export function ChampionshipPage({ year = new Date().getFullYear(), extras }: {
       <div><p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
         <h1 id="champ-title">Championship</h1></div>
       <div className="champ-actions">
-        <Segments label="Championship division" options={divisions} value={division} change={setDivision}/>
         <div className="champ-filter-bar" data-pinned={desktop && docked}>
+        {desktop && docked && <p className="dock-summary"><strong>{year}</strong>{current && <span>after round {current.event.round}</span>}</p>}
+        <Segments label="Championship division" options={divisions} value={division} change={setDivision}/>
         {division === 'Teammates' && <ChampionshipPicker docked={docked && !desktop} team label="Team to compare" value={selectedTeam}
           caption={current?.constructors.find(c => c.id === selectedTeam)?.name ?? 'Select team'}
           options={current?.constructors.map(c => ({ id: c.id, label: c.name })) ?? []} onChange={setTeam}/>}
         <ChampionshipPicker docked={docked && !desktop} label="Standings as of round" value={eventKey}
           caption={'As of · ' + (current?.event.name.replace(/Grand Prix$/, 'GP') ?? 'Latest round')}
           options={[...season.rounds].reverse().map(({ event }) => ({
-            id: event.event_key, label: event.name.replace(/Grand Prix$/, 'GP'), detail: 'R' + event.round, short: raceCodes[event.circuit_id] ?? event.name.slice(0,3).toUpperCase(),
+            id: event.event_key, label: event.name.replace(/Grand Prix$/, 'GP'), detail: 'R' + event.round, short: raceCode(event),
           }))} onChange={setAsOf}/>
         </div>
       </div>

@@ -1,8 +1,8 @@
-import { useId, useState } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
-import { colour, fmt, type Entry } from './standings'
+import { colour, fmt, teammateSteps, type Entry } from './standings'
 import type { Round } from './season'
 import { Segments } from './Segments'
 
@@ -17,6 +17,25 @@ export const raceCodes: Record<string, string> = {
   madring: 'MAD', baku: 'AZE', sepang: 'MYS', marina_bay: 'SGP', americas: 'USA',
   rodriguez: 'MEX', interlagos: 'BRA', vegas: 'LVG', las_vegas: 'LVG', losail: 'QAT', yas_marina: 'ABU',
 }
+// Events at circuits without a code: by the event's name (its first words before "Grand Prix").
+const nameCodes: Record<string, string> = {
+  british: 'GBR', german: 'GER', french: 'FRA', italian: 'ITA', spanish: 'ESP', belgian: 'BEL', dutch: 'NED', austrian: 'AUT',
+  hungarian: 'HUN', brazilian: 'BRA', 'são paulo': 'BRA', 'sao paulo': 'BRA', mexican: 'MEX', 'mexico city': 'MEX', canadian: 'CAN',
+  'united states': 'USA', 'united states grand prix west': 'USW', japanese: 'JPN', chinese: 'CHN', australian: 'AUS',
+  malaysian: 'MYS', bahrain: 'BHR', monaco: 'MON', portuguese: 'POR', 'san marino': 'SMR', european: 'EUR', pacific: 'PAC',
+  argentine: 'ARG', 'south african': 'RSA', swedish: 'SWE', swiss: 'SUI', luxembourg: 'LUX', korean: 'KOR', indian: 'IND',
+  russian: 'RUS', turkish: 'TUR', 'abu dhabi': 'ABU', singapore: 'SGP', azerbaijan: 'AZE', styrian: 'STY',
+  '70th anniversary': '70A', eifel: 'EIF', tuscan: 'TUS', 'emilia romagna': 'EMI', sakhir: 'SKH', 'saudi arabian': 'SAU',
+  qatar: 'QAT', miami: 'MIA', 'las vegas': 'LVG', detroit: 'DET', dallas: 'DAL', 'caesars palace': 'CPL', moroccan: 'MAR',
+  pescara: 'PES', 'indianapolis 500': 'IND', 'madrid': 'MAD',
+}
+/** A three-letter code for an event: its circuit's, else by its name, else the name's first letters. */
+export function raceCode(event: { circuit_id: string; name: string }): string {
+  const name = event.name.replace(/\s*Grand Prix.*$/i, '').trim().toLowerCase()
+  return raceCodes[event.circuit_id] ?? nameCodes[name] ?? nameCodes[event.name.toLowerCase()] ??
+    event.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase()
+}
+
 const valueAt = (entry: Entry, round: number, metric: Metric) => {
   const sample = entry.series[round]
   if (!sample) return null
@@ -58,12 +77,9 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
   const at = Math.min(cursor, rounds.length - 1)
   const ticks = Array.from({length:Math.floor((hi-lo)/step)+1}, (_,i) => lo+i*step)
   if (metric === 'Position' && ticks.at(-1) !== hi) ticks.push(hi)
-  const seen = new Set<string>()
-  let alternate = 0
+  // teammates: the team colour for the first, lighter shades for the next (as the constructors bars split points)
+  const steps = teammateSteps(entries)
   const lines = entries.map(entry => {
-    const repeated = !!entry.team && seen.has(entry.team)
-    if (entry.team) seen.add(entry.team)
-    const alt = repeated ? alternate++ : -1
     const runs: Point[][] = []
     let run: Point[] = []
     entry.series.forEach((_, i) => {
@@ -73,8 +89,7 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
       run.push([x(i), y(v)])
     })
     const last = valueAt(entry, rounds.length - 1, metric)
-    return { entry, runs, last, dashed: alt >= 2,
-      style: colour(entry.team, year, alt === 0 || alt === 1 ? alt : undefined) }
+    return { entry, runs, last, style: colour(entry.team, year, steps.get(entry.id) ?? 0) }
   })
   const ends = lines.filter(l => l.last !== null).slice(0, 6).sort((a,b) => y(a.last!) - y(b.last!))
   const labelY = new Map<string, number>()
@@ -109,20 +124,20 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
     <title>{metric} by round</title>
     {ticks.map(v => <g key={v}><line x1={left} x2={right} y1={y(v)} y2={y(v)} className="axis-rule"/>
       <text x={left-10} y={y(v)+4} textAnchor="end" className="axis-text">{fmt(v)}</text></g>)}
-    {rounds.map(({event}, i) => <text key={event.event_key} x={x(i)} y={416} textAnchor="middle" className="axis-text"><title>{event.name}</title>{raceCodes[event.circuit_id] ?? event.name.slice(0,3).toUpperCase()}</text>)}
-    <g className="chart-reveal">
-      {lines.map(({entry, runs, last, dashed, style}, index) => <g className="tint" key={entry.id} style={style}>
+    {rounds.map(({event}, i) => <text key={event.event_key} x={x(i)} y={416} textAnchor="middle" className="axis-text"><title>{event.name}</title>{raceCode(event)}</text>)}
+    <g>
+      {lines.map(({entry, runs, last, style}, index) => <g className="tint series" key={entry.id} style={{...style, '--i': Math.min(index, 12)} as CSSProperties}>
         {index < 3 && <defs><linearGradient id={gradientId+'-'+index} x1="0" x2="0" y1="0" y2="1">
           <stop stopColor="var(--series)" stopOpacity=".14"/><stop offset="1" stopColor="var(--series)" stopOpacity="0"/>
         </linearGradient></defs>}
         {runs.map((run, n) => <g key={n}>
-          {index < 3 && run.length > 1 && <path d={curve(run) + ' V' + bottom + ' H' + run[0][0] + ' Z'} fill={`url(#${gradientId}-${index})`}/>}
-          {run.length === 1 ? <circle cx={run[0][0]} cy={run[0][1]} r="3" fill="var(--series)"/>
-            : <path d={curve(run)} fill="none" stroke="var(--series)" strokeWidth={index < 3 ? 3 : 2}
-              strokeDasharray={dashed ? '7 4' : undefined} opacity={index < 3 ? 1 : .72}/>}
+          {index < 3 && run.length > 1 && <path className="series-area" d={curve(run) + ' V' + bottom + ' H' + run[0][0] + ' Z'} fill={`url(#${gradientId}-${index})`}/>}
+          {run.length === 1 ? <circle className="series-end" cx={run[0][0]} cy={run[0][1]} r="3" fill="var(--series)"/>
+            : <path className="series-line" pathLength={1} d={curve(run)} fill="none" stroke="var(--series)" strokeWidth={index < 3 ? 3 : 2}
+              opacity={index < 3 ? 1 : .72}/>}
         </g>)}
-        {last !== null && <circle cx={x(rounds.length-1)} cy={y(last)} r="4" fill="var(--series)"/>}
-        {labelY.has(entry.id) && <text x={x(rounds.length-1)+9} y={labelY.get(entry.id)!+4} className="chart-end">{entry.label.slice(0,13)} {fmt(last!)}</text>}
+        {last !== null && <circle className="series-end" cx={x(rounds.length-1)} cy={y(last)} r="4" fill="var(--series)"/>}
+        {labelY.has(entry.id) && <text x={x(rounds.length-1)+9} y={labelY.get(entry.id)!+4} className="chart-end series-end">{entry.label.slice(0,13)} {fmt(last!)}</text>}
       </g>)}
     </g>
     <g className="chart-inspection" data-visible={inspecting} aria-hidden={!inspecting}>
@@ -146,7 +161,9 @@ export function Progression({ entries, rounds, year, loading }: { entries: Entry
     <Segments label="Chart field" options={['Top 6','All'] as const} value={limit} change={setLimit}/>
   </>}>
     <div className="chart-well">
-      {loading ? <Loading label="Loading round history…"/> : rounds.at(-1)?.event.round === 1 ? <Empty>Graph not available</Empty> : entries.length && rounds.length ?
+      {loading ? <Loading label="Loading round history…"/> : rounds.at(-1)?.event.round === 1 ?
+        <div className="chart-note"><strong>One round in.</strong><p>The championship race takes shape from round 2. After one round, the standings are the whole story.</p></div>
+        : entries.length && rounds.length ?
         <Plot key={metric+limit+rounds.at(-1)?.event.event_key} metric={metric} entries={field} rounds={rounds} year={year}/> :
         <Empty>No round history available.</Empty>}
     </div>

@@ -39,14 +39,22 @@
 .champ-progress { display: flex; flex-direction: column; }
 .chart-well { display: grid; align-items: center; flex: 1; min-height: 230px; background: var(--map-bg); border: 1px solid var(--map-line); border-radius: 20px; overflow: hidden; }
 .chart-well .state { justify-self: center; }
+.chart-note { justify-self: center; max-width: 42ch; padding: 24px; text-align: center; }
+.chart-note strong { display: block; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.chart-note p { margin-top: 6px; color: var(--muted); font-size: 14px; line-height: 1.5; }
 .progression-svg { width: 100%; display: block; touch-action: pan-y; }
 .axis-rule { stroke: var(--line); }.axis-text { fill: var(--quiet); font-size: 12px; }
 .cursor-rule { stroke: var(--quiet); stroke-dasharray: 3 5; opacity: .6; }
 .chart-tip { fill: var(--dialog); stroke: var(--dialog-line); }
 .tip-heading { fill: var(--muted); font-size: 12px; font-weight: 600; }
 .chart-end { fill: var(--series); font-size: 13px; font-weight: 700; }
-.chart-reveal { animation: championship-trace 650ms cubic-bezier(.22,.72,.24,1) both; }
-@keyframes championship-trace { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+/* The chart draws each line in turn, then fills its area and pops its end marker and label. */
+.series-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: series-draw 950ms cubic-bezier(.5,.05,.2,1) calc(var(--i) * 55ms) forwards; }
+.series-area { animation: series-fill 520ms ease-out calc(var(--i) * 55ms + 420ms) both; }
+.series-end { transform-box: fill-box; transform-origin: center; animation: series-pop 360ms cubic-bezier(.2,.9,.3,1.35) calc(var(--i) * 55ms + 780ms) both; }
+@keyframes series-draw { to { stroke-dashoffset: 0; } }
+@keyframes series-fill { from { opacity: 0; transform: translateY(8px); } }
+@keyframes series-pop { from { opacity: 0; transform: scale(.4); } }
 .ranked-bar { display: grid; grid-template-columns: 16px minmax(75px,1fr) minmax(38px,1.2fr) 42px; gap: 10px; align-items: center; min-height: 36px; font-size: 13px; font-weight: 600; }
 .ranked-bar b { text-align: right; }
 .nation-name { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -89,7 +97,8 @@
   .champ-actions > .seg { row-gap: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .championship .standing-row, .championship .chart-reveal { animation: none; }
+  .championship .standing-row, .series-area, .series-end { animation: none; }
+  .series-line { animation: none; stroke-dashoffset: 0; }
 }
 
 .champ-actions { position: relative; z-index: 3; }
@@ -109,7 +118,6 @@
 .chart-inspection[data-visible=true] { opacity: 1; }
 .chart-well { overflow: visible; }
 .progression-svg { overflow: visible; }
-.chart-reveal { animation-fill-mode: backwards; }
 .champ-segments button { position: relative; }
 .seg.champ-segments button[aria-pressed=true] { background: transparent; box-shadow: none; }
 .champ-segments .selection-pill { position: absolute; transform-origin: left center; pointer-events: none; border-radius: 8px; background: var(--pressed); box-shadow: inset 0 1px 0 var(--line); }
@@ -118,7 +126,18 @@
 }
 
 .champ-counter { font-variant-numeric: tabular-nums; }
-.leader-name, .leader-margins .chip { animation: standing-enter 240ms ease-out both; }
+.leader-name { animation: leader-enter 520ms cubic-bezier(.2,.8,.2,1) both; }
+.leader-margins .chip { animation: standing-enter 300ms ease-out 120ms both; }
+@keyframes leader-enter { from { opacity: 0; transform: translateX(-12px); filter: blur(5px); } }
+/* Page reveal: the heading, then each card in reading order, rises into place. */
+.championship > *, .champ-lead > *, .champ-three > * { animation: section-enter 640ms cubic-bezier(.18,.82,.22,1) backwards; }
+.championship > :nth-child(2) { animation-delay: 60ms; }
+.champ-lead > :nth-child(1) { animation-delay: 110ms; } .champ-lead > :nth-child(2) { animation-delay: 170ms; }
+.champ-three > :nth-child(1) { animation-delay: 230ms; } .champ-three > :nth-child(2) { animation-delay: 280ms; }
+.champ-three > :nth-child(3) { animation-delay: 330ms; }
+.championship > .champ-full { animation-delay: 390ms; }
+.champ-lead, .champ-three { animation: none; }
+@keyframes section-enter { from { opacity: 0; transform: translateY(18px) scale(.988); filter: blur(6px); } }
 .bar-length, .engine-total, .probability-track i { transition: width 440ms cubic-bezier(.23,.75,.22,1); }
 .bar-length i, .engine-total i { transition: flex-grow 440ms ease-out; }
 .filter-fan { position: fixed; z-index: 12; left: 6px; top: calc(50% - 21px); width: 42px; height: 42px; }
@@ -136,17 +155,27 @@
 
 @keyframes fan-open { from { opacity: 0; transform: scaleY(.12); } }
 @media (prefers-reduced-motion: reduce) {
-  .filter-fan, .fan-sweep svg, .leader-name, .leader-margins .chip { animation: none; }
+  .filter-fan, .fan-sweep svg, .leader-name, .leader-margins .chip, .championship > *, .champ-lead > *, .champ-three > * { animation: none; }
   .bar-length, .bar-length i, .engine-total, .engine-total i, .probability-track i { transition: none; }
 }
 
 .champ-filter-bar { display: contents; }
+/* Scrolled past the heading (desktop): the controls ride in a full-width bar along the top of the window, so a new pick's
+   data can be watched animating in anywhere on the page. */
+.dock-summary { display: none; }
 @media (min-width: 781px) {
   .champ-filter-bar[data-pinned=true] {
-    position: fixed; top: 12px; right: calc(var(--gutter) + max(0px, (100% - 1700px)/2));
-    display: flex; align-items: center; gap: 6px; padding: 4px;
-    background: var(--glass), var(--canvas); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: var(--card-shadow);
+    position: fixed; z-index: 20; top: 0; left: 0; right: 0;
+    display: flex; align-items: center; gap: 8px; min-height: 60px;
+    padding: 9px calc(var(--gutter) + max(0px, (100% - 1700px)/2));
+    background: color-mix(in srgb, var(--canvas) 82%, transparent); backdrop-filter: blur(18px) saturate(1.2);
+    border-bottom: 1px solid var(--line); box-shadow: 0 18px 40px -30px rgb(0 0 0 / 55%);
+    animation: dock-in 300ms cubic-bezier(.2,.85,.25,1) both;
   }
+  .champ-filter-bar[data-pinned=true] .dock-summary { display: flex; align-items: baseline; gap: 10px; margin-right: auto;
+    font-size: 15px; color: var(--muted); }
+  .dock-summary strong { color: var(--text); font-size: 18px; font-weight: 680; letter-spacing: -.02em; }
   .champ-filter-bar[data-pinned=true] .round-options { width: min(510px, 80vw); }
 }
+@keyframes dock-in { from { transform: translateY(-100%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .champ-filter-bar[data-pinned=true] { animation: none; } }

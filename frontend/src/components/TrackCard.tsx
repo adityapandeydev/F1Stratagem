@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
-import { teamColourByName, teammateColours } from '../theme/teamColours'
+import { teamColourByName } from '../theme/teamColours'
 import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
 type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit?: [number, number][] }
@@ -69,11 +69,11 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   // cars sit on the road, which is dark in both themes, so they use the dark-mode team colours
   const colourMode = 'dark' as const
   const drivers = current ? snap!.drivers : []
-  // team colours from the approved palette; the second selected driver of the same team takes the teammate colour
+  // team colours from the palette; the second selected driver of the same team takes the lighter teammate shade
   const colour = (d: LiveDriver) => teamColourByName(d.team ?? '', season, colourMode)
   const selColour = (d: LiveDriver, i: number) => {
     const other = drivers.find(x => x.number === selected[1 - i])
-    return i === 1 && other && other.team === d.team ? teammateColours(season, colourMode)[0] : colour(d)
+    return teamColourByName(d.team ?? '', season, colourMode, i === 1 && other && other.team === d.team ? 1 : 0)
   }
 
   const project = useMemo(() => {
