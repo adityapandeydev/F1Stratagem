@@ -225,3 +225,8 @@
 .wear-races { display: flex; flex-wrap: wrap; gap: 8px 18px; } .wear-races span { display: inline-flex; align-items: center; gap: 7px; font-variant-numeric: tabular-nums; }
 .wear-foot { margin: 10px 0 var(--section-gap); }
 @media (max-width: 760px) { .wear-list li { grid-template-columns: 70px 48px minmax(0, 1fr) 60px; } .wear-laps, .wear-list li > small, .wear-list .pace-team small { display: none; } }
+
+/* undercuts */
+.uc-car { display: inline-flex; align-items: center; gap: 8px; }
+.pit-cond.uc-worked { color: var(--text); border-color: var(--text); font-weight: 700; }
+.pace-pair + .pace-pair { margin-top: var(--section-gap); }

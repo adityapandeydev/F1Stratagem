@@ -1,0 +1,151 @@
+{
+  "$defs": {
+    "SeasonUndercutsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "$ref": "#/$defs/UndercutSummary"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/UndercutRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/UndercutTeam"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "all",
+        "races",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "UndercutRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "summary": {
+          "$ref": "#/$defs/UndercutSummary"
+        }
+      },
+      "required": [
+        "event_key",
+        "round",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "UndercutSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "gain_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overcuts": {
+          "type": "integer"
+        },
+        "overcuts_worked": {
+          "type": "integer"
+        },
+        "pairs": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "undercuts": {
+          "type": "integer"
+        },
+        "undercuts_worked": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "gain_s",
+        "overcuts",
+        "overcuts_worked",
+        "pairs",
+        "races",
+        "undercuts",
+        "undercuts_worked"
+      ],
+      "type": "object"
+    },
+    "UndercutTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "first_stops": {
+          "type": "integer"
+        },
+        "gain_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overcuts": {
+          "type": "integer"
+        },
+        "overcuts_worked": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "undercuts": {
+          "type": "integer"
+        },
+        "undercuts_worked": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "first_stops",
+        "gain_s",
+        "overcuts",
+        "overcuts_worked",
+        "team",
+        "undercuts",
+        "undercuts_worked"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonUndercutsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-undercuts"
+}

@@ -13,6 +13,7 @@ import type { EventLaps } from '../api/types/event-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { RacePitStops, SeasonPitStops } from './PitStops'
 import { Tyre } from './Tyre'
+import { RaceUndercuts, SeasonUndercuts } from './Undercuts'
 
 /** One lap of one driver. */
 type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
@@ -261,7 +262,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
 /** Strategies: every driver's stints across the race, in finishing order. */
 export function Strategies({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
-  if (!round) return <><SeasonPitStops year={year}/><PickRace year={year} view="strategies" races={races}/></>
+  if (!round) return <><SeasonPitStops year={year}/><SeasonUndercuts year={year}/><PickRace year={year} view="strategies" races={races}/></>
   return <StrategiesFor key={round + session} year={year} round={round} session={session} switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>
 }
 
@@ -286,5 +287,6 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
         <span><i className="stint-key used"/>Hatched: a used set</span><span>Bar length: laps on that set · finishing order</span></p>
     </Card>
     <RacePitStops year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
+    <RaceUndercuts year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
   </Gate>
 }
