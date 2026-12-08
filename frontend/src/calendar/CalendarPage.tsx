@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
@@ -61,7 +62,8 @@ export function CalendarPage() {
       <div className="champ-actions analysis-pickers">
         <span className="season-pick"><ChampionshipPicker docked={false} label="Season" caption={year ? `Season ${year}` : 'Season'} value={String(year ?? '')}
           options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => setPicked(Number(k))}/></span>
-        <button type="button" className="cal-build" disabled title="The calendar builder is being built">Build your own ✦</button>
+        <Link className="cal-build" to="/calendar/fans">Fan calendars</Link>
+        <Link className="cal-build primary" to="/calendar/build">Build your own ✦</Link>
       </div>
     </header>
     {cal.status === 'loading' || year == null ? <Loading/>

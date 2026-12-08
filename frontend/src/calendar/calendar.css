@@ -1,6 +1,7 @@
 /* calendar page */
 .cal-build { padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); background: transparent; }
-.cal-build:disabled { opacity: .55; cursor: not-allowed; }
+.cal-build { text-decoration: none; font-size: 14px; } .cal-build:hover { border-color: var(--muted); color: var(--text); }
+.cal-build.primary { background: var(--tab-ink); border-color: var(--tab-ink); color: var(--tab-ink-text); }
 .cal-map { position: relative; }
 .cal-map svg { width: 100%; height: auto; display: block; }
 .cal-land circle { fill: var(--line); }
