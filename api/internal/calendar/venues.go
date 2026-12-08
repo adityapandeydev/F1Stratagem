@@ -3,6 +3,7 @@ package calendar
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/circuits"
@@ -33,11 +34,14 @@ type Venue struct {
 	Recent     bool    `json:"recent"`
 	LastLayout *string `json:"last_layout"`
 	// the F1DB drawing of the last layout, for the outline
-	Drawing     *string       `json:"drawing"`
-	LengthKm    *float64      `json:"length_km"`
-	Timezone    *string       `json:"timezone"`
-	Climate     []ClimateWeek `json:"climate"`
-	Unavailable *string       `json:"unavailable"`
+	Drawing  *string       `json:"drawing"`
+	LengthKm *float64      `json:"length_km"`
+	Timezone *string       `json:"timezone"`
+	Climate  []ClimateWeek `json:"climate"`
+	// measured (30 years of daily history at the circuit) or estimated (a stand-in from latitude and the week of the
+	// year, used until the circuit's measured climate is computed)
+	ClimateSource string  `json:"climate_source"`
+	Unavailable   *string `json:"unavailable"`
 }
 
 type VenuesResponse struct {
@@ -123,12 +127,42 @@ func (c *Calendar) Venues(ctx context.Context, now time.Time) (VenuesResponse, e
 	if err := cl.Err(); err != nil {
 		return out, err
 	}
-	why := "the climate of this venue is still being computed (30 years of daily weather)"
 	for k := range out.Venues {
-		if len(out.Venues[k].Climate) != 52 {
-			out.Venues[k].Climate = []ClimateWeek{}
-			out.Venues[k].Unavailable = &why
+		v := &out.Venues[k]
+		if len(v.Climate) == 52 {
+			v.ClimateSource = "measured"
+			continue
 		}
+		v.ClimateSource, v.Climate = "estimated", estimatedClimate(*v.Latitude)
 	}
 	return out, nil
+}
+
+// estimatedClimate: a stand-in for a circuit whose measured climate is not computed yet (the 30-year download is
+// rate-limited): the typical daily top from latitude, warmest in week 29 north of the equator and week 3 south of it,
+// and the shares of years with cold or hot days from how far the week's typical top is from the limits. Rough; replaced
+// circuit by circuit as the measured table fills.
+func estimatedClimate(lat float64) []ClimateWeek {
+	a := math.Abs(lat)
+	mean := 31 - 0.45*math.Max(0, a-15)
+	swing := 0.2 * math.Max(0, a-10)
+	peak := 29.0
+	if lat < 0 {
+		peak = 3
+	}
+	logistic := func(x float64) float64 { return 1 / (1 + math.Exp(-x)) }
+	round := func(x float64) float64 { return math.Round(x*100) / 100 }
+	out := make([]ClimateWeek, 52)
+	for i := range out {
+		w := i + 1
+		top := mean + swing*math.Cos(2*math.Pi*(float64(w)-peak)/52)
+		rain := 0.3
+		if a < 15 {
+			rain = 0.45
+		}
+		out[i] = ClimateWeek{Week: w, Cold: round(logistic((7 - top) / 1.2)), Heat: round(logistic((top + 4 - 31) / 1.5)),
+			ExtremeHeat: round(logistic((top + 5 - 40) / 1.5)), RainDays: rain, TmaxMedian: math.Round(top*10) / 10, TminMedian: math.Round((top-9)*10) / 10}
+		weekStatus(&out[i])
+	}
+	return out
 }
