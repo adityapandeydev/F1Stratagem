@@ -335,6 +335,20 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.LapTraces(r.Context(), event, session, drivers)
 	})
+	route("GET /api/v1/events/{event}/car-updates", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.EventCarUpdates(r.Context(), event)
+	})
+	route("GET /api/v1/seasons/{season}/car-updates", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonCarUpdates(r.Context(), season)
+	})
 	route("GET /api/v1/events/{event}/race-events", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

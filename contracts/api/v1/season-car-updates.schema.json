@@ -1,0 +1,152 @@
+{
+  "$defs": {
+    "SeasonCarUpdatesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/TeamUpdates"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeamUpdateRound": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "integer"
+        },
+        "declared": {
+          "type": "boolean"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "other": {
+          "type": "integer"
+        },
+        "performance": {
+          "type": "integer"
+        },
+        "quali_gap_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "race_gap_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reliability": {
+          "type": "integer"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit",
+        "declared",
+        "event_key",
+        "other",
+        "performance",
+        "quali_gap_pct",
+        "race_gap_pct",
+        "reliability",
+        "round"
+      ],
+      "type": "object"
+    },
+    "TeamUpdates": {
+      "additionalProperties": false,
+      "properties": {
+        "packages": {
+          "items": {
+            "$ref": "#/$defs/UpdatePackage"
+          },
+          "type": "array"
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/TeamUpdateRound"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "packages",
+        "rounds",
+        "team"
+      ],
+      "type": "object"
+    },
+    "UpdatePackage": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "performance": {
+          "type": "integer"
+        },
+        "quali_change_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "race_change_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "performance",
+        "quali_change_pct",
+        "race_change_pct",
+        "round"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonCarUpdatesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-car-updates"
+}
