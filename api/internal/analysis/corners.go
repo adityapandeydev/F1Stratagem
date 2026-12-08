@@ -85,12 +85,14 @@ type TurnBest struct {
 }
 
 type EventCornersResponse struct {
-	Event    history.Event   `json:"event"`
-	Session  string          `json:"session"`
-	Layout   string          `json:"layout"`
-	Measured bool            `json:"measured"`
-	Reason   string          `json:"reason"`
-	LengthM  *float64        `json:"length_m"`
+	Event    history.Event `json:"event"`
+	Session  string        `json:"session"`
+	Layout   string        `json:"layout"`
+	Measured bool          `json:"measured"`
+	Reason   string        `json:"reason"`
+	LengthM  *float64      `json:"length_m"`
+	// LeftOut: drivers not measured, each "CODE: why" (e.g. the car's speed feed froze on their clean laps)
+	LeftOut  []string        `json:"left_out"`
 	Sections []CornerSection `json:"sections"`
 	Drivers  []CornerDriver  `json:"drivers"`
 	Turns    []CornerTurn    `json:"turns"`
@@ -103,13 +105,16 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	}
 	out := EventCornersResponse{Event: ev, Session: session, Sections: []CornerSection{}, Drivers: []CornerDriver{}, Turns: []CornerTurn{}}
 	var sessionID string
-	err = s.pool.QueryRow(ctx, `select session_id, layout_id, measured, reason, length_m from analysis.corner_sessions_current
-		where event_key = $1 and session = $2`, event, session).Scan(&sessionID, &out.Layout, &out.Measured, &out.Reason, &out.LengthM)
+	err = s.pool.QueryRow(ctx, `select session_id, layout_id, measured, reason, length_m, left_out from analysis.corner_sessions_current
+		where event_key = $1 and session = $2`, event, session).Scan(&sessionID, &out.Layout, &out.Measured, &out.Reason, &out.LengthM, &out.LeftOut)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return out, web.Errorf(http.StatusNotFound, "not_found", "no %s corners for %s", session, event)
 		}
 		return out, err
+	}
+	if out.LeftOut == nil {
+		out.LeftOut = []string{}
 	}
 	if !out.Measured {
 		return out, nil

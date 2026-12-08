@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { api, getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
 import { H, W, projector } from '../components/TrackCard'
@@ -62,25 +62,38 @@ function Driver({ d, year }: { d: CornerDriver; year: number }) {
 
 /** Per driver: the gap to the quickest summed time on straights and in each corner type. */
 function KindsCard({ d, year }: { d: EventCorners; year: number }) {
+  const [by, setBy] = useState<string>('lap')
   const kinds = KINDS.filter(k => d.sections.some(s => s.kind === k))
   const worst = Object.fromEntries(kinds.map(k => [k, Math.max(...d.drivers.map(x => x.by_kind[k] ?? 0), 0.001)]))
+  const value = (x: CornerDriver) => by === 'lap' ? x.gap_s : x.by_kind[by] ?? Infinity
+  const rows = [...d.drivers].sort((a, b) => value(a) - value(b))
   return <Card className="champ-full" eyebrow="Car profile" title="Where each lap gained and lost time">
-    <p className="pace-legend cp-sign">Every figure is time lost to the quickest driver there: +0.120 means 0.120 s slower. The quickest shows “Quickest”.</p>
+    <p className="pace-legend cp-sign">Every figure is time lost to the quickest driver there: +0.120 means 0.120 s slower. The quickest shows “Quickest”.
+      Click a column to rank by it.</p>
     <div className="tg-table-wrap"><table className="tg-table cp-table">
-      <thead><tr><th>Driver</th><th>Lap</th>{kinds.map(k => <th key={k}>{KIND_NAMES[k]}<small className="pit-n"> · {count(d.sections.filter(s => s.kind === k).length, 'section')}</small></th>)}</tr></thead>
-      <tbody>{d.drivers.map((x, i) => <tr key={x.driver.number} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
+      <thead><tr><th>Driver</th><SortHead id="lap" by={by} set={setBy}>Lap</SortHead>
+        {kinds.map(k => <SortHead key={k} id={k} by={by} set={setBy}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}
+          <small className="pit-n"> · {count(d.sections.filter(s => s.kind === k).length, 'section')}</small></SortHead>)}</tr></thead>
+      <tbody>{rows.map((x, i) => <tr key={x.driver.number} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
         <td><Driver d={x} year={year}/></td>
-        <td className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{i === 0 ? x.lap_time_s.toFixed(3) : gap(x.gap_s)}</td>
+        <td className={'fl-num' + (x.gap_s < 0.0005 ? ' fl-best' : '') + (by === 'lap' ? ' cp-sorted' : '')}>{x.gap_s < 0.0005 ? x.lap_time_s.toFixed(3) : gap(x.gap_s)}</td>
         {kinds.map(k => {
           const v = x.by_kind[k] ?? 0
-          return <td key={k} className="fl-num"><span className="cp-cell">
+          return <td key={k} className={'fl-num' + (k === by ? ' cp-sorted' : '')}><span className="cp-cell">
             <i className="cp-bar" style={{ width: `${v / worst[k] * 100}%` }}/><span className={v < 0.0005 ? 'fl-best' : ''}>{v < 0.0005 ? 'Quickest' : gap(v)}</span>
           </span></td>
         })}
       </tr>)}</tbody>
     </table></div>
+    {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
     <p className="dir-foot">Seconds behind the quickest driver over all the session's straights, and over each type of corner. {RULE}</p>
   </Card>
+}
+
+/** A column header that ranks the table by its column when clicked; the chosen one in bold. */
+function SortHead({ id, by, set, children }: { id: string; by: string; set: (id: string) => void; children: ReactNode }) {
+  return <th aria-sort={id === by ? 'ascending' : 'none'}>
+    <button type="button" className="cp-sort" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
 }
 
 const sectionName = (s: CornerSection) => s.turns.length === 0 ? KIND_SHORT[s.kind]
@@ -230,9 +243,7 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
     <Card className="champ-full" eyebrow="Car profile" title="Straights and corners over the season">
       <div className="story-bar"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/></div>
       <div className="tg-table-wrap"><table className="tg-table cp-table">
-        <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <th key={k} aria-sort={k === by ? 'ascending' : 'none'}>
-          <button type="button" className="cp-sort" aria-pressed={k === by} onClick={() => setBy(k)}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}
-            <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2"/></svg></button></th>)}<th>Sessions</th></tr></thead>
+        <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <SortHead key={k} id={k} by={by} set={v => setBy(v as (typeof KINDS)[number])}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</SortHead>)}<th>Sessions</th></tr></thead>
         <tbody>{rows.map((r, i) => <SeasonRow key={(r.driver?.id ?? r.team.id) + i} r={r} year={year} best={best} by={by}/>)}</tbody>
       </table></div>
       <p className="dir-foot">The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that

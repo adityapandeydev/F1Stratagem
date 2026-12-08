@@ -4,6 +4,7 @@ export interface EventCorners {
   drivers: CornerDriver[]
   event: Event
   layout: string
+  left_out: string[]
   length_m: number | null
   measured: boolean
   reason: string

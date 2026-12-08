@@ -179,6 +179,12 @@
         "layout": {
           "type": "string"
         },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "length_m": {
           "type": [
             "number",
@@ -211,6 +217,7 @@
         "drivers",
         "event",
         "layout",
+        "left_out",
         "length_m",
         "measured",
         "reason",

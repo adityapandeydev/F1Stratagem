@@ -312,13 +312,12 @@
 .cp-share i.cp-k-straight { color: var(--text); }
 .cp-key-top { margin: 0 0 12px; }
 
-.cp-sort { display: inline-flex; align-items: center; gap: 2px; padding: 4px 8px; margin: -4px -8px; border: 0; border-radius: 8px; background: none;
-  color: var(--muted); font: inherit; cursor: pointer; transition: background .2s, color .2s; }
-.cp-sort svg { margin-left: 4px; opacity: 0; transition: opacity .2s; }
-.cp-sort:hover { color: var(--text); background: var(--surface-hover); }
-.cp-sort[aria-pressed=true] { color: var(--text); background: var(--surface-hover); }
-.cp-sort[aria-pressed=true] svg { opacity: 1; }
-.cp-sorted { background: color-mix(in srgb, var(--surface-hover) 60%, transparent); }
+.cp-sort { display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--muted); font: inherit;
+  font-weight: 500; cursor: pointer; transition: color .2s, font-weight .2s; }
+.cp-sort:hover { color: var(--text); }
+.cp-sort[aria-pressed=true] { color: var(--text); font-weight: 800; }
+.cp-sorted { font-weight: 700; }
+.cp-left-out { margin: 10px 0 0; }
 .cp-history { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .cp-record { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; color: var(--muted); }
 .cp-seasons { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
