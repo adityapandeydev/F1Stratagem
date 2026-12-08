@@ -21,7 +21,7 @@ export function SeasonPage() {
   const year = Number(useParams().season)
   if (!Number.isInteger(year) || year < 1950 || year > 2100) return <NotFound />
   return <ChampionshipPage key={year} year={year} title={String(year)}
-    lead={<Link className="back-link" to="/seasons">← All seasons</Link>}>
+    lead={<Link className="back-link" to="/history/seasons">← All seasons</Link>}>
     <SeasonNotes year={year}/>
     <RaceGrid year={year}/>
   </ChampionshipPage>
@@ -62,7 +62,7 @@ function RaceCard({ race, year, index }: { race: RaceSummary; year: number; inde
   const e = race.event
   const who = (a: { driver: { code?: string | null; family_name: string } }) => a.driver.code || a.driver.family_name
   return <li className="race-card-wrap" style={{ '--i': Math.min(index, 30) } as CSSProperties}>
-    <Link className="race-card" to={`/seasons/${year}/${e.round}`} aria-label={`${e.name}, round ${e.round}`}>
+    <Link className="race-card" to={`/history/seasons/${year}/${e.round}`} aria-label={`${e.name}, round ${e.round}`}>
       <div className="race-card-top"><span className="race-code">{raceCode(e)}</span><span>R{e.round}{e.has_sprint && <i className="sprint-dot" title="Sprint weekend"/>}</span><span>{shortDate(e.date)}</span></div>
       <strong className="race-name">{shortName(e.name)}</strong>
       <ol className="podium">{places(race.podium).map(([pos, drivers]) =>

@@ -528,3 +528,27 @@ func TestASprintBeforeItsRaceIsNotTheLatestEvent(t *testing.T) {
 	}
 	want(t, b.do("GET", "/api/v1/events/2024-03", ""), 404, "not_found")
 }
+
+func TestHistoryDirectory(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	d := get[history.DirectoryResponse](t, b, "/api/v1/history/drivers", "history-directory")
+	if d.CurrentSeason != 2024 || d.AsOfEvent != "2024-02" || len(d.Entries) != 3 {
+		t.Fatalf("drivers: %+v", d)
+	}
+	ver, ham := d.Entries[0], d.Entries[1]
+	// sealed rounds are never counted: Verstappen's career stops at 2024-02
+	if ver.ID != "max_verstappen" || ver.Wins != 3 || ver.Titles != 1 || len(ver.TitleYears) != 1 || ver.TitleYears[0] != 2023 {
+		t.Fatalf("verstappen: %+v", ver)
+	}
+	if !ver.Active || ver.Current == nil || ver.Current.Points != 50 || ver.Current.Team == nil || ver.Current.Team.ID != "red_bull" {
+		t.Fatalf("verstappen now: %+v", ver.Current)
+	}
+	if ham.ID != "hamilton" || ham.Wins != 1 || len(ham.TitleYears) != 0 || ham.Nationality != "Somewhere" {
+		t.Fatalf("hamilton: %+v", ham)
+	}
+	c := get[history.DirectoryResponse](t, b, "/api/v1/history/constructors", "history-directory")
+	if len(c.Entries) != 2 || c.Entries[0].ID != "red_bull" || c.Entries[0].TitleYears[0] != 2023 || c.Entries[0].Current.Team != nil {
+		t.Fatalf("constructors: %+v", c.Entries)
+	}
+}

@@ -1,0 +1,21 @@
+/* History directories: drivers and constructors with career figures; same table, type and motion as the standings */
+.history-nav { position: relative; justify-self: start; border: 1px solid var(--line); background: var(--surface); }
+.history-nav a { position: relative; z-index: 1; border-radius: 8px; padding: 7px 14px; color: var(--muted); font-size: 13px;
+  font-weight: 600; white-space: nowrap; transition: color .2s; }
+.history-nav a:hover { color: var(--text); }
+.history-nav a[aria-current=page] { color: var(--text); }
+.history-dir .seasons-heading { margin-top: -6px; }
+.dir-search { width: min(260px, 60vw); height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; outline: none; transition: border-color .2s; }
+.dir-search:focus { border-color: color-mix(in srgb, var(--text) 35%, var(--line)); }
+.dir-table th .sort { display: inline-flex; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.dir-table th .sort:hover, .dir-table th .sort.on { color: var(--text); }
+.dir-table th .sort i { font-style: normal; }
+.dir-table :is(th, td):nth-child(3) { text-align: left; }
+.dir-table td.titles strong { color: var(--text); font-weight: 700; }
+.dir-table td.titles small, .current-pos { display: block; color: var(--muted); font-size: 10.5px; }
+.show-more { margin: 14px auto 0; display: block; padding: 9px 18px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
+.show-more:hover { background: var(--pressed); }
+.dir-foot { margin-top: 14px; color: var(--muted); font-size: 12px; }

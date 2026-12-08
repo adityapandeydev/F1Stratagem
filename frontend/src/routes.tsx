@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
@@ -6,13 +6,14 @@ import { ChampionshipRoute } from './pages/ChampionshipPage'
 import { SeasonsIndex } from './seasons/SeasonsIndex'
 import { SeasonPage } from './seasons/SeasonPage'
 import { RacePage } from './seasons/RacePage'
+import { Directory } from './history/Directory'
 
 /** The site's sections, in navigation order. */
 export const sections = [
   { path: '/', label: 'Weekend' },
   { path: '/championship', label: 'Championship' },
   { path: '/analysis', label: 'Analysis' },
-  { path: '/seasons', label: 'Seasons' },
+  { path: '/history', label: 'History' },
   { path: '/calendar', label: 'Calendar' },
   { path: '/laps', label: 'Lap explorer' },
   { path: '/community', label: 'Community' },
@@ -25,11 +26,24 @@ export const router = createBrowserRouter([
       { index: true, element: <WeekendPage /> },
       { path: '/championship', element: <ChampionshipRoute /> },
       { path: '/championships', element: <Navigate replace to="/championship" /> },
-      { path: '/seasons', element: <SeasonsIndex /> },
-      { path: '/seasons/:season', element: <SeasonPage /> },
-      { path: '/seasons/:season/:round', element: <RacePage /> },
-      ...sections.slice(2).filter(s => s.path !== '/seasons').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
+      { path: '/history', element: <Navigate replace to="/history/seasons" /> },
+      { path: '/history/seasons', element: <SeasonsIndex /> },
+      { path: '/history/seasons/:season', element: <SeasonPage /> },
+      { path: '/history/seasons/:season/:round', element: <RacePage /> },
+      { path: '/history/drivers', element: <Directory key="drivers" kind="drivers" /> },
+      { path: '/history/constructors', element: <Directory key="constructors" kind="constructors" /> },
+      { path: '/seasons', element: <MovedToHistory /> },
+      { path: '/seasons/*', element: <MovedToHistory /> },
+      ...sections.slice(2).filter(s => s.path !== '/history').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },
 ])
+
+/** Seasons moved under History: old links still land on the same page. */
+function MovedToHistory() {
+  // from the route's own match: a fading-out panel re-renders with the new address
+  const rest = useParams()['*'] ?? ''
+  const { search } = useLocation()
+  return <Navigate replace to={'/history/seasons' + (rest ? '/' + rest : '') + search} />
+}

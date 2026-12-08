@@ -68,13 +68,13 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
   const key = eventKey(year, e.round)
   return <>
     <header className="champ-heading">
-      <div><Link className="back-link" to={`/seasons/${year}`}>← {year} season</Link>
+      <div><Link className="back-link" to={`/history/seasons/${year}`}>← {year} season</Link>
         <p className="eyebrow">Round {e.round} · {longDate(e.date)}</p>
         <h1 id="race-title" className="race-title">{e.name}</h1></div>
       <div className="champ-actions">
         <nav className="race-steps" aria-label="Other races">
-          {prev && <Link to={`/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link>}
-          {next && <Link to={`/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link>}
+          {prev && <Link to={`/history/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link>}
+          {next && <Link to={`/history/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link>}
         </nav>
         <Segments label="Session" options={sessions} value={shown} change={setSession}/>
       </div>

@@ -8,6 +8,7 @@ var Contracts = map[string]any{
 	"season-stats":       SeasonStatsResponse{},
 	"season-progression": ProgressionResponse{},
 	"season-races":       RacesResponse{},
+	"history-directory":  DirectoryResponse{},
 	"event":              EventResponse{},
 	"event-results":      ResultsResponse{},
 	"event-qualifying":   QualifyingResponse{},

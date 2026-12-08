@@ -1,0 +1,180 @@
+{
+  "$defs": {
+    "CurrentStanding": {
+      "additionalProperties": false,
+      "properties": {
+        "points": {
+          "type": "number"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "points",
+        "position",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DirectoryEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "current": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CurrentStanding"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "entries": {
+          "type": "integer"
+        },
+        "fastest_laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "last_team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "nationality": {
+          "type": "string"
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "number"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "runner_ups": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "title_years": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "active",
+        "current",
+        "entries",
+        "fastest_laps",
+        "first_season",
+        "id",
+        "last_season",
+        "last_team",
+        "name",
+        "nationality",
+        "podiums",
+        "points",
+        "poles",
+        "runner_ups",
+        "starts",
+        "title_years",
+        "titles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "DirectoryResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "current_season": {
+          "type": "integer"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/DirectoryEntry"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "current_season",
+        "entries",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/DirectoryResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "history-directory"
+}

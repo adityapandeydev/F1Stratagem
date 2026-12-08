@@ -6,14 +6,16 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { SeasonSummary } from '../api/types/seasons'
 import { seasonsList } from './shared'
+import { HistoryNav } from '../history/HistoryNav'
 import './seasons.css'
 
 /** Every season, newest first, grouped by decade; a season opens its page. */
 export function SeasonsIndex() {
   const state = useApi(seasonsList, [])
   return <main className="seasons" aria-labelledby="seasons-title">
+    <HistoryNav/>
     <header className="seasons-heading">
-      <div><p className="eyebrow">Formula 1 · 1950 to today</p><h1 id="seasons-title">Seasons</h1></div>
+      <div><p className="eyebrow">History · 1950 to today</p><h1 id="seasons-title">Seasons</h1></div>
     </header>
     <Loaded state={state}>{({ seasons }) => {
       const decades = new Map<number, SeasonSummary[]>()
@@ -55,7 +57,7 @@ function SeasonTile({ s, index }: { s: SeasonSummary; index: number }) {
   const constructor = decided ? s.constructors_champion : s.constructors_leader
   const constructorText = constructor ? teamDisplayName(constructor.name, s.season)
     : s.season < 1958 ? 'Not held until 1958' : '–'
-  return <Link to={'/seasons/' + s.season} className="season-tile" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
+  return <Link to={'/history/seasons/' + s.season} className="season-tile" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
     <span className="season-year">{s.season}{s.has_notes && <sup title="This season has notes on its standings: see the season page">?</sup>}</span>
     <span className="season-champs">
       <span><small>{decided ? 'Drivers' : 'Leading driver'}</small>

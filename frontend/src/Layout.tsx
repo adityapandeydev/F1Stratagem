@@ -61,7 +61,11 @@ function useRouteHeight(pathname: string) {
 
 /** The page a path shows: its section and depth. Moving between pages of one level (one season to another, one race to the
  *  next) keeps the page and animates only the new data; changing section or level is a page transition. */
-const pageKey = (pathname: string) => pathname.split('/').map((part, i) => i >= 2 && part ? '*' : part).join('/')
+// one panel per page kind: History pages are a level deeper (/history/seasons/*)
+const pageKey = (pathname: string) => {
+  const depth = pathname.startsWith('/history/') ? 3 : 2
+  return pathname.split('/').map((part, i) => i >= depth && part ? '*' : part).join('/')
+}
 
 export function Layout() {
   const { pathname } = useLocation()

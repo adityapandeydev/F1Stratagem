@@ -1,0 +1,37 @@
+/* Generated from contracts/api/v1/history-directory.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface HistoryDirectory {
+  as_of_event: string
+  current_season: number
+  entries: DirectoryEntry[]
+  kind: string
+}
+export interface DirectoryEntry {
+  active: boolean
+  current: CurrentStanding | null
+  entries: number
+  fastest_laps: number | null
+  first_season: number
+  id: string
+  last_season: number
+  last_team: Ref | null
+  name: string
+  nationality: string
+  podiums: number
+  points: number
+  poles: number
+  runner_ups: number
+  starts: number
+  title_years: number[]
+  titles: number
+  wins: number
+}
+export interface CurrentStanding {
+  points: number
+  position: number | null
+  team: Ref | null
+}
+export interface Ref {
+  id: string
+  name: string
+}
