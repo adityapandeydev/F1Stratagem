@@ -16,6 +16,8 @@ import { count } from './Tyre'
 import { LapCompare } from './LapCompare'
 import { EnvelopeCard } from './Envelope'
 import { CarSummary } from './CarSummary'
+import { EnergyCard } from './Energy'
+import { QualiRunsCard } from './QualiRuns'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
@@ -63,6 +65,8 @@ function Measured({ d, year, session }: { d: EventCorners; year: number; session
     <TurnsCard d={d} year={year} map={map}/>
     <EnvelopeCard year={year} round={d.event.round} session={session}/>
     <LapCompare d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
+    <QualiRunsCard d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
+    <EnergyCard d={d} year={year} session={session}/>
   </>
 }
 

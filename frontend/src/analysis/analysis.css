@@ -599,3 +599,9 @@
 .rc-cap { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
 .rc-col { max-width: 100%; height: auto; }
 .c2 .analysis-pickers .round-options { left: 0; right: auto; }
+
+/* qualifying runs */
+.qr-table tr.qr-on td { background: var(--surface-hover); }
+.qr-table .qr-note { color: var(--muted); font-size: 12px; }
+.qr-table td:nth-child(7) { text-transform: capitalize; }
+.qr-left { color: var(--muted); font-size: 13px; margin: 8px 0 0; }

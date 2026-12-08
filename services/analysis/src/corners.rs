@@ -23,6 +23,14 @@
 //! aside and the driver's next clean lap within 1 % of their best is tried (3 at most). A driver with none is left out
 //! with the reason stored, as is a driver whose lap is over 107 % of the session's fastest (an aborted or cooling lap
 //! that happened to be clean, not a qualifying lap).
+//!
+//! Each qualifying run's quickest lap is stored the same way (speed, throttle, time every 10 m of the reference, sector
+//! times), so a driver's runs can be laid over each other. A run is the laps from leaving the pits to coming back in; its
+//! lap is the quickest timed, accurate, undeleted, green lap of the run, kept when within 107 % of the driver's quickest
+//! such lap in the session (an aborted run's cooling lap is not a qualifying lap). Traffic does not exclude a run lap; it
+//! is marked (another car within 2 s ahead at a timing line). The part of qualifying (Q1-Q3, SQ1-SQ3) comes from the
+//! session status, as for the teammate gaps; none when it cannot be established. A run lap with a frozen speed feed is
+//! left out.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -321,7 +329,7 @@ impl Product for Corners {
     }
 
     fn algorithm_version(&self) -> i32 {
-        10
+        12
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -439,13 +447,12 @@ impl Product for Corners {
         let in_step = |t: &Trace| (t.x[0] - line.0).hypot(t.y[0] - line.1) <= IN_STEP_M;
         let stepped: Vec<&Trace> = traces.iter().filter(|t| in_step(&t.2)).map(|t| &t.2).take(REFERENCE).collect();
         let path = (stepped.len() >= MIN_STEPPED).then(|| reference_lap(&stepped));
-        let mut placed: Vec<(String, i64, Trace, Vec<f64>)> = vec![];
-        for (number, ns, lap) in traces {
-            let by_speed = || matched_by_speed(&lap, &reference);
-            let at_ref = match &path {
-                Some(path) if in_step(&lap) => {
+        let place = |lap: &Trace| -> Vec<f64> {
+            let by_speed = || matched_by_speed(lap, &reference);
+            match &path {
+                Some(path) if in_step(lap) => {
                     // positions that do not reach round the line (a gap or a jump in the feed): by speed instead
-                    let on = on_reference(&lap, path);
+                    let on = on_reference(lap, path);
                     if on.last().copied().unwrap_or(0.0) < MIN_COVER * path.length() {
                         by_speed()
                     } else {
@@ -453,7 +460,11 @@ impl Product for Corners {
                     }
                 }
                 _ => by_speed(),
-            };
+            }
+        };
+        let mut placed: Vec<(String, i64, Trace, Vec<f64>)> = vec![];
+        for (number, ns, lap) in traces {
+            let at_ref = place(&lap);
             placed.push((number, ns, lap, at_ref));
         }
         // the sector lines on the reference: where each placed lap was when it crossed them (median over the laps)
@@ -533,6 +544,76 @@ impl Product for Corners {
                 }
             }
         }
+        // each run's quickest lap, on the same reference
+        let segments = crate::teammates::qualifying::lap_segments(&dir.join("normalized"))?;
+        let prefix = if info.session_type == "SQ" { "S" } else { "" };
+        let grid: Vec<f64> = (0..=(length / TRACE_STEP_M) as usize).map(|k| k as f64 * TRACE_STEP_M).collect();
+        let push = |l: &crate::envelope::extract::TimedLap| {
+            l.lap_time.is_some() && l.start_date.is_some() && l.time.is_some() && !l.pit_in && !l.pit_out && l.accurate && !l.deleted
+                && !l.compound.is_empty() && l.compound != "UNKNOWN" && l.track_status == "1"
+        };
+        let mut by_driver: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+        for (i, l) in laps.iter().enumerate() {
+            by_driver.entry(l.driver.as_str()).or_default().push(i);
+        }
+        let mut run_left_out: Vec<String> = vec![];
+        for (number, rows) in &by_driver {
+            let Some(best) = rows.iter().filter(|&&i| push(&laps[i])).filter_map(|&i| laps[i].lap_time).min() else { continue };
+            // a new run at every lap out of the pits; each run's quickest lap within 107 % of the driver's best
+            let mut runs: BTreeMap<usize, usize> = BTreeMap::new();
+            let mut run = 0;
+            for (k, &i) in rows.iter().enumerate() {
+                if k == 0 || laps[i].pit_out {
+                    run += 1;
+                }
+                let t = laps[i].lap_time.unwrap_or(i64::MAX);
+                if push(&laps[i]) && t as f64 <= best as f64 * WITHIN_FIELD {
+                    let e = runs.entry(run).or_insert(i);
+                    if t < laps[*e].lap_time.unwrap_or(i64::MAX) {
+                        *e = i;
+                    }
+                }
+            }
+            let e = entrants.get(*number);
+            let (code, team) = names.get(*number).cloned().unwrap_or_default();
+            let (driver_id, team_id) = (e.and_then(|e| e.driver_id.clone()), e.and_then(|e| e.team_id.clone()));
+            let mut count: HashMap<Option<String>, i32> = HashMap::new();
+            for i in runs.into_values() {
+                let l = &laps[i];
+                let segment = segments.as_ref().and_then(|s| s[i].clone()).map(|s| format!("{prefix}{s}"));
+                let n = count.entry(segment.clone()).or_insert(0);
+                *n += 1;
+                let name = format!("{code} {}run {}", segment.as_ref().map(|s| format!("{s} ")).unwrap_or_default(), n);
+                let lap = match telemetry.trace(l)? {
+                    None => {
+                        run_left_out.push(format!("{name}: no car telemetry for its lap"));
+                        continue;
+                    }
+                    Some(t) if frozen_speed(&t) => {
+                        run_left_out.push(format!("{name}: the car's speed feed froze on its lap"));
+                        continue;
+                    }
+                    Some(t) => t,
+                };
+                let at_ref = place(&lap);
+                let (lt, end) = (l.lap_time.unwrap(), l.time.unwrap());
+                let start = end - lt;
+                let secs = |ns: i64| ns as f64 / 1e9;
+                let s1 = l.s1.map(|a| secs(a - start));
+                let s2 = l.s1.zip(l.s2).map(|(a, b)| secs(b - a));
+                let s3 = l.s2.map(|b| secs(end - b));
+                let on = |v: &[f64]| -> Vec<f32> { grid.iter().map(|g| interp(*g, &at_ref, v) as f32).collect() };
+                tx.execute(
+                    "insert into analysis.corner_run_laps (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id,
+                         segment, run, started_s, lap_time_s, s1_s, s2_s, s3_s, compound, free, step_m, speed, throttle, time_s)
+                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
+                    &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &segment, &*n, &secs(start), &secs(lt),
+                      &s1, &s2, &s3, &l.compound, &free[i], &TRACE_STEP_M, &on(&lap.speed), &on(&lap.throttle), &on(&lap.time)],
+                )?;
+            }
+        }
+        tx.execute("update analysis.corner_sessions set run_left_out = $3 where output_id = $1 and session_id = $2",
+                   &[&output_id, &info.session_id, &run_left_out])?;
         Ok(())
     }
 }

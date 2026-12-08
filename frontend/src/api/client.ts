@@ -24,6 +24,7 @@ import type { EventUndercuts } from './types/event-undercuts'
 import type { EventTraffic } from './types/event-traffic'
 import type { EventCorners } from './types/event-corners'
 import type { SeasonCorners } from './types/season-corners'
+import type { EventQualiRuns } from './types/event-quali-runs'
 import type { EventLapTraces } from './types/event-lap-traces'
 import type { EventTopSpeeds } from './types/event-top-speeds'
 import type { SeasonTopSpeeds } from './types/season-top-speeds'
@@ -107,6 +108,8 @@ export const api = {
   seasonCorners: (season: number, signal?: AbortSignal) => getJson<SeasonCorners>(`/api/v1/seasons/${season}/corners`, signal),
   lapTraces: (event: string, session: 'qualifying' | 'sprint_qualifying', drivers: string[], signal?: AbortSignal) =>
     getJson<EventLapTraces>(`/api/v1/events/${event}/lap-traces${q({ session, drivers: drivers.join(',') || undefined })}`, signal),
+  qualiRuns: (event: string, session: 'qualifying' | 'sprint_qualifying', driver: string, signal?: AbortSignal) =>
+    getJson<EventQualiRuns>(`/api/v1/events/${event}/quali-runs${q({ session, driver: driver || undefined })}`, signal),
   topSpeeds: (event: string, session: LapSession, signal?: AbortSignal) =>
     getJson<EventTopSpeeds>(`/api/v1/events/${event}/top-speeds${q({ session })}`, signal),
   seasonTopSpeeds: (season: number, signal?: AbortSignal) => getJson<SeasonTopSpeeds>(`/api/v1/seasons/${season}/top-speeds`, signal),

@@ -1,0 +1,235 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "QualiRun": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": "string"
+        },
+        "free": {
+          "type": "boolean"
+        },
+        "lap_time_s": {
+          "type": "number"
+        },
+        "run": {
+          "type": "integer"
+        },
+        "s1_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s2_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s3_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "segment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "started_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "compound",
+        "free",
+        "lap_time_s",
+        "run",
+        "s1_s",
+        "s2_s",
+        "s3_s",
+        "segment",
+        "started_s"
+      ],
+      "type": "object"
+    },
+    "QualiRunDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/QualiRun"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "driver",
+        "runs"
+      ],
+      "type": "object"
+    },
+    "QualiRunTrace": {
+      "additionalProperties": false,
+      "properties": {
+        "run": {
+          "type": "integer"
+        },
+        "segment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "speed": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "step_m": {
+          "type": "number"
+        },
+        "throttle": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "time_s": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "run",
+        "segment",
+        "speed",
+        "step_m",
+        "throttle",
+        "time_s"
+      ],
+      "type": "object"
+    },
+    "QualiRunsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/QualiRunDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "traces": {
+          "items": {
+            "$ref": "#/$defs/QualiRunTrace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "left_out",
+        "session",
+        "traces"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/QualiRunsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-quali-runs"
+}

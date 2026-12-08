@@ -46,7 +46,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
   </Card>
 }
 
-function Compare({ a, b, d, year, map }: { a: LapTrace; b: LapTrace; d: EventCorners; year: number; map: CircuitMap | null }) {
+export function Compare({ a, b, d, year, map }: { a: LapTrace; b: LapTrace; d: EventCorners; year: number; map: CircuitMap | null }) {
   const n = Math.min(a.speed.length, b.speed.length)
   const dist = Array.from({ length: n }, (_, k) => k * a.step_m)
   const length = dist[n - 1]
