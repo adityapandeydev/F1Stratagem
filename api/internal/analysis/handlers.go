@@ -330,8 +330,8 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 				drivers = append(drivers, d)
 			}
 		}
-		if len(drivers) > 4 {
-			return nil, invalid("drivers", "at most 4 drivers")
+		if len(drivers) > 12 {
+			return nil, invalid("drivers", "at most 12 drivers")
 		}
 		return s.LapTraces(r.Context(), event, session, drivers)
 	})

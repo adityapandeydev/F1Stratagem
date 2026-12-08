@@ -15,6 +15,7 @@ import { PickRace } from './RaceStory'
 import { count } from './Tyre'
 import { LapCompare } from './LapCompare'
 import { EnvelopeCard } from './Envelope'
+import { CarSummary } from './CarSummary'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
@@ -56,6 +57,7 @@ function RaceProfile({ year, round, race }: { year: number; round: number; race?
 function Measured({ d, year, session }: { d: EventCorners; year: number; session: 'qualifying' | 'sprint_qualifying' }) {
   const map = useMap(d)
   return <>
+    <CarSummary d={d} year={year} session={session}/>
     <KindsCard d={d} year={year}/>
     <SectionsCard d={d} year={year}/>
     <TurnsCard d={d} year={year} map={map}/>
