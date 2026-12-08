@@ -4,6 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { CircuitLeaderboard as Board, CircuitRecord } from '../api/types/circuit-leaderboard'
@@ -26,8 +27,9 @@ const cols: Col[] = [
 ]
 const lowerIsBetter = new Set(['grid', 'quali', 'finish'])
 
-/** Everyone's record at a circuit over a chosen range of seasons; current entrants stand out, past ones are greyed. */
-export function CircuitLeaderboard({ circuit, first, last }: { circuit: string; first: number; last: number }) {
+/** Everyone's record at a circuit over a chosen range of the seasons it held a race; current entrants stand out, past ones are greyed. */
+export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seasons: number[] }) {
+  const first = seasons[0], last = seasons[seasons.length - 1]
   const [entity, setEntity] = useState<'Drivers' | 'Constructors'>('Drivers')
   const [from, setFrom] = useState(first)
   const [to, setTo] = useState(last)
@@ -36,7 +38,8 @@ export function CircuitLeaderboard({ circuit, first, last }: { circuit: string; 
   const kind = entity === 'Drivers' ? 'driver' : 'constructor'
   const state = useApi(signal => getJson<Board>(`/api/v1/history/circuits/${circuit}/leaderboard?entity=${kind}&from=${from}&to=${to}`, signal),
     [circuit, kind, from, to])
-  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+  // only the seasons the circuit held a race
+  const yearOptions = seasons.map(y => ({ id: String(y), label: String(y) }))
   const rows = useMemo(() => {
     if (state.status !== 'ok') return []
     const col = cols.find(c => c.key === sort.key)!
@@ -49,10 +52,12 @@ export function CircuitLeaderboard({ circuit, first, last }: { circuit: string; 
   }, [state, sort, currentOnly])
   const by = (key: string) => setSort(s => ({ key, desc: s.key === key ? !s.desc : !lowerIsBetter.has(key) }))
   return <Card className="champ-full" eyebrow="Leaderboard" title={`Records here · ${from === to ? from : `${from}–${to}`}`} actions={<>
-    <label className="year-range">From <select value={from} onChange={e => { const v = +e.target.value; setFrom(v); if (v > to) setTo(v) }}>
-      {years.map(y => <option key={y}>{y}</option>)}</select></label>
-    <label className="year-range">to <select value={to} onChange={e => { const v = +e.target.value; setTo(v); if (v < from) setFrom(v) }}>
-      {years.map(y => <option key={y}>{y}</option>)}</select></label>
+    <span className="year-range">From
+      <ChampionshipPicker docked={false} label="First season" caption={String(from)} value={String(from)} options={yearOptions}
+        onChange={k => { const v = +k; setFrom(v); if (v > to) setTo(v) }}/></span>
+    <span className="year-range">to
+      <ChampionshipPicker docked={false} label="Last season" caption={String(to)} value={String(to)} options={yearOptions}
+        onChange={k => { const v = +k; setTo(v); if (v < from) setFrom(v) }}/></span>
     <Segments label="Who" options={['Drivers', 'Constructors'] as const} value={entity} change={setEntity}/>
     <Segments label="Show" options={['All', 'Current'] as const} value={currentOnly ? 'Current' : 'All'} change={v => setCurrentOnly(v === 'Current')}/>
   </>}>

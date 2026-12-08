@@ -53,8 +53,12 @@
 
 /* leaderboards, head-to-heads, the field */
 .year-range { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
-.year-range select { height: 34px; padding: 0 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
-  color: var(--text); font: inherit; font-size: 13px; }
+.year-range .round-picker { position: relative; }
+.year-range .round-trigger { justify-content: center; padding: 8px 12px 8px 14px; font-variant-numeric: tabular-nums; }
+/* the years: a scrolling grid of five columns */
+.year-range .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 280px; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; }
+.year-range .round-options button { justify-content: center; padding: 8px 0; text-align: center; font-variant-numeric: tabular-nums; }
 .leaderboard tr.past > * { color: color-mix(in srgb, var(--text) 45%, transparent); }
 .leaderboard tr.past:hover > * { color: var(--text); }
 .rank { display: block; color: var(--muted); font-size: 10px; font-weight: 600; }

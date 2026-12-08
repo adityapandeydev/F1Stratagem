@@ -131,8 +131,7 @@ export function CircuitPage() {
           </div> : <Empty>No race has been run here yet.</Empty>}
         </Card>
         </div>
-        {d.circuit.first_season != null && d.circuit.last_season != null &&
-          <CircuitLeaderboard circuit={d.circuit.id} first={d.circuit.first_season} last={d.circuit.last_season}/>}
+        {d.races.length > 0 && <CircuitLeaderboard circuit={d.circuit.id} seasons={[...new Set(d.races.map(r => r.season))].sort((a, b) => a - b)}/>}
         <Card className="champ-full" eyebrow="Layouts" title="How the circuit changed">
           <div className="standings-scroll"><table className="standings-table race-table layouts-table">
             <thead><tr><th aria-label="Drawing"/><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>

@@ -19,7 +19,11 @@ export function ChampionshipPicker({ options, value, label, caption, docked, tea
 
   useEffect(() => {
     if (!open) return
-    root.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')?.focus({ preventScroll: true })
+    const current = root.current?.querySelector<HTMLButtonElement>('[aria-current="true"]')
+    current?.focus({ preventScroll: true })
+    // a list that scrolls opens with the current choice in view
+    const box = current?.parentElement
+    if (current && box && box.scrollHeight > box.clientHeight) box.scrollTop = current.offsetTop - (box.clientHeight - current.offsetHeight) / 2
     function dismiss(event: PointerEvent) {
       if (!root.current?.contains(event.target as Node)) setOpen(false)
     }
