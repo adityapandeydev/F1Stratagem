@@ -116,7 +116,8 @@ func (s *Store) EventTopSpeeds(ctx context.Context, event, session string) (Even
 }
 
 // SeasonTopSpeed is a team's (or driver's) qualifying top speed over the season: in each qualifying session its highest
-// top speed on a lap not followed, against the median team's (or driver's); the median of those over the season.
+// top speed on a lap not followed, against the median team's (or driver's); the average of those over the season,
+// leaving out its best and worst session when it has 6 or more (speed traps read whole km/h, so a median sits on 0).
 type SeasonTopSpeed struct {
 	Team     TeamRef    `json:"team"`
 	Driver   *LapDriver `json:"driver,omitempty"`
@@ -140,10 +141,11 @@ func (s *Store) SeasonTopSpeeds(ctx context.Context, season int) (SeasonTopSpeed
 				(array_agg(driver_code order by v desc))[1] code, (array_agg(driver_number order by v desc))[1] num, max(v) v
 				from (` + base + `) l where not followed group by 1, 2),
 			m as (select event_key, percentile_cont(0.5) within group (order by v) mv from best group by 1),
-			d as (select best.*, v - mv dv from best join m using (event_key))
+			d as (select best.*, v - mv dv, row_number() over (partition by k order by v - mv) rn, count(*) over (partition by k) cnt
+				from best join m using (event_key))
 			select k, (array_agg(tid order by event_key desc))[1], (array_agg(team_name order by event_key desc))[1],
 				(array_agg(code order by event_key desc))[1], (array_agg(num order by event_key desc))[1],
-				count(*)::int, percentile_cont(0.5) within group (order by dv), max(v) from d group by k order by 7 desc`
+				count(*)::int, avg(dv) filter (where cnt < 6 or (rn > 1 and rn < cnt)), max(v) from d group by k order by 7 desc`
 		rows, err := s.pool.Query(ctx, q, season, sealed.Events)
 		if err != nil {
 			return out, err

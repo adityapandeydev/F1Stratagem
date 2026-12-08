@@ -356,7 +356,7 @@
 .ts-axis i { position: absolute; top: 0; bottom: 0; background: var(--series); }
 .ts-axis i.up { border-radius: 0 4px 4px 0; }
 .ts-axis i.down { border-radius: 4px 0 0 4px; }
-.ts-trade { width: 100%; max-width: 760px; height: auto; display: block; margin: 0 auto; }
+.ts-trade { width: 100%; max-width: 1000px; height: auto; display: block; margin: 0 auto; }
 .ts-dot { fill: var(--series); stroke: var(--surface); stroke-width: 2; }
 .ts-label { fill: var(--text); font-size: 12px; }
 .ts-strip-cell { min-width: 220px; }
@@ -366,3 +366,16 @@
 .ts-key { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
 .ts-key.ts-free { background: var(--text); }
 .ts-key.ts-towed { border: 1.3px solid var(--muted); }
+.tg-missing { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.tg-missing-head { margin: 0 0 6px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.tg-missing ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.tg-missing li { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--muted); }
+.tg-missing li > span { flex: 1 1 100%; color: var(--text); }
+.tg-missing small { font-size: 12px; }
+.tg-missing small b { font-weight: 600; color: var(--text); }
+.cp-compare-pick .round-options { left: 0; right: auto; }
+.ts-grid { stroke: var(--line); stroke-width: 1; opacity: .45; }
+.ts-mid { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.ts-title { font-size: 12px; }
+.ts-quad { font-style: italic; opacity: .8; }
+.ts-leader { stroke: var(--series); stroke-width: 1; opacity: .6; }

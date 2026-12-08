@@ -31,7 +31,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
   const traces = state.status === 'ok' ? pick.map(c => state.data.traces.find(t => t.driver.code === c)).filter((t): t is LapTrace => !!t) : []
   return <Card className="champ-full" eyebrow="Car profile" title="Two laps compared">
     <div className="story-bar cp-compare-bar">{([0, 1] as const).map(k =>
-      <div key={k} className="analysis-pickers cp-mark"><ChampionshipPicker docked={false} label={k === 0 ? 'First driver' : 'Second driver'}
+      <div key={k} className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label={k === 0 ? 'First driver' : 'Second driver'}
         caption={pick[k] || 'Pick a driver'} value={pick[k]} options={options.filter(o => o.id !== pick[1 - k])} onChange={set(k)}/></div>)}</div>
     {state.status === 'loading' ? <Loading/>
       : traces.length < 2 ? <Empty>Both laps are needed: pick two measured drivers.</Empty>

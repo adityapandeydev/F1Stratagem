@@ -209,9 +209,27 @@ function RaceGaps({ year, pairs, round, unit, keep }: { year: number; pairs: Tea
           return <td key={s.id}>{g && v != null
             ? <GapBar v={v} scale={scale} p={p} year={year} label={fmt(v, unit) + (g.segment ? ` · ${g.segment}` : '') + (g.condition !== 'dry' ? ' · wet' : '')}
               title={[g.condition !== 'dry' ? g.condition : '', g.laps_a != null ? `${g.laps_a} and ${g.laps_b} laps` : '', g.note].filter(Boolean).join(' · ')}/>
-            : <span className="tg-cell tg-none" title={g ? 'A wet or mixed session: hidden by Dry only' : reason(r, s.id)}>
-              {g ? 'wet' : '–'}<small>{g ? 'hidden by Dry only' : reason(r, s.id)}</small></span>}</td> })}
+            : <span className="tg-cell tg-none" title={g ? 'A wet or mixed session: hidden by Dry only' : reason(r, s.id)}>{g ? 'wet' : '–'}</span>}</td> })}
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
-  </table></div>
+  </table>
+    <MissingNotes items={here.flatMap(({ p, r }) => sessions.flatMap(s => {
+      const g = r.gaps.find(x => x.session === s.id)
+      if (g && (!keep(g) || value(g, unit) == null)) return [{ who: teamDisplayName(p.constructor.name, year), session: s.label, why: 'A wet or mixed session: hidden by Dry only.' }]
+      return g ? [] : [{ who: teamDisplayName(p.constructor.name, year), session: s.label, why: reason(r, s.id) }]
+    }))}/>
+  </div>
+}
+
+/** Why the dashes in the table are empty: each reason once, with the sessions and teams it applies to. */
+function MissingNotes({ items }: { items: { who: string; session: string; why: string }[] }) {
+  if (!items.length) return null
+  const by = new Map<string, Map<string, string[]>>()
+  for (const i of items) {
+    const sessions = by.get(i.why) ?? new Map<string, string[]>()
+    sessions.set(i.session, [...(sessions.get(i.session) ?? []), i.who])
+    by.set(i.why, sessions)
+  }
+  return <div className="tg-missing"><p className="tg-missing-head">Why a dash</p><ul>{[...by].map(([why, sessions]) =>
+    <li key={why}><span>{why}</span>{[...sessions].map(([session, who]) => <small key={session}><b>{session}:</b> {who.join(', ')}</small>)}</li>)}</ul></div>
 }
