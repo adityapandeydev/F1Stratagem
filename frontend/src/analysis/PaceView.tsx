@@ -1,3 +1,4 @@
+import { StatusLine, type CardStatus } from '../ui/Status'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -115,7 +116,7 @@ function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit
     })}</ol>
     {missing.length > 0 && <p className="dir-foot">Not measured: {missing.map(r => teamDisplayName(r.team.name, year) + (r.flags.length ? ` (${r.flags.join(', ')})` : '')).join(' · ')}</p>}
     {state.data.reasons.length > 0 && <ul className="pace-reasons">{state.data.reasons.map((x, i) => <li key={i}>{x.text.join(' ')}</li>)}</ul>}
-    {state.data.card.status !== 'final' && <p className="dir-foot">Status: {state.data.card.status}{state.data.card.version > 1 ? ` · version ${state.data.card.version}` : ''}</p>}
+    {state.data.card.status !== 'final' && <StatusLine status={state.data.card.status as CardStatus} version={state.data.card.version}/>}
   </>
 }
 
