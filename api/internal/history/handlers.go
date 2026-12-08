@@ -27,6 +27,18 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		})))
 	}
 	route("GET /api/v1/seasons", func(r *http.Request) (any, error) { return s.Seasons(r.Context()) })
+	route("GET /api/v1/circuits/{circuit}/map", func(r *http.Request) (any, error) {
+		circuit := r.PathValue("circuit")
+		if !idRe.MatchString(circuit) {
+			return nil, invalidParam("circuit", "circuit must be a circuit id like yas_marina")
+		}
+		// a sealed or unknown weekend falls back to the circuit's newest map
+		event := r.URL.Query().Get("event")
+		if event != "" && !eventKeyRe.MatchString(event) {
+			return nil, invalidParam("event", "event must be an event key like 2024-05")
+		}
+		return s.CircuitMap(r.Context(), circuit, event)
+	})
 	route("GET /api/v1/history/drivers", func(r *http.Request) (any, error) { return s.Directory(r.Context(), "drivers") })
 	route("GET /api/v1/history/constructors", func(r *http.Request) (any, error) {
 		return s.Directory(r.Context(), "constructors")

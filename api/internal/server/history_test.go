@@ -594,3 +594,42 @@ func TestHistoryDirectory(t *testing.T) {
 		t.Fatalf("constructors: %+v", c.Entries)
 	}
 }
+
+func TestCircuitMap(t *testing.T) {
+	e := newHistory(t)
+	b := e.browser()
+	ctx := context.Background()
+	for _, q := range []string{
+		`insert into analysis.outputs (stage, kind, scope_key, algorithm_version, fingerprint, inputs, current)
+			values ('measurement', 'circuits.facts', 'circuits', 1, 't', '{}', true), ('measurement', 'circuits.maps', 'yas_marina/2021', 1, 't', '{}', true),
+			('measurement', 'circuits.maps', 'yas_marina/pre-2021', 1, 't', '{}', true)`,
+		`insert into analysis.event_circuits (output_id, event_key, season, round, circuit_id, layout_id, facts_source, circuit_type, direction)
+			select id, '2020-17', 2020, 17, 'yas_marina', 'yas_marina/pre-2021', 'f1db+track-layouts', 'race', 'anti-clockwise'
+			from analysis.outputs where kind = 'circuits.facts'`,
+		`insert into analysis.layout_maps (output_id, layout_id, circuit_id, source_event, source_session, rotation, length_m,
+			points, corners, corners_source, corner_fit_m, pit, pit_source)
+			select id, scope_key, 'yas_marina', case when scope_key = 'yas_marina/2021' then '2025-24' else '2020-17' end, 's', 280, 5220,
+				'[[1, 2, 200], [3, 4, 210]]', '[{"number": 1, "letter": "", "x": 1, "y": 2, "distance_m": 0}]', 'official map', 3.5,
+				case when scope_key = 'yas_marina/2021' then '[[5, 6], [7, 8]]'::jsonb end, 'pit stop'
+			from analysis.outputs where kind = 'circuits.maps'`,
+	} {
+		if _, err := e.pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m := get[history.CircuitMap](t, b, "/api/v1/circuits/yas_marina/map", "circuit-map")
+	if m.LayoutID != "yas_marina/2021" || m.Match != "newest" || len(m.Points) != 2 || m.Points[1][2] != 210 || m.Pit == nil || len(*m.Pit) != 2 || m.Corners[0].Number != 1 {
+		t.Fatalf("newest: %+v", m)
+	}
+	old := get[history.CircuitMap](t, b, "/api/v1/circuits/yas_marina/map?event=2020-17", "circuit-map")
+	if old.LayoutID != "yas_marina/pre-2021" || old.Match != "event" || old.Pit != nil {
+		t.Fatalf("2020: %+v", old)
+	}
+	// a weekend with no known layout yet: the newest map
+	if m := get[history.CircuitMap](t, b, "/api/v1/circuits/yas_marina/map?event=2027-24", "circuit-map"); m.LayoutID != "yas_marina/2021" {
+		t.Fatalf("future: %+v", m)
+	}
+	if r := b.do("GET", "/api/v1/circuits/monaco/map", ""); r.status != http.StatusNotFound {
+		t.Fatalf("no map: %d", r.status)
+	}
+}

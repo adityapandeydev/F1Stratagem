@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "CircuitMap": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "corner_fit_m": {
+          "type": "number"
+        },
+        "corners": {
+          "items": {
+            "$ref": "#/$defs/Corner"
+          },
+          "type": "array"
+        },
+        "corners_source": {
+          "type": "string"
+        },
+        "layout_id": {
+          "type": "string"
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "match": {
+          "type": "string"
+        },
+        "pit": {
+          "anyOf": [
+            {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pit_source": {
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "source_event": {
+          "type": "string"
+        },
+        "source_session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "corner_fit_m",
+        "corners",
+        "corners_source",
+        "layout_id",
+        "length_m",
+        "match",
+        "pit",
+        "pit_source",
+        "points",
+        "rotation",
+        "source_event",
+        "source_session"
+      ],
+      "type": "object"
+    },
+    "Corner": {
+      "additionalProperties": false,
+      "properties": {
+        "distance_m": {
+          "type": "number"
+        },
+        "letter": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "distance_m",
+        "letter",
+        "number",
+        "x",
+        "y"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CircuitMap",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "circuit-map"
+}

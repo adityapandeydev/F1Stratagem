@@ -1,21 +1,31 @@
 import { useEffect, useMemo, useState, type RefObject } from 'react'
+import { getJson } from '../api/client'
+import type { CircuitMap } from '../api/types/circuit-map'
+import { seasonCalendar } from '../weekend/calendar'
 import { teamColourByName } from '../theme/teamColours'
 import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
-type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit?: [number, number][] }
+type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit: [number, number][] | null }
 
 const W = 878, H = 475, PAD = 46
 
-/** The circuit outline (x, y in the timing feed's units, speed in km/h) for a circuit name such as "Yas Marina Circuit". */
-function useOutline(circuit: string | undefined) {
+/** The map of the layout a weekend runs on (x, y in the timing feed's units, speed in km/h): the weekend's circuit from
+ *  the season calendar, then its layout's map (the circuit's newest map until the weekend's own layout is known). */
+function useOutline(season: number | undefined, round: number | undefined) {
   const [outline, setOutline] = useState<Outline | null>(null)
   useEffect(() => {
-    if (!circuit) return
-    const slug = circuit.toLowerCase().replace(/\bcircuit\b/g, '').trim().replace(/[^a-z0-9]+/g, '_')
-    let gone = false
-    fetch(`/circuits/${slug}.json`).then(r => r.ok ? r.json() : null).then(o => { if (!gone) setOutline(o) }).catch(() => {})
-    return () => { gone = true }
-  }, [circuit])
+    if (!season || !round) return
+    const ctl = new AbortController()
+    seasonCalendar(season, ctl.signal)
+      .then(cal => cal?.weekends.find(w => w.round === round)?.circuit.id)
+      .then(id => id ? getJson<CircuitMap>(`/api/v1/circuits/${id}/map?event=${season}-${String(round).padStart(2, '0')}`, ctl.signal) : null)
+      .then(m => setOutline(m && {
+        rotation: m.rotation, points: m.points as [number, number, number][], pit: m.pit as [number, number][] | null,
+        corners: m.corners.map(c => ({ label: c.number + c.letter, x: c.x, y: c.y })),
+      }))
+      .catch(() => {})
+    return () => ctl.abort()
+  }, [season, round])
   return outline
 }
 
@@ -58,7 +68,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   const [selected, setSelected] = useState<string[]>([])
   const live = !!snap && isLive(snap)
   const current = !!snap && isCurrent(snap)
-  const outline = useOutline(snap?.session.circuit ?? snap?.next_session?.location)
+  const outline = useOutline(snap?.event?.season ?? snap?.next_session?.season, snap?.event?.round ?? snap?.next_session?.round)
   useEffect(() => {
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setSelected([]) }
     addEventListener('keydown', esc)
