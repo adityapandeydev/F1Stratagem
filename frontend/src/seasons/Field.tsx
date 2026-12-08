@@ -14,7 +14,7 @@ const metrics: Metric[] = [
   { key: 'finish', label: 'Avg finish', title: 'Average classified finish', value: r => avg(r.counts.finish_sum, r.counts.finish_n), show: one, low: true },
   { key: 'quali', label: 'Avg quali', title: 'Average qualifying position', value: r => avg(r.counts.quali_sum, r.counts.quali_n), show: one, low: true },
   { key: 'form', label: 'Quali form', title: 'Average qualifying position over the last five races', value: r => r.quali_form ?? null, show: one, low: true },
-  { key: 'gained', label: '+/−', title: 'Places gained from grid to finish', value: r => r.counts.gained_n ? r.counts.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
+  { key: 'gained', label: '+/−', title: 'Total of places gained or lost from grid to finish', value: r => r.counts.gained_n ? r.counts.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
   { key: 'finished', label: 'Finished', title: 'Share of starts classified', value: r => r.counts.starts ? r.counts.classified / r.counts.starts * 100 : null, show: v => v.toFixed(0) + ' %' },
   { key: 'top10', label: 'Top 10', title: 'Share of starts finished in the top ten', value: r => r.counts.starts ? r.counts.top10s / r.counts.starts * 100 : null, show: v => v.toFixed(0) + ' %' },
 ]

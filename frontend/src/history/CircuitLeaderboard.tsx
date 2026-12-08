@@ -22,7 +22,7 @@ const cols: Col[] = [
   { key: 'grid', label: 'Avg grid', title: 'Average grid slot (pit-lane starts out)', value: c => avg(c.grid_sum, c.grid_n), show: one },
   { key: 'quali', label: 'Avg quali', title: 'Average qualifying position (races with a qualifying classification)', value: c => avg(c.quali_sum, c.quali_n), show: one },
   { key: 'finish', label: 'Avg finish', title: 'Average classified finish', value: c => avg(c.finish_sum, c.finish_n), show: one },
-  { key: 'gained', label: '+/−', title: 'Places gained from grid to finish (classified finishers with a grid slot)', value: c => c.gained_n ? c.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
+  { key: 'gained', label: '+/−', title: 'Total of places gained or lost from grid to finish', value: c => c.gained_n ? c.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
 ]
 const lowerIsBetter = new Set(['grid', 'quali', 'finish'])
 

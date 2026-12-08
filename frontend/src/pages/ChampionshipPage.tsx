@@ -21,8 +21,8 @@ export function ChampionshipRoute() {
 
 /** The championship of a season, as of any round. The Seasons pages reuse it with their own title and add sections after
  *  the standings (`children`). */
-export function ChampionshipPage({ year, extras, title = 'Championship', lead, children }: {
-  year: number; extras?: Readonly<Record<string, RoundExtras>>; title?: ReactNode; lead?: ReactNode; children?: ReactNode
+export function ChampionshipPage({ year, extras, title = 'Championship', links, children }: {
+  year: number; extras?: Readonly<Record<string, RoundExtras>>; title?: ReactNode; links?: ReactNode; children?: ReactNode
 }) {
   const [attempt, setAttempt] = useState(0)
   const [division,setDivision] = useState<Division>('Drivers')
@@ -67,8 +67,9 @@ export function ChampionshipPage({ year, extras, title = 'Championship', lead, c
   const retry = () => setAttempt(n => n+1)
   return <main className="championship" aria-labelledby="champ-title">
     <header className="champ-heading" ref={heading}>
-      <div>{lead}<p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
+      <div><p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
         <h1 id="champ-title">{title}</h1></div>
+      {links && <nav className="champ-links" aria-label="Season pages">{links}</nav>}
       <div className="champ-actions">
         <div className="champ-filter-bar" data-pinned={desktop && docked}>
         {desktop && docked && <p className="dock-summary"><strong>{year}</strong>{current && <span>after round {current.event.round}</span>}</p>}

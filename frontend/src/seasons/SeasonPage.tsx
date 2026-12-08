@@ -18,17 +18,39 @@ import { TeammatesCard } from './Teammates'
 import { FieldCard } from './Field'
 import './seasons.css'
 
-/** A season: its championship as of any round (standings first), then a card for every race. */
+/** A season's overview: its championship as of any round (standings first), then a card for every race. Its analysis
+ *  is a page of its own (`SeasonAnalysis`). */
 export function SeasonPage() {
   const year = Number(useParams().season)
   if (!Number.isInteger(year) || year < 1950 || year > 2100) return <NotFound />
-  return <ChampionshipPage key={year} year={year} title={String(year)}
-    lead={<Link className="back-link" to="/history/seasons">← All seasons</Link>}>
+  return <ChampionshipPage key={year} year={year} title={String(year)} links={<SeasonLinks year={year} on="overview"/>}>
     <SeasonNotes year={year}/>
     <RaceGrid year={year}/>
+  </ChampionshipPage>
+}
+
+/** Back to every season, and across to the season's other page. */
+export function SeasonLinks({ year, on }: { year: number; on: 'overview' | 'analysis' }) {
+  return <>
+    <Link className="back-link" to="/history/seasons">← All seasons</Link>
+    {on === 'overview'
+      ? <Link className="season-switch" to={`/history/seasons/${year}/analysis`}>{year} analysis →</Link>
+      : <Link className="season-switch" to={`/history/seasons/${year}`}>{year} overview →</Link>}
+  </>
+}
+
+/** A season's analysis: teammates head to head and every driver against the field. */
+export function SeasonAnalysis() {
+  const year = Number(useParams().season)
+  if (!Number.isInteger(year) || year < 1950 || year > 2100) return <NotFound />
+  return <main className="championship season-analysis" aria-labelledby="analysis-title">
+    <header className="champ-heading">
+      <div><p className="eyebrow">{year} season · analysis</p><h1 id="analysis-title">{year}</h1></div>
+      <nav className="champ-links" aria-label="Season pages"><SeasonLinks year={year} on="analysis"/></nav>
+    </header>
     <TeammatesCard year={year}/>
     <FieldCard year={year}/>
-  </ChampionshipPage>
+  </main>
 }
 
 /** One card per race: podium in team colours, pole and fastest lap; a card opens the race. Weekends still to run (this

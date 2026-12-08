@@ -4,7 +4,7 @@ import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
 import { ChampionshipRoute } from './pages/ChampionshipPage'
 import { SeasonsIndex } from './seasons/SeasonsIndex'
-import { SeasonPage } from './seasons/SeasonPage'
+import { SeasonAnalysis, SeasonPage } from './seasons/SeasonPage'
 import { RacePage } from './seasons/RacePage'
 import { Directory } from './history/Directory'
 import { CircuitPage, CircuitsIndex } from './history/Circuits'
@@ -30,6 +30,7 @@ export const router = createBrowserRouter([
       { path: '/history', element: <Navigate replace to="/history/seasons" /> },
       { path: '/history/seasons', element: <SeasonsIndex /> },
       { path: '/history/seasons/:season', element: <SeasonPage /> },
+      { path: '/history/seasons/:season/analysis', element: <SeasonAnalysis /> },
       { path: '/history/seasons/:season/:round', element: <RacePage /> },
       { path: '/history/drivers', element: <Directory key="drivers" kind="drivers" /> },
       { path: '/history/constructors', element: <Directory key="constructors" kind="constructors" /> },
