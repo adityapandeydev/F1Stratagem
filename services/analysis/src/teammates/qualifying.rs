@@ -464,142 +464,7 @@ pub fn compute(archive: &Archive) -> Result<Output> {
     }
 
     for (ev, ge) in &events {
-        let from_f1db = f1db_events.contains(ev);
-        let qsession = archive.session_of_type(ev, "Q")?;
-        let mut laps: Option<Vec<QualLap>> = None;
-        let mut ok = false;
-        if let Some(s) = &qsession {
-            let base = archive.session_dir(&s.session_id).ok().map(|d| d.join("normalized"));
-            if let Some(base) = base.filter(|b| b.join("laps.parquet").is_file() && b.join("session_status.parquet").is_file()) {
-                let lt = Table::read(&base.join("laps.parquet"))?;
-                let (t, num, lap, comp, del) =
-                    (lt.i64s("Time")?, lt.strings("DriverNumber")?, lt.i64s("LapTime")?, lt.strings("Compound")?, lt.bools("Deleted")?);
-                let mut l: Vec<QualLap> = (0..lt.len())
-                    .map(|i| QualLap {
-                        time: t[i],
-                        number: num[i].clone().unwrap_or_default(),
-                        ms: lap[i].map(|ns| (ns as f64 / 1e9 * 1000.0).round()),
-                        compound: comp[i].clone(),
-                        deleted: del[i].unwrap_or(false),
-                        segment: None,
-                    })
-                    .collect();
-                let st = Table::read(&base.join("session_status.parquet"))?;
-                let status: Vec<(Option<i64>, String)> =
-                    st.i64s("Time")?.into_iter().zip(st.strings("Status")?.into_iter().map(|s| s.unwrap_or_default())).collect();
-                // who reached Q2 / Q3: a time in it, or a qualifying position inside the cut
-                let cut = if ge.len() >= 22 { 16.0 } else { ge.len() as f64 - 5.0 };
-                let has = |s: &Option<String>| s.as_deref().is_some_and(|x| !x.is_empty());
-                let q2: BTreeSet<String> =
-                    ge.iter().filter(|e| has(&e.q[1]) || e.position.is_some_and(|p| p <= cut)).map(|e| e.number.clone()).collect();
-                let q3: BTreeSet<String> =
-                    ge.iter().filter(|e| has(&e.q[2]) || e.position.is_some_and(|p| p <= 10.0)).map(|e| e.number.clone()).collect();
-                ok = assign_hybrid(&mut l, &status, &q2, &q3);
-                laps = Some(l);
-            }
-        }
-        let laps_ok = laps.as_ref().filter(|_| ok);
-        let nums: HashMap<&str, &str> = ge.iter().map(|e| (e.driver.as_str(), e.number.as_str())).collect();
-        let team_of: HashMap<&str, &str> = ge.iter().map(|e| (e.driver.as_str(), e.team.as_str())).collect();
-        let mut segs = Vec::new();
-        for (k, seg) in [(2usize, "Q3"), (1, "Q2"), (0, "Q1")] {
-            let times: Vec<(String, Option<f64>)> = ge.iter().map(|e| (e.driver.clone(), e.q_ms[k])).collect();
-            let mut valid = valid_times(&times);
-            let mut compound_of: HashMap<String, Option<String>> = HashMap::new();
-            for (d, v) in valid.iter_mut() {
-                let Some(t) = v.0 else { continue };
-                let Some(l) = laps_ok else {
-                    *v = (None, "segment boundaries unavailable in the archive".into());
-                    continue;
-                };
-                let num = nums.get(d.as_str()).copied().unwrap_or("");
-                let hits: Vec<&QualLap> = l
-                    .iter()
-                    .filter(|x| x.number == num && x.segment.as_deref() == Some(seg) && x.ms.is_some_and(|m| (m - t).abs() <= 1.0))
-                    .collect();
-                if hits.is_empty() {
-                    *v = (None, "no matching lap in this segment".into());
-                } else if let Some(lap) = hits.iter().find(|lap| !lap.deleted) {
-                    compound_of.insert(d.clone(), lap.compound.clone());
-                } else {
-                    *v = (None, "lap deleted".into());
-                }
-            }
-            for (d, (t, why)) in &valid {
-                out.valid.push(ValidTime {
-                    event: ev.clone(),
-                    session: "qualifying".into(),
-                    segment: seg.into(),
-                    driver_id: d.clone(),
-                    team_source_id: team_of.get(d.as_str()).copied().unwrap_or("").to_string(),
-                    team_id_kind: if from_f1db { "f1db" } else { "jolpica" }.into(),
-                    time_ms: *t,
-                    reason: why.clone(),
-                    source: if from_f1db { "f1db" } else { "results source" }.into(),
-                    compound: compound_of.get(d).cloned().flatten(),
-                });
-            }
-            segs.push((seg.to_string(), valid));
-        }
-        let condition_of = |seg: &str| -> String {
-            match laps_ok {
-                None => "unknown".into(),
-                Some(l) => {
-                    let wet = l.iter().any(|x| x.segment.as_deref() == Some(seg) && x.compound.as_deref().is_some_and(|c| WET.contains(&c)));
-                    if wet { "wet or mixed".into() } else { "dry".into() }
-                }
-            }
-        };
-        let uniform = |seg: &str| -> Option<bool> {
-            let l = laps_ok?;
-            let comps: Vec<&Option<String>> = l.iter().filter(|x| x.segment.as_deref() == Some(seg)).map(|x| &x.compound).collect();
-            let known = |c: &Option<String>| {
-                c.as_deref().is_some_and(|s| !["", "UNKNOWN", "TEST_UNKNOWN", "NAN", "NONE"].contains(&s.to_uppercase().as_str()))
-            };
-            if comps.is_empty() || !comps.iter().all(|c| known(c)) {
-                return None;
-            }
-            let set: BTreeSet<&str> = comps.iter().map(|c| c.as_deref().unwrap()).collect();
-            Some(set.iter().all(|c| WET.contains(c)) || !set.iter().any(|c| WET.contains(c)))
-        };
-        for seg in ["Q1", "Q2", "Q3"] {
-            out.conditions.push(SegmentCondition {
-                event: ev.clone(),
-                session: "qualifying".into(),
-                segment: seg.into(),
-                session_id: qsession.as_ref().map(|s| s.session_id.clone()),
-                condition: condition_of(seg),
-                uniform: uniform(seg),
-            });
-        }
-        let mut by_team: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
-        for e in ge {
-            by_team.entry(e.team.as_str()).or_default().insert(e.driver.as_str());
-        }
-        for (team, ds) in by_team {
-            if ds.len() != 2 {
-                continue;
-            }
-            let v: Vec<&str> = ds.into_iter().collect();
-            let drivers = [v[0].to_string(), v[1].to_string()];
-            if let Some((sg, a, b, c, notes)) = pick(&drivers, &segs, &condition_of) {
-                out.gaps.push(Gap {
-                    event: ev.clone(),
-                    season: ev[..4].parse()?,
-                    team: team.to_string(),
-                    driver_a: drivers[0].clone(),
-                    driver_b: drivers[1].clone(),
-                    session: "qualifying".into(),
-                    segment: sg,
-                    time_a_ms: a,
-                    time_b_ms: b,
-                    gap_pct: (b - a) / a * 100.0,
-                    condition: c,
-                    rejected: notes,
-                    source: if from_f1db { "f1db" } else { "results source" }.into(),
-                });
-            }
-        }
+        event_gaps(archive, ev, ge, f1db_events.contains(ev), &QUALIFYING, &mut out)?;
     }
     for e in out.gaps.iter().map(|g| &g.event).chain(out.conditions.iter().map(|c| &c.event)).chain(out.valid.iter().map(|v| &v.event)) {
         if sealed(e) {
@@ -607,6 +472,163 @@ pub fn compute(archive: &Archive) -> Result<Output> {
         }
     }
     Ok(out)
+}
+
+/// Which qualifying a set of segment times belongs to: the grand prix qualifying or the sprint's (2023 on).
+struct Kind {
+    session_type: &'static str,
+    session: &'static str,
+    /// prefix of the segment names: Q1-Q3 or SQ1-SQ3
+    prefix: &'static str,
+    source: &'static str,
+}
+const QUALIFYING: Kind = Kind { session_type: "Q", session: "qualifying", prefix: "", source: "results source" };
+const SPRINT_QUALIFYING: Kind =
+    Kind { session_type: "SQ", session: "sprint_qualifying", prefix: "S", source: "session classification" };
+
+/// One event's segment times (2018 on): each time matched to an undeleted lap of its own segment, the segments' conditions,
+/// and every two-driver team's gap in the furthest comparable segment.
+fn event_gaps(archive: &Archive, ev: &str, ge: &[Entry], from_f1db: bool, kind: &Kind, out: &mut Output) -> Result<()> {
+    let ev = &ev.to_string();
+    let label = |seg: &str| format!("{}{seg}", kind.prefix);
+    let source = if from_f1db { "f1db" } else { kind.source };
+    let qsession = archive.session_of_type(ev, kind.session_type)?;
+    let mut laps: Option<Vec<QualLap>> = None;
+    let mut ok = false;
+    if let Some(s) = &qsession {
+        let base = archive.session_dir(&s.session_id).ok().map(|d| d.join("normalized"));
+        if let Some(base) = base.filter(|b| b.join("laps.parquet").is_file() && b.join("session_status.parquet").is_file()) {
+            let lt = Table::read(&base.join("laps.parquet"))?;
+            let (t, num, lap, comp, del) =
+                (lt.i64s("Time")?, lt.strings("DriverNumber")?, lt.i64s("LapTime")?, lt.strings("Compound")?, lt.bools("Deleted")?);
+            let mut l: Vec<QualLap> = (0..lt.len())
+                .map(|i| QualLap {
+                    time: t[i],
+                    number: num[i].clone().unwrap_or_default(),
+                    ms: lap[i].map(|ns| (ns as f64 / 1e9 * 1000.0).round()),
+                    compound: comp[i].clone(),
+                    deleted: del[i].unwrap_or(false),
+                    segment: None,
+                })
+                .collect();
+            let st = Table::read(&base.join("session_status.parquet"))?;
+            let status: Vec<(Option<i64>, String)> =
+                st.i64s("Time")?.into_iter().zip(st.strings("Status")?.into_iter().map(|s| s.unwrap_or_default())).collect();
+            // who reached Q2 / Q3: a time in it, or a qualifying position inside the cut
+            let cut = if ge.len() >= 22 { 16.0 } else { ge.len() as f64 - 5.0 };
+            let has = |s: &Option<String>| s.as_deref().is_some_and(|x| !x.is_empty());
+            let q2: BTreeSet<String> =
+                ge.iter().filter(|e| has(&e.q[1]) || e.position.is_some_and(|p| p <= cut)).map(|e| e.number.clone()).collect();
+            let q3: BTreeSet<String> =
+                ge.iter().filter(|e| has(&e.q[2]) || e.position.is_some_and(|p| p <= 10.0)).map(|e| e.number.clone()).collect();
+            ok = assign_hybrid(&mut l, &status, &q2, &q3);
+            laps = Some(l);
+        }
+    }
+    let laps_ok = laps.as_ref().filter(|_| ok);
+    let nums: HashMap<&str, &str> = ge.iter().map(|e| (e.driver.as_str(), e.number.as_str())).collect();
+    let team_of: HashMap<&str, &str> = ge.iter().map(|e| (e.driver.as_str(), e.team.as_str())).collect();
+    let mut segs = Vec::new();
+    for (k, seg) in [(2usize, "Q3"), (1, "Q2"), (0, "Q1")] {
+        let times: Vec<(String, Option<f64>)> = ge.iter().map(|e| (e.driver.clone(), e.q_ms[k])).collect();
+        let mut valid = valid_times(&times);
+        let mut compound_of: HashMap<String, Option<String>> = HashMap::new();
+        for (d, v) in valid.iter_mut() {
+            let Some(t) = v.0 else { continue };
+            let Some(l) = laps_ok else {
+                *v = (None, "segment boundaries unavailable in the archive".into());
+                continue;
+            };
+            let num = nums.get(d.as_str()).copied().unwrap_or("");
+            let hits: Vec<&QualLap> = l
+                .iter()
+                .filter(|x| x.number == num && x.segment.as_deref() == Some(seg) && x.ms.is_some_and(|m| (m - t).abs() <= 1.0))
+                .collect();
+            if hits.is_empty() {
+                *v = (None, "no matching lap in this segment".into());
+            } else if let Some(lap) = hits.iter().find(|lap| !lap.deleted) {
+                compound_of.insert(d.clone(), lap.compound.clone());
+            } else {
+                *v = (None, "lap deleted".into());
+            }
+        }
+        for (d, (t, why)) in &valid {
+            out.valid.push(ValidTime {
+                event: ev.clone(),
+                session: kind.session.into(),
+                segment: label(seg),
+                driver_id: d.clone(),
+                team_source_id: team_of.get(d.as_str()).copied().unwrap_or("").to_string(),
+                team_id_kind: if from_f1db { "f1db" } else { "jolpica" }.into(),
+                time_ms: *t,
+                reason: why.clone(),
+                source: source.into(),
+                compound: compound_of.get(d).cloned().flatten(),
+            });
+        }
+        segs.push((label(seg), valid));
+    }
+    let condition_of = |seg: &str| -> String {
+        match laps_ok {
+            None => "unknown".into(),
+            Some(l) => {
+                let wet = l.iter().any(|x| x.segment.as_deref() == Some(seg) && x.compound.as_deref().is_some_and(|c| WET.contains(&c)));
+                if wet { "wet or mixed".into() } else { "dry".into() }
+            }
+        }
+    };
+    let condition_of_label = |l: &str| condition_of(l.strip_prefix(kind.prefix).unwrap_or(l));
+    let uniform = |seg: &str| -> Option<bool> {
+        let l = laps_ok?;
+        let comps: Vec<&Option<String>> = l.iter().filter(|x| x.segment.as_deref() == Some(seg)).map(|x| &x.compound).collect();
+        let known = |c: &Option<String>| {
+            c.as_deref().is_some_and(|s| !["", "UNKNOWN", "TEST_UNKNOWN", "NAN", "NONE"].contains(&s.to_uppercase().as_str()))
+        };
+        if comps.is_empty() || !comps.iter().all(|c| known(c)) {
+            return None;
+        }
+        let set: BTreeSet<&str> = comps.iter().map(|c| c.as_deref().unwrap()).collect();
+        Some(set.iter().all(|c| WET.contains(c)) || !set.iter().any(|c| WET.contains(c)))
+    };
+    for seg in ["Q1", "Q2", "Q3"] {
+        out.conditions.push(SegmentCondition {
+            event: ev.clone(),
+            session: kind.session.into(),
+            segment: label(seg),
+            session_id: qsession.as_ref().map(|s| s.session_id.clone()),
+            condition: condition_of(seg),
+            uniform: uniform(seg),
+        });
+    }
+    let mut by_team: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
+    for e in ge {
+        by_team.entry(e.team.as_str()).or_default().insert(e.driver.as_str());
+    }
+    for (team, ds) in by_team {
+        if ds.len() != 2 {
+            continue;
+        }
+        let v: Vec<&str> = ds.into_iter().collect();
+        let drivers = [v[0].to_string(), v[1].to_string()];
+        if let Some((sg, a, b, c, notes)) = pick(&drivers, &segs, &condition_of_label) {
+            out.gaps.push(Gap {
+                event: ev.clone(),
+                season: ev[..4].parse()?,
+                team: team.to_string(),
+                driver_a: drivers[0].clone(),
+                driver_b: drivers[1].clone(),
+                session: kind.session.into(),
+                segment: sg,
+                time_a_ms: a,
+                time_b_ms: b,
+                gap_pct: (b - a) / a * 100.0,
+                condition: c,
+                rejected: notes,
+                source: source.into(),
+            });
+        }
+    }
+    Ok(())
 }
 
 // ---------- canonical export (parity format: sorted keys, 6 decimals, empty nulls, true/false) ----------
@@ -619,6 +641,7 @@ use std::cell::OnceCell;
 const F1DB_QUALIFYING: &str = "external/f1db/tables/qualifying_times.parquet";
 const JOLPICA_QUALIFYING: &str = "external/jolpica/tables/qualifying.parquet";
 const SESSIONS: &str = "reference/sessions.parquet";
+const JOLPICA_RESULTS: &str = "external/jolpica/tables/results.parquet";
 
 pub struct TeammatesQualifying {
     out: OnceCell<Output>,
@@ -715,6 +738,117 @@ impl Product for TeammatesQualifying {
     }
 }
 
+/// Sprint qualifying teammate gaps (2023 on: the sprint shootout, then sprint qualifying): SQ1-SQ3 times from the session's
+/// own classification, drivers and teams by car number from the race's results, then the qualifying rules (each time
+/// matched to an undeleted lap of its segment, 5 % over the median not competitive, a dry segment preferred).
+pub fn compute_sprint(archive: &Archive) -> Result<Output> {
+    let root = archive.root();
+    let mut out = Output::default();
+    let jr = Table::read(&root.join(JOLPICA_RESULTS))?;
+    let (js, jround, jnum, jd, jc) =
+        (jr.i64s("season")?, jr.i64s("round")?, jr.strings("number")?, jr.strings("Driver_driverId")?, jr.strings("Constructor_constructorId")?);
+    let mut who: HashMap<(String, String), (String, String)> = HashMap::new();
+    for i in 0..jr.len() {
+        let (Some(s), Some(r), Some(n), Some(d)) = (js[i], jround[i], jnum[i].clone(), jd[i].clone()) else { continue };
+        who.insert((format!("{s}-{r:02}"), n), (d, jc[i].clone().unwrap_or_default()));
+    }
+    let st = Table::read(&root.join(SESSIONS))?;
+    let (sid, ek, sty) = (st.strings("session_id")?, st.strings("event_key")?, st.strings("session_type")?);
+    for i in 0..st.len() {
+        let (Some(id), Some(ev)) = (sid[i].clone(), ek[i].clone()) else { continue };
+        if sty[i].as_deref() != Some(SPRINT_QUALIFYING.session_type) || sealed(&ev) {
+            continue;
+        }
+        let path = archive.session_dir(&id)?.join("normalized/results.parquet");
+        if !path.is_file() {
+            continue;
+        }
+        let rt = Table::read(&path)?;
+        let (num, pos) = (rt.strings("DriverNumber")?, rt.f64s("Position")?);
+        let q = [rt.i64s("Q1")?, rt.i64s("Q2")?, rt.i64s("Q3")?];
+        let fmt = |v: Option<f64>| v.map(|v| { let v = v as i64; format!("{}:{:06.3}", v / 60000, (v % 60000) as f64 / 1000.0) });
+        let ge: Vec<Entry> = (0..rt.len())
+            .filter_map(|k| {
+                let n = num[k].clone()?;
+                let (driver, team) = who.get(&(ev.clone(), n.clone()))?.clone();
+                let t = [0, 1, 2].map(|j| q[j][k].filter(|ns| *ns > 0).map(|ns| (ns as f64 / 1e6).round()));
+                let q = [fmt(t[0]), fmt(t[1]), fmt(t[2])];
+                Some(Entry { driver, number: n, team, q_ms: [ms(&q[0]), ms(&q[1]), ms(&q[2])], q, position: pos[k] })
+            })
+            .collect();
+        if ge.iter().any(|e| e.q_ms[0].is_some()) {
+            event_gaps(archive, &ev, &ge, false, &SPRINT_QUALIFYING, &mut out)?;
+        }
+    }
+    Ok(out)
+}
+
+/// `teammates.sprint_qualifying`: one target per season with sprint qualifying.
+pub struct TeammatesSprintQualifying {
+    out: OnceCell<Output>,
+}
+
+impl TeammatesSprintQualifying {
+    pub fn new() -> Self {
+        TeammatesSprintQualifying { out: OnceCell::new() }
+    }
+}
+
+impl Default for TeammatesSprintQualifying {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Product for TeammatesSprintQualifying {
+    fn kind(&self) -> &'static str {
+        "teammates.sprint_qualifying"
+    }
+
+    fn stage(&self) -> Stage {
+        Stage::Measurement
+    }
+
+    fn algorithm_version(&self) -> i32 {
+        1
+    }
+
+    fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
+        let mut seasons: BTreeMap<i64, Inputs> = BTreeMap::new();
+        for s in data.sessions.values().filter(|s| s.session_type == SPRINT_QUALIFYING.session_type && !sealed(&s.event_key)) {
+            let inputs = seasons.entry(s.season).or_insert_with(Inputs::new);
+            let v = data.session_versions.get(&s.session_id).cloned().unwrap_or_else(|| "none".into());
+            inputs.insert(format!("session/{}", s.session_id), v);
+        }
+        let mut out = Vec::new();
+        for (season, mut inputs) in seasons {
+            inputs.insert(JOLPICA_RESULTS.into(), data.table(JOLPICA_RESULTS)?);
+            inputs.insert(SESSIONS.into(), data.table(SESSIONS)?);
+            out.push(Target { scope_key: season.to_string(), as_of_event: String::new(), inputs });
+        }
+        Ok(out)
+    }
+
+    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
+        let season: i64 = target.scope_key.parse()?;
+        if self.out.get().is_none() {
+            let archive = Archive::locate(Some(data.root()))?;
+            let _ = self.out.set(compute_sprint(&archive)?);
+        }
+        let s32 = season as i32;
+        for g in self.out.get().unwrap().gaps.iter().filter(|g| g.season == season) {
+            tx.execute(
+                "insert into analysis.teammate_sprint_qualifying_gaps (output_id, event_key, season, team_id, driver_a, driver_b,
+                     segment, time_a_ms, time_b_ms, gap_pct, condition, rejected)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+                &[&output_id, &g.event, &s32, &g.team, &g.driver_a, &g.driver_b, &g.segment, &g.time_a_ms, &g.time_b_ms, &g.gap_pct,
+                  &g.condition, &g.rejected],
+            )?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -763,3 +897,4 @@ mod tests {
         assert_eq!(rows, vec![vec!["a".to_string(), "b".to_string()], vec!["x, y".to_string(), "he said \"hi\"".to_string()]]);
     }
 }
+
