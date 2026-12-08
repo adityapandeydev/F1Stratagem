@@ -16,8 +16,10 @@ const (
 	MaxRacesPerSeason   = 24
 	MinRacesPerSeason   = 16
 	// venues a rotation slot holds
-	MinRotation = 2
-	MaxRotation = 3
+	// at most half the races of a season (rounded down) are rotation slots
+	MaxRotationSlotShare = 0.5
+	MinRotation          = 2
+	MaxRotation          = 3
 	// "raced in the last 20 years"
 	RecentYears = 20
 	// climate limits: share of years with the event in that week of the year
@@ -37,18 +39,20 @@ type Rules struct {
 	MaxRaces            int    `json:"max_races"`
 	MinRaces            int    `json:"min_races"`
 	// a venue appears once in a calendar (permanent or in one rotation slot)
-	UniqueVenues    bool    `json:"unique_venues"`
-	MinRotation     int     `json:"min_rotation"`
-	MaxRotation     int     `json:"max_rotation"`
-	RecentYears     int     `json:"recent_years"`
-	BlockedCold     float64 `json:"blocked_cold_share"`
-	WarnHeat        float64 `json:"warn_heat_share"`
-	WarnExtremeHeat float64 `json:"warn_extreme_heat_share"`
+	UniqueVenues bool `json:"unique_venues"`
+	MinRotation  int  `json:"min_rotation"`
+	MaxRotation  int  `json:"max_rotation"`
+	// rotation slots: at most this share of a season's races, rounded down (12 of 24, 11 of 23)
+	MaxRotationSlotShare float64 `json:"max_rotation_slot_share"`
+	RecentYears          int     `json:"recent_years"`
+	BlockedCold          float64 `json:"blocked_cold_share"`
+	WarnHeat             float64 `json:"warn_heat_share"`
+	WarnExtremeHeat      float64 `json:"warn_extreme_heat_share"`
 }
 
 func rules() Rules {
 	return Rules{FirstWeekend: "first weekend of March", LastWeekend: "second weekend of December", MaxInARow: MaxInARow,
 		RestAfterTriple: RestAfterTriple, RestAfterOther: RestAfterOther, SummerBreakWeekends: SummerBreakWeekends,
-		MaxRaces: MaxRacesPerSeason, MinRaces: MinRacesPerSeason, UniqueVenues: true, MinRotation: MinRotation, MaxRotation: MaxRotation, RecentYears: RecentYears,
+		MaxRaces: MaxRacesPerSeason, MinRaces: MinRacesPerSeason, UniqueVenues: true, MinRotation: MinRotation, MaxRotation: MaxRotation, MaxRotationSlotShare: MaxRotationSlotShare, RecentYears: RecentYears,
 		BlockedCold: BlockedColdShare, WarnHeat: WarnHeatShare, WarnExtremeHeat: WarnExtremeHeatShare}
 }

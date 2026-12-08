@@ -113,8 +113,35 @@ func requestProblems(req BuildRequest, venues map[string]*Venue, now time.Time) 
 	if n < MinRacesPerSeason || n > MaxRacesPerSeason {
 		out = append(out, fmt.Sprintf("a season has %d races: it must have %d to %d (permanent venues plus one per rotation)", n, MinRacesPerSeason, MaxRacesPerSeason))
 	}
+	if most := int(float64(n) * MaxRotationSlotShare); len(req.Rotations) > most {
+		out = append(out, fmt.Sprintf("%d rotation slots: at most half the races of a season rotate (%d of %d)", len(req.Rotations), most, n))
+	}
+	// an empty slot ("") keeps the calendar's shape while the user fills it
+	empty := 0
+	for _, id := range req.Permanent {
+		if id == "" {
+			empty++
+		}
+	}
+	for _, r := range req.Rotations {
+		for _, id := range r {
+			if id == "" {
+				empty++
+			}
+		}
+	}
+	if empty > 0 {
+		noun := "slots are"
+		if empty == 1 {
+			noun = "slot is"
+		}
+		out = append(out, fmt.Sprintf("%d %s still empty: fill them with venues", empty, noun))
+	}
 	seen := map[string]bool{}
 	check := func(id string) {
+		if id == "" {
+			return
+		}
 		v, ok := venues[id]
 		switch {
 		case !ok:

@@ -68,6 +68,9 @@
         "max_rotation": {
           "type": "integer"
         },
+        "max_rotation_slot_share": {
+          "type": "number"
+        },
         "min_races": {
           "type": "integer"
         },
@@ -103,6 +106,7 @@
         "max_in_a_row",
         "max_races",
         "max_rotation",
+        "max_rotation_slot_share",
         "min_races",
         "min_rotation",
         "recent_years",

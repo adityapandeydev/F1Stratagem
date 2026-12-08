@@ -1,6 +1,7 @@
 package calendar
 
 import (
+	"fmt"
 	"testing"
 	"time"
 )
@@ -126,5 +127,42 @@ func TestBrokenRules(t *testing.T) {
 	got = p.broken(ids, venues, order, []time.Time{day("2027-03-07"), day("2027-03-14"), day("2027-03-21"), day("2027-04-11"), day("2027-09-05")})
 	if len(got) != 0 {
 		t.Errorf("%v", got)
+	}
+}
+
+func TestEmptySlots(t *testing.T) {
+	venues := map[string]*Venue{"a": {Circuit: Circuit{ID: "a", Name: "A"}}}
+	perm := make([]string, 16)
+	perm[0] = "a"
+	got := requestProblems(BuildRequest{FirstSeason: time.Now().Year() + 1, Permanent: perm, Rotations: [][]string{{"", ""}}}, venues, time.Now())
+	if len(got) != 1 || got[0] != "17 slots are still empty: fill them with venues" {
+		t.Errorf("%v", got)
+	}
+}
+
+func TestRotationShare(t *testing.T) {
+	venues := map[string]*Venue{}
+	mk := func(n int, p string) []string {
+		var out []string
+		for i := 0; i < n; i++ {
+			id := fmt.Sprintf("%s%d", p, i)
+			venues[id] = &Venue{Circuit: Circuit{ID: id, Name: id}}
+			out = append(out, id)
+		}
+		return out
+	}
+	rot := func(n int) [][]string {
+		var out [][]string
+		for i := 0; i < n; i++ {
+			out = append(out, mk(2, fmt.Sprintf("r%d-", i)))
+		}
+		return out
+	}
+	year := time.Now().Year() + 1
+	if got := requestProblems(BuildRequest{FirstSeason: year, Permanent: mk(12, "p"), Rotations: rot(11)}, venues, time.Now()); len(got) != 0 {
+		t.Errorf("23 races, 11 rotating: %v", got)
+	}
+	if got := requestProblems(BuildRequest{FirstSeason: year, Permanent: mk(11, "q"), Rotations: rot(12)}, venues, time.Now()); len(got) != 1 {
+		t.Errorf("23 races, 12 rotating: %v", got)
 	}
 }
