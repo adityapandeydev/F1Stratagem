@@ -7,7 +7,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { UndercutSummary, UndercutPair } from '../api/types/event-undercuts'
-import { Tyre } from './Tyre'
+import { Tyre, count } from './Tyre'
 
 const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
 const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
@@ -21,7 +21,7 @@ function Summary({ u, label }: { u: UndercutSummary; label: string }) {
     <span>{label}</span>
     <strong>{u.gain_s != null ? signed(u.gain_s) : '–'}</strong>
     <small>{u.pairs ? <>to the first stopper · undercuts worked {of(u.undercuts_worked, u.undercuts)} · overcuts {of(u.overcuts_worked, u.overcuts)}
-      {u.races > 1 ? ` · ${u.races} races` : ''}</> : 'no pairs'}</small>
+      {u.races > 1 ? ` · ${count(u.races, 'race')}` : ''}</> : 'no pairs'}</small>
   </div>
 }
 
@@ -79,7 +79,7 @@ export function SeasonUndercuts({ year }: { year: number }) {
           <td><span className="pace-team tint" style={colour(t.team.name, year)}><i/>{teamDisplayName(t.team.name, year)}</span></td>
           <td className="fl-num">{of(t.undercuts_worked, t.undercuts)}</td>
           <td className="fl-num">{of(t.overcuts_worked, t.overcuts)}</td>
-          <td className="fl-num">{t.gain_s != null ? signed(t.gain_s) : '–'}<small className="pit-n"> · {t.first_stops}</small></td>
+          <td className="fl-num">{t.gain_s != null ? signed(t.gain_s) : '–'}<small className="pit-n"> · {count(t.first_stops, 'pair')}</small></td>
         </tr>)}</tbody>
       </table></div>
       <p className="dir-foot">{RULE} Gain when first: the team’s median over the pairs where its car stopped first (and how many).</p>

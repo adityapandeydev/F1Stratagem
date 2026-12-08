@@ -10,7 +10,7 @@ import type { RaceSummary } from '../api/types/season-races'
 import type { CompoundWear, StintWear } from '../api/types/event-tyre-wear'
 import type { SeasonWear } from '../api/types/season-tyre-wear'
 import { PickRace, SessionSwitch } from './RaceStory'
-import { Tyre } from './Tyre'
+import { Tyre, count } from './Tyre'
 
 /** 80 % interval: 1.28 standard errors either side. */
 const Z = 1.2816
@@ -33,7 +33,7 @@ function Compounds({ compounds }: { compounds: CompoundWear[] }) {
   return <div className="pit-medians">{compounds.map(c => <div key={c.compound}>
     <span><Tyre compound={c.compound}/></span>
     <strong>{rate(c.rate_s)}</strong>
-    <small>per lap of tyre age · {c.stints} {c.stints === 1 ? 'stint' : 'stints'} measured on their own</small>
+    <small>per lap of tyre age · {count(c.stints, 'stint')} measured on their own</small>
   </div>)}</div>
 }
 
@@ -120,6 +120,6 @@ function WearBars({ rows, year, span }: { rows: SeasonWear[]; year: number; span
       <span className="wear-whisker" style={{ left: `${x(w.vs_s - Z * w.se_s)}%`, width: `${(2 * Z * w.se_s) / span * 50}%` }}/>
     </span>
     <span className="fl-num">{signed(w.vs_s)}</span>
-    <small>{w.stints} stints · {w.races} races</small>
+    <small>{count(w.stints, 'stint')} · {count(w.races, 'race')}</small>
   </li>)}</ol>
 }

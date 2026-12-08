@@ -7,7 +7,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { PitMedian } from '../api/types/event-pit-stops'
-import { Tyre } from './Tyre'
+import { Tyre, count } from './Tyre'
 
 const CONDITIONS: Record<string, string> = { green: 'Green flag', vsc: 'Virtual safety car', sc: 'Safety car', red: 'Red flag' }
 const s1 = (v: number) => v.toFixed(1) + ' s'
@@ -18,7 +18,7 @@ function Medians({ medians }: { medians: PitMedian[] }) {
   return <div className="pit-medians">{medians.map(m => <div key={m.condition}>
     <span>{CONDITIONS[m.condition] ?? m.condition}</span>
     <strong>{m.loss_s != null ? s1(m.loss_s) : '–'}</strong>
-    <small>lost · {m.pit_lane_s != null ? s1(m.pit_lane_s) : '–'} in the pit lane · {m.stops} {m.stops === 1 ? 'stop' : 'stops'}</small>
+    <small>lost · {m.pit_lane_s != null ? s1(m.pit_lane_s) : '–'} in the pit lane · {count(m.stops, 'stop')}</small>
   </div>)}</div>
 }
 
@@ -67,7 +67,7 @@ export function SeasonPitStops({ year }: { year: number }) {
           <span className="pace-team"><i/>{teamDisplayName(t.team.name, year)}</span>
           <span className="tg-track"><span className="tg-bar" style={{ [v < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(v) / span * 50}%` } as CSSProperties}/></span>
           <span className="fl-num">{(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2)} s</span>
-          <small>{t.stops} stops{t.long_stops ? ` · ${t.long_stops} long` : ''}</small>
+          <small>{count(t.stops, 'stop')}{t.long_stops ? ` · ${t.long_stops} long` : ''}</small>
         </li> })}</ol>
       <p className="dir-foot">Each stop's pit lane time against the median of its race (pit lanes differ in length), the team's median over the season;
         left of the line is quicker. Long stops (repairs, penalties, problems) are counted apart. Red flags left out.</p>

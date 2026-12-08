@@ -12,7 +12,7 @@ import { eventKey, shortName } from '../seasons/shared'
 import type { EventLaps } from '../api/types/event-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { RacePitStops, SeasonPitStops } from './PitStops'
-import { Tyre } from './Tyre'
+import { Tyre, count } from './Tyre'
 import { RaceUndercuts, SeasonUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
 
@@ -213,7 +213,7 @@ function Spread({ drivers, year, focus }: { drivers: Driver[]; year: number; foc
           <title>{r.d.code} lap {l.lap}: {fmtLap(l.time!)} · {COMPOUNDS[l.compound ?? ''] ?? l.compound ?? 'tyre unknown'}{l.age != null ? `, ${l.age} laps old` : ''}</title></circle>)}
         <text x={x(i)} y={H2 - 26} textAnchor="middle" className="bump-label">{r.d.code}</text>
         <text x={x(i)} y={H2 - 12} textAnchor="middle" className="axis">{r.median! - rows[0].median! > 0 ? '+' + (r.median! - rows[0].median!).toFixed(2) : fmtLap(r.median!)}</text>
-        <title>{r.d.code}: median {fmtLap(r.median!)}, mean {fmtLap(r.mean!)}, {r.laps.length} clean laps</title>
+        <title>{r.d.code}: median {fmtLap(r.median!)}, mean {fmtLap(r.mean!)}, {count(r.laps.length, 'clean lap')}</title>
       </g>)}
     </svg></div>
     <p className="pace-legend">{compounds.map(c => <span key={c}><i className={'dot-key ' + compoundClass(c)}/>{COMPOUNDS[c] ?? 'Unknown'}</span>)}
@@ -280,7 +280,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
           <span className="pace-team"><i/>{d.code}<small>{teamDisplayName(d.team, year)}</small></span>
           <span className="stint-row">{stints.map(st => <span key={st[0].lap} className={'stint ' + compoundClass(st[0].compound) + (st[0].fresh === false ? ' used' : '')}
             style={{ left: `${(st[0].lap - 1) / laps * 100}%`, width: `${(st.at(-1)!.lap - st[0].lap + 1) / laps * 100}%` }}
-            title={`${d.code}: ${COMPOUNDS[st[0].compound ?? ''] ?? 'unknown tyre'}${st[0].fresh === false ? ' (used set)' : st[0].fresh ? ' (new set)' : ''}, laps ${st[0].lap}–${st.at(-1)!.lap} (${st.length} laps)`}>
+            title={`${d.code}: ${COMPOUNDS[st[0].compound ?? ''] ?? 'unknown tyre'}${st[0].fresh === false ? ' (used set)' : st[0].fresh ? ' (new set)' : ''}, laps ${st[0].lap}–${st.at(-1)!.lap} (${count(st.length, 'lap')})`}>
             {st.length >= 6 ? <em className="stint-n">{st.length}</em> : ''}</span>)}</span>
           <b>{stints.length - 1} {stints.length - 1 === 1 ? 'stop' : 'stops'}</b>
         </li>

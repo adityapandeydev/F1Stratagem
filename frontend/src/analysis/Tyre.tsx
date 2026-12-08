@@ -8,3 +8,6 @@ export function Tyre({ compound, used }: { compound?: string | null; used?: bool
   return <b className={'tyre c-' + (known ? c.toLowerCase() : 'unknown') + (used ? ' used' : '')}
     title={`${known ? TYRE_NAMES[c] : 'Unknown tyre'}${used ? ', a used set' : used === false ? ', a new set' : ''}`}>{known ? TYRE_CODES[c] : '?'}</b>
 }
+
+/** "1 race", "3 races". */
+export const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`

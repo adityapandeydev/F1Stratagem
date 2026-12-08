@@ -6,6 +6,7 @@ import { Empty, Loading } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
+import { count } from './Tyre'
 import type { TrafficDriver } from '../api/types/event-traffic'
 import type { SeasonTraffic1 as SeasonRow } from '../api/types/season-traffic'
 
@@ -19,7 +20,7 @@ const RULE = 'Racing laps: green flag, after lap 1, no pit laps. Clear air: more
 
 function LapBar({ clear, far, close, total }: { clear: number; far: number; close: number; total: number }) {
   const w = (n: number) => `${n / Math.max(total, 1) * 100}%`
-  return <span className="tr-bar" title={`${clear} laps in clear air, ${far} within 1-2 s, ${close} within 1 s`}>
+  return <span className="tr-bar" title={`${count(clear, 'lap')} in clear air, ${far} within 1-2 s, ${close} within 1 s`}>
     <i className="tr-clear" style={{ width: w(clear) }}/><i className="tr-far" style={{ width: w(far) }}/><i className="tr-close" style={{ width: w(close) }}/>
   </span>
 }
@@ -84,7 +85,7 @@ function Table({ rows, year }: { rows: SeasonRow[]; year: number }) {
       <td className="fl-num">{pct(r.clear_share)}</td>
       <td className="fl-num">{s1(r.lost_median_race_s)}</td>
       <td className="fl-num">{r.lost_per_lap_s != null ? s1(r.lost_per_lap_s) : '–'}</td>
-      <td className="fl-num">{s1(r.lost_s)}<small className="pit-n"> · {r.races} races</small></td>
+      <td className="fl-num">{s1(r.lost_s)}<small className="pit-n"> · {count(r.races, 'race')}</small></td>
     </tr>)}</tbody>
   </table></div>
 }
