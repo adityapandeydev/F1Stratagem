@@ -1,3 +1,4 @@
+import { CalendarPage } from './calendar/CalendarPage'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
@@ -48,9 +49,10 @@ export const router = createBrowserRouter([
       { path: '/history/nations', element: <Directory key="nations" kind="nations" /> },
       { path: '/history/circuits', element: <CircuitsIndex /> },
       { path: '/history/circuits/:circuit', element: <CircuitPage /> },
+      { path: '/calendar', element: <CalendarPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
+      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },
