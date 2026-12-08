@@ -98,8 +98,8 @@ function KindsCard({ d, year }: { d: EventCorners; year: number }) {
 }
 
 /** A column header that ranks the table by its column when clicked; the chosen one in bold. */
-export function SortHead({ id, by, set, children }: { id: string; by: string; set: (id: string) => void; children: ReactNode }) {
-  return <th aria-sort={id === by ? 'ascending' : 'none'}>
+export function SortHead({ id, by, set, children, className }: { id: string; by: string; set: (id: string) => void; children: ReactNode; className?: string }) {
+  return <th aria-sort={id === by ? 'ascending' : 'none'} className={className}>
     <button type="button" className="cp-sort" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
 }
 
