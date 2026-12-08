@@ -441,24 +441,3 @@
 .re-show { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12px; cursor: pointer; }
 .re-show[aria-pressed=true] { color: var(--text); font-weight: 700; }
 .re-passes { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
-
-/* car updates */
-.cu-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
-.cu-team { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 6px; }
-.cu-name { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 14px; }
-.cu-team .cu-name > i { width: 4px; height: 14px; border-radius: 2px; background: var(--series); }
-.cu-name small { margin-left: auto; font-weight: 400; font-size: 12px; }
-.cu-chart { width: 100%; height: auto; display: block; }
-.cu-line { fill: none; stroke: var(--series); stroke-width: 2; stroke-linejoin: round; }
-.cu-dot { fill: var(--series); }
-.cu-perf, .cu-perf-key { fill: var(--text); background: var(--text); opacity: .8; }
-.cu-other, .cu-other-key { fill: var(--muted); background: var(--muted); opacity: .45; }
-.cu-missing { fill: var(--muted); opacity: .6; }
-.cu-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 18px; }
-.cu-race-team { border-top: 1px solid var(--line); padding-top: 10px; }
-.cu-items { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 8px; }
-.cu-items p { margin: 0; font-size: 13.5px; }
-.cu-geo { color: var(--text); }
-.cu-desc { color: var(--muted); }
-.cu-tag { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.cu-tag.cu-performance { color: var(--text); border-color: var(--text); }

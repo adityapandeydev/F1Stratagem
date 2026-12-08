@@ -15,7 +15,6 @@ import { SaturdaySunday } from './SaturdaySunday'
 import { CarProfile } from './CarProfile'
 import { TopSpeed } from './TopSpeed'
 import { Overtaking } from './RaceEvents'
-import { CarUpdates } from './CarUpdates'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
@@ -29,7 +28,6 @@ const views: View[] = [
   { id: 'qualifying-pace', group: 'Car', label: 'Qualifying pace', lead: "Each car's one-lap speed in qualifying, as its drivers drove it and with the drivers taken out." },
   { id: 'car-profile', group: 'Car', label: 'Car profile', lead: 'Where each car gains and loses time: straights against corners, slow, medium and fast corners, and every corner of the lap.' },
   { id: 'top-speed', group: 'Car', label: 'Top speed', lead: "Every lap's top speed for each driver with the towed laps marked, gearing, and straight-line speed against corner speed." },
-  { id: 'car-updates', group: 'Car', label: 'Car updates', lead: 'The updates each team declared to the FIA before every grand prix from 2024, and its pace before and after.' },
   { id: 'race-story', group: 'Race', label: 'Race story', lead: 'How the race unfolded: safety cars, retirements and penalties, positions lap by lap, the gaps to the leader, every clean lap time and two drivers side by side.' },
   { id: 'fastest-laps', group: 'Race', label: 'Fastest laps', lead: "Each driver's quickest lap of a session with its sectors and tyre, the best sectors, every part of qualifying and the speed traps." },
   { id: 'tyres', group: 'Race', label: 'Tyre degradation', lead: 'Time lost per lap of tyre age for every compound and every stint, with the fuel burn and the track rubbering in taken out, and who was easiest on the tyres.' },
@@ -97,7 +95,6 @@ export function AnalysisPage() {
       : view.id === 'car-profile' ? <CarProfile year={year} round={round} races={list}/>
       : view.id === 'top-speed' ? <TopSpeed year={year} round={round} races={list}/>
       : view.id === 'overtaking' ? <Overtaking year={year} round={round} races={list}/>
-      : view.id === 'car-updates' ? <CarUpdates year={year} round={round} races={list}/>
       : view.id === 'race-story' ? <RaceStory year={year} round={round} races={list}/>
       : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>
       : view.id === 'tyres' ? <Tyres year={year} round={round} races={list}/>
