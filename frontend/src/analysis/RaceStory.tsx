@@ -81,7 +81,7 @@ function Gate({ state, year, children }: { state: ReturnType<typeof useRaceLaps>
 export function RaceStory({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   const race = races.find(r => r.event.round === round)
-  if (!round) return <><SeasonEventsCards year={year} races={races}/><SeasonTraffic year={year}/><SeasonConsistency year={year}/><PickRace year={year} view="race-story" races={races}/></>
+  if (!round) return <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/><PickRace year={year} view="race-story" races={races}/></>
   return <RaceStoryFor key={round + session} year={year} round={round} session={session} switcher={<SessionSwitch race={race} session={session} set={setSession}/>}/>
 }
 
@@ -95,7 +95,6 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
       <p className="story-chips">{drivers.map(d => <button key={d.id} type="button" className={'tint' + (focus === d.id ? ' on' : '')}
         style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} title="Highlight this driver"><i/>{d.code}</button>)}</p>
     </div>
-    <RaceSummaryCard year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
     <div className="pace-pair">
       <Card eyebrow="Positions" title="Lap by lap"><PositionChart drivers={shown} year={year} focus={focus}/></Card>
       <Card eyebrow="Race trace" title="Gap to the leader"><RaceTrace drivers={shown} year={year} focus={focus}/></Card>
@@ -107,6 +106,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
     </div>
     <RaceTraffic year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
     <RaceConsistency year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
+    <RaceSummaryCard year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
   </Gate>
 }
 
