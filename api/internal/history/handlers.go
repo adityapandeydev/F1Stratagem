@@ -12,6 +12,7 @@ import (
 var (
 	eventKeyRe = regexp.MustCompile(`^\d{4}-\d{2}$`)
 	idRe       = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+	layoutRe   = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9_.-]{1,64}$`)
 )
 
 // Routes registers the history routes; wrap is applied to each (the response cache).
@@ -27,6 +28,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		})))
 	}
 	route("GET /api/v1/seasons", func(r *http.Request) (any, error) { return s.Seasons(r.Context()) })
+	route("GET /api/v1/history/circuits", func(r *http.Request) (any, error) { return s.Circuits(r.Context()) })
+	route("GET /api/v1/history/circuits/{circuit}", func(r *http.Request) (any, error) {
+		circuit := r.PathValue("circuit")
+		if !idRe.MatchString(circuit) {
+			return nil, invalidParam("circuit", "circuit must be a circuit id like yas_marina")
+		}
+		return s.Circuit(r.Context(), circuit)
+	})
 	route("GET /api/v1/circuits/{circuit}/map", func(r *http.Request) (any, error) {
 		circuit := r.PathValue("circuit")
 		if !idRe.MatchString(circuit) {
@@ -37,7 +46,11 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		if event != "" && !eventKeyRe.MatchString(event) {
 			return nil, invalidParam("event", "event must be an event key like 2024-05")
 		}
-		return s.CircuitMap(r.Context(), circuit, event)
+		layout := r.URL.Query().Get("layout")
+		if layout != "" && !layoutRe.MatchString(layout) {
+			return nil, invalidParam("layout", "layout must be a layout id like yas_marina/2021")
+		}
+		return s.CircuitMap(r.Context(), circuit, event, layout)
 	})
 	route("GET /api/v1/history/drivers", func(r *http.Request) (any, error) { return s.Directory(r.Context(), "drivers") })
 	route("GET /api/v1/history/constructors", func(r *http.Request) (any, error) {

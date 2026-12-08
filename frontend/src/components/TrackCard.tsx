@@ -8,7 +8,7 @@ import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, typ
 type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit: [number, number][] | null
   kind: string; zones: CircuitMap['zones']; note: string }
 
-const W = 878, H = 475, PAD = 46
+export const W = 878, H = 475, PAD = 46
 
 /** The map of the layout a weekend runs on (x, y in the timing feed's units, speed in km/h): the weekend's circuit from
  *  the season calendar, then its layout's map (the circuit's newest map until the weekend's own layout is known). */
@@ -54,7 +54,7 @@ const stops = [
   [0, 150, 80, 255], [.25, 80, 110, 255], [.45, 40, 200, 255],
   [.65, 50, 230, 140], [.82, 255, 214, 10], [1, 255, 120, 40],
 ]
-function speedColor(speed: number) {
+export function speedColor(speed: number) {
   const t = Math.min(1, Math.max(0, (speed - 80) / 250))
   const index = stops.findIndex(([end], i) => i > 0 && t <= end)
   const a = stops[index - 1], b = stops[index]
@@ -63,7 +63,7 @@ function speedColor(speed: number) {
 }
 
 /** Rotation to the circuit's map orientation, then a fit into the card. */
-function projector(rotation: number, xs: number[], ys: number[]) {
+export function projector(rotation: number, xs: number[], ys: number[]) {
   const a = rotation * Math.PI / 180, c = Math.cos(a), s = Math.sin(a)
   const rot = (x: number, y: number): [number, number] => [x * c - y * s, x * s + y * c]
   const r = xs.map((x, i) => rot(x, ys[i]))

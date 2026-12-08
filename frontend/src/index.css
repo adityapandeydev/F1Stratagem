@@ -269,7 +269,7 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 /* circuit map parts (colours per theme above) */
 .road-glow { stroke: var(--road-glow); } .road-edge { stroke: var(--road-edge); } .road { stroke: var(--road); } .road-plain { stroke: var(--road-plain); }
 .pit-under { stroke: var(--pit-under); } .pit-line { stroke: var(--pit-line); }
-.zone-line { stroke: var(--accent, #7aa2ff); opacity: .28; fill: none; }
+.zone-line { stroke: #fff; opacity: .2; fill: none; }
 .track-source { margin: 0; padding: 0 18px 10px; font-size: 11px; color: var(--muted); }
 .turn-dot { fill: var(--turn-bg); stroke: var(--turn-stroke); }
 .car-label { fill: var(--label-bg); } .car-dot { stroke: var(--car-ring); }

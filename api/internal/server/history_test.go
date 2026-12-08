@@ -632,4 +632,29 @@ func TestCircuitMap(t *testing.T) {
 	if r := b.do("GET", "/api/v1/circuits/monaco/map", ""); r.status != http.StatusNotFound {
 		t.Fatalf("no map: %d", r.status)
 	}
+	if m := get[history.CircuitMap](t, b, "/api/v1/circuits/yas_marina/map?layout=yas_marina/pre-2021", "circuit-map"); m.Match != "layout" || m.Pit != nil {
+		t.Fatalf("layout: %+v", m)
+	}
+	// the circuits directory and a circuit's page
+	if _, err := e.pool.Exec(ctx, `insert into ref.circuits (id, name, locality, country) values ('yas_marina', 'Yas Marina Circuit', 'Abu Dhabi', 'UAE')
+		on conflict (id) do nothing`); err != nil {
+		t.Fatal(err)
+	}
+	list := get[history.CircuitsResponse](t, b, "/api/v1/history/circuits", "history-circuits")
+	var yas *history.CircuitEntry
+	for i := range list.Entries {
+		if list.Entries[i].ID == "yas_marina" {
+			yas = &list.Entries[i]
+		}
+	}
+	if yas == nil || yas.Races != 1 || yas.Map != "telemetry" || yas.Code != "YAS" {
+		t.Fatalf("circuits: %+v", list)
+	}
+	d := get[history.CircuitDetail](t, b, "/api/v1/history/circuits/yas_marina", "history-circuit")
+	if len(d.Layouts) != 1 || d.Layouts[0].LayoutID != "yas_marina/pre-2021" || d.Layouts[0].Map != "telemetry" {
+		t.Fatalf("circuit: %+v", d)
+	}
+	if r := b.do("GET", "/api/v1/history/circuits/nowhere", ""); r.status != http.StatusNotFound {
+		t.Fatalf("no circuit: %d", r.status)
+	}
 }

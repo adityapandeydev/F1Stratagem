@@ -19,3 +19,20 @@
   background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
 .show-more:hover { background: var(--pressed); }
 .dir-foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
+
+/* circuits */
+.circuits-table td.code { color: var(--muted); font-weight: 650; letter-spacing: .04em; }
+.circuit-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.circuits-table td.tint small { color: var(--muted); }
+.circuit-page .circuit-map-card .track-well { min-height: 0; }
+.circuit-static { width: 100%; height: min(520px, 56vw); display: block; }
+.circuit-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
+.circuit-facts dt { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.circuit-facts dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
+.circuit-facts dd.word::first-letter { text-transform: uppercase; }
+.circuit-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: inherit; grid-column: 1 / -1; }
+@media (max-width: 900px) { .circuit-pair { grid-template-columns: 1fr; } }
+.circuit-wins { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.circuit-wins ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; }
+.circuit-wins li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
+.circuit-wins strong { font-variant-numeric: tabular-nums; }

@@ -16,8 +16,8 @@ type CircuitMap struct {
 	// telemetry: drawn from the timing feed; outline: a placeholder (bacinger/f1-circuits, north
 	// up, its own frame) with no speed, turns or pit lane
 	Kind string `json:"kind"`
-	// event: the asked weekend's own layout; newest: the circuit's newest map (no weekend
-	// asked, or the weekend's layout is not known yet)
+	// layout: the layout asked; event: the asked weekend's own layout; newest: the circuit's
+	// newest map (no weekend asked, or the weekend's layout is not known yet)
 	Match string `json:"match"`
 	// the weekend and session whose laps drew the outline
 	SourceEvent   string `json:"source_event"`
@@ -59,9 +59,9 @@ type Corner struct {
 	DistanceM float64 `json:"distance_m"`
 }
 
-// CircuitMap returns the map of the layout a weekend ran on (event, when given and
-// known), else the circuit's newest map.
-func (s *Store) CircuitMap(ctx context.Context, circuit, event string) (CircuitMap, error) {
+// CircuitMap returns the map of a layout of the circuit (layout, when given), else of the
+// layout a weekend ran on (event, when given and known), else the circuit's newest map.
+func (s *Store) CircuitMap(ctx context.Context, circuit, event, layout string) (CircuitMap, error) {
 	const cols = `layout_id, circuit_id, source_event, source_session, rotation, length_m, points, corners,
 		corners_source, corner_fit_m, pit, pit_source, kind, zones, source_kind`
 	scan := func(row pgx.Row, match string) (CircuitMap, error) {
@@ -87,6 +87,14 @@ func (s *Store) CircuitMap(ctx context.Context, circuit, event string) (CircuitM
 			}
 		}
 		return m, nil
+	}
+	if layout != "" {
+		m, err := scan(s.pool.QueryRow(ctx, `select `+cols+` from analysis.layout_maps_current where circuit_id = $1 and layout_id = $2`,
+			circuit, layout), "layout")
+		if errors.Is(err, pgx.ErrNoRows) {
+			return m, notFound("no map of layout %s", layout)
+		}
+		return m, err
 	}
 	if event != "" && !IsSealed(event) {
 		m, err := scan(s.pool.QueryRow(ctx, `select `+cols+` from analysis.layout_maps_current

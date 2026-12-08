@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "CircuitEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "circuit_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "code": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "direction": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "first_season": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "layouts": {
+          "type": "integer"
+        },
+        "length_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "locality": {
+          "type": "string"
+        },
+        "map": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "top_winner": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Tally"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "turns": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "active",
+        "circuit_type",
+        "code",
+        "country",
+        "direction",
+        "first_season",
+        "id",
+        "last_season",
+        "layouts",
+        "length_km",
+        "locality",
+        "map",
+        "name",
+        "races",
+        "top_winner",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "CircuitsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "calendar_season": {
+          "type": "integer"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/CircuitEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "calendar_season",
+        "entries"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Tally": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "count",
+        "id",
+        "name",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CircuitsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "history-circuits"
+}
