@@ -10,6 +10,7 @@ import { eventKey } from '../seasons/shared'
 import { PickRace } from './RaceStory'
 import type { EventFastestLaps, FastLapDriver } from '../api/types/event-fastest-laps'
 import type { RaceSummary } from '../api/types/season-races'
+import { Tyre } from './Tyre'
 
 const SESSIONS: { id: LapSession; label: string }[] = [
   { id: 'qualifying', label: 'Qualifying' },
@@ -17,7 +18,6 @@ const SESSIONS: { id: LapSession; label: string }[] = [
   { id: 'sprint', label: 'Sprint' },
   { id: 'race', label: 'Race' },
 ]
-const COMPOUNDS: Record<string, string> = { SOFT: 'Soft', MEDIUM: 'Medium', HARD: 'Hard', INTERMEDIATE: 'Inter', WET: 'Wet' }
 const lapTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
 const sec = (s: number) => s.toFixed(3)
 const plus = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3)
@@ -87,7 +87,7 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
             <td className={'fl-time' + (best(l.time_s, b.lap) ? ' fl-best' : '')}>{lapTime(l.time_s)}</td>
             <td className="fl-num">{b.lap != null && !best(l.time_s, b.lap) ? plus(l.time_s - b.lap) : ''}</td>
             <td className="fl-num">{qualifying ? `${l.part ?? '–'} · ${l.lap}` : l.lap}</td>
-            <td>{l.compound ? <><b className={'chip c-' + l.compound.toLowerCase()}>{COMPOUNDS[l.compound] ?? l.compound}</b>
+            <td>{l.compound ? <><Tyre compound={l.compound} used={l.fresh_tyre === false}/>
               {l.tyre_age != null && <small className="fl-age">{l.tyre_age} {l.tyre_age === 1 ? 'lap' : 'laps'}</small>}</> : '–'}</td>
             {([['s1', b.s1], ['s2', b.s2], ['s3', b.s3]] as const).map(([k, top]) => { const v = l[k]
               return <td key={k} className={'fl-num' + (best(r[k], top) ? ' fl-best' : '')} title={r[k] != null ? `Best ${k.toUpperCase()}: ${sec(r[k]!)}` : undefined}>

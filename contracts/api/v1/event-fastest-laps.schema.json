@@ -112,6 +112,12 @@
             "null"
           ]
         },
+        "fresh_tyre": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "lap": {
           "type": "integer"
         },
@@ -157,6 +163,7 @@
       },
       "required": [
         "compound",
+        "fresh_tyre",
         "lap",
         "part",
         "s1",

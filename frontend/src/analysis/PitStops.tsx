@@ -7,11 +7,10 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { PitMedian } from '../api/types/event-pit-stops'
+import { Tyre } from './Tyre'
 
-const COMPOUNDS: Record<string, string> = { SOFT: 'Soft', MEDIUM: 'Medium', HARD: 'Hard', INTERMEDIATE: 'Inter', WET: 'Wet' }
 const CONDITIONS: Record<string, string> = { green: 'Green flag', vsc: 'Virtual safety car', sc: 'Safety car', red: 'Red flag' }
 const s1 = (v: number) => v.toFixed(1) + ' s'
-const chip = (c?: string | null) => c ? <b className={'chip c-' + c.toLowerCase()}>{COMPOUNDS[c] ?? c}</b> : <b className="chip c-unknown">?</b>
 
 /** What a stop cost at this race, by condition (long stops left out). */
 function Medians({ medians }: { medians: PitMedian[] }) {
@@ -38,7 +37,7 @@ export function RacePitStops({ year, round, session }: { year: number; round: nu
             <td className="fl-num">{p.lap}</td>
             <td><span className="pace-team tint" style={colour(p.driver.team.name, year)}><i/>{p.driver.code}<small>{teamDisplayName(p.driver.team.name, year)}</small></span></td>
             <td className="fl-num">{p.stop}</td>
-            <td className="pit-tyres">{chip(p.compound_from)}<span>→</span>{chip(p.compound_to)}{p.fresh_tyre === false && <small>used set</small>}</td>
+            <td className="pit-tyres"><Tyre compound={p.compound_from}/><span>→</span><Tyre compound={p.compound_to} used={p.fresh_tyre === false}/></td>
             <td className="fl-num">{p.pit_lane_s != null ? s1(p.pit_lane_s) : '–'}{p.long && <small className="pit-long">long stop: a repair, a penalty or a problem</small>}</td>
             <td className="fl-num">{p.loss_s != null ? s1(p.loss_s) : <small className="pit-note">{p.note}</small>}</td>
             <td><span className={'pit-cond ' + p.condition}>{CONDITIONS[p.condition] ?? p.condition}</span></td>
@@ -46,7 +45,7 @@ export function RacePitStops({ year, round, session }: { year: number; round: nu
         </table></div>
       </>}
     <p className="dir-foot">Pit lane: from the pit entry line to the exit line. Time lost: the in-lap and the out-lap against what the cars that did not stop
-      ran on those two laps, with the driver's usual pace against the field taken out; under a safety car the field is slow too, so a stop costs
+      ran on those two laps (hatched tyre: a used set), with the driver's usual pace against the field taken out; under a safety car the field is slow too, so a stop costs
       less. Long stops (more than 10 s over the race's median pit lane time) are left out of the race's typical cost. When the whole field
       came through the pit lane together it is not a stop.</p>
   </Card>

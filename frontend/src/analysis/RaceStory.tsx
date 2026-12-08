@@ -12,6 +12,7 @@ import { eventKey, shortName } from '../seasons/shared'
 import type { EventLaps } from '../api/types/event-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { RacePitStops, SeasonPitStops } from './PitStops'
+import { Tyre } from './Tyre'
 
 /** One lap of one driver. */
 type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
@@ -249,7 +250,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
         <span className="pace-team"><i/>{d.code}</span>
         {[...new Set(d.laps.map(l => l.stint))].filter(s => s != null).map(s => {
           const st = d.laps.filter(l => l.stint === s), clean = st.filter(l => l.clean && l.time != null).map(l => l.time!)
-          return <p key={s}><b className={'chip ' + compoundClass(st[0].compound)}>{COMPOUNDS[st[0].compound ?? ''] ?? '?'}</b>
+          return <p key={s}><Tyre compound={st[0].compound} used={st[0].fresh === false}/>
             laps {st[0].lap}–{st.at(-1)!.lap} · {clean.length ? `avg ${fmtLap(clean.reduce((x, y) => x + y, 0) / clean.length)} · best ${fmtLap(Math.min(...clean))}` : 'no clean laps'}</p>
         })}
       </div>)}</div>
@@ -274,7 +275,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
         const stints = [...new Set(d.laps.map(l => l.stint))].filter((s): s is number => s != null).map(s => d.laps.filter(l => l.stint === s))
         return <li key={d.id} className="tint" style={{ ...colour(d.team, year, d.step), '--i': Math.min(i, 20) } as CSSProperties}>
           <span className="pace-team"><i/>{d.code}<small>{teamDisplayName(d.team, year)}</small></span>
-          <span className="stint-row">{stints.map(st => <span key={st[0].lap} className={'stint ' + compoundClass(st[0].compound)}
+          <span className="stint-row">{stints.map(st => <span key={st[0].lap} className={'stint ' + compoundClass(st[0].compound) + (st[0].fresh === false ? ' used' : '')}
             style={{ left: `${(st[0].lap - 1) / laps * 100}%`, width: `${(st.at(-1)!.lap - st[0].lap + 1) / laps * 100}%` }}
             title={`${d.code}: ${COMPOUNDS[st[0].compound ?? ''] ?? 'unknown tyre'}${st[0].fresh === false ? ' (used set)' : st[0].fresh ? ' (new set)' : ''}, laps ${st[0].lap}–${st.at(-1)!.lap} (${st.length} laps)`}>
             {st.length >= 6 ? st.length : ''}</span>)}</span>
@@ -282,7 +283,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
         </li>
       })}</ol>
       <p className="pace-legend">{Object.entries(COMPOUNDS).map(([k, v]) => <span key={k}><i className={'dot-key ' + compoundClass(k)}/>{v}</span>)}
-        <span>Bar length: laps on that set · finishing order · hover a stint for new or used set</span></p>
+        <span><i className="stint-key used"/>Hatched: a used set</span><span>Bar length: laps on that set · finishing order</span></p>
     </Card>
     <RacePitStops year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
   </Gate>

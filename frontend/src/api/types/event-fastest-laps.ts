@@ -36,6 +36,7 @@ export interface FastLapDriver {
 }
 export interface FastLap {
   compound: string | null
+  fresh_tyre: boolean | null
   lap: number
   part: string | null
   s1: number | null

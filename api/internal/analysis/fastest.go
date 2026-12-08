@@ -64,8 +64,10 @@ type FastLap struct {
 	S3       *float64 `json:"s3"`
 	Compound *string  `json:"compound"`
 	TyreAge  *float64 `json:"tyre_age"`
-	Part     *string  `json:"part"`
-	ST       *float64 `json:"st"`
+	// a new set when fitted (false: a used set)
+	FreshTyre *bool    `json:"fresh_tyre"`
+	Part      *string  `json:"part"`
+	ST        *float64 `json:"st"`
 }
 
 type PartBest struct {
@@ -103,7 +105,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), coalesce(driver_code, ''), coalesce(driver_number, ''), coalesce(team_id, ''),
 		       coalesce(team_name, ''), lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, compound, tyre_age, segment,
-		       coalesce(deleted, false), speed_i1, speed_i2, speed_fl, speed_st, coalesce(pit_in, false), coalesce(pit_out, false)
+		       coalesce(deleted, false), speed_i1, speed_i2, speed_fl, speed_st, coalesce(pit_in, false), coalesce(pit_out, false), fresh_tyre
 		from analysis.laps_current
 		where event_key = $1 and session = $2
 		order by driver_number, lap_number`, event, session)
@@ -121,6 +123,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		s3     *float64
 		comp   *string
 		age    *float64
+		fresh  *bool
 		part   *string
 		st     *float64
 	}
@@ -133,8 +136,9 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		var lt, s1, s2, s3, age, i1, i2, fl, st *float64
 		var comp, part *string
 		var del, pin, pout bool
+		var fresh *bool
 		if err := rows.Scan(&id, &code, &number, &teamID, &teamName, &lap, &lt, &s1, &s2, &s3, &comp, &age, &part, &del,
-			&i1, &i2, &fl, &st, &pin, &pout); err != nil {
+			&i1, &i2, &fl, &st, &pin, &pout, &fresh); err != nil {
 			return out, err
 		}
 		i, ok := idx[id]
@@ -159,7 +163,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 			d.S1, d.S2, d.S3 = minp(d.S1, s1), minp(d.S2, s2), minp(d.S3, s3)
 			continue
 		}
-		laps = append(laps, timed{i, lap, *lt, s1, s2, s3, comp, age, part, st})
+		laps = append(laps, timed{i, lap, *lt, s1, s2, s3, comp, age, fresh, part, st})
 		if sessionBest == 0 || *lt < sessionBest {
 			sessionBest = *lt
 		}
@@ -176,7 +180,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		d.S1, d.S2, d.S3 = minp(d.S1, l.s1), minp(d.S2, l.s2), minp(d.S3, l.s3)
 		d.Laps++
 		if d.Best == nil || l.time < d.Best.TimeS {
-			d.Best = &FastLap{Lap: l.lap, TimeS: l.time, S1: l.s1, S2: l.s2, S3: l.s3, Compound: l.comp, TyreAge: l.age, Part: l.part, ST: l.st}
+			d.Best = &FastLap{Lap: l.lap, TimeS: l.time, S1: l.s1, S2: l.s2, S3: l.s3, Compound: l.comp, TyreAge: l.age, FreshTyre: l.fresh, Part: l.part, ST: l.st}
 		}
 		if l.part != nil && qualifying {
 			parts[*l.part] = true

@@ -120,8 +120,13 @@
 .pace-lines .delta { fill: var(--series); }
 .stint-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
 .stint-cards p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-.chip { display: inline-block; min-width: 72px; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; color: var(--text);
-  border: 1.5px solid var(--compound); background: color-mix(in srgb, var(--compound) 16%, transparent); text-align: center; }
+/* tyre labels: three letters, one size, outlined in the compound's colour; a used set is hatched */
+.tyre { display: inline-block; box-sizing: border-box; width: 44px; padding: 2px 0; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+  letter-spacing: .06em; color: var(--text); text-align: center; border: 1.5px solid var(--compound); background: transparent; }
+.tyre.used { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--compound) 45%, transparent) 0 1.5px, transparent 1.5px 5px); }
+.stint.used { background-image: repeating-linear-gradient(135deg, rgba(11, 13, 18, .42) 0 2px, transparent 2px 6px); }
+.stint-key { display: inline-block; width: 22px !important; height: 10px !important; border-radius: 3px !important;
+  background: var(--c-hard) !important; background-image: repeating-linear-gradient(135deg, rgba(11, 13, 18, .42) 0 2px, transparent 2px 6px) !important; }
 .stints { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .stints li { display: grid; grid-template-columns: 210px minmax(0, 1fr) 64px; align-items: center; gap: 14px; font-size: 13px; }
 .stints li > b { color: var(--muted); font-weight: 600; font-size: 12px; text-align: right; }
@@ -178,7 +183,6 @@
 .analysis .fl-best, .analysis .fl-top { font-weight: 800; color: var(--fastest); }
 .fl-note { text-align: left; white-space: normal; }
 .fl-age { margin-left: 6px; color: var(--muted); font-size: 11.5px; }
-.fl-table .chip { min-width: 54px; }
 .fl-sectors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
 .fl-sectors h3 { margin: 0 0 8px; font-size: 14px; } .fl-sectors h3 small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 6px; }
 .fl-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
@@ -197,7 +201,6 @@
 .pit-medians strong { font-size: 22px; font-variant-numeric: tabular-nums; } .pit-medians small { color: var(--muted); font-size: 12px; }
 .pit-table td { white-space: nowrap; }
 .pit-tyres { display: flex; align-items: center; gap: 6px; } .pit-tyres span { color: var(--muted); } .pit-tyres small { color: var(--muted); font-size: 11px; }
-.pit-table .chip { min-width: 54px; }
 .pit-long, .pit-note { display: block; color: var(--muted); font-size: 11px; white-space: normal; max-width: 240px; }
 .pit-cond { display: inline-block; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); font-size: 11.5px; color: var(--muted); }
 .pit-cond.sc, .pit-cond.vsc, .pit-cond.red { color: var(--text); border-color: var(--muted); }
