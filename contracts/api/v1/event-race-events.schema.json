@@ -1,0 +1,305 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventRaceEventsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/RaceEventDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "neutral": {
+          "items": {
+            "$ref": "#/$defs/Neutralisation"
+          },
+          "type": "array"
+        },
+        "passes": {
+          "items": {
+            "$ref": "#/$defs/RacePass"
+          },
+          "type": "array"
+        },
+        "penalties": {
+          "items": {
+            "$ref": "#/$defs/RacePenalty"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "starters": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "laps",
+        "neutral",
+        "passes",
+        "penalties",
+        "session",
+        "starters"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "Neutralisation": {
+      "additionalProperties": false,
+      "properties": {
+        "from_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "to_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from_lap",
+        "kind",
+        "to_lap"
+      ],
+      "type": "object"
+    },
+    "RaceEventDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "cause": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cause_group": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "lap1": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "passes_lost": {
+          "type": "integer"
+        },
+        "passes_made": {
+          "type": "integer"
+        },
+        "pit_lane_start": {
+          "type": "boolean"
+        },
+        "position_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cause",
+        "cause_group",
+        "driver",
+        "finish",
+        "grid",
+        "lap1",
+        "laps",
+        "passes_lost",
+        "passes_made",
+        "pit_lane_start",
+        "position_text"
+      ],
+      "type": "object"
+    },
+    "RacePass": {
+      "additionalProperties": false,
+      "properties": {
+        "lap": {
+          "type": "integer"
+        },
+        "passed": {
+          "type": "string"
+        },
+        "passer": {
+          "type": "string"
+        },
+        "position": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "lap",
+        "passed",
+        "passer",
+        "position"
+      ],
+      "type": "object"
+    },
+    "RacePenalty": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "places": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "kind",
+        "lap",
+        "message",
+        "places",
+        "reason",
+        "seconds"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventRaceEventsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-race-events"
+}

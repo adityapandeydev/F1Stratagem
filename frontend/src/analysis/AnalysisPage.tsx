@@ -14,6 +14,7 @@ import { Tyres } from './Tyres'
 import { SaturdaySunday } from './SaturdaySunday'
 import { CarProfile } from './CarProfile'
 import { TopSpeed } from './TopSpeed'
+import { Overtaking } from './RaceEvents'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
@@ -27,11 +28,11 @@ const views: View[] = [
   { id: 'qualifying-pace', group: 'Car', label: 'Qualifying pace', lead: "Each car's one-lap speed in qualifying, as its drivers drove it and with the drivers taken out." },
   { id: 'car-profile', group: 'Car', label: 'Car profile', lead: 'Where each car gains and loses time: straights against corners, slow, medium and fast corners, and every corner of the lap.' },
   { id: 'top-speed', group: 'Car', label: 'Top speed', lead: "Every lap's top speed for each driver with the towed laps marked, gearing, and straight-line speed against corner speed." },
-  { id: 'race-story', group: 'Race', label: 'Race story', lead: 'How the race unfolded lap by lap: positions, the gaps to the leader, every clean lap time, the pace over the race and two drivers side by side.' },
+  { id: 'race-story', group: 'Race', label: 'Race story', lead: 'How the race unfolded: safety cars, retirements and penalties, positions lap by lap, the gaps to the leader, every clean lap time and two drivers side by side.' },
   { id: 'fastest-laps', group: 'Race', label: 'Fastest laps', lead: "Each driver's quickest lap of a session with its sectors and tyre, the best sectors, every part of qualifying and the speed traps." },
   { id: 'tyres', group: 'Race', label: 'Tyre degradation', lead: 'Time lost per lap of tyre age for every compound and every stint, with the fuel burn and the track rubbering in taken out, and who was easiest on the tyres.' },
   { id: 'strategies', group: 'Race', label: 'Strategies', lead: 'Every stint of the race: compounds, stop laps and what each strategy was worth.' },
-  { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Where and how the passes happened, and who made up places on track.' },
+  { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Who made up places on track and at the start, lap by lap and over the season.' },
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
   { id: 'drivers', group: 'Drivers', label: 'Drivers vs the field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
   { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
@@ -93,6 +94,7 @@ export function AnalysisPage() {
         {view.id === 'race-pace' && <SaturdaySunday year={year} round={round}/>}</>
       : view.id === 'car-profile' ? <CarProfile year={year} round={round} races={list}/>
       : view.id === 'top-speed' ? <TopSpeed year={year} round={round} races={list}/>
+      : view.id === 'overtaking' ? <Overtaking year={year} round={round} races={list}/>
       : view.id === 'race-story' ? <RaceStory year={year} round={round} races={list}/>
       : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>
       : view.id === 'tyres' ? <Tyres year={year} round={round} races={list}/>

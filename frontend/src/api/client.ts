@@ -29,6 +29,8 @@ import type { EventTopSpeeds } from './types/event-top-speeds'
 import type { SeasonTopSpeeds } from './types/season-top-speeds'
 import type { EventEnvelope } from './types/event-envelope'
 import type { SeasonEnvelope } from './types/season-envelope'
+import type { EventRaceEvents } from './types/event-race-events'
+import type { SeasonRaceEvents } from './types/season-race-events'
 import type { SeasonSaturdaySunday } from './types/season-saturday-sunday'
 import type { SeasonTraffic } from './types/season-traffic'
 import type { SeasonUndercuts } from './types/season-undercuts'
@@ -111,6 +113,9 @@ export const api = {
   envelope: (event: string, session: 'qualifying' | 'sprint_qualifying', signal?: AbortSignal) =>
     getJson<EventEnvelope>(`/api/v1/events/${event}/envelope${q({ session })}`, signal),
   seasonEnvelope: (season: number, signal?: AbortSignal) => getJson<SeasonEnvelope>(`/api/v1/seasons/${season}/envelope`, signal),
+  raceEvents: (event: string, session: 'race' | 'sprint', signal?: AbortSignal) =>
+    getJson<EventRaceEvents>(`/api/v1/events/${event}/race-events${q({ session })}`, signal),
+  seasonRaceEvents: (season: number, signal?: AbortSignal) => getJson<SeasonRaceEvents>(`/api/v1/seasons/${season}/race-events`, signal),
   traffic: (event: string, session: 'race' | 'sprint', signal?: AbortSignal) =>
     getJson<EventTraffic>(`/api/v1/events/${event}/traffic${q({ session })}`, signal),
   seasonTraffic: (season: number, signal?: AbortSignal) => getJson<SeasonTraffic>(`/api/v1/seasons/${season}/traffic`, signal),

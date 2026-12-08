@@ -395,3 +395,49 @@
 .env-table th.env-group.env-acceleration, .env-table th.env-band.env-acceleration { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .env-table th.env-group.env-cornering, .env-table th.env-band.env-cornering { background: color-mix(in srgb, var(--text) 4%, transparent); }
 .env-table th.env-band { border-top: 0; }
+
+/* race events */
+.re-strip-wrap { margin-bottom: 10px; }
+.re-strip { position: relative; height: 22px; border-radius: 6px; background: color-mix(in srgb, var(--text) 7%, transparent); overflow: hidden; }
+.re-band { position: absolute; top: 0; bottom: 0; }
+.re-sc, .re-key.re-sc { background: #d9a91a; }
+.re-vsc, .re-key.re-vsc { background: repeating-linear-gradient(45deg, #d9a91a 0 4px, color-mix(in srgb, #d9a91a 35%, transparent) 4px 8px); }
+.re-red, .re-key.re-red { background: #e5484d; }
+.re-out { position: absolute; top: 3px; bottom: 3px; width: 3px; margin-left: -1px; border-radius: 2px; background: var(--text); }
+.re-key { display: inline-block; width: 12px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.re-key.re-out-key { width: 3px; background: var(--text); }
+.re-axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); margin-top: 3px; }
+.re-facts { margin: 4px 0 14px; color: var(--muted); }
+.re-facts b { color: var(--text); }
+.re-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
+@media (max-width: 1000px) { .re-cols { grid-template-columns: 1fr; } }
+.re-h { margin: 0 0 8px; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.re-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.re-list li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13.5px; }
+.re-list li small { color: var(--muted); }
+.re-up { color: var(--text); font-weight: 700; }
+.re-down { color: var(--muted); }
+.re-cause { font-size: 13px; }
+.re-cause.re-car { color: #d9a91a; }
+.re-cause.re-incident, .re-cause.re-dns, .re-cause.re-dsq, .re-cause.re-other { color: var(--muted); }
+.re-bar { display: flex; height: 10px; border-radius: 4px; overflow: hidden; background: color-mix(in srgb, var(--text) 7%, transparent); min-width: 80px; gap: 2px; }
+.re-bar i { display: block; height: 100%; }
+.re-bar .re-car, .re-key.re-car { background: #d9a91a; }
+.re-bar .re-incident, .re-key.re-incident { background: color-mix(in srgb, var(--text) 45%, transparent); }
+.re-bar .re-other, .re-key.re-other { background: color-mix(in srgb, var(--text) 20%, transparent); }
+.re-bar .re-pass, .re-key.re-pass { background: var(--text); opacity: .75; }
+.re-bar-cell { width: 30%; }
+.re-inline { display: inline-flex; width: 90px; margin-right: 8px; vertical-align: middle; }
+.re-circuits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.re-circuits li { display: grid; grid-template-columns: minmax(120px, 1.3fr) minmax(80px, 1.4fr) 48px minmax(110px, 1fr); gap: 10px; align-items: center; font-size: 13.5px; }
+.re-circuit { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.re-laps { display: flex; align-items: flex-end; gap: 2px; height: 120px; }
+.re-lap { flex: 1; height: 100%; display: flex; align-items: flex-end; border-radius: 2px; }
+.re-lap i { display: block; width: 100%; background: var(--text); opacity: .7; border-radius: 2px 2px 0 0; }
+.re-lap i.on { opacity: 1; background: var(--fastest); }
+.re-lap.re-n-sc, .re-lap.re-n-red { background: color-mix(in srgb, #d9a91a 22%, transparent); }
+.re-lap.re-n-red { background: color-mix(in srgb, #e5484d 25%, transparent); }
+.re-lap.re-n-vsc { background: color-mix(in srgb, #d9a91a 12%, transparent); }
+.re-show { border: 1px solid var(--line); background: none; color: var(--muted); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+.re-show[aria-pressed=true] { color: var(--text); font-weight: 700; }
+.re-passes { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }

@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "CircuitNeutral": {
+      "additionalProperties": false,
+      "properties": {
+        "any": {
+          "type": "integer"
+        },
+        "circuit_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "red": {
+          "type": "integer"
+        },
+        "sc": {
+          "type": "integer"
+        },
+        "vsc": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "any",
+        "circuit_id",
+        "name",
+        "races",
+        "red",
+        "sc",
+        "vsc"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonEventsDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "dnf": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "passes_lost": {
+          "type": "integer"
+        },
+        "passes_made": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "start_gained": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dnf",
+        "driver",
+        "passes_lost",
+        "passes_made",
+        "races",
+        "start_gained"
+      ],
+      "type": "object"
+    },
+    "SeasonRace": {
+      "additionalProperties": false,
+      "properties": {
+        "dnf": {
+          "type": "integer"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "passes": {
+          "type": "integer"
+        },
+        "red": {
+          "type": "integer"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "sc": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "vsc": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "dnf",
+        "event_key",
+        "passes",
+        "red",
+        "round",
+        "sc",
+        "session",
+        "vsc"
+      ],
+      "type": "object"
+    },
+    "SeasonRaceEventsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "circuits": {
+          "items": {
+            "$ref": "#/$defs/CircuitNeutral"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonEventsDriver"
+          },
+          "type": "array"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/SeasonRace"
+          },
+          "type": "array"
+        },
+        "reliability": {
+          "items": {
+            "$ref": "#/$defs/SeasonReliability"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuits",
+        "drivers",
+        "races",
+        "reliability",
+        "season"
+      ],
+      "type": "object"
+    },
+    "SeasonReliability": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "type": "integer"
+        },
+        "incident": {
+          "type": "integer"
+        },
+        "other": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "car",
+        "incident",
+        "other",
+        "starts",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonRaceEventsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-race-events"
+}
