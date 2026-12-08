@@ -1,0 +1,163 @@
+package analysis
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+
+	"github.com/aditya/f1stratagem/api/internal/history"
+	"github.com/aditya/f1stratagem/api/internal/sealed"
+	"github.com/aditya/f1stratagem/api/internal/web"
+)
+
+// TrafficDriver is one driver's racing laps (green, after lap 1, no pit laps): in clear air (more than 2 s behind the
+// car ahead at all three timing lines), in traffic (within 2 s at any) and close (within 1 s). LostS: seconds lost on
+// the traffic laps the race pace fit could compare with that driver's clear-air pace (MeasuredLaps of them); Note:
+// why some or all could not be compared.
+type TrafficDriver struct {
+	Driver       LapDriver `json:"driver"`
+	RacingLaps   int       `json:"racing_laps"`
+	ClearLaps    int       `json:"clear_laps"`
+	TrafficLaps  int       `json:"traffic_laps"`
+	CloseLaps    int       `json:"close_laps"`
+	MeasuredLaps int       `json:"measured_laps"`
+	LostS        *float64  `json:"lost_s"`
+	LostCloseS   *float64  `json:"lost_close_s"`
+	LostFarS     *float64  `json:"lost_far_s"`
+	Note         string    `json:"note"`
+}
+
+type EventTrafficResponse struct {
+	Event   history.Event   `json:"event"`
+	Session string          `json:"session"`
+	Drivers []TrafficDriver `json:"drivers"`
+}
+
+// SeasonTraffic is a driver's or team's season in races: share of racing laps in clear air, time lost in traffic over
+// the season, in a typical race (the median over its measured races: one race behind a train cannot set the season),
+// and per traffic lap. A team's race: its two cars together.
+type SeasonTraffic struct {
+	Team           TeamRef    `json:"team"`
+	Driver         *LapDriver `json:"driver,omitempty"`
+	Races          int        `json:"races"`
+	RacingLaps     int        `json:"racing_laps"`
+	ClearShare     float64    `json:"clear_share"`
+	CloseShare     float64    `json:"close_share"`
+	LostS          float64    `json:"lost_s"`
+	LostMedianRace float64    `json:"lost_median_race_s"`
+	LostPerLap     *float64   `json:"lost_per_lap_s"`
+}
+
+type SeasonTrafficResponse struct {
+	Season  int             `json:"season"`
+	Drivers []SeasonTraffic `json:"drivers"`
+	Teams   []SeasonTraffic `json:"teams"`
+}
+
+func trafficNote(code string, traffic, measured int) string {
+	switch {
+	case traffic == 0 || measured == traffic:
+		return ""
+	case measured == 0:
+		return fmt.Sprintf("No time lost measured: %s had too few clear-air laps (5 needed) to set their own pace.", code)
+	default:
+		return fmt.Sprintf("%d of %d laps in traffic not compared: no clear-air lap on that lap number or those tyres to compare with.", traffic-measured, traffic)
+	}
+}
+
+func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventTrafficResponse, error) {
+	ev, err := s.history.EventByKey(ctx, event)
+	if err != nil {
+		return EventTrafficResponse{}, err
+	}
+	out := EventTrafficResponse{Event: ev, Session: session, Drivers: []TrafficDriver{}}
+	rows, err := s.pool.Query(ctx, `
+		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name,
+		       racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s, measured_close_laps, lost_close_s
+		from analysis.traffic_drivers_current where event_key = $1 and session = $2
+		order by case when measured_laps > 0 then lost_s end desc nulls last, traffic_laps desc`, event, session)
+	if err != nil {
+		return out, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var d TrafficDriver
+		var lost, lostClose float64
+		var measuredClose int
+		if err := rows.Scan(&d.Driver.ID, &d.Driver.Code, &d.Driver.Number, &d.Driver.Team.ID, &d.Driver.Team.Name,
+			&d.RacingLaps, &d.ClearLaps, &d.TrafficLaps, &d.CloseLaps, &d.MeasuredLaps, &lost, &measuredClose, &lostClose); err != nil {
+			return out, err
+		}
+		if d.MeasuredLaps > 0 {
+			far := lost - lostClose
+			d.LostS, d.LostCloseS, d.LostFarS = &lost, &lostClose, &far
+		}
+		d.Note = trafficNote(d.Driver.Code, d.TrafficLaps, d.MeasuredLaps)
+		out.Drivers = append(out.Drivers, d)
+	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if len(out.Drivers) == 0 {
+		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s traffic for %s", session, event)
+	}
+	return out, nil
+}
+
+func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficResponse, error) {
+	out := SeasonTrafficResponse{Season: season, Drivers: []SeasonTraffic{}, Teams: []SeasonTraffic{}}
+	agg := `count(distinct event_key)::int, sum(racing_laps)::int, sum(clear_laps)::float8 / sum(racing_laps),
+		sum(close_laps)::float8 / sum(racing_laps), sum(lost_s), percentile_cont(0.5) within group (order by race_lost) filter (where race_measured > 0),
+		sum(lost_s) / nullif(sum(measured_laps), 0)`
+	from := `from (select t.*, sum(lost_s) over w race_lost, sum(measured_laps) over w race_measured from analysis.traffic_drivers_current t
+		where season = $1 and session = 'race' and not (event_key = any($2)) window w as (partition by event_key, %s)) t`
+	rows, err := s.pool.Query(ctx, `select coalesce(driver_id, driver_code), (array_agg(driver_code order by event_key desc))[1],
+		(array_agg(driver_number order by event_key desc))[1], (array_agg(coalesce(team_id, '') order by event_key desc))[1],
+		(array_agg(team_name order by event_key desc))[1], `+agg+` `+fmt.Sprintf(from, "driver_number, driver_code")+` group by 1 order by 11 desc nulls last`, season, sealed.Events)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var t SeasonTraffic
+		var perRace *float64
+		d := LapDriver{}
+		if err := rows.Scan(&d.ID, &d.Code, &d.Number, &d.Team.ID, &d.Team.Name, &t.Races, &t.RacingLaps, &t.ClearShare, &t.CloseShare,
+			&t.LostS, &perRace, &t.LostPerLap); err != nil {
+			rows.Close()
+			return out, err
+		}
+		if perRace != nil {
+			t.LostMedianRace = *perRace
+		}
+		t.Driver, t.Team = &d, d.Team
+		out.Drivers = append(out.Drivers, t)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	teams, err := s.pool.Query(ctx, `select coalesce(team_id, ''), (array_agg(team_name order by event_key desc))[1], `+agg+` `+fmt.Sprintf(from, "coalesce(team_id, '')")+`
+		group by 1 order by 8 desc nulls last`, season, sealed.Events)
+	if err != nil {
+		return out, err
+	}
+	defer teams.Close()
+	for teams.Next() {
+		var t SeasonTraffic
+		var perRace *float64
+		if err := teams.Scan(&t.Team.ID, &t.Team.Name, &t.Races, &t.RacingLaps, &t.ClearShare, &t.CloseShare, &t.LostS, &perRace, &t.LostPerLap); err != nil {
+			return out, err
+		}
+		if perRace != nil {
+			t.LostMedianRace = *perRace
+		}
+		out.Teams = append(out.Teams, t)
+	}
+	if err := teams.Err(); err != nil {
+		return out, err
+	}
+	if len(out.Drivers) == 0 {
+		return out, web.Errorf(http.StatusNotFound, "not_found", "no traffic for %d", season)
+	}
+	return out, nil
+}

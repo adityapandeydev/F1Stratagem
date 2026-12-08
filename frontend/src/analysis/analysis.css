@@ -230,3 +230,14 @@
 .uc-car { display: inline-flex; align-items: center; gap: 8px; }
 .pit-cond.uc-worked { color: var(--text); border-color: var(--text); font-weight: 700; }
 .pace-pair + .pace-pair { margin-top: var(--section-gap); }
+
+/* clear air and traffic */
+.tr-laps { display: inline-flex; align-items: center; gap: 8px; } .tr-laps small { color: var(--muted); font-size: 11.5px; }
+.tr-bar { display: inline-flex; width: 160px; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; background: color-mix(in srgb, var(--line) 45%, transparent); }
+.tr-bar i { display: block; height: 100%; }
+.tr-clear { background: var(--series, var(--text)); }
+.tr-far { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.tr-close { background: var(--muted); }
+.tr-legend .tr-key { display: inline-block; width: 14px !important; height: 8px !important; border-radius: 2px !important; }
+.tr-legend .tr-clear { background: var(--text); }
+.tr-table .pit-note { max-width: 280px; }

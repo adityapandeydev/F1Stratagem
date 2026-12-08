@@ -1,0 +1,159 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventTrafficResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/TrafficDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "session"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TrafficDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "clear_laps": {
+          "type": "integer"
+        },
+        "close_laps": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "lost_close_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lost_far_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lost_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "measured_laps": {
+          "type": "integer"
+        },
+        "note": {
+          "type": "string"
+        },
+        "racing_laps": {
+          "type": "integer"
+        },
+        "traffic_laps": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "clear_laps",
+        "close_laps",
+        "driver",
+        "lost_close_s",
+        "lost_far_s",
+        "lost_s",
+        "measured_laps",
+        "note",
+        "racing_laps",
+        "traffic_laps"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventTrafficResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-traffic"
+}

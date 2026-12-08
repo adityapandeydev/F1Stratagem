@@ -21,6 +21,8 @@ import type { EventFastestLaps } from './types/event-fastest-laps'
 import type { EventPitStops } from './types/event-pit-stops'
 import type { EventTyreWear } from './types/event-tyre-wear'
 import type { EventUndercuts } from './types/event-undercuts'
+import type { EventTraffic } from './types/event-traffic'
+import type { SeasonTraffic } from './types/season-traffic'
 import type { SeasonUndercuts } from './types/season-undercuts'
 import type { SeasonTyreWear } from './types/season-tyre-wear'
 import type { SeasonPitStops } from './types/season-pit-stops'
@@ -88,6 +90,9 @@ export const api = {
   lapSessions: (event: string, signal?: AbortSignal) => getJson<EventLapSessions>(`/api/v1/events/${event}/laps`, signal),
   laps: (event: string, session: LapSession, drivers: string[] = [], signal?: AbortSignal) =>
     getJson<EventLaps>(`/api/v1/events/${event}/laps${q({ session, drivers: drivers.join(',') || undefined })}`, signal),
+  traffic: (event: string, session: 'race' | 'sprint', signal?: AbortSignal) =>
+    getJson<EventTraffic>(`/api/v1/events/${event}/traffic${q({ session })}`, signal),
+  seasonTraffic: (season: number, signal?: AbortSignal) => getJson<SeasonTraffic>(`/api/v1/seasons/${season}/traffic`, signal),
   undercuts: (event: string, session: 'race' | 'sprint', signal?: AbortSignal) =>
     getJson<EventUndercuts>(`/api/v1/events/${event}/undercuts${q({ session })}`, signal),
   seasonUndercuts: (season: number, signal?: AbortSignal) => getJson<SeasonUndercuts>(`/api/v1/seasons/${season}/undercuts`, signal),

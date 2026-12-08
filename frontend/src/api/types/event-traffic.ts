@@ -1,0 +1,37 @@
+/* Generated from contracts/api/v1/event-traffic.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface EventTraffic {
+  drivers: TrafficDriver[]
+  event: Event
+  session: string
+}
+export interface TrafficDriver {
+  clear_laps: number
+  close_laps: number
+  driver: LapDriver
+  lost_close_s: number | null
+  lost_far_s: number | null
+  lost_s: number | null
+  measured_laps: number
+  note: string
+  racing_laps: number
+  traffic_laps: number
+}
+export interface LapDriver {
+  code: string
+  id: string
+  number: string
+  team: TeamRef
+}
+export interface TeamRef {
+  id: string
+  name: string
+}
+export interface Event {
+  circuit_id: string
+  date: string
+  event_key: string
+  name: string
+  round: number
+  season: number
+}

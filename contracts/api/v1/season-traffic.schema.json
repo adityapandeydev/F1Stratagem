@@ -1,0 +1,126 @@
+{
+  "$defs": {
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonTraffic": {
+      "additionalProperties": false,
+      "properties": {
+        "clear_share": {
+          "type": "number"
+        },
+        "close_share": {
+          "type": "number"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lost_median_race_s": {
+          "type": "number"
+        },
+        "lost_per_lap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lost_s": {
+          "type": "number"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "racing_laps": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "clear_share",
+        "close_share",
+        "lost_median_race_s",
+        "lost_per_lap_s",
+        "lost_s",
+        "races",
+        "racing_laps",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonTrafficResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonTraffic"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SeasonTraffic"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonTrafficResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-traffic"
+}
