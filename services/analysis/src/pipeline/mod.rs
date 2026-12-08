@@ -87,6 +87,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::circuit_maps::LayoutMaps::new()),
         Box::new(SessionLaps::new()),
         Box::new(crate::timing::pit_stops::PitStops::new()),
+        Box::new(crate::timing::tyre_wear::TyreWear::new()),
         Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),
         Box::new(crate::teammates::qualifying::TeammatesSprintQualifying::new()),
         // after teammates.qualifying: reads its exact season output by fingerprint

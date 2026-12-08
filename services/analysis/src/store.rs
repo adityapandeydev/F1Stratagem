@@ -50,6 +50,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0038_laps_qualifying", include_str!("../migrations/0038_laps_qualifying.sql")),
     ("0039_laps_session_check", include_str!("../migrations/0039_laps_session_check.sql")),
     ("0040_pit_stops", include_str!("../migrations/0040_pit_stops.sql")),
+    ("0041_tyre_wear", include_str!("../migrations/0041_tyre_wear.sql")),
 ];
 
 pub fn connect() -> Result<Client> {

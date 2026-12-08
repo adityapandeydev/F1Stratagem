@@ -4,5 +4,6 @@
 
 pub mod entrants;
 pub mod pit_stops;
+pub mod tyre_wear;
 pub mod race_pace;
 pub mod session_laps;

@@ -793,6 +793,112 @@ pub fn race_wear(race: &[Lap], recipe: &Recipe) -> Option<RaceWear> {
     Some(RaceWear { tyre_corrected: m.tyre_corrected, wear, compounds })
 }
 
+/// One stint's tyre wear: seconds lost per lap of tyre age on that set, with the race's lap-by-lap effect (fuel burn and
+/// track conditions, shared by every car) taken off each clean lap.
+#[derive(Debug, Clone, Serialize)]
+pub struct StintWear {
+    pub driver: String,
+    pub team: String,
+    pub stint: u32,
+    pub compound: String,
+    /// Clean laps behind the slope.
+    pub laps: usize,
+    pub first_lap: u32,
+    pub last_lap: u32,
+    pub age_from: f64,
+    pub age_to: f64,
+    /// Seconds per lap of tyre age.
+    pub rate: f64,
+    /// Standard error of the rate.
+    pub se: f64,
+    /// Sum of squared tyre-age deviations: the weight for pooling stints into one rate.
+    pub sxx: f64,
+}
+
+/// A race's tyre wear: the fit's rate per compound and every stint's own rate.
+#[derive(Debug, Clone)]
+pub struct RaceTyreWear {
+    pub compounds: BTreeMap<String, f64>,
+    pub stints: Vec<StintWear>,
+}
+
+/// Clean laps and tyre-age span a stint needs for its own wear rate.
+pub const MIN_STINT_LAPS: usize = 6;
+pub const MIN_STINT_SPAN: f64 = 5.0;
+
+/// Every stint's tyre wear under the adopted fit (a time per lap number, one wear rate per compound). Only races that
+/// measure tyre wear themselves (cars on different tyre ages on the same lap) are measured; otherwise the reason.
+pub fn stint_wear(race: &[Lap], recipe: &Recipe) -> Result<RaceTyreWear, &'static str> {
+    assert!(recipe.model.lap_trend == LapTrend::PerLap && !recipe.model.team_wear && recipe.agg != Agg::LapBest);
+    let (obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    if obs.is_empty() {
+        return Err("no driver had enough clean laps");
+    }
+    let m = measure(obs, &recipe.model, recipe.min_laps);
+    if m.fit.cars.is_empty() {
+        return Err("no driver had enough clean laps");
+    }
+    if !m.tyre_corrected {
+        return Err("the laps cannot separate tyre wear from fuel and track: the cars stopped at about the same time");
+    }
+    let obs = m.fit.obs;
+    let design = Design::new(&obs, &recipe.model, true);
+    let (x, y) = design.matrix(&obs);
+    let svd = x.svd(true, true);
+    let beta = svd.solve(&y, 1e-10).map_err(|_| "the fit failed")?;
+    let row_space = RowSpace::new(&svd);
+    let mut compounds = BTreeMap::new();
+    for (j, c) in design.compounds.iter().enumerate() {
+        let mut unit = vec![0.0; design.width()];
+        unit[design.wear_start() + j] = 1.0;
+        if row_space.contains(&unit) {
+            compounds.insert(c.clone(), beta[design.wear_start() + j]);
+        }
+    }
+    if compounds.is_empty() {
+        return Err("the laps cannot tell any tyre's wear apart from fuel and track");
+    }
+    let lap_effect = |lap: u32| {
+        design.laps.iter().position(|l| *l == lap).filter(|&k| k > 0).map_or(0.0, |k| beta[design.trend_start() + k - 1])
+    };
+    let mut groups: BTreeMap<(&str, u32), Vec<&Obs>> = BTreeMap::new();
+    for o in obs.iter().filter(|o| o.stint > 0) {
+        groups.entry((o.entity.as_str(), o.stint)).or_default().push(o);
+    }
+    let mut stints = vec![];
+    for ((driver, stint), g) in groups {
+        let compound = &g[0].compound;
+        if !compounds.contains_key(compound) || g.iter().any(|o| o.compound != *compound) || g.len() < MIN_STINT_LAPS {
+            continue;
+        }
+        let pts: Vec<(f64, f64)> = g.iter().map(|o| (o.age, o.time - lap_effect(o.lap))).collect();
+        let n = pts.len() as f64;
+        let (ma, mt) = (pts.iter().map(|p| p.0).sum::<f64>() / n, pts.iter().map(|p| p.1).sum::<f64>() / n);
+        let sxx: f64 = pts.iter().map(|p| (p.0 - ma).powi(2)).sum();
+        let (lo, hi) = pts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), p| (a.min(p.0), b.max(p.0)));
+        if hi - lo < MIN_STINT_SPAN || sxx <= 0.0 {
+            continue;
+        }
+        let rate = pts.iter().map(|p| (p.0 - ma) * (p.1 - mt)).sum::<f64>() / sxx;
+        let rss: f64 = pts.iter().map(|p| (p.1 - mt - rate * (p.0 - ma)).powi(2)).sum();
+        stints.push(StintWear {
+            driver: driver.to_string(),
+            team: g[0].team.clone(),
+            stint,
+            compound: compound.clone(),
+            laps: g.len(),
+            first_lap: g.iter().map(|o| o.lap).min().unwrap_or(0),
+            last_lap: g.iter().map(|o| o.lap).max().unwrap_or(0),
+            age_from: lo,
+            age_to: hi,
+            rate,
+            se: (rss / (n - 2.0) / sxx).sqrt(),
+            sxx,
+        });
+    }
+    Ok(RaceTyreWear { compounds, stints })
+}
+
 /// A small deterministic random number generator for resampling.
 struct SplitMix64(u64);
 
@@ -1019,6 +1125,45 @@ mod tests {
             deleted: false,
             accurate: true,
         }
+    }
+
+    /// Ten cars, fuel -0.06 s a lap, mediums then hards wearing 0.05 and 0.03 s per lap of age; C's hards wear 0.07.
+    /// Stops on different laps, so wear and fuel separate; small fixed noise so the trim has a scale. (A car's own
+    /// excess leaks into the shared lap terms by about one part in the field size.)
+    #[test]
+    fn stint_wear_finds_the_car_that_wears_its_tyres_faster() {
+        let mut race = vec![];
+        let field = [("A", 10u32), ("B", 15), ("C", 12), ("D", 18), ("E", 11), ("F", 14), ("G", 16), ("H", 13), ("I", 17), ("J", 19)];
+        for (k, (d, stop)) in field.into_iter().enumerate() {
+            for n in 2..=35u32 {
+                let (stint, compound, age) = if n <= stop { (1, "MEDIUM", n as f64) } else { (2, "HARD", (n - stop) as f64) };
+                let rate = match (compound, d) { ("HARD", "C") => 0.07, ("HARD", _) => 0.03, _ => 0.05 };
+                let noise = (((n * 7 + k as u32 * 3) % 5) as f64 - 2.0) * 0.02;
+                let mut l = lap(d, &format!("T{d}"), n, 90.0 - 0.06 * n as f64 + rate * age + noise, compound, age);
+                l.stint = Some(stint);
+                race.push(l);
+            }
+        }
+        let w = stint_wear(&race, &untimed()).unwrap();
+        let rate = |d: &str, s: u32| w.stints.iter().find(|x| x.driver == d && x.stint == s).unwrap().rate;
+        assert!((rate("A", 1) - 0.05).abs() < 0.01, "{}", rate("A", 1));
+        assert!((rate("C", 2) - rate("A", 2) - 0.04).abs() < 0.01, "{} {}", rate("C", 2), rate("A", 2));
+        assert!(w.stints.iter().all(|x| x.se > 0.0 && x.laps >= MIN_STINT_LAPS));
+    }
+
+    /// Every car stops on the same lap: the race cannot separate wear from fuel.
+    #[test]
+    fn stint_wear_needs_cars_on_different_tyre_ages() {
+        let mut race = vec![];
+        for d in ["A", "B", "C"] {
+            for n in 2..=30u32 {
+                let (stint, compound, age) = if n <= 15 { (1, "MEDIUM", n as f64) } else { (2, "HARD", (n - 15) as f64) };
+                let mut l = lap(d, &format!("T{d}"), n, 90.0 + 0.05 * age + if d == "B" { 0.3 } else { 0.0 } + (n % 3) as f64 * 0.01, compound, age);
+                l.stint = Some(stint);
+                race.push(l);
+            }
+        }
+        assert!(stint_wear(&race, &untimed()).is_err());
     }
 
     /// The standard recipe without the clear-air rule: synthetic laps carry no
