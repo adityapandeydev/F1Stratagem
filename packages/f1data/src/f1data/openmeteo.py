@@ -370,6 +370,7 @@ def register(commands, common):
     parser.add_argument("--seasons", type=int, nargs="+", help="seasons to fetch (default: all)")
     parser.add_argument("--retry-failed", action="store_true", help="re-attempt requests the API refused earlier")
     parser.add_argument("--per-hour", type=int, default=2500, help="weighted calls per hour (free tier allows 5000)")
+    parser.add_argument("--per-day", type=int, default=8000, help="weighted calls per day (free tier allows 10000)")
     parser.set_defaults(handler=run, parser=parser)
 
 
@@ -378,14 +379,16 @@ def run(args):
     if args.command in ("report", "verify"):
         from . import audit
         return audit.run_source("openmeteo", args.data_root, args.command)
+    if not 1 <= args.per_hour <= 4000:
+        args.parser.error("--per-hour must be between 1 and 4000 (free tier allows 5000/h)")
+    if not 1 <= args.per_day <= 10000:
+        args.parser.error("--per-day must be between 1 and 10000 (free tier allows 10000/day)")
     if args.command == "climate":
-        client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour))
+        client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour, per_day=args.per_day))
         counts = download_climate(root, client, args.data_root / "external" / "jolpica", circuits=set(args.circuits or []))
         print(json.dumps(counts), flush=True)
     if args.command == "download":
-        if not 1 <= args.per_hour <= 4000:
-            args.parser.error("--per-hour must be between 1 and 4000 (free tier allows 5000/h)")
-        client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour))
+        client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour, per_day=args.per_day))
         counts = download(root, client, args.datasets, seasons=set(args.seasons or []),
                           retry_failed=args.retry_failed, jolpica_root=args.data_root / "external" / "jolpica")
         print(json.dumps(counts), flush=True)
