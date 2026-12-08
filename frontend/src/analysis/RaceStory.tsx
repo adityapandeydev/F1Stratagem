@@ -15,6 +15,7 @@ import { RacePitStops, SeasonPitStops } from './PitStops'
 import { Tyre, count } from './Tyre'
 import { RaceUndercuts, SeasonUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
+import { RaceConsistency, SeasonConsistency } from './Consistency'
 
 /** One lap of one driver. */
 type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
@@ -79,7 +80,7 @@ function Gate({ state, year, children }: { state: ReturnType<typeof useRaceLaps>
 export function RaceStory({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   const race = races.find(r => r.event.round === round)
-  if (!round) return <><SeasonTraffic year={year}/><PickRace year={year} view="race-story" races={races}/></>
+  if (!round) return <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><PickRace year={year} view="race-story" races={races}/></>
   return <RaceStoryFor key={round + session} year={year} round={round} session={session} switcher={<SessionSwitch race={race} session={session} set={setSession}/>}/>
 }
 
@@ -103,6 +104,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
       <StintCompare drivers={drivers} year={year}/>
     </div>
     <RaceTraffic year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
+    <RaceConsistency year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
   </Gate>
 }
 

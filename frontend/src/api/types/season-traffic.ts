@@ -8,6 +8,8 @@ export interface SeasonTraffic {
 export interface SeasonTraffic1 {
   clear_share: number
   close_share: number
+  consistency_races: number
+  consistency_sd_s?: number | null
   driver?: LapDriver | null
   lost_median_race_s: number
   lost_per_lap_s: number | null

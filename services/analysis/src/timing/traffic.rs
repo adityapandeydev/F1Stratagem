@@ -4,6 +4,10 @@
 //! car ahead at all three timing lines (the clean-lap rule). Traffic: within 2 s at any line, the car ahead a rival or a
 //! backmarker; close: within 1 s at any line. Time lost on a traffic lap: its time minus what the adopted race fit
 //! gives for that driver on that lap and those tyres in clear air (the driver's pace from their clean laps).
+//!
+//! Consistency: the standard deviation, over all racing laps (clear air and traffic alike), of each lap's time minus that
+//! clear-air time, so the fuel burn, the track and the tyres (shared or the driver's own) do not count as inconsistency.
+//! Needs 10 racing laps the fit can place.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -20,6 +24,8 @@ use crate::table::Table;
 const FIRST_SEASON: i64 = 2018;
 /// Within this many seconds of the car ahead at any timing line: close (the DRS gap).
 pub const CLOSE_S: f64 = 1.0;
+/// Racing laps the fit must place for a consistency figure.
+pub const MIN_CONSISTENCY_LAPS: usize = 10;
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct DriverTraffic {
@@ -32,6 +38,9 @@ pub struct DriverTraffic {
     pub lost_s: f64,
     pub measured_close_laps: i32,
     pub lost_close_s: f64,
+    /// racing laps the fit could place, and the standard deviation of their time minus the clear-air time
+    pub consistency_laps: i32,
+    pub consistency_sd_s: Option<f64>,
 }
 
 /// Per driver: racing laps, clear air, traffic and the time lost in it.
@@ -39,9 +48,17 @@ pub fn traffic(session: &[Lap], recipe: &Recipe) -> BTreeMap<String, DriverTraff
     let gaps = laps::gaps_at_timing_lines(session);
     let judged = judge(session, &gaps);
     let closest = |g: &[Gap; 3]| g.iter().filter_map(|g| if let Gap::Behind(s) = g { Some(*s) } else { None }).fold(f64::INFINITY, f64::min);
+    let racing = |i: usize| match judged[i] {
+        None => true,
+        Some(Excluded::Traffic) | Some(Excluded::UnknownTraffic) => session[i].tyre_life.is_some(),
+        _ => false,
+    };
+    let placed: Vec<usize> = (0..session.len()).filter(|&i| racing(i)).collect();
+    let refs: Vec<&Lap> = placed.iter().map(|&i| &session[i]).collect();
+    let predicted = pace::clear_air_times(session, recipe, &refs);
+    let at: BTreeMap<usize, Option<f64>> = placed.iter().copied().zip(predicted).collect();
     let in_traffic: Vec<usize> = (0..session.len()).filter(|&i| judged[i] == Some(Excluded::Traffic) && session[i].tyre_life.is_some()).collect();
-    let refs: Vec<&Lap> = in_traffic.iter().map(|&i| &session[i]).collect();
-    let clear_air = pace::clear_air_times(session, recipe, &refs);
+    let clear_air: Vec<Option<f64>> = in_traffic.iter().map(|i| at[i]).collect();
     let mut out: BTreeMap<String, DriverTraffic> = BTreeMap::new();
     for (i, l) in session.iter().enumerate() {
         let d = out.entry(l.driver.clone()).or_default();
@@ -68,6 +85,21 @@ pub fn traffic(session: &[Lap], recipe: &Recipe) -> BTreeMap<String, DriverTraff
         if closest(&gaps[i]) <= CLOSE_S {
             d.measured_close_laps += 1;
             d.lost_close_s += t - pred;
+        }
+    }
+    let mut residuals: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    for (&i, p) in &at {
+        if let (Some(p), Some(t)) = (p, session[i].lap_time) {
+            residuals.entry(session[i].driver.as_str()).or_default().push(t - p);
+        }
+    }
+    for (driver, r) in residuals {
+        let Some(d) = out.get_mut(driver) else { continue };
+        d.consistency_laps = r.len() as i32;
+        if r.len() >= MIN_CONSISTENCY_LAPS {
+            let n = r.len() as f64;
+            let mean = r.iter().sum::<f64>() / n;
+            d.consistency_sd_s = Some((r.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt());
         }
     }
     out.retain(|_, d| d.racing_laps > 0);
@@ -108,7 +140,8 @@ impl Product for Traffic {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: consistency
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -143,11 +176,12 @@ impl Product for Traffic {
             tx.execute(
                 "insert into analysis.traffic_drivers (output_id, session_id, event_key, season, round, session, driver_number, driver_code,
                      driver_id, team_name, team_id, racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s,
-                     measured_close_laps, lost_close_s)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)",
+                     measured_close_laps, lost_close_s, consistency_laps, consistency_sd_s)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
                 &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &num, &code,
                   &e.and_then(|e| e.driver_id.clone()), &team_of.get(code.as_str()).copied().unwrap_or(""), &e.and_then(|e| e.team_id.clone()),
-                  &d.racing_laps, &d.clear_laps, &d.traffic_laps, &d.close_laps, &d.measured_laps, &d.lost_s, &d.measured_close_laps, &d.lost_close_s],
+                  &d.racing_laps, &d.clear_laps, &d.traffic_laps, &d.close_laps, &d.measured_laps, &d.lost_s, &d.measured_close_laps, &d.lost_close_s,
+                  &d.consistency_laps, &d.consistency_sd_s],
             )?;
         }
         Ok(())
@@ -207,5 +241,9 @@ mod tests {
         assert_eq!(b.measured_laps, 6);
         assert!((b.lost_s / 6.0 - 0.6).abs() < 0.05, "{}", b.lost_s / 6.0);
         assert_eq!(out["A"].traffic_laps, 0);
+        // consistency: A's laps vary only by the fixed noise (sd about 0.03 s); B's six laps 0.6 s slower spread it
+        let (a, b) = (out["A"].consistency_sd_s.unwrap(), out["B"].consistency_sd_s.unwrap());
+        assert!(a < 0.05 && b > 0.2, "{a} {b}");
+        assert_eq!(out["A"].consistency_laps, 29);
     }
 }

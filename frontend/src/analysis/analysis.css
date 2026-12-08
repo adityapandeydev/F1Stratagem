@@ -241,3 +241,9 @@
 .tr-legend .tr-key { display: inline-block; width: 14px !important; height: 8px !important; border-radius: 2px !important; }
 .tr-legend .tr-clear { background: var(--text); }
 .tr-table .pit-note { max-width: 280px; }
+
+/* consistency */
+.cons-bars li { grid-template-columns: minmax(150px, 1fr) minmax(140px, 2.4fr) 64px 70px; }
+.cons-track::after { display: none; }
+.cons-note { grid-column: 2 / -1; max-width: none; }
+.cons-season { margin-bottom: var(--section-gap); }

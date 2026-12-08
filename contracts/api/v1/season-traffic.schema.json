@@ -33,6 +33,15 @@
         "close_share": {
           "type": "number"
         },
+        "consistency_races": {
+          "type": "integer"
+        },
+        "consistency_sd_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "driver": {
           "anyOf": [
             {
@@ -68,6 +77,7 @@
       "required": [
         "clear_share",
         "close_share",
+        "consistency_races",
         "lost_median_race_s",
         "lost_per_lap_s",
         "lost_s",

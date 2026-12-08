@@ -25,6 +25,11 @@ type TrafficDriver struct {
 	LostCloseS   *float64  `json:"lost_close_s"`
 	LostFarS     *float64  `json:"lost_far_s"`
 	Note         string    `json:"note"`
+	// Consistency: the standard deviation over racing laps (clear air and traffic alike, ConsistencyLaps of them) of
+	// each lap's time minus the race pace fit's clear-air time for that driver, lap and tyres; why when there is none.
+	ConsistencyLaps int      `json:"consistency_laps"`
+	ConsistencySdS  *float64 `json:"consistency_sd_s"`
+	ConsistencyNote string   `json:"consistency_note"`
 }
 
 type EventTrafficResponse struct {
@@ -46,6 +51,9 @@ type SeasonTraffic struct {
 	LostS          float64    `json:"lost_s"`
 	LostMedianRace float64    `json:"lost_median_race_s"`
 	LostPerLap     *float64   `json:"lost_per_lap_s"`
+	// drivers only: median of the races' consistency figures, over ConsistencyRaces races
+	ConsistencySdS   *float64 `json:"consistency_sd_s,omitempty"`
+	ConsistencyRaces int      `json:"consistency_races"`
 }
 
 type SeasonTrafficResponse struct {
@@ -73,7 +81,8 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 	out := EventTrafficResponse{Event: ev, Session: session, Drivers: []TrafficDriver{}}
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name,
-		       racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s, measured_close_laps, lost_close_s
+		       racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s, measured_close_laps, lost_close_s,
+		       consistency_laps, consistency_sd_s
 		from analysis.traffic_drivers_current where event_key = $1 and session = $2
 		order by case when measured_laps > 0 then lost_s end desc nulls last, traffic_laps desc`, event, session)
 	if err != nil {
@@ -85,7 +94,8 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 		var lost, lostClose float64
 		var measuredClose int
 		if err := rows.Scan(&d.Driver.ID, &d.Driver.Code, &d.Driver.Number, &d.Driver.Team.ID, &d.Driver.Team.Name,
-			&d.RacingLaps, &d.ClearLaps, &d.TrafficLaps, &d.CloseLaps, &d.MeasuredLaps, &lost, &measuredClose, &lostClose); err != nil {
+			&d.RacingLaps, &d.ClearLaps, &d.TrafficLaps, &d.CloseLaps, &d.MeasuredLaps, &lost, &measuredClose, &lostClose,
+			&d.ConsistencyLaps, &d.ConsistencySdS); err != nil {
 			return out, err
 		}
 		if d.MeasuredLaps > 0 {
@@ -93,6 +103,13 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 			d.LostS, d.LostCloseS, d.LostFarS = &lost, &lostClose, &far
 		}
 		d.Note = trafficNote(d.Driver.Code, d.TrafficLaps, d.MeasuredLaps)
+		switch {
+		case d.ConsistencySdS != nil:
+		case d.ConsistencyLaps == 0:
+			d.ConsistencyNote = fmt.Sprintf("Not measured: %s had too few clear-air laps (5 needed) to set their own pace.", d.Driver.Code)
+		default:
+			d.ConsistencyNote = fmt.Sprintf("Not measured: %d racing laps, 10 needed.", d.ConsistencyLaps)
+		}
 		out.Drivers = append(out.Drivers, d)
 	}
 	if err := rows.Err(); err != nil {
@@ -113,7 +130,9 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		where season = $1 and session = 'race' and not (event_key = any($2)) window w as (partition by event_key, %s)) t`
 	rows, err := s.pool.Query(ctx, `select coalesce(driver_id, driver_code), (array_agg(driver_code order by event_key desc))[1],
 		(array_agg(driver_number order by event_key desc))[1], (array_agg(coalesce(team_id, '') order by event_key desc))[1],
-		(array_agg(team_name order by event_key desc))[1], `+agg+` `+fmt.Sprintf(from, "driver_number, driver_code")+` group by 1 order by 11 desc nulls last`, season, sealed.Events)
+		(array_agg(team_name order by event_key desc))[1], `+agg+`,
+		percentile_cont(0.5) within group (order by consistency_sd_s), count(consistency_sd_s)::int
+		`+fmt.Sprintf(from, "driver_number, driver_code")+` group by 1 order by 11 desc nulls last`, season, sealed.Events)
 	if err != nil {
 		return out, err
 	}
@@ -122,7 +141,7 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		var perRace *float64
 		d := LapDriver{}
 		if err := rows.Scan(&d.ID, &d.Code, &d.Number, &d.Team.ID, &d.Team.Name, &t.Races, &t.RacingLaps, &t.ClearShare, &t.CloseShare,
-			&t.LostS, &perRace, &t.LostPerLap); err != nil {
+			&t.LostS, &perRace, &t.LostPerLap, &t.ConsistencySdS, &t.ConsistencyRaces); err != nil {
 			rows.Close()
 			return out, err
 		}

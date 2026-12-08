@@ -104,6 +104,18 @@
         "close_laps": {
           "type": "integer"
         },
+        "consistency_laps": {
+          "type": "integer"
+        },
+        "consistency_note": {
+          "type": "string"
+        },
+        "consistency_sd_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "driver": {
           "$ref": "#/$defs/LapDriver"
         },
@@ -141,6 +153,9 @@
       "required": [
         "clear_laps",
         "close_laps",
+        "consistency_laps",
+        "consistency_note",
+        "consistency_sd_s",
         "driver",
         "lost_close_s",
         "lost_far_s",
