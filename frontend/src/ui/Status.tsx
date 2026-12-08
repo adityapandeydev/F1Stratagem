@@ -18,10 +18,9 @@ export function StatusBadge({ status, version }: { status: CardStatus; version?:
   )
 }
 
-/** A card's status as one plain line under the figures: what it means, and whether it changed since first published. */
-export function StatusLine({ status, version }: { status: CardStatus; version: number }) {
-  return <p className="dir-foot"><span className={`status-${status}`}>{label[status]}</span>: {hint[status]}
-    {version > 1 ? ` Updated ${version - 1} ${version === 2 ? 'time' : 'times'} since first published.` : ''}</p>
+/** Shown only when a card changed after it was first published: a short reason. Nothing otherwise. */
+export function UpdatedLine({ version }: { version: number }) {
+  return version > 1 ? <p className="dir-foot">Updated with new data.</p> : null
 }
 
 /** Why a figure is missing, hidden or not counted: the reader-facing text for the reason code. */
