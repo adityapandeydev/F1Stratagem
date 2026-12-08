@@ -214,6 +214,9 @@
         "laps": {
           "type": "integer"
         },
+        "note": {
+          "type": "string"
+        },
         "parts": {
           "items": {
             "$ref": "#/$defs/PartBest"
@@ -254,6 +257,7 @@
         "i2",
         "ideal",
         "laps",
+        "note",
         "parts",
         "s1",
         "s2",

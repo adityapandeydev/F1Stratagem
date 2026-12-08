@@ -27,6 +27,7 @@ export interface FastLapDriver {
   i2: number | null
   ideal: number | null
   laps: number
+  note: string
   parts: PartBest[]
   s1: number | null
   s2: number | null

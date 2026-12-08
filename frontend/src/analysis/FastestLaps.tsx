@@ -94,12 +94,12 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
                 {v != null ? sec(v) : '–'}</td> })}
             <td className={'fl-num' + (best(r.ideal, b.ideal) ? ' fl-best' : '')}>{r.ideal != null ? lapTime(r.ideal) : '–'}</td>
             <td className="fl-num">{r.ideal != null ? (l.time_s - r.ideal).toFixed(3) : '–'}</td>
-          </> : <td colSpan={10} className="tg-none">No timed lap that stood{r.deleted ? ` (${r.deleted} deleted)` : ''}.</td>}
+          </> : <td colSpan={10} className="tg-none fl-note">{r.note}</td>}
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>
     <p className="dir-foot">Each driver's quickest lap of the session{qualifying ? ', from any part of qualifying (not the qualifying order)' : ''}; deleted laps
-      never count. Sectors are those of that lap; bold marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
+      never count, nor do out-laps and in-laps{qualifying ? ', nor laps more than 10 s off the session’s best (a crash, a flag, a cool-down)' : ''}. Sectors are those of that lap; bold marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
       added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}).</p>
   </Card>
 }
@@ -159,7 +159,7 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
       <thead><tr><th>Driver</th>{traps.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
       <tbody>{sorted.map(r => <tr key={r.driver.id}>
         <td><Name r={r} year={year}/></td>
-        {traps.map(([k]) => <td key={k} className={'fl-num' + (r[k] != null && r[k] === data.best[k] ? ' fl-best' : '')}>
+        {traps.map(([k]) => <td key={k} className={'fl-num' + (r[k] != null && r[k] === data.best[k] ? ' fl-top' : '')}>
           {k === 'st' ? <span className="fl-st tint" style={colour(r.driver.team.name, year, r.step)}>
             <span className="fl-track"><span style={{ width: `${Math.max(2, (r.st! - lo) / (hi - lo) * 100)}%` }}/></span>{r.st}</span>
             : r[k] ?? '–'}</td>)}

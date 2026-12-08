@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"sort"
 
@@ -35,8 +36,8 @@ type FastBest struct {
 	ST    *float64 `json:"st"`
 }
 
-// FastLapDriver is one driver of the session. Laps counts timed laps that stood (deleted laps are counted apart and
-// never used).
+// FastLapDriver is one driver of the session. Laps counts the timed laps that count: not deleted, not an out-lap or an
+// in-lap, and in qualifying no more than 10 s off the session's best. Note says why a driver has no lap that counts.
 type FastLapDriver struct {
 	Driver  LapDriver `json:"driver"`
 	Best    *FastLap  `json:"best"`
@@ -50,6 +51,7 @@ type FastLapDriver struct {
 	ST      *float64  `json:"st"`
 	Laps    int       `json:"laps"`
 	Deleted int       `json:"deleted"`
+	Note    string    `json:"note"`
 	// qualifying: the best lap in each part the driver ran (Q1-Q3 or SQ1-SQ3)
 	Parts []PartBest `json:"parts"`
 }
@@ -88,6 +90,10 @@ func maxp(a *float64, b *float64) *float64 {
 	return &v
 }
 
+// maxOffBest: in qualifying a lap further than this off the session's best is not a push lap (a crash, a lap cut short
+// by a flag, a cool-down) and does not count.
+const maxOffBest = 10.0
+
 // FastestLaps reads one session's laps and keeps each driver's bests.
 func (s *Store) FastestLaps(ctx context.Context, event, session string) (FastestLapsResponse, error) {
 	ev, err := s.history.EventByKey(ctx, event)
@@ -97,7 +103,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), coalesce(driver_code, ''), coalesce(driver_number, ''), coalesce(team_id, ''),
 		       coalesce(team_name, ''), lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, compound, tyre_age, segment,
-		       coalesce(deleted, false), speed_i1, speed_i2, speed_fl, speed_st
+		       coalesce(deleted, false), speed_i1, speed_i2, speed_fl, speed_st, coalesce(pit_in, false), coalesce(pit_out, false)
 		from analysis.laps_current
 		where event_key = $1 and session = $2
 		order by driver_number, lap_number`, event, session)
@@ -106,16 +112,29 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	}
 	defer rows.Close()
 	out := FastestLapsResponse{Event: ev, Session: session, Drivers: []FastLapDriver{}, Parts: []string{}}
+	qualifying := session == "qualifying" || session == "sprint_qualifying"
+	type timed struct {
+		driver int
+		lap    int
+		time   float64
+		s1, s2 *float64
+		s3     *float64
+		comp   *string
+		age    *float64
+		part   *string
+		st     *float64
+	}
+	var laps []timed
+	sessionBest := 0.0
 	idx := map[string]int{}
-	parts := map[string]bool{}
 	for rows.Next() {
 		var id, code, number, teamID, teamName string
 		var lap int
 		var lt, s1, s2, s3, age, i1, i2, fl, st *float64
 		var comp, part *string
-		var del bool
+		var del, pin, pout bool
 		if err := rows.Scan(&id, &code, &number, &teamID, &teamName, &lap, &lt, &s1, &s2, &s3, &comp, &age, &part, &del,
-			&i1, &i2, &fl, &st); err != nil {
+			&i1, &i2, &fl, &st, &pin, &pout); err != nil {
 			return out, err
 		}
 		i, ok := idx[id]
@@ -132,32 +151,62 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		}
 		// speed traps count on every lap that stood, timed or not
 		d.I1, d.I2, d.FL, d.ST = maxp(d.I1, i1), maxp(d.I2, i2), maxp(d.FL, fl), maxp(d.ST, st)
-		d.S1, d.S2, d.S3 = minp(d.S1, s1), minp(d.S2, s2), minp(d.S3, s3)
+		if pin || pout {
+			continue // out-laps and in-laps are not flying laps: neither their time nor their sectors count
+		}
 		if lt == nil {
+			// a lap cut short still has the sectors it completed
+			d.S1, d.S2, d.S3 = minp(d.S1, s1), minp(d.S2, s2), minp(d.S3, s3)
 			continue
 		}
-		d.Laps++
-		if d.Best == nil || *lt < d.Best.TimeS {
-			d.Best = &FastLap{Lap: lap, TimeS: *lt, S1: s1, S2: s2, S3: s3, Compound: comp, TyreAge: age, Part: part, ST: st}
-		}
-		if part != nil && (session == "qualifying" || session == "sprint_qualifying") {
-			parts[*part] = true
-			found := false
-			for k := range d.Parts {
-				if d.Parts[k].Part == *part {
-					found = true
-					if *lt < d.Parts[k].TimeS {
-						d.Parts[k] = PartBest{Part: *part, TimeS: *lt, Lap: lap}
-					}
-				}
-			}
-			if !found {
-				d.Parts = append(d.Parts, PartBest{Part: *part, TimeS: *lt, Lap: lap})
-			}
+		laps = append(laps, timed{i, lap, *lt, s1, s2, s3, comp, age, part, st})
+		if sessionBest == 0 || *lt < sessionBest {
+			sessionBest = *lt
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return out, err
+	}
+	parts := map[string]bool{}
+	for _, l := range laps {
+		d := &out.Drivers[l.driver]
+		if qualifying && l.time > sessionBest+maxOffBest {
+			continue
+		}
+		d.S1, d.S2, d.S3 = minp(d.S1, l.s1), minp(d.S2, l.s2), minp(d.S3, l.s3)
+		d.Laps++
+		if d.Best == nil || l.time < d.Best.TimeS {
+			d.Best = &FastLap{Lap: l.lap, TimeS: l.time, S1: l.s1, S2: l.s2, S3: l.s3, Compound: l.comp, TyreAge: l.age, Part: l.part, ST: l.st}
+		}
+		if l.part != nil && qualifying {
+			parts[*l.part] = true
+			found := false
+			for k := range d.Parts {
+				if d.Parts[k].Part == *l.part {
+					found = true
+					if l.time < d.Parts[k].TimeS {
+						d.Parts[k] = PartBest{Part: *l.part, TimeS: l.time, Lap: l.lap}
+					}
+				}
+			}
+			if !found {
+				d.Parts = append(d.Parts, PartBest{Part: *l.part, TimeS: l.time, Lap: l.lap})
+			}
+		}
+	}
+	for i := range out.Drivers {
+		if d := &out.Drivers[i]; d.Best == nil {
+			d.Note = "No flying lap that counts: only out-laps, in-laps"
+			if qualifying {
+				d.Note += " or laps more than 10 s off the session's best"
+			}
+			if d.Deleted > 0 {
+				d.Note += fmt.Sprintf("; %d deleted", d.Deleted)
+			}
+			d.Note += "."
+			// sectors of laps cut short are kept only for drivers with a lap that counts
+			d.S1, d.S2, d.S3 = nil, nil, nil
+		}
 	}
 	if len(out.Drivers) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s laps for %s", session, event)
