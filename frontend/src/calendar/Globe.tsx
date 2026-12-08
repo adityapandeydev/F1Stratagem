@@ -16,7 +16,8 @@ export function Globe({ venues, route, picked, focus, onPick }: {
   venues: GlobeVenue[]; route: [number, number][]; picked: string | null; focus: { id: string; n: number } | null; onPick: (id: string) => void
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
-  const view = useRef({ lon: -10, lat: 25, spin: true, drag: null as null | { x: number; y: number; lon: number; lat: number; moved: boolean }, idle: 0,
+  const view = useRef({ lon: -10, lat: 25, zoom: 1, spin: true, drag: null as null | { x: number; y: number; lon: number; lat: number; moved: boolean }, idle: 0,
+    pinch: null as null | { d: number; zoom: number }, pointers: new Map<number, [number, number]>(),
     tween: null as null | { from: [number, number]; to: [number, number]; t0: number } })
   const props = useRef({ venues, route, picked })
   props.current = { venues, route, picked }
@@ -24,6 +25,11 @@ export function Globe({ venues, route, picked, focus, onPick }: {
   const hoverRef = useRef<string | null>(null)
   const onPickRef = useRef(onPick)
   onPickRef.current = onPick
+  const [zoom, setZoom] = useState(1)
+  // the finer land dots, loaded the first time the globe is zoomed in
+  const fine = useRef<number[] | null>(null)
+  useEffect(() => { if (zoom >= 1.8 && !fine.current) import('./world-dots-fine.json').then(m => { fine.current = (m.default as { dots: number[] }).dots }) }, [zoom])
+  const zoomRef = useRef<(z: number) => void>(() => {})
 
   useEffect(() => {
     if (!focus) return
@@ -58,14 +64,17 @@ export function Globe({ venues, route, picked, focus, onPick }: {
         s.lon = s.tween.from[0] + d * e
         s.lat = s.tween.from[1] + (s.tween.to[1] - s.tween.from[1]) * e
         if (k >= 1) { s.tween = null; s.idle = now }
-      } else if (s.spin && !s.drag && !hoverRef.current && now - s.idle > 4000) s.lon += 0.06
-      const R = size / 2 - 6, cx = size / 2, cy = size / 2
+      } else if (s.spin && s.zoom < 1.05 && !s.drag && !hoverRef.current && now - s.idle > 4000) s.lon += 0.06
+      const R = (size / 2 - 6) * s.zoom, cx = size / 2, cy = size / 2
       const l0 = rad(s.lon), p0 = rad(s.lat), sp0 = Math.sin(p0), cp0 = Math.cos(p0)
       const proj = (lon: number, lat: number): [number, number, boolean] => {
         const l = rad(lon) - l0, p = rad(lat), cp = Math.cos(p), sp = Math.sin(p), cl = Math.cos(l)
         return [cx + R * cp * Math.sin(l), cy - R * (cp0 * sp - sp0 * cp * cl), sp0 * sp + cp0 * cp * cl > 0]
       }
       ctx.clearRect(0, 0, size, size)
+      // everything inside the round frame (the globe seen through a lens when zoomed)
+      const lens = size / 2 - 6
+      ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, lens, 0, 2 * Math.PI); ctx.clip()
       // sphere
       const g = ctx.createRadialGradient(cx - R * .3, cy - R * .35, R * .1, cx, cy, R)
       g.addColorStop(0, col('--surface', '#fff'))
@@ -74,10 +83,12 @@ export function Globe({ venues, route, picked, focus, onPick }: {
       ctx.lineWidth = 1; ctx.strokeStyle = col('--line', '#ddd'); ctx.stroke()
       // land
       ctx.fillStyle = col('--line', '#ccc')
-      const d = (world as { dots: number[] }).dots
+      const useFine = s.zoom >= 1.8 && fine.current
+      const d = useFine ? fine.current! : (world as { dots: number[] }).dots
+      const dot = useFine ? Math.max(1.6, Math.min(4, R * rad(0.75) * .5)) : Math.min(3, 1.8 * Math.sqrt(s.zoom))
       for (let i = 0; i < d.length; i += 2) {
         const [x, y, vis] = proj(d[i], d[i + 1])
-        if (vis) ctx.fillRect(x - .9, y - .9, 1.8, 1.8)
+        if (vis && x > -4 && y > -4 && x < size + 4 && y < size + 4) ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot)
       }
       // route
       const { venues: vs, route: rt, picked: pk } = props.current
@@ -119,41 +130,92 @@ export function Globe({ venues, route, picked, focus, onPick }: {
         }
         if (hot) { ctx.beginPath(); ctx.arc(x, y, 9, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = text; ctx.stroke() }
       }
-      for (const force of [true, false]) for (const v of order) {
+      const all = s.zoom >= 2.2
+      for (const pass of [0, 1, 2]) for (const v of order) {
         const on = v.role !== 'none', hot = v.id === pk || v.id === hoverRef.current
-        if (force ? !hot : !on || hot) continue
+        if (pass === 0 ? !hot : pass === 1 ? !on || hot : on || hot || !all) continue
+        const force = pass === 0
         const [x, y, vis] = proj(v.lon, v.lat)
-        if (vis) label(x, y, v.code + (v.role === 'rotation' ? ` R${v.slot}` : ''), on ? text : muted, force)
+        if (vis && Math.hypot(x - cx, y - cy) < lens - 4) label(x, y, v.code + (v.role === 'rotation' ? ` R${v.slot}` : ''), on || hot ? text : muted, force)
       }
       for (const l of labels) { ctx.fillStyle = l.c; ctx.fillText(l.t, l.x, l.y) }
+      ctx.restore()
+      if (s.zoom > 1) { ctx.beginPath(); ctx.arc(cx, cy, lens, 0, 2 * Math.PI); ctx.lineWidth = 1; ctx.strokeStyle = col('--line', '#ddd'); ctx.stroke() }
       raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
     const at = (e: PointerEvent | MouseEvent) => {
       const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top
-      const s = view.current, R = size / 2 - 6, l0 = rad(s.lon), p0 = rad(s.lat)
+      const s = view.current, R = (size / 2 - 6) * s.zoom, l0 = rad(s.lon), p0 = rad(s.lat)
       let best: GlobeVenue | null = null, bd = 12
       for (const v of props.current.venues) {
         const l = rad(v.lon) - l0, p = rad(v.lat)
         if (Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l) <= 0) continue
         const x = size / 2 + R * Math.cos(p) * Math.sin(l), y = size / 2 - R * (Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l))
         const dd = Math.hypot(x - mx, y - my)
-        if (dd < bd) { bd = dd; best = v }
+        if (dd < bd && Math.hypot(x - size / 2, y - size / 2) < size / 2 - 6) { bd = dd; best = v }
       }
       return { best, mx, my }
     }
+    // the point of the globe under (mx, my), if on it
+    const under = (mx: number, my: number): [number, number] | null => {
+      const s = view.current, R = (size / 2 - 6) * s.zoom
+      const x = (mx - size / 2) / R, y = (size / 2 - my) / R, rho = Math.hypot(x, y)
+      if (rho > 1) return null
+      if (rho < 1e-9) return [s.lon, s.lat]
+      const c = Math.asin(rho), p0 = rad(s.lat)
+      const lat = Math.asin(Math.cos(c) * Math.sin(p0) + y * Math.sin(c) * Math.cos(p0) / rho)
+      const lon = rad(s.lon) + Math.atan2(x * Math.sin(c), rho * Math.cos(c) * Math.cos(p0) - y * Math.sin(c) * Math.sin(p0))
+      return [lon * 180 / Math.PI, lat * 180 / Math.PI]
+    }
+    // zoom to z, moving the centre toward the point under the cursor so it stays near the cursor
+    const zoomTo = (z: number, mx = size / 2, my = size / 2) => {
+      const s = view.current, z0 = s.zoom, z1 = Math.max(1, Math.min(8, z))
+      if (z1 === z0) return
+      const pt = under(mx, my)
+      if (pt) {
+        const t = 1 - z0 / z1
+        const dl = ((pt[0] - s.lon + 540) % 360) - 180
+        s.lon += t * dl
+        s.lat = Math.max(-70, Math.min(70, s.lat + t * (pt[1] - s.lat)))
+      }
+      s.zoom = z1
+      s.tween = null
+      s.idle = performance.now()
+      setZoom(z1)
+    }
+    zoomRef.current = zoomTo
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const r = cv.getBoundingClientRect()
+      zoomTo(view.current.zoom * Math.exp(-e.deltaY * 0.0018), e.clientX - r.left, e.clientY - r.top)
+    }
+    const dbl = (e: MouseEvent) => { const r = cv.getBoundingClientRect(); zoomTo(view.current.zoom * 2, e.clientX - r.left, e.clientY - r.top) }
     const down = (e: PointerEvent) => {
       const s = view.current
+      s.pointers.set(e.pointerId, [e.clientX, e.clientY])
+      if (s.pointers.size === 2) {
+        const [a, b] = [...s.pointers.values()]
+        s.pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), zoom: s.zoom }
+        s.drag = null
+        return
+      }
       s.drag = { x: e.clientX, y: e.clientY, lon: s.lon, lat: s.lat, moved: false }
       s.tween = null
       cv.setPointerCapture(e.pointerId)
     }
     const move = (e: PointerEvent) => {
       const s = view.current
+      if (s.pointers.has(e.pointerId)) s.pointers.set(e.pointerId, [e.clientX, e.clientY])
+      if (s.pinch && s.pointers.size === 2) {
+        const [a, b] = [...s.pointers.values()], r = cv.getBoundingClientRect()
+        zoomTo(s.pinch.zoom * Math.hypot(a[0] - b[0], a[1] - b[1]) / s.pinch.d, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top)
+        return
+      }
       if (s.drag) {
         const dx = e.clientX - s.drag.x, dy = e.clientY - s.drag.y
         if (Math.abs(dx) + Math.abs(dy) > 3) s.drag.moved = true
-        const k = 180 / (size || 1)
+        const k = 180 / ((size || 1) * s.zoom)
         s.lon = s.drag.lon - dx * k
         s.lat = Math.max(-70, Math.min(70, s.drag.lat + dy * k))
         return
@@ -165,6 +227,8 @@ export function Globe({ venues, route, picked, focus, onPick }: {
     }
     const up = (e: PointerEvent) => {
       const s = view.current
+      s.pointers.delete(e.pointerId)
+      if (s.pinch) { if (s.pointers.size < 2) s.pinch = null; s.drag = null; return }
       const d = s.drag
       s.drag = null
       s.idle = performance.now()
@@ -178,14 +242,23 @@ export function Globe({ venues, route, picked, focus, onPick }: {
     cv.addEventListener('pointermove', move)
     cv.addEventListener('pointerup', up)
     cv.addEventListener('pointerleave', leave)
+    cv.addEventListener('pointercancel', up)
+    cv.addEventListener('wheel', wheel, { passive: false })
+    cv.addEventListener('dblclick', dbl)
     return () => {
+      cv.removeEventListener('pointercancel', up); cv.removeEventListener('wheel', wheel); cv.removeEventListener('dblclick', dbl)
       cancelAnimationFrame(raf); ro.disconnect()
       cv.removeEventListener('pointerdown', down); cv.removeEventListener('pointermove', move)
       cv.removeEventListener('pointerup', up); cv.removeEventListener('pointerleave', leave)
     }
   }, [])
   return <div className="globe" ref={wrap}>
-    <canvas ref={canvas} role="img" aria-label="Globe of every Formula One venue: drag to turn it, click a venue to pick it. Every venue is also in the list." />
+    <div className="globe-zoom" role="group" aria-label="Zoom">
+      <button type="button" aria-label="Zoom in" disabled={zoom >= 8} onClick={() => zoomRef.current(zoom * 1.6)}>+</button>
+      <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomRef.current(zoom / 1.6)}>−</button>
+      {zoom > 1 && <button type="button" aria-label="Whole globe" title="Whole globe" onClick={() => zoomRef.current(1)}>⤢</button>}
+    </div>
+    <canvas ref={canvas} role="img" aria-label="Globe of every Formula One venue: drag to turn it, scroll or pinch to zoom, click a venue to pick it. Every venue is also in the list." />
     {hover && <div className="cal-tip" style={{ left: hover.x, top: hover.y }}>
       <b>{hover.v.name}</b>
       <span>{hover.v.country} · last raced {hover.v.last}</span>
