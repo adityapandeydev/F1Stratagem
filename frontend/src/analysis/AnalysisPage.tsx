@@ -9,6 +9,7 @@ import { TeammatesView } from './Teammates'
 import { FieldView } from './Field'
 import { PaceView } from './PaceView'
 import { RaceStory, Strategies } from './RaceStory'
+import { FastestLaps } from './FastestLaps'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
@@ -23,6 +24,7 @@ const views: View[] = [
   { id: 'car-profile', group: 'Car', label: 'Car profile', lead: 'Where each car gains and loses time: straights against corners, slow, medium and fast corners, and every corner of the lap.' },
   { id: 'top-speed', group: 'Car', label: 'Top speed', lead: "Every lap's top speed for each driver, with the laps run in a slipstream marked." },
   { id: 'race-story', group: 'Race', label: 'Race story', lead: 'How the race unfolded lap by lap: positions, the gaps to the leader, every clean lap time, the pace over the race and two drivers side by side.' },
+  { id: 'fastest-laps', group: 'Race', label: 'Fastest laps', lead: "Each driver's quickest lap of a session with its sectors and tyre, the best sectors, every part of qualifying and the speed traps." },
   { id: 'tyres', group: 'Race', label: 'Tyre degradation', lead: 'Time lost per lap of tyre age, for each compound, with the fuel burn taken out.' },
   { id: 'strategies', group: 'Race', label: 'Strategies', lead: 'Every stint of the race: compounds, stop laps and what each strategy was worth.' },
   { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Where and how the passes happened, and who made up places on track.' },
@@ -85,6 +87,7 @@ export function AnalysisPage() {
       ? <PaceView key={view.id + year} session={view.id === 'race-pace' ? 'race' : 'qualifying'} year={year} round={round}
         codes={new Map(list.map(r => [r.event.event_key, raceCode(r.event)]))}/>
       : view.id === 'race-story' ? <RaceStory year={year} round={round} races={list}/>
+      : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>
       : view.id === 'strategies' ? <Strategies year={year} round={round} races={list}/>
       : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round}/>
       : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>

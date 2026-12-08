@@ -173,8 +173,8 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		if session == "" {
 			return s.LapSessions(r.Context(), event)
 		}
-		if session != "race" && session != "sprint" {
-			return nil, invalid("session", "session must be race or sprint")
+		if !lapSessions[session] {
+			return nil, invalid("session", "session must be race, sprint, qualifying or sprint_qualifying")
 		}
 		drivers := []string{} // never nil: a nil slice reaches Postgres as NULL and cardinality(NULL) = 0 is not true
 		for _, d := range strings.Split(strings.ToLower(r.URL.Query().Get("drivers")), ",") {
@@ -189,5 +189,19 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 			return nil, invalid("drivers", "at most 30 drivers")
 		}
 		return s.Laps(r.Context(), event, session, drivers)
+	})
+	route("GET /api/v1/events/{event}/fastest-laps", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if !lapSessions[session] {
+			return nil, invalid("session", "session must be race, sprint, qualifying or sprint_qualifying")
+		}
+		return s.FastestLaps(r.Context(), event, session)
 	})
 }

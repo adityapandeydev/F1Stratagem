@@ -17,6 +17,10 @@ import type { Season } from './types/season'
 import type { SeasonStandings } from './types/season-standings'
 import type { SeasonStats } from './types/season-stats'
 import type { Seasons } from './types/seasons'
+import type { EventFastestLaps } from './types/event-fastest-laps'
+
+/** The sessions the lap table holds (2018 on). */
+export type LapSession = 'race' | 'sprint' | 'qualifying' | 'sprint_qualifying'
 
 /** An error answered by the API ({"error": {"code", "message"}}), or a network failure (status 0). */
 export class ApiError extends Error {
@@ -76,6 +80,8 @@ export const api = {
 
   // laps (2018 on): the sessions with laps, then one session column by column
   lapSessions: (event: string, signal?: AbortSignal) => getJson<EventLapSessions>(`/api/v1/events/${event}/laps`, signal),
-  laps: (event: string, session: 'race' | 'sprint', drivers: string[] = [], signal?: AbortSignal) =>
+  laps: (event: string, session: LapSession, drivers: string[] = [], signal?: AbortSignal) =>
     getJson<EventLaps>(`/api/v1/events/${event}/laps${q({ session, drivers: drivers.join(',') || undefined })}`, signal),
+  fastestLaps: (event: string, session: LapSession, signal?: AbortSignal) =>
+    getJson<EventFastestLaps>(`/api/v1/events/${event}/fastest-laps${q({ session })}`, signal),
 }

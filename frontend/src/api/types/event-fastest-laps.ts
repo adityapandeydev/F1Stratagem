@@ -1,0 +1,69 @@
+/* Generated from contracts/api/v1/event-fastest-laps.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface EventFastestLaps {
+  best: FastBest
+  drivers: FastLapDriver[]
+  event: Event
+  parts: string[]
+  session: string
+}
+export interface FastBest {
+  fl: number | null
+  i1: number | null
+  i2: number | null
+  ideal: number | null
+  lap: number | null
+  s1: number | null
+  s2: number | null
+  s3: number | null
+  st: number | null
+}
+export interface FastLapDriver {
+  best: FastLap | null
+  deleted: number
+  driver: LapDriver
+  fl: number | null
+  i1: number | null
+  i2: number | null
+  ideal: number | null
+  laps: number
+  parts: PartBest[]
+  s1: number | null
+  s2: number | null
+  s3: number | null
+  st: number | null
+}
+export interface FastLap {
+  compound: string | null
+  lap: number
+  part: string | null
+  s1: number | null
+  s2: number | null
+  s3: number | null
+  st: number | null
+  time_s: number
+  tyre_age: number | null
+}
+export interface LapDriver {
+  code: string
+  id: string
+  number: string
+  team: TeamRef
+}
+export interface TeamRef {
+  id: string
+  name: string
+}
+export interface PartBest {
+  lap: number
+  part: string
+  time_s: number
+}
+export interface Event {
+  circuit_id: string
+  date: string
+  event_key: string
+  name: string
+  round: number
+  season: number
+}

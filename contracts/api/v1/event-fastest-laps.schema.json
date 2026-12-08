@@ -1,0 +1,363 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "FastBest": {
+      "additionalProperties": false,
+      "properties": {
+        "fl": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "i1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "i2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ideal": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lap": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "st": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "fl",
+        "i1",
+        "i2",
+        "ideal",
+        "lap",
+        "s1",
+        "s2",
+        "s3",
+        "st"
+      ],
+      "type": "object"
+    },
+    "FastLap": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "part": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "s1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "st": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "time_s": {
+          "type": "number"
+        },
+        "tyre_age": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "compound",
+        "lap",
+        "part",
+        "s1",
+        "s2",
+        "s3",
+        "st",
+        "time_s",
+        "tyre_age"
+      ],
+      "type": "object"
+    },
+    "FastLapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FastLap"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deleted": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "fl": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "i1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "i2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ideal": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/PartBest"
+          },
+          "type": "array"
+        },
+        "s1": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "s3": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "st": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "best",
+        "deleted",
+        "driver",
+        "fl",
+        "i1",
+        "i2",
+        "ideal",
+        "laps",
+        "parts",
+        "s1",
+        "s2",
+        "s3",
+        "st"
+      ],
+      "type": "object"
+    },
+    "FastestLapsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "$ref": "#/$defs/FastBest"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/FastLapDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "parts": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "best",
+        "drivers",
+        "event",
+        "parts",
+        "session"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "PartBest": {
+      "additionalProperties": false,
+      "properties": {
+        "lap": {
+          "type": "integer"
+        },
+        "part": {
+          "type": "string"
+        },
+        "time_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "lap",
+        "part",
+        "time_s"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/FastestLapsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-fastest-laps"
+}

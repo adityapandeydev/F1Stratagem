@@ -11,4 +11,5 @@ var Contracts = map[string]any{
 	"analysis-skills-driver":      SkillsDriverResponse{},
 	"event-lap-sessions":          LapSessionsResponse{},
 	"event-laps":                  LapsResponse{},
+	"event-fastest-laps":          FastestLapsResponse{},
 }

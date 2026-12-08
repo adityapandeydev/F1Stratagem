@@ -45,7 +45,7 @@ function build(data: EventLaps): Driver[] {
 }
 
 /** Pick a race first: the laps views are per race. */
-function PickRace({ year, view, races }: { year: number; view: string; races: RaceSummary[] }) {
+export function PickRace({ year, view, races }: { year: number; view: string; races: RaceSummary[] }) {
   const ran = races.filter(r => r.event.season >= 2018)
   return <Card className="champ-full" eyebrow="Pick a race" title={`${year} races`}>
     {!ran.length ? <Empty>Lap data starts in 2018: there are no laps for {year}.</Empty>
