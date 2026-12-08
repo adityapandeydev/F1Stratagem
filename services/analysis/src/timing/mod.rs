@@ -3,5 +3,6 @@
 //! the team race pace of every race and of every season as of each event.
 
 pub mod entrants;
+pub mod pit_stops;
 pub mod race_pace;
 pub mod session_laps;
