@@ -1,0 +1,86 @@
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useApi } from '../api/useApi'
+import { Card } from '../ui/Card'
+import { Empty, Loading } from '../ui/States'
+import { NotFound } from '../pages/Placeholder'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import { eventKey, seasonRaces, seasonsList, shortName } from '../seasons/shared'
+import { TeammatesCard } from './Teammates'
+import { FieldCard } from './Field'
+import '../championship/championship.css'
+import '../history/history.css'
+import './analysis.css'
+
+type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string }
+
+/** Every analysis view, grouped: the car, the race, the drivers. Each works for a whole season or one race. */
+const views: View[] = [
+  { id: 'race-pace', group: 'Car', label: 'Race pace', lead: 'How fast each car really was over a race distance, from every clean lap: fuel, tyre age and compound taken out, traffic and safety cars left out.' },
+  { id: 'qualifying-pace', group: 'Car', label: 'Qualifying pace', lead: "Each car's one-lap speed in qualifying, as its drivers drove it and with the drivers taken out." },
+  { id: 'car-profile', group: 'Car', label: 'Car profile', lead: 'Where each car gains and loses time: straights against corners, slow, medium and fast corners, and every corner of the lap.' },
+  { id: 'top-speed', group: 'Car', label: 'Top speed', lead: "Every lap's top speed for each driver, with the laps run in a slipstream marked." },
+  { id: 'tyres', group: 'Race', label: 'Tyre degradation', lead: 'Time lost per lap of tyre age, for each compound, with the fuel burn taken out.' },
+  { id: 'strategies', group: 'Race', label: 'Strategies', lead: 'Every stint of the race: compounds, stop laps and what each strategy was worth.' },
+  { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Where and how the passes happened, and who made up places on track.' },
+  { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
+  { id: 'drivers', group: 'Drivers', label: 'Driver ratings', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
+  { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
+]
+const groups = ['Car', 'Race', 'Drivers'] as const
+
+/** /analysis: the newest season. */
+export function AnalysisIndex() {
+  const seasons = useApi(seasonsList, [])
+  if (seasons.status === 'loading') return <main className="championship analysis"><Loading/></main>
+  const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
+  return <Navigate replace to={`/analysis/${latest}/race-pace`}/>
+}
+
+/** One analysis view for a season or one of its races (`?race=` round). */
+export function AnalysisPage() {
+  const params = useParams()
+  const year = Number(params.season)
+  const [search] = useSearchParams()
+  const navigate = useNavigate()
+  const seasons = useApi(seasonsList, [])
+  const races = useApi(signal => seasonRaces(year, signal), [year])
+  const view = views.find(v => v.id === (params.view ?? 'race-pace'))
+  if (!Number.isInteger(year) || year < 1950 || year > 2100 || !view) return <NotFound/>
+  const round = Number(search.get('race')) || undefined
+  const list = races.status === 'ok' ? races.data.races : []
+  const race = round ? list.find(r => r.event.round === round) : undefined
+  const asOf = round ? eventKey(year, round) : undefined
+  const query = round ? `?race=${round}` : ''
+  const years = seasons.status === 'ok' ? [...seasons.data.seasons].map(s => s.season).sort((a, b) => a - b) : [year]
+  return <main className="championship analysis" aria-labelledby="analysis-title">
+    <header className="champ-heading analysis-heading">
+      <div>
+        <p className="eyebrow">Analysis · {race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
+        <h1 id="analysis-title">{view.label}{view.tag && <span className="analysis-tag">{view.tag}</span>}</h1>
+        <p className="analysis-lead">{view.lead}</p>
+      </div>
+      <div className="champ-actions analysis-pickers">
+        <span className="season-pick">
+          <ChampionshipPicker docked={false} label="Season" caption={`Season ${year}`} value={String(year)}
+            options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}`)}/>
+        </span>
+        <ChampionshipPicker docked={false} label="Race" caption={race ? shortName(race.event.name) : 'Whole season'} value={round ? String(round) : ''}
+          options={[{ id: '', label: 'Whole season' }, ...[...list].reverse().map(r => ({ id: String(r.event.round), label: shortName(r.event.name), detail: 'R' + r.event.round }))]}
+          onChange={k => navigate(`/analysis/${year}/${view.id}${k ? '?race=' + k : ''}`)}/>
+      </div>
+    </header>
+    <nav className="analysis-tabs" aria-label="Analysis views">
+      {groups.map(g => <div key={g} className="analysis-group">
+        <span className="analysis-group-label">{g}</span>
+        <div>{views.filter(v => v.group === g).map(v =>
+          <Link key={v.id} to={`/analysis/${year}/${v.id}${query}`} className="analysis-tab" aria-current={v.id === view.id ? 'page' : undefined}>
+            {v.label}{v.tag && <small>{v.tag}</small>}</Link>)}</div>
+      </div>)}
+    </nav>
+    {view.id === 'teammates' ? <TeammatesCard key={year + (asOf ?? '')} year={year} asOf={asOf}/>
+      : view.id === 'drivers' ? <FieldCard key={year + (asOf ?? '')} year={year} asOf={asOf}/>
+      : <Card className="champ-full" eyebrow={view.group} title={view.label}>
+        <Empty>Not published yet: this view is being built. {view.lead}</Empty>
+      </Card>}
+  </main>
+}

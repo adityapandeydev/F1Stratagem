@@ -1,0 +1,23 @@
+/* The Analysis tab: heading with the view's explanation, season and race pickers, the grouped views */
+.analysis-heading { align-items: flex-end; }
+.analysis-heading h1 { display: flex; align-items: center; gap: 14px; }
+.analysis-tag { padding: 5px 12px; border: 1px solid var(--line); border-radius: 99px; color: var(--muted); font-size: 12px; font-weight: 700;
+  letter-spacing: .12em; text-transform: uppercase; }
+.analysis-lead { max-width: 64ch; margin-top: 10px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.analysis-pickers { flex-wrap: nowrap; }
+.analysis-pickers .round-picker { position: relative; }
+.season-pick .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 300px; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; }
+.season-pick .round-options button { justify-content: center; padding: 8px 0; text-align: center; font-variant-numeric: tabular-nums; }
+.analysis-pickers .round-options { z-index: 20; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
+
+.analysis-tabs { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+.analysis-group { display: grid; gap: 7px; }
+.analysis-group-label { color: var(--quiet, var(--muted)); font-size: 10.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; padding-left: 4px; }
+.analysis-group > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.analysis-tab { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; transition: color .2s, background .2s, border-color .2s; }
+.analysis-tab:hover { color: var(--text); border-color: var(--muted); }
+.analysis-tab[aria-current=page] { background: var(--text); border-color: var(--text); color: var(--canvas); }
+.analysis-tab small { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+@media (max-width: 1080px) { .analysis-pickers { flex-wrap: wrap; } }

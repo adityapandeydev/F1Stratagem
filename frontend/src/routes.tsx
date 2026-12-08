@@ -4,7 +4,8 @@ import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
 import { ChampionshipRoute } from './pages/ChampionshipPage'
 import { SeasonsIndex } from './seasons/SeasonsIndex'
-import { SeasonAnalysis, SeasonPage } from './seasons/SeasonPage'
+import { SeasonPage } from './seasons/SeasonPage'
+import { AnalysisIndex, AnalysisPage } from './analysis/AnalysisPage'
 import { RacePage } from './seasons/RacePage'
 import { Directory } from './history/Directory'
 import { CircuitPage, CircuitsIndex } from './history/Circuits'
@@ -30,7 +31,10 @@ export const router = createBrowserRouter([
       { path: '/history', element: <Navigate replace to="/history/seasons" /> },
       { path: '/history/seasons', element: <SeasonsIndex /> },
       { path: '/history/seasons/:season', element: <SeasonPage /> },
-      { path: '/history/seasons/:season/analysis', element: <SeasonAnalysis /> },
+      { path: '/history/seasons/:season/analysis', element: <SeasonAnalysisMoved /> },
+      { path: '/analysis', element: <AnalysisIndex /> },
+      { path: '/analysis/:season', element: <AnalysisPage /> },
+      { path: '/analysis/:season/:view', element: <AnalysisPage /> },
       { path: '/history/seasons/:season/:round', element: <RacePage /> },
       { path: '/history/drivers', element: <Directory key="drivers" kind="drivers" /> },
       { path: '/history/constructors', element: <Directory key="constructors" kind="constructors" /> },
@@ -40,11 +44,16 @@ export const router = createBrowserRouter([
       { path: '/history/circuits/:circuit', element: <CircuitPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
+      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },
 ])
+
+/** A season's analysis moved to the Analysis tab. */
+function SeasonAnalysisMoved() {
+  return <Navigate replace to={'/analysis/' + useParams().season}/>
+}
 
 /** Seasons moved under History: old links still land on the same page. */
 function MovedToHistory() {

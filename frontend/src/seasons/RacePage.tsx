@@ -100,10 +100,11 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
         </AnimatePresence>
       </div>
     </Card>
-    <Card className="champ-full" eyebrow="Analysis" title="Race analysis">
-      <p className="state empty">This race's analysis (race pace, car-only pace and driver skills) appears here once the
-        Analysis section is built.</p>
-    </Card>
+    <Link className="race-analysis-link" to={`/analysis/${year}/race-pace?race=${e.round}`}>
+      <span><small>Analysis</small><strong>{shortName(e.name)} analysis</strong>
+        <em>Race and qualifying pace, car only, tyres, teammates and drivers for this race</em></span>
+      <span aria-hidden="true">→</span>
+    </Link>
   </>
 }
 

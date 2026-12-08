@@ -20,8 +20,8 @@ const metrics: Metric[] = [
 ]
 
 /** Every driver of a season against the whole field: each figure with its rank among all drivers who started. */
-export function FieldCard({ year }: { year: number }) {
-  const state = useApi(signal => getJson<SeasonStats>(`/api/v1/seasons/${year}/stats?entity=driver`, signal), [year])
+export function FieldCard({ year, asOf }: { year: number; asOf?: string }) {
+  const state = useApi(signal => getJson<SeasonStats>(`/api/v1/seasons/${year}/stats?entity=driver${asOf ? '&as_of=' + asOf : ''}`, signal), [year, asOf])
   const [sort, setSort] = useState('points')
   const data = state.status === 'ok' ? state.data : null
   const { rows, ranks } = useMemo(() => {

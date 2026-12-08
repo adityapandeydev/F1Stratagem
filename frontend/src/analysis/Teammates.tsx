@@ -10,8 +10,8 @@ import type { PairRace, SeasonTeammates, TeammatePair } from '../api/types/seaso
 const surname = (name: string) => name.split(' ').slice(-1)[0]
 
 /** Every teammate pair of a season: who was ahead in qualifying and in the race, race by race, and the current run. */
-export function TeammatesCard({ year }: { year: number }) {
-  const state = useApi(signal => getJson<SeasonTeammates>(`/api/v1/seasons/${year}/teammates`, signal), [year])
+export function TeammatesCard({ year, asOf }: { year: number; asOf?: string }) {
+  const state = useApi(signal => getJson<SeasonTeammates>(`/api/v1/seasons/${year}/teammates${asOf ? '?as_of=' + asOf : ''}`, signal), [year, asOf])
   // a pair that met in only one or two races (a stand-in) is listed after the regular pairs
   const pairs = state.status === 'ok' ? state.data.pairs : []
   return <Card className="champ-full" eyebrow="Teammates" title="Head to head">
