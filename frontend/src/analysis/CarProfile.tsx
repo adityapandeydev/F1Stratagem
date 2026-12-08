@@ -148,7 +148,9 @@ function TurnsCard({ d, year }: { d: EventCorners; year: number }) {
     <p className="dir-foot">Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest
       clean lap; in a flat-out turn, the speed through it. The figure after each speed: km/h slower than the fastest through the turn.
       Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest. Click a turn on the map or use
-      the arrows to move between turns.</p>
+      the arrows to move between turns. Under the ranking: the fastest through the turn on this layout in each season's dry
+      qualifying and sprint qualifying from 2018, up to this weekend; car speeds differ across rule eras, so the years compare cars as
+      much as drivers.</p>
   </Card>
 }
 
@@ -166,6 +168,19 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
       <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(v)} km/h</span>
       <span className="fl-num cp-delta">{k === 0 ? '' : '−' + Math.round(t.best - v)}</span>
     </li>)}</ol>
+    {t.record && <div className="cp-history">
+      <p className="cp-record">Fastest on this layout up to this weekend: <b className="fl-best">{Math.round(t.record.speed)} km/h</b>
+        <span className="pace-team tint" style={colour(t.record.team.name, t.record.season)}><i/>{t.record.code}</span>
+        <small>{t.record.season}{t.record.session === 'sprint_qualifying' ? ' sprint qualifying' : ' qualifying'}</small></p>
+      {t.seasons.length > 1 && <ol className="cp-seasons" aria-label="Fastest each season">{t.seasons.map(b => {
+        const lo = Math.min(...t.seasons.map(x => x.speed)), hi = Math.max(...t.seasons.map(x => x.speed))
+        return <li key={b.season} title={`${b.season}: ${Math.round(b.speed)} km/h, ${b.code}`}>
+          <span className="cp-season-bar"><i style={{ height: `${25 + (b.speed - lo) / Math.max(hi - lo, 1) * 75}%` }}
+            className={b.speed === t.record!.speed ? 'on' : ''}/></span>
+          <b className="fl-num">{Math.round(b.speed)}</b><small>{b.code}</small><small>{String(b.season).slice(2)}</small>
+        </li>
+      })}</ol>}
+    </div>}
   </section>
 }
 

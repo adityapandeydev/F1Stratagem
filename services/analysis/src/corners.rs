@@ -4,11 +4,12 @@
 //! within 2 s ahead at the start, first or second sector line) is put on distance from its telemetry. The session's
 //! reference lap is the median of the five quickest drivers' laps. On it, a straight is a stretch of at least 200 m at
 //! full throttle (98 % and over); everything between two straights is a corner section, named by the official numbered
-//! turns that fall in it (from the layout's map; a flat-out kink sits in its straight). Every driver's lap is laid on the
-//! reference by lap fraction, so each section's time is the driver's time between its two ends; the sections add up to
-//! the official lap time (the last section ends at it). Per section: time, lowest and highest speed; per numbered turn: the lowest speed within 60 m of it (the apex
-//! speed, at most halfway to the next turn). Corner type from the reference's lowest speed: slow under 120 km/h, medium
-//! 120-200, fast 200 and over.
+//! turns that fall in it (a flat-out kink sits in its straight). A turn sits at the same fraction of the lap as on the
+//! layout's map: distance from the line does not depend on the position feed's frame, which changed over the years.
+//! Every driver's lap is laid on the reference by lap fraction, so each section's time is the driver's time between its
+//! two ends; the sections add up to the official lap time (the last section ends at it). Per section: time, lowest and
+//! highest speed; per numbered turn: the lowest speed within 60 m of it (the apex speed, at most halfway to the next
+//! turn). Corner type from the reference's lowest speed: slow under 120 km/h, medium 120-200, fast 200 and over.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -84,15 +85,6 @@ fn speeds_between(lap: &Trace, reference_length: f64, a: f64, b: f64) -> (f64, f
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (_, v)| (lo.min(*v), hi.max(*v)))
 }
 
-/// Nearest reference point to a turn (timing-frame decimetres): its distance (m).
-fn turn_distance(reference: &Trace, x_dm: f64, y_dm: f64) -> f64 {
-    let (x, y) = (x_dm / 10.0, y_dm / 10.0);
-    let k = (0..reference.x.len())
-        .min_by(|&a, &b| (reference.x[a] - x).hypot(reference.y[a] - y).total_cmp(&(reference.x[b] - x).hypot(reference.y[b] - y)))
-        .unwrap_or(0);
-    reference.distance[k]
-}
-
 pub struct Corners {
     entrants: std::cell::OnceCell<Entrants>,
     maps: std::cell::OnceCell<(BTreeMap<String, String>, HashMap<String, String>)>,
@@ -138,7 +130,7 @@ impl Product for Corners {
     }
 
     fn algorithm_version(&self) -> i32 {
-        2
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -193,14 +185,14 @@ impl Product for Corners {
         if traces.len() < REFERENCE {
             return reason("fewer than 5 drivers with a clean lap in free air and its telemetry", tx);
         }
-        let row = tx.query_opt("select corners from analysis.layout_maps_current where layout_id = $1 and kind = 'telemetry'", &[&layout])?;
+        let row = tx.query_opt("select corners, length_m from analysis.layout_maps_current where layout_id = $1 and kind = 'telemetry'", &[&layout])?;
         let Some(row) = row else { return reason("no map of this layout with its numbered turns", tx) };
-        let turns: Value = row.get(0);
+        let (turns, map_length): (Value, f64) = (row.get(0), row.get(1));
         let reference = reference_lap(&traces.iter().take(REFERENCE).map(|t| &t.2).collect::<Vec<_>>());
         let length = reference.length();
         let mut turn_at: Vec<(String, f64)> = turns.as_array().cloned().unwrap_or_default().iter().filter_map(|t| {
             let name = format!("{}{}", t.get("number")?.as_i64()?, t.get("letter").and_then(Value::as_str).unwrap_or(""));
-            Some((name, turn_distance(&reference, t.get("x")?.as_f64()?, t.get("y")?.as_f64()?)))
+            Some((name, t.get("distance_m")?.as_f64()? / map_length * length))
         }).collect();
         turn_at.sort_by(|a, b| a.1.total_cmp(&b.1));
         let mut secs = sections(&reference);

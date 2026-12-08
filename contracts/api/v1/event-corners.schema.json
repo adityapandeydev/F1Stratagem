@@ -92,6 +92,22 @@
         "kind": {
           "type": "string"
         },
+        "record": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnBest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/TurnBest"
+          },
+          "type": "array"
+        },
         "speeds": {
           "items": {
             "type": [
@@ -109,6 +125,8 @@
         "best",
         "distance_m",
         "kind",
+        "record",
+        "seasons",
         "speeds",
         "turn"
       ],
@@ -239,6 +257,38 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "TurnBest": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "speed": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "event_key",
+        "season",
+        "session",
+        "speed",
+        "team"
       ],
       "type": "object"
     }

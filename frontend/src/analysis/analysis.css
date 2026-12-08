@@ -319,3 +319,11 @@
 .cp-sort[aria-pressed=true] { color: var(--text); background: var(--surface-hover); }
 .cp-sort[aria-pressed=true] svg { opacity: 1; }
 .cp-sorted { background: color-mix(in srgb, var(--surface-hover) 60%, transparent); }
+.cp-history { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.cp-record { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; color: var(--muted); }
+.cp-seasons { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; }
+.cp-seasons li { flex: 1; display: grid; justify-items: center; gap: 2px; font-size: 11px; min-width: 0; }
+.cp-seasons small { color: var(--muted); font-size: 10.5px; }
+.cp-season-bar { display: flex; align-items: flex-end; height: 44px; width: 100%; max-width: 30px; }
+.cp-season-bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.cp-season-bar i.on { background: var(--fastest); }

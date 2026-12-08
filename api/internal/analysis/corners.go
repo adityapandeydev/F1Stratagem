@@ -68,6 +68,20 @@ type CornerTurn struct {
 	Kind      string     `json:"kind"`
 	Best      float64    `json:"best"`
 	Speeds    []*float64 `json:"speeds"`
+	// Seasons: the fastest through the turn in each season's dry qualifying and sprint qualifying on this layout, up to
+	// and including this weekend; Record: the fastest of them.
+	Seasons []TurnBest `json:"seasons"`
+	Record  *TurnBest  `json:"record"`
+}
+
+// TurnBest is the highest apex speed through a turn in a set of sessions, and whose lap it was.
+type TurnBest struct {
+	Season   int     `json:"season"`
+	EventKey string  `json:"event_key"`
+	Session  string  `json:"session"`
+	Code     string  `json:"code"`
+	Team     TeamRef `json:"team"`
+	Speed    float64 `json:"speed"`
 }
 
 type EventCornersResponse struct {
@@ -140,6 +154,9 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	if err := s.turnRecords(ctx, &out); err != nil {
+		return out, err
+	}
 	// a turn's type: flat on a straight, else by the field's median apex speed
 	for i := range out.Turns {
 		t := &out.Turns[i]
@@ -157,6 +174,43 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 		}
 	}
 	return out, nil
+}
+
+// turnRecords fills each turn's fastest per season on the layout, up to and including this weekend (published weekends
+// only), and the record among them.
+func (s *Store) turnRecords(ctx context.Context, out *EventCornersResponse) error {
+	at := map[string]int{}
+	for i, t := range out.Turns {
+		at[t.Turn] = i
+		out.Turns[i].Seasons = []TurnBest{}
+	}
+	rows, err := s.pool.Query(ctx, `select distinct on (t.turn, c.season) t.turn, c.season, c.event_key, c.session, t.driver_code,
+		coalesce(t.team_id, ''), t.team_name, t.apex_speed
+		from analysis.corner_driver_turns_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
+		where c.layout_id = $1 and c.event_key <= $2 and not (c.event_key = any($3))
+		order by t.turn, c.season, t.apex_speed desc, c.event_key`, out.Layout, out.Event.EventKey, sealed.Events)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var turn string
+		var b TurnBest
+		if err := rows.Scan(&turn, &b.Season, &b.EventKey, &b.Session, &b.Code, &b.Team.ID, &b.Team.Name, &b.Speed); err != nil {
+			return err
+		}
+		i, ok := at[turn]
+		if !ok {
+			continue
+		}
+		t := &out.Turns[i]
+		t.Seasons = append(t.Seasons, b)
+		if t.Record == nil || b.Speed > t.Record.Speed {
+			r := b
+			t.Record = &r
+		}
+	}
+	return rows.Err()
 }
 
 // cornerLap is a driver's lap: section times in section order.

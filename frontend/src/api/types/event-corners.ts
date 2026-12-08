@@ -52,6 +52,16 @@ export interface CornerTurn {
   best: number
   distance_m: number
   kind: string
+  record: TurnBest | null
+  seasons: TurnBest[]
   speeds: (number | null)[]
   turn: string
+}
+export interface TurnBest {
+  code: string
+  event_key: string
+  season: number
+  session: string
+  speed: number
+  team: TeamRef
 }
