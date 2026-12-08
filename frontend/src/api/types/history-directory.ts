@@ -8,7 +8,10 @@ export interface HistoryDirectory {
 }
 export interface DirectoryEntry {
   active: boolean
+  champions: number
+  constructor_title_years: number[]
   current: CurrentStanding | null
+  drivers: number
   entries: number
   fastest_laps: number | null
   first_season: number
@@ -24,6 +27,7 @@ export interface DirectoryEntry {
   starts: number
   title_years: number[]
   titles: number
+  winners: number
   wins: number
 }
 export interface CurrentStanding {

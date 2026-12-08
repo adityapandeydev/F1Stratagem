@@ -547,6 +547,48 @@ func TestHistoryDirectory(t *testing.T) {
 	if ham.ID != "hamilton" || ham.Wins != 1 || len(ham.TitleYears) != 0 || ham.Nationality != "Somewhere" {
 		t.Fatalf("hamilton: %+v", ham)
 	}
+	// engines and nations: their own statistics rows; a nation counts its drivers, winners and champions
+	ctx := context.Background()
+	for _, q := range []string{
+		`insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
+			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups)
+		select output_id, '2024-02', 2024, 2, 'engine', 'honda', 'Honda', 'career', 4, 4, 3, 4, 0, 101, 4, 4, 0, 0, 228,
+			0, 0, 0, 0, 1, 0 from analysis.stats_current limit 1`,
+		`insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
+			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups)
+		select output_id, '2024-02', 2024, 2, 'nation', 'somewhere', 'Somewhere', 'career', 4, 4, 4, 6, 0, 184, 4, 4, 0, 0, 228,
+			0, 0, 0, 0, 1, 1 from analysis.stats_current limit 1`,
+	} {
+		if _, err := e.pool.Exec(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// a nation's title in 2023 is the nation's, never the season's constructors' champion
+	if _, err := e.pool.Exec(ctx, `
+		insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
+			entries, starts, wins, podiums, poles, points, points_finishes, classified, retirements, disqualifications,
+			laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups)
+		select output_id, '2023-02', 2023, 2, 'nation', 'somewhere', 'Somewhere', 'season', 2, 2, 1, 2, 0, 101, 2, 2, 0, 0, 114,
+			0, 0, 0, 0, 1, 0 from analysis.stats_current limit 1`); err != nil {
+		t.Fatal(err)
+	}
+	seasons := get[history.SeasonsResponse](t, b, "/api/v1/seasons", "seasons")
+	for _, x := range seasons.Seasons {
+		if x.Season == 2023 && (x.ConstructorsChampion == nil || x.ConstructorsChampion.ID != "red_bull") {
+			t.Fatalf("2023 constructors' champion: %+v", x.ConstructorsChampion)
+		}
+	}
+	en := get[history.DirectoryResponse](t, b, "/api/v1/history/engines", "history-directory")
+	if len(en.Entries) != 1 || en.Entries[0].Name != "Honda" || en.Entries[0].Wins != 3 {
+		t.Fatalf("engines: %+v", en.Entries)
+	}
+	na := get[history.DirectoryResponse](t, b, "/api/v1/history/nations", "history-directory")
+	if len(na.Entries) != 1 || na.Entries[0].Drivers != 3 || na.Entries[0].Winners != 2 || na.Entries[0].Champions != 1 ||
+		len(na.Entries[0].TitleYears) != 1 || na.Entries[0].TitleYears[0] != 2023 {
+		t.Fatalf("nations: %+v", na.Entries)
+	}
 	c := get[history.DirectoryResponse](t, b, "/api/v1/history/constructors", "history-directory")
 	if len(c.Entries) != 2 || c.Entries[0].ID != "red_bull" || c.Entries[0].TitleYears[0] != 2023 || c.Entries[0].Current.Team != nil {
 		t.Fatalf("constructors: %+v", c.Entries)

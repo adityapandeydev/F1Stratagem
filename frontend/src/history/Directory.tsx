@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -12,25 +12,57 @@ import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
 
-type Kind = 'drivers' | 'constructors'
+type Kind = 'drivers' | 'constructors' | 'engines' | 'nations'
 type Filter = 'All' | 'Active' | 'Champions'
 type Key = 'name' | 'first_season' | 'starts' | 'wins' | 'podiums' | 'poles' | 'fastest_laps' | 'points' | 'titles' | 'current'
+  | 'constructor_titles' | 'drivers' | 'winners' | 'champions'
 
 const PAGE = 60
 
-const columns: { key: Key; label: string; title?: string }[] = [
-  { key: 'first_season', label: 'Seasons' },
-  { key: 'starts', label: 'Starts' },
-  { key: 'wins', label: 'Wins' },
-  { key: 'podiums', label: 'Podiums' },
-  { key: 'poles', label: 'Poles', title: 'Started from grid position 1' },
-  { key: 'fastest_laps', label: 'Fastest laps', title: 'Counted from 2004: earlier fastest laps are not in our data yet' },
-  { key: 'points', label: 'Points', title: 'As scored under each season\'s rules' },
-  { key: 'titles', label: 'Titles' },
-]
+const labels: Record<Kind, { title: string; one: string; noun: string; search: string; lead: string }> = {
+  drivers: { title: 'Drivers', one: 'driver', noun: 'Driver', search: 'Search name or nationality', lead: 'Every driver who started a championship race' },
+  constructors: { title: 'Constructors', one: 'constructor', noun: 'Constructor', search: 'Search team or nationality', lead: 'Every constructor who started a championship race' },
+  engines: { title: 'Engines', one: 'engine', noun: 'Engine', search: 'Search engine', lead: 'Every engine maker, over all the cars it powered' },
+  nations: { title: 'Nations', one: 'nation', noun: 'Nation', search: 'Search nationality', lead: 'Every nationality, over all its drivers' },
+}
+
+type Column = { key: Key; label: string; title?: string; cell: (e: DirectoryEntry) => ReactNode }
+
+const titleCell = (count: number, list: number[]) =>
+  count ? <><strong>{count}</strong><small>{years(list)}</small></> : '–'
+
+const common: Record<string, Column> = {
+  seasons: { key: 'first_season', label: 'Seasons', cell: e => e.first_season === e.last_season ? e.first_season : `${e.first_season}–${e.last_season}` },
+  wins: { key: 'wins', label: 'Wins', cell: e => e.wins },
+  podiums: { key: 'podiums', label: 'Podiums', cell: e => e.podiums },
+  poles: { key: 'poles', label: 'Poles', title: 'Started from grid position 1', cell: e => e.poles },
+  fastest: { key: 'fastest_laps', label: 'Fastest laps', title: 'Counted from 2004: earlier fastest laps are not in our data yet',
+    cell: e => e.fastest_laps ?? <span title="Began before 2004: earlier fastest laps are not in our data yet, so there is no complete count">–</span> },
+  points: { key: 'points', label: 'Points', title: 'As scored under each season\'s rules', cell: e => fmt(e.points) },
+  titles: { key: 'titles', label: 'Titles', cell: e => titleCell(e.titles, e.title_years) },
+}
+
+const columnsOf: Record<Kind, Column[]> = {
+  drivers: [common.seasons, { key: 'starts', label: 'Starts', cell: e => e.starts }, common.wins, common.podiums, common.poles,
+    common.fastest, common.points, common.titles],
+  constructors: [common.seasons, { key: 'starts', label: 'Starts', cell: e => e.starts }, common.wins, common.podiums, common.poles,
+    common.fastest, common.points, common.titles],
+  engines: [common.seasons, { key: 'starts', label: 'Races', title: 'Races with at least one car powered by it', cell: e => e.starts },
+    common.wins, common.podiums, common.poles, common.fastest, common.points,
+    { key: 'titles', label: "Drivers' titles", title: "Won by a driver whose car it powered (in the champion's last race of the season)", cell: e => titleCell(e.titles, e.title_years) },
+    { key: 'constructor_titles', label: "Constructors' titles", title: 'Won by a team it powered', cell: e => titleCell(e.constructor_title_years.length, e.constructor_title_years) }],
+  nations: [common.seasons, { key: 'drivers', label: 'Drivers', title: 'Drivers who started a championship race', cell: e => e.drivers },
+    { key: 'winners', label: 'Winners', title: 'Drivers who won a race', cell: e => e.winners },
+    { key: 'starts', label: 'Races', title: 'Races with at least one of its drivers', cell: e => e.starts },
+    common.wins, common.podiums, common.poles, common.fastest,
+    { key: 'champions', label: 'Champions', cell: e => e.champions || '–' },
+    { key: 'titles', label: 'Titles', title: "Drivers' championships", cell: e => titleCell(e.titles, e.title_years) }],
+}
+
 
 const value = (e: DirectoryEntry, key: Key): number | string =>
-  key === 'current' ? e.current?.points ?? -1 : key === 'name' ? e.name : e[key] ?? -1
+  key === 'current' ? e.current?.points ?? -1 : key === 'name' ? e.name
+    : key === 'constructor_titles' ? e.constructor_title_years.length : e[key] ?? -1
 
 /** 2014, 2015, 2017 -> "2014–15, 2017" */
 function years(list: number[]): string {
@@ -50,12 +82,13 @@ export function Directory({ kind }: { kind: Kind }) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: 'wins', desc: true })
   const [shown, setShown] = useState(PAGE)
-  const title = kind === 'drivers' ? 'Drivers' : 'Constructors'
+  const L = labels[kind], columns = columnsOf[kind]
+  const title = L.title
   const data = state.status === 'ok' ? state.data : null
   const rows = useMemo(() => {
     if (!data) return []
     const q = query.trim().toLocaleLowerCase()
-    const picked = data.entries.filter(e => (filter === 'All' || (filter === 'Active' ? e.active : e.titles > 0)) &&
+    const picked = data.entries.filter(e => (filter === 'All' || (filter === 'Active' ? e.active : e.titles + e.constructor_title_years.length > 0)) &&
       (!q || e.name.toLocaleLowerCase().includes(q) || e.nationality.toLocaleLowerCase().includes(q)))
     const dir = sort.desc ? -1 : 1
     return [...picked].sort((a, b) => {
@@ -77,31 +110,24 @@ export function Directory({ kind }: { kind: Kind }) {
     </header>
     {state.status === 'loading' ? <Loading label={`Loading ${kind}…`}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
-      : <Card className="champ-full" eyebrow={`Every ${kind === 'drivers' ? 'driver' : 'constructor'} who started a championship race`}
-        title={`${rows.length} ${rows.length === 1 ? title.slice(0, -1).toLowerCase() : kind}`} actions={<>
-          <input className="dir-search" type="search" placeholder={kind === 'drivers' ? 'Search name or nationality' : 'Search team or nationality'}
+      : <Card className="champ-full" eyebrow={L.lead}
+        title={`${rows.length} ${rows.length === 1 ? L.one : kind}`} actions={<>
+          <input className="dir-search" type="search" placeholder={L.search}
             aria-label="Search" value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE) }}/>
           <Segments label="Show" options={['All', 'Active', 'Champions'] as const} value={filter} change={f => { setFilter(f); setShown(PAGE) }}/>
         </>}>
         <div className="standings-scroll" role="region" aria-label={title} tabIndex={0}>
           <table className="dir-table">
-            <thead><tr><th>#</th>{header('name', kind === 'drivers' ? 'Driver' : 'Constructor')}
+            <thead><tr><th>#</th>{header('name', L.noun)}
               {columns.map(c => header(c.key, c.label, c.title))}
               {current ? header('current', String(current), `Points in ${current} so far`) : null}</tr></thead>
             <tbody>{rows.slice(0, shown).map((e, i) => {
-              const team = kind === 'drivers' ? e.last_team?.name : e.name
+              const team = kind === 'drivers' ? e.last_team?.name : kind === 'nations' ? undefined : e.name
               return <tr key={e.id} className="tint standing-row" style={{ ...colour(team, e.last_season), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
                 <td>{i + 1}</td>
-                <th scope="row"><div className="entry-name"><i/>{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : e.name}
+                <th scope="row"><div className="entry-name">{kind !== 'nations' && <i/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : e.name}
                   {e.nationality && <span className="nationality">{e.nationality}</span>}</div></th>
-                <td>{e.first_season === e.last_season ? e.first_season : `${e.first_season}–${e.last_season}`}</td>
-                <td>{e.starts}</td>
-                <td className="score">{e.wins}</td>
-                <td>{e.podiums}</td>
-                <td>{e.poles}</td>
-                <td>{e.fastest_laps ?? <span title="Career began before 2004: earlier fastest laps are not in our data yet, so there is no complete count">–</span>}</td>
-                <td>{fmt(e.points)}</td>
-                <td className="titles">{e.titles ? <><strong>{e.titles}</strong><small>{years(e.title_years)}</small></> : '–'}</td>
+                {columns.map(c => <td key={c.key + c.label} className={c.key === 'wins' ? 'score' : c.key.includes('titles') ? 'titles' : undefined}>{c.cell(e)}</td>)}
                 {current ? <td>{e.current ? <>{fmt(e.current.points)}<small className="current-pos">{e.current.position ? `P${e.current.position}` : ''}</small></> : '–'}</td> : null}
               </tr>
             })}</tbody>
@@ -109,7 +135,8 @@ export function Directory({ kind }: { kind: Kind }) {
         </div>
         {!rows.length && <p className="state empty">No {kind} match this search.</p>}
         {rows.length > shown && <button type="button" className="show-more" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
-        <p className="dir-foot">Poles: the car that started from grid position 1. Fastest laps are counted from 2004 and shown only for
+        <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
+          : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps are counted from 2004 and shown only for
           careers that began then or later; earlier ones are not in our data yet. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
       </Card>}
   </main>

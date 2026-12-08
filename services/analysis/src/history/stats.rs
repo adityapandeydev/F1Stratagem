@@ -1,6 +1,10 @@
-//! Driver and constructor statistics after every event: what each did at the event,
-//! its season to date and its career to date. One row set per participant of the event;
-//! the figures of anyone as of an event are their latest rows at or before it.
+//! Driver, constructor, engine and nation statistics after every event: what each did at
+//! the event, its season to date and its career to date. One row set per participant of
+//! the event; the figures of anyone as of an event are their latest rows at or before it.
+//! Engines (by the company that built them, as the engine standings) and nations (the
+//! drivers' nationality) are counted like constructors, over every car of theirs; their
+//! titles and runner-up places are the drivers' championship's (the champion's car's
+//! engine in their last race of the season, the champion's nationality).
 //!
 //! Counting rules:
 //! - a start is a Grand Prix row that is not a withdrawal (`W`); a driver who shared
@@ -28,6 +32,7 @@ use std::collections::{BTreeMap, HashMap};
 use anyhow::{bail, Context, Result};
 
 use super::results::{EventTable, Row};
+use super::groups::{slug, Engines};
 use super::standings::{self, Championship, Seasons};
 use crate::pipeline::fingerprint::sha256;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
@@ -37,6 +42,7 @@ const DRIVER: usize = 3;
 const GIVEN: usize = 5;
 const FAMILY: usize = 6;
 const CONSTRUCTOR: usize = 10;
+const NATIONALITY: usize = 7;
 const CONSTRUCTOR_NAME: usize = 11;
 const POSITION: usize = 13;
 const POSITION_TEXT: usize = 14;
@@ -52,6 +58,8 @@ const FASTEST_LAPS_FROM: i64 = 2004;
 pub enum Entity {
     Driver,
     Constructor,
+    Engine,
+    Nation,
 }
 
 impl Entity {
@@ -59,6 +67,8 @@ impl Entity {
         match self {
             Entity::Driver => "driver",
             Entity::Constructor => "constructor",
+            Entity::Engine => "engine",
+            Entity::Nation => "nation",
         }
     }
 }
@@ -184,14 +194,38 @@ fn grid_one_drivers(race: &[Row]) -> Vec<String> {
     out
 }
 
-/// One event's counts per driver and per constructor. `starter`: who started the pole car when several drivers of a
-/// shared car carry grid 1.
+/// The engine and nation of a car: its engine's builder from the engines table, its driver's nationality.
+pub struct Groups<'a> {
+    pub engines: &'a Engines,
+    pub round: i64,
+}
+
+impl Groups<'_> {
+    fn of(&self, season: i64, entity: Entity, r: &Row) -> Option<(String, String)> {
+        match entity {
+            Entity::Engine => {
+                let engine = self.engines.resolve(season, self.round, r[CONSTRUCTOR].as_deref()?, r[DRIVER].as_deref()?)?;
+                let name = self.engines.builder(engine);
+                Some((slug(name), name.to_string()))
+            }
+            Entity::Nation => {
+                let n = text(r, NATIONALITY)?;
+                Some((slug(n), n.to_string()))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// One event's counts per driver, constructor, and (with `groups`) engine and nation. `starter`: who started the
+/// pole car when several drivers of a shared car carry grid 1.
 fn event_counts(
     season: i64,
     race: &[Row],
     sprint: Option<&Vec<Row>>,
     qualifying: Option<&Vec<Row>>,
     starter: Option<&str>,
+    groups: Option<&Groups>,
 ) -> BTreeMap<(Entity, String), (String, Counts)> {
     let mut out: BTreeMap<(Entity, String), (String, Counts)> = BTreeMap::new();
     let fastest_qualifier =
@@ -202,22 +236,25 @@ fn event_counts(
         starter.map(str::to_string).or_else(|| grid_one_drivers(race).into_iter().next()).or_else(fastest_qualifier)
     };
     let pole_of = |r: &Row| -> bool { pole.is_some() && r[DRIVER] == pole };
-    let name = |entity: Entity, r: &Row| -> String {
+    let key = |entity: Entity, r: &Row| -> Option<(String, String)> {
         match entity {
-            Entity::Driver => format!("{} {}", text(r, GIVEN).unwrap_or(""), text(r, FAMILY).unwrap_or("")).trim().to_string(),
-            Entity::Constructor => text(r, CONSTRUCTOR_NAME).unwrap_or("").to_string(),
+            Entity::Driver => Some((
+                r[DRIVER].clone()?,
+                format!("{} {}", text(r, GIVEN).unwrap_or(""), text(r, FAMILY).unwrap_or("")).trim().to_string(),
+            )),
+            Entity::Constructor => Some((r[CONSTRUCTOR].clone()?, text(r, CONSTRUCTOR_NAME).unwrap_or("").to_string())),
+            _ => groups?.of(season, entity, r),
         }
     };
     let fl_known = season >= FASTEST_LAPS_FROM;
-    for entity in [Entity::Driver, Entity::Constructor] {
-        let idx = if entity == Entity::Driver { DRIVER } else { CONSTRUCTOR };
-        let mut groups: BTreeMap<String, Vec<&Row>> = BTreeMap::new();
+    for entity in [Entity::Driver, Entity::Constructor, Entity::Engine, Entity::Nation] {
+        let mut by: BTreeMap<String, (String, Vec<&Row>)> = BTreeMap::new();
         for r in race {
-            if let Some(id) = r[idx].clone() {
-                groups.entry(id).or_default().push(r);
+            if let Some((id, name)) = key(entity, r) {
+                by.entry(id).or_insert_with(|| (name, vec![])).1.push(r);
             }
         }
-        for (id, rows) in groups {
+        for (id, (name, rows)) in by {
             let started: Vec<&&Row> = rows.iter().filter(|r| text(r, POSITION_TEXT) != Some("W")).collect();
             let best = started.iter().filter_map(|r| finish(r)).min();
             let mut c = Counts::empty(season);
@@ -240,7 +277,7 @@ fn event_counts(
                     c.retirements = (best.is_none() && started.iter().any(|r| text(r, POSITION_TEXT) == Some("R"))) as i32;
                     c.disqualifications = rows.iter().any(|r| text(r, POSITION_TEXT) == Some("D")) as i32;
                 }
-                Entity::Constructor => {
+                Entity::Constructor | Entity::Engine | Entity::Nation => {
                     let finishes: Vec<i32> = started.iter().filter_map(|r| finish(r)).collect();
                     c.wins = finishes.contains(&1) as i32;
                     c.podiums = finishes.iter().filter(|p| **p <= 3).count() as i32;
@@ -251,11 +288,11 @@ fn event_counts(
                     c.disqualifications = rows.iter().filter(|r| text(r, POSITION_TEXT) == Some("D")).count() as i32;
                 }
             }
-            out.insert((entity, id), (name(entity, rows[0]), c));
+            out.insert((entity, id), (name, c));
         }
         for r in sprint.map(|s| s.as_slice()).unwrap_or(&[]) {
-            let Some(id) = r[idx].clone() else { continue };
-            let e = out.entry((entity, id)).or_insert_with(|| (name(entity, r), Counts::empty(season)));
+            let Some((id, name)) = key(entity, r) else { continue };
+            let e = out.entry((entity, id)).or_insert_with(|| (name, Counts::empty(season)));
             let pos = finish(r);
             e.1.points += num(r, POINTS);
             e.1.sprint_starts = 1;
@@ -322,6 +359,7 @@ impl History {
         let (rules, penalties) = (standings::rules()?, standings::penalties()?);
         let finales = scheduled_finales(data)?;
         let starters = pole_starters()?;
+        let engines = Engines::load()?;
         let mut last_round: BTreeMap<i64, i64> = BTreeMap::new();
         for k in races.keys() {
             let (s, r) = split(k)?;
@@ -345,7 +383,8 @@ impl History {
             if on_grid_one.len() > 1 && !starter.is_some_and(|d| on_grid_one.iter().any(|x| x == d)) {
                 bail!("{key}: drivers {on_grid_one:?} all have grid 1; add the one who started to config/history/pole-starters.csv");
             }
-            let mut counts = event_counts(season, rows, sprints.get(key), qualis.get(key), starter);
+            let groups = Groups { engines: &engines, round };
+            let mut counts = event_counts(season, rows, sprints.get(key), qualis.get(key), starter, Some(&groups));
             let closes = is_finale(season, round, last_round[&season], &finales);
             if closes {
                 for (c, table) in seasons.tables(season, round, &rules, &penalties) {
@@ -356,13 +395,33 @@ impl History {
                             Some(2) => 1,
                             _ => continue,
                         };
-                        let entry = counts
-                            .entry((entity, e.id.clone()))
-                            .or_insert_with(|| (e.name.clone(), Counts::empty(season)));
-                        if slot == 0 {
-                            entry.1.titles += 1;
-                        } else {
-                            entry.1.runner_ups += 1;
+                        let mut credited = vec![(entity, e.id.clone(), e.name.clone())];
+                        if entity == Entity::Driver {
+                            // the champion's (runner-up's) engine and nation: from their last race of the season
+                            let last = races
+                                .range(..=key.clone())
+                                .rev()
+                                .take_while(|(k, _)| split(k).is_ok_and(|(s, _)| s == season))
+                                .find_map(|(k, rs)| {
+                                    let r = rs.iter().find(|r| r[DRIVER].as_deref() == Some(e.id.as_str()))?;
+                                    Some((split(k).ok()?.1, r))
+                                });
+                            if let Some((rd, r)) = last {
+                                let g = Groups { engines: &engines, round: rd };
+                                for group in [Entity::Engine, Entity::Nation] {
+                                    if let Some((id, name)) = g.of(season, group, r) {
+                                        credited.push((group, id, name));
+                                    }
+                                }
+                            }
+                        }
+                        for (entity, id, name) in credited {
+                            let entry = counts.entry((entity, id)).or_insert_with(|| (name, Counts::empty(season)));
+                            if slot == 0 {
+                                entry.1.titles += 1;
+                            } else {
+                                entry.1.runner_ups += 1;
+                            }
                         }
                     }
                 }
@@ -385,6 +444,7 @@ impl History {
                 format!("qualifying {}", qv.get(key).cloned().unwrap_or_default()),
                 format!("closes_season {closes}"),
                 if closes { format!("rules {}", standings::season_config(season, &rules, &penalties)?) } else { String::new() },
+                format!("engines {}", sha256(engines.season_version(season).as_bytes())),
             ];
             // only events with a curated starter carry it, so every other event keeps its version
             if let Some(d) = starter {
@@ -431,7 +491,7 @@ impl Product for Stats {
     }
 
     fn algorithm_version(&self) -> i32 {
-        3
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -521,7 +581,7 @@ mod tests {
         let mut r3 = row("a", "x", "3", "4", "2");
         r3[POSITION_TEXT] = Some("3".into());
         let race = vec![row("a", "x", "1", "1", "4"), r3, row("b", "y", "2", "2", "6")];
-        let c = event_counts(1955, &race, None, None, None);
+        let c = event_counts(1955, &race, None, None, None, None);
         let a = &c[&(Entity::Driver, "a".into())].1;
         assert_eq!((a.starts, a.wins, a.podiums, a.poles, a.points, a.laps), (1, 1, 1, 1, 6.0, 100));
         assert_eq!(a.fastest_laps, None, "no fastest-lap data before 2004");
@@ -534,29 +594,56 @@ mod tests {
         let race = vec![row("a", "x", "1", "1", "25"), row("b", "y", "2", "2", "18")];
         let quali = vec![row("b", "y", "1", "", ""), row("a", "x", "2", "", "")];
         let sprint = vec![row("a", "x", "1", "2", "3")];
-        let c = event_counts(2019, &race, None, Some(&quali), None);
+        let c = event_counts(2019, &race, None, Some(&quali), None, None);
         assert_eq!(c[&(Entity::Driver, "a".into())].1.poles, 1, "the fastest qualifier took a grid penalty");
-        let c = event_counts(2022, &race, Some(&sprint), Some(&quali), None);
+        let c = event_counts(2022, &race, Some(&sprint), Some(&quali), None, None);
         assert_eq!(c[&(Entity::Driver, "b".into())].1.poles, 1, "2022 sprint weekend: the fastest qualifier");
-        let c = event_counts(2021, &race, Some(&sprint), Some(&quali), None);
+        let c = event_counts(2021, &race, Some(&sprint), Some(&quali), None, None);
         assert_eq!(c[&(Entity::Driver, "a".into())].1.poles, 1, "2021 sprint weekend: grid position 1");
         assert_eq!(c[&(Entity::Driver, "a".into())].1.points, 28.0);
         assert_eq!(c[&(Entity::Driver, "a".into())].1.sprint_wins, 1);
         let no_grid_one = vec![row("a", "x", "1", "2", "25"), row("b", "y", "2", "3", "18")];
-        let c = event_counts(2010, &no_grid_one, None, Some(&quali), None);
+        let c = event_counts(2010, &no_grid_one, None, Some(&quali), None, None);
         assert_eq!(c[&(Entity::Driver, "b".into())].1.poles, 1, "nobody started from grid 1");
     }
 
     #[test]
     fn a_shared_pole_car_credits_the_driver_who_started_it() {
         let race = vec![row("farina", "x", "2", "1", "2"), row("gonzalez", "x", "2", "1", "2"), row("fangio", "y", "1", "3", "8")];
-        let c = event_counts(1955, &race, None, None, Some("gonzalez"));
+        let c = event_counts(1955, &race, None, None, Some("gonzalez"), None);
         assert_eq!(c[&(Entity::Driver, "gonzalez".into())].1.poles, 1);
         assert_eq!(c[&(Entity::Driver, "farina".into())].1.poles, 0);
         assert_eq!(grid_one_drivers(&race), vec!["farina".to_string(), "gonzalez".to_string()]);
         let starters = pole_starters().unwrap();
         assert_eq!(starters["1955-01"], "gonzalez");
         assert_eq!(starters.len(), 9);
+    }
+
+    #[test]
+    fn engines_and_nations_count_like_constructors_over_their_cars() {
+        let nat = |mut r: Row, n: &str| {
+            r[NATIONALITY] = Some(n.into());
+            r
+        };
+        let race = vec![
+            nat(row("hamilton", "mercedes", "1", "1", "26"), "British"),
+            nat(row("max_verstappen", "red_bull", "2", "2", "18"), "Dutch"),
+            nat(row("bottas", "mercedes", "3", "3", "15"), "Finnish"),
+            nat(row("norris", "mclaren", "4", "4", "12"), "British"),
+        ];
+        let engines = Engines::load().unwrap();
+        let groups = Groups { engines: &engines, round: 1 };
+        let c = event_counts(2019, &race, None, None, None, Some(&groups));
+        let mercedes = &c[&(Entity::Engine, "mercedes".into())];
+        assert_eq!((mercedes.0.as_str(), mercedes.1.wins, mercedes.1.podiums, mercedes.1.poles), ("Mercedes", 1, 2, 1));
+        assert_eq!(mercedes.1.points, 41.0);
+        assert_eq!(c[&(Entity::Engine, "honda".into())].1.podiums, 1);
+        let british = &c[&(Entity::Nation, "british".into())];
+        assert_eq!((british.0.as_str(), british.1.wins, british.1.podiums, british.1.starts), ("British", 1, 1, 1));
+        assert_eq!(british.1.points, 38.0);
+        // without groups (as in the other tests) only drivers and constructors are counted
+        let plain = event_counts(2019, &race, None, None, None, None);
+        assert!(plain.keys().all(|(e, _)| matches!(e, Entity::Driver | Entity::Constructor)));
     }
 
     #[test]
@@ -573,7 +660,7 @@ mod tests {
     fn withdrawals_are_not_starts() {
         let mut w = row("a", "x", "W", "0", "0");
         w[POSITION] = Some("20".into());
-        let c = event_counts(2010, &[w], None, None, None);
+        let c = event_counts(2010, &[w], None, None, None, None);
         let a = &c[&(Entity::Driver, "a".into())].1;
         assert_eq!((a.entries, a.starts, a.retirements), (1, 0, 0));
     }

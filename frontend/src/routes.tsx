@@ -32,6 +32,8 @@ export const router = createBrowserRouter([
       { path: '/history/seasons/:season/:round', element: <RacePage /> },
       { path: '/history/drivers', element: <Directory key="drivers" kind="drivers" /> },
       { path: '/history/constructors', element: <Directory key="constructors" kind="constructors" /> },
+      { path: '/history/engines', element: <Directory key="engines" kind="engines" /> },
+      { path: '/history/nations', element: <Directory key="nations" kind="nations" /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
       ...sections.slice(2).filter(s => s.path !== '/history').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),

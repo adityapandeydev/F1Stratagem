@@ -188,7 +188,7 @@ fn points(row: &Row) -> f64 {
     x
 }
 
-fn slug(s: &str) -> String {
+pub(crate) fn slug(s: &str) -> String {
     let mut out = String::new();
     for c in s.to_lowercase().chars() {
         if c.is_alphanumeric() {

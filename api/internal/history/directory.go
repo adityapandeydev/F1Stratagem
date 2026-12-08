@@ -3,13 +3,17 @@ package history
 import (
 	"context"
 	"sort"
+	"strings"
+	"unicode"
 )
 
-// DirectoryResponse lists every driver or constructor that started a championship race,
-// with career figures, titles, and their standing in the latest season (the History
-// directories).
+// DirectoryResponse lists every driver, constructor, engine (by the company that built
+// it) or nation (drivers' nationality) that started a championship race, with career
+// figures, titles, and their standing in the latest season (the History directories).
+// Engines and nations count over all their cars; their titles are the drivers'
+// championships won with that engine or by a driver of that nationality.
 type DirectoryResponse struct {
-	// drivers or constructors
+	// drivers, constructors, engines or nations
 	Kind string `json:"kind"`
 	// the latest season with standings; "active" means in its standings
 	CurrentSeason int `json:"current_season"`
@@ -41,6 +45,12 @@ type DirectoryEntry struct {
 	RunnerUps   int     `json:"runner_ups"`
 	// drivers: the team of their latest race (the colour of their name)
 	LastTeam *Ref `json:"last_team"`
+	// engines: the constructors' championships won with this engine (empty otherwise)
+	ConstructorTitleYears []int `json:"constructor_title_years"`
+	// nations: drivers who started a race, race winners, and world champions
+	Drivers   int `json:"drivers"`
+	Winners   int `json:"winners"`
+	Champions int `json:"champions"`
 	// the latest season's standing; null when not in it
 	Current *CurrentStanding `json:"current"`
 }
@@ -54,10 +64,7 @@ type CurrentStanding struct {
 
 // Directory builds the drivers' or constructors' directory.
 func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, error) {
-	entity := "driver"
-	if kind == "constructors" {
-		entity = "constructor"
-	}
+	entity := map[string]string{"drivers": "driver", "constructors": "constructor", "engines": "engine", "nations": "nation"}[kind]
 	out := DirectoryResponse{Kind: kind, Entries: []DirectoryEntry{}}
 	rows, err := s.pool.Query(ctx, `
 		with career as (
@@ -84,7 +91,7 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 			&e.Poles, &e.FastestLaps, &e.Points, &e.Titles, &e.RunnerUps); err != nil {
 			return out, err
 		}
-		e.TitleYears = []int{}
+		e.TitleYears, e.ConstructorTitleYears = []int{}, []int{}
 		out.Entries = append(out.Entries, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -95,37 +102,13 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 		idx[e.ID] = i
 	}
 
-	// nationality (and a driver's team) as of the latest race
-	natCol, idCol := "driver_nationality", "driver_id"
-	if entity == "constructor" {
-		natCol, idCol = "constructor_nationality", "constructor_id"
-	}
-	rows, err = s.pool.Query(ctx, `
-		select distinct on (`+idCol+`) `+idCol+`, coalesce(`+natCol+`, ''), coalesce(constructor_id, ''), coalesce(constructor_name, '')
-		from analysis.event_results_current
-		where session = 'race' and `+notSealed+` and `+idCol+` is not null order by `+idCol+`, event_key desc`, sealed)
-	if err != nil {
-		return out, err
-	}
-	for rows.Next() {
-		var id, nat, teamID, teamName string
-		if err := rows.Scan(&id, &nat, &teamID, &teamName); err != nil {
-			rows.Close()
+	if entity == "driver" || entity == "constructor" {
+		if err := s.nationalities(ctx, entity, out.Entries, idx); err != nil {
 			return out, err
 		}
-		if i, ok := idx[id]; ok {
-			out.Entries[i].Nationality = nat
-			if entity == "driver" && teamID != "" {
-				out.Entries[i].LastTeam = &Ref{ID: teamID, Name: teamName}
-			}
-		}
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, err
 	}
 
-	champs, err := s.champions(ctx, 0)
+	champs, err := s.champions(ctx, 0, entity)
 	if err != nil {
 		return out, err
 	}
@@ -138,6 +121,17 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 	}
 	for i := range out.Entries {
 		sort.Ints(out.Entries[i].TitleYears)
+	}
+
+	if kind == "engines" || kind == "nations" {
+		if err := s.groupExtras(ctx, kind, out.Entries, idx); err != nil {
+			return out, err
+		}
+		if err := s.groupCurrent(ctx, kind, &out, idx); err != nil {
+			return out, err
+		}
+		sortDirectory(out.Entries)
+		return out, nil
 	}
 
 	// the latest season's standings
@@ -181,12 +175,169 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	sort.SliceStable(out.Entries, func(a, b int) bool {
-		x, y := out.Entries[a], out.Entries[b]
+	sortDirectory(out.Entries)
+	return out, nil
+}
+
+func sortDirectory(entries []DirectoryEntry) {
+	sort.SliceStable(entries, func(a, b int) bool {
+		x, y := entries[a], entries[b]
 		if x.Wins != y.Wins {
 			return x.Wins > y.Wins
 		}
 		return x.Name < y.Name
 	})
-	return out, nil
+}
+
+var groupingOf = map[string]string{"engines": "engine_builder", "nations": "nation"}
+
+// groupExtras adds engines' constructors' titles (the champion team's engine at the
+// season's last round) and nations' driver, winner and champion counts.
+func (s *Store) groupExtras(ctx context.Context, kind string, entries []DirectoryEntry, idx map[string]int) error {
+	if kind == "engines" {
+		champs, err := s.champions(ctx, 0)
+		if err != nil {
+			return err
+		}
+		rows, err := s.pool.Query(ctx, `
+			with last as (
+				select season, max(event_key) event_key from analysis.group_standings_current
+				where grouping = 'engine_builder' and `+notSealed+` group by season)
+			select g.season, g.group_id, m->>'id'
+			from analysis.group_standings_current g join last l using (event_key)
+			cross join lateral jsonb_array_elements(g.members) m
+			where g.grouping = 'engine_builder'`, sealed)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		engineOf := map[champKey]string{}
+		for rows.Next() {
+			var season int
+			var group, team string
+			if err := rows.Scan(&season, &group, &team); err != nil {
+				return err
+			}
+			engineOf[champKey{season, team}] = group
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for k, ref := range champs {
+			if k.championship != "constructors" {
+				continue
+			}
+			if i, ok := idx[engineOf[champKey{k.season, ref.ID}]]; ok {
+				entries[i].ConstructorTitleYears = append(entries[i].ConstructorTitleYears, k.season)
+			}
+		}
+		for i := range entries {
+			sort.Ints(entries[i].ConstructorTitleYears)
+		}
+		return nil
+	}
+	// nations: from every driver's career and latest nationality
+	rows, err := s.pool.Query(ctx, `
+		with nat as (
+			select distinct on (driver_id) driver_id, coalesce(driver_nationality, '') nationality
+			from analysis.event_results_current where session = 'race' and `+notSealed+` and driver_id is not null
+			order by driver_id, event_key desc),
+		career as (
+			select distinct on (entity_id) entity_id, starts, wins, titles from analysis.stats_current
+			where scope = 'career' and entity_type = 'driver' and `+notSealed+` order by entity_id, event_key desc)
+		select n.nationality, count(*) filter (where c.starts > 0), count(*) filter (where c.wins > 0),
+		       count(*) filter (where c.titles > 0)
+		from nat n join career c on c.entity_id = n.driver_id group by n.nationality`, sealed)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var nationality string
+		var drivers, winners, champions int
+		if err := rows.Scan(&nationality, &drivers, &winners, &champions); err != nil {
+			return err
+		}
+		if i, ok := idx[slug(nationality)]; ok {
+			entries[i].Drivers += drivers
+			entries[i].Winners += winners
+			entries[i].Champions += champions
+		}
+	}
+	return rows.Err()
+}
+
+// groupCurrent fills the latest season's engine or nation standings.
+func (s *Store) groupCurrent(ctx context.Context, kind string, out *DirectoryResponse, idx map[string]int) error {
+	if err := s.pool.QueryRow(ctx, `
+		select coalesce(max(event_key), '') from analysis.group_standings_current where grouping = $2 and `+notSealed,
+		sealed, groupingOf[kind]).Scan(&out.AsOfEvent); err != nil || out.AsOfEvent == "" {
+		return err
+	}
+	rows, err := s.pool.Query(ctx, `
+		select season, group_id, position, points from analysis.group_standings_current
+		where event_key = $1 and grouping = $2`, out.AsOfEvent, groupingOf[kind])
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var c CurrentStanding
+		var id string
+		if err := rows.Scan(&out.CurrentSeason, &id, &c.Position, &c.Points); err != nil {
+			return err
+		}
+		if i, ok := idx[id]; ok {
+			out.Entries[i].Current = &c
+			out.Entries[i].Active = true
+		}
+	}
+	return rows.Err()
+}
+
+// slug is the analysis service's group id of a name ("New Zealander" -> "new-zealander").
+func slug(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			b.WriteRune(r)
+		} else if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+			b.WriteByte('-')
+		}
+	}
+	return strings.TrimRight(b.String(), "-")
+}
+
+// nationalities fills each driver's or constructor's nationality (and a driver's team) as
+// of their latest race.
+func (s *Store) nationalities(ctx context.Context, entity string, entries []DirectoryEntry, idx map[string]int) error {
+	natCol, idCol := "driver_nationality", "driver_id"
+	if entity == "constructor" {
+		natCol, idCol = "constructor_nationality", "constructor_id"
+	}
+	rows, err := s.pool.Query(ctx, `
+		select distinct on (`+idCol+`) `+idCol+`, coalesce(`+natCol+`, ''), coalesce(constructor_id, ''), coalesce(constructor_name, '')
+		from analysis.event_results_current
+		where session = 'race' and `+notSealed+` and `+idCol+` is not null order by `+idCol+`, event_key desc`, sealed)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var id, nat, teamID, teamName string
+		if err := rows.Scan(&id, &nat, &teamID, &teamName); err != nil {
+			rows.Close()
+			return err
+		}
+		if i, ok := idx[id]; ok {
+			entries[i].Nationality = nat
+			if entity == "driver" && teamID != "" {
+				entries[i].LastTeam = &Ref{ID: teamID, Name: teamName}
+			}
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	return nil
 }

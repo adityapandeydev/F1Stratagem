@@ -36,6 +36,15 @@
         "active": {
           "type": "boolean"
         },
+        "champions": {
+          "type": "integer"
+        },
+        "constructor_title_years": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "current": {
           "anyOf": [
             {
@@ -45,6 +54,9 @@
               "type": "null"
             }
           ]
+        },
+        "drivers": {
+          "type": "integer"
         },
         "entries": {
           "type": "integer"
@@ -104,13 +116,19 @@
         "titles": {
           "type": "integer"
         },
+        "winners": {
+          "type": "integer"
+        },
         "wins": {
           "type": "integer"
         }
       },
       "required": [
         "active",
+        "champions",
+        "constructor_title_years",
         "current",
+        "drivers",
         "entries",
         "fastest_laps",
         "first_season",
@@ -126,6 +144,7 @@
         "starts",
         "title_years",
         "titles",
+        "winners",
         "wins"
       ],
       "type": "object"

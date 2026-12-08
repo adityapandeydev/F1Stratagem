@@ -218,10 +218,14 @@ type champKey struct {
 
 // champions are the title winners: credited in their season row at the scheduled
 // finale (season 0: every season).
-func (s *Store) champions(ctx context.Context, season int) (map[champKey]Ref, error) {
+func (s *Store) champions(ctx context.Context, season int, types ...string) (map[champKey]Ref, error) {
+	if len(types) == 0 {
+		types = []string{"driver", "constructor"}
+	}
 	rows, err := s.pool.Query(ctx, `
 		select season, entity_type, entity_id, entity_name from analysis.stats_current
-		where scope = 'season' and titles > 0 and `+notSealed+` and ($2 = 0 or season = $2)`, sealed, season)
+		where scope = 'season' and titles > 0 and `+notSealed+` and ($2 = 0 or season = $2)
+		  and entity_type = any($3)`, sealed, season, types)
 	if err != nil {
 		return nil, err
 	}

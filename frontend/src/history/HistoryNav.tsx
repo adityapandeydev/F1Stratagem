@@ -6,6 +6,8 @@ export const historyParts = [
   { path: '/history/seasons', label: 'Seasons' },
   { path: '/history/drivers', label: 'Drivers' },
   { path: '/history/constructors', label: 'Constructors' },
+  { path: '/history/engines', label: 'Engines' },
+  { path: '/history/nations', label: 'Nations' },
 ] as const
 
 /** The pills on top of every History page. */
