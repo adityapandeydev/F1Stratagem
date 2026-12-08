@@ -75,7 +75,15 @@ function KindsCard({ d, year }: { d: EventCorners; year: number }) {
   const worst = Object.fromEntries(kinds.map(k => [k, Math.max(...d.drivers.map(x => x.by_kind[k] ?? 0), 0.001)]))
   const value = (x: CornerDriver) => by === 'lap' ? x.gap_s : x.by_kind[by] ?? Infinity
   const rows = [...d.drivers].sort((a, b) => value(a) - value(b))
-  return <Card className="champ-full" eyebrow="Car profile" title="Where each lap gained and lost time">
+  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
+  if (view === 'Chart') return <Card className="champ-full" eyebrow="Car profile" title="Where each lap gained and lost time"
+    actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
+    <KindChart d={d} year={year} kinds={kinds} by={by} setBy={setBy}/>
+    {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
+    <Method>Seconds behind the quickest driver over all the session's straights, or over each type of corner. {RULE}</Method>
+  </Card>
+  return <Card className="champ-full" eyebrow="Car profile" title="Where each lap gained and lost time"
+    actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
     <p className="pace-legend cp-sign">Every figure is time lost to the quickest driver there: +0.120 means 0.120 s slower. The quickest shows “Quickest”.
       Click a column to rank by it.</p>
     <div className="tg-table-wrap"><table className="tg-table cp-table">
@@ -96,6 +104,26 @@ function KindsCard({ d, year }: { d: EventCorners; year: number }) {
     {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
     <Method>Seconds behind the quickest driver over all the session's straights, and over each type of corner. {RULE}</Method>
   </Card>
+}
+
+/** One part of the lap at a time: every driver's time lost there as a sorted bar, the value at its end. */
+function KindChart({ d, year, kinds, by, setBy }: { d: EventCorners; year: number; kinds: readonly string[]; by: string; setBy: (k: string) => void }) {
+  const parts = ['lap', ...kinds]
+  const label = (k: string) => k === 'lap' ? 'Whole lap' : KIND_NAMES[k]
+  const val = (x: CornerDriver) => by === 'lap' ? x.gap_s : x.by_kind[by] ?? null
+  const rows = d.drivers.map(x => ({ x, v: val(x) })).filter((r): r is { x: CornerDriver; v: number } => r.v != null).sort((a, b) => a.v - b.v)
+  const worst = Math.max(...rows.map(r => r.v), 0.001)
+  const metres = by === 'lap' ? d.length_m : d.sections.filter(s => s.kind === by).reduce((a, s) => a + s.end_m - s.start_m, 0)
+  const share = by !== 'lap' && d.length_m ? Math.round(metres! / d.length_m * 100) : null
+  return <>
+    <div className="story-bar"><Segments label="Part of the lap" options={parts.map(label) as readonly string[]} value={label(by)} change={v => setBy(parts.find(k => label(k) === v) ?? 'lap')}/></div>
+    <p className="kc-sub">{label(by)}{metres ? ` · ${Math.round(metres).toLocaleString('en-GB')} m` : ''}{share != null ? ` (${share} % of the lap)` : ''}
+      {by !== 'lap' && ` · ${count(d.sections.filter(s => s.kind === by).length, 'section')}`}</p>
+    <ol className="kc-bars">{rows.map(({ x, v }, i) => <li key={x.driver.number} className="tint" style={{ ...colour(x.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
+      <span className="kc-code">{x.driver.code}</span>
+      <span className="kc-track"><i style={{ width: `${Math.max(v / worst * 80, .5)}%` }}/><b>{v < 0.0005 ? (by === 'lap' ? x.lap_time_s.toFixed(3) + ' · Quickest' : 'Quickest') : '+' + v.toFixed(3) + ' s'}</b></span>
+    </li>)}</ol>
+  </>
 }
 
 /** A column header that ranks the table by its column when clicked; the chosen one in bold. */

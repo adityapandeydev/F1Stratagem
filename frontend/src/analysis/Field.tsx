@@ -8,6 +8,7 @@ import { colour, fmt } from '../championship/standings'
 import { Segments } from '../championship/Segments'
 import { teamDisplayName } from '../theme/teamColours'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import { RankedColumn } from './RankedColumn'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
 
@@ -20,6 +21,8 @@ const median = (xs: number[]) => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 const pct = (v: number) => '+' + v.toFixed(2) + ' %'
+/** A three-letter code from a name (the API's pace list carries names only). */
+const code = (name: string) => name.split(' ').slice(-1)[0].normalize('NFD').replace(/\p{M}/gu, '').slice(0, 3).toUpperCase()
 const avg = (s: number, n: number) => n ? s / n : null
 const one = (v: number) => v.toFixed(1)
 const metrics: Metric[] = [
@@ -159,7 +162,9 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
     <h3 className="ps-title">{session} pace standings <small>gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}</small></h3>
     {loading ? <Loading/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
       : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
-      : <ol className="ps-list">{rows.map((r, i) => {
+      : <div className="rc-pair"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
+          items={rows.map(r => ({ key: r.d.driver.id, code: code(r.d.driver.name), team: r.d.team.name, step: r.step, value: r.avg!, detail: r.d.driver.name }))}/>
+        <ol className="ps-list">{rows.map((r, i) => {
         const trend = r.form == null ? null : r.form - r.avg!
         return <li key={r.d.driver.id} className="tint" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
           <span className="ps-rank">{i + 1}</span>
@@ -173,8 +178,8 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
             <polyline fill="none" stroke="var(--series)" strokeWidth="1.6" strokeLinejoin="round"
               points={r.pts.map((p, k) => `${(k / Math.max(1, r.pts.length - 1) * 116 + 2).toFixed(1)},${(2 + ((unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0) / spark) * 20).toFixed(1)}`).join(' ')}/>
           </svg>
-        </li> })}</ol>}
-    <Method>Bar: the season {how.toLowerCase()}; tick: the form, the last five sessions weighted 5, 4, 3, 2 and 1 from the latest
+        </li> })}</ol></div>}
+    <Method>Left: every driver placed at their gap, quickest at the top. Bar: the season {how.toLowerCase()}; tick: the form, the last five sessions weighted 5, 4, 3, 2 and 1 from the latest
       (shown with three or more). ▲ form quicker than the season, ▼ slower. Line: session by session, lower is quicker.
       {session === 'Race' ? ' Race pace from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.'
         : ' Qualifying: each driver’s best lap, projected to the last part of qualifying through the drivers who ran in both; dry sessions only.'}</Method>

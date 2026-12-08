@@ -9,6 +9,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { PitMedian } from '../api/types/event-pit-stops'
 import { Tyre, count } from './Tyre'
+import { RankedColumn } from './RankedColumn'
 
 const CONDITIONS: Record<string, string> = { green: 'Green flag', vsc: 'Virtual safety car', sc: 'Safety car', red: 'Red flag' }
 const s1 = (v: number) => v.toFixed(1) + ' s'
@@ -32,6 +33,11 @@ export function RacePitStops({ year, round, session }: { year: number; round: nu
         : state.error.status === 404 ? 'No pit stops in this session.' : 'The pit stops could not be loaded.'}</Empty>
       : <>
         <Medians medians={state.data.medians}/>
+        <h3 className="re-h">Time in the pit lane, every stop</h3>
+        <RankedColumn year={year} show={s1} axis="Pit lane time, entry to exit" best="" height={Math.max(300, state.data.stops.filter(p => p.pit_lane_s != null && !p.long).length * 20)}
+          items={state.data.stops.filter(p => p.pit_lane_s != null && !p.long).map(p => ({ key: p.driver.id + p.stop, code: p.driver.code, team: p.driver.team.name,
+            value: p.pit_lane_s!, detail: `stop ${p.stop}, lap ${p.lap}` }))}/>
+        <h3 className="re-h">Every stop in lap order</h3>
         <div className="tg-table-wrap"><table className="tg-table pit-table">
           <thead><tr><th>Lap</th><th>Driver</th><th>Stop</th><th>Tyres</th><th>Pit lane</th><th>Time lost</th><th>Track</th></tr></thead>
           <tbody>{state.data.stops.map((p, i) => <tr key={p.driver.id + p.stop} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
