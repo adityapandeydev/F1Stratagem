@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "SatSunRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SatSunTeam"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event_key",
+        "round",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "SatSunResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/SatSunRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SatSunSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "races",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "SatSunSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "quali_pct": {
+          "type": "number"
+        },
+        "race_pct": {
+          "type": "number"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "shift_pct": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "quali_pct",
+        "race_pct",
+        "races",
+        "shift_pct",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SatSunTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "quali_pct": {
+          "type": "number"
+        },
+        "race_pct": {
+          "type": "number"
+        },
+        "shift_pct": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "quali_pct",
+        "race_pct",
+        "shift_pct",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SatSunResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-saturday-sunday"
+}

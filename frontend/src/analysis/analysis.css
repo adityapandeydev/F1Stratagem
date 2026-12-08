@@ -247,3 +247,9 @@
 .cons-track::after { display: none; }
 .cons-note { grid-column: 2 / -1; max-width: none; }
 .cons-season { margin-bottom: var(--section-gap); }
+
+/* Saturday vs Sunday */
+.ss-bars li { grid-template-columns: minmax(150px, 1fr) minmax(120px, 1.6fr) 62px 62px 66px; }
+.ss-bars .ss-head { color: var(--muted); font-size: 10.5px; letter-spacing: .06em; }
+.ss-bars .ss-head > span:nth-child(2) { display: flex; justify-content: space-between; }
+.analysis .pace-board + .card, .analysis .pace-board + .pace-pair { margin-top: var(--section-gap); }

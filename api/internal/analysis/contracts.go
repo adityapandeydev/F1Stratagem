@@ -16,6 +16,7 @@ var Contracts = map[string]any{
 	"event-tyre-wear":             EventTyreWearResponse{},
 	"event-undercuts":             EventUndercutsResponse{},
 	"event-traffic":               EventTrafficResponse{},
+	"season-saturday-sunday":      SatSunResponse{},
 	"season-traffic":              SeasonTrafficResponse{},
 	"season-undercuts":            SeasonUndercutsResponse{},
 	"season-tyre-wear":            SeasonTyreWearResponse{},

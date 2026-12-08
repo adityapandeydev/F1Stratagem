@@ -274,6 +274,20 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.SeasonTraffic(r.Context(), season)
 	})
+	route("GET /api/v1/seasons/{season}/saturday-sunday", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		var asOf *string
+		if v := r.URL.Query().Get("as_of"); v != "" {
+			if !eventKeyRe.MatchString(v) || sealed.Is(v) {
+				return nil, invalid("as_of", "as_of must be the key of a published event like 2024-05")
+			}
+			asOf = &v
+		}
+		return s.SaturdaySunday(r.Context(), season, asOf)
+	})
 	route("GET /api/v1/events/{event}/fastest-laps", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {
