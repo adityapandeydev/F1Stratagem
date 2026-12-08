@@ -27,7 +27,7 @@ const fmtGap = (v: number, unit: Unit) => v === 0 ? (unit === 'Percent' ? '0.00 
 export function PaceView({ session, year, round, codes }: { session: Session; year: number; round?: number; codes: Map<string, string> }) {
   const m = measures(session)
   const [view, setView] = useState<'Team pace' | 'Car only'>('Team pace')
-  const [average, setAverage] = useState<'Mean' | 'Median'>('Mean')
+  const [average, setAverage] = useState<'Mean' | 'Median' | 'Last 5'>('Mean')
   const [unit, setUnit] = useState<Unit>('Percent')
   const [scale, setScale] = useState<'As measured' | 'Rebased to 0'>('As measured')
   const [races, setRaces] = useState<'All races' | 'Common races'>('All races')
@@ -41,7 +41,18 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
 
   const seasonRows: PaceSeasonRow[] = season.status === 'ok'
     ? season.data.views.find(v => v.view === (races === 'All races' ? 'all events' : 'common events'))?.rows ?? [] : []
+  // form: each team's plain average over its last five measured races (up to the race picked)
+  const last5 = new Map<string, number>(), last5n = new Map<string, number>()
+  if (events.status === 'ok') {
+    const upTo = events.data.events.filter(e => !round || e.event.round <= round)
+    const ids = new Set(upTo.flatMap(e => e.rows.map(r => r.team.id)))
+    for (const id of ids) {
+      const vs = upTo.map(e => cellValue(e.rows.find(x => x.team.id === id), unit)).filter((v): v is number => v != null).slice(-5)
+      if (vs.length >= 3) { last5.set(id, vs.reduce((a, b) => a + b, 0) / vs.length); last5n.set(id, vs.length) }
+    }
+  }
   const seasonValue = (r: PaceSeasonRow) => {
+    if (average === 'Last 5') return last5.get(r.team.id) ?? null
     const reb = scale === 'Rebased to 0'
     const v = unit === 'Percent'
       ? (average === 'Mean' ? (reb ? r.rebased_mean_pct : r.mean_pct) : (reb ? r.rebased_median_pct : r.median_pct))
@@ -55,7 +66,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
     <section className="card champ-full pace-board">
       <div className="pace-controls">
         <label><span>View</span><Segments label="View" options={['Team pace', 'Car only'] as const} value={view} change={setView}/></label>
-        <label><span>Average</span><Segments label="Average" options={['Mean', 'Median'] as const} value={average} change={setAverage}/></label>
+        <label><span>Average</span><Segments label="Average" options={['Mean', 'Median', 'Last 5'] as const} value={average} change={setAverage}/></label>
         <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
         <label><span>Scale</span><Segments label="Scale" options={['As measured', 'Rebased to 0'] as const} value={scale} change={setScale}/></label>
         <label><span>Races</span><Segments label="Races" options={['All races', 'Common races'] as const} value={races} change={setRaces}/></label>
@@ -67,8 +78,9 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
         <div className="pace-panel">
           {round
             ? <EventBars state={event} unit={unit} year={year} title={event.status === 'ok' && event.data ? `${shortName(event.data.event.name)} · gap to the fastest team` : 'Gap to the fastest team'}/>
-            : <SeasonBars rows={seasonRows} value={seasonValue} unit={unit} year={year} loading={season.status === 'loading'}
-              title={`${year} · ${average.toLowerCase()} gap to the fastest`} note={races === 'Common races' ? 'common races' : 'all races measured'}/>}
+            : <SeasonBars rows={seasonRows} value={seasonValue} unit={unit} year={year} loading={season.status === 'loading'} count={average === 'Last 5' ? r => last5n.get(r.team.id) ?? 0 : undefined}
+              title={average === 'Last 5' ? `${year} · form: average gap over the last five races` : `${year} · ${average.toLowerCase()} gap to the fastest`}
+              note={average === 'Last 5' ? 'teams with 3 or more of the last 5 measured' : races === 'Common races' ? 'common races' : 'all races measured'}/>}
         </div>
         <div className="pace-panel">
           {events.status === 'loading' ? <Loading/> : events.status === 'error' ? <Empty>No {noun} pace measured for {year}.</Empty>
@@ -122,8 +134,9 @@ function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit
 }
 
 /** The whole season: each team's average gap. */
-function SeasonBars({ rows, value, unit, year, title, note, loading }: { rows: PaceSeasonRow[]; value: (r: PaceSeasonRow) => number | null; unit: Unit
-  year: number; title: string; note: string; loading: boolean }) {
+function SeasonBars({ rows, value, unit, year, title, note, loading, count }: { rows: PaceSeasonRow[]; value: (r: PaceSeasonRow) => number | null; unit: Unit
+  year: number; title: string; note: string; loading: boolean; count?: (r: PaceSeasonRow) => number }) {
+  const n = (r: PaceSeasonRow) => count ? count(r) : r.events_in_view
   if (loading) return <Loading/>
   const shown = rows.filter(r => value(r) != null).sort((a, b) => value(a)! - value(b)!)
   if (!shown.length) return <><h3 className="pace-title">{title}</h3><Empty>Not measured in {year}.</Empty></>
@@ -131,10 +144,10 @@ function SeasonBars({ rows, value, unit, year, title, note, loading }: { rows: P
   return <>
     <div className="pace-head"><h3 className="pace-title">{title}</h3><span>{note}</span></div>
     <ol className="pace-bars">{shown.map((r, i) => <li key={r.team.id} className="tint" style={{ ...colour(r.team.name, year), '--i': i } as CSSProperties}
-      title={`${teamDisplayName(r.team.name, year)}: ${fmtGap(value(r)!, unit)} over ${r.events_in_view} races`}>
+      title={`${teamDisplayName(r.team.name, year)}: ${fmtGap(value(r)!, unit)} over ${n(r)} races`}>
       <span className="pace-team"><i/>{teamDisplayName(r.team.name, year)}</span>
       <span className="pace-track">{value(r)! > 0 ? <span className="pace-bar" style={{ width: `${value(r)! / max * 100}%` }}/> : <span className="pace-dot"/>}</span>
-      <b>{value(r) === 0 ? 'Fastest' : fmtGap(value(r)!, unit)}<small>{r.events_in_view} races</small></b>
+      <b>{value(r) === 0 ? 'Fastest' : fmtGap(value(r)!, unit)}<small>{n(r)} races</small></b>
     </li>)}</ol>
   </>
 }

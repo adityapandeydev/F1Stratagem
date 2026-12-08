@@ -10,10 +10,11 @@ import { teamDisplayName } from '../theme/teamColours'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { RankedColumn } from './RankedColumn'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
+import type { SeasonTeammates } from '../api/types/season-teammates'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
 
 /** A driver's figures with their season pace (median gap to the quickest driver, %) beside them. */
-type Row = EntityStat & { racePace: number | null; qualiPace: number | null }
+type Row = EntityStat & { racePace: number | null; qualiPace: number | null; run: number | null }
 type Metric = { key: string; label: string; title: string; value: (r: Row) => number | null; show: (v: number) => string; low?: boolean }
 const median = (xs: number[]) => {
   if (!xs.length) return null
@@ -34,6 +35,7 @@ const metrics: Metric[] = [
   { key: 'quali-pace', label: 'Quali pace', title: 'Median gap to the quickest driver in qualifying, over the dry sessions measured', value: r => r.qualiPace, show: pct, low: true },
   { key: 'gained', label: '+/−', title: 'Total of places gained or lost from grid to finish', value: r => r.counts.gained_n ? r.counts.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
   { key: 'finished', label: 'Finished', title: 'Share of starts classified', value: r => r.counts.starts ? r.counts.classified / r.counts.starts * 100 : null, show: v => v.toFixed(0) + ' %' },
+  { key: 'run', label: 'Run vs teammate', title: 'Current run of races finished ahead of the teammate (both classified)', value: r => r.run, show: v => String(v) },
   { key: 'top10', label: 'Top 10', title: 'Share of starts finished in the top ten', value: r => r.counts.starts ? r.counts.top10s / r.counts.starts * 100 : null, show: v => v.toFixed(0) + ' %' },
 ]
 
@@ -41,20 +43,26 @@ const metrics: Metric[] = [
 export function FieldView({ year, asOf }: { year: number; asOf?: string }) {
   const pace = useApi(signal => getJson<SeasonDriverPace>(`/api/v1/seasons/${year}/driver-pace${asOf ? '?as_of=' + asOf : ''}`, signal), [year, asOf])
   const drivers = pace.status === 'ok' ? pace.data.drivers : []
+  const mates = useApi(signal => getJson<SeasonTeammates>(`/api/v1/seasons/${year}/teammates${asOf ? '?as_of=' + asOf : ''}`, signal), [year, asOf])
+  const runs = new Map<string, number>()
+  if (mates.status === 'ok') for (const p of mates.data.pairs) {
+    for (const id of [p.a.id, p.b.id]) if (!runs.has(id)) runs.set(id, 0)
+    if (p.race_streak && p.race_streak.count > (runs.get(p.race_streak.driver) ?? 0)) runs.set(p.race_streak.driver, p.race_streak.count)
+  }
   return <>
-    <FieldCard year={year} asOf={asOf} pace={drivers}/>
+    <FieldCard year={year} asOf={asOf} pace={drivers} runs={runs}/>
     <PaceStandings year={year} drivers={drivers} loading={pace.status === 'loading'}/>
   </>
 }
 
-function FieldCard({ year, asOf, pace }: { year: number; asOf?: string; pace: DriverPace[] }) {
+function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pace: DriverPace[]; runs: Map<string, number> }) {
   const state = useApi(signal => getJson<SeasonStats>(`/api/v1/seasons/${year}/stats?entity=driver${asOf ? '&as_of=' + asOf : ''}`, signal), [year, asOf])
   const [sort, setSort] = useState('points')
   const data = state.status === 'ok' ? state.data : null
   const { rows, ranks } = useMemo(() => {
     const byId = new Map(pace.map(d => [d.driver.id, d]))
     const rows: Row[] = (data?.rows ?? []).filter(r => r.counts.starts > 0).map(r => ({ ...r,
-      racePace: median(byId.get(r.id)?.race.map(p => p.gap_pct) ?? []), qualiPace: median(byId.get(r.id)?.qualifying.map(p => p.gap_pct) ?? []) }))
+      racePace: median(byId.get(r.id)?.race.map(p => p.gap_pct) ?? []), qualiPace: median(byId.get(r.id)?.qualifying.map(p => p.gap_pct) ?? []), run: runs.get(r.id) ?? null }))
     // rank: 1 = best; ties share a rank
     const ranks = new Map<string, Map<string, number>>()
     for (const m of metrics) {
@@ -65,7 +73,7 @@ function FieldCard({ year, asOf, pace }: { year: number; asOf?: string; pace: Dr
     const order = ranks.get(sort)!
     rows.sort((a, b) => (order.get(a.id) || 999) - (order.get(b.id) || 999) || b.counts.points - a.counts.points)
     return { rows, ranks }
-  }, [data, sort, pace])
+  }, [data, sort, pace, runs])
   return <Card className="champ-full" eyebrow="Against the field" title={`Every driver of ${year}`}>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
