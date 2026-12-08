@@ -111,3 +111,26 @@ export function teamDisplayName(name: string, season: number): string {
 
 /** The page's colour mode (set by the theme switch). */
 export const currentMode = (): Mode => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
+
+/** OKLab distance under which two colours are too close to tell apart at a glance (team-colours v2 rules: 0.10). */
+const tooClose = .1
+const distance = (a: string, b: string) => { const [p, q] = [oklab(rgb(a)), oklab(rgb(b))]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) }
+
+/** Colours of up to three laps compared in the lap explorer (`teams`: each lap's team name): each lap in its team colour, a
+ *  second lap of the same team in the next shade; when a lap's colour is too close to an earlier one's, the season's special
+ *  teammate colours (first, then second) take its place - the only place they are used (owner 2026-12-08). */
+export function explorerColours(teams: string[], season: number, mode: Mode): string[] {
+  const out: string[] = []
+  const seen = new Map<string, number>()
+  const special = (seasons[String(season)] as unknown as { teammate?: Record<Mode, string[]> })?.teammate?.[mode] ?? []
+  let used = 0
+  for (const name of teams) {
+    const key = match(name, season)?.id ?? name
+    const step = seen.get(key) ?? 0
+    seen.set(key, step + 1)
+    let c = teamColourByName(name, season, mode, step)
+    if (out.some(o => distance(o, c) < tooClose) && used < special.length) c = special[used++]
+    out.push(c)
+  }
+  return out
+}

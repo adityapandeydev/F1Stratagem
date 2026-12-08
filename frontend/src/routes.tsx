@@ -1,3 +1,4 @@
+import { LapExplorerPage } from './laps/LapExplorerPage'
 import { CalendarPage } from './calendar/CalendarPage'
 import { BuilderPage } from './calendar/BuilderPage'
 import { FanCalendarPage, FansPage } from './calendar/FansPage'
@@ -56,9 +57,10 @@ export const router = createBrowserRouter([
       { path: '/calendar/build/:id', element: <BuilderPage /> },
       { path: '/calendar/fans', element: <FansPage /> },
       { path: '/calendar/fans/:id', element: <FanCalendarPage /> },
+      { path: '/laps', element: <LapExplorerPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
+      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },
