@@ -1,0 +1,76 @@
+import { useMemo, useState, type CSSProperties } from 'react'
+import { getJson } from '../api/client'
+import { useApi } from '../api/useApi'
+import { Card } from '../ui/Card'
+import { ErrorState, Loading } from '../ui/States'
+import { Segments } from '../championship/Segments'
+import { colour, fmt } from '../championship/standings'
+import { teamDisplayName } from '../theme/teamColours'
+import type { CircuitLeaderboard as Board, CircuitRecord } from '../api/types/circuit-leaderboard'
+
+type Col = { key: string; label: string; title: string; value: (c: CircuitRecord['counts']) => number | null; show: (v: number) => string }
+const avg = (sum: number, n: number) => n ? sum / n : null
+const pct = (a: number, b: number) => b ? a / b * 100 : null
+const one = (v: number) => v.toFixed(1)
+const cols: Col[] = [
+  { key: 'starts', label: 'Races', title: 'Races started here', value: c => c.starts, show: String },
+  { key: 'wins', label: 'Wins', title: 'Wins', value: c => c.wins, show: String },
+  { key: 'podiums', label: 'Podiums', title: 'Top-three finishes (a constructor counts every car)', value: c => c.podiums, show: String },
+  { key: 'top10', label: 'Top 10', title: 'Share of starts finished in the top ten', value: c => pct(c.top10s, c.starts), show: v => v.toFixed(0) + ' %' },
+  { key: 'points', label: 'Points', title: "Points as scored under each season's rules", value: c => c.points, show: v => fmt(v) },
+  { key: 'ppr', label: 'Pts / race', title: 'Points per race started', value: c => avg(c.points, c.starts), show: one },
+  { key: 'grid', label: 'Avg grid', title: 'Average grid slot (pit-lane starts out)', value: c => avg(c.grid_sum, c.grid_n), show: one },
+  { key: 'quali', label: 'Avg quali', title: 'Average qualifying position (races with a qualifying classification)', value: c => avg(c.quali_sum, c.quali_n), show: one },
+  { key: 'finish', label: 'Avg finish', title: 'Average classified finish', value: c => avg(c.finish_sum, c.finish_n), show: one },
+  { key: 'gained', label: '+/−', title: 'Places gained from grid to finish (classified finishers with a grid slot)', value: c => c.gained_n ? c.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
+]
+const lowerIsBetter = new Set(['grid', 'quali', 'finish'])
+
+/** Everyone's record at a circuit over a chosen range of seasons; current entrants stand out, past ones are greyed. */
+export function CircuitLeaderboard({ circuit, first, last }: { circuit: string; first: number; last: number }) {
+  const [entity, setEntity] = useState<'Drivers' | 'Constructors'>('Drivers')
+  const [from, setFrom] = useState(first)
+  const [to, setTo] = useState(last)
+  const [sort, setSort] = useState({ key: 'wins', desc: true })
+  const [currentOnly, setCurrentOnly] = useState(false)
+  const kind = entity === 'Drivers' ? 'driver' : 'constructor'
+  const state = useApi(signal => getJson<Board>(`/api/v1/history/circuits/${circuit}/leaderboard?entity=${kind}&from=${from}&to=${to}`, signal),
+    [circuit, kind, from, to])
+  const years = Array.from({ length: last - first + 1 }, (_, i) => first + i)
+  const rows = useMemo(() => {
+    if (state.status !== 'ok') return []
+    const col = cols.find(c => c.key === sort.key)!
+    const dir = sort.desc ? -1 : 1
+    return state.data.rows.filter(r => !currentOnly || r.current).sort((a, b) => {
+      const x = col.value(a.counts), y = col.value(b.counts)
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1
+      return (x - y) * dir || b.counts.wins - a.counts.wins
+    })
+  }, [state, sort, currentOnly])
+  const by = (key: string) => setSort(s => ({ key, desc: s.key === key ? !s.desc : !lowerIsBetter.has(key) }))
+  return <Card className="champ-full" eyebrow="Leaderboard" title={`Records here · ${from === to ? from : `${from}–${to}`}`} actions={<>
+    <label className="year-range">From <select value={from} onChange={e => { const v = +e.target.value; setFrom(v); if (v > to) setTo(v) }}>
+      {years.map(y => <option key={y}>{y}</option>)}</select></label>
+    <label className="year-range">to <select value={to} onChange={e => { const v = +e.target.value; setTo(v); if (v < from) setFrom(v) }}>
+      {years.map(y => <option key={y}>{y}</option>)}</select></label>
+    <Segments label="Who" options={['Drivers', 'Constructors'] as const} value={entity} change={setEntity}/>
+    <Segments label="Show" options={['All', 'Current'] as const} value={currentOnly ? 'Current' : 'All'} change={v => setCurrentOnly(v === 'Current')}/>
+  </>}>
+    {state.status === 'loading' ? <Loading/> : state.status === 'error' ? <ErrorState message="The leaderboard could not be loaded." retry={() => location.reload()}/>
+      : <div className="standings-scroll"><table className="dir-table leaderboard">
+        <thead><tr><th>#</th><th>{entity === 'Drivers' ? 'Driver' : 'Constructor'}</th>
+          {cols.map(c => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
+            <button type="button" className={'sort' + (sort.key === c.key ? ' on' : '')} title={c.title} onClick={() => by(c.key)}>
+              {c.label}{sort.key === c.key && <i aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>)}</tr></thead>
+        <tbody>{rows.slice(0, 60).map((r, i) => <tr key={r.id} className={'standing-row' + (r.current ? '' : ' past') + (kind === 'constructor' ? ' tint' : '')}
+          style={{ ...(kind === 'constructor' ? colour(r.name, r.last_season) : {}), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
+          <td>{i + 1}</td>
+          <th scope="row"><div className="entry-name">{kind === 'constructor' && <i/>}{kind === 'constructor' ? teamDisplayName(r.name, r.last_season) : r.name}
+            {!r.current && <span className="nationality">last {r.last_season}</span>}</div></th>
+          {cols.map(c => { const v = c.value(r.counts); return <td key={c.key} className={c.key === sort.key ? 'score' : undefined}>{v == null ? '–' : c.show(v)}</td> })}
+        </tr>)}</tbody>
+      </table></div>}
+    {state.status === 'ok' && !rows.length && <p className="state empty">No {entity.toLowerCase()} raced here in these seasons.</p>}
+    <p className="dir-foot">Greyed: not racing in {state.status === 'ok' ? state.data.current_season : 'the current season'}. Averages count only races with that figure; places gained count classified finishers with a grid slot. Drivers carry no team colour: they may have raced here for several teams.</p>
+  </Card>
+}

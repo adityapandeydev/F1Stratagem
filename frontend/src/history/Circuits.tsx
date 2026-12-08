@@ -14,6 +14,7 @@ import type { HistoryCircuit, LayoutSpan } from '../api/types/history-circuit'
 import type { CircuitMap } from '../api/types/circuit-map'
 import { HistoryNav } from './HistoryNav'
 import { CircuitMapView } from './CircuitMapView'
+import { CircuitLeaderboard } from './CircuitLeaderboard'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
@@ -130,6 +131,8 @@ export function CircuitPage() {
           </div> : <Empty>No race has been run here yet.</Empty>}
         </Card>
         </div>
+        {d.circuit.first_season != null && d.circuit.last_season != null &&
+          <CircuitLeaderboard circuit={d.circuit.id} first={d.circuit.first_season} last={d.circuit.last_season}/>}
         <Card className="champ-full" eyebrow="Layouts" title="How the circuit changed">
           <div className="standings-scroll"><table className="standings-table race-table layouts-table">
             <thead><tr><th aria-label="Drawing"/><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>

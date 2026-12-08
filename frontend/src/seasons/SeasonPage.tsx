@@ -14,6 +14,8 @@ import type { RaceSummary, PodiumPlace } from '../api/types/season-races'
 import type { Weekend } from '../api/types/season-calendar'
 import { seasonRaces, shortDate, shortName } from './shared'
 import { SeasonNotes } from './SeasonNotes'
+import { TeammatesCard } from './Teammates'
+import { FieldCard } from './Field'
 import './seasons.css'
 
 /** A season: its championship as of any round (standings first), then a card for every race. */
@@ -24,6 +26,8 @@ export function SeasonPage() {
     lead={<Link className="back-link" to="/history/seasons">← All seasons</Link>}>
     <SeasonNotes year={year}/>
     <RaceGrid year={year}/>
+    <TeammatesCard year={year}/>
+    <FieldCard year={year}/>
   </ChampionshipPage>
 }
 
