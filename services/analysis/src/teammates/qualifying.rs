@@ -265,6 +265,49 @@ fn assign_hybrid(laps: &mut [QualLap], status: &[(Option<i64>, String)], q2: &BT
     true
 }
 
+/// Each lap's part of qualifying (Q1, Q2, Q3), in the order of the session's laps table: segments from the archived
+/// session status, who reached Q2 and Q3 from the session's own classification. None when three parts cannot be
+/// established. `normalized` is the session's normalized folder.
+pub fn lap_segments(normalized: &Path) -> Result<Option<Vec<Option<String>>>> {
+    let (laps, status, results) = (normalized.join("laps.parquet"), normalized.join("session_status.parquet"), normalized.join("results.parquet"));
+    if !(laps.is_file() && status.is_file() && results.is_file()) {
+        return Ok(None);
+    }
+    let lt = Table::read(&laps)?;
+    let (t, num, lap, comp, del) = (lt.i64s("Time")?, lt.strings("DriverNumber")?, lt.i64s("LapTime")?, lt.strings("Compound")?, lt.bools("Deleted")?);
+    let mut l: Vec<QualLap> = (0..lt.len())
+        .map(|i| QualLap {
+            time: t[i],
+            number: num[i].clone().unwrap_or_default(),
+            ms: lap[i].map(|ns| (ns as f64 / 1e9 * 1000.0).round()),
+            compound: comp[i].clone(),
+            deleted: del[i].unwrap_or(false),
+            segment: None,
+        })
+        .collect();
+    let st = Table::read(&status)?;
+    let status: Vec<(Option<i64>, String)> =
+        st.i64s("Time")?.into_iter().zip(st.strings("Status")?.into_iter().map(|s| s.unwrap_or_default())).collect();
+    let rt = Table::read(&results)?;
+    let (rn, pos, q2t, q3t) = (rt.strings("DriverNumber")?, rt.f64s("Position")?, rt.i64s("Q2")?, rt.i64s("Q3")?);
+    let n = rt.len() as f64;
+    let cut = if n >= 22.0 { 16.0 } else { n - 5.0 };
+    let (mut q2, mut q3) = (BTreeSet::new(), BTreeSet::new());
+    for i in 0..rt.len() {
+        let Some(d) = rn[i].clone() else { continue };
+        if q2t[i].is_some_and(|v| v > 0) || pos[i].is_some_and(|p| p <= cut) {
+            q2.insert(d.clone());
+        }
+        if q3t[i].is_some_and(|v| v > 0) || pos[i].is_some_and(|p| p <= 10.0) {
+            q3.insert(d);
+        }
+    }
+    if !assign_hybrid(&mut l, &status, &q2, &q3) {
+        return Ok(None);
+    }
+    Ok(Some(l.into_iter().map(|x| x.segment).collect()))
+}
+
 struct Entry {
     driver: String,
     number: String,
@@ -898,3 +941,47 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod lap_segment_tests {
+    use super::*;
+
+    /// Needs the archive: every driver's fastest undeleted lap in each part equals the classification's time for it.
+    #[test]
+    #[ignore]
+    fn segments_reproduce_the_classification() {
+        let archive = Archive::locate(None).unwrap();
+        for id in ["2025-21-4", "2025-21-2", "2024-05-2", "2019-21-4", "2026-03-4"] {
+            let dir = archive.session_dir(id).unwrap().join("normalized");
+            let Some(seg) = lap_segments(&dir).unwrap() else { panic!("{id}: no segments") };
+            let lt = Table::read(&dir.join("laps.parquet")).unwrap();
+            let (num, lap, del) = (lt.strings("DriverNumber").unwrap(), lt.i64s("LapTime").unwrap(), lt.bools("Deleted").unwrap());
+            let mut best: HashMap<(String, String), i64> = HashMap::new();
+            for i in 0..lt.len() {
+                let (Some(s), Some(t), Some(n)) = (seg[i].clone(), lap[i], num[i].clone()) else { continue };
+                if del[i] == Some(true) {
+                    continue;
+                }
+                let e = best.entry((n, s)).or_insert(i64::MAX);
+                *e = (*e).min(t);
+            }
+            let rt = Table::read(&dir.join("results.parquet")).unwrap();
+            let rn = rt.strings("DriverNumber").unwrap();
+            let (mut checked, mut off) = (0, Vec::new());
+            for (k, q) in ["Q1", "Q2", "Q3"].iter().enumerate() {
+                let col = rt.i64s(q).unwrap();
+                for i in 0..rt.len() {
+                    let (Some(n), Some(t)) = (rn[i].clone(), col[i].filter(|v| *v > 0)) else { continue };
+                    checked += 1;
+                    match best.get(&(n.clone(), q.to_string())) {
+                        Some(b) if (b - t).abs() <= 1_000_000 => {}
+                        other => off.push(format!("{n} {q}: official {} lap {:?}", t / 1_000_000, other.map(|b| b / 1_000_000))),
+                    }
+                }
+                let _ = k;
+            }
+            println!("{id}: {checked} official times, {} not reproduced {:?}", off.len(), off);
+            assert!(off.len() * 20 <= checked, "{id}: too many times not reproduced");
+        }
+    }
+}

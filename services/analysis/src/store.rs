@@ -47,6 +47,8 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0035_teammate_h2h", include_str!("../migrations/0035_teammate_h2h.sql")),
     ("0036_stats_car_starts", include_str!("../migrations/0036_stats_car_starts.sql")),
     ("0037_teammate_sprint_qualifying", include_str!("../migrations/0037_teammate_sprint_qualifying.sql")),
+    ("0038_laps_qualifying", include_str!("../migrations/0038_laps_qualifying.sql")),
+    ("0039_laps_session_check", include_str!("../migrations/0039_laps_session_check.sql")),
 ];
 
 pub fn connect() -> Result<Client> {

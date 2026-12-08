@@ -1,4 +1,4 @@
-//! Every lap of every race and sprint from 2018, one output per session.
+//! Every lap of every race, sprint, qualifying and sprint qualifying from 2018, one output per session.
 //!
 //! Each lap keeps what the timing feed recorded (times, sectors, position, pit flags,
 //! tyre, track status, deleted and accurate flags, speed traps) plus the gaps to the
@@ -7,7 +7,8 @@
 //! [`RaceFilter::standard`] and has a tyre age (the fit needs one); otherwise
 //! `excluded` names the first rule it fails. The method's per-driver lap minimum and
 //! its residual trim belong to the fit, not to single laps, and are not applied here.
-//! Sprint laps are judged by the same rules.
+//! Sprint laps are judged by the same rules. Qualifying laps are not race laps (`excluded` = not_a_race) and carry
+//! their part of qualifying (Q1-Q3, SQ1-SQ3) when the session's parts can be established.
 
 use std::cell::OnceCell;
 use std::collections::BTreeSet;
@@ -37,6 +38,7 @@ pub enum Excluded {
     Traffic,
     UnknownTraffic,
     NoTyreAge,
+    NotARace,
 }
 
 impl Excluded {
@@ -53,6 +55,7 @@ impl Excluded {
             Excluded::Traffic => "traffic",
             Excluded::UnknownTraffic => "unknown_traffic",
             Excluded::NoTyreAge => "no_tyre_age",
+            Excluded::NotARace => "not_a_race",
         }
     }
 }
@@ -134,7 +137,7 @@ impl SessionLaps {
     }
 
     fn sessions<'a>(&self, data: &'a DataVersions) -> impl Iterator<Item = &'a crate::pipeline::versions::SessionInfo> {
-        data.sessions.values().filter(|s| s.season >= FIRST_SEASON && matches!(s.session_type.as_str(), "R" | "S"))
+        data.sessions.values().filter(|s| s.season >= FIRST_SEASON && matches!(s.session_type.as_str(), "R" | "S" | "Q" | "SQ"))
     }
 }
 
@@ -145,7 +148,11 @@ impl Default for SessionLaps {
 }
 
 fn session_name(session_type: &str) -> &'static str {
-    if session_type == "S" {
+    if session_type == "Q" {
+        "qualifying"
+    } else if session_type == "SQ" {
+        "sprint_qualifying"
+    } else if session_type == "S" {
         "sprint"
     } else {
         "race"
@@ -191,7 +198,10 @@ impl Product for SessionLaps {
         let rows = laps::from_table(&t)?;
         let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
         let gaps = laps::gaps_at_timing_lines(&session);
-        let verdicts = judge(&session, &gaps);
+        let qualifying = matches!(info.session_type.as_str(), "Q" | "SQ");
+        let verdicts = if qualifying { vec![Some(Excluded::NotARace); session.len()] } else { judge(&session, &gaps) };
+        let prefix = if info.session_type == "SQ" { "S" } else { "" };
+        let segments = if qualifying { crate::teammates::qualifying::lap_segments(path.parent().context("laps path")?)? } else { None };
 
         let secs = |name: &str| -> Result<Vec<Option<f64>>> {
             Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / NS_PER_S)).collect())
@@ -214,14 +224,15 @@ impl Product for SessionLaps {
                  driver_code, driver_id, team_name, team_id, lap_number, lap_time_s, sector1_s, sector2_s, sector3_s,
                  lap_end_s, position, pit_in, pit_out, stint, compound, tyre_age, fresh_tyre, track_status, deleted,
                  deleted_reason, accurate, generated, speed_i1, speed_i2, speed_fl, speed_st, gap_s1, gap_s2,
-                 gap_finish, clean, excluded)
+                 gap_finish, clean, excluded, segment)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)",
+                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39)",
         )?;
         for (k, (i, lap)) in rows.iter().enumerate() {
             let i = *i;
             let num = number[i].clone().unwrap_or_default();
             let e = entrants.get(num.as_str());
+            let segment = segments.as_ref().and_then(|s| s.get(i).cloned().flatten()).map(|q| format!("{prefix}{q}"));
             tx.execute(
                 &insert,
                 &[
@@ -263,6 +274,7 @@ impl Product for SessionLaps {
                     &gap(gaps[k][2]),
                     &verdicts[k].is_none(),
                     &verdicts[k].map(Excluded::as_str),
+                    &segment,
                 ],
             )?;
         }
