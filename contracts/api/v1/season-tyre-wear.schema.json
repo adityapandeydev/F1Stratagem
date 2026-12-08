@@ -1,0 +1,165 @@
+{
+  "$defs": {
+    "CompoundWear": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": "string"
+        },
+        "rate_s": {
+          "type": "number"
+        },
+        "stints": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compound",
+        "rate_s",
+        "stints"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonTyreWearResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonWear"
+          },
+          "type": "array"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/SeasonWearRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SeasonWear"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "races",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "SeasonWear": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "se_s": {
+          "type": "number"
+        },
+        "stints": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "vs_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "races",
+        "se_s",
+        "stints",
+        "team",
+        "vs_s"
+      ],
+      "type": "object"
+    },
+    "SeasonWearRace": {
+      "additionalProperties": false,
+      "properties": {
+        "compounds": {
+          "items": {
+            "$ref": "#/$defs/CompoundWear"
+          },
+          "type": "array"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compounds",
+        "event_key",
+        "reason",
+        "round"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonTyreWearResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-tyre-wear"
+}

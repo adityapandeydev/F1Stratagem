@@ -1,0 +1,192 @@
+{
+  "$defs": {
+    "CompoundWear": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": "string"
+        },
+        "rate_s": {
+          "type": "number"
+        },
+        "stints": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compound",
+        "rate_s",
+        "stints"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventTyreWearResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "compounds": {
+          "items": {
+            "$ref": "#/$defs/CompoundWear"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "stints": {
+          "items": {
+            "$ref": "#/$defs/StintWear"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "compounds",
+        "event",
+        "reason",
+        "session",
+        "stints"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "StintWear": {
+      "additionalProperties": false,
+      "properties": {
+        "age_from": {
+          "type": "number"
+        },
+        "age_to": {
+          "type": "number"
+        },
+        "compound": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "first_lap": {
+          "type": "integer"
+        },
+        "fresh_tyre": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "last_lap": {
+          "type": "integer"
+        },
+        "rate_s": {
+          "type": "number"
+        },
+        "se_s": {
+          "type": "number"
+        },
+        "stint": {
+          "type": "integer"
+        },
+        "vs_compound_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "age_from",
+        "age_to",
+        "compound",
+        "driver",
+        "first_lap",
+        "fresh_tyre",
+        "laps",
+        "last_lap",
+        "rate_s",
+        "se_s",
+        "stint",
+        "vs_compound_s"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventTyreWearResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-tyre-wear"
+}

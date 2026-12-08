@@ -62,7 +62,7 @@ function useRaceLaps(year: number, round: number, session: 'race' | 'sprint') {
   return { state, drivers }
 }
 
-function SessionSwitch({ race, session, set }: { race?: RaceSummary; session: 'Race' | 'Sprint'; set: (s: 'Race' | 'Sprint') => void }) {
+export function SessionSwitch({ race, session, set }: { race?: RaceSummary; session: 'Race' | 'Sprint'; set: (s: 'Race' | 'Sprint') => void }) {
   return race?.event.has_sprint ? <Segments label="Session" options={['Race', 'Sprint'] as const} value={session} change={set}/> : null
 }
 

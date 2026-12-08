@@ -36,6 +36,8 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/events/2024-15/fastest-laps?session=race":              "event-fastest-laps",
 		"/api/v1/events/2024-15/pit-stops":                              "event-pit-stops",
 		"/api/v1/seasons/2024/pit-stops":                                "season-pit-stops",
+		"/api/v1/events/2024-15/tyre-wear":                              "event-tyre-wear",
+		"/api/v1/seasons/2024/tyre-wear":                                "season-tyre-wear",
 	}
 	for path, name := range cases {
 		res, err := http.Get(base + path)
