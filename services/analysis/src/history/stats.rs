@@ -22,7 +22,10 @@
 //! - championship titles and runner-up places are credited at a season's finale, from
 //!   the standings (constructors' from 1958). The finale is the last round of the
 //!   season's schedule (`reference/events.parquet`, from 2018); earlier seasons are
-//!   complete in the results source, so their last round is the finale.
+//!   complete in the results source, so their last round is the finale;
+//! - positions for averages over any range of events: classified finishes (and top tens,
+//!   the worst), grid slots (pit-lane starts out), qualifying positions, places gained
+//!   (grid minus finish); a driver's best car when they shared, every car of a group.
 //!
 //! Every event's version chains in the previous event's, so a corrected result
 //! recomputes that event and every later one (their career figures changed).
@@ -131,6 +134,19 @@ pub struct Counts {
     pub runner_ups: i32,
     pub best_finish: Option<i32>,
     pub best_grid: Option<i32>,
+    /// Classified finishes in the top ten.
+    pub top10s: i32,
+    /// Sums and counts for averages: classified finishing positions, grid positions (pit-lane starts out), qualifying
+    /// positions, places gained (grid minus finish, classified finishers with a grid slot).
+    pub finish_sum: i64,
+    pub finish_n: i32,
+    pub grid_sum: i64,
+    pub grid_n: i32,
+    pub quali_sum: i64,
+    pub quali_n: i32,
+    pub gained_sum: i64,
+    pub gained_n: i32,
+    pub worst_finish: Option<i32>,
 }
 
 fn min_opt(a: Option<i32>, b: Option<i32>) -> Option<i32> {
@@ -166,6 +182,16 @@ impl Counts {
         self.runner_ups += e.runner_ups;
         self.best_finish = min_opt(self.best_finish, e.best_finish);
         self.best_grid = min_opt(self.best_grid, e.best_grid);
+        self.top10s += e.top10s;
+        self.finish_sum += e.finish_sum;
+        self.finish_n += e.finish_n;
+        self.grid_sum += e.grid_sum;
+        self.grid_n += e.grid_n;
+        self.quali_sum += e.quali_sum;
+        self.quali_n += e.quali_n;
+        self.gained_sum += e.gained_sum;
+        self.gained_n += e.gained_n;
+        self.worst_finish = self.worst_finish.max(e.worst_finish);
     }
 
     fn empty(season: i64) -> Counts {
@@ -303,6 +329,35 @@ fn event_counts(
             if fl_known {
                 c.fastest_laps = Some(rows.iter().any(|r| text(r, FASTEST_LAP_RANK) == Some("1")) as i32);
             }
+            // positions: a driver's best car (shared drives), every car of a constructor, engine or nation
+            let cars: Vec<&&Row> = if entity == Entity::Driver {
+                started.iter().min_by_key(|r| finish(r).unwrap_or(i32::MAX)).into_iter().copied().collect()
+            } else {
+                started.clone()
+            };
+            for r in &cars {
+                let (f, g) = (finish(r), int(r, GRID).filter(|g| *g >= 1));
+                if let Some(f) = f {
+                    c.top10s += (f <= 10) as i32;
+                    c.finish_sum += f as i64;
+                    c.finish_n += 1;
+                    c.worst_finish = c.worst_finish.max(Some(f));
+                    if let Some(g) = g {
+                        c.gained_sum += (g - f) as i64;
+                        c.gained_n += 1;
+                    }
+                }
+                if let Some(g) = g {
+                    c.grid_sum += g as i64;
+                    c.grid_n += 1;
+                }
+            }
+            let qualified: Vec<i32> = qualifying
+                .map(|q| q.iter().filter(|r| key(entity, r).is_some_and(|(k, _)| k == id)).filter_map(|r| int(r, POSITION)).collect())
+                .unwrap_or_default();
+            let qualified = if entity == Entity::Driver { qualified.into_iter().min().into_iter().collect() } else { qualified };
+            c.quali_sum = qualified.iter().map(|&q| q as i64).sum();
+            c.quali_n = qualified.len() as i32;
             match entity {
                 Entity::Driver => {
                     c.wins = (best == Some(1)) as i32;
@@ -541,7 +596,7 @@ impl Product for Stats {
     }
 
     fn algorithm_version(&self) -> i32 {
-        5
+        6
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -566,9 +621,10 @@ impl Product for Stats {
             "insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
                  entries, starts, wins, podiums, poles, fastest_laps, points, points_finishes, classified, retirements,
                  disqualifications, laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups,
-                 best_finish, best_grid)
+                 best_finish, best_grid, top10s, finish_sum, finish_n, grid_sum, grid_n, quali_sum, quali_n, gained_sum,
+                 gained_n, worst_finish)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-                 $22, $23, $24, $25, $26, $27, $28)",
+                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38)",
         )?;
         for r in &h.events[&target.scope_key] {
             let c = &r.counts;
@@ -603,6 +659,16 @@ impl Product for Stats {
                     &c.runner_ups,
                     &c.best_finish,
                     &c.best_grid,
+                    &c.top10s,
+                    &c.finish_sum,
+                    &c.finish_n,
+                    &c.grid_sum,
+                    &c.grid_n,
+                    &c.quali_sum,
+                    &c.quali_n,
+                    &c.gained_sum,
+                    &c.gained_n,
+                    &c.worst_finish,
                 ],
             )?;
         }
@@ -637,6 +703,20 @@ mod tests {
         assert_eq!(a.fastest_laps, Some(0), "no fastest lap marked");
         let x = &c[&(Entity::Constructor, "x".into())].1;
         assert_eq!((x.wins, x.podiums, x.one_twos), (1, 2, 0));
+    }
+
+    #[test]
+    fn position_sums_use_a_drivers_best_car_and_every_car_of_a_constructor() {
+        let mut a2 = row("a", "y", "7", "9", "0");
+        a2[POSITION_TEXT] = Some("9".into());
+        let mut b = row("b", "x", "12", "4", "0");
+        b[POSITION_TEXT] = Some("R".into());
+        let race = vec![row("a", "x", "2", "3", "6"), a2, b];
+        let c = event_counts(1955, &race, None, None, None, None);
+        let a = &c[&(Entity::Driver, "a".into())].1;
+        assert_eq!((a.finish_sum, a.finish_n, a.grid_sum, a.gained_sum, a.top10s, a.worst_finish), (2, 1, 3, 1, 1, Some(2)));
+        let x = &c[&(Entity::Constructor, "x".into())].1;
+        assert_eq!((x.finish_n, x.grid_sum, x.grid_n, x.gained_n), (1, 7, 2, 1), "the retired car has a grid slot, no finish");
     }
 
     #[test]

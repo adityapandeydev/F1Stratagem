@@ -83,6 +83,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(GroupStandings::new()),
         Box::new(Stats::new()),
         Box::new(crate::history::circuits::CircuitFacts::new()),
+        Box::new(crate::history::teammates_h2h::TeammateH2H::new()),
         Box::new(crate::circuit_maps::LayoutMaps::new()),
         Box::new(SessionLaps::new()),
         Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),

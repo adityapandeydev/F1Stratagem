@@ -6,3 +6,4 @@ pub mod groups;
 pub mod results;
 pub mod standings;
 pub mod stats;
+pub mod teammates_h2h;
