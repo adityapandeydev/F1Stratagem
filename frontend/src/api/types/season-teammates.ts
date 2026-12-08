@@ -30,10 +30,24 @@ export interface Streak {
 }
 export interface PairRace {
   event_key: string
+  gap_reasons: {
+    [k: string]: string
+  }
+  gaps: PairGap[]
   quali_basis: string | null
   quali_reason: string
   quali_winner: string | null
   race_reason: string
   race_winner: string | null
   round: number
+}
+export interface PairGap {
+  condition: string
+  gap_pct: number
+  gap_s: number | null
+  laps_a: number | null
+  laps_b: number | null
+  note: string
+  segment: string
+  session: string
 }

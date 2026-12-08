@@ -1,10 +1,71 @@
 {
   "$defs": {
+    "PairGap": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "gap_pct": {
+          "type": "number"
+        },
+        "gap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps_a": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laps_b": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "condition",
+        "gap_pct",
+        "gap_s",
+        "laps_a",
+        "laps_b",
+        "note",
+        "segment",
+        "session"
+      ],
+      "type": "object"
+    },
     "PairRace": {
       "additionalProperties": false,
       "properties": {
         "event_key": {
           "type": "string"
+        },
+        "gap_reasons": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/PairGap"
+          },
+          "type": "array"
         },
         "quali_basis": {
           "type": [
@@ -36,6 +97,8 @@
       },
       "required": [
         "event_key",
+        "gap_reasons",
+        "gaps",
         "quali_basis",
         "quali_reason",
         "quali_winner",

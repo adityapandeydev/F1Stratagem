@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"sort"
+	"strings"
 )
 
 // ---- circuit leaderboards ------------------------------------------------------------
@@ -121,6 +122,24 @@ type PairRace struct {
 	QualiReason string  `json:"quali_reason"`
 	RaceWinner  *string `json:"race_winner"`
 	RaceReason  string  `json:"race_reason"`
+	// the measured pace gaps of the weekend (qualifying, sprint qualifying, sprint, race)
+	Gaps []PairGap `json:"gaps"`
+	// why qualifying or the race has no gap, by session
+	GapReasons map[string]string `json:"gap_reasons"`
+}
+
+// PairGap is one measured pace gap between teammates: B's time minus A's, so a positive gap means A was quicker.
+// Qualifying: the furthest segment both set a valid time in (a dry one preferred); race and sprint: the race pace fit.
+type PairGap struct {
+	Session   string   `json:"session"`
+	Segment   string   `json:"segment"`
+	GapPct    float64  `json:"gap_pct"`
+	GapS      *float64 `json:"gap_s"`
+	Condition string   `json:"condition"`
+	LapsA     *int     `json:"laps_a"`
+	LapsB     *int     `json:"laps_b"`
+	// times or sessions left out and why
+	Note string `json:"note"`
 }
 
 // Teammates returns a season's head-to-heads up to an event (default: the season's latest).
@@ -174,9 +193,13 @@ func (s *Store) Teammates(ctx context.Context, season int, asOfParam string) (Te
 		}
 		count(&p.Quali, r.QualiWinner)
 		count(&p.Race, r.RaceWinner)
+		r.Gaps, r.GapReasons = []PairGap{}, map[string]string{}
 		p.Races = append(p.Races, r)
 	}
 	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	if err := s.pairGaps(ctx, season, asOf.EventKey, sealed, &out); err != nil {
 		return out, err
 	}
 	for i := range out.Pairs {
@@ -205,4 +228,121 @@ func streak(races []PairRace, winner func(PairRace) *string) *Streak {
 		s.Count++
 	}
 	return s
+}
+
+// pairGaps adds every race's measured teammate gaps to the pairs, and the reason when qualifying or the race has none.
+func (s *Store) pairGaps(ctx context.Context, season int, asOf string, sealed []string, out *TeammatesResponse) error {
+	rows, err := s.pool.Query(ctx, `
+		select event_key, driver_a, driver_b, case when session = 'qualifying_1' then 'qualifying' else session end, coalesce(segment, ''), gap_pct, gap_s,
+		       coalesce(fit_condition, session_condition, ''), laps_a, laps_b, coalesce(eligibility_note, '')
+		from analysis.teammate_gaps_current
+		where season = $1 and event_key <= $2 and not (event_key = any($3)) and session in ('qualifying', 'qualifying_1', 'sprint', 'race')
+		union all
+		select event_key, driver_a, driver_b, 'sprint_qualifying', segment, gap_pct, (time_b_ms - time_a_ms) / 1000,
+		       condition, null, null, rejected
+		from analysis.teammate_sprint_qualifying_gaps_current
+		where season = $1 and event_key <= $2 and not (event_key = any($3))`, season, asOf, sealed)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	gaps := map[string][]PairGap{}
+	for rows.Next() {
+		var ev, a, b string
+		var g PairGap
+		if err := rows.Scan(&ev, &a, &b, &g.Session, &g.Segment, &g.GapPct, &g.GapS, &g.Condition, &g.LapsA, &g.LapsB, &g.Note); err != nil {
+			return err
+		}
+		gaps[ev+"|"+a+"|"+b] = append(gaps[ev+"|"+a+"|"+b], g)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	// who had a valid first-segment qualifying time, and who was measured in the race
+	timed, raced, racesMeasured := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	q, err := s.pool.Query(ctx, `
+		select q.event_key, q.driver_id from analysis.qualifying_valid_times q join analysis.outputs o on o.id = q.output_id and o.current
+		where q.season = $1 and q.session in ('qualifying', 'qualifying_1') and q.time_ms is not null and q.segment in ('Q1', 'Q')`, season)
+	if err != nil {
+		return err
+	}
+	for q.Next() {
+		var ev, d string
+		if err := q.Scan(&ev, &d); err != nil {
+			q.Close()
+			return err
+		}
+		timed[ev+"|"+d] = true
+	}
+	q.Close()
+	rp, err := s.pool.Query(ctx, `select event_key, driver_id from analysis.race_pace_drivers_current where season = $1 and driver_id is not null`, season)
+	if err != nil {
+		return err
+	}
+	for rp.Next() {
+		var ev, d string
+		if err := rp.Scan(&ev, &d); err != nil {
+			rp.Close()
+			return err
+		}
+		raced[ev+"|"+d], racesMeasured[ev] = true, true
+	}
+	rp.Close()
+	for i := range out.Pairs {
+		p := &out.Pairs[i]
+		for j := range p.Races {
+			r := &p.Races[j]
+			r.Gaps = append(r.Gaps, gaps[r.EventKey+"|"+p.A.ID+"|"+p.B.ID]...)
+			has := func(session string) bool {
+				for _, g := range r.Gaps {
+					if g.Session == session {
+						return true
+					}
+				}
+				return false
+			}
+			missing := func(ok map[string]bool, prefix string, what string) string {
+				var who []string
+				for _, d := range []Ref{p.A, p.B} {
+					if !ok[prefix+d.ID] {
+						who = append(who, d.Name)
+					}
+				}
+				if len(who) == 0 {
+					return ""
+				}
+				return strings.Join(who, " and ") + " " + what
+			}
+			if !has("qualifying") {
+				why := ""
+				if r.EventKey < "1996" {
+					why = "Qualifying gaps are measured from 1996, when qualifying times start."
+				} else {
+					why = missing(timed, r.EventKey+"|", "set no valid qualifying time")
+				}
+				if why == "" {
+					why = "No comparable qualifying times for both drivers."
+				}
+				r.GapReasons["qualifying"] = why
+			}
+			if !has("race") {
+				why := ""
+				switch {
+				case r.EventKey < "1996":
+					why = "Race pace is measured from 1996, when lap times start."
+				case !racesMeasured[r.EventKey] && r.EventKey < "2018":
+					why = "Before 2018 only dry races are measured, and each driver needs enough laps: this race or one of the pair was left out."
+				case !racesMeasured[r.EventKey]:
+					why = "This race was not measured."
+				default:
+					why = missing(raced, r.EventKey+"|", "had fewer than 5 clean laps (green flag, 2 s clear of the car ahead)")
+				}
+				if why == "" {
+					why = "The pair could not be compared in this race."
+				}
+				r.GapReasons["race"] = why
+			}
+		}
+	}
+	return nil
 }
