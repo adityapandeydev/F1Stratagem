@@ -899,6 +899,50 @@ pub fn stint_wear(race: &[Lap], recipe: &Recipe) -> Result<RaceTyreWear, &'stati
     Ok(RaceTyreWear { compounds, stints })
 }
 
+/// What each given lap would have taken in clear air under the adopted race fit (the driver's pace from their clean
+/// laps, the lap-by-lap effect, the compound and, where the race measures it, tyre wear). `None` for a lap the fit
+/// cannot place: a driver without enough clean laps, a lap number or compound no clean lap had, or a combination
+/// the clean laps do not determine.
+pub fn clear_air_times(race: &[Lap], recipe: &Recipe, laps: &[&Lap]) -> Vec<Option<f64>> {
+    assert!(recipe.model.lap_trend == LapTrend::PerLap && !recipe.model.traffic_term && recipe.agg != Agg::LapBest);
+    let none = || vec![None; laps.len()];
+    let (obs, _) = observations(race, &recipe.filter, recipe.agg, recipe.min_laps);
+    if obs.is_empty() {
+        return none();
+    }
+    let m = measure(obs, &recipe.model, recipe.min_laps);
+    if m.fit.obs.is_empty() {
+        return none();
+    }
+    let design = Design::new(&m.fit.obs, &recipe.model, m.tyre_corrected);
+    let (x, y) = design.matrix(&m.fit.obs);
+    let svd = x.svd(true, true);
+    let Ok(beta) = svd.solve(&y, 1e-10) else { return none() };
+    let row_space = RowSpace::new(&svd);
+    let teams = laps::driver_teams(race);
+    laps.iter()
+        .map(|l| {
+            let (compound, age) = (l.compound.clone()?, l.tyre_life?);
+            if !design.entities.contains(&l.driver) || !design.compounds.contains(&compound) || !design.laps.contains(&l.lap_number) {
+                return None;
+            }
+            let o = Obs {
+                entity: l.driver.clone(),
+                team: teams.get(&l.driver).cloned().unwrap_or_default(),
+                compound,
+                age,
+                lap: l.lap_number,
+                stint: l.stint.unwrap_or(0),
+                clock: f64::NAN,
+                time: 0.0,
+                gap: None,
+            };
+            let row = design.row(&o);
+            row_space.contains(&row).then(|| design.predict(&beta, &o))
+        })
+        .collect()
+}
+
 /// A small deterministic random number generator for resampling.
 struct SplitMix64(u64);
 
