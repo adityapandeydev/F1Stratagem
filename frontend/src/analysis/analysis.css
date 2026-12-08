@@ -139,7 +139,8 @@
 .tg-table th { text-align: left; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .tg-table th small { letter-spacing: .04em; text-transform: none; font-weight: 600; }
 .tg-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: middle; }
-.tg-pair { white-space: nowrap; font-weight: 600; } .tg-pair small { color: var(--muted); font-weight: 500; }
+.tg-driver { white-space: nowrap; } .tg-driver-a { text-align: right; } .tg-table th.tg-session { text-align: center; }
+.tg-cell.to-a .tg-value { text-align: left; } .tg-cell.to-b .tg-value { text-align: right; } .tg-none { text-align: center; }
 .tg-cell { display: grid; gap: 4px; min-width: 170px; }
 .tg-track { position: relative; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--line) 45%, transparent); }
 .tg-track::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: .6; }

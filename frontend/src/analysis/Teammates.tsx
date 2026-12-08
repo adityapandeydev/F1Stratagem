@@ -102,15 +102,21 @@ function TeammateGaps({ year, pairs, round }: { year: number; pairs: TeammatePai
 
 const surnames = (p: TeammatePair) => [surname(p.a.name), surname(p.b.name)] as const
 
+/** A driver beside the sessions, with the shade their bars use. */
+function DriverCell({ p, year, side, name }: { p: TeammatePair; year: number; side: 'a' | 'b'; name: string }) {
+  return <td className={'tg-driver tg-driver-' + side}><span className="pace-team tint" style={colour(p.constructor.name, year, side === 'a' ? 0 : 1)}>
+    {side === 'a' ? <>{name}<i/></> : <><i/>{name}</>}</span></td>
+}
+
 /** A bar from the middle towards the quicker driver, in that driver's shade. */
 function GapBar({ v, scale, p, year, label, title }: { v: number | null; scale: number; p: TeammatePair; year: number; label?: string; title?: string }) {
   if (v == null) return <span className="tg-cell tg-none" title={title}>–</span>
   const [a, b] = surnames(p), aQuicker = v > 0
   const w = Math.min(50, Math.abs(v) / scale * 50)
-  return <span className="tg-cell" title={title}>
+  return <span className={'tg-cell ' + (aQuicker ? 'to-a' : 'to-b')} title={`${aQuicker ? a : b} quicker${title ? ' · ' + title : ''}`}>
     <span className="tg-track"><span className="tg-bar tint" style={{ ...colour(p.constructor.name, year, aQuicker ? 0 : 1),
       [aQuicker ? 'right' : 'left']: '50%', width: `${w}%` } as CSSProperties}/></span>
-    <span className="tg-value"><b>{aQuicker ? a : b}</b> {label}</span>
+    <span className="tg-value">{label}</span>
   </span>
 }
 
@@ -122,14 +128,15 @@ function SeasonGaps({ year, pairs, unit, how, keep }: { year: number; pairs: Tea
   }) }))
   const scale = Math.max(...rows.flatMap(r => r.cells.map(c => Math.abs(c.v ?? 0))), unit === 'Percent' ? .2 : .15)
   return <div className="tg-table-wrap"><table className="tg-table">
-    <thead><tr><th>Team</th><th>Pair</th>{sessions.map(s => <th key={s.id}>{s.label} <small>{how.toLowerCase()}</small></th>)}</tr></thead>
+    <thead><tr><th>Team</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label} <small>{how.toLowerCase()}</small></th>)}<th>Teammate</th></tr></thead>
     <tbody>{rows.map(({ p, cells }) => { const [a, b] = surnames(p)
       return <tr key={p.constructor.id + p.a.id + p.b.id}>
         <td><span className="pace-team tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span></td>
-        <td className="tg-pair">{a} <small>vs</small> {b}</td>
+        <DriverCell p={p} year={year} side="a" name={a}/>
         {cells.map((c, i) => <td key={sessions[i].id}><GapBar v={c.v} scale={scale} p={p} year={year}
           label={c.v == null ? '' : `${fmt(c.v, unit)} · ${c.n}`}
           title={c.v == null ? 'No measured sessions' : `${how} over ${c.n} ${c.n === 1 ? 'session' : 'sessions'}`}/></td>)}
+        <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table>
   <p className="dir-foot">The number after the gap: sessions measured. Sprints are left out of the season columns: few have enough clean laps.</p></div>
@@ -193,17 +200,18 @@ function RaceGaps({ year, pairs, round, unit, keep }: { year: number; pairs: Tea
     ?? (s === 'sprint' ? 'Not measured: a sprint is short, and the pace measurement needs 5 clean laps from each driver.'
       : s === 'sprint_qualifying' ? 'No comparable sprint qualifying times for both drivers.' : 'Not measured.')
   return <div className="tg-table-wrap"><table className="tg-table">
-    <thead><tr><th>Team</th><th>Pair</th>{sessions.map(s => <th key={s.id}>{s.label}</th>)}</tr></thead>
+    <thead><tr><th>Team</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th></tr></thead>
     <tbody>{here.map(({ p, r }) => { const [a, b] = surnames(p)
       return <tr key={p.constructor.id + p.a.id + p.b.id}>
         <td><span className="pace-team tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span></td>
-        <td className="tg-pair">{a} <small>vs</small> {b}</td>
+        <DriverCell p={p} year={year} side="a" name={a}/>
         {sessions.map(s => { const g = r.gaps.find(x => x.session === s.id), v = g && keep(g) ? value(g, unit) : null
           return <td key={s.id}>{g && v != null
             ? <GapBar v={v} scale={scale} p={p} year={year} label={fmt(v, unit) + (g.segment ? ` · ${g.segment}` : '') + (g.condition !== 'dry' ? ' · wet' : '')}
               title={[g.condition !== 'dry' ? g.condition : '', g.laps_a != null ? `${g.laps_a} and ${g.laps_b} laps` : '', g.note].filter(Boolean).join(' · ')}/>
             : <span className="tg-cell tg-none" title={g ? 'A wet or mixed session: hidden by Dry only' : reason(r, s.id)}>
               {g ? 'wet' : '–'}<small>{g ? 'hidden by Dry only' : reason(r, s.id)}</small></span>}</td> })}
+        <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table></div>
 }
