@@ -240,20 +240,55 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
   // teammates are told apart by shade; drivers of different teams each wear their team's main colour
   const sameTeam = da && db && da.team === db.team
   const tint = (d: Driver) => colour(d.team, year, sameTeam ? d.step : 0)
+  // phases: stretches where each driver stayed on one stint; each phase summarised from the laps both ran clean
+  const phases: { from: number; to: number; i0: number; i1: number; ca: string | null; cb: string | null; fa: boolean | null; fb: boolean | null }[] = []
+  common.forEach((n, i) => {
+    const xa = da!.byLap.get(n)!, xb = db!.byLap.get(n)!, last = phases.at(-1)
+    const k = xa.stint + '|' + xb.stint
+    if (last && (da!.byLap.get(last.to)!.stint + '|' + db!.byLap.get(last.to)!.stint) === k && last.to === common[i - 1]) { last.to = n; last.i1 = i }
+    else phases.push({ from: n, to: n, i0: i, i1: i, ca: xa.compound, cb: xb.compound, fa: xa.fresh, fb: xb.fresh })
+  })
+  const summary = phases.map(ph => {
+    const ds = delta.slice(ph.i0, ph.i1 + 1).filter((v): v is number => v != null)
+    const ta = common.slice(ph.i0, ph.i1 + 1).map(n => da!.byLap.get(n)!).filter(l => l.clean && l.time != null).map(l => l.time!)
+    const tb = common.slice(ph.i0, ph.i1 + 1).map(n => db!.byLap.get(n)!).filter(l => l.clean && l.time != null).map(l => l.time!)
+    const mean = (xs: number[]) => xs.reduce((p, q) => p + q, 0) / xs.length
+    return { ph, n: ds.length, avg: ds.length ? mean(ds) : null, wonA: ds.filter(v => v > 0).length, wonB: ds.filter(v => v < 0).length,
+      ma: ta.length ? mean(ta) : null, mb: tb.length ? mean(tb) : null, ba: ta.length ? Math.min(...ta) : null, bb: tb.length ? Math.min(...tb) : null }
+  }).filter(x => x.n >= 3)
+  const cleanAvg = (d: Driver) => { const t = d.laps.filter(l => l.clean && l.time != null).map(l => l.time!); return t.length ? { avg: t.reduce((p, q) => p + q, 0) / t.length, n: t.length } : null }
   const options = drivers.map(d => ({ id: d.id, label: d.code }))
   const pick = (value: string, set: (v: string) => void, label: string) => <span className="year-range">
     <ChampionshipPicker docked={false} label={label} caption={drivers.find(d => d.id === value)?.code ?? '–'} value={value} options={options} onChange={set}/></span>
   return <Card eyebrow="Two drivers" title="Stint by stint" actions={<span className="story-pair">{pick(a, setA, 'First driver')}<small>vs</small>{pick(b, setB, 'Second driver')}</span>}>
     {!da || !db || !common.length ? <Empty>Pick two drivers who ran laps together.</Empty> : <>
+      <div className="sc-head">{[da, db].map(d => { const c = cleanAvg(d)
+        return <p key={d.id} className="tint" style={tint(d)}><span className="pace-team"><i/>{d.code}</span>
+          <b className="fl-num">{c ? fmtLap(c.avg) : '–'}</b><small>{c ? `average of ${count(c.n, 'clean lap')}` : 'no clean laps'}</small></p> })}</div>
+      {summary.length > 0 && <div className="sc-cards">{summary.map(({ ph, avg, wonA, wonB, ma, mb, ba, bb, n }) => { const q = avg! > 0 ? da : db
+        return <div key={ph.from} className="sc-card">
+          <p className="sc-when"><Tyre compound={ph.ca} used={ph.fa === false}/>{ph.ca !== ph.cb && <Tyre compound={ph.cb} used={ph.fb === false}/>}<span>laps {ph.from}–{ph.to}</span></p>
+          <p className="sc-who tint" style={tint(q)}><i/><b>{q.code}</b> <span className="fl-num">{Math.abs(avg!).toFixed(3)} s</span><small>a lap quicker</small></p>
+          <table className="sc-table"><thead><tr><th/><th>Average</th><th>Best</th><th>Laps won</th></tr></thead><tbody>
+            <tr><td>{da.code}</td><td className="fl-num">{ma != null ? fmtLap(ma) : '–'}</td><td className="fl-num">{ba != null ? fmtLap(ba) : '–'}</td><td className="fl-num">{wonA}</td></tr>
+            <tr><td>{db.code}</td><td className="fl-num">{mb != null ? fmtLap(mb) : '–'}</td><td className="fl-num">{bb != null ? fmtLap(bb) : '–'}</td><td className="fl-num">{wonB}</td></tr>
+          </tbody></table>
+          <small className="pit-n">{count(n, 'lap')} both clean</small>
+        </div> })}</div>}
       <svg viewBox={`0 0 ${W3} ${H3}`} className="pace-lines" role="img" aria-label="Gap between the two drivers">
         <line x1={40} x2={W3 - 10} y1={mid} y2={mid} className="grid"/>
         <g className="tint" style={tint(da)}><rect x={0} y={9} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={8} y={18} className="axis">{da.code} ahead</text></g>
         <g className="tint" style={tint(db)}><rect x={0} y={H3 - 17} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={8} y={H3 - 8} className="axis">{db.code} ahead</text></g>
         {delta.map((v, i) => v == null ? null : <rect key={i} x={x(i) - 2} width="4" y={Math.min(mid, yv(v * 4))} height={Math.abs(yv(v * 4) - mid)} rx="1"
           className="tint delta" style={tint(v > 0 ? da : db)}><title>Lap {common[i]}: {v > 0 ? da.code : db.code} quicker by {Math.abs(v).toFixed(3)} s</title></rect>)}
+        {summary.map(({ ph, avg }) => <line key={'avg' + ph.from} x1={x(ph.i0) - 3} x2={x(ph.i1) + 3} y1={yv(avg! * 4)} y2={yv(avg! * 4)} className="sc-avg">
+          <title>Laps {ph.from}–{ph.to}: {avg! > 0 ? da.code : db.code} quicker by {Math.abs(avg!).toFixed(3)} s a lap on average</title></line>)}
         <path d={gap.reduce((p, v, i) => v == null ? p : p + (p ? ' L' : 'M') + x(i).toFixed(1) + ',' + yv(v).toFixed(1), '')} fill="none" stroke="var(--text)" strokeWidth="2"/>
       </svg>
-      <Method>Line: the gap on the road at the end of each lap. Bars: each clean lap's difference (four times larger), in the colour of the quicker driver. Above the middle: {da.code} ahead or quicker.</Method>
+      <p className="pace-legend"><span>Line: the gap on the road</span><span>Bars: each lap's difference, in the quicker driver's colour</span><span>Dashes: the stint average</span><span>Above the middle: {da.code} ahead or quicker</span></p>
+      <Method>Stints compared: the stretches where each driver stayed on one set of tyres, from the laps both drivers ran clean (the same clean laps as the lap charts);
+        stretches with under three such laps are left out. Line: the gap on the road at the end of each lap.
+        Bars: each clean lap's difference, drawn four times larger than the gap line's scale.</Method>
       <div className="stint-cards">{[da, db].map(d => <div key={d.id} className="tint" style={tint(d)}>
         <span className="pace-team"><i/>{d.code}</span>
         {[...new Set(d.laps.map(l => l.stint))].filter(s => s != null).map(s => {
