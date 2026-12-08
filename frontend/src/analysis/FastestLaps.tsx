@@ -99,7 +99,7 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
         </tr> })}</tbody>
     </table></div>
     <p className="dir-foot">Each driver's quickest lap of the session{qualifying ? ', from any part of qualifying (not the qualifying order)' : ''}; deleted laps
-      never count, nor do out-laps and in-laps{qualifying ? ', nor laps more than 10 s off the session’s best (a crash, a flag, a cool-down)' : ''}. Sectors are those of that lap; bold marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
+      never count, nor do out-laps and in-laps{qualifying ? ', nor laps more than 10 s off the session’s best (a crash, a flag, a cool-down)' : ''}. Sectors are those of that lap; purple marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
       added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}).</p>
   </Card>
 }
@@ -165,6 +165,6 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
             : r[k] ?? '–'}</td>)}
       </tr>)}</tbody>
     </table></div>}
-    <p className="dir-foot">km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Bold: the session's highest.</p>
+    <p className="dir-foot">km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session's highest.</p>
   </Card>
 }

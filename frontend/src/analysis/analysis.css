@@ -174,10 +174,9 @@
 .fl-pos { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
 .fl-num, .fl-time { font-variant-numeric: tabular-nums; }
 .fl-time { font-weight: 600; }
-.fl-best { font-weight: 800; color: var(--text); }
-.fl-top { font-weight: 800; color: var(--text); }
+/* the session's fastest: purple and bold, as in timing screens */
+.fl-best, .fl-top { font-weight: 800; color: var(--fastest); }
 .fl-note { text-align: left; white-space: normal; }
-.fl-best::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--text); vertical-align: middle; }
 .fl-age { margin-left: 6px; color: var(--muted); font-size: 11.5px; }
 .fl-table .chip { min-width: 54px; }
 .fl-sectors { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; }
