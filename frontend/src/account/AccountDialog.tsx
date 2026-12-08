@@ -69,15 +69,22 @@ function Field({ label, type = 'text', value, onChange, autoComplete, error, val
   </div>
 }
 
+/** The strength bar: length and kinds of characters, capped at "Weak" while the password breaks a rule the server applies. */
 function Strength({ password, email, name }: { password: string; email: string; name: string }) {
-  const s = passwordStrength(password), checks = passwordChecks(password, email, name)
+  const ok = passwordChecks(password, email, name).every(c => c.ok)
+  const s = ok ? Math.max(2, passwordStrength(password)) : Math.min(1, passwordStrength(password))
   const words = ['Too weak', 'Weak', 'Fair', 'Strong', 'Very strong']
   return <div className="acct-strength" data-s={password ? s : undefined}>
     <div className="acct-meter" aria-hidden="true">{[0, 1, 2, 3].map(i => <i key={i} data-on={password && i < Math.max(1, s) ? '' : undefined}/>)}</div>
-    <span aria-live="polite">{password ? words[s] : 'Choose a password'}</span>
-    <ul>{checks.map(c => <li key={c.text} data-ok={c.ok && password ? '' : undefined}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">{c.ok && password ? <path d="m5 12.5 4.5 4.5L19 7.5"/> : <circle cx="12" cy="12" r="3.5"/>}</svg>{c.text}</li>)}</ul>
+    <span aria-live="polite">{password ? words[s] : ''}</span>
   </div>
+}
+
+/** The first password rule broken, as the field's message. */
+const ruleBroken = (password: string, email: string, name: string) => {
+  const c = passwordChecks(password, email, name).find(x => !x.ok)
+  return c ? { 'At least 12 characters': 'Use at least 12 characters', 'At least 5 different characters': 'Use at least 5 different characters',
+    'Not your email address or name': 'Leave your email address and name out of it' }[c.text] ?? c.text : null
 }
 
 function Submit({ busy, children }: { busy: boolean; children: ReactNode }) {
@@ -93,7 +100,7 @@ function Banner({ error, n }: { error: string | null; n: number }) {
 }
 
 function AuthForm({ mode, setMode, reason, onSignedIn }: { mode: 'in' | 'new'; setMode: (m: 'in' | 'new') => void; reason?: string; onSignedIn: (u: Account) => void }) {
-  const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState('')
+  const [name, setName] = useState(''), [email, setEmail] = useState(''), [password, setPassword] = useState(''), [confirm, setConfirm] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [n, setN] = useState(0)
   const [emailTaken, setEmailTaken] = useState<string | null>(null)
   const [tried, setTried] = useState(false)
@@ -101,13 +108,13 @@ function AuthForm({ mode, setMode, reason, onSignedIn }: { mode: 'in' | 'new'; s
   const fresh = mode === 'new'
   const nameErr = fresh && (name.trim().length < 2 || name.trim().length > 40) ? 'Use 2 to 40 characters' : null
   const emailErr = !EMAIL.test(email.trim()) ? 'Enter an email address like name@example.com' : emailTaken === email ? 'An account with this email address already exists' : null
-  const checks = passwordChecks(password, email, name)
-  const pwErr = !password ? (fresh ? 'Choose a password' : 'Enter your password') : fresh && !checks.every(c => c.ok) ? 'The password does not meet the rules below' : null
+  const pwErr = !password ? (fresh ? 'Choose a password' : 'Enter your password') : fresh ? ruleBroken(password, email, name) : null
+  const confirmErr = !fresh ? null : !confirm ? 'Type the password again' : confirm !== password ? 'The passwords do not match' : null
   const fail = (e: string) => { setError(e); setN(k => k + 1) }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if ((fresh && nameErr) || emailErr || pwErr) { fail(fresh ? 'Check the fields marked in red.' : 'Enter your email address and password.'); return }
+    if ((fresh && (nameErr || confirmErr)) || emailErr || pwErr) { fail(fresh ? 'Check the fields marked in red.' : 'Enter your email address and password.'); return }
     setBusy(true); setError(null)
     try { onSignedIn(fresh ? await auth.register(email.trim(), password, name.trim()) : await auth.login(email.trim(), password)) }
     catch (x) {
@@ -130,8 +137,10 @@ function AuthForm({ mode, setMode, reason, onSignedIn }: { mode: 'in' | 'new'; s
       {fresh && <Field label="Name shown with your calendars" force={tried} value={name} onChange={edit(setName)} autoComplete="nickname" error={nameErr} valid={!nameErr} maxLength={40} autoFocus/>}
       <Field label="Email" type="email" force={tried} value={email} onChange={edit(setEmail)} autoComplete="email" error={emailErr} valid={!emailErr} autoFocus={!fresh}/>
       <Field label="Password" type="password" reveal force={tried} value={password} onChange={edit(setPassword)} autoComplete={fresh ? 'new-password' : 'current-password'}
-        error={pwErr} valid={fresh && checks.every(c => c.ok)}/>
+        error={pwErr} valid={fresh && !pwErr}/>
       {fresh && <Strength password={password} email={email} name={name}/>}
+      {fresh && <Field label="Confirm password" type="password" reveal force={tried} value={confirm} onChange={edit(setConfirm)} autoComplete="new-password"
+        error={confirmErr} valid={!confirmErr}/>}
     </div>
     <Banner error={error} n={n}/>
     <Submit busy={busy}>{fresh ? 'Create account' : 'Sign in'}</Submit>
@@ -183,14 +192,16 @@ function Panel({ user, view, setView, close }: { user: Account; view: 'panel' | 
 }
 
 function PasswordForm({ user, onDone, onBack }: { user: Account; onDone: () => void; onBack: () => void }) {
-  const [cur, setCur] = useState(''), [next, setNext] = useState('')
+  const [cur, setCur] = useState(''), [next, setNext] = useState(''), [again, setAgain] = useState('')
   const [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [n, setN] = useState(0)
   const [tried, setTried] = useState(false)
-  const ok = passwordChecks(next, user.email, user.display_name).every(c => c.ok) && next !== cur
+  const rule = !next ? 'Choose a new password' : next === cur ? 'The new password must differ from the current one' : ruleBroken(next, user.email, user.display_name)
+  const againErr = !again ? 'Type the new password again' : again !== next ? 'The passwords do not match' : null
+  const ok = !rule && !againErr
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
-    if (!cur || !ok) { setError(!cur ? 'Enter your current password.' : next === cur ? 'The new password must differ from the current one.' : 'The new password does not meet the rules.'); setN(k => k + 1); return }
+    if (!cur || !ok) { setError('Check the fields marked in red.'); setN(k => k + 1); return }
     setBusy(true); setError(null)
     try { await auth.changePassword(cur, next); onDone() } catch (x) { setError(message(x)); setN(k => k + 1) } finally { setBusy(false) }
   }
@@ -201,9 +212,9 @@ function PasswordForm({ user, onDone, onBack }: { user: Account; onDone: () => v
     </div>
     <div className="acct-fields">
       <Field label="Current password" type="password" reveal force={tried} value={cur} onChange={v => { setCur(v); setError(null) }} autoComplete="current-password" error={cur ? null : 'Enter your current password'} autoFocus/>
-      <Field label="New password" type="password" reveal force={tried} value={next} onChange={v => { setNext(v); setError(null) }} autoComplete="new-password" valid={ok}
-        error={!next ? 'Choose a new password' : next === cur ? 'The new password must differ from the current one' : null}/>
+      <Field label="New password" type="password" reveal force={tried} value={next} onChange={v => { setNext(v); setError(null) }} autoComplete="new-password" valid={!rule} error={rule}/>
       <Strength password={next} email={user.email} name={user.display_name}/>
+      <Field label="Confirm new password" type="password" reveal force={tried} value={again} onChange={v => { setAgain(v); setError(null) }} autoComplete="new-password" valid={!againErr} error={againErr}/>
     </div>
     <Banner error={error} n={n}/>
     <Submit busy={busy}>Change password</Submit>
