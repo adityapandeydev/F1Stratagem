@@ -65,42 +65,46 @@ function TradeCard({ year, rows, corners, who }: { year: number; rows: SeasonTop
     return g.length ? [{ r, x: r.delta_kmh, y: g.reduce((a, b) => a + b, 0) / g.length }] : []
   })
   if (pts.length < 3) return null
-  const [W, H, L, R, T, B] = [900, 430, 70, 30, 24, 58]
+  const [W, H, L, R, T, B] = [1400, 560, 90, 40, 30, 70]
+  // ticks covering every point with a margin: first tick at or below the lowest, last at or above the highest
   const ticks = (lo: number, hi: number, n: number) => {
+    const pad = (hi - lo || 1) * 0.06
+    lo -= pad
+    hi += pad
     const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(m => m >= raw)!
     const out: number[] = []
-    for (let v = Math.floor(lo / step) * step; v <= hi + 1e-9; v += step) out.push(+v.toFixed(6))
+    for (let k = Math.floor(lo / step); k <= Math.ceil(hi / step); k++) out.push(+(k * step).toFixed(6))
     return out
   }
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
-  const xt = ticks(Math.min(0, ...xs), Math.max(0, ...xs), 6), yt = ticks(Math.min(...ys), Math.max(...ys), 5)
+  const xt = ticks(Math.min(0, ...xs), Math.max(0, ...xs), 8), yt = ticks(Math.min(...ys), Math.max(...ys), 6)
   const [x0, x1, y0, y1] = [xt[0], xt[xt.length - 1], yt[0], yt[yt.length - 1]]
   const sx = (v: number) => L + (v - x0) / (x1 - x0 || 1) * (W - L - R), sy = (v: number) => T + (v - y0) / (y1 - y0 || 1) * (H - T - B)
   const name = (r: SeasonTopSpeed) => r.driver?.code ?? teamDisplayName(r.team.name, year)
   // labels beside their dots, moved apart where they would overlap (a thin line back to the dot when moved)
   const placed: { x: number; y: number; w: number; left: boolean; ly: number; r: SeasonTopSpeed; px: number; py: number }[] = []
   for (const p of [...pts].sort((a, b) => a.y - b.y)) {
-    const px = sx(p.x), py = sy(p.y), w = name(p.r).length * 7 + 4, left = px + 10 + w > W - 4
-    const x = left ? px - 10 - w : px + 10
+    const px = sx(p.x), py = sy(p.y), w = name(p.r).length * 8.5 + 6, left = px + 12 + w > W - R
+    const x = left ? px - 12 - w : px + 12
     let ly = py
-    const hits = (y: number) => placed.some(q => Math.abs(q.ly - y) < 15 && x < q.x + q.w && q.x < x + w)
+    const hits = (y: number) => placed.some(q => Math.abs(q.ly - y) < 18 && x < q.x + q.w && q.x < x + w)
       || pts.some(o => o !== p && Math.abs(sy(o.y) - y) < 9 && sx(o.x) > x - 6 && sx(o.x) < x + w + 6)
-    for (let k = 1; hits(ly) && k < 40; k++) ly = py + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 8
+    for (let k = 1; hits(ly) && k < 40; k++) ly = py + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9
     placed.push({ x, y: py, w, left, ly, r: p.r, px, py })
   }
   return <Card className="champ-full" eyebrow="Top speed" title="Straights against corners">
     <svg className="ts-trade" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Qualifying top speed against the gap in corners">
       {xt.map(v => <g key={'x' + v}><line x1={sx(v)} x2={sx(v)} y1={T} y2={H - B} className={v === 0 ? 'ts-mid' : 'ts-grid'}/>
-        <text x={sx(v)} y={H - B + 18} textAnchor="middle" className="cp-axis">{v === 0 ? 'median' : signed(v, Number.isInteger(v) ? 0 : 1)}</text></g>)}
+        <text x={sx(v)} y={H - B + 22} textAnchor="middle" className="cp-axis">{v === 0 ? '0 (median)' : signed(v, Number.isInteger(v) ? 0 : 1)}</text></g>)}
       {yt.map(v => <g key={'y' + v}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className="ts-grid"/>
         <text x={L - 8} y={sy(v) + 4} textAnchor="end" className="cp-axis">{v.toFixed(v < 1 ? 2 : 1)} %</text></g>)}
-      <text x={(L + W - R) / 2} y={H - 12} textAnchor="middle" className="cp-axis ts-title">Top speed against the median {who === 'Teams' ? 'team' : 'driver'} (km/h) — faster on the straights →</text>
-      <text transform={`translate(16 ${(T + H - B) / 2}) rotate(-90)`} textAnchor="middle" className="cp-axis ts-title">↑ quicker in corners (gap to the quickest)</text>
+      <text x={(L + W - R) / 2} y={H - 14} textAnchor="middle" className="cp-axis ts-title">Top speed against the median {who === 'Teams' ? 'team' : 'driver'} (km/h) — faster on the straights →</text>
+      <text transform={`translate(22 ${(T + H - B) / 2}) rotate(-90)`} textAnchor="middle" className="cp-axis ts-title">↑ quicker in corners (gap to the quickest)</text>
       <text x={W - R - 6} y={T + 14} textAnchor="end" className="cp-axis ts-quad">quick on both</text>
       <text x={L + 6} y={H - B - 8} className="cp-axis ts-quad">slow on both</text>
       {placed.map(q => <g key={q.r.driver?.id ?? q.r.team.name} className="tint" style={colour(q.r.team.name, year)}>
         {Math.abs(q.ly - q.py) > 3 && <line x1={q.px} y1={q.py} x2={q.left ? q.x + q.w : q.x} y2={q.ly - 4} className="ts-leader"/>}
-        <circle cx={q.px} cy={q.py} r={6} className="ts-dot"><title>{`${name(q.r)}: ${signed(q.r.delta_kmh)} km/h, corners ${pts.find(p => p.r === q.r)!.y.toFixed(2)} % off the quickest`}</title></circle>
+        <circle cx={q.px} cy={q.py} r={7} className="ts-dot"><title>{`${name(q.r)}: ${signed(q.r.delta_kmh)} km/h, corners ${pts.find(p => p.r === q.r)!.y.toFixed(2)} % off the quickest`}</title></circle>
         <text x={q.left ? q.x + q.w : q.x} y={q.ly + 4} textAnchor={q.left ? 'end' : 'start'} className="ts-label">{name(q.r)}</text>
       </g>)}
     </svg>
