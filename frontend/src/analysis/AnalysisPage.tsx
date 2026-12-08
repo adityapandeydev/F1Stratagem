@@ -25,7 +25,7 @@ const views: View[] = [
   { id: 'strategies', group: 'Race', label: 'Strategies', lead: 'Every stint of the race: compounds, stop laps and what each strategy was worth.' },
   { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Where and how the passes happened, and who made up places on track.' },
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
-  { id: 'drivers', group: 'Drivers', label: 'Driver ratings', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
+  { id: 'drivers', group: 'Drivers', label: 'Drivers vs the field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
   { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
 ]
 const groups = ['Car', 'Race', 'Drivers'] as const

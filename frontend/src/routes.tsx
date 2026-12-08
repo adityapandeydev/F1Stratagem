@@ -19,7 +19,13 @@ export const sections = [
   { path: '/calendar', label: 'Calendar' },
   { path: '/laps', label: 'Lap explorer' },
   { path: '/community', label: 'Community' },
+  { path: '/ratings', label: 'Ratings' },
 ] as const
+
+/** What an unbuilt section will hold. */
+const notes: Record<string, string> = {
+  '/ratings': 'Driver ratings after every race and qualifying from 2026, kept as a season average over the sessions each driver was rated in. This section is being built.',
+}
 
 export const router = createBrowserRouter([
   {
@@ -44,7 +50,7 @@ export const router = createBrowserRouter([
       { path: '/history/circuits/:circuit', element: <CircuitPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis').map(s => ({ path: s.path, element: <Placeholder title={s.label} /> })),
+      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },

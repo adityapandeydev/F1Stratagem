@@ -9,7 +9,13 @@
 .season-pick .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 300px; overflow-y: auto;
   overscroll-behavior: contain; scrollbar-width: thin; }
 .season-pick .round-options button { justify-content: center; padding: 8px 0; text-align: center; font-variant-numeric: tabular-nums; }
-.analysis-pickers .round-options { z-index: 20; max-height: 420px; overflow-y: auto; scrollbar-width: thin; }
+/* the race list: one race per line, round number in front, a quiet scrollbar */
+.analysis-pickers .round-options { z-index: 20; width: 300px; max-height: 420px; overflow-y: auto; overflow-x: hidden;
+  scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.analysis-pickers > .round-picker .round-options { grid-template-columns: 1fr; }
+.analysis-pickers > .round-picker .round-options button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.analysis-pickers > .round-picker .round-options small { min-width: 3.4ch; }
+.season-pick .round-options { scrollbar-color: var(--line) transparent; }
 
 .analysis-tabs { display: flex; flex-wrap: wrap; gap: 10px 26px; }
 .analysis-group { display: grid; gap: 7px; }
