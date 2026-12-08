@@ -7,6 +7,7 @@ import { Empty, ErrorState, Loading } from '../ui/States'
 import { colour, fmt } from '../championship/standings'
 import { Segments } from '../championship/Segments'
 import { teamDisplayName } from '../theme/teamColours'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
 
@@ -67,7 +68,7 @@ function FieldCard({ year, asOf, pace }: { year: number; asOf?: string; pace: Dr
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
         : <ErrorState message="The figures could not be loaded." retry={() => location.reload()}/>)
       : !rows.length ? <Empty>No races of {year} have results yet.</Empty>
-      : <div className="standings-scroll"><table className="dir-table field-table">
+      : <><CompareTwo year={year} rows={rows} ranks={ranks} pace={pace}/><div className="standings-scroll"><table className="dir-table field-table">
         <thead><tr><th>Driver</th><th title="Races started">Starts</th>
           {metrics.map(m => <th key={m.key} aria-sort={sort === m.key ? 'descending' : undefined}>
             <button type="button" className={'sort' + (sort === m.key ? ' on' : '')} title={m.title + ' · sort by rank'} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
@@ -78,9 +79,45 @@ function FieldCard({ year, asOf, pace }: { year: number; asOf?: string; pace: Dr
             return <td key={m.key} className={sort === m.key ? 'score' : undefined}>{v == null ? '–' : m.show(v)}{k ? <small className="rank">P{k}</small> : null}</td> })}
           <td>{r.counts.best_finish ?? '–'} / {r.counts.worst_finish ?? '–'}</td>
         </tr>)}</tbody>
-      </table></div>}
+      </table></div></>}
     {data && <Method>Ranks among the {rows.length} drivers who started in {year}; ties share a rank. As of {data.as_of.name}.</Method>}
   </Card>
+}
+
+/** Two drivers side by side: every figure with its rank among the field, a dot on the field's track (right = better). */
+function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ranks: Map<string, Map<string, number>>; pace: DriverPace[] }) {
+  const byPoints = [...rows].sort((a, b) => b.counts.points - a.counts.points)
+  const [ids, setIds] = useState<[string, string]>([byPoints[0]?.id ?? '', byPoints[1]?.id ?? ''])
+  const team = new Map(pace.map(d => [d.driver.id, d.team.name]))
+  const steps = new Map<string, number>()
+  const seen = new Map<string, number>()
+  for (const d of pace) if (!steps.has(d.driver.id)) { const k = seen.get(d.team.id) ?? 0; steps.set(d.driver.id, k); seen.set(d.team.id, k + 1) }
+  const pick = ids.map(id => rows.find(r => r.id === id)).filter((r): r is Row => !!r)
+  if (pick.length < 2) return null
+  const n = rows.length
+  const options = byPoints.map(r => ({ id: r.id, label: r.name, detail: team.has(r.id) ? teamDisplayName(team.get(r.id)!, year) : '' }))
+  const style = (r: Row, i: number) => team.has(r.id) ? colour(team.get(r.id)!, year, steps.get(r.id) ?? i) : undefined
+  const ord = (k: number) => k + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] ?? 'th')
+  return <div className="c2">
+    <div className="c2-head">
+      {pick.map((r, i) => <div key={i} className={'c2-pick tint c2-' + i} style={style(r, i)}>
+        <i/><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
+          onChange={id => setIds(i ? [ids[0], id] : [id, ids[1]])}/>
+      </div>)}
+      <small className="c2-note">Dot: rank among the {n} drivers who started (right = better)</small>
+    </div>
+    <div className="c2-grid">{metrics.map(m => <div key={m.key} className="c2-metric">
+      <p className="c2-label" title={m.title}>{m.title.replace(/ \(.*\)$/, '')}</p>
+      {pick.map((r, i) => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id) ?? 0, of = [...ranks.get(m.key)!.values()].filter(Boolean).length
+        const other = pick[1 - i], ko = ranks.get(m.key)!.get(other.id) ?? 0
+        return <div key={i} className={'c2-row tint' + (k && (!ko || k < ko) ? ' best' : '')} style={style(r, i)}>
+          <span className="c2-code">{r.name.split(' ').slice(-1)[0]}</span>
+          <span className="c2-track">{k > 0 && <b style={{ left: `${of > 1 ? (of - k) / (of - 1) * 100 : 100}%` }}/>}</span>
+          <span className="c2-rank">{k ? <>{ord(k)} <small>/ {of}</small></> : '–'}</span>
+          <span className="c2-val">{v == null ? '–' : m.show(v)}</span>
+        </div> })}
+    </div>)}</div>
+  </div>
 }
 
 // ---- pace standings ---------------------------------------------------------------------
