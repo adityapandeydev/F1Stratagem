@@ -83,6 +83,8 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   // the slot the next pick fills: the one the user clicked, else the first empty one
   const target: Slot | null = active ?? empty[0] ?? null
   const n = lineCount(doc.rotations), cycle = cycleYears(doc.rotations)
+  // rotation slots allowed for a number of races: half, rounded down
+  const maxRot = (r: number) => Math.floor(r * (rules.max_rotation_slot_share || 0.5))
   const races = doc.permanent.length + doc.rotations.length
   const visited = doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)
   const lines = Array.from({ length: n }, (_, k) => doc.first_season + offset + k)
@@ -194,11 +196,11 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
         <div className="b-step">
           <header><span>1</span><b>Races a season</b><small>{rules.min_races}–{rules.max_races}</small></header>
           <Stepper label="races a season" value={races} min={rules.min_races} max={rules.max_races}
-            onChange={v => update(d => reshape(d, v, d.rotations.map(r => r.length).slice(0, Math.floor(v * rules.max_rotation_slot_share))))}/>
+            onChange={v => update(d => reshape(d, v, d.rotations.map(r => r.length).slice(0, maxRot(v))))}/>
         </div>
         <div className="b-step">
-          <header><span>2</span><b>Rotation slots</b><small>0–{Math.floor(races * rules.max_rotation_slot_share)}</small></header>
-          <Stepper label="rotation slots" value={doc.rotations.length} min={0} max={Math.floor(races * rules.max_rotation_slot_share)}
+          <header><span>2</span><b>Rotation slots</b><small>0–{maxRot(races)}</small></header>
+          <Stepper label="rotation slots" value={doc.rotations.length} min={0} max={maxRot(races)}
             onChange={v => update(d => reshape(d, races, Array.from({ length: v }, (_, s) => d.rotations[s]?.length ?? rules.min_rotation)))}/>
         </div>
         <div className="b-step">
