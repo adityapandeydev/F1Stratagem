@@ -236,11 +236,11 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
         </div>
         <div>
           <h4>Rotations ({doc.rotations.length})</h4>
-          {doc.rotations.length === 0 && <p className="muted">None: add rotation slots in step 2.</p>}
+          {doc.rotations.length === 0 && <p className="muted b-none">None: add rotation slots in step 2.</p>}
           <div className="b-slots">{doc.rotations.map((r, s) => <div key={s} className="b-slot">
-            <b>Rotation {s + 1}</b>
+            <b>Rotation {s + 1}<small>{r.length} venues, one a season</small></b>
             {r.map((id, k) => <div key={k} className="b-slot-row">
-              <span className="yrs">{Array.from({ length: 3 }, (_, j) => doc.first_season + k + j * r.length).join(', ')}…</span>
+              <span className="yrs">{Array.from({ length: 2 }, (_, j) => doc.first_season + k + j * r.length).join(', ')}…</span>
               <SlotButton label={`R${s + 1}.${k + 1}`} v={venues.get(id)} active={sameSlot(target, { kind: 'r', s, k })}
                 onClick={() => { setActive({ kind: 'r', s, k }); if (id) pick(id) }} onClear={() => clear({ kind: 'r', s, k })}/>
               <span className="b-move">
