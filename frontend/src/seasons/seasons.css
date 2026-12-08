@@ -1,5 +1,7 @@
 /* Seasons: every season by decade, a season's races as cards, a race's classifications. Same cards, type and motion as the
    Championship page. */
+.seasons .tint { --series: var(--team-dark); }
+:root[data-theme=light] .seasons .tint { --series: var(--team-light); }
 .seasons { display: grid; gap: clamp(22px, 2vw, 32px); }
 .seasons-heading h1, .race-title { font-size: clamp(44px, 5.4vw, 86px); font-weight: 760; letter-spacing: -.045em; line-height: .95; }
 .back-link { display: inline-block; margin-bottom: 10px; color: var(--muted); font-size: 13px; font-weight: 600; }
@@ -16,14 +18,16 @@
   background: var(--glass); box-shadow: var(--card-shadow); overflow: hidden;
   transition: transform .25s cubic-bezier(.2,.8,.2,1), border-color .25s;
   animation: tile-enter 520ms cubic-bezier(.2,.8,.2,1) calc(var(--i, 0) * 70ms + var(--j) * 35ms) backwards; }
-.season-tile::before { content: ''; position: absolute; inset: 14px auto 14px 0; width: 4px; border-radius: 0 3px 3px 0; background: var(--series); }
-.season-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--series) 45%, var(--line)); }
+.season-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--text) 18%, var(--line)); }
 .season-year { font-size: 30px; font-weight: 760; letter-spacing: -.03em; line-height: 1; }
 .season-year sup { margin-left: 4px; color: var(--muted); font-size: 13px; }
 .season-champs { display: grid; gap: 6px; }
 .season-champs span { display: grid; }
 .season-champs small, .season-meta { color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.season-champs strong { font-size: 14px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.season-champs strong { font-size: 14px; font-weight: 650; white-space: nowrap; }
+.champ-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.champ-name span { overflow: hidden; text-overflow: ellipsis; }
+.champ-name i { flex: none; width: 4px; height: 17px; border-radius: 3px; background: var(--series); }
 @keyframes tile-enter { from { opacity: 0; transform: translateY(10px) scale(.985); } }
 
 /* race cards: small enough that a season's races fill about one screen */
@@ -53,9 +57,12 @@ a.race-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb
 .race-steps { display: flex; gap: 6px; }
 .race-steps a { padding: 7px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); font-size: 13px; font-weight: 650; }
 .race-steps a:hover { background: var(--pressed); }
-.race-title { animation: leader-enter 520ms cubic-bezier(.2,.8,.2,1) both; }
+.race-slider { position: relative; overflow-x: clip; }
+.race-page { width: 100%; }
+/* the page slide is the motion here: sections and rows don't stagger in again on every race */
+.race-page > *, .race-page .standing-row { animation: none; }
 .race-table :is(th,td):nth-child(3) { text-align: left; }
 .race-table td.fastest-lap { color: var(--fastest); font-weight: 700; }
 @media (prefers-reduced-motion: reduce) {
-  .decade, .season-tile, .race-card-wrap, .race-card.upcoming, .race-title { animation: none; }
+  .decade, .season-tile, .race-card-wrap, .race-card.upcoming { animation: none; }
 }

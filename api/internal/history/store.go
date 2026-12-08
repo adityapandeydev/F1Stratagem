@@ -147,6 +147,9 @@ func (s *Store) Seasons(ctx context.Context) (SeasonsResponse, error) {
 			}
 		}
 	}
+	if err := s.seasonLeaders(ctx, out.Seasons, idx); err != nil {
+		return out, err
+	}
 	rows, err = s.pool.Query(ctx, `
 		select season, bool_or(note is not null or jsonb_array_length(differences) > 0 or jsonb_array_length(penalties) > 0)
 		from analysis.standings_notes_current group by season`)
@@ -165,6 +168,46 @@ func (s *Store) Seasons(ctx context.Context) (SeasonsResponse, error) {
 		}
 	}
 	return out, rows.Err()
+}
+
+// seasonLeaders fills each season's standings leaders after its latest published round.
+func (s *Store) seasonLeaders(ctx context.Context, seasons []SeasonSummary, idx map[int]int) error {
+	rows, err := s.pool.Query(ctx, `
+		with latest as (
+			select distinct on (season) season, event_key from analysis.standings_current
+			where `+notSealed+` order by season, event_key desc)
+		select distinct on (st.season, st.championship) st.season, st.championship, st.entity_id, st.entity_name,
+		       coalesce(t.constructor_id, ''), coalesce(t.constructor_name, '')
+		from analysis.standings_current st
+		join latest l on l.event_key = st.event_key
+		left join lateral (
+			select r.constructor_id, r.constructor_name from analysis.event_results_current r
+			where st.championship = 'drivers' and r.season = st.season and r.driver_id = st.entity_id
+			  and r.session = 'race' and not (r.event_key = any($1))
+			order by r.event_key desc limit 1) t on true
+		where st.position = 1
+		order by st.season, st.championship, st.entity_id`, sealed)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var season int
+		var championship, id, name, teamID, teamName string
+		if err := rows.Scan(&season, &championship, &id, &name, &teamID, &teamName); err != nil {
+			return err
+		}
+		i, ok := idx[season]
+		if !ok {
+			continue
+		}
+		if championship == "drivers" {
+			seasons[i].DriversLeader = &Leader{ID: id, Name: name, Constructor: Ref{ID: teamID, Name: teamName}}
+		} else if championship == "constructors" {
+			seasons[i].ConstructorsLeader = &Ref{ID: id, Name: name}
+		}
+	}
+	return rows.Err()
 }
 
 type champKey struct {

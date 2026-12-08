@@ -28,6 +28,14 @@ type SeasonsResponse struct {
 	Seasons []SeasonSummary `json:"seasons"`
 }
 
+// Leader is a driver at the top of a season's standings, with the team of their
+// latest race in that season.
+type Leader struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Constructor Ref    `json:"constructor"`
+}
+
 type SeasonSummary struct {
 	Season  int `json:"season"`
 	Rounds  int `json:"rounds"`
@@ -35,6 +43,10 @@ type SeasonSummary struct {
 	// null until the season's title is decided (credited at the scheduled finale)
 	DriversChampion      *Ref `json:"drivers_champion"`
 	ConstructorsChampion *Ref `json:"constructors_champion"`
+	// first in the standings after the season's latest published round (the champions'
+	// own rows once the season is over); the driver with the team of their latest race
+	DriversLeader      *Leader `json:"drivers_leader"`
+	ConstructorsLeader *Ref    `json:"constructors_leader"`
 	// true when the season's standings carry a note, a difference from the results
 	// source or a penalty (the "?" on the season card)
 	HasNotes bool `json:"has_notes"`

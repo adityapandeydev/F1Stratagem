@@ -78,6 +78,10 @@
   --turn-bg: #ffffff; --turn-stroke: #c9ccd6; --turn-text: #3a3e4a;
   --label-bg: #ffffff; --label-text: #111318; --car-ring: #ffffff;
 }
+/* no text caret outside fields, even with the browser's caret browsing (F7) on */
+body { caret-color: transparent; }
+:is(input, textarea, select, [contenteditable]) { caret-color: auto; }
+
 body {
   min-height: 100svh;
   background:

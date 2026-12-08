@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import type { MouseEvent } from 'react'
 import { useApi } from '../api/useApi'
 import { Loaded } from '../ui/States'
 import { colour } from '../championship/standings'
@@ -22,7 +23,7 @@ export function SeasonsIndex() {
       }
       return <>
         <nav className="decade-jump" aria-label="Jump to a decade">
-          {[...decades.keys()].map(d => <a key={d} href={'#decade-' + d}>{d}s</a>)}
+          {[...decades.keys()].map(d => <a key={d} href={'#decade-' + d} onClick={glide}>{d}s</a>)}
         </nav>
         {[...decades].map(([decade, list], i) => <section key={decade} id={'decade-' + decade} className="decade"
           style={{ '--i': Math.min(i, 4) } as React.CSSProperties}>
@@ -34,15 +35,34 @@ export function SeasonsIndex() {
   </main>
 }
 
+/** Glide to a decade instead of jumping (the browser jumps straight to a hash link). */
+function glide(e: MouseEvent<HTMLAnchorElement>) {
+  const id = e.currentTarget.hash.slice(1)
+  const target = document.getElementById(id)
+  if (!target) return
+  e.preventDefault()
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  history.replaceState(history.state, '', '#' + id)
+}
+
+/** A season: its champions, or while it runs its leaders, each with a bar in their team's colour. */
 function SeasonTile({ s, index }: { s: SeasonSummary; index: number }) {
   const decided = !!s.drivers_champion
-  return <Link to={'/seasons/' + s.season} className="season-tile tint" style={{ ...colour(s.constructors_champion?.name, s.season),
-    '--j': Math.min(index, 9) } as React.CSSProperties}>
+  const driver = s.drivers_champion ?? s.drivers_leader
+  // the champion's team: the leader after the final round is the champion
+  const driverTeam = s.drivers_leader && s.drivers_leader.id === driver?.id ? s.drivers_leader.constructor.name : undefined
+  const constructor = decided ? s.constructors_champion : s.constructors_leader
+  const constructorText = constructor ? teamDisplayName(constructor.name, s.season)
+    : s.season < 1958 ? 'Not held until 1958' : '–'
+  return <Link to={'/seasons/' + s.season} className="season-tile" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
     <span className="season-year">{s.season}{s.has_notes && <sup title="The standings of this season carry a note">?</sup>}</span>
-    {decided ? <span className="season-champs">
-      <span><small>Drivers</small><strong>{s.drivers_champion!.name}</strong></span>
-      <span><small>Constructors</small><strong>{s.constructors_champion ? teamDisplayName(s.constructors_champion.name, s.season) : 'Not held until 1958'}</strong></span>
-    </span> : <span className="season-champs"><span><small>Status</small><strong>In progress</strong></span></span>}
-    <span className="season-meta">{s.rounds} rounds{s.sprints ? ` · ${s.sprints} sprints` : ''}</span>
+    <span className="season-champs">
+      <span><small>{decided ? 'Drivers' : 'Leading driver'}</small>
+        <strong className="champ-name tint" style={driverTeam ? colour(driverTeam, s.season) : undefined}><i/><span>{driver?.name ?? '–'}</span></strong></span>
+      <span><small>{decided ? 'Constructors' : 'Leading constructor'}</small>
+        <strong className="champ-name tint" style={constructor ? colour(constructor.name, s.season) : undefined}>{constructor && <i/>}<span>{constructorText}</span></strong></span>
+    </span>
+    <span className="season-meta">{decided ? '' : 'In progress · '}{s.rounds} rounds{s.sprints ? ` · ${s.sprints} sprints` : ''}</span>
   </Link>
 }

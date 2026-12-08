@@ -1,5 +1,25 @@
 {
   "$defs": {
+    "Leader": {
+      "additionalProperties": false,
+      "properties": {
+        "constructor": {
+          "$ref": "#/$defs/Ref"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "constructor",
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
     "Ref": {
       "additionalProperties": false,
       "properties": {
@@ -29,10 +49,30 @@
             }
           ]
         },
+        "constructors_leader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "drivers_champion": {
           "anyOf": [
             {
               "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "drivers_leader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Leader"
             },
             {
               "type": "null"
@@ -54,7 +94,9 @@
       },
       "required": [
         "constructors_champion",
+        "constructors_leader",
         "drivers_champion",
+        "drivers_leader",
         "has_notes",
         "rounds",
         "season",

@@ -1,6 +1,6 @@
-import { useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { Link, useParams } from 'react-router'
-import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
@@ -11,11 +11,22 @@ import { colour, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventResults, ResultRow } from '../api/types/event-results'
 import type { EventQualifying } from '../api/types/event-qualifying'
-import { eventKey, fullName, longDate, seasonRaces, shortName } from './shared'
+import { eventKey, fullName, longDate, prefetch, qualifyingPath, resultsPath, seasonRaces, shortName, useCachedJson } from './shared'
+import type { RaceSummary } from '../api/types/season-races'
 import '../championship/championship.css'
 import './seasons.css'
 
 type Session = 'Race' | 'Sprint' | 'Qualifying'
+
+/** Stepping to a later race slides the page in from the right, to an earlier one from the left. */
+const slide = {
+  enter: (dir: number) => ({ x: dir * 160, opacity: 0 }),
+  // the new race comes in as the old one is nearly gone, so the two never sit on top of each other
+  center: { x: 0, opacity: 1, transition: { x: { type: 'spring' as const, duration: .55, bounce: .08 },
+    opacity: { duration: .24, delay: .08, ease: 'easeOut' as const } } },
+  exit: (dir: number) => ({ x: dir * -160, opacity: 0, transition: { x: { duration: .2, ease: 'easeIn' as const },
+    opacity: { duration: .11, ease: 'easeIn' as const } } }),
+} satisfies Variants
 
 /** A race: its official classifications (race, sprint, qualifying), with the previous and next race a click away. */
 export function RacePage() {
@@ -23,46 +34,65 @@ export function RacePage() {
   const year = Number(params.season), round = Number(params.round)
   const races = useApi(signal => seasonRaces(year, signal), [year])
   const [session, setSession] = useState<Session>('Race')
-  if (!Number.isInteger(year) || !Number.isInteger(round) || round < 1) return <NotFound />
+  const [step, setStep] = useState({ round, dir: 1 })
+  if (step.round !== round) setStep({ round, dir: round > step.round ? 1 : -1 })
   const list = races.status === 'ok' ? races.data.races : []
   const i = list.findIndex(r => r.event.round === round)
-  const race = list[i]
-  if (races.status === 'ok' && !race) return <NotFound />
-  const e = race?.event
-  const sessions: Session[] = e?.has_sprint ? ['Race', 'Sprint', 'Qualifying'] : ['Race', 'Qualifying']
-  const shown = sessions.includes(session) ? session : 'Race'
   const prev = list[i - 1], next = list[i + 1]
-  return <main className="championship race-page" aria-labelledby="race-title">
+  useEffect(() => {
+    for (const r of [prev, next]) if (r) {
+      prefetch(resultsPath(r.event.event_key, 'race'))
+      prefetch(qualifyingPath(r.event.event_key))
+      if (r.event.has_sprint) prefetch(resultsPath(r.event.event_key, 'sprint'))
+    }
+  }, [prev, next])
+  if (!Number.isInteger(year) || !Number.isInteger(round) || round < 1) return <NotFound />
+  if (races.status === 'ok' && i < 0) return <NotFound />
+  return <div className="race-slider">
+    <AnimatePresence mode="popLayout" initial={false} custom={step.dir}>
+      <motion.main key={`${year}-${round}`} className="championship race-page" aria-labelledby="race-title"
+        custom={step.dir} variants={slide} initial="enter" animate="center" exit="exit">
+        {races.status === 'loading' ? <Loading label="Loading the race…"/>
+          : races.status === 'error' ? <ErrorState message="The race could not be loaded." retry={() => location.reload()}/>
+          : <Race year={year} race={list[i]} prev={prev} next={next} session={session} setSession={setSession}/>}
+      </motion.main>
+    </AnimatePresence>
+  </div>
+}
+
+function Race({ year, race, prev, next, session, setSession }: { year: number; race: RaceSummary; prev?: RaceSummary; next?: RaceSummary;
+  session: Session; setSession: (s: Session) => void }) {
+  const e = race.event
+  const sessions: Session[] = e.has_sprint ? ['Race', 'Sprint', 'Qualifying'] : ['Race', 'Qualifying']
+  const shown = sessions.includes(session) ? session : 'Race'
+  const key = eventKey(year, e.round)
+  return <>
     <header className="champ-heading">
       <div><Link className="back-link" to={`/seasons/${year}`}>← {year} season</Link>
-        <p className="eyebrow">{e ? `Round ${e.round} · ${longDate(e.date)}` : `Round ${round}`}</p>
-        <h1 id="race-title" key={e?.event_key} className="race-title">{e?.name ?? '…'}</h1></div>
+        <p className="eyebrow">Round {e.round} · {longDate(e.date)}</p>
+        <h1 id="race-title" className="race-title">{e.name}</h1></div>
       <div className="champ-actions">
         <nav className="race-steps" aria-label="Other races">
-          {prev ? <Link to={`/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link> : <span/>}
-          {next ? <Link to={`/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link> : <span/>}
+          {prev && <Link to={`/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link>}
+          {next && <Link to={`/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link>}
         </nav>
         <Segments label="Session" options={sessions} value={shown} change={setSession}/>
       </div>
     </header>
-    {races.status === 'loading' ? <Loading label="Loading the race…"/>
-      : races.status === 'error' ? <ErrorState message="The race could not be loaded." retry={() => location.reload()}/>
-      : <>
-        <Card key={e!.event_key + shown} className="champ-full" eyebrow={shown === 'Qualifying' ? 'Qualifying' : 'Classification'}
-          title={shown === 'Race' ? shortName(e!.name) : `${shown} · ${shortName(e!.name)}`}>
-          {shown === 'Qualifying' ? <QualifyingTable season={year} keyed={eventKey(year, round)}/>
-            : <ResultsTable season={year} keyed={eventKey(year, round)} session={shown === 'Sprint' ? 'sprint' : 'race'}/>}
-        </Card>
-        <Card className="champ-full" eyebrow="Analysis" title="Race analysis">
-          <p className="state empty">This race's analysis (race pace, car-only pace and driver skills) appears here once the
-            Analysis section is built.</p>
-        </Card>
-      </>}
-  </main>
+    <Card className="champ-full" eyebrow={shown === 'Qualifying' ? 'Qualifying' : 'Classification'}
+      title={shown === 'Race' ? shortName(e.name) : `${shown} · ${shortName(e.name)}`}>
+      {shown === 'Qualifying' ? <QualifyingTable key={key} season={year} keyed={key}/>
+        : <ResultsTable key={key + shown} season={year} keyed={key} session={shown === 'Sprint' ? 'sprint' : 'race'}/>}
+    </Card>
+    <Card className="champ-full" eyebrow="Analysis" title="Race analysis">
+      <p className="state empty">This race's analysis (race pace, car-only pace and driver skills) appears here once the
+        Analysis section is built.</p>
+    </Card>
+  </>
 }
 
 function ResultsTable({ season, keyed, session }: { season: number; keyed: string; session: 'race' | 'sprint' }) {
-  const state = useApi(signal => getJson<EventResults>(`/api/v1/events/${keyed}/results?session=${session}`, signal), [keyed, session])
+  const state = useCachedJson<EventResults>(resultsPath(keyed, session))
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return state.error.status === 404 ? <Empty>No {session} classification published.</Empty>
     : <ErrorState message="The classification could not be loaded." retry={() => location.reload()}/>
@@ -91,7 +121,7 @@ function status(r: ResultRow) {
 }
 
 function QualifyingTable({ season, keyed }: { season: number; keyed: string }) {
-  const state = useApi(signal => getJson<EventQualifying>(`/api/v1/events/${keyed}/qualifying`, signal), [keyed])
+  const state = useCachedJson<EventQualifying>(qualifyingPath(keyed))
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return state.error.status === 404 ? <Empty>No qualifying classification published for this race.</Empty>
     : <ErrorState message="Qualifying could not be loaded." retry={() => location.reload()}/>
