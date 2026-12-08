@@ -63,9 +63,9 @@ function Field({ label, type = 'text', value, onChange, autoComplete, error, val
           <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>{shown && <path d="M3 3l18 18"/>}</svg>
       </button>}
     </div>
-    <div className="acct-msg" id={id + '-m'} role={err ? 'alert' : undefined}>
+    {(err || (caps && reveal) || hint) && <div className="acct-msg" id={id + '-m'} role={err ? 'alert' : undefined}>
       {err ? err : caps && reveal ? 'Caps Lock is on' : hint}
-    </div>
+    </div>}
   </div>
 }
 
@@ -124,29 +124,28 @@ function AuthForm({ mode, setMode, reason, onSignedIn }: { mode: 'in' | 'new'; s
   }
   return <form className="acct-form" onSubmit={submit} noValidate>
     <div className="acct-head">
-      <span className="acct-mark" aria-hidden="true"><img src="/favicon.svg" alt="" width="30" height="30"/></span>
       <h2 id="acct-title">{fresh ? 'Create your account' : 'Welcome back'}</h2>
-      <p>{reason ?? (fresh ? 'An account keeps your calendars on every device. The rest of the site needs none.' : 'Sign in to keep your calendars on every device.')}</p>
+      <p>{reason ?? 'An account keeps your calendars on every device.'}</p>
     </div>
     <div className="acct-tabs" role="tablist" data-mode={mode}>
       <span className="acct-tab-pill" aria-hidden="true"/>
       <button type="button" role="tab" aria-selected={!fresh} onClick={() => { setMode('in'); setError(null); setTried(false) }}>Sign in</button>
       <button type="button" role="tab" aria-selected={fresh} onClick={() => { setMode('new'); setError(null); setTried(false) }}>Create account</button>
     </div>
-    <div className="acct-fields" key={mode}>
+    <div className="acct-fields" key={mode} data-cols={fresh ? '' : undefined}>
       {fresh && <Field label="Name shown with your calendars" force={tried} value={name} onChange={edit(setName)} autoComplete="nickname" error={nameErr} valid={!nameErr} maxLength={40} autoFocus/>}
       <Field label="Email" type="email" force={tried} value={email} onChange={edit(setEmail)} autoComplete="email" error={emailErr} valid={!emailErr} autoFocus={!fresh}/>
       <Field label="Password" type="password" reveal force={tried} value={password} onChange={edit(setPassword)} autoComplete={fresh ? 'new-password' : 'current-password'}
         error={pwErr} valid={fresh && !pwErr}/>
-      {fresh && <Strength password={password} email={email} name={name}/>}
       {fresh && <Field label="Confirm password" type="password" reveal force={tried} value={confirm} onChange={edit(setConfirm)} autoComplete="new-password"
         error={confirmErr} valid={!confirmErr}/>}
+      {fresh && <Strength password={password} email={email} name={name}/>}
     </div>
     <Banner error={error} n={n}/>
     <Submit busy={busy}>{fresh ? 'Create account' : 'Sign in'}</Submit>
     <p className="acct-foot">{fresh ? <>Already have an account? <button type="button" onClick={() => setMode('in')}>Sign in</button></>
       : <>New here? <button type="button" onClick={() => setMode('new')}>Create an account</button></>}</p>
-    <p className="acct-note">Passwords are stored only as an Argon2id hash: nobody, us included, can read them. Forgot your password? Password reset by email is not available yet.</p>
+    {!fresh && <p className="acct-note">Forgot your password? Reset by email is not available yet.</p>}
   </form>
 }
 
@@ -210,11 +209,11 @@ function PasswordForm({ user, onDone, onBack }: { user: Account; onDone: () => v
       <h2 id="acct-title">Change password</h2>
       <p>Every other device you are signed in on will be signed out.</p>
     </div>
-    <div className="acct-fields">
+    <div className="acct-fields" data-cols="">
       <Field label="Current password" type="password" reveal force={tried} value={cur} onChange={v => { setCur(v); setError(null) }} autoComplete="current-password" error={cur ? null : 'Enter your current password'} autoFocus/>
       <Field label="New password" type="password" reveal force={tried} value={next} onChange={v => { setNext(v); setError(null) }} autoComplete="new-password" valid={!rule} error={rule}/>
-      <Strength password={next} email={user.email} name={user.display_name}/>
       <Field label="Confirm new password" type="password" reveal force={tried} value={again} onChange={v => { setAgain(v); setError(null) }} autoComplete="new-password" valid={!againErr} error={againErr}/>
+      <Strength password={next} email={user.email} name={user.display_name}/>
     </div>
     <Banner error={error} n={n}/>
     <Submit busy={busy}>Change password</Submit>
