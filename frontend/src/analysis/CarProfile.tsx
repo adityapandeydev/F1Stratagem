@@ -128,9 +128,9 @@ function TurnsCard({ d, year }: { d: EventCorners; year: number }) {
   return <Card className="champ-full" eyebrow="Car profile" title="Every corner">
     <div className="story-bar cp-turn-bar">
       <div className="cp-turn-nav" role="group" aria-label="Turn">
-        <button type="button" className="cp-arrow" aria-label="Previous turn" onClick={() => go(i - 1)}>‹</button>
+        <button type="button" className="cp-arrow" aria-label="Previous turn" onClick={() => go(i - 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
         <span className="cp-turn-name">Turn {turns[i].turn}<small>{i + 1} of {turns.length}</small></span>
-        <button type="button" className="cp-arrow" aria-label="Next turn" onClick={() => go(i + 1)}>›</button>
+        <button type="button" className="cp-arrow" aria-label="Next turn" onClick={() => go(i + 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
       </div>
       <div className="analysis-pickers cp-mark"><ChampionshipPicker docked={false} label="Highlight a driver"
         caption={marked ? `Highlight: ${marked.driver.code}` : 'Highlight a driver'} value={mark} options={options} onChange={setMark}/></div>
@@ -198,12 +198,14 @@ function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: stri
 /** The season: each team's and driver's typical gap by section type, and each circuit's mix of straights and corners. */
 function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) {
   const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams')
+  const [by, setBy] = useState<(typeof KINDS)[number]>('straight')
   const state = useApi(signal => api.seasonCorners(year, signal), [year])
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Car profile" title={`${year} season`}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'Nothing measured for this season yet.'}</Empty></Card>
   const d = state.data
-  const rows = who === 'Teams' ? d.teams : d.drivers
+  // sorted by the chosen column, quickest first; anyone not measured in it last
+  const rows = [...(who === 'Teams' ? d.teams : d.drivers)].sort((x, y) => (x.gap_pct[by] ?? Infinity) - (y.gap_pct[by] ?? Infinity))
   const best = Object.fromEntries(KINDS.map(k => [k, Math.min(...rows.map(r => r.gap_pct[k] ?? Infinity))]))
   const name = (key: string) => {
     const r = races.find(x => eventKey(year, x.event.round) === key)
@@ -213,11 +215,13 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
     <Card className="champ-full" eyebrow="Car profile" title="Straights and corners over the season">
       <div className="story-bar"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/></div>
       <div className="tg-table-wrap"><table className="tg-table cp-table">
-        <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <th key={k}>{KIND_NAMES[k]}</th>)}<th>Sessions</th></tr></thead>
-        <tbody>{rows.map((r, i) => <SeasonRow key={(r.driver?.id ?? r.team.id) + i} r={r} year={year} best={best}/>)}</tbody>
+        <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <th key={k} aria-sort={k === by ? 'ascending' : 'none'}>
+          <button type="button" className="cp-sort" aria-pressed={k === by} onClick={() => setBy(k)}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}
+            <svg aria-hidden="true" width="10" height="10" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2"/></svg></button></th>)}<th>Sessions</th></tr></thead>
+        <tbody>{rows.map((r, i) => <SeasonRow key={(r.driver?.id ?? r.team.id) + i} r={r} year={year} best={best} by={by}/>)}</tbody>
       </table></div>
       <p className="dir-foot">The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that
-        session's quickest time on its straights or in that type of corner: the median over the season's dry qualifying and sprint
+        session's quickest time on its straights or in that type of corner (click a column to rank by it): the median over the season's dry qualifying and sprint
         qualifying sessions, so one bad session does not set the season. {who === 'Teams' ? "A team's lap: its quicker driver's." : ''} {RULE}</p>
     </Card>
     <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for">
@@ -237,13 +241,13 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
   </>
 }
 
-function SeasonRow({ r, year, best }: { r: SeasonCornerEntry; year: number; best: Record<string, number> }) {
+function SeasonRow({ r, year, best, by }: { r: SeasonCornerEntry; year: number; best: Record<string, number>; by: string }) {
   return <tr>
     <td><span className="pace-team tint" style={colour(r.team.name, year)}><i/>{r.driver ? r.driver.code : teamDisplayName(r.team.name, year)}
       {r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span></td>
     {KINDS.map(k => {
       const v = r.gap_pct[k]
-      return <td key={k} className={'fl-num' + (v != null && v <= best[k] ? ' fl-best' : '')}>{v == null ? '–' : '+' + v.toFixed(2) + ' %'}</td>
+      return <td key={k} className={'fl-num' + (v != null && v <= best[k] ? ' fl-best' : '') + (k === by ? ' cp-sorted' : '')}>{v == null ? '–' : '+' + v.toFixed(2) + ' %'}</td>
     })}
     <td className="fl-num">{r.sessions}</td>
   </tr>
