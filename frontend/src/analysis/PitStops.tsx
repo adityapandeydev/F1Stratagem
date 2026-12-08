@@ -1,0 +1,88 @@
+import type { CSSProperties } from 'react'
+import { api } from '../api/client'
+import { useApi } from '../api/useApi'
+import { Card } from '../ui/Card'
+import { Empty, Loading } from '../ui/States'
+import { colour } from '../championship/standings'
+import { teamDisplayName } from '../theme/teamColours'
+import { eventKey } from '../seasons/shared'
+import type { PitMedian } from '../api/types/event-pit-stops'
+
+const COMPOUNDS: Record<string, string> = { SOFT: 'Soft', MEDIUM: 'Medium', HARD: 'Hard', INTERMEDIATE: 'Inter', WET: 'Wet' }
+const CONDITIONS: Record<string, string> = { green: 'Green flag', vsc: 'Virtual safety car', sc: 'Safety car', red: 'Red flag' }
+const s1 = (v: number) => v.toFixed(1) + ' s'
+const chip = (c?: string | null) => c ? <b className={'chip c-' + c.toLowerCase()}>{COMPOUNDS[c] ?? c}</b> : <b className="chip c-unknown">?</b>
+
+/** What a stop cost at this race, by condition (long stops left out). */
+function Medians({ medians }: { medians: PitMedian[] }) {
+  if (!medians.length) return null
+  return <div className="pit-medians">{medians.map(m => <div key={m.condition}>
+    <span>{CONDITIONS[m.condition] ?? m.condition}</span>
+    <strong>{m.loss_s != null ? s1(m.loss_s) : '–'}</strong>
+    <small>lost · {m.pit_lane_s != null ? s1(m.pit_lane_s) : '–'} in the pit lane · {m.stops} {m.stops === 1 ? 'stop' : 'stops'}</small>
+  </div>)}</div>
+}
+
+/** One race's pit stops, in lap order. */
+export function RacePitStops({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
+  const state = useApi(signal => api.pitStops(eventKey(year, round), session, signal), [year, round, session])
+  return <Card className="champ-full" eyebrow="Pit stops" title="Every stop">
+    {state.status === 'loading' ? <Loading/>
+      : state.status === 'error' ? <Empty>{year < 2018 ? 'Pit stops are measured from 2018, when full lap data starts.'
+        : state.error.status === 404 ? 'No pit stops in this session.' : 'The pit stops could not be loaded.'}</Empty>
+      : <>
+        <Medians medians={state.data.medians}/>
+        <div className="tg-table-wrap"><table className="tg-table pit-table">
+          <thead><tr><th>Lap</th><th>Driver</th><th>Stop</th><th>Tyres</th><th>Pit lane</th><th>Time lost</th><th>Track</th></tr></thead>
+          <tbody>{state.data.stops.map((p, i) => <tr key={p.driver.id + p.stop} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
+            <td className="fl-num">{p.lap}</td>
+            <td><span className="pace-team tint" style={colour(p.driver.team.name, year)}><i/>{p.driver.code}<small>{teamDisplayName(p.driver.team.name, year)}</small></span></td>
+            <td className="fl-num">{p.stop}</td>
+            <td className="pit-tyres">{chip(p.compound_from)}<span>→</span>{chip(p.compound_to)}{p.fresh_tyre === false && <small>used set</small>}</td>
+            <td className="fl-num">{p.pit_lane_s != null ? s1(p.pit_lane_s) : '–'}{p.long && <small className="pit-long">long stop: a repair, a penalty or a problem</small>}</td>
+            <td className="fl-num">{p.loss_s != null ? s1(p.loss_s) : <small className="pit-note">{p.note}</small>}</td>
+            <td><span className={'pit-cond ' + p.condition}>{CONDITIONS[p.condition] ?? p.condition}</span></td>
+          </tr>)}</tbody>
+        </table></div>
+      </>}
+    <p className="dir-foot">Pit lane: from the pit entry line to the exit line. Time lost: the in-lap and the out-lap against what the cars that did not stop
+      ran on those two laps, with the driver's usual pace against the field taken out; under a safety car the field is slow too, so a stop costs
+      less. Long stops (more than 10 s over the race's median pit lane time) are left out of the race's typical cost. When the whole field
+      came through the pit lane together it is not a stop.</p>
+  </Card>
+}
+
+/** A season: each team's stops against the race median, and what a stop cost at every race. */
+export function SeasonPitStops({ year }: { year: number }) {
+  const state = useApi(signal => api.seasonPitStops(year, signal), [year])
+  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'error') return <Card className="champ-full" title="Pit stops"><Empty>{year < 2018
+    ? 'Pit stops are measured from 2018, when full lap data starts.' : 'No pit stops of this season measured yet.'}</Empty></Card>
+  const d = state.data
+  const span = Math.max(...d.teams.map(t => Math.abs(t.vs_race_s ?? 0)), .3)
+  const loss = (ms: PitMedian[], c: string) => ms.find(m => m.condition === c)
+  return <div className="pace-pair">
+    <Card eyebrow="Pit crews" title="Time in the pit lane">
+      <ol className="pit-crews">{d.teams.map(t => { const v = t.vs_race_s ?? 0
+        return <li key={t.team.id} className="tint" style={colour(t.team.name, year)}>
+          <span className="pace-team"><i/>{teamDisplayName(t.team.name, year)}</span>
+          <span className="tg-track"><span className="tg-bar" style={{ [v < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(v) / span * 50}%` } as CSSProperties}/></span>
+          <span className="fl-num">{(v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2)} s</span>
+          <small>{t.stops} stops{t.long_stops ? ` · ${t.long_stops} long` : ''}</small>
+        </li> })}</ol>
+      <p className="dir-foot">Each stop's pit lane time against the median of its race (pit lanes differ in length), the team's median over the season;
+        left of the line is quicker. Long stops (repairs, penalties, problems) are counted apart. Red flags left out.</p>
+    </Card>
+    <Card eyebrow="Tracks" title="What a stop cost, race by race">
+      <div className="tg-table-wrap"><table className="tg-table">
+        <thead><tr><th>Round</th><th>Green flag</th><th>Virtual safety car</th><th>Safety car</th></tr></thead>
+        <tbody>{d.races.map(r => <tr key={r.event_key}>
+          <td className="fl-num">R{r.round}</td>
+          {['green', 'vsc', 'sc'].map(c => { const m = loss(r.medians, c)
+            return <td key={c} className="fl-num">{m?.loss_s != null ? s1(m.loss_s) : '–'}{m && <small className="pit-n"> · {m.stops}</small>}</td> })}
+        </tr>)}</tbody>
+      </table></div>
+      <p className="dir-foot">Median time lost per stop at each race, and the number of stops behind it. Pick a race above for every stop.</p>
+    </Card>
+  </div>
+}

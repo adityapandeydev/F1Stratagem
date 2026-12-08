@@ -1,0 +1,129 @@
+{
+  "$defs": {
+    "PitMedian": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pit_lane_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stops": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "condition",
+        "loss_s",
+        "pit_lane_s",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "SeasonPitRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "medians": {
+          "items": {
+            "$ref": "#/$defs/PitMedian"
+          },
+          "type": "array"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "medians",
+        "round"
+      ],
+      "type": "object"
+    },
+    "SeasonPitStopsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/SeasonPitRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SeasonPitTeam"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "races",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "SeasonPitTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "long_stops": {
+          "type": "integer"
+        },
+        "stops": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "vs_race_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "long_stops",
+        "stops",
+        "team",
+        "vs_race_s"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonPitStopsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-pit-stops"
+}

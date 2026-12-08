@@ -12,4 +12,6 @@ var Contracts = map[string]any{
 	"event-lap-sessions":          LapSessionsResponse{},
 	"event-laps":                  LapsResponse{},
 	"event-fastest-laps":          FastestLapsResponse{},
+	"event-pit-stops":             EventPitStopsResponse{},
+	"season-pit-stops":            SeasonPitStopsResponse{},
 }

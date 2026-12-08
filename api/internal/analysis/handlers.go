@@ -190,6 +190,27 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Laps(r.Context(), event, session, drivers)
 	})
+	route("GET /api/v1/events/{event}/pit-stops", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "race"
+		}
+		if session != "race" && session != "sprint" {
+			return nil, invalid("session", "session must be race or sprint")
+		}
+		return s.EventPitStops(r.Context(), event, session)
+	})
+	route("GET /api/v1/seasons/{season}/pit-stops", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonPitStops(r.Context(), season)
+	})
 	route("GET /api/v1/events/{event}/fastest-laps", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

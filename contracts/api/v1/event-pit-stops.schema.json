@@ -1,0 +1,206 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventPitStopsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "medians": {
+          "items": {
+            "$ref": "#/$defs/PitMedian"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/PitStop"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event",
+        "medians",
+        "session",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "PitMedian": {
+      "additionalProperties": false,
+      "properties": {
+        "condition": {
+          "type": "string"
+        },
+        "loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pit_lane_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stops": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "condition",
+        "loss_s",
+        "pit_lane_s",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "PitStop": {
+      "additionalProperties": false,
+      "properties": {
+        "compound_from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "compound_to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "condition": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "fresh_tyre": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "long": {
+          "type": "boolean"
+        },
+        "loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "pit_lane_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "stop": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compound_from",
+        "compound_to",
+        "condition",
+        "driver",
+        "fresh_tyre",
+        "lap",
+        "long",
+        "loss_s",
+        "note",
+        "pit_lane_s",
+        "stop"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventPitStopsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-pit-stops"
+}
