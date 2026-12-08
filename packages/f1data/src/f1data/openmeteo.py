@@ -19,6 +19,13 @@ archive (run `scripts/jolpica.py` first):
       tables/observed_hourly.parquet              one row per race-hour, wide
       tables/forecast_runs_hourly.parquet         one row per race-hour-variable-lead, long
 
+  climate        Historical Weather API, DAILY at every circuit for whole years
+                 (CLIMATE_YEARS, in 5-year pieces): the long-run weather of each
+                 week of the year, for the calendar builder (snow and heat limits).
+                 Circuits that raced most recently first.
+      raw/climate/<circuit>/<first>-<last>.json   API response, unchanged
+      tables/climate_daily.parquet                one row per circuit-day (local dates)
+
 Free tier (open-meteo.com/en/terms, checked 2026-11-10): 600 calls/min, 5,000/h,
 10,000/day. A request counts as several calls when it asks for more than 10
 variables or more than 2 weeks: weight = max(1, vars/10) * max(1, days/14).
@@ -67,6 +74,11 @@ DATASETS = {
                         for variable in FORECAST_VARIABLES for lead in FORECAST_LEADS),
     },
 }
+
+
+CLIMATE_YEARS = (1996, 2025)
+CLIMATE_PIECE_YEARS = 5
+CLIMATE_VARIABLES = ("temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum")
 
 
 def call_weight(variables, days):
@@ -254,6 +266,57 @@ def download(root, client, datasets, seasons=None, today=None, retry_failed=Fals
     return counts
 
 
+def climate_circuits(jolpica_root):
+    """Every circuit with coordinates, the most recently raced first (then by id)."""
+    races = pd.read_parquet(jolpica_root / "tables" / "races.parquet")
+    last = races.groupby("Circuit_circuitId").agg(season=("season", "max"), latitude=("Circuit_Location_lat", "first"),
+                                                   longitude=("Circuit_Location_long", "first")).reset_index()
+    last = last.sort_values(["season", "Circuit_circuitId"], ascending=[False, True])
+    return [{"circuit_id": r.Circuit_circuitId, "latitude": float(r.latitude), "longitude": float(r.longitude), "last_season": int(r.season)}
+            for r in last.itertuples(index=False)]
+
+
+def download_climate(root, client, jolpica_root, circuits=None):
+    """Daily weather at every circuit for CLIMATE_YEARS, one request per circuit and 5-year piece; resumable."""
+    manifest_path = root / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        manifest = {"schema_version": SCHEMA_VERSION, "licence": "CC BY 4.0 (Open-Meteo; non-commercial free API)", "entries": {}}
+    counts = {"fetched": 0, "present": 0, "failed": 0}
+    first, last = CLIMATE_YEARS
+    for c in climate_circuits(jolpica_root):
+        if circuits and c["circuit_id"] not in circuits:
+            continue
+        for a in range(first, last + 1, CLIMATE_PIECE_YEARS):
+            b = min(a + CLIMATE_PIECE_YEARS - 1, last)
+            key, relative = f"climate/{c['circuit_id']}/{a}-{b}", Path("raw") / "climate" / c["circuit_id"] / f"{a}-{b}.json"
+            entry = manifest["entries"].get(key)
+            if entry and (root / relative).is_file() and checksum(root / relative) == entry["sha256"]:
+                counts["present"] += 1
+                continue
+            params = {"latitude": c["latitude"], "longitude": c["longitude"], "start_date": f"{a}-01-01", "end_date": f"{b}-12-31",
+                      "daily": ",".join(CLIMATE_VARIABLES), "timezone": "auto"}
+            days = (date(b, 12, 31) - date(a, 1, 1)).days + 1
+            try:
+                payload = client.get(DATASETS["observed"]["url"], params, call_weight(len(CLIMATE_VARIABLES), days))
+            except RequestRefused as error:
+                counts["failed"] += 1
+                print(f"FAILED {key}: {error}", flush=True)
+                continue
+            atomic_json(root / relative, payload)
+            daily = payload.get("daily", {})
+            manifest["entries"][key] = {
+                **c, "dataset": "climate", "file": relative.as_posix(), "sha256": checksum(root / relative), "fetched_at_utc": utcnow(),
+                "url": DATASETS["observed"]["url"], "params": params,
+                "fill": {k: sum(v is not None for v in vals) for k, vals in daily.items() if k != "time"},
+            }
+            atomic_json(manifest_path, manifest)
+            counts["fetched"] += 1
+            print(f"OK {key}", flush=True)
+    return counts
+
+
 # ---------------------------------------------------------------- tables
 
 def build_tables(root):
@@ -262,9 +325,15 @@ def build_tables(root):
         entries = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["entries"]
     except OSError:
         return {}
-    observed, forecasts = [], []
+    observed, forecasts, climate = [], [], []
     for key, entry in sorted(entries.items()):
         payload = json.loads((root / entry["file"]).read_text(encoding="utf-8"))
+        if entry["dataset"] == "climate":
+            daily = pd.DataFrame(payload["daily"]).rename(columns={"time": "date"})
+            climate.append(daily.assign(circuit_id=entry["circuit_id"], grid_latitude=payload["latitude"],
+                                        grid_longitude=payload["longitude"], grid_elevation=payload.get("elevation"),
+                                        timezone=payload.get("timezone")))
+            continue
         hourly = pd.DataFrame(payload["hourly"])
         hourly["time"] = pd.to_datetime(hourly["time"], utc=True)
         base = {"season": entry["season"], "round": entry["round"], "circuit_id": entry["circuit_id"],
@@ -280,13 +349,14 @@ def build_tables(root):
         long["lead_days"] = split["lead_days"].fillna(0).astype("int8")
         forecasts.append(long.drop(columns="column").dropna(subset=["value"]))
     written = {}
-    for name, frames in (("observed_hourly", observed), ("forecast_runs_hourly", forecasts)):
+    for name, frames in (("observed_hourly", observed), ("forecast_runs_hourly", forecasts), ("climate_daily", climate)):
         if frames:
             frame = pd.concat(frames, ignore_index=True)
             written[name] = write_table(frame, root / "tables" / f"{name}.parquet", {})
     atomic_json(root / "tables" / "manifest.json", {
         "built_at_utc": utcnow(), "files": written,
-        "note": "Rebuilt from raw/ responses. Times are UTC; lead_days 0 is the latest run, N is the run N*24 h earlier.",
+        "note": "Rebuilt from raw/ responses. Times are UTC; lead_days 0 is the latest run, N is the run N*24 h earlier. "
+                "climate_daily: local dates at the circuit.",
     })
     return written
 
@@ -294,7 +364,8 @@ def build_tables(root):
 def register(commands, common):
     parser = commands.add_parser("openmeteo", parents=[common], help="Open-Meteo observed weather and archived forecasts",
                                  description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["download", "tables", "report", "verify"])
+    parser.add_argument("command", choices=["download", "climate", "tables", "report", "verify"])
+    parser.add_argument("--circuits", nargs="+", help="climate: only these circuit ids (default: all, most recently raced first)")
     parser.add_argument("--datasets", nargs="+", choices=sorted(DATASETS), default=sorted(DATASETS))
     parser.add_argument("--seasons", type=int, nargs="+", help="seasons to fetch (default: all)")
     parser.add_argument("--retry-failed", action="store_true", help="re-attempt requests the API refused earlier")
@@ -307,6 +378,10 @@ def run(args):
     if args.command in ("report", "verify"):
         from . import audit
         return audit.run_source("openmeteo", args.data_root, args.command)
+    if args.command == "climate":
+        client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour))
+        counts = download_climate(root, client, args.data_root / "external" / "jolpica", circuits=set(args.circuits or []))
+        print(json.dumps(counts), flush=True)
     if args.command == "download":
         if not 1 <= args.per_hour <= 4000:
             args.parser.error("--per-hour must be between 1 and 4000 (free tier allows 5000/h)")
