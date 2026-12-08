@@ -15,7 +15,7 @@ export function Leader({ entries, year, loading, odds }: { entries: Entry[]; yea
       </div>
       <p className="leader-score"><Counter value={leader.points}/><span>pts</span></p>
       <div className="leader-margins">{entries.slice(1,3).map(r => <span key={r.id} className="chip">
-        +<Counter value={leader.points-r.points}/> over {r.number ? r.name.split(' ').at(-1) : r.label}</span>)}</div>
+        +<Counter value={leader.points-r.points}/> over {r.number ? r.name.split(' ').at(-1) : r.name}</span>)}</div>
       <dl className="leader-stats">{Object.entries({Wins:leader.wins,Podiums:leader.stats?.podiums,Poles:leader.stats?.poles,Fastest:leader.stats?.fastest_laps}).map(([label,value]) =>
         <div key={label}><dt>{label}</dt><dd><Counter value={value}/></dd></div>)}</dl>
       <div className="probability"><p className="eyebrow">Title probability</p>

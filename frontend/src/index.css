@@ -103,7 +103,9 @@ button:enabled, a { cursor: pointer; }
 .brand { gap: 12px; flex-shrink: 0; font-size: 19px; font-weight: 650; letter-spacing: -.02em; line-height: 1.12; }
 .brand small { display: block; margin-top: 4px; color: var(--quiet); font-size: 10px; font-weight: 550; letter-spacing: .14em; text-transform: uppercase; }
 .tabs, .theme-switch, .search, .avatar, .seg, .chip, .timing-button { background: var(--surface); border: 1px solid var(--line); }
-.tabs { border-radius: 32px; padding: 4px; gap: 2px; overflow-x: auto; scrollbar-width: thin; }
+/* scrolls sideways on narrow screens (swipe); no scrollbar, which would also flash under the bouncing pill */
+.tabs { border-radius: 32px; padding: 4px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 .tabs > a { position: relative; padding: 8px clamp(8px, 1.16vw, 20px); color: var(--muted); border-radius: 999px; font-size: 14px; font-weight: 550; white-space: nowrap; }
 .tabs a[aria-current="page"] { color: var(--tab-ink-text); }
 .tab-label { position: relative; z-index: 1; }
@@ -267,3 +269,11 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 .car-label { fill: var(--label-bg); } .car-dot { stroke: var(--car-ring); }
 .tabs { position: relative; }
 .tabs .navigation-pill { position: absolute; pointer-events: none; border-radius: 99px; background: var(--tab-ink); box-shadow: var(--tab-ink-shadow); transform-origin: left center; padding: 0; }
+
+/* Theme switch: the whole page cross-fades from the old theme to the new one. */
+html.theme-fading::view-transition-old(root),
+html.theme-fading::view-transition-new(root) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.4, 0, .2, 1); }
+html.theme-easing, html.theme-easing *, html.theme-easing *::before, html.theme-easing *::after {
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow !important;
+  transition-duration: 420ms !important; transition-timing-function: ease !important;
+}

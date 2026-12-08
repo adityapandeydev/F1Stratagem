@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import type { Counts } from '../api/types/season-stats'
 import type { ResultRow } from '../api/types/event-results'
 import { teamColourByName, teamDisplayName } from '../theme/teamColours'
+import { teamCode } from '../theme/teamCodes'
 import type { Round } from './season'
 
 export const divisions = ['Drivers', 'Constructors', 'Engines', 'Nations', 'Teammates'] as const
@@ -120,7 +121,8 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
     const classified = results.flat().flatMap(row => row.position !== null && /^\d+$/.test(finished(row)) ? [row.position] : [])
     return {
       id: r.id, name: division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : r.name,
-      label: driver?.driver.code || (division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : r.name),
+      // chart label: the driver's code, the team's code
+      label: driver?.driver.code || (division === 'Constructors' ? teamCode(teamDisplayName(r.name, rounds.at(-1)!.event.season)) : r.name),
       team: driver?.constructor.name ?? (division === 'Constructors' ? r.name : undefined),
       teamName: driver ? teamDisplayName(driver.constructor.name, rounds.at(-1)!.event.season)
         : division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : undefined,

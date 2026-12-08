@@ -9,18 +9,10 @@ import { Segments } from './Segments'
 type Metric = 'Points' | 'Gap to leader' | 'Position'
 type Point = [number, number]
 const left = 55, right = 945, top = 38, bottom = 388, width = 1000
-// Race abbreviations of the approved calendar mockup, including distinct stops in Spain and the US.
-export const raceCodes: Record<string, string> = {
-  albert_park: 'AUS', shanghai: 'CHN', suzuka: 'JPN', bahrain: 'BHR', jeddah: 'SAU',
-  miami: 'MIA', villeneuve: 'CAN', monaco: 'MON', catalunya: 'ESP', red_bull_ring: 'AUT',
-  silverstone: 'GBR', spa: 'BEL', hungaroring: 'HUN', zandvoort: 'NED', monza: 'ITA',
-  madring: 'MAD', baku: 'AZE', sepang: 'MYS', marina_bay: 'SGP', americas: 'USA',
-  rodriguez: 'MEX', interlagos: 'BRA', vegas: 'LVG', las_vegas: 'LVG', losail: 'QAT', yas_marina: 'ABU',
-}
-/** An event's label on charts: the calendar mockup's code for its circuit, else its country's code (two races in one
- *  country share it, as GBR and GBR in 2020). */
-export function raceCode(event: { circuit_id: string; country_code?: string; name: string }): string {
-  return raceCodes[event.circuit_id] || event.country_code || event.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
+/** An event's label on charts: its country's code, the same for every race in a country (USA, USA, USA in 2026; GBR, GBR
+ *  in 2020); the full name shows on hover and in the round picker. */
+export function raceCode(event: { country_code?: string; name: string }): string {
+  return event.country_code || event.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
 }
 
 const valueAt = (entry: Entry, round: number, metric: Metric) => {
@@ -78,11 +70,17 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
     const last = valueAt(entry, rounds.length - 1, metric)
     return { entry, runs, last, style: colour(entry.team, year, steps.get(entry.id) ?? 0) }
   })
-  const ends = lines.filter(l => l.last !== null).slice(0, 6).sort((a,b) => y(a.last!) - y(b.last!))
+  // every line is labelled at its end; labels keep apart (tighter and smaller when many) and a thin leader joins a
+  // label pushed off its line
+  // at most as many as fit 9 apart (the leaders first; e.g. 1950s seasons list over 50 drivers)
+  const labelTop = top - 8, labelBottom = bottom + 2, fits = Math.floor((labelBottom - labelTop) / 9) + 1
+  const ends = lines.filter(l => l.last !== null).slice(0, fits).sort((a,b) => y(a.last!) - y(b.last!))
+  const gap = Math.min(15, (labelBottom - labelTop) / Math.max(ends.length - 1, 1))
+  const labelSize = Math.min(13, gap - 1.5)
   const labelY = new Map<string, number>()
-  let prev = top - 14
+  let prev = labelTop - gap
   ends.forEach(({entry,last}, i) => {
-    const pos = Math.min(bottom - (ends.length - 1 - i) * 15, Math.max(prev + 15, y(last!)))
+    const pos = Math.min(labelBottom - (ends.length - 1 - i) * gap, Math.max(prev + gap, y(last!)))
     labelY.set(entry.id, pos); prev = pos
   })
   const tip = lines.filter(l => valueAt(l.entry, at, metric) !== null).slice(0,3)
@@ -124,7 +122,10 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
               opacity={index < 3 ? 1 : .72}/>}
         </g>)}
         {last !== null && <circle className="series-end" cx={x(rounds.length-1)} cy={y(last)} r="4" fill="var(--series)"/>}
-        {labelY.has(entry.id) && <text x={x(rounds.length-1)+9} y={labelY.get(entry.id)!+4} className="chart-end series-end">{entry.label.slice(0,13)} {fmt(last!)}</text>}
+        {labelY.has(entry.id) && Math.abs(labelY.get(entry.id)! - y(last!)) > 3 &&
+          <path className="label-leader series-end" d={`M${x(rounds.length-1)+5},${y(last!)} L${x(rounds.length-1)+14},${labelY.get(entry.id)!}`}/>}
+        {labelY.has(entry.id) && <text x={x(rounds.length-1)+(Math.abs(labelY.get(entry.id)! - y(last!)) > 3 ? 17 : 9)} y={labelY.get(entry.id)!+labelSize*.32}
+          className="chart-end series-end" style={{fontSize: labelSize}}>{entry.label.slice(0,4)} {fmt(last!)}</text>}
       </g>)}
     </g>
     <g className="chart-inspection" data-visible={inspecting} aria-hidden={!inspecting}>

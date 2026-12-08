@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 type Theme = 'light' | 'dark'
 const key = 'f1stratagem.theme'
@@ -47,12 +48,27 @@ function subscribe(notify: () => void) {
 
 applyTheme()
 
+/** Switches the theme with a soft cross-fade of the whole page (the browser's view transition; without it, the colours
+ *  ease over). Only the theme switch fades this way. */
+function switchTheme(apply: () => void) {
+  const root = document.documentElement
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return apply()
+  if (!document.startViewTransition) {
+    root.classList.add('theme-easing')
+    apply()
+    setTimeout(() => root.classList.remove('theme-easing'), 500)
+    return
+  }
+  root.classList.add('theme-fading')
+  document.startViewTransition(() => flushSync(apply)).finished.finally(() => root.classList.remove('theme-fading'))
+}
+
 export function ThemeSwitch() {
   const theme = useSyncExternalStore(subscribe, currentTheme)
   function toggle() {
     choice = theme === 'dark' ? 'light' : 'dark'
     try { localStorage.setItem(key, choice) } catch { /* Keep this tab's choice. */ }
-    applyTheme()
+    switchTheme(applyTheme)
   }
   return (
     <button type="button" className="theme-switch" role="switch" aria-label="Dark mode"

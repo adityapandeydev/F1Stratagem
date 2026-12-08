@@ -48,6 +48,7 @@
 .chart-tip { fill: var(--dialog); stroke: var(--dialog-line); }
 .tip-heading { fill: var(--muted); font-size: 12px; font-weight: 600; }
 .chart-end { fill: var(--series); font-size: 13px; font-weight: 700; }
+.label-leader { fill: none; stroke: var(--series); stroke-width: 1; opacity: .55; }
 /* The chart draws each line in turn, then fills its area and pops its end marker and label. */
 .series-line { stroke-dasharray: 1; stroke-dashoffset: 1; animation: series-draw 950ms cubic-bezier(.5,.05,.2,1) calc(var(--i) * 55ms) forwards; }
 .series-area { animation: series-fill 520ms ease-out calc(var(--i) * 55ms + 420ms) both; }
