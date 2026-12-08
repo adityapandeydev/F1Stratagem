@@ -88,6 +88,7 @@ type CheckResult struct {
 var Contracts = map[string]any{
 	"season-calendar": SeasonCalendar{},
 	"calendar-check":  CheckResult{},
+	"calendar-venues": VenuesResponse{},
 }
 
 // ---- reading -------------------------------------------------------------------------
@@ -174,6 +175,16 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 			return
 		}
 		out, err := c.Season(r.Context(), season, time.Now().UTC())
+		if err != nil {
+			web.Fail(w, r, err)
+			return
+		}
+		w.Header().Set("Cache-Control", "public, max-age=300")
+		web.JSON(w, http.StatusOK, out)
+	})
+	// the builder's venues with their climate by week and the rules
+	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
+		out, err := c.Venues(r.Context(), time.Now().UTC())
 		if err != nil {
 			web.Fail(w, r, err)
 			return

@@ -1,0 +1,248 @@
+{
+  "$defs": {
+    "ClimateWeek": {
+      "additionalProperties": false,
+      "properties": {
+        "cold_share": {
+          "type": "number"
+        },
+        "extreme_heat_share": {
+          "type": "number"
+        },
+        "heat_share": {
+          "type": "number"
+        },
+        "rain_day_share": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string"
+        },
+        "tmax_median": {
+          "type": "number"
+        },
+        "tmin_median": {
+          "type": "number"
+        },
+        "week": {
+          "type": "integer"
+        },
+        "why": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cold_share",
+        "extreme_heat_share",
+        "heat_share",
+        "rain_day_share",
+        "status",
+        "tmax_median",
+        "tmin_median",
+        "week",
+        "why"
+      ],
+      "type": "object"
+    },
+    "Rules": {
+      "additionalProperties": false,
+      "properties": {
+        "blocked_cold_share": {
+          "type": "number"
+        },
+        "first_weekend": {
+          "type": "string"
+        },
+        "last_weekend": {
+          "type": "string"
+        },
+        "max_in_a_row": {
+          "type": "integer"
+        },
+        "max_races": {
+          "type": "integer"
+        },
+        "max_rotation": {
+          "type": "integer"
+        },
+        "min_races": {
+          "type": "integer"
+        },
+        "min_rotation": {
+          "type": "integer"
+        },
+        "recent_years": {
+          "type": "integer"
+        },
+        "rest_after_other": {
+          "type": "integer"
+        },
+        "rest_after_triple": {
+          "type": "integer"
+        },
+        "summer_break_weekends": {
+          "type": "integer"
+        },
+        "unique_venues": {
+          "type": "boolean"
+        },
+        "warn_extreme_heat_share": {
+          "type": "number"
+        },
+        "warn_heat_share": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "blocked_cold_share",
+        "first_weekend",
+        "last_weekend",
+        "max_in_a_row",
+        "max_races",
+        "max_rotation",
+        "min_races",
+        "min_rotation",
+        "recent_years",
+        "rest_after_other",
+        "rest_after_triple",
+        "summer_break_weekends",
+        "unique_venues",
+        "warn_extreme_heat_share",
+        "warn_heat_share"
+      ],
+      "type": "object"
+    },
+    "Venue": {
+      "additionalProperties": false,
+      "properties": {
+        "bacinger_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "climate": {
+          "items": {
+            "$ref": "#/$defs/ClimateWeek"
+          },
+          "type": "array"
+        },
+        "code": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "country_code": {
+          "type": "string"
+        },
+        "drawing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_layout": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "latitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "length_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "locality": {
+          "type": "string"
+        },
+        "longitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "recent": {
+          "type": "boolean"
+        },
+        "timezone": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unavailable": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "bacinger_id",
+        "climate",
+        "code",
+        "country",
+        "country_code",
+        "drawing",
+        "id",
+        "last_layout",
+        "last_season",
+        "latitude",
+        "length_km",
+        "locality",
+        "longitude",
+        "name",
+        "races",
+        "recent",
+        "timezone",
+        "unavailable"
+      ],
+      "type": "object"
+    },
+    "VenuesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "$ref": "#/$defs/Rules"
+        },
+        "venues": {
+          "items": {
+            "$ref": "#/$defs/Venue"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rules",
+        "venues"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/VenuesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-venues"
+}
