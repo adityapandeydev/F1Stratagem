@@ -242,6 +242,10 @@ pub fn exp_bin(starts: usize) -> u8 {
 /// The experience bin with no effect (60 or more earlier starts); every other bin's effect is fitted against it.
 pub const REFERENCE_BIN: u8 = 3;
 
+/// A race-result row that is a start (see [`Experience::load`]).
+pub const STARTED: &str = "not (coalesce(laps, 0) = 0 and (position_text = 'W'
+     or (coalesce(grid, 0) = 0 and (position_text = 'D' or status in ('Injury', 'Injured', 'Did not start')))))";
+
 /// Grand Prix starts of every driver from the race results (every season from 1950).
 #[derive(Debug, Default)]
 pub struct Experience {
@@ -262,9 +266,12 @@ impl Experience {
         Experience { raced }
     }
 
-    /// From the Grand Prix rows of the given results outputs.
+    /// From the Grand Prix starts in the given results outputs: every race-result row except a withdrawal that never raced
+    /// (withdrawn, no lap) and a driver excluded or injured before the start (no lap, no grid position). A driver out on
+    /// the first lap, or disqualified after the race, started.
     pub fn load<C: postgres::GenericClient>(c: &mut C, outputs: &[i64]) -> Result<Self> {
-        let rows = c.query("select event_key, driver_id from analysis.event_results where output_id = any($1) and session = 'race'", &[&outputs])?;
+        let rows = c.query(&format!("select event_key, driver_id from analysis.event_results where output_id = any($1) and session = 'race' and {STARTED}"),
+                           &[&outputs])?;
         Ok(Self::from_pairs(rows.iter().map(|r| (r.get(0), r.get(1)))))
     }
 

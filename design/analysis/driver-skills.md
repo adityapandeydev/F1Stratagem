@@ -43,7 +43,8 @@ drivers. A teammate gap is modelled as
     gap = (skill_B + experience_B - skill_A - experience_A) + wet x (wet adjustment_B - wet adjustment_A)
 
 where wet is 1 for a wet or mixed session. All terms are percent of lap time; lower is quicker. Experience is a driver's
-Grand Prix starts before that race (every result from 1950), in four levels: 0-4, 5-19, 20-59, and 60 or more (the
+Grand Prix starts before that race (every result from 1950; a withdrawal that never raced, or a driver excluded or injured
+before the start, is not a start; a driver out on the first lap or disqualified after the race started), in four levels: 0-4, 5-19, 20-59, and 60 or more (the
 reference, no effect). The experience effects are fitted with the skills from the same comparisons, so a newcomer's gap to an
 experienced teammate is expected to be what newcomers have typically lost before, and a driver's skill at a weekend is their
 season skill plus the effect of their experience at that weekend.

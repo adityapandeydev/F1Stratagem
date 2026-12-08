@@ -644,7 +644,8 @@ impl crate::pipeline::Product for CombinedPace {
         // 3: the race pace part of the hash names the inputs actually used (figures unchanged)
         // 4: of the race session, only its lap file counts (figures unchanged)
         // 5: team rows of unmeasured qualifying sessions (kept for their reasons) stay out of the weekend's team list
-        5
+        // 6: each weekend's input hash names the skill-noise settings in force (the qualifying noise is pinned per season)
+        6
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -709,13 +710,14 @@ impl crate::pipeline::Product for CombinedPace {
         let get = |kind: &str, ev: &str, s: &str| ups.get(&(kind.to_string(), ev.to_string(), s.to_string())).cloned().unwrap_or_else(|| "-".into());
         for ev in inp.events().into_iter().filter(|e| e.starts_with(&season)) {
             // what each index of the weekend used: M5 the race pace output and E15's qualifying session; M6 the car-only race
-            // and qualifying inputs; both the day-form calibration in force
+            // and qualifying inputs; both the day-form calibration and the skill-noise settings in force (`noise`)
             let rho = crate::calibration::in_force(crate::calibration::RHO_DAY, &ev).id;
+            let skill = format!("{};{}", crate::calibration::race_skill(&ev).id, crate::calibration::quali_skill(&ev).id);
             let label = format!("{}/v{}", self.kind(), self.algorithm_version());
             let mut h5 = crate::pipeline::fingerprint::InputHash::new(&label);
-            h5.text("M5").text(&ev).text(rfp.get(&ev).map(|s| s.as_str()).unwrap_or("-")).text(&get("pace.team_qualifying", &ev, "qualifying")).text(rho);
+            h5.text("M5").text(&ev).text(rfp.get(&ev).map(|s| s.as_str()).unwrap_or("-")).text(&get("pace.team_qualifying", &ev, "qualifying")).text(rho).text(&skill);
             let mut h6 = crate::pipeline::fingerprint::InputHash::new(&label);
-            h6.text("M6").text(&ev).text(&get("pace.car_race", &ev, "")).text(&get("pace.car_qualifying", &ev, "qualifying")).text(rho);
+            h6.text("M6").text(&ev).text(&get("pace.car_race", &ev, "")).text(&get("pace.car_qualifying", &ev, "qualifying")).text(rho).text(&skill);
             crate::pipeline::fingerprint::record_input(tx, out_id, "pace.combined/M5", &ev, "", &h5.finish())?;
             crate::pipeline::fingerprint::record_input(tx, out_id, "pace.combined/M6", &ev, "", &h6.finish())?;
             rows.extend(inp.weekend(&ev)?);

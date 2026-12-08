@@ -122,7 +122,7 @@ each borrowed rate drawn from that spread, 200 times, and the middle 80% of the
 resulting gaps is the race's wear band. The range shown on the site combines the
 two in quadrature (each side separately): the calibrated stint range and the
 wear band. The spread needs at least ten such earlier pairs; a race before
-that (with the 2019 tyre names, the 2020 70th Anniversary Grand Prix) has no
+that (with the 2019 tyre names, the 2020 British Grand Prix) has no
 wear band and shows the stint range alone.
 
 For each driver the evidence behind the number is reported too: laps used,

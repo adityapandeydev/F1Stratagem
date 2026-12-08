@@ -40,36 +40,36 @@ const fn quali(id: &'static str, effective_from: &'static str, tau_q_dry: f64, t
 /// `skills::quali_noise_recalibration`, printed by `calibration-values`), each applying from the next season's first event.
 pub const QUALI_SKILL: &[Pinned<Settings>] = &[
     quali("quali-skill/v1", "1996-01", 0.45, 1.40),
-    quali("quali-skill/1997", "1997-01", 0.5236938387784422, 1.4),
-    quali("quali-skill/1998", "1998-01", 0.6185005619475958, 1.4),
-    quali("quali-skill/1999", "1999-01", 0.6461518413937858, 1.4),
-    quali("quali-skill/2000", "2000-01", 0.6491911289620181, 1.4),
-    quali("quali-skill/2001", "2001-01", 0.5895577709461767, 1.4),
-    quali("quali-skill/2002", "2002-01", 0.5721490037912688, 1.4),
-    quali("quali-skill/2003", "2003-01", 0.5461280105295282, 1.4),
-    quali("quali-skill/2004", "2004-01", 0.5600193659559365, 1.4),
-    quali("quali-skill/2005", "2005-01", 0.5841349083576957, 1.4),
-    quali("quali-skill/2006", "2006-01", 0.5967833571247884, 1.4),
-    quali("quali-skill/2007", "2007-01", 0.622440054005808, 1.4),
-    quali("quali-skill/2008", "2008-01", 0.5689848287927118, 1.4),
-    quali("quali-skill/2009", "2009-01", 0.5480362351462282, 1.4),
-    quali("quali-skill/2010", "2010-01", 0.48159456569654235, 1.4),
-    quali("quali-skill/2011", "2011-01", 0.46984249175580745, 1.4),
-    quali("quali-skill/2012", "2012-01", 0.5208192361882327, 1.4),
-    quali("quali-skill/2013", "2013-01", 0.532298551370814, 1.4),
-    quali("quali-skill/2014", "2014-01", 0.5495571692461038, 1.4),
-    quali("quali-skill/2015", "2015-01", 0.52811006975424, 1.4),
-    quali("quali-skill/2016", "2016-01", 0.530639549883514, 1.4),
-    quali("quali-skill/2017", "2017-01", 0.5282112743493415, 1.4),
-    quali("quali-skill/2018", "2018-01", 0.536597603536082, 1.4),
-    quali("quali-skill/2019", "2019-01", 0.5071064166167129, 1.456875510295476),
-    quali("quali-skill/2020", "2020-01", 0.4983205433710284, 1.456875510295476),
-    quali("quali-skill/2021", "2021-01", 0.4497288036616347, 1.471037367764044),
-    quali("quali-skill/2022", "2022-01", 0.4987800134362364, 1.3987706554854646),
-    quali("quali-skill/2023", "2023-01", 0.5076170371408056, 1.374137222298061),
-    quali("quali-skill/2024", "2024-01", 0.5433213641410479, 1.3632414643047004),
-    quali("quali-skill/2025", "2025-01", 0.5003595272542402, 1.394457825179952),
-    quali("quali-skill/2026", "2026-01", 0.45686031634695157, 1.4214789232580016),
+    quali("quali-skill/1997", "1997-01", 0.5238836494974874, 1.4),
+    quali("quali-skill/1998", "1998-01", 0.6183923348950394, 1.4),
+    quali("quali-skill/1999", "1999-01", 0.6459124735593751, 1.4),
+    quali("quali-skill/2000", "2000-01", 0.6490727180752275, 1.4),
+    quali("quali-skill/2001", "2001-01", 0.5894422241410407, 1.4),
+    quali("quali-skill/2002", "2002-01", 0.5722646021977051, 1.4),
+    quali("quali-skill/2003", "2003-01", 0.5459657511765399, 1.4),
+    quali("quali-skill/2004", "2004-01", 0.5603336190538413, 1.4),
+    quali("quali-skill/2005", "2005-01", 0.584079701078856, 1.4),
+    quali("quali-skill/2006", "2006-01", 0.5969827044946726, 1.4),
+    quali("quali-skill/2007", "2007-01", 0.6221876531978019, 1.4),
+    quali("quali-skill/2008", "2008-01", 0.5686243758929911, 1.4),
+    quali("quali-skill/2009", "2009-01", 0.5475974867992068, 1.4),
+    quali("quali-skill/2010", "2010-01", 0.48097402274105516, 1.4),
+    quali("quali-skill/2011", "2011-01", 0.4694559288800375, 1.4),
+    quali("quali-skill/2012", "2012-01", 0.52060744691712, 1.4),
+    quali("quali-skill/2013", "2013-01", 0.5318567562124622, 1.4),
+    quali("quali-skill/2014", "2014-01", 0.5492319672980394, 1.4),
+    quali("quali-skill/2015", "2015-01", 0.5275292503424666, 1.4),
+    quali("quali-skill/2016", "2016-01", 0.5306414107953854, 1.4),
+    quali("quali-skill/2017", "2017-01", 0.52758752750797, 1.4),
+    quali("quali-skill/2018", "2018-01", 0.5363544593979971, 1.4),
+    quali("quali-skill/2019", "2019-01", 0.5067737700804326, 1.4568654981709002),
+    quali("quali-skill/2020", "2020-01", 0.4987043480693339, 1.4568654981709002),
+    quali("quali-skill/2021", "2021-01", 0.44981629763963676, 1.4709911105049576),
+    quali("quali-skill/2022", "2022-01", 0.4989576219156224, 1.398738345721688),
+    quali("quali-skill/2023", "2023-01", 0.5076625037538823, 1.3740888190650191),
+    quali("quali-skill/2024", "2024-01", 0.5435515315720024, 1.3632285152524939),
+    quali("quali-skill/2025", "2025-01", 0.5004541559147242, 1.3944647735369948),
+    quali("quali-skill/2026", "2026-01", 0.4571687157787628, 1.4214865272661845),
 ];
 
 /// The race skill settings in force at an event.
@@ -89,9 +89,23 @@ pub fn skills_identity() -> String {
 
 /// The skill settings' part of a weekend's card hash: empty under the first versions (they are part of the methods'
 /// algorithm versions), else the ids in force, so a later version revises only the cards of the weekends it applies to.
+/// Race cards carry only the race settings and qualifying cards only the qualifying settings, so a qualifying pin never
+/// reissues a race card (and the reverse); the stored skills (both kinds) carry both.
+pub fn race_card_id(event: &str) -> String {
+    first_or_id(RACE_SKILL, race_skill(event).id)
+}
+
+pub fn quali_card_id(event: &str) -> String {
+    first_or_id(QUALI_SKILL, quali_skill(event).id)
+}
+
 pub fn skill_card_id(event: &str) -> String {
-    let (r, q) = (race_skill(event), quali_skill(event));
-    if r.id == RACE_SKILL[0].id && q.id == QUALI_SKILL[0].id { String::new() } else { format!("{};{}", r.id, q.id) }
+    let (r, q) = (race_card_id(event), quali_card_id(event));
+    if r.is_empty() && q.is_empty() { String::new() } else { format!("{};{}", race_skill(event).id, quali_skill(event).id) }
+}
+
+fn first_or_id<T>(versions: &[Pinned<T>], id: &'static str) -> String {
+    if id == versions[0].id { String::new() } else { id.to_string() }
 }
 
 /// Car-only race pace: the measurement variance given to pre-2018 (times-only) teammate gaps = the median of the modern
@@ -126,6 +140,15 @@ mod tests {
     fn first_skill_versions_leave_card_hashes_unchanged() {
         assert_eq!(skill_card_id("1996-05"), "");
         assert_eq!(skill_card_id("2026-20"), "race-skill/v1;quali-skill/2026");
+    }
+
+    #[test]
+    fn a_qualifying_pin_leaves_race_card_hashes_alone() {
+        // every season from 1997 has its own qualifying pin, the race settings are still the first version
+        for ev in ["1996-05", "1997-01", "2025-24", "2026-20"] {
+            assert_eq!(race_card_id(ev), "", "{ev}");
+        }
+        assert_eq!((quali_card_id("1996-05").as_str(), quali_card_id("2026-20").as_str()), ("", "quali-skill/2026"));
         assert_eq!(race_skill("2026-20").value.c, 0.33);
         assert_eq!(quali_skill("1996-01").value.tau_q_wet, 1.40);
         assert_eq!(quali_skill("2026-05").id, "quali-skill/2026");

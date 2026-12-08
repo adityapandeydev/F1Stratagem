@@ -513,7 +513,8 @@ impl Product for CarRacePace {
         // 6: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
         // 7: the entry list starts from the qualifying classification (everyone who took part, with or without a time)
         // 8: METHOD REVISION (test C1, 2026-12-08): experience effects in the race skill fit
-        8
+        // 9: experience counts only starts (a withdrawal that never raced is not a start); the card carries only the race settings
+        9
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -579,7 +580,7 @@ impl Product for CarRacePace {
         let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("{}/v{}", self.kind(), self.algorithm_version()));
         let used = crate::pipeline::fingerprint::race_inputs_used(tx, &[up_id], data.root())?;
         h.text(event).text(used.get(event.as_str()).map(|s| s.as_str()).unwrap_or("-")).text(&cutoff.to_string())
-            .text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event).id).text(&crate::calibration::skill_card_id(event));
+            .text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event).id).text(&crate::calibration::race_card_id(event));
         for o in obs.iter().filter(|o| o.available_ns < cutoff) {
             h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })
                 .text(&o.available_ns.to_string()).num(o.var).text(&format!("{}{}", o.exp_a, o.exp_b));

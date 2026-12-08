@@ -775,7 +775,8 @@ impl crate::pipeline::Product for CarQualifyingPace {
         //    the stored qualifying skills, so a race result never changes a qualifying figure
         // 8: METHOD REVISION (tests C1 and B3, 2026-12-08): experience effects in the qualifying skill fit; qualifying noise
         //    recalibrated at every season end (pinned versions, forward only)
-        8
+        // 9: experience counts only starts; the card carries only the qualifying settings
+        9
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -911,7 +912,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
                 h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })
                     .text(&o.available_ns.to_string()).num(o.var).text(&format!("{}{}", o.exp_a, o.exp_b));
             }
-            h.text(&entries.join(",")).text(&crate::calibration::skill_card_id(&k.0))
+            h.text(&entries.join(",")).text(&crate::calibration::quali_card_id(&k.0))
                 .text(&entries.iter().map(|d| exp.bin(d, &k.0).to_string()).collect::<String>());
             crate::pipeline::fingerprint::record_input(tx, out_id, self.kind(), &k.0, &k.1, &h.finish())?;
             results.push(session(&refs, info, knock, &cond_all, &obs, cutoff, &key, &entries, &|d| exp.bin(d, &k.0))?);
