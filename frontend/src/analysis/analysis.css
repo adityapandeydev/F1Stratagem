@@ -156,13 +156,6 @@
 .tg-bar { position: absolute; top: 1px; bottom: 1px; border-radius: 4px; background: var(--series); }
 .tg-value { font-size: 12px; color: var(--muted); } .tg-value b { color: var(--text); font-weight: 600; }
 .tg-none { color: var(--muted); } .tg-none small { font-size: 11px; line-height: 1.35; max-width: 220px; }
-.tg-byrace { margin-top: 22px; }
-.tg-byrace-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
-.tg-byrace-head h3 { margin: 0; font-size: 15px; }
-.tg-pair-pick .round-options { grid-template-columns: 1fr; width: 280px; }
-.tg-pair-pick .round-options button { justify-content: flex-start; text-align: left; padding: 8px 11px; }
-.pace-lines .tg-mark { fill: var(--series); stroke: var(--surface); stroke-width: 1.5; }
-.pace-lines .tg-mark.wet { fill: var(--surface); stroke: var(--series); stroke-width: 2; }
 .tg-key { fill: var(--muted); } .tg-key.wet { fill: none; stroke: var(--muted); stroke-width: 1.5; }
 
 /* driver pace standings */
@@ -451,3 +444,55 @@
 .method details[open] summary::before { content: '−'; }
 .method summary:hover { color: var(--text); }
 .method .dir-foot { margin-top: 6px; }
+
+/* teammates: head-to-head scores as the headline */
+.tm-h2h .h2h-row { grid-template-columns: 78px 110px 1fr; }
+.tm-h2h .h2h-score { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.tm-h2h .h2h-score > span b { font-size: 24px; line-height: 1; font-weight: 500; color: var(--muted); }
+.tm-h2h .h2h-score > span b.lead { font-weight: 800; color: var(--text); }
+.tm-h2h .h2h-score > span b.lead::after { content: ''; display: inline-block; width: 6px; height: 6px; margin-left: 4px; border-radius: 50%; background: var(--series); vertical-align: 4px; }
+.tm-h2h .h2h-score > i { font-style: normal; color: var(--muted); }
+.tm-h2h .h2h-score small { flex-basis: 100%; }
+
+/* teammates: pair strips */
+.tm-strips { margin-top: 14px; }
+.tm-strips-head, .tm-detail-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.tm-strips-head h3, .tm-detail-head h3 { margin: 0; font-size: 15px; }
+.tm-axis, .tm-row, .tm-round { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(260px, 3fr) minmax(110px, 1fr); align-items: center; gap: 10px; }
+.tm-axis { color: var(--muted); font-size: 11px; }
+.tm-axis-scale { display: flex; justify-content: space-between; }
+.tm-axis-scale b { font-weight: 500; }
+.tm-row { width: 100%; padding: 6px 8px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; cursor: pointer; text-align: inherit; position: relative; }
+.tm-row:hover { background: var(--surface-hover); }
+.tm-row.on { background: var(--surface-hover); box-shadow: inset 0 0 0 1px var(--line); }
+.tm-side { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.tm-b { justify-content: flex-start; }
+.tm-a { flex-direction: row; justify-content: flex-end; }
+.tm-who { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+.tm-side.quick .tm-who { color: var(--text); font-weight: 600; }
+.tm-who i { width: 4px; height: 14px; border-radius: 2px; background: var(--series); }
+.tm-side b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tm-strip { width: 100%; height: auto; display: block; }
+.tm-band { fill: color-mix(in srgb, var(--series) 10%, transparent); }
+.tm-zero { stroke: var(--muted); stroke-width: 1; opacity: .7; }
+.tm-strip .tg-mark { fill: var(--series); stroke: var(--surface); stroke-width: 1.2; }
+.tm-strip .tg-mark.wet { fill: var(--surface); stroke: var(--series); stroke-width: 1.6; }
+.tm-med { fill: var(--text); }
+.tm-med-key { display: inline-block; width: 3px; height: 12px; border-radius: 1.5px; background: var(--text); }
+.tm-n { position: absolute; right: 10px; bottom: -2px; font-size: 10px; color: var(--muted); }
+.tm-none { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
+.tm-detail { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.tm-detail-head h3 span { display: inline-flex; align-items: center; gap: 6px; }
+.tm-detail-head h3 span i { width: 4px; height: 14px; border-radius: 2px; background: var(--series); }
+.tm-team { color: var(--muted); font-weight: 500; font-size: 12.5px; margin-left: 8px; }
+.tm-stats { display: flex; gap: 22px; }
+.tm-stat { display: grid; gap: 1px; }
+.tm-stat span { font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.tm-stat b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.tm-stat small { color: var(--muted); font-size: 11.5px; }
+.tm-round { padding: 2px 8px; }
+.tm-rname { font-size: 12.5px; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tm-rname small { color: var(--muted); margin-right: 6px; font-variant-numeric: tabular-nums; }
+.tm-vals { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tm-vals small { color: var(--muted); }
+@media (max-width: 760px) { .tm-axis, .tm-row, .tm-round { grid-template-columns: 1fr; } .tm-a { justify-content: flex-start; } .tm-axis > span:empty { display: none; } }

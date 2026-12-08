@@ -99,7 +99,7 @@ export function AnalysisPage() {
       : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>
       : view.id === 'tyres' ? <Tyres year={year} round={round} races={list}/>
       : view.id === 'strategies' ? <Strategies year={year} round={round} races={list}/>
-      : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round}/>
+      : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round} races={list}/>
       : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>

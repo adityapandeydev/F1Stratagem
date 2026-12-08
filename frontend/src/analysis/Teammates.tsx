@@ -7,18 +7,19 @@ import { Empty, ErrorState, Loading } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { Segments } from '../championship/Segments'
-import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import type { RaceSummary } from '../api/types/season-races'
+import { shortName } from '../seasons/shared'
 import type { PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
 
 const surname = (name: string) => name.split(' ').slice(-1)[0]
 
 /** The Teammates view: head-to-head counts, then the measured pace gaps (season, race by race, or one race). */
-export function TeammatesView({ year, asOf, round }: { year: number; asOf?: string; round?: number }) {
+export function TeammatesView({ year, asOf, round, races }: { year: number; asOf?: string; round?: number; races: RaceSummary[] }) {
   const state = useApi(signal => getJson<SeasonTeammates>(`/api/v1/seasons/${year}/teammates${asOf ? '?as_of=' + asOf : ''}`, signal), [year, asOf])
   const pairs = state.status === 'ok' ? state.data.pairs : []
   return <>
     <TeammatesCard year={year} state={state}/>
-    {pairs.length > 0 && <TeammateGaps year={year} pairs={pairs} round={round}/>}
+    {pairs.length > 0 && <TeammateGaps year={year} pairs={pairs} round={round} races={races}/>}
   </>
 }
 
@@ -31,7 +32,7 @@ function TeammatesCard({ year, state }: { year: number; state: ReturnType<typeof
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
         : <ErrorState message="The head-to-heads could not be loaded." retry={() => location.reload()}/>)
       : !pairs.length ? <Empty>No teammates raced together in {year} yet.</Empty>
-      : <div className="h2h-list">{pairs.map((p, i) => <Pair key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} index={i}/>)}</div>}
+      : <div className="h2h-list tm-h2h">{pairs.map((p, i) => <Pair key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} index={i}/>)}</div>}
     <Method>Qualifying: the qualifying classification (the grid before it was published). Race: only when both were classified, so a
       retirement or disqualification leaves the race undecided. Filled square: the first driver ahead; outlined: the second; dot: undecided.</Method>
   </Card>
@@ -45,12 +46,13 @@ function Pair({ p, year, index }: { p: TeammatePair; year: number; index: number
       title={`R${r.round} ${what}: ${w == null ? `undecided${why ? ` (${why})` : ''}` : (w === p.a.id ? a : b) + ' ahead'}`}/>
   return <div className="h2h tint" style={{ ...colour(p.constructor.name, year), '--j': Math.min(index, 12) } as CSSProperties}>
     <div className="h2h-head"><span className="champ-name"><i/><span>{teamDisplayName(p.constructor.name, year)}</span></span>
-      <strong>{a} <small>vs</small> {b}</strong></div>
+      <strong><span className="tm-n-a">{a}</span> <small>vs</small> <span className="tm-n-b">{b}</span></strong></div>
     {(['quali', 'race'] as const).map(k => {
       const t = p[k], s = streak(k === 'quali' ? p.quali_streak : p.race_streak)
       return <div key={k} className="h2h-row">
         <span className="h2h-label">{k === 'quali' ? 'Qualifying' : 'Race'}</span>
-        <span className="h2h-score"><b className={t.a > t.b ? 'lead' : ''}>{t.a}</b>–<b className={t.b > t.a ? 'lead' : ''}>{t.b}</b>
+        <span className="h2h-score"><span className="tint" style={colour(p.constructor.name, year, 0)}><b className={t.a > t.b ? 'lead' : ''}>{t.a}</b></span>
+          <i>–</i><span className="tint" style={colour(p.constructor.name, year, 1)}><b className={t.b > t.a ? 'lead' : ''}>{t.b}</b></span>
           {t.undecided > 0 && <small title="Races without a decision">{t.undecided} undecided</small>}</span>
         <span className="h2h-marks">{p.races.map(r => k === 'quali' ? mark(r, r.quali_winner, r.quali_reason, 'qualifying') : mark(r, r.race_winner, r.race_reason, 'race'))}</span>
         <span className="h2h-streak">{s}</span>
@@ -79,8 +81,10 @@ const average = (xs: number[], how: 'Median' | 'Mean') => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-function TeammateGaps({ year, pairs, round }: { year: number; pairs: TeammatePair[]; round?: number }) {
+function TeammateGaps({ year, pairs, round, races }: { year: number; pairs: TeammatePair[]; round?: number; races: RaceSummary[] }) {
   const [unit, setUnit] = useState<Unit>('Percent')
+  const [selected, select] = useState(pairKey(pairs[0]))
+  const chosen = pairs.find(p => pairKey(p) === selected) ?? pairs[0]
   const [how, setHow] = useState<'Median' | 'Mean'>('Median')
   const [cond, setCond] = useState<'All sessions' | 'Dry only'>('All sessions')
   const keep = (g: PairGap) => cond === 'All sessions' || g.condition === 'dry'
@@ -92,11 +96,12 @@ function TeammateGaps({ year, pairs, round }: { year: number; pairs: TeammatePai
     </div>
     <Method>Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
       Race and sprint: each driver's race pace from clean laps, fuel, tyre age and compound taken out, as in the race pace view. Each bar
-      points to the quicker driver.</Method>
+      points to the quicker driver. Season rows: each mark is one session, placed towards the driver who was quicker; the bar is the
+      season average and its value is printed on that driver's side. Pairs are ordered by the size of the gap. Click a pair for its rounds.</Method>
     {round ? <RaceGaps year={year} pairs={pairs} round={round} unit={unit} keep={keep}/>
       : <>
-        <SeasonGaps year={year} pairs={pairs} unit={unit} how={how} keep={keep}/>
-        <PairByRace year={year} pairs={pairs} unit={unit} keep={keep}/>
+        <PairStrips year={year} pairs={pairs} unit={unit} how={how} keep={keep} selected={pairKey(chosen)} select={select}/>
+        <PairDetail year={year} p={chosen} races={races} unit={unit} how={how} keep={keep}/>
       </>}
   </section>
 }
@@ -121,72 +126,112 @@ function GapBar({ v, scale, p, year, label, title }: { v: number | null; scale: 
   </span>
 }
 
-function SeasonGaps({ year, pairs, unit, how, keep }: { year: number; pairs: TeammatePair[]; unit: Unit; how: 'Median' | 'Mean'; keep: (g: PairGap) => boolean }) {
-  const sessions = SESSIONS.filter(s => s.id !== 'sprint' && pairs.some(p => p.races.some(r => r.gaps.some(g => g.session === s.id))))
-  const rows = pairs.map(p => ({ p, cells: sessions.map(s => {
-    const vals = p.races.flatMap(r => r.gaps.filter(g => g.session === s.id && keep(g))).map(g => value(g, unit)).filter((v): v is number => v != null)
-    return { v: average(vals, how), n: vals.length }
-  }) }))
-  const scale = Math.max(...rows.flatMap(r => r.cells.map(c => Math.abs(c.v ?? 0))), unit === 'Percent' ? .2 : .15)
-  return <div className="tg-table-wrap"><table className="tg-table">
-    <thead><tr><th>Team</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label} <small>{how.toLowerCase()}</small></th>)}<th>Teammate</th></tr></thead>
-    <tbody>{rows.map(({ p, cells }) => { const [a, b] = surnames(p)
-      return <tr key={p.constructor.id + p.a.id + p.b.id}>
-        <td><span className="pace-team tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span></td>
-        <DriverCell p={p} year={year} side="a" name={a}/>
-        {cells.map((c, i) => <td key={sessions[i].id}><GapBar v={c.v} scale={scale} p={p} year={year}
-          label={c.v == null ? '' : `${fmt(c.v, unit)} · ${c.n}`}
-          title={c.v == null ? 'No measured sessions' : `${how} over ${c.n} ${c.n === 1 ? 'session' : 'sessions'}`}/></td>)}
-        <DriverCell p={p} year={year} side="b" name={b}/>
-      </tr> })}</tbody>
-  </table>
-  <Method>The number after the gap: sessions measured. Sprints are left out of the season columns: few have enough clean laps.</Method></div>
+type Group = 'Qualifying' | 'Race'
+const GROUP: Record<Group, Session[]> = { Qualifying: ['qualifying', 'sprint_qualifying'], Race: ['race', 'sprint'] }
+const pairKey = (p: TeammatePair) => p.constructor.id + p.a.id + p.b.id
+const SHAPE_NAME: Record<Session, string> = { qualifying: 'Qualifying', sprint_qualifying: 'Sprint qualifying', sprint: 'Sprint', race: 'Race' }
+
+/** A session's mark: circle = qualifying, diamond = sprint qualifying, square = race, triangle = sprint; hollow when wet or mixed. */
+function Mark({ s, cx, cy, wet, size = 4.5 }: { s: Session; cx: number; cy: number; wet: boolean; size?: number }) {
+  const cls = 'tg-mark' + (wet ? ' wet' : ''), k = size
+  return s === 'qualifying' ? <circle cx={cx} cy={cy} r={k} className={cls}/>
+    : s === 'race' ? <rect x={cx - k} y={cy - k} width={2 * k} height={2 * k} rx="1.5" className={cls}/>
+    : s === 'sprint_qualifying' ? <path d={`M${cx},${cy - k - 1} L${cx + k + 1},${cy} L${cx},${cy + k + 1} L${cx - k - 1},${cy} Z`} className={cls}/>
+    : <path d={`M${cx},${cy - k - 1} L${cx + k},${cy + k - .5} L${cx - k},${cy + k - .5} Z`} className={cls}/>
 }
 
-/** One pair through the season: every measured session as a mark, above the line when the first driver was quicker. */
-function PairByRace({ year, pairs, unit, keep }: { year: number; pairs: TeammatePair[]; unit: Unit; keep: (g: PairGap) => boolean }) {
-  const [key, setKey] = useState(pairs[0].constructor.id + pairs[0].a.id + pairs[0].b.id)
-  const p = pairs.find(x => x.constructor.id + x.a.id + x.b.id === key) ?? pairs[0]
+function MarkKey() {
+  return <p className="pace-legend">
+    <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="tg-key"/></svg>Qualifying</span>
+    <span><svg width="12" height="12"><path d="M6,0.5 L11.5,6 L6,11.5 L0.5,6 Z" className="tg-key"/></svg>Sprint qualifying</span>
+    <span><svg width="12" height="12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5" className="tg-key"/></svg>Race</span>
+    <span><svg width="12" height="12"><path d="M6,0.5 L11,10 L1,10 Z" className="tg-key"/></svg>Sprint</span>
+    <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="tg-key wet"/></svg>Wet or mixed (hollow)</span>
+    <span><i className="tm-med-key"/>Season average (the bar)</span>
+  </p>
+}
+
+/** The axis half-width: covers nearly every session; the rare bigger gap sits at the edge (its value is in the tooltip). */
+const spanOf = (vs: number[], unit: Unit) => {
+  const a = vs.map(Math.abs).sort((x, y) => x - y)
+  const q = a.length ? a[Math.min(a.length - 1, Math.floor(a.length * .95))] : 0
+  return Math.max(q * 1.1, unit === 'Percent' ? .3 : .25)
+}
+
+/** Every pair on one row: each session a mark on a shared axis centred on "level", the season average in large type on the quicker driver's side. */
+function PairStrips({ year, pairs, unit, how, keep, selected, select }: { year: number; pairs: TeammatePair[]; unit: Unit; how: 'Median' | 'Mean'
+  keep: (g: PairGap) => boolean; selected: string; select: (k: string) => void }) {
+  const [group, setGroup] = useState<Group>('Qualifying')
+  const rows = pairs.map(p => {
+    const pts = p.races.flatMap(r => r.gaps.filter(g => GROUP[group].includes(g.session as Session) && keep(g)).map(g => ({ r, g, v: value(g, unit) })))
+      .filter((x): x is typeof x & { v: number } => x.v != null)
+    return { p, pts, avg: average(pts.map(x => x.v), how) }
+  })
+  const shown = rows.filter(r => r.avg != null).sort((a, b) => Math.abs(b.avg!) - Math.abs(a.avg!))
+  const none = rows.filter(r => r.avg == null)
+  const span = spanOf(shown.flatMap(r => r.pts.map(x => x.v)), unit)
+  const W = 420, H = 36, mid = W / 2
+  const x = (v: number) => mid - Math.max(-1, Math.min(1, v / span)) * (mid - 10)
+  return <div className="tm-strips">
+    <div className="tm-strips-head"><h3>Gap to the teammate, every session</h3>
+      <Segments label="Sessions" options={['Qualifying', 'Race'] as const} value={group} change={setGroup}/></div>
+    <div className="tm-axis"><span/><span className="tm-axis-scale"><b>{fmt(span, unit)}</b><b>level</b><b>{fmt(span, unit)}</b></span><span/></div>
+    {shown.map(({ p, pts, avg }) => { const [a, b] = surnames(p), k = pairKey(p), aq = avg! > 0
+      return <button key={k} type="button" className={'tm-row' + (k === selected ? ' on' : '')} onClick={() => select(k)} aria-pressed={k === selected}
+        title={`${a} against ${b}: open race by race`}>
+        <span className={'tm-side tm-a tint' + (aq ? ' quick' : '')} style={colour(p.constructor.name, year, 0)}>
+          <span className="tm-who"><i/>{a}</span>{aq && <b>{fmt(avg!, unit)}</b>}</span>
+        <svg viewBox={`0 0 ${W} ${H}`} className="tm-strip tint" style={colour(p.constructor.name, year)} role="img" aria-label={`${a} against ${b}: ${pts.length} sessions`}>
+          <rect x="2" y="4" width={W - 4} height={H - 8} rx="8" className="tm-band"/>
+          <line x1={mid} x2={mid} y1="2" y2={H - 2} className="tm-zero"/>
+          {pts.map(({ r, g, v }, i) => <g key={r.round + g.session + i} className="tint" style={colour(p.constructor.name, year, v > 0 ? 0 : 1)}>
+            <Mark s={g.session as Session} cx={x(v)} cy={H / 2 + ((i % 3) - 1) * 5} wet={g.condition !== 'dry'} size={3.6}/>
+            <title>{`R${r.round} ${SHAPE_NAME[g.session as Session]}${g.segment ? ' (' + g.segment + ')' : ''}: ${v > 0 ? a : b} quicker by ${fmt(v, unit)}${g.condition !== 'dry' ? ' · ' + g.condition : ''}`}</title>
+          </g>)}
+          <rect x={x(avg!) - 1.5} y="3" width="3" height={H - 6} rx="1.5" className="tm-med"/>
+        </svg>
+        <span className={'tm-side tm-b tint' + (!aq ? ' quick' : '')} style={colour(p.constructor.name, year, 1)}>
+          {!aq && <b>{fmt(avg!, unit)}</b>}<span className="tm-who">{b}<i/></span></span>
+        <small className="tm-n">{pts.length} {pts.length === 1 ? 'session' : 'sessions'}</small>
+      </button> })}
+    {none.length > 0 && <p className="tm-none">No measured {group.toLowerCase()} session: {none.map(({ p }) => surnames(p).join(' and ')).join(' · ')}.</p>}
+    <MarkKey/>
+  </div>
+}
+
+/** One pair through the season: a row per round, each session a mark towards the quicker driver, the gaps printed at the end. */
+function PairDetail({ year, p, races, unit, how, keep }: { year: number; p: TeammatePair; races: RaceSummary[]; unit: Unit; how: 'Median' | 'Mean'; keep: (g: PairGap) => boolean }) {
   const [a, b] = surnames(p)
-  const pts = p.races.flatMap(r => r.gaps.filter(keep).map(g => ({ r, g, v: value(g, unit) }))).filter((x): x is typeof x & { v: number } => x.v != null)
-  const rounds = p.races.map(r => r.round)
-  const W = 720, H = 260, L = 50, R = 16, mid = H / 2
-  const span = Math.max(...pts.map(x => Math.abs(x.v)), unit === 'Percent' ? .5 : .4)
-  const x = (round: number) => L + (rounds.indexOf(round) + .5) / rounds.length * (W - L - R)
-  const y = (v: number) => mid - v / span * (mid - 18)
-  const off: Record<Session, number> = { qualifying: -6, sprint_qualifying: -2, sprint: 2, race: 6 }
-  const shape = (s: Session, cx: number, cy: number, wet: boolean, st: CSSProperties) => {
-    const cls = 'tg-mark' + (wet ? ' wet' : '')
-    return s === 'qualifying' ? <circle cx={cx} cy={cy} r="4.5" className={cls} style={st}/>
-      : s === 'race' ? <rect x={cx - 4.5} y={cy - 4.5} width="9" height="9" rx="1.5" className={cls} style={st}/>
-      : s === 'sprint_qualifying' ? <path d={`M${cx},${cy - 5.5} L${cx + 5.5},${cy} L${cx},${cy + 5.5} L${cx - 5.5},${cy} Z`} className={cls} style={st}/>
-      : <path d={`M${cx},${cy - 5.5} L${cx + 5},${cy + 4} L${cx - 5},${cy + 4} Z`} className={cls} style={st}/>
-  }
-  const options = pairs.map(q => { const [qa, qb] = surnames(q); return { id: q.constructor.id + q.a.id + q.b.id, label: `${qa} vs ${qb}`, detail: teamDisplayName(q.constructor.name, year) } })
-  return <div className="tg-byrace">
-    <div className="tg-byrace-head"><h3>Race by race</h3>
-      <span className="year-range tg-pair-pick"><ChampionshipPicker docked={false} label="Pair" caption={`${a} vs ${b}`} value={key} options={options} onChange={setKey}/></span></div>
-    <svg viewBox={`0 0 ${W} ${H}`} className="pace-lines" role="img" aria-label={`${a} against ${b}, race by race`}>
-      <line x1={L} x2={W - R} y1={mid} y2={mid} className="grid"/>
-      {[span, span / 2, -span / 2, -span].map(t => <g key={t}><line x1={L} x2={W - R} y1={y(t)} y2={y(t)} className="grid" opacity=".45"/>
-        <text x={L - 6} y={y(t) + 3} textAnchor="end" className="axis">{fmt(t, unit)}</text></g>)}
-      <g className="tint" style={colour(p.constructor.name, year, 0)}><rect x={L + 4} y={6} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={L + 12} y={16} className="axis">{a} quicker</text></g>
-      <g className="tint" style={colour(p.constructor.name, year, 1)}><rect x={L + 4} y={H - 30} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={L + 12} y={H - 20} className="axis">{b} quicker</text></g>
-      {p.races.map(r => <text key={r.round} x={x(r.round)} y={H - 4} textAnchor="middle" className="axis">{r.round}</text>)}
-      {pts.map(({ r, g, v }) => { const s = g.session as Session
-        return <g key={r.round + s} className="tint" style={colour(p.constructor.name, year, v > 0 ? 0 : 1)}>
-          {shape(s, x(r.round) + off[s], y(v), g.condition !== 'dry', {})}
-          <title>{`R${r.round} ${SESSIONS.find(z => z.id === s)?.label ?? s}${g.segment ? ' (' + g.segment + ')' : ''}: ${v > 0 ? a : b} quicker by ${fmt(v, unit)}${g.condition !== 'dry' ? ' · ' + g.condition : ''}${g.laps_a != null ? ` · ${g.laps_a} and ${g.laps_b} laps` : ''}${g.note ? ' · ' + g.note : ''}`}</title>
-        </g> })}
-    </svg>
-    <p className="pace-legend">
-      <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="tg-key"/></svg>Qualifying</span>
-      <span><svg width="12" height="12"><path d="M6,0.5 L11.5,6 L6,11.5 L0.5,6 Z" className="tg-key"/></svg>Sprint qualifying</span>
-      <span><svg width="12" height="12"><path d="M6,0.5 L11,10 L1,10 Z" className="tg-key"/></svg>Sprint</span>
-      <span><svg width="12" height="12"><rect x="1.5" y="1.5" width="9" height="9" rx="1.5" className="tg-key"/></svg>Race</span>
-      <span><svg width="12" height="12"><circle cx="6" cy="6" r="4.5" className="tg-key wet"/></svg>Wet or mixed (hollow)</span>
-      <span>Hover a mark for the session, laps and any times left out · bottom: round</span>
-    </p>
+  const rows = p.races.map(r => ({ r, pts: r.gaps.filter(keep).map(g => ({ g, v: value(g, unit) })).filter((x): x is typeof x & { v: number } => x.v != null) }))
+  const span = spanOf(rows.flatMap(x => x.pts.map(y => y.v)), unit)
+  const W = 420, H = 26, mid = W / 2
+  const x = (v: number) => mid - Math.max(-1, Math.min(1, v / span)) * (mid - 10)
+  const avgOf = (g: Group) => average(rows.flatMap(x => x.pts.filter(y => GROUP[g].includes(y.g.session as Session)).map(y => y.v)), how)
+  const head = (g: Group, t: TeammatePair['quali']) => { const v = avgOf(g)
+    return <div className="tm-stat"><span>{g}</span>
+      <b>{v == null ? '–' : `${v > 0 ? a : b} ${fmt(v, unit)}`}</b>
+      <small>{how.toLowerCase()} gap · ahead {t.a}–{t.b}{t.undecided ? ` (${t.undecided} undecided)` : ''}</small></div> }
+  const name = (round: number) => { const e = races.find(x => x.event.round === round); return e ? shortName(e.event.name) : '' }
+  return <div className="tm-detail">
+    <div className="tm-detail-head">
+      <h3><span className="tint" style={colour(p.constructor.name, year, 0)}><i/>{a}</span> <small>vs</small> <span className="tint" style={colour(p.constructor.name, year, 1)}><i/>{b}</span>
+        <small className="tm-team">{teamDisplayName(p.constructor.name, year)} · race by race</small></h3>
+      <div className="tm-stats">{head('Qualifying', p.quali)}{head('Race', p.race)}</div>
+    </div>
+    <div className="tm-axis"><span/><span className="tm-axis-scale"><b>◀ {a} quicker</b><b>{b} quicker ▶</b></span><span/></div>
+    {rows.map(({ r, pts }) => <div key={r.round} className="tm-round">
+      <span className="tm-rname"><small>R{r.round}</small>{name(r.round)}</span>
+      <svg viewBox={`0 0 ${W} ${H}`} className="tm-strip tint" style={colour(p.constructor.name, year)} role="img" aria-label={`Round ${r.round}`}>
+        <rect x="2" y="3" width={W - 4} height={H - 6} rx="7" className="tm-band"/>
+        <line x1={mid} x2={mid} y1="1" y2={H - 1} className="tm-zero"/>
+        {pts.map(({ g, v }) => <g key={g.session + g.segment} className="tint" style={colour(p.constructor.name, year, v > 0 ? 0 : 1)}>
+          <Mark s={g.session as Session} cx={x(v)} cy={H / 2} wet={g.condition !== 'dry'} size={4.2}/>
+          <title>{`${SHAPE_NAME[g.session as Session]}${g.segment ? ' (' + g.segment + ')' : ''}: ${v > 0 ? a : b} quicker by ${fmt(v, unit)}${g.condition !== 'dry' ? ' · ' + g.condition : ''}${g.laps_a != null ? ` · ${g.laps_a} and ${g.laps_b} laps` : ''}${g.note ? ' · ' + g.note : ''}`}</title>
+        </g>)}
+      </svg>
+      <span className="tm-vals">{pts.length === 0 ? <small title={Object.values(r.gap_reasons).join(' ') || 'Not measured'}>not measured</small>
+        : pts.map(({ g, v }) => <span key={g.session + g.segment}><small>{SESSIONS.find(z => z.id === g.session)?.short}</small> {v > 0 ? a.slice(0, 3).toUpperCase() : b.slice(0, 3).toUpperCase()} {fmt(v, unit)}</span>)}</span>
+    </div>)}
   </div>
 }
 
