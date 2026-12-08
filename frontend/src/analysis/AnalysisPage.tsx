@@ -7,6 +7,8 @@ import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { eventKey, seasonRaces, seasonsList, shortName } from '../seasons/shared'
 import { TeammatesCard } from './Teammates'
 import { FieldCard } from './Field'
+import { PaceView } from './PaceView'
+import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
 import './analysis.css'
@@ -77,7 +79,10 @@ export function AnalysisPage() {
             {v.label}{v.tag && <small>{v.tag}</small>}</Link>)}</div>
       </div>)}
     </nav>
-    {view.id === 'teammates' ? <TeammatesCard key={year + (asOf ?? '')} year={year} asOf={asOf}/>
+    {view.id === 'race-pace' || view.id === 'qualifying-pace'
+      ? <PaceView key={view.id + year} session={view.id === 'race-pace' ? 'race' : 'qualifying'} year={year} round={round}
+        codes={new Map(list.map(r => [r.event.event_key, raceCode(r.event)]))}/>
+      : view.id === 'teammates' ? <TeammatesCard key={year + (asOf ?? '')} year={year} asOf={asOf}/>
       : view.id === 'drivers' ? <FieldCard key={year + (asOf ?? '')} year={year} asOf={asOf}/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>
