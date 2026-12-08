@@ -288,6 +288,27 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.SaturdaySunday(r.Context(), season, asOf)
 	})
+	route("GET /api/v1/events/{event}/corners", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if session != "qualifying" && session != "sprint_qualifying" {
+			return nil, invalid("session", "session must be qualifying or sprint_qualifying")
+		}
+		return s.EventCorners(r.Context(), event, session)
+	})
+	route("GET /api/v1/seasons/{season}/corners", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonCorners(r.Context(), season)
+	})
 	route("GET /api/v1/events/{event}/fastest-laps", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

@@ -1,0 +1,57 @@
+/* Generated from contracts/api/v1/event-corners.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface EventCorners {
+  drivers: CornerDriver[]
+  event: Event
+  layout: string
+  length_m: number | null
+  measured: boolean
+  reason: string
+  sections: CornerSection[]
+  session: string
+  turns: CornerTurn[]
+}
+export interface CornerDriver {
+  by_kind: {
+    [k: string]: number
+  }
+  driver: LapDriver
+  gap_s: number
+  gaps_s: number[]
+  lap_time_s: number
+  times_s: number[]
+}
+export interface LapDriver {
+  code: string
+  id: string
+  number: string
+  team: TeamRef
+}
+export interface TeamRef {
+  id: string
+  name: string
+}
+export interface Event {
+  circuit_id: string
+  date: string
+  event_key: string
+  name: string
+  round: number
+  season: number
+}
+export interface CornerSection {
+  end_m: number
+  index: number
+  kind: string
+  max_speed: number
+  min_speed: number
+  start_m: number
+  turns: string[]
+}
+export interface CornerTurn {
+  best: number
+  distance_m: number
+  kind: string
+  speeds: (number | null)[]
+  turn: string
+}

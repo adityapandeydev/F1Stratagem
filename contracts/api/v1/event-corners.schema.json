@@ -1,0 +1,249 @@
+{
+  "$defs": {
+    "CornerDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "by_kind": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "gap_s": {
+          "type": "number"
+        },
+        "gaps_s": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "lap_time_s": {
+          "type": "number"
+        },
+        "times_s": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "by_kind",
+        "driver",
+        "gap_s",
+        "gaps_s",
+        "lap_time_s",
+        "times_s"
+      ],
+      "type": "object"
+    },
+    "CornerSection": {
+      "additionalProperties": false,
+      "properties": {
+        "end_m": {
+          "type": "number"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "max_speed": {
+          "type": "number"
+        },
+        "min_speed": {
+          "type": "number"
+        },
+        "start_m": {
+          "type": "number"
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "end_m",
+        "index",
+        "kind",
+        "max_speed",
+        "min_speed",
+        "start_m",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "CornerTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "number"
+        },
+        "distance_m": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "speeds": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "turn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "best",
+        "distance_m",
+        "kind",
+        "speeds",
+        "turn"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventCornersResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/CornerDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "layout": {
+          "type": "string"
+        },
+        "length_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/CornerSection"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/CornerTurn"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "layout",
+        "length_m",
+        "measured",
+        "reason",
+        "sections",
+        "session",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventCornersResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-corners"
+}

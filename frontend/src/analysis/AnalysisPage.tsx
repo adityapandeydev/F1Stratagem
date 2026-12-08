@@ -12,6 +12,7 @@ import { RaceStory, Strategies } from './RaceStory'
 import { FastestLaps } from './FastestLaps'
 import { Tyres } from './Tyres'
 import { SaturdaySunday } from './SaturdaySunday'
+import { CarProfile } from './CarProfile'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
@@ -89,6 +90,7 @@ export function AnalysisPage() {
       ? <><PaceView key={view.id + year} session={view.id === 'race-pace' ? 'race' : 'qualifying'} year={year} round={round}
         codes={new Map(list.map(r => [r.event.event_key, raceCode(r.event)]))}/>
         {view.id === 'race-pace' && <SaturdaySunday year={year} round={round}/>}</>
+      : view.id === 'car-profile' ? <CarProfile year={year} round={round} races={list}/>
       : view.id === 'race-story' ? <RaceStory year={year} round={round} races={list}/>
       : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>
       : view.id === 'tyres' ? <Tyres year={year} round={round} races={list}/>

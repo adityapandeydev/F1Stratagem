@@ -1,0 +1,169 @@
+{
+  "$defs": {
+    "CircuitProfile": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "layout": {
+          "type": "string"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "sections": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "session": {
+          "type": "string"
+        },
+        "share": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "event_key",
+        "layout",
+        "measured",
+        "reason",
+        "round",
+        "sections",
+        "session",
+        "share"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonCornerEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "counts": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gap_pct": {
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "object"
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "counts",
+        "gap_pct",
+        "sessions",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonCornersResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "circuits": {
+          "items": {
+            "$ref": "#/$defs/CircuitProfile"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonCornerEntry"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SeasonCornerEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuits",
+        "drivers",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonCornersResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-corners"
+}

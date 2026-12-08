@@ -84,6 +84,12 @@ fn layouts(text: &str) -> Result<BTreeMap<String, Layout>> {
     Ok(out)
 }
 
+/// Each registered weekend's layout version (event key -> version), sealed rounds left out.
+pub fn event_layouts(root: &Path) -> Result<BTreeMap<String, String>> {
+    let text = std::fs::read_to_string(root.join(EVENTS)).context("track-layouts/events.csv")?;
+    Ok(layouts(&text)?.into_iter().flat_map(|(v, l)| l.events.into_iter().map(move |(e, _)| (e, v.clone()))).collect())
+}
+
 fn session_dir(root: &Path, id: &str) -> PathBuf {
     root.join("sessions").join(id.split('-').next().unwrap_or("")).join(id)
 }

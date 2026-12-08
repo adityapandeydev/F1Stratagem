@@ -22,6 +22,8 @@ import type { EventPitStops } from './types/event-pit-stops'
 import type { EventTyreWear } from './types/event-tyre-wear'
 import type { EventUndercuts } from './types/event-undercuts'
 import type { EventTraffic } from './types/event-traffic'
+import type { EventCorners } from './types/event-corners'
+import type { SeasonCorners } from './types/season-corners'
 import type { SeasonSaturdaySunday } from './types/season-saturday-sunday'
 import type { SeasonTraffic } from './types/season-traffic'
 import type { SeasonUndercuts } from './types/season-undercuts'
@@ -93,6 +95,9 @@ export const api = {
     getJson<EventLaps>(`/api/v1/events/${event}/laps${q({ session, drivers: drivers.join(',') || undefined })}`, signal),
   saturdaySunday: (season: number, asOf?: string, signal?: AbortSignal) =>
     getJson<SeasonSaturdaySunday>(`/api/v1/seasons/${season}/saturday-sunday${q({ as_of: asOf })}`, signal),
+  corners: (event: string, session: 'qualifying' | 'sprint_qualifying', signal?: AbortSignal) =>
+    getJson<EventCorners>(`/api/v1/events/${event}/corners${q({ session })}`, signal),
+  seasonCorners: (season: number, signal?: AbortSignal) => getJson<SeasonCorners>(`/api/v1/seasons/${season}/corners`, signal),
   traffic: (event: string, session: 'race' | 'sprint', signal?: AbortSignal) =>
     getJson<EventTraffic>(`/api/v1/events/${event}/traffic${q({ session })}`, signal),
   seasonTraffic: (season: number, signal?: AbortSignal) => getJson<SeasonTraffic>(`/api/v1/seasons/${season}/traffic`, signal),
