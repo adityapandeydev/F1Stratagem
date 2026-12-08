@@ -10,6 +10,7 @@
 
     f1data f1db download [--release v2025.24.2]
     f1data f1db tables [--release v2025.24.2]
+    f1data f1db drawings [--release v2026.22.0]   circuit layout drawings for the web (frontend/public/circuits/f1db/)
     f1data f1db report | verify
 
 Qualifying times fill the results source's gap (Jolpica holds times for only 1 to 10 events a
@@ -30,6 +31,7 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from .paths import repository_root
 from .storage import atomic_json, checksum, utcnow, write_table
 
 RELEASE = "v2026.22.0"
@@ -281,10 +283,44 @@ def build_tables(data_root, release=RELEASE):
     return files
 
 
+DRAWINGS = "src/assets/circuits/white/"
+
+
+def drawings(release=RELEASE, get=requests.get):
+    """F1DB's circuit layout drawings (one SVG per layout id, white stroke) of a pinned release, unchanged, into the
+    site's static files, where they are served from: frontend/public/circuits/f1db/ with its SOURCE.md (CC BY 4.0)."""
+    if release not in ALLOWED_RELEASES:
+        raise ValueError(f"{release} is not an allowed release while rounds are sealed: {sorted(ALLOWED_RELEASES)}")
+    root = repository_root()
+    if root is None:
+        raise RuntimeError("the drawings go into the checkout's frontend; run from the repository")
+    tree = get(f"https://api.github.com/repos/f1db/f1db/git/trees/{release}?recursive=1", timeout=60)
+    tree.raise_for_status()
+    tree = tree.json()
+    if tree.get("truncated"):
+        raise ValueError("the repository tree came back truncated")
+    files = [t["path"] for t in tree["tree"] if t["path"].startswith(DRAWINGS) and t["path"].endswith(".svg")]
+    if not files:
+        raise ValueError(f"no circuit drawings in {release}")
+    out = root / "frontend" / "public" / "circuits" / "f1db"
+    out.mkdir(parents=True, exist_ok=True)
+    for path in files:
+        r = get(f"https://raw.githubusercontent.com/f1db/f1db/{release}/{path}", timeout=60)
+        r.raise_for_status()
+        (out / path.rsplit("/", 1)[-1]).write_text(r.text, encoding="utf-8", newline="")
+    (out / "SOURCE.md").write_text(f"""# F1DB circuit layout drawings
+
+One SVG per F1DB circuit layout id (`<circuit>-<n>`), white stroke on a 500 x 500 canvas, from F1DB {release}
+(https://github.com/f1db/f1db, `src/assets/circuits/white`), licensed CC BY 4.0
+(https://creativecommons.org/licenses/by/4.0/). Unchanged copies; written by `f1data f1db drawings --release {release}`.
+""", encoding="utf-8", newline="\n")
+    return {"release": release, "drawings": len(files), "directory": str(out)}
+
+
 def register(commands, common):
     parser = commands.add_parser("f1db", parents=[common], help="F1DB releases (CC BY 4.0): qualifying times and pit stops",
                                  description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["download", "tables", "report", "verify"])
+    parser.add_argument("command", choices=["download", "tables", "drawings", "report", "verify"])
     parser.add_argument("--release", default=RELEASE)
     parser.set_defaults(handler=run)
 
@@ -293,6 +329,9 @@ def run(args):
     if args.command in ("report", "verify"):
         from . import audit
         return audit.run_source("f1db", args.data_root, args.command)
+    if args.command == "drawings":
+        print(json.dumps(drawings(args.release), indent=2), flush=True)
+        return 0
     if args.command == "download":
         print(json.dumps(download(args.data_root, args.release), indent=2), flush=True)
         return 0

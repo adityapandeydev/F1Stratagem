@@ -8,7 +8,7 @@
     f1data labels    export --seasons ... | import --workbook ...
     f1data race      download EVENT (every source for one race weekend)
     f1data tyres     check | update (Pirelli compounds per Grand Prix)
-    f1data f1db      download | tables | report | verify (F1DB release: qualifying times)
+    f1data f1db      download | tables | drawings | report | verify (F1DB release: qualifying times, circuit drawings)
     f1data verify    every source
 
 This is the only process that writes the archive's source data (the prediction
