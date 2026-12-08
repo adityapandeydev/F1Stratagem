@@ -99,6 +99,18 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
     // chance of rain comes from the forecast (not connected yet)
     ['Rain', '–'],
   ]
+  // no live session and no next one known: say so instead of a card of dashes (the calendar store will name the next event)
+  if (!current && !next) return (
+    <section className="card session session-empty" aria-labelledby="event-title">
+      <div className="flex flex-wrap items-center gap-2"><span className="chip">No session scheduled</span></div>
+      <div className="event">
+        <p className="eyebrow">Weekend</p>
+        <FitTitle id="event-title">Between<br />weekends</FitTitle>
+        <p className="event-details">{snap ? 'Live timing has no upcoming session yet.' : 'Waiting for live timing…'} This card fills in
+          with the session clock, weather and timing once the next session is on the timing feed.</p>
+      </div>
+    </section>
+  )
   return (
     <section className={live ? 'card session is-live' : 'card session'} aria-labelledby="event-title">
       <div className="flex flex-wrap items-center gap-2">
