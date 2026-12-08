@@ -82,6 +82,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(StandingsNotes::new()),
         Box::new(GroupStandings::new()),
         Box::new(Stats::new()),
+        Box::new(crate::history::circuits::CircuitFacts::new()),
         Box::new(SessionLaps::new()),
         Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),
         // after teammates.qualifying: reads its exact season output by fingerprint
