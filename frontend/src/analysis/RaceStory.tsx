@@ -278,7 +278,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
           <span className="stint-row">{stints.map(st => <span key={st[0].lap} className={'stint ' + compoundClass(st[0].compound) + (st[0].fresh === false ? ' used' : '')}
             style={{ left: `${(st[0].lap - 1) / laps * 100}%`, width: `${(st.at(-1)!.lap - st[0].lap + 1) / laps * 100}%` }}
             title={`${d.code}: ${COMPOUNDS[st[0].compound ?? ''] ?? 'unknown tyre'}${st[0].fresh === false ? ' (used set)' : st[0].fresh ? ' (new set)' : ''}, laps ${st[0].lap}–${st.at(-1)!.lap} (${st.length} laps)`}>
-            {st.length >= 6 ? st.length : ''}</span>)}</span>
+            {st.length >= 6 ? <em className="stint-n">{st.length}</em> : ''}</span>)}</span>
           <b>{stints.length - 1} {stints.length - 1 === 1 ? 'stop' : 'stops'}</b>
         </li>
       })}</ol>
