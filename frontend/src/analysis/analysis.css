@@ -576,3 +576,12 @@
 .sc-table th { text-align: right; color: var(--muted); font-weight: 500; font-size: 10.5px; padding: 2px 4px; }
 .sc-table td { padding: 2px 4px; text-align: right; } .sc-table td:first-child { text-align: left; font-weight: 600; }
 .pace-lines .sc-avg { stroke: var(--text); stroke-width: 1.6; stroke-dasharray: 4 3; }
+
+/* lap compare: figures strip and speed labels */
+.lc-strip { display: grid; gap: 6px; margin-bottom: 10px; }
+.lc-figs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 22px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--series) 7%, transparent); }
+.lc-figs > span:not(.pace-team) { display: inline-flex; align-items: baseline; gap: 6px; }
+.lc-figs small { color: var(--muted); font-size: 11px; }
+.lc-figs b { font-size: 14px; }
+.lc-sec { display: inline-flex; gap: 10px; } .lc-sec em { font-style: normal; }
+.cp-speed-label text { font-size: 9.5px; font-weight: 600; fill: var(--text); } .cp-speed-label text + text { fill: var(--muted); font-weight: 500; }

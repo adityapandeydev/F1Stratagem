@@ -40,7 +40,9 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
     <Method>Each driver's measured lap (their fastest clean lap in free air), laid on the session's reference lap. Gap: how
       far behind the first driver the second was at each point, building up through the lap (above the line: the second driver behind).
       Map: who was quicker in each of {MINI} equal stretches of the lap. Sectors: the official sector lines, where the measured laps
-      crossed them; the times are from the car's telemetry, so they can differ from the official sector times by a few hundredths.</Method>
+      crossed them; the times are from the car's telemetry, so they can differ from the official sector times by a few hundredths.
+      Labels on the speed trace: the lowest speed through each turn and the highest on each straight longer than 350 m, the first driver's
+      value with the second driver's difference below it (km/h). Full throttle: the share of the lap with the throttle at 98 % or more.</Method>
   </Card>
 }
 
@@ -63,12 +65,43 @@ function Compare({ a, b, d, year, map }: { a: LapTrace; b: LapTrace; d: EventCor
   const sectorTimes = (t: LapTrace) => cuts.map((c, k) => (k + 1 < cuts.length ? interp(cuts[k + 1], dist, t.time_s.slice(0, n)) : t.lap_time_s) - interp(c, dist, t.time_s.slice(0, n)))
   const sa = sectorTimes(a), sb = sectorTimes(b)
   const turnMarks = d.turns.filter(t => t.kind !== 'flat').map(t => ({ name: t.turn, at: t.distance_m / (d.length_m ?? length) * length }))
+  // the lowest speed through each turn and the highest on each long straight: first driver's value, then the second's difference
+  const idx = (m: number) => Math.max(0, Math.min(n - 1, Math.round(m / a.step_m)))
+  const extreme = (t: LapTrace, i0: number, i1: number, low: boolean) => {
+    let k = i0; for (let j = i0; j <= i1; j++) if (low ? t.speed[j] < t.speed[k] : t.speed[j] > t.speed[k]) k = j
+    return k
+  }
+  const lows = turnMarks.map(t => { const i0 = idx(t.at - 60), i1 = idx(t.at + 60), ka = extreme(a, i0, i1, true), kb = extreme(b, i0, i1, true)
+    return { at: dist[ka], va: a.speed[ka], vb: b.speed[kb] } })
+  const bounds = [0, ...turnMarks.map(t => t.at), length]
+  const highs = bounds.slice(1).map((m, k) => ({ from: bounds[k], to: m })).filter(sg => sg.to - sg.from > 350).map(sg => {
+    const i0 = idx(sg.from), i1 = idx(sg.to), ka = extreme(a, i0, i1, false), kb = extreme(b, i0, i1, false)
+    return { at: dist[ka], va: a.speed[ka], vb: b.speed[kb] } })
+  const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v))
+  const full = (t: LapTrace) => t.throttle.length ? t.throttle.slice(0, n).filter(v => v >= 98).length / Math.min(n, t.throttle.length) * 100 : null
   return <>
+    <div className="lc-strip">{[a, b].map((t, k) => { const f = full(t)
+      return <div key={k} className="lc-figs tint" style={styles[k]}><span className="pace-team"><i/>{t.driver.code}</span>
+        <span><small>Lap</small><b className="fl-num">{t.lap_time_s.toFixed(3)}</b></span>
+        <span><small>Gap</small><b className="fl-num">{k === 0 ? '–' : (b.lap_time_s >= a.lap_time_s ? '+' : '−') + Math.abs(b.lap_time_s - a.lap_time_s).toFixed(3)}</b></span>
+        <span><small>Full throttle</small><b className="fl-num">{f != null ? f.toFixed(1) + ' %' : '–'}</b></span>
+        <span><small>Top speed</small><b className="fl-num">{Math.round(t.top_speed)} km/h</b></span>
+        {sa.length === 3 && <span><small>Sectors</small><b className="fl-num lc-sec">{(k === 0 ? sa : sb).map((v, j) => { const o = (k === 0 ? sb : sa)[j]
+          return <em key={j} className={v <= o ? 'fl-best' : ''}>{k === 0 ? v.toFixed(3) : (v - sa[j] >= 0 ? '+' : '−') + Math.abs(v - sa[j]).toFixed(3)}</em> })}</b></span>}
+      </div> })}</div>
     <div className="cp-compare-grid">
       <svg className="cp-chart" viewBox={`0 0 ${CW} ${CH + DH + 16}`} role="img" aria-label={`Speed and gap, ${a.driver.code} against ${b.driver.code}`}>
         {sectors.map((s, k) => { const sx = x(s / (d.length_m ?? length) * length); return <g key={k}><line x1={sx} x2={sx} y1={0} y2={CH + DH + 10} className="cp-sector-line"/><text x={sx + 4} y={12} className="cp-axis">S{k + 2}</text></g> })}
         {turnMarks.map(t => <text key={t.name} x={x(t.at)} y={CH - 4} className="cp-axis cp-turn-tick" textAnchor="middle">{t.name}</text>)}
         {[a, b].map((t, k) => <g key={k} className="tint" style={styles[k]}><path d={line(t.speed, y)} className={'cp-trace' + (k === 1 && same ? ' dashed' : '')}/></g>)}
+        {lows.map((l, k) => <g key={'lo' + k} transform={`translate(${x(l.at)} ${Math.min(y(Math.min(l.va, l.vb)) + 12, CH - 27)})`} className="cp-speed-label">
+          <text textAnchor="middle" className="tint" style={styles[0]}>{Math.round(l.va)}</text>
+          <text textAnchor="middle" y="11" className="tint" style={styles[1]}>{signed(l.vb - l.va)}</text>
+          <title>{`Lowest speed: ${a.driver.code} ${Math.round(l.va)} km/h, ${b.driver.code} ${Math.round(l.vb)} km/h`}</title></g>)}
+        {highs.map((h, k) => <g key={'hi' + k} transform={`translate(${x(h.at)} ${y(Math.max(h.va, h.vb)) - 15})`} className="cp-speed-label">
+          <text textAnchor="middle" className="tint" style={styles[0]}>{Math.round(h.va)}</text>
+          <text textAnchor="middle" y="10" className="tint" style={styles[1]}>{signed(h.vb - h.va)}</text>
+          <title>{`Highest speed on the straight: ${a.driver.code} ${Math.round(h.va)} km/h, ${b.driver.code} ${Math.round(h.vb)} km/h`}</title></g>)}
         <text x={2} y={y(hi) + 4} className="cp-axis">{Math.round(hi)}</text><text x={2} y={y(lo)} className="cp-axis">{Math.round(lo)}</text>
         <g transform={`translate(0 ${CH + 10})`}>
           <line x1={PAD} x2={CW - 8} y1={gy(0)} y2={gy(0)} className="cp-zero"/>
