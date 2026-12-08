@@ -698,6 +698,9 @@ func TestCircuitLeaderboardAndTeammates(t *testing.T) {
 		}
 	}
 	tm := get[history.TeammatesResponse](t, b, "/api/v1/seasons/2024/teammates", "season-teammates")
+	if dp := get[history.DriverPaceResponse](t, b, "/api/v1/seasons/2024/driver-pace", "season-driver-pace"); dp.Season != 2024 {
+		t.Fatalf("driver pace season = %d", dp.Season)
+	}
 	if len(tm.Pairs) != 1 {
 		t.Fatalf("pairs: %+v", tm)
 	}

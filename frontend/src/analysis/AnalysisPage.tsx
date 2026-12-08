@@ -6,7 +6,7 @@ import { NotFound } from '../pages/Placeholder'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { eventKey, seasonRaces, seasonsList, shortName } from '../seasons/shared'
 import { TeammatesView } from './Teammates'
-import { FieldCard } from './Field'
+import { FieldView } from './Field'
 import { PaceView } from './PaceView'
 import { RaceStory, Strategies } from './RaceStory'
 import { raceCode } from '../championship/Progression'
@@ -87,7 +87,7 @@ export function AnalysisPage() {
       : view.id === 'race-story' ? <RaceStory year={year} round={round} races={list}/>
       : view.id === 'strategies' ? <Strategies year={year} round={round} races={list}/>
       : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round}/>
-      : view.id === 'drivers' ? <FieldCard key={year + (asOf ?? '')} year={year} asOf={asOf}/>
+      : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>
       </Card>}

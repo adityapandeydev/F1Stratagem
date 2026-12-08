@@ -1,0 +1,107 @@
+{
+  "$defs": {
+    "DriverPace": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        },
+        "qualifying": {
+          "items": {
+            "$ref": "#/$defs/PacePoint"
+          },
+          "type": "array"
+        },
+        "race": {
+          "items": {
+            "$ref": "#/$defs/PacePoint"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "driver",
+        "qualifying",
+        "race",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DriverPaceResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/DriverPace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "drivers",
+        "season"
+      ],
+      "type": "object"
+    },
+    "PacePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "gap_pct": {
+          "type": "number"
+        },
+        "gap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "team_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_key",
+        "gap_pct",
+        "gap_s",
+        "round",
+        "team_id"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/DriverPaceResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-driver-pace"
+}

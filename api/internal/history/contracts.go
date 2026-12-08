@@ -14,6 +14,7 @@ var Contracts = map[string]any{
 	"history-circuit":     CircuitDetail{},
 	"circuit-leaderboard": CircuitLeaderboard{},
 	"season-teammates":    TeammatesResponse{},
+	"season-driver-pace":  DriverPaceResponse{},
 	"event":               EventResponse{},
 	"event-results":       ResultsResponse{},
 	"event-qualifying":    QualifyingResponse{},

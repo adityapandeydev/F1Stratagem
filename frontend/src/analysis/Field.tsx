@@ -1,12 +1,23 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
-import { fmt } from '../championship/standings'
+import { colour, fmt } from '../championship/standings'
+import { Segments } from '../championship/Segments'
+import { teamDisplayName } from '../theme/teamColours'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
+import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
 
-type Metric = { key: string; label: string; title: string; value: (r: EntityStat) => number | null; show: (v: number) => string; low?: boolean }
+/** A driver's figures with their season pace (median gap to the quickest driver, %) beside them. */
+type Row = EntityStat & { racePace: number | null; qualiPace: number | null }
+type Metric = { key: string; label: string; title: string; value: (r: Row) => number | null; show: (v: number) => string; low?: boolean }
+const median = (xs: number[]) => {
+  if (!xs.length) return null
+  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2)
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
+}
+const pct = (v: number) => '+' + v.toFixed(2) + ' %'
 const avg = (s: number, n: number) => n ? s / n : null
 const one = (v: number) => v.toFixed(1)
 const metrics: Metric[] = [
@@ -14,18 +25,31 @@ const metrics: Metric[] = [
   { key: 'finish', label: 'Avg finish', title: 'Average classified finish', value: r => avg(r.counts.finish_sum, r.counts.finish_n), show: one, low: true },
   { key: 'quali', label: 'Avg quali', title: 'Average qualifying position', value: r => avg(r.counts.quali_sum, r.counts.quali_n), show: one, low: true },
   { key: 'form', label: 'Quali form', title: 'Average qualifying position over the last five races', value: r => r.quali_form ?? null, show: one, low: true },
+  { key: 'race-pace', label: 'Race pace', title: 'Median gap to the quickest driver in the race, over the races measured (2018 on)', value: r => r.racePace, show: pct, low: true },
+  { key: 'quali-pace', label: 'Quali pace', title: 'Median gap to the quickest driver in qualifying, over the dry sessions measured', value: r => r.qualiPace, show: pct, low: true },
   { key: 'gained', label: '+/−', title: 'Total of places gained or lost from grid to finish', value: r => r.counts.gained_n ? r.counts.gained_sum : null, show: v => (v > 0 ? '+' : '') + v },
   { key: 'finished', label: 'Finished', title: 'Share of starts classified', value: r => r.counts.starts ? r.counts.classified / r.counts.starts * 100 : null, show: v => v.toFixed(0) + ' %' },
   { key: 'top10', label: 'Top 10', title: 'Share of starts finished in the top ten', value: r => r.counts.starts ? r.counts.top10s / r.counts.starts * 100 : null, show: v => v.toFixed(0) + ' %' },
 ]
 
 /** Every driver of a season against the whole field: each figure with its rank among all drivers who started. */
-export function FieldCard({ year, asOf }: { year: number; asOf?: string }) {
+export function FieldView({ year, asOf }: { year: number; asOf?: string }) {
+  const pace = useApi(signal => getJson<SeasonDriverPace>(`/api/v1/seasons/${year}/driver-pace${asOf ? '?as_of=' + asOf : ''}`, signal), [year, asOf])
+  const drivers = pace.status === 'ok' ? pace.data.drivers : []
+  return <>
+    <FieldCard year={year} asOf={asOf} pace={drivers}/>
+    <PaceStandings year={year} drivers={drivers} loading={pace.status === 'loading'}/>
+  </>
+}
+
+function FieldCard({ year, asOf, pace }: { year: number; asOf?: string; pace: DriverPace[] }) {
   const state = useApi(signal => getJson<SeasonStats>(`/api/v1/seasons/${year}/stats?entity=driver${asOf ? '&as_of=' + asOf : ''}`, signal), [year, asOf])
   const [sort, setSort] = useState('points')
   const data = state.status === 'ok' ? state.data : null
   const { rows, ranks } = useMemo(() => {
-    const rows = (data?.rows ?? []).filter(r => r.counts.starts > 0)
+    const byId = new Map(pace.map(d => [d.driver.id, d]))
+    const rows: Row[] = (data?.rows ?? []).filter(r => r.counts.starts > 0).map(r => ({ ...r,
+      racePace: median(byId.get(r.id)?.race.map(p => p.gap_pct) ?? []), qualiPace: median(byId.get(r.id)?.qualifying.map(p => p.gap_pct) ?? []) }))
     // rank: 1 = best; ties share a rank
     const ranks = new Map<string, Map<string, number>>()
     for (const m of metrics) {
@@ -36,7 +60,7 @@ export function FieldCard({ year, asOf }: { year: number; asOf?: string }) {
     const order = ranks.get(sort)!
     rows.sort((a, b) => (order.get(a.id) || 999) - (order.get(b.id) || 999) || b.counts.points - a.counts.points)
     return { rows, ranks }
-  }, [data, sort])
+  }, [data, sort, pace])
   return <Card className="champ-full" eyebrow="Against the field" title={`Every driver of ${year}`}>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
@@ -56,4 +80,65 @@ export function FieldCard({ year, asOf }: { year: number; asOf?: string }) {
       </table></div>}
     {data && <p className="dir-foot">Ranks among the {rows.length} drivers who started in {year}; ties share a rank. As of {data.as_of.name}.</p>}
   </Card>
+}
+
+// ---- pace standings ---------------------------------------------------------------------
+
+/** Form: the last five measured sessions, the latest weighted 5, then 4, 3, 2 and 1. */
+const FORM_WEIGHTS = [5, 4, 3, 2, 1]
+function form(points: PacePoint[], unit: 'Percent' | 'Seconds') {
+  const last = points.slice(-5).reverse().map((p, i) => ({ v: unit === 'Percent' ? p.gap_pct : p.gap_s, w: FORM_WEIGHTS[i] }))
+    .filter((x): x is { v: number; w: number } => x.v != null)
+  if (last.length < 3) return null
+  return last.reduce((a, x) => a + x.v * x.w, 0) / last.reduce((a, x) => a + x.w, 0)
+}
+
+/** Every driver's season pace in the race and in qualifying, with the recent form beside it. */
+function PaceStandings({ year, drivers, loading }: { year: number; drivers: DriverPace[]; loading: boolean }) {
+  const [session, setSession] = useState<'Race' | 'Qualifying'>('Race')
+  const [unit, setUnit] = useState<'Percent' | 'Seconds'>('Percent')
+  const [how, setHow] = useState<'Median' | 'Mean'>('Median')
+  const rows = useMemo(() => {
+    const shade = new Map<string, number>()
+    return drivers.map(d => {
+      const pts = session === 'Race' ? d.race : d.qualifying
+      const vals = pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s).filter((v): v is number => v != null)
+      const avg = how === 'Median' ? median(vals) : vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
+      const step = shade.get(d.team.id) ?? 0
+      shade.set(d.team.id, step + 1)
+      return { d, pts, avg, n: vals.length, form: form(pts, unit), step }
+    }).filter(r => r.avg != null).sort((a, b) => a.avg! - b.avg!)
+  }, [drivers, session, unit, how])
+  const show = (v: number) => unit === 'Percent' ? '+' + v.toFixed(2) + ' %' : '+' + v.toFixed(3) + ' s'
+  const max = Math.max(...rows.map(r => r.avg!), ...rows.map(r => r.form ?? 0), unit === 'Percent' ? .5 : .4)
+  const spark = Math.max(...rows.flatMap(r => r.pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0)), .1)
+  return <section className="card champ-full pace-board">
+    <div className="pace-controls">
+      <label><span>Session</span><Segments label="Session" options={['Race', 'Qualifying'] as const} value={session} change={setSession}/></label>
+      <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
+      <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
+    </div>
+    <h3 className="ps-title">{session} pace standings <small>gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}</small></h3>
+    {loading ? <Loading/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
+      : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
+      : <ol className="ps-list">{rows.map((r, i) => {
+        const trend = r.form == null ? null : r.form - r.avg!
+        return <li key={r.d.driver.id} className="tint" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
+          <span className="ps-rank">{i + 1}</span>
+          <span className="pace-team"><i/>{r.d.driver.name}<small>{teamDisplayName(r.d.team.name, year)}</small></span>
+          <span className="ps-bar"><span style={{ width: `${r.avg! / max * 100}%` }}/>{r.form != null && <b style={{ left: `${Math.min(100, r.form / max * 100)}%` }} title={`Form ${show(r.form)}`}/>}</span>
+          <span className="ps-value">{show(r.avg!)}<small>{r.n} {r.n === 1 ? 'session' : 'sessions'}</small></span>
+          <span className={'ps-form' + (trend == null ? '' : trend < -0.02 ? ' up' : trend > 0.02 ? ' down' : '')}
+            title={r.form == null ? 'Form needs three of the last five sessions measured' : `Form ${show(r.form)}: ${trend! < 0 ? 'quicker' : 'slower'} than the season ${how.toLowerCase()}`}>
+            {r.form == null ? '–' : <>{trend! < -0.02 ? '▲' : trend! > 0.02 ? '▼' : '•'} {show(r.form)}</>}</span>
+          <svg className="ps-spark" viewBox={`0 0 120 24`} aria-hidden="true">
+            <polyline fill="none" stroke="var(--series)" strokeWidth="1.6" strokeLinejoin="round"
+              points={r.pts.map((p, k) => `${(k / Math.max(1, r.pts.length - 1) * 116 + 2).toFixed(1)},${(2 + ((unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0) / spark) * 20).toFixed(1)}`).join(' ')}/>
+          </svg>
+        </li> })}</ol>}
+    <p className="dir-foot">Bar: the season {how.toLowerCase()}; tick: the form, the last five sessions weighted 5, 4, 3, 2 and 1 from the latest
+      (shown with three or more). ▲ form quicker than the season, ▼ slower. Line: session by session, lower is quicker.
+      {session === 'Race' ? ' Race pace from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.'
+        : ' Qualifying: each driver’s best lap, projected to the last part of qualifying through the drivers who ran in both; dry sessions only.'}</p>
+  </section>
 }

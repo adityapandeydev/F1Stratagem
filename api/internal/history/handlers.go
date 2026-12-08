@@ -61,6 +61,17 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Teammates(r.Context(), season, asOf)
 	})
+	route("GET /api/v1/seasons/{season}/driver-pace", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		asOf, err := eventParam(r.URL.Query().Get("as_of"), "as_of")
+		if err != nil {
+			return nil, err
+		}
+		return s.DriverPace(r.Context(), season, asOf)
+	})
 	route("GET /api/v1/history/circuits/{circuit}", func(r *http.Request) (any, error) {
 		circuit := r.PathValue("circuit")
 		if !idRe.MatchString(circuit) {
