@@ -35,6 +35,7 @@ export interface Penalty {
 }
 export interface SeasonEvent {
   circuit_id: string
+  country_code: string
   date: string
   event_key: string
   has_qualifying: boolean

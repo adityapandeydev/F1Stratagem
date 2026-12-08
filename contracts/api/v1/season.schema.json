@@ -156,6 +156,9 @@
         "circuit_id": {
           "type": "string"
         },
+        "country_code": {
+          "type": "string"
+        },
         "date": {
           "type": "string"
         },
@@ -186,6 +189,7 @@
       },
       "required": [
         "circuit_id",
+        "country_code",
         "date",
         "event_key",
         "has_qualifying",

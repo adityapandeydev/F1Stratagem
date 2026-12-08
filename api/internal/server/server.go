@@ -11,6 +11,7 @@ import (
 
 	"github.com/aditya/f1stratagem/api/internal/analysis"
 	"github.com/aditya/f1stratagem/api/internal/auth"
+	"github.com/aditya/f1stratagem/api/internal/calendar"
 	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
@@ -29,6 +30,8 @@ type Server struct {
 	Cache *web.Cache
 	// Jobs is the queue; main runs its maintenance (Maintain).
 	Jobs *jobs.Service
+	// Calendar is the official calendar; main keeps it checked (Keep).
+	Calendar *calendar.Calendar
 }
 
 // New assembles the API with the default command registry.
@@ -65,6 +68,9 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	history.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
 	analysis.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
 
+	cal := calendar.New(pool, calendar.DefaultSources())
+	cal.Routes(mux)
+
 	jobsSvc := jobs.New(pool, reg)
 	jobsSvc.Routes(mux, cfg.RunnerToken)
 	live.New().Routes(mux, cfg.RunnerToken)
@@ -80,5 +86,5 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 		web.CheckOrigin(cfg.AllowedOrigins),
 		web.WithTrustedProxies(cfg.TrustedProxies),
 	)
-	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache, Jobs: jobsSvc}, nil
+	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache, Jobs: jobsSvc, Calendar: cal}, nil
 }

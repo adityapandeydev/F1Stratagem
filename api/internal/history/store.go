@@ -200,8 +200,9 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 	out := SeasonResponse{Season: season, Events: []SeasonEvent{}, Championships: []Championship{}}
 	rows, err := s.pool.Query(ctx, `
 		select distinct on (event_key) event_key, season, round, coalesce(race_name, ''), coalesce(circuit_id, ''),
-		       coalesce(to_char(race_date, 'YYYY-MM-DD'), '')
-		from analysis.event_results_current
+		       coalesce(to_char(race_date, 'YYYY-MM-DD'), ''),
+		       coalesce((select country_code from ref.circuits c where c.id = r.circuit_id), '')
+		from analysis.event_results_current r
 		where `+notSealed+` and season = $2 and session = 'race' order by event_key`, sealed, season)
 	if err != nil {
 		return out, err
@@ -210,7 +211,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 	idx := map[string]int{}
 	for rows.Next() {
 		var e SeasonEvent
-		if err := rows.Scan(&e.EventKey, &e.Season, &e.Round, &e.Name, &e.CircuitID, &e.Date); err != nil {
+		if err := rows.Scan(&e.EventKey, &e.Season, &e.Round, &e.Name, &e.CircuitID, &e.Date, &e.CountryCode); err != nil {
 			return out, err
 		}
 		e.Winners = []EventWinner{}

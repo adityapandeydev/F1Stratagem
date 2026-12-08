@@ -55,6 +55,7 @@ func run() error {
 	workers.Go(func() {
 		srv.Jobs.Maintain(ctx, func(format string, args ...any) { slog.Warn(fmt.Sprintf(format, args...)) })
 	})
+	workers.Go(func() { srv.Calendar.Keep(ctx) })
 	workers.Go(func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()

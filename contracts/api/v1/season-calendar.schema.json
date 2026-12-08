@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "Circuit": {
+      "additionalProperties": false,
+      "properties": {
+        "bacinger_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "country": {
+          "type": "string"
+        },
+        "country_code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "latitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "locality": {
+          "type": "string"
+        },
+        "longitude": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bacinger_id",
+        "country",
+        "country_code",
+        "id",
+        "latitude",
+        "locality",
+        "longitude",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SeasonCalendar": {
+      "additionalProperties": false,
+      "properties": {
+        "checked_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "planned": {
+          "type": "integer"
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "weekends": {
+          "items": {
+            "$ref": "#/$defs/Weekend"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "checked_at",
+        "planned",
+        "rounds",
+        "season",
+        "weekends"
+      ],
+      "type": "object"
+    },
+    "Session": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "start_utc": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "start_utc"
+      ],
+      "type": "object"
+    },
+    "Weekend": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "$ref": "#/$defs/Circuit"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "type": "string"
+        },
+        "planned_round": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "sessions": {
+          "items": {
+            "$ref": "#/$defs/Session"
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "circuit",
+        "date",
+        "event_key",
+        "name",
+        "origin",
+        "planned_round",
+        "round",
+        "sessions",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonCalendar",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-calendar"
+}

@@ -1,0 +1,19 @@
+{
+  "$defs": {
+    "CheckResult": {
+      "additionalProperties": false,
+      "properties": {
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "summary"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CheckResult",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-check"
+}

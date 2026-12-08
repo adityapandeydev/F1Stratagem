@@ -3,6 +3,7 @@ import { FitTitle } from './FitTitle'
 import { currentMode, teamColourByName } from '../theme/teamColours'
 import { clockTime, dayTime, fromCircuitLocal } from '../ui/time'
 import { isCurrent, isLive, isRace, secondsLeft, useNow, type LiveSnapshot, type NextSession } from '../weekend/live'
+import { useNextWeekend, useRoundCount, weekendStart } from '../weekend/calendar'
 
 const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
 
@@ -89,6 +90,9 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
   const laps = ev?.laps ?? (current ? snap!.lap.total : null)
   const details = [laps && `${laps} laps`, ev?.length_km && `${ev.length_km.toFixed(3)} km`, ev?.turns && `${ev.turns} turns`].filter(Boolean).join(' · ')
   const sessionName = current ? s!.name : next?.name
+  // the round count from the official calendar: the weekends not cancelled ("of 23" after two cancellations)
+  const roundCount = useRoundCount(ev?.season)
+  const upcoming = useNextWeekend()
   // readings are shown only while a session runs; between sessions they would be stale
   const w = current ? snap!.weather : { air: null, track: null, humidity: null, pressure: null, wind_speed: null }
   const fastest = live ? snap!.fastest?.lap : null
@@ -99,15 +103,37 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
     // chance of rain comes from the forecast (not connected yet)
     ['Rain', '–'],
   ]
-  // no live session and no next one known: say so instead of a card of dashes (the calendar store will name the next event)
+  // no session on the timing feed: the next weekend from the official calendar, counting down to its first session
+  if (!current && !next && upcoming) {
+    const w = upcoming.weekend
+    const parts = w.name.match(/^(.*?)\s*(Grand Prix.*)$/)
+    const first = w.sessions[0]
+    const nextSession: NextSession = { name: first?.name ?? 'Race weekend', start_utc: new Date(weekendStart(w)).toISOString(),
+      meeting: w.name, location: w.circuit.locality, country: w.circuit.country, round: w.round ?? 0, season: upcoming.season, event: null }
+    return (
+      <section className="card session" aria-labelledby="event-title">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="chip">Next · {nextSession.name}</span>
+          {w.round && <span className="chip">Round {w.round} of {upcoming.rounds}{w.round === upcoming.rounds ? ' · Finale' : ''}</span>}
+        </div>
+        <div className="event">
+          <p className="eyebrow">{w.circuit.name}</p>
+          <p className="eyebrow eyebrow-2">{[w.circuit.locality, w.circuit.country].filter(Boolean).join(' · ')}</p>
+          <FitTitle id="event-title">{parts ? <>{parts[1]}<br />{parts[2]}</> : w.name}</FitTitle>
+        </div>
+        <Countdown next={nextSession} />
+      </section>
+    )
+  }
+  // no session on the timing feed and none on the calendar: say so instead of a card of dashes
   if (!current && !next) return (
     <section className="card session session-empty" aria-labelledby="event-title">
       <div className="flex flex-wrap items-center gap-2"><span className="chip">No session scheduled</span></div>
       <div className="event">
         <p className="eyebrow">Weekend</p>
         <FitTitle id="event-title">Between<br />weekends</FitTitle>
-        <p className="event-details">{snap ? 'Live timing has no upcoming session yet.' : 'Waiting for live timing…'} This card fills in
-          with the session clock, weather and timing once the next session is on the timing feed.</p>
+        <p className="event-details">{upcoming === undefined ? 'Loading the calendar…' : 'The next season’s calendar is not published yet.'} This card
+          counts down to the next weekend once its calendar is out, and shows the session clock, weather and timing live.</p>
       </div>
     </section>
   )
@@ -115,7 +141,7 @@ export function SessionCard({ snap }: { snap: LiveSnapshot | null }) {
     <section className={live ? 'card session is-live' : 'card session'} aria-labelledby="event-title">
       <div className="flex flex-wrap items-center gap-2">
         <span className={live ? 'chip live' : 'chip'}>{live && <i className="dot" />}{live ? `Live · ${sessionName}` : sessionName ? `Next · ${sessionName}` : 'No session scheduled'}</span>
-        {ev && <span className="chip">Round {ev.round} of {ev.rounds}{ev.round === ev.rounds ? ' · Finale' : ''}</span>}
+        {ev && <span className="chip">Round {ev.round} of {roundCount ?? ev.rounds}{ev.round === (roundCount ?? ev.rounds) ? ' · Finale' : ''}</span>}
       </div>
       <div className="event">
         <p className="eyebrow">{ev?.circuit ?? ''}</p>

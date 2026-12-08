@@ -9,7 +9,7 @@ import { Segments } from './Segments'
 type Metric = 'Points' | 'Gap to leader' | 'Position'
 type Point = [number, number]
 const left = 55, right = 945, top = 38, bottom = 388, width = 1000
-// Race abbreviations follow the calendar mockup, including distinct stops in Spain and the US.
+// Race abbreviations of the approved calendar mockup, including distinct stops in Spain and the US.
 export const raceCodes: Record<string, string> = {
   albert_park: 'AUS', shanghai: 'CHN', suzuka: 'JPN', bahrain: 'BHR', jeddah: 'SAU',
   miami: 'MIA', villeneuve: 'CAN', monaco: 'MON', catalunya: 'ESP', red_bull_ring: 'AUT',
@@ -17,23 +17,10 @@ export const raceCodes: Record<string, string> = {
   madring: 'MAD', baku: 'AZE', sepang: 'MYS', marina_bay: 'SGP', americas: 'USA',
   rodriguez: 'MEX', interlagos: 'BRA', vegas: 'LVG', las_vegas: 'LVG', losail: 'QAT', yas_marina: 'ABU',
 }
-// Events at circuits without a code: by the event's name (its first words before "Grand Prix").
-const nameCodes: Record<string, string> = {
-  british: 'GBR', german: 'GER', french: 'FRA', italian: 'ITA', spanish: 'ESP', belgian: 'BEL', dutch: 'NED', austrian: 'AUT',
-  hungarian: 'HUN', brazilian: 'BRA', 'são paulo': 'BRA', 'sao paulo': 'BRA', mexican: 'MEX', 'mexico city': 'MEX', canadian: 'CAN',
-  'united states': 'USA', 'united states grand prix west': 'USW', japanese: 'JPN', chinese: 'CHN', australian: 'AUS',
-  malaysian: 'MYS', bahrain: 'BHR', monaco: 'MON', portuguese: 'POR', 'san marino': 'SMR', european: 'EUR', pacific: 'PAC',
-  argentine: 'ARG', 'south african': 'RSA', swedish: 'SWE', swiss: 'SUI', luxembourg: 'LUX', korean: 'KOR', indian: 'IND',
-  russian: 'RUS', turkish: 'TUR', 'abu dhabi': 'ABU', singapore: 'SGP', azerbaijan: 'AZE', styrian: 'STY',
-  '70th anniversary': '70A', eifel: 'EIF', tuscan: 'TUS', 'emilia romagna': 'EMI', sakhir: 'SKH', 'saudi arabian': 'SAU',
-  qatar: 'QAT', miami: 'MIA', 'las vegas': 'LVG', detroit: 'DET', dallas: 'DAL', 'caesars palace': 'CPL', moroccan: 'MAR',
-  pescara: 'PES', 'indianapolis 500': 'IND', 'madrid': 'MAD',
-}
-/** A three-letter code for an event: its circuit's, else by its name, else the name's first letters. */
-export function raceCode(event: { circuit_id: string; name: string }): string {
-  const name = event.name.replace(/\s*Grand Prix.*$/i, '').trim().toLowerCase()
-  return raceCodes[event.circuit_id] ?? nameCodes[name] ?? nameCodes[event.name.toLowerCase()] ??
-    event.name.replace(/[^A-Za-z0-9]/g, '').slice(0, 3).toUpperCase()
+/** An event's label on charts: the calendar mockup's code for its circuit, else its country's code (two races in one
+ *  country share it, as GBR and GBR in 2020). */
+export function raceCode(event: { circuit_id: string; country_code?: string; name: string }): string {
+  return raceCodes[event.circuit_id] || event.country_code || event.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
 }
 
 const valueAt = (entry: Entry, round: number, metric: Metric) => {

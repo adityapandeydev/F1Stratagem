@@ -1,0 +1,34 @@
+/* Generated from contracts/api/v1/season-calendar.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface SeasonCalendar {
+  checked_at: string | null
+  planned: number
+  rounds: number
+  season: number
+  weekends: Weekend[]
+}
+export interface Weekend {
+  circuit: Circuit
+  date: string
+  event_key: string | null
+  name: string
+  origin: string
+  planned_round: number | null
+  round: number | null
+  sessions: Session[]
+  status: string
+}
+export interface Circuit {
+  bacinger_id: string | null
+  country: string
+  country_code: string
+  id: string
+  latitude: number | null
+  locality: string
+  longitude: number | null
+  name: string
+}
+export interface Session {
+  name: string
+  start_utc: string
+}
