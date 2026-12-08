@@ -31,8 +31,8 @@ export function RankedColumn({ items, year, show, axis, higherIsBetter = false, 
   const cx0 = X0 + 14 + (-minSlot) * SLOT, w = Math.max(W, cx0 + (maxSlot + 1) * SLOT)
   const ticks = niceTicks(lo, hi, 5)
   return <div className={'rc' + (list ? ' with-list' : '')}>
-    <svg viewBox={`0 0 ${w} ${height}`} className="rc-col" role="img" aria-label={axis}>
-      <text x="4" y="10" className="axis">{axis}</text>
+    <figure className="rc-fig"><figcaption className="rc-cap">{axis}</figcaption>
+    <svg viewBox={`0 0 ${w} ${height}`} width={w} height={height} className="rc-col" role="img" aria-label={axis}>
       {ticks.map(t => <g key={t}><line x1={X0 - 4} x2={w - 4} y1={y(t)} y2={y(t)} className="grid"/>
         <text x={X0 - 8} y={y(t) + 3.5} textAnchor="end" className="axis">{show(t)}</text></g>)}
       <line x1={X0} x2={X0} y1={T} y2={B} className="rc-spine"/>
@@ -41,7 +41,7 @@ export function RankedColumn({ items, year, show, axis, higherIsBetter = false, 
         <circle r="5.5" className="rc-dot"/><text x="9" y="3.8" className="rc-code">{it.code}</text>
         <title>{`${it.code}${it.detail ? ' · ' + it.detail : ''}: ${show(it.value)}`}</title>
       </g>)}
-    </svg>
+    </svg></figure>
     {list && <ol className="rc-list">{sorted.map((it, k) => <li key={it.key}>
       <span className="rc-pos">{k + 1}</span>
       <span className="pace-team tint" style={colour(it.team, year, it.step ?? 0)}><i/>{it.code}<small>{it.detail ?? teamDisplayName(it.team, year)}</small></span>

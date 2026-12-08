@@ -112,8 +112,8 @@ function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ra
   return <div className="c2">
     <div className="c2-head">
       {pick.map((r, i) => <div key={i} className={'c2-pick tint c2-' + i} style={style(r, i)}>
-        <i/><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
-          onChange={id => setIds(i ? [ids[0], id] : [id, ids[1]])}/>
+        <i/><span className="analysis-pickers"><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
+          onChange={id => setIds(i ? [ids[0], id] : [id, ids[1]])}/></span>
       </div>)}
       <small className="c2-note">Dot: rank among the {n} drivers who started (right = better)</small>
     </div>
@@ -161,13 +161,13 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
   const show = (v: number) => unit === 'Percent' ? '+' + v.toFixed(2) + ' %' : '+' + v.toFixed(3) + ' s'
   const max = Math.max(...rows.map(r => r.avg!), ...rows.map(r => r.form ?? 0), unit === 'Percent' ? .5 : .4)
   const spark = Math.max(...rows.flatMap(r => r.pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0)), .1)
-  return <section className="card champ-full pace-board">
+  return <Card className="champ-full pace-board" eyebrow="Pace standings" title={`${session} pace standings`}>
+    <p className="card-sub">Every driver's gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}, with the recent form beside it</p>
     <div className="pace-controls">
       <label><span>Session</span><Segments label="Session" options={['Race', 'Qualifying'] as const} value={session} change={setSession}/></label>
       <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
       <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
     </div>
-    <h3 className="ps-title">{session} pace standings <small>gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}</small></h3>
     {loading ? <Loading/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
       : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
       : <div className="rc-pair"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
@@ -191,5 +191,5 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
       (shown with three or more). ▲ form quicker than the season, ▼ slower. Line: session by session, lower is quicker.
       {session === 'Race' ? ' Race pace from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.'
         : ' Qualifying: each driver’s best lap, projected to the last part of qualifying through the drivers who ran in both; dry sessions only.'}</Method>
-  </section>
+  </Card>
 }

@@ -88,7 +88,8 @@ function TeammateGaps({ year, pairs, round, races }: { year: number; pairs: Team
   const [how, setHow] = useState<'Median' | 'Mean'>('Median')
   const [cond, setCond] = useState<'All sessions' | 'Dry only'>('All sessions')
   const keep = (g: PairGap) => cond === 'All sessions' || g.condition === 'dry'
-  return <section className="card champ-full pace-board">
+  return <Card className="champ-full pace-board" eyebrow="Teammates" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate'}>
+    <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : 'Each pair across the season, session by session; click a pair for its rounds'}</p>
     <div className="pace-controls">
       <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
       {!round && <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>}
@@ -103,7 +104,7 @@ function TeammateGaps({ year, pairs, round, races }: { year: number; pairs: Team
         <PairStrips year={year} pairs={pairs} unit={unit} how={how} keep={keep} selected={pairKey(chosen)} select={select}/>
         <PairDetail year={year} p={chosen} races={races} unit={unit} how={how} keep={keep}/>
       </>}
-  </section>
+  </Card>
 }
 
 const surnames = (p: TeammatePair) => [surname(p.a.name), surname(p.b.name)] as const

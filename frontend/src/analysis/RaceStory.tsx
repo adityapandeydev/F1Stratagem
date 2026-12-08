@@ -101,10 +101,8 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
       <Card eyebrow="Race trace" title="Gap to the leader"><RaceTrace drivers={shown} year={year} focus={focus}/></Card>
     </div>
     <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver"><Spread drivers={drivers} year={year} focus={focus}/></Card>
-    <div className="pace-pair">
-      <Card eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={shown.slice(0, 6)} year={year} focus={focus}/></Card>
-      <StintCompare drivers={drivers} year={year}/>
-    </div>
+    <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={shown.slice(0, 6)} year={year} focus={focus}/></Card>
+    <StintCompare drivers={drivers} year={year}/>
     <RaceTraffic year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
     <RaceConsistency year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
     <RaceSummaryCard year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
@@ -260,7 +258,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
   const options = drivers.map(d => ({ id: d.id, label: d.code }))
   const pick = (value: string, set: (v: string) => void, label: string) => <span className="year-range">
     <ChampionshipPicker docked={false} label={label} caption={drivers.find(d => d.id === value)?.code ?? '–'} value={value} options={options} onChange={set}/></span>
-  return <Card eyebrow="Two drivers" title="Stint by stint" actions={<span className="story-pair">{pick(a, setA, 'First driver')}<small>vs</small>{pick(b, setB, 'Second driver')}</span>}>
+  return <Card className="champ-full" eyebrow="Two drivers" title="Stint by stint" actions={<span className="story-pair">{pick(a, setA, 'First driver')}<small>vs</small>{pick(b, setB, 'Second driver')}</span>}>
     {!da || !db || !common.length ? <Empty>Pick two drivers who ran laps together.</Empty> : <>
       <div className="sc-head">{[da, db].map(d => { const c = cleanAvg(d)
         return <p key={d.id} className="tint" style={tint(d)}><span className="pace-team"><i/>{d.code}</span>

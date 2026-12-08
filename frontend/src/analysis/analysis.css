@@ -159,7 +159,6 @@
 .tg-key { fill: var(--muted); } .tg-key.wet { fill: none; stroke: var(--muted); stroke-width: 1.5; }
 
 /* driver pace standings */
-.ps-title { margin: 18px 0 10px; font-size: 15px; } .ps-title small { margin-left: 8px; color: var(--muted); font-weight: 500; font-size: 12px; }
 .ps-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .ps-list li { display: grid; grid-template-columns: 28px minmax(200px, 1.3fr) minmax(120px, 2fr) 110px 110px 120px; align-items: center; gap: 14px; padding: 5px 4px; font-size: 13px; }
 .ps-rank { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
@@ -539,7 +538,7 @@
 /* ranked dot column */
 .rc { display: grid; gap: 18px; align-items: start; }
 .rc.with-list { grid-template-columns: minmax(260px, 1fr) minmax(240px, 1fr); }
-.rc-col { width: 100%; height: auto; display: block; }
+.rc-col { display: block; }
 .rc-col .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }
 .rc-col .axis { fill: var(--muted); font-size: 10.5px; }
 .rc-spine { stroke: var(--muted); stroke-width: 1.5; opacity: .5; }
@@ -590,3 +589,13 @@
 .cs-table td.cs-cell { background: color-mix(in srgb, var(--text) calc(var(--cs) * 1%), transparent); text-align: right; }
 .cs-table th { text-align: right; } .cs-table th:first-child { text-align: left; }
 .cs-table .pace-team small { margin-left: 6px; }
+
+/* card sub-heading and in-card section headings */
+.card-sub { margin: -8px 0 16px; color: var(--muted); font-size: 14px; }
+.sub-head { margin: 22px 0 10px; }
+.sub-head h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+.sub-head p { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
+.rc-fig { margin: 0; min-width: 0; }
+.rc-cap { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.rc-col { max-width: 100%; height: auto; }
+.c2 .analysis-pickers .round-options { left: 0; right: auto; }
