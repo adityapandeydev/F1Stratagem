@@ -13,6 +13,7 @@ export interface CircuitEntry {
   code: string
   country: string
   direction: string | null
+  drawing: string | null
   first_season: number | null
   id: string
   last_season: number | null
@@ -39,6 +40,7 @@ export interface Ref {
 export interface LayoutSpan {
   circuit_type: string
   direction: string
+  drawing: string
   first_season: number
   last_season: number
   layout_id: string

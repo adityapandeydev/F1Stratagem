@@ -10,6 +10,7 @@ export interface CircuitEntry {
   code: string
   country: string
   direction: string | null
+  drawing: string | null
   first_season: number | null
   id: string
   last_season: number | null

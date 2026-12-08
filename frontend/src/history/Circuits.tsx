@@ -18,35 +18,37 @@ import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
 
-type Key = 'name' | 'races' | 'first_season' | 'last_season' | 'length_km' | 'turns' | 'top'
+type Order = 'Races' | 'A–Z' | 'Latest'
 const typeName: Record<string, string> = { street: 'Street', race: 'Permanent', road: 'Road' }
 const span = (a?: number | null, b?: number | null) => a == null ? '–' : a === b ? String(a) : `${a}–${b}`
 
-/** Every circuit that held a championship race, and those on the newest calendar still to hold one. */
+/** F1DB's drawing of a layout (white stroke), painted in the text colour through a mask so it suits both themes. */
+export function Drawing({ id, className = '' }: { id?: string | null; className?: string }) {
+  if (!id) return <span className={'circuit-drawing none ' + className} aria-hidden="true"/>
+  const url = `url(/circuits/f1db/${id}.svg)`
+  return <span className={'circuit-drawing ' + className} aria-hidden="true" style={{ maskImage: url, WebkitMaskImage: url }}/>
+}
+
+/** Every circuit that held a championship race, and those on the newest calendar still to hold one: a tile each with
+ *  the drawing of its latest layout. */
 export function CircuitsIndex() {
   const state = useApi(signal => getJson<HistoryCircuits>('/api/v1/history/circuits', signal), [])
   const [filter, setFilter] = useState<'All' | 'Active'>('All')
+  const [order, setOrder] = useState<Order>('Races')
   const [query, setQuery] = useState('')
-  const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: 'races', desc: true })
   const data = state.status === 'ok' ? state.data : null
   const rows = useMemo(() => {
     if (!data) return []
     const q = query.trim().toLocaleLowerCase()
-    const value = (e: CircuitEntry): number | string => sort.key === 'name' ? e.name : sort.key === 'top' ? e.top_winner?.count ?? -1 : e[sort.key] ?? -1
-    const dir = sort.desc ? -1 : 1
+    const by: Record<Order, (a: CircuitEntry, b: CircuitEntry) => number> = {
+      'Races': (a, b) => b.races - a.races,
+      'A–Z': () => 0,
+      'Latest': (a, b) => (b.last_season ?? 9999) - (a.last_season ?? 9999) || b.races - a.races,
+    }
     return data.entries
       .filter(e => (filter === 'All' || e.active) && (!q || [e.name, e.locality, e.country, e.code].some(s => s.toLocaleLowerCase().includes(q))))
-      .sort((a, b) => {
-        const x = value(a), y = value(b)
-        const c = typeof x === 'string' ? x.localeCompare(y as string) : x - (y as number)
-        return c !== 0 ? c * dir : a.name.localeCompare(b.name)
-      })
-  }, [data, filter, query, sort])
-  const header = (key: Key, label: string, hint?: string) =>
-    <th key={key} aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
-      <button type="button" className={'sort' + (sort.key === key ? ' on' : '')} title={hint}
-        onClick={() => setSort(s => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))}>
-        {label}{sort.key === key && <i aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>
+      .sort((a, b) => by[order](a, b) || a.name.localeCompare(b.name))
+  }, [data, filter, order, query])
   return <main className="seasons history-dir" aria-labelledby="dir-title">
     <HistoryNav/>
     <header className="seasons-heading">
@@ -58,32 +60,20 @@ export function CircuitsIndex() {
         title={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} actions={<>
           <input className="dir-search" type="search" placeholder="Search circuit, place or code" aria-label="Search"
             value={query} onChange={e => setQuery(e.target.value)}/>
+          <Segments label="Order" options={['Races', 'A–Z', 'Latest'] as const} value={order} change={setOrder}/>
           <Segments label="Show" options={['All', 'Active'] as const} value={filter} change={setFilter}/>
         </>}>
-        <div className="standings-scroll" role="region" aria-label="Circuits" tabIndex={0}>
-          <table className="dir-table circuits-table">
-            <thead><tr><th>#</th>{header('name', 'Circuit')}<th>Code</th>{header('races', 'Races')}
-              {header('first_season', 'Years', 'First and latest race')}<th>Type</th>
-              {header('length_km', 'Length', 'Lap length of the latest race')}{header('turns', 'Turns', 'Numbered turns of the latest race')}
-              {header('top', 'Most wins')}</tr></thead>
-            <tbody>{rows.map((e, i) => <tr key={e.id} className="standing-row" style={{ '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
-              <td>{i + 1}</td>
-              <th scope="row"><Link className="entry-name circuit-link" to={'/history/circuits/' + e.id}>{e.name}
-                <span className="nationality">{[e.locality, e.country].filter(Boolean).join(', ')}</span></Link></th>
-              <td className="code">{e.code}</td>
-              <td className="score">{e.races || <span title="Its first race is still to come">–</span>}</td>
-              <td>{span(e.first_season, e.last_season)}</td>
-              <td>{e.circuit_type ? typeName[e.circuit_type] ?? e.circuit_type : '–'}</td>
-              <td>{e.length_km ? e.length_km.toFixed(3) + ' km' : '–'}</td>
-              <td>{e.turns ?? '–'}</td>
-              <td className="tint" style={e.top_winner ? colour(e.top_winner.team.name, e.top_winner.season) : undefined}>
-                {e.top_winner ? <span className="champ-name"><i/><span>{e.top_winner.name} <small>×{e.top_winner.count}</small></span></span> : '–'}</td>
-            </tr>)}</tbody>
-          </table>
-        </div>
+        <div className="circuit-grid">{rows.map((e, i) =>
+          <Link key={e.id} to={'/history/circuits/' + e.id} className="circuit-tile" style={{ '--j': Math.min(i, 24) } as CSSProperties}>
+            <span className="circuit-tile-top"><span className="race-code">{e.code}</span>{e.active && <span className="circuit-active">{data?.calendar_season}</span>}</span>
+            <Drawing id={e.drawing}/>
+            <strong className="circuit-tile-name">{e.name}</strong>
+            <span className="circuit-tile-place">{[e.locality, e.country].filter(Boolean).join(', ')}</span>
+            <span className="circuit-tile-meta">{e.races ? `${e.races} race${e.races === 1 ? '' : 's'} · ${span(e.first_season, e.last_season)}` : 'First race to come'}</span>
+            <span className="circuit-tile-meta">{e.top_winner ? <>Most wins: {e.top_winner.name} ×{e.top_winner.count}</> : '\u00a0'}</span>
+          </Link>)}</div>
         {!rows.length && <p className="state empty">No circuits match this search.</p>}
-        <p className="dir-foot">Active: on the {data?.calendar_season} calendar. Circuit type, length and turns from F1DB (CC BY 4.0); from 2018 the
-          layouts and numbered turns are our own, checked against F1's official circuit maps. Most wins: the latest driver to reach the count on a tie.</p>
+        <p className="dir-foot">Drawings of each circuit's latest layout from F1DB (CC BY 4.0). Most wins: the latest driver to reach the count on a tie.</p>
       </Card>}
   </main>
 }
@@ -133,22 +123,23 @@ export function CircuitPage() {
         </Card>
         <Card eyebrow="Most wins" title="Drivers and constructors">
           {d.driver_wins.length ? <div className="circuit-wins">
-            {[d.driver_wins, d.constructor_wins].map((list, k) => <ol key={k}>{list.map(t =>
-              <li key={t.id} className="tint" style={colour(t.team.name, t.season)}>
-                <span className="champ-name"><i/><span>{k ? teamDisplayName(t.name, t.season) : t.name}</span></span><strong>{t.count}</strong></li>)}</ol>)}
+            {/* a driver may have won here for several teams: drivers carry no team colour */}
+            <ol>{d.driver_wins.map(t => <li key={t.id}><span>{t.name}</span><strong>{t.count}</strong></li>)}</ol>
+            <ol>{d.constructor_wins.map(t => <li key={t.id} className="tint" style={colour(t.name, t.season)}>
+              <span className="champ-name"><i/><span>{teamDisplayName(t.name, t.season)}</span></span><strong>{t.count}</strong></li>)}</ol>
           </div> : <Empty>No race has been run here yet.</Empty>}
         </Card>
         </div>
         <Card className="champ-full" eyebrow="Layouts" title="How the circuit changed">
           <div className="standings-scroll"><table className="standings-table race-table layouts-table">
-            <thead><tr><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>
+            <thead><tr><th aria-label="Drawing"/><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>
             <tbody>{[...d.layouts].reverse().map(l => <tr key={l.layout_id}>
-              <td>{layoutName(l.layout_id)}</td><td>{span(l.first_season, l.last_season)}</td><td>{l.races}</td>
+              <td className="layout-thumb"><Drawing id={l.drawing}/></td><td>{layoutName(l.layout_id)}</td><td>{span(l.first_season, l.last_season)}</td><td>{l.races}</td>
               <td>{l.length_km ? l.length_km.toFixed(3) + ' km' : '–'}</td><td>{l.turns ?? '–'}</td><td>{l.direction.replace('-', ' ')}</td>
               <td>{l.map === 'telemetry' ? 'Drawn' : <span title="Maps are drawn from timing data, which starts in 2018">–</span>}</td>
             </tr>)}</tbody>
           </table></div>
-          <p className="dir-foot">Before 2018 the layouts are F1DB's (CC BY 4.0); from 2018 they are our own, checked against F1's official maps.</p>
+          <p className="dir-foot">Before 2018 the layouts are F1DB's; from 2018 they are our own, checked against F1's official maps. Drawings from F1DB (CC BY 4.0).</p>
         </Card>
         <Card className="champ-full" eyebrow="Races" title="Every race here">
           {d.races.length ? <div className="standings-scroll"><table className="standings-table race-table">
@@ -185,7 +176,8 @@ function MapCard({ circuit, layouts }: { circuit: CircuitEntry; layouts: LayoutS
       change={k => setLayout(names.get(k))}/>}
     {map && kinds.length > 0 && <Segments label="Zones" options={options} value={shownZone} change={setZone}/>}
   </>}>
-    {circuit.map === 'none' ? <Empty>No map: maps are drawn from timing data, which starts in 2018, and no open outline of this circuit exists.</Empty>
+    {circuit.map === 'none' ? <div className="track-well circuit-well"><Drawing id={circuit.drawing} className="large"/>
+        <p className="track-source">F1DB's drawing of the latest layout (CC BY 4.0): no timing data exists for this circuit (it starts in 2018), so no speed, turns or pit lane</p></div>
       : state.status === 'loading' ? <Loading label="Loading the map…"/>
       : state.status === 'error' ? <ErrorState message="The map could not be loaded." retry={() => location.reload()}/>
       : map && <div className="track-well circuit-well"><CircuitMapView map={map} zones={zoneKind}/>

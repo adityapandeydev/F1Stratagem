@@ -21,9 +21,6 @@
 .dir-foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
 
 /* circuits */
-.circuits-table td.code { color: var(--muted); font-weight: 650; letter-spacing: .04em; }
-.circuit-link:hover { text-decoration: underline; text-underline-offset: 3px; }
-.circuits-table td.tint small { color: var(--muted); }
 .circuit-page .circuit-map-card .track-well { min-height: 0; }
 .circuit-static { width: 100%; height: min(520px, 56vw); display: block; }
 .circuit-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
@@ -36,3 +33,20 @@
 .circuit-wins ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; }
 .circuit-wins li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
 .circuit-wins strong { font-variant-numeric: tabular-nums; }
+
+.circuit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
+.circuit-tile { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
+  color: var(--text); transition: transform .25s, border-color .25s, background .25s; animation: tile-in .45s calc(var(--j) * 22ms) both; }
+.circuit-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
+.circuit-tile-top { display: flex; justify-content: space-between; align-items: center; }
+.circuit-active { font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
+.circuit-drawing { display: block; width: 100%; aspect-ratio: 1.6; margin: 6px 0 8px; background: var(--text); opacity: .85;
+  mask-size: contain; mask-repeat: no-repeat; mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }
+.circuit-drawing.none { background: none; }
+.circuit-drawing.large { aspect-ratio: auto; height: min(420px, 50vw); margin: 24px 0; }
+.circuit-tile-name { font-size: 14.5px; line-height: 1.25; }
+.circuit-tile-place, .circuit-tile-meta { color: var(--muted); font-size: 12px; }
+.layout-thumb { width: 64px; }
+.layout-thumb .circuit-drawing { width: 52px; margin: 0; aspect-ratio: 1.2; }
+@keyframes tile-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .circuit-tile { animation: none; } }

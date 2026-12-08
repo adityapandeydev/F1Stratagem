@@ -42,6 +42,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0030_layout_map_pit", include_str!("../migrations/0030_layout_map_pit.sql")),
     ("0031_layout_map_zones", include_str!("../migrations/0031_layout_map_zones.sql")),
     ("0032_layout_map_source_kind", include_str!("../migrations/0032_layout_map_source_kind.sql")),
+    ("0033_event_circuits_f1db_layout", include_str!("../migrations/0033_event_circuits_f1db_layout.sql")),
 ];
 
 pub fn connect() -> Result<Client> {

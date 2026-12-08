@@ -1,7 +1,8 @@
 //! Every championship race's circuit facts: its layout, circuit type (street, permanent,
 //! road), direction, lap length, turns, laps and race distance.
 //!
-//! - Facts: F1DB (`config/history/circuit-facts.csv`, written by `tools/circuit_facts.py`).
+//! - Facts: F1DB (`config/history/circuit-facts.csv`, written by `tools/circuit_facts.py`),
+//!   with F1DB's layout id (which names the site's layout drawing).
 //! - From 2018 the layout and its numbered turns are the signed-off layout registry's
 //!   (`track-layouts/events.csv` in the archive); before 2018 the layout is F1DB's.
 //! - A race F1DB does not list yet (a weekend after the last F1DB update) carries the
@@ -167,7 +168,7 @@ impl Product for CircuitFacts {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -195,15 +196,15 @@ impl Product for CircuitFacts {
         let rows = event_circuits(races, &facts()?, &registry(&text)?)?;
         let insert = tx.prepare(
             "insert into analysis.event_circuits (output_id, event_key, season, round, circuit_id, layout_id, facts_source,
-                 circuit_type, direction, length_km, turns, laps, distance_km)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                 circuit_type, direction, length_km, turns, laps, distance_km, f1db_layout)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
         )?;
         for e in rows {
             let (season, round) = e.event_key.split_once('-').context("event key")?;
             let (season, round): (i32, i32) = (season.parse()?, round.parse()?);
             let f = &e.facts;
             tx.execute(&insert, &[&output_id, &e.event_key, &season, &round, &e.circuit_id, &e.layout_id, &e.source,
-                &f.circuit_type, &f.direction, &f.length_km, &f.turns, &f.laps, &f.distance_km])?;
+                &f.circuit_type, &f.direction, &f.length_km, &f.turns, &f.laps, &f.distance_km, &f.f1db_layout])?;
         }
         Ok(())
     }

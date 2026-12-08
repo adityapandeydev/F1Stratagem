@@ -33,6 +33,8 @@ type CircuitEntry struct {
 	LengthKm    *float64 `json:"length_km"`
 	Turns       *int     `json:"turns"`
 	Layouts     int      `json:"layouts"`
+	// F1DB's layout drawing of its latest race (public/circuits/f1db/<drawing>.svg, CC BY 4.0)
+	Drawing *string `json:"drawing"`
 	// a map drawn from timing data (2018 on); else an outline placeholder, else none
 	Map string `json:"map"`
 	// the driver with the most wins here (the latest to reach that count on a tie)
@@ -70,6 +72,8 @@ type LayoutSpan struct {
 	Direction   string   `json:"direction"`
 	LengthKm    *float64 `json:"length_km"`
 	Turns       *int     `json:"turns"`
+	// F1DB's layout drawing of the span's latest race
+	Drawing string `json:"drawing"`
 	// telemetry, outline or none
 	Map string `json:"map"`
 }
@@ -90,7 +94,7 @@ const circuitEntrySQL = `
 	with r as (select * from analysis.event_circuits_current where not (event_key = any($1))),
 	agg as (select circuit_id, count(*)::int races, min(season)::int first, max(season)::int last,
 	               count(distinct layout_id)::int layouts from r group by 1),
-	latest as (select distinct on (circuit_id) circuit_id, circuit_type, direction, length_km, turns
+	latest as (select distinct on (circuit_id) circuit_id, circuit_type, direction, length_km, turns, nullif(f1db_layout, '') drawing
 	           from r order by circuit_id, event_key desc),
 	cal as (select distinct circuit_id from ref.calendar_events
 	        where season = (select max(season) from ref.calendar_events)),
@@ -105,7 +109,7 @@ const circuitEntrySQL = `
 	top as (select distinct on (circuit_id) * from wins order by circuit_id, n desc, last desc)
 	select c.id, c.name, coalesce(c.locality, ''), coalesce(c.country, ''), coalesce(agg.races, 0), agg.first, agg.last,
 	       c.id in (select circuit_id from cal), latest.circuit_type, latest.direction, latest.length_km, latest.turns,
-	       coalesce(agg.layouts, 0), case when maps.telemetry then 'telemetry' when maps.telemetry is not null then 'outline' else 'none' end,
+	       coalesce(agg.layouts, 0), latest.drawing, case when maps.telemetry then 'telemetry' when maps.telemetry is not null then 'outline' else 'none' end,
 	       top.driver_id, top.name, top.n, top.team_id, top.team, top.season
 	from ref.circuits c
 	left join agg on agg.circuit_id = c.id
@@ -126,7 +130,7 @@ func (s *Store) circuitEntries(ctx context.Context, where string, args ...any) (
 		var wid, wname, tid, tname *string
 		var wn, wseason *int
 		if err := rows.Scan(&e.ID, &e.Name, &e.Locality, &e.Country, &e.Races, &e.FirstSeason, &e.LastSeason, &e.Active,
-			&e.CircuitType, &e.Direction, &e.LengthKm, &e.Turns, &e.Layouts, &e.Map, &wid, &wname, &wn, &tid, &tname, &wseason); err != nil {
+			&e.CircuitType, &e.Direction, &e.LengthKm, &e.Turns, &e.Layouts, &e.Drawing, &e.Map, &wid, &wname, &wn, &tid, &tname, &wseason); err != nil {
 			return nil, err
 		}
 		e.Code = circuits.Code(e.ID)
@@ -164,7 +168,7 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 	rows, err := s.pool.Query(ctx, `
 		select layout_id, min(season)::int, max(season)::int, count(*)::int, (array_agg(circuit_type order by event_key desc))[1],
 		       (array_agg(direction order by event_key desc))[1], (array_agg(length_km order by event_key desc))[1],
-		       (array_agg(turns order by event_key desc))[1],
+		       (array_agg(turns order by event_key desc))[1], (array_agg(f1db_layout order by event_key desc))[1],
 		       coalesce((select m.kind from analysis.layout_maps_current m where m.layout_id = e.layout_id), 'none')
 		from analysis.event_circuits_current e
 		where not (event_key = any($1)) and circuit_id = $2 group by layout_id order by min(event_key)`, sealed, id)
@@ -173,7 +177,7 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 	}
 	for rows.Next() {
 		var l LayoutSpan
-		if err := rows.Scan(&l.LayoutID, &l.FirstSeason, &l.LastSeason, &l.Races, &l.CircuitType, &l.Direction, &l.LengthKm, &l.Turns, &l.Map); err != nil {
+		if err := rows.Scan(&l.LayoutID, &l.FirstSeason, &l.LastSeason, &l.Races, &l.CircuitType, &l.Direction, &l.LengthKm, &l.Turns, &l.Drawing, &l.Map); err != nil {
 			rows.Close()
 			return out, err
 		}

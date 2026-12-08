@@ -24,6 +24,12 @@
             "null"
           ]
         },
+        "drawing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "first_season": {
           "type": [
             "integer",
@@ -83,6 +89,7 @@
         "code",
         "country",
         "direction",
+        "drawing",
         "first_season",
         "id",
         "last_season",

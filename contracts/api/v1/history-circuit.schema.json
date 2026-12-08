@@ -87,6 +87,12 @@
             "null"
           ]
         },
+        "drawing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "first_season": {
           "type": [
             "integer",
@@ -146,6 +152,7 @@
         "code",
         "country",
         "direction",
+        "drawing",
         "first_season",
         "id",
         "last_season",
@@ -264,6 +271,9 @@
         "direction": {
           "type": "string"
         },
+        "drawing": {
+          "type": "string"
+        },
         "first_season": {
           "type": "integer"
         },
@@ -295,6 +305,7 @@
       "required": [
         "circuit_type",
         "direction",
+        "drawing",
         "first_season",
         "last_season",
         "layout_id",
