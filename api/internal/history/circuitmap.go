@@ -13,12 +13,17 @@ import (
 type CircuitMap struct {
 	LayoutID  string `json:"layout_id"`
 	CircuitID string `json:"circuit_id"`
+	// telemetry: drawn from the timing feed; outline: a placeholder (bacinger/f1-circuits, north
+	// up, its own frame) with no speed, turns or pit lane
+	Kind string `json:"kind"`
 	// event: the asked weekend's own layout; newest: the circuit's newest map (no weekend
 	// asked, or the weekend's layout is not known yet)
 	Match string `json:"match"`
 	// the weekend and session whose laps drew the outline
 	SourceEvent   string `json:"source_event"`
 	SourceSession string `json:"source_session"`
+	// Q, SQ, FP3, FP2 or FP1 (empty for a placeholder outline)
+	SourceKind string `json:"source_kind"`
 	// degrees to turn the frame so the map reads like F1's official map
 	Rotation float64 `json:"rotation"`
 	LengthM  float64 `json:"length_m"`
@@ -32,6 +37,17 @@ type CircuitMap struct {
 	// [x, y] from pit entry to exit; null when no stop could be drawn (pit_source says why)
 	Pit       *[][2]float64 `json:"pit"`
 	PitSource string        `json:"pit_source"`
+	// overtaking zones along the lap: drs (2018-2025, measured) and straight_mode (2026 on)
+	Zones []Zone `json:"zones"`
+}
+
+// Zone is a stretch of the lap (metres from the line); an end before the start runs across the line.
+type Zone struct {
+	Kind   string  `json:"kind"`
+	Zone   string  `json:"zone"`
+	StartM float64 `json:"start_m"`
+	EndM   float64 `json:"end_m"`
+	Source string  `json:"source"`
 }
 
 // Corner is a numbered turn (a letter for lettered turns such as 1A).
@@ -47,12 +63,15 @@ type Corner struct {
 // known), else the circuit's newest map.
 func (s *Store) CircuitMap(ctx context.Context, circuit, event string) (CircuitMap, error) {
 	const cols = `layout_id, circuit_id, source_event, source_session, rotation, length_m, points, corners,
-		corners_source, corner_fit_m, pit, pit_source`
+		corners_source, corner_fit_m, pit, pit_source, kind, zones, source_kind`
 	scan := func(row pgx.Row, match string) (CircuitMap, error) {
 		m := CircuitMap{Match: match}
-		var points, corners, pit []byte
+		var points, corners, pit, zones []byte
 		if err := row.Scan(&m.LayoutID, &m.CircuitID, &m.SourceEvent, &m.SourceSession, &m.Rotation, &m.LengthM,
-			&points, &corners, &m.CornersSource, &m.CornerFitM, &pit, &m.PitSource); err != nil {
+			&points, &corners, &m.CornersSource, &m.CornerFitM, &pit, &m.PitSource, &m.Kind, &zones, &m.SourceKind); err != nil {
+			return m, err
+		}
+		if err := json.Unmarshal(zones, &m.Zones); err != nil {
 			return m, err
 		}
 		if err := json.Unmarshal(points, &m.Points); err != nil {
@@ -78,7 +97,7 @@ func (s *Store) CircuitMap(ctx context.Context, circuit, event string) (CircuitM
 		}
 	}
 	m, err := scan(s.pool.QueryRow(ctx, `select `+cols+` from analysis.layout_maps_current
-		where circuit_id = $1 order by source_event desc limit 1`, circuit), "newest")
+		where circuit_id = $1 order by kind = 'telemetry' desc, source_event desc limit 1`, circuit), "newest")
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, notFound("no map of circuit %s", circuit)
 	}

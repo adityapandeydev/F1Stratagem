@@ -18,6 +18,9 @@
         "corners_source": {
           "type": "string"
         },
+        "kind": {
+          "type": "string"
+        },
         "layout_id": {
           "type": "string"
         },
@@ -61,8 +64,17 @@
         "source_event": {
           "type": "string"
         },
+        "source_kind": {
+          "type": "string"
+        },
         "source_session": {
           "type": "string"
+        },
+        "zones": {
+          "items": {
+            "$ref": "#/$defs/Zone"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -70,6 +82,7 @@
         "corner_fit_m",
         "corners",
         "corners_source",
+        "kind",
         "layout_id",
         "length_m",
         "match",
@@ -78,7 +91,9 @@
         "points",
         "rotation",
         "source_event",
-        "source_session"
+        "source_kind",
+        "source_session",
+        "zones"
       ],
       "type": "object"
     },
@@ -107,6 +122,34 @@
         "number",
         "x",
         "y"
+      ],
+      "type": "object"
+    },
+    "Zone": {
+      "additionalProperties": false,
+      "properties": {
+        "end_m": {
+          "type": "number"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        },
+        "start_m": {
+          "type": "number"
+        },
+        "zone": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "end_m",
+        "kind",
+        "source",
+        "start_m",
+        "zone"
       ],
       "type": "object"
     }

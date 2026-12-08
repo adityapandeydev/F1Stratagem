@@ -78,3 +78,6 @@ a.race-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb
 .notes-item ul { padding-left: 16px; list-style: disc; }
 .notes-sources { font-size: 12px !important; }
 .notes-sources a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+
+/* the session switch slides sideways inside the card, never past its edges */
+.session-slider { position: relative; overflow: hidden; }

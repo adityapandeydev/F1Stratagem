@@ -5,6 +5,7 @@ export interface CircuitMap {
   corner_fit_m: number
   corners: Corner[]
   corners_source: string
+  kind: string
   layout_id: string
   length_m: number
   match: string
@@ -13,7 +14,9 @@ export interface CircuitMap {
   points: number[][]
   rotation: number
   source_event: string
+  source_kind: string
   source_session: string
+  zones: Zone[]
 }
 export interface Corner {
   distance_m: number
@@ -21,4 +24,11 @@ export interface Corner {
   number: number
   x: number
   y: number
+}
+export interface Zone {
+  end_m: number
+  kind: string
+  source: string
+  start_m: number
+  zone: string
 }

@@ -432,7 +432,7 @@ impl Product for LayoutMaps {
     }
 
     fn algorithm_version(&self) -> i32 {
-        3
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -496,14 +496,14 @@ impl Product for LayoutMaps {
                 let Some(id) = session(data, event, kind) else { continue };
                 match outline(&session_dir(root, id))? {
                     Ok((t, _)) => {
-                        drawn = Some((event.clone(), id.to_string(), t));
+                        drawn = Some((event.clone(), id.to_string(), kind, t));
                         break 'events;
                     }
                     Err(e) => why.push(format!("{id}: {e}")),
                 }
             }
         }
-        let Some((event, session_id, line)) = drawn else {
+        let Some((event, session_id, source_kind, line)) = drawn else {
             eprintln!("  {version}: no map ({})", why.join("; "));
             return Ok(());
         };
@@ -583,10 +583,10 @@ impl Product for LayoutMaps {
         };
         tx.execute(
             "insert into analysis.layout_maps (output_id, layout_id, circuit_id, source_event, source_session, rotation,
-                 length_m, points, corners, corners_source, corner_fit_m, pit, pit_source, zones)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+                 length_m, points, corners, corners_source, corner_fit_m, pit, pit_source, zones, source_kind)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
             &[&output_id, version, &layout.circuit, &event, &session_id, &rotation, &line.length(), &json!(points),
-              &json!(corners), &corners_source, &fit, &pit, &pit_source, &json!(zones)],
+              &json!(corners), &corners_source, &fit, &pit, &pit_source, &json!(zones), &source_kind],
         )?;
         Ok(())
     }

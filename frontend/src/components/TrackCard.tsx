@@ -5,7 +5,8 @@ import { seasonCalendar } from '../weekend/calendar'
 import { teamColourByName } from '../theme/teamColours'
 import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
-type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit: [number, number][] | null }
+type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit: [number, number][] | null
+  kind: string; zones: CircuitMap['zones']; note: string }
 
 const W = 878, H = 475, PAD = 46
 
@@ -21,12 +22,32 @@ function useOutline(season: number | undefined, round: number | undefined) {
       .then(id => id ? getJson<CircuitMap>(`/api/v1/circuits/${id}/map?event=${season}-${String(round).padStart(2, '0')}`, ctl.signal) : null)
       .then(m => setOutline(m && {
         rotation: m.rotation, points: m.points as [number, number, number][], pit: m.pit as [number, number][] | null,
-        corners: m.corners.map(c => ({ label: c.number + c.letter, x: c.x, y: c.y })),
+        corners: m.corners.map(c => ({ label: c.number + c.letter, x: c.x, y: c.y })), kind: m.kind,
+        // the zones of the weekend's rules: DRS to 2025, straight mode from 2026
+        zones: m.zones.filter(z => z.kind === (season >= 2026 ? 'straight_mode' : 'drs')),
+        note: mapNote(m),
       }))
       .catch(() => {})
     return () => ctl.abort()
   }, [season, round])
   return outline
+}
+
+/** Where the map comes from, stated on the card. */
+export function mapNote(m: CircuitMap) {
+  if (m.kind === 'outline') return 'Outline only, from bacinger/f1-circuits: redrawn from timing data after the first session here'
+  const session = ({ Q: 'qualifying', SQ: 'sprint qualifying' } as Record<string, string>)[m.source_kind] ?? m.source_kind
+  return `Drawn from the quickest laps of ${m.source_event.slice(0, 4)} round ${Number(m.source_event.slice(5))} ${session}` +
+    (m.match === 'newest' ? ' (the newest map of this circuit)' : '')
+}
+
+/** Sample indices along a zone (points every 10 m), across the line when it ends before it starts. */
+export function zoneIndices(z: { start_m: number; end_m: number }, n: number) {
+  const a = Math.round(z.start_m / 10) % n, b = Math.round(z.end_m / 10) % n
+  const out: number[] = []
+  for (let i = a; i !== b && out.length <= n; i = (i + 1) % n) out.push(i)
+  out.push(b)
+  return out
 }
 
 const stops = [
@@ -133,7 +154,12 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
                 <path d={path} className="road-glow" strokeWidth="40" filter="url(#track-glow)" />
                 <path d={path} className="road-edge" strokeWidth="24" />
                 <path d={path} className="road" strokeWidth="20" />
-                {mode === 'Teams' || chosen.length ? <path d={path} className="road-plain" strokeWidth="5" /> :
+                {outline?.zones.map(z => {
+                  const idx = zoneIndices(z, samples.length)
+                  return <path key={z.kind + z.zone} className="zone-line" strokeWidth="30" strokeLinecap="round"
+                    d={'M' + idx.map(i => samples[i].x.toFixed(1) + ',' + samples[i].y.toFixed(1)).join(' L')}><title>{(z.kind === 'drs' ? 'DRS zone ' : 'Straight mode zone ') + z.zone}</title></path>
+                })}
+                {mode === 'Teams' || chosen.length || outline?.kind === 'outline' ? <path d={path} className="road-plain" strokeWidth="5" /> :
                   samples.map((p, i) => {
                     const next = samples[(i + 1) % samples.length]
                     return <line key={i} x1={p.x} y1={p.y} x2={next.x} y2={next.y} stroke={p.color} strokeWidth="7" strokeLinecap="round" />
@@ -168,6 +194,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
               colourOf={(d, sel) => sel >= 0 ? selColour(d, sel) : colour(d)} dimOthers={chosen.length > 0} toggle={toggle} />
           </svg>
         ) : <p className="track-empty">The circuit map appears when the session's data arrives.</p>}
+        {outline && <p className="track-source">{outline.note}{outline.zones.length ? ` · highlighted: ${season >= 2026 ? 'straight mode' : 'DRS'} zones` : ''}</p>}
         <div className="track-foot">
           {chosen.length ? (
             <button className="chip selection" onClick={() => setSelected([])} aria-label="Show all cars">

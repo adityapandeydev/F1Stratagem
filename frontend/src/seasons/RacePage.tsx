@@ -28,6 +28,14 @@ const slide = {
     opacity: { duration: .11, ease: 'easeIn' as const } } }),
 } satisfies Variants
 
+/** Switching session slides the classification the way of the pill picked: a later session in from the right. */
+const sessionSlide = {
+  enter: (dir: number) => ({ x: dir * 48, opacity: 0 }),
+  center: { x: 0, opacity: 1, transition: { x: { type: 'spring' as const, duration: .42, bounce: .06 },
+    opacity: { duration: .2, delay: .05, ease: 'easeOut' as const } } },
+  exit: (dir: number) => ({ x: dir * -48, opacity: 0, transition: { duration: .14, ease: 'easeIn' as const } }),
+} satisfies Variants
+
 /** A race: its official classifications (race, sprint, qualifying), with the previous and next race a click away. */
 export function RacePage() {
   const params = useParams()
@@ -66,6 +74,8 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
   const sessions: Session[] = e.has_sprint ? ['Race', 'Sprint', 'Qualifying'] : ['Race', 'Qualifying']
   const shown = sessions.includes(session) ? session : 'Race'
   const key = eventKey(year, e.round)
+  const [seen, setSeen] = useState({ shown, dir: 1 })
+  if (seen.shown !== shown) setSeen({ shown, dir: sessions.indexOf(shown) > sessions.indexOf(seen.shown) ? 1 : -1 })
   return <>
     <header className="champ-heading">
       <div><Link className="back-link" to={`/history/seasons/${year}`}>← {year} season</Link>
@@ -81,8 +91,14 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
     </header>
     <Card className="champ-full" eyebrow={shown === 'Qualifying' ? 'Qualifying' : 'Classification'}
       title={shown === 'Race' ? shortName(e.name) : `${shown} · ${shortName(e.name)}`}>
-      {shown === 'Qualifying' ? <QualifyingTable key={key} season={year} keyed={key}/>
-        : <ResultsTable key={key + shown} season={year} keyed={key} session={shown === 'Sprint' ? 'sprint' : 'race'}/>}
+      <div className="session-slider">
+        <AnimatePresence mode="popLayout" initial={false} custom={seen.dir}>
+          <motion.div key={shown} custom={seen.dir} variants={sessionSlide} initial="enter" animate="center" exit="exit">
+            {shown === 'Qualifying' ? <QualifyingTable season={year} keyed={key}/>
+              : <ResultsTable season={year} keyed={key} session={shown === 'Sprint' ? 'sprint' : 'race'}/>}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </Card>
     <Card className="champ-full" eyebrow="Analysis" title="Race analysis">
       <p className="state empty">This race's analysis (race pace, car-only pace and driver skills) appears here once the
