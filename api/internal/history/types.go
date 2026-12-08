@@ -61,7 +61,9 @@ type SeasonResponse struct {
 type SeasonEvent struct {
 	Event
 	// the circuit's country code (GBR), the round's label on charts; empty when unknown
-	CountryCode   string `json:"country_code"`
+	CountryCode string `json:"country_code"`
+	// the circuit's three-letter code (SIL), the round's label on charts and race cards
+	CircuitCode   string `json:"circuit_code"`
 	HasSprint     bool   `json:"has_sprint"`
 	HasQualifying bool   `json:"has_qualifying"`
 	// more than one only when a winning car was shared (1950s)

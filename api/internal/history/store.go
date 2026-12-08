@@ -3,6 +3,7 @@ package history
 import (
 	"context"
 	"errors"
+	"github.com/aditya/f1stratagem/api/internal/circuits"
 	"net/http"
 	"sort"
 
@@ -257,6 +258,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 		if err := rows.Scan(&e.EventKey, &e.Season, &e.Round, &e.Name, &e.CircuitID, &e.Date, &e.CountryCode); err != nil {
 			return out, err
 		}
+		e.CircuitCode = circuits.Code(e.CircuitID)
 		e.Winners = []EventWinner{}
 		idx[e.EventKey] = len(out.Events)
 		out.Events = append(out.Events, e)

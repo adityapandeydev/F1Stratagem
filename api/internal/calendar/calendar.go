@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/aditya/f1stratagem/api/internal/circuits"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -65,13 +66,15 @@ type Session struct {
 }
 
 type Circuit struct {
-	ID          string   `json:"id"`
-	Name        string   `json:"name"`
-	Locality    string   `json:"locality"`
-	Country     string   `json:"country"`
-	CountryCode string   `json:"country_code"`
-	Latitude    *float64 `json:"latitude"`
-	Longitude   *float64 `json:"longitude"`
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Locality    string `json:"locality"`
+	Country     string `json:"country"`
+	CountryCode string `json:"country_code"`
+	// the circuit's three-letter code (SIL)
+	Code      string   `json:"code"`
+	Latitude  *float64 `json:"latitude"`
+	Longitude *float64 `json:"longitude"`
 	// the circuit's id in bacinger/f1-circuits, when it has one
 	BacingerID *string `json:"bacinger_id"`
 }
@@ -111,6 +114,7 @@ func (c *Calendar) Season(ctx context.Context, season int, now time.Time) (Seaso
 			&ci.ID, &ci.Name, &ci.Locality, &ci.Country, &ci.CountryCode, &ci.Latitude, &ci.Longitude, &ci.BacingerID); err != nil {
 			return out, err
 		}
+		ci.Code = circuits.Code(ci.ID)
 		if err := json.Unmarshal(sessions, &w.Sessions); err != nil {
 			return out, err
 		}

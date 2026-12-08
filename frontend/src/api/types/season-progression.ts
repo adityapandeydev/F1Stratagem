@@ -45,6 +45,7 @@ export interface GroupMember {
   points: number
 }
 export interface SeasonEvent {
+  circuit_code: string
   circuit_id: string
   country_code: string
   date: string

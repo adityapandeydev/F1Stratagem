@@ -56,7 +56,7 @@ function SeasonTile({ s, index }: { s: SeasonSummary; index: number }) {
   const constructorText = constructor ? teamDisplayName(constructor.name, s.season)
     : s.season < 1958 ? 'Not held until 1958' : '–'
   return <Link to={'/seasons/' + s.season} className="season-tile" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
-    <span className="season-year">{s.season}{s.has_notes && <sup title="The standings of this season carry a note">?</sup>}</span>
+    <span className="season-year">{s.season}{s.has_notes && <sup title="This season has notes on its standings: see the season page">?</sup>}</span>
     <span className="season-champs">
       <span><small>{decided ? 'Drivers' : 'Leading driver'}</small>
         <strong className="champ-name tint" style={driverTeam ? colour(driverTeam, s.season) : undefined}><i/><span>{driver?.name ?? '–'}</span></strong></span>

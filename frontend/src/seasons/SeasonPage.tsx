@@ -13,6 +13,7 @@ import { seasonCalendar } from '../weekend/calendar'
 import type { RaceSummary, PodiumPlace } from '../api/types/season-races'
 import type { Weekend } from '../api/types/season-calendar'
 import { seasonRaces, shortDate, shortName } from './shared'
+import { SeasonNotes } from './SeasonNotes'
 import './seasons.css'
 
 /** A season: its championship as of any round (standings first), then a card for every race. */
@@ -21,6 +22,7 @@ export function SeasonPage() {
   if (!Number.isInteger(year) || year < 1950 || year > 2100) return <NotFound />
   return <ChampionshipPage key={year} year={year} title={String(year)}
     lead={<Link className="back-link" to="/seasons">← All seasons</Link>}>
+    <SeasonNotes year={year}/>
     <RaceGrid year={year}/>
   </ChampionshipPage>
 }
@@ -41,7 +43,7 @@ function RaceGrid({ year }: { year: number }) {
       : <ol className="race-grid">
         {ran.map((r, i) => <RaceCard key={r.event.event_key} race={r} year={year} index={i}/>)}
         {upcoming.map((w, i) => <li key={w.date + w.circuit.id} className="race-card upcoming" style={{ '--i': Math.min(ran.length + i, 30) } as CSSProperties}>
-          <div className="race-card-top"><span className="race-code">{w.circuit.country_code}</span><span>R{w.round}</span><span>{shortDate(w.date)}</span></div>
+          <div className="race-card-top"><span className="race-code">{w.circuit.code}</span><span>R{w.round}</span><span>{shortDate(w.date)}</span></div>
           <strong className="race-name">{shortName(w.name)}</strong>
           <p className="race-upcoming">{w.status === 'upcoming' ? 'Upcoming' : 'Results to come'}</p>
         </li>)}

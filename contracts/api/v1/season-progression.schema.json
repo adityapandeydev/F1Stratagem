@@ -346,6 +346,9 @@
     "SeasonEvent": {
       "additionalProperties": false,
       "properties": {
+        "circuit_code": {
+          "type": "string"
+        },
         "circuit_id": {
           "type": "string"
         },
@@ -381,6 +384,7 @@
         }
       },
       "required": [
+        "circuit_code",
         "circuit_id",
         "country_code",
         "date",

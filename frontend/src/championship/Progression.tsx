@@ -11,8 +11,9 @@ type Point = [number, number]
 const left = 55, right = 945, top = 38, bottom = 388, width = 1000
 /** An event's label on charts: its country's code, the same for every race in a country (USA, USA, USA in 2026; GBR, GBR
  *  in 2020); the full name shows on hover and in the round picker. */
-export function raceCode(event: { country_code?: string; name: string }): string {
-  return event.country_code || event.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
+/** A round's label: its circuit's three-letter code (SIL, MON, LVG). */
+export function raceCode(event: { circuit_code?: string; name: string }): string {
+  return event.circuit_code || event.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
 }
 
 const valueAt = (entry: Entry, round: number, metric: Metric) => {

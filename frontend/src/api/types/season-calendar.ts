@@ -20,6 +20,7 @@ export interface Weekend {
 }
 export interface Circuit {
   bacinger_id: string | null
+  code: string
   country: string
   country_code: string
   id: string

@@ -66,3 +66,15 @@ a.race-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb
 @media (prefers-reduced-motion: reduce) {
   .decade, .season-tile, .race-card-wrap, .race-card.upcoming { animation: none; }
 }
+
+/* season notes: what the "?" on a season marks */
+.notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px 28px; }
+.notes-grid section { display: grid; gap: 10px; align-content: start; }
+.notes-grid h3 { font-size: 15px; font-weight: 700; }
+.notes-grid p, .notes-grid li { color: var(--muted); font-size: 13.5px; line-height: 1.55; }
+.notes-rules { font-weight: 600; }
+.notes-item { display: grid; gap: 4px; padding: 10px 0 0 12px; border-left: 3px solid var(--status-provisional); }
+.notes-item strong { font-size: 13.5px; }
+.notes-item ul { padding-left: 16px; list-style: disc; }
+.notes-sources { font-size: 12px !important; }
+.notes-sources a { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
