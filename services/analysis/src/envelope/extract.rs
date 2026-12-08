@@ -160,7 +160,7 @@ pub fn free_laps(laps: &[TimedLap]) -> Vec<bool> {
 }
 
 /// Per-driver telemetry, read once.
-struct Telemetry<'a> {
+pub(crate) struct Telemetry<'a> {
     dir: &'a Path,
     car: HashMap<String, Option<CarData>>,
     pos: HashMap<String, Option<PosData>>,
@@ -186,7 +186,7 @@ fn read_car(path: &Path) -> Result<Option<CarData>> {
     Ok(Some(out))
 }
 
-fn read_pos(path: &Path) -> Result<Option<PosData>> {
+pub(crate) fn read_pos(path: &Path) -> Result<Option<PosData>> {
     if !path.exists() {
         return Ok(None);
     }
@@ -205,7 +205,7 @@ fn read_pos(path: &Path) -> Result<Option<PosData>> {
 }
 
 impl<'a> Telemetry<'a> {
-    fn new(dir: &'a Path) -> Self {
+    pub(crate) fn new(dir: &'a Path) -> Self {
         Self { dir, car: HashMap::new(), pos: HashMap::new() }
     }
 
@@ -217,7 +217,7 @@ impl<'a> Telemetry<'a> {
         Ok(self.car[driver].as_ref())
     }
 
-    fn trace(&mut self, lap: &TimedLap) -> Result<Option<Trace>> {
+    pub(crate) fn trace(&mut self, lap: &TimedLap) -> Result<Option<Trace>> {
         if !self.pos.contains_key(&lap.driver) {
             let data = read_pos(&self.dir.join(format!("source/pos_data/driver-{}.parquet", lap.driver)))?;
             self.pos.insert(lap.driver.clone(), data);

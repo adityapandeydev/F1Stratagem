@@ -8,6 +8,7 @@ pub mod calibrate;
 pub mod calibration;
 pub mod car_quali;
 pub mod car_race;
+pub mod circuit_maps;
 pub mod cloud;
 pub mod combined;
 pub mod envelope;
