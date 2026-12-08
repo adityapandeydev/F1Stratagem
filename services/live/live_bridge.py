@@ -167,6 +167,60 @@ def next_session(schedule: list[dict]) -> dict | None:
     return next((s for s in schedule if s["start_utc"] > now), None)
 
 
+def derive_gaps(drivers, info, timing, series):
+    """Gaps and intervals the stream did not carry (official ones are kept), from COMPARABLE times only
+    (review 2026-12-08). Practice: each best lap against the classified leader's best (the order is by best lap; if
+    the leader's best is not the fastest the times are not comparable and nothing is derived). Qualifying: within
+    one segment - each driver's best of the segment he was last classified in (the current one, or the one he was
+    knocked out of) against that segment's fastest, the interval against the car ahead's time in the same segment.
+    Without the segment times nothing is derived (session-wide bests can come from different segments)."""
+    kind = info.get("Type")
+    qualifying = kind == "Qualifying" or "Qualifying" in (info.get("Name") or "")
+    if not qualifying and kind != "Practice":
+        return
+    if not qualifying:
+        bests = [seconds(r["best"]) for r in drivers]
+        known = [b for b in bests if b is not None]
+        if not drivers or bests[0] is None or bests[0] != min(known):
+            return
+        for i, r in enumerate(drivers):
+            if i and bests[i] is not None:
+                if r["gap"] in (None, ""):
+                    r["gap"] = f"{bests[i] - bests[0]:+.3f}"
+                if bests[i - 1] is not None and r["interval"] in (None, ""):
+                    r["interval"] = f"{bests[i] - bests[i - 1]:+.3f}"
+        return
+    segments = {r["number"]: [seconds((v or {}).get("Value")) for v in items((timing.get(r["number"]) or {}).get("BestLapTimes"))]
+                for r in drivers}
+    parts = [int(s["QualifyingPart"]) for s in series if str((s or {}).get("QualifyingPart", "")).isdigit()]
+    part = max(parts) if parts else max((len(v) for v in segments.values()), default=0)
+    if part < 1:
+        return
+
+    def last_time(number):
+        """(segment index, time) of the driver's latest segment with a time, up to the current one."""
+        times = segments.get(number, [])[:part]
+        for k in range(len(times) - 1, -1, -1):
+            if times[k] is not None:
+                return k, times[k]
+        return None, None
+    fastest = {}
+    for times in segments.values():
+        for k, v in enumerate(times[:part]):
+            if v is not None and (k not in fastest or v < fastest[k]):
+                fastest[k] = v
+    for i, r in enumerate(drivers):
+        k, mine = last_time(r["number"])
+        if k is None:
+            continue
+        if r["gap"] in (None, "") and mine > fastest[k]:
+            r["gap"] = f"{mine - fastest[k]:+.3f}"
+        if i and r["interval"] in (None, ""):
+            ahead = segments.get(drivers[i - 1]["number"], [])
+            if k < len(ahead) and ahead[k] is not None:
+                r["interval"] = f"{mine - ahead[k]:+.3f}"
+
+
 def seconds(lap):
     """'1:23.956' -> 83.956; None when empty."""
     if not lap:
@@ -258,17 +312,7 @@ class State:
                 "best_sectors": [(b or {}).get("Value") for b in items((stats.get(num) or {}).get("BestSectors"))],
             })
         drivers.sort(key=lambda r: r["position"])
-        # practice and qualifying: the stream may carry no gap, so derive it from the best laps
-        bests = [seconds(r["best"]) for r in drivers]
-        if info.get("Type") in ("Practice", "Qualifying") or "Qualifying" in (info.get("Name") or ""):
-            reference = min((b for b in bests if b is not None), default=None)
-            for i, r in enumerate(drivers):
-                if bests[i] is None:
-                    continue
-                if r["gap"] in (None, "") and bests[i] > reference:
-                    r["gap"] = f"{bests[i] - reference:+.3f}"
-                if i and bests[i - 1] is not None and r["interval"] in (None, ""):
-                    r["interval"] = f"{bests[i] - bests[i - 1]:+.3f}"
+        derive_gaps(drivers, info, timing, items((t.get("SessionData") or {}).get("Series")))
         fastest = {"lap": None, "sectors": [None, None, None]}
         for d in drivers:
             b = seconds(d["best"])

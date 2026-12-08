@@ -124,17 +124,32 @@ def cutoff(archive, plan, event_key, session_type, label, without=()):
     raise ValueError(label)
 
 
-def _seat(archive, driver_id, time, event_key=None):
-    """(number, team, lineage) of the driver's latest session available by `time` (of
-    `event_key` only, when given)."""
+def _sessions_of(archive, driver_id, time, event_key=None):
+    """The driver's entrant rows of sessions available by `time` (of `event_key` only, when given), oldest first."""
     seen = archive.entrants[archive.entrants.driver_id == driver_id].drop(columns=["event_key"], errors="ignore")
     seen = seen.merge(archive.sessions[["session_id", "event_key", "available_at_utc"]], on="session_id")
     seen = seen[(seen.available_at_utc <= time) & ((seen.event_key == event_key) if event_key else True)]
-    seen = seen.sort_values("available_at_utc")
+    return seen.sort_values("available_at_utc")
+
+
+def _seat(archive, driver_id, time, event_key=None):
+    """(number, team, lineage) of the driver's latest session available by `time` (of
+    `event_key` only, when given)."""
+    seen = _sessions_of(archive, driver_id, time, event_key)
     if seen.empty:
         return None
     last = seen.iloc[-1]
     return last.driver_number, last.team_id, last.lineage_id
+
+
+def _number(archive, driver_id, time, event_key=None):
+    """The driver's latest USABLE car number (a whole number) by `time` (of `event_key` only, when given), looked
+    up apart from the seat: a newer session row without a number must not hide an older valid one (review
+    2026-12-08). None without one."""
+    seen = _sessions_of(archive, driver_id, time, event_key)
+    numbers = pd.to_numeric(seen.driver_number, errors="coerce")
+    ok = numbers.notna() & np.isfinite(numbers.fillna(0)) & (numbers.fillna(0) % 1 == 0)
+    return str(int(numbers[ok].iloc[-1])) if ok.any() else None
 
 
 def _team_of(archive, team_name, time):
@@ -203,8 +218,9 @@ def roster(archive, event_key, time):
             if pd.isna(team) and seat:
                 team, lineage = seat[1], seat[2]
             printed = None if printed is None or pd.isna(printed) or not str(printed).isdigit() else str(int(printed))
-            number = here[0] if here and pd.notna(here[0]) else printed if printed is not None else seat[0] if seat else None
-            if pd.isna(number):
+            # the number apart from the seat: this event's latest usable one, the printed one, the latest usable one
+            number = _number(archive, driver, time, event_key) or printed or _number(archive, driver, time)
+            if number is None:
                 # a forecast without an entrant spreads every chance over the wrong field: no roster (and no
                 # forecast, its reason shown) rather than a silent gap (owner 2026-12-07)
                 raise LookupError(f"{event_key}: driver {driver} has no car number (entry list, this event or an "

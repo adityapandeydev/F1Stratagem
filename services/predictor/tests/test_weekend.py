@@ -506,6 +506,27 @@ def test_a_listed_driver_without_any_car_number_stops_the_roster_with_the_driver
     assert len(frame) == 10 and frame.set_index("driver_id").driver_number["d6"] == "77"
 
 
+def test_a_newer_session_without_a_number_does_not_hide_an_older_valid_number():
+    """Review 2026-12-08: a returning driver (77 in the previous race) whose current session row and printed number
+    are missing keeps 77; the refusal stays for a driver with no usable number anywhere."""
+    numbers = [str(n) for n in range(1, 11)]
+    seats = [None] * 10
+    numbers[6], seats[6] = "", "77"
+    archive = _listed(numbers, seats)
+    fp1 = pd.Timestamp("2027-05-01T08:30Z")
+    archive.sessions = pd.concat([archive.sessions, pd.DataFrame({
+        "session_id": ["2027-05-1"], "event_key": ["2027-05"], "available_at_utc": [fp1], "session_type": ["FP1"],
+        "season": [2027]})], ignore_index=True)
+    archive.entrants = pd.concat([archive.entrants, pd.DataFrame({
+        "session_id": ["2027-05-1"], "driver_id": ["d6"], "driver_number": [None], "team_id": ["team"],
+        "lineage_id": ["team"], "team_name": ["Team"]})], ignore_index=True)
+    frame, _ = live.roster(archive, "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+    assert frame.set_index("driver_id").driver_number["d6"] == "77"
+    archive.entrants.loc[archive.entrants.driver_id == "d6", "driver_number"] = None
+    with pytest.raises(LookupError, match="driver d6 has no car number"):
+        live.roster(archive, "2027-05", pd.Timestamp("2027-05-01T09:00Z"))
+
+
 def test_a_corrected_result_is_a_new_version_and_the_earlier_one_stays_auditable(tmp_path):
     ledger = Ledger(tmp_path)
     target = pd.DataFrame({"session_id": "2027-05-5", "driver_number": ["1", "2"], "driver_id": ["a", "b"],

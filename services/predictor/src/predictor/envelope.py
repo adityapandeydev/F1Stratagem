@@ -41,8 +41,11 @@ APEX_DROP = 0.05
 PRIOR_SPEEDS_KMH = (80.0, 120.0, 160.0, 200.0, 240.0, 280.0)
 PRIOR_SHARE = 0.25
 MIN_ENVELOPE_SAMPLES = 30
-# starting values of what pass 1 does NOT fit (pass 2 replaces them); the lateral grip (lat_mu, aero) and the drag are
-# fitted in pass 1 and never defaulted: without the data the envelope is not built (owner 2026-12-07)
+# field values for what pass 1 does not fit. The lateral grip (lat_mu, aero) and the drag are fitted in pass 1 and
+# never defaulted: without the data the envelope is not built (owner 2026-12-07). Braking and traction are fitted per
+# team from pass 2, but a team with too few usable speed bins (braking < 3, traction < 2) keeps the FIELD value - the
+# field median, or these defaults when no team fitted it - and its fit records that (diag brake_from_field /
+# traction_from_field). loss is not fitted at all: fixed at 0 (collinear with the drag).
 FIRST_PASS_DEFAULTS = {"traction_mu": 1.0, "brake_mu": 1.5, "loss": 0.0}
 
 
@@ -278,9 +281,11 @@ def fit_session(laps_by_team, path, curv, slope, field=None, lat_prior=None):
             b = np.vstack(rows_b) if rows_b else np.empty((0, 2))
             env = _envelope(b[:, 0], b[:, 1] - res["drag"] * b[:, 0] ** 2, 30) if len(b) >= MIN_ENVELOPE_SAMPLES else []
             res["brake_mu"] = float(np.clip(np.median(env.y / load(env.v)), *BRAKE_MU)) if len(env) >= 3 else field["brake_mu"]
+            diag["brake_from_field"] = bool(len(env) < 3)
             t_ = np.vstack(rows_t) if rows_t else np.empty((0, 2))
             env = _envelope(t_[:, 0], t_[:, 1] + res["drag"] * t_[:, 0] ** 2, 20) if len(t_) >= MIN_ENVELOPE_SAMPLES else []
             res["traction_mu"] = float(np.clip(np.median(env.y / load(env.v)), *TRACTION_MU)) if len(env) >= 2 else field["traction_mu"]
+            diag["traction_from_field"] = bool(len(env) < 2)
         diag["n_brake"] = int(sum(len(x) for x in rows_b))
         diag["n_traction"] = int(sum(len(x) for x in rows_t))
         diag["at_bound"] = [k_ for k_, (lo, hi) in (("aero", AERO), ("lat_mu", LAT_MU), ("traction_mu", TRACTION_MU),

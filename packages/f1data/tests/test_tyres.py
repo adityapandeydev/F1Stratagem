@@ -78,3 +78,21 @@ def test_sealed_name_variant_cannot_fall_back_to_an_open_race(tmp_path):
         doc(2026, "LAS-VEGAS GRAND PRIX", 1, "2026-11-06T10:00:00+00:00", ("C1", "C2", "C3")),
     ])
     assert tyres.nominations(tmp_path).empty
+
+
+def test_a_sealed_round_under_another_name_is_left_unresolved_not_placed_on_an_open_race(tmp_path):
+    """Review 2026-12-08: "Las Vegas GP" (an alias of the sealed Las Vegas Grand Prix) published before the open
+    2026-20 race must not be placed on 2026-20 by date; in a season with sealed rounds an unmatched name stays
+    unresolved and its compound values are never read. Other seasons keep the date fallback (Mexican / Mexico City)."""
+    write_events(tmp_path, EVENTS)
+    write_docs(tmp_path, [
+        doc(2026, "São Paulo Grand Prix", 1, "2026-11-04T10:00:00+00:00", ("C2", "C3", "C4")),
+        doc(2026, "Las Vegas GP", 2, "2026-11-06T10:00:00+00:00", ("C9", "C9", "C9")),
+        doc(2025, "Mexican Grand Prix", 1, "2025-10-22T10:00:00+00:00", ("C2", "C4", "C5")),
+    ])
+    n = tyres.nominations(tmp_path)
+    got = n.set_index("event_key")
+    assert tuple(got.loc["2026-20", ["hard", "medium", "soft"]]) == ("C2", "C3", "C4")
+    assert "C9" not in set(n.hard) | set(n.medium) | set(n.soft)
+    assert n.attrs["unresolved"] == [(2026, "Las Vegas GP", 2)]
+    assert tuple(got.loc["2025-20", ["hard", "medium", "soft"]]) == ("C2", "C4", "C5"), "date fallback outside"
