@@ -1,0 +1,644 @@
+season,round,session,driver_number,f1db_driver,position_text,laps,reason
+2018,1,race,8,romain-grosjean,DNF,24,Wheel
+2018,1,race,9,marcus-ericsson,DNF,5,Hydraulics
+2018,1,race,10,pierre-gasly,DNF,13,Engine
+2018,1,race,20,kevin-magnussen,DNF,22,Wheel
+2018,1,race,35,sergey-sirotkin,DNF,4,Brakes
+2018,2,race,3,daniel-ricciardo,DNF,1,Electrical
+2018,2,race,7,kimi-raikkonen,DNF,35,Wheel
+2018,2,race,33,max-verstappen,DNF,3,Transmission
+2018,3,race,28,brendon-hartley,20,51,Gearbox
+2018,4,race,3,daniel-ricciardo,DNF,39,Collision
+2018,4,race,8,romain-grosjean,DNF,42,Accident
+2018,4,race,27,nico-hulkenberg,DNF,10,Accident
+2018,4,race,31,esteban-ocon,DNF,0,Collision
+2018,4,race,33,max-verstappen,DNF,39,Collision
+2018,4,race,35,sergey-sirotkin,DNF,0,Collision
+2018,4,race,77,valtteri-bottas,14,48,Puncture
+2018,5,race,2,stoffel-vandoorne,DNF,45,Gearbox
+2018,5,race,7,kimi-raikkonen,DNF,25,Turbo
+2018,5,race,8,romain-grosjean,DNF,0,Collision
+2018,5,race,10,pierre-gasly,DNF,0,Collision
+2018,5,race,27,nico-hulkenberg,DNF,0,Collision
+2018,5,race,31,esteban-ocon,DNF,38,Oil leak
+2018,6,race,14,fernando-alonso,DNF,52,Gearbox
+2018,6,race,16,charles-leclerc,18,70,Collision
+2018,6,race,28,brendon-hartley,19,70,Collision damage
+2018,7,race,14,fernando-alonso,DNF,40,Exhaust
+2018,7,race,18,lance-stroll,DNF,0,Collision
+2018,7,race,28,brendon-hartley,DNF,0,Collision
+2018,8,race,10,pierre-gasly,DNF,0,Collision
+2018,8,race,11,sergio-perez,DNF,27,Engine
+2018,8,race,14,fernando-alonso,16,50,Suspension
+2018,8,race,18,lance-stroll,17,48,Puncture
+2018,8,race,31,esteban-ocon,DNF,0,Collision
+2018,9,race,2,stoffel-vandoorne,15,65,Collision damage
+2018,9,race,3,daniel-ricciardo,DNF,53,Exhaust
+2018,9,race,27,nico-hulkenberg,DNF,11,Engine
+2018,9,race,28,brendon-hartley,DNF,54,Hydraulics
+2018,9,race,44,lewis-hamilton,DNF,62,Fuel pressure
+2018,9,race,77,valtteri-bottas,DNF,13,Hydraulics
+2018,10,race,8,romain-grosjean,DNF,37,Collision
+2018,10,race,9,marcus-ericsson,DNF,31,Accident
+2018,10,race,16,charles-leclerc,DNF,18,Wheel
+2018,10,race,28,brendon-hartley,DNF,1,Power unit
+2018,10,race,33,max-verstappen,15,46,Brakes
+2018,10,race,55,carlos-sainz-jr,DNF,37,Collision
+2018,11,race,3,daniel-ricciardo,DNF,27,Power loss
+2018,11,race,5,sebastian-vettel,DNF,51,Accident
+2018,11,race,14,fernando-alonso,16,65,Gearbox
+2018,11,race,18,lance-stroll,DNF,53,Brakes
+2018,11,race,35,sergey-sirotkin,DNF,51,Oil leak
+2018,12,race,2,stoffel-vandoorne,DNF,49,Gearbox
+2018,12,race,16,charles-leclerc,DNF,0,Suspension
+2018,12,race,33,max-verstappen,DNF,5,Power loss
+2018,13,race,3,daniel-ricciardo,DNF,28,Collision damage
+2018,13,race,7,kimi-raikkonen,DNF,8,Collision damage
+2018,13,race,14,fernando-alonso,DNF,0,Collision
+2018,13,race,16,charles-leclerc,DNF,0,Collision
+2018,13,race,27,nico-hulkenberg,DNF,0,Collision
+2018,14,race,3,daniel-ricciardo,DNF,23,Clutch
+2018,14,race,8,romain-grosjean,DSQ,53,Illegal floor
+2018,14,race,14,fernando-alonso,DNF,9,Electrical
+2018,14,race,28,brendon-hartley,DNF,0,Collision
+2018,15,race,31,esteban-ocon,DNF,0,Collision
+2018,16,race,10,pierre-gasly,DNF,4,Brakes
+2018,16,race,28,brendon-hartley,DNF,4,Brakes
+2018,17,race,16,charles-leclerc,DNF,38,Mechanical
+2018,17,race,20,kevin-magnussen,DNF,8,Collision damage
+2018,17,race,27,nico-hulkenberg,DNF,37,Engine
+2018,18,race,3,daniel-ricciardo,DNF,8,Battery
+2018,18,race,8,romain-grosjean,DNF,2,Collision
+2018,18,race,14,fernando-alonso,DNF,1,Collision
+2018,18,race,16,charles-leclerc,DNF,31,Collision damage
+2018,18,race,20,kevin-magnussen,DSQ,56,Fuel
+2018,18,race,31,esteban-ocon,DSQ,56,Fuel
+2018,19,race,3,daniel-ricciardo,DNF,61,Hydraulics
+2018,19,race,11,sergio-perez,DNF,38,Brakes
+2018,19,race,14,fernando-alonso,DNF,3,Water pressure
+2018,19,race,55,carlos-sainz-jr,DNF,28,Clutch
+2018,20,race,9,marcus-ericsson,DNF,20,Collision damage
+2018,20,race,27,nico-hulkenberg,DNF,32,Overheating
+2018,21,race,7,kimi-raikkonen,DNF,6,Power loss
+2018,21,race,9,marcus-ericsson,DNF,24,Power loss
+2018,21,race,10,pierre-gasly,DNF,46,Engine
+2018,21,race,27,nico-hulkenberg,DNF,0,Collision
+2018,21,race,31,esteban-ocon,DNF,44,Engine
+2019,1,race,3,daniel-ricciardo,DNF,28,Accident damage
+2019,1,race,8,romain-grosjean,DNF,29,Wheel
+2019,1,race,55,carlos-sainz-jr,DNF,9,Power unit
+2019,2,race,3,daniel-ricciardo,18,53,Power loss
+2019,2,race,8,romain-grosjean,DNF,16,Collision damage
+2019,2,race,27,nico-hulkenberg,17,53,Power unit
+2019,2,race,55,carlos-sainz-jr,19,53,Gearbox
+2019,3,race,4,lando-norris,18,50,Collision damage
+2019,3,race,26,daniil-kvyat,DNF,41,Collision damage
+2019,3,race,27,nico-hulkenberg,DNF,16,Power unit
+2019,4,race,3,daniel-ricciardo,DNF,31,Collision damage
+2019,4,race,8,romain-grosjean,DNF,38,Brakes
+2019,4,race,10,pierre-gasly,DNF,38,Driveshaft
+2019,4,race,26,daniil-kvyat,DNF,33,Collision damage
+2019,5,race,4,lando-norris,DNF,44,Collision
+2019,5,race,18,lance-stroll,DNF,44,Collision
+2019,6,race,16,charles-leclerc,DNF,16,Puncture
+2019,7,race,4,lando-norris,DNF,8,Suspension
+2019,7,race,23,alexander-albon,DNF,59,Collision damage
+2019,8,race,8,romain-grosjean,DNF,44,Retirement
+2019,10,race,8,romain-grosjean,DNF,9,Collision damage
+2019,10,race,20,kevin-magnussen,DNF,6,Collision damage
+2019,10,race,99,antonio-giovinazzi,DNF,18,Spun off
+2019,11,race,3,daniel-ricciardo,DNF,13,Exhaust
+2019,11,race,4,lando-norris,DNF,25,Power loss
+2019,11,race,10,pierre-gasly,14,61,Collision
+2019,11,race,11,sergio-perez,DNF,1,Accident
+2019,11,race,16,charles-leclerc,DNF,27,Accident
+2019,11,race,27,nico-hulkenberg,DNF,39,Accident
+2019,11,race,77,valtteri-bottas,DNF,56,Accident
+2019,12,race,8,romain-grosjean,DNF,49,Water pressure
+2019,13,race,4,lando-norris,11,43,Power loss
+2019,13,race,33,max-verstappen,DNF,0,Accident
+2019,13,race,55,carlos-sainz-jr,DNF,1,Power loss
+2019,13,race,99,antonio-giovinazzi,18,42,Accident
+2019,14,race,20,kevin-magnussen,DNF,43,Hydraulics
+2019,14,race,26,daniil-kvyat,DNF,29,Oil leak
+2019,14,race,55,carlos-sainz-jr,DNF,27,Wheel
+2019,15,race,7,kimi-raikkonen,DNF,49,Collision
+2019,15,race,11,sergio-perez,DNF,42,Oil leak
+2019,15,race,63,george-russell,DNF,34,Collision
+2019,16,race,3,daniel-ricciardo,DNF,24,Collision damage
+2019,16,race,5,sebastian-vettel,DNF,26,Power loss
+2019,16,race,8,romain-grosjean,DNF,0,Collision
+2019,16,race,63,george-russell,DNF,27,Wheel nut
+2019,16,race,88,robert-kubica,DNF,28,Withdrew
+2019,17,race,3,daniel-ricciardo,DSQ,51,Brake bias
+2019,17,race,27,nico-hulkenberg,DSQ,51,Brake bias
+2019,17,race,33,max-verstappen,DNF,14,Collision damage
+2019,18,race,4,lando-norris,DNF,48,Withdrew
+2019,18,race,7,kimi-raikkonen,DNF,58,Overheating
+2019,19,race,5,sebastian-vettel,DNF,7,Suspension
+2019,19,race,10,pierre-gasly,16,54,Suspension
+2019,19,race,20,kevin-magnussen,18,52,Brakes
+2019,19,race,88,robert-kubica,DNF,31,Oil leak
+2019,20,race,5,sebastian-vettel,17,65,Collision
+2019,20,race,16,charles-leclerc,18,65,Collision
+2019,20,race,18,lance-stroll,19,65,Suspension
+2019,20,race,77,valtteri-bottas,DNF,51,Oil pressure
+2019,21,race,18,lance-stroll,DNF,45,Brakes
+2020,1,race,3,daniel-ricciardo,DNF,17,Overheating
+2020,1,race,7,kimi-raikkonen,DNF,53,Wheel
+2020,1,race,8,romain-grosjean,DNF,49,Brakes
+2020,1,race,18,lance-stroll,DNF,20,Engine
+2020,1,race,20,kevin-magnussen,DNF,24,Brakes
+2020,1,race,23,alexander-albon,13,67,Electronics
+2020,1,race,26,daniil-kvyat,12,69,Suspension
+2020,1,race,33,max-verstappen,DNF,11,Electronics
+2020,1,race,63,george-russell,DNF,49,Fuel pressure
+2020,2,race,5,sebastian-vettel,DNF,1,Collision damage
+2020,2,race,16,charles-leclerc,DNF,4,Collision damage
+2020,2,race,31,esteban-ocon,DNF,25,Overheating
+2020,3,race,10,pierre-gasly,DNF,15,Gearbox
+2020,4,race,20,kevin-magnussen,DNF,1,Collision
+2020,4,race,26,daniil-kvyat,DNF,11,Puncture
+2020,4,race,27,nico-hulkenberg,DNS,,Clutch
+2020,5,race,20,kevin-magnussen,DNF,43,Tyre shortage
+2020,6,race,16,charles-leclerc,DNF,38,Electrical
+2020,7,race,55,carlos-sainz-jr,DNS,,Power unit
+2020,7,race,63,george-russell,DNF,9,Collision
+2020,7,race,99,antonio-giovinazzi,DNF,9,Accident
+2020,8,race,5,sebastian-vettel,DNF,6,Brakes
+2020,8,race,16,charles-leclerc,DNF,23,Accident
+2020,8,race,20,kevin-magnussen,DNF,17,Power unit
+2020,8,race,33,max-verstappen,DNF,30,Power unit
+2020,9,race,6,nicholas-latifi,DNF,6,Collision damage
+2020,9,race,10,pierre-gasly,DNF,0,Collision
+2020,9,race,18,lance-stroll,DNF,42,Accident
+2020,9,race,20,kevin-magnussen,DNF,5,Collision
+2020,9,race,31,esteban-ocon,DNF,7,Brakes
+2020,9,race,33,max-verstappen,DNF,0,Collision
+2020,9,race,55,carlos-sainz-jr,DNF,5,Collision
+2020,9,race,99,antonio-giovinazzi,DNF,5,Collision
+2020,10,race,18,lance-stroll,DNF,0,Collision
+2020,10,race,55,carlos-sainz-jr,DNF,0,Accident
+2020,11,race,4,lando-norris,DNF,42,Power unit
+2020,11,race,23,alexander-albon,DNF,23,Radiator
+2020,11,race,31,esteban-ocon,DNF,22,Hydraulics
+2020,11,race,63,george-russell,DNF,12,Collision
+2020,11,race,77,valtteri-bottas,DNF,18,Power unit
+2020,12,race,18,lance-stroll,DNF,51,Collision damage
+2020,13,race,10,pierre-gasly,DNF,8,Coolant leak
+2020,13,race,20,kevin-magnussen,DNF,47,Gearbox
+2020,13,race,31,esteban-ocon,DNF,27,Gearbox
+2020,13,race,33,max-verstappen,DNF,50,Puncture
+2020,13,race,63,george-russell,DNF,51,Accident
+2020,14,race,6,nicholas-latifi,DNF,39,Collision damage
+2020,14,race,8,romain-grosjean,DNF,49,Collision damage
+2020,14,race,20,kevin-magnussen,17,55,Withdrew
+2020,14,race,99,antonio-giovinazzi,DNF,11,Gearbox
+2020,15,race,8,romain-grosjean,DNF,0,Collision
+2020,15,race,11,sergio-perez,18,53,Power unit
+2020,15,race,18,lance-stroll,DNF,2,Collision
+2020,16,race,6,nicholas-latifi,DNF,52,Oil leak
+2020,16,race,16,charles-leclerc,DNF,0,Collision
+2020,16,race,33,max-verstappen,DNF,0,Collision
+2020,17,race,11,sergio-perez,DNF,8,Power unit
+2021,1,race,6,nicholas-latifi,18,51,Fuel system
+2021,1,race,9,nikita-mazepin,DNF,0,Accident
+2021,1,race,10,pierre-gasly,17,52,Suspension
+2021,1,race,14,fernando-alonso,DNF,32,Brakes
+2021,2,race,5,sebastian-vettel,15,61,Gearbox
+2021,2,race,6,nicholas-latifi,DNF,0,Accident
+2021,2,race,63,george-russell,DNF,30,Collision
+2021,2,race,77,valtteri-bottas,DNF,30,Collision
+2021,3,race,7,kimi-raikkonen,DNF,1,Collision
+2021,4,race,22,yuki-tsunoda,DNF,6,Electrical
+2021,5,race,16,charles-leclerc,DNS,,Driveshaft hub
+2021,5,race,77,valtteri-bottas,DNF,29,Wheel nut
+2021,6,race,18,lance-stroll,DNF,29,Tyre
+2021,6,race,31,esteban-ocon,DNF,3,Turbocharger
+2021,6,race,33,max-verstappen,18,45,Tyre
+2021,6,race,63,george-russell,17,48,Gearbox
+2021,8,race,10,pierre-gasly,DNF,1,Collision
+2021,8,race,63,george-russell,DNF,36,Power unit
+2021,9,race,31,esteban-ocon,DNF,0,Collision
+2021,10,race,5,sebastian-vettel,DNF,40,Overheating
+2021,10,race,33,max-verstappen,DNF,0,Collision
+2021,10,sprint,11,sergio-perez,20,16,Vibration
+2021,11,race,4,lando-norris,DNF,2,Collision damage
+2021,11,race,5,sebastian-vettel,DSQ,70,Fuel sample
+2021,11,race,9,nikita-mazepin,DNF,3,Collision
+2021,11,race,11,sergio-perez,DNF,0,Collision
+2021,11,race,16,charles-leclerc,DNF,0,Collision
+2021,11,race,18,lance-stroll,DNF,0,Collision
+2021,11,race,77,valtteri-bottas,DNF,0,Collision
+2021,13,race,9,nikita-mazepin,DNF,41,Water leak
+2021,13,race,22,yuki-tsunoda,DNF,48,Engine
+2021,13,race,63,george-russell,17,69,Battery
+2021,14,race,9,nikita-mazepin,DNF,41,Power unit
+2021,14,race,10,pierre-gasly,DNF,3,Suspension
+2021,14,race,22,yuki-tsunoda,DNS,0,Brakes
+2021,14,race,33,max-verstappen,DNF,25,Collision
+2021,14,race,44,lewis-hamilton,DNF,25,Collision
+2021,14,sprint,10,pierre-gasly,DNF,0,Accident
+2021,15,race,6,nicholas-latifi,19,47,Accident damage
+2021,15,race,47,mick-schumacher,DNF,32,Oil leak
+2021,17,race,10,pierre-gasly,DNF,14,Suspension
+2021,17,race,14,fernando-alonso,DNF,49,Rear wing
+2021,17,race,31,esteban-ocon,DNF,40,Mechanical
+2021,18,race,22,yuki-tsunoda,DNF,0,Collision
+2021,18,race,47,mick-schumacher,DNF,0,Collision
+2021,19,race,3,daniel-ricciardo,DNF,49,Power loss
+2021,19,race,18,lance-stroll,DNF,47,Collision damage
+2021,20,race,6,nicholas-latifi,DNF,50,Puncture
+2021,20,race,77,valtteri-bottas,DNF,48,Puncture damage
+2021,21,race,5,sebastian-vettel,DNF,44,Collision damage
+2021,21,race,9,nikita-mazepin,DNF,14,Collision
+2021,21,race,11,sergio-perez,DNF,14,Collision
+2021,21,race,47,mick-schumacher,DNF,8,Accident
+2021,21,race,63,george-russell,DNF,14,Collision
+2021,22,race,6,nicholas-latifi,DNF,50,Accident
+2021,22,race,7,kimi-raikkonen,DNF,25,Brakes
+2021,22,race,9,nikita-mazepin,DNS,,Withdrew
+2021,22,race,11,sergio-perez,15,55,Oil pressure
+2021,22,race,63,george-russell,DNF,26,Gearbox
+2021,22,race,99,antonio-giovinazzi,DNF,33,Hydraulics
+2022,1,race,1,max-verstappen,19,54,Fuel system
+2022,1,race,10,pierre-gasly,DNF,44,Power unit
+2022,1,race,11,sergio-perez,18,56,Fuel system
+2022,2,race,3,daniel-ricciardo,DNF,35,Gearbox
+2022,2,race,6,nicholas-latifi,DNF,14,Accident
+2022,2,race,14,fernando-alonso,DNF,35,Water pressure
+2022,2,race,22,yuki-tsunoda,DNS,,Power unit
+2022,2,race,23,alexander-albon,14,47,Collision damage
+2022,2,race,47,mick-schumacher,DNS,,Accident in qualifying
+2022,2,race,77,valtteri-bottas,DNF,36,Cooling system
+2022,3,race,1,max-verstappen,DNF,38,Fuel leak
+2022,3,race,5,sebastian-vettel,DNF,22,Accident
+2022,3,race,55,carlos-sainz-jr,DNF,1,Spun off
+2022,4,race,14,fernando-alonso,DNF,6,Collision damage
+2022,4,race,55,carlos-sainz-jr,DNF,0,Collision
+2022,4,sprint,24,guanyu-zhou,DNF,0,Collision
+2022,5,race,4,lando-norris,DNF,39,Collision
+2022,5,race,5,sebastian-vettel,17,54,Collision
+2022,5,race,10,pierre-gasly,DNF,45,Suspension
+2022,5,race,20,kevin-magnussen,16,56,Front wing
+2022,5,race,24,guanyu-zhou,DNF,6,Water leak
+2022,6,race,16,charles-leclerc,DNF,27,Turbo
+2022,6,race,24,guanyu-zhou,DNF,28,Power loss
+2022,7,race,20,kevin-magnussen,DNF,19,Water pressure
+2022,7,race,23,alexander-albon,DNF,48,Mechanical
+2022,7,race,47,mick-schumacher,DNF,24,Accident
+2022,8,race,16,charles-leclerc,DNF,21,Power unit
+2022,8,race,18,lance-stroll,16,46,Vibrations
+2022,8,race,20,kevin-magnussen,DNF,31,Power unit
+2022,8,race,24,guanyu-zhou,DNF,23,Hydraulics
+2022,8,race,55,carlos-sainz-jr,DNF,8,Hydraulics
+2022,9,race,11,sergio-perez,DNF,7,Gearbox
+2022,9,race,22,yuki-tsunoda,DNF,47,Accident
+2022,9,race,47,mick-schumacher,DNF,18,Hydraulics
+2022,10,race,10,pierre-gasly,DNF,26,Collision damage
+2022,10,race,23,alexander-albon,DNF,0,Collision
+2022,10,race,24,guanyu-zhou,DNF,0,Collision
+2022,10,race,31,esteban-ocon,DNF,37,Fuel pump
+2022,10,race,63,george-russell,DNF,0,Collision
+2022,10,race,77,valtteri-bottas,DNF,20,Gearbox
+2022,11,race,6,nicholas-latifi,DNF,48,Undertray
+2022,11,race,11,sergio-perez,DNF,24,Collision damage
+2022,11,race,55,carlos-sainz-jr,DNF,56,Power unit
+2022,11,sprint,5,sebastian-vettel,19,21,Collision damage
+2022,11,sprint,14,fernando-alonso,DNS,,Electrical
+2022,12,race,6,nicholas-latifi,DNF,40,Collision damage
+2022,12,race,16,charles-leclerc,DNF,17,Accident
+2022,12,race,20,kevin-magnussen,DNF,37,Collision damage
+2022,12,race,22,yuki-tsunoda,DNF,17,Undertray
+2022,12,race,24,guanyu-zhou,16,47,Power unit
+2022,13,race,77,valtteri-bottas,20,65,Fuel system
+2022,14,race,44,lewis-hamilton,DNF,0,Collision damage
+2022,14,race,77,valtteri-bottas,DNF,1,Accident
+2022,15,race,22,yuki-tsunoda,DNF,43,Differential
+2022,15,race,77,valtteri-bottas,DNF,53,Engine
+2022,16,race,3,daniel-ricciardo,DNF,45,Oil leak
+2022,16,race,5,sebastian-vettel,DNF,10,Engine
+2022,16,race,14,fernando-alonso,DNF,31,Water pressure
+2022,16,race,18,lance-stroll,DNF,39,Engine
+2022,17,race,6,nicholas-latifi,DNF,7,Collision damage
+2022,17,race,14,fernando-alonso,DNF,20,Engine
+2022,17,race,22,yuki-tsunoda,DNF,34,Accident
+2022,17,race,23,alexander-albon,DNF,25,Collision damage
+2022,17,race,24,guanyu-zhou,DNF,6,Collision
+2022,17,race,31,esteban-ocon,DNF,26,Engine
+2022,18,race,23,alexander-albon,DNF,0,Collision damage
+2022,18,race,55,carlos-sainz-jr,DNF,0,Accident
+2022,19,race,18,lance-stroll,DNF,21,Collision
+2022,19,race,55,carlos-sainz-jr,DNF,1,Collision damage
+2022,19,race,77,valtteri-bottas,DNF,16,Spun off
+2022,20,race,14,fernando-alonso,19,63,Engine
+2022,20,race,22,yuki-tsunoda,DNF,50,Collision damage
+2022,21,race,3,daniel-ricciardo,DNF,0,Collision
+2022,21,race,4,lando-norris,DNF,50,Gearbox
+2022,21,race,20,kevin-magnussen,DNF,0,Collision
+2022,21,sprint,23,alexander-albon,DNF,12,Undertray
+2022,22,race,6,nicholas-latifi,19,55,Collision damage
+2022,22,race,14,fernando-alonso,DNF,27,Water leak
+2022,22,race,44,lewis-hamilton,18,55,Gearbox
+2023,1,race,16,charles-leclerc,DNF,39,Engine
+2023,1,race,31,esteban-ocon,DNF,41,Withdrew
+2023,1,race,81,oscar-piastri,DNF,13,Electrical
+2023,2,race,18,lance-stroll,DNF,16,Engine
+2023,2,race,23,alexander-albon,DNF,27,Brakes
+2023,3,race,2,logan-sargeant,16,56,Collision
+2023,3,race,10,pierre-gasly,13,56,Collision
+2023,3,race,16,charles-leclerc,DNF,0,Collision
+2023,3,race,20,kevin-magnussen,17,52,Accident
+2023,3,race,21,nyck-de-vries,15,56,Collision
+2023,3,race,23,alexander-albon,DNF,6,Accident
+2023,3,race,31,esteban-ocon,14,56,Collision
+2023,3,race,63,george-russell,DNF,17,Engine
+2023,4,race,21,nyck-de-vries,DNF,9,Accident
+2023,4,race,24,guanyu-zhou,DNF,36,Overheating
+2023,4,sprint,2,logan-sargeant,DNS,,Car damaged in qualifying
+2023,4,sprint,22,yuki-tsunoda,DNF,2,Collision damage
+2023,6,race,18,lance-stroll,DNF,53,Accident damage
+2023,6,race,20,kevin-magnussen,19,70,Accident damage
+2023,8,race,2,logan-sargeant,DNF,6,Oil leak
+2023,8,race,63,george-russell,DNF,53,Brakes
+2023,9,race,27,nico-hulkenberg,DNF,12,Engine
+2023,10,race,10,pierre-gasly,18,46,Collision
+2023,10,race,20,kevin-magnussen,DNF,31,Engine
+2023,10,race,31,esteban-ocon,DNF,9,Oil leak
+2023,11,race,2,logan-sargeant,18,67,Withdrew
+2023,11,race,10,pierre-gasly,DNF,1,Collision
+2023,11,race,31,esteban-ocon,DNF,2,Collision
+2023,12,race,55,carlos-sainz-jr,DNF,23,Collision damage
+2023,12,race,81,oscar-piastri,DNF,0,Collision damage
+2023,12,sprint,11,sergio-perez,DNF,8,Collision damage
+2023,12,sprint,14,fernando-alonso,DNF,2,Accident
+2023,13,race,2,logan-sargeant,DNF,14,Hydraulics
+2023,13,race,16,charles-leclerc,DNF,41,Undertray
+2023,13,race,24,guanyu-zhou,DNF,62,Accident
+2023,14,race,22,yuki-tsunoda,DNS,,Engine
+2023,14,race,31,esteban-ocon,DNF,39,Steering
+2023,15,race,18,lance-stroll,DNS,,Accident in qualifying
+2023,15,race,22,yuki-tsunoda,DNF,0,Collision damage
+2023,15,race,31,esteban-ocon,DNF,42,Gearbox
+2023,15,race,63,george-russell,16,61,Accident
+2023,15,race,77,valtteri-bottas,DNF,51,Hydraulics
+2023,16,race,2,logan-sargeant,DNF,22,Undertray
+2023,16,race,11,sergio-perez,DNF,15,Withdrew
+2023,16,race,18,lance-stroll,DNF,20,Rear wing
+2023,16,race,23,alexander-albon,DNF,26,Undertray
+2023,16,race,77,valtteri-bottas,DNF,7,Undertray
+2023,17,race,2,logan-sargeant,DNF,40,Unwell
+2023,17,race,44,lewis-hamilton,DNF,0,Collision
+2023,17,race,55,carlos-sainz-jr,DNS,,Fuel leak
+2023,17,sprint,2,logan-sargeant,DNF,2,Spun off
+2023,17,sprint,11,sergio-perez,DNF,10,Collision
+2023,17,sprint,27,nico-hulkenberg,DNF,11,Collision damage
+2023,17,sprint,31,esteban-ocon,DNF,10,Collision
+2023,17,sprint,40,liam-lawson,DNF,0,Spun off
+2023,18,race,14,fernando-alonso,DNF,49,Undertray
+2023,18,race,16,charles-leclerc,DSQ,56,Illegal skid block wear
+2023,18,race,31,esteban-ocon,DNF,6,Collision damage
+2023,18,race,44,lewis-hamilton,DSQ,56,Illegal skid block wear
+2023,18,race,81,oscar-piastri,DNF,10,Collision damage
+2023,18,sprint,18,lance-stroll,DNF,16,Brakes
+2023,19,race,2,logan-sargeant,16,70,Fuel pump
+2023,19,race,11,sergio-perez,DNF,1,Collision damage
+2023,19,race,14,fernando-alonso,DNF,47,Collision damage
+2023,19,race,18,lance-stroll,17,66,Collision damage
+2023,19,race,20,kevin-magnussen,DNF,31,Suspension
+2023,20,race,16,charles-leclerc,DNS,,Hydraulics
+2023,20,race,20,kevin-magnussen,DNF,0,Collision
+2023,20,race,23,alexander-albon,DNF,0,Collision
+2023,20,race,24,guanyu-zhou,DNF,22,Engine
+2023,20,race,63,george-russell,DNF,57,Overheating
+2023,20,race,77,valtteri-bottas,DNF,39,Hydraulics
+2023,21,race,4,lando-norris,DNF,2,Accident
+2023,21,race,22,yuki-tsunoda,18,46,Gearbox
+2023,21,race,27,nico-hulkenberg,19,45,Engine
+2023,22,race,55,carlos-sainz-jr,18,57,Engine
+2024,2,race,10,pierre-gasly,DNF,1,Gearbox
+2024,2,race,18,lance-stroll,DNF,5,Accident
+2024,3,race,1,max-verstappen,DNF,3,Brakes
+2024,3,race,44,lewis-hamilton,DNF,15,Power unit
+2024,3,race,63,george-russell,17,56,Accident
+2024,4,race,3,daniel-ricciardo,DNF,0,Collision
+2024,4,race,23,alexander-albon,DNF,0,Collision
+2024,4,race,24,guanyu-zhou,DNF,12,Gearbox
+2024,5,race,3,daniel-ricciardo,DNF,33,Collision damage
+2024,5,race,22,yuki-tsunoda,DNF,26,Collision
+2024,5,race,77,valtteri-bottas,DNF,19,Engine
+2024,5,sprint,14,fernando-alonso,20,17,Collision damage
+2024,6,race,2,logan-sargeant,DNF,27,Collision
+2024,6,sprint,4,lando-norris,DNF,0,Collision
+2024,6,sprint,18,lance-stroll,DNF,1,Collision
+2024,7,race,23,alexander-albon,DNF,51,Withdrew
+2024,8,race,11,sergio-perez,DNF,0,Collision
+2024,8,race,20,kevin-magnussen,DNF,0,Collision
+2024,8,race,27,nico-hulkenberg,DNF,0,Collision
+2024,8,race,31,esteban-ocon,DNF,0,Collision damage
+2024,9,race,2,logan-sargeant,DNF,23,Accident
+2024,9,race,11,sergio-perez,DNF,51,Accident damage
+2024,9,race,16,charles-leclerc,DNF,40,Engine
+2024,9,race,23,alexander-albon,DNF,52,Collision
+2024,9,race,55,carlos-sainz-jr,DNF,52,Collision damage
+2024,11,race,4,lando-norris,20,64,Collision damage
+2024,12,race,10,pierre-gasly,DNS,,Gearbox
+2024,12,race,63,george-russell,DNF,33,Water leak
+2024,13,race,10,pierre-gasly,DNF,33,Hydraulics
+2024,14,race,24,guanyu-zhou,DNF,5,Hydraulics
+2024,14,race,63,george-russell,DSQ,44,Car underweight
+2024,16,race,22,yuki-tsunoda,DNF,7,Overheating
+2024,17,race,11,sergio-perez,17,49,Collision
+2024,17,race,18,lance-stroll,19,45,Brakes
+2024,17,race,22,yuki-tsunoda,DNF,14,Collision damage
+2024,17,race,55,carlos-sainz-jr,18,49,Collision
+2024,18,race,20,kevin-magnussen,19,57,Puncture
+2024,18,race,23,alexander-albon,DNF,15,Overheating
+2024,19,race,44,lewis-hamilton,DNF,1,Spun off
+2024,20,race,14,fernando-alonso,DNF,15,Brakes
+2024,20,race,22,yuki-tsunoda,DNF,0,Collision
+2024,20,race,23,alexander-albon,DNF,0,Collision
+2024,21,race,18,lance-stroll,DNS,0,Accident
+2024,21,race,23,alexander-albon,DNS,0,Car damaged in qualifying
+2024,21,race,27,nico-hulkenberg,DSQ,,Received outside assistance
+2024,21,race,43,franco-colapinto,DNF,30,Accident
+2024,21,race,55,carlos-sainz-jr,DNF,38,Accident
+2024,21,sprint,27,nico-hulkenberg,DNF,19,Gearbox
+2024,22,race,10,pierre-gasly,DNF,15,Engine
+2024,22,race,23,alexander-albon,DNF,25,Turbo
+2024,23,race,11,sergio-perez,DNF,38,Clutch
+2024,23,race,18,lance-stroll,DNF,8,Collision damage
+2024,23,race,27,nico-hulkenberg,DNF,39,Spun off
+2024,23,race,31,esteban-ocon,DNF,0,Collision
+2024,23,race,43,franco-colapinto,DNF,0,Collision
+2024,24,race,11,sergio-perez,DNF,0,Collision
+2024,24,race,30,liam-lawson,17,55,Brakes
+2024,24,race,43,franco-colapinto,DNF,26,Engine
+2024,24,race,77,valtteri-bottas,DNF,30,Collision damage
+2025,1,race,5,gabriel-bortoleto,DNF,45,Accident
+2025,1,race,6,isack-hadjar,DNF,0,Accident on formation lap
+2025,1,race,7,jack-doohan,DNF,0,Accident
+2025,1,race,14,fernando-alonso,DNF,32,Accident
+2025,1,race,30,liam-lawson,DNF,46,Accident
+2025,1,race,55,carlos-sainz-jr,DNF,0,Accident
+2025,2,race,10,pierre-gasly,DSQ,56,Car underweight
+2025,2,race,14,fernando-alonso,DNF,4,Brakes
+2025,2,race,16,charles-leclerc,DSQ,56,Car underweight
+2025,2,race,44,lewis-hamilton,DSQ,56,Illegal skid block wear
+2025,4,race,27,nico-hulkenberg,DSQ,,Illegal skid block wear
+2025,4,race,55,carlos-sainz-jr,DNF,45,Collision damage
+2025,5,race,10,pierre-gasly,DNF,0,Collision
+2025,5,race,22,yuki-tsunoda,DNF,1,Collision damage
+2025,6,race,5,gabriel-bortoleto,DNF,30,Engine
+2025,6,race,7,jack-doohan,DNF,0,Collision
+2025,6,race,30,liam-lawson,DNF,36,Collision damage
+2025,6,race,87,oliver-bearman,DNF,27,Fuel system
+2025,6,sprint,14,fernando-alonso,DNF,13,Collision
+2025,6,sprint,16,charles-leclerc,DNS,,Accident
+2025,6,sprint,55,carlos-sainz-jr,DNF,12,Puncture
+2025,7,race,12,kimi-antonelli,DNF,44,Throttle
+2025,7,race,31,esteban-ocon,DNF,27,Engine
+2025,8,race,10,pierre-gasly,DNF,7,Collision damage
+2025,8,race,14,fernando-alonso,DNF,36,Engine
+2025,9,race,12,kimi-antonelli,DNF,53,Oil pressure
+2025,9,race,18,lance-stroll,DNS,,Injury
+2025,9,race,23,alexander-albon,DNF,27,Collision damage
+2025,10,race,4,lando-norris,18,66,Collision
+2025,10,race,23,alexander-albon,DNF,46,Engine
+2025,10,race,30,liam-lawson,DNF,53,Overheating
+2025,11,race,1,max-verstappen,DNF,0,Collision
+2025,11,race,12,kimi-antonelli,DNF,0,Collision
+2025,11,race,23,alexander-albon,DNF,15,Engine
+2025,11,race,55,carlos-sainz-jr,DNS,,Brakes
+2025,12,race,5,gabriel-bortoleto,DNF,3,Accident
+2025,12,race,6,isack-hadjar,DNF,17,Accident
+2025,12,race,12,kimi-antonelli,DNF,23,Collision damage
+2025,12,race,30,liam-lawson,DNF,0,Collision
+2025,12,race,43,franco-colapinto,DNS,,Transmission
+2025,13,sprint,10,pierre-gasly,DNF,12,Water leak
+2025,14,race,87,oliver-bearman,DNF,48,Undertray
+2025,15,race,4,lando-norris,18,64,Chassis
+2025,15,race,16,charles-leclerc,DNF,52,Collision
+2025,15,race,44,lewis-hamilton,DNF,22,Accident
+2025,16,race,14,fernando-alonso,DNF,24,Suspension
+2025,16,race,27,nico-hulkenberg,DNS,,Hydraulics
+2025,17,race,81,oscar-piastri,DNF,0,Accident
+2025,19,race,55,carlos-sainz-jr,DNF,5,Collision damage
+2025,19,sprint,4,lando-norris,DNF,0,Collision
+2025,19,sprint,14,fernando-alonso,DNF,0,Collision
+2025,19,sprint,18,lance-stroll,DNF,15,Collision
+2025,19,sprint,31,esteban-ocon,DNF,15,Collision
+2025,19,sprint,81,oscar-piastri,DNF,0,Collision
+2025,20,race,14,fernando-alonso,DNF,34,Brakes
+2025,20,race,27,nico-hulkenberg,DNF,25,Handling
+2025,20,race,30,liam-lawson,DNF,5,Collision damage
+2025,20,race,55,carlos-sainz-jr,17,67,Accident
+2025,21,race,5,gabriel-bortoleto,DNF,0,Accident
+2025,21,race,16,charles-leclerc,DNF,5,Collision
+2025,21,race,44,lewis-hamilton,DNF,37,Collision damage
+2025,21,sprint,5,gabriel-bortoleto,18,23,Accident
+2025,21,sprint,43,franco-colapinto,DNF,5,Accident
+2025,21,sprint,81,oscar-piastri,DNF,5,Accident
+2025,22,race,4,lando-norris,DSQ,,Illegal skid block wear
+2025,22,race,5,gabriel-bortoleto,DNF,2,Collision
+2025,22,race,18,lance-stroll,DNF,0,Collision
+2025,22,race,23,alexander-albon,DNF,35,Collision damage
+2025,22,race,81,oscar-piastri,DSQ,,Illegal skid block wear
+2025,23,race,6,isack-hadjar,18,55,Puncture
+2025,23,race,18,lance-stroll,17,55,Collision damage
+2025,23,race,27,nico-hulkenberg,DNF,6,Collision
+2025,23,race,87,oliver-bearman,DNF,41,Pit stop issue
+2026,1,race,6,isack-hadjar,DNF,10,Engine
+2026,1,race,14,fernando-alonso,DNF,21,Mechanical
+2026,1,race,27,nico-hulkenberg,DNS,,Hydraulics
+2026,1,race,77,valtteri-bottas,DNF,15,Fuel system
+2026,1,race,81,oscar-piastri,DNS,,Accident
+2026,2,race,1,lando-norris,DNS,,Electrical
+2026,2,race,3,max-verstappen,DNF,45,Coolant leak
+2026,2,race,5,gabriel-bortoleto,DNS,,Hydraulics
+2026,2,race,14,fernando-alonso,DNF,32,Vibrations
+2026,2,race,18,lance-stroll,DNF,9,Battery
+2026,2,race,23,alexander-albon,DNS,,Hydraulics
+2026,2,race,81,oscar-piastri,DNS,,Electrical
+2026,2,sprint,27,nico-hulkenberg,DNF,12,Mechanical
+2026,2,sprint,41,arvid-lindblad,DNF,11,Collision damage
+2026,2,sprint,77,valtteri-bottas,DNF,12,Withdrew
+2026,3,race,18,lance-stroll,DNF,30,Mechanical
+2026,3,race,87,oliver-bearman,DNF,20,Accident
+2026,4,race,6,isack-hadjar,DNF,4,Accident
+2026,4,race,10,pierre-gasly,DNF,4,Collision
+2026,4,race,27,nico-hulkenberg,DNF,7,Overheating
+2026,4,race,30,liam-lawson,DNF,6,Gearbox
+2026,5,race,1,lando-norris,DNF,38,Gearbox
+2026,5,race,11,sergio-perez,DNF,39,Suspension
+2026,5,race,14,fernando-alonso,DNF,23,Broken seat
+2026,5,race,23,alexander-albon,DNF,11,Collision
+2026,5,race,41,arvid-lindblad,DNS,0,Gearbox
+2026,5,race,63,george-russell,DNF,29,Engine
+2026,5,sprint,6,isack-hadjar,21,20,Engine
+2026,5,sprint,14,fernando-alonso,DNF,15,Engine
+2026,6,race,1,lando-norris,DNF,43,Battery
+2026,6,race,3,max-verstappen,DNF,0,Engine
+2026,6,race,16,charles-leclerc,DNF,64,Accident
+2026,6,race,18,lance-stroll,DNF,56,Accident
+2026,6,race,55,carlos-sainz-jr,16,70,Collision damage
+2026,6,race,77,valtteri-bottas,DNF,15,Brakes
+2026,6,race,87,oliver-bearman,DNF,27,Brakes
+2026,7,race,12,kimi-antonelli,16,61,Electrical
+2026,7,race,14,fernando-alonso,DNF,37,Battery
+2026,7,race,16,charles-leclerc,15,62,Hydraulics
+2026,7,race,18,lance-stroll,DNF,5,Gearbox
+2026,7,race,27,nico-hulkenberg,DNF,29,Safety switch
+2026,7,race,77,valtteri-bottas,DNF,15,Overheating
+2026,7,race,87,oliver-bearman,17,60,Engine
+2026,8,race,11,sergio-perez,DNF,4,Brakes
+2026,8,race,18,lance-stroll,DNF,45,Electrical
+2026,8,race,55,carlos-sainz-jr,DNF,23,Electrical
+2026,8,race,77,valtteri-bottas,DNF,2,Brakes
+2026,9,race,3,max-verstappen,20,46,Spun off
+2026,9,race,23,alexander-albon,DNF,43,Collision damage
+2026,9,race,27,nico-hulkenberg,DNF,36,Gearbox
+2026,10,race,11,sergio-perez,DNF,13,Suspension
+2026,10,race,18,lance-stroll,DNF,25,Gearbox
+2026,10,race,63,george-russell,DNF,0,Collision
+2026,11,race,11,sergio-perez,DNF,48,Suspension
+2026,11,race,77,valtteri-bottas,DNF,13,Brakes
+2026,11,race,81,oscar-piastri,DNF,55,Gearbox
+2026,12,race,3,max-verstappen,DNF,0,Accident
+2026,12,race,18,lance-stroll,DNF,45,Handling
+2026,12,race,23,alexander-albon,17,66,Collision damage
+2026,12,race,31,esteban-ocon,DNF,52,Engine
+2026,12,race,77,valtteri-bottas,DNF,61,Hydraulics
+2026,12,race,87,oliver-bearman,DNF,2,Engine
+2026,12,sprint,27,nico-hulkenberg,NC,7,Engine
+2026,13,race,14,fernando-alonso,DNF,23,Mechanical
+2026,13,race,16,charles-leclerc,DNF,1,Accident
+2026,13,race,18,lance-stroll,DNF,26,Hydraulics
+2026,14,race,11,sergio-perez,DNF,31,Water pressure
+2026,14,race,18,lance-stroll,DNF,12,Brakes
+2026,14,race,44,lewis-hamilton,DNF,6,Brakes
+2026,14,race,55,carlos-sainz-jr,DNF,43,Collision damage
+2026,15,race,1,lando-norris,DNF,35,Collision
+2026,15,race,10,pierre-gasly,DNF,35,Collision
+2026,15,race,14,fernando-alonso,DNF,20,Water pressure
+2026,15,race,18,lance-stroll,DNF,7,Water pressure
+2026,15,race,23,alexander-albon,DNF,29,Accident
+2026,15,race,43,franco-colapinto,DNF,36,Collision damage
+2026,15,race,77,valtteri-bottas,16,49,Accident
+2026,16,race,23,alexander-albon,DNF,41,Gearbox
+2026,16,race,63,george-russell,20,49,Power loss
+2026,16,race,77,valtteri-bottas,DNF,7,Spun off
+2026,17,race,5,gabriel-bortoleto,DNF,7,Gearbox
+2026,17,race,18,lance-stroll,DNF,36,Clutch
+2026,17,race,23,alexander-albon,18,59,Overheating
+2026,17,race,43,franco-colapinto,DNF,29,Transmission
+2026,18,race,43,franco-colapinto,DNF,35,Engine
+2026,18,race,77,valtteri-bottas,DNF,48,Engine
+2026,18,race,87,oliver-bearman,DNF,24,Collision damage
+2026,19,race,14,fernando-alonso,DNF,5,Engine
+2026,19,race,18,lance-stroll,DNF,5,Engine
+2026,19,race,41,arvid-lindblad,DNF,58,Collision
+2026,19,race,77,valtteri-bottas,DNF,42,Suspension
+2026,19,race,87,oliver-bearman,DNF,47,Collision damage
+2026,20,race,18,lance-stroll,DNF,30,Battery
+2026,20,race,77,valtteri-bottas,DNS,0,Wheel nut

@@ -4,6 +4,7 @@
 
 pub mod entrants;
 pub mod pit_stops;
+pub mod race_events;
 pub mod tyre_wear;
 pub mod traffic;
 pub mod undercuts;
