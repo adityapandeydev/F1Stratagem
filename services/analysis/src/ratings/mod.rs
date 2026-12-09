@@ -349,6 +349,14 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
             race.car_r.insert(r.get(1), r.get(2));
         }
     }
+    // every list in a fixed order, whatever order the database returned it in
+    for race in races.values_mut() {
+        race.neutral_ends.sort_unstable();
+        race.neutral_ends.dedup();
+        race.entrants.sort_by(|a, b| a.code.cmp(&b.code));
+        race.penalties.sort();
+        race.pits.sort_by(|a, b| (&a.0, &a.2).cmp(&(&b.0, &b.2)).then(a.1.total_cmp(&b.1)));
+    }
     let mut out: Vec<Race> = races.into_values().filter(|r| !r.entrants.is_empty()).collect();
     out.sort_by(|a, b| (a.season, a.round).cmp(&(b.season, b.round)));
     Ok(out)
@@ -562,7 +570,9 @@ fn rate(races: &[Race]) -> Run {
                 cats.insert("racecraft", (rc, if how.is_empty() { "no start or restart".into() } else { how.join("; ") }));
                 // overtaking: passes on track (not lap 1, not restarts), more for a quicker car passed; failed battles
                 let mine = e.team.as_deref().and_then(rcar);
-                let made: Vec<(u32, &String)> = r.passes.iter().filter(|(l, a, _)| a == &e.code && *l >= 2 && !excluded.contains(l)).map(|(l, _, b)| (*l, b)).collect();
+                // in a fixed order (lap, car passed): the weighted sum is then the same in every run, to the last bit
+                let mut made: Vec<(u32, &String)> = r.passes.iter().filter(|(l, a, _)| a == &e.code && *l >= 2 && !excluded.contains(l)).map(|(l, _, b)| (*l, b)).collect();
+                made.sort();
                 let weight = |b: &str| match (mine, team_of.get(b).and_then(|t| rcar(t))) {
                     (Some(m), Some(o)) if o < m - 0.1 => 1.5,
                     (Some(m), Some(o)) if o > m + 0.1 => 0.6,
