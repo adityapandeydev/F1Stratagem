@@ -1,0 +1,14 @@
+# DeltaData "USA GP estimated performance" 2026 (quarantined). Values are seconds, not percent.
+unit,s
+team,gap
+Mercedes,0.000
+Ferrari,0.029
+Red Bull Racing,0.048
+McLaren,0.215
+Racing Bulls,1.170
+Audi,1.213
+Alpine,1.292
+Haas F1 Team,1.593
+Aston Martin,1.840
+Williams,2.203
+Cadillac,2.656

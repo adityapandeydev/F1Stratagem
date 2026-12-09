@@ -108,11 +108,6 @@ enum Key<'a> {
 /// Fit on the observations available before `cutoff_ns` and report `want` (the wet terms exist for drivers with wet
 /// observations, and for wanted drivers whose wet weight is not zero).
 pub fn fit(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings) -> Result<EventSkills> {
-    fit_with_wet_prior(obs, cutoff_ns, want, s, &HashMap::new())
-}
-
-/// [`fit`] with prior means for drivers' wet adjustments (research: test 3, qualifying-to-race wet transfer; empty = [`fit`]).
-pub fn fit_with_wet_prior(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings, wet_prior: &HashMap<String, f64>) -> Result<EventSkills> {
     let used: Vec<&Obs> = obs.iter().filter(|o| o.available_ns < cutoff_ns).collect();
     let mut idx: HashMap<Key, usize> = HashMap::new();
     let mut order: Vec<Key> = Vec::new();
@@ -186,11 +181,6 @@ pub fn fit_with_wet_prior(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settin
         }
     }
     for (k, &i) in &idx {
-        if let Key::Wet(d) = k {
-            if let Some(m) = wet_prior.get(*d) {
-                b[i] += m / (s.wet_w * s.wet_w);
-            }
-        }
         n[(i, i)] += match k {
             Key::Skill(..) => 1.0 / (s.shrink_l * s.shrink_l),
             Key::Wet(_) => 1.0 / (s.wet_w * s.wet_w),
@@ -357,11 +347,6 @@ pub fn experience_through<C: postgres::GenericClient>(c: &mut C, results: &HashM
 /// The posterior mean and variance of a teammate gap (b - a) predicted from the observations before `cutoff`, for each
 /// observation in `at` (indices into `obs`): the same model as [`fit`], one fit for all of them.
 pub fn predict_gaps(obs: &[Obs], cutoff: i64, at: &[usize], s: &Settings) -> Result<Vec<(f64, f64)>> {
-    predict_gaps_with_wet_prior(obs, cutoff, at, s, &HashMap::new())
-}
-
-/// [`predict_gaps`] with prior means for the wet adjustments (research, see [`fit_with_wet_prior`]).
-pub fn predict_gaps_with_wet_prior(obs: &[Obs], cutoff: i64, at: &[usize], s: &Settings, wet_prior: &HashMap<String, f64>) -> Result<Vec<(f64, f64)>> {
     let mut want: Vec<Want> = Vec::new();
     for &j in at {
         let o = &obs[j];
@@ -369,7 +354,7 @@ pub fn predict_gaps_with_wet_prior(obs: &[Obs], cutoff: i64, at: &[usize], s: &S
         want.push(Want { driver: o.driver_a.clone(), season: o.season, wet_weight: wet, exp: o.exp_a });
         want.push(Want { driver: o.driver_b.clone(), season: o.season, wet_weight: wet, exp: o.exp_b });
     }
-    let f = fit_with_wet_prior(obs, cutoff, &want, s, wet_prior)?;
+    let f = fit(obs, cutoff, &want, s)?;
     Ok((0..at.len()).map(|k| {
         let (a, b) = (2 * k, 2 * k + 1);
         (f.drivers[b].term_mean - f.drivers[a].term_mean, f.cov[(a, a)] + f.cov[(b, b)] - 2.0 * f.cov[(a, b)])

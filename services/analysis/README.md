@@ -69,7 +69,7 @@ repository's `data/`.
 analysis calibrate --event 2024-20 --reference table.csv [--top 25] [--detail 3] [--filter text]
 ```
 
-`table.csv` holds `team,gap` rows, the reference gap of each team to the quickest,
+`table.csv` holds `team,gap` rows (the official references the adopted recipe was chosen on: `config/calibration-references/`), the reference gap of each team to the quickest,
 in percent, or in seconds when the file starts with `unit,s`.
 
 ```powershell
