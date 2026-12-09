@@ -125,3 +125,19 @@ func TestCombVarRefusesAMissingCovariance(t *testing.T) {
 		t.Fatal("a covariance row shorter than its parameters must be an error, not a panic")
 	}
 }
+
+// The race-qualifying correlation of one driver-season after its data: the prior's with no data, none with no prior
+// correlation, smaller the more each fit's own data says.
+func TestPostCorrelation(t *testing.T) {
+	c := SwapCorrelation{Rho: 0.9, TauRace: 0.3, TauQuali: 0.3}
+	if v := postCorrelation(0.3, 0.3, c); math.Abs(v-0.9) > 1e-9 {
+		t.Fatalf("no data: %v", v)
+	}
+	if v := postCorrelation(0.1, 0.1, SwapCorrelation{TauRace: 0.3, TauQuali: 0.3}); math.Abs(v) > 1e-12 {
+		t.Fatalf("rho 0: %v", v)
+	}
+	some, much := postCorrelation(0.15, 0.15, c), postCorrelation(0.05, 0.05, c)
+	if !(much < some && some < 0.9 && much > 0) {
+		t.Fatalf("some data %v, much data %v", some, much)
+	}
+}

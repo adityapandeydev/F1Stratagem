@@ -170,7 +170,7 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
   const shown: Kind = p === s.race ? 'race' : 'qualifying'
   const car = teamName(s.car.name, s.season)
   const who = surname(s.driver.driver.name)
-  return <Card className="swap-card" eyebrow={`Pace place · ${round ? 'Round ' + round : 'whole season'}`} title={`${who} in the ${car}`}
+  return <Card className="swap-card" eyebrow={`Pace rank against the recorded field · ${round ? 'Round ' + round : 'whole season'}`} title={`${who} in the ${car}`}
     actions={<div className="swap-kinds">
       <Segments label="Pace" options={['Race pace', 'Qualifying'] as const} value={shown === 'race' ? 'Race pace' : 'Qualifying'}
         change={v => setKind(v === 'Race pace' ? 'race' : 'qualifying')}/>
@@ -185,11 +185,12 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
       {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className="swap-tile">
         <p className="eyebrow">{t}</p><b>—</b><small>needs the races simulated</small></div>)}
     </div>
-    <Method lead={`The place his ${shown === 'race' ? 'race' : 'qualifying'} pace would take in the ${round ? "race's" : "season's"} pace order; the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`}>
+    <Method lead={`His estimated ${shown === 'race' ? 'race' : 'qualifying'} pace in the same conditions, ranked against the recorded field of the ${round ? 'race' : 'season'}: the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`}>
       <p>His pace in the {car} = the car's pace with its own drivers taken out, plus his skill. The car's pace comes from both of
         its drivers {round ? 'at this race' : `in ${surname(s.replacing.name)}'s races (the median over them)`}: each driver's gap to
         the quickest driver minus his skill, the two combined by how certain each is. A driver's skill is his lap time against every
-        teammate he had, over his whole career, which takes the car out. The bars spread the place by the uncertainty of the skills
+        teammate he had, over his whole career, which takes the car out. It assumes his pace carries over to another car: how a
+        driver would adapt to a particular car is not in the data. The bars spread the place by the uncertainty of the skills
         and of the car's pace (80 % of the chance inside the stated range). Where he would finish, his points and the championship
         need the races simulated with him in the car: not available yet.</p>
     </Method>
@@ -376,8 +377,8 @@ function MatrixCard({ state, year, round, selected, open }: {
     <span className="pace-chip">click a square to open it</span>
   </div>}>
     <p className="swap-key">{m === 'Pace place'
-      ? <>Place in the {hasRace ? 'race' : 'qualifying'} pace order: <b>P1</b> = the quickest of the grid.</>
-      : <>Gap to the quickest driver, % of lap time: <b>0</b> = as quick as the quickest driver of the race, <b>+0.50</b> = half a
+      ? <>Pace rank against the recorded field ({hasRace ? 'race' : 'qualifying'} pace): <b>P1</b> = the quickest of the grid.</>
+      : <>Estimated pace in the same conditions, as the gap to the quickest driver, % of lap time: <b>0</b> = as quick as the quickest driver of the race, <b>+0.50</b> = half a
         percent slower, <b>minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>

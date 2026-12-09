@@ -121,7 +121,8 @@ that cross seasons: a driver of one year against a driver of another, and any dr
   minus his skill and wet share × wet adjustment, combined with weights 1 / (skill variance + race-day noise), the season's
   pinned spreads in `full_skill_noise`), plus the driver's skill and the car's wet share × his wet adjustment. Over a season:
   the median over the replaced driver's races in that car (at least three measured), with the standard error of that median
-  (1.2533 × SD / √n) added to the skill uncertainty; or one race. Within one season the replaced driver takes the other's car
+  (1.2533 × SD / √n) added to the skill uncertainty; or one race, only one the replaced driver started in that car (the
+  exchanged driver's car is the one he started that race in). Within one season the replaced driver takes the other's car
   (the same figure for his car). The other drivers keep their measured pace, and the place in the pace order follows; the
   chance of each place is read from the normal range against the others' measured values. The replaced driver put back in his
   own car shows his measured pace.
@@ -136,3 +137,13 @@ that cross seasons: a driver of one year against a driver of another, and any dr
 Skill is assumed to carry over to any car and year; how a driver suits one car more than another is not measured. Before 2018
 race skill rests on race results and lap times without the tyre and fuel detail of later seasons. Finishing positions,
 points and the championship of a swapped driver need the races simulated with him in the car; they are not produced here.
+
+**Replay inputs.** `manage swap-inputs <season>` writes one season's inputs for simulating the races with a swapped driver
+(`driver-swap-inputs/1`, deterministic, fingerprinted): every race's seats and measured gaps, each car's figure without its
+drivers with its fit coefficients and race-day variance (the season median without its drivers where no driver of the car
+was measured there), the season's driver-season skills and wet adjustments with their covariance, and a race-qualifying
+cross covariance per driver-season. The two fits are separate, so the cross covariance is approximated: the correlation of
+true race and qualifying skill is estimated from teammate differences (observed correlation divided by the square root of
+the two reliabilities, each = observed variance / (observed variance + mean error variance)), and each driver-season's
+correlation is that of the joint posterior of a bivariate normal prior with that correlation and each fit's own data
+precision (posterior precision less the prior's).

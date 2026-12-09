@@ -267,6 +267,9 @@ type fullParam struct {
 
 // loadFit reads the full-data fit's parameters of the given seasons (every season when none) and every wet adjustment.
 func (s *Store) loadFit(ctx context.Context, seasons []int) (*fullFit, error) {
+	if seasons == nil {
+		seasons = []int{} // an empty array (every season), not SQL null
+	}
 	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, wet: map[string]map[string]fullParam{"race": {}, "qualifying": {}},
 		cov: map[string]map[int][]float64{"race": {}, "qualifying": {}}}
 	if err := s.pool.QueryRow(ctx, `select output_id, as_of_event from analysis.full_skill_fits_current where kind = 'race'`).Scan(&f.out, &f.asOf); err != nil {
@@ -296,30 +299,12 @@ func (s *Store) loadFit(ctx context.Context, seasons []int) (*fullFit, error) {
 
 // variance of a linear combination of the fit's parameters (idx -> coefficient)
 func (s *Store) combVar(ctx context.Context, f *fullFit, kind string, coef map[int]float64) (float64, error) {
-	need := []int{}
+	idx := make([]int, 0, len(coef))
 	for i := range coef {
-		if _, ok := f.cov[kind][i]; !ok {
-			need = append(need, i)
-		}
+		idx = append(idx, i)
 	}
-	if len(need) > 0 {
-		rows, err := s.pool.Query(ctx, `select idx, cov from analysis.full_skill_cov where output_id = $3 and kind = $1 and idx = any($2)`, kind, need, f.out)
-		if err != nil {
-			return 0, err
-		}
-		for rows.Next() {
-			var i int
-			var row []float64
-			if err := rows.Scan(&i, &row); err != nil {
-				rows.Close()
-				return 0, err
-			}
-			f.cov[kind][i] = row
-		}
-		rows.Close()
-		if err := rows.Err(); err != nil {
-			return 0, err
-		}
+	if err := s.loadCov(ctx, f, kind, idx); err != nil {
+		return 0, err
 	}
 	v := 0.0
 	for i, ci := range coef {
@@ -332,6 +317,36 @@ func (s *Store) combVar(ctx context.Context, f *fullFit, kind string, coef map[i
 		}
 	}
 	return math.Max(v, 0), nil
+}
+
+// loadCov reads the covariance rows of these parameters (those not read yet) from the request's fit.
+func (s *Store) loadCov(ctx context.Context, f *fullFit, kind string, idx []int) error {
+	need := []int{}
+	for _, i := range idx {
+		if _, ok := f.cov[kind][i]; !ok {
+			need = append(need, i)
+		}
+	}
+	if len(need) > 0 {
+		rows, err := s.pool.Query(ctx, `select idx, cov from analysis.full_skill_cov where output_id = $3 and kind = $1 and idx = any($2)`, kind, need, f.out)
+		if err != nil {
+			return err
+		}
+		for rows.Next() {
+			var i int
+			var row []float64
+			if err := rows.Scan(&i, &row); err != nil {
+				rows.Close()
+				return err
+			}
+			f.cov[kind][i] = row
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func stateSD(sd float64, teammates bool) float64 {
