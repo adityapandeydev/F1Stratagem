@@ -1,10 +1,11 @@
-// Lap explorer maths: each explored lap on the session's reference distance, and where every lap is at a time into the lap.
-import type { ExplorerLap, ExplorerTrace } from '../api/types/event-lap-explorer'
+// Lap explorer maths: each explored lap on the first lap's reference distance, and where every lap is at a time into the lap.
+import type { ExplorerDriver, ExplorerLap, ExplorerTrace } from '../api/types/event-lap-explorer'
 
 /** An explored lap: its trace every `step` metres, extended to the line (the trace ends up to one step short of it). */
 export interface Lap {
   id: string
   info: ExplorerLap
+  who: ExplorerDriver
   colour: string
   /** distance (m) of each sample, the last = the line */
   d: number[]
@@ -19,15 +20,21 @@ export interface Lap {
 
 export const MINI = 25
 
-export function makeLap(info: ExplorerLap, tr: ExplorerTrace, length: number, colour: string): Lap {
+/** A lap on `length` metres: a lap of another session (its own reference `tr.length_m` long) is scaled to it. */
+export function makeLap(info: ExplorerLap, who: ExplorerDriver, tr: ExplorerTrace, length: number, colour: string): Lap {
   const n = tr.speed.length
-  const d = Array.from({ length: n }, (_, k) => k * tr.step_m)
+  const scale = tr.length_m > 0 ? length / tr.length_m : 1
+  const d = Array.from({ length: n }, (_, k) => k * tr.step_m * scale)
   const t = tr.time_s.slice(0, n)
   const last = <T,>(v: T[]) => v[v.length - 1]
   const lineAt = Math.max(length, d[n - 1] + 1)
+  // the last few metres at the last speed; the official lap time when it agrees (a race's first lap is timed from before
+  // the line, so its official time is not stretched over the last metres)
+  const carried = last(t) + (lineAt - d[n - 1]) / Math.max(last(tr.speed) / 3.6, 1)
+  const end = Math.abs(info.lap_time_s - carried) < 0.3 ? Math.max(info.lap_time_s, last(t)) : carried
   return {
-    id: tr.id, info, colour,
-    d: [...d, lineAt], t: [...t, Math.max(info.lap_time_s, last(t))],
+    id: tr.id, info, who, colour,
+    d: [...d, lineAt], t: [...t, end],
     speed: [...tr.speed, last(tr.speed)], throttle: [...tr.throttle, last(tr.throttle)],
     brake: [...tr.brake, last(tr.brake) ?? null], gear: [...tr.gear, last(tr.gear) ?? null], height: [...tr.height_m, last(tr.height_m) ?? null],
   }
@@ -84,8 +91,27 @@ export function lapClock(s: number): string {
   return `${m}:${(s - m * 60).toFixed(3).padStart(6, '0')}`
 }
 
-/** A lap's label: pole / P2 for quickest laps in qualifying, else the part and run. */
+export const SESSION_NAMES: Record<string, string> = { qualifying: 'Qualifying', sprint_qualifying: 'Sprint qualifying', sprint: 'Sprint', race: 'Race' }
+
+/** A lap's label: pole / P2 for quickest laps in qualifying, the part and run, or the race lap. */
 export function lapLabel(l: ExplorerLap): string {
-  if (l.kind === 'best') return l.position === 1 ? 'Pole' : l.position ? `P${l.position}` : 'Quickest clean lap'
-  return `${l.segment ?? 'Run'}${l.segment ? ' · run ' : ' '}${l.run}`
+  const sq = l.session === 'sprint_qualifying' ? 'Sprint quali · ' : ''
+  if (l.kind === 'race') return `${SESSION_NAMES[l.session]} · lap ${l.lap}`
+  if (l.kind === 'best') return sq + (l.position === 1 ? 'Pole' : l.position ? `P${l.position}` : 'Quickest clean lap')
+  return `${l.segment ?? sq + 'Run'}${l.segment ? ' · run ' : ' '}${l.run}`
 }
+
+/** What happened on a race lap: pit, out lap, red flag, safety car, virtual safety car, yellow. */
+export function lapFlags(l: ExplorerLap): string[] {
+  const s = l.track_status ?? '', out: string[] = []
+  if (l.pit_out) out.push('OUT')
+  if (l.pit_in) out.push('PIT')
+  if (s.includes('5')) out.push('RED')
+  else if (s.includes('4')) out.push('SC')
+  else if (/[67]/.test(s)) out.push('VSC')
+  else if (s.includes('2')) out.push('YEL')
+  return out
+}
+
+export const FLAG_NAMES: Record<string, string> = { OUT: 'out lap from the pits', PIT: 'into the pits at the end', RED: 'red flag', SC: 'safety car',
+  VSC: 'virtual safety car', YEL: 'yellow flag' }

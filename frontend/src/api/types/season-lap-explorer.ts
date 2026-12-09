@@ -2,13 +2,17 @@
 
 export interface SeasonLapExplorer {
   season: number
+  weekends: ExplorerWeekend[]
+}
+export interface ExplorerWeekend {
+  event_key: string
+  name: string
+  round: number
   sessions: ExplorerSessionInfo[]
 }
 export interface ExplorerSessionInfo {
-  event_key: string
-  measured: boolean
-  name: string
+  available: boolean
   reason: string | null
-  round: number
   session: string
+  wet: boolean
 }

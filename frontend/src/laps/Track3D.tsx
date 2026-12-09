@@ -239,7 +239,7 @@ export function Track3D({ map, laps, length, t, mode, view, follow, onScrub }: P
         let ly = y - 22
         for (const q of placed) if (Math.abs(q[0] - x) < 52 && Math.abs(q[1] - ly) < 20) ly = q[1] + 22
         placed.push([x, ly])
-        const label = l.info.driver.code + (laps.filter(o => o.info.driver.code === l.info.driver.code).length > 1 ? ` ${i + 1}` : '')
+        const label = l.who.driver.code + (laps.filter(o => o.who.driver.code === l.who.driver.code).length > 1 ? ` ${i + 1}` : '')
         ctx.font = '750 11px Inter, system-ui, sans-serif'
         const w = ctx.measureText(label).width + 16
         ctx.beginPath(); ctx.roundRect(x + 14, ly - 10, w, 20, 10)

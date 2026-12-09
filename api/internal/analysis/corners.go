@@ -524,7 +524,7 @@ func (s *Store) LapTraces(ctx context.Context, event, session string, drivers []
 	rows, err := s.pool.Query(ctx, `select coalesce(t.driver_id, t.driver_code), t.driver_code, t.driver_number, coalesce(t.team_id, ''), t.team_name,
 		t.lap_time_s, t.step_m, t.speed, t.throttle, t.time_s, t.top_speed, t.top_gear, t.top_rpm
 		from analysis.corner_driver_traces_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
-		where c.event_key = $1 and c.session = $2
+		where c.event_key = $1 and c.session = $2 and c.measured
 		  and (cardinality($3::text[]) = 0 or lower(t.driver_code) = any($3) or t.driver_id = any($3))
 		order by t.lap_time_s`, event, session, drivers)
 	if err != nil {

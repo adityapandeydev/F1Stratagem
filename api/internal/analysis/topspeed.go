@@ -94,7 +94,7 @@ func (s *Store) EventTopSpeeds(ctx context.Context, event, session string) (Even
 	}
 	if session == "qualifying" || session == "sprint_qualifying" {
 		gears, err := s.pool.Query(ctx, `select t.driver_number, t.top_gear, t.top_rpm from analysis.corner_driver_traces_current t
-			join analysis.corner_sessions_current c on c.session_id = t.session_id where c.event_key = $1 and c.session = $2`, event, session)
+			join analysis.corner_sessions_current c on c.session_id = t.session_id where c.event_key = $1 and c.session = $2 and c.measured`, event, session)
 		if err != nil {
 			return out, err
 		}

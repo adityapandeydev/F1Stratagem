@@ -15,7 +15,28 @@
 
 /* lap cards */
 .lx-pickrow { display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap; }
-.lx-slot { position: relative; }
+.lx-slot { position: relative; display: grid; gap: 8px; align-content: start; width: 340px; max-width: 100%; }
+.lx-box { position: relative; }
+.lx-slot .lx-lapcard { width: 100%; height: auto; min-height: 72px; padding: 14px 20px 14px 18px; }
+.lx-driver .lx-caret { margin-left: auto; }
+.lx-slot-note { margin: 0 6px; color: var(--quiet); font-size: 12.5px; }
+/* the lap box under the driver: smaller, the same family */
+.lx-lapbox { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 10px 18px; border-radius: 18px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--glass); color: var(--text); text-align: left; font: inherit; transition: border-color .2s, transform .2s; }
+.lx-lapbox:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--c, var(--text)) 70%, transparent); }
+.lx-lapbox .lx-lapname { display: grid; gap: 2px; min-width: 0; }
+.lx-lapbox .lx-lapname .eyebrow { margin: 0; }
+.lx-lapmeta { display: flex; align-items: center; gap: 7px; min-height: 18px; }
+.lx-lapmeta .tyre { transform: scale(.8); transform-origin: left center; margin-right: -6px; }
+.lx-lapmeta .lx-flag { font-size: 9.5px; padding: 1px 5px; }
+.lx-lapbox .lx-lapname b { font-size: 14.5px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx-lapbox .lx-laptime { font-size: 20px; }
+.lx-age { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.lx-flag { display: inline-block; font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px;
+  border: 1px solid var(--line); color: var(--muted); }
+.lx-flag.f-sc, .lx-flag.f-vsc, .lx-flag.f-yel { color: #e0a400; border-color: #e0a40066; }
+.lx-flag.f-red { color: #ff453a; border-color: #ff453a66; }
+.lx-flag.f-pit, .lx-flag.f-out { color: var(--text); }
 .lx-lapcard { display: flex; align-items: center; gap: 16px; min-width: 330px; height: 100%; min-height: 84px; padding: 16px 22px 16px 20px; border-radius: 22px;
   border: 1px solid color-mix(in srgb, var(--c, var(--line)) 45%, transparent); background: var(--glass); color: var(--text); text-align: left; cursor: pointer;
   box-shadow: var(--card-shadow); transition: transform .2s, border-color .2s; }
@@ -38,7 +59,7 @@
 @keyframes lx-pop { from { opacity: 0; transform: translateY(-6px); } }
 .lx-pop > .eyebrow { margin: 2px 6px 8px; }
 .lx-pop-row { display: flex; gap: 8px; align-items: center; padding: 3px 0; border-top: 1px solid var(--line); }
-.lx-pop-best { display: grid; grid-template-columns: 12px 40px 32px 72px; gap: 8px; align-items: center; border: 0; background: transparent; color: var(--text);
+.lx-pop-best { display: grid; grid-template-columns: 70px 32px 72px; gap: 8px; align-items: center; border: 0; background: transparent; color: var(--text);
   padding: 7px 8px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
 .lx-pop-best span { color: var(--muted); }
 .lx-pop-runs { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -122,3 +143,19 @@ button.lx-chip[aria-pressed=true] { background: var(--tab-ink); color: var(--tab
 .lx-fade { animation: lx-fade 320ms ease-out; }
 @keyframes lx-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lx-fade { animation: none; } }
+
+/* driver list and lap list */
+.lx-pop-driver { display: grid; grid-template-columns: 12px 40px minmax(0, 1fr) 52px 64px; gap: 8px; align-items: center; width: 100%; border: 0; background: transparent;
+  color: var(--text); padding: 7px 8px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
+.lx-pop-driver span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx-pop-laps { width: min(620px, 92vw); max-height: 460px; }
+.lx-pop-group + .lx-pop-group { margin-top: 12px; }
+.lx-pop-group > .eyebrow { margin: 2px 6px 6px; }
+.lx-race-laps { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 2px 8px; border-top: 1px solid var(--line); padding-top: 4px; }
+.lx-race-lap { display: grid; grid-template-columns: 34px 66px 40px 20px 30px minmax(0, 1fr); gap: 6px; align-items: center; border: 0; background: transparent;
+  color: var(--text); padding: 5px 8px; border-radius: 9px; cursor: pointer; font: inherit; font-size: 12.5px; text-align: left; }
+.lx-race-lap > span { color: var(--muted); }
+.lx-race-lap .tyre { transform: scale(.85); transform-origin: left center; }
+.lx-race-lap.is-best > span:nth-of-type(1) { color: #bf5af2; font-weight: 650; }
+.lx-flags { display: flex; gap: 3px; overflow: hidden; }
+.lx-flags .lx-flag { font-size: 9.5px; padding: 1px 4px; }

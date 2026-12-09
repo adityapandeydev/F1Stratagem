@@ -38,7 +38,7 @@ use anyhow::{Context, Result};
 use serde_json::Value;
 
 use crate::circuit_maps::{event_layouts, LayoutMaps};
-use crate::envelope::extract::{clean_all, free_laps, read_laps, wet_running, Telemetry};
+use crate::envelope::extract::{clean_all, clean_any_tyre, free_laps, read_laps, wet_running, Telemetry};
 use crate::envelope::numeric::interp;
 use crate::envelope::track::{reference_lap, Trace, FULL_THROTTLE};
 use crate::pipeline::fingerprint::fingerprint;
@@ -86,22 +86,45 @@ const FROZEN_DIFF: f64 = 0.10;
 const HELD_KMH: f64 = 250.0;
 const HELD_S: f64 = 2.0;
 const HELD_DIFF: f64 = 0.20;
+/// A standing car: speed under 1 km/h and under 3 m of movement in the position feed over the hold.
+const STANDSTILL_KMH: f64 = 1.0;
+const STANDSTILL_M: f64 = 3.0;
 
 /// Whether the speed feed froze during the lap: a run of one repeated speed over FROZEN_S while the car's positions show
 /// it moving at a speed more than FROZEN_DIFF away (HELD_DIFF for what could be a held top speed). The speeds of a
 /// frozen stretch are wrong, so its apex speeds and the session's reference would be too.
 pub fn frozen_speed(t: &Trace) -> bool {
+    frozen(t, false)
+}
+
+/// [`frozen_speed`] for race laps: a car standing still (on the grid, in its pit box, under a red flag: speed 0 and the
+/// position feed confirms it did not move) or held at one speed by the pit lane limiter (the position feed moves at that
+/// speed) is not a frozen feed.
+pub fn frozen_while_moving(t: &Trace) -> bool {
+    frozen(t, true)
+}
+
+fn frozen(t: &Trace, standstill: bool) -> bool {
     let mut start = 0;
     for k in 1..=t.speed.len() {
         if k < t.speed.len() && (t.speed[k] - t.speed[start]).abs() < 1e-9 {
             continue;
         }
         let end = k - 1;
+        if standstill && t.speed[start] < STANDSTILL_KMH {
+            let path: f64 = (start..end).map(|i| (t.x[i + 1] - t.x[i]).hypot(t.y[i + 1] - t.y[i])).sum();
+            if path < STANDSTILL_M {
+                start = k;
+                continue;
+            }
+        }
         let span = t.time[end] - t.time[start];
         let held = span <= HELD_S
             && t.speed[start] > HELD_KMH
             && t.throttle[start..=end].iter().all(|v| (FULL_THROTTLE..=100.0).contains(v));
-        if end > start && span > FROZEN_MAX_S {
+        // a long hold is frozen outright in qualifying; in a race (the pit lane limiter holds one speed for several seconds)
+        // only when the position feed disagrees with it, as below
+        if end > start && span > FROZEN_MAX_S && !standstill {
             return true;
         }
         if end > start && span > FROZEN_S {
@@ -249,20 +272,20 @@ struct CarSeries {
 }
 
 /// Gear, engine speed, brake and height from a session's car and position telemetry, by car number.
-struct Gears<'a> {
+pub(crate) struct Gears<'a> {
     dir: &'a std::path::Path,
     cars: HashMap<String, Option<CarSeries>>,
 }
 
 /// The lap every TRACE_STEP_M: gear, brake on (0 or 1) and height (m, the position feed's vertical axis).
-struct Channels {
-    gear: Vec<Option<i16>>,
-    brake: Vec<Option<f32>>,
-    height: Vec<Option<f32>>,
+pub(crate) struct Channels {
+    pub gear: Vec<Option<i16>>,
+    pub brake: Vec<Option<f32>>,
+    pub height: Vec<Option<f32>>,
 }
 
 impl<'a> Gears<'a> {
-    fn new(dir: &'a std::path::Path) -> Self {
+    pub(crate) fn new(dir: &'a std::path::Path) -> Self {
         Gears { dir, cars: HashMap::new() }
     }
 
@@ -310,7 +333,7 @@ impl<'a> Gears<'a> {
 
     /// Gear and brake (nearest sample within 1 s) and height (positions, linear between samples within 2 s) at each of
     /// `times` (s from `start` ns).
-    fn channels(&mut self, number: &str, start: i64, times: &[f64]) -> Result<Channels> {
+    pub(crate) fn channels(&mut self, number: &str, start: i64, times: &[f64]) -> Result<Channels> {
         let n = times.len();
         let Some(c) = self.load(number)? else { return Ok(Channels { gear: vec![None; n], brake: vec![None; n], height: vec![None; n] }) };
         let mut out = Channels { gear: Vec::with_capacity(n), brake: Vec::with_capacity(n), height: Vec::with_capacity(n) };
@@ -371,6 +394,47 @@ fn speeds_between(at_ref: &[f64], lap: &Trace, a: f64, b: f64) -> (f64, f64) {
         .fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), (_, v)| (lo.min(*v), hi.max(*v)))
 }
 
+/// Lays laps on a session's reference lap (metres along it). By positions when the lap's positions keep time with its timing
+/// (the car is at the line when the lap starts: within IN_STEP_M of the field's median start point); else (older data, where
+/// a car's positions can run seconds off its timing) by the speed trace, laid on the reference by lap fraction.
+pub(crate) struct Placer {
+    /// The median of the quickest REFERENCE laps.
+    pub reference: Trace,
+    /// The same from laps that start at the line, for placing by position.
+    path: Option<Trace>,
+    line: (f64, f64),
+}
+
+impl Placer {
+    /// `laps`: the laps that define the session, quickest first.
+    pub(crate) fn new(laps: &[&Trace]) -> Self {
+        let reference = reference_lap(&laps.iter().take(REFERENCE).copied().collect::<Vec<_>>());
+        let median = |v: Vec<f64>| crate::envelope::numeric::median(&v);
+        let line = (median(laps.iter().map(|t| t.x[0]).collect()), median(laps.iter().map(|t| t.y[0]).collect()));
+        let stepped: Vec<&Trace> = laps.iter().copied().filter(|t| (t.x[0] - line.0).hypot(t.y[0] - line.1) <= IN_STEP_M).take(REFERENCE).collect();
+        let path = (stepped.len() >= MIN_STEPPED).then(|| reference_lap(&stepped));
+        Placer { reference, path, line }
+    }
+
+    /// Each sample of `lap` in metres along the reference.
+    pub(crate) fn place(&self, lap: &Trace) -> Vec<f64> {
+        let length = self.reference.length();
+        let in_step = (lap.x[0] - self.line.0).hypot(lap.y[0] - self.line.1) <= IN_STEP_M;
+        match &self.path {
+            Some(path) if in_step => {
+                // positions that do not reach round the line (a gap or a jump in the feed): by speed instead
+                let on = on_reference(lap, path);
+                if on.last().copied().unwrap_or(0.0) < MIN_COVER * path.length() {
+                    matched_by_speed(lap, &self.reference)
+                } else {
+                    on.into_iter().map(|d| d / path.length() * length).collect()
+                }
+            }
+            _ => matched_by_speed(lap, &self.reference),
+        }
+    }
+}
+
 pub struct Corners {
     entrants: std::cell::OnceCell<Entrants>,
     maps: std::cell::OnceCell<(BTreeMap<String, String>, HashMap<String, String>)>,
@@ -416,7 +480,9 @@ impl Product for Corners {
     }
 
     fn algorithm_version(&self) -> i32 {
-        13
+        // 14: wet sessions keep their laps' traces and runs (laps on any tyre), for the lap explorer; their corner speeds
+        //     stay unmeasured (compared in the dry only)
+        14
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -452,9 +518,10 @@ impl Product for Corners {
         if laps.is_empty() {
             return reason("no laps", tx);
         }
-        if wet_running(&laps) {
-            return reason("wet running: corner speeds are compared in the dry only", tx);
-        }
+        // in a session with wet running the laps are still laid on the reference (any tyre), but the corner speeds and
+        // sections are not compared: the session stays unmeasured with its reason
+        let wet = wet_running(&laps);
+        const WET_REASON: &str = "wet running: corner speeds are compared in the dry only";
         let free = free_laps(&laps);
         // car number -> (code, team name), from the timing feed
         let names: HashMap<String, (String, String)> = {
@@ -464,7 +531,7 @@ impl Product for Corners {
         };
         // per driver: clean laps in free air, fastest first
         let mut clean: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
-        for i in clean_all(&laps).into_iter().filter(|&i| free[i]) {
+        for i in (if wet { clean_any_tyre(&laps) } else { clean_all(&laps) }).into_iter().filter(|&i| free[i]) {
             clean.entry(laps[i].driver.as_str()).or_default().push(i);
         }
         let mut telemetry = Telemetry::new(&dir);
@@ -508,47 +575,26 @@ impl Product for Corners {
             traces = keep;
         }
         if traces.len() < REFERENCE {
-            return reason("fewer than 5 drivers with a clean lap in free air and its telemetry", tx);
+            return reason(if wet { WET_REASON } else { "fewer than 5 drivers with a clean lap in free air and its telemetry" }, tx);
         }
         let row = tx.query_opt("select corners, length_m from analysis.layout_maps_current where layout_id = $1 and kind = 'telemetry'", &[&layout])?;
         let Some(row) = row else { return reason("no map of this layout with its numbered turns", tx) };
         let (turns, map_length): (Value, f64) = (row.get(0), row.get(1));
-        let reference = reference_lap(&traces.iter().take(REFERENCE).map(|t| &t.2).collect::<Vec<_>>());
+        let placer = Placer::new(&traces.iter().map(|t| &t.2).collect::<Vec<_>>());
+        let reference = &placer.reference;
         let length = reference.length();
         let mut turn_at: Vec<(String, f64)> = turns.as_array().cloned().unwrap_or_default().iter().filter_map(|t| {
             let name = format!("{}{}", t.get("number")?.as_i64()?, t.get("letter").and_then(Value::as_str).unwrap_or(""));
             Some((name, t.get("distance_m")?.as_f64()? / map_length * length))
         }).collect();
         turn_at.sort_by(|a, b| a.1.total_cmp(&b.1));
-        let mut secs = sections(&reference);
+        let mut secs = sections(reference);
         for (name, at) in &turn_at {
             if let Some(s) = secs.iter_mut().find(|s| *at >= s.start_m && *at <= s.end_m) {
                 s.turns.push(name.clone());
             }
         }
-        // Placing each lap on the reference. By positions when the lap's positions keep time with its timing (the car is at
-        // the line when the lap starts: within IN_STEP_M of the field's median start point); else (older data, where a
-        // car's positions can run seconds off its timing) by the speed trace, laid on the reference by lap fraction.
-        let median = |v: Vec<f64>| crate::envelope::numeric::median(&v);
-        let line = (median(traces.iter().map(|t| t.2.x[0]).collect()), median(traces.iter().map(|t| t.2.y[0]).collect()));
-        let in_step = |t: &Trace| (t.x[0] - line.0).hypot(t.y[0] - line.1) <= IN_STEP_M;
-        let stepped: Vec<&Trace> = traces.iter().filter(|t| in_step(&t.2)).map(|t| &t.2).take(REFERENCE).collect();
-        let path = (stepped.len() >= MIN_STEPPED).then(|| reference_lap(&stepped));
-        let place = |lap: &Trace| -> Vec<f64> {
-            let by_speed = || matched_by_speed(lap, &reference);
-            match &path {
-                Some(path) if in_step(lap) => {
-                    // positions that do not reach round the line (a gap or a jump in the feed): by speed instead
-                    let on = on_reference(lap, path);
-                    if on.last().copied().unwrap_or(0.0) < MIN_COVER * path.length() {
-                        by_speed()
-                    } else {
-                        on.into_iter().map(|d| d / path.length() * length).collect()
-                    }
-                }
-                _ => by_speed(),
-            }
-        };
+        let place = |lap: &Trace| placer.place(lap);
         let mut placed: Vec<(String, i64, Trace, Vec<f64>)> = vec![];
         for (number, ns, lap) in traces {
             let at_ref = place(&lap);
@@ -567,12 +613,12 @@ impl Product for Corners {
         let (sector1, sector2) = (sector_at(1), sector_at(2));
         tx.execute(
             "insert into analysis.corner_sessions (output_id, session_id, event_key, season, round, session, layout_id, length_m,
-                 reference_drivers, measured, left_out, sector1_m, sector2_m)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10, $11, $12)",
+                 reference_drivers, measured, left_out, sector1_m, sector2_m, reason)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
             &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &layout, &length,
-              &(REFERENCE as i32), &left_out, &sector1, &sector2],
+              &(REFERENCE as i32), &!wet, &left_out, &sector1, &sector2, &(if wet { WET_REASON } else { "" })],
         )?;
-        for (k, s) in secs.iter().enumerate() {
+        for (k, s) in secs.iter().enumerate().filter(|_| !wet) {
             let (lo, hi) = speeds_between(&reference.distance, &reference, s.start_m, s.end_m);
             tx.execute(
                 "insert into analysis.corner_sections (output_id, session_id, section, straight, start_m, end_m, turns, min_speed, max_speed)
@@ -587,7 +633,7 @@ impl Product for Corners {
             let (code, team) = names.get(number).cloned().unwrap_or_default();
             let (driver_id, team_id) = (e.and_then(|e| e.driver_id.clone()), e.and_then(|e| e.team_id.clone()));
             let lap_s = *lap_ns as f64 / 1e9;
-            for (k, s) in secs.iter().enumerate() {
+            for (k, s) in secs.iter().enumerate().filter(|_| !wet) {
                 // the trace ends up to one step short of the line: the last section ends at the official lap time
                 let end = if k + 1 == secs.len() { lap_s } else { time_at(&at_ref, lap, s.end_m) };
                 let t = end - if k == 0 { 0.0 } else { time_at(&at_ref, lap, s.start_m) };
@@ -619,7 +665,7 @@ impl Product for Corners {
                 &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &TRACE_STEP_M,
                   &on(&lap.speed), &on(&lap.throttle), &times, &lap.speed[top], &gear, &rpm, &ch.gear, &ch.brake, &ch.height],
             )?;
-            for (j, (name, at)) in turn_at.iter().enumerate() {
+            for (j, (name, at)) in turn_at.iter().enumerate().filter(|_| !wet) {
                 let before = if j > 0 { (at - turn_at[j - 1].1) / 2.0 } else { APEX_WINDOW_M };
                 let after = if j + 1 < turn_at.len() { (turn_at[j + 1].1 - at) / 2.0 } else { APEX_WINDOW_M };
                 let (lo, _) = speeds_between(&at_ref, lap, at - before.min(APEX_WINDOW_M), at + after.min(APEX_WINDOW_M));

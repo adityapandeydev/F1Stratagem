@@ -6,6 +6,58 @@
         "season": {
           "type": "integer"
         },
+        "weekends": {
+          "items": {
+            "$ref": "#/$defs/ExplorerWeekend"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "season",
+        "weekends"
+      ],
+      "type": "object"
+    },
+    "ExplorerSessionInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session": {
+          "type": "string"
+        },
+        "wet": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "available",
+        "reason",
+        "session",
+        "wet"
+      ],
+      "type": "object"
+    },
+    "ExplorerWeekend": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
         "sessions": {
           "items": {
             "$ref": "#/$defs/ExplorerSessionInfo"
@@ -14,43 +66,10 @@
         }
       },
       "required": [
-        "season",
-        "sessions"
-      ],
-      "type": "object"
-    },
-    "ExplorerSessionInfo": {
-      "additionalProperties": false,
-      "properties": {
-        "event_key": {
-          "type": "string"
-        },
-        "measured": {
-          "type": "boolean"
-        },
-        "name": {
-          "type": "string"
-        },
-        "reason": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "round": {
-          "type": "integer"
-        },
-        "session": {
-          "type": "string"
-        }
-      },
-      "required": [
         "event_key",
-        "measured",
         "name",
-        "reason",
         "round",
-        "session"
+        "sessions"
       ],
       "type": "object"
     }

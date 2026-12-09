@@ -32,6 +32,36 @@
       ],
       "type": "object"
     },
+    "ExplorerDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "name": {
+          "type": "string"
+        },
+        "quali_position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "race_position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "name",
+        "quali_position",
+        "race_position"
+      ],
+      "type": "object"
+    },
     "ExplorerLap": {
       "additionalProperties": false,
       "properties": {
@@ -41,20 +71,29 @@
             "null"
           ]
         },
-        "driver": {
-          "$ref": "#/$defs/LapDriver"
-        },
         "id": {
           "type": "string"
         },
         "kind": {
           "type": "string"
         },
+        "lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "lap_time_s": {
           "type": "number"
         },
-        "name": {
+        "number": {
           "type": "string"
+        },
+        "pit_in": {
+          "type": "boolean"
+        },
+        "pit_out": {
+          "type": "boolean"
         },
         "position": {
           "type": [
@@ -74,21 +113,89 @@
             "null"
           ]
         },
+        "session": {
+          "type": "string"
+        },
+        "stint": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "track_status": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "traffic": {
           "type": "boolean"
+        },
+        "tyre_life": {
+          "type": [
+            "integer",
+            "null"
+          ]
         }
       },
       "required": [
         "compound",
-        "driver",
         "id",
         "kind",
+        "lap",
         "lap_time_s",
-        "name",
+        "number",
+        "pit_in",
+        "pit_out",
         "position",
         "run",
         "segment",
-        "traffic"
+        "session",
+        "stint",
+        "track_status",
+        "traffic",
+        "tyre_life"
+      ],
+      "type": "object"
+    },
+    "ExplorerSession": {
+      "additionalProperties": false,
+      "properties": {
+        "left_out": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "length_m": {
+          "type": "number"
+        },
+        "sector1_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sector2_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "session": {
+          "type": "string"
+        },
+        "wet": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "left_out",
+        "length_m",
+        "sector1_m",
+        "sector2_m",
+        "session",
+        "wet"
       ],
       "type": "object"
     },
@@ -125,6 +232,9 @@
         "id": {
           "type": "string"
         },
+        "length_m": {
+          "type": "number"
+        },
         "speed": {
           "items": {
             "type": "number"
@@ -152,6 +262,7 @@
         "gear",
         "height_m",
         "id",
+        "length_m",
         "speed",
         "step_m",
         "throttle",
@@ -186,6 +297,12 @@
     "LapExplorerResponse": {
       "additionalProperties": false,
       "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/ExplorerDriver"
+          },
+          "type": "array"
+        },
         "event": {
           "$ref": "#/$defs/Event"
         },
@@ -195,29 +312,11 @@
           },
           "type": "array"
         },
-        "left_out": {
+        "sessions": {
           "items": {
-            "type": "string"
+            "$ref": "#/$defs/ExplorerSession"
           },
           "type": "array"
-        },
-        "length_m": {
-          "type": "number"
-        },
-        "sector1_m": {
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "sector2_m": {
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "session": {
-          "type": "string"
         },
         "traces": {
           "items": {
@@ -227,13 +326,10 @@
         }
       },
       "required": [
+        "drivers",
         "event",
         "laps",
-        "left_out",
-        "length_m",
-        "sector1_m",
-        "sector2_m",
-        "session",
+        "sessions",
         "traces"
       ],
       "type": "object"

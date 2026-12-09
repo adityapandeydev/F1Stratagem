@@ -59,7 +59,7 @@ func (s *Store) QualiRuns(ctx context.Context, event, session, driver string) (Q
 		return QualiRunsResponse{}, err
 	}
 	out := QualiRunsResponse{Event: ev, Session: session, Drivers: []QualiRunDriver{}, Traces: []QualiRunTrace{}, LeftOut: []string{}}
-	if err := s.pool.QueryRow(ctx, `select coalesce(run_left_out, '{}') from analysis.corner_sessions_current where event_key = $1 and session = $2`,
+	if err := s.pool.QueryRow(ctx, `select coalesce(run_left_out, '{}') from analysis.corner_sessions_current where event_key = $1 and session = $2 and measured`,
 		event, session).Scan(&out.LeftOut); err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return out, err
 	}
@@ -69,7 +69,7 @@ func (s *Store) QualiRuns(ctx context.Context, event, session, driver string) (Q
 		case when $3 <> '' and (lower(t.driver_code) = $3 or t.driver_id = $3) then t.throttle::float8[] end,
 		case when $3 <> '' and (lower(t.driver_code) = $3 or t.driver_id = $3) then t.time_s::float8[] end
 		from analysis.corner_run_laps_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
-		where c.event_key = $1 and c.session = $2
+		where c.event_key = $1 and c.session = $2 and c.measured
 		order by t.driver_number, t.started_s`, event, session, driver)
 	if err != nil {
 		return out, err

@@ -46,7 +46,7 @@ export function Telemetry(p: Props) {
     return { a, b, y: (v: number, band = 0, bands = 1) => { const ln = LANES[0], h = ln.h / bands; return ln.y + band * h + h - (v - a) / (b - a) * (h - 6) - 3 } }
   }, [p.laps])
   return <svg ref={svg} className="lx-tel" viewBox={`0 0 ${W} ${HEIGHT}`} role="img"
-    aria-label={`Speed, throttle, brake, gear and the gap of ${p.laps.map(l => l.info.driver.code).join(', ')} along the lap`}
+    aria-label={`Speed, throttle, brake, gear and the gap of ${p.laps.map(l => l.who.driver.code).join(', ')} along the lap`}
     onPointerDown={e => { drag.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); p.onScrub(toT(e.clientX)) }}
     onPointerMove={e => { if (drag.current) p.onScrub(toT(e.clientX)) }}
     onPointerUp={() => { drag.current = false }} onPointerCancel={() => { drag.current = false }}>
@@ -121,8 +121,8 @@ const Static = memo(function Static({ laps, length, turns, axis, stacked, speedY
       <path d={area} fill={laps[1].colour} fillOpacity={.32} clipPath="url(#lx-dn)"/>
       {gaps.map((g, i) => <path key={i} d={'M' + g.map((v, k) => gx(k).toFixed(1) + ',' + gy(v).toFixed(1)).join('L')} fill="none"
         stroke={i === 0 ? 'var(--text)' : laps[i + 1].colour} strokeOpacity={.85} strokeWidth={1.6}/>)}
-      <text x={W - R - 8} y={gl.y + 15} textAnchor="end" className="lx-gap-key" fill={laps[0].colour}>{laps[0].info.driver.code} ahead ↑</text>
-      <text x={W - R - 8} y={gl.y + gl.h - 7} textAnchor="end" className="lx-gap-key" fill={laps[1].colour}>{laps[1].info.driver.code} ahead ↓</text>
+      <text x={W - R - 8} y={gl.y + 15} textAnchor="end" className="lx-gap-key" fill={laps[0].colour}>{laps[0].who.driver.code} ahead ↑</text>
+      <text x={W - R - 8} y={gl.y + gl.h - 7} textAnchor="end" className="lx-gap-key" fill={laps[1].colour}>{laps[1].who.driver.code} ahead ↓</text>
       <text x={L + 6} y={gl.y + 15} className="lx-axis">±{gmax.toFixed(2)} s</text>
     </g>}
   </g>

@@ -100,6 +100,15 @@ pub fn wet_running(laps: &[TimedLap]) -> bool {
 /// green throughout), fastest first; laps with equal times in the order they were run
 /// (the earlier lap counts first).
 pub fn clean_all(laps: &[TimedLap]) -> Vec<usize> {
+    clean(laps, false)
+}
+
+/// [`clean_all`] on any tyre, intermediate and wet included (for laying wet laps side by side, not for comparing speeds).
+pub fn clean_any_tyre(laps: &[TimedLap]) -> Vec<usize> {
+    clean(laps, true)
+}
+
+fn clean(laps: &[TimedLap], wet_tyres: bool) -> Vec<usize> {
     let mut keep: Vec<usize> = (0..laps.len())
         .filter(|&i| {
             let l = &laps[i];
@@ -110,7 +119,7 @@ pub fn clean_all(laps: &[TimedLap]) -> Vec<usize> {
                 && l.accurate
                 && !l.deleted
                 && !l.compound.is_empty()
-                && !WET.contains(&l.compound.as_str())
+                && (wet_tyres || !WET.contains(&l.compound.as_str()))
                 && l.compound != "UNKNOWN"
                 && l.track_status == "1"
         })
