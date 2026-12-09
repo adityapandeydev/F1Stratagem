@@ -412,21 +412,6 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.SwapMatrix(r.Context(), season, round)
 	})
-	route("GET /api/v1/ratings/{season}", func(r *http.Request) (any, error) {
-		season, err := strconv.Atoi(r.PathValue("season"))
-		if err != nil {
-			return nil, notFound("no season %q", r.PathValue("season"))
-		}
-		return s.RatingsSeason(r.Context(), season)
-	})
-	route("GET /api/v1/ratings/{season}/{round}", func(r *http.Request) (any, error) {
-		season, err1 := strconv.Atoi(r.PathValue("season"))
-		round, err2 := strconv.Atoi(r.PathValue("round"))
-		if err1 != nil || err2 != nil {
-			return nil, notFound("no race %s/%s", r.PathValue("season"), r.PathValue("round"))
-		}
-		return s.RatingsRace(r.Context(), season, round)
-	})
 	route("GET /api/v1/driver-compare", func(r *http.Request) (any, error) {
 		a, err := idQuery(r, "a", true)
 		if err != nil {

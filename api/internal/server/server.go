@@ -62,11 +62,16 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	})
 	// 10 password checks at once per address, then one every 6 seconds.
 	authSvc.Routes(mux, web.NewLimiter(6*time.Second, 10))
+	// the control panel: one password; 5 attempts at once per address, then one every 10 seconds
+	authSvc.ControlRoutes(mux, web.NewLimiter(10*time.Second, 5))
 
 	version := &db.Version{}
 	cache := web.NewCache(64 << 20)
 	history.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
-	analysis.NewStore(pool).Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
+	an := analysis.NewStore(pool)
+	an.Routes(mux, func(h http.Handler) http.Handler { return cache.Handler(version.Get, h) })
+	// ratings: not cached (the control panel's overrides change them at once)
+	an.RatingsRoutes(mux)
 
 	cal := calendar.New(pool, calendar.DefaultSources())
 	cal.Routes(mux)
@@ -77,7 +82,7 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
 	})
-	root.Handle("/", authSvc.Load(mux))
+	root.Handle("/", authSvc.Load(authSvc.LoadControl(mux)))
 	h := web.Chain(root,
 		web.WithRequestID,
 		web.Recover,

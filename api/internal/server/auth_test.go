@@ -45,9 +45,10 @@ var ipCounter atomic.Int64
 // browser is one client: its own address, session cookie and CSRF token.
 type browser struct {
 	e     *env
-	ip    string
-	token string
-	csrf  string
+	ip      string
+	token   string
+	csrf    string
+	control string
 }
 
 func (e *env) browser() *browser {
@@ -86,6 +87,9 @@ func (b *browser) do(method, path, body string, opts ...func(*http.Request)) res
 	if b.token != "" {
 		req.AddCookie(&http.Cookie{Name: auth.CookieName, Value: b.token})
 	}
+	if b.control != "" {
+		req.AddCookie(&http.Cookie{Name: auth.ControlCookie, Value: b.control})
+	}
 	if b.csrf != "" {
 		req.Header.Set(auth.CSRFHeader, b.csrf)
 	}
@@ -101,6 +105,12 @@ func (b *browser) do(method, path, body string, opts ...func(*http.Request)) res
 			b.token = c.Value
 			if c.MaxAge < 0 {
 				b.token = ""
+			}
+		}
+		if c.Name == auth.ControlCookie {
+			b.control = c.Value
+			if c.MaxAge < 0 {
+				b.control = ""
 			}
 		}
 	}

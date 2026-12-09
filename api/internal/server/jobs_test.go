@@ -534,11 +534,15 @@ func TestAnalysisCommands(t *testing.T) {
 		}
 	}
 	argv := gen.Argv("ROOT", map[string]string{"kind": "standings"})
-	if !strings.Contains(argv[0], "analysis") || strings.Join(argv[1:], " ") != "generate --kind standings" {
+	// the local database only, unless the cloud copy is asked for
+	if !strings.Contains(argv[0], "analysis") || strings.Join(argv[1:], " ") != "generate --kind standings --no-cloud-sync" {
 		t.Fatalf("argv %v", argv)
 	}
-	if strings.Join(gen.Argv("ROOT", nil)[1:], " ") != "generate" {
+	if strings.Join(gen.Argv("ROOT", nil)[1:], " ") != "generate --no-cloud-sync" {
 		t.Fatal("argv without kind")
+	}
+	if strings.Join(gen.Argv("ROOT", map[string]string{"cloud": "yes"})[1:], " ") != "generate" {
+		t.Fatal("argv with the cloud copy")
 	}
 	if m := gen.Progress.FindStringSubmatch("  computed 340 of 1169"); len(m) != 3 || m[1] != "340" || m[2] != "1169" {
 		t.Fatalf("progress %v", m)

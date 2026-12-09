@@ -228,14 +228,22 @@ func RequireUser(h http.HandlerFunc) http.Handler {
 	})
 }
 
-// RequireAdmin is RequireUser for accounts with the admin role (403 otherwise).
+// RequireAdmin admits a control panel session (the control password) or an account with the admin role; requests that
+// change something need the session's X-CSRF-Token.
 func RequireAdmin(h http.HandlerFunc) http.Handler {
-	return RequireUser(func(w http.ResponseWriter, r *http.Request) {
+	user := RequireUser(func(w http.ResponseWriter, r *http.Request) {
 		if sess, _ := FromContext(r.Context()); sess.User.Role != "admin" {
 			web.Fail(w, r, web.Errorf(http.StatusForbidden, "not_admin", "this needs an admin account"))
 			return
 		}
 		h(w, r)
+	})
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := ControlFromContext(r.Context()); ok {
+			RequireControl(h).ServeHTTP(w, r)
+			return
+		}
+		user.ServeHTTP(w, r)
 	})
 }
 

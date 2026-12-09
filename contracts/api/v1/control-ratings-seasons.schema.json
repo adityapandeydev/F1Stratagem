@@ -1,0 +1,26 @@
+{
+  "$defs": {
+    "ControlRatingsSeasons": {
+      "additionalProperties": false,
+      "properties": {
+        "auto_published_through": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "auto_published_through",
+        "seasons"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ControlRatingsSeasons",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "control-ratings-seasons"
+}

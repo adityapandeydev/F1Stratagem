@@ -2,6 +2,7 @@
 //
 //	manage set-role <email> <member|admin>
 //	manage calendar-check    (check the official calendar now; also the admin route)
+//	manage admin-password    (hash ADMIN_PASSWORD from .env with Argon2id into the database: the control panel's password)
 //	manage swap-inputs <season> [--with driver:season ...] [--out file]
 //	                         (the driver-swap replay's inputs for one season, for the predictor)
 package main
@@ -33,10 +34,13 @@ func run(args []string) error {
 	if len(args) >= 2 && args[0] == "swap-inputs" {
 		return swapInputs(args[1:])
 	}
+	if len(args) == 1 && args[0] == "admin-password" {
+		return adminPassword()
+	}
 	setRole := len(args) == 3 && args[0] == "set-role"
 	calendarCheck := len(args) == 1 && args[0] == "calendar-check"
 	if !setRole && !calendarCheck {
-		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage swap-inputs <season> [--with driver:season ...] [--out file]")
+		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage admin-password | manage swap-inputs <season> [--with driver:season ...] [--out file]")
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -117,5 +121,29 @@ func swapInputs(args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "%s: %d races, %d race and %d qualifying parameters, fingerprint %s\n", outPath, len(in.Races),
 		len(in.Params["race"]), len(in.Params["qualifying"]), in.Fingerprint[:12])
+	return nil
+}
+
+// adminPassword stores the Argon2id hash of ADMIN_PASSWORD (.env) as the control panel's password; the password itself is
+// never printed or stored in the database. Every control session ends.
+func adminPassword() error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
+	pw := os.Getenv("ADMIN_PASSWORD")
+	if pw == "" {
+		return fmt.Errorf("ADMIN_PASSWORD is not set in .env")
+	}
+	ctx := context.Background()
+	pool, err := db.Open(ctx, cfg.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := auth.SetControlPassword(ctx, pool, pw); err != nil {
+		return err
+	}
+	fmt.Println("control password set (Argon2id hash stored; every control session ended)")
 	return nil
 }

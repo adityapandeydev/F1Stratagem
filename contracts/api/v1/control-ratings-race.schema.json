@@ -1,0 +1,251 @@
+{
+  "$defs": {
+    "ControlComputed": {
+      "additionalProperties": false,
+      "properties": {
+        "categories": {
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "object"
+        },
+        "overall": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "categories",
+        "overall"
+      ],
+      "type": "object"
+    },
+    "ControlDrive": {
+      "additionalProperties": false,
+      "properties": {
+        "categories": {
+          "items": {
+            "$ref": "#/$defs/RatingCategory"
+          },
+          "type": "array"
+        },
+        "computed": {
+          "$ref": "#/$defs/ControlComputed"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "overall": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overrides": {
+          "items": {
+            "$ref": "#/$defs/RatingOverride"
+          },
+          "type": "array"
+        },
+        "rated": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "categories",
+        "computed",
+        "driver",
+        "overall",
+        "overrides",
+        "rated",
+        "status",
+        "team"
+      ],
+      "type": "object"
+    },
+    "ControlRaceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_note": {
+          "type": "string"
+        },
+        "approved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_rated": {
+          "type": "integer"
+        },
+        "overrides": {
+          "type": "integer"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "rated": {
+          "type": "integer"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approval_note",
+        "approved_at",
+        "date",
+        "event_key",
+        "name",
+        "not_rated",
+        "overrides",
+        "published",
+        "rated",
+        "round"
+      ],
+      "type": "object"
+    },
+    "ControlRatingsRace": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/ControlDrive"
+          },
+          "type": "array"
+        },
+        "race": {
+          "$ref": "#/$defs/ControlRaceRow"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drivers",
+        "race",
+        "season"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RatingCategory": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "basis",
+        "detail",
+        "key",
+        "score",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "RatingOverride": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "score": {
+          "type": "number"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "category",
+        "note",
+        "score",
+        "updated_at"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ControlRatingsRace",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "control-ratings-race"
+}

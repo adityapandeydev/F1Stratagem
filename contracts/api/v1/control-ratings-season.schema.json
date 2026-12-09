@@ -1,0 +1,209 @@
+{
+  "$defs": {
+    "ControlRaceRow": {
+      "additionalProperties": false,
+      "properties": {
+        "approval_note": {
+          "type": "string"
+        },
+        "approved_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "not_rated": {
+          "type": "integer"
+        },
+        "overrides": {
+          "type": "integer"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "rated": {
+          "type": "integer"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "approval_note",
+        "approved_at",
+        "date",
+        "event_key",
+        "name",
+        "not_rated",
+        "overrides",
+        "published",
+        "rated",
+        "round"
+      ],
+      "type": "object"
+    },
+    "ControlRatingsSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/ControlRaceRow"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "standings": {
+          "items": {
+            "$ref": "#/$defs/RatingSeasonDriver"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "races",
+        "season",
+        "standings"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RatingScores": {
+      "additionalProperties": false,
+      "properties": {
+        "consistency": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "defending": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "overall": {
+          "type": "number"
+        },
+        "overtaking": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "qualifying": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "race_pace": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "racecraft": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "result": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "consistency",
+        "defending",
+        "overall",
+        "overtaking",
+        "qualifying",
+        "race_pace",
+        "racecraft",
+        "result"
+      ],
+      "type": "object"
+    },
+    "RatingSeasonDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "scores": {
+          "$ref": "#/$defs/RatingScores"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "driver",
+        "races",
+        "scores",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ControlRatingsSeason",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "control-ratings-season"
+}

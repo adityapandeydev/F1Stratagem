@@ -186,9 +186,10 @@ const GroupArchive = "archive"
 func Analysis() []Command {
 	return []Command{
 		{
-			Name:        "analysis.generate",
-			Help:        "Compute and publish every analysis output whose inputs or algorithm changed.",
-			Args:        []Arg{{Name: "kind", Help: "only outputs of this kind (e.g. standings)", Pattern: `[a-z]+(\.[a-z]+)*`}},
+			Name: "analysis.generate",
+			Help: "Compute and publish every analysis output whose inputs or algorithm changed (local database; the cloud copy only when asked).",
+			Args: []Arg{{Name: "kind", Help: "only outputs of this kind (e.g. standings)", Pattern: `[a-z]+(\.[a-z]+)*`},
+				{Name: "cloud", Help: "also copy the database to the cloud after publishing (default no)", Pattern: `yes|no`}},
 			Group:       GroupArchive,
 			MaxAttempts: 2,
 			RetryDelay:  time.Minute,
@@ -197,6 +198,9 @@ func Analysis() []Command {
 				argv := []string{analysisBin(root), "generate"}
 				if k, ok := a["kind"]; ok {
 					argv = append(argv, "--kind", k)
+				}
+				if a["cloud"] != "yes" {
+					argv = append(argv, "--no-cloud-sync")
 				}
 				return argv
 			},
