@@ -310,6 +310,17 @@ impl Experience {
         exp_bin(self.starts(driver, event))
     }
 
+    /// The experience bin that stands for a driver's whole season: the bin at the middle one of their starts that season
+    /// (the season's first race when they did not start in it).
+    pub fn season_bin(&self, driver: &str, season: i64) -> u8 {
+        let prefix = format!("{season}-");
+        let events: Vec<&String> = self.raced.get(driver).map(|v| v.iter().filter(|e| e.starts_with(&prefix)).collect()).unwrap_or_default();
+        match events.get(events.len() / 2) {
+            Some(ev) => self.bin(driver, ev),
+            None => self.bin(driver, &format!("{season}-01")),
+        }
+    }
+
     /// Sets each row's drivers' experience bins at the row's event.
     pub fn apply(&self, rows: &mut [GapRow]) {
         for r in rows {

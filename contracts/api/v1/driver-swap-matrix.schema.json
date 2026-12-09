@@ -1,0 +1,193 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SimulationStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "available",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "SwapCell": {
+      "additionalProperties": false,
+      "properties": {
+        "own": {
+          "type": "boolean"
+        },
+        "quali_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "quali_rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "race_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "race_rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "own",
+        "quali_pct",
+        "quali_rank",
+        "race_pct",
+        "race_rank"
+      ],
+      "type": "object"
+    },
+    "SwapMatrixCar": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lead": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "engine",
+        "lead",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SwapMatrixResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/SwapMatrixCar"
+          },
+          "type": "array"
+        },
+        "quali_field": {
+          "type": "integer"
+        },
+        "race_field": {
+          "type": "integer"
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SwapMatrixRow"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "simulation": {
+          "$ref": "#/$defs/SimulationStatus"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "cars",
+        "quali_field",
+        "race_field",
+        "round",
+        "rows",
+        "season",
+        "simulation"
+      ],
+      "type": "object"
+    },
+    "SwapMatrixRow": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/SwapCell"
+          },
+          "type": "array"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "cells",
+        "driver",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapMatrixResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap-matrix"
+}

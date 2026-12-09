@@ -1,0 +1,261 @@
+{
+  "$defs": {
+    "ChainStep": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "link": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "comparisons",
+        "driver",
+        "link",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "CompareGap": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "gap_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hi_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lo_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "teammates": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "available",
+        "gap_pct",
+        "hi_pct",
+        "lo_pct",
+        "reason",
+        "teammates"
+      ],
+      "type": "object"
+    },
+    "DriverCompareResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/SwapWho"
+        },
+        "a_traits": {
+          "items": {
+            "$ref": "#/$defs/Trait"
+          },
+          "type": "array"
+        },
+        "as_of_event": {
+          "type": "string"
+        },
+        "b": {
+          "$ref": "#/$defs/SwapWho"
+        },
+        "b_traits": {
+          "items": {
+            "$ref": "#/$defs/Trait"
+          },
+          "type": "array"
+        },
+        "chain": {
+          "items": {
+            "$ref": "#/$defs/ChainStep"
+          },
+          "type": "array"
+        },
+        "qualifying": {
+          "$ref": "#/$defs/CompareGap"
+        },
+        "race": {
+          "$ref": "#/$defs/CompareGap"
+        }
+      },
+      "required": [
+        "a",
+        "a_traits",
+        "as_of_event",
+        "b",
+        "b_traits",
+        "chain",
+        "qualifying",
+        "race"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SwapWho": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Trait": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "better": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "basis",
+        "better",
+        "key",
+        "label",
+        "of",
+        "rank",
+        "reason",
+        "sd",
+        "sessions",
+        "unit",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/DriverCompareResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-compare"
+}

@@ -37,6 +37,10 @@ import type { SeasonTraffic } from './types/season-traffic'
 import type { SeasonUndercuts } from './types/season-undercuts'
 import type { SeasonTyreWear } from './types/season-tyre-wear'
 import type { SeasonPitStops } from './types/season-pit-stops'
+import type { DriverSwapSeason } from './types/driver-swap-season'
+import type { DriverSwap } from './types/driver-swap'
+import type { DriverSwapMatrix } from './types/driver-swap-matrix'
+import type { DriverCompare } from './types/driver-compare'
 
 /** The sessions the lap table holds (2018 on). */
 export type LapSession = 'race' | 'sprint' | 'qualifying' | 'sprint_qualifying'
@@ -133,4 +137,14 @@ export const api = {
   seasonPitStops: (season: number, signal?: AbortSignal) => getJson<SeasonPitStops>(`/api/v1/seasons/${season}/pit-stops`, signal),
   fastestLaps: (event: string, session: LapSession, signal?: AbortSignal) =>
     getJson<EventFastestLaps>(`/api/v1/events/${event}/fastest-laps${q({ session })}`, signal),
+
+  // driver swap and driver comparison (any driver-season in any car-season; `race` = one race of the car's season)
+  swapSeason: (season: number, signal?: AbortSignal) => getJson<DriverSwapSeason>(`/api/v1/driver-swap/seasons/${season}`, signal),
+  swap: (p: { season: number; car: string; driver: string; from: number; replacing?: string; race?: number }, signal?: AbortSignal) =>
+    getJson<DriverSwap>(`/api/v1/driver-swap${q({ season: String(p.season), car: p.car, driver: p.driver, from: String(p.from),
+      replacing: p.replacing, race: p.race?.toString() })}`, signal),
+  swapMatrix: (season: number, race?: number, signal?: AbortSignal) =>
+    getJson<DriverSwapMatrix>(`/api/v1/driver-swap/matrix${q({ season: String(season), race: race?.toString() })}`, signal),
+  driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
+    getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }

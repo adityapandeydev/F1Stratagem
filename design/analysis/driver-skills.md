@@ -106,3 +106,30 @@ Two drivers who never were teammates are compared through the chain of teammates
 skills and its uncertainty come from the same joint fit. When the stated SD of that difference is above 0.26 % of lap time
 (the weakest-linked chains), the range shown uses the SD widened 1.2x (`skills::chain_comparison_sd`), and the comparison
 is labelled as an estimate through the teammate chain.
+
+## Every driver-season (driver swap and comparison)
+
+One more fit uses every comparison up to the latest race (sealed races left out) and gives every driver a skill in every
+season they raced, with the joint covariance of all of them (`skills.full`, tables `full_skills`, `full_skill_cov`,
+`full_skill_links`). The model, settings and experience levels are the weekend fit's, as of that race. It answers questions
+that cross seasons: a driver of one year against a driver of another, and any driver-season in any car-season.
+
+- **Comparing two driver-seasons**: the difference of their skills, with its 80 % range from the covariance (widened as above
+  unless they were teammates that season). The chain shown is the shortest path of teammate pairings and a driver's own
+  consecutive seasons linking them.
+- **A driver in another car**: the replaced driver's measured gap to the quickest driver in that car (the season median over
+  at least three sessions, or one race), plus the difference of the two skills. In one race, the wet adjustments count by the
+  replaced driver's share of laps on intermediate or wet tyres. The range adds the standard error of the season median
+  (1.2533 × SD / √n). The other drivers keep their measured pace, and the place in the pace order follows; the chance of each
+  place is read from the normal range against the others' measured values.
+- **Every driver in every car**: the same swap with the car's lead driver (the most measured sessions in it; with pace at the
+  race, in one-race mode) replaced; a driver's own car shows his measured pace.
+- **What a driver brings**: race and qualifying skill of that season and the wet adjustment (2018 on), and four figures against
+  his own teammates race by race, 2018 on, at least three races each: tyre management (time lost per lap of tyre age on the
+  same dry compound, weighted by the stints' spread of tyre age), starts (places gained on the first lap, pit-lane starts
+  left out), overtaking (passes on track per race) and consistency (median of the lap-time scatter differences). Each is
+  ranked among that season's drivers.
+
+Skill is assumed to carry over to any car and year; how a driver suits one car more than another is not measured. Before 2018
+race skill rests on race results and lap times without the tyre and fuel detail of later seasons. Finishing positions,
+points and the championship of a swapped driver need the races simulated with him in the car; they are not produced here.

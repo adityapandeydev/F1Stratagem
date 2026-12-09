@@ -213,7 +213,9 @@ func (s *Store) LapExplorer(ctx context.Context, event string, ids []string) (La
 	if len(out.Sessions) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no explorable laps for %s", event)
 	}
-	sort.SliceStable(out.Sessions, func(i, j int) bool { return sessionOrder[out.Sessions[i].Session] < sessionOrder[out.Sessions[j].Session] })
+	sort.SliceStable(out.Sessions, func(i, j int) bool {
+		return sessionOrder[out.Sessions[i].Session] < sessionOrder[out.Sessions[j].Session]
+	})
 	lengthOf := map[string]float64{}
 	for _, x := range out.Sessions {
 		lengthOf[x.Session] = x.LengthM

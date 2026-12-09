@@ -15,6 +15,7 @@ pub mod cloud;
 pub mod combined;
 pub mod corners;
 pub mod envelope;
+pub mod full_skills;
 pub mod history;
 pub mod laps;
 pub mod normals;

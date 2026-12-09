@@ -15,6 +15,7 @@ import { SaturdaySunday } from './SaturdaySunday'
 import { CarProfile } from './CarProfile'
 import { TopSpeed } from './TopSpeed'
 import { Overtaking } from './RaceEvents'
+import { DriverSwapView } from './DriverSwap'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
@@ -62,6 +63,22 @@ export function AnalysisPage() {
   const race = round ? list.find(r => r.event.round === round) : undefined
   const asOf = round ? eventKey(year, round) : undefined
   const query = round ? `?race=${round}` : ''
+  // the driver swap keeps its picks when the race changes, and the driver when the season changes
+  const keep = (round?: string) => {
+    if (view.id !== 'driver-swap') return round ? '?race=' + round : ''
+    const next = new URLSearchParams(search)
+    if (round) next.set('race', round); else next.delete('race')
+    const s = next.toString()
+    return s ? '?' + s : ''
+  }
+  const keepDriver = () => {
+    if (view.id !== 'driver-swap') return ''
+    const next = new URLSearchParams()
+    for (const k of ['mode', 'driver', 'from', 'a', 'b', 'a_season', 'b_season']) { const v = search.get(k); if (v) next.set(k, v) }
+    if (next.has('driver') && !next.has('from')) next.set('from', String(year))
+    const s = next.toString()
+    return s ? '?' + s : ''
+  }
   const years = seasons.status === 'ok' ? [...seasons.data.seasons].map(s => s.season).sort((a, b) => a - b) : [year]
   return <main className="championship analysis" aria-labelledby="analysis-title">
     <header className="champ-heading analysis-heading">
@@ -73,11 +90,11 @@ export function AnalysisPage() {
       <div className="champ-actions analysis-pickers">
         <span className="season-pick">
           <ChampionshipPicker docked={false} label="Season" caption={`Season ${year}`} value={String(year)}
-            options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}`)}/>
+            options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}${keepDriver()}`)}/>
         </span>
         <ChampionshipPicker docked={false} label="Race" caption={race ? shortName(race.event.name) : 'Whole season'} value={round ? String(round) : ''}
           options={[{ id: '', label: 'Whole season' }, ...[...list].reverse().map(r => ({ id: String(r.event.round), label: shortName(r.event.name), detail: 'R' + r.event.round }))]}
-          onChange={k => navigate(`/analysis/${year}/${view.id}${k ? '?race=' + k : ''}`)}/>
+          onChange={k => navigate(`/analysis/${year}/${view.id}${keep(k)}`)}/>
       </div>
     </header>
     <nav className="analysis-tabs" aria-label="Analysis views">
@@ -101,6 +118,7 @@ export function AnalysisPage() {
       : view.id === 'strategies' ? <Strategies year={year} round={round} races={list}/>
       : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round} races={list}/>
       : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>
+      : view.id === 'driver-swap' ? <DriverSwapView year={year} round={round}/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>
       </Card>}

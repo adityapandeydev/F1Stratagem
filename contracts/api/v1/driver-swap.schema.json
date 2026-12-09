@@ -1,0 +1,431 @@
+{
+  "$defs": {
+    "ChainStep": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "link": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "comparisons",
+        "driver",
+        "link",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SimulationStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "available",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "SwapOwn": {
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "type": "integer"
+        },
+        "grid_pct": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "pace_pct": {
+          "type": "number"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "se_pct": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "field",
+        "grid_pct",
+        "pace_pct",
+        "rank",
+        "se_pct",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SwapPace": {
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "base_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta_hi_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta_lo_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "delta_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "field": {
+          "type": "integer"
+        },
+        "grid_pct": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "own": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SwapOwn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "pace_hi_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pace_lo_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pace_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank_best": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank_worst": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sd_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "teammates": {
+          "type": "boolean"
+        },
+        "wet_share": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "available",
+        "base_pct",
+        "delta_hi_pct",
+        "delta_lo_pct",
+        "delta_pct",
+        "field",
+        "grid_pct",
+        "own",
+        "pace_hi_pct",
+        "pace_lo_pct",
+        "pace_pct",
+        "rank",
+        "rank_best",
+        "rank_worst",
+        "reason",
+        "sd_pct",
+        "sessions",
+        "teammates",
+        "wet_share"
+      ],
+      "type": "object"
+    },
+    "SwapResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "brings": {
+          "items": {
+            "$ref": "#/$defs/Trait"
+          },
+          "type": "array"
+        },
+        "car": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "chain": {
+          "items": {
+            "$ref": "#/$defs/ChainStep"
+          },
+          "type": "array"
+        },
+        "driver": {
+          "$ref": "#/$defs/SwapWho"
+        },
+        "engine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "qualifying": {
+          "$ref": "#/$defs/SwapPace"
+        },
+        "race": {
+          "$ref": "#/$defs/SwapPace"
+        },
+        "replaced": {
+          "items": {
+            "$ref": "#/$defs/Trait"
+          },
+          "type": "array"
+        },
+        "replacing": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "round": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "simulation": {
+          "$ref": "#/$defs/SimulationStatus"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "brings",
+        "car",
+        "chain",
+        "driver",
+        "engine",
+        "qualifying",
+        "race",
+        "replaced",
+        "replacing",
+        "round",
+        "season",
+        "simulation"
+      ],
+      "type": "object"
+    },
+    "SwapWho": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Trait": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "better": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sd": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "unit": {
+          "type": "string"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "basis",
+        "better",
+        "key",
+        "label",
+        "of",
+        "rank",
+        "reason",
+        "sd",
+        "sessions",
+        "unit",
+        "value"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap"
+}

@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SwapCar": {
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seats": {
+          "items": {
+            "$ref": "#/$defs/SwapSeat"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "engine",
+        "seats",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SwapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "quali_skill": {
+          "type": "boolean"
+        },
+        "race_skill": {
+          "type": "boolean"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "number",
+        "quali_skill",
+        "race_skill",
+        "starts",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SwapSeasonResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/SwapCar"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SwapDriver"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "cars",
+        "drivers",
+        "season",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "SwapSeat": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "quali_sessions": {
+          "type": "integer"
+        },
+        "race_sessions": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "quali_sessions",
+        "race_sessions"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapSeasonResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap-season"
+}

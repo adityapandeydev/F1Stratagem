@@ -335,6 +335,102 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.LapTraces(r.Context(), event, session, drivers)
 	})
+	// driver swap and driver comparison (full-data skills)
+	yearQuery := func(r *http.Request, name string, def int) (int, error) {
+		v := r.URL.Query().Get(name)
+		if v == "" {
+			if def > 0 {
+				return def, nil
+			}
+			return 0, invalid(name, "%s is required", name)
+		}
+		y, err := strconv.Atoi(v)
+		if err != nil || y < 1950 || y > 2100 {
+			return 0, invalid(name, "%s must be a year from 1950", name)
+		}
+		return y, nil
+	}
+	idQuery := func(r *http.Request, name string, required bool) (string, error) {
+		v := r.URL.Query().Get(name)
+		if v == "" && !required {
+			return "", nil
+		}
+		if !idRe.MatchString(v) {
+			return "", invalid(name, "%s must be an id like max_verstappen or red_bull", name)
+		}
+		return v, nil
+	}
+	roundQuery := func(r *http.Request) (*int, error) {
+		n, err := intQuery(r, "race")
+		if err != nil || n == 0 {
+			return nil, err
+		}
+		return &n, nil
+	}
+	route("GET /api/v1/driver-swap/seasons/{season}", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SwapSeason(r.Context(), season)
+	})
+	route("GET /api/v1/driver-swap", func(r *http.Request) (any, error) {
+		season, err := yearQuery(r, "season", 0)
+		if err != nil {
+			return nil, err
+		}
+		car, err := idQuery(r, "car", true)
+		if err != nil {
+			return nil, err
+		}
+		d, err := idQuery(r, "driver", true)
+		if err != nil {
+			return nil, err
+		}
+		from, err := yearQuery(r, "from", season)
+		if err != nil {
+			return nil, err
+		}
+		rep, err := idQuery(r, "replacing", false)
+		if err != nil {
+			return nil, err
+		}
+		round, err := roundQuery(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Swap(r.Context(), d, from, car, season, rep, round)
+	})
+	route("GET /api/v1/driver-swap/matrix", func(r *http.Request) (any, error) {
+		season, err := yearQuery(r, "season", 0)
+		if err != nil {
+			return nil, err
+		}
+		round, err := roundQuery(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SwapMatrix(r.Context(), season, round)
+	})
+	route("GET /api/v1/driver-compare", func(r *http.Request) (any, error) {
+		a, err := idQuery(r, "a", true)
+		if err != nil {
+			return nil, err
+		}
+		b, err := idQuery(r, "b", true)
+		if err != nil {
+			return nil, err
+		}
+		as, err := yearQuery(r, "a_season", 0)
+		if err != nil {
+			return nil, err
+		}
+		bs, err := yearQuery(r, "b_season", 0)
+		if err != nil {
+			return nil, err
+		}
+		return s.DriverCompare(r.Context(), a, as, b, bs)
+	})
 	route("GET /api/v1/seasons/{season}/lap-explorer", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
