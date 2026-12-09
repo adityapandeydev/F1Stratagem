@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -21,7 +22,8 @@ type Config struct {
 	// Addr is where the API listens (API_HOST:API_PORT); local by default.
 	Addr string
 	// AllowedOrigins are the browser origins allowed to send requests that change
-	// something (API_ALLOWED_ORIGINS, comma-separated).
+	// something (API_ALLOWED_ORIGINS, comma-separated, plus APP_ORIGIN, the site's
+	// public address such as a tunnel).
 	AllowedOrigins []string
 	// TrustedProxies may supply X-Forwarded-For; default none.
 	TrustedProxies []netip.Prefix
@@ -47,6 +49,11 @@ func Load() (Config, error) {
 		SessionIdle:    30 * 24 * time.Hour,
 		SessionMax:     90 * 24 * time.Hour,
 		RunnerToken:    os.Getenv("RUNNER_TOKEN"),
+	}
+	for _, o := range split(os.Getenv("APP_ORIGIN")) {
+		if !slices.Contains(c.AllowedOrigins, o) {
+			c.AllowedOrigins = append(c.AllowedOrigins, o)
+		}
 	}
 	for _, value := range split(os.Getenv("API_TRUSTED_PROXIES")) {
 		prefix, err := netip.ParsePrefix(value)
