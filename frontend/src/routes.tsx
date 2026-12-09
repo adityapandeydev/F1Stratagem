@@ -3,6 +3,7 @@ import { CalendarPage } from './calendar/CalendarPage'
 import { BuilderPage } from './calendar/BuilderPage'
 import { FanCalendarPage } from './calendar/FansPage'
 import { CommunityPage } from './community/CommunityPage'
+import { RatingsPage } from './ratings/RatingsPage'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
@@ -28,9 +29,7 @@ export const sections = [
 ] as const
 
 /** What an unbuilt section will hold. */
-const notes: Record<string, string> = {
-  '/ratings': 'Driver ratings after every race and qualifying from 2026, kept as a season average over the sessions each driver was rated in. This section is being built.',
-}
+const notes: Record<string, string> = {}
 
 export const router = createBrowserRouter([
   {
@@ -59,11 +58,13 @@ export const router = createBrowserRouter([
       { path: '/calendar/fans', element: <Navigate replace to="/community" /> },
       { path: '/calendar/fans/:id', element: <FanCalendarMoved /> },
       { path: '/community', element: <CommunityPage /> },
+      { path: '/ratings', element: <RatingsPage /> },
+      { path: '/ratings/:round', element: <RatingsPage /> },
       { path: '/community/calendars/:id', element: <FanCalendarPage /> },
       { path: '/laps', element: <LapExplorerPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps' && s.path !== '/community').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
+      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps' && s.path !== '/community' && s.path !== '/ratings').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },

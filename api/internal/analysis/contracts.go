@@ -26,6 +26,8 @@ var Contracts = map[string]any{
 	"driver-swap":                 SwapResponse{},
 	"driver-swap-matrix":          SwapMatrixResponse{},
 	"driver-compare":              DriverCompareResponse{},
+	"ratings-season":              RatingsSeasonResponse{},
+	"ratings-race":                RatingsRaceResponse{},
 	"event-top-speeds":            EventTopSpeedsResponse{},
 	"season-top-speeds":           SeasonTopSpeedsResponse{},
 	"event-envelope":              EventEnvelopeResponse{},
