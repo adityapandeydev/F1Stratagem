@@ -139,8 +139,8 @@ function GlanceCard({ cal, stops: all }: { cal: SeasonCalendar; stops: Stop[] })
   const nextKey = all.find(s => s.w.status === 'upcoming')
   const days = (s: Stop) => Math.ceil((Date.parse(s.w.date + 'T00:00:00Z') - Date.now()) / DAY)
   return <Card className="champ-full" eyebrow="Month by month" title="The season at a glance"
-    actions={<p className="cal-legend"><span className="run"><i/>run</span><span className="next"><i/>next race</span><em className="spr">SPR</em> sprint
-      <em className="night">NIGHT</em> under lights</p>}>
+    actions={<p className="cal-legend"><span className="run"><i/>run</span><span className="next"><i/>next race</span><span><em className="spr">SPR</em>sprint</span>
+      <span><em className="night">NIGHT</em>under lights</span></p>}>
     <div className="cal-months" style={{ '--n': byMonth.size } as CSSProperties}>{[...byMonth].map(([m, ss]) =>
       <section key={m}><h3>{new Date(m + '-15T12:00:00Z').toLocaleDateString(undefined, { month: 'short' })}</h3>
         {ss.map(s => <div key={s.w.date + s.w.circuit.id} className={'cal-chip ' + s.w.status + (s === nextKey ? ' next' : '')}

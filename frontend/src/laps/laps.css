@@ -1,7 +1,15 @@
 /* Lap explorer (docs/web-mockups/6-lap-explorer.png) */
 .lx-head { align-items: flex-end; }
 .lx-sub { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
-.lx-pickers { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.lx-pickers { display: flex; gap: 10px; align-items: flex-end; flex-wrap: nowrap; }
+/* the lists open under their own button, above the cards */
+.lx-pickers .round-picker { position: relative; }
+.lx-pickers .round-options { z-index: 40; width: 340px; max-height: 440px; overflow-y: auto; overflow-x: hidden; grid-template-columns: 1fr;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.lx-pickers .round-options button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx-pickers .round-options small { min-width: 3.4ch; }
+.lx-pickers .lx-season .round-options { width: 240px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lx-pickers .lx-season .round-options button { justify-content: center; padding: 8px 0; font-variant-numeric: tabular-nums; }
 .lx-body { display: grid; gap: 24px; transition: opacity .25s; }
 .lx-body.is-loading { opacity: .6; }
 

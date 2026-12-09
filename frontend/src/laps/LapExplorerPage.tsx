@@ -93,8 +93,9 @@ export function LapExplorerPage() {
   }, [t, tMax])
 
   const seasonOptions = Array.from({ length: LAST - FIRST + 1 }, (_, k) => String(LAST - k)).map(y => ({ id: y, label: y }))
-  const weekendOptions = sessions.map(s => ({ id: `${s.event_key}|${s.session}`, label: `R${s.round} · ${s.name.replace(' Grand Prix', '')} · ${sessionName(s.session)}`,
-    detail: s.measured ? undefined : s.reason || 'not measured' }))
+  // unmeasured sessions stay in the list with their reason, and cannot be picked
+  const weekendOptions = sessions.map(s => ({ id: `${s.event_key}|${s.session}`, detail: `R${s.round}`,
+    label: `${s.name.replace(' Grand Prix', '')} · ${sessionName(s.session)}${s.measured ? '' : ` · ${s.reason || 'not measured'}`}` }))
   const pickWeekend = (key: string) => { const [e, s] = key.split('|'); const info = sessions.find(x => x.event_key === e && x.session === s)
     if (info && !info.measured) return
     set({ e, s, l: null }) }
@@ -116,8 +117,8 @@ export function LapExplorerPage() {
         <p className="lx-sub">Ride along two laps, metre by metre. Drag the track or the traces; everything follows.</p>
       </div>
       <div className="lx-pickers">
-        <ChampionshipPicker docked={false} label="Season" caption={String(season)} value={String(season)} options={seasonOptions}
-          onChange={y => setSearch(new URLSearchParams({ y }), { replace: true })}/>
+        <span className="lx-season"><ChampionshipPicker docked={false} label="Season" caption={String(season)} value={String(season)} options={seasonOptions}
+          onChange={y => setSearch(new URLSearchParams({ y }), { replace: true })}/></span>
         <ChampionshipPicker docked={false} label="Session" caption={d ? `R${d.event.round} · ${sessionName(d.session)}` : 'Pick a session'}
           value={`${event}|${session}`} options={weekendOptions} onChange={pickWeekend}/>
       </div>
