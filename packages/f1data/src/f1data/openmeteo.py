@@ -19,6 +19,14 @@ archive (run `scripts/jolpica.py` first):
       tables/observed_hourly.parquet              one row per race-hour, wide
       tables/forecast_runs_hourly.parquet         one row per race-hour-variable-lead, long
 
+  live           Forecast API, captured PROSPECTIVELY (`capture`): the forecast as it stood when fetched,
+                 for every championship weekend whose window starts within the horizon. Each capture is
+                 a new file (never overwritten) with the fetch time (UTC), the request, the response (valid
+                 hours in UTC) and the run metadata Open-Meteo publishes for the main global models at that
+                 moment (initialisation, availability and modification times): direct evidence of what a
+                 forecast made before a cutoff contained and when it existed.
+      raw/live/<season>/<season>-<rr>/<fetched YYYYmmddTHHMMSSZ>.json
+
   climate        Historical Weather API, DAILY at every circuit for whole years
                  (CLIMATE_YEARS, in 5-year pieces): the long-run weather of each
                  week of the year, for the calendar builder (snow and heat limits).
@@ -75,6 +83,13 @@ DATASETS = {
     },
 }
 
+
+LIVE_URL = "https://api.open-meteo.com/v1/forecast"
+LIVE_HORIZON_DAYS = 16          # the forecast API's longest range
+RUN_META_URL = "https://api.open-meteo.com/data/{model}/static/meta.json"
+RUN_META_MODELS = ("ecmwf_ifs025", "ncep_gfs013")
+# rounds no process may read or store until the owner's sealed check opens them
+SEALED = frozenset({"2026-21", "2026-22", "2026-23"})
 
 CLIMATE_YEARS = (1996, 2025)
 CLIMATE_PIECE_YEARS = 5
@@ -319,6 +334,76 @@ def download_climate(root, client, jolpica_root, circuits=None):
 
 # ---------------------------------------------------------------- tables
 
+def run_meta(session, models=RUN_META_MODELS):
+    """Run identity per model at this moment (Open-Meteo's published metadata; best effort, errors kept)."""
+    out = {}
+    for model in models:
+        url = RUN_META_URL.format(model=model)
+        try:
+            response = session.get(url, timeout=30, headers={"User-Agent": USER_AGENT})
+            response.raise_for_status()
+            meta = response.json()
+            out[model] = {"url": url, **{k: meta.get(k) for k in (
+                "last_run_initialisation_time", "last_run_availability_time", "last_run_modification_time",
+                "update_interval_seconds", "temporal_resolution_seconds")}}
+        except (requests.RequestException, ValueError) as error:
+            out[model] = {"url": url, "error": str(error)[:300]}
+    return out
+
+
+def capture(root, client, jolpica_root, now=None, horizon_days=LIVE_HORIZON_DAYS, meta_session=None):
+    """Fetch the current forecast for every weekend whose window overlaps [today, today + horizon] and has not
+    ended. Append-only: each capture is its own file; nothing earlier is touched."""
+    now = now or datetime.now(timezone.utc)
+    today = now.date()
+    manifest_path = root / "manifest.json"
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        manifest = {"schema_version": SCHEMA_VERSION, "licence": "CC BY 4.0 (Open-Meteo; non-commercial free API)",
+                    "entries": {}}
+    counts = {"captured": 0, "outside_horizon": 0, "sealed": 0, "failed": 0}
+    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    for weekend in weekends(jolpica_root):
+        key = race_key(weekend)
+        if key in SEALED:
+            counts["sealed"] += 1
+            continue
+        start, end = date.fromisoformat(weekend["start_date"]), date.fromisoformat(weekend["end_date"])
+        last = min(end, today + timedelta(days=horizon_days - 1))
+        if end < today or start > last:
+            counts["outside_horizon"] += 1
+            continue
+        first = max(start, today)
+        params = {"latitude": weekend["latitude"], "longitude": weekend["longitude"],
+                  "start_date": first.isoformat(), "end_date": last.isoformat(),
+                  "hourly": ",".join(FORECAST_VARIABLES), "timezone": "GMT"}
+        days = (last - first).days + 1
+        try:
+            payload = client.get(LIVE_URL, params, call_weight(len(FORECAST_VARIABLES), days))
+        except RequestRefused as error:
+            counts["failed"] += 1
+            print(f"FAILED live/{key}: {error}", flush=True)
+            continue
+        fetched = utcnow()
+        meta = run_meta(meta_session or requests.Session())
+        relative = Path("raw") / "live" / str(weekend["season"]) / key / f"{stamp}.json"
+        if (root / relative).exists():
+            raise SystemExit(f"{relative} exists: captures are never overwritten")
+        record = {"fetched_at_utc": fetched, "url": LIVE_URL, "params": params, "run_meta": meta,
+                  "valid_hours_utc": [payload.get("hourly", {}).get("time", [None])[0],
+                                      payload.get("hourly", {}).get("time", [None])[-1]],
+                  "payload": payload}
+        atomic_json(root / relative, record)
+        manifest["entries"][f"live/{key}/{stamp}"] = {
+            **weekend, "dataset": "live", "file": relative.as_posix(), "sha256": checksum(root / relative),
+            "fetched_at_utc": fetched, "url": LIVE_URL, "params": params, "fill": fill_counts(payload)}
+        atomic_json(manifest_path, manifest)
+        counts["captured"] += 1
+        print(f"OK live/{key} {weekend['race_name']} {first}..{last}", flush=True)
+    return counts
+
+
 def build_tables(root):
     """Rebuild Parquet tables from raw responses (no network)."""
     try:
@@ -327,6 +412,8 @@ def build_tables(root):
         return {}
     observed, forecasts, climate = [], [], []
     for key, entry in sorted(entries.items()):
+        if entry["dataset"] == "live":
+            continue                       # prospective captures stay raw (one file per fetch)
         payload = json.loads((root / entry["file"]).read_text(encoding="utf-8"))
         if entry["dataset"] == "climate":
             daily = pd.DataFrame(payload["daily"]).rename(columns={"time": "date"})
@@ -364,7 +451,9 @@ def build_tables(root):
 def register(commands, common):
     parser = commands.add_parser("openmeteo", parents=[common], help="Open-Meteo observed weather and archived forecasts",
                                  description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["download", "climate", "tables", "report", "verify"])
+    parser.add_argument("command", choices=["download", "climate", "capture", "tables", "report", "verify"])
+    parser.add_argument("--horizon-days", type=int, default=LIVE_HORIZON_DAYS,
+                        help="capture: weekends whose window starts within this many days (max 16)")
     parser.add_argument("--circuits", nargs="+", help="climate: only these circuit ids (default: all, most recently raced first)")
     parser.add_argument("--datasets", nargs="+", choices=sorted(DATASETS), default=sorted(DATASETS))
     parser.add_argument("--seasons", type=int, nargs="+", help="seasons to fetch (default: all)")
@@ -387,6 +476,13 @@ def run(args):
         client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour, per_day=args.per_day))
         counts = download_climate(root, client, args.data_root / "external" / "jolpica", circuits=set(args.circuits or []))
         print(json.dumps(counts), flush=True)
+    if args.command == "capture":
+        if not 1 <= args.horizon_days <= LIVE_HORIZON_DAYS:
+            args.parser.error(f"--horizon-days must be between 1 and {LIVE_HORIZON_DAYS}")
+        client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour, per_day=args.per_day))
+        counts = capture(root, client, args.data_root / "external" / "jolpica", horizon_days=args.horizon_days)
+        print(json.dumps(counts), flush=True)
+        return 0
     if args.command == "download":
         client = Client(WeightedLimiter(root / "rate-state.json", per_hour=args.per_hour, per_day=args.per_day))
         counts = download(root, client, args.datasets, seasons=set(args.seasons or []),

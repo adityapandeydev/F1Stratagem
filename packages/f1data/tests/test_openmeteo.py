@@ -104,3 +104,79 @@ def test_tables_split_variable_and_lead(tmp_path):
     rain = forecasts[forecasts.variable == "rain"]
     assert sorted(rain.lead_days) == list(range(8))
     assert str(forecasts.time.dt.tz) == "UTC"
+
+
+class FakeMetaSession:
+    def __init__(self):
+        self.urls = []
+
+    def get(self, url, timeout=None, headers=None):
+        self.urls.append(url)
+
+        class Response:
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {"last_run_initialisation_time": 1796796000, "last_run_availability_time": 1796826058,
+                        "last_run_modification_time": 1796821938, "update_interval_seconds": 21600,
+                        "temporal_resolution_seconds": 3600}
+        return Response()
+
+
+def _capture_setup(tmp_path, rows):
+    jolpica = tmp_path / "jolpica"
+    write_races(jolpica, rows)
+    root = tmp_path / "open-meteo"
+    root.mkdir()
+    return root, jolpica
+
+
+def test_capture_stores_fetch_time_run_meta_and_valid_hours(tmp_path):
+    from datetime import datetime, timezone
+    root, jolpica = _capture_setup(tmp_path, [RACE_2024])
+    client, meta = FakeClient(), FakeMetaSession()
+    now = datetime(2024, 4, 30, 12, 0, tzinfo=timezone.utc)
+    counts = openmeteo.capture(root, client, jolpica, now=now, meta_session=meta)
+    assert counts["captured"] == 1
+    url, params, _ = client.calls[0]
+    assert url == openmeteo.LIVE_URL and params["start_date"] == "2024-05-02" and params["end_date"] == "2024-05-06"
+    files = list((root / "raw" / "live" / "2024" / "2024-06").glob("*.json"))
+    assert [f.name for f in files] == ["20240430T120000Z.json"]
+    record = json.loads(files[0].read_text(encoding="utf-8"))
+    assert record["fetched_at_utc"] and record["valid_hours_utc"] == ["2024-05-02T00:00", "2024-05-02T01:00"]
+    assert set(record["run_meta"]) == set(openmeteo.RUN_META_MODELS)
+    assert record["run_meta"]["ecmwf_ifs025"]["last_run_initialisation_time"] == 1796796000
+    manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+    assert list(manifest["entries"]) == ["live/2024-06/20240430T120000Z"]
+    assert openmeteo.build_tables(root) == {}              # captures stay raw
+
+
+def test_capture_is_append_only_and_clips_to_today(tmp_path):
+    from datetime import datetime, timezone
+    root, jolpica = _capture_setup(tmp_path, [RACE_2024])
+    meta = FakeMetaSession()
+    first = datetime(2024, 5, 3, 6, 0, tzinfo=timezone.utc)
+    openmeteo.capture(root, FakeClient(), jolpica, now=first, meta_session=meta)
+    later = datetime(2024, 5, 4, 6, 0, tzinfo=timezone.utc)
+    client = FakeClient()
+    openmeteo.capture(root, client, jolpica, now=later, meta_session=meta)
+    assert client.calls[0][1]["start_date"] == "2024-05-04"      # never asks for days already past
+    files = sorted(f.name for f in (root / "raw" / "live" / "2024" / "2024-06").glob("*.json"))
+    assert files == ["20240503T060000Z.json", "20240504T060000Z.json"]
+    with pytest.raises(SystemExit):
+        openmeteo.capture(root, FakeClient(), jolpica, now=later, meta_session=meta)
+
+
+def test_capture_skips_weekends_outside_the_horizon_and_sealed_rounds(tmp_path):
+    from datetime import datetime, timezone
+    sealed = {**RACE_2024, "season": "2026", "round": "21", "date": "2026-11-22", "FirstPractice_date": "2026-11-20",
+              "Sprint_date": None, "Qualifying_date": "2026-11-21"}
+    root, jolpica = _capture_setup(tmp_path, [RACE_2024, sealed])
+    client = FakeClient()
+    counts = openmeteo.capture(root, client, jolpica, now=datetime(2024, 3, 1, tzinfo=timezone.utc),
+                               meta_session=FakeMetaSession())
+    assert counts == {"captured": 0, "outside_horizon": 1, "sealed": 1, "failed": 0} and client.calls == []
+    counts = openmeteo.capture(root, FakeClient(), jolpica, now=datetime(2024, 5, 7, tzinfo=timezone.utc),
+                               meta_session=FakeMetaSession())
+    assert counts["outside_horizon"] == 1                 # the weekend window has ended

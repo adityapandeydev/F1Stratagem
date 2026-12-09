@@ -47,7 +47,7 @@ request per 10 s). A full FastF1 download takes one to two days.
 |---|---|
 | `f1data fastf1 discover\|ingest\|report\|compact\|verify` | Session discovery, download, ledger report, lossless cleanup, checksum audit |
 | `f1data jolpica download\|tables\|report\|verify` | API pages, flattened tables, inventory, checksum audit |
-| `f1data openmeteo download\|tables\|report\|verify` | Observed weather and forecasts as issued |
+| `f1data openmeteo download\|climate\|capture\|tables\|report\|verify` | Observed weather, archived forecast runs, climate; `capture` stores the live forecast for weekends within 16 days (append-only, fetch time and model run times) |
 | `f1data fia index\|download\|extract\|report\|verify` | Document index, PDFs, parsed tables (PU and gearbox usage, car updates, tyre nominations) |
 | `f1data reference build\|report\|verify` | Canonical events, sessions, entrants, drivers, teams, circuits and team lineages (Ergast IDs) |
 | `f1data labels export --seasons ...` | Workbook of race and sprint retirements and suspicious finishes, to label by hand |
