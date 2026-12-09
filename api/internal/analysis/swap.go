@@ -803,10 +803,11 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	total := math.Sqrt(dsd*dsd + se*se)
 	pace := base + delta
 	out.PacePct, out.PaceLoPct, out.PaceHiPct = some(pace), some(pace-z80*total), some(pace+z80*total)
-	// the grid: every other seat's own measured pace (X leaves his own car, D leaves this one)
+	// the grid: every other seat's own measured pace (D leaves this car; X leaves his own car when it is the same season, while
+	// X from another season is another driver-season and his own seat that season stays)
 	grid := []float64{}
 	for k, pts := range measured {
-		if k.driver == x || (k.driver == d && k.team == car) {
+		if (k.driver == x && xs == season) || (k.driver == d && k.team == car) {
 			continue
 		}
 		if v, _, _, ok := seatPace(pts, round); ok {
