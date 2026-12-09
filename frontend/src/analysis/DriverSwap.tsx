@@ -180,26 +180,27 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
         <p className="eyebrow">{t}</p><b>—</b><small>needs the races simulated</small></div>)}
     </div>
     <Method lead={`The place his ${shown === 'race' ? 'race' : 'qualifying'} pace would take in the ${round ? "race's" : "season's"} pace order; the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`}>
-      <p>His pace in the {car} = {surname(s.replacing.name)}'s measured gap to the quickest driver
-        ({round ? 'at this race' : 'the median over the season'}) plus the difference of their skills: each driver's lap time against
-        every teammate he had, over his whole career, which takes the car out. The bars spread the place by the uncertainty of that
-        difference and of the season median (80 % of the chance inside the stated range). Where he would finish, his points and
-        the championship need the races simulated with him in the car: not available yet.</p>
+      <p>His pace in the {car} = the car's pace with its own drivers taken out, plus his skill. The car's pace comes from both of
+        its drivers {round ? 'at this race' : `in ${surname(s.replacing.name)}'s races (the median over them)`}: each driver's gap to
+        the quickest driver minus his skill, the two combined by how certain each is. A driver's skill is his lap time against every
+        teammate he had, over his whole career, which takes the car out. The bars spread the place by the uncertainty of the skills
+        and of the car's pace (80 % of the chance inside the stated range). Where he would finish, his points and the championship
+        need the races simulated with him in the car: not available yet.</p>
     </Method>
   </Card>
 }
 
 function PlaceTile({ label, p }: { label: string; p: SwapPace }) {
-  if (!p.available || p.pace_pct == null || p.sd_pct == null) return <div className="swap-tile off"><p className="eyebrow">{label}</p><b>—</b><small>{p.reason}</small></div>
-  const mine = meanPlace(placeChances(p.pace_pct, p.sd_pct, p.grid_pct))
-  const own = p.own ? meanPlace(placeChances(p.own.pace_pct, p.own.se_pct, p.own.grid_pct)) : null
-  const diff = own == null ? 0 : own - mine
+  if (!p.available || p.pace_pct == null || p.sd_pct == null || p.rank == null) return <div className="swap-tile off"><p className="eyebrow">{label}</p><b>—</b><small>{p.reason}</small></div>
+  const avg = meanPlace(placeChances(p.pace_pct, p.sd_pct, p.grid_pct))
+  // like with like: his central place in the car against his measured place in his own car
+  const diff = p.own ? p.own.rank - p.rank : 0
   return <div className="swap-tile">
     <p className="eyebrow">{label}</p>
-    <b>P{mine.toFixed(1)}</b>
-    <small>P{p.rank_best}–P{p.rank_worst} of {p.field}{p.own && <> · {Math.abs(diff) >= .05
-      ? <span className={diff > 0 ? 'good' : 'bad'}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff).toFixed(1)} places</span> : 'same'} vs
-      P{own!.toFixed(1)} in his {teamName(p.own.team.name, p.own.season)}</>}</small>
+    <b>P{p.rank}</b>
+    <small>P{p.rank_best}–P{p.rank_worst} of {p.field} · average P{avg.toFixed(1)}{p.own && <> · {diff !== 0
+      ? <span className={diff > 0 ? 'good' : 'bad'}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff)} place{Math.abs(diff) === 1 ? '' : 's'}</span> : 'the same place'} vs
+      P{p.own.rank} in his {teamName(p.own.team.name, p.own.season)}</>}</small>
   </div>
 }
 
@@ -399,8 +400,9 @@ function MatrixCard({ state, year, round, selected, open }: {
       </div>}
     <div className="swap-foot">
       <span><i className="key own"/>their own car</span><span><i className="key sel"/>selected</span>
-      <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square puts the driver in place of the car's lead driver (the most measured
-        sessions in it), who takes the driver's own car in exchange; the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.</span>
+      <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
+        over the races of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange. A
+        driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.</span>
     </div>
   </Card>
 }

@@ -122,7 +122,8 @@ impl Product for FullSkills {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: the race-day spreads in force each season (full_skill_noise)
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -161,6 +162,16 @@ impl Product for FullSkills {
         exp.apply(&mut rows);
         let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &latest);
         let (rs, qs) = (crate::calibration::race_skill(&latest), crate::calibration::quali_skill(&latest));
+        // each season's race-day spreads (the car-only pace's weights for that season's races)
+        let seasons: std::collections::BTreeSet<i64> = rows.iter().map(|r| r.season).collect();
+        for y in &seasons {
+            let first = format!("{y}-01");
+            let (r, q) = (crate::calibration::race_skill(&first).value, crate::calibration::quali_skill(&first).value);
+            tx.execute(
+                "insert into analysis.full_skill_noise (output_id, season, c, tau, tau_q_dry, tau_q_wet) values ($1, $2, $3, $4, $5, $6)",
+                &[&out_id, &(*y as i32), &r.c, &r.tau, &q.tau_q_dry, &q.tau_q_wet],
+            )?;
+        }
         let race_obs = skills::race_observations_with(&rows, cal.value, &rs.value);
         let quali_obs = skills::quali_observations(&rows, &qs.value);
         for (kind, obs, settings, id) in [("race", &race_obs, &rs.value, rs.id), ("qualifying", &quali_obs, &qs.value, qs.id)] {

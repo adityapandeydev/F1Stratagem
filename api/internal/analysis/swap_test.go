@@ -59,3 +59,28 @@ func TestMedianLeavesInputAlone(t *testing.T) {
 		t.Fatal("median of nothing is NaN")
 	}
 }
+
+func TestCarRacesTakeTheDriversOut(t *testing.T) {
+	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {
+		{"a", 2026}: {idx: 0, mean: -0.2, sd: 0.1}, {"b", 2026}: {idx: 1, mean: 0.1, sd: 0.1}, {"x", 2026}: {idx: 2, mean: -0.5, sd: 0.1},
+	}}, wet: map[string]map[string]fullParam{"race": {}}}
+	nz := noiseSet{c: 0.33, tau: 0.36}
+	measured := map[seatKey][]pacePoint{
+		{"a", "t"}: {{round: 1, gap: 0.5}}, {"b", "t"}: {{round: 1, gap: 0.9}}, {"c", "u"}: {{round: 1, gap: 0}},
+	}
+	c := carRaces(f, nz, "race", 2026, measured, "t")[1]
+	// equal weights: ((0.5 + 0.2) + (0.9 - 0.1)) / 2
+	if math.Abs(c.raw-0.75) > 1e-12 || math.Abs(c.coef[0]+0.5) > 1e-12 || math.Abs(c.coef[1]+0.5) > 1e-12 {
+		t.Fatalf("raw %v coef %v", c.raw, c.coef)
+	}
+	v, coef, ok := inCar(c, f, "race", "x", 2026)
+	if !ok || math.Abs(v-0.25) > 1e-12 || coef[2] != 1 {
+		t.Fatalf("in car %v %v %v", v, coef, ok)
+	}
+	// a driver whose gap is less certain counts less
+	measured[seatKey{"b", "t"}] = []pacePoint{{round: 1, gap: 0.9, m2: 1}}
+	c = carRaces(f, nz, "race", 2026, measured, "t")[1]
+	if c.raw >= 0.75 || c.raw <= 0.7 {
+		t.Fatalf("weighted raw %v", c.raw)
+	}
+}

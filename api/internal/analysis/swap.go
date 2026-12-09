@@ -345,6 +345,9 @@ type pacePoint struct {
 	gap     float64
 	wetLaps *int
 	laps    int
+	// race: the stated range variance of the gap; qualifying: the session segment ran wet or mixed
+	m2  float64
+	wet bool
 }
 
 // seatKey is a driver in one car.
@@ -353,12 +356,16 @@ type seatKey struct{ driver, team string }
 // measuredPace: every driver's measured race (2018 on) or qualifying (dry, 1996 on) gaps to the quickest driver of a season,
 // per car they drove.
 func (s *Store) measuredPace(ctx context.Context, kind string, season int) (map[seatKey][]pacePoint, error) {
-	q := `select event_key, round, driver_id, coalesce(team_id, ''), gap_pct, wet_laps, laps from analysis.race_pace_drivers_current
+	q := `select event_key, round, driver_id, coalesce(team_id, ''), gap_pct, wet_laps, laps,
+			coalesce(((interval_pct_hi - interval_pct_lo) / (2 * 1.2816))^2, 0), false
+		from analysis.race_pace_drivers_current
 		where season = $1 and driver_id is not null and not (event_key = any($2)) order by event_key`
 	if kind == "qualifying" {
 		// 2003-05: the single-lap qualifying is stored as qualifying_1 (the main session when there is no 'qualifying')
 		q = `select distinct on (c.event_key, c.driver_id) c.event_key, split_part(c.event_key, '-', 2)::int, c.driver_id, coalesce(c.team_id, ''),
-				c.gap_pct, null::int, 0
+				c.gap_pct, null::int, 0, 0::float8,
+				exists (select 1 from analysis.teammate_gaps_current g where g.event_key = c.event_key and g.session = c.session
+					and coalesce(g.segment, '') = coalesce(c.segment, '') and g.session_condition = 'wet or mixed')
 			from analysis.car_quali_drivers c join analysis.outputs o on o.id = c.output_id and o.current
 			where c.session in ('qualifying', 'qualifying_1') and c.in_main and c.event_key like $1::text || '-%' and c.driver_id is not null
 			  and not (c.event_key = any($2)) order by c.event_key, c.driver_id, c.session`
@@ -376,7 +383,7 @@ func (s *Store) measuredPace(ctx context.Context, kind string, season int) (map[
 	for rows.Next() {
 		var p pacePoint
 		var d, t string
-		if err := rows.Scan(&p.event, &p.round, &d, &t, &p.gap, &p.wetLaps, &p.laps); err != nil {
+		if err := rows.Scan(&p.event, &p.round, &d, &t, &p.gap, &p.wetLaps, &p.laps, &p.m2, &p.wet); err != nil {
 			return nil, err
 		}
 		out[seatKey{d, t}] = append(out[seatKey{d, t}], p)
@@ -767,41 +774,63 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	if err != nil {
 		return out, err
 	}
-	base, se, n, ok := seatPace(measured[seatKey{d, car}], round)
+	nz, err := s.noise(ctx, season)
+	if err != nil {
+		return out, err
+	}
+	st, err := s.starts(ctx, season)
+	if err != nil {
+		return out, err
+	}
+	same := x == d && xs == season
+	// X in the car: the car's pace with its drivers taken out + X's skill, over the replaced driver's races in it (or the one
+	// race); the replaced driver himself keeps his measured pace
+	var cp carPaceResult
+	var ok bool
+	if same {
+		v, se, n, okm := seatPace(measured[seatKey{d, car}], round)
+		cp, ok = carPaceResult{value: v, spread: se * se, coef: map[int]float64{}, races: n}, okm
+	} else {
+		cp, ok = carPace(carRaces(f, nz, kind, season, measured, car), st[seatKey{d, car}], round, f, kind, x, xs)
+	}
 	if !ok {
 		if round != nil {
-			out.Reason = reason("The replaced driver's " + kindWord(kind) + " pace was not measured at this race.")
+			out.Reason = reason("The car's " + kindWord(kind) + " pace was not measured at this race.")
 		} else {
-			out.Reason = reason("The replaced driver has fewer than 3 measured sessions in this car.")
+			out.Reason = reason("Fewer than 3 of the replaced driver's races in this car have a measured " + kindWord(kind) + " pace.")
 		}
 		return out, nil
 	}
-	out.BasePct, out.Sessions = &base, n
-	coef := map[int]float64{sx.idx: 1}
-	coef[sd.idx] -= 1
-	delta := sx.mean - sd.mean
-	// one race in the wet: the wet adjustments count by the replaced driver's share of wet laps there
-	if kind == "race" && round != nil {
-		for _, pt := range measured[seatKey{d, car}] {
-			if pt.round == *round && pt.wetLaps != nil && *pt.wetLaps > 0 && pt.laps > 0 {
-				share := float64(*pt.wetLaps) / float64(pt.laps)
-				out.WetShare = &share
-				wx, okwx := f.wet[kind][x]
-				wd, okwd := f.wet[kind][d]
-				if okwx && okwd {
-					delta += share * (wx.mean - wd.mean)
-					coef[wx.idx] += share
-					coef[wd.idx] -= share
-				}
-			}
+	base := cp.value
+	if !same {
+		base -= sx.mean
+		if wx, okw := f.wet[kind][x]; okw && cp.share > 0 {
+			base -= cp.share * wx.mean
 		}
 	}
-	same := x == d && xs == season
-	if same {
-		coef = map[int]float64{}
-		delta = 0
+	out.BasePct, out.Sessions = &base, cp.races
+	// the skill difference with the replaced driver (one wet race: the wet adjustments by the car's wet share there)
+	dcoef := map[int]float64{sx.idx: 1}
+	dcoef[sd.idx] -= 1
+	delta := sx.mean - sd.mean
+	if round != nil && cp.share > 0 {
+		out.WetShare = some(cp.share)
+		wx, okwx := f.wet[kind][x]
+		wd, okwd := f.wet[kind][d]
+		if okwx && okwd {
+			delta += cp.share * (wx.mean - wd.mean)
+			dcoef[wx.idx] += cp.share
+			dcoef[wd.idx] -= cp.share
+		}
 	}
-	v, err := s.combVar(ctx, f, kind, coef)
+	if same {
+		dcoef, delta = map[int]float64{}, 0
+	}
+	dv, err := s.combVar(ctx, f, kind, dcoef)
+	if err != nil {
+		return out, err
+	}
+	pv, err := s.combVar(ctx, f, kind, cp.coef)
 	if err != nil {
 		return out, err
 	}
@@ -811,11 +840,11 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 			return out, err
 		}
 	}
-	dsd := stateSD(math.Sqrt(v), mates)
+	dsd := stateSD(math.Sqrt(dv), mates)
 	out.Teammates = mates
 	out.DeltaPct, out.DeltaLoPct, out.DeltaHiPct = some(delta), some(delta-z80*dsd), some(delta+z80*dsd)
-	total := math.Sqrt(dsd*dsd + se*se)
-	pace := base + delta
+	total := math.Sqrt(math.Pow(stateSD(math.Sqrt(pv), mates), 2) + cp.spread)
+	pace := cp.value
 	out.PacePct, out.PaceLoPct, out.PaceHiPct = some(pace), some(pace-z80*total), some(pace+z80*total)
 	// the grid: every other seat's own measured pace. D leaves this car. Within one season X leaves his own car and D takes it
 	// (a straight exchange); X from another season is another driver-season, and his own seat that season stays.
@@ -829,7 +858,7 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 		}
 	}
 	if t, ok := px.team[x]; ok && xs == season && !same {
-		if v, ok := exchanged(f, measured, kind, x, d, t.ID, season, round); ok {
+		if v, ok := exchanged(f, nz, measured, st, kind, x, d, t.ID, season, round); ok {
 			out.ExchangePct, out.ExchangeRank = some(v), some(rankAmong(append(append([]float64(nil), grid...), pace), v))
 			grid = append(grid, v)
 		}
@@ -863,26 +892,11 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	return out, nil
 }
 
-// exchanged: the replaced driver d in X's own car (team) of the same season: X's measured pace there plus d's skill minus X's
-// (one wet race: the wet adjustments by X's share of wet laps there).
-func exchanged(f *fullFit, measured map[seatKey][]pacePoint, kind, x, d, team string, season int, round *int) (float64, bool) {
-	xb, _, _, ok := seatPace(measured[seatKey{x, team}], round)
-	sx, okx := f.skill[kind][dseason{x, season}]
-	sd, okd := f.skill[kind][dseason{d, season}]
-	if !ok || !okx || !okd {
-		return 0, false
-	}
-	v := xb + sd.mean - sx.mean
-	if kind == "race" && round != nil {
-		wx, okwx := f.wet[kind][x]
-		wd, okwd := f.wet[kind][d]
-		for _, pt := range measured[seatKey{x, team}] {
-			if okwx && okwd && pt.round == *round && pt.wetLaps != nil && *pt.wetLaps > 0 && pt.laps > 0 {
-				v += float64(*pt.wetLaps) / float64(pt.laps) * (wd.mean - wx.mean)
-			}
-		}
-	}
-	return v, true
+// exchanged: the replaced driver d in X's own car (team) of the same season, over X's races in it: the car's pace with its
+// drivers taken out + d's skill.
+func exchanged(f *fullFit, nz noiseSet, measured map[seatKey][]pacePoint, st map[seatKey][]int, kind, x, d, team string, season int, round *int) (float64, bool) {
+	cp, ok := carPace(carRaces(f, nz, kind, season, measured, team), st[seatKey{x, team}], round, f, kind, d, season)
+	return cp.value, ok
 }
 
 // roundIf: the round when comparing within the same season (one race), else the whole season.
@@ -958,6 +972,20 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 		}
 		out.Cars = append(out.Cars, SwapMatrixCar{Team: c.Team, Engine: c.Engine, Lead: lead})
 	}
+	nz, err := s.noise(ctx, season)
+	if err != nil {
+		return out, err
+	}
+	st, err := s.starts(ctx, season)
+	if err != nil {
+		return out, err
+	}
+	carsOf := map[string]map[string]map[int]carRace{"race": {}, "qualifying": {}}
+	for _, kind := range []string{"race", "qualifying"} {
+		for _, c := range out.Cars {
+			carsOf[kind][c.Team.ID] = carRaces(f, nz, kind, season, measured[kind], c.Team.ID)
+		}
+	}
 	fields := map[string]int{}
 	for _, kind := range []string{"race", "qualifying"} {
 		for k := range measured[kind] {
@@ -978,12 +1006,9 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 					pc := seatOf(kind, seatKey{x, c.Team.ID})
 					val, ok = pc.v, pc.ok
 				} else {
-					sx, okx := f.skill[kind][dseason{x, season}]
-					sl, okl := f.skill[kind][dseason{c.Lead.ID, season}]
-					base := seatOf(kind, seatKey{c.Lead.ID, c.Team.ID})
-					if okx && okl && base.ok {
-						val, ok = base.v+sx.mean-sl.mean, true
-					}
+					// the car's pace with its drivers taken out + his skill, over the lead driver's races in it
+					cp, okc := carPace(carsOf[kind][c.Team.ID], st[seatKey{c.Lead.ID, c.Team.ID}], round, f, kind, x, season)
+					val, ok = cp.value, okc
 				}
 				if !ok {
 					continue
@@ -999,7 +1024,8 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 				}
 				// a straight exchange: the lead driver takes X's car
 				if !cell.Own && c.Lead.ID != x {
-					if v, ok := exchanged(f, measured[kind], kind, x, c.Lead.ID, p.team[x].ID, season, round); ok {
+					if cp, ok := carPace(carsOf[kind][p.team[x].ID], st[seatKey{x, p.team[x].ID}], round, f, kind, c.Lead.ID, season); ok {
+						v := cp.value
 						grid = append(grid, v)
 					}
 				}
