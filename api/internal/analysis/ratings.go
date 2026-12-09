@@ -2,7 +2,9 @@ package analysis
 
 import (
 	"context"
+	"fmt"
 	"sort"
+	"strconv"
 
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
@@ -14,11 +16,30 @@ import (
 // RatingsSeason is the only season whose ratings are published.
 const RatingsSeason = 2026
 
-// RatingCategories in display order, with their weights in the overall.
-var RatingCategories = []struct {
-	Key    string
-	Weight float64
-}{{"qualifying", 0.14}, {"race_pace", 0.14}, {"racecraft", 0.18}, {"consistency", 0.18}, {"result", 0.14}, {"overtaking", 0.11}, {"defending", 0.11}}
+// RatingCategories in display order (their weights come from the rating output itself: ratingWeights).
+var RatingCategories = []string{"qualifying", "race_pace", "racecraft", "consistency", "result", "overtaking", "defending"}
+
+// ratingWeights: the weights the current rating output was computed with (driver_rating_constants, weight/<category>).
+func (s *Store) ratingWeights(ctx context.Context) (map[string]float64, error) {
+	rows, err := s.pool.Query(ctx, `select substr(name, 8), value from analysis.driver_rating_constants_current where name like 'weight/%'`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]float64{}
+	for rows.Next() {
+		var k, v string
+		if err := rows.Scan(&k, &v); err != nil {
+			return nil, err
+		}
+		w, err := strconv.ParseFloat(v, 64)
+		if err != nil {
+			return nil, fmt.Errorf("rating weight %s: %q is not a number", k, v)
+		}
+		out[k] = w
+	}
+	return out, rows.Err()
+}
 
 type RatingScores struct {
 	// Overall: 0-10, full precision (the site rounds once, to one decimal). A category is null when it was never rated.
@@ -207,10 +228,14 @@ func (s *Store) RatingsRace(ctx context.Context, season, round int) (RatingsRace
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	weights, err := s.ratingWeights(ctx)
+	if err != nil {
+		return out, err
+	}
 	for d, r := range by {
 		for _, c := range RatingCategories {
-			if v, ok := cats[d][c.Key]; ok {
-				v.Weight = c.Weight
+			if v, ok := cats[d][c]; ok {
+				v.Weight = weights[c]
 				r.Categories = append(r.Categories, v)
 			}
 		}

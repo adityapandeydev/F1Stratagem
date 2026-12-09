@@ -73,6 +73,12 @@ pub fn place_score(actual: f64, potential: f64, n: f64) -> f64 {
     }
 }
 
+/// The result potential moved back by places lost to the team (a slow stop): never forward (the potential is on the
+/// finishers' field, so it is at most `n`).
+pub fn with_allowance(potential: f64, lost: f64, n: f64) -> f64 {
+    (potential + lost.max(0.0)).min(n).max(potential)
+}
+
 /// Each driver's potential place among `field` (driver, car figure; lower = quicker): 1 + the drivers in quicker cars.
 pub fn potentials(field: &[(String, f64)]) -> HashMap<String, f64> {
     field.iter().map(|(d, f)| (d.clone(), 1.0 + field.iter().filter(|(_, g)| g < f).count() as f64)).collect()
@@ -119,6 +125,8 @@ struct Race {
     quali: HashMap<String, (f64, bool)>,
     /// (driver id, kind) -> (pre-weekend skill, its SD)
     skills: HashMap<(String, String), (f64, f64)>,
+    /// driver id -> qualifying classification position (the times set, before grid penalties), drivers with a time
+    quali_pos: HashMap<String, i32>,
     /// team -> the car-only qualifying and race figures that weekend (% of lap, driver removed)
     car_q: HashMap<String, f64>,
     car_r: HashMap<String, f64>,
@@ -147,6 +155,7 @@ impl DriverRatings {
                 Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),
                 Box::new(crate::weekend_skills::WeekendSkills::new()),
                 Box::new(crate::car_race::CarRacePace::new()),
+                Box::new(crate::history::results::EventTable::qualifying()),
             ];
             let mut out = vec![];
             for p in products {
@@ -194,10 +203,12 @@ impl Product for DriverRatings {
         // 4: definitions v3 (owner 2026-12-09): no fitted model; every category scored against what the car allowed that
         //    weekend (P1 = 100, the car's potential = 90), defending from pressure held, overtaking from passes made
         // 5: long close pressure counts more (2 a lap, at most 25); consistency slope 35 (no longer capped at 100 so often)
+        // 6: review fixes - the grid ranked among the finishers (a slow-stop allowance never lowers a result), qualifying from
+        //    the classification (times set), only penalties that cost the driver
         // 2: a missing upstream output fails the run; battle chances held within 2-98 %; spreads over driver-seasons
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
-        5
+        6
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -259,7 +270,9 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
             race.neutral_ends.push(r.get::<_, i32>(1) as u32);
         }
     }
-    for r in tx.query("select session_id, driver_code, reason from analysis.race_penalties where output_id = any($1)", &[id("races.events")])? {
+    // only decisions that cost the driver (not warnings, reprimands, damage flags or grid places)
+    for r in tx.query("select session_id, driver_code, reason from analysis.race_penalties where output_id = any($1)
+        and kind in ('time', 'drive_through', 'stop_go', 'black_flag')", &[id("races.events")])? {
         if let Some(race) = races.get_mut(&r.get::<_, String>(0)) {
             race.penalties.push((r.get(1), r.get(2)));
         }
@@ -312,6 +325,13 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
         let Some(sid) = by_event.get(&r.get::<_, String>(0)) else { continue };
         if let Some(race) = races.get_mut(sid) {
             race.skills.insert((r.get(1), r.get(2)), (r.get(3), r.get(4)));
+        }
+    }
+    for r in tx.query("select event_key, driver_id, position from analysis.qualifying_results where output_id = any($1) and position is not null
+        and coalesce(nullif(q1, ''), nullif(q2, ''), nullif(q3, '')) is not null", &[id("results.qualifying")])? {
+        let Some(sid) = by_event.get(&r.get::<_, String>(0)) else { continue };
+        if let Some(race) = races.get_mut(sid) {
+            race.quali_pos.insert(r.get(1), r.get(2));
         }
     }
     for r in tx.query("select distinct on (event_key, team_id) event_key, team_id, car_gap_pct from analysis.car_quali_pace
@@ -410,7 +430,7 @@ fn rate(races: &[Race]) -> Run {
         fin.sort_by_key(|e| e.finish);
         let grid_of = |e: &Entrant| -> f64 { match e.grid { Some(g) if g > 0 && !e.pit_lane => g as f64, _ => n } };
         // qualifying: the time set, ranked over everyone with a time; potential from the car figures
-        let qtimes: Vec<(String, f64)> = started.iter().filter_map(|e| r.quali.get(&e.driver).map(|q| (e.code.clone(), q.0))).collect();
+        let qtimes: Vec<(String, f64)> = started.iter().filter_map(|e| r.quali_pos.get(&e.driver).map(|q| (e.code.clone(), *q as f64))).collect();
         let qfield: Vec<(String, f64)> = qtimes.iter().filter_map(|(c, _)| team_of.get(c.as_str()).and_then(|t| qcar.get(*t)).map(|f| (c.clone(), f.0))).collect();
         let qpot = potentials(&qfield);
         // the result: potential = halfway between the starting grid and the car's place among the finishers
@@ -458,7 +478,7 @@ fn rate(races: &[Race]) -> Run {
                 let q = match (rank_of(&qtimes, &e.code), qpot.get(&e.code)) {
                     (Some(a), Some(p)) => {
                         let how = team_of.get(e.code.as_str()).and_then(|t| qcar.get(*t)).map(|x| x.1.clone()).unwrap_or_default();
-                        (Some(place_score(a, *p, qtimes.len() as f64)), format!("P{a:.0} on time set, the car's potential P{p:.0} ({how})"))
+                        (Some(place_score(a, *p, qtimes.len() as f64)), format!("P{a:.0} in qualifying (times set), the car's potential P{p:.0} ({how})"))
                     }
                     (Some(a), None) => (None, format!("P{a:.0} on time set; no car figure that weekend")),
                     _ => (None, "no qualifying time".to_string()),
@@ -468,7 +488,9 @@ fn rate(races: &[Race]) -> Run {
                 let j = fin.iter().position(|f| f.code == e.code).unwrap();
                 let actual = j as f64 + 1.0;
                 let car = rpot.get(&e.code).copied();
-                let mut potential = car.map_or(grid_of(e), |c| 0.5 * (grid_of(e) + c));
+                // the grid on the finishers' field (his starting slot among the cars that finished), like the car's place
+                let grid = 1.0 + fin.iter().filter(|f| grid_of(f) < grid_of(e)).count() as f64;
+                let mut potential = car.map_or(grid, |c| 0.5 * (grid + c));
                 let mut note = String::new();
                 let excess: f64 = med_loss.map_or(0.0, |med| r.pits.iter().filter(|(c, l, cond)| c == &e.code && cond == "green" && l - med > PIT_EXCESS_S)
                     .map(|(_, l, _)| l - med).sum());
@@ -477,13 +499,13 @@ fn rate(races: &[Race]) -> Run {
                         let lost = fin[..j].iter().filter(|f| last_end.get(f.code.as_str()).is_some_and(|&(l2, t2)| l2 == lap && t - t2 < excess)).count() as f64;
                         let lost = lost.min((excess / 2.0).floor());
                         if lost > 0.0 {
-                            potential = (potential + lost).min(fin.len() as f64);
+                            potential = with_allowance(potential, lost, fin.len() as f64);
                             note = format!("; slow stop {excess:.1} s over the race's median, {lost:.0} place(s)");
                         }
                     }
                 }
                 cats.insert("result", (Some(place_score(actual, potential, fin.len() as f64)),
-                    format!("P{actual:.0} of the classified from grid P{:.0}, potential P{potential:.1}{}{note}", grid_of(e),
+                    format!("P{actual:.0} of the classified from grid P{:.0} ({grid:.0} among the finishers), potential P{potential:.1}{}{note}", grid_of(e),
                         car.map(|c| format!(" (car P{c:.0})")).unwrap_or_default())));
                 // race pace
                 let share = *led.get(e.code.as_str()).unwrap_or(&0) as f64 / total_laps as f64;
@@ -669,6 +691,15 @@ mod tests {
         // potentials: 1 + drivers in quicker cars
         let p = potentials(&[("a".into(), 0.1), ("b".into(), 0.1), ("c".into(), 0.5)]);
         assert_eq!((p["a"], p["b"], p["c"]), (1.0, 1.0, 3.0));
+    }
+
+    #[test]
+    fn a_slow_stop_allowance_never_lowers_a_result() {
+        for (p, lost, n) in [(8.0, 2.0, 12.0), (12.0, 3.0, 12.0), (11.5, 1.0, 12.0), (3.0, 0.0, 20.0)] {
+            let q = with_allowance(p, lost, n);
+            assert!(q >= p && q <= n.max(p));
+            assert!(place_score(9.0, q, n) >= place_score(9.0, p, n));
+        }
     }
 
     #[test]
