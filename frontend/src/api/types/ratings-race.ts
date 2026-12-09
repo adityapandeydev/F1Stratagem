@@ -9,14 +9,16 @@ export interface RatingsRace {
 export interface RatingRaceDriver {
   categories: RatingCategory[]
   driver: DriverRef
-  overall: number
+  overall: number | null
+  rated: boolean
+  status: string
   team: TeamRef
 }
 export interface RatingCategory {
+  basis: string
   detail: string
-  evidence: boolean
   key: string
-  score: number
+  score: number | null
   weight: number
 }
 export interface DriverRef {

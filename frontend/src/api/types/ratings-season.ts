@@ -18,14 +18,14 @@ export interface DriverRef {
   segment?: string
 }
 export interface RatingScores {
-  consistency: number
-  defending: number
+  consistency: number | null
+  defending: number | null
   overall: number
-  overtaking: number
-  qualifying: number
-  race_pace: number
-  racecraft: number
-  result: number
+  overtaking: number | null
+  qualifying: number | null
+  race_pace: number | null
+  racecraft: number | null
+  result: number | null
 }
 export interface TeamRef {
   id: string

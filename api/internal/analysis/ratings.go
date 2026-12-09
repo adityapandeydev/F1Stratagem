@@ -21,15 +21,15 @@ var RatingCategories = []struct {
 }{{"qualifying", 0.14}, {"race_pace", 0.14}, {"racecraft", 0.18}, {"consistency", 0.18}, {"result", 0.14}, {"overtaking", 0.11}, {"defending", 0.11}}
 
 type RatingScores struct {
-	// Overall: 0-10, full precision (the site rounds once, to one decimal).
-	Overall     float64 `json:"overall"`
-	Qualifying  float64 `json:"qualifying"`
-	RacePace    float64 `json:"race_pace"`
-	Racecraft   float64 `json:"racecraft"`
-	Consistency float64 `json:"consistency"`
-	Result      float64 `json:"result"`
-	Overtaking  float64 `json:"overtaking"`
-	Defending   float64 `json:"defending"`
+	// Overall: 0-10, full precision (the site rounds once, to one decimal). A category is null when it was never rated.
+	Overall     float64  `json:"overall"`
+	Qualifying  *float64 `json:"qualifying"`
+	RacePace    *float64 `json:"race_pace"`
+	Racecraft   *float64 `json:"racecraft"`
+	Consistency *float64 `json:"consistency"`
+	Result      *float64 `json:"result"`
+	Overtaking  *float64 `json:"overtaking"`
+	Defending   *float64 `json:"defending"`
 }
 
 type RatingRace struct {
@@ -53,20 +53,23 @@ type RatingsSeasonResponse struct {
 	Drivers []RatingSeasonDriver `json:"drivers"`
 }
 
-// RatingCategory is one category of one drive: its score, whether this race gave evidence (none: the driver's rating
-// carried forward from his earlier races) and what the evidence was.
+// RatingCategory is one category of one drive: its score (null: not rated, its weight went to the others), its basis
+// (measured this race; carried: a feature with no evidence, from his earlier races this season; none) and the evidence.
 type RatingCategory struct {
-	Key      string  `json:"key"`
-	Weight   float64 `json:"weight"`
-	Score    float64 `json:"score"`
-	Evidence bool    `json:"evidence"`
-	Detail   string  `json:"detail"`
+	Key    string   `json:"key"`
+	Weight float64  `json:"weight"`
+	Score  *float64 `json:"score"`
+	Basis  string   `json:"basis"`
+	Detail string   `json:"detail"`
 }
 
+// RatingRaceDriver: a rated drive, or (rated false, overall null) a driver who did not finish, with why.
 type RatingRaceDriver struct {
 	Driver     DriverRef        `json:"driver"`
 	Team       TeamRef          `json:"team"`
-	Overall    float64          `json:"overall"`
+	Rated      bool             `json:"rated"`
+	Status     string           `json:"status"`
+	Overall    *float64         `json:"overall"`
 	Categories []RatingCategory `json:"categories"`
 }
 
@@ -175,9 +178,9 @@ func (s *Store) RatingsRace(ctx context.Context, season, round int) (RatingsRace
 	if err != nil {
 		return out, err
 	}
-	rows, err := s.pool.Query(ctx, `select r.driver_id, coalesce(r.team_id, ''), r.overall, e.category, e.score, e.m is not null, e.detail
+	rows, err := s.pool.Query(ctx, `select r.driver_id, coalesce(r.team_id, ''), r.rated, r.status, r.overall, e.category, e.score, e.basis, e.detail
 		from analysis.driver_ratings_current r
-		join analysis.driver_rating_evidence_current e on e.event_key = r.event_key and e.driver_id = r.driver_id
+		left join analysis.driver_rating_evidence_current e on e.event_key = r.event_key and e.driver_id = r.driver_id
 		where r.event_key = $1`, out.Race.EventKey)
 	if err != nil {
 		return out, err
@@ -186,17 +189,20 @@ func (s *Store) RatingsRace(ctx context.Context, season, round int) (RatingsRace
 	by := map[string]*RatingRaceDriver{}
 	cats := map[string]map[string]RatingCategory{}
 	for rows.Next() {
-		var d, t, cat, detail string
-		var overall, score float64
-		var ev bool
-		if err := rows.Scan(&d, &t, &overall, &cat, &score, &ev, &detail); err != nil {
+		var d, t, status string
+		var rated bool
+		var overall, score *float64
+		var cat, basis, detail *string
+		if err := rows.Scan(&d, &t, &rated, &status, &overall, &cat, &score, &basis, &detail); err != nil {
 			return out, err
 		}
 		if by[d] == nil {
-			by[d] = &RatingRaceDriver{Driver: p.ref(d), Team: TeamRef{ID: t, Name: p.teams[t]}, Overall: overall, Categories: []RatingCategory{}}
+			by[d] = &RatingRaceDriver{Driver: p.ref(d), Team: TeamRef{ID: t, Name: p.teams[t]}, Rated: rated, Status: status, Overall: overall, Categories: []RatingCategory{}}
 			cats[d] = map[string]RatingCategory{}
 		}
-		cats[d][cat] = RatingCategory{Key: cat, Score: score, Evidence: ev, Detail: detail}
+		if cat != nil {
+			cats[d][*cat] = RatingCategory{Key: *cat, Score: score, Basis: *basis, Detail: *detail}
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return out, err
@@ -210,9 +216,16 @@ func (s *Store) RatingsRace(ctx context.Context, season, round int) (RatingsRace
 		}
 		out.Drivers = append(out.Drivers, *r)
 	}
+	// rated drives by their rating, then the drivers who did not finish
+	val := func(d RatingRaceDriver) float64 {
+		if d.Overall == nil {
+			return -1
+		}
+		return *d.Overall
+	}
 	sort.Slice(out.Drivers, func(i, j int) bool {
 		a, b := out.Drivers[i], out.Drivers[j]
-		return a.Overall > b.Overall || a.Overall == b.Overall && a.Driver.ID < b.Driver.ID
+		return val(a) > val(b) || val(a) == val(b) && a.Driver.ID < b.Driver.ID
 	})
 	return out, nil
 }

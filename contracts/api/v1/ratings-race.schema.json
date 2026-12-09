@@ -22,25 +22,28 @@
     "RatingCategory": {
       "additionalProperties": false,
       "properties": {
-        "detail": {
+        "basis": {
           "type": "string"
         },
-        "evidence": {
-          "type": "boolean"
+        "detail": {
+          "type": "string"
         },
         "key": {
           "type": "string"
         },
         "score": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "weight": {
           "type": "number"
         }
       },
       "required": [
+        "basis",
         "detail",
-        "evidence",
         "key",
         "score",
         "weight"
@@ -84,7 +87,16 @@
           "$ref": "#/$defs/DriverRef"
         },
         "overall": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rated": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
         },
         "team": {
           "$ref": "#/$defs/TeamRef"
@@ -94,6 +106,8 @@
         "categories",
         "driver",
         "overall",
+        "rated",
+        "status",
         "team"
       ],
       "type": "object"

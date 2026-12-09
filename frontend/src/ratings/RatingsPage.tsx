@@ -18,7 +18,7 @@ const cats = [
 ] as const
 type Cat = typeof cats[number][0]
 const one = (x: number) => x.toFixed(1)
-const whole = (x: number) => Math.round(x).toString()
+const whole = (x: number | null | undefined) => x == null ? '–' : Math.round(x).toString()
 
 /** Driver ratings of 2026: the season (mean of the rated Grands Prix) or one Grand Prix. */
 export function RatingsPage() {
@@ -41,18 +41,22 @@ export function RatingsPage() {
       : season.status === 'error' ? <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
       : r ? <RaceRatings round={r}/> : <SeasonRatings data={season.data}/>}
     <Card eyebrow="Method" title="How a drive is rated">
-      <Method lead="Every Grand Prix rates what each driver did with the chances he had: seven categories out of 100, where 75 is what a typical Formula One driver would have done in that car, and an overall out of 10. The season is the mean of his rated Grands Prix.">
-        <p><b>Qualifying</b> (14 %) and <b>race pace</b> (14 %): his lap against the car's pace, the car measured from his teammate
-          that weekend with the teammate's own level taken out. <b>Racecraft</b> (18 %): the start and restarts against what his grid
-          slot and car usually gain, and penalties that were his doing. <b>Consistency</b> (18 %): how little his laps scattered around
-          their expected time, against the field that race. <b>Result</b> (14 %): the finish against the place his grid slot and car
-          made likely among the cars that finished; a team's slow stop moves the expectation, a mechanical retirement is no evidence.
-          <b> Overtaking</b> and <b>defending</b> (11 % each): every battle within a second of the car ahead, each with its chance
-          of a pass from the pace and tyre gap, so a hard pass or a hold against a quicker car counts the most.</p>
-        <p>A race only moves a category as far as its evidence goes. With no evidence (a leader who never had to pass, a wet race
-          with no comparable laps) the category carries his rating from earlier races, marked with a dot. Earlier seasons are used
-          only to start each driver's rating; the numbers come from fixed formulas and the same data always give the same score.
-          It assumes a driver's skill carries over between cars.</p>
+      <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 75 is what a typical Formula One driver would have done in it, and an overall out of 10. The season is the mean of the Grands Prix he finished.">
+        <p>Every Grand Prix is rated from zero, from that weekend alone. <b>Qualifying</b> (14 %): the time he set (never the grid)
+          against the car's pace that weekend, measured from his teammate with the teammate's own level taken out, and from the
+          sixth race of a season also from the car's last five races, so two drivers both going out early still count against
+          them. <b>Result</b> (14 %): his finish against the place his starting grid and car made likely among the cars that
+          finished, so coming back from a grid penalty earns credit. <b>Race pace</b> (14 %): his clean laps against the car's pace
+          that weekend; a leader managing his race is not penalised, and a winner is credited at least his winning margin.
+          <b> Consistency</b> (18 %): how little his laps scattered around their expected time, against the field that race.
+          <b> Racecraft</b> (18 %): the start and restarts against what his grid slot and car usually gain, and penalties that
+          were his doing. <b>Overtaking</b> and <b>defending</b> (11 % each): every battle within a second of the car ahead,
+          each with its chance of a pass from the pace and tyre gap, so a hard pass or a hold against a quicker car counts most.</p>
+        <p>A category that could not be measured (no qualifying time, a wet race) is not rated and its weight is shared by the
+          others in proportion. Only racecraft, overtaking and defending, with no evidence in a race (a leader who never had to
+          pass), carry his mean of the season's earlier races, marked with a dot. A driver who did not finish is not rated and the
+          race does not count in his season. Fixed formulas: the same data always give the same score. It assumes a driver's
+          skill carries over between cars.</p>
       </Method>
     </Card>
   </main>
@@ -100,17 +104,22 @@ function RaceRatings({ round }: { round: number }) {
         <tr className={'rt-row' + (open === x.driver.id ? ' open' : '')} onClick={() => setOpen(open === x.driver.id ? null : x.driver.id)}
           aria-expanded={open === x.driver.id} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === x.driver.id ? null : x.driver.id) } }}>
           <td className="num">{i + 1}</td><td><b>{x.driver.name}</b></td><td><TeamCell name={x.team.name} season={d.season}/></td>
-          <td className="num rt-overall"><b>{one(x.overall)}</b><Bar value={x.overall}/></td>
+          <td className="num rt-overall">{x.overall == null ? <span className="rt-dnf">{x.status ? `DNF · ${x.status.toLowerCase()}` : 'not rated'}</span>
+            : <><b>{one(x.overall)}</b><Bar value={x.overall}/></>}</td>
           {cats.map(([k]) => { const c = x.categories.find(c => c.key === k)
-            return <td key={k} className={'num cat' + (c && !c.evidence ? ' carried' : '')} title={c?.evidence ? c.detail : 'No evidence this race: carried from his earlier races'}>
-              {c ? whole(c.score) : '–'}{c && !c.evidence && <i className="rt-dot" aria-label="carried forward"/>}</td> })}
+            const tip = !c ? 'Not rated' : c.basis === 'carried' ? 'No evidence this race: carried from his earlier races this season' : c.basis === 'none' ? `Not rated: ${c.detail}` : c.detail
+            return <td key={k} className={'num cat' + (c?.basis === 'carried' ? ' carried' : '')} title={tip}>
+              {whole(c?.score)}{c?.basis === 'carried' && <i className="rt-dot" aria-label="carried forward"/>}</td> })}
         </tr>
         {open === x.driver.id && <tr className="rt-detail"><td/><td colSpan={3 + cats.length}>
-          <ul>{x.categories.map(c => <li key={c.key}><b>{cats.find(k => k[0] === c.key)?.[1]}</b> {whole(c.score)}
-            <span>{c.evidence ? c.detail : `no evidence this race (${c.detail}): carried from his earlier races`}</span></li>)}</ul>
+          {!x.rated ? <p className="rt-dnf">Did not finish ({x.status.toLowerCase()}): not rated, and this race does not count in his season.</p>
+            : <ul>{x.categories.map(c => <li key={c.key}><b>{cats.find(k => k[0] === c.key)?.[1]}</b> {whole(c.score)}
+            <span>{c.basis === 'measured' ? c.detail : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from his earlier races this season`
+              : `not rated (${c.detail}): its weight went to the other categories`}</span></li>)}</ul>}
         </td></tr>}
       </Fragment>)}</tbody>
     </table></div>
-    <p className="rt-note">Click a driver for what each score rests on. A dot: no evidence in this race, the rating carried from his earlier races.</p>
+    <p className="rt-note">Click a driver for what each score rests on. A dot: no evidence in this race, carried from his earlier races this
+      season. A dash: not rated, its weight shared by the other categories. A driver who did not finish is not rated.</p>
   </Card>
 }

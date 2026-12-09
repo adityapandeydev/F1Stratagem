@@ -47,28 +47,49 @@
       "additionalProperties": false,
       "properties": {
         "consistency": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "defending": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "overall": {
           "type": "number"
         },
         "overtaking": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "qualifying": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "race_pace": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "racecraft": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "result": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         }
       },
       "required": [
