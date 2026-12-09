@@ -60,12 +60,10 @@ migrate:
 	cd api && go run ./cmd/migrate
 
 # --- Dev (all services) ---
+# the API (127.0.0.1:8080), the job runner and the frontend (localhost:5173) together in this terminal; Ctrl+C stops all
 dev:
-	@echo "Start each service in a separate terminal:"
-	@echo "  make api"
-	@echo "  make runner"
-	@echo "  make analysis"
-	@echo "  make frontend"
+	@echo "API http://127.0.0.1:8080 - frontend http://localhost:5173 - job runner - Ctrl+C stops all"
+	$(MAKE) -j3 api runner frontend
 
 # --- Setup ---
 setup:
@@ -74,4 +72,4 @@ setup:
 	@echo "3. Run: make migrate"
 	@echo "4. Run: make analysis f1data-install"
 	@echo "5. Run: make frontend-install"
-	@echo "6. Start services: make dev"
+	@echo "6. Start the API, job runner and frontend together: make dev"

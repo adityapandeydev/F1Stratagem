@@ -43,6 +43,11 @@ const LEADER_SHARE: f64 = 0.5;
 const MARGIN_FULL_PCT: f64 = 0.5;
 const PIT_EXCESS_S: f64 = 2.0;
 const PENALTY_POINTS: f64 = 10.0;
+/// Defending: points per lap with a car within a second behind, and their cap.
+const PRESSURE_LAP: f64 = 2.0;
+const PRESSURE_MAX: f64 = 25.0;
+/// Consistency: points per unit of ln(the field's median scatter / his).
+const CONSISTENCY_SLOPE: f64 = 35.0;
 
 /// The regulation era a season belongs to (the car's trend never crosses one).
 pub fn era(season: i64) -> i64 {
@@ -188,10 +193,11 @@ impl Product for DriverRatings {
     fn algorithm_version(&self) -> i32 {
         // 4: definitions v3 (owner 2026-12-09): no fitted model; every category scored against what the car allowed that
         //    weekend (P1 = 100, the car's potential = 90), defending from pressure held, overtaking from passes made
+        // 5: long close pressure counts more (2 a lap, at most 25); consistency slope 35 (no longer capped at 100 so often)
         // 2: a missing upstream output fails the run; battle chances held within 2-98 %; spreads over driver-seasons
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
-        4
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -500,7 +506,7 @@ fn rate(races: &[Race]) -> Run {
                 cats.insert("race_pace", (rp, how));
                 // consistency
                 cats.insert("consistency", match (r.consistency.get(&e.code).filter(|(k, sd)| *k >= 10 && *sd > 0.0), med_log) {
-                    (Some((k, sd)), Some(med)) => (Some((80.0 + 50.0 * (med - sd.ln())).clamp(0.0, 100.0)),
+                    (Some((k, sd)), Some(med)) => (Some((80.0 + CONSISTENCY_SLOPE * (med - sd.ln())).clamp(0.0, 100.0)),
                         format!("lap scatter {sd:.3} s over {k} laps, the field's median {:.3} s", med.exp())),
                     _ => (None, "fewer than 10 placed laps".to_string()),
                 });
@@ -571,7 +577,7 @@ fn rate(races: &[Race]) -> Run {
                     Some(f.end_s? - t <= math::WINDOW_S)
                 }).unwrap_or(false);
                 cats.insert("defending", if pressure == 0 && lost == 0.0 { (None, "never under pressure".into()) } else {
-                    (Some((75.0 + (1.2 * pressure as f64).min(20.0) + if close { 5.0 } else { 0.0 } - 8.0 * lost).clamp(0.0, 100.0)),
+                    (Some((75.0 + (PRESSURE_LAP * pressure as f64).min(PRESSURE_MAX) + if close { 5.0 } else { 0.0 } - 8.0 * lost).clamp(0.0, 100.0)),
                         format!("{pressure} laps with a car within 1 s behind, {lost:.0} passes lost{}", if close { ", held a close finish" } else { "" }))
                 });
             }

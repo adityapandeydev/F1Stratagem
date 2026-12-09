@@ -17,10 +17,10 @@ potential = 90, linear between; below the potential down to 30 for last place.
 | Qualifying | 0.14 | place by the time set (never the grid) among everyone with a time, against the car's potential |
 | Race pace | 0.14 | rank of the clean-lap race pace among the measured finishers, against the car's race potential |
 | Racecraft | 0.15 | the start (place after lap 1 against the grid slot) and each restart (two laps after a neutralisation), -10 per driver-fault penalty |
-| Consistency | 0.15 | 80 + 50 x ln(the field's median lap scatter / his), within 0-100 |
+| Consistency | 0.15 | 80 + 35 x ln(the field's median lap scatter / his), within 0-100 |
 | Result | 0.14 | place among the classified against potential = (starting grid + the car's place among the finishers) / 2 |
 | Overtaking | 0.14 | 75 + 6 per pass on track (1.5 for a quicker car, 0.6 a slower), -1.5 per battle without a pass |
-| Defending | 0.14 | 75 + 1.2 per lap with a car within 1 s behind (at most +20), +5 for a close finish held, -8 per pass lost |
+| Defending | 0.14 | 75 + 2 per lap with a car within 1 s behind (at most +25), +5 for a close finish held, -8 per pass lost |
 
 - Qualifying car figure: this weekend's car-only qualifying pace; from the sixth race of a season half this weekend and half
   the median of the car's last five races; in a season's first races three quarters this weekend and a quarter the
