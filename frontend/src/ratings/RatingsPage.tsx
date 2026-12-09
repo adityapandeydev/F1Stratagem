@@ -18,6 +18,7 @@ const cats = [
 ] as const
 type Cat = typeof cats[number][0]
 const one = (x: number) => x.toFixed(1)
+const two = (x: number) => x.toFixed(2)
 const whole = (x: number | null | undefined) => x == null ? '–' : Math.round(x).toString()
 
 /** Driver ratings of 2026: the season (mean of the rated Grands Prix) or one Grand Prix. */
@@ -41,22 +42,23 @@ export function RatingsPage() {
       : season.status === 'error' ? <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
       : r ? <RaceRatings round={r}/> : <SeasonRatings data={season.data}/>}
     <Card eyebrow="Method" title="How a drive is rated">
-      <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 75 is what a typical Formula One driver would have done in it, and an overall out of 10. The season is the mean of the Grands Prix he finished.">
-        <p>Every Grand Prix is rated from zero, from that weekend alone. <b>Qualifying</b> (14 %): the time he set (never the grid)
-          against the car's pace that weekend, measured from his teammate with the teammate's own level taken out, and from the
-          sixth race of a season also from the car's last five races, so two drivers both going out early still count against
-          them. <b>Result</b> (14 %): his finish against the place his starting grid and car made likely among the cars that
-          finished, so coming back from a grid penalty earns credit. <b>Race pace</b> (14 %): his clean laps against the car's pace
-          that weekend; a leader managing his race is not penalised, and a winner is credited at least his winning margin.
-          <b> Consistency</b> (18 %): how little his laps scattered around their expected time, against the field that race.
-          <b> Racecraft</b> (18 %): the start and restarts against what his grid slot and car usually gain, and penalties that
-          were his doing. <b>Overtaking</b> and <b>defending</b> (11 % each): every battle within a second of the car ahead,
-          each with its chance of a pass from the pace and tyre gap, so a hard pass or a hold against a quicker car counts most.</p>
-        <p>A category that could not be measured (no qualifying time, a wet race) is not rated and its weight is shared by the
-          others in proportion. Only racecraft, overtaking and defending, with no evidence in a race (a leader who never had to
-          pass), carry his mean of the season's earlier races, marked with a dot. A driver who did not finish is not rated and the
-          race does not count in his season. Fixed formulas: the same data always give the same score. It assumes a driver's
-          skill carries over between cars.</p>
+      <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 100 is the most the car allowed, and an overall out of 10. The season is the mean of the Grands Prix he finished.">
+        <p>Every Grand Prix is rated on its own, from that weekend alone, against what the car allowed. The car's potential place
+          is one plus the drivers in quicker cars, from the car's pace that weekend with its drivers taken out. <b>A win scores 100,
+          finishing at the car's potential 90</b>, in between in proportion; below the potential down to 30 for last place.</p>
+        <p><b>Qualifying</b> (14 %): his place by the time he set (never the grid) against the car's potential; from the sixth race
+          the car's pace is half this weekend and half its last five races, so two drivers both going out early still count against
+          them. <b>Result</b> (14 %): his finish among the classified against the potential halfway between his starting grid and the
+          car's place, so a recovery from a grid penalty earns credit and a faster car's retirement does not. <b>Race pace</b> (14 %):
+          his rank on clean laps against the car's; a leader of at least half the race scores at least 90, a winner up to 100 for his
+          margin. <b>Racecraft</b> (15 %): the start and every restart scored the same way from where he began them, less 10 for each
+          penalty that was his doing. <b>Consistency</b> (15 %): his lap scatter against the field's. <b>Overtaking</b> (14 %): 75 and 6
+          for each pass on track (more for a quicker car, less for a slower one), less for battles without a pass. <b>Defending</b>
+          (14 %): 75 and more for every lap with a car within a second behind, a close finish held, less 8 for each pass lost.</p>
+        <p>A category with nothing to measure (no qualifying time, a wet race, never in a battle) shows a dash and its weight is
+          shared by the others. A driver who did not finish is not rated and the race does not count in his season. The season is
+          the plain mean of his rated races. Fixed arithmetic: the same data always give the same score. It assumes a driver's skill
+          carries over between cars.</p>
       </Method>
     </Card>
   </main>
@@ -83,7 +85,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
       <tbody>{shown.map((d, i) => <tr key={d.driver.id}>
         <td className="num">{i + 1}</td><td><b>{d.driver.name}</b></td><td><TeamCell name={d.team.name} season={data.season}/></td>
         <td className="num">{d.races}</td>
-        <td className="num rt-overall"><b>{one(d.scores.overall)}</b><Bar value={d.scores.overall}/></td>
+        <td className="num rt-overall"><b>{two(d.scores.overall)}</b><Bar value={d.scores.overall}/></td>
         {cats.map(([k]) => <td key={k} className="num cat">{whole(d.scores[k as Cat])}</td>)}
       </tr>)}</tbody>
     </table></div>}
@@ -119,7 +121,6 @@ function RaceRatings({ round }: { round: number }) {
         </td></tr>}
       </Fragment>)}</tbody>
     </table></div>
-    <p className="rt-note">Click a driver for what each score rests on. A dot: no evidence in this race, carried from his earlier races this
-      season. A dash: not rated, its weight shared by the other categories. A driver who did not finish is not rated.</p>
+    <p className="rt-note">Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories. A driver who did not finish is not rated.</p>
   </Card>
 }

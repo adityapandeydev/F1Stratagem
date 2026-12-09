@@ -1,7 +1,6 @@
-//! Driver ratings (job `ratings.drivers`): every Grand Prix from 2018 rated in race order. Per driver and race, seven
-//! categories each get evidence (m, v) against what was expected of a typical driver in that car; the driver's prior
-//! (his earlier races) is updated by it, and the posterior is scored 0-100 (as expected = 75). The overall is the
-//! weighted sum / 10. Specification: docs/ratings/definitions.md. Only 2026 is published (the API).
+//! Driver ratings (job `ratings.drivers`): every Grand Prix from 2018, each race rated on its own from that weekend's
+//! data against what the car allowed (P1 = 100, the car's potential place = 90), seven categories, the overall the
+//! weighted mean / 10. No fitted model. Specification: docs/ratings/definitions.md (v3). Only 2026 is published.
 
 pub mod math;
 
@@ -15,17 +14,15 @@ use crate::pipeline::{DataVersions, Product, Stage, Target};
 use math::{BLap, Battle};
 
 pub const FIRST_SEASON: i64 = 2018;
-/// The seasons whose evidence fixes each category's centre and spread (2026 never enters).
-pub const CONSTANT_SEASONS: (i64, i64) = (2018, 2025);
 
 pub const CATEGORIES: [(&str, f64); 7] = [
     ("qualifying", 0.14),
     ("race_pace", 0.14),
-    ("racecraft", 0.18),
-    ("consistency", 0.18),
+    ("racecraft", 0.15),
+    ("consistency", 0.15),
     ("result", 0.14),
-    ("overtaking", 0.11),
-    ("defending", 0.11),
+    ("overtaking", 0.14),
+    ("defending", 0.14),
 ];
 
 /// Penalty reasons that are the driver's doing (the team's, such as an unsafe release, are not).
@@ -35,14 +32,17 @@ const DRIVER_FAULT: [&str; 22] = [
     "SAFETY CAR INFRINGEMENT", "WHILE THE SAFETY CAR", "BEFORE THE SAFETY CAR LINE", "DANGEROUS", "PIT ENTRY",
     "PIT LANE WHEN CLOSED", "UNSAFE REJOIN", "CAR WIDTH", "STARTING", "OUT OF POSITION AT THE START",
 ];
-/// Facts are scored directly from the weekend; features with no evidence carry the season's earlier races.
-const FACTS: [&str; 2] = ["qualifying", "result"];
-const FEATURES: [&str; 3] = ["racecraft", "overtaking", "defending"];
-/// The car's qualifying trend: its last five races (from the sixth race of a season).
+/// The car's qualifying trend: its last five races; this weekend and the trend weigh half each (from the sixth race), or
+/// three quarters and a quarter (a season's first races, the previous season of the same era).
 const TREND_RACES: usize = 5;
-const TREND_MIN_VAR: f64 = 0.05 * 0.05;
-/// A driver who led at least half the laps is managing his race: no race-pace penalty.
+const TREND_WEIGHT: f64 = 0.5;
+const TREND_WEIGHT_PREV: f64 = 0.25;
+/// A driver who led at least half the laps is managing his race: race pace at least as at the car's potential.
 const LEADER_SHARE: f64 = 0.5;
+/// A winning margin of this many % of his race time earns the full race-pace bonus.
+const MARGIN_FULL_PCT: f64 = 0.5;
+const PIT_EXCESS_S: f64 = 2.0;
+const PENALTY_POINTS: f64 = 10.0;
 
 /// The regulation era a season belongs to (the car's trend never crosses one).
 pub fn era(season: i64) -> i64 {
@@ -55,8 +55,23 @@ pub fn era(season: i64) -> i64 {
         _ => 2030,
     }
 }
-const PENALTY_PLACES: f64 = -2.0;
-const PIT_EXCESS_S: f64 = 2.0;
+
+/// A place against what the car allowed: P1 = 100, the potential = 90, linear between; below the potential down to 30 for
+/// last place.
+pub fn place_score(actual: f64, potential: f64, n: f64) -> f64 {
+    if actual <= 1.0 {
+        100.0
+    } else if actual <= potential {
+        90.0 + 10.0 * (potential - actual) / (potential - 1.0).max(1.0)
+    } else {
+        (90.0 - 60.0 * (actual - potential) / (n - potential).max(1.0)).max(30.0)
+    }
+}
+
+/// Each driver's potential place among `field` (driver, car figure; lower = quicker): 1 + the drivers in quicker cars.
+pub fn potentials(field: &[(String, f64)]) -> HashMap<String, f64> {
+    field.iter().map(|(d, f)| (d.clone(), 1.0 + field.iter().filter(|(_, g)| g < f).count() as f64)).collect()
+}
 
 #[derive(Debug, Clone)]
 struct Entrant {
@@ -99,10 +114,11 @@ struct Race {
     quali: HashMap<String, (f64, bool)>,
     /// (driver id, kind) -> (pre-weekend skill, its SD)
     skills: HashMap<(String, String), (f64, f64)>,
+    /// team -> the car-only qualifying and race figures that weekend (% of lap, driver removed)
+    car_q: HashMap<String, f64>,
+    car_r: HashMap<String, f64>,
 }
 
-/// One driver's evidence in one race, per category: (m, v) or none, with a short account of it.
-type Evidence = BTreeMap<&'static str, (Option<(f64, f64)>, String)>;
 
 pub struct DriverRatings {
     up: OnceCell<Vec<(&'static str, HashMap<String, String>)>>,
@@ -125,6 +141,7 @@ impl DriverRatings {
                 Box::new(crate::car_quali::CarQualifyingPace::new()),
                 Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),
                 Box::new(crate::weekend_skills::WeekendSkills::new()),
+                Box::new(crate::car_race::CarRacePace::new()),
             ];
             let mut out = vec![];
             for p in products {
@@ -169,17 +186,19 @@ impl Product for DriverRatings {
     }
 
     fn algorithm_version(&self) -> i32 {
+        // 4: definitions v3 (owner 2026-12-09): no fitted model; every category scored against what the car allowed that
+        //    weekend (P1 = 100, the car's potential = 90), defending from pressure held, overtaking from passes made
         // 2: a missing upstream output fails the run; battle chances held within 2-98 %; spreads over driver-seasons
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
-        3
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let sessions = Self::sessions(data);
         let Some(latest) = sessions.last().map(|s| s.1.clone()) else { return Ok(vec![]) };
         let seasons: HashSet<String> = sessions.iter().map(|s| s.2.to_string()).collect();
-        let ids: HashSet<&String> = sessions.iter().map(|s| &s.0).collect();
+        let ids: HashSet<&String> = sessions.iter().flat_map(|s| [&s.0, &s.1]).collect();
         let mut inputs = Inputs::new();
         for (kind, fps) in self.upstream(data)? {
             for (scope, fp) in fps {
@@ -289,69 +308,49 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
             race.skills.insert((r.get(1), r.get(2)), (r.get(3), r.get(4)));
         }
     }
+    for r in tx.query("select distinct on (event_key, team_id) event_key, team_id, car_gap_pct from analysis.car_quali_pace
+        where output_id = any($1) and session in ('qualifying', 'qualifying_1') and car_gap_pct is not null order by event_key, team_id, session",
+        &[id("pace.car_qualifying")])? {
+        let Some(sid) = by_event.get(&r.get::<_, String>(0)) else { continue };
+        if let Some(race) = races.get_mut(sid) {
+            race.car_q.insert(r.get(1), r.get(2));
+        }
+    }
+    for r in tx.query("select event_key, team_id, car_gap_pct from analysis.car_race_pace where output_id = any($1) and car_gap_pct is not null",
+        &[id("pace.car_race")])? {
+        let Some(sid) = by_event.get(&r.get::<_, String>(0)) else { continue };
+        if let Some(race) = races.get_mut(sid) {
+            race.car_r.insert(r.get(1), r.get(2));
+        }
+    }
     let mut out: Vec<Race> = races.into_values().filter(|r| !r.entrants.is_empty()).collect();
     out.sort_by(|a, b| (a.season, a.round).cmp(&(b.season, b.round)));
     Ok(out)
 }
 
-// ---- the rating run ----------------------------------------------------------------------------------------------------
 
-/// Observations a model is fitted on, per race (kept by season).
-#[derive(Default, Clone)]
-struct ModelObs {
-    battles: Vec<(Vec<f64>, bool)>,
-    starts: Vec<(Vec<f64>, f64)>,
-    restarts: Vec<(Vec<f64>, f64)>,
-    /// per race: (grid, car place, actual place among the classified)
-    results: Vec<Vec<(f64, f64, f64)>>,
-}
-
-#[derive(Clone, Debug)]
-pub struct Models {
-    pub battle: Vec<f64>,
-    pub start: Vec<f64>,
-    pub start_var: f64,
-    pub restart: Vec<f64>,
-    pub restart_var: f64,
-    pub result_w: f64,
-    pub result_var: f64,
-}
+// ---- the rating run: every race on its own, against what the car allowed ------------------------------------------
 
 pub struct RatedRace {
     pub event: String,
     pub season: i64,
     pub round: i32,
     drivers: Vec<Rated>,
-    battles: Vec<(Battle, f64, f64)>,
+    battles: Vec<Battle>,
 }
 
-/// One starter of a race: his evidence; status = why he is not rated (did not finish), none when rated.
+/// One starter: status = why he is not rated (did not finish), none when rated; per category the score (none: not rated
+/// this race) and what it rests on.
 struct Rated {
     driver: String,
     code: String,
     team: Option<String>,
     status: Option<String>,
-    managed: bool,
-    /// the winner's margin over the second car, as an average advantage per lap (% of his race time)
-    margin: Option<f64>,
-    ev: Evidence,
-}
-
-/// One category's outcome: the posterior (natural unit), the score (none: not rated) and its basis (measured, carried,
-/// none).
-#[derive(Clone, Copy)]
-struct Scored {
-    post: f64,
-    score: Option<f64>,
-    basis: &'static str,
+    cats: BTreeMap<&'static str, (Option<f64>, String)>,
 }
 
 pub struct Run {
-    pub races: Vec<RatedRace>,
-    pub models: BTreeMap<i64, Models>,
-    pub constants: BTreeMap<&'static str, (f64, f64)>,
-    /// (event, driver) -> per category (empty: not rated)
-    scored: HashMap<(String, String), BTreeMap<&'static str, Scored>>,
+    races: Vec<RatedRace>,
 }
 
 fn median(v: &mut [f64]) -> Option<f64> {
@@ -363,435 +362,234 @@ fn median(v: &mut [f64]) -> Option<f64> {
     Some(if n % 2 == 1 { v[n / 2] } else { 0.5 * (v[n / 2 - 1] + v[n / 2]) })
 }
 
-/// Average ranks (1 = smallest), ties sharing their mean rank.
-fn ranks(v: &[f64]) -> Vec<f64> {
-    let mut idx: Vec<usize> = (0..v.len()).collect();
-    idx.sort_by(|&a, &b| v[a].total_cmp(&v[b]));
-    let mut out = vec![0.0; v.len()];
-    let mut i = 0;
-    while i < idx.len() {
-        let mut j = i;
-        while j + 1 < idx.len() && v[idx[j + 1]] == v[idx[i]] {
-            j += 1;
-        }
-        for k in i..=j {
-            out[idx[k]] = (i + j) as f64 / 2.0 + 1.0;
-        }
-        i = j + 1;
+/// The car's qualifying figure used for its potential: this weekend's, blended with its last five races (from the sixth
+/// race of the season), or in the first races with the previous season's last five when the era is the same.
+fn blended_quali(r: &Race, team: &str, hist: &HashMap<String, Vec<(i64, f64)>>) -> Option<(f64, String)> {
+    let now = *r.car_q.get(team)?;
+    let h = hist.get(team).map(Vec::as_slice).unwrap_or(&[]);
+    let this: Vec<f64> = h.iter().filter(|(y, _)| *y == r.season).map(|(_, f)| *f).collect();
+    if this.len() >= TREND_RACES {
+        let mut last = this[this.len() - TREND_RACES..].to_vec();
+        let t = median(&mut last)?;
+        return Some(((1.0 - TREND_WEIGHT) * now + TREND_WEIGHT * t, format!("car {now:.3} %, last 5 races {t:.3} %")));
     }
-    out
+    let prev: Vec<f64> = h.iter().filter(|(y, _)| *y == r.season - 1).map(|(_, f)| *f).collect();
+    if era(r.season - 1) == era(r.season) && prev.len() >= TREND_RACES {
+        let mut last = prev[prev.len() - TREND_RACES..].to_vec();
+        let t = median(&mut last)?;
+        return Some(((1.0 - TREND_WEIGHT_PREV) * now + TREND_WEIGHT_PREV * t, format!("car {now:.3} %, last season's last 5 {t:.3} %")));
+    }
+    Some((now, format!("car {now:.3} %")))
 }
 
-/// Per race, before any model: each starter's car place (the car's qualifying figure ranked over the starters), lap pace,
-/// battles and the start, restart and result observations.
-struct Prepared {
-    starters: Vec<usize>,
-    battles: Vec<(Battle, f64)>,
-    starts: HashMap<String, (Vec<f64>, f64)>,
-    restarts: Vec<(String, Vec<f64>, f64)>,
-    results: Vec<(String, f64, f64, f64)>,
-}
-
-fn prepare(r: &Race) -> Prepared {
-    let starters: Vec<usize> = (0..r.entrants.len()).filter(|&i| r.entrants[i].started()).collect();
-    let n = starters.len() as f64;
-    // the car's qualifying figure: its drivers' qualifying gaps minus their pre-weekend skills, averaged
-    let mut car_q: HashMap<String, Vec<f64>> = HashMap::new();
-    for &i in &starters {
-        let e = &r.entrants[i];
-        if let (Some(t), Some((g, _)), Some((s, _))) = (&e.team, r.quali.get(&e.driver), r.skills.get(&(e.driver.clone(), "qualifying".to_string()))) {
-            car_q.entry(t.clone()).or_default().push(g - s);
-        }
-    }
-    let grid_of = |e: &Entrant| -> f64 { match e.grid { Some(g) if g > 0 && !e.pit_lane => g as f64, _ => n } };
-    let fig: Vec<f64> = starters.iter().map(|&i| {
-        let e = &r.entrants[i];
-        e.team.as_ref().and_then(|t| car_q.get(t)).map(|v| v.iter().sum::<f64>() / v.len() as f64).unwrap_or(f64::NAN)
-    }).collect();
-    let known: Vec<usize> = (0..fig.len()).filter(|&k| fig[k].is_finite()).collect();
-    let rk = ranks(&known.iter().map(|&k| fig[k]).collect::<Vec<_>>());
-    let mut car_place: HashMap<String, f64> = HashMap::new();
-    for (j, &k) in known.iter().enumerate() {
-        car_place.insert(r.entrants[starters[k]].code.clone(), rk[j]);
-    }
-    for &i in &starters {
-        car_place.entry(r.entrants[i].code.clone()).or_insert_with(|| grid_of(&r.entrants[i]));
-    }
-    // lap pace: each driver's median green racing lap (lap 2 on, no in- or out-lap) in % of the race's median
-    let mut own: HashMap<String, Vec<f64>> = HashMap::new();
-    for l in &r.laps {
-        if l.lap >= 2 && l.green && !l.pit_in && !l.pit_out {
-            if let Some(t) = r.lap_time.get(&(l.driver.clone(), l.lap)) {
-                own.entry(l.driver.clone()).or_default().push(*t);
-            }
-        }
-    }
-    let mut all: Vec<f64> = own.values().flatten().copied().collect();
-    let race_med = median(&mut all).unwrap_or(f64::NAN);
-    let pace: HashMap<String, f64> = own.into_iter().filter_map(|(d, mut v)| median(&mut v).map(|m| (d, (m / race_med - 1.0) * 100.0))).collect();
-    // battles: not on the two laps after a neutralisation ends
-    let excluded: HashSet<u32> = r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect();
-    let battles: Vec<(Battle, f64)> = math::battles(&r.laps, &excluded, &r.passes).into_iter().map(|b| {
-        let d = match (pace.get(&b.defender), pace.get(&b.attacker)) { (Some(a), Some(c)) => a - c, _ => 0.0 };
-        (b, d)
-    }).collect();
-    // starts
-    let mut starts = HashMap::new();
-    for &i in &starters {
-        let e = &r.entrants[i];
-        if let (Some(g), Some(l1), false) = (e.grid, e.lap1, e.pit_lane) {
-            if g > 0 {
-                let g = g as f64;
-                let x = vec![1.0, f64::from(u8::from(g <= n / 3.0)), f64::from(u8::from(g > 2.0 * n / 3.0)), g - car_place[&e.code]];
-                starts.insert(e.code.clone(), (x, g - l1 as f64));
-            }
-        }
-    }
-    // restarts: places gained from the end of the neutralisation to two laps later, by drivers not stopping meanwhile
-    let mut pos: HashMap<(String, u32), (u32, bool)> = HashMap::new();
-    for l in &r.laps {
-        if let Some(p) = l.position {
-            pos.insert((l.driver.clone(), l.lap), (p, l.pit_in || l.pit_out));
-        }
-    }
-    let mut restarts = vec![];
-    for &end in &r.neutral_ends {
-        for &i in &starters {
-            let c = &r.entrants[i].code;
-            let at = |k: u32| pos.get(&(c.clone(), end + k)).copied();
-            if let (Some((p0, s0)), Some((_, s1)), Some((p2, s2))) = (at(0), at(1), at(2)) {
-                if !s0 && !s1 && !s2 {
-                    restarts.push((c.clone(), vec![1.0, p0 as f64 - car_place[c]], p0 as f64 - p2 as f64));
-                }
-            }
-        }
-    }
-    // results: the classified finishers' grid, car place and actual place
-    let mut fin: Vec<&Entrant> = starters.iter().map(|&i| &r.entrants[i]).filter(|e| e.classified() && e.finish.is_some()).collect();
-    fin.sort_by_key(|e| e.finish);
-    let results = fin.iter().enumerate().map(|(k, e)| (e.code.clone(), grid_of(e), car_place[&e.code], k as f64 + 1.0)).collect();
-    Prepared { starters, battles, starts, restarts, results }
-}
-
-fn battle_x(b: &Battle, pace: f64) -> Vec<f64> {
-    vec![1.0, pace, b.tyre_diff / 10.0]
-}
-
-/// Expected places of the classified finishers for a grid weight w: the rank of w grid + (1 - w) car place.
-fn expected_places(rows: &[(f64, f64)], w: f64) -> Vec<f64> {
-    ranks(&rows.iter().map(|(g, c)| w * g + (1.0 - w) * c + 1e-6 * g).collect::<Vec<_>>())
-}
-
-fn fit_models(obs: &ModelObs) -> Models {
-    let (bx, by): (Vec<Vec<f64>>, Vec<bool>) = obs.battles.iter().cloned().unzip();
-    let (sx, sy): (Vec<Vec<f64>>, Vec<f64>) = obs.starts.iter().cloned().unzip();
-    let (rx, ry): (Vec<Vec<f64>>, Vec<f64>) = obs.restarts.iter().cloned().unzip();
-    let (start, start_var) = math::ols(&sx, &sy);
-    let (restart, restart_var) = math::ols(&rx, &ry);
-    let mut best = (f64::INFINITY, 0.5);
-    for k in 0..=20 {
-        let w = k as f64 / 20.0;
-        let mut sse = 0.0;
-        for race in &obs.results {
-            let e = expected_places(&race.iter().map(|(g, c, _)| (*g, *c)).collect::<Vec<_>>(), w);
-            sse += race.iter().zip(&e).map(|((_, _, a), x)| (a - x).powi(2)).sum::<f64>();
-        }
-        if sse < best.0 {
-            best = (sse, w);
-        }
-    }
-    let n: usize = obs.results.iter().map(Vec::len).sum();
-    Models { battle: math::fit_logistic(&bx, &by), start, start_var: start_var.max(0.25), restart, restart_var: restart_var.max(0.25),
-        result_w: best.1, result_var: (best.0 / n.max(1) as f64).max(0.25) }
-}
-
-fn dot(a: &[f64], b: &[f64]) -> f64 {
-    a.iter().zip(b).map(|(x, y)| x * y).sum()
-}
-
-/// A car's figure from one driver: his gap minus his pre-weekend skill, with its variance (skill SD^2 + noise).
-fn car_baseline(own: &str, mates: &[(String, f64)], race: &Race, kind: &str, noise: &dyn Fn(&str) -> f64, prior: Option<(f64, f64)>) -> Option<(f64, f64, String)> {
-    let mut num = 0.0;
-    let mut den = 0.0;
-    let mut used = vec![];
-    for (d, g) in mates {
-        if d == own {
-            continue;
-        }
-        let Some((s, sd)) = race.skills.get(&(d.clone(), kind.to_string())) else { continue };
-        let var = sd * sd + noise(d);
-        num += (g - s) / var;
-        den += 1.0 / var;
-        used.push(format!("{d} {:.3}", g - s));
-    }
-    if let Some((p, pv)) = prior {
-        num += p / pv;
-        den += 1.0 / pv;
-        used.push(format!("trend {p:.3}"));
-    }
-    (den > 0.0).then(|| (num / den, 1.0 / den, used.join(", ")))
+fn rank_of(values: &[(String, f64)], who: &str) -> Option<f64> {
+    let me = values.iter().find(|(d, _)| d == who)?.1;
+    Some(1.0 + values.iter().filter(|(_, v)| *v < me).count() as f64)
 }
 
 fn rate(races: &[Race]) -> Run {
-    let prepared: Vec<Prepared> = races.iter().map(prepare).collect();
-    let mut models: BTreeMap<i64, Models> = BTreeMap::new();
-    let mut by_season: BTreeMap<i64, ModelObs> = BTreeMap::new();
-    for (r, p) in races.iter().zip(&prepared) {
-        let o = by_season.entry(r.season).or_default();
-        o.battles.extend(p.battles.iter().map(|(b, d)| (battle_x(b, *d), b.passed)));
-        o.starts.extend(p.starts.values().cloned());
-        o.restarts.extend(p.restarts.iter().map(|(_, x, y)| (x.clone(), *y)));
-        o.results.push(p.results.iter().map(|(_, g, c, a)| (*g, *c, *a)).collect());
-    }
-    let first = by_season.keys().next().copied().unwrap_or(FIRST_SEASON);
-    for &y in by_season.keys() {
-        // the seasons before (the first season: itself, a warm-up season)
-        let mut o = ModelObs::default();
-        for (&s, so) in &by_season {
-            if s < y || (y == first && s == y) {
-                o.battles.extend(so.battles.iter().cloned());
-                o.starts.extend(so.starts.iter().cloned());
-                o.restarts.extend(so.restarts.iter().cloned());
-                o.results.extend(so.results.iter().cloned());
-            }
-        }
-        models.insert(y, fit_models(&o));
-    }
-
-    // per race and driver: the evidence of every category
-    let mut rated = vec![];
-    // the car's qualifying figure race by race (its drivers' gaps minus their pre-weekend skills), for the trend
-    let mut qfig: HashMap<String, Vec<(i64, f64)>> = HashMap::new();
-    for (r, p) in races.iter().zip(&prepared) {
-        let m = &models[&r.season];
-        let rs = &crate::calibration::race_skill(&r.event).value;
-        let qs = &crate::calibration::quali_skill(&r.event).value;
-        // battles with their expected conversion, the intercept re-centred on the race's own conversions
-        let etas: Vec<f64> = p.battles.iter().map(|(b, d)| dot(&m.battle, &battle_x(b, *d))).collect();
-        let target = p.battles.iter().filter(|(b, _)| b.passed).count() as f64;
-        let shift = if p.battles.is_empty() { 0.0 } else { math::recentre(&etas, target) };
-        let battles: Vec<(Battle, f64, f64)> = p.battles.iter().zip(&etas)
-            .map(|((b, d), e)| (b.clone(), *d, math::logistic(e + shift).clamp(math::P_MIN, 1.0 - math::P_MIN))).collect();
-        // team-mates' qualifying and race figures
-        let mates = |team: &Option<String>, src: &dyn Fn(&str) -> Option<f64>| -> Vec<(String, f64)> {
-            r.entrants.iter().filter(|e| e.started() && &e.team == team && team.is_some()).filter_map(|e| src(&e.driver).map(|g| (e.driver.clone(), g))).collect()
-        };
-        // the result expectation
-        let fin: Vec<(String, f64, f64, f64)> = p.results.clone();
-        let fin_e = expected_places(&fin.iter().map(|(_, g, c, _)| (*g, *c)).collect::<Vec<_>>(), m.result_w);
+    let mut qhist: HashMap<String, Vec<(i64, f64)>> = HashMap::new();
+    let mut out = vec![];
+    for r in races {
+        let started: Vec<&Entrant> = r.entrants.iter().filter(|e| e.started()).collect();
+        let n = started.len() as f64;
+        let team_of: HashMap<&str, &str> = started.iter().filter_map(|e| e.team.as_deref().map(|t| (e.code.as_str(), t))).collect();
+        let excluded: HashSet<u32> = r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect();
+        let battles = math::battles(&r.laps, &excluded, &r.passes);
+        // the car's figures that weekend
+        let qcar: HashMap<String, (f64, String)> = r.car_q.keys().filter_map(|t| blended_quali(r, t, &qhist).map(|x| (t.clone(), x))).collect();
+        let rcar = |team: &str| r.car_r.get(team).copied().or_else(|| qcar.get(team).map(|x| x.0));
+        // classified finishers in order
+        let mut fin: Vec<&Entrant> = started.iter().copied().filter(|e| e.classified() && e.finish.is_some()).collect();
+        fin.sort_by_key(|e| e.finish);
+        let grid_of = |e: &Entrant| -> f64 { match e.grid { Some(g) if g > 0 && !e.pit_lane => g as f64, _ => n } };
+        // qualifying: the time set, ranked over everyone with a time; potential from the car figures
+        let qtimes: Vec<(String, f64)> = started.iter().filter_map(|e| r.quali.get(&e.driver).map(|q| (e.code.clone(), q.0))).collect();
+        let qfield: Vec<(String, f64)> = qtimes.iter().filter_map(|(c, _)| team_of.get(c.as_str()).and_then(|t| qcar.get(*t)).map(|f| (c.clone(), f.0))).collect();
+        let qpot = potentials(&qfield);
+        // the result: potential = halfway between the starting grid and the car's place among the finishers
+        let rfield: Vec<(String, f64)> = fin.iter().filter_map(|e| e.team.as_deref().and_then(rcar).map(|f| (e.code.clone(), f))).collect();
+        let rpot = potentials(&rfield);
         let mut green_loss: Vec<f64> = r.pits.iter().filter(|(_, _, c)| c == "green").map(|(_, l, _)| *l).collect();
         let med_loss = median(&mut green_loss);
         let last_end: HashMap<&str, (u32, f64)> = r.laps.iter().filter_map(|l| l.end_s.map(|t| (l.driver.as_str(), (l.lap, t))))
             .fold(HashMap::new(), |mut acc, (d, v)| { let e = acc.entry(d).or_insert(v); if v.0 > e.0 { *e = v } acc });
-        // consistency: the field's median log SD
-        let mut logs: Vec<f64> = r.consistency.values().filter(|(n, sd)| *n >= 10 && *sd > 0.0).map(|(_, sd)| sd.ln()).collect();
-        let k = logs.len() as f64;
-        let med_log = median(&mut logs);
-        let mean_inv: f64 = r.consistency.values().filter(|(n, sd)| *n >= 10 && *sd > 0.0).map(|(n, _)| 1.0 / (2.0 * (*n as f64 - 1.0))).sum::<f64>() / k.max(1.0);
-        // laps led
+        // race pace: rank of the measured race gaps, potential from the car's race figure
+        let pgaps: Vec<(String, f64)> = fin.iter().filter_map(|e| r.race_pace.get(&e.driver).map(|g| (e.code.clone(), g.0))).collect();
+        let pfield: Vec<(String, f64)> = pgaps.iter().filter_map(|(c, _)| team_of.get(c.as_str()).and_then(|t| rcar(t)).map(|f| (c.clone(), f))).collect();
+        let ppot = potentials(&pfield);
+        // laps led, and the winner's margin per lap
         let total_laps = r.laps.iter().map(|l| l.lap).max().unwrap_or(0).max(1);
         let mut led: HashMap<&str, u32> = HashMap::new();
         for l in r.laps.iter().filter(|l| l.position == Some(1)) {
             *led.entry(l.driver.as_str()).or_default() += 1;
         }
-        // the car's qualifying trend: its last five races this season (from the sixth race), or the previous season's last
-        // five in the same regulation era with four times the variance (partial); none across an era change
-        let qnoise = |d: &str| { let tq = if r.quali.get(d).is_some_and(|q| q.1) { qs.tau_q_wet } else { qs.tau_q_dry }; tq * tq / 2.0 };
-        let trend = |team: &Option<String>| -> Option<(f64, f64, String)> {
-            let hist = qfig.get(team.as_ref()?)?;
-            let this: Vec<f64> = hist.iter().filter(|(y, _)| *y == r.season).map(|(_, f)| *f).collect();
-            let (pick, scale, what): (Vec<f64>, f64, &str) = if this.len() >= TREND_RACES {
-                (this[this.len() - TREND_RACES..].to_vec(), 1.0, "last 5 races")
-            } else if this.is_empty() && era(r.season - 1) == era(r.season) {
-                let prev: Vec<f64> = hist.iter().filter(|(y, _)| *y == r.season - 1).map(|(_, f)| *f).collect();
-                if prev.len() < TREND_RACES { return None }
-                (prev[prev.len() - TREND_RACES..].to_vec(), 4.0, "last season's last 5 races")
-            } else {
-                return None;
-            };
-            let mut v = pick.clone();
-            let med = median(&mut v)?;
-            let mean = pick.iter().sum::<f64>() / pick.len() as f64;
-            let var = pick.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (pick.len() as f64 - 1.0);
-            Some((med, scale * var.max(TREND_MIN_VAR) + qnoise(""), what.to_string()))
-        };
+        let margin: Option<f64> = (|| {
+            let w = fin.first()?;
+            let second = fin.get(1)?;
+            let (lap, t) = *last_end.get(w.code.as_str())?;
+            let (l2, t2) = *last_end.get(second.code.as_str())?;
+            let start = r.laps.iter().find(|l| l.driver == w.code && l.lap == 1)?.end_s? - r.lap_time.get(&(w.code.clone(), 1)).copied().unwrap_or(0.0);
+            (l2 == lap && t > start && t2 > t).then(|| (t2 - t) / (t - start) * 100.0)
+        })();
+        // consistency
+        let mut logs: Vec<f64> = r.consistency.values().filter(|(k, sd)| *k >= 10 && *sd > 0.0).map(|(_, sd)| sd.ln()).collect();
+        let med_log = median(&mut logs);
+        // positions and gaps lap by lap, for restarts and defending
+        let mut at: BTreeMap<u32, Vec<&BLap>> = BTreeMap::new();
+        for l in &r.laps {
+            at.entry(l.lap).or_default().push(l);
+        }
+        let pos = |code: &str, lap: u32| at.get(&lap).and_then(|v| v.iter().find(|l| l.driver == code).copied());
 
         let mut drivers = vec![];
-        let mut team_fig: HashMap<String, Vec<f64>> = HashMap::new();
-        for &i in &p.starters {
-            let e = &r.entrants[i];
-            if let (Some(t), Some((g, _)), Some((sk, _))) = (&e.team, r.quali.get(&e.driver), r.skills.get(&(e.driver.clone(), "qualifying".to_string()))) {
-                team_fig.entry(t.clone()).or_default().push(g - sk);
-            }
-            // a driver who did not finish is not rated (the admin may rate him)
-            let finished = fin.iter().any(|f| f.0 == e.code);
+        for e in &started {
+            let finished = fin.iter().any(|f| f.code == e.code);
             let status = (!finished).then(|| e.cause.clone().unwrap_or_else(|| e.status.clone()));
-            let mut ev: Evidence = BTreeMap::new();
-            // qualifying: this weekend only (the teammate, and the car's trend from the sixth race); no time set: not rated
-            let q = r.quali.get(&e.driver).and_then(|(g, _)| {
-                let ms = mates(&e.team, &|d| r.quali.get(d).map(|q| q.0));
-                let tr = trend(&e.team);
-                let what = tr.as_ref().map(|t| format!(", {}", t.2)).unwrap_or_default();
-                car_baseline(&e.driver, &ms, r, "qualifying", &qnoise, tr.map(|t| (t.0, t.1)))
-                    .map(|(b, bv, how)| ((b - g, bv + qnoise(&e.driver)), format!("gap {g:.3} %, car {b:.3} % ({how}{what})")))
-            });
-            ev.insert("qualifying", q.map_or((None, "no qualifying time".into()), |(x, s)| (Some(x), s)));
-            // race pace: against the car's figure that weekend (the teammate); a leader managing his race is not penalised
-            let rnoise = |d: &str| r.race_pace.get(d).map_or(rs.tau * rs.tau / 2.0, |(_, m2)| rs.c * m2 + rs.tau * rs.tau / 2.0);
-            let share = *led.get(e.code.as_str()).unwrap_or(&0) as f64 / total_laps as f64;
-            let rp = r.race_pace.get(&e.driver).and_then(|(g, _)| {
-                let ms = mates(&e.team, &|d| r.race_pace.get(d).map(|x| x.0));
-                car_baseline(&e.driver, &ms, r, "race", &rnoise, None).map(|(b, bv, how)| ((b - g, bv + rnoise(&e.driver)),
-                    format!("gap {g:.3} %, car {b:.3} % ({how}){}", if share >= LEADER_SHARE { format!("; led {:.0} % of the laps: managing, no pace penalty", share * 100.0) } else { String::new() })))
-            });
-            ev.insert("race_pace", rp.map_or((None, "no measured race pace (wet or too few clean laps) or no teammate figure".into()), |(x, s)| (Some(x), s)));
-            // racecraft: start, restarts, driver-fault penalties
-            let mut obs: Vec<(f64, f64, String)> = vec![];
-            if let Some((x, y)) = p.starts.get(&e.code) {
-                let exp = dot(&m.start, x);
-                obs.push((y - exp, m.start_var, format!("start {y:+.0} places (expected {exp:+.1})")));
-            }
-            for (c, x, y) in &p.restarts {
-                if c == &e.code {
-                    let exp = dot(&m.restart, x);
-                    obs.push((y - exp, m.restart_var, format!("restart {y:+.0} (expected {exp:+.1})")));
-                }
-            }
-            for (c, reason) in &r.penalties {
-                if c == &e.code && DRIVER_FAULT.iter().any(|k| reason.to_uppercase().contains(k)) {
-                    obs.push((PENALTY_PLACES, m.start_var, format!("penalty: {}", reason.to_lowercase())));
-                }
-            }
-            let rc = if obs.is_empty() { None } else {
-                let w: f64 = obs.iter().map(|(_, v, _)| 1.0 / v).sum();
-                Some((obs.iter().map(|(x, v, _)| x / v).sum::<f64>() / w, 1.0 / w))
-            };
-            ev.insert("racecraft", (rc, if obs.is_empty() { "no start or restart".into() } else { obs.iter().map(|o| o.2.clone()).collect::<Vec<_>>().join("; ") }));
-            // consistency
-            let cs = r.consistency.get(&e.code).filter(|(n, sd)| *n >= 10 && *sd > 0.0).zip(med_log).map(|((n, sd), med)| {
-                ((med - sd.ln(), 1.0 / (2.0 * (*n as f64 - 1.0)) + 1.571 * mean_inv / k.max(1.0)), format!("lap scatter {sd:.3} s over {n} laps"))
-            });
-            ev.insert("consistency", cs.map_or((None, "fewer than 10 placed laps".into()), |(x, s)| (Some(x), s)));
-            // result: finishers only
-            let res = fin.iter().position(|f| f.0 == e.code).map(|j| {
-                let mut expected = fin_e[j];
-                let actual = fin[j].3;
+            let mut cats: BTreeMap<&'static str, (Option<f64>, String)> = BTreeMap::new();
+            if finished {
+                // qualifying
+                let q = match (rank_of(&qtimes, &e.code), qpot.get(&e.code)) {
+                    (Some(a), Some(p)) => {
+                        let how = team_of.get(e.code.as_str()).and_then(|t| qcar.get(*t)).map(|x| x.1.clone()).unwrap_or_default();
+                        (Some(place_score(a, *p, qtimes.len() as f64)), format!("P{a:.0} on time set, the car's potential P{p:.0} ({how})"))
+                    }
+                    (Some(a), None) => (None, format!("P{a:.0} on time set; no car figure that weekend")),
+                    _ => (None, "no qualifying time".to_string()),
+                };
+                cats.insert("qualifying", q);
+                // result
+                let j = fin.iter().position(|f| f.code == e.code).unwrap();
+                let actual = j as f64 + 1.0;
+                let car = rpot.get(&e.code).copied();
+                let mut potential = car.map_or(grid_of(e), |c| 0.5 * (grid_of(e) + c));
                 let mut note = String::new();
                 let excess: f64 = med_loss.map_or(0.0, |med| r.pits.iter().filter(|(c, l, cond)| c == &e.code && cond == "green" && l - med > PIT_EXCESS_S)
                     .map(|(_, l, _)| l - med).sum());
                 if excess > 0.0 {
                     if let Some(&(lap, t)) = last_end.get(e.code.as_str()) {
-                        let lost = fin[..j].iter().filter(|f| last_end.get(f.0.as_str()).is_some_and(|&(l2, t2)| l2 == lap && t - t2 < excess)).count() as f64;
+                        let lost = fin[..j].iter().filter(|f| last_end.get(f.code.as_str()).is_some_and(|&(l2, t2)| l2 == lap && t - t2 < excess)).count() as f64;
                         let lost = lost.min((excess / 2.0).floor());
-                        expected = (expected + lost).min(fin.len() as f64);
-                        note = format!("; slow stop {excess:.1} s over the race's median, about {lost:.0} places");
-                    }
-                }
-                ((expected - actual, m.result_var), format!("P{actual:.0} of the classified, expected P{expected:.1}{note}"))
-            });
-            ev.insert("result", res.map_or((None, "did not finish".into()), |(x, s)| (Some(x), s)));
-            // overtaking and defending
-            let att: Vec<(f64, bool)> = battles.iter().filter(|(b, _, _)| b.attacker == e.code).map(|(b, _, p)| (*p, b.passed)).collect();
-            let def: Vec<(f64, bool)> = battles.iter().filter(|(b, _, _)| b.defender == e.code).map(|(b, _, p)| (*p, b.passed)).collect();
-            let say = |v: &[(f64, bool)], what: &str| format!("{} battles, {} {what}, expected {:.1}", v.len(), v.iter().filter(|x| x.1 == (what == "passes")).count(),
-                v.iter().map(|x| if what == "passes" { x.0 } else { 1.0 - x.0 }).sum::<f64>());
-            ev.insert("overtaking", (math::battle_evidence(&att, false), if att.is_empty() { "no battle as the attacker".into() } else { say(&att, "passes") }));
-            ev.insert("defending", (math::battle_evidence(&def, true), if def.is_empty() { "no battle as the defender".into() } else { say(&def, "holds") }));
-            // the winner's margin: seconds over the second car on the same lap, in % of his race time
-            let margin = (fin.first().map(|f| &f.0) == Some(&e.code)).then(|| {
-                let first = r.laps.iter().filter(|l| l.driver == e.code && l.lap == 1).filter_map(|l| l.end_s).next();
-                let (lap, t) = *last_end.get(e.code.as_str())?;
-                let (l2, t2) = *last_end.get(fin.get(1)?.0.as_str())?;
-                let t0 = first? - r.lap_time.get(&(e.code.clone(), 1)).copied().unwrap_or(0.0);
-                (l2 == lap && t > t0).then(|| (t2 - t) / (t - t0) * 100.0)
-            }).flatten().filter(|m| *m > 0.0);
-            if let (Some(mg), Some(x)) = (margin, ev.get_mut("race_pace")) {
-                x.1 = format!("{}; won by {:.1} % of his race time", x.1, mg);
-            }
-            drivers.push(Rated { driver: e.driver.clone(), code: e.code.clone(), team: e.team.clone(), status, managed: share >= LEADER_SHARE, margin, ev });
-        }
-        for (t, f) in team_fig {
-            qfig.entry(t).or_default().push((r.season, f.iter().sum::<f64>() / f.len() as f64));
-        }
-        rated.push(RatedRace { event: r.event.clone(), season: r.season, round: r.round, drivers, battles });
-    }
-
-    // the categories' centres and spreads from the fixed window: facts by their observed spread, the rest by the spread of
-    // true abilities (each driver-season's evidence pooled by precision)
-    let mut constants = BTreeMap::new();
-    let window = |r: &&RatedRace| r.season >= CONSTANT_SEASONS.0 && r.season <= CONSTANT_SEASONS.1;
-    for (cat, _) in CATEGORIES {
-        if FACTS.contains(&cat) {
-            let mut ms: Vec<f64> = rated.iter().filter(window).flat_map(|r| r.drivers.iter().filter(|d| d.status.is_none()).filter_map(|d| d.ev[cat].0.map(|x| x.0))).collect();
-            let c0 = median(&mut ms).unwrap_or(0.0);
-            let mut dev: Vec<f64> = ms.iter().map(|x| (x - c0).abs()).collect();
-            let sd = 1.4826 * median(&mut dev).unwrap_or(1.0);
-            constants.insert(cat, (c0, sd.max(1e-6)));
-            continue;
-        }
-        let mut pooled: BTreeMap<(i64, &str), (f64, f64)> = BTreeMap::new();
-        for r in rated.iter().filter(window) {
-            for d in &r.drivers {
-                if let Some((m, v)) = d.ev[cat].0 {
-                    let e = pooled.entry((r.season, d.driver.as_str())).or_default();
-                    e.0 += m / v;
-                    e.1 += 1.0 / v;
-                }
-            }
-        }
-        let ev: Vec<(f64, f64)> = pooled.values().map(|(s, w)| (s / w, 1.0 / w)).collect();
-        let (c0, t2) = math::centre_spread(&ev);
-        constants.insert(cat, (c0, t2.sqrt()));
-    }
-    // every race from zero: facts scored directly, measurements and features against the population (no carry-over); a
-    // feature with no evidence carries the driver's mean of this season's earlier measured races (none: 75)
-    let mut carry: HashMap<(i64, String, &'static str), (f64, u32)> = HashMap::new();
-    let mut scored = HashMap::new();
-    for r in &rated {
-        for d in &r.drivers {
-            let mut row = BTreeMap::new();
-            if d.status.is_none() {
-                for (cat, _) in CATEGORIES {
-                    let (c0, tau) = constants[cat];
-                    let mut ev = d.ev[cat].0;
-                    if cat == "race_pace" {
-                        // a leader managing his race is not penalised; a winner is credited at least his margin per lap
-                        if d.managed {
-                            ev = ev.map(|(m, v)| (m.max(c0), v));
-                        }
-                        if let Some(mg) = d.margin {
-                            let v = ev.map_or(tau * tau / 4.0, |x| x.1);
-                            ev = Some(ev.map_or((c0 + mg, v), |(m, v)| (m.max(c0 + mg), v)));
+                        if lost > 0.0 {
+                            potential = (potential + lost).min(fin.len() as f64);
+                            note = format!("; slow stop {excess:.1} s over the race's median, {lost:.0} place(s)");
                         }
                     }
-                    let out = match ev {
-                        Some((m, _)) if FACTS.contains(&cat) => Scored { post: m, score: Some(math::score(m, c0, tau)), basis: "measured" },
-                        Some(e) => { let (post, _) = math::posterior(c0, tau * tau, Some(e)); Scored { post, score: Some(math::score(post, c0, tau)), basis: "measured" } }
-                        None if FEATURES.contains(&cat) => {
-                            let s = carry.get(&(r.season, d.driver.clone(), cat)).map_or(75.0, |(sum, n)| sum / *n as f64);
-                            Scored { post: c0, score: Some(s), basis: "carried" }
-                        }
-                        None => Scored { post: c0, score: None, basis: "none" },
-                    };
-                    if out.basis == "measured" && FEATURES.contains(&cat) {
-                        let e = carry.entry((r.season, d.driver.clone(), cat)).or_insert((0.0, 0));
-                        e.0 += out.score.unwrap();
-                        e.1 += 1;
-                    }
-                    row.insert(cat, out);
                 }
+                cats.insert("result", (Some(place_score(actual, potential, fin.len() as f64)),
+                    format!("P{actual:.0} of the classified from grid P{:.0}, potential P{potential:.1}{}{note}", grid_of(e),
+                        car.map(|c| format!(" (car P{c:.0})")).unwrap_or_default())));
+                // race pace
+                let share = *led.get(e.code.as_str()).unwrap_or(&0) as f64 / total_laps as f64;
+                let won = j == 0;
+                let bonus = margin.filter(|_| won).map(|m| 90.0 + 10.0 * (m / MARGIN_FULL_PCT).min(1.0));
+                let base = match (rank_of(&pgaps, &e.code), ppot.get(&e.code)) {
+                    (Some(a), Some(p)) => Some((place_score(a, *p, pgaps.len() as f64), format!("race pace P{a:.0}, the car's potential P{p:.0}"))),
+                    _ => None,
+                };
+                let mut rp = base.as_ref().map(|b| b.0);
+                let mut how = base.map(|b| b.1).unwrap_or_else(|| "no measured race pace".to_string());
+                if share >= LEADER_SHARE && rp.is_some() {
+                    rp = rp.map(|x| x.max(90.0));
+                    how += &format!("; led {:.0} % of the laps: managing, at least the car's potential", share * 100.0);
+                }
+                if let (Some(b), Some(m)) = (bonus, margin) {
+                    rp = Some(rp.map_or(b, |x| x.max(b)));
+                    how += &format!("; won by {m:.2} % of his race time");
+                }
+                cats.insert("race_pace", (rp, how));
+                // consistency
+                cats.insert("consistency", match (r.consistency.get(&e.code).filter(|(k, sd)| *k >= 10 && *sd > 0.0), med_log) {
+                    (Some((k, sd)), Some(med)) => (Some((80.0 + 50.0 * (med - sd.ln())).clamp(0.0, 100.0)),
+                        format!("lap scatter {sd:.3} s over {k} laps, the field's median {:.3} s", med.exp())),
+                    _ => (None, "fewer than 10 placed laps".to_string()),
+                });
+                // racecraft: the start and restarts against where he began them; his penalties
+                let mut obs: Vec<(f64, String)> = vec![];
+                if let (Some(g), Some(l1), false) = (e.grid, e.lap1, e.pit_lane) {
+                    if g > 0 {
+                        obs.push((place_score(l1 as f64, g as f64, n), format!("start P{g} to P{l1}")));
+                    }
+                }
+                for &end in &r.neutral_ends {
+                    let a = pos(&e.code, end);
+                    let b1 = pos(&e.code, end + 1);
+                    let b = pos(&e.code, end + 2);
+                    if let (Some(a), Some(b1), Some(b)) = (a, b1, b) {
+                        if let (Some(p0), Some(p2)) = (a.position, b.position) {
+                            if !(a.pit_in || a.pit_out || b1.pit_in || b1.pit_out || b.pit_in || b.pit_out) {
+                                obs.push((place_score(p2 as f64, p0 as f64, n), format!("restart P{p0} to P{p2}")));
+                            }
+                        }
+                    }
+                }
+                let pens: Vec<&String> = r.penalties.iter().filter(|(c, reason)| c == &e.code && DRIVER_FAULT.iter().any(|k| reason.to_uppercase().contains(k)))
+                    .map(|(_, reason)| reason).collect();
+                let rc = if obs.is_empty() && pens.is_empty() { None } else {
+                    let base = if obs.is_empty() { 90.0 } else { obs.iter().map(|o| o.0).sum::<f64>() / obs.len() as f64 };
+                    Some((base - PENALTY_POINTS * pens.len() as f64).clamp(0.0, 100.0))
+                };
+                let mut how: Vec<String> = obs.iter().map(|o| o.1.clone()).collect();
+                how.extend(pens.iter().map(|p| format!("penalty: {}", p.to_lowercase())));
+                cats.insert("racecraft", (rc, if how.is_empty() { "no start or restart".into() } else { how.join("; ") }));
+                // overtaking: passes on track (not lap 1, not restarts), more for a quicker car passed; failed battles
+                let mine = e.team.as_deref().and_then(rcar);
+                let made: Vec<(u32, &String)> = r.passes.iter().filter(|(l, a, _)| a == &e.code && *l >= 2 && !excluded.contains(l)).map(|(l, _, b)| (*l, b)).collect();
+                let weight = |b: &str| match (mine, team_of.get(b).and_then(|t| rcar(t))) {
+                    (Some(m), Some(o)) if o < m - 0.1 => 1.5,
+                    (Some(m), Some(o)) if o > m + 0.1 => 0.6,
+                    _ => 1.0,
+                };
+                let w: f64 = made.iter().map(|(_, b)| weight(b)).sum();
+                let failed = battles.iter().filter(|b| b.attacker == e.code && !b.passed).count() as f64;
+                cats.insert("overtaking", if made.is_empty() && failed == 0.0 { (None, "no pass and no battle as the attacker".into()) } else {
+                    (Some((75.0 + 6.0 * w - 1.5 * failed).clamp(0.0, 100.0)), format!("{} passes on track (weighted {w:.1}), {failed:.0} battles without a pass", made.len()))
+                });
+                // defending: laps with a car within 1 s behind, a close finish held, passes lost
+                let mut pressure = 0u32;
+                for (&lap, cars) in &at {
+                    if lap < 2 || excluded.contains(&lap) {
+                        continue;
+                    }
+                    let Some(me) = cars.iter().find(|l| l.driver == e.code) else { continue };
+                    let (Some(p), Some(t)) = (me.position, me.end_s) else { continue };
+                    if !me.green || me.pit_in || me.pit_out {
+                        continue;
+                    }
+                    if let Some(f) = cars.iter().find(|l| l.position == Some(p + 1)) {
+                        if let Some(tf) = f.end_s {
+                            if !f.pit_in && !f.pit_out && tf - t > 0.0 && tf - t <= math::WINDOW_S {
+                                pressure += 1;
+                            }
+                        }
+                    }
+                }
+                let lost = r.passes.iter().filter(|(l, _, b)| b == &e.code && *l >= 2 && !excluded.contains(l)).count() as f64;
+                let close = last_end.get(e.code.as_str()).and_then(|&(lap, t)| {
+                    let me = pos(&e.code, lap)?;
+                    let f = at.get(&lap)?.iter().find(|l| l.position == me.position.map(|p| p + 1))?;
+                    Some(f.end_s? - t <= math::WINDOW_S)
+                }).unwrap_or(false);
+                cats.insert("defending", if pressure == 0 && lost == 0.0 { (None, "never under pressure".into()) } else {
+                    (Some((75.0 + (1.2 * pressure as f64).min(20.0) + if close { 5.0 } else { 0.0 } - 8.0 * lost).clamp(0.0, 100.0)),
+                        format!("{pressure} laps with a car within 1 s behind, {lost:.0} passes lost{}", if close { ", held a close finish" } else { "" }))
+                });
             }
-            scored.insert((r.event.clone(), d.driver.clone()), row);
+            drivers.push(Rated { driver: e.driver.clone(), code: e.code.clone(), team: e.team.clone(), status, cats });
         }
+        for (t, f) in &r.car_q {
+            qhist.entry(t.clone()).or_default().push((r.season, *f));
+        }
+        out.push(RatedRace { event: r.event.clone(), season: r.season, round: r.round, drivers, battles });
     }
-    Run { races: rated, models, constants, scored }
+    Run { races: out }
 }
 
-/// The overall out of 10: the available categories' scores, their weights scaled to sum to one.
-fn overall(row: &BTreeMap<&'static str, Scored>) -> Option<f64> {
+/// The overall out of 10: the rated categories' scores, their weights scaled to sum to one.
+fn overall(cats: &BTreeMap<&'static str, (Option<f64>, String)>) -> Option<f64> {
     let (mut s, mut w) = (0.0, 0.0);
     for (c, wt) in CATEGORIES {
-        if let Some(x) = row.get(c).and_then(|r| r.score) {
+        if let Some(x) = cats.get(c).and_then(|r| r.0) {
             s += wt * x;
             w += wt;
         }
@@ -804,16 +602,14 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, _races: &[Race], run: &Run
         overall, qualifying, race_pace, racecraft, consistency, result, overtaking, defending)
         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)")?;
     let evi = tx.prepare("insert into analysis.driver_rating_evidence (output_id, event_key, driver_id, category, m, v, prior_mean, prior_var,
-        post_mean, score, basis, detail) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)")?;
+        post_mean, score, basis, detail) values ($1, $2, $3, $4, null, null, 0, 0, 0, $5, $6, $7)")?;
     let bat = tx.prepare("insert into analysis.driver_rating_battles (output_id, event_key, attacker, defender, first_lap, laps, pace_diff,
-        tyre_diff, p, passed) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)")?;
-    // season means over the rated races (a category over the races it was rated in): (season, driver) -> (code, teams, rows)
+        tyre_diff, p, passed) values ($1, $2, $3, $4, $5, $6, 0, $7, 0, $8)")?;
     let mut seasons: BTreeMap<(i64, String), (String, BTreeMap<String, i32>, Vec<[Option<f64>; 8]>)> = BTreeMap::new();
     for r in &run.races {
         for d in &r.drivers {
-            let row = &run.scored[&(r.event.clone(), d.driver.clone())];
-            let s = |c: &str| row.get(c).and_then(|x| x.score);
-            let o = overall(row);
+            let s = |c: &str| d.cats.get(c).and_then(|x| x.0);
+            let o = overall(&d.cats);
             tx.execute(&ins, &[&out_id, &r.event, &(r.season as i32), &r.round, &d.driver, &d.code, &d.team, &d.status.is_none(),
                 &d.status.clone().unwrap_or_default(), &o, &s("qualifying"), &s("race_pace"), &s("racecraft"), &s("consistency"), &s("result"),
                 &s("overtaking"), &s("defending")])?;
@@ -821,10 +617,8 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, _races: &[Race], run: &Run
                 continue;
             }
             for (cat, _) in CATEGORIES {
-                let (c0, tau) = run.constants[cat];
-                let x = row[cat];
-                let (e, detail) = &d.ev[cat];
-                tx.execute(&evi, &[&out_id, &r.event, &d.driver, &cat, &e.map(|x| x.0), &e.map(|x| x.1), &c0, &(tau * tau), &x.post, &x.score, &x.basis, detail])?;
+                let (score, detail) = &d.cats[cat];
+                tx.execute(&evi, &[&out_id, &r.event, &d.driver, &cat, score, &(if score.is_some() { "measured" } else { "none" }), detail])?;
             }
             let entry = seasons.entry((r.season, d.driver.clone())).or_insert_with(|| (d.code.clone(), BTreeMap::new(), vec![]));
             if let Some(t) = &d.team {
@@ -832,8 +626,8 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, _races: &[Race], run: &Run
             }
             entry.2.push([o, s("qualifying"), s("race_pace"), s("racecraft"), s("consistency"), s("result"), s("overtaking"), s("defending")]);
         }
-        for (b, d, p) in &r.battles {
-            tx.execute(&bat, &[&out_id, &r.event, &b.attacker, &b.defender, &(b.first_lap as i32), &(b.laps as i32), d, &b.tyre_diff, p, &b.passed])?;
+        for b in &r.battles {
+            tx.execute(&bat, &[&out_id, &r.event, &b.attacker, &b.defender, &(b.first_lap as i32), &(b.laps as i32), &b.tyre_diff, &b.passed])?;
         }
     }
     for ((season, d), (code, teams, rows)) in &seasons {
@@ -847,13 +641,35 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, _races: &[Race], run: &Run
             &[&out_id, &(*season as i32), d, code, &team, &(rows.len() as i32), &mean(0).unwrap_or(0.0), &mean(1), &mean(2), &mean(3), &mean(4), &mean(5), &mean(6), &mean(7)])?;
     }
     for (cat, w) in CATEGORIES {
-        let (c0, tau) = run.constants[cat];
         tx.execute("insert into analysis.driver_rating_constants (output_id, name, season, value) values ($1, $2, null, $3)",
-            &[&out_id, &format!("category/{cat}"), &format!("c0 {c0:.6}; {} {tau:.6}; weight {w}", if FACTS.contains(&cat) { "sd" } else { "tau" })])?;
-    }
-    for (season, m) in &run.models {
-        tx.execute("insert into analysis.driver_rating_constants (output_id, name, season, value) values ($1, 'models', $2, $3)",
-            &[&out_id, &(*season as i32), &format!("{m:?}")])?;
+            &[&out_id, &format!("weight/{cat}"), &w.to_string()])?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn places_against_the_car() {
+        // the win is the most a car allows; the potential scores 90; last 30
+        assert_eq!(place_score(1.0, 1.0, 20.0), 100.0);
+        assert_eq!(place_score(1.0, 7.0, 20.0), 100.0);
+        assert_eq!(place_score(7.0, 7.0, 20.0), 90.0);
+        assert!((place_score(4.0, 7.0, 20.0) - 95.0).abs() < 1e-9);
+        assert_eq!(place_score(20.0, 7.0, 20.0), 30.0);
+        assert!(place_score(2.0, 1.0, 20.0) < 90.0);
+        // potentials: 1 + drivers in quicker cars
+        let p = potentials(&[("a".into(), 0.1), ("b".into(), 0.1), ("c".into(), 0.5)]);
+        assert_eq!((p["a"], p["b"], p["c"]), (1.0, 1.0, 3.0));
+    }
+
+    #[test]
+    fn the_trend_never_crosses_an_era() {
+        assert_eq!(era(2025), 2022);
+        assert_eq!(era(2026), 2026);
+        assert_eq!(era(2027), 2026);
+        assert_ne!(era(2025), era(2026));
+    }
 }
