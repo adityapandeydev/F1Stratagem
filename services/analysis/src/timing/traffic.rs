@@ -5,9 +5,9 @@
 //! backmarker; close: within 1 s at any line. Time lost on a traffic lap: its time minus what the adopted race fit
 //! gives for that driver on that lap and those tyres in clear air (the driver's pace from their clean laps).
 //!
-//! Consistency: the standard deviation, over all racing laps (clear air and traffic alike), of each lap's time minus that
-//! clear-air time, so the fuel burn, the track and the tyres (shared or the driver's own) do not count as inconsistency.
-//! Needs 10 racing laps the fit can place.
+//! Consistency ([`consistency`], owner 2026-12-10, the one method for the race story and the ratings): the scatter of a
+//! driver's laps at racing speed once what the whole field felt on each lap and his own drift through each run are taken
+//! out. Needs 10 counted laps.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -24,8 +24,116 @@ use crate::table::Table;
 const FIRST_SEASON: i64 = 2018;
 /// Within this many seconds of the car ahead at any timing line: close (the DRS gap).
 pub const CLOSE_S: f64 = 1.0;
-/// Racing laps the fit must place for a consistency figure.
+/// Counted laps (in runs of 3 or more) a driver needs for a consistency figure.
 pub const MIN_CONSISTENCY_LAPS: usize = 10;
+/// A lap number on which the field's median lap time is more than this times the race's median lap is not racing speed.
+pub const FIELD_SLOW: f64 = 1.10;
+/// Drivers with a counted lap a lap number needs for the field's effect on it.
+pub const FIELD_MIN_DRIVERS: usize = 5;
+
+/// Consistency of every driver of a race or sprint: (counted laps, lap scatter in s). `start` = the lap at whose end the
+/// race is first run at racing speed (1, or later after a start behind the safety car).
+///
+/// 1. Counted laps: after the start lap, with a lap time, not an in-lap or out-lap, with a known track status free of
+///    yellow flags, safety car, VSC and red flag (codes 2, 4-7), not his first timed lap after a lap under safety car, VSC
+///    or red flag (the restart; a red-flag restart from the grid is logged green), and not on a lap number the whole field
+///    ran slowly (the field's median time on it more than [`FIELD_SLOW`] x the race's median of those medians). Traffic
+///    laps and mistakes count.
+/// 2. The field's effect on each lap number: the median time of the counted laps on it ([`FIELD_MIN_DRIVERS`] or more
+///    drivers, else the lap does not count). Each counted lap minus it: what everyone felt at once (fuel, track, wind,
+///    a drying line) is gone.
+/// 3. His counted laps split into runs of consecutive lap numbers; each run of 3 or more gets its own straight line
+///    (least squares, against lap number): his own tyre wear and drift are gone.
+/// 4. Lap scatter = sqrt(sum of squared residuals / (laps - 2 x runs)); fewer than [`MIN_CONSISTENCY_LAPS`]: none.
+pub fn consistency(session: &[Lap], start: u32) -> BTreeMap<String, (usize, f64)> {
+    let start = start.max(1);
+    let neutral = |l: &Lap| l.track_status.as_deref().is_some_and(|t| t.contains(['4', '5', '6', '7']));
+    let clear = |l: &Lap| l.track_status.as_deref().is_some_and(|t| !t.is_empty() && !t.contains(['2', '4', '5', '6', '7']));
+    let mut by_driver: BTreeMap<&str, Vec<&Lap>> = BTreeMap::new();
+    for l in session {
+        by_driver.entry(l.driver.as_str()).or_default().push(l);
+    }
+    // laps the whole field ran slowly
+    let mut at: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
+    for l in session.iter().filter(|l| !l.pit_in && !l.pit_out) {
+        if let Some(t) = l.lap_time {
+            at.entry(l.lap_number).or_default().push(t);
+        }
+    }
+    let medians: BTreeMap<u32, f64> = at.into_iter().filter_map(|(n, mut v)| median(&mut v).map(|m| (n, m))).collect();
+    let typical = median(&mut medians.values().copied().collect::<Vec<_>>());
+    let slow = |n: u32| typical.is_some_and(|t| medians.get(&n).is_some_and(|m| *m > FIELD_SLOW * t));
+    // counted laps
+    let mut counted: Vec<(&str, u32, f64)> = vec![];
+    for (driver, mut laps) in by_driver {
+        laps.sort_by_key(|l| l.lap_number);
+        let mut after_neutral = false;
+        for l in laps {
+            if neutral(l) {
+                after_neutral = true;
+                continue;
+            }
+            let Some(t) = l.lap_time else { continue };
+            let restart = std::mem::take(&mut after_neutral);
+            if l.lap_number > start && !l.pit_in && !l.pit_out && clear(l) && !restart && !slow(l.lap_number) {
+                counted.push((driver, l.lap_number, t));
+            }
+        }
+    }
+    // the field's effect on each lap number
+    let mut field: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
+    for &(_, n, t) in &counted {
+        field.entry(n).or_default().push(t);
+    }
+    let effect: BTreeMap<u32, f64> = field.into_iter().filter(|(_, v)| v.len() >= FIELD_MIN_DRIVERS)
+        .filter_map(|(n, mut v)| median(&mut v).map(|m| (n, m))).collect();
+    let mut runs: BTreeMap<&str, Vec<(u32, f64)>> = BTreeMap::new();
+    for (d, n, t) in counted {
+        if let Some(e) = effect.get(&n) {
+            runs.entry(d).or_default().push((n, t - e));
+        }
+    }
+    runs.into_iter().filter_map(|(d, v)| lap_scatter(&v).map(|x| (d.to_string(), x))).collect()
+}
+
+fn median(v: &mut [f64]) -> Option<f64> {
+    if v.is_empty() {
+        return None;
+    }
+    v.sort_by(f64::total_cmp);
+    let m = v.len() / 2;
+    Some(if v.len() % 2 == 1 { v[m] } else { 0.5 * (v[m - 1] + v[m]) })
+}
+
+/// Lap scatter (s): the SD of the laps around a straight line fitted to each run of consecutive lap numbers (runs of fewer
+/// than 3 laps do not count). `laps` = (lap number, time). Returns (laps used, scatter), or None with fewer than
+/// [`MIN_CONSISTENCY_LAPS`] laps in counted runs.
+pub fn lap_scatter(laps: &[(u32, f64)]) -> Option<(usize, f64)> {
+    let mut laps = laps.to_vec();
+    laps.sort_by_key(|l| l.0);
+    let (mut ss, mut n, mut runs) = (0.0, 0usize, 0usize);
+    let mut i = 0;
+    while i < laps.len() {
+        let mut j = i + 1;
+        while j < laps.len() && laps[j].0 == laps[j - 1].0 + 1 {
+            j += 1;
+        }
+        let run = &laps[i..j];
+        if run.len() >= 3 {
+            let k = run.len() as f64;
+            let mx = run.iter().map(|l| l.0 as f64).sum::<f64>() / k;
+            let my = run.iter().map(|l| l.1).sum::<f64>() / k;
+            let sxx: f64 = run.iter().map(|l| (l.0 as f64 - mx).powi(2)).sum();
+            let sxy: f64 = run.iter().map(|l| (l.0 as f64 - mx) * (l.1 - my)).sum();
+            let b = sxy / sxx;
+            ss += run.iter().map(|l| (l.1 - my - b * (l.0 as f64 - mx)).powi(2)).sum::<f64>();
+            n += run.len();
+            runs += 1;
+        }
+        i = j;
+    }
+    (n >= MIN_CONSISTENCY_LAPS).then(|| (n, (ss / (n - 2 * runs) as f64).sqrt()))
+}
 
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct DriverTraffic {
@@ -38,7 +146,7 @@ pub struct DriverTraffic {
     pub lost_s: f64,
     pub measured_close_laps: i32,
     pub lost_close_s: f64,
-    /// racing laps the fit could place, and the standard deviation of their time minus the clear-air time
+    /// consistency ([`consistency`]): counted laps and the lap scatter (s); set by the job
     pub consistency_laps: i32,
     pub consistency_sd_s: Option<f64>,
 }
@@ -87,21 +195,6 @@ pub fn traffic(session: &[Lap], recipe: &Recipe) -> BTreeMap<String, DriverTraff
             d.lost_close_s += t - pred;
         }
     }
-    let mut residuals: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
-    for (&i, p) in &at {
-        if let (Some(p), Some(t)) = (p, session[i].lap_time) {
-            residuals.entry(session[i].driver.as_str()).or_default().push(t - p);
-        }
-    }
-    for (driver, r) in residuals {
-        let Some(d) = out.get_mut(driver) else { continue };
-        d.consistency_laps = r.len() as i32;
-        if r.len() >= MIN_CONSISTENCY_LAPS {
-            let n = r.len() as f64;
-            let mean = r.iter().sum::<f64>() / n;
-            d.consistency_sd_s = Some((r.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt());
-        }
-    }
     out.retain(|_, d| d.racing_laps > 0);
     out
 }
@@ -140,8 +233,9 @@ impl Product for Traffic {
     }
 
     fn algorithm_version(&self) -> i32 {
-        // 2: consistency
-        2
+        // 2: consistency; 3: consistency from the driver's own laps (field effect and each run's drift out; no yellow,
+        //    neutralised, restart or field-slow laps), the one method for the race story and the ratings
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -170,7 +264,20 @@ impl Product for Traffic {
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let session_name = if info.session_type == "S" { "sprint" } else { "race" };
-        for (code, d) in traffic(&session, &Recipe::standard()) {
+        // the real start (a start behind the safety car counts from the standing start), from race control
+        let rc = Table::read(&path.with_file_name("race_control.parquet"))?;
+        let (msg, lap) = (rc.strings("Message")?, rc.f64s("Lap")?);
+        let mut order: Vec<usize> = (0..rc.len()).collect();
+        if rc.has("Time") {
+            let t = rc.i64s("Time")?;
+            order.sort_by_key(|&i| (t[i].unwrap_or(i64::MAX), i));
+        }
+        let start = super::race_events::start_lap(&order.iter().filter_map(|&i| Some((lap[i], msg[i].as_deref()?))).collect::<Vec<_>>());
+        let steady = consistency(&session, start);
+        for (code, mut d) in traffic(&session, &Recipe::standard()) {
+            if let Some(&(n, sd)) = steady.get(&code) {
+                (d.consistency_laps, d.consistency_sd_s) = (n as i32, Some(sd));
+            }
             let num = num_of.get(code.as_str()).cloned().unwrap_or_default();
             let e = entrants.get(num.as_str());
             tx.execute(
@@ -241,9 +348,54 @@ mod tests {
         assert_eq!(b.measured_laps, 6);
         assert!((b.lost_s / 6.0 - 0.6).abs() < 0.05, "{}", b.lost_s / 6.0);
         assert_eq!(out["A"].traffic_laps, 0);
-        // consistency: A's laps vary only by the fixed noise (sd about 0.03 s); B's six laps 0.6 s slower spread it
-        let (a, b) = (out["A"].consistency_sd_s.unwrap(), out["B"].consistency_sd_s.unwrap());
-        assert!(a < 0.05 && b > 0.2, "{a} {b}");
-        assert_eq!(out["A"].consistency_laps, 29);
+        // consistency: A's laps vary only by the fixed noise; B's six laps 0.6 s slower mid-run spread his
+        let c = consistency(&laps, 1);
+        let (a, b) = (c["A"], c["B"]);
+        assert!(a.1 < 0.05 && b.1 > 0.2, "{a:?} {b:?}");
+        assert_eq!(a.0, 29);
+    }
+
+    fn lap(driver: &str, n: u32, t: f64, status: &str) -> Lap {
+        Lap { driver: driver.into(), team: String::new(), lap_number: n, lap_time: Some(t), time: None, sector1_time: None,
+            sector2_time: None, stint: Some(1), pit_in: false, pit_out: false, compound: None, tyre_life: None, fresh_tyre: None,
+            track_status: Some(status.into()), position: None, deleted: false, accurate: true }
+    }
+
+    /// Everyone slows together (a drying track), one driver has a restart lap logged green and a yellow-flag lap.
+    #[test]
+    fn consistency_takes_out_the_field_and_neutral_laps() {
+        let mut laps = vec![];
+        for (k, d) in ["A", "B", "C", "D", "E", "F"].into_iter().enumerate() {
+            for n in 1..=30u32 {
+                // shared: quicker by 0.1 s a lap until lap 15, then a 3 s jump (rain) on lap 16-30; own: tiny wobble
+                let shared = if n <= 15 { 100.0 - 0.1 * n as f64 } else { 103.0 };
+                let own = if (n + k as u32) % 2 == 0 { 0.02 } else { -0.02 };
+                let status = if n == 10 { "4" } else { "1" };
+                laps.push(lap(d, n, shared + own + k as f64 * 0.3, status));
+            }
+        }
+        // A's lap 11 (first timed lap after the safety car) is a 160 s restart; lap 20 under a yellow is 8 s slow
+        for l in laps.iter_mut().filter(|l| l.driver == "A") {
+            if l.lap_number == 11 { l.lap_time = Some(160.0); }
+            if l.lap_number == 20 { l.lap_time = Some(111.0); l.track_status = Some("12".into()); }
+        }
+        let c = consistency(&laps, 1);
+        for d in ["A", "B", "F"] {
+            assert!(c[d].1 < 0.1, "{d}: {:?}", c[d]);
+        }
+        // A loses lap 1 (start), 10 (safety car), 11 (restart) and 20 (yellow); B only 1, 10, 11 (lap 11 is the field's restart too)
+        assert_eq!(c["A"].0, 26);
+    }
+
+    #[test]
+    fn scatter_takes_out_each_runs_drift() {
+        let mut laps: Vec<(u32, f64)> = (2..20).map(|l| (l, 100.0 - 0.05 * l as f64)).collect();
+        laps.extend((23..40).map(|l| (l, 98.0 + 0.03 * l as f64)));
+        assert!(lap_scatter(&laps).unwrap().1 < 1e-9);
+        let laps: Vec<(u32, f64)> = (2..22).map(|l| (l, 100.0 - 0.05 * l as f64 + if l % 2 == 0 { 0.2 } else { -0.2 })).collect();
+        let (n, sd) = lap_scatter(&laps).unwrap();
+        assert_eq!(n, 20);
+        assert!((sd - 0.2).abs() < 0.02, "{sd}");
+        assert!(lap_scatter(&[(2, 100.0), (3, 100.1), (5, 99.0), (6, 99.2), (7, 99.1)]).is_none());
     }
 }

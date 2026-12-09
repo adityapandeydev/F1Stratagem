@@ -105,10 +105,8 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 		d.Note = trafficNote(d.Driver.Code, d.TrafficLaps, d.MeasuredLaps)
 		switch {
 		case d.ConsistencySdS != nil:
-		case d.ConsistencyLaps == 0:
-			d.ConsistencyNote = fmt.Sprintf("Not measured: %s had too few clear-air laps (5 needed) to set their own pace.", d.Driver.Code)
 		default:
-			d.ConsistencyNote = fmt.Sprintf("Not measured: %d racing laps, 10 needed.", d.ConsistencyLaps)
+			d.ConsistencyNote = "Not measured: fewer than 10 laps at racing speed (no yellow flags, safety cars or restarts) in runs of 3 or more."
 		}
 		out.Drivers = append(out.Drivers, d)
 	}

@@ -11,10 +11,11 @@ import { count } from './Tyre'
 
 const s2 = (v: number) => v.toFixed(2) + ' s'
 
-const RULE = 'Every racing lap counts (green flag, after lap 1, no in-laps or out-laps), in clear air or behind another car. From each lap ' +
-  'we take off what is expected anyway: the fuel burning off and the track rubbering in (the same for every car), and that driver’s ' +
-  'tyres and their age. The figure is the standard deviation of what is left: how far the driver’s laps wandered from their own expected pace. ' +
-  'Lower is more consistent. Needs 10 such laps.'
+const RULE = 'Every lap at racing speed counts, in clear air or behind another car: not the start, not an in-lap or out-lap, not a lap ' +
+  'under yellow flags, the safety car, VSC or red flag, not the restart lap after one, and not a lap the whole field ran slowly. From each lap ' +
+  'we take off what the whole field felt on that lap (fuel, track, wind, a drying line: the median of everyone’s time on it), then the ' +
+  'driver’s own drift through each run of laps between stops (a straight line through the run: his tyres wearing). The figure is the ' +
+  'spread of what is left. Lower is more consistent. Needs 10 such laps.'
 
 type Row = { key: string; code: string; team: string; sd?: number | null; detail: string; note?: string }
 
