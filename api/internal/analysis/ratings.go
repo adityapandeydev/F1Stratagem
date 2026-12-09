@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 	"strconv"
@@ -26,6 +27,66 @@ const (
 	FirstRatingsSeason   = 2026
 	AutoPublishedThrough = 2026
 )
+
+// ratingTieOrder (owner 2026-12-10): drivers on the same rating as shown (one decimal for a race, two for a season) are
+// ranked by these categories in turn, then by driver id; a category not rated ranks last.
+var ratingTieOrder = []string{"racecraft", "race_pace", "result", "overtaking", "defending", "qualifying", "consistency"}
+
+// ratedAhead says whether drive a ranks ahead of drive b: the rating rounded to the shown decimals (nil: not rated, last),
+// then the tie order, then the driver id.
+func ratedAhead(a, b *float64, decimals int, catA, catB func(string) *float64, idA, idB string) bool {
+	shown := func(v *float64) float64 {
+		if v == nil {
+			return math.Inf(-1)
+		}
+		f := math.Pow(10, float64(decimals))
+		return math.Round(*v*f) / f
+	}
+	if x, y := shown(a), shown(b); x != y {
+		return x > y
+	}
+	for _, c := range ratingTieOrder {
+		x, y := catA(c), catB(c)
+		switch {
+		case x != nil && y == nil:
+			return true
+		case x == nil && y != nil:
+			return false
+		case x != nil && y != nil && *x != *y:
+			return *x > *y
+		}
+	}
+	return idA < idB
+}
+
+func (s RatingScores) category(c string) *float64 {
+	switch c {
+	case "qualifying":
+		return s.Qualifying
+	case "race_pace":
+		return s.RacePace
+	case "racecraft":
+		return s.Racecraft
+	case "consistency":
+		return s.Consistency
+	case "result":
+		return s.Result
+	case "overtaking":
+		return s.Overtaking
+	case "defending":
+		return s.Defending
+	}
+	return nil
+}
+
+func (d *RatingRaceDriver) category(c string) *float64 {
+	for _, x := range d.Categories {
+		if x.Key == c {
+			return x.Score
+		}
+	}
+	return nil
+}
 
 // RatingCategories in display order (their weights come from the rating output itself: ratingWeights).
 var RatingCategories = []string{"qualifying", "race_pace", "racecraft", "consistency", "result", "overtaking", "defending"}
@@ -395,7 +456,8 @@ func (s *Store) seasonRatings(ctx context.Context, season int, races []controlRa
 				Consistency: mean("consistency"), Result: mean("result"), Overtaking: mean("overtaking"), Defending: mean("defending")}})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		return out[i].Scores.Overall > out[j].Scores.Overall || out[i].Scores.Overall == out[j].Scores.Overall && out[i].Driver.ID < out[j].Driver.ID
+		a, b := out[i], out[j]
+		return ratedAhead(&a.Scores.Overall, &b.Scores.Overall, 2, a.Scores.category, b.Scores.category, a.Driver.ID, b.Driver.ID)
 	})
 	return out, nil
 }
@@ -449,15 +511,15 @@ func (s *Store) raceDrives(ctx context.Context, season int, event string) ([]*dr
 		return nil, err
 	}
 	ds := all[event]
-	val := func(d *drive) float64 {
-		if d.Overall == nil || !d.Rated {
-			return -1
+	val := func(d *drive) *float64 {
+		if !d.Rated {
+			return nil
 		}
-		return *d.Overall
+		return d.Overall
 	}
 	sort.SliceStable(ds, func(i, j int) bool {
 		a, b := ds[i], ds[j]
-		return val(a) > val(b) || val(a) == val(b) && a.Driver.ID < b.Driver.ID
+		return ratedAhead(val(a), val(b), 1, a.category, b.category, a.Driver.ID, b.Driver.ID)
 	})
 	return ds, nil
 }

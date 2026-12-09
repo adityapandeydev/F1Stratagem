@@ -116,8 +116,34 @@ pub fn neutrals(status: &[(f64, String)]) -> Vec<Neutral> {
     out
 }
 
-/// Passes on track: (lap, passer, passed, the passer's new position). `laps` = every lap of the session.
-pub fn passes(laps: &[Lap]) -> Vec<(u32, String, String, u32)> {
+/// The lap at whose end the race is first run at racing speed: 1 normally. After a start behind the safety car it is the
+/// lap after the one race control names for the standing start or for the safety car coming in ("STANDING START" or
+/// "SAFETY CAR IN THIS LAP" after "RACE START", with no safety car deployed or red flag between): the laps before it are
+/// run behind the safety car and their positions are not racing positions. `messages` = (lap, message) in time order.
+pub fn start_lap(messages: &[(Option<f64>, &str)]) -> u32 {
+    let mut started = false;
+    for (lap, m) in messages {
+        let m = m.to_uppercase();
+        if m.trim() == "RACE START" {
+            started = true;
+            continue;
+        }
+        if !started {
+            continue;
+        }
+        if m.contains("RED FLAG") || m.contains("SAFETY CAR DEPLOYED") {
+            return 1;
+        }
+        if m.contains("STANDING START") || m.contains("SAFETY CAR IN THIS LAP") {
+            return lap.map_or(1, |l| l as u32 + 1);
+        }
+    }
+    1
+}
+
+/// Passes on track: (lap, passer, passed, the passer's new position). `laps` = every lap of the session; laps up to
+/// `start` (the real start, [`start_lap`]) are not racing laps.
+pub fn passes(laps: &[Lap], start: u32) -> Vec<(u32, String, String, u32)> {
     let mut at: BTreeMap<u32, HashMap<&str, &Lap>> = BTreeMap::new();
     for l in laps {
         at.entry(l.lap_number).or_default().insert(l.driver.as_str(), l);
@@ -129,7 +155,7 @@ pub fn passes(laps: &[Lap]) -> Vec<(u32, String, String, u32)> {
             && l.track_status.as_deref().is_some_and(|t| !t.is_empty() && !t.contains(['4', '5', '6', '7']))
     };
     let mut out = vec![];
-    for (&lap, now) in at.iter().filter(|(&n, _)| n >= 2) {
+    for (&lap, now) in at.iter().filter(|(&n, _)| n > start) {
         let Some(before) = at.get(&(lap - 1)) else { continue };
         let mut cars: Vec<(&str, u32, u32)> = now
             .iter()
@@ -220,8 +246,9 @@ impl Product for RaceEvents {
     }
 
     fn algorithm_version(&self) -> i32 {
-        // 2: pit lane starts also from the stewards' decisions; 3: no pass counted on a lap without a track status
-        3
+        // 2: pit lane starts also from the stewards' decisions; 3: no pass counted on a lap without a track status;
+        // 4: a start behind the safety car starts at the lap after the standing start (start_lap): lap-1 positions, passes
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -278,8 +305,18 @@ impl Product for RaceEvents {
             res.f64s("Laps")?,
         );
         let cause = causes(info.season, round, name);
-        let lap1: HashMap<&str, u32> = session.iter().filter(|l| l.lap_number == 1).filter_map(|l| Some((l.driver.as_str(), l.position?))).collect();
-        let pass = passes(&session);
+        // race control, in time order: the real start and the penalties
+        let rc = Table::read(&dir.join("race_control.parquet"))?;
+        let (msg, lap) = (rc.strings("Message")?, rc.f64s("Lap")?);
+        let mut order: Vec<usize> = (0..rc.len()).collect();
+        if rc.has("Time") {
+            let t = rc.i64s("Time")?;
+            order.sort_by_key(|&i| (t[i].unwrap_or(i64::MAX), i));
+        }
+        let start = start_lap(&order.iter().filter_map(|&i| Some((lap[i], msg[i].as_deref()?))).collect::<Vec<_>>());
+        // the position at the end of the first racing lap (lap 1, or the lap of a start behind the safety car)
+        let lap1: HashMap<&str, u32> = session.iter().filter(|l| l.lap_number == start).filter_map(|l| Some((l.driver.as_str(), l.position?))).collect();
+        let pass = passes(&session, start);
         let entrants = self.entrants(data)?.of(&info.session_id);
         let grid_pens = grid_penalties(data.root(), &info.event_key, if name == "sprint" { "S" } else { "R" })?;
         let mut starters = 0;
@@ -326,8 +363,6 @@ impl Product for RaceEvents {
             )?;
         }
         // penalties: race control, then grid penalties served here
-        let rc = Table::read(&dir.join("race_control.parquet"))?;
-        let (msg, lap) = (rc.strings("Message")?, rc.f64s("Lap")?);
         let mut seen = std::collections::HashSet::new();
         for i in 0..rc.len() {
             let Some(m) = msg[i].as_deref() else { continue };
@@ -351,10 +386,10 @@ impl Product for RaceEvents {
             )?;
         }
         tx.execute(
-            "insert into analysis.race_event_sessions (output_id, session_id, event_key, season, round, session, laps, starters, passes)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+            "insert into analysis.race_event_sessions (output_id, session_id, event_key, season, round, session, laps, starters, passes, start_lap)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
             &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &name, &leader.keys().last().map(|&n| n as i32),
-              &starters, &(pass.len() as i32)],
+              &starters, &(pass.len() as i32), &(start as i32)],
         )?;
         Ok(())
     }
@@ -408,10 +443,10 @@ mod tests {
     fn no_pass_on_a_lap_without_track_status_but_one_under_a_yellow() {
         let mut laps = vec![lap("A", 1, 1), lap("B", 1, 2), lap("A", 2, 2), lap("B", 2, 1)];
         laps[3].track_status = None;
-        assert!(passes(&laps).is_empty());
+        assert!(passes(&laps, 1).is_empty());
         laps[3].track_status = Some("2".into());
         laps[2].track_status = Some("12".into());
-        assert_eq!(passes(&laps), vec![(2, "B".to_string(), "A".to_string(), 1)]);
+        assert_eq!(passes(&laps, 1), vec![(2, "B".to_string(), "A".to_string(), 1)]);
     }
 
     #[test]
@@ -424,6 +459,22 @@ mod tests {
         let mut c4 = lap("C", 4, 1);
         c4.track_status = Some("14".into());
         laps.extend([lap("A", 4, 3), lap("B", 4, 2), c4]);
-        assert_eq!(passes(&laps), vec![(2, "B".to_string(), "A".to_string(), 1)]);
+        assert_eq!(passes(&laps, 1), vec![(2, "B".to_string(), "A".to_string(), 1)]);
+    }
+
+    #[test]
+    fn a_start_behind_the_safety_car_starts_after_the_standing_start() {
+        let m = |v: &[(f64, &'static str)]| v.iter().map(|(l, x)| (Some(*l), *x)).collect::<Vec<_>>();
+        // 2026 Bahrain GP in Malaysia: race start behind the safety car, standing start called on lap 2
+        assert_eq!(start_lap(&m(&[(1.0, "FORMATION LAP(S) BEHIND SAFETY CAR"), (1.0, "SAFETY CAR LIGHTS ON"), (1.0, "RACE START"),
+            (2.0, "MARSHALS ON TRACK AT TURN 11"), (2.0, "STANDING START")])), 3);
+        // a normal start: the standing start is announced before the race start
+        assert_eq!(start_lap(&m(&[(1.0, "SAFETY CAR LIGHTS ON"), (1.0, "STANDING START"), (1.0, "RACE START"), (2.0, "RED FLAG - RACE SUSPENDED"),
+            (3.0, "STANDING START")])), 1);
+        // a safety car during the race, then its end
+        assert_eq!(start_lap(&m(&[(1.0, "RACE START"), (3.0, "SAFETY CAR DEPLOYED"), (5.0, "SAFETY CAR IN THIS LAP")])), 1);
+        // a rolling start: the safety car comes in at the end of lap 2
+        assert_eq!(start_lap(&m(&[(1.0, "RACE START"), (2.0, "SAFETY CAR IN THIS LAP")])), 3);
+        assert_eq!(start_lap(&m(&[(1.0, "FORMATION LAP(S) BEHIND SAFETY CAR"), (1.0, "STANDING START")])), 1);
     }
 }

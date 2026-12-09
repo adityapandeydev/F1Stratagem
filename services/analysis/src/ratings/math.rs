@@ -16,6 +16,40 @@ pub struct BLap {
     pub green: bool,
 }
 
+/// A driver's lap scatter (s): the SD of his counted laps around a straight line fitted to each unbroken run of them
+/// (fuel burn and tyre wear make lap times drift within a run; the line takes the drift out, the scatter is what is left).
+/// `laps` = (lap number, lap time) of the counted laps; a run = consecutive lap numbers; runs of fewer than 3 laps do not
+/// count. Returns (laps used, scatter), or None with fewer than `MIN_SCATTER_LAPS` laps in counted runs.
+pub fn lap_scatter(laps: &[(u32, f64)]) -> Option<(usize, f64)> {
+    let mut laps = laps.to_vec();
+    laps.sort_by_key(|l| l.0);
+    let (mut ss, mut n, mut runs) = (0.0, 0usize, 0usize);
+    let mut i = 0;
+    while i < laps.len() {
+        let mut j = i + 1;
+        while j < laps.len() && laps[j].0 == laps[j - 1].0 + 1 {
+            j += 1;
+        }
+        let run = &laps[i..j];
+        if run.len() >= 3 {
+            let k = run.len() as f64;
+            let mx = run.iter().map(|l| l.0 as f64).sum::<f64>() / k;
+            let my = run.iter().map(|l| l.1).sum::<f64>() / k;
+            let sxx: f64 = run.iter().map(|l| (l.0 as f64 - mx).powi(2)).sum();
+            let sxy: f64 = run.iter().map(|l| (l.0 as f64 - mx) * (l.1 - my)).sum();
+            let b = sxy / sxx;
+            ss += run.iter().map(|l| (l.1 - my - b * (l.0 as f64 - mx)).powi(2)).sum::<f64>();
+            n += run.len();
+            runs += 1;
+        }
+        i = j;
+    }
+    (n >= MIN_SCATTER_LAPS).then(|| (n, (ss / (n - 2 * runs) as f64).sqrt()))
+}
+
+/// Laps a driver needs in counted runs for a lap scatter.
+pub const MIN_SCATTER_LAPS: usize = 10;
+
 /// A battle: the attacker within `WINDOW_S` of the car one place ahead at the end of the previous lap, lap after lap.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Battle {
@@ -117,5 +151,25 @@ mod tests {
         let ex: HashSet<u32> = [3].into();
         let b = battles(&laps, &ex, &passes);
         assert_eq!(b.iter().filter(|x| x.attacker == "b").count(), 2);
+    }
+}
+
+#[cfg(test)]
+mod scatter_tests {
+    use super::*;
+
+    #[test]
+    fn scatter_takes_out_each_runs_drift() {
+        // two runs drifting at different rates, no noise: no scatter
+        let mut laps: Vec<(u32, f64)> = (2..20).map(|l| (l, 100.0 - 0.05 * l as f64)).collect();
+        laps.extend((23..40).map(|l| (l, 98.0 + 0.03 * l as f64)));
+        assert!(lap_scatter(&laps).unwrap().1 < 1e-9);
+        // +-0.2 s alternating around a drift
+        let laps: Vec<(u32, f64)> = (2..22).map(|l| (l, 100.0 - 0.05 * l as f64 + if l % 2 == 0 { 0.2 } else { -0.2 })).collect();
+        let (n, sd) = lap_scatter(&laps).unwrap();
+        assert_eq!(n, 20);
+        assert!((sd - 0.2).abs() < 0.02, "{sd}");
+        // short runs do not count; too few laps
+        assert!(lap_scatter(&[(2, 100.0), (3, 100.1), (5, 99.0), (6, 99.2), (7, 99.1)]).is_none());
     }
 }

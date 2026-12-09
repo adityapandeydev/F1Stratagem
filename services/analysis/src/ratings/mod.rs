@@ -116,9 +116,10 @@ struct Race {
     lap_time: HashMap<(String, u32), f64>,
     passes: HashSet<(u32, String, String)>,
     neutral_ends: Vec<u32>,
+    /// the lap at whose end the race is first run at racing speed (1, or later after a start behind the safety car)
+    start_lap: u32,
     penalties: Vec<(String, String)>,
     pits: Vec<(String, f64, String)>,
-    consistency: HashMap<String, (i32, f64)>,
     /// driver id -> (gap %, stated range variance)
     race_pace: HashMap<String, (f64, f64)>,
     /// driver id -> (gap %, wet segment)
@@ -149,7 +150,6 @@ impl DriverRatings {
                 Box::new(crate::timing::session_laps::SessionLaps::new()),
                 Box::new(crate::timing::race_events::RaceEvents::new()),
                 Box::new(crate::timing::pit_stops::PitStops::new()),
-                Box::new(crate::timing::traffic::Traffic::new()),
                 Box::new(crate::timing::race_pace::RacePaceRace::new()),
                 Box::new(crate::car_quali::CarQualifyingPace::new()),
                 Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),
@@ -203,12 +203,16 @@ impl Product for DriverRatings {
         // 4: definitions v3 (owner 2026-12-09): no fitted model; every category scored against what the car allowed that
         //    weekend (P1 = 100, the car's potential = 90), defending from pressure held, overtaking from passes made
         // 5: long close pressure counts more (2 a lap, at most 25); consistency slope 35 (no longer capped at 100 so often)
+        // 7: owner 2026-12-10 - consistency from the laps driven (each run's drift taken out; only the start, in- and out-laps
+        //    and neutralised laps left out), no longer from the race-pace fit; a start behind the safety car counts from the
+        //    real start (passes, pressure and the start itself); ties ranked by racecraft, race pace, result, overtaking,
+        //    defending, qualifying (in the API)
         // 6: review fixes - the grid ranked among the finishers (a slow-stop allowance never lowers a result), qualifying from
         //    the classification (times set), only penalties that cost the driver
         // 2: a missing upstream output fails the run; battle chances held within 2-98 %; spreads over driver-seasons
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
-        6
+        7
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -296,10 +300,9 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
             race.pits.push((r.get(1), r.get(2), r.get(3)));
         }
     }
-    for r in tx.query("select session_id, driver_code, consistency_laps, consistency_sd_s from analysis.traffic_drivers
-        where output_id = any($1) and session = 'race' and consistency_sd_s is not null", &[id("laps.traffic")])? {
+    for r in tx.query("select session_id, start_lap from analysis.race_event_sessions where output_id = any($1)", &[id("races.events")])? {
         if let Some(race) = races.get_mut(&r.get::<_, String>(0)) {
-            race.consistency.insert(r.get(1), (r.get(2), r.get(3)));
+            race.start_lap = r.get::<_, i32>(1) as u32;
         }
     }
     for r in tx.query("select session_id, driver_id, gap_pct, coalesce(((interval_pct_hi - interval_pct_lo) / (2 * 1.2816))^2, 0)
@@ -428,7 +431,20 @@ fn rate(races: &[Race]) -> Run {
         let started: Vec<&Entrant> = r.entrants.iter().filter(|e| e.started()).collect();
         let n = started.len() as f64;
         let team_of: HashMap<&str, &str> = started.iter().filter_map(|e| e.team.as_deref().map(|t| (e.code.as_str(), t))).collect();
-        let excluded: HashSet<u32> = r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect();
+        // laps that are not racing: the two after each neutralisation (restarts) and, after a start behind the safety
+        // car, the laps after lap 1 up to the real start (lap 1 never counts for passes or pressure)
+        let excluded: HashSet<u32> = r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).chain(2..=r.start_lap).collect();
+        // consistency: each driver's lap scatter over the laps he drove at racing speed - not the start, not an in-lap or
+        // out-lap, not under the safety car, VSC or red flag
+        let consistency: HashMap<String, (i32, f64)> = {
+            let mut by: BTreeMap<&str, Vec<(u32, f64)>> = BTreeMap::new();
+            for l in r.laps.iter().filter(|l| l.lap > r.start_lap.max(1) && l.green && !l.pit_in && !l.pit_out) {
+                if let Some(&t) = r.lap_time.get(&(l.driver.clone(), l.lap)) {
+                    by.entry(l.driver.as_str()).or_default().push((l.lap, t));
+                }
+            }
+            by.into_iter().filter_map(|(d, v)| math::lap_scatter(&v).map(|(n, sd)| (d.to_string(), (n as i32, sd)))).collect()
+        };
         let battles = math::battles(&r.laps, &excluded, &r.passes);
         // the car's figures that weekend
         let qcar: HashMap<String, (f64, String)> = r.car_q.keys().filter_map(|t| blended_quali(r, t, &qhist).map(|x| (t.clone(), x))).collect();
@@ -467,7 +483,7 @@ fn rate(races: &[Race]) -> Run {
             (l2 == lap && t > start && t2 > t).then(|| (t2 - t) / (t - start) * 100.0)
         })();
         // consistency
-        let mut logs: Vec<f64> = r.consistency.values().filter(|(k, sd)| *k >= 10 && *sd > 0.0).map(|(_, sd)| sd.ln()).collect();
+        let mut logs: Vec<f64> = consistency.values().filter(|(k, sd)| *k >= 10 && *sd > 0.0).map(|(_, sd)| sd.ln()).collect();
         let med_log = median(&mut logs);
         // positions and gaps lap by lap, for restarts and defending
         let mut at: BTreeMap<u32, Vec<&BLap>> = BTreeMap::new();
@@ -535,10 +551,10 @@ fn rate(races: &[Race]) -> Run {
                 }
                 cats.insert("race_pace", (rp, how));
                 // consistency
-                cats.insert("consistency", match (r.consistency.get(&e.code).filter(|(k, sd)| *k >= 10 && *sd > 0.0), med_log) {
+                cats.insert("consistency", match (consistency.get(&e.code).filter(|(k, sd)| *k >= 10 && *sd > 0.0), med_log) {
                     (Some((k, sd)), Some(med)) => (Some((80.0 + CONSISTENCY_SLOPE * (med - sd.ln())).clamp(0.0, 100.0)),
                         format!("lap scatter {sd:.3} s over {k} laps, the field's median {:.3} s", med.exp())),
-                    _ => (None, "fewer than 10 placed laps".to_string()),
+                    _ => (None, "fewer than 10 laps at racing speed in runs of 3 or more".to_string()),
                 });
                 // racecraft: the start and restarts against where he began them; his penalties
                 let mut obs: Vec<(f64, String)> = vec![];

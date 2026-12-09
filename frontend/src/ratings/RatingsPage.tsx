@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -52,7 +52,7 @@ export function RatingsPage() {
           car's place, so a recovery from a grid penalty earns credit and a faster car's retirement does not. <b>Race pace</b> (14 %):
           his rank on clean laps against the car's; a leader of at least half the race scores at least 90, a winner up to 100 for his
           margin. <b>Racecraft</b> (15 %): the start and every restart scored the same way from where he began them, less 10 for each
-          penalty that was his doing. <b>Consistency</b> (15 %): his lap scatter against the field's. <b>Overtaking</b> (14 %): 75 and 6
+          penalty that was his doing. <b>Consistency</b> (15 %): the scatter of his laps at racing speed (not the start, in- and out-laps or laps under the safety car), with each run's drift from fuel and tyres taken out, against the field's. <b>Overtaking</b> (14 %): 75 and 6
           for each pass on track (more for a quicker car, less for a slower one), less for battles without a pass. <b>Defending</b>
           (14 %): 75 and more for every lap with a car within a second behind, a close finish held, less 8 for each pass lost.</p>
         <p>A category with nothing to measure (no qualifying time, a wet race, never in a battle) shows a dash and its weight is
@@ -103,8 +103,10 @@ function RaceRatings({ round }: { round: number }) {
     <div className="tg-table-wrap"><table className="tg-table rt-table">
       <thead><tr><th>#</th><th>Driver</th><th>Team</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num cat">{l}</th>)}</tr></thead>
       <tbody>{d.drivers.map((x, i) => <Fragment key={x.driver.id}>
-        <tr className={'rt-row' + (open === x.driver.id ? ' open' : '')} onClick={() => setOpen(open === x.driver.id ? null : x.driver.id)}
-          aria-expanded={open === x.driver.id} tabIndex={0} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === x.driver.id ? null : x.driver.id) } }}>
+        {/* a driver who did not finish has nothing to open: the row says DNF and why */}
+        <tr {...(x.rated ? { className: 'rt-row' + (open === x.driver.id ? ' open' : ''), onClick: () => setOpen(open === x.driver.id ? null : x.driver.id),
+          'aria-expanded': open === x.driver.id, tabIndex: 0,
+          onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === x.driver.id ? null : x.driver.id) } } } : {})}>
           <td className="num">{i + 1}</td><td><b>{x.driver.name}</b></td><td><TeamCell name={x.team.name} season={d.season}/></td>
           <td className="num rt-overall">{x.overall == null ? <span className="rt-dnf">{x.status ? `DNF · ${x.status.toLowerCase()}` : 'not rated'}</span>
             : <><b>{one(x.overall)}</b><Bar value={x.overall}/></>}</td>
@@ -113,9 +115,8 @@ function RaceRatings({ round }: { round: number }) {
             return <td key={k} className={'num cat' + (c?.basis === 'carried' ? ' carried' : '')} title={tip}>
               {whole(c?.score)}{c?.basis === 'carried' && <i className="rt-dot" aria-label="carried forward"/>}</td> })}
         </tr>
-        {open === x.driver.id && <tr className="rt-detail"><td/><td colSpan={3 + cats.length}>
-          {!x.rated ? <p className="rt-dnf">Did not finish ({x.status.toLowerCase()}): not rated, and this race does not count in his season.</p>
-            : <ul>{x.categories.map(c => <li key={c.key}><b>{cats.find(k => k[0] === c.key)?.[1]}</b> {whole(c.score)}
+        {open === x.driver.id && x.rated && <tr className="rt-detail"><td/><td colSpan={3 + cats.length}>
+          {<ul>{x.categories.map(c => <li key={c.key}><b>{cats.find(k => k[0] === c.key)?.[1]}</b> {whole(c.score)}
             <span>{c.basis === 'measured' ? c.detail : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from his earlier races this season`
               : `not rated (${c.detail}): its weight went to the other categories`}</span></li>)}</ul>}
         </td></tr>}

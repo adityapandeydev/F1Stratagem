@@ -15,9 +15,9 @@ can change them (the weights above all) and rebuild the same system.
 | Lap end times, positions, pit in and out laps, tyre age, track status | laps (`laps`, race session) |
 | Passes on track: a car ahead at the end of lap L-1 and behind at the end of lap L, neither on an in- or out-lap, lap L under green | race events (`race_passes`) |
 | Safety car, VSC and red-flag periods (their last lap) | race events (`race_neutral`) |
+| The real start lap: 1, or after a start behind the safety car the lap after race control's "STANDING START" (or "SAFETY CAR IN THIS LAP") that follows "RACE START" with no safety car deployed or red flag between | race events (`race_event_sessions.start_lap`) |
 | Stewards' decisions: kind and reason | race events (`race_penalties`) |
 | Each green-flag stop's time lost | pit stops (`pit_stops`) |
-| Lap scatter: the SD of a driver's racing laps around the race-pace fit's expected time for that lap and tyre (10+ laps) | traffic (`traffic_drivers`) |
 | Race pace: each driver's gap to the quickest on clean laps (fuel, tyres and traffic taken out) | race pace (`race_pace_drivers`) |
 | The car's pace with its drivers taken out, that weekend: qualifying and race | car-only pace (`car_quali_pace`, `car_race_pace`; method in car-only-race-pace.md and qualifying-pace.md) |
 
@@ -70,8 +70,16 @@ flags, safety-car infringements, weaving, changes of direction, moving under bra
 rejoins, not leaving a car's width (not unsafe releases: the team's). With penalties but no start or restart, the base is 90.
 Nothing at all: not rated.
 
-**Consistency.** His lap scatter against the median lap scatter of the drivers of that race with 10 or more laps. Fewer than
-10 laps: not rated.
+**Consistency.** From the laps he drove at racing speed: every lap after the start lap with a lap time, not an in-lap or an
+out-lap, and with a track status free of safety car, VSC and red flag (traffic laps, yellow flags and mistakes count). His
+counted laps split into runs of consecutive lap numbers; in each run of 3 or more laps a straight line (lap time against lap
+number, least squares) takes out the drift of fuel burn and tyre wear. Lap scatter = sqrt(sum of squared residuals /
+(laps in the runs - 2 x runs)). Fewer than 10 laps in runs: not rated. His lap scatter against the median lap scatter of the
+drivers of that race who have one.
+
+**A start behind the safety car.** When the race starts behind the safety car (see the start lap above), the start is judged
+from the grid to his position at the end of the start lap, and the laps from 2 to the start lap count for no pass, pressure
+or consistency.
 
 **Result.** His place = his position among the classified finishers. Potential = (his grid rank among the classified finishers
 + the car's race potential among them) / 2; the grid rank counts a pit-lane start or a missing slot as the back of the grid
@@ -98,6 +106,10 @@ Overall (out of 10) = the sum over the rated categories of weight x score, divid
 category that is not rated shares its weight with the others in proportion. Season = the plain mean of his rated races'
 overalls at full precision; per category the mean over the races it was rated in. The site shows a race with one decimal
 and the season with two.
+
+Order: by the overall as shown (rounded to one decimal for a race, two for the season); drivers level on it are ranked by
+racecraft, then race pace, result, overtaking, defending, qualifying and consistency (a category not rated ranks last), then
+by driver id. Drivers who did not finish come last.
 
 ## Constants
 
