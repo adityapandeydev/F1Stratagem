@@ -8,6 +8,9 @@ import { Globe, type GlobeVenue } from './Globe'
 import { SeasonLine, type Race } from './SeasonLine'
 import { calendarApi, cycleYears, lineCount, seasonVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
 import { currentAccount, openAccount, useAccount } from '../account/account'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import { InfoDialog } from '../ui/InfoDialog'
+import { CalendarList } from './FansPage'
 import type { Rules } from '../api/types/calendar-venues'
 import './calendar.css'
 import './builder.css'
@@ -52,7 +55,7 @@ export function BuilderPage() {
   const navigate = useNavigate()
   const venues = useApi(signal => calendarApi.venues(signal), [])
   const saved = useApi(signal => savedId ? calendarApi.get(savedId, signal) : Promise.resolve(null), [savedId])
-  if (saved.status === 'ok' && saved.data && !saved.data.mine) { navigate(`/calendar/fans/${savedId}`, { replace: true }); return null }
+  if (saved.status === 'ok' && saved.data && !saved.data.mine) { navigate(`/community/calendars/${savedId}`, { replace: true }); return null }
   return <main className="championship builder" aria-labelledby="builder-title">
     <Loaded state={venues}>{v => <Loaded state={saved}>{s =>
       <Builder key={savedId ?? 'draft'} rules={v.rules} venues={v.venues} savedId={savedId}
@@ -160,7 +163,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const publish = async (on: boolean) => {
     if (!savedId) return
     setBusy(true); setNotice(null)
-    try { const r = on ? await calendarApi.publish(savedId) : await calendarApi.unpublish(savedId); setStatus(r.status); setNotice(on ? 'Published: it is listed under fan calendars.' : 'Back to draft: only you see it.') }
+    try { const r = on ? await calendarApi.publish(savedId) : await calendarApi.unpublish(savedId); setStatus(r.status); setNotice(on ? 'Published: it is listed in the Community tab.' : 'Back to draft: only you see it.') }
     catch (e) { fail(e) } finally { setBusy(false) }
   }
   const del = async () => {
@@ -182,6 +185,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
           onChange={e => update(d => ({ ...d, title: e.target.value }))}/>
       </div>
       <div className="builder-actions">
+        <MyCalendars/>
         <button type="button" className="b-btn" onClick={startOver}>New</button>
         <button type="button" className="b-btn primary" disabled={busy || (!!savedId && !dirty)} onClick={save}>Save</button>
         {savedId && (status === 'published'
@@ -193,8 +197,10 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
     {notice && <p className="b-notice" role="status">{notice}</p>}
 
     <Card eyebrow="Shape" title={`${races} races a season · ${visited} venues${doc.rotations.length ? ` over ${cycle} season${cycle > 1 ? 's' : ''}` : ''}`}
-      actions={<label className="b-field">First season <select value={doc.first_season} onChange={e => { setOffset(0); update(d => ({ ...d, first_season: Number(e.target.value), seasons: [] })) }}>
-        {Array.from({ length: 10 }, (_, k) => nextYear() + k).map(y => <option key={y}>{y}</option>)}</select></label>}>
+      actions={<span className="year-range b-year">First season
+        <ChampionshipPicker docked={false} label="First season" caption={String(doc.first_season)} value={String(doc.first_season)}
+          options={Array.from({ length: 10 }, (_, k) => nextYear() + k).map(y => ({ id: String(y), label: String(y) }))}
+          onChange={k => { setOffset(0); update(d => ({ ...d, first_season: Number(k), seasons: [] })) }}/></span>}>
       <div className="b-shape">
         <div className="b-step">
           <header><span>1</span><b>Races a season</b><small>{rules.min_races}–{rules.max_races}</small></header>
@@ -401,4 +407,19 @@ function RulesCard({ rules }: { rules: Rules }) {
     'Each venue races on the layout last used there, at the time it last raced.',
   ]
   return <Card eyebrow="Rules" title="What every calendar keeps"><ul className="b-rules">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></Card>
+}
+
+/** The signed-in user's saved calendars, drafts first, in a card above the page: open one in the builder. */
+function MyCalendars() {
+  const account = useAccount()
+  const mine = useApi(signal => account.status === 'in' ? calendarApi.mine(signal) : Promise.resolve(null), [account.status])
+  return <InfoDialog buttonClass="b-btn" icon={false} label="My calendars" eyebrow="Builder" title="My calendars">
+    {account.status !== 'in'
+      ? <div className="b-mine-out"><p>Sign in to see the calendars you saved.</p>
+        <button type="button" className="b-btn primary" onClick={() => openAccount({ reason: 'Sign in to see the calendars you saved.' })}>Sign in</button></div>
+      : <Loaded state={mine}>{m => {
+        const items = [...(m?.calendars ?? [])].sort((a, b) => (a.status === 'draft' ? 0 : 1) - (b.status === 'draft' ? 0 : 1))
+        return <CalendarList items={items} empty="No calendar saved yet: build one and save it." href={c => `/calendar/build/${c.id}`} status/>
+      }}</Loaded>}
+  </InfoDialog>
 }

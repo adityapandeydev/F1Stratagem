@@ -1,7 +1,8 @@
 import { LapExplorerPage } from './laps/LapExplorerPage'
 import { CalendarPage } from './calendar/CalendarPage'
 import { BuilderPage } from './calendar/BuilderPage'
-import { FanCalendarPage, FansPage } from './calendar/FansPage'
+import { FanCalendarPage } from './calendar/FansPage'
+import { CommunityPage } from './community/CommunityPage'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
@@ -55,16 +56,23 @@ export const router = createBrowserRouter([
       { path: '/calendar', element: <CalendarPage /> },
       { path: '/calendar/build', element: <BuilderPage /> },
       { path: '/calendar/build/:id', element: <BuilderPage /> },
-      { path: '/calendar/fans', element: <FansPage /> },
-      { path: '/calendar/fans/:id', element: <FanCalendarPage /> },
+      { path: '/calendar/fans', element: <Navigate replace to="/community" /> },
+      { path: '/calendar/fans/:id', element: <FanCalendarMoved /> },
+      { path: '/community', element: <CommunityPage /> },
+      { path: '/community/calendars/:id', element: <FanCalendarPage /> },
       { path: '/laps', element: <LapExplorerPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
+      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps' && s.path !== '/community').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },
 ])
+
+/** Fan calendars moved to the Community tab. */
+function FanCalendarMoved() {
+  return <Navigate replace to={'/community/calendars/' + useParams().id}/>
+}
 
 /** A season's analysis moved to the Analysis tab. */
 function SeasonAnalysisMoved() {

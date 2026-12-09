@@ -1,0 +1,47 @@
+/* Community: the weekend updates card, then fan calendars and news side by side. */
+.community { display: grid; gap: 18px; }
+.community-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: stretch; }
+@media (max-width: 960px) { .community-grid { grid-template-columns: 1fr; } }
+
+.updates-nav { display: flex; align-items: center; gap: 8px; }
+.updates-seasons { display: inline-flex; gap: 4px; margin-right: 6px; }
+.updates-seasons button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; font-weight: 600; }
+.updates-seasons button[aria-pressed=true] { background: var(--tab-ink); border-color: var(--tab-ink); color: var(--tab-ink-text); }
+.updates-step { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); color: var(--text); font-size: 18px; line-height: 1;
+  display: grid; place-items: center; }
+.updates-step:disabled { opacity: .35; cursor: default; }
+.updates-step:not(:disabled):hover { border-color: var(--muted); }
+.updates-when { min-width: 9.5em; text-align: center; color: var(--muted); font-size: 12.5px; font-weight: 600; }
+
+.updates-strip { list-style: none; margin: 0 0 16px; padding: 0 0 4px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent; }
+.updates-strip button { display: grid; justify-items: center; gap: 1px; min-width: 46px; padding: 7px 8px; border-radius: 12px; border: 1px solid var(--line);
+  color: var(--muted); font-variant-numeric: tabular-nums; }
+.updates-strip button b { font-size: 12.5px; color: var(--text); }
+.updates-strip button small { font-size: 11px; }
+.updates-strip button:hover { border-color: var(--muted); }
+.updates-strip button[aria-current=true] { background: var(--tab-ink); border-color: var(--tab-ink); }
+.updates-strip button[aria-current=true] b, .updates-strip button[aria-current=true] small { color: var(--tab-ink-text); }
+
+.updates-sum { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+.updates-sum a { color: inherit; }
+.updates-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
+.updates-team { border: 1px solid var(--line); border-left: 3px solid var(--team); border-radius: 14px; padding: 12px 14px; }
+.updates-team h3 { margin: 0 0 8px; font-size: 14.5px; display: flex; align-items: baseline; gap: 8px; }
+.updates-team h3 small { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 500; }
+.updates-team ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.updates-team li { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; }
+.updates-team li b { font-size: 13px; }
+.updates-team li p, .updates-team li small { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+.updates-team li small { color: var(--quiet, var(--muted)); font-size: 11.5px; }
+.updates-why { font-style: normal; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted);
+  align-self: start; white-space: nowrap; }
+.updates-why.performance { color: var(--text); }
+.updates-note { margin: 16px 0 0; color: var(--quiet, var(--muted)); font-size: 12px; }
+
+/* a newer weekend slides in from the right, an earlier one from the left */
+.updates-weekend { animation: updates-in 260ms ease-out both; }
+.updates-weekend.slide-back { --from: -28px; }
+.updates-weekend.slide-forward { --from: 28px; }
+@keyframes updates-in { from { opacity: 0; transform: translateX(var(--from, 0)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .updates-weekend { animation: none; } }

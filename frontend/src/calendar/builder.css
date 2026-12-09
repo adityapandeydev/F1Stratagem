@@ -150,3 +150,12 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .globe-zoom button:hover:not(:disabled) { background: var(--surface-hover); }
 .globe-zoom button:disabled { opacity: .35; cursor: default; }
 .globe canvas { touch-action: none; }
+/* the first season: the site's year picker */
+.b-year .round-options { right: 0; }
+.fan-list b { display: flex; align-items: baseline; gap: 8px; }
+.fan-status { margin-left: auto; font-style: normal; font-size: 11px; font-weight: 650; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.fan-status.published { color: var(--text); }
+.fan-list .fan-sim { color: var(--quiet, var(--muted)); font-size: 12px; }
+.b-mine-out { display: grid; gap: 12px; justify-items: start; }
+.b-mine-out p { margin: 0; color: var(--muted); }
+.info-body .fan-list { min-width: min(520px, 80vw); }

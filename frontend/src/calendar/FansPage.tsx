@@ -6,35 +6,21 @@ import { Empty, Loaded } from '../ui/States'
 import { Globe, type GlobeVenue } from './Globe'
 import { SeasonLine } from './SeasonLine'
 import { calendarApi } from './builderApi'
-import { useAccount } from '../account/account'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import './calendar.css'
 import './builder.css'
 
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-function List({ items, empty }: { items: CalendarListItem[]; empty: string }) {
+/** A list of saved calendars: author, shape, season simulation, and (status) whether each is a draft or published. */
+export function CalendarList({ items, empty, href, status = false }: { items: CalendarListItem[]; empty: string; href: (c: CalendarListItem) => string; status?: boolean }) {
   if (!items.length) return <Empty>{empty}</Empty>
-  return <ul className="fan-list">{items.map(c => <li key={c.id}><Link to={`/calendar/fans/${c.id}`}>
-    <b>{c.title}</b>
-    <span>{c.author}{c.featured ? ' · featured' : ''}{c.status === 'draft' ? ' · draft' : ''}</span>
+  return <ul className="fan-list">{items.map(c => <li key={c.id}><Link to={href(c)}>
+    <b>{c.title}{status && <em className={'fan-status ' + c.status}>{c.status === 'published' ? 'published' : 'draft'}</em>}</b>
+    <span>by {c.author}{c.featured ? ' · featured' : ''}</span>
     <small>{c.races} races a season · {c.venues} venues{c.rotations ? ` · ${c.rotations} rotation${c.rotations > 1 ? 's' : ''}` : ''} · from {c.first_season} · updated {day(c.updated)}</small>
+    <small className="fan-sim">Season predictions: not simulated yet</small>
   </Link></li>)}</ul>
-}
-
-/** Published fan calendars, and the signed-in user's own. */
-export function FansPage() {
-  const account = useAccount()
-  const pub = useApi(signal => calendarApi.published(signal), [])
-  const mine = useApi(signal => account.status === 'in' ? calendarApi.mine(signal) : Promise.resolve(null), [account.status])
-  return <main className="championship builder" aria-labelledby="fans-title">
-    <header className="champ-heading builder-head">
-      <div><p className="eyebrow"><Link to="/calendar">Calendar</Link> · fan calendars</p><h1 id="fans-title">Fan calendars</h1></div>
-      <div className="builder-actions"><Link className="b-btn primary" to="/calendar/build">Build your own ✦</Link></div>
-    </header>
-    {account.status === 'in' && <Card eyebrow="Yours" title="Your calendars"><Loaded state={mine}>{m => <List items={m?.calendars ?? []} empty="No calendar saved yet."/>}</Loaded></Card>}
-    <Card eyebrow="Published" title="Calendars by fans"><Loaded state={pub}>{p => <List items={p.calendars} empty="No calendar published yet: build one and publish it."/>}</Loaded></Card>
-  </main>
 }
 
 /** A saved calendar, read only: its season lines as checked when saved, its route on the globe, the author's reasoning. */
@@ -58,7 +44,7 @@ export function FanCalendarPage() {
       const route = shown ? races(shown.season).map(r => map.get(r.circuit)).filter(x => x?.latitude != null).map(x => [x!.longitude!, x!.latitude!] as [number, number]) : []
       return <>
         <header className="champ-heading builder-head">
-          <div><p className="eyebrow"><Link to="/calendar/fans">Fan calendars</Link> · by {c.author} · {c.status === 'published' ? 'published' : 'draft'} · revision {c.revision}</p><h1>{c.document.title}</h1></div>
+          <div><p className="eyebrow"><Link to="/community">Community</Link> · fan calendar · by {c.author} · {c.status === 'published' ? 'published' : 'draft'} · revision {c.revision}</p><h1>{c.document.title}</h1></div>
           <div className="builder-actions">
             {c.mine && <Link className="b-btn primary" to={`/calendar/build/${c.id}`}>Edit</Link>}
             <button type="button" className="b-btn" onClick={() => copy(c.document)}>Open a copy in the builder</button>
@@ -73,6 +59,10 @@ export function FanCalendarPage() {
         <Card eyebrow="Season lines" title={seasons.map(s => s.season).join(' · ')}>
           {seasons.map(s => <SeasonLine key={s.season} year={s.season} races={races(s.season)} venues={map} built={s} editable={false} suggested={false}
             selected={s.season === shown?.season} onSelect={() => setLine(s.season)}/>)}
+        </Card>
+        <Card eyebrow="Predictions" title="Season simulations">
+          <Empty>Each race of this calendar will be simulated for its venue and date, and every season's points added up race by
+            race. The simulations are being built: they appear here once they run.</Empty>
         </Card>
       </>
     }}</Loaded>}</Loaded>

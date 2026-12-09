@@ -3,7 +3,11 @@ import './info.css'
 
 /** A card that opens above the page (the page blurred behind it): a button opens it; the close button, Escape or a click
  *  outside closes it. The page's own layout never changes. */
-export function InfoDialog({ label, title, eyebrow, children }: { label: ReactNode; title: ReactNode; eyebrow?: ReactNode; children: ReactNode }) {
+export function InfoDialog({ label, title, eyebrow, children, buttonClass = 'info-open', icon = true }: {
+  label: ReactNode; title: ReactNode; eyebrow?: ReactNode; children: ReactNode
+  /** the opening button's class (an action button instead of the info link), and whether it shows the info icon */
+  buttonClass?: string; icon?: boolean
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   const [closing, setClosing] = useState(false)
@@ -15,9 +19,9 @@ export function InfoDialog({ label, title, eyebrow, children }: { label: ReactNo
     setTimeout(() => { ref.current?.close(); setClosing(false); setOpen(false) }, reduce ? 0 : 180)
   }
   return <>
-    <button type="button" className="info-open" onClick={() => setOpen(true)}>
-      <svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4"/>
-        <path d="M8 7.2v4M8 4.8v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>
+    <button type="button" className={buttonClass} onClick={() => setOpen(true)}>
+      {icon && <svg aria-hidden="true" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" strokeWidth="1.4"/>
+        <path d="M8 7.2v4M8 4.8v.1" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/></svg>}
       {label}
     </button>
     {open && <dialog ref={ref} className="info" data-closing={closing ? '' : undefined}
