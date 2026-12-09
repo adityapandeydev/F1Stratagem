@@ -87,10 +87,13 @@ export function teamColour(team: string, mode: Mode = 'dark', step = 0): string 
 const normal = (s: string) => s.toLowerCase().replace(/\b(f1 team|formula one team|team|scuderia)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
 
 /** The season's team for a name as another source writes it (e.g. the results source's "Haas F1 Team"). */
+const cands0 = (season: number) => (seasons[String(season)]?.teams ?? []).map(id => byId.get(id)).filter((t): t is Team => !!t)
 function match(name: string, season: number): Team | undefined {
   // historical results keep the RB name after the entrant was renamed
   if (name === 'RB F1 Team' && season >= 2025) name = 'Racing Bulls'
   const ids = seasons[String(season)]?.teams ?? []
+  const short = cands0(season).find(t => shortName(t, season) === name)
+  if (short) return short
   const want = normal(name)
   const cands = ids.map(id => byId.get(id)).filter((t): t is Team => !!t)
   return cands.find(t => normal(t.name) === want) ?? cands.find(t => normal(t.name).startsWith(want) || want.startsWith(normal(t.name)))
@@ -104,9 +107,19 @@ export function teamColourByName(name: string, season: number, mode: Mode = 'dar
   return shade(inMode(t ? t.light : unknown, mode), step)
 }
 
-/** The name shown for a team: the season's team name (e.g. "Haas" for "Haas F1 Team"); the source's name when unmatched. */
+/** Short names (owner, 2026-12-09): the clear everyday name wherever a team is shown ("Red Bull", not "Red Bull Racing").
+ *  Each stays unique among its season's teams. */
+const shortNames: Record<string, string | ((season: number) => string)> = {
+  red_bull: 'Red Bull', vcarb: 'RB', lotus_f1: 'Lotus', racing_point_force_india: 'RP Force India',
+  lotus_racing: season => season <= 2010 ? 'Lotus Racing' : 'Team Lotus',
+}
+const shortName = (t: Team, season: number) => { const s = shortNames[t.id]; return s == null ? t.name : typeof s === 'string' ? s : s(season) }
+
+/** The name shown for a team: the season's team name, short (e.g. "Haas" for "Haas F1 Team", "Red Bull" for "Red Bull
+ *  Racing"); the source's name when unmatched. */
 export function teamDisplayName(name: string, season: number): string {
-  return match(name, season)?.name ?? name
+  const t = match(name, season)
+  return t ? shortName(t, season) : name
 }
 
 /** The page's colour mode (set by the theme switch). */

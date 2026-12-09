@@ -112,8 +112,17 @@ type SwapPace struct {
 	GridPct []float64 `json:"grid_pct"`
 	// X in his own car that season (measured), for comparison
 	Own *SwapOwn `json:"own"`
+	// a swap within one season is a straight exchange (owner, 2026-12-09): the replaced driver drives X's car; his pace there
+	// (X's measured pace in it + the replaced driver's skill - X's) and his place in the pace order
+	ExchangePct  *float64 `json:"exchange_pct"`
+	ExchangeRank *int     `json:"exchange_rank"`
 	// one race only: D's share of laps on intermediate or wet tyres (the wet adjustments then count by that share)
 	WetShare *float64 `json:"wet_share"`
+}
+
+type SwapExchange struct {
+	Driver DriverRef `json:"driver"`
+	Team   TeamRef   `json:"team"`
 }
 
 type SwapOwn struct {
@@ -165,6 +174,8 @@ type SwapResponse struct {
 	Race       SwapPace  `json:"race"`
 	Qualifying SwapPace  `json:"qualifying"`
 	// what the driver brings (in his own season) and what the replaced driver had
+	// within one season: the replaced driver takes X's car (a straight exchange)
+	Exchange   *SwapExchange    `json:"exchange"`
 	Brings     []Trait          `json:"brings"`
 	Replaced   []Trait          `json:"replaced"`
 	Chain      []ChainStep      `json:"chain"`
@@ -694,6 +705,9 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 		return out, notFound("%s did not drive the %s in %d", replacing, name, season)
 	}
 	out.Driver, out.Car, out.Engine, out.Replacing = px.who(x, xs), TeamRef{ID: car, Name: name}, p.engine(car), p.ref(replacing)
+	if t, ok := p.team[x]; ok && xs == season && x != replacing {
+		out.Exchange = &SwapExchange{Driver: p.ref(replacing), Team: t}
+	}
 	for _, kind := range []string{"race", "qualifying"} {
 		sp, err := s.swapPace(ctx, f, kind, x, xs, px, car, season, replacing, round)
 		if err != nil {
@@ -803,14 +817,20 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	total := math.Sqrt(dsd*dsd + se*se)
 	pace := base + delta
 	out.PacePct, out.PaceLoPct, out.PaceHiPct = some(pace), some(pace-z80*total), some(pace+z80*total)
-	// the grid: every other seat's own measured pace (D leaves this car; X leaves his own car when it is the same season, while
-	// X from another season is another driver-season and his own seat that season stays)
+	// the grid: every other seat's own measured pace. D leaves this car. Within one season X leaves his own car and D takes it
+	// (a straight exchange); X from another season is another driver-season, and his own seat that season stays.
 	grid := []float64{}
 	for k, pts := range measured {
 		if (k.driver == x && xs == season) || (k.driver == d && k.team == car) {
 			continue
 		}
 		if v, _, _, ok := seatPace(pts, round); ok {
+			grid = append(grid, v)
+		}
+	}
+	if t, ok := px.team[x]; ok && xs == season && !same {
+		if v, ok := exchanged(f, measured, kind, x, d, t.ID, season, round); ok {
+			out.ExchangePct, out.ExchangeRank = some(v), some(rankAmong(append(append([]float64(nil), grid...), pace), v))
 			grid = append(grid, v)
 		}
 	}
@@ -841,6 +861,28 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 		}
 	}
 	return out, nil
+}
+
+// exchanged: the replaced driver d in X's own car (team) of the same season: X's measured pace there plus d's skill minus X's
+// (one wet race: the wet adjustments by X's share of wet laps there).
+func exchanged(f *fullFit, measured map[seatKey][]pacePoint, kind, x, d, team string, season int, round *int) (float64, bool) {
+	xb, _, _, ok := seatPace(measured[seatKey{x, team}], round)
+	sx, okx := f.skill[kind][dseason{x, season}]
+	sd, okd := f.skill[kind][dseason{d, season}]
+	if !ok || !okx || !okd {
+		return 0, false
+	}
+	v := xb + sd.mean - sx.mean
+	if kind == "race" && round != nil {
+		wx, okwx := f.wet[kind][x]
+		wd, okwd := f.wet[kind][d]
+		for _, pt := range measured[seatKey{x, team}] {
+			if okwx && okwd && pt.round == *round && pt.wetLaps != nil && *pt.wetLaps > 0 && pt.laps > 0 {
+				v += float64(*pt.wetLaps) / float64(pt.laps) * (wd.mean - wx.mean)
+			}
+		}
+	}
+	return v, true
 }
 
 // roundIf: the round when comparing within the same season (one race), else the whole season.
@@ -953,6 +995,12 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 					}
 					if pc := seatOf(kind, k); pc.ok {
 						grid = append(grid, pc.v)
+					}
+				}
+				// a straight exchange: the lead driver takes X's car
+				if !cell.Own && c.Lead.ID != x {
+					if v, ok := exchanged(f, measured[kind], kind, x, c.Lead.ID, p.team[x].ID, season, round); ok {
+						grid = append(grid, v)
 					}
 				}
 				r := rankAmong(grid, val)

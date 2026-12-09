@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useApi, type ApiState } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
+import { InfoDialog } from '../ui/InfoDialog'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
@@ -178,7 +179,7 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
       {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className="swap-tile">
         <p className="eyebrow">{t}</p><b>—</b><small>needs the races simulated</small></div>)}
     </div>
-    <Method lead={`The place his ${shown === 'race' ? 'race' : 'qualifying'} pace would take in the ${round ? "race's" : "season's"} pace order; the other drivers keep their measured pace.`}>
+    <Method lead={`The place his ${shown === 'race' ? 'race' : 'qualifying'} pace would take in the ${round ? "race's" : "season's"} pace order; the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`}>
       <p>His pace in the {car} = {surname(s.replacing.name)}'s measured gap to the quickest driver
         ({round ? 'at this race' : 'the median over the season'}) plus the difference of their skills: each driver's lap time against
         every teammate he had, over his whole career, which takes the car out. The bars spread the place by the uncertainty of that
@@ -291,6 +292,10 @@ function BringsCard({ s }: { s: DriverSwap }) {
           <small>places gained per start vs {rep}</small><small>each against his own teammates</small>
         </div>}
       </div>}
+      {s.exchange && <p className="swap-note swap-exchange">A straight exchange: <b>{s.exchange.driver.name}</b> drives {surname(s.driver.driver.name)}'s{' '}
+        {teamName(s.exchange.team.name, s.season)} in his place{d.exchange_rank != null || q.exchange_rank != null ? <> (pace order:{' '}
+        {[d.exchange_rank != null ? `${ord(d.exchange_rank)} in the race` : null, q.exchange_rank != null ? `${ord(q.exchange_rank)} in qualifying` : null]
+          .filter(Boolean).join(', ')})</> : null}.</p>}
       {d.wet_share != null && <p className="swap-note">{Math.round(d.wet_share * 100)} % of {rep}'s laps at this race were on intermediate or wet
         tyres: the wet skills count by that share.</p>}
       <p className="swap-note">Experimental. It assumes the driver fits the car as its own drivers do: no set-up preference, no adaptation time,
@@ -311,19 +316,24 @@ function DeltaFigure({ p, label }: { p: SwapPace; label: string }) {
   </div>
 }
 
-/** The teammates linking two driver-seasons. */
+/** The teammates linking two driver-seasons: a button opening the chain in a card above the page. */
 function Chain({ chain }: { chain: ChainStep[] }) {
   if (chain.length < 2) return null
   const links = chain.filter(c => c.link === 'teammates').length
-  return <details className="swap-chain-box">
-    <summary>How they are linked: {links} teammate pairing{links === 1 ? '' : 's'}, {chain.length} steps</summary>
-    <ol className="swap-chain">
-      {chain.map((c, i) => <li key={i}>
-        {i > 0 && <span className="link">{c.link === 'teammates' ? `teammates · ${c.comparisons} races` : 'same driver'}</span>}
-        <span className="step tint" style={colour(c.team?.name, c.season)}><i/>{c.driver.name} {c.season}<small>{c.team ? teamName(c.team.name, c.season) : ''}</small></span>
+  const first = chain[0], last = chain[chain.length - 1]
+  return <InfoDialog label={`How they are linked: ${links} teammate pairing${links === 1 ? '' : 's'}`} eyebrow="The teammate chain"
+    title={`${first.driver.name} ${first.season} to ${last.driver.name} ${last.season}`}>
+    <p className="swap-note">Two drivers who never shared a car are compared through drivers who did. Each pairing below measured one
+      driver against the other in the same car; a driver's own seasons are joined by how drivers change from one year to the next.
+      Every step adds uncertainty, so a longer chain gives a wider range.</p>
+    <ol className="chain-steps">
+      {chain.map((c, i) => <li key={i} className="tint" style={colour(c.team?.name, c.season)}>
+        {i > 0 && <span className="chain-link">{c.link === 'teammates'
+          ? <>teammates in {c.season} · <b>{c.comparisons}</b> races compared</> : <>same driver, {c.season > chain[i - 1].season ? 'next' : 'previous'} season</>}</span>}
+        <span className="chain-step"><i/><b>{c.driver.name}</b><span>{c.season}</span><small>{c.team ? teamName(c.team.name, c.season) : ''}</small></span>
       </li>)}
     </ol>
-  </details>
+  </InfoDialog>
 }
 
 // ---- every driver in every car ---------------------------------------------------------------
@@ -358,6 +368,10 @@ function MatrixCard({ state, year, round, selected, open }: {
       {['Season points', 'Average finish', 'Title chance'].map(t => <button key={t} type="button" disabled>{t}</button>)}</span>
     <span className="pace-chip">click a square to open it</span>
   </div>}>
+    <p className="swap-key">{m === 'Pace place'
+      ? <>Place in the {hasRace ? 'race' : 'qualifying'} pace order: <b>P1</b> = the quickest of the grid.</>
+      : <>Gap to the quickest driver, % of lap time: <b>0</b> = as quick as the quickest driver of the race, <b>+0.50</b> = half a
+        percent slower, <b>minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>
         : <ErrorState message="The grid could not be loaded." retry={() => location.reload()}/>)
@@ -385,9 +399,8 @@ function MatrixCard({ state, year, round, selected, open }: {
       </div>}
     <div className="swap-foot">
       <span><i className="key own"/>their own car</span><span><i className="key sel"/>selected</span>
-      <span>{m === 'Pace place' ? `Place in the ${hasRace ? 'race' : 'qualifying'} pace order` : 'Gap to the quickest driver, % of lap time'},
-        {round ? ` round ${round}` : ' season median'}. Each square puts the driver in place of the car's lead driver (the most measured
-        sessions in it); the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.</span>
+      <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square puts the driver in place of the car's lead driver (the most measured
+        sessions in it), who takes the driver's own car in exchange; the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.</span>
     </div>
   </Card>
 }

@@ -7,6 +7,7 @@ export interface DriverSwap {
   chain: ChainStep[]
   driver: SwapWho
   engine: string | null
+  exchange: SwapExchange | null
   qualifying: SwapPace
   race: SwapPace
   replaced: Trait[]
@@ -49,12 +50,18 @@ export interface SwapWho {
   season: number
   team: TeamRef | null
 }
+export interface SwapExchange {
+  driver: DriverRef
+  team: TeamRef
+}
 export interface SwapPace {
   available: boolean
   base_pct: number | null
   delta_hi_pct: number | null
   delta_lo_pct: number | null
   delta_pct: number | null
+  exchange_pct: number | null
+  exchange_rank: number | null
   field: number
   grid_pct: number[]
   own: SwapOwn | null

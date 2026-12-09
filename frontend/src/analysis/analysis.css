@@ -632,7 +632,7 @@
 .swap-seats { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .swap-seats small, .swap-sim { color: var(--muted); font-size: 12.5px; }
 .swap-sim { color: var(--quiet); }
-.swap-main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.swap-main { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 .swap-main.stale, .matrix-scroll.stale { opacity: .55; transition: opacity .2s; }
 .swap-card { display: grid; gap: 18px; align-content: start; }
 .swap-kinds { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
@@ -686,18 +686,24 @@
 .swap-vs small { color: var(--muted); font-size: 12.5px; }
 .swap-vs small + small { color: var(--quiet); font-size: 11.5px; }
 .swap-note { max-width: 80ch; color: var(--muted); font-size: 13px; line-height: 1.55; }
-.swap-chain-box summary { cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
-.swap-chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; font-size: 12.5px; }
-.swap-chain li { display: inline-flex; align-items: center; gap: 6px; }
-.swap-chain .step { display: inline-flex; align-items: center; gap: 7px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); }
-.swap-chain .step i { width: 3px; height: 12px; border-radius: 2px; background: var(--series); }
-.swap-chain .step small { color: var(--quiet); font-size: 11px; }
-.swap-chain .link { color: var(--quiet); font-size: 11px; }
-.swap-chain .link::before { content: '→ '; }
+.swap-vs-wrap .info-open { justify-self: start; }
+.swap-card .info-open { justify-self: start; }
+.chain-steps { display: grid; margin-top: 14px; }
+.chain-steps li { display: grid; }
+.chain-step { display: grid; grid-template-columns: 4px auto auto 1fr; align-items: baseline; gap: 10px; padding: 9px 14px; border: 1px solid var(--line);
+  border-radius: 12px; background: var(--surface); font-size: 14px; }
+.chain-step i { align-self: stretch; border-radius: 2px; background: var(--series); }
+.chain-step span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.chain-step small { justify-self: end; color: var(--quiet); font-size: 12px; }
+.chain-link { position: relative; margin-left: 15px; padding: 7px 0 7px 18px; border-left: 2px dashed var(--line); color: var(--quiet); font-size: 12px; }
+.chain-link b { color: var(--text); font-weight: 650; }
+.swap-key { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.swap-key b { color: var(--text); }
 .swap-matrix { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: separate; border-spacing: 4px; font-variant-numeric: tabular-nums; }
 .swap-matrix col.name { width: 190px; }
-.swap-matrix thead th { padding: 0 2px 6px; color: var(--muted); font-size: 11px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.swap-matrix thead th i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--series); }
+.swap-matrix thead th { padding: 0 2px 8px; color: var(--muted); font-size: 12px; font-weight: 650; text-align: center; vertical-align: bottom;
+  line-height: 1.25; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.swap-matrix thead th i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--series); vertical-align: 1px; }
 .swap-matrix tbody th { padding-right: 12px; text-align: left; font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .swap-matrix tbody th i { display: inline-block; width: 3px; height: 15px; margin-right: 10px; border-radius: 2px; background: var(--series); vertical-align: -3px; }
 .swap-matrix td { padding: 0; }

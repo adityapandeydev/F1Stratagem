@@ -1,0 +1,24 @@
+/* info dialog: a card above the blurred page; the page underneath never changes size */
+.info-open { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 99px;
+  background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: color .15s, background .15s; }
+.info-open:hover { background: var(--surface-hover); color: var(--text); }
+.info-open svg { width: 15px; height: 15px; }
+dialog.info { position: fixed; width: min(640px, calc(100% - 24px)); max-height: min(80vh, 760px); box-sizing: border-box; padding: 26px 30px 24px;
+  border-radius: 26px; overflow: hidden; display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: 6px;
+  box-shadow: 0 30px 80px rgb(0 0 0 / .45), 0 0 0 1px var(--dialog-line); }
+dialog.info[open] { animation: info-in .26s cubic-bezier(.2, .9, .25, 1.05); }
+dialog.info::backdrop { backdrop-filter: blur(8px); }
+dialog.info[open]::backdrop { animation: info-fade .22s ease-out; }
+dialog.info[data-closing] { animation: info-out .18s ease-in forwards; }
+dialog.info[data-closing]::backdrop { animation: info-fade .18s ease-in reverse forwards; }
+dialog.info .eyebrow { margin: 0; }
+dialog.info h2 { margin: 0 40px 8px 0; font-size: 24px; }
+.info-body { overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; padding-right: 4px; }
+.info-x { position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface);
+  color: var(--muted); display: grid; place-items: center; cursor: pointer; transition: background .15s, color .15s, transform .15s; }
+.info-x:hover { background: var(--surface-hover); color: var(--text); transform: rotate(90deg); }
+.info-x svg { width: 16px; height: 16px; }
+@keyframes info-in { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+@keyframes info-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes info-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { dialog.info[open], dialog.info[data-closing], dialog.info::backdrop { animation-duration: .01ms !important; } }

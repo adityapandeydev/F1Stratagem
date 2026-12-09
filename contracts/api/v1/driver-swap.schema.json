@@ -70,6 +70,22 @@
       ],
       "type": "object"
     },
+    "SwapExchange": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "driver",
+        "team"
+      ],
+      "type": "object"
+    },
     "SwapOwn": {
       "additionalProperties": false,
       "properties": {
@@ -136,6 +152,18 @@
         "delta_pct": {
           "type": [
             "number",
+            "null"
+          ]
+        },
+        "exchange_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "exchange_rank": {
+          "type": [
+            "integer",
             "null"
           ]
         },
@@ -225,6 +253,8 @@
         "delta_hi_pct",
         "delta_lo_pct",
         "delta_pct",
+        "exchange_pct",
+        "exchange_rank",
         "field",
         "grid_pct",
         "own",
@@ -272,6 +302,16 @@
             "null"
           ]
         },
+        "exchange": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SwapExchange"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "qualifying": {
           "$ref": "#/$defs/SwapPace"
         },
@@ -307,6 +347,7 @@
         "chain",
         "driver",
         "engine",
+        "exchange",
         "qualifying",
         "race",
         "replaced",
