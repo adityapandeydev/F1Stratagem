@@ -83,6 +83,7 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 		web.Recover,
 		web.Logging,
 		web.SecurityHeaders,
+		web.Gzip,
 		web.CheckOrigin(cfg.AllowedOrigins),
 		web.WithTrustedProxies(cfg.TrustedProxies),
 	)
