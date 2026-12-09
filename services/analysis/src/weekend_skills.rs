@@ -115,7 +115,8 @@ impl crate::pipeline::Product for WeekendSkills {
         // 7: METHOD REVISION (tests C1 and B3, 2026-12-08): experience effects in both fits (a driver's skill at the weekend
         //    includes the effect of their experience); qualifying noise recalibrated at every season end (pinned, forward only)
         // 8: experience counts only starts (a withdrawal that never raced is not a start)
-        8
+        // 9: race-skill/v2 (test 2)
+        9
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {

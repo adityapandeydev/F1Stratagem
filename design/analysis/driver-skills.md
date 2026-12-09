@@ -27,8 +27,8 @@ per lap number + a tyre-age slope, with up to two 3-sigma trims. A gap is kept o
 difference.
 
 **Conditions.** From 2018 a session is wet or mixed when any lap ran on intermediate or wet tyres. Before 2018 every race and
-qualifying session carries a reviewed label (dry, wet or mixed, uncertain) kept in f1data's history config. Old wet races do
-not train skills; uncertain sessions never do.
+qualifying session carries a reviewed label (dry, wet or mixed, uncertain) kept in f1data's history config. Old wet or mixed
+races and old races of uncertain weather train the race skill as wet observations, with the larger variance below.
 
 **Availability.** From 2018 a gap exists from the end of its session's last lap. Before 2018 it exists from the day after the
 race.
@@ -54,7 +54,8 @@ Each gap has a measurement variance:
 | Gap | Variance |
 |---|---|
 | Race from 2018 | 0.33 x (both drivers' stated range variances) + 0.36^2 |
-| Race 1996-2017 | the pinned historical variance (calibration version) + 0.29^2 |
+| Race 1996-2017, dry | the pinned historical variance (calibration version) + 0.29^2 |
+| Race 1996-2017, wet, mixed or uncertain (a wet observation) | the pinned historical variance + 0.97^2 |
 | Qualifying, dry | the season's dry spread^2 (calibration version) |
 | Qualifying, wet or mixed | the season's wet spread^2 (calibration version) |
 
@@ -98,3 +99,10 @@ estimate: the model starts them at the average plus the effect of their experien
 typically lost to experienced teammates), and that starting point is not presented as a measured skill.
 
 To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.
+
+## Drivers who never shared a team
+
+Two drivers who never were teammates are compared through the chain of teammates linking them: the difference of their
+skills and its uncertainty come from the same joint fit. When the stated SD of that difference is above 0.26 % of lap time
+(the weakest-linked chains), the range shown uses the SD widened 1.2x (`skills::chain_comparison_sd`), and the comparison
+is labelled as an estimate through the teammate chain.

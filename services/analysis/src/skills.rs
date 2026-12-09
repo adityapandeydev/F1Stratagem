@@ -4,7 +4,10 @@
 //!
 //! Race skill (adopted: D13 M0 settings + older dry race history, no qualifying transfer): per driver and season a dry skill
 //! r[d,s], per driver a wet adjustment w[d]. A gap = (r_b - r_a) + wet x (w_b - w_a). Observation variance: c x (stated range
-//! variance of both drivers) + tau^2 for 2018-on races; for 1996-2017 times-only gaps the median 2018-on variance + 0.29^2.
+//! variance of both drivers) + tau^2 for 2018-on races; for 1996-2017 times-only gaps the median 2018-on variance + 0.29^2
+//! (dry), or + 0.97^2 for the races found wet or mixed and those whose weather could not be decided, which enter as wet
+//! observations (test 2, adopted 2026-12-09: the times-only method disagrees with the full method by 0.97 % SD on 2018-on
+//! wet and mixed races).
 //! Priors: season drift (r[d,s] - r[d,s'])^2 / (D^2 |s - s'|) between a driver's consecutive seasons, r^2 / L^2, w^2 / W^2.
 //! A race driver's term = r + share x w (share = the driver's laps on intermediate or wet tyres).
 //!
@@ -17,6 +20,17 @@ use std::collections::{BTreeMap, HashMap};
 
 pub const Z80: f64 = 1.2816;
 
+/// Two drivers who never shared a team are compared through the chain of teammates linking them. Test 3a (adopted
+/// 2026-12-09): the stated 80 % range of such a skill difference holds (76-86 %) except for the weakest-linked chains (stated
+/// SD over 0.26 % of lap time: 72 %), whose SD is widened 1.2x before a range is stated.
+pub const CHAIN_WEAK_SD: f64 = 0.26;
+pub const CHAIN_WIDEN: f64 = 1.2;
+
+/// The SD to state for a cross-team skill difference whose posterior SD is `sd` (% of lap time).
+pub fn chain_comparison_sd(sd: f64) -> f64 {
+    if sd > CHAIN_WEAK_SD { sd * CHAIN_WIDEN } else { sd }
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Settings {
     pub c: f64,
@@ -25,6 +39,8 @@ pub struct Settings {
     pub shrink_l: f64,
     pub wet_w: f64,
     pub history_extra_var: f64,
+    /// Extra measurement variance of 1996-2017 times-only race gaps in wet, mixed or undecided weather (entered as wet).
+    pub history_wet_extra_var: f64,
     pub tau_q_dry: f64,
     pub tau_q_wet: f64,
     /// Prior SD of the experience effects (bins of earlier Grand Prix starts, [`exp_bin`]); 0 = no experience effects.
@@ -92,6 +108,11 @@ enum Key<'a> {
 /// Fit on the observations available before `cutoff_ns` and report `want` (the wet terms exist for drivers with wet
 /// observations, and for wanted drivers whose wet weight is not zero).
 pub fn fit(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings) -> Result<EventSkills> {
+    fit_with_wet_prior(obs, cutoff_ns, want, s, &HashMap::new())
+}
+
+/// [`fit`] with prior means for drivers' wet adjustments (research: test 3, qualifying-to-race wet transfer; empty = [`fit`]).
+pub fn fit_with_wet_prior(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings, wet_prior: &HashMap<String, f64>) -> Result<EventSkills> {
     let used: Vec<&Obs> = obs.iter().filter(|o| o.available_ns < cutoff_ns).collect();
     let mut idx: HashMap<Key, usize> = HashMap::new();
     let mut order: Vec<Key> = Vec::new();
@@ -165,6 +186,11 @@ pub fn fit(obs: &[Obs], cutoff_ns: i64, want: &[Want], s: &Settings) -> Result<E
         }
     }
     for (k, &i) in &idx {
+        if let Key::Wet(d) = k {
+            if let Some(m) = wet_prior.get(*d) {
+                b[i] += m / (s.wet_w * s.wet_w);
+            }
+        }
         n[(i, i)] += match k {
             Key::Skill(..) => 1.0 / (s.shrink_l * s.shrink_l),
             Key::Wet(_) => 1.0 / (s.wet_w * s.wet_w),
@@ -320,6 +346,11 @@ pub fn experience_through<C: postgres::GenericClient>(c: &mut C, results: &HashM
 /// The posterior mean and variance of a teammate gap (b - a) predicted from the observations before `cutoff`, for each
 /// observation in `at` (indices into `obs`): the same model as [`fit`], one fit for all of them.
 pub fn predict_gaps(obs: &[Obs], cutoff: i64, at: &[usize], s: &Settings) -> Result<Vec<(f64, f64)>> {
+    predict_gaps_with_wet_prior(obs, cutoff, at, s, &HashMap::new())
+}
+
+/// [`predict_gaps`] with prior means for the wet adjustments (research, see [`fit_with_wet_prior`]).
+pub fn predict_gaps_with_wet_prior(obs: &[Obs], cutoff: i64, at: &[usize], s: &Settings, wet_prior: &HashMap<String, f64>) -> Result<Vec<(f64, f64)>> {
     let mut want: Vec<Want> = Vec::new();
     for &j in at {
         let o = &obs[j];
@@ -327,7 +358,7 @@ pub fn predict_gaps(obs: &[Obs], cutoff: i64, at: &[usize], s: &Settings) -> Res
         want.push(Want { driver: o.driver_a.clone(), season: o.season, wet_weight: wet, exp: o.exp_a });
         want.push(Want { driver: o.driver_b.clone(), season: o.season, wet_weight: wet, exp: o.exp_b });
     }
-    let f = fit(obs, cutoff, &want, s)?;
+    let f = fit_with_wet_prior(obs, cutoff, &want, s, wet_prior)?;
     Ok((0..at.len()).map(|k| {
         let (a, b) = (2 * k, 2 * k + 1);
         (f.drivers[b].term_mean - f.drivers[a].term_mean, f.cov[(a, a)] + f.cov[(b, b)] - 2.0 * f.cov[(a, b)])
@@ -464,6 +495,12 @@ mod tests {
     use super::*;
 
     #[test]
+    fn weak_chains_are_widened() {
+        assert_eq!(chain_comparison_sd(0.2), 0.2);
+        assert!((chain_comparison_sd(0.3) - 0.36).abs() < 1e-12);
+    }
+
+    #[test]
     fn iso_times_round_trip() {
         let ns = 1_521_960_250_918_000_000;
         assert_eq!(iso_ns(&crate::teammates::race_modern::utc_iso(ns)), Some(ns));
@@ -528,6 +565,8 @@ pub struct GapRow {
     pub driver_b: String,
     pub gap_pct: f64,
     pub wet: bool,
+    /// The weather check could not decide dry or wet (1996-2017 times-only rows).
+    pub uncertain: bool,
     pub available_ns: i64,
     pub m2: f64,
 }
@@ -547,6 +586,7 @@ impl GapRow {
             driver_b: x.get(4),
             gap_pct: x.get(5),
             wet: x.get::<_, String>(6) == "wet or mixed",
+            uncertain: x.get::<_, String>(6) == "uncertain",
             available_ns: iso_ns(&t).unwrap_or(i64::MAX),
             m2: range_var(x.get(8)) + range_var(x.get(9)),
         }
@@ -569,8 +609,8 @@ pub fn history_m2(rows: &[GapRow]) -> f64 {
     if n % 2 == 1 { m2s[n / 2] } else { (m2s[n / 2 - 1] + m2s[n / 2]) / 2.0 }
 }
 
-/// Race-skill observations: modern Grand Prix rows (dry and wet) and older dry Grand Prix rows, the older rows' measurement
-/// variance from the data (research form; production uses the pinned calibration, `race_observations_with`).
+/// Race-skill observations: modern Grand Prix rows (dry and wet) and the older times-only rows (dry; wet, mixed or undecided
+/// weather as wet observations), the older rows' measurement variance from the data (research form; production uses the pinned calibration, `race_observations_with`).
 pub fn race_observations(rows: &[GapRow]) -> Vec<Obs> {
     race_observations_with(rows, history_m2(rows), &crate::calibration::RACE_SKILL[0].value)
 }
@@ -579,8 +619,16 @@ pub fn race_observations(rows: &[GapRow]) -> Vec<Obs> {
 /// force).
 pub fn race_observations_with(rows: &[GapRow], med: f64, s: &Settings) -> Vec<Obs> {
     rows.iter()
-        .filter(|r| r.session == "race" && (r.modern || !r.wet))
-        .map(|r| r.obs(if r.modern { s.c * r.m2 + s.tau.powi(2) } else { s.c * med + s.tau.powi(2) + s.history_extra_var }))
+        .filter(|r| r.session == "race")
+        .map(|r| {
+            if r.modern {
+                r.obs(s.c * r.m2 + s.tau.powi(2))
+            } else if r.wet || r.uncertain {
+                Obs { wet: true, ..r.obs(s.c * med + s.tau.powi(2) + s.history_wet_extra_var) }
+            } else {
+                r.obs(s.c * med + s.tau.powi(2) + s.history_extra_var)
+            }
+        })
         .collect()
 }
 

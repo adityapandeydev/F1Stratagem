@@ -645,7 +645,8 @@ impl crate::pipeline::Product for CombinedPace {
         // 4: of the race session, only its lap file counts (figures unchanged)
         // 5: team rows of unmeasured qualifying sessions (kept for their reasons) stay out of the weekend's team list
         // 6: each weekend's input hash names the skill-noise settings in force (the qualifying noise is pinned per season)
-        6
+        // 7: race-skill/v2 (test 2)
+        7
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {

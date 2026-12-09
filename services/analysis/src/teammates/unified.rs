@@ -165,7 +165,8 @@ impl Product for TeammatesUnified {
     }
 
     fn algorithm_version(&self) -> i32 {
-        1
+        // 2: 1996-2017 wet, mixed and undecided-weather races eligible for the race skill (test 2)
+        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -272,11 +273,11 @@ impl TeammatesUnified {
                         session_condition: cond.clone(),
                         fit_condition: cond.clone(),
                         precision: "none (fitted in D13)".into(),
-                        skill_training_eligible: cond == "dry",
+                        skill_training_eligible: true,
                         eligibility_note: match cond.as_str() {
                             "dry" => "frozen dry set v2",
-                            "wet or mixed" => "old wet: waits for test C11",
-                            _ => "condition uncertain",
+                            "wet or mixed" => "wet or mixed: weighted as a times-only wet gap (0.97 % extra SD)",
+                            _ => "weather undecided: weighted as a times-only wet gap (0.97 % extra SD)",
                         }
                         .into(),
                         available_utc: au,

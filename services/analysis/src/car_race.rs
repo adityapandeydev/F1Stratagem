@@ -514,7 +514,8 @@ impl Product for CarRacePace {
         // 7: the entry list starts from the qualifying classification (everyone who took part, with or without a time)
         // 8: METHOD REVISION (test C1, 2026-12-08): experience effects in the race skill fit
         // 9: experience counts only starts (a withdrawal that never raced is not a start); the card carries only the race settings
-        9
+        // 10: race-skill/v2 (1996-2017 wet and undecided-weather races as weighted wet observations, test 2)
+        10
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

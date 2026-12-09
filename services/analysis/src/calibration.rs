@@ -16,12 +16,14 @@ pub struct Pinned<T: 'static> {
 /// A pinned number.
 pub type Version = Pinned<f64>;
 
-/// Race skill model settings (D14 adopted: c, tau, drift D, shrinkage L, wet W, extra variance of 1996-2017 times-only gaps).
+/// Race skill model settings (D14 adopted: c, tau, drift D, shrinkage L, wet W, extra variance of 1996-2017 times-only gaps);
+/// v2: the 1996-2017 wet, mixed and undecided-weather races enter as wet observations with extra variance 0.97^2 (test 2,
+/// adopted 2026-12-09).
 pub const RACE_SKILL: &[Pinned<Settings>] = &[Pinned {
-    id: "race-skill/v1",
+    id: "race-skill/v2",
     effective_from: "1996-01",
-    value: Settings { c: 0.33, tau: 0.36, drift_d: 0.1, shrink_l: 0.5, wet_w: 0.25, history_extra_var: 0.29 * 0.29, tau_q_dry: 0.0, tau_q_wet: 0.0,
-                     exp_sd: EXP_SD },
+    value: Settings { c: 0.33, tau: 0.36, drift_d: 0.1, shrink_l: 0.5, wet_w: 0.25, history_extra_var: 0.29 * 0.29, history_wet_extra_var: 0.97 * 0.97,
+                     tau_q_dry: 0.0, tau_q_wet: 0.0, exp_sd: EXP_SD },
 }];
 
 /// Prior SD of the experience effects in both skill models (test C1, adopted 2026-12-08).
@@ -31,7 +33,7 @@ const fn quali(id: &'static str, effective_from: &'static str, tau_q_dry: f64, t
     Pinned {
         id,
         effective_from,
-        value: Settings { c: 0.0, tau: 0.0, drift_d: 0.1, shrink_l: 0.375, wet_w: 0.25, history_extra_var: 0.0, tau_q_dry, tau_q_wet, exp_sd: EXP_SD },
+        value: Settings { c: 0.0, tau: 0.0, drift_d: 0.1, shrink_l: 0.375, wet_w: 0.25, history_extra_var: 0.0, history_wet_extra_var: 0.0, tau_q_dry, tau_q_wet, exp_sd: EXP_SD },
     }
 }
 
@@ -139,7 +141,7 @@ mod tests {
     #[test]
     fn first_skill_versions_leave_card_hashes_unchanged() {
         assert_eq!(skill_card_id("1996-05"), "");
-        assert_eq!(skill_card_id("2026-20"), "race-skill/v1;quali-skill/2026");
+        assert_eq!(skill_card_id("2026-20"), "race-skill/v2;quali-skill/2026");
     }
 
     #[test]
