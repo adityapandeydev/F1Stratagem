@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"context"
 	"math"
 	"testing"
 )
@@ -82,5 +83,45 @@ func TestCarRacesTakeTheDriversOut(t *testing.T) {
 	c = carRaces(f, nz, "race", 2026, measured, "t")[1]
 	if c.raw >= 0.75 || c.raw <= 0.7 {
 		t.Fatalf("weighted raw %v", c.raw)
+	}
+}
+
+// One race: only a race the replaced driver started in the car; X's own car is the one he started that race in.
+func TestOneRaceUsesOnlySeatsAtThatRace(t *testing.T) {
+	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {
+		{"a", 2025}: {idx: 0, mean: 0, sd: 0.1}, {"x", 2025}: {idx: 1, mean: -0.3, sd: 0.1},
+	}}, wet: map[string]map[string]fullParam{"race": {}}}
+	cars := carRaces(f, noiseSet{c: 0.33, tau: 0.36}, "race", 2025, map[seatKey][]pacePoint{{"a", "t"}: {{round: 1, gap: 0.4}, {round: 2, gap: 0.5}}}, "t")
+	one, two := 1, 2
+	// d started round 2 only; a (his teammate) made the car's figure at both races
+	if _, ok := carPace(cars, []int{2}, &one, f, "race", "x", 2025); ok {
+		t.Fatal("round 1 is not one of the replaced driver's races")
+	}
+	if cp, ok := carPace(cars, []int{2}, &two, f, "race", "x", 2025); !ok || math.Abs(cp.value-0.2) > 1e-12 {
+		t.Fatalf("round 2: %+v %v", cp, ok)
+	}
+	p := &seasonPeople{team: map[string]TeamRef{"x": {ID: "u", Name: "U"}}, teams: map[string]string{"u": "U", "v": "V"}}
+	st := map[seatKey][]int{{"x", "u"}: {1, 2, 3}, {"x", "v"}: {4}}
+	four := 4
+	if c, ok := ownCar(p, st, "x", &four); !ok || c.ID != "v" || c.Name != "V" {
+		t.Fatalf("round 4: %+v %v", c, ok)
+	}
+	if c, ok := ownCar(p, st, "x", nil); !ok || c.ID != "u" {
+		t.Fatalf("season: %+v %v", c, ok)
+	}
+	five := 5
+	if _, ok := ownCar(p, st, "x", &five); ok {
+		t.Fatal("no start at round 5")
+	}
+}
+
+func TestCombVarRefusesAMissingCovariance(t *testing.T) {
+	f := &fullFit{out: 7, cov: map[string]map[int][]float64{"race": {0: {0.01}}}}
+	if _, err := (&Store{}).combVar(context.Background(), f, "race", map[int]float64{0: 1}); err != nil {
+		t.Fatal(err)
+	}
+	f.cov["race"][1] = []float64{0.001}
+	if _, err := (&Store{}).combVar(context.Background(), f, "race", map[int]float64{0: 1, 1: -1}); err == nil {
+		t.Fatal("a covariance row shorter than its parameters must be an error, not a panic")
 	}
 }

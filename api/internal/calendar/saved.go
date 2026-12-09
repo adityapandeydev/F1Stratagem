@@ -207,8 +207,14 @@ func (c *Calendar) setStatus(ctx context.Context, user, id int64, publish bool) 
 		}
 		status = "published"
 	}
-	if _, err := c.pool.Exec(ctx, `update app.calendars set status = $3, updated_at = now() where id = $1 and owner_id = $2`, id, user, status); err != nil {
+	// only the revision just checked: a save in between makes this a conflict (the new revision has its own check)
+	tag, err := c.pool.Exec(ctx, `update app.calendars set status = $3, updated_at = now() where id = $1 and owner_id = $2 and current_revision = $4`,
+		id, user, status, cal.Revision)
+	if err != nil {
 		return SavedRef{}, err
+	}
+	if tag.RowsAffected() == 0 {
+		return SavedRef{}, web.Errorf(http.StatusConflict, "calendar_changed", "the calendar was saved again in the meantime: reload it and try again")
 	}
 	return SavedRef{ID: id, Revision: cal.Revision, Status: status}, nil
 }

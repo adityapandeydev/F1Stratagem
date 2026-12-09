@@ -2,7 +2,9 @@ package analysis
 
 import (
 	"context"
+	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strconv"
 
@@ -248,6 +250,8 @@ type dseason struct {
 }
 
 type fullFit struct {
+	// out: the fit's output, pinned for the request so means, covariance and links all come from the same fit
+	out   int64
 	asOf  string
 	skill map[string]map[dseason]fullParam // kind -> driver-season -> skill
 	wet   map[string]map[string]fullParam  // kind -> driver -> wet adjustment
@@ -265,11 +269,11 @@ type fullParam struct {
 func (s *Store) loadFit(ctx context.Context, seasons []int) (*fullFit, error) {
 	f := &fullFit{skill: map[string]map[dseason]fullParam{"race": {}, "qualifying": {}}, wet: map[string]map[string]fullParam{"race": {}, "qualifying": {}},
 		cov: map[string]map[int][]float64{"race": {}, "qualifying": {}}}
-	if err := s.pool.QueryRow(ctx, `select as_of_event from analysis.full_skill_fits_current where kind = 'race'`).Scan(&f.asOf); err != nil {
+	if err := s.pool.QueryRow(ctx, `select output_id, as_of_event from analysis.full_skill_fits_current where kind = 'race'`).Scan(&f.out, &f.asOf); err != nil {
 		return nil, notFound("driver skills from every comparison are not measured yet")
 	}
-	rows, err := s.pool.Query(ctx, `select kind, idx, param, driver_id, season, mean_pct, sd_pct, comparisons from analysis.full_skills_current
-		where param = 'wet' or cardinality($1::int[]) = 0 or season = any($1)`, seasons)
+	rows, err := s.pool.Query(ctx, `select kind, idx, param, driver_id, season, mean_pct, sd_pct, comparisons from analysis.full_skills
+		where output_id = $2 and (param = 'wet' or cardinality($1::int[]) = 0 or season = any($1))`, seasons, f.out)
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +303,7 @@ func (s *Store) combVar(ctx context.Context, f *fullFit, kind string, coef map[i
 		}
 	}
 	if len(need) > 0 {
-		rows, err := s.pool.Query(ctx, `select idx, cov from analysis.full_skill_cov_current where kind = $1 and idx = any($2)`, kind, need)
+		rows, err := s.pool.Query(ctx, `select idx, cov from analysis.full_skill_cov where output_id = $3 and kind = $1 and idx = any($2)`, kind, need, f.out)
 		if err != nil {
 			return 0, err
 		}
@@ -319,8 +323,12 @@ func (s *Store) combVar(ctx context.Context, f *fullFit, kind string, coef map[i
 	}
 	v := 0.0
 	for i, ci := range coef {
+		row := f.cov[kind][i]
 		for j, cj := range coef {
-			v += ci * cj * f.cov[kind][i][j]
+			if j < 0 || j >= len(row) {
+				return 0, fmt.Errorf("driver-skill fit %d: no covariance of parameters %d and %d (%s)", f.out, i, j, kind)
+			}
+			v += ci * cj * row[j]
 		}
 	}
 	return math.Max(v, 0), nil
@@ -334,10 +342,10 @@ func stateSD(sd float64, teammates bool) float64 {
 }
 
 // linked: the two drivers were teammates (compared) that season in the fit of this kind.
-func (s *Store) linked(ctx context.Context, kind, a, b string, season int) (bool, error) {
+func (s *Store) linked(ctx context.Context, f *fullFit, kind, a, b string, season int) (bool, error) {
 	var n int
-	err := s.pool.QueryRow(ctx, `select count(*) from analysis.full_skill_links_current where kind = $1 and season = $2
-		and ((driver_a = $3 and driver_b = $4) or (driver_a = $4 and driver_b = $3))`, kind, season, a, b).Scan(&n)
+	err := s.pool.QueryRow(ctx, `select count(*) from analysis.full_skill_links where output_id = $5 and kind = $1 and season = $2
+		and ((driver_a = $3 and driver_b = $4) or (driver_a = $4 and driver_b = $3))`, kind, season, a, b, f.out).Scan(&n)
 	return n > 0, err
 }
 
@@ -368,8 +376,10 @@ func (s *Store) measuredPace(ctx context.Context, kind string, season int) (map[
 		// 2003-05: the single-lap qualifying is stored as qualifying_1 (the main session when there is no 'qualifying')
 		q = `select distinct on (c.event_key, c.driver_id) c.event_key, split_part(c.event_key, '-', 2)::int, c.driver_id, coalesce(c.team_id, ''),
 				c.gap_pct, null::int, 0, 0::float8,
-				exists (select 1 from analysis.teammate_gaps_current g where g.event_key = c.event_key and g.session = c.session
-					and coalesce(g.segment, '') = coalesce(c.segment, '') and g.session_condition = 'wet or mixed')
+				exists (select 1 from analysis.car_quali_pace p where p.output_id = c.output_id and p.event_key = c.event_key
+					and p.session = c.session and p.team_id = c.team_id and p.class in ('wet', 'mixed'))
+				and exists (select 1 from analysis.qualifying_segment_conditions_current q where q.event_key = c.event_key
+					and q.session = c.session and q.segment = c.segment and q.condition = 'wet or mixed')
 			from analysis.car_quali_drivers c join analysis.outputs o on o.id = c.output_id and o.current
 			where c.session in ('qualifying', 'qualifying_1') and c.in_main and c.event_key like $1::text || '-%' and c.driver_id is not null
 			  and not (c.event_key = any($2)) order by c.event_key, c.driver_id, c.session`
@@ -761,11 +771,16 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 		return out, notFound("%s did not drive the %s in %d", replacing, name, season)
 	}
 	out.Driver, out.Car, out.Engine, out.Replacing = px.who(x, xs), TeamRef{ID: car, Name: name}, p.engine(car), p.ref(replacing)
-	if t, ok := p.team[x]; ok && xs == season && x != replacing {
+	st, err := s.starts(ctx, season)
+	if err != nil {
+		return out, err
+	}
+	// a straight exchange needs both seats: at one race, the replaced driver started it in the car and X in his own
+	if t, ok := ownCar(p, st, x, round); ok && xs == season && x != replacing && (round == nil || slices.Contains(st[seatKey{replacing, car}], *round)) {
 		out.Exchange = &SwapExchange{Driver: p.ref(replacing), Team: t}
 	}
 	for _, kind := range []string{"race", "qualifying"} {
-		sp, err := s.swapPace(ctx, f, kind, x, xs, px, car, season, replacing, round)
+		sp, err := s.swapPace(ctx, f, kind, x, xs, px, st, car, season, replacing, round)
 		if err != nil {
 			return out, err
 		}
@@ -781,7 +796,7 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 	if out.Replaced, err = s.traits(ctx, f, replacing, season); err != nil {
 		return out, err
 	}
-	if out.Chain, err = s.chain(ctx, dseason{x, xs}, dseason{replacing, season}); err != nil {
+	if out.Chain, err = s.chain(ctx, f, dseason{x, xs}, dseason{replacing, season}); err != nil {
 		return out, err
 	}
 	return out, nil
@@ -803,7 +818,7 @@ func some[T any](v T) *T { return &v }
 
 func reason(why string) *string { return &why }
 
-func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int, px *seasonPeople, car string, season int, d string, round *int) (SwapPace, error) {
+func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int, px *seasonPeople, st map[seatKey][]int, car string, season int, d string, round *int) (SwapPace, error) {
 	out := SwapPace{GridPct: []float64{}}
 	if kind == "race" && season < firstRacePaceSeason {
 		out.Reason = reason("Race pace is measured from 2018.")
@@ -823,11 +838,7 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	if err != nil {
 		return out, err
 	}
-	nz, err := s.noise(ctx, season)
-	if err != nil {
-		return out, err
-	}
-	st, err := s.starts(ctx, season)
+	nz, err := s.noise(ctx, f, season)
 	if err != nil {
 		return out, err
 	}
@@ -843,7 +854,9 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 		cp, ok = carPace(carRaces(f, nz, kind, season, measured, car), st[seatKey{d, car}], round, f, kind, x, xs)
 	}
 	if !ok {
-		if round != nil {
+		if round != nil && !slices.Contains(st[seatKey{d, car}], *round) {
+			out.Reason = reason("The replaced driver did not start this race in this car.")
+		} else if round != nil {
 			out.Reason = reason("The car's " + kindWord(kind) + " pace was not measured at this race.")
 		} else {
 			out.Reason = reason("Fewer than 3 of the replaced driver's races in this car have a measured " + kindWord(kind) + " pace.")
@@ -885,7 +898,7 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	}
 	mates := same
 	if !same && xs == season {
-		if mates, err = s.linked(ctx, kind, x, d, season); err != nil {
+		if mates, err = s.linked(ctx, f, kind, x, d, season); err != nil {
 			return out, err
 		}
 	}
@@ -906,7 +919,7 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 			grid = append(grid, v)
 		}
 	}
-	if t, ok := px.team[x]; ok && xs == season && !same {
+	if t, ok := ownCar(px, st, x, round); ok && xs == season && !same {
 		if v, ok := exchanged(f, nz, measured, st, kind, x, d, t.ID, season, round); ok {
 			out.ExchangePct, out.ExchangeRank = some(v), some(rankAmong(append(append([]float64(nil), grid...), pace), v))
 			grid = append(grid, v)
@@ -916,8 +929,12 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	out.Field, out.SDPct, out.GridPct = len(grid)+1, some(total), grid
 	out.Rank, out.RankBest, out.RankWorst = some(rankAmong(grid, pace)), some(rankAmong(grid, *out.PaceLoPct)), some(rankAmong(grid, *out.PaceHiPct))
 	out.Available = true
-	// X in his own car that season (his main team), measured
-	if t, ok := px.team[x]; ok {
+	// X in his own car that season (his main team; at one race of the same season, the car he started it in), measured
+	t, ok := px.team[x]
+	if xs == season && round != nil {
+		t, ok = ownCar(px, st, x, round)
+	}
+	if ok {
 		own := measured
 		if xs != season {
 			if own, err = s.measuredPace(ctx, kind, xs); err != nil {
@@ -946,6 +963,20 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 func exchanged(f *fullFit, nz noiseSet, measured map[seatKey][]pacePoint, st map[seatKey][]int, kind, x, d, team string, season int, round *int) (float64, bool) {
 	cp, ok := carPace(carRaces(f, nz, kind, season, measured, team), st[seatKey{x, team}], round, f, kind, d, season)
 	return cp.value, ok
+}
+
+// ownCar: a driver's own car in the season: his main car (most starts), or at one race the car he started it in.
+func ownCar(p *seasonPeople, st map[seatKey][]int, x string, round *int) (TeamRef, bool) {
+	if round == nil {
+		t, ok := p.team[x]
+		return t, ok
+	}
+	for k, rs := range st {
+		if k.driver == x && slices.Contains(rs, *round) {
+			return TeamRef{ID: k.team, Name: p.teams[k.team]}, true
+		}
+	}
+	return TeamRef{}, false
 }
 
 // roundIf: the round when comparing within the same season (one race), else the whole season.
@@ -1021,7 +1052,7 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 		}
 		out.Cars = append(out.Cars, SwapMatrixCar{Team: c.Team, Engine: c.Engine, Lead: lead})
 	}
-	nz, err := s.noise(ctx, season)
+	nz, err := s.noise(ctx, f, season)
 	if err != nil {
 		return out, err
 	}
@@ -1144,7 +1175,7 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 			}
 			mates := same
 			if !same && as == bs {
-				if mates, err = s.linked(ctx, kind, a, b, as); err != nil {
+				if mates, err = s.linked(ctx, f, kind, a, b, as); err != nil {
 					return out, err
 				}
 			}
@@ -1164,14 +1195,14 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 	if out.BTraits, err = s.traits(ctx, f, b, bs); err != nil {
 		return out, err
 	}
-	if out.Chain, err = s.chain(ctx, dseason{a, as}, dseason{b, bs}); err != nil {
+	if out.Chain, err = s.chain(ctx, f, dseason{a, as}, dseason{b, bs}); err != nil {
 		return out, err
 	}
 	return out, nil
 }
 
 // chain: the shortest path of teammate pairings (race fit) and a driver's own seasons from one driver-season to another.
-func (s *Store) chain(ctx context.Context, from, to dseason) ([]ChainStep, error) {
+func (s *Store) chain(ctx context.Context, f *fullFit, from, to dseason) ([]ChainStep, error) {
 	type edge struct {
 		to   dseason
 		link string
@@ -1179,7 +1210,7 @@ func (s *Store) chain(ctx context.Context, from, to dseason) ([]ChainStep, error
 	}
 	adj := map[dseason][]edge{}
 	careers := map[string][]int{}
-	rows, err := s.pool.Query(ctx, `select season, driver_a, driver_b, comparisons from analysis.full_skill_links_current where kind = 'race'`)
+	rows, err := s.pool.Query(ctx, `select season, driver_a, driver_b, comparisons from analysis.full_skill_links where output_id = $1 and kind = 'race'`, f.out)
 	if err != nil {
 		return nil, err
 	}

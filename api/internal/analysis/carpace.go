@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 
 	"github.com/aditya/f1stratagem/api/internal/sealed"
@@ -16,9 +17,9 @@ import (
 
 type noiseSet struct{ c, tau, qDry, qWet float64 }
 
-func (s *Store) noise(ctx context.Context, season int) (noiseSet, error) {
+func (s *Store) noise(ctx context.Context, f *fullFit, season int) (noiseSet, error) {
 	var n noiseSet
-	err := s.pool.QueryRow(ctx, `select c, tau, tau_q_dry, tau_q_wet from analysis.full_skill_noise_current where season = $1`, season).
+	err := s.pool.QueryRow(ctx, `select c, tau, tau_q_dry, tau_q_wet from analysis.full_skill_noise where output_id = $2 and season = $1`, season, f.out).
 		Scan(&n.c, &n.tau, &n.qDry, &n.qWet)
 	if err != nil {
 		return n, notFound("no race-day spreads for %d in the driver-skill fit", season)
@@ -146,6 +147,10 @@ type carPaceResult struct {
 
 func carPace(cars map[int]carRace, rounds []int, round *int, f *fullFit, kind, x string, xs int) (carPaceResult, bool) {
 	if round != nil {
+		// only a race the replaced driver started in the car
+		if !slices.Contains(rounds, *round) {
+			return carPaceResult{}, false
+		}
 		c, ok := cars[*round]
 		if !ok {
 			return carPaceResult{}, false
