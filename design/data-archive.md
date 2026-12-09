@@ -10,9 +10,9 @@ archive is the long-term source of record for historical data.
 
 | Store | Holds | Why |
 |---|---|---|
-| Parquet + DuckDB | Laps, results, weather, track status, race control, telemetry, documents, derived features | Columnar, compressed, scanned by column and partition; no server |
-| PostgreSQL | Users, calendars, community content; small reference tables (drivers, teams, circuits, events) | Relational joins with user content |
-| Object storage (later) | Same Parquet layout for deployment and backups | DuckDB reads it directly |
+| Parquet | Laps, results, weather, track status, race control, telemetry, documents, derived features | Columnar, compressed, scanned by column and partition; no server. Read in Rust (arrow-rs, by the analysis service) and Python (PyArrow and pandas, by the prediction engine) |
+| PostgreSQL | Users, calendars, community content; small reference tables (drivers, teams, circuits, events); the `analysis` schema: everything the website shows, including the processed telemetry traces | The API reads only Postgres; the analysis service writes the `analysis` schema from the archive |
+| Object storage (later) | Same Parquet layout for deployment and backups | The same readers read it; the API never does |
 
 SQLite was rejected for telemetry: row storage, weak compression and slow column
 scans at hundreds of millions of rows.
@@ -58,7 +58,8 @@ flowchart LR
         ftab[("external/fia/tables")]
     end
 
-    readers["Readers: analysis service,<br/>prediction engine, API (DuckDB)"]
+    readers["Readers: analysis service (Rust, arrow-rs),<br/>prediction engine (PyArrow, pandas)"]
+    pg[("PostgreSQL analysis schema<br/>read by the API")]
 
     ff1 --> sessions --> cache
     sessions --> sess
@@ -67,6 +68,7 @@ flowchart LR
     fiaweb --> fia --> pdf -->|"fia extract"| ftab
     sess & jraw --> refb["reference build"] --> ref[("reference/ canonical IDs")]
     sess & jtab & otab & ftab & ref --> readers
+    readers -->|"analysis service publishes"| pg
 ```
 
 ## Layout

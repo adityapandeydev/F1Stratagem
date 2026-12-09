@@ -102,11 +102,11 @@ Today everything runs on one PC, which plays the production server.
 
 | Component | Path | Technology | Role |
 |---|---|---|---|
-| Frontend | `frontend/` | React, TypeScript, Vite, Bun, ECharts, Three.js | The website (to be redone) |
+| Frontend | `frontend/` | React, TypeScript, Vite, Bun, ECharts, Three.js | The website: championship, analysis, lap explorer, history, calendar builder, community, ratings, control panel |
 | Backend | `api/` | Go (`net/http`), PostgreSQL (pgx) | The only public entry point: serves every page's data, owns accounts and calendars, and starts the services' jobs on demand and on a schedule |
 | Analysis service | `services/analysis/` | Rust (arrow-rs, Parquet, Postgres) | The only website-facing reader of the raw archive: computes results, standings, statistics, race pace and telemetry measurements, and publishes them to Postgres |
-| Prediction engine | `services/predictor/` | Python (NumPy, SciPy) with Rust kernels (PyO3) | Qualifying, race and championship forecasts; the append-only, hash-chained forecast ledger |
-| Data archive | `packages/f1data/` | Python, Parquet, DuckDB | Sole writer of the archive: collection, extraction, verification, readers |
+| Prediction engine | `services/predictor/` | Python (NumPy, SciPy, pandas, PyArrow) with Rust kernels (PyO3) | Qualifying, race and championship forecasts; the append-only, hash-chained forecast ledger |
+| Data archive | `packages/f1data/` | Python, Parquet (PyArrow, pandas) | Sole writer of the archive: collection, extraction, verification, readers |
 
 How data flows:
 

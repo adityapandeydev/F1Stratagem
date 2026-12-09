@@ -41,11 +41,11 @@ use-case notation, so those views are drawn as flowcharts.
 | Decision | Choice | Rationale |
 |---|---|---|
 | API language | Go | Concurrency, mature HTTP/Postgres ecosystem. Public entry point and orchestrator of all services. |
-| Numerical work | Prediction engine: Python with Rust kernels. Analysis service: Rust | Prediction engine: DuckDB, Polars and NumPy do the heavy work in native code; components move to Rust extension modules (PyO3, built with maturin, in `services/predictor/kernels/`) when that makes them faster or better with the same forecasts; Python stays for optimisers, data handling and evaluation. In place: the pace model's Kalman filter (4.3–6.4× faster fits) and the race simulation (27–41×), with the same forecasts (identical for the filter; the same distribution for the simulation, which draws its own random numbers). The analysis service is a Rust crate: telemetry and lap maths for the website, one process. |
+| Numerical work | Prediction engine: Python with Rust kernels. Analysis service: Rust | Prediction engine: NumPy, SciPy, pandas and PyArrow do the heavy work in native code; components move to Rust extension modules (PyO3, built with maturin, in `services/predictor/kernels/`) when that makes them faster or better with the same forecasts; Python stays for optimisers, data handling and evaluation. In place: the pace model's Kalman filter (4.3–6.4× faster fits) and the race simulation (27–41×), with the same forecasts (identical for the filter; the same distribution for the simulation, which draws its own random numbers). The analysis service is a Rust crate: telemetry and lap maths for the website, one process. |
 | Repository | Monorepo, independently deployable services | Shared contracts and data code; separate processes and deploys. |
 | F1 timing, telemetry, documents | Parquet archive | Columnar, compressed, partition-scanned; hundreds of millions of telemetry rows. SQLite rejected. |
-| Archive access | `f1data` is the only writer. Readers: the prediction engine (its own needs) and the analysis service (raw timing and telemetry for the website). The Go API never reads the raw archive | The archive layout and the telemetry maths (lap windows, merging car and position data, distance, alignment between drivers, time deltas) live in one place. Rejected: the API reading telemetry itself (DuckDB in Go needs a C++ build, and the logic would exist twice); moving analysis into `api/` (folders do not change efficiency, processes do: the maths would be rewritten in Go or called from Go through a C interface). |
-| Analysis results | Precomputed after each session, the rest computed on demand and cached | What most visitors open is ready before they ask: fastest-lap and qualifying-lap traces on a distance grid, whole-race replay streams, team race pace. Anything else (for example driver A against B over all years) is computed on request, cached, and heavy requests queue one at a time. Payloads are compact (arrays or Arrow, downsampled, compressed). |
+| Archive access | `f1data` is the only writer. Readers: the prediction engine (its own needs) and the analysis service (raw timing and telemetry for the website). The Go API never reads the raw archive | The archive layout and the telemetry maths (lap windows, merging car and position data, distance, alignment between drivers, time deltas) live in one place. Rejected: the API reading telemetry itself, with DuckDB or otherwise (one race's raw telemetry is about 60 MB in 44 files and reading one driver's file takes about 1 s; every lap would be cut, merged with positions, resampled and repaired at each request, and the logic would exist twice); moving analysis into `api/` (folders do not change efficiency, processes do: the maths would be rewritten in Go or called from Go through a C interface). |
+| Analysis results | Precomputed by the analysis service into PostgreSQL (schema `analysis`) after each download; the API serves them from there | Every page reads ready figures: results, standings, pace, ratings, and the processed telemetry (each lap on a 10 m distance grid: speed, throttle, gear, brake, height, time) that the lap explorer and lap comparison draw. Three laps of telemetry answer in 11–45 ms (24–64 KB gzip). Growth is about 200 MB a season (race-lap traces 130–180 MB, qualifying laps about 15 MB); lookups go by session and lap, so speed does not change as it grows. The API only combines stored figures at request time (for example a driver swap). |
 | Hosting | One small VPS behind an HTTPS front, static frontend on a CDN, training and ingestion off the server | Fits the current load; services talk over HTTP, so any of them can move to its own machine without code changes. See [Deployment](#deployment). |
 | Application data | PostgreSQL (local in development) | Users, calendars, community content, small reference tables they join to. |
 | Archive ownership | One writer per dataset, many readers: `packages/f1data` writes source data, the prediction engine writes `forecasts/` | No two processes ever write the same files; each dataset is defined in one place. |
@@ -109,23 +109,22 @@ graph TB
     end
 
     subgraph Data["Data"]
-        PG["PostgreSQL"]
+        PG["PostgreSQL<br/>accounts, calendars, job queue,<br/>analysis schema: results, pace, ratings, telemetry traces"]
         Archive["Parquet archive"]
-        Outputs["Analysis outputs<br/>precomputed and cached results"]
     end
 
     F1Data["packages/f1data — source data writer"]
     Sources["FastF1 · Jolpica · Open-Meteo · FIA documents · OpenF1 (planned)"]
 
     UI --> REST
-    REST --> PG
-    REST -->|read| Outputs
+    REST -->|SQL| PG
     REST --> Jobs
-    Jobs -->|"HTTP: on-demand analysis"| Analysis
-    Jobs -->|HTTP| Predictor
-    Jobs -->|HTTP| News
+    Jobs -->|"queue in Postgres; the runner starts the command"| Analysis
+    Jobs -->|"runner: race download"| F1Data
+    Jobs -.->|"planned"| Predictor
+    Jobs -.->|"planned"| News
     Analysis -->|"read timing, telemetry"| Archive
-    Analysis -->|write| Outputs
+    Analysis -->|"publish (fingerprinted)"| PG
     Predictor -->|read| Archive
     Predictor -->|write forecasts/| Archive
     Predictor -->|"published forecasts"| PG
@@ -139,21 +138,22 @@ graph TB
 |---|---|---|
 | Frontend | `frontend/` | UI, charts, 3D track and globe, calendar builder, community |
 | API | `api/` | Public HTTP/WebSocket API, Postgres access, caching, job orchestration, auth |
-| Analysis service | `services/analysis/` | Rust. The only reader of raw timing and telemetry for the website: lap and telemetry maths, precompute after each session, on-demand requests over HTTP |
+| Analysis service | `services/analysis/` | Rust command-line program. The only reader of raw timing and telemetry for the website: lap and telemetry maths, run by the job runner after each download; publishes everything the site shows to Postgres |
 | Prediction engine | `services/predictor/` | Probabilistic forecasts, championship simulation, forecast ledger. No user state. |
 | News service | `services/news/` | Team and Pirelli releases, selected outlets; structured upgrade records |
 | Data archive | `packages/f1data/` | Sole writer of the archive's source data: collection, extraction, verification, readers |
 
-The Go API is the only public entry point. The services are internal and are
-called over HTTP with typed contracts. The API never reads the raw archive: it
-reads Postgres and the analysis outputs, adds caching, auth and rate limits, and
-forwards on-demand requests to the analysis service. Published forecasts reach the
-API through Postgres; the frozen ledger files stay the prediction engine's.
+The Go API is the only public entry point. The services are internal: the API puts
+work in a job queue in Postgres and a runner (`api/cmd/runner`) starts the
+registered command (`analysis generate`, the race download). The API never reads the
+raw archive: it reads Postgres only and adds caching, auth and rate limits.
+Published forecasts will reach the API through Postgres; the frozen ledger files
+stay the prediction engine's.
 
-Analysis outputs are their own dataset with one writer, the analysis service.
-They are kept apart from the archive (never inside `data/` source datasets), and
-every cached result is keyed by the version of the session data it was computed
-from, so a re-ingested session invalidates its results.
+Analysis outputs are their own dataset with one writer, the analysis service, in
+Postgres schema `analysis` (never inside `data/` source datasets). Every output is
+fingerprinted by the versions of the data it was computed from and its algorithm
+version, so a re-ingested session recomputes exactly what depends on it.
 
 ---
 
@@ -161,19 +161,19 @@ from, so a re-ingested session invalidates its results.
 
 Production target. One small VPS (1 vCPU / 2 GB is workable, 2 vCPU / 4 GB
 comfortable, swap for memory spikes) runs the server side with Docker Compose or
-system services. Only the HTTPS front is reachable from the internet; the API and
-the analysis service talk over plain HTTP on the machine's private network (TLS
-ends at the front). Because the services talk over HTTP, any of them can move to
-its own machine later without code changes.
+system services. Only the HTTPS front is reachable from the internet (TLS ends
+there); the API, the job runner and PostgreSQL stay on the machine's private
+network. The API and the job runner meet only in Postgres, so either can
+move to its own machine later without code changes.
 
-- **On the VPS:** an HTTPS front (Caddy or nginx), the Go API, the Rust analysis
-  service, PostgreSQL (tuned small, or a managed database), the session Parquet
-  files (about 22 GB) with the reference and results tables, the analysis outputs,
-  and a scheduled precompute after each upload. Disk: a 40–80 GB SSD covers
+- **On the VPS:** an HTTPS front (Caddy or nginx), the Go API, the job runner, the
+  Rust analysis service, PostgreSQL (tuned small, or a managed database; the
+  `analysis` schema grows about 200 MB a season, so a managed free tier capped at
+  1 GB is outgrown within a season), and the session Parquet files (about 22 GB)
+  with the reference and results tables. Disk: a 40–80 GB SSD covers
   several seasons; object storage (S3 or R2) also works with the same layout, but
   reads are slower.
-- **On a CDN** (Cloudflare Pages or Netlify): the frontend's static files, and
-  precomputed analysis files where they can be served as static files.
+- **On a CDN** (Cloudflare Pages or Netlify): the frontend's static files.
 - **Off the server:** predictor training, evaluation and forecast publishing, and
   `f1data` ingestion run on the developer PC or a short-lived cloud machine, which
   uploads new session files and frozen forecasts. Live in-race forecasting is a
@@ -190,17 +190,15 @@ flowchart TB
 
     subgraph edge["CDN"]
         spa["Frontend bundle"]
-        static["Precomputed analysis files"]
     end
 
     subgraph vps["VPS"]
         front["HTTPS front<br/>Caddy or nginx"]
         api["Go API<br/>cache · auth · rate limits"]
-        analysis["Analysis service (Rust)<br/>queue for heavy requests"]
-        pre["Precompute after each upload"]
-        pg[("PostgreSQL")]
+        runner["Job runner"]
+        analysis["Analysis service (Rust)<br/>command run per job"]
+        pg[("PostgreSQL<br/>app data, job queue, analysis schema")]
         archive[("Session Parquet files<br/>reference and results tables")]
-        outputs[("Analysis outputs")]
     end
 
     subgraph offsite["Developer PC or short-lived cloud machine"]
@@ -211,16 +209,13 @@ flowchart TB
     providers["Data providers<br/>FastF1 · Jolpica · Open-Meteo · FIA · OpenF1"]
 
     browser -->|"HTTPS"| spa
-    browser -->|"HTTPS"| static
     browser -->|"HTTPS REST · WebSocket"| front
     front --> api
     api -->|"SQL"| pg
-    api -->|"read"| outputs
-    api -->|"HTTP: on-demand requests"| analysis
+    runner -->|"claim jobs"| pg
+    runner -->|"runs"| analysis
     analysis -->|"read"| archive
-    analysis -->|"write"| outputs
-    pre -->|"runs"| analysis
-    outputs -.->|"publish static files"| static
+    analysis -->|"publish"| pg
     f1d -->|"HTTPS, rate-limited"| providers
     f1d -->|"upload new session files"| archive
     pred -->|"upload frozen forecasts"| pg
@@ -233,11 +228,12 @@ repository's `data/` directory.
 flowchart LR
     browser["Browser"] -->|"localhost:5173"| vite["Vite dev server<br/>frontend/"]
     vite -->|"proxy /api"| api["Go API<br/>api/ · :8080"]
-    api -->|"HTTP · :8081"| analysis["Analysis service (Rust)<br/>services/analysis/"]
-    api -->|"SQL · :5432"| pg[("PostgreSQL<br/>local")]
-    analysis -->|"write"| outputs[("analysis outputs<br/>services/analysis/data/")]
-    api -->|"read"| outputs
-    cli["f1data CLI<br/>run by hand"] -->|"write"| data[("data/<br/>archive")]
+    api -->|"SQL · :5432"| pg[("PostgreSQL<br/>local: app data, job queue, analysis schema")]
+    runner["Job runner<br/>api/cmd/runner"] -->|"claim jobs"| pg
+    runner -->|"runs"| analysis["Analysis service (Rust)<br/>services/analysis/"]
+    runner -->|"runs: race download"| cli
+    analysis -->|"publish"| pg
+    cli["f1data CLI<br/>by hand or from a job"] -->|"write"| data[("data/<br/>archive")]
     analysis -->|"read"| data
     predictor["Prediction engine<br/>services/predictor/"] -->|"read; write forecasts/"| data
 ```
@@ -251,7 +247,7 @@ F1Stratagem/
 ├── frontend/                 React + TypeScript + Vite + Bun
 ├── api/                      Go API (cmd/, internal/, migrations/)
 ├── services/
-│   ├── analysis/             Rust analysis service (Cargo crate); outputs and cache in data/ (git-ignored)
+│   ├── analysis/             Rust analysis service (Cargo crate); publishes to Postgres schema `analysis`
 │   ├── predictor/            Prediction engine (pace model, race model, evaluation; Rust in kernels/pace, kernels/race)
 │   └── news/                 News and upgrade service (planned)
 ├── packages/
@@ -278,18 +274,18 @@ F1Stratagem/
 
 ### Current state
 
-- The analysis service is a Rust crate that reads the archive and publishes its
-  outputs to Postgres (schema `analysis`): results per event from 1950,
-  championship standings after every event, driver and constructor statistics as of
-  any event. Race pace and the car envelope run from the command line. Its HTTP
-  server, precompute and track-map endpoint are not built yet.
-- The track map (ComparePage, InteractiveTrack3D: up to 4 drivers, one lap each) has
-  nothing to call until the analysis service's track-map endpoint exists. A
-  whole-race track-map mode does not exist yet.
-- The Go API was erased and is being rebuilt from scratch
-  ([design/backend.md](design/backend.md)): skeleton, accounts and login sessions
-  the history read API and the job queue with its runner (analysis commands, and the race download that triggers the analysis) are built;
-  schedules, pages, forecasts and calendar follow.
+- The analysis service is a Rust command-line program that reads the archive and
+  publishes everything the site shows to Postgres (schema `analysis`): results and
+  standings from 1950, statistics, race and qualifying pace, car-only pace, driver
+  skills, laps and timing, telemetry measurements and processed lap traces, race
+  events, weather and the driver ratings. The job runner starts it; it has no HTTP
+  server.
+- The lap explorer draws two or three laps (qualifying or race, 2D or 3D track with
+  measured height) from the processed traces in Postgres.
+- The Go API ([design/backend.md](design/backend.md)) is built: accounts and login
+  sessions, every page's read API, calendars, the job queue with its runner
+  (analysis commands, the race download that triggers the analysis) and the control
+  panel. Forecast import and schedules follow.
 - The frontend predates the archive and prediction design and will be redone.
 - The prediction engine forecasts qualifying and races from the archive, is
   evaluated walk-forward, and keeps its forecast ledger from the command line; it
@@ -512,9 +508,8 @@ sequenceDiagram
 
 ## Request flows
 
-Session analysis (target; see [Current state](#current-state)). What most visitors
-open is precomputed after each session and read from the analysis outputs (or the
-CDN); anything else is computed by the analysis service on request and cached.
+Session analysis. Everything a page shows is computed when a race is downloaded and
+read from Postgres afterwards; no page computes from the archive.
 
 ```mermaid
 sequenceDiagram
@@ -523,24 +518,27 @@ sequenceDiagram
     participant FE as Frontend
     participant API as Go API
     participant PG as PostgreSQL
-    participant Out as Analysis outputs
+    participant RN as Job runner
+    participant F1D as f1data
     participant AN as Analysis service
     participant Arc as Archive
 
-    User->>FE: compare drivers on a session
-    FE->>API: GET /api/v1/sessions/{id}/telemetry?drivers=VER,LEC
-    API->>PG: session and archive session ID
-    API->>Out: precomputed or cached result?
-    alt available
-        Out-->>API: compact payload
-    else not yet computed
-        API->>AN: on-demand request (queued if heavy)
-        AN->>Arc: read laps and per-driver telemetry
-        AN->>AN: lap windows, merge car and position data, distance, align, deltas
-        AN->>Out: store, keyed by session data version
-        AN-->>API: compact payload
-    end
-    API-->>FE: 200 OK (cached)
+    Note over API,Arc: after a race weekend
+    API->>PG: queue race download (admin, schedule or control panel)
+    RN->>PG: claim the job
+    RN->>F1D: download the weekend
+    F1D->>Arc: write sessions, manifests
+    RN->>PG: follow-up job: analysis generate
+    RN->>AN: analysis generate
+    AN->>Arc: read laps and telemetry of what changed
+    AN->>AN: lap windows, merge car and position data, 10 m distance grid, repairs
+    AN->>PG: publish outputs (fingerprinted) in one transaction
+    Note over User,PG: any time later
+    User->>FE: open the lap explorer, pick three laps
+    FE->>API: GET /api/v1/events/{event}/lap-explorer?laps=...
+    API->>PG: read the stored traces of those laps
+    PG-->>API: rows
+    API-->>FE: 200 OK, gzip JSON (about 25-65 KB, 11-45 ms)
 ```
 
 Forecast publication at a cutoff (after a practice session, after qualifying,
