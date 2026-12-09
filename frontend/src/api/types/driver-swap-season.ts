@@ -4,11 +4,13 @@ export interface DriverSwapSeason {
   as_of_event: string
   cars: SwapCar[]
   drivers: SwapDriver[]
+  order_basis: string
   season: number
   seasons: number[]
 }
 export interface SwapCar {
   engine: string | null
+  place: number | null
   seats: SwapSeat[]
   team: TeamRef
 }

@@ -28,6 +28,12 @@
             "null"
           ]
         },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "seats": {
           "items": {
             "$ref": "#/$defs/SwapSeat"
@@ -40,6 +46,7 @@
       },
       "required": [
         "engine",
+        "place",
         "seats",
         "team"
       ],
@@ -105,6 +112,9 @@
           },
           "type": "array"
         },
+        "order_basis": {
+          "type": "string"
+        },
         "season": {
           "type": "integer"
         },
@@ -119,6 +129,7 @@
         "as_of_event",
         "cars",
         "drivers",
+        "order_basis",
         "season",
         "seasons"
       ],

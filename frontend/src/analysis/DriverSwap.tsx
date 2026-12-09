@@ -25,6 +25,11 @@ const signed = (v: number, d = 2) => (v > 0.00005 ? '+' : v < -0.00005 ? '−' :
 const pct = (v: number) => signed(v) + ' %'
 const surname = (name: string) => name.split(' ').slice(-1)[0]
 const teamName = (name: string, season: number) => teamDisplayName(name, season)
+/** The published season figure the cars are ordered by, in words. */
+const basisWord = (m: string) => ({
+  '6 combined car-only pace': 'car-only pace', '3 car-only race pace': 'car-only race pace', '4 car-only qualifying pace': 'car-only qualifying pace',
+  '5 combined team pace': 'team pace', '1 team race pace': 'team race pace', '2 team qualifying pace': 'team qualifying pace',
+} as Record<string, string>)[m] ?? m.replace(/^\d+ /, '')
 
 // the standard normal CDF (erf by Abramowitz and Stegun 7.1.26, error under 1.5e-7)
 function phi(z: number) {
@@ -107,7 +112,6 @@ function Swap({ year, round, opts, search, set }: { year: number; round?: number
   [year, car?.team.id, driver?.driver.id, from, replacing, round])
   const matrix = useApi(signal => api.swapMatrix(year, round, signal), [year, round])
   if (!car) return <Card className="champ-full"><Empty>No cars with measured pace in {year} yet.</Empty></Card>
-  const carIndex = cars.indexOf(car)
   const s = swap.status === 'ok' ? swap.data : null
   return <>
     <section className="swap-bar" aria-label="The swap">
@@ -127,9 +131,11 @@ function Swap({ year, round, opts, search, set }: { year: number; round?: number
         <div>
           <p className="eyebrow">Car</p>
           <ChampionshipPicker docked={false} label="Car" caption={`${teamName(car.team.name, year)} ${year}`} value={car.team.id}
-            options={cars.map((c, i) => ({ id: c.team.id, label: teamName(c.team.name, year), detail: String(i + 1) }))}
+            options={cars.map(c => ({ id: c.team.id, label: teamName(c.team.name, year), detail: c.place != null ? String(c.place) : '–' }))}
             onChange={id => set({ car: id, replacing: undefined })}/>
-          <small className="swap-sub">{car.engine ? car.engine + ' power · ' : ''}{carIndex === 0 ? 'quickest' : ord(carIndex + 1) + ' quickest'} car of {year}</small>
+          <small className="swap-sub">{car.engine ? car.engine + ' power · ' : ''}{car.place == null ? `not ranked in ${year}`
+            : `${car.place === 1 ? 'quickest' : ord(car.place) + ' quickest'} car of ${year}`}{car.place != null && opts.order_basis
+            ? ` (${basisWord(opts.order_basis)})` : ''}</small>
         </div>
       </div>
       <div className="swap-pick swap-replacing">

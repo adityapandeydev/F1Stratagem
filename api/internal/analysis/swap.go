@@ -55,9 +55,11 @@ type SwapSeasonResponse struct {
 	// the full-data skill fit's latest race
 	AsOf string `json:"as_of_event"`
 	// every season with fitted driver skills (any driver-season can go in any car)
-	Seasons []int        `json:"seasons"`
-	Drivers []SwapDriver `json:"drivers"`
-	Cars    []SwapCar    `json:"cars"`
+	Seasons []int `json:"seasons"`
+	// the published season figure the cars are ordered by (driver-removed first), empty when none is published
+	OrderBasis string       `json:"order_basis"`
+	Drivers    []SwapDriver `json:"drivers"`
+	Cars       []SwapCar    `json:"cars"`
 }
 
 type SwapDriver struct {
@@ -75,6 +77,8 @@ type SwapDriver struct {
 type SwapCar struct {
 	Team   TeamRef `json:"team"`
 	Engine *string `json:"engine"`
+	// the car's place in the season's published order (OrderBasis); null when that figure does not rank it
+	Place *int `json:"place"`
 	// the car's drivers, the one with the most measured sessions in it first (the default to replace)
 	Seats []SwapSeat `json:"seats"`
 }
@@ -578,11 +582,11 @@ func (s *Store) SwapSeason(ctx context.Context, season int) (SwapSeasonResponse,
 		_, x.QualiSkill = f.skill["qualifying"][dseason{d, season}]
 		out.Drivers = append(out.Drivers, x)
 	}
-	cars, err := s.cars(ctx, season, p)
+	cars, basis, err := s.cars(ctx, season, p)
 	if err != nil {
 		return out, err
 	}
-	out.Cars = cars
+	out.Cars, out.OrderBasis = cars, basis
 	// drivers in the cars' order (quickest car first), each car's seats in order
 	at := map[string]int{}
 	for i, c := range cars {
@@ -597,14 +601,14 @@ func (s *Store) SwapSeason(ctx context.Context, season int) (SwapSeasonResponse,
 }
 
 // cars: the season's cars, the quickest first (by their best seat's measured pace), each with its seats, the most measured first.
-func (s *Store) cars(ctx context.Context, season int, p *seasonPeople) ([]SwapCar, error) {
+func (s *Store) cars(ctx context.Context, season int, p *seasonPeople) ([]SwapCar, string, error) {
 	race, err := s.measuredPace(ctx, "race", season)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	quali, err := s.measuredPace(ctx, "qualifying", season)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	seats := map[string][]SwapSeat{}
 	pace := map[string]float64{}
@@ -655,13 +659,58 @@ func (s *Store) cars(ctx context.Context, season int, p *seasonPeople) ([]SwapCa
 		}
 		out = append(out, SwapCar{Team: TeamRef{ID: t, Name: name}, Engine: p.engine(t), Seats: ss})
 	}
+	// the order of the season's published figure, driver-removed first (the latest race's season table, every event)
+	place := map[string]int{}
+	var basis string
+	rows, err := s.pool.Query(ctx, `with m as (
+			select measure, max(as_of_event) e from analysis.measure_season_current where season = $1 and view = 'all events'
+			  and measure in ('6 combined car-only pace', '3 car-only race pace', '4 car-only qualifying pace', '5 combined team pace',
+			                  '1 team race pace', '2 team qualifying pace') group by measure)
+		select t.measure, t.team_id from analysis.measure_season_current t join m on m.measure = t.measure and m.e = t.as_of_event
+		where t.season = $1 and t.view = 'all events' and t.median_pct is not null
+		order by array_position(array['6 combined car-only pace', '3 car-only race pace', '4 car-only qualifying pace',
+		                              '5 combined team pace', '1 team race pace', '2 team qualifying pace'], t.measure), t.median_pct`, season)
+	if err != nil {
+		return nil, "", err
+	}
+	for rows.Next() {
+		var m, t string
+		if err := rows.Scan(&m, &t); err != nil {
+			rows.Close()
+			return nil, "", err
+		}
+		if basis == "" {
+			basis = m
+		}
+		if m == basis {
+			place[t] = len(place) + 1
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, "", err
+	}
+	for i := range out {
+		if p, ok := place[out[i].Team.ID]; ok {
+			out[i].Place = some(p)
+		}
+	}
+	// ranked cars in the published order, then the rest by their quicker driver's measured pace
 	sort.SliceStable(out, func(i, j int) bool {
+		pi, oki := place[out[i].Team.ID]
+		pj, okj := place[out[j].Team.ID]
+		if oki != okj {
+			return oki
+		}
+		if oki && pi != pj {
+			return pi < pj
+		}
 		if pace[out[i].Team.ID] != pace[out[j].Team.ID] {
 			return pace[out[i].Team.ID] < pace[out[j].Team.ID]
 		}
 		return out[i].Team.Name < out[j].Team.Name
 	})
-	return out, nil
+	return out, basis, nil
 }
 
 // ---- one swap ----------------------------------------------------------------------------
@@ -691,7 +740,7 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 	if !ok {
 		return out, notFound("no car %s in %d", car, season)
 	}
-	cars, err := s.cars(ctx, season, p)
+	cars, _, err := s.cars(ctx, season, p)
 	if err != nil {
 		return out, err
 	}
@@ -927,7 +976,7 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 	if err != nil {
 		return out, err
 	}
-	cars, err := s.cars(ctx, season, p)
+	cars, _, err := s.cars(ctx, season, p)
 	if err != nil {
 		return out, err
 	}
