@@ -48,6 +48,8 @@ const PRESSURE_LAP: f64 = 2.0;
 const PRESSURE_MAX: f64 = 25.0;
 /// Consistency: points per unit of ln(the field's median scatter / his).
 const CONSISTENCY_SLOPE: f64 = 35.0;
+/// Consistency leaves out a lap on which the field's median lap time is more than this times the race's median lap.
+const FIELD_SLOW: f64 = 1.10;
 
 /// The regulation era a season belongs to (the car's trend never crosses one).
 pub fn era(season: i64) -> i64 {
@@ -203,6 +205,8 @@ impl Product for DriverRatings {
         // 4: definitions v3 (owner 2026-12-09): no fitted model; every category scored against what the car allowed that
         //    weekend (P1 = 100, the car's potential = 90), defending from pressure held, overtaking from passes made
         // 5: long close pressure counts more (2 a lap, at most 25); consistency slope 35 (no longer capped at 100 so often)
+        // 8: consistency also leaves out his first timed lap after each neutralisation (a red-flag restart is logged green) and laps
+        //    the whole field ran more than 10 % slow (laps behind the safety car before a restart, logged green)
         // 7: owner 2026-12-10 - consistency from the laps driven (each run's drift taken out; only the start, in- and out-laps
         //    and neutralised laps left out), no longer from the race-pace fit; a start behind the safety car counts from the
         //    real start (passes, pressure and the start itself); ties ranked by racecraft, race pace, result, overtaking,
@@ -212,7 +216,7 @@ impl Product for DriverRatings {
         // 2: a missing upstream output fails the run; battle chances held within 2-98 %; spreads over driver-seasons
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
-        7
+        8
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -435,15 +439,40 @@ fn rate(races: &[Race]) -> Run {
         // car, the laps after lap 1 up to the real start (lap 1 never counts for passes or pressure)
         let excluded: HashSet<u32> = r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).chain(2..=r.start_lap).collect();
         // consistency: each driver's lap scatter over the laps he drove at racing speed - not the start, not an in-lap or
-        // out-lap, not under the safety car, VSC or red flag
+        // out-lap, not under the safety car, VSC or red flag, not his first timed lap after one (the safety car coming in,
+        // or a red-flag restart from the grid with its formation lap; its lap number differs between drivers), and not a
+        // lap the whole field ran slowly (the field's median time that lap more than FIELD_SLOW x the race's median lap:
+        // laps behind the safety car the feed logs green)
+        let mut field_slow: HashSet<u32> = HashSet::new();
+        {
+            let mut by_lap: BTreeMap<u32, Vec<f64>> = BTreeMap::new();
+            for l in r.laps.iter().filter(|l| !l.pit_in && !l.pit_out) {
+                if let Some(&t) = r.lap_time.get(&(l.driver.clone(), l.lap)) {
+                    by_lap.entry(l.lap).or_default().push(t);
+                }
+            }
+            let mut medians: Vec<(u32, f64)> = by_lap.into_iter().filter_map(|(lap, mut v)| median(&mut v).map(|m| (lap, m))).collect();
+            let mut all: Vec<f64> = medians.iter().map(|m| m.1).collect();
+            if let Some(typical) = median(&mut all) {
+                medians.retain(|m| m.1 > FIELD_SLOW * typical);
+                field_slow.extend(medians.iter().map(|m| m.0));
+            }
+        }
         let consistency: HashMap<String, (i32, f64)> = {
             let mut by: BTreeMap<&str, Vec<(u32, f64)>> = BTreeMap::new();
-            for l in r.laps.iter().filter(|l| l.lap > r.start_lap.max(1) && l.green && !l.pit_in && !l.pit_out) {
+            for l in r.laps.iter().filter(|l| l.lap > r.start_lap.max(1) && l.green && !l.pit_in && !l.pit_out && !field_slow.contains(&l.lap)) {
                 if let Some(&t) = r.lap_time.get(&(l.driver.clone(), l.lap)) {
                     by.entry(l.driver.as_str()).or_default().push((l.lap, t));
                 }
             }
-            by.into_iter().filter_map(|(d, v)| math::lap_scatter(&v).map(|(n, sd)| (d.to_string(), (n as i32, sd)))).collect()
+            by.into_iter().filter_map(|(d, mut v)| {
+                // his first timed lap after each neutralisation
+                let firsts: HashSet<u32> = r.neutral_ends.iter().filter_map(|&e| {
+                    r.laps.iter().filter(|l| l.driver == d && l.lap > e && r.lap_time.contains_key(&(d.to_string(), l.lap))).map(|l| l.lap).min()
+                }).collect();
+                v.retain(|(lap, _)| !firsts.contains(lap));
+                math::lap_scatter(&v).map(|(n, sd)| (d.to_string(), (n as i32, sd)))
+            }).collect()
         };
         let battles = math::battles(&r.laps, &excluded, &r.passes);
         // the car's figures that weekend

@@ -71,7 +71,10 @@ rejoins, not leaving a car's width (not unsafe releases: the team's). With penal
 Nothing at all: not rated.
 
 **Consistency.** From the laps he drove at racing speed: every lap after the start lap with a lap time, not an in-lap or an
-out-lap, and with a track status free of safety car, VSC and red flag (traffic laps, yellow flags and mistakes count). His
+out-lap, with a track status free of safety car, VSC and red flag, not his first timed lap after a safety car, VSC or red
+flag (a red-flag restart lap, formation included, is logged green, and its lap number differs between drivers), and not a lap the whole field ran slowly (the median
+lap time of that lap number, in- and out-laps aside, more than 1.10 x the race's median of those medians: laps behind the
+safety car that the feed logs green); traffic laps, yellow flags and mistakes count. His
 counted laps split into runs of consecutive lap numbers; in each run of 3 or more laps a straight line (lap time against lap
 number, least squares) takes out the drift of fuel burn and tyre wear. Lap scatter = sqrt(sum of squared residuals /
 (laps in the runs - 2 x runs)). Fewer than 10 laps in runs: not rated. His lap scatter against the median lap scatter of the
@@ -108,7 +111,7 @@ overalls at full precision; per category the mean over the races it was rated in
 and the season with two.
 
 Order: by the overall as shown (rounded to one decimal for a race, two for the season); drivers level on it are ranked by
-racecraft, then race pace, result, overtaking, defending, qualifying and consistency (a category not rated ranks last), then
+consistency, then racecraft, race pace, result, overtaking, defending and qualifying (a category not rated ranks last), then
 by driver id. Drivers who did not finish come last.
 
 ## Constants

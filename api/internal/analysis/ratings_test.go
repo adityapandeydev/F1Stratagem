@@ -59,6 +59,11 @@ func TestRatedAheadTieOrder(t *testing.T) {
 	if !ratedAhead(f(8.86), f(8.94), 1, lec, rus, "leclerc", "russell") || ratedAhead(f(8.94), f(8.86), 1, rus, lec, "russell", "leclerc") {
 		t.Fatal("same shown rating: higher racecraft first")
 	}
+	// consistency comes first: the steadier driver is ahead even with less racecraft
+	steady, sharp := cats(map[string]float64{"consistency": 100, "racecraft": 89}), cats(map[string]float64{"consistency": 95, "racecraft": 91})
+	if !ratedAhead(f(8.7), f(8.7), 1, steady, sharp, "russell", "leclerc") {
+		t.Fatal("same shown rating: higher consistency first")
+	}
 	// a different shown rating decides before any category
 	if !ratedAhead(f(9.05), f(8.94), 1, rus, lec, "a", "b") {
 		t.Fatal("higher shown rating first")

@@ -28,9 +28,9 @@ const (
 	AutoPublishedThrough = 2026
 )
 
-// ratingTieOrder (owner 2026-12-10): drivers on the same rating as shown (one decimal for a race, two for a season) are
+// ratingTieOrder (owner 2026-12-10: consistency first): drivers on the same rating as shown (one decimal for a race, two for a season) are
 // ranked by these categories in turn, then by driver id; a category not rated ranks last.
-var ratingTieOrder = []string{"racecraft", "race_pace", "result", "overtaking", "defending", "qualifying", "consistency"}
+var ratingTieOrder = []string{"consistency", "racecraft", "race_pace", "result", "overtaking", "defending", "qualifying"}
 
 // ratedAhead says whether drive a ranks ahead of drive b: the rating rounded to the shown decimals (nil: not rated, last),
 // then the tie order, then the driver id.
