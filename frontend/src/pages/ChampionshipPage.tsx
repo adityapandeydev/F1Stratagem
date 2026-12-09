@@ -74,7 +74,7 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
         <div className="champ-filter-bar" data-pinned={desktop && docked}>
         {desktop && docked && <p className="dock-summary"><strong>{year}</strong>{current && <span>after round {current.event.round}</span>}</p>}
         <Segments label="Championship division" options={divisions} value={division} change={setDivision}/>
-        {division === 'Teammates' && <ChampionshipPicker docked={docked && !desktop} team label="Team to compare" value={selectedTeam}
+        {division === 'Teammates' && <ChampionshipPicker docked={docked && !desktop} label="Team to compare" value={selectedTeam}
           caption={current?.constructors.find(c => c.id === selectedTeam)?.name ?? 'Select team'}
           options={current?.constructors.map(c => ({ id: c.id, label: c.name })) ?? []} onChange={setTeam}/>}
         <ChampionshipPicker docked={docked && !desktop} label="Standings as of round" value={eventKey}
