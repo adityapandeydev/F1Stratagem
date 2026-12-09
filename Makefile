@@ -1,5 +1,5 @@
 ﻿.PHONY: api runner api-build api-test analysis analysis-test frontend frontend-install frontend-build \
-        f1data-install f1data-test archive-verify predictor-install predictor-native predictor-test migrate dev setup
+        f1data-install f1data-test archive-verify predictor-install predictor-native predictor-test migrate admin-password dev setup
 
 # --- API ---
 api:
@@ -58,6 +58,10 @@ frontend-build:
 # --- Database ---
 migrate:
 	cd api && go run ./cmd/migrate
+
+# the control panel's password: hash ADMIN_PASSWORD (.env) with Argon2id into the database
+admin-password:
+	cd api && go run ./cmd/manage admin-password
 
 # --- Dev (all services) ---
 # the API (127.0.0.1:8080), the job runner and the frontend (localhost:5173) together in this terminal; Ctrl+C stops all

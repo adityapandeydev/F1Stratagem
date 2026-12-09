@@ -4,6 +4,7 @@ import { BuilderPage } from './calendar/BuilderPage'
 import { FanCalendarPage } from './calendar/FansPage'
 import { CommunityPage } from './community/CommunityPage'
 import { RatingsPage } from './ratings/RatingsPage'
+import { ControlPage } from './control/ControlPage'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
@@ -32,6 +33,8 @@ export const sections = [
 const notes: Record<string, string> = {}
 
 export const router = createBrowserRouter([
+  // the control panel: its own page, outside the site's navigation
+  { path: '/control', element: <ControlPage /> },
   {
     element: <Layout />,
     children: [

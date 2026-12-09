@@ -34,6 +34,11 @@ func TestControlPanelPassword(t *testing.T) {
 	b.csrf = ""
 	want(t, b.do("POST", "/api/v1/admin/jobs", `{"command":"analysis.standings-check"}`), 403, "bad_csrf")
 	b.csrf = csrf
+	// a job asked for from the control panel is queued, named as the control panel's
+	j := b.do("POST", "/api/v1/admin/jobs", `{"command":"analysis.standings-check"}`)
+	if j.status != 201 || j.body["job"].(map[string]any)["requested_by"] != "control" {
+		t.Fatalf("job from the control panel: %d %s", j.status, j.raw)
+	}
 	if me := b.do("GET", "/api/v1/control/me", ""); me.body["signed_in"] != true {
 		t.Fatalf("me: %s", me.raw)
 	}

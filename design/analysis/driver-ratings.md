@@ -115,6 +115,14 @@ and the season with two.
 | Restart laps | the two laps after a neutralisation ends |
 | Slow stop | more than 2 s over the race's median green-flag loss; at most excess / 2 places |
 
+## Review and publication
+
+The owner reviews the ratings in the control panel (`/control`). A correction of a category replaces that score (shown as
+set in review, with its note) and the race rating is recomputed with the weights above; a correction of the race rating
+sets it directly and is the only way to rate a driver who did not finish (a crash he caused): that race then counts in his
+season. The computed ratings stay as computed; corrections live beside them (`app.rating_overrides`). Every race of 2026 is
+published as computed; from 2027 a race is published once the owner approves it.
+
 ## Tables and routes
 
 `driver_ratings` (per Grand Prix and driver: rated, status, overall, the seven scores), `driver_rating_evidence` (score, basis

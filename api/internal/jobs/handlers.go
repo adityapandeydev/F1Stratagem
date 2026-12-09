@@ -105,13 +105,17 @@ func withJob(s *Service, h func(http.ResponseWriter, *http.Request, *Job)) http.
 // ---- admin -------------------------------------------------------------------------
 
 func (s *Service) create(w http.ResponseWriter, r *http.Request) {
-	sess, _ := auth.FromContext(r.Context())
 	var req Request
 	if err := web.Decode(w, r, &req); err != nil {
 		web.Fail(w, r, err)
 		return
 	}
-	req.RequestedBy = fmt.Sprintf("admin:%d", sess.User.ID)
+	// the control panel (one password) or an admin account
+	if sess, ok := auth.FromContext(r.Context()); ok {
+		req.RequestedBy = fmt.Sprintf("admin:%d", sess.User.ID)
+	} else {
+		req.RequestedBy = "control"
+	}
 	job, joined, err := s.Enqueue(r.Context(), req)
 	if err != nil {
 		web.Fail(w, r, err)

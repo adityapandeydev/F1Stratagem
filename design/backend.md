@@ -16,6 +16,7 @@ processes and data live, not the design.
 | 2. Accounts | Users, password hashing, login sessions, CSRF and Origin checks, login limits |
 | 4. Jobs | Job queue, runner, command registry (the analysis service's commands), retries, cancellation, lost-runner recovery, live progress, admin routes |
 | 3. History read API | Seasons, events, results, standings and statistics as of any event, from the analysis service's published outputs; response cache per data version; JSON Schema contracts |
+| Control panel | `/control`: one password (Argon2id hash in the database), ratings review and approval, race downloads, the analysis, predictions once connected |
 
 ## Process and code layout
 
@@ -324,7 +325,7 @@ access and accepts no connections.
 
 ### Routes
 
-Admin (signed in with the admin role; `manage set-role <email> admin` grants it):
+Admin (the control panel's session, or an account with the admin role: `manage set-role <email> admin` grants it):
 
 ```
 GET  /api/v1/admin/commands                 the registry: commands, arguments, patterns
@@ -394,9 +395,40 @@ runner. The race download was run for real into an isolated archive (a copy of t
 small sources in a temporary folder) and a throwaway database, with its follow-up
 analysis; the real archive was checked unchanged afterwards.
 
+## Control panel
+
+The site's administration at `/control` (outside the site's navigation). One password and no user name: `ADMIN_PASSWORD`
+in `.env`, stored in the database only as its Argon2id hash (`app.control_password`) by `manage admin-password`
+(`make admin-password`), which also ends every control session. A correct password starts a control session: its own
+cookie (`__Host-control`, HttpOnly, Secure, SameSite=Strict, 12 hours, 2 hours idle) and CSRF token; every admin route
+accepts it like an admin account's session. Wrong passwords are counted per address (5 in 15 minutes lock it) and
+rate-limited.
+
+```
+POST /api/v1/control/login                  {password} → {signed_in, csrf_token} and the cookie
+POST /api/v1/control/logout
+GET  /api/v1/control/me                     {signed_in, csrf_token}
+GET  /api/v1/control/ratings                seasons with ratings (from 2026)
+GET  /api/v1/control/ratings/{season}       its rated races (published, approved, corrections) and the season as shown
+GET  /api/v1/control/ratings/{season}/{round}   every drive: computed, as shown, the corrections
+PUT  /api/v1/control/ratings/{season}/{round}/{driver}   {category, score (null clears), note}
+POST|DELETE /api/v1/control/ratings/{season}/{round}/approval
+```
+
+Ratings corrections (`app.rating_overrides`): a category score (0-100) replaces the computed one and the race rating is
+recomputed from the categories with the output's weights; a race rating (`overall`, 0-10) sets it directly and is the only
+way to rate a driver who did not finish (the race then counts in his season). The public ratings routes apply them at once
+(not cached). Publication: every race of 2026 as computed; from 2027 a race only once approved (`app.rating_approvals`).
+
+Jobs from the panel: a race weekend download (`f1data.race-download`: the archive in the repository's `data/`, then the
+analysis), the analysis (`analysis.generate`: the local database; the cloud copy only with `cloud=yes`), the standings
+check, and the predictor's commands once it is connected. The runner on the same machine runs them.
+
 ## Running
 
 ```
+make dev       # the API, the job runner and the frontend together (http://localhost:5173, the control panel at /control)
+make admin-password   # store ADMIN_PASSWORD (.env) as the control panel's password
 make migrate   # apply migrations to DATABASE_URL
 make api       # serve on API_HOST:API_PORT
 make api-test
