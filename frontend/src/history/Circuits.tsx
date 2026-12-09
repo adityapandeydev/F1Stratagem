@@ -110,7 +110,7 @@ export function CircuitPage() {
     {state.status === 'loading' ? <Loading label="Loading the circuit…"/>
       : state.status === 'error' ? <ErrorState message="The circuit could not be loaded." retry={() => location.reload()}/>
       : d && <>
-        <MapCard circuit={d.circuit} layouts={d.layouts}/>
+        <MapCard key={`map-${d.circuit.id}`} circuit={d.circuit} layouts={d.layouts}/>
         <div className="circuit-pair">
         <Card eyebrow="At a glance" title={d.circuit.races ? `${d.circuit.races} race${d.circuit.races === 1 ? '' : 's'}` : 'First race to come'}>
           <dl className="circuit-facts">
@@ -131,7 +131,7 @@ export function CircuitPage() {
           </div> : <Empty>No race has been run here yet.</Empty>}
         </Card>
         </div>
-        {d.races.length > 0 && <CircuitLeaderboard circuit={d.circuit.id} seasons={[...new Set(d.races.map(r => r.season))].sort((a, b) => a - b)}/>}
+        {d.races.length > 0 && <CircuitLeaderboard key={`board-${d.circuit.id}`} circuit={d.circuit.id} seasons={[...new Set(d.races.map(r => r.season))].sort((a, b) => a - b)}/>}
         <Card className="champ-full" eyebrow="Layouts" title="How the circuit changed">
           <div className="standings-scroll"><table className="standings-table race-table layouts-table">
             <thead><tr><th aria-label="Drawing"/><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>

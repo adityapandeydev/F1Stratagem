@@ -10,7 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
 import { RaceHighlights } from './RaceHighlights'
-import { PickRace, SessionSwitch } from './RaceStory'
+import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
 import type { EventRaceEvents, RacePenalty } from '../api/types/event-race-events'
 
@@ -152,8 +152,9 @@ export function Overtaking({ year, round, races }: { year: number; round?: numbe
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   if (year < 2018) return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Lap data starts in 2018.</Empty></Card>
   if (round == null) return <><SeasonOvertaking year={year}/><PickRace year={year} view="overtaking" races={races}/></>
-  return <><div className="story-bar"><SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/></div>
-    <RaceOvertaking key={round + session} year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/></>
+  const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
+  return <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div>
+    <RaceOvertaking key={`${year}-${round}-${shown}`} year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>
 }
 
 function SeasonOvertaking({ year }: { year: number }) {

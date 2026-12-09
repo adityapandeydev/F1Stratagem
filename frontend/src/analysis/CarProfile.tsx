@@ -42,7 +42,9 @@ export function CarProfile({ year, round, races }: { year: number; round?: numbe
 }
 
 function RaceProfile({ year, round, race }: { year: number; round: number; race?: RaceSummary }) {
-  const [session, setSession] = useState<'Qualifying' | 'Sprint qualifying'>('Qualifying')
+  const [chosen, setSession] = useState<'Qualifying' | 'Sprint qualifying'>('Qualifying')
+  // a sprint qualifying choice falls back to qualifying on a weekend without a sprint (its switch is hidden there)
+  const session = race?.event.has_sprint ? chosen : 'Qualifying'
   const id = session === 'Qualifying' ? 'qualifying' : 'sprint_qualifying'
   const state = useApi(signal => api.corners(eventKey(year, round), id, signal), [year, round, id])
   const switcher = race?.event.has_sprint
@@ -53,7 +55,7 @@ function RaceProfile({ year, round, race }: { year: number; round: number; race?
       : state.status === 'ok' ? `Not measured: ${state.data.reason}.` : 'Not measured for this session.'
     return <>{switcher}<Card className="champ-full" eyebrow="Car profile" title="Straights and corners"><Empty>{why}</Empty></Card></>
   }
-  return <>{switcher}<Measured d={state.data} year={year} session={id}/></>
+  return <>{switcher}<Measured key={`${state.data.event.event_key}-${id}`} d={state.data} year={year} session={id}/></>
 }
 
 function Measured({ d, year, session }: { d: EventCorners; year: number; session: 'qualifying' | 'sprint_qualifying' }) {

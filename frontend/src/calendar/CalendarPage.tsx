@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { Fragment, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -68,10 +68,11 @@ export function CalendarPage() {
     </header>
     {cal.status === 'loading' || year == null ? <Loading/>
       : cal.status === 'error' || !cal.data ? <Empty>No calendar published for {year} yet.</Empty>
-      : <>
-        <RouteCard stops={all} year={year}/>
+      // the previous season stays while the next loads; the new one's cards enter as it arrives
+      : <Fragment key={cal.data.season}>
+        <RouteCard stops={all} year={cal.data.season}/>
         <GlanceCard cal={cal.data} stops={all}/>
-      </>}
+      </Fragment>}
   </main>
 }
 

@@ -50,7 +50,8 @@ export function Telemetry(p: Props) {
     onPointerDown={e => { drag.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); p.onScrub(toT(e.clientX)) }}
     onPointerMove={e => { if (drag.current) p.onScrub(toT(e.clientX)) }}
     onPointerUp={() => { drag.current = false }} onPointerCancel={() => { drag.current = false }}>
-    <Static {...p} speedY={speedY} tMax={tMax}/>
+    {/* a new axis, layout or set of laps fades in */}
+    <g key={`${p.axis}-${p.stacked}-${p.laps.map(l => l.id).join(',')}`} className="lx-fade"><Static {...p} speedY={speedY} tMax={tMax}/></g>
     {/* cursor: the first lap solid, the others dashed in their colour */}
     {p.laps.map((l, k) => { const x = cx(k), kk = Math.min(l.d.length - 1, Math.round(at[k] / (l.d[1] || 10)))
       const bands = p.stacked ? p.laps.length : 1, band = p.stacked ? k : 0

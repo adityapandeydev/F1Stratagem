@@ -1,3 +1,4 @@
+import { Segments } from '../championship/Segments'
 import { useEffect, useMemo, useState, type RefObject } from 'react'
 import { getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
@@ -144,9 +145,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
         <div><p className="eyebrow">Live track</p>
           <h2 id="track-heading">{current ? `${running} cars on circuit${headline ? ` · ${headline}` : ''}` : 'No session running'}</h2></div>
         <div className="track-tools">
-          <div className="seg" role="group" aria-label="Track colouring">
-            {(['Speed', 'Teams'] as const).map(option => <button key={option} aria-pressed={mode === option} onClick={() => setMode(option)}>{option}</button>)}
-          </div>
+          <Segments label="Track colouring" options={['Speed', 'Teams'] as const} value={mode} change={setMode}/>
           {current && <span className={`chip ${tone}`}><i className="dot" />{chip}</span>}
         </div>
       </div>

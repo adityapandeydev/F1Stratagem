@@ -1,6 +1,6 @@
 // The lap explorer's track: drawn from the layout's measured outline, flat (seen from above) or in 3D with the height of
 // the track from the cars' position feed (exaggerated so a climb shows), with the explored cars moving along it.
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { CircuitMap } from '../api/types/circuit-map'
 import { distAt, interp, MINI, miniSectors, type Lap } from './lapMath'
 
@@ -36,6 +36,18 @@ export function Track3D({ map, laps, length, t, mode, view, follow, onScrub }: P
   const props = useRef({ laps, t, mode, follow, length })
   props.current = { laps, t, mode, follow, length }
   cam.current.dirty = true
+  // a new colouring crossfades from the last frame drawn
+  const fade = useRef<{ img: HTMLCanvasElement; t0: number } | null>(null)
+  const firstMode = useRef(true)
+  useLayoutEffect(() => {
+    if (firstMode.current) { firstMode.current = false; return }
+    const cv = canvas.current
+    if (!cv || !cv.width || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const img = document.createElement('canvas')
+    img.width = cv.width; img.height = cv.height
+    img.getContext('2d')!.drawImage(cv, 0, 0)
+    fade.current = { img, t0: performance.now() }
+  }, [mode])
 
   // the outline in a centred, unit-size frame, with height per point (m) from the first lap that has heights
   const geo = useMemo(() => {
@@ -234,7 +246,13 @@ export function Track3D({ map, laps, length, t, mode, view, follow, onScrub }: P
         ctx.fillStyle = css('--label-bg', '#0b0d13'); ctx.fill(); ctx.strokeStyle = l.colour; ctx.lineWidth = 1.4; ctx.stroke()
         ctx.fillStyle = css('--label-text', '#fff'); ctx.textAlign = 'left'; ctx.fillText(label, x + 22, ly + .5); ctx.textAlign = 'center'
       }
-      c.dirty = moving || (follow && c.zoom > 1.01 && (Math.abs(c.cx - fx) > .0005 || Math.abs(c.cy - fy) > .0005))
+      const f = fade.current
+      if (f) {
+        const k = (performance.now() - f.t0) / 280
+        if (k >= 1) fade.current = null
+        else { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 - k * k; ctx.drawImage(f.img, 0, 0); ctx.restore() }
+      }
+      c.dirty = moving || !!fade.current || (follow && c.zoom > 1.01 && (Math.abs(c.cx - fx) > .0005 || Math.abs(c.cy - fy) > .0005))
     }
     const loop = () => { if (cam.current.dirty) draw(); raf = requestAnimationFrame(loop) }
     raf = requestAnimationFrame(loop)

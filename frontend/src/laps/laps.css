@@ -119,3 +119,6 @@ button.lx-chip[aria-pressed=true] { background: var(--tab-ink); color: var(--tab
 .lx-tel-card .pace-legend span { margin-right: 18px; }
 :root { --lx-shadow: rgba(0, 0, 0, .45); --lx-post: rgba(159, 176, 255, .16); }
 :root[data-theme="light"] { --lx-shadow: rgba(40, 50, 90, .10); --lx-post: rgba(70, 90, 170, .18); }
+.lx-fade { animation: lx-fade 320ms ease-out; }
+@keyframes lx-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lx-fade { animation: none; } }

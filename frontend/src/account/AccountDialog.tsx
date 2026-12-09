@@ -15,11 +15,13 @@ export function AccountDialog() {
   const [closing, setClosing] = useState(false)
   const [view, setView] = useState<'in' | 'new' | 'panel' | 'password' | 'done'>('in')
   const [welcome, setWelcome] = useState<Account | null>(null)
+  // each opening counts: the delayed close after signing in closes only the opening it belongs to
+  const opening = useRef(0)
 
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (d.open && !el.open) { setView(d.mode); setClosing(false); setWelcome(null); el.showModal() }
+    if (d.open && !el.open) { opening.current++; setView(d.mode); setClosing(false); setWelcome(null); el.showModal() }
   }, [d.open, d.mode])
 
   const close = () => {
@@ -28,7 +30,11 @@ export function AccountDialog() {
     setClosing(true)
     setTimeout(() => { ref.current?.close(); setClosing(false); closeAccount() }, reduce ? 0 : 180)
   }
-  const signedIn = (u: Account) => { setWelcome(u); setView('done'); setTimeout(close, d.reason ? 900 : 1300) }
+  const signedIn = (u: Account) => {
+    const k = opening.current
+    setWelcome(u); setView('done')
+    setTimeout(() => { if (opening.current === k) close() }, d.reason ? 900 : 1300)
+  }
 
   return <dialog ref={ref} className="acct" data-closing={closing ? '' : undefined} aria-labelledby="acct-title"
     onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === ref.current) close() }}>

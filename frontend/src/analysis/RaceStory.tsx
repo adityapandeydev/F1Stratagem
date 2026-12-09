@@ -67,6 +67,10 @@ function useRaceLaps(year: number, round: number, session: 'race' | 'sprint') {
   return { state, drivers }
 }
 
+/** The session shown: a sprint choice falls back to the race on a weekend without a sprint (the switch is hidden there, so
+ *  the choice could not be undone). */
+export const shownSession = (race: RaceSummary | undefined, session: 'Race' | 'Sprint') => race?.event.has_sprint ? session : 'Race'
+
 export function SessionSwitch({ race, session, set }: { race?: RaceSummary; session: 'Race' | 'Sprint'; set: (s: 'Race' | 'Sprint') => void }) {
   return race?.event.has_sprint ? <Segments label="Session" options={['Race', 'Sprint'] as const} value={session} change={set}/> : null
 }
@@ -83,7 +87,8 @@ export function RaceStory({ year, round, races }: { year: number; round?: number
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   const race = races.find(r => r.event.round === round)
   if (!round) return <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/><PickRace year={year} view="race-story" races={races}/></>
-  return <RaceStoryFor key={round + session} year={year} round={round} session={session} switcher={<SessionSwitch race={race} session={session} set={setSession}/>}/>
+  const shown = shownSession(race, session)
+  return <RaceStoryFor key={`${year}-${round}-${shown}`} year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>
 }
 
 function RaceStoryFor({ year, round, session, switcher }: { year: number; round: number; session: 'Race' | 'Sprint'; switcher: ReactNode }) {
@@ -303,7 +308,8 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
 export function Strategies({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   if (!round) return <><SeasonPitStops year={year}/><SeasonUndercuts year={year}/><PickRace year={year} view="strategies" races={races}/></>
-  return <StrategiesFor key={round + session} year={year} round={round} session={session} switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>
+  const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
+  return <StrategiesFor key={`${year}-${round}-${shown}`} year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>
 }
 
 function StrategiesFor({ year, round, session, switcher }: { year: number; round: number; session: 'Race' | 'Sprint'; switcher: ReactNode }) {

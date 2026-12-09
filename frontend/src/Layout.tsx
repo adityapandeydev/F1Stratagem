@@ -3,6 +3,7 @@ import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion }
 import { useLocation, useOutlet } from 'react-router'
 import { BootIntro, shouldShowIntro } from './components/BootIntro'
 import { Header } from './components/Header'
+import { RequestLine } from './components/RequestLine'
 import './motion.css'
 
 const RoutePanel = forwardRef<HTMLDivElement, { children: ReactNode; covered: boolean }>(
@@ -76,6 +77,7 @@ export function Layout() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="page" inert={intro}>
+        <RequestLine />
         <Header />
         <div className="route-stage" ref={stage}>
           <AnimatePresence mode="popLayout">

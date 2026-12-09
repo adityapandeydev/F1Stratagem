@@ -9,6 +9,7 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventLapExplorer, ExplorerLap } from '../api/types/event-lap-explorer'
 import type { SeasonLapExplorer } from '../api/types/season-lap-explorer'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import { Segments } from '../championship/Segments'
 import { currentMode, explorerColours, teamDisplayName } from '../theme/teamColours'
 import { Method } from '../ui/Method'
 import { Empty, ErrorState, Loading } from '../ui/States'
@@ -19,13 +20,14 @@ import './laps.css'
 
 const FIRST = 2018, LAST = 2026
 type Session = 'qualifying' | 'sprint_qualifying'
+type Shown = { d: EventLapExplorer; map: CircuitMap | null }
 const sessionName = (s: string) => s === 'sprint_qualifying' ? 'Sprint qualifying' : 'Qualifying'
 
 /** The last good value of an API state: shown while the next one loads, so the page stays and only new data moves in. */
 function useKept<T>(state: ApiState<T>): { data: T | null; loading: boolean; error: string | null } {
   const kept = useRef<T | null>(null)
   if (state.status === 'ok') kept.current = state.data
-  return { data: kept.current, loading: state.status === 'loading', error: state.status === 'error' ? state.error.message : null }
+  return { data: kept.current, loading: state.status === 'loading' || (state.status === 'ok' && !!state.stale), error: state.status === 'error' ? state.error.message : null }
 }
 
 export function LapExplorerPage() {
@@ -43,14 +45,18 @@ export function LapExplorerPage() {
     for (const [k, v] of Object.entries(patch)) v == null ? next.delete(k) : next.set(k, v)
     setSearch(next, { replace: true })
   }
-  const dataState = useApi(signal => event ? getJson<EventLapExplorer>(`/api/v1/events/${event}/lap-explorer?session=${session}${ids.length ? `&laps=${ids.join(',')}` : ''}`, signal)
-    : new Promise<EventLapExplorer>(() => {}), [event, session, ids.join(',')])
+  // the laps and their circuit's map arrive as one: the old pair stays on screen until both new ones are here, so new laps
+  // are never drawn on the previous circuit
+  const dataState = useApi(async signal => {
+    if (!event) return null
+    const d = await getJson<EventLapExplorer>(`/api/v1/events/${event}/lap-explorer?session=${session}${ids.length ? `&laps=${ids.join(',')}` : ''}`, signal)
+    const map = await getJson<CircuitMap>(`/api/v1/circuits/${d.event.circuit_id}/map?event=${d.event.event_key}`, signal)
+      .catch(e => { if (signal.aborted) throw e; return null })
+    return { d, map }
+  }, [event, session, ids.join(',')])
   const data = useKept(dataState)
-  const mapState = useApi(signal => data.data ? getJson<CircuitMap>(`/api/v1/circuits/${data.data.event.circuit_id}/map?event=${data.data.event.event_key}`, signal)
-    : new Promise<CircuitMap>(() => {}), [data.data?.event.event_key])
-  const map = useKept(mapState).data
+  const d = data.data?.d ?? null, map = data.data?.map ?? null
 
-  const d = data.data
   const laps: Lap[] = useMemo(() => {
     if (!d) return []
     const infos = d.traces.map(tr => d.laps.find(l => l.id === tr.id)!).filter(Boolean)
@@ -124,6 +130,7 @@ export function LapExplorerPage() {
       </div>
     </header>
     {seasonState.status === 'error' ? <Empty>{seasonState.error.message}</Empty>
+      : seasonState.status === 'ok' && !event ? <Empty>No qualifying session of {season} has measured laps yet.</Empty>
       : data.error && !d ? <ErrorState message={data.error}/>
       : !d ? <Loading/>
       : <Explorer d={d} laps={laps} map={map} length={length} t={Math.min(t, tMax)} tMax={tMax} setT={v => { setT(v); }}
@@ -172,15 +179,14 @@ function Explorer(p: ExplorerProps) {
             <div><p className="eyebrow">Track · {p.mode === 'faster' ? 'coloured by who was faster' : p.mode === 'speed' ? `coloured by ${laps[0].info.driver.code}'s speed` : p.mode === 'gear' ? `coloured by ${laps[0].info.driver.code}'s gear` : 'where the brakes were on'}</p>
               <h2>{d.event.name.replace(' Grand Prix', '')}, {MINI} mini-sectors</h2></div>
             <div className="card-actions lx-actions">
-              <div className="seg" role="group" aria-label="Colour the track by">{([['faster', 'Faster driver'], ['speed', 'Speed'], ['gear', 'Gear'], ['braking', 'Braking']] as const).map(([m, label]) =>
-                <button key={m} type="button" aria-pressed={p.mode === m} onClick={() => p.setMode(m)}>{label}</button>)}</div>
-              <div className="seg" role="group" aria-label="View">{(['2d', '3d'] as const).map(v =>
-                <button key={v} type="button" aria-pressed={p.view === v} onClick={() => p.setView(v)}>{v.toUpperCase()}</button>)}</div>
+              <Choice label="Colour the track by" value={p.mode} change={p.setMode}
+                items={[['faster', 'Faster driver'], ['speed', 'Speed'], ['gear', 'Gear'], ['braking', 'Braking']]}/>
+              <Choice label="View" value={p.view} change={p.setView} items={[['2d', '2D'], ['3d', '3D']]}/>
             </div>
           </header>
           {p.map && p.map.kind !== 'outline'
             ? <Track3D map={p.map} laps={laps} length={length} t={t} mode={p.mode} view={p.view} follow={p.follow} onScrub={scrubD}/>
-            : <div className="lx-track"><Empty>{p.map ? 'No measured map of this layout yet.' : 'Loading the map…'}</Empty></div>}
+            : <div className="lx-track"><Empty>No measured map of this layout yet.</Empty></div>}
           <TrackKey mode={p.mode} laps={laps}/>
           <div className="lx-player">
             <button type="button" className="lx-play" aria-label={p.playing ? 'Pause' : 'Play'} onClick={() => { if (!p.playing && t >= p.tMax) p.setT(0); p.setPlaying(x => !x) }}>
@@ -190,8 +196,7 @@ function Explorer(p: ExplorerProps) {
             <span className="lx-time fl-num">{t.toFixed(1)} s</span>
             <input className="lx-scrub" type="range" min={0} max={p.tMax} step={0.05} value={t} aria-label="Time into the lap"
               style={{ '--f': `${t / p.tMax * 100}%` } as React.CSSProperties} onChange={e => scrubT(Number(e.target.value))}/>
-            <div className="seg" role="group" aria-label="Playback speed">{[[.5, '½×'], [1, '1×'], [2, '2×']].map(([r, label]) =>
-              <button key={label} type="button" aria-pressed={p.rate === r} onClick={() => p.setRate(r as number)}>{label}</button>)}</div>
+            <Choice label="Playback speed" value={p.rate} change={p.setRate} items={[[.5, '½×'], [1, '1×'], [2, '2×']]}/>
             <button type="button" className="lx-chip" aria-pressed={p.follow} onClick={() => p.setFollow(!p.follow)}>Follow car</button>
           </div>
         </section>
@@ -217,10 +222,8 @@ function Explorer(p: ExplorerProps) {
         <header className="card-head">
           <div><p className="eyebrow">Telemetry</p><h2>Speed, pedals, gear and the gap</h2></div>
           <div className="card-actions lx-actions">
-            <div className="seg" role="group" aria-label="Horizontal axis">{(['distance', 'time'] as const).map(a =>
-              <button key={a} type="button" aria-pressed={p.axis === a} onClick={() => p.setAxis(a)}>{a === 'distance' ? 'Distance' : 'Time'}</button>)}</div>
-            <div className="seg" role="group" aria-label="Laps">{[false, true].map(s =>
-              <button key={String(s)} type="button" aria-pressed={p.stacked === s} onClick={() => p.setStacked(s)}>{s ? 'Stacked' : 'Overlay'}</button>)}</div>
+            <Choice label="Horizontal axis" value={p.axis} change={p.setAxis} items={[['distance', 'Distance'], ['time', 'Time']]}/>
+            <Choice label="Laps" value={p.stacked} change={p.setStacked} items={[[false, 'Overlay'], [true, 'Stacked']]}/>
           </div>
         </header>
         <div className="lx-chart"><Telemetry laps={laps} length={length} turns={turns} axis={p.axis} stacked={p.stacked} t={t} onScrub={scrubT}/></div>
@@ -237,6 +240,13 @@ function Explorer(p: ExplorerProps) {
       </section>
     </>}
   </div>
+}
+
+/** The site's sliding segmented control over values that are not their labels. */
+function Choice<V>({ label, items, value, change }: { label: string; items: readonly (readonly [V, string])[]; value: V; change: (v: V) => void }) {
+  const names = items.map(i => i[1])
+  return <Segments label={label} options={names} value={items.find(i => i[0] === value)?.[1] ?? names[0]}
+    change={name => change(items.find(i => i[1] === name)![0])}/>
 }
 
 function TrackKey({ mode, laps }: { mode: TrackMode; laps: Lap[] }) {

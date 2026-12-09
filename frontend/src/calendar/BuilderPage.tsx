@@ -80,8 +80,10 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const update = (f: (d: CalendarDocument) => CalendarDocument) => { setDoc(d => prune(f(d))); setDirty(true) }
   const [active, setActive] = useState<Slot | null>(null)
   const empty = slots(doc).filter(sl => !slotOf(doc, sl))
-  // the slot the next pick fills: the one the user clicked, else the first empty one
-  const target: Slot | null = active ?? empty[0] ?? null
+  // the slot the next pick fills: the one the user clicked (while it still exists: fewer races remove slots), else the first
+  // empty one
+  const live = active && slots(doc).some(sl => sameSlot(sl, active)) ? active : null
+  const target: Slot | null = live ?? empty[0] ?? null
   const n = lineCount(doc.rotations), cycle = cycleYears(doc.rotations)
   // rotation slots allowed for a number of races: half, rounded down
   const maxRot = (r: number) => Math.floor(r * (rules.max_rotation_slot_share || 0.5))
@@ -98,7 +100,8 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   useEffect(() => {
     const k = ++req.current
     const ctl = new AbortController()
-    if (doc.permanent.includes('') || doc.rotations.some(r => r.includes(''))) { setCheck(null); return }
+    // an incomplete calendar is not checked; a check still running for an earlier version is dropped with its flag
+    if (doc.permanent.includes('') || doc.rotations.some(r => r.includes(''))) { setCheck(null); setChecking(false); return }
     const t = setTimeout(() => {
       setChecking(true)
       calendarApi.check({ first_season: doc.first_season, permanent: doc.permanent, rotations: doc.rotations, seasons: editable ? doc.seasons : [], lines, search: true }, ctl.signal)
