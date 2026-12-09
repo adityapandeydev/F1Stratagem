@@ -154,6 +154,12 @@
         "time_s": {
           "type": "number"
         },
+        "track_c": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "tyre_age": {
           "type": [
             "number",
@@ -171,6 +177,7 @@
         "s3",
         "st",
         "time_s",
+        "track_c",
         "tyre_age"
       ],
       "type": "object"
@@ -296,6 +303,16 @@
         },
         "session": {
           "type": "string"
+        },
+        "weather": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionWeather"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -303,7 +320,8 @@
         "drivers",
         "event",
         "parts",
-        "session"
+        "session",
+        "weather"
       ],
       "type": "object"
     },
@@ -348,6 +366,46 @@
         "lap",
         "part",
         "time_s"
+      ],
+      "type": "object"
+    },
+    "SessionWeather": {
+      "additionalProperties": false,
+      "properties": {
+        "air_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "air_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rain": {
+          "type": "boolean"
+        },
+        "track_max": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "track_min": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "air_max",
+        "air_min",
+        "rain",
+        "track_max",
+        "track_min"
       ],
       "type": "object"
     },

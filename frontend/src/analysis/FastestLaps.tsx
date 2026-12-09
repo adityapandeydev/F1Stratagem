@@ -73,12 +73,14 @@ function Name({ r, year }: { r: Row; year: number }) {
 }
 
 function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps; rows: Row[]; year: number; qualifying: boolean }) {
-  const b = data.best
+  const b = data.best, w = data.weather
+  const range = (lo: number | null, hi: number | null) => lo == null || hi == null ? '–'
+    : Math.abs(hi - lo) < 0.05 ? `${lo.toFixed(1)} °C` : `${lo.toFixed(1)}–${hi.toFixed(1)} °C`
   const best = (v: number | null | undefined, top: number | null | undefined) => v != null && top != null && Math.abs(v - top) < 1e-6
   return <Card className="champ-full" eyebrow="Fastest laps" title="Each driver's quickest lap">
     <div className="tg-table-wrap"><table className="tg-table fl-table">
       <thead><tr><th>#</th><th>Driver</th><th>Lap</th><th>Gap</th><th>{qualifying ? 'Part · lap' : 'Lap no.'}</th><th>Tyre</th>
-        <th>S1</th><th>S2</th><th>S3</th><th title="The driver's best three sectors added up, from any of their laps">Best sectors</th>
+        <th title="Track temperature at the middle of the lap">Track</th><th>S1</th><th>S2</th><th>S3</th><th title="The driver's best three sectors added up, from any of their laps">Best sectors</th>
         <th title="Best sectors minus the quickest lap: time left on the table">Left out</th><th title="Highest speed at the speed trap, any lap">Top speed</th></tr></thead>
       <tbody>{rows.map((r, i) => { const l = r.best
         return <tr key={r.driver.id} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
@@ -90,18 +92,21 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
             <td className="fl-num">{qualifying ? `${l.part ?? '–'} · ${l.lap}` : l.lap}</td>
             <td>{l.compound ? <><Tyre compound={l.compound} used={l.fresh_tyre === false}/>
               {l.tyre_age != null && <small className="fl-age">{l.tyre_age} {l.tyre_age === 1 ? 'lap' : 'laps'}</small>}</> : '–'}</td>
+            <td className="fl-num">{l.track_c != null ? `${l.track_c.toFixed(1)} °C` : '–'}</td>
             {([['s1', b.s1], ['s2', b.s2], ['s3', b.s3]] as const).map(([k, top]) => { const v = l[k]
               return <td key={k} className={'fl-num' + (best(r[k], top) ? ' fl-best' : '')} title={r[k] != null ? `Best ${k.toUpperCase()}: ${sec(r[k]!)}` : undefined}>
                 {v != null ? sec(v) : '–'}</td> })}
             <td className={'fl-num' + (best(r.ideal, b.ideal) ? ' fl-best' : '')}>{r.ideal != null ? lapTime(r.ideal) : '–'}</td>
-            <td className="fl-num">{r.ideal != null ? (l.time_s - r.ideal).toFixed(3) : '–'}</td>
+            <td className="fl-num">{r.ideal != null ? Math.max(0, l.time_s - r.ideal).toFixed(3) : '–'}</td>
           </> : <td colSpan={10} className="tg-none fl-note">{r.note}</td>}
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>
     <Method>Each driver's quickest lap of the session{qualifying ? ', from any part of qualifying (not the qualifying order)' : ''}; deleted laps
       never count, nor do out-laps and in-laps{qualifying ? ', nor laps more than 10 s off the session’s best (a crash, a flag, a cool-down)' : ''}. Sectors are those of that lap; purple marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
-      added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}).</Method>
+      added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}). Track: the track temperature the timing feed reported
+      nearest the middle of the lap (readings about once a minute){w ? <>; through the session the track was {range(w.track_min, w.track_max)} and
+      the air {range(w.air_min, w.air_max)}{w.rain ? ', with rain reported' : ''}</> : '; no readings for this session'}.</Method>
   </Card>
 }
 

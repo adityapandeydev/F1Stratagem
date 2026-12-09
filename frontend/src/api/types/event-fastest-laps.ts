@@ -6,6 +6,7 @@ export interface EventFastestLaps {
   event: Event
   parts: string[]
   session: string
+  weather: SessionWeather | null
 }
 export interface FastBest {
   fl: number | null
@@ -44,6 +45,7 @@ export interface FastLap {
   s3: number | null
   st: number | null
   time_s: number
+  track_c: number | null
   tyre_age: number | null
 }
 export interface LapDriver {
@@ -68,4 +70,11 @@ export interface Event {
   name: string
   round: number
   season: number
+}
+export interface SessionWeather {
+  air_max: number | null
+  air_min: number | null
+  rain: boolean
+  track_max: number | null
+  track_min: number | null
 }

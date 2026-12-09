@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 
@@ -22,6 +23,18 @@ type FastestLapsResponse struct {
 	Best    FastBest        `json:"best"`
 	Drivers []FastLapDriver `json:"drivers"`
 	Parts   []string        `json:"parts"`
+	// the weather the timing feed reported during the session; nil when it reported none
+	Weather *SessionWeather `json:"weather"`
+}
+
+// SessionWeather is the range of the session's weather readings (about one a minute): track and air temperature in °C,
+// and whether rain was reported at any reading.
+type SessionWeather struct {
+	TrackMin *float64 `json:"track_min"`
+	TrackMax *float64 `json:"track_max"`
+	AirMin   *float64 `json:"air_min"`
+	AirMax   *float64 `json:"air_max"`
+	Rain     bool     `json:"rain"`
 }
 
 type FastBest struct {
@@ -68,6 +81,8 @@ type FastLap struct {
 	FreshTyre *bool    `json:"fresh_tyre"`
 	Part      *string  `json:"part"`
 	ST        *float64 `json:"st"`
+	// track temperature (°C) of the reading nearest the middle of the lap, within two minutes of it
+	TrackC *float64 `json:"track_c"`
 }
 
 type PartBest struct {
@@ -96,6 +111,61 @@ func maxp(a *float64, b *float64) *float64 {
 // by a flag, a cool-down) and does not count.
 const maxOffBest = 10.0
 
+// maxReadingGap: a lap's track temperature is the reading nearest the middle of the lap, if one is this close (s).
+const maxReadingGap = 120.0
+
+type weatherReading struct {
+	t       float64
+	track   *float64
+	air     *float64
+	raining bool
+}
+
+// sessionWeather reads the session's weather readings in time order and their range.
+func (s *Store) sessionWeather(ctx context.Context, event, session string) ([]weatherReading, *SessionWeather, error) {
+	rows, err := s.pool.Query(ctx, `
+		select t_s, track_c, air_c, coalesce(rain, false) from analysis.weather_current
+		where event_key = $1 and session = $2 order by t_s`, event, session)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	var out []weatherReading
+	w := &SessionWeather{}
+	for rows.Next() {
+		var r weatherReading
+		if err := rows.Scan(&r.t, &r.track, &r.air, &r.raining); err != nil {
+			return nil, nil, err
+		}
+		out = append(out, r)
+		w.TrackMin, w.TrackMax = minp(w.TrackMin, r.track), maxp(w.TrackMax, r.track)
+		w.AirMin, w.AirMax = minp(w.AirMin, r.air), maxp(w.AirMax, r.air)
+		w.Rain = w.Rain || r.raining
+	}
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	if len(out) == 0 {
+		return nil, nil, nil
+	}
+	return out, w, nil
+}
+
+// trackAt is the track temperature of the reading nearest t that has one, if within maxReadingGap.
+func trackAt(readings []weatherReading, t float64) *float64 {
+	var best *float64
+	gap := maxReadingGap
+	for _, r := range readings {
+		if r.track == nil {
+			continue
+		}
+		if d := math.Abs(r.t - t); d <= gap {
+			best, gap = r.track, d
+		}
+	}
+	return best
+}
+
 // FastestLaps reads one session's laps and keeps each driver's bests.
 func (s *Store) FastestLaps(ctx context.Context, event, session string) (FastestLapsResponse, error) {
 	ev, err := s.history.EventByKey(ctx, event)
@@ -105,7 +175,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), coalesce(driver_code, ''), coalesce(driver_number, ''), coalesce(team_id, ''),
 		       coalesce(team_name, ''), lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, compound, tyre_age, segment,
-		       coalesce(deleted, false), speed_i1, speed_i2, speed_fl, speed_st, coalesce(pit_in, false), coalesce(pit_out, false), fresh_tyre
+		       coalesce(deleted, false), speed_i1, speed_i2, speed_fl, speed_st, coalesce(pit_in, false), coalesce(pit_out, false), fresh_tyre, lap_end_s
 		from analysis.laps_current
 		where event_key = $1 and session = $2
 		order by driver_number, lap_number`, event, session)
@@ -126,6 +196,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		fresh  *bool
 		part   *string
 		st     *float64
+		end    *float64
 	}
 	var laps []timed
 	sessionBest := 0.0
@@ -137,8 +208,9 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		var comp, part *string
 		var del, pin, pout bool
 		var fresh *bool
+		var end *float64
 		if err := rows.Scan(&id, &code, &number, &teamID, &teamName, &lap, &lt, &s1, &s2, &s3, &comp, &age, &part, &del,
-			&i1, &i2, &fl, &st, &pin, &pout, &fresh); err != nil {
+			&i1, &i2, &fl, &st, &pin, &pout, &fresh, &end); err != nil {
 			return out, err
 		}
 		i, ok := idx[id]
@@ -163,7 +235,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 			d.S1, d.S2, d.S3 = minp(d.S1, s1), minp(d.S2, s2), minp(d.S3, s3)
 			continue
 		}
-		laps = append(laps, timed{i, lap, *lt, s1, s2, s3, comp, age, fresh, part, st})
+		laps = append(laps, timed{i, lap, *lt, s1, s2, s3, comp, age, fresh, part, st, end})
 		if sessionBest == 0 || *lt < sessionBest {
 			sessionBest = *lt
 		}
@@ -171,6 +243,11 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	readings, weather, err := s.sessionWeather(ctx, event, session)
+	if err != nil {
+		return out, err
+	}
+	out.Weather = weather
 	parts := map[string]bool{}
 	for _, l := range laps {
 		d := &out.Drivers[l.driver]
@@ -181,6 +258,9 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 		d.Laps++
 		if d.Best == nil || l.time < d.Best.TimeS {
 			d.Best = &FastLap{Lap: l.lap, TimeS: l.time, S1: l.s1, S2: l.s2, S3: l.s3, Compound: l.comp, TyreAge: l.age, FreshTyre: l.fresh, Part: l.part, ST: l.st}
+			if l.end != nil {
+				d.Best.TrackC = trackAt(readings, *l.end-l.time/2)
+			}
 		}
 		if l.part != nil && qualifying {
 			parts[*l.part] = true
