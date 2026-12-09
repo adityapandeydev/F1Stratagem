@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import { Card } from '../ui/Card'
 import { Loaded } from '../ui/States'
 import { Globe, type GlobeVenue } from './Globe'
-import { SeasonLine, type Race } from './SeasonLine'
+import { SeasonLegend, SeasonLine, type Race } from './SeasonLine'
 import { calendarApi, cycleYears, lineCount, seasonVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
 import { currentAccount, openAccount, useAccount } from '../account/account'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
@@ -93,6 +93,8 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const races = doc.permanent.length + doc.rotations.length
   const visited = doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)
   const lines = Array.from({ length: n }, (_, k) => doc.first_season + offset + k)
+  // the venues of the rotation slots: drawn as rotation venues in the season lines
+  const rotationIds = new Set(doc.rotations.flat().filter(Boolean))
   const editable = offset === 0
   const shownLine = line != null && lines.includes(line) ? line : lines[0]
 
@@ -278,7 +280,9 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
           ? <>The calendar keeps {n === 1 ? 'one season line' : `${n} season lines`}: {doc.rotations.length ? `with the rotations, the venues repeat every ${cycle} season${cycle > 1 ? 's' : ''}; ` : ''}the program suggests the shortest-travel order that keeps every rule. Drag a round to another weekend, or click it and then a free week; every change is checked.</>
           : <>Later seasons of the cycle, as the program would order them (only the first {n === 1 ? 'season is' : `${n} seasons are`} saved with the calendar).</>}</p>
         {!check && <p className="muted">Searching the best order…</p>}
+        <SeasonLegend/>
         {lines.map(y => { const l = lineRaces(y); return <SeasonLine key={y} year={y} races={l.races} venues={venues} built={built(y)} editable={editable} suggested={l.suggested}
+          rotation={rotationIds}
           selected={y === shownLine} onSelect={() => setLine(y)} onChange={rs => setLineRaces(y, rs)}/> })}
       </>}
     </Card>

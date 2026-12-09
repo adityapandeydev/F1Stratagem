@@ -79,7 +79,14 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .sl-cell[data-blocked] { background: repeating-linear-gradient(135deg, color-mix(in oklab, #60a5fa 30%, transparent) 0 3px, transparent 3px 7px); cursor: not-allowed; }
 .sl-chip { font: inherit; font-size: 10.5px; font-weight: 750; letter-spacing: .02em; width: calc(100% - 3px); height: 30px; padding: 0; border-radius: 7px; border: 0;
   background: #8b7cf6; color: #fff; cursor: grab; position: relative; }
-.sl-chip[data-run="2"] { background: #a78bfa; } .sl-chip[data-run="3"] { background: #f08a4b; }
+/* the chip's colour is its role, as on the globe: permanent violet, rotation orange (back-to-backs are labelled underneath) */
+.sl-chip[data-role="rotation"] { background: #f08a4b; }
+.sl-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
+.sl-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.sl-legend b { color: var(--text); font-weight: 600; font-size: 11.5px; }
+.sl-key { width: 18px; height: 12px; border-radius: 3px; background: #8b7cf6; display: inline-block; }
+.sl-key.rotation { background: #f08a4b; }
+.sl-key-dot { width: 7px; height: 7px; border-radius: 50%; background: #f5a524; box-shadow: 0 0 0 1.5px #fff; display: inline-block; }
 .sl-chip[data-warn]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #f5a524; box-shadow: 0 0 0 1.5px #fff; }
 .sl-chip[data-moving] { outline: 2px solid var(--text); outline-offset: 1px; }
 .sl-tray .sl-chip { width: 40px; display: inline-block; }

@@ -4,7 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loaded } from '../ui/States'
 import { Globe, type GlobeVenue } from './Globe'
-import { SeasonLine } from './SeasonLine'
+import { SeasonLegend, SeasonLine } from './SeasonLine'
 import { calendarApi } from './builderApi'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import './calendar.css'
@@ -57,7 +57,9 @@ export function FanCalendarPage() {
           </Card>
         </div>
         <Card eyebrow="Season lines" title={seasons.map(s => s.season).join(' · ')}>
+          <SeasonLegend/>
           {seasons.map(s => <SeasonLine key={s.season} year={s.season} races={races(s.season)} venues={map} built={s} editable={false} suggested={false}
+            rotation={new Set(c.document.rotations.flat())}
             selected={s.season === shown?.season} onSelect={() => setLine(s.season)}/>)}
         </Card>
         <Card eyebrow="Predictions" title="Season simulations">

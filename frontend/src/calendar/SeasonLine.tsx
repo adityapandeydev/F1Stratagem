@@ -28,7 +28,19 @@ function shape(weeks: number[], sundays: string[]) {
 
 /** One season of the calendar as a strip of its Sundays: rounds placed by week, blocks and the summer break marked. When
  * editable, a round moves by dragging it, or by clicking it and then a free week; weeks its climate blocks are hatched. */
-export function SeasonLine({ year, races, venues, built, editable, suggested, selected, onSelect, onChange }: {
+/** What the season lines' colours and marks mean (one legend above them). */
+export function SeasonLegend() {
+  return <p className="sl-legend" aria-label="Legend">
+    <span><i className="sl-key"/>Permanent venue</span>
+    <span><i className="sl-key rotation"/>Rotation venue (this season's turn)</span>
+    <span><i className="sl-key-dot"/>Climate caution: hover the round for why</span>
+    <span><b>double · triple</b> races on consecutive weekends</span>
+  </p>
+}
+
+export function SeasonLine({ year, races, venues, built, editable, suggested, selected, onSelect, onChange, rotation }: {
+  /** the venues of the rotation slots (their chips are drawn as rotation venues) */
+  rotation?: Set<string>
   year: number; races: Race[]; venues: Map<string, Venue>; built: BuiltSeason | null; editable: boolean; suggested: boolean
   selected: boolean; onSelect: () => void; onChange?: (races: Race[]) => void
 }) {
@@ -37,8 +49,6 @@ export function SeasonLine({ year, races, venues, built, editable, suggested, se
   const at = new Map(races.map(r => [r.date, r.circuit]))
   const weeks = races.map(r => sundays.indexOf(r.date)).filter(k => k >= 0)
   const { runs, breaks } = shape(weeks, sundays)
-  const inRun = new Map<number, number>()
-  runs.forEach(r => r.forEach(k => inRun.set(k, r.length)))
   const route = suggested ? built?.best : built?.user ?? null
   const info = new Map<string, BuiltRace>((route?.races ?? []).map(r => [r.circuit, r]))
   const unplaced = (built?.venues ?? []).filter(id => !races.some(r => r.circuit === id))
@@ -61,9 +71,10 @@ export function SeasonLine({ year, races, venues, built, editable, suggested, se
   const broken = built?.broken ?? []
   const chip = (id: string, k: number | null) => {
     const v = venues.get(id), r = info.get(id)
-    const tip = [v?.name ?? id, k != null ? `${weekLabel(sundays[k])} (${sundays[k]})` : 'no date yet',
+    const rot = rotation?.has(id) ?? false
+    const tip = [`${v?.name ?? id} · ${rot ? 'rotation venue' : 'permanent venue'}`, k != null ? `${weekLabel(sundays[k])} (${sundays[k]})` : 'no date yet',
       r && r.leg_km ? `${km(r.leg_km)} from the previous race` : '', ...(r?.warnings ?? [])].filter(Boolean).join('\n')
-    return <button type="button" key={id} className="sl-chip" data-run={k != null ? inRun.get(k) : undefined} data-warn={r?.warnings.length ? '' : undefined}
+    return <button type="button" key={id} className="sl-chip" data-role={rot ? 'rotation' : undefined} data-warn={r?.warnings.length ? '' : undefined}
       data-moving={moving === id ? '' : undefined} title={tip} draggable={editable}
       onDragStart={e => { e.dataTransfer.setData('text/plain', id); setMoving(id) }} onDragEnd={() => setMoving(null)}
       onClick={e => { e.stopPropagation(); if (editable) setMoving(moving === id ? null : id) }}>{v?.code ?? id.slice(0, 3).toUpperCase()}</button>
