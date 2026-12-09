@@ -21,6 +21,7 @@ pub mod laps;
 pub mod normals;
 pub mod pace;
 pub mod race_laps;
+pub mod ratings;
 pub mod pipeline;
 pub mod season;
 pub mod site_copy;
