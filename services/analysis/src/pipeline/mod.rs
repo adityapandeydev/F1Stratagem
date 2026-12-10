@@ -95,6 +95,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::timing::undercuts::Undercuts::new()),
         Box::new(crate::timing::traffic::Traffic::new()),
         Box::new(crate::corners::Corners::new()),
+        Box::new(crate::pass_places::PassPlaces::new()),
         Box::new(crate::race_laps::RaceLaps::new()),
         Box::new(crate::envelope::job::Envelope::new()),
         Box::new(crate::teammates::qualifying::TeammatesQualifying::new()),

@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
 import { RaceHighlights } from './RaceHighlights'
+import { PassPlacesCard } from './PassPlaces'
 import { GridFlag, PassBars, PassLaps, PassesPerRace, SeasonPassBars } from './OvertakingViews'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
@@ -213,5 +214,6 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
       <PassLaps d={d} focus={focus} year={year}/>
       <p className="pace-legend"><span className="pit-n">{d.passes.length} passes in all · pick a driver above to label their passes</span></p>
     </Card>
+    <PassPlacesCard d={d} session={session}/>
   </>
 }

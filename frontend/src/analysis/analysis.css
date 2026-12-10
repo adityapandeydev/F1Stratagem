@@ -1338,3 +1338,17 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 .ps-key-bar { width: 22px; height: 8px; border-radius: 4px; background: var(--muted); opacity: .7; }
 .ps-key-tick { width: 2px; height: 14px; border-radius: 1px; background: var(--text); margin-left: 8px; }
 @media (max-width: 900px) { .ps-colheads { grid-template-columns: 24px 1fr 90px 90px; } .ps-colheads > :nth-child(3), .ps-colheads > :nth-child(6) { display: none; } }
+
+/* Passing places: map with a bubble per turn, ranked turns beside it */
+.pp-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); gap: 22px; align-items: center; }
+.pp-circuit { height: min(460px, 52vw); }
+.pp-map-ph { height: min(460px, 52vw); border-radius: 14px; background: var(--hatch, var(--panel)); }
+.pass-mark { fill: #f2a900; fill-opacity: .4; stroke: #f2a900; stroke-width: 2.5; }
+.pp-sub { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.pp-table { width: 100%; }
+.pp-table td:first-child { width: 56px; }
+.pp-bar-h { width: 50%; }
+.pp-bar-cell { white-space: nowrap; text-align: left !important; }
+.pp-bar { display: inline-block; height: 8px; border-radius: 4px; background: #f2a900; opacity: .85; vertical-align: middle; margin-right: 8px; max-width: calc(100% - 48px); }
+.pp-bar-cell small { color: var(--muted); }
+@media (max-width: 860px) { .pp-body { grid-template-columns: 1fr; } .pp-circuit, .pp-map-ph { height: 72vw; } }

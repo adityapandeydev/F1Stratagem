@@ -7,6 +7,7 @@ export interface EventRaceEvents {
   neutral: Neutralisation[]
   passes: RacePass[]
   penalties: RacePenalty[]
+  places: PassPlaces | null
   session: string
   starters: number
 }
@@ -51,6 +52,7 @@ export interface RacePass {
   passed: string
   passer: string
   position: number
+  turn: string | null
 }
 export interface RacePenalty {
   code: string
@@ -60,4 +62,23 @@ export interface RacePenalty {
   places: number | null
   reason: string
   seconds: number | null
+}
+export interface PassPlaces {
+  layout: PassPlacesLayout
+  layout_id: string
+  passes: number
+  placed: number
+  reason: string | null
+  turns: PassPlaceTurn[]
+}
+export interface PassPlacesLayout {
+  first_season: number
+  passes: number
+  placed: number
+  races: number
+  turns: PassPlaceTurn[]
+}
+export interface PassPlaceTurn {
+  passes: number
+  turn: string
 }

@@ -20,6 +20,7 @@ pub mod history;
 pub mod laps;
 pub mod normals;
 pub mod pace;
+pub mod pass_places;
 pub mod race_laps;
 pub mod ratings;
 pub mod pipeline;

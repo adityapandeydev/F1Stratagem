@@ -66,6 +66,34 @@ type RacePass struct {
 	Passer   string `json:"passer"`
 	Passed   string `json:"passed"`
 	Position int    `json:"position"`
+	// the numbered turn the pass belongs to (the turn it led into, or the one just behind on the exit); null when the
+	// car positions do not show it
+	Turn *string `json:"turn"`
+}
+
+// PassPlaceTurn: passes placed at one numbered turn.
+type PassPlaceTurn struct {
+	Turn   string `json:"turn"`
+	Passes int    `json:"passes"`
+}
+
+// PassPlaces: where the passes were made, at this race and at every race (or sprint) on the same layout from 2018 up to
+// this one. Passes counts the passes; Placed those the car positions show; Reason says why none could be placed.
+type PassPlaces struct {
+	LayoutID string           `json:"layout_id"`
+	Reason   *string          `json:"reason"`
+	Passes   int              `json:"passes"`
+	Placed   int              `json:"placed"`
+	Turns    []PassPlaceTurn  `json:"turns"`
+	Layout   PassPlacesLayout `json:"layout"`
+}
+
+type PassPlacesLayout struct {
+	Races  int             `json:"races"`
+	First  int             `json:"first_season"`
+	Passes int             `json:"passes"`
+	Placed int             `json:"placed"`
+	Turns  []PassPlaceTurn `json:"turns"`
 }
 
 type EventRaceEventsResponse struct {
@@ -77,6 +105,8 @@ type EventRaceEventsResponse struct {
 	Drivers   []RaceEventDriver `json:"drivers"`
 	Penalties []RacePenalty     `json:"penalties"`
 	Passes    []RacePass        `json:"passes"`
+	// null when not measured for this session
+	Places *PassPlaces `json:"places"`
 }
 
 func (s *Store) EventRaceEvents(ctx context.Context, event, session string) (EventRaceEventsResponse, error) {
@@ -141,19 +171,77 @@ func (s *Store) EventRaceEvents(ctx context.Context, event, session string) (Eve
 		out.Penalties = append(out.Penalties, p)
 	}
 	rows.Close()
-	rows, err = s.pool.Query(ctx, `select lap, passer, passed, position from analysis.race_passes_current where session_id = $1 order by lap, position`, id)
+	rows, err = s.pool.Query(ctx, `select p.lap, p.passer, p.passed, p.position, pl.turn from analysis.race_passes_current p
+		left join analysis.pass_places_current pl on pl.session_id = p.session_id and pl.lap = p.lap and pl.passer = p.passer and pl.passed = p.passed
+		where p.session_id = $1 order by p.lap, p.position`, id)
 	if err != nil {
 		return out, err
 	}
-	defer rows.Close()
 	for rows.Next() {
 		var p RacePass
-		if err := rows.Scan(&p.Lap, &p.Passer, &p.Passed, &p.Position); err != nil {
+		if err := rows.Scan(&p.Lap, &p.Passer, &p.Passed, &p.Position, &p.Turn); err != nil {
+			rows.Close()
 			return out, err
 		}
 		out.Passes = append(out.Passes, p)
 	}
-	return out, rows.Err()
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Places, err = s.passPlaces(ctx, id, event, session)
+	return out, err
+}
+
+// passPlaces: this session's passes by turn, and those of every session of the same kind on its layout up to it.
+func (s *Store) passPlaces(ctx context.Context, id, event, session string) (*PassPlaces, error) {
+	pp := PassPlaces{Turns: []PassPlaceTurn{}, Layout: PassPlacesLayout{Turns: []PassPlaceTurn{}}}
+	var measured bool
+	var reason string
+	err := s.pool.QueryRow(ctx, `select layout_id, measured, reason, passes, placed from analysis.pass_place_sessions_current where session_id = $1`, id).
+		Scan(&pp.LayoutID, &measured, &reason, &pp.Passes, &pp.Placed)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !measured {
+		pp.Reason = &reason
+	}
+	turns := func(where string, args ...any) ([]PassPlaceTurn, error) {
+		rows, err := s.pool.Query(ctx, `select p.turn, count(*) from analysis.pass_places_current p
+			join analysis.pass_place_sessions_current s on s.session_id = p.session_id
+			where p.turn is not null and `+where+` group by p.turn order by count(*) desc, p.turn`, args...)
+		if err != nil {
+			return nil, err
+		}
+		defer rows.Close()
+		out := []PassPlaceTurn{}
+		for rows.Next() {
+			var t PassPlaceTurn
+			if err := rows.Scan(&t.Turn, &t.Passes); err != nil {
+				return nil, err
+			}
+			out = append(out, t)
+		}
+		return out, rows.Err()
+	}
+	if pp.Turns, err = turns(`s.session_id = $1`, id); err != nil {
+		return nil, err
+	}
+	// as of this weekend: the layout's races (or sprints) up to and including this one
+	const upTo = `s.layout_id = $1 and s.session = $2 and s.measured and s.event_key <= $3`
+	err = s.pool.QueryRow(ctx, `select count(*), coalesce(min(s.season), 0), coalesce(sum(s.passes), 0), coalesce(sum(s.placed), 0)
+		from analysis.pass_place_sessions_current s where `+upTo, pp.LayoutID, session, event).
+		Scan(&pp.Layout.Races, &pp.Layout.First, &pp.Layout.Passes, &pp.Layout.Placed)
+	if err != nil {
+		return nil, err
+	}
+	if pp.Layout.Turns, err = turns(upTo, pp.LayoutID, session, event); err != nil {
+		return nil, err
+	}
+	return &pp, nil
 }
 
 // SeasonRace is one race (or sprint) of the season: passes on track, neutralisations and cars that did not finish.
