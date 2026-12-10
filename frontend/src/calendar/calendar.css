@@ -12,10 +12,6 @@
 .cs-heading h1 { font-size: clamp(44px, 7vw, 88px); letter-spacing: -.045em; }
 .cs-lead { max-width: 640px; margin: 10px 0 0; color: var(--muted); font-size: 16px; line-height: 1.5; }
 .cs-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
-.cs-years { display: inline-flex; align-items: center; gap: 2px; padding: 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
-.cs-years > button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 8px 12px; border-radius: 10px; cursor: pointer; }
-.cs-years > button[aria-pressed=true] { background: var(--pressed); color: var(--text); font-weight: 650; }
-.cs-years .season-pick { margin-left: 2px; }
 .cs-btn { display: inline-flex; align-items: center; padding: 11px 18px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text);
   text-decoration: none; font-size: 14.5px; font-weight: 600; }
 .cs-btn:hover { border-color: var(--muted); }

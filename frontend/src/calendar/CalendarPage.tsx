@@ -1,8 +1,7 @@
-import { Fragment, useState } from 'react'
+import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Empty, Loading } from '../ui/States'
-import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { seasonCalendar } from '../weekend/calendar'
 import type { SeasonCalendar } from '../api/types/season-calendar'
 import { sunsetUtc } from './geo'
@@ -27,7 +26,8 @@ function stops(cal: SeasonCalendar): Stop[] {
   })
 }
 
-/** The season the page opens on: next year's once its calendar is published, else this year's, else last year's. */
+/** The one season the page shows: next year's once its calendar is published, else this year's, else last year's. Earlier
+ *  seasons are in History. */
 function useLatestSeason(): number | null {
   const y = new Date().getUTCFullYear()
   const next = useApi(signal => seasonCalendar(y + 1, signal), [y])
@@ -39,17 +39,12 @@ function useLatestSeason(): number | null {
 }
 
 export function CalendarPage() {
-  const latest = useLatestSeason()
-  const [picked, setPicked] = useState<number | null>(null)
-  const year = picked ?? latest
+  const year = useLatestSeason()
   const cal = useApi(signal => year == null ? Promise.resolve(null) : seasonCalendar(year, signal), [year])
   const builder = useApi(signal => calendarApi.venues(signal), [])
   const all = cal.status === 'ok' && cal.data ? stops(cal.data) : []
   const run = all.filter(s => s.w.status !== 'cancelled')
   const ahead = run.filter(s => s.w.status === 'upcoming').length
-  const now = new Date().getUTCFullYear()
-  const recent = latest ? [latest - 2, latest - 1, latest] : []
-  const years = latest ? Array.from({ length: latest - 1949 }, (_, k) => latest - k) : []
   const venues = builder.status === 'ok' ? new Map(builder.data.venues.map(v => [v.id, v])) : null
   return <main className="championship calendar-page" aria-labelledby="calendar-title">
     <header className="champ-heading cs-heading">
@@ -59,16 +54,12 @@ export function CalendarPage() {
         <p className="cs-lead">Every round of the season on the globe and weekend by weekend, with what changed from the calendar first published.</p>
       </div>
       <div className="champ-actions cs-actions">
-        <span className="cs-years" role="group" aria-label="Season">{recent.map(y => <button key={y} type="button" aria-pressed={y === year} onClick={() => setPicked(y)}>{y}{y > now ? ' · planned' : ''}</button>)}
-          <span className="season-pick"><ChampionshipPicker docked={false} label="Season" caption={year != null && !recent.includes(year) ? String(year) : 'Earlier'} value={String(year ?? '')}
-            options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => setPicked(Number(k))}/></span></span>
         <Link className="cs-btn" to="/community">Fan calendars</Link>
         <Link className="cs-btn primary" to="/calendar/build">Build your own</Link>
       </div>
     </header>
     {cal.status === 'loading' || year == null ? <Loading/>
       : cal.status === 'error' || !cal.data ? <Empty>No calendar published for {year} yet.</Empty>
-      // the previous season stays while the next loads; the new one's cards enter as it arrives
       : <Fragment key={cal.data.season}>
         <Summary cal={cal.data} all={all}/>
         <div className="cs-pair"><RouteGlobe all={all} year={cal.data.season}/><WeekendList cal={cal.data} all={all}/></div>
