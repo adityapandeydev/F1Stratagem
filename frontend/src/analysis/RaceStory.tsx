@@ -19,6 +19,7 @@ import { RaceUndercuts, SeasonUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
 import { RaceConsistency, SeasonConsistency } from './Consistency'
 import { Bands, LapRows, WhatHappened, fmtLap, type Driver, type Lap } from './RaceStoryViews'
+import { CrewLoss, Families, StintChart, StintLegend, StopTimeline } from './StrategyViews'
 import type { Neutralisation } from '../api/types/event-race-events'
 
 
@@ -333,26 +334,27 @@ export function Strategies({ year, round, races }: { year: number; round?: numbe
 }
 
 function StrategiesFor({ year, round, session, switcher }: { year: number; round: number; session: 'Race' | 'Sprint'; switcher: ReactNode }) {
-  const { state, drivers } = useRaceLaps(year, round, session === 'Race' ? 'race' : 'sprint')
-  const laps = Math.max(1, ...drivers.map(d => d.laps.at(-1)?.lap ?? 0))
+  const id = session === 'Race' ? 'race' : 'sprint'
+  const { state, drivers } = useRaceLaps(year, round, id)
+  const ev = useApi(signal => api.raceEvents(eventKey(year, round), id, signal), [year, round, id])
+  const pits = useApi(signal => api.pitStops(eventKey(year, round), id, signal), [year, round, id])
+  const events = ev.status === 'ok' ? ev.data : null
+  const laps = Math.max(1, events?.laps ?? 0, ...drivers.map(d => d.laps.at(-1)?.lap ?? 0))
   return <Gate state={state} year={year}>
     <div className="story-bar">{switcher}</div>
-    <Card className="champ-full" eyebrow="Strategies" title="Every stint">
-      <ol className="stints">{drivers.map((d, i) => {
-        const stints = [...new Set(d.laps.map(l => l.stint))].filter((s): s is number => s != null).map(s => d.laps.filter(l => l.stint === s))
-        return <li key={d.id} className="tint" style={{ ...colour(d.team, year, d.step), '--i': Math.min(i, 20) } as CSSProperties}>
-          <span className="pace-team"><i/>{d.code}<small>{teamDisplayName(d.team, year)}</small></span>
-          <span className="stint-row">{stints.map(st => <span key={st[0].lap} className={'stint ' + compoundClass(st[0].compound) + (st[0].fresh === false ? ' used' : '')}
-            style={{ left: `${(st[0].lap - 1) / laps * 100}%`, width: `${(st.at(-1)!.lap - st[0].lap + 1) / laps * 100}%` }}
-            title={`${d.code}: ${COMPOUNDS[st[0].compound ?? ''] ?? 'unknown tyre'}${st[0].fresh === false ? ' (used set)' : st[0].fresh ? ' (new set)' : ''}, laps ${st[0].lap}–${st.at(-1)!.lap} (${count(st.length, 'lap')})`}>
-            {st.length >= 6 ? <em className="stint-n">{st.length}</em> : ''}</span>)}</span>
-          <b>{stints.length - 1} {stints.length - 1 === 1 ? 'stop' : 'stops'}</b>
-        </li>
-      })}</ol>
-      <p className="pace-legend">{Object.entries(COMPOUNDS).map(([k, v]) => <span key={k}><i className={'dot-key ' + compoundClass(k)}/>{v}</span>)}
-        <span><i className="stint-key used"/>Hatched: a used set</span><span>Bar length: laps on that set · finishing order</span></p>
+    <Card className="champ-full" eyebrow="Strategies" title="Every stint" actions={<StintLegend ev={events}/>}>
+      <StintChart drivers={drivers} ev={events} year={year}/>
     </Card>
-    <RacePitStops year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
-    <RaceUndercuts year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
+    <Card className="champ-full" eyebrow="Pit stops" title="When they stopped">
+        {pits.status === 'loading' ? <Loading/> : pits.status === 'error' ? <Empty>No pit stops measured for this session.</Empty>
+          : <StopTimeline stops={pits.data.stops} ev={events} laps={laps} year={year}/>}
+    </Card>
+    <Card className="champ-full" eyebrow="Strategy families" title="What each plan was worth"><Families drivers={drivers} ev={events} year={year}/>
+      <Method>Drivers grouped by the order of compounds they ran (a used set counts as its compound), most common plan first, with the best finish on each.</Method></Card>
+    <RacePitStops year={year} round={round} session={id}/>
+    <div className="sx-pair">
+      {pits.status === 'ok' ? <CrewLoss stops={pits.data.stops} year={year}/> : <span/>}
+      <RaceUndercuts year={year} round={round} session={id}/>
+    </div>
   </Gate>
 }
