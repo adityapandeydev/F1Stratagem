@@ -89,6 +89,7 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
         <Segments label="Session" options={sessions} value={shown} change={setSession}/>
       </div>
     </header>
+    <RaceTiles season={year} keyed={key}/>
     <Card className="champ-full" eyebrow={shown === 'Qualifying' ? 'Qualifying' : 'Classification'}
       title={shown === 'Race' ? shortName(e.name) : `${shown} · ${shortName(e.name)}`}>
       <div className="session-slider">
@@ -115,11 +116,11 @@ function ResultsTable({ season, keyed, session }: { season: number; keyed: strin
     : <ErrorState message="The classification could not be loaded." retry={() => location.reload()}/>
   const rows = state.data.results
   const fl = rows.some(r => r.fastest_lap?.time)
-  return <div className="standings-scroll"><table className="standings-table race-table">
+  return <div className="standings-scroll"><table className="standings-table race-table rows-pill">
     <thead><tr><th>Pos</th><th>Driver</th><th>Team</th><th>Grid</th><th>Laps</th><th>Time / status</th><th>Points</th>{fl && <th>Fastest lap</th>}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={r.driver.id + r.constructor.id + i} className="standing-row tint"
       style={{ ...colour(r.constructor.name, season), '--row-delay': Math.min(i, 20) * 22 + 'ms' } as CSSProperties}>
-      <td>{r.position ?? r.position_text}</td>
+      <td className={r.position != null && r.position <= 3 ? 'on-podium' : undefined}>{r.position ?? r.position_text}</td>
       <td><div className="entry-name"><i/>{fullName(r.driver)}{r.driver.number && <span className="nationality">#{r.driver.number}</span>}</div></td>
       <td>{teamDisplayName(r.constructor.name, season)}</td>
       <td>{r.grid === 0 ? 'Pit lane' : r.grid ?? '–'}</td>
@@ -129,6 +130,29 @@ function ResultsTable({ season, keyed, session }: { season: number; keyed: strin
       {fl && <td className={r.fastest_lap?.rank === 1 ? 'fastest-lap' : undefined}>{r.fastest_lap?.time ?? '–'}</td>}
     </tr>)}</tbody>
   </table></div>
+}
+
+/** The race opens on four tiles: winner and time, winning margin, pole, fastest lap (from the published classifications). */
+function RaceTiles({ season, keyed }: { season: number; keyed: string }) {
+  const race = useCachedJson<EventResults>(resultsPath(keyed, 'race'))
+  const quali = useCachedJson<EventQualifying>(qualifyingPath(keyed))
+  if (race.status !== 'ok' || !race.data.results.length) return null
+  const rows = race.data.results, win = rows[0], second = rows[1]
+  const pole = quali.status === 'ok' ? quali.data.results.find(r => r.position === 1) : undefined
+  const poleFinish = pole ? rows.find(r => r.driver.id === pole.driver.id) : undefined
+  const fl = rows.find(r => r.fastest_lap?.rank === 1)
+  const team = (name: string) => teamDisplayName(name, season)
+  return <section className="card champ-full race-tiles-card" aria-label="What happened">
+    <header className="card-head"><div><p className="eyebrow">The race</p><h2>What happened</h2></div></header>
+    <div className="race-tiles">
+      <div><small>Winner</small><b>{fullName(win.driver)}</b><span>{team(win.constructor.name)}{win.time ? ' · ' + win.time : ''}</span></div>
+      <div><small>Winning margin</small><b>{second?.time ? second.time.replace(/^\+/, '') + ' s' : second ? status(second) : '–'}</b>
+        <span>{second ? 'over ' + fullName(second.driver) : ''}</span></div>
+      <div><small>Pole</small><b>{pole ? fullName(pole.driver) : '–'}</b>
+        <span>{poleFinish ? `finished ${poleFinish.position != null ? 'P' + poleFinish.position : poleFinish.position_text}` : pole ? team(pole.constructor.name) : 'no qualifying published'}</span></div>
+      <div><small>Fastest lap</small><b className="fastest-lap">{fl?.fastest_lap?.time ?? '–'}</b><span>{fl ? fullName(fl.driver) : 'not in the classification'}</span></div>
+    </div>
+  </section>
 }
 
 /** The winner's time, others' gap or laps down, else the reason they stopped. */
@@ -144,7 +168,7 @@ function QualifyingTable({ season, keyed }: { season: number; keyed: string }) {
     : <ErrorState message="Qualifying could not be loaded." retry={() => location.reload()}/>
   const rows = state.data.results
   const parts = (['q1', 'q2', 'q3'] as const).filter(q => rows.some(r => r[q]))
-  return <div className="standings-scroll"><table className="standings-table race-table">
+  return <div className="standings-scroll"><table className="standings-table race-table rows-pill">
     <thead><tr><th>Pos</th><th>Driver</th><th>Team</th>{parts.map(q => <th key={q}>{parts.length === 1 ? 'Time' : q.toUpperCase()}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={r.driver.id + i} className="standing-row tint"
       style={{ ...colour(r.constructor.name, season), '--row-delay': Math.min(i, 20) * 22 + 'ms' } as CSSProperties}>

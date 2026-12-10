@@ -65,3 +65,9 @@
 .show-all { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
   color: var(--text); font-size: 13px; font-weight: 650; }
 .show-all:hover { border-color: var(--muted); }
+/* History titles in plain ink like every other page title; titles won as small badges */
+main.seasons h1 { background: none; color: var(--text); }
+.dir-table td.titles strong { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 7px;
+  background: color-mix(in srgb, #e0a21a 22%, transparent); color: #f2c94c; font-weight: 800; }
+:root[data-theme=light] .dir-table td.titles strong { color: #8a5a00; background: color-mix(in srgb, #e0a21a 24%, transparent); }
+.dir-table td.titles small { margin-top: 2px; }

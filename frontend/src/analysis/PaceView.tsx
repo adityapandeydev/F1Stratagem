@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
+import { HeatLegend } from './HeatLegend'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamColourByName, teamDisplayName } from '../theme/teamColours'
@@ -64,6 +65,8 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
 
   return <>
     <section className="card champ-full pace-board">
+      <header className="card-head pace-board-head"><div><p className="eyebrow">{round ? 'This race' : `${year} season`} · {noun} · each team against the fastest</p>
+        <h2>{session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team</h2></div></header>
       <div className="pace-controls">
         <label><span>View</span><Segments label="View" options={['Team pace', 'Car only'] as const} value={view} change={setView}/></label>
         <label><span>Average</span><Segments label="Average" options={['Mean', 'Median', 'Last 5'] as const} value={average} change={setAverage}/></label>
@@ -165,14 +168,13 @@ function Matrix({ events, order, unit, year, codes, selected, mean, average }: {
     const ids = [...names.keys()].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99))
     return ids.map(id => ({ id, name: names.get(id)! }))
   }, [events, order])
+  // the one colour rule: rose = time lost to the race's fastest team (stronger = more), the fastest outlined in purple
   const all = events.flatMap(e => e.rows.map(r => cellValue(r, unit))).filter((v): v is number => v != null)
   const top = Math.max(...all, unit === 'Percent' ? 1 : .8) * .85
-  const shade = (v: number) => {
-    const t = Math.min(1, v / top)
-    return { background: `color-mix(in oklab, var(--seq-light) ${Math.round((1 - t) * 100)}%, var(--seq-dark))`, color: t < .55 ? '#15112a' : '#f2f0ff' }
-  }
+  const lows = new Map(events.map(e => [e.event.event_key, Math.min(...e.rows.map(r => cellValue(r, unit)).filter((v): v is number => v != null))]))
+  const shade = (v: number, low: number) => ({ '--h': Math.min(1, Math.max(0, v - low) / top) } as CSSProperties)
   return <>
-    <div className="pace-head"><h3 className="pace-title">Season · every race at a glance</h3><span className="seq-key">fastest<i/>slower</span></div>
+    <div className="pace-head"><h3 className="pace-title">Season · every race at a glance</h3><HeatLegend better={false} worse="time lost"/></div>
     <div className="matrix-scroll"><table className="pace-matrix" style={{ '--cols': events.length } as CSSProperties}>
       <thead><tr><th/>{events.map(e => <th key={e.event.event_key} className={e.event.event_key === selected ? 'on' : undefined} title={e.event.name}>
         {codes.get(e.event.event_key) ?? 'R' + e.event.round}</th>)}<th>{average}</th></tr></thead>
@@ -181,8 +183,8 @@ function Matrix({ events, order, unit, year, codes, selected, mean, average }: {
         {events.map(e => {
           const r = e.rows.find(x => x.team.id === t.id), v = cellValue(r, unit)
           return <td key={e.event.event_key} className={e.event.event_key === selected ? 'on' : undefined}>
-            {v == null ? <span className="cell none" title={`${shortName(e.event.name)}: ${r ? 'not counted' + (r.flags.length ? ' (' + r.flags.join(', ') + ')' : '') : 'not measured'}`}>–</span>
-              : <span className="cell" style={shade(v)} title={`${teamDisplayName(t.name, year)} · ${shortName(e.event.name)}: ${fmtGap(v, unit)}`}>
+            {v == null ? <span className="cell none v-hatch" title={`${shortName(e.event.name)}: ${r ? 'not counted' + (r.flags.length ? ' (' + r.flags.join(', ') + ')' : '') : 'not measured'}`}>–</span>
+              : <span className={'cell v-tile' + (v <= lows.get(e.event.event_key)! ? ' best' : '')} style={shade(v, lows.get(e.event.event_key)!)} title={`${teamDisplayName(t.name, year)} · ${shortName(e.event.name)}: ${fmtGap(v, unit)}`}>
                 {unit === 'Percent' ? v.toFixed(1) : v.toFixed(2)}</span>}
           </td>
         })}

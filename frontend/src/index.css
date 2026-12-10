@@ -292,3 +292,11 @@ html.theme-easing, html.theme-easing *, html.theme-easing *::before, html.theme-
   transition-property: background-color, color, border-color, fill, stroke, box-shadow !important;
   transition-duration: 420ms !important; transition-timing-function: ease !important;
 }
+
+/* Rounded rows: the table look of the redesigned pages (each row a soft pill, no rules between rows) */
+:is(body, .champ-full) table.rows-pill { border-collapse: separate; border-spacing: 0 4px; }
+:is(body, .champ-full) table.rows-pill thead th { border: 0; }
+:is(body, .champ-full) table.rows-pill tbody td, :is(body, .champ-full) table.rows-pill tbody th { border-top: 0; background: var(--surface-2); }
+:is(body, .champ-full) table.rows-pill tbody tr > :first-child { border-radius: 11px 0 0 11px; }
+:is(body, .champ-full) table.rows-pill tbody tr > :last-child { border-radius: 0 11px 11px 0; }
+:is(body, .champ-full) table.rows-pill tbody tr:hover > * { background: var(--surface-hover); }

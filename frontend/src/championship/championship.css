@@ -22,7 +22,8 @@
 .leader-score { margin-top: clamp(20px,1.9vw,30px); font-size: clamp(80px,7.375vw,118px); font-weight: 250; line-height: .92; letter-spacing: -.055em; }
 .leader-score > span:last-child { color: var(--quiet); font-size: 24px; font-weight: 500; letter-spacing: normal; margin-left: 10px; }
 .leader-margins { gap: 7px; margin-top: 18px; flex-wrap: wrap; }
-.leader-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 6px; margin: 24px 0 18px; padding: 18px 0; border-block: 1px solid var(--line); }
+.leader-stats { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin: 22px 0 18px; }
+.leader-stats > div { padding: 12px 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
 .leader-stats dt { color: var(--quiet); font-size: 10px; line-height: 1.5; text-transform: uppercase; letter-spacing: .08em; font-weight: 650; }
 .leader-stats dd { font-size: clamp(22px,1.88vw,30px); font-weight: 620; }
 .probability-track, .bar-rail { background: var(--progress); border-radius: 8px; overflow: hidden; }
@@ -113,8 +114,8 @@
 .round-options small { min-width: 3ch; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .round-options button:is(:hover,:focus-visible,[aria-current=true]) { background: var(--surface-hover); color: var(--text); }
 .round-options button[aria-current=true] { background: var(--pressed); font-weight: 650; }
-.nation-scroll { max-height: 396px; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: none; }
-.nation-scroll::-webkit-scrollbar { display: none; }
+.more-button { display: block; margin: 10px auto 0; padding: 7px 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+.more-button:hover { color: var(--text); }
 .chart-inspection { pointer-events: none; opacity: 0; transition: opacity 150ms ease; }
 .chart-inspection[data-visible=true] { opacity: 1; }
 .chart-well { overflow: visible; }

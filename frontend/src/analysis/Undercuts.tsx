@@ -39,7 +39,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
         </div>
         {!state.data.pairs.length ? <Empty>No two cars within 3 s stopped a few laps apart under green in this {session}.</Empty>
           : <div className="tg-table-wrap"><table className="tg-table pit-table">
-            <thead><tr><th>Stopped first</th><th>Stopped later</th><th>Laps</th><th>Before</th><th>After</th><th>Gain</th><th>Result</th></tr></thead>
+            <thead><tr><th>First · later</th><th>Laps</th><th>Gap before → after</th><th>Gain</th><th>Result</th></tr></thead>
             <tbody>{state.data.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</tbody>
           </table></div>}
       </>}
@@ -54,11 +54,10 @@ function Car({ d, compound, fresh, year }: { d: UndercutPair['first']; compound?
 function Row({ p, year, i }: { p: UndercutPair; year: number; i: number }) {
   const behind = p.kind === 'undercut' ? p.first.code : p.second.code
   return <tr style={{ '--i': Math.min(i, 24) } as CSSProperties}>
-    <td><Car d={p.first} compound={p.first_compound} fresh={p.first_fresh} year={year}/></td>
-    <td><Car d={p.second} compound={p.second_compound} fresh={p.second_fresh} year={year}/></td>
+    <td className="uc-cars"><Car d={p.first} compound={p.first_compound} fresh={p.first_fresh} year={year}/>
+      <Car d={p.second} compound={p.second_compound} fresh={p.second_fresh} year={year}/></td>
     <td className="fl-num">{p.first_lap} · {p.second_lap}</td>
-    <td className="fl-num">{signed(p.gap_before_s)}</td>
-    <td className="fl-num">{signed(p.gap_after_s)}</td>
+    <td className="fl-num">{signed(p.gap_before_s)} → {signed(p.gap_after_s)}</td>
     <td className="fl-num">{signed(p.gain_s)}</td>
     <td><span className={'pit-cond' + (p.worked ? ' uc-worked' : '')}>{p.kind === 'undercut' ? 'Undercut' : 'Overcut'} {p.worked ? 'worked' : 'failed'}</span>
       <small className="pit-note">{behind} was behind</small></td>

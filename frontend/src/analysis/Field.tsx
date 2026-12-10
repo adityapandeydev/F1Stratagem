@@ -9,6 +9,7 @@ import { Segments } from '../championship/Segments'
 import { teamDisplayName } from '../theme/teamColours'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { RankedColumn } from './RankedColumn'
+import { HeatLegend } from './HeatLegend'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { SeasonTeammates } from '../api/types/season-teammates'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
@@ -74,12 +75,13 @@ function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pa
     rows.sort((a, b) => (order.get(a.id) || 999) - (order.get(b.id) || 999) || b.counts.points - a.counts.points)
     return { rows, ranks }
   }, [data, sort, pace, runs])
+  const mid = (rows.length + 1) / 2
   return <Card className="champ-full" eyebrow="Against the field" title={`Every driver of ${year}`}>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
         : <ErrorState message="The figures could not be loaded." retry={() => location.reload()}/>)
       : !rows.length ? <Empty>No races of {year} have results yet.</Empty>
-      : <><CompareTwo year={year} rows={rows} ranks={ranks} pace={pace}/><div className="standings-scroll"><table className="dir-table field-table">
+      : <><CompareTwo year={year} rows={rows} ranks={ranks} pace={pace}/><HeatLegend worse="worse than the field" none={false}/><div className="standings-scroll"><table className="dir-table field-table">
         <thead><tr><th>Driver</th><th title="Races started">Starts</th>
           {metrics.map(m => <th key={m.key} aria-sort={sort === m.key ? 'descending' : undefined}>
             <button type="button" className={'sort' + (sort === m.key ? ' on' : '')} title={m.title + ' · sort by rank'} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
@@ -87,7 +89,10 @@ function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pa
         <tbody>{rows.map(r => <tr key={r.id} className="standing-row">
           <th scope="row"><div className="entry-name">{r.name}</div></th><td>{r.counts.starts}</td>
           {metrics.map(m => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id)
-            return <td key={m.key} className={sort === m.key ? 'score' : undefined}>{v == null ? '–' : m.show(v)}{k ? <small className="rank">P{k}</small> : null}</td> })}
+            // the one colour rule: teal = top half of the field, rose = bottom half, stronger further from the middle; the leader outlined
+            const t = v == null || !k ? null : (mid - k) / (mid - 1)
+            return <td key={m.key} className={(sort === m.key ? 'score ' : '') + (t == null ? '' : 'v-rank' + (t < 0 ? ' worse' : '') + (k === 1 ? ' best' : ''))}
+              style={t == null ? undefined : { '--h': Math.abs(t) } as CSSProperties}>{v == null ? '–' : m.show(v)}{k ? <small className="rank">P{k}</small> : null}</td> })}
           <td>{r.counts.best_finish ?? '–'} / {r.counts.worst_finish ?? '–'}</td>
         </tr>)}</tbody>
       </table></div></>}

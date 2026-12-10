@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useRankMotion } from './useRankMotion'
 import { Counter } from './Counter'
 import { Card } from '../ui/Card'
@@ -40,6 +40,9 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
 }) {
   const teamsList = useRankMotion<HTMLOListElement>(constructors)
   const nationsList = useRankMotion<HTMLOListElement>(nations)
+  // the ten nations with most points, the rest one click away (no hidden inner scroll)
+  const [allNations, setAllNations] = useState(false)
+  const NATIONS = 10
   return <div className="champ-three">
     <Card eyebrow="Constructors" title="Points by team, split by driver">
       {loading ? <Loading/> : !constructors.length ? <Empty>No constructor points published.</Empty> :
@@ -66,12 +69,14 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
     </Card>
     <Card eyebrow="Nations" title="Points by driver nationality">
       {loading ? <Loading/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :
-        <ol ref={nationsList} className="nation-scroll" aria-label="Points by driver nationality" tabIndex={0}>{nations.map((n,i) => {
+        <><ol ref={nationsList} className="nation-list" aria-label="Points by driver nationality">{(allNations ? nations : nations.slice(0,NATIONS)).map((n,i) => {
           const count = drivers.filter(d => d.country === n.name).length
           return <RankedBar key={n.id} rank={n.position ?? i+1} name={<span className="nation-name">
             <span className="nationality">{n.name}</span><small>{count} {count === 1 ? 'driver' : 'drivers'}</small></span>}
             points={n.points} max={nations[0].points}><i className="nation-bar"/></RankedBar>
-        })}</ol>}
+        })}</ol>
+        {nations.length > NATIONS && <button type="button" className="more-button" aria-expanded={allNations} onClick={() => setAllNations(!allNations)}>
+          {allNations ? 'Show the top ten' : `${nations.length-NATIONS} more ${nations.length-NATIONS === 1 ? 'nation' : 'nations'}`}</button>}</>}
     </Card>
   </div>
 }

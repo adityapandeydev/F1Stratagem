@@ -49,7 +49,7 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
     {!!rows.length && <span className="chip">{rows.length} {driverView ? 'drivers' : division.toLowerCase()}</span>}
   </>}>
     <div className="standings-scroll" role="region" aria-label="Championship standings" tabIndex={0}>
-      <table><thead><tr>
+      <table className="rows-pill"><thead><tr>
         <th scope="col">Pos</th><th scope="col">{identity}</th>{driverView && <th scope="col">Team</th>}
         <th scope="col">{metric}</th><th scope="col">Gap</th><th scope="col">Wins</th>
         {individual && <><th scope="col">Podiums</th><th scope="col">Poles</th><th scope="col">Last five races</th></>}

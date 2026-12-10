@@ -6,6 +6,7 @@ import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
 import { InfoDialog } from '../ui/InfoDialog'
 import { Empty, ErrorState, Loading } from '../ui/States'
+import { HeatLegend } from './HeatLegend'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
@@ -259,7 +260,7 @@ function PlaceTile({ label, p }: { label: string; p: SwapPace }) {
     <p className="eyebrow">{label}</p>
     <b>P{p.rank}</b>
     <small>P{p.rank_best}–P{p.rank_worst} of {p.field} · average P{avg.toFixed(1)}{p.own && <> · {diff !== 0
-      ? <span className={diff > 0 ? 'good' : 'bad'}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff)} place{Math.abs(diff) === 1 ? '' : 's'}</span> : 'the same place'} vs
+      ? <span className={diff > 0 ? 'v-better' : 'v-worse'}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff)} place{Math.abs(diff) === 1 ? '' : 's'}</span> : 'the same place'} vs
       P{p.own.rank} in his {teamName(p.own.team.name, p.own.season)}</>}</small>
   </div>
 }
@@ -416,12 +417,14 @@ function MatrixCard({ state, year, round, selected, open }: {
   const sorted = useMemo(() => (data?.rows.flatMap(r => r.cells.map(value)).filter((v): v is number => v != null) ?? []).sort((a, b) => a - b),
   // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, m])
+  // the one colour rule: rose = time lost (by each square's place among all squares, so a few slow cars do not wash out the rest),
+  // the quickest driver in each car outlined in purple
   const tone = (v: number) => {
     let lo = 0, hi = sorted.length
     while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < v) lo = mid + 1; else hi = mid }
-    const t = sorted.length > 1 ? lo / (sorted.length - 1) : 0
-    return { background: `color-mix(in oklab, var(--seq-light) ${Math.round((1 - t) * 100)}%, var(--seq-dark))`, color: t < .55 ? '#15112a' : '#f2f0ff' }
+    return { '--h': sorted.length > 1 ? lo / (sorted.length - 1) : 0 } as CSSProperties
   }
+  const colBest = (data?.cars ?? []).map((_, j) => Math.min(...(data?.rows ?? []).map(r => r.cells[j] ? value(r.cells[j]) : null).filter((v): v is number => v != null)))
   const title = m === 'Race pace' ? 'Race pace in every car' : m === 'Qualifying' ? 'Qualifying pace in every car' : 'Pace place in every car'
   return <Card className="champ-full swap-card" eyebrow="Every driver in every car" title={title} actions={<div className="swap-kinds">
     <Segments label="Figure" options={metricOptions.filter(o => o !== 'Race pace' || hasRace || !data)} value={m} change={setMetric}/>
@@ -436,7 +439,7 @@ function MatrixCard({ state, year, round, selected, open }: {
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>
         : <ErrorState message="The grid could not be loaded." retry={() => location.reload()}/>)
-      : <div className={'matrix-scroll' + (state.stale ? ' stale' : '')}>
+      : <><HeatLegend better={false} worse="time lost" none={false}/><div className={'matrix-scroll' + (state.stale ? ' stale' : '')}>
         <table className="swap-matrix"><colgroup><col className="name"/>{state.data.cars.map(c => <col key={c.team.id}/>)}</colgroup>
           <thead><tr><th scope="col"><span className="sr-only">Driver</span></th>
             {state.data.cars.map(c => <th key={c.team.id} scope="col" className="tint" style={colour(c.team.name, year)}
@@ -452,18 +455,18 @@ function MatrixCard({ state, year, round, selected, open }: {
                 + [c.race_pct != null ? `race ${pct(c.race_pct)}, ${ord(c.race_rank!)}` : null, c.quali_pct != null ? `qualifying ${pct(c.quali_pct)}, ${ord(c.quali_rank!)}` : null]
                   .filter(Boolean).join(' · ')
               return <td key={car.team.id}>
-                <button type="button" className={(c.own ? 'own' : '') + (on ? ' sel' : '')} style={v == null ? undefined : tone(v)} title={tip}
+                <button type="button" className={(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))} style={v == null ? undefined : tone(v)} title={tip}
                   disabled={v == null} onClick={() => open(r.driver.id, r.season, car.team.id, car.lead.id)}>{show}</button>
               </td>
             })}
           </tr>)}</tbody>
         </table>
-      </div>}
+      </div></>}
     <div className="swap-foot">
       <span><i className="key own"/>their own car</span><span><i className="key sel"/>selected</span>
       <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
         over the races of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange. A
-        driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.
+        driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Rose: time lost, by each square's place among all squares; purple outline: the quickest driver in that car.
         {state.status === 'ok' && state.data.rows[0]?.visitor && <> The first row, {state.data.rows[0].driver.name} as in {state.data.rows[0].season}, is a
           driver of another season: in each car he takes the lead driver's place, who sits out, and the rest of the grid races as it did.</>}</span>
     </div>

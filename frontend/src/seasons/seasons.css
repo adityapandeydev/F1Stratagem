@@ -100,3 +100,12 @@ a.race-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb
 .race-analysis-link small { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .race-analysis-link strong { font-size: 20px; } .race-analysis-link em { color: var(--muted); font-style: normal; font-size: 13px; }
 .race-analysis-link > span:last-child { font-size: 22px; }
+/* A race opens on four tiles */
+.race-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.race-tiles > div { padding: 14px 16px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); min-width: 0; }
+.race-tiles small { display: block; font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.race-tiles b { display: block; margin-top: 6px; font-size: 24px; font-weight: 300; letter-spacing: -.02em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-tiles b.fastest-lap { color: var(--fastest); }
+.race-tiles span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.race-table tr:has(td.on-podium) td { color: var(--text); font-weight: 700; }
+@media (max-width: 800px) { .race-tiles { grid-template-columns: 1fr 1fr; } }

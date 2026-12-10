@@ -117,7 +117,7 @@ export function Directory({ kind }: { kind: Kind }) {
           <Segments label="Show" options={['All', 'Active', 'Champions'] as const} value={filter} change={f => { setFilter(f); setShown(PAGE) }}/>
         </>}>
         <div className="standings-scroll" role="region" aria-label={title} tabIndex={0}>
-          <table className="dir-table">
+          <table className="dir-table rows-pill">
             <thead><tr><th>#</th>{header('name', L.noun)}
               {columns.map(c => header(c.key, c.label, c.title))}
               {current ? header('current', String(current), `Points in ${current} so far`) : null}</tr></thead>

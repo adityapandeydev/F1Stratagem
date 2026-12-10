@@ -68,10 +68,10 @@
 .pace-matrix thead th { color: var(--muted); font-size: 8.5px; font-weight: 700; padding: 0 0 4px; }
 .pace-matrix thead th.on, .pace-matrix td.on .cell { outline: 1.5px solid var(--text); outline-offset: 1px; }
 .pace-matrix thead th.on { outline: none; color: var(--text); }
-.pace-matrix tbody th { padding-right: 8px; text-align: left; font-size: 12px; }
+.pace-matrix tbody th { padding-right: 5px; text-align: left; font-size: 12px; }
 .pace-matrix .cell { display: grid; place-items: center; min-width: 23px; height: 24px; margin: 1px; border-radius: 4px; font-weight: 600; }
 .pace-matrix .cell.none { color: var(--muted); background: transparent; }
-.pace-matrix td.mean { padding-left: 8px; font-weight: 700; font-size: 12px; }
+.pace-matrix td.mean { padding-left: 5px; font-weight: 700; font-size: 12px; }
 .pace-lines { width: 100%; height: auto; overflow: visible; }
 .pace-lines .grid { stroke: var(--line); } .pace-lines .crosshair { stroke: var(--muted); stroke-dasharray: 3 3; }
 .pace-lines .axis, .bump .axis { fill: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
@@ -85,7 +85,7 @@
 .pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--section-gap); }
 .bump { width: 100%; height: auto; }
 .bump .bump-label { fill: var(--text); font-size: 13px; font-weight: 600; }
-.bump .up { fill: #3fd17a; font-size: 11px; } .bump .down { fill: #ff6b7a; font-size: 11px; }
+.bump .up { fill: var(--better); font-size: 11px; } .bump .down { fill: var(--worse); font-size: 11px; }
 .method-steps { display: grid; gap: 0; margin: 6px 0 16px; }
 .method-steps li { display: flex; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); }
 .method-steps b { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 50%; color: var(--text); font-size: 12px; }
@@ -96,7 +96,7 @@
 .effects b { text-align: right; font-variant-numeric: tabular-nums; }
 .effect-track { position: relative; height: 8px; border-radius: 4px; background: var(--line); }
 .effect-track::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: var(--muted); }
-.effect-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; } .effect-bar.good { background: #3fd17a; } .effect-bar.bad { background: #ff6b7a; }
+.effect-bar { position: absolute; top: 0; bottom: 0; border-radius: 4px; } .effect-bar.good { background: var(--better); } .effect-bar.bad { background: var(--worse); }
 @media (max-width: 1180px) { .pace-grid, .pace-pair { grid-template-columns: 1fr; } }
 
 /* race story and strategies: per race, built from the lap table */
@@ -145,7 +145,7 @@
 .tg-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: middle; }
 .tg-driver { white-space: nowrap; } .tg-driver-a { text-align: right; } .tg-table th.tg-session { text-align: center; }
 .tg-cell.to-a .tg-value { text-align: left; } .tg-cell.to-b .tg-value { text-align: right; } .tg-none { text-align: center; }
-.tg-cell { display: grid; gap: 4px; min-width: 170px; }
+.tg-cell { display: grid; gap: 4px; min-width: 118px; }
 .tg-track { position: relative; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--line) 45%, transparent); }
 .tg-track::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: .6; }
 .tg-bar { position: absolute; top: 1px; bottom: 1px; border-radius: 4px; background: var(--series); }
@@ -160,7 +160,7 @@
 .ps-bar > span { position: absolute; left: 0; top: 1px; bottom: 1px; min-width: 2px; border-radius: 4px; background: var(--series); }
 .ps-bar > b { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); border-radius: 1px; }
 .ps-value { display: grid; font-variant-numeric: tabular-nums; font-weight: 600; } .ps-value small { color: var(--muted); font-weight: 500; font-size: 11px; }
-.ps-form { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; } .ps-form.up, .ps-form.down { color: var(--text); }
+.ps-form { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; } .ps-form.up { color: var(--better); } .ps-form.down { color: var(--worse); }
 .ps-spark { width: 120px; height: 24px; }
 @media (max-width: 900px) { .ps-list li { grid-template-columns: 24px 1fr 90px 90px; } .ps-bar, .ps-spark { display: none; } }
 
@@ -695,7 +695,7 @@
 .chain-step span { color: var(--muted); font-variant-numeric: tabular-nums; }
 .chain-step small { justify-self: end; color: var(--quiet); font-size: 12px; }
 .chain-link { position: relative; margin-left: 15px; padding: 7px 0 7px 18px; border-left: 2px dashed var(--line); color: var(--quiet); font-size: 12px; }
-.chain-link b { color: var(--text); font-weight: 650; }
+.chain-link b { color: var(--text); font-weight: 600; }
 .swap-key { color: var(--muted); font-size: 13px; line-height: 1.5; }
 .swap-key b { color: var(--text); }
 .swap-matrix { width: 100%; min-width: 900px; table-layout: fixed; border-collapse: separate; border-spacing: 4px; font-variant-numeric: tabular-nums; }
@@ -1313,3 +1313,28 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 .analysis .vt.cp-sections th small { font-size: 9.5px; }
 .analysis .vt.env-table { border-spacing: 3px; }
 .analysis .vt.env-table th small { font-size: 9.5px; }
+
+/* Race and qualifying pace: the season grid in the one colour rule */
+.pace-board-head { margin-bottom: 6px; }
+.pace-matrix .cell.v-tile { background: color-mix(in srgb, var(--worse) calc(8% + var(--h) * 46%), var(--surface-2)); color: var(--text); font-weight: 600; }
+.pace-matrix .cell.v-tile.best { background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--fastest); color: var(--fastest); }
+.pace-matrix .cell.v-hatch { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 7%, transparent) 0 3px, transparent 3px 7px); }
+.pace-head .v-legend { margin-left: auto; }
+/* Drivers vs the field: rounded rows, each figure coloured by its rank (teal top half, rose bottom half, leader outlined) */
+.analysis .field-table { border-collapse: separate; border-spacing: 3px 4px; }
+.analysis .field-table td, .analysis .field-table tbody th { border-bottom: 0; background: var(--surface-2); }
+.analysis .field-table tbody th { border-radius: 11px 0 0 11px; }
+.analysis .field-table td.v-rank { border-radius: 9px; text-align: center; background: color-mix(in srgb, var(--better) calc(8% + var(--h) * 46%), var(--surface-2)); }
+.analysis .field-table td.v-rank.worse { background: color-mix(in srgb, var(--worse) calc(8% + var(--h) * 46%), var(--surface-2)); }
+.analysis .field-table td.v-rank.best { box-shadow: inset 0 0 0 2px var(--fastest); }
+/* Driver swap grid: rose = time lost, the quickest in each car outlined */
+.swap-matrix td button.v-tile { background: color-mix(in srgb, var(--worse) calc(6% + var(--h) * 48%), var(--surface-2)); color: var(--text); }
+.swap-matrix td button.v-tile.best { box-shadow: inset 0 0 0 2px var(--fastest); color: var(--fastest); }
+/* Strategies and Teammates tables fit their card (no inner scroll): tighter cells, the pit result's note on its own line */
+.analysis .tg-table th, .analysis .tg-table td { padding-inline: 7px; }
+.analysis .pit-table td:last-child { white-space: normal; min-width: 0; }
+.analysis .pit-table .pit-note { display: block; margin-top: 2px; }
+.analysis .pit-table th { white-space: nowrap; letter-spacing: .08em; }
+.analysis .pit-table .uc-cars .uc-car { display: flex; }
+.analysis .pit-table .uc-cars .uc-car + .uc-car { margin-top: 4px; }
+.analysis .pit-table th { white-space: normal; vertical-align: bottom; }
