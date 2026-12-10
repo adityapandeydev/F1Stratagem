@@ -17,7 +17,7 @@ use crate::pace::{self, RacePace, Recipe};
 
 /// Teams entered under two names in one season that are the same team: their races are
 /// summarised as one team in that season's tables (`season,team,shown_as,note`).
-pub const TEAM_MERGES: &str = include_str!("../config/season-team-merges.csv");
+pub const TEAM_MERGES: &str = include_str!("../../../packages/f1data/src/f1data/config/season-team-merges.csv");
 
 fn merges(season: i64) -> impl Iterator<Item = (&'static str, &'static str, &'static str)> {
     TEAM_MERGES.lines().skip(1).filter_map(move |line| {

@@ -72,7 +72,7 @@ const MIN_BRAKE_KMH: f64 = 30.0;
 const APEX_WINDOW_M: f64 = 60.0;
 /// Sessions whose car positions run out of step with lap timing (seen in 2018-19 data): their numbered turns are moved
 /// this far along the lap (m), the shift that lines the session's speed trace up with the same layout's other seasons.
-const TURN_OFFSETS: &str = include_str!("../config/corner-offsets.csv");
+const TURN_OFFSETS: &str = include_str!("../../../packages/f1data/src/f1data/config/corner-offsets.csv");
 
 fn turn_offset(event_key: &str, session_type: &str) -> Option<f64> {
     TURN_OFFSETS.lines().skip(1).find_map(|l| {

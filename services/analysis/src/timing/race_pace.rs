@@ -330,7 +330,7 @@ impl RacePaceSeason {
     }
     /// The season tables over the races up to and including round `as_of_round`, and
     /// each team's id (from its quicker driver; the latest race wins). Teams merged for the
-    /// season (`config/season-team-merges.csv`) are one team.
+    /// season (f1data's `config/season-team-merges.csv`) are one team.
     fn season_as_of(
         &self,
         data: &DataVersions,

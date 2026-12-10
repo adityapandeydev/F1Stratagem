@@ -46,11 +46,11 @@ repository's `data/`.
 | `sprint_runs` | A sprint measured on its dry-tyre and wet-tyre laps separately, for the sprint teammate gaps |
 | `calibrate` | Runs every team-pace recipe on an event and ranks them by agreement with a reference table |
 | `envelope` | Job `telemetry.envelope`: car performance envelope from qualifying telemetry: acceleration, braking and cornering by speed band, the 2026 deployment fade, and each session's circuit demand |
-| `corners` | Job `telemetry.corners`: each qualifying and sprint-qualifying session's corner speeds, sections, braking points and lap traces on one reference lap; a few 2018-19 sessions whose car positions run out of step with lap timing have their numbered turns moved along the lap by `config/corner-offsets.csv` |
+| `corners` | Job `telemetry.corners`: each qualifying and sprint-qualifying session's corner speeds, sections, braking points and lap traces on one reference lap; a few 2018-19 sessions whose car positions run out of step with lap timing have their numbered turns moved along the lap by f1data's `config/corner-offsets.csv` |
 | `pass_places` | Job `telemetry.passes`: where on the lap each counted pass of every race and sprint (2018 on) was made, from the cars' positions laid on the race's own line (positions pinned to each car's timed line crossings), put at the numbered turn it led into or the one just behind on the exit; the layout map supplies the start line and turns when it shares the race's frame |
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
-| `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules (`config/scoring-rules.csv`), penalties (`config/championship-penalties.json`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
+| `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules and penalties (f1data's `config/championship/`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
 | `tyre_history` | Historical tyre wear per track layout and physical tyre, for races that cannot measure their own |
 | `teammates` | Teammate gaps: qualifying 1996 on, races 2018 on (from team race pace and sprints), races 1996-2017 (times-only), one unified table |
 | `skills` | Race and qualifying skill models, one fit per weekend over its entry list, joint uncertainty |
@@ -64,6 +64,15 @@ repository's `data/`.
 | `calibration` | Pinned calibration versions with the first weekend each applies to: the race and qualifying skill settings (qualifying spreads recalibrated every season end), the race-history variance, the race-day and qualifying-day form correlation |
 | `normals` | The fixed generator behind every range (same inputs, same draws) |
 | `timing` | Every lap of every race and sprint from 2018 (times, sectors, position, pit flags, tyre, track status, deleted and accurate flags, speed traps, gaps to the car ahead at the three timing lines), each judged by the team race pace method's lap rules: `clean`, or the first rule it fails (`excluded`); the team race pace of every race from 2018 (teams and drivers, gaps, intervals from 200 stint resamples, lap counts, and whether the race counts in a season) and the season tables as of every event (all counted races and common races, mean and median, percent and seconds, as measured and rebased) |
+
+## Configuration
+
+`config/` holds only how this service measures and words things: the site's catalog and reader-facing wording
+(`catalog.json`, `wording.json`), the official references the race pace recipe was chosen on (`calibration-references/`),
+the notes on where our standings differ from the official ones (`standings-notes.json`) and the frozen driver-graph
+settings (`history/`). Facts about the sport and corrections of the source data (scoring rules, penalties, team names,
+circuit facts, early fastest laps, engines, tyres, retirements, feed corrections) live in f1data's
+`packages/f1data/src/f1data/config/`, shared by every service, and are read from there.
 
 ## Commands
 
@@ -132,7 +141,7 @@ standard recipe, so a stored race or season table equals the command's result. A
 season table as of an event uses the races up to and including that event. A race
 with no lap data in the archive is listed in the season with that reason.
 A team entered under two names in one season is one team in that season's tables when
-`config/season-team-merges.csv` says so (2018: Force India and Racing Point Force India);
+f1data's `config/season-team-merges.csv` says so (2018: Force India and Racing Point Force India);
 each race keeps the name it was entered under, and the championship standings keep the
 entries apart.
 

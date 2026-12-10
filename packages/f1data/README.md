@@ -79,6 +79,10 @@ one process, so stopping it stops every write. The backend runs it as the job
 
 ## Configuration
 
+`src/f1data/config/` holds facts about the sport and corrections of the source data, hand-kept with their sources and
+shared by every service (the analysis service and the predictor read them from here). How a service measures or words
+things stays in that service's own `config/`.
+
 - `src/f1data/config/fia-corrections.json`: manual readings of FIA pages without a
   text layer, applied on top of parsed data. Hand-verified; keep it under version
   control.
@@ -98,6 +102,16 @@ one process, so stopping it stops every write. The backend runs it as the job
   from 1950 (`engines.csv`) and engines entered under another company's name
   (`engine-builders.csv`); sources, checks and decisions in `SOURCES.md`. Read by the
   analysis service's tables by engine.
+- `src/f1data/config/championship/`: each season's points system (`scoring-rules.csv`) and the championship
+  exclusions and deductions (`championship-penalties.json`).
+- `src/f1data/config/history/`: circuit facts of every championship race (`circuit-facts.csv`), the fastest lap of
+  every race before 2004 (`fastest-laps-1950-2003.csv`), the driver who started a shared pole car (`pole-starters.csv`),
+  and the 1996-2017 race and qualifying conditions, review verdicts and constructor aliases; sources in `SOURCES.md`.
+- `src/f1data/config/season-team-merges.csv`: a team entered under two names in one season that counts as one team
+  in that season (2018: Force India and Racing Point Force India).
+- `src/f1data/config/corner-offsets.csv`: qualifying sessions whose car positions run out of step with lap timing
+  (2018-19), with the distance their numbered turns are moved along the lap, measured against the same layout's other
+  seasons.
 
 ## Rules
 

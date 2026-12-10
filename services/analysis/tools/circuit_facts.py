@@ -1,4 +1,4 @@
-"""Writes config/history/circuit-facts.csv from an F1DB CSV release: every championship race's circuit facts.
+"""Writes f1data's config/history/circuit-facts.csv from an F1DB CSV release: every championship race's circuit facts.
 
     python tools/circuit_facts.py <path to f1db-csv.zip> [sealed event keys...]
 
@@ -20,7 +20,7 @@ def main() -> None:
     sealed = set(sys.argv[2:]) or SEALED
     with zipfile.ZipFile(zip_path) as z:
         races = list(csv.DictReader(io.TextIOWrapper(z.open("f1db-races.csv"), encoding="utf-8")))
-    out = Path(__file__).resolve().parent.parent / "config/history/circuit-facts.csv"
+    out = Path(__file__).resolve().parents[3] / "packages/f1data/src/f1data/config/history/circuit-facts.csv"
     rows = []
     for r in races:
         key = f"{int(r['year'])}-{int(r['round']):02d}"

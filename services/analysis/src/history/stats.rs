@@ -14,9 +14,9 @@
 //!   who took a grid penalty or was excluded from qualifying does not have it; on the
 //!   2022 sprint weekends the fastest qualifier has it (the sprint set the grid); where
 //!   no car started from grid position 1, the fastest qualifier; where drivers who shared the pole car all carry grid 1
-//!   (1950s), the driver who started it (`config/history/pole-starters.csv`, from F1DB's starting grids);
+//!   (1950s), the driver who started it (f1data's `config/history/pole-starters.csv`, from F1DB's starting grids);
 //! - fastest laps: from the results source from 2004; before, from F1DB's fastest laps
-//!   (`config/history/fastest-laps-1950-2003.csv`, every race, ties credited to each
+//!   (f1data's `config/history/fastest-laps-1950-2003.csv`, every race, ties credited to each
 //!   driver; a driver in several cars is credited in the car that set it);
 //! - points are as awarded at each race and sprint, before dropped results;
 //! - championship titles and runner-up places are credited at a season's finale, from
@@ -61,7 +61,7 @@ const FASTEST_LAPS_FROM: i64 = 2004;
 
 /// Fastest laps of the races before 2004 (F1DB): event key, driver id, car number (empty when the driver's car in
 /// our results differs from F1DB's), time, F1DB driver id.
-pub const EARLY_FASTEST_LAPS: &str = include_str!("../../config/history/fastest-laps-1950-2003.csv");
+pub const EARLY_FASTEST_LAPS: &str = include_str!("../../../../packages/f1data/src/f1data/config/history/fastest-laps-1950-2003.csv");
 
 /// Event key -> [(driver id, car number)] of the races before 2004.
 fn early_fastest_laps() -> Result<HashMap<String, Vec<(String, String)>>> {
@@ -231,7 +231,7 @@ fn num(r: &Row, i: usize) -> f64 {
 }
 
 /// The drivers who started shared pole cars, by event: the source gives grid 1 to every driver of such a car.
-pub const POLE_STARTERS: &str = include_str!("../../config/history/pole-starters.csv");
+pub const POLE_STARTERS: &str = include_str!("../../../../packages/f1data/src/f1data/config/history/pole-starters.csv");
 
 fn pole_starters() -> Result<HashMap<String, String>> {
     let mut out = HashMap::new();
@@ -476,7 +476,7 @@ impl History {
             let starter = starters.get(key).map(String::as_str);
             let on_grid_one = grid_one_drivers(rows);
             if on_grid_one.len() > 1 && !starter.is_some_and(|d| on_grid_one.iter().any(|x| x == d)) {
-                bail!("{key}: drivers {on_grid_one:?} all have grid 1; add the one who started to config/history/pole-starters.csv");
+                bail!("{key}: drivers {on_grid_one:?} all have grid 1; add the one who started to f1data's config/history/pole-starters.csv");
             }
             let groups = Groups { engines: &engines, round };
             let marked;

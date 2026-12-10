@@ -3,8 +3,8 @@
 //! N of each half of the season), only each constructor's best-placed car scoring, the
 //! constructors' own points scale where it differed from the drivers', shared cars, and
 //! races that did not count. A rule applies only to the seasons it is listed for in
-//! `config/scoring-rules.csv`; a season without a row counts every result of every car.
-//! Exclusions and deductions come from `config/championship-penalties.json`, applied
+//! f1data's `config/championship/scoring-rules.csv`; a season without a row counts every result of every car.
+//! Exclusions and deductions come from f1data's `config/championship/championship-penalties.json`, applied
 //! from the round after which they were decided. Where our totals differ from the
 //! results source's own standings table, `config/standings-notes.json` records the
 //! difference and the sources that confirm ours.
@@ -20,8 +20,8 @@ use crate::pipeline::fingerprint::sha256;
 use crate::pipeline::{is_sealed, DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 
-pub const RULES: &str = include_str!("../../config/scoring-rules.csv");
-pub const PENALTIES: &str = include_str!("../../config/championship-penalties.json");
+pub const RULES: &str = include_str!("../../../../packages/f1data/src/f1data/config/championship/scoring-rules.csv");
+pub const PENALTIES: &str = include_str!("../../../../packages/f1data/src/f1data/config/championship/championship-penalties.json");
 pub const NOTES: &str = include_str!("../../config/standings-notes.json");
 
 // Row positions (see results::COMMON and RESULT).

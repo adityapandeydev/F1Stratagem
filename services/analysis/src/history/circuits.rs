@@ -1,7 +1,7 @@
 //! Every championship race's circuit facts: its layout, circuit type (street, permanent,
 //! road), direction, lap length, turns, laps and race distance.
 //!
-//! - Facts: F1DB (`config/history/circuit-facts.csv`, written by `tools/circuit_facts.py`),
+//! - Facts: F1DB (f1data's `config/history/circuit-facts.csv`, written by `tools/circuit_facts.py`),
 //!   with F1DB's layout id (which names the site's layout drawing).
 //! - From 2018 the layout and its numbered turns are the signed-off layout registry's
 //!   (`track-layouts/events.csv` in the archive); before 2018 the layout is F1DB's.
@@ -16,7 +16,7 @@ use super::results::{EventTable, Row};
 use crate::pipeline::fingerprint::sha256;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 
-pub const FACTS: &str = include_str!("../../config/history/circuit-facts.csv");
+pub const FACTS: &str = include_str!("../../../../packages/f1data/src/f1data/config/history/circuit-facts.csv");
 pub const LAYOUT_EVENTS: &str = "track-layouts/events.csv";
 pub const LAYOUT_VERSIONS: &str = "track-layouts/versions.csv";
 
