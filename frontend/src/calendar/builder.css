@@ -156,3 +156,4 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .b-mine-out { display: grid; gap: 12px; justify-items: start; }
 .b-mine-out p { margin: 0; color: var(--muted); }
 .info-body .fan-list { min-width: min(520px, 80vw); }
+.b-split { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; }

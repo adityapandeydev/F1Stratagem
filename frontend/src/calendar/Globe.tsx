@@ -4,7 +4,9 @@ import { greatCircle } from './geo'
 
 export type GlobeVenue = { id: string; name: string; country: string; lon: number; lat: number; code: string; recent: boolean; last: number;
   /** permanent, rotation (with its slot number) or not chosen */
-  role: 'permanent' | 'rotation' | 'none'; slot?: number }
+  role: 'permanent' | 'rotation' | 'none'; slot?: number
+  /** a season's round: drawn as a numbered ring in this colour (hollow and crossed when cancelled), with its own tooltip */
+  mark?: { colour: string; label: string; cancelled?: boolean; tip: [string, string] } }
 
 const rad = (d: number) => d * Math.PI / 180
 const VIOLET = [139, 124, 246], ORANGE = [240, 138, 75]
@@ -12,15 +14,18 @@ const mix = (t: number) => `rgb(${VIOLET.map((v, i) => Math.round(v + (ORANGE[i]
 
 /** A revolving globe of every venue: drag to turn it, hover for the venue, click to pick it. Draws the route (in order) when
  * given. Turns to `focus` when it changes. */
-export function Globe({ venues, route, picked, focus, onPick }: {
+export function Globe({ venues, route, picked, focus, onPick, legColours, label }: {
   venues: GlobeVenue[]; route: [number, number][]; picked: string | null; focus: { id: string; n: number } | null; onPick: (id: string) => void
+  /** a colour per leg of the route (else violet to orange along it) */
+  legColours?: string[]
+  label?: string
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef({ lon: -10, lat: 25, zoom: 1, spin: true, drag: null as null | { x: number; y: number; lon: number; lat: number; moved: boolean }, idle: 0,
     pinch: null as null | { d: number; zoom: number }, pointers: new Map<number, [number, number]>(),
     tween: null as null | { from: [number, number]; to: [number, number]; t0: number } })
-  const props = useRef({ venues, route, picked })
-  props.current = { venues, route, picked }
+  const props = useRef({ venues, route, picked, legColours })
+  props.current = { venues, route, picked, legColours }
   const [hover, setHover] = useState<{ v: GlobeVenue; x: number; y: number } | null>(null)
   const hoverRef = useRef<string | null>(null)
   const onPickRef = useRef(onPick)
@@ -91,10 +96,10 @@ export function Globe({ venues, route, picked, focus, onPick }: {
         if (vis && x > -4 && y > -4 && x < size + 4 && y < size + 4) ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot)
       }
       // route
-      const { venues: vs, route: rt, picked: pk } = props.current
+      const { venues: vs, route: rt, picked: pk, legColours: lc } = props.current
       ctx.lineWidth = 2.2; ctx.lineCap = 'round'
       for (let i = 1; i < rt.length; i++) {
-        ctx.strokeStyle = mix(rt.length > 2 ? (i - 1) / (rt.length - 2) : 0)
+        ctx.strokeStyle = lc?.[i - 1] ?? mix(rt.length > 2 ? (i - 1) / (rt.length - 2) : 0)
         for (const part of greatCircle(rt[i - 1], rt[i], 40)) {
           ctx.beginPath()
           let pen = false
@@ -120,6 +125,18 @@ export function Globe({ venues, route, picked, focus, onPick }: {
       for (const v of order) {
         const [x, y, vis] = proj(v.lon, v.lat)
         if (!vis) continue
+        if (v.mark) {
+          const m = v.mark, hot = v.id === pk || v.id === hoverRef.current
+          ctx.beginPath(); ctx.arc(x, y, hot ? 10 : 8.5, 0, 2 * Math.PI)
+          ctx.fillStyle = col('--canvas', '#000'); ctx.fill()
+          ctx.lineWidth = 2; ctx.strokeStyle = m.colour
+          if (m.cancelled) ctx.setLineDash([2.5, 2.5])
+          ctx.stroke(); ctx.setLineDash([])
+          ctx.fillStyle = m.cancelled ? m.colour : text; ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+          ctx.fillText(m.cancelled ? '×' : m.label, x, y + .5)
+          ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; ctx.font = '600 11px system-ui, sans-serif'
+          continue
+        }
         const on = v.role !== 'none', hot = v.id === pk || v.id === hoverRef.current
         ctx.beginPath(); ctx.arc(x, y, on ? 5.5 : hot ? 5 : v.recent ? 3.6 : 2.6, 0, 2 * Math.PI)
         if (on) {
@@ -133,7 +150,7 @@ export function Globe({ venues, route, picked, focus, onPick }: {
       const all = s.zoom >= 2.2
       for (const pass of [0, 1, 2]) for (const v of order) {
         const on = v.role !== 'none', hot = v.id === pk || v.id === hoverRef.current
-        if (pass === 0 ? !hot : pass === 1 ? !on || hot : on || hot || !all) continue
+        if (pass === 0 ? !hot : pass === 1 ? !on || hot || !!v.mark : on || hot || !all) continue
         const force = pass === 0
         const [x, y, vis] = proj(v.lon, v.lat)
         if (vis && Math.hypot(x - cx, y - cy) < lens - 4) label(x, y, v.code + (v.role === 'rotation' ? ` R${v.slot}` : ''), on || hot ? text : muted, force)
@@ -258,8 +275,10 @@ export function Globe({ venues, route, picked, focus, onPick }: {
       <button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomRef.current(zoom / 1.6)}>−</button>
       {zoom > 1 && <button type="button" aria-label="Whole globe" title="Whole globe" onClick={() => zoomRef.current(1)}>⤢</button>}
     </div>
-    <canvas ref={canvas} role="img" aria-label="Globe of every Formula One venue: drag to turn it, scroll or pinch to zoom, click a venue to pick it. Every venue is also in the list." />
-    {hover && <div className="cal-tip" style={{ left: hover.x, top: hover.y }}>
+    <canvas ref={canvas} role="img" aria-label={label ?? 'Globe of every Formula One venue: drag to turn it, scroll or pinch to zoom, click a venue to pick it. Every venue is also in the list.'} />
+    {hover && hover.v.mark ? <div className="cal-tip" style={{ left: hover.x, top: hover.y }}>
+      <b>{hover.v.name}</b><span>{hover.v.mark.tip[0]}</span><small>{hover.v.mark.tip[1]}</small>
+    </div> : hover && <div className="cal-tip" style={{ left: hover.x, top: hover.y }}>
       <b>{hover.v.name}</b>
       <span>{hover.v.country} · last raced {hover.v.last}</span>
       <small>{hover.v.recent ? 'Raced in the last 20 years' : 'Historic venue'}{hover.v.role === 'permanent' ? ' · permanent' : hover.v.role === 'rotation' ? ` · rotation ${hover.v.slot}` : ''}</small>

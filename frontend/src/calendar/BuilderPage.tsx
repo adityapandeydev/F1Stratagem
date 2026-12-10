@@ -41,6 +41,14 @@ function reshape(d: CalendarDocument, races: number, sizes: number[]): CalendarD
   return { ...d, permanent: fit(d.permanent, races - sizes.length), rotations: sizes.map((n, s) => fit(d.rotations[s] ?? [], n)) }
 }
 
+/** The rotation slots resized so that `big` of them hold the larger number of venues and the rest the smaller: the slots are
+ * reordered larger first (the slots with the most venues placed keep the larger size), and placed venues stay in their slot. */
+function bigFirst(d: CalendarDocument, races: number, big: number, small: number, large: number): CalendarDocument {
+  const filled = (r: string[]) => r.filter(Boolean).length
+  const order = d.rotations.map((r, s) => ({ r, s })).sort((a, b) => b.r.length - a.r.length || filled(b.r) - filled(a.r) || a.s - b.s)
+  return reshape({ ...d, rotations: order.map(x => x.r) }, races, order.map((_, k) => k < big ? large : small))
+}
+
 /** A document whose stored seasons hold only the venues racing in them. */
 function prune(doc: CalendarDocument): CalendarDocument {
   return { ...doc, seasons: doc.seasons.map(s => {
@@ -55,11 +63,14 @@ export function BuilderPage() {
   const navigate = useNavigate()
   const venues = useApi(signal => calendarApi.venues(signal), [])
   const saved = useApi(signal => savedId ? calendarApi.get(savedId, signal) : Promise.resolve(null), [savedId])
+  // "Start from a season" or "Start blank" on the calendar page
+  const start = (useLocation().state as { start?: 'blank' | Pick<CalendarDocument, 'permanent' | 'rotations'> } | null)?.start
   if (saved.status === 'ok' && saved.data && !saved.data.mine) { navigate(`/community/calendars/${savedId}`, { replace: true }); return null }
   return <main className="championship builder" aria-labelledby="builder-title">
     <Loaded state={venues}>{v => <Loaded state={saved}>{s =>
-      <Builder key={savedId ?? 'draft'} rules={v.rules} venues={v.venues} savedId={savedId}
-        initial={s ? s.document : (() => { try { return JSON.parse(localStorage.getItem(DRAFT) ?? '') as CalendarDocument } catch { return blank() } })()}
+      <Builder key={savedId ?? (start ? JSON.stringify(start).length : 'draft')} rules={v.rules} venues={v.venues} savedId={savedId}
+        initial={s ? s.document : start === 'blank' ? blank() : start ? { ...blank(), ...start }
+          : (() => { try { return JSON.parse(localStorage.getItem(DRAFT) ?? '') as CalendarDocument } catch { return blank() } })()}
         initialStatus={s?.status ?? null}/>}</Loaded>}</Loaded>
   </main>
 }
@@ -214,12 +225,18 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
             onChange={v => update(d => reshape(d, races, Array.from({ length: v }, (_, s) => d.rotations[s]?.length ?? rules.min_rotation)))}/>
         </div>
         <div className="b-step">
-          <header><span>3</span><b>Venues in each rotation</b><small>{rules.min_rotation} or {rules.max_rotation}</small></header>
-          {doc.rotations.length ? <div className="b-sizes">{doc.rotations.map((r, s) => <span key={s} className="b-seg" role="group" aria-label={`Rotation ${s + 1}`}>
-            <small>R{s + 1}</small>
-            {[rules.min_rotation, rules.max_rotation].map(n => <button key={n} type="button" aria-pressed={r.length === n}
-              onClick={() => update(d => reshape(d, races, d.rotations.map((x, j) => j === s ? n : x.length)))}>{n}</button>)}
-          </span>)}</div> : <p className="b-none">No rotation slots</p>}
+          <header><span>3</span><b>{doc.rotations.length > 1 ? `Slots with ${rules.max_rotation} venues` : 'Venues in the rotation'}</b>
+            <small>{doc.rotations.length > 1 ? `0–${doc.rotations.length}, the rest ${rules.min_rotation}` : `${rules.min_rotation} or ${rules.max_rotation}`}</small></header>
+          {doc.rotations.length === 1 ? <div className="b-sizes"><span className="b-seg" role="group" aria-label="Venues in the rotation">
+            {[rules.min_rotation, rules.max_rotation].map(n => <button key={n} type="button" aria-pressed={doc.rotations[0].length === n}
+              onClick={() => update(d => reshape(d, races, [n]))}>{n} venues</button>)}
+          </span></div>
+            : doc.rotations.length > 1 ? <>
+              <Stepper label={`slots with ${rules.max_rotation} venues`} value={doc.rotations.filter(r => r.length === rules.max_rotation).length} min={0} max={doc.rotations.length}
+                onChange={v => update(d => bigFirst(d, races, v, rules.min_rotation, rules.max_rotation))}/>
+              <p className="b-split">{(() => { const big = doc.rotations.filter(r => r.length === rules.max_rotation).length, small = doc.rotations.length - big
+                return [big ? `${big} slot${big > 1 ? 's' : ''} of ${rules.max_rotation}` : '', small ? `${small} slot${small > 1 ? 's' : ''} of ${rules.min_rotation}` : ''].filter(Boolean).join(' · ') })()}</p>
+            </> : <p className="b-none">No rotation slots</p>}
         </div>
       </div>
     </Card>
