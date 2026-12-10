@@ -24,34 +24,8 @@ button.link { border: 0; background: none; color: #8b7cf6; cursor: pointer; padd
 i.key { display: inline-block; width: 9px; height: 9px; border-radius: 2px; vertical-align: -1px; }
 i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .b-problems { margin: 14px 0 0; padding: 10px 14px 10px 30px; border-radius: 12px; background: color-mix(in oklab, #e5484d 9%, transparent); color: #e5484d; display: grid; gap: 3px; font-size: 13.5px; }
-.sl { border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px 12px; margin-top: 10px; cursor: default; }
-.sl[data-selected] { border-color: #8b7cf6; }
-.sl header { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-.sl h3 { margin: 0; font-size: 18px; } .sl header p { margin: 0; color: var(--muted); font-size: 13px; }
 .sl-tag { font-style: normal; font-size: 11px; font-weight: 750; color: #8b7cf6; letter-spacing: .05em; text-transform: uppercase; }
-.sl-strip { display: grid; grid-template-columns: repeat(var(--n), minmax(30px, 1fr)); row-gap: 3px; margin-top: 8px; overflow-x: auto; padding-bottom: 2px; }
-.sl-month { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; border-left: 1px solid var(--line); padding-left: 4px; }
-.sl-cell { height: 36px; border-left: 1px solid color-mix(in oklab, var(--line) 50%, transparent); display: grid; place-items: center; }
-.sl-cell[data-break] { background: color-mix(in oklab, #4ade80 12%, transparent); }
-.sl-cell[data-open] { background: color-mix(in oklab, #8b7cf6 10%, transparent); cursor: pointer; }
-.sl-cell[data-blocked] { background: repeating-linear-gradient(135deg, color-mix(in oklab, #60a5fa 30%, transparent) 0 3px, transparent 3px 7px); cursor: not-allowed; }
-.sl-chip { font: inherit; font-size: 10.5px; font-weight: 750; letter-spacing: .02em; width: calc(100% - 3px); height: 30px; padding: 0; border-radius: 7px; border: 0;
-  background: #8b7cf6; color: #fff; cursor: grab; position: relative; }
 /* the chip's colour is its role, as on the globe: permanent violet, rotation orange (back-to-backs are labelled underneath) */
-.sl-chip[data-role="rotation"] { background: #f08a4b; }
-.sl-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 12px; color: var(--muted); font-size: 12.5px; }
-.sl-legend span { display: inline-flex; align-items: center; gap: 7px; }
-.sl-legend b { color: var(--text); font-weight: 600; font-size: 11.5px; }
-.sl-key { width: 18px; height: 12px; border-radius: 3px; background: #8b7cf6; display: inline-block; }
-.sl-key.rotation { background: #f08a4b; }
-.sl-key-dot { width: 7px; height: 7px; border-radius: 50%; background: #f5a524; box-shadow: 0 0 0 1.5px #fff; display: inline-block; }
-.sl-chip[data-warn]::after { content: ''; position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; border-radius: 50%; background: #f5a524; box-shadow: 0 0 0 1.5px #fff; }
-.sl-chip[data-moving] { outline: 2px solid var(--text); outline-offset: 1px; }
-.sl-tray .sl-chip { width: 40px; display: inline-block; }
-.sl-run, .sl-break { font-size: 10.5px; color: var(--muted); text-align: center; border-top: 2px solid var(--line); padding-top: 1px; grid-row: 3; }
-.sl-break { border-top-color: #4ade80; }
-.sl-tray { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 13px; }
-.sl-hint { color: var(--muted); }
 .sl-broken { margin: 8px 0 0; padding-left: 18px; color: #e5484d; font-size: 13px; display: grid; gap: 2px; }
 .b-text { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); resize: vertical; }
 .sim-empty { display: grid; gap: 10px; justify-items: start; } .sim-empty p { margin: 0; }
@@ -224,3 +198,24 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .bd-name:focus { outline: none; border-bottom-color: #ff5c8a; }
 @media (max-width: 1100px) { .bd-top { grid-template-columns: 1fr; } .bd-venues { contain: none; } .bd-list { max-height: 440px; } .bd-checks { margin-left: 0; justify-content: flex-start; } }
 @media (max-width: 640px) { .bd-rot { grid-template-columns: 96px repeat(var(--n), minmax(0, 1fr)); gap: 8px; } .bd-pick { position: static; width: auto; margin-top: 10px; } }
+
+/* fan calendar page */
+.fan-by { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--muted); font-size: 14px; }
+.fan-avatar { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; margin-right: 6px; font-size: 11px; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #8b7cf6, #ff5c8a); }
+.fan-ok { color: #4ade80; } :root[data-theme=light] .fan-ok { color: #15803d; }
+.fan-quote { margin: 0; padding: 18px 24px; border-left: 3px solid #ff5c8a; border-radius: 0 16px 16px 0; background: color-mix(in srgb, var(--text) 3%, transparent); }
+.fan-quote p { margin: 0; max-width: 900px; font-size: 16px; line-height: 1.6; white-space: pre-line; }
+.fan-quote footer { margin-top: 8px; color: var(--quiet); font-size: 12.5px; }
+.fan-hero-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.fan-hero-grid .globe { max-width: 600px; margin: 0 auto; }
+.fan-zones { justify-content: center; margin-top: 10px; }
+.fan-side .cs-tiles { margin-bottom: 0; }
+.fan-sub { margin: 24px 0 8px; color: var(--quiet); font-size: 11px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; }
+.fan-slots { list-style: none; margin: 0; padding: 0; display: grid; }
+.fan-slots li { display: grid; grid-template-columns: 24px 1fr; gap: 10px; align-items: center; padding: 7px 0; border-top: 1px solid var(--line); }
+.fan-slots b { color: var(--quiet); font-size: 12.5px; }
+.fan-slots span { display: flex; flex-wrap: wrap; gap: 6px; }
+.fan-slots i { font-style: normal; font-size: 13px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--line); color: var(--muted); }
+.fan-slots i.on { color: var(--text); border-left: 3px solid var(--c); background: color-mix(in srgb, var(--text) 5%, transparent); font-weight: 600; }
+@media (max-width: 1100px) { .fan-hero-grid { grid-template-columns: 1fr; } }
