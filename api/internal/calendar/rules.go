@@ -22,7 +22,7 @@ const (
 	MaxRotation          = 3
 	// "raced in the last 20 years"
 	RecentYears = 20
-	// climate limits: share of years with the event in that week of the year
+	// climate limits: share of years with the event on the race weekend (Friday to Sunday) of that week of the year
 	BlockedColdShare     = 0.30 // snow (0.5 cm or more) or a freezing day (top 3 C or less): the venue-week is blocked
 	WarnHeatShare        = 0.50 // a day of 31 C or more (the FIA's driver heat rule is likely)
 	WarnExtremeHeatShare = 0.30 // a day of 40 C or more

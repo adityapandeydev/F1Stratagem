@@ -15,7 +15,7 @@ type ClimateWeek struct {
 	Week   int      `json:"week"`
 	Status string   `json:"status"`
 	Why    []string `json:"why"`
-	// shares of years with: snow or a freezing day, a day of 31 C or more, a day of 40 C or more
+	// shares of years whose race weekend (Friday to Sunday) had: snow or a freezing day, a day of 31 C or more, a day of 40 C or more
 	Cold        float64 `json:"cold_share"`
 	Heat        float64 `json:"heat_share"`
 	ExtremeHeat float64 `json:"extreme_heat_share"`
@@ -54,19 +54,19 @@ func weekStatus(w *ClimateWeek) {
 	w.Status, w.Why = "ok", []string{}
 	if w.Cold >= BlockedColdShare {
 		w.Status = "blocked"
-		w.Why = append(w.Why, fmt.Sprintf("snow or a freezing day in %.0f %% of years", w.Cold*100))
+		w.Why = append(w.Why, fmt.Sprintf("snow or a freezing day on the race weekend (Friday to Sunday) in %.0f %% of years", w.Cold*100))
 	}
 	if w.Heat >= WarnHeatShare {
 		if w.Status == "ok" {
 			w.Status = "warn"
 		}
-		w.Why = append(w.Why, fmt.Sprintf("a day of 31 °C or more in %.0f %% of years: the driver heat rule is likely", w.Heat*100))
+		w.Why = append(w.Why, fmt.Sprintf("a race weekend day (Friday to Sunday) of 31 °C or more in %.0f %% of years: the driver heat rule is likely", w.Heat*100))
 	}
 	if w.ExtremeHeat >= WarnExtremeHeatShare {
 		if w.Status == "ok" {
 			w.Status = "warn"
 		}
-		w.Why = append(w.Why, fmt.Sprintf("a day of 40 °C or more in %.0f %% of years", w.ExtremeHeat*100))
+		w.Why = append(w.Why, fmt.Sprintf("a race weekend day (Friday to Sunday) of 40 °C or more in %.0f %% of years", w.ExtremeHeat*100))
 	}
 }
 

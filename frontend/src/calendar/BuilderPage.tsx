@@ -400,7 +400,7 @@ function RulesCard({ rules }: { rules: Rules }) {
     `At most ${rules.max_in_a_row} races in a row; ${rules.rest_after_triple} free weekends after a triple-header, ${rules.rest_after_other} after a double-header or a single race.`,
     `A summer break of at least ${rules.summer_break_weekends} free weekends in a row in July and August.`,
     `Rotation slots of ${rules.min_rotation} or ${rules.max_rotation} venues, taking turns year by year. At most half the races of a season are rotation slots, rounded down: 12 of 24, 11 of 23.`,
-    `A week is blocked at a venue where snow or a freezing day came in ${Math.round(rules.blocked_cold_share * 100)} % of years or more; heat (a 31 °C day in half the years, a 40 °C day in ${Math.round(rules.warn_extreme_heat_share * 100)} %) only warns.`,
+    `A week is blocked at a venue where its race weekend (Friday to Sunday) had snow or a freezing day in ${Math.round(rules.blocked_cold_share * 100)} % of years or more; heat (a 31 °C weekend day in half the years, a 40 °C one in ${Math.round(rules.warn_extreme_heat_share * 100)} %) only warns. Only the race weekend counts, never the rest of the week.`,
     'Each venue races on the layout last used there, at the time it last raced.',
   ]
   return <Card eyebrow="Rules" title="What every calendar keeps"><ul className="b-rules">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></Card>
