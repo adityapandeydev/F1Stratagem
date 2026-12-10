@@ -1240,7 +1240,9 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 @media (max-width: 700px) { .cst-pair { grid-template-columns: 1fr 1fr 1fr; } .cst-pair > .pace-team { grid-column: 1 / -1; } }
 
 /* Value tiles: the heat tables of the Car profile, one look (rounded tiles, teal better, rose worse, purple outline best) */
-.analysis .vt { border-collapse: separate; border-spacing: 4px; margin: -4px; width: calc(100% + 8px); }
+.analysis .vt { border-collapse: separate; border-spacing: 4px; width: 100%; }
+/* a tile table never scrolls up and down inside its card (only sideways on a narrow screen when it cannot fit) */
+.analysis .tg-table-wrap:has(> .vt) { overflow-y: hidden; }
 .analysis .vt th { border-bottom: 0; text-align: center; padding: 4px 6px 6px; }
 .analysis .vt th:first-child { text-align: left; }
 .analysis .vt td { border-bottom: 0; border-radius: 9px; padding: 9px 8px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -1302,3 +1304,12 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 .env-mini-track > i { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--line); }
 .env-mini-track b { position: absolute; top: 0; height: 11px; border-radius: 3px; background: var(--series); }
 .env-mini-track small { position: absolute; top: -1px; font-size: 10px; white-space: nowrap; }
+/* tile tables keep to the card's width: tight cells, the many-column ones tighter still */
+.analysis .vt td { padding: 9px 4px; }
+.analysis .vt th { padding: 4px 3px 6px; }
+.analysis .vt.cp-sections { border-spacing: 3px; }
+.analysis .vt.cp-sections td { padding: 8px 1px; font-size: 11.5px; }
+.analysis .vt.cp-sections th { font-size: 9.5px; letter-spacing: .06em; }
+.analysis .vt.cp-sections th small { font-size: 9.5px; }
+.analysis .vt.env-table { border-spacing: 3px; }
+.analysis .vt.env-table th small { font-size: 9.5px; }
