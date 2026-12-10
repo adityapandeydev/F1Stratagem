@@ -81,7 +81,7 @@
 .pace-tip { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .pace-tip strong { color: var(--text); }
 .pace-tip span, .pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.pace-tip i, .pace-legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--series); }
+.pace-tip i, .pace-legend i:not(.cp-key) { width: 8px; height: 8px; border-radius: 2px; background: var(--series); }
 .pace-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--section-gap); }
 .bump { width: 100%; height: auto; }
@@ -246,11 +246,72 @@
 .ss-bars .ss-head > span:nth-child(2) { display: flex; justify-content: space-between; }
 .analysis .pace-board + .card, .analysis .pace-board + .pace-pair { margin-top: var(--section-gap); }
 
-/* car profile: straights grey; slow, medium and fast corners three hues (validated for both modes; labelled on the bars) */
-.cp-k-straight { background: color-mix(in srgb, var(--muted) 38%, transparent); }
-.cp-k-slow { background: #3d8bfd; }
-.cp-k-medium { background: #26a69a; }
-.cp-k-fast { background: #d48022; }
+/* car profile: four kinds of section, the validated categorical set (both modes; every use is labelled or has values) */
+.cp-k-slow { background: #e24d8b; } .cp-k-medium { background: #d28e05; } .cp-k-fast { background: #00a888; } .cp-k-straight { background: #338ced; }
+.cp-k-flat { background: #8fc1f5; }
+.cpx-kind-slow { stroke: #e24d8b; color: #e24d8b; } .cpx-kind-medium { stroke: #d28e05; color: #d28e05; } .cpx-kind-fast { stroke: #00a888; color: #00a888; }
+.cpx-kind-straight { stroke: #338ced; color: #338ced; } .cpx-kind-flat { stroke: #8fc1f5; color: #8fc1f5; }
+
+/* car profile: the lap's leaders beside its make-up */
+.cpx-lead { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: var(--section-gap); }
+@media (max-width: 1100px) { .cpx-lead { grid-template-columns: minmax(0, 1fr); } }
+.cpx-lead > .card { animation: section-enter 640ms cubic-bezier(.18,.82,.22,1) backwards; }
+.cpx-lead > .card + .card { animation-delay: 80ms; }
+.cpx-map { display: block; width: 100%; height: auto; background: var(--map-bg); border-radius: 16px; }
+.cpx-own { stroke: var(--series); filter: drop-shadow(0 0 6px var(--series)); }
+.cpx-dash { opacity: .9; }
+.cpx-sec, .cpx-label { transition: opacity .25s; }
+.cpx-sec.dim, .cpx-label.dim { opacity: .14; }
+.cpx-label rect { fill: rgb(10 11 16 / 88%); stroke: var(--series); stroke-width: 1.2; }
+.cpx-label text { fill: #fff; font-size: 11px; font-weight: 750; text-anchor: middle; }
+.cpx-start { fill: #fff; }
+.cpx-mix { display: flex; gap: 3px; height: 16px; margin: 6px 0 16px; }
+.cpx-mix i { display: block; border-radius: 6px; }
+.cpx-shares { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; margin: 0; }
+.cpx-shares dt { color: var(--muted); font-size: 12.5px; }
+.cpx-shares dd { margin: 2px 0 0; font-size: 34px; font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.cpx-shares dd small { font-size: 12.5px; letter-spacing: 0; color: var(--muted); font-weight: 500; }
+.cpx-sub { margin: 26px 0 8px; }
+.cpx-won { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cpx-won li { display: grid; grid-template-columns: minmax(130px, 170px) 1fr 28px; gap: 10px; align-items: center; min-height: 32px;
+  padding: 0 8px; border-radius: 10px; transition: opacity .25s, background .2s; outline: none; }
+.cpx-won li:hover, .cpx-won li:focus-visible { background: var(--surface-hover); }
+.cpx-won li.dim { opacity: .35; }
+.cpx-won b { text-align: right; }
+.cpx-squares { display: flex; flex-wrap: wrap; gap: 3px; }
+.cpx-squares i { width: 14px; height: 14px; border-radius: 4px; }
+
+/* car profile: time lost in each kind of section */
+.cpx-kinds .cpx-kcol { text-align: left !important; min-width: 170px; }
+.cpx-bar { display: flex; align-items: center; gap: 8px; }
+.cpx-bar i { display: block; height: 10px; max-width: 120px; flex: 0 0 auto; border-radius: 5px; }
+.cpx-bar i.soft { opacity: .55; }
+.cpx-bar b { font-weight: 500; font-size: 12.5px; }
+.cpx-bar b.fl-best { font-weight: 750; }
+
+/* car profile: every corner as a grid */
+.cpx-matrix th, .cpx-matrix td { padding: 0 2px !important; text-align: center !important; }
+.cpx-matrix :is(th, td):first-child { text-align: left !important; padding-right: 10px !important; }
+.cpx-matrix td { height: 34px !important; }
+.cpx-matrix th small.cpx-kt { display: block; font-size: 9.5px; letter-spacing: 0; text-transform: none; font-weight: 650; }
+.cpx-cell { display: inline-grid; place-items: center; width: 48px; height: 26px; border-radius: 7px; font-size: 11.5px; font-weight: 650;
+  background: color-mix(in srgb, #ff6b5e calc(6% + var(--g) * 58%), transparent); }
+.cpx-cell.top { background: color-mix(in srgb, var(--fastest) 22%, transparent); color: var(--fastest); font-weight: 800; }
+.cpx-cell.none { background: none; color: var(--muted); }
+.cpx-best td { color: var(--muted); font-size: 11px; height: 26px !important; }
+
+/* car profile: each car's character over the season */
+.cpx-char ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cpx-char li, .cpx-axis { display: grid; grid-template-columns: minmax(110px, 160px) 1fr 74px; gap: 14px; align-items: center; min-height: 36px; }
+.cpx-char-name { font-weight: 650; font-size: 13.5px; }
+.cpx-char-name small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 11.5px; }
+.cpx-char-track { position: relative; height: 20px; margin-right: 12px; }
+.cpx-tick { position: absolute; top: -8px; bottom: -8px; width: 1px; background: var(--line); }
+.cpx-range { position: absolute; top: 50%; height: 3px; margin-top: -1.5px; border-radius: 2px; background: var(--series); opacity: .55; }
+.cpx-dot { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--canvas); }
+.cpx-axis { min-height: 22px; }
+.cpx-char-n { color: var(--muted); font-size: 11.5px; text-align: right; }
+.cpx-axis small { position: absolute; transform: translateX(-50%); color: var(--muted); font-size: 10.5px; white-space: nowrap; }
 .cp-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 .cp-strip { display: flex; gap: 2px; height: 14px; margin: 4px 0 10px; }
 .cp-strip i { display: block; min-width: 2px; border-radius: 3px; }
@@ -739,4 +800,10 @@
   .swap-tiles, .swap-tiles:not(.off) { grid-template-columns: minmax(0, 1fr); }
   .cmp-gaps > li { grid-template-columns: minmax(0, 1fr); }
   .brings > li { grid-template-columns: 110px minmax(0, 1fr) 60px; }
+}
+@media (max-width: 600px) {
+  .cpx-shares dd small { display: block; margin-top: 2px; }
+  .cpx-won li { grid-template-columns: minmax(96px, 120px) 1fr 24px; }
+  .cpx-char li, .cpx-axis { grid-template-columns: 84px 1fr; }
+  .cpx-char-n, .cpx-char-name small { display: none; }
 }

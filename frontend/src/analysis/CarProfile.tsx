@@ -21,9 +21,8 @@ import { QualiRunsCard } from './QualiRuns'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
+import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SeasonCharacter, SectionLeadersRow, sectionName } from './CarProfileViews'
 
-const KINDS = ['straight', 'slow', 'medium', 'fast'] as const
-const KIND_NAMES: Record<string, string> = { straight: 'Straights', slow: 'Slow corners', medium: 'Medium corners', fast: 'Fast corners', flat: 'Flat out' }
 const KIND_SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow', medium: 'Medium', fast: 'Fast', flat: 'Flat' }
 
 const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
@@ -61,8 +60,9 @@ function RaceProfile({ year, round, race }: { year: number; round: number; race?
 function Measured({ d, year, session }: { d: EventCorners; year: number; session: 'qualifying' | 'sprint_qualifying' }) {
   const map = useMap(d)
   return <>
+    <SectionLeadersRow d={d} year={year} map={map.status === 'ok' ? map.data : null} mapLoading={map.status === 'loading'}/>
+    <KindTable d={d} year={year}/>
     <CarSummary d={d} year={year} session={session}/>
-    <KindsCard d={d} year={year}/>
     <SectionsCard d={d} year={year}/>
     <TurnsCard d={d} year={year} map={map}/>
     <EnvelopeCard year={year} round={d.event.round} session={session}/>
@@ -76,72 +76,12 @@ function Driver({ d, year }: { d: CornerDriver; year: number }) {
   return <span className="pace-team tint" style={colour(d.driver.team.name, year)}><i/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span>
 }
 
-/** Per driver: the gap to the quickest summed time on straights and in each corner type. */
-function KindsCard({ d, year }: { d: EventCorners; year: number }) {
-  const [by, setBy] = useState<string>('lap')
-  const kinds = KINDS.filter(k => d.sections.some(s => s.kind === k))
-  const worst = Object.fromEntries(kinds.map(k => [k, Math.max(...d.drivers.map(x => x.by_kind[k] ?? 0), 0.001)]))
-  const value = (x: CornerDriver) => by === 'lap' ? x.gap_s : x.by_kind[by] ?? Infinity
-  const rows = [...d.drivers].sort((a, b) => value(a) - value(b))
-  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
-  if (view === 'Chart') return <Card className="champ-full" eyebrow="Car profile" title="Where each lap gained and lost time"
-    actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-    <KindChart d={d} year={year} kinds={kinds} by={by} setBy={setBy}/>
-    {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
-    <Method>Seconds behind the quickest driver over all the session's straights, or over each type of corner. {RULE}</Method>
-  </Card>
-  return <Card className="champ-full" eyebrow="Car profile" title="Where each lap gained and lost time"
-    actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-    <p className="pace-legend cp-sign">Every figure is time lost to the quickest driver there: +0.120 means 0.120 s slower. The quickest shows “Quickest”.
-      Click a column to rank by it.</p>
-    <div className="tg-table-wrap"><table className="tg-table cp-table">
-      <thead><tr><th>Driver</th><SortHead id="lap" by={by} set={setBy}>Lap</SortHead>
-        {kinds.map(k => <SortHead key={k} id={k} by={by} set={setBy}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}
-          <small className="pit-n"> · {count(d.sections.filter(s => s.kind === k).length, 'section')}</small></SortHead>)}</tr></thead>
-      <tbody>{rows.map((x, i) => <tr key={x.driver.number} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
-        <td><Driver d={x} year={year}/></td>
-        <td className={'fl-num' + (x.gap_s < 0.0005 ? ' fl-best' : '') + (by === 'lap' ? ' cp-sorted' : '')}>{x.gap_s < 0.0005 ? x.lap_time_s.toFixed(3) : gap(x.gap_s)}</td>
-        {kinds.map(k => {
-          const v = x.by_kind[k] ?? 0
-          return <td key={k} className={'fl-num' + (k === by ? ' cp-sorted' : '')}><span className="cp-cell">
-            <i className="cp-bar" style={{ width: `${v / worst[k] * 100}%` }}/><span className={v < 0.0005 ? 'fl-best' : ''}>{v < 0.0005 ? 'Quickest' : gap(v)}</span>
-          </span></td>
-        })}
-      </tr>)}</tbody>
-    </table></div>
-    {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
-    <Method>Seconds behind the quickest driver over all the session's straights, and over each type of corner. {RULE}</Method>
-  </Card>
-}
-
-/** One part of the lap at a time: every driver's time lost there as a sorted bar, the value at its end. */
-function KindChart({ d, year, kinds, by, setBy }: { d: EventCorners; year: number; kinds: readonly string[]; by: string; setBy: (k: string) => void }) {
-  const parts = ['lap', ...kinds]
-  const label = (k: string) => k === 'lap' ? 'Whole lap' : KIND_NAMES[k]
-  const val = (x: CornerDriver) => by === 'lap' ? x.gap_s : x.by_kind[by] ?? null
-  const rows = d.drivers.map(x => ({ x, v: val(x) })).filter((r): r is { x: CornerDriver; v: number } => r.v != null).sort((a, b) => a.v - b.v)
-  const worst = Math.max(...rows.map(r => r.v), 0.001)
-  const metres = by === 'lap' ? d.length_m : d.sections.filter(s => s.kind === by).reduce((a, s) => a + s.end_m - s.start_m, 0)
-  const share = by !== 'lap' && d.length_m ? Math.round(metres! / d.length_m * 100) : null
-  return <>
-    <div className="story-bar"><Segments label="Part of the lap" options={parts.map(label) as readonly string[]} value={label(by)} change={v => setBy(parts.find(k => label(k) === v) ?? 'lap')}/></div>
-    <p className="kc-sub">{label(by)}{metres ? ` · ${Math.round(metres).toLocaleString('en-GB')} m` : ''}{share != null ? ` (${share} % of the lap)` : ''}
-      {by !== 'lap' && ` · ${count(d.sections.filter(s => s.kind === by).length, 'section')}`}</p>
-    <ol className="kc-bars">{rows.map(({ x, v }, i) => <li key={x.driver.number} className="tint" style={{ ...colour(x.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
-      <span className="kc-code">{x.driver.code}</span>
-      <span className="kc-track"><i style={{ width: `${Math.max(v / worst * 80, .5)}%` }}/><b>{v < 0.0005 ? (by === 'lap' ? x.lap_time_s.toFixed(3) + ' · Quickest' : 'Quickest') : '+' + v.toFixed(3) + ' s'}</b></span>
-    </li>)}</ol>
-  </>
-}
-
 /** A column header that ranks the table by its column when clicked; the chosen one in bold. */
 export function SortHead({ id, by, set, children, className }: { id: string; by: string; set: (id: string) => void; children: ReactNode; className?: string }) {
   return <th aria-sort={id === by ? 'ascending' : 'none'} className={className}>
     <button type="button" className="cp-sort" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
 }
 
-const sectionName = (s: CornerSection) => s.turns.length === 0 ? KIND_SHORT[s.kind]
-  : `T${s.turns[0]}${s.turns.length > 1 ? '–' + s.turns[s.turns.length - 1] : ''}`
 
 /** The lap as a strip of sections, then every driver's gap in each. */
 function SectionsCard({ d, year }: { d: EventCorners; year: number }) {
@@ -176,12 +116,22 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
   const [at, setAt] = useState(0)
   const [mark, setMark] = useState('')
   const [measure, setMeasure] = useState<'Apex speed' | 'Braking point'>('Apex speed')
+  const [show, setShow] = useState<'All corners' | 'One corner'>('All corners')
   if (!turns.length) return null
   const i = Math.min(at, turns.length - 1)
   const go = (k: number) => setAt((k + turns.length) % turns.length)
   const options = [{ id: '', label: 'Nobody' }, ...d.drivers.map(o => ({ id: o.driver.number, label: `${o.driver.code} · ${teamDisplayName(o.driver.team.name, year)}` }))]
   const marked = d.drivers.find(o => o.driver.number === mark)
-  return <Card className="champ-full" eyebrow="Car profile" title="Every corner">
+  const open = (turn: string) => { go(turns.findIndex(t => t.turn === turn)); setShow('One corner') }
+  const switcher = <Segments label="Show" options={['All corners', 'One corner'] as const} value={show} change={setShow}/>
+  if (show === 'All corners') return <Card className="champ-full" eyebrow="Corners" title="Every corner, apex speed" actions={switcher}>
+    <p className="pace-legend cp-sign"><span className="fl-best">Purple</span>: quickest through the turn, in km/h. Other cells: km/h slower than
+      the quickest. Click a turn to open it on the map with braking points and the fastest each season.</p>
+    <CornerMatrix d={d} year={year} open={open}/>
+    <Method>Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest clean lap;
+      in a flat-out turn, the speed through it. Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest.</Method>
+  </Card>
+  return <Card className="champ-full" eyebrow="Corners" title="Every corner" actions={switcher}>
     <div className="story-bar cp-turn-bar">
       <div className="cp-turn-nav" role="group" aria-label="Turn">
         <button type="button" className="cp-arrow" aria-label="Previous turn" onClick={() => go(i - 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
@@ -302,6 +252,7 @@ function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: stri
 function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) {
   const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams')
   const [by, setBy] = useState<(typeof KINDS)[number]>('straight')
+  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
   const state = useApi(signal => api.seasonCorners(year, signal), [year])
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Car profile" title={`${year} season`}>
@@ -315,13 +266,14 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
     return r ? shortName(r.event.name) : key
   }
   return <>
-    <Card className="champ-full" eyebrow="Car profile" title="Straights and corners over the season">
+    <Card className="champ-full" eyebrow={`Cars · ${year} season`} title="Each car's character"
+      actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
       <div className="story-bar"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/></div>
-      <div className="tg-table-wrap"><table className="tg-table cp-table">
+      {view === 'Chart' ? <SeasonCharacter d={d} year={year} who={who}/> : <div className="tg-table-wrap"><table className="tg-table cp-table">
         <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <SortHead key={k} id={k} by={by} set={v => setBy(v as (typeof KINDS)[number])}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</SortHead>)}<th>Sessions</th></tr></thead>
         <tbody>{rows.map((r, i) => <SeasonRow key={(r.driver?.id ?? r.team.id) + i} r={r} year={year} best={best} by={by}/>)}</tbody>
-      </table></div>
-      <Method>The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that
+      </table></div>}
+      <Method lead={view === 'Chart' ? 'Each dot: the typical gap in one kind of section, in % slower than the quickest; the closer to the left, the better. Rows ranked by the four added up.' : undefined}>The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that
         session's quickest time on its straights or in that type of corner (click a column to rank by it): the median over the season's dry qualifying and sprint
         qualifying sessions, so one bad session does not set the season. {who === 'Teams' ? "A team's lap: its quicker driver's." : ''} {RULE}</Method>
     </Card>
