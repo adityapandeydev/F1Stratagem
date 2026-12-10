@@ -192,7 +192,12 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .bd-verdict p { margin: 0; display: flex; align-items: center; gap: 10px; }
 .bd-verdict span { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.bd-bottom { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.bd-figs .cs-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; }
+.bd-rot-wrap { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px 36px; align-items: start; }
+.bd-rot-wrap > .bd-perm { margin-top: 0; padding-left: 36px; border-left: 1px solid var(--line); }
+.bd-rot-wrap > .bd-perm .bd-perm-h { min-height: 15px; }
+@media (max-width: 1100px) { .bd-rot-wrap { grid-template-columns: 1fr; } .bd-rot-wrap > .bd-perm { padding-left: 0; border-left: 0; } }
+@media (max-width: 900px) { .bd-figs .cs-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bd-pill { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; white-space: nowrap; }
 .bd-rot { display: grid; grid-template-columns: 150px repeat(var(--n), minmax(0, 1fr)); gap: 12px 12px; align-items: center; }
 .bd-rot > small { color: var(--quiet); font-size: 11px; font-weight: 700; letter-spacing: .16em; padding-left: 4px; }
@@ -217,5 +222,5 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .bd-foot { margin: 18px 0 0; line-height: 1.5; }
 .bd-name { font: inherit; font-size: 20px; font-weight: 650; width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px dashed var(--line); background: transparent; color: var(--text); padding: 4px 0; margin-bottom: 12px; }
 .bd-name:focus { outline: none; border-bottom-color: #ff5c8a; }
-@media (max-width: 1100px) { .bd-top, .bd-bottom { grid-template-columns: 1fr; } .bd-venues { contain: none; } .bd-list { max-height: 440px; } .bd-checks { margin-left: 0; justify-content: flex-start; } }
+@media (max-width: 1100px) { .bd-top { grid-template-columns: 1fr; } .bd-venues { contain: none; } .bd-list { max-height: 440px; } .bd-checks { margin-left: 0; justify-content: flex-start; } }
 @media (max-width: 640px) { .bd-rot { grid-template-columns: 96px repeat(var(--n), minmax(0, 1fr)); gap: 8px; } .bd-pick { position: static; width: auto; margin-top: 10px; } }

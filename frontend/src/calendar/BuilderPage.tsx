@@ -319,7 +319,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
       </>}
     </Card>
 
-    <div className="bd-bottom">
+    <RouteFigures year={shownLine} route={b ? (shown.suggested ? b.best : b.user) : null} order={order} venues={venues} rules={rules}/>
       <Card eyebrow="Rotation" title={rot ? `${words[rot] ?? rot} slot${rot > 1 ? 's' : ''}, ${big === 0 ? `${rules.min_rotation} venues each` : big === rot ? `${rules.max_rotation} venues each` : `${rules.min_rotation} or ${rules.max_rotation} venues each`}` : 'Every venue races every season'}
         actions={rot ? <span className="bd-pill">pattern repeats every {cycle} year{cycle > 1 ? 's' : ''}</span> : null}>
         <RotationTable doc={doc} years={lines} shown={shownLine} venues={venues} active={target?.kind === 'r' ? target : null}
@@ -337,8 +337,6 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
         <p className="muted small bd-foot">Each slot keeps its weekend and sets its own venue count: {rules.min_rotation} venues take turns every other year, {rules.max_rotation} venues every third year.
           {` ${doc.permanent.length} permanent venues + ${rot} slot${rot === 1 ? '' : 's'} = ${races} races a season, ${doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)} venues in all.`}</p>
       </Card>
-      <RouteFigures year={shownLine} route={b ? (shown.suggested ? b.best : b.user) : null} order={order} venues={venues} rules={rules}/>
-    </div>
 
     <div className="builder-bottom">
       <Card eyebrow="This calendar" title="Name and reasoning">

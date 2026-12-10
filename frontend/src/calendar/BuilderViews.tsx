@@ -293,7 +293,7 @@ export function RotationTable({ doc, years, shown, venues, active, raceOf, onCel
   doc: CalendarDocument; years: number[]; shown: number; venues: Map<string, Venue>; active: { s: number; k: number } | null
   raceOf: (id: string) => { date: string; round: number } | null; onCell: (s: number, k: number) => void; onClear: (s: number, k: number) => void
   onMove: (s: number, k: number, by: -1 | 1) => void; permanent: ReactNode }) {
-  return <>
+  return <div className="bd-rot-wrap">
     {doc.rotations.length ? <div className="bd-rot" style={{ '--n': years.length } as CSSProperties}>
       <span/>{years.map(y => <small key={y} className={y === shown ? 'on' : ''}>{y}</small>)}
       {doc.rotations.map((r, s) => { const now = r[(shown - doc.first_season) % r.length], race = now ? raceOf(now) : null
@@ -311,5 +311,5 @@ export function RotationTable({ doc, years, shown, venues, active, raceOf, onCel
       })}
     </div> : <p className="muted">No rotation slots: add them in the shape above.</p>}
     {permanent}
-  </>
+  </div>
 }
