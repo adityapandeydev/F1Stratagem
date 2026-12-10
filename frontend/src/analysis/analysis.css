@@ -908,3 +908,45 @@
 .rs-scroll { overflow-x: auto; }
 @media (max-width: 760px) { .rs-big { min-width: 760px; } }
 .tr-chart .tr-bar { width: 100%; }
+
+/* tyre degradation */
+.ty-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 4px; }
+.ty-card { padding: 14px 16px 10px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--compound) 40%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--compound) 16%, transparent), color-mix(in srgb, var(--compound) 3%, transparent) 70%); }
+.ty-card-head { display: flex; justify-content: space-between; align-items: center; margin: 0; }
+.ty-card-head small { color: var(--muted); font-size: 11.5px; }
+.ty-rate { display: flex; align-items: baseline; gap: 6px; margin: 8px 0 4px; }
+.ty-rate b { font-size: clamp(30px, 3vw, 42px); font-weight: 300; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ty-rate small { color: var(--muted); font-size: 12px; }
+.ty-stint { stroke: var(--series); stroke-width: 1.6; stroke-linecap: round; opacity: .75; }
+.ty-race { stroke: var(--text); stroke-width: 2.6; stroke-linecap: round; }
+
+.ty-dots ol { list-style: none; margin: 0; padding: 0; }
+.ty-dots li, .ty-axis { display: grid; grid-template-columns: minmax(110px, 160px) minmax(0, 1fr) 80px; gap: 12px; align-items: center; }
+.ty-dots li { min-height: 30px; border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.ty-dots li > .fl-num { text-align: right; }
+.ty-dots .pace-team i { background: var(--series); }
+.ty-lane { position: relative; height: 26px; }
+.ty-grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .5; }
+.ty-grid.zero { background: var(--muted); opacity: .8; }
+.ty-ref { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--compound); opacity: .7; }
+.ty-whisker { position: absolute; top: 50%; height: 0; border-top: 1.5px solid var(--compound); opacity: .45; }
+.ty-stint-dot { position: absolute; top: 50%; width: var(--d); height: var(--d); transform: translate(-50%, -50%); border-radius: 50%;
+  background: var(--compound); box-shadow: 0 0 0 1.5px var(--canvas); }
+.ty-stint-dot.used { background: color-mix(in srgb, var(--compound) 50%, transparent); border: 1.5px solid var(--compound); }
+.ty-axis .ty-lane { height: 18px; }
+.ty-axis small { position: absolute; transform: translateX(-50%); color: var(--muted); font-size: 10.5px; white-space: nowrap; }
+@media (max-width: 700px) { .ty-dots li, .ty-axis { grid-template-columns: 56px minmax(0, 1fr) 62px; } .ty-dots .pace-team small { display: none; } }
+
+.ty-ends { display: flex; justify-content: space-between; margin: 10px 0 0; font-size: 11.5px; font-weight: 600; }
+.ty-ends span:first-child { color: #2f9e57; } .ty-ends span:last-child { color: #d9822b; }
+.ty-grid-table { border-collapse: separate; border-spacing: 4px; width: 100%; }
+.ty-grid-table th { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-align: center; padding: 2px; }
+.ty-grid-table tbody th { text-align: left; }
+.ty-cell { display: block; min-width: 44px; padding: 7px 4px; border-radius: 8px; text-align: center; font-size: 11.5px; font-weight: 650;
+  font-variant-numeric: tabular-nums; background: color-mix(in srgb, #e8892b var(--a), color-mix(in srgb, var(--line) 40%, transparent)); }
+.ty-cell.none { background: color-mix(in srgb, var(--line) 25%, transparent); color: var(--muted); font-weight: 500; }
+.ty-key { width: 40px !important; height: 9px !important; border-radius: 4px !important; background: linear-gradient(90deg, color-mix(in srgb, var(--line) 40%, transparent), #e8892b) !important; }
+.ty-missing { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+.ty-missing b { color: var(--text); }
+@media (max-width: 600px) { .ty-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ty-card { padding: 10px 10px 6px; } .ty-card-head small { display: none; } }

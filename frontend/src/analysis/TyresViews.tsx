@@ -1,0 +1,92 @@
+import type { CSSProperties } from 'react'
+import { colour } from '../championship/standings'
+import { teamDisplayName } from '../theme/teamColours'
+import type { CompoundWear, StintWear } from '../api/types/event-tyre-wear'
+import type { SeasonWearRace } from '../api/types/season-tyre-wear'
+import { Tyre, TYRE_NAMES, count } from './Tyre'
+
+const Z = 1.2816
+const rate = (v: number) => v.toFixed(3) + ' s'
+const signedRate = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3)
+const ORDER = ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET']
+const cls = (c: string) => 'c-' + (ORDER.includes(c) ? c.toLowerCase() : 'unknown')
+
+/** One card per compound: the race's rate, and every stint measured on its own drawn as its own line from its first lap of tyre age. */
+export function CompoundCards({ compounds, stints, year }: { compounds: CompoundWear[]; stints: StintWear[]; year: number }) {
+  const sorted = [...compounds].sort((a, b) => ORDER.indexOf(a.compound) - ORDER.indexOf(b.compound))
+  const maxAge = Math.max(10, ...stints.map(s => s.age_to)) + 1
+  // one vertical scale for every card, so the slopes compare across compounds
+  const ends = stints.map(s => s.rate_s * (s.age_to - s.age_from))
+  const top = Math.max(1, ...ends, ...sorted.map(c => c.rate_s * maxAge)), bottom = Math.min(0, ...ends)
+  const W = 300, H = 150, l = 26, r = 6, t = 8, b = 18
+  const x = (a: number) => l + a / maxAge * (W - l - r)
+  const y = (v: number) => t + (top - v) / (top - bottom) * (H - t - b)
+  const yTicks = [0, Math.round(top / 2), Math.floor(top)].filter((v, i, a) => a.indexOf(v) === i)
+  const xTicks = [1, Math.round(maxAge / 3), Math.round(2 * maxAge / 3), maxAge - 1]
+  return <div className="ty-cards">{sorted.map(c => {
+    const own = stints.filter(s => s.compound === c.compound)
+    return <div key={c.compound} className={'ty-card ' + cls(c.compound)}>
+      <p className="ty-card-head"><Tyre compound={c.compound}/><small>{count(c.stints, 'stint')} measured on their own</small></p>
+      <p className="ty-rate"><b>{signedRate(c.rate_s)}</b><small>s a lap of tyre age</small></p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="pace-lines" role="img" aria-label={`${TYRE_NAMES[c.compound] ?? c.compound}: each stint's time lost against tyre age`}>
+        {yTicks.map(v => <g key={v}><line x1={l} x2={W - r} y1={y(v)} y2={y(v)} className="grid"/><text x={l - 4} y={y(v) + 3} textAnchor="end" className="axis">{v ? `+${v}s` : '0'}</text></g>)}
+        {xTicks.map(a => <text key={a} x={x(a)} y={H - 4} textAnchor="middle" className="axis">{a === 1 ? 'lap 1' : a}</text>)}
+        {own.map(s => <line key={s.driver.id + s.stint} x1={x(s.age_from)} x2={x(s.age_to)} y1={y(0)} y2={y(s.rate_s * (s.age_to - s.age_from))}
+          className="tint ty-stint" style={colour(s.driver.team.name, year)}>
+          <title>{s.driver.code}, laps {s.first_lap}–{s.last_lap} (tyre age {s.age_from}–{s.age_to}): {rate(s.rate_s)} a lap</title></line>)}
+        <line x1={x(0)} x2={x(maxAge)} y1={y(0)} y2={y(c.rate_s * maxAge)} className="ty-race"><title>Race rate: {rate(c.rate_s)} a lap</title></line>
+      </svg>
+    </div>
+  })}</div>
+}
+
+/** Every stint as a dot on one scale of time lost per lap: a row per driver, the dot in the tyre's colour and sized by its clean laps,
+ *  the whisker its 80 % interval, dashed lines at each compound's race rate. Drivers easiest on the tyres first. */
+export function StintDots({ stints, compounds, year }: { stints: StintWear[]; compounds: CompoundWear[]; year: number }) {
+  const lo = Math.min(0, ...stints.map(s => s.rate_s - Z * s.se_s)), hi = Math.max(.05, ...stints.map(s => s.rate_s + Z * s.se_s))
+  const x = (v: number) => (v - lo) / (hi - lo) * 100
+  const drivers = [...new Map(stints.map(s => [s.driver.id, s.driver])).values()].map(d => {
+    const own = stints.filter(s => s.driver.id === d.id)
+    return { d, own, vs: own.reduce((a, s) => a + s.vs_compound_s * s.laps, 0) / own.reduce((a, s) => a + s.laps, 0) }
+  }).sort((a, b) => a.vs - b.vs)
+  const maxLaps = Math.max(...stints.map(s => s.laps))
+  const step = hi - lo > .4 ? .1 : hi - lo > .15 ? .05 : .02
+  const ticks: number[] = []; for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(3))
+  return <div className="ty-dots">
+    <ol>{drivers.map(({ d, own, vs }) => <li key={d.id} className="tint" style={colour(d.team.name, year)}>
+      <span className="pace-team"><i/>{d.code}<small>{teamDisplayName(d.team.name, year)}</small></span>
+      <span className="ty-lane">
+        {ticks.map(t => <i key={t} className={'ty-grid' + (Math.abs(t) < 1e-9 ? ' zero' : '')} style={{ left: `${x(t)}%` }}/>)}
+        {compounds.map(c => <i key={c.compound} className={'ty-ref ' + cls(c.compound)} style={{ left: `${x(c.rate_s)}%` }}/>)}
+        {own.map(s => <i key={'w' + s.stint} className={'ty-whisker ' + cls(s.compound)} style={{ left: `${x(s.rate_s - Z * s.se_s)}%`, width: `${x(s.rate_s + Z * s.se_s) - x(s.rate_s - Z * s.se_s)}%` }}/>)}
+        {own.map(s => <span key={s.stint} className={'ty-stint-dot ' + cls(s.compound) + (s.fresh_tyre === false ? ' used' : '')}
+          style={{ left: `${x(s.rate_s)}%`, '--d': `${7 + 9 * s.laps / maxLaps}px` } as CSSProperties}
+          title={`${d.code} on ${TYRE_NAMES[s.compound]?.toLowerCase() ?? 'tyres'}${s.fresh_tyre === false ? ' (used set)' : ''}, laps ${s.first_lap}–${s.last_lap}, tyre age ${s.age_from}–${s.age_to}, ${s.laps} clean laps: ${rate(s.rate_s)} a lap (80 % ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}), ${signedRate(s.vs_compound_s)} s against the race rate`}/>)}
+      </span>
+      <span className="fl-num pit-n">{signedRate(vs)} s</span>
+    </li>)}</ol>
+    <div className="ty-axis"><span/><span className="ty-lane">{ticks.map(t => <small key={t} style={{ left: `${x(t)}%` }}>{t > 0 ? '+' : ''}{t.toFixed(2)} s</small>)}</span><span/></div>
+  </div>
+}
+
+/** Every race's rate per compound as a grid, shaded by how much was lost per lap; the races not measured listed with their reason. */
+export function RaceGrid({ races }: { races: SeasonWearRace[] }) {
+  const comps = ORDER.filter(c => races.some(r => r.compounds.some(x => x.compound === c)))
+  // shaded on the dry compounds' range: a wet race's far larger figure gets the darkest shade without washing out the rest
+  const dry = races.flatMap(r => r.compounds.filter(c => !['INTERMEDIATE', 'WET'].includes(c.compound)).map(c => c.rate_s))
+  const max = Math.max(.05, ...(dry.length ? dry : races.flatMap(r => r.compounds.map(c => c.rate_s))))
+  const missing = races.filter(r => r.reason)
+  return <>
+    <div className="tg-table-wrap"><table className="ty-grid-table">
+      <thead><tr><th/>{races.map(r => <th key={r.event_key} title={r.reason ? `Not measured: ${r.reason}` : undefined}>R{r.round}</th>)}</tr></thead>
+      <tbody>{comps.map(c => <tr key={c}><th><Tyre compound={c}/></th>{races.map(r => {
+        const v = r.compounds.find(x => x.compound === c)
+        return <td key={r.event_key}>{v ? <span className="ty-cell" style={{ '--a': `${Math.min(1, Math.max(0, v.rate_s) / max) * 85}%` } as CSSProperties}
+          title={`R${r.round} ${TYRE_NAMES[c]}: ${rate(v.rate_s)} a lap of tyre age`}>{v.rate_s.toFixed(3)}</span>
+          : <span className="ty-cell none" title={r.reason ? `Not measured: ${r.reason}` : 'Not raced, or too few stints to measure'}>–</span>}</td>
+      })}</tr>)}</tbody>
+    </table></div>
+    <p className="pace-legend"><span><i className="ty-key"/>darker: more lost per lap (darkest at {rate(max)} and above)</span><span>Dash: the compound was not raced, or too few stints to measure</span></p>
+    {missing.length > 0 && <ul className="ty-missing">{missing.map(r => <li key={r.event_key}><b>R{r.round}</b> not measured: {r.reason}.</li>)}</ul>}
+  </>
+}

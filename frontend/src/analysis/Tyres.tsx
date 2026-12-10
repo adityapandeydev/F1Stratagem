@@ -12,6 +12,8 @@ import type { CompoundWear, StintWear } from '../api/types/event-tyre-wear'
 import type { SeasonWear } from '../api/types/season-tyre-wear'
 import { PickRace, SessionSwitch } from './RaceStory'
 import { Tyre, count } from './Tyre'
+import { Segments } from '../championship/Segments'
+import { CompoundCards, RaceGrid, StintDots } from './TyresViews'
 
 /** 80 % interval: 1.28 standard errors either side. */
 const Z = 1.2816
@@ -30,15 +32,8 @@ export function Tyres({ year, round, races }: { year: number; round?: number; ra
     switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>
 }
 
-function Compounds({ compounds }: { compounds: CompoundWear[] }) {
-  return <div className="pit-medians">{compounds.map(c => <div key={c.compound}>
-    <span><Tyre compound={c.compound}/></span>
-    <strong>{rate(c.rate_s)}</strong>
-    <small>per lap of tyre age · {count(c.stints, 'stint')} measured on their own</small>
-  </div>)}</div>
-}
-
 function RaceTyres({ year, round, session, switcher }: { year: number; round: number; session: 'race' | 'sprint'; switcher: React.ReactNode }) {
+  const [view, setView] = useState<'Chart' | 'List'>('Chart')
   const state = useApi(signal => api.tyreWear(eventKey(year, round), session, signal), [year, round, session])
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" title="Tyre degradation" actions={switcher}><Empty>{year < 2018
@@ -52,11 +47,17 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
   const by = d.compounds.map(c => ({ c, stints: d.stints.filter(s => s.compound === c.compound) })).filter(g => g.stints.length)
   return <>
     <Card className="champ-full" eyebrow="Tyre degradation" title="Time lost per lap of tyre age" actions={switcher}>
-      <Compounds compounds={d.compounds}/>
-      <Method>{METHOD} Each compound’s figure comes from all its laps together.</Method>
+      <CompoundCards compounds={d.compounds} stints={d.stints} year={year}/>
+      <Method>{METHOD} Each compound’s figure comes from all its laps together. Number: the compound’s rate for the race; white line: that rate;
+        thin lines: each stint measured on its own, from its first lap of tyre age (seconds slower than at that point), in the team’s colour.
+        One vertical scale for every compound.</Method>
     </Card>
-    <Card className="champ-full" eyebrow="Stints" title="Every stint on its own">
-      {!by.length ? <Empty>No stint had {6} clean laps over at least 5 laps of tyre age, so none is measured on its own.</Empty>
+    <Card className="champ-full" eyebrow="Stints" title="Every stint on its own" actions={by.length > 0 && <Segments label="View" options={['Chart', 'List'] as const} value={view} change={setView}/>}>
+      {by.length > 0 && view === 'Chart' ? <>
+        <p className="pace-legend">{d.compounds.map(c => <span key={c.compound}><Tyre compound={c.compound}/> race rate {rate(c.rate_s)}</span>)}
+          <span className="pit-n">dot size: clean laps in the stint · paler dot: a used set · whisker: 80 % interval · dashed line: the race rate · drivers easiest on the tyres first, figure on the right: against the race rate, laps weighted</span></p>
+        <StintDots stints={d.stints} compounds={d.compounds} year={year}/>
+      </> : !by.length ? <Empty>No stint had {6} clean laps over at least 5 laps of tyre age, so none is measured on its own.</Empty>
         : by.map(g => <section key={g.c.compound} className="wear-group">
           <h3><Tyre compound={g.c.compound}/> <small>race rate {rate(g.c.rate_s)} per lap</small></h3>
           <ol className="wear-list">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
@@ -93,21 +94,15 @@ function SeasonTyres({ year }: { year: number }) {
   const span = Math.max(.005, ...[...d.teams, ...d.drivers].map(w => Math.abs(w.vs_s) + Z * w.se_s))
   return <>
     <div className="pace-pair">
-      <Card eyebrow="Teams" title="Easier or harder on the tyres"><WearBars rows={d.teams} year={year} span={span}/></Card>
-      <Card eyebrow="Drivers" title="Easier or harder on the tyres"><WearBars rows={d.drivers} year={year} span={span}/></Card>
+      <Card eyebrow="Teams" title="Easier or harder on the tyres"><WearBars rows={d.teams} year={year} span={span}/><EasierHarder/></Card>
+      <Card eyebrow="Drivers" title="Easiest and hardest"><WearBars rows={d.drivers} year={year} span={span}/><EasierHarder/></Card>
     </div>
     <p className="dir-foot wear-foot">Each stint’s time lost per lap of tyre age against the race’s rate on the same compound, stints pooled over the
       season (longer stints count more). Left of the line: easier on the tyres. Whisker: 80 % interval from how much the stints scatter.
       Dry tyres only; races that could not separate tyre wear from fuel are left out. {METHOD}</p>
     <Card className="champ-full" eyebrow="Races" title="Tyre wear race by race">
-      <div className="tg-table-wrap"><table className="tg-table">
-        <thead><tr><th>Round</th><th>Seconds lost per lap of tyre age</th></tr></thead>
-        <tbody>{d.races.map(r => <tr key={r.event_key}>
-          <td className="fl-num">R{r.round}</td>
-          <td>{r.reason ? <small className="pit-note">Not measured: {r.reason}.</small>
-            : <span className="wear-races">{r.compounds.map(c => <span key={c.compound}><Tyre compound={c.compound}/>{rate(c.rate_s)}</span>)}</span>}</td>
-        </tr>)}</tbody>
-      </table></div>
+      <RaceGrid races={d.races}/>
+      <Method>Seconds lost per lap of tyre age, each race and compound measured from all its stints together. {METHOD}</Method>
     </Card>
   </>
 }
@@ -124,3 +119,5 @@ function WearBars({ rows, year, span }: { rows: SeasonWear[]; year: number; span
     <small>{count(w.stints, 'stint')} · {count(w.races, 'race')}</small>
   </li>)}</ol>
 }
+
+const EasierHarder = () => <p className="ty-ends"><span>← easier on the tyres</span><span>harder →</span></p>
