@@ -1338,3 +1338,4 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 .analysis .pit-table .uc-cars .uc-car { display: flex; }
 .analysis .pit-table .uc-cars .uc-car + .uc-car { margin-top: 4px; }
 .analysis .pit-table th { white-space: normal; vertical-align: bottom; }
+.analysis .field-table tbody tr > :last-child { border-radius: 0 11px 11px 0; }
