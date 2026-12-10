@@ -1,7 +1,8 @@
 import { TrackCard } from '../components/TrackCard'
 import { useLive } from '../weekend/live'
-import { useNextWeekend } from '../weekend/calendar'
-import { BetweenCards, OpeningCountdown, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
+import { useNextWeekend, weekendStart } from '../weekend/calendar'
+import { SEASON_OPENING } from '../weekend/seasonOpening'
+import { BetweenCards, BigCountdown, ScheduleCards, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
 import '../weekend/weekend.css'
 
 /** Weekend: the event as the page head, the clock and weather, the live track and the top ten, from the live timing feed;
@@ -14,7 +15,8 @@ export function WeekendPage() {
   return (
     <main id="weekend" className="weekend" aria-labelledby="weekend-title">
       <WeekendHead state={state}/>
-      {state.kind === 'opening' ? <><OpeningCountdown/><BetweenCards loading={false} opening/></>
+      {state.kind === 'opening' ? <><BigCountdown to={Date.parse(SEASON_OPENING.start_utc)}/><BetweenCards loading={false} opening/></>
+        : state.kind === 'calendar' ? <><BigCountdown to={weekendStart(state.upcoming.weekend)}/>{state.upcoming.weekend.sessions.length ? <ScheduleCards upcoming={state.upcoming}/> : <BetweenCards loading={false} opening/>}</>
         : state.kind === 'between' ? <BetweenCards loading={state.loading}/> : <>
         <WeekendTiles state={state}/>
         <div className="weekend-grid">

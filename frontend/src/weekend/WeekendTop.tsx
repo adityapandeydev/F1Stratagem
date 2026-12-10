@@ -34,16 +34,12 @@ export function WeekendHead({ state }: { state: WeekendState }) {
   if (state.kind === 'between') return <Head eyebrow={`Weekend · ${new Date().getFullYear()} season`} title="Between weekends"
     sub={state.loading ? 'Loading the calendar…' : 'No session is scheduled. The next season’s calendar is not published yet; once it is, this page counts down to the first session and then shows the clock, weather, timing and the cars on track live.'}
     chips={<span className="chip">No session scheduled</span>}/>
-  if (state.kind === 'opening') return <Head eyebrow={`Weekend · ${SEASON_OPENING.season} season · Round 1 · ${SEASON_OPENING.circuit} · ${SEASON_OPENING.place}`}
-    title={SEASON_OPENING.name} sub={`${SEASON_OPENING.days}. Session times are not published yet: the countdown runs to the first day of the weekend and switches to the first session once its time is out.`}
-    chips={<span className="chip">Season opener</span>}/>
+  if (state.kind === 'opening') return <Head eyebrow={`Round 1 · ${SEASON_OPENING.circuit} · ${SEASON_OPENING.place} · ${SEASON_OPENING.season}`}
+    title={SEASON_OPENING.name} sub={SEASON_OPENING.days}/>
   if (state.kind === 'calendar') {
-    const { weekend: w, rounds } = state.upcoming
-    const first = w.sessions[0]
-    return <Head eyebrow={['Weekend', w.round && `Round ${w.round} of ${rounds}${w.round === rounds ? ' · Finale' : ''}`, w.circuit.name,
-      [w.circuit.locality, w.circuit.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
-      title={w.name} sub={`${first?.name ?? 'The weekend'} · ${dayTime(weekendStart(w))}`}
-      chips={<span className="chip">Next · {first?.name ?? 'Race weekend'}</span>}/>
+    const { weekend: w, season } = state.upcoming
+    return <Head eyebrow={[w.round && `Round ${w.round}`, w.circuit.name, [w.circuit.locality, w.circuit.country].filter(Boolean).join(', '), season].filter(Boolean).join(' · ')}
+      title={w.name} sub={weekendDays(weekendStart(w), Date.parse(w.date + 'T12:00:00Z'))}/>
   }
   const { snap, current, live, next } = state
   const s = snap.session
@@ -62,10 +58,17 @@ export function WeekendHead({ state }: { state: WeekendState }) {
     chips={<span className={live ? 'chip live' : 'chip'}>{live && <i className="dot"/>}{live ? `Live · ${s.name}` : current ? s.name : `Next · ${name}`}</span>}/>
 }
 
-function Head({ eyebrow, title, sub, chips }: { eyebrow: string; title: string; sub: string; chips: ReactNode }) {
+/** "12–14 March" (or "30 May – 1 June" across a month end). */
+function weekendDays(from: number, to: number) {
+  const a = new Date(from), b = new Date(to)
+  const month = (d: Date) => d.toLocaleDateString(undefined, { month: 'long', timeZone: 'UTC' })
+  return month(a) === month(b) ? `${a.getUTCDate()}–${b.getUTCDate()} ${month(b)}` : `${a.getUTCDate()} ${month(a)} – ${b.getUTCDate()} ${month(b)}`
+}
+
+function Head({ eyebrow, title, sub, chips }: { eyebrow: string; title: string; sub: string; chips?: ReactNode }) {
   return <header className="wk-head">
     <div><p className="eyebrow">{eyebrow}</p><h1 id="weekend-title">{title}</h1><p className="wk-sub">{sub}</p></div>
-    <div className="wk-chips">{chips}</div>
+    {chips && <div className="wk-chips">{chips}</div>}
   </header>
 }
 
@@ -121,15 +124,11 @@ function Countdown({ left }: { left: number }) {
   return <>{days > 0 && <>{days}<em>d </em></>}{pad((left % 86400) / 3600)}<em>h </em>{pad((left % 3600) / 60)}<em>m </em>{pad(left % 60)}<em>s</em></>
 }
 
-/** Before the season: the countdown to the first day of the opening weekend, then the two empty-state cards. */
-export function OpeningCountdown() {
+/** Before a race weekend: only the countdown, to its first session (or, before the schedule is out, to 00:00 UTC of its
+ *  first day). */
+export function BigCountdown({ to }: { to: number }) {
   const now = useNow()
-  const left = Math.max(0, (Date.parse(SEASON_OPENING.start_utc) - now) / 1000)
-  return <section className="card wk-opening" aria-label={`${SEASON_OPENING.season} season countdown`}>
-    <p className="eyebrow">{SEASON_OPENING.season} season starts in</p>
-    <p className="wk-opening-timer"><Countdown left={left}/></p>
-    <p className="wk-sub">To {dayTime(SEASON_OPENING.start_utc)}, the first day of the {SEASON_OPENING.name} weekend ({SEASON_OPENING.days})</p>
-  </section>
+  return <section className="card wk-opening" aria-label="Countdown"><p className="wk-opening-timer"><Countdown left={Math.max(0, (to - now) / 1000)}/></p></section>
 }
 
 /** Timing on the page: the fastest lap so far and the top ten (the site shows the top ten only). */
@@ -166,5 +165,16 @@ export function BetweenCards({ loading, opening }: { loading: boolean; opening?:
     <section className="card"><header className="card-head"><div><p className="eyebrow">Next weekend</p><h2>{loading ? 'Loading the calendar…' : opening ? 'Session times not published' : 'Calendar not published'}</h2></div></header>
       <p className="wk-empty wk-hatch">{opening ? 'The weekend’s sessions and the countdown to the first one appear once the schedule is out.'
         : 'The countdown starts when the next season’s calendar is out.'}</p></section>
+  </div>
+}
+
+/** Before a weekend whose session times are out: the live track placeholder and the weekend's sessions in the viewer's time. */
+export function ScheduleCards({ upcoming }: { upcoming: NextWeekend }) {
+  return <div className="weekend-grid">
+    <section className="card"><header className="card-head"><div><p className="eyebrow">Live track</p><h2>No session running</h2></div></header>
+      <p className="wk-empty wk-hatch">The circuit and the cars appear when a session's data arrives.</p></section>
+    <section className="card"><header className="card-head"><div><p className="eyebrow">Sessions</p><h2>This weekend</h2></div></header>
+      <table className="rows-pill wk-table"><tbody>{upcoming.weekend.sessions.map(s => <tr key={s.name + s.start_utc}>
+        <th scope="row">{s.name}</th><td>{dayTime(s.start_utc)}</td></tr>)}</tbody></table></section>
   </div>
 }
