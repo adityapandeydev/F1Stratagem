@@ -940,11 +940,14 @@
 
 .ty-ends { display: flex; justify-content: space-between; margin: 10px 0 0; font-size: 11.5px; font-weight: 600; }
 .ty-ends span:first-child { color: #2f9e57; } .ty-ends span:last-child { color: #d9822b; }
-.ty-grid-table { border-collapse: separate; border-spacing: 4px; width: 100%; }
-.ty-grid-table th { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-align: center; padding: 2px; }
-.ty-grid-table tbody th { text-align: left; }
-.ty-cell { display: block; min-width: 44px; padding: 7px 4px; border-radius: 8px; text-align: center; font-size: 11.5px; font-weight: 650;
+.ty-grid-table { border-collapse: separate; border-spacing: 3px; width: 100%; table-layout: fixed; }
+.analysis .ty-grid-table th, .analysis .ty-grid-table td { padding: 0; border: 0; text-align: center; vertical-align: middle; }
+.ty-grid-table th { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding-bottom: 3px; white-space: nowrap; }
+.ty-grid-table .ty-tyre-col { width: 50px; }
+.analysis .ty-grid-table tbody th { text-align: left; padding-bottom: 0; }
+.ty-cell { display: block; padding: 7px 0; border-radius: 7px; text-align: center; font-size: 11px; font-weight: 650;
   font-variant-numeric: tabular-nums; background: color-mix(in srgb, #e8892b var(--a), color-mix(in srgb, var(--line) 40%, transparent)); }
+@media (max-width: 900px) { .ty-grid-table { min-width: calc(46px + var(--n) * 44px); } }
 .ty-cell.none { background: color-mix(in srgb, var(--line) 25%, transparent); color: var(--muted); font-weight: 500; }
 .ty-key { width: 40px !important; height: 9px !important; border-radius: 4px !important; background: linear-gradient(90deg, color-mix(in srgb, var(--line) 40%, transparent), #e8892b) !important; }
 .ty-missing { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; color: var(--muted); }

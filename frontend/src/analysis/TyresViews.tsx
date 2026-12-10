@@ -77,8 +77,8 @@ export function RaceGrid({ races }: { races: SeasonWearRace[] }) {
   const max = Math.max(.05, ...(dry.length ? dry : races.flatMap(r => r.compounds.map(c => c.rate_s))))
   const missing = races.filter(r => r.reason)
   return <>
-    <div className="tg-table-wrap"><table className="ty-grid-table">
-      <thead><tr><th/>{races.map(r => <th key={r.event_key} title={r.reason ? `Not measured: ${r.reason}` : undefined}>R{r.round}</th>)}</tr></thead>
+    <div className="tg-table-wrap"><table className="ty-grid-table" style={{ '--n': races.length } as CSSProperties}>
+      <thead><tr><th className="ty-tyre-col"/>{races.map(r => <th key={r.event_key} title={r.reason ? `Not measured: ${r.reason}` : undefined}>R{r.round}</th>)}</tr></thead>
       <tbody>{comps.map(c => <tr key={c}><th><Tyre compound={c}/></th>{races.map(r => {
         const v = r.compounds.find(x => x.compound === c)
         return <td key={r.event_key}>{v ? <span className="ty-cell" style={{ '--a': `${Math.min(1, Math.max(0, v.rate_s) / max) * 85}%` } as CSSProperties}
