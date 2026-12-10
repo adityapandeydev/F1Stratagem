@@ -71,7 +71,9 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
         s.lon = s.tween.from[0] + d * e
         s.lat = s.tween.from[1] + (s.tween.to[1] - s.tween.from[1]) * e
         if (k >= 1) { s.tween = null; s.idle = now }
-      } else if (s.spin && s.zoom < 1.05 && !s.drag && !hoverRef.current && now - s.idle > 4000) s.lon += 0.06
+      // it keeps turning; a click, drag or zoom stops it for 10 s, then it turns on from that view (at that zoom, slower when
+      // closer so the ground moves at the same pace)
+      } else if (s.spin && !s.drag && !s.pinch && !hoverRef.current && now - s.idle > 10_000) s.lon += 0.06 / s.zoom
       const halo = props.current.glow
       const R = (size / 2 - 6) * s.zoom / (halo ? 1.14 : 1), cx = size / 2, cy = size / 2
       const l0 = rad(s.lon), p0 = rad(s.lat), sp0 = Math.sin(p0), cp0 = Math.cos(p0)
@@ -243,6 +245,7 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
       }
       s.drag = { x: e.clientX, y: e.clientY, lon: s.lon, lat: s.lat, moved: false }
       s.tween = null
+      s.idle = performance.now()
       cv.setPointerCapture(e.pointerId)
     }
     const move = (e: PointerEvent) => {
