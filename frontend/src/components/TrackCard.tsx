@@ -142,7 +142,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   return (
     <section className="card track" aria-labelledby="track-heading">
       <div className="track-head">
-        <div><p className="eyebrow">Live track</p>
+        <div><p className="eyebrow">Live track · {mode === 'Speed' ? 'speed' : 'teams'}</p>
           <h2 id="track-heading">{current ? `${running} cars on circuit${headline ? ` · ${headline}` : ''}` : 'No session running'}</h2></div>
         <div className="track-tools">
           <Segments label="Track colouring" options={['Speed', 'Teams'] as const} value={mode} change={setMode}/>
@@ -207,21 +207,21 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
               <span aria-hidden="true">✕</span>
             </button>
           ) : mode === 'Speed' ? <div className="speed-key">80 <i /> 330 km/h</div> : <span className="speed-key">Car markers show team colours</span>}
-          <div className="splits">
-            {/* fastest of the session in purple; with a car selected, that driver's best (purple when it is the session's best) */}
-            {[0, 1, 2].map(i => {
-              const t = focus ? focus.best_sectors?.[i] ?? null : sectors[i]?.time ?? null
-              const overall = !!t && t === sectors[i]?.time && (!focus || sectors[i]?.driver === focus.code)
-              const who = focus ? focus.code : sectors[i]?.driver
-              return <span key={i} className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Sector ${i + 1}: ${who}` : undefined}>S{i + 1} · {t ?? '–'}</span>
-            })}
-            {(() => {
-              const t = focus ? focus.best : lap?.time ?? null
-              const overall = !!t && t === lap?.time && (!focus || lap?.driver === focus.code)
-              return <span className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Best lap: ${focus ? focus.code : lap?.driver}` : undefined}>Lap · {t ?? '–'}</span>
-            })()}
-          </div>
         </div>
+      </div>
+      <div className="splits track-splits">
+        {/* fastest of the session in purple; with a car selected, that driver's best (purple when it is the session's best) */}
+        {[0, 1, 2].map(i => {
+          const t = focus ? focus.best_sectors?.[i] ?? null : sectors[i]?.time ?? null
+          const overall = !!t && t === sectors[i]?.time && (!focus || sectors[i]?.driver === focus.code)
+          const who = focus ? focus.code : sectors[i]?.driver
+          return <span key={i} className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Sector ${i + 1}: ${who}` : undefined}><small>Sector {i + 1}</small>{t ?? '–'}</span>
+        })}
+        {(() => {
+          const t = focus ? focus.best : lap?.time ?? null
+          const overall = !!t && t === lap?.time && (!focus || lap?.driver === focus.code)
+          return <span className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Best lap: ${focus ? focus.code : lap?.driver}` : undefined}><small>Lap</small>{t ?? '–'}</span>
+        })()}
       </div>
     </section>
   )

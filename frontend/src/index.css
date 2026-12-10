@@ -22,7 +22,6 @@
   --tab-ink-text: #0a0b0e;
   --tab-ink-shadow: 0 4px 16px -6px #ffffff60;
   --title: linear-gradient(92deg, #fff 10%, #c9cfff 55%, #ffb8c8);
-  --timer-sep: #828490;
   --progress: rgb(255 255 255 / 7.5%);
   --dialog: #13151c;
   --dialog-line: rgb(255 255 255 / 14%);
@@ -65,7 +64,6 @@
   --tab-ink-text: #ffffff;
   --tab-ink-shadow: 0 4px 16px -8px rgb(17 19 24 / 50%);
   --title: linear-gradient(92deg, #111318 10%, #3d47c9 55%, #c21b5b);
-  --timer-sep: #9ca0ad;
   --progress: rgb(17 19 24 / 8%);
   --dialog: #ffffff;
   --dialog-line: rgb(17 19 24 / 12%);
@@ -115,7 +113,7 @@ button:enabled, a { cursor: pointer; }
 .wm-f1 { font-weight: 650; letter-spacing: .12em; color: var(--sig-ember); }
 .wm-rule { width: 1px; height: 1.15em; background: currentColor; opacity: .35; transform-origin: top; }
 .wm-name { font-weight: 350; letter-spacing: .42em; margin-right: -.42em; }
-.tabs, .theme-switch, .search, .avatar, .seg, .chip, .timing-button { background: var(--surface); border: 1px solid var(--line); }
+.tabs, .theme-switch, .search, .avatar, .seg, .chip { background: var(--surface); border: 1px solid var(--line); }
 /* scrolls sideways on narrow screens (swipe); no scrollbar, which would also flash under the bouncing pill */
 .tabs { border-radius: 32px; padding: 4px; gap: 2px; overflow-x: auto; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
@@ -142,34 +140,16 @@ button:enabled, a { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .theme-switch::before { transition: none; } }
 .search, .avatar { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: var(--muted); }
 .search svg, .avatar svg { width: 17px; height: 17px; }
-.weekend-grid { display: grid; grid-template-columns: minmax(0, 520fr) minmax(0, 940fr); gap: clamp(16px, 1.75vw, 28px); }
 .card { min-width: 0; padding: var(--card-pad); border: 1px solid var(--line); border-radius: clamp(22px, 1.875vw, 30px); background: var(--glass); box-shadow: var(--card-shadow); }
-.session { padding: clamp(22px, 2.125vw, 34px); display: flex; flex-direction: column; }
 .chip { display: inline-flex; gap: 8px; padding: 5px 11px; border-radius: 100px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .chip.live { color: var(--live-text); background: #ff375f29; border-color: #ff375f66; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: #ff375f; box-shadow: 0 0 0 3px #ff375f32,0 0 14px #ff375f9a; }
-.eyebrow, .weather dt { color: var(--quiet); font-size: 11.5px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase; }
-.event { margin-top: clamp(23px, 2.1vw, 34px); }
+.eyebrow { color: var(--quiet); font-size: 11.5px; font-weight: 650; letter-spacing: .15em; text-transform: uppercase; }
 h1 { width: fit-content; margin-top: 12px; font-size: clamp(48px, 4.75vw, 76px); font-weight: 680; letter-spacing: -.04em; line-height: .98; background: var(--title); color: transparent; background-clip: text; }
-.event-details { max-width: 44ch; margin-top: 14px; color: var(--muted); font-size: clamp(14px, 1vw, 16px); line-height: 1.5; }
-.clock { margin-top: clamp(23px, 2.375vw, 38px); }
-.timer { margin: 6px 0 clamp(14px, 1.375vw, 22px); font-size: clamp(82px, 8.25vw, 132px); line-height: .94; font-weight: 250; letter-spacing: -.055em; }
-.timer span { color: var(--timer-sep); }
 .progress { height: 8px; border-radius: 8px; background: var(--progress); overflow: hidden; }
 .progress i { display: block; width: 36.33%; height: 100%; border-radius: inherit; background: linear-gradient(90deg,#ff375f,#ff8a1f); }
-.clock-labels, .session-foot, .track-head, footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.clock-labels { margin-top: 8px; font-size: 12px; color: var(--quiet); }
-.weather { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 8px; margin-top: 16px; }
-.weather div { min-width: 0; padding: 12px 4px; text-align: center; background: var(--surface-2); border: 1px solid var(--line); border-radius: 16px; }
-.weather dt { font-size: clamp(8px,.6vw,10px); letter-spacing: .04em; white-space: nowrap; }
-.weather dd { margin-top: 4px; font-size: clamp(16px,1.25vw,20px); font-weight: 600; line-height: 1.2; white-space: nowrap; }
-.session-foot { margin-top: auto; padding-top: 24px; }
-.fastest { border-left: 4px solid var(--fastest); padding-left: 11px; line-height: 1.35; }
-.fastest small { color: var(--quiet); font-size: 12px; }
-.fastest strong { display: block; font-weight: 650; }
-.fastest strong span { color: var(--muted); font-weight: 450; white-space: nowrap; }
-.timing-button { flex-shrink: 0; font-size: 13px; padding: 10px 14px; border-radius: 13px; font-weight: 600; }
-.timing-button:hover, .seg button:hover, .search:hover, .avatar:hover { background-color: var(--surface-hover); }
+.track-head, footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.seg button:hover, .search:hover, .avatar:hover { background-color: var(--surface-hover); }
 .track { display: flex; flex-direction: column; }
 .track-head { align-items: flex-start; flex-wrap: wrap; gap: 12px; margin-bottom: 19px; }
 .track-head h2 { font-size: clamp(16px,1.2vw,19px); font-weight: 620; margin-top: 4px; letter-spacing: -.018em; }
@@ -199,35 +179,18 @@ table { width: 100%; margin-top: 16px; font-size: 13px; }
 th,td { padding: 9px 4px; border-top: 1px solid var(--line); text-align: left; }
 thead th { color: var(--quiet); font-weight: 550; }
 th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
-@media (min-width: 961px) and (max-height: 820px) {
-  .masthead { min-height: 56px; margin-bottom: 24px; }
-  .session { padding: clamp(20px,1.75vw,28px); }
-  .event { margin-top: 22px; }
-  .event-details { margin-top: 10px; }
-  .clock { margin-top: 22px; }
-  .timer { font-size: clamp(84px,7.2vw,110px); margin-bottom: 14px; }
-  .weather { margin-top: 16px; }
-  .weather div { padding-block: 10px; }
-  .session-foot { padding-top: 17px; }
-}
+@media (min-width: 961px) and (max-height: 820px) { .masthead { min-height: 56px; margin-bottom: 24px; } }
 @media (max-width: 1250px) {
   .search { display: none; }
-  .weekend-grid { grid-template-columns: minmax(350px, .72fr) minmax(0,1fr); }
 }
 @media (max-width: 960px) {
   .masthead { flex-wrap: wrap; row-gap: 14px; }
   .tabs { order: 3; max-width: 100%; }
   .tools { margin-left: auto; }
   .masthead::after { content: ""; order: 2; flex-basis: 100%; margin-top: -14px; }
-  .weekend-grid { grid-template-columns: 1fr; }
-  .session { display: grid; grid-template-columns: 1fr 1fr; column-gap: 28px; }
-  .session > :first-child, .session-foot { grid-column: 1 / -1; }
-  .event { grid-row: span 2; }
-  .weather { align-self: end; }
   .track-tools { align-self: center; }
 }
 @media (max-width: 620px) {
-  .session { display: flex; }
   .masthead { gap: 12px; }
   .tabs { width: 100%; scrollbar-width: none; }
   .tabs > * { padding: 8px 12px; font-size: 13px; }
@@ -242,8 +205,6 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
   .track-foot { padding: 6px 10px 12px; }
   .circuit { min-height: 170px; }
   .splits span { font-size: 10px; padding: 3px 6px; }
-  .session-foot { flex-wrap: wrap; }
-  .fastest strong { font-size: 14px; }
   footer { flex-wrap: wrap; }
 }
 
@@ -268,12 +229,6 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 .circuit .car:hover .car-dot, .circuit .car:focus-visible .car-dot { stroke: var(--text); }
 .track-empty { color: var(--muted); font-size: 14px; padding: 40px; text-align: center; margin-block: auto; }
 
-/* session card: fixed-height event title, second location line, live glow, team bars */
-.event .eyebrow-2 { margin-top: 4px; }
-.title-box { --title-size: clamp(48px, 4.75vw, 76px); height: calc(var(--title-size) * .98 * 2 + 8px); margin-top: 12px; overflow: hidden; }
-.title-box h1 { margin-top: 0; white-space: nowrap; font-size: var(--title-size); }
-.session.is-live { border-color: #ff375f66; box-shadow: 0 0 0 1px #ff375f33, 0 0 48px -8px #ff375f66, 0 40px 80px -40px #000a; }
-.team-bar { display: inline-block; width: 4px; height: 14px; margin-right: 8px; vertical-align: -2px; border-radius: 2px; }
 
 /* circuit map parts (colours per theme above) */
 .road-glow { stroke: var(--road-glow); } .road-edge { stroke: var(--road-edge); } .road { stroke: var(--road); } .road-plain { stroke: var(--road-plain); }
