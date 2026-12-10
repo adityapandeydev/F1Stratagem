@@ -10,55 +10,44 @@ import { Segments } from '../championship/Segments'
 import type { RaceSummary } from '../api/types/season-races'
 import { shortName } from '../seasons/shared'
 import type { PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
+import { DuelCard, SHORT, ShortPairs, TugOfWar, type Unit } from './TeammatesViews'
 
 const surname = (name: string) => name.split(' ').slice(-1)[0]
 
-/** The Teammates view: head-to-head counts, then the measured pace gaps (season, race by race, or one race). */
+/** The Teammates view: every pair on one line, a duel card per pair, then the measured gaps session by session (season or one race). */
 export function TeammatesView({ year, asOf, round, races }: { year: number; asOf?: string; round?: number; races: RaceSummary[] }) {
   const state = useApi(signal => getJson<SeasonTeammates>(`/api/v1/seasons/${year}/teammates${asOf ? '?as_of=' + asOf : ''}`, signal), [year, asOf])
-  const pairs = state.status === 'ok' ? state.data.pairs : []
+  const [unit, setUnit] = useState<Unit>('Percent')
+  const [how, setHow] = useState<'Median' | 'Mean'>('Median')
+  const [cond, setCond] = useState<'All sessions' | 'Dry only'>('All sessions')
+  const keep = (g: PairGap) => cond === 'All sessions' || g.condition === 'dry'
+  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'error') return <Card className="champ-full" eyebrow="Teammates" title="Head to head">{state.error.status === 404
+    ? <Empty>No races of {year} have results yet.</Empty> : <ErrorState message="The head-to-heads could not be loaded." retry={() => location.reload()}/>}</Card>
+  const pairs = state.data.pairs
+  if (!pairs.length) return <Card className="champ-full" eyebrow="Teammates" title="Head to head"><Empty>No teammates raced together in {year} yet.</Empty></Card>
+  const rounds = [...new Set(pairs.flatMap(p => p.races.map(r => r.round)))].sort((a, b) => a - b)
+  const regular = pairs.filter(p => p.races.length >= SHORT), short = pairs.filter(p => p.races.length < SHORT)
   return <>
-    <TeammatesCard year={year} state={state}/>
-    {pairs.length > 0 && <TeammateGaps year={year} pairs={pairs} round={round} races={races}/>}
-  </>
-}
-
-/** Every teammate pair of a season: who was ahead in qualifying and in the race, race by race, and the current run. */
-function TeammatesCard({ year, state }: { year: number; state: ReturnType<typeof useApi<SeasonTeammates>> }) {
-  // a pair that met in only one or two races (a stand-in) is listed after the regular pairs
-  const pairs = state.status === 'ok' ? state.data.pairs : []
-  return <Card className="champ-full" eyebrow="Teammates" title="Head to head">
-    {state.status === 'loading' ? <Loading/>
-      : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
-        : <ErrorState message="The head-to-heads could not be loaded." retry={() => location.reload()}/>)
-      : !pairs.length ? <Empty>No teammates raced together in {year} yet.</Empty>
-      : <div className="h2h-list tm-h2h">{pairs.map((p, i) => <Pair key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} index={i}/>)}</div>}
-    <Method>Qualifying: the qualifying classification (the grid before it was published). Race: only when both were classified, so a
-      retirement or disqualification leaves the race undecided. Filled square: the first driver ahead; outlined: the second; dot: undecided.</Method>
-  </Card>
-}
-
-function Pair({ p, year, index }: { p: TeammatePair; year: number; index: number }) {
-  const [a, b] = [surname(p.a.name), surname(p.b.name)]
-  const streak = (s: TeammatePair['quali_streak']) => s && s.count > 1 ? `${s.driver === p.a.id ? a : b} ${s.count} in a row` : ''
-  const mark = (r: PairRace, w: string | null | undefined, why: string, what: string) =>
-    <i key={r.event_key + what} className={w == null ? 'none' : w === p.a.id ? 'a' : 'b'}
-      title={`R${r.round} ${what}: ${w == null ? `undecided${why ? ` (${why})` : ''}` : (w === p.a.id ? a : b) + ' ahead'}`}/>
-  return <div className="h2h tint" style={{ ...colour(p.constructor.name, year), '--j': Math.min(index, 12) } as CSSProperties}>
-    <div className="h2h-head"><span className="champ-name"><i/><span>{teamDisplayName(p.constructor.name, year)}</span></span>
-      <strong><span className="tm-n-a">{a}</span> <small>vs</small> <span className="tm-n-b">{b}</span></strong></div>
-    {(['quali', 'race'] as const).map(k => {
-      const t = p[k], s = streak(k === 'quali' ? p.quali_streak : p.race_streak)
-      return <div key={k} className="h2h-row">
-        <span className="h2h-label">{k === 'quali' ? 'Qualifying' : 'Race'}</span>
-        <span className="h2h-score"><span className="tint" style={colour(p.constructor.name, year, 0)}><b className={t.a > t.b ? 'lead' : ''}>{t.a}</b></span>
-          <i>–</i><span className="tint" style={colour(p.constructor.name, year, 1)}><b className={t.b > t.a ? 'lead' : ''}>{t.b}</b></span>
-          {t.undecided > 0 && <small title="Races without a decision">{t.undecided} undecided</small>}</span>
-        <span className="h2h-marks">{p.races.map(r => k === 'quali' ? mark(r, r.quali_winner, r.quali_reason, 'qualifying') : mark(r, r.race_winner, r.race_reason, 'race'))}</span>
-        <span className="h2h-streak">{s}</span>
+    <TugOfWar pairs={pairs} year={year} unit={unit} how={how} keep={keep}/>
+    <div className="du-section-head">
+      <div><p className="eyebrow">Duels</p><h2>Round by round</h2></div>
+      <div className="pace-controls">
+        <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
+        <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
+        <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
       </div>
-    })}
-  </div>
+    </div>
+    <p className="pace-legend du-legend"><span><i className="du-key-bar"/>qualifying gap (the deepest part both reached)</span><span><i className="du-key-ring"/>race-pace gap</span>
+      <span>💧 a wet or mixed session</span><span><i className="du-key-sq"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="du-und du-key-und"/>tally: undecided</span></p>
+    <div className="du-grid">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
+      {short.length > 0 && <ShortPairs pairs={short} year={year}/>}</div>
+    <Method>Ahead in qualifying: the qualifying classification (the grid before it was published). Ahead in the race: only when both were
+      classified, so a retirement or disqualification leaves the race undecided. Chart: each round's qualifying gap as a bar toward the
+      quicker driver (values past the scale printed at the edge) and the race-pace gap as a ring; the sprint sessions are in the session
+      detail below. Gaps measured as in the card below.</Method>
+    <TeammateGaps year={year} pairs={pairs} round={round} races={races} unit={unit} how={how} keep={keep}/>
+  </>
 }
 
 // ---- pace gaps -------------------------------------------------------------------------
@@ -70,7 +59,6 @@ const SESSIONS: { id: Session; label: string; short: string }[] = [
   { id: 'sprint', label: 'Sprint', short: 'S' },
   { id: 'race', label: 'Race', short: 'R' },
 ]
-type Unit = 'Percent' | 'Seconds'
 /** A gap as "the first driver ahead by": positive = A quicker (the API gives B's time minus A's). */
 const value = (g: PairGap, unit: Unit) => unit === 'Percent' ? g.gap_pct : g.gap_s
 const fmt = (v: number, unit: Unit) => unit === 'Percent' ? `${Math.abs(v).toFixed(2)} %` : `${Math.abs(v).toFixed(3)} s`
@@ -81,20 +69,12 @@ const average = (xs: number[], how: 'Median' | 'Mean') => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-function TeammateGaps({ year, pairs, round, races }: { year: number; pairs: TeammatePair[]; round?: number; races: RaceSummary[] }) {
-  const [unit, setUnit] = useState<Unit>('Percent')
+function TeammateGaps({ year, pairs, round, races, unit, how, keep }: { year: number; pairs: TeammatePair[]; round?: number; races: RaceSummary[]
+  unit: Unit; how: 'Median' | 'Mean'; keep: (g: PairGap) => boolean }) {
   const [selected, select] = useState(pairKey(pairs[0]))
   const chosen = pairs.find(p => pairKey(p) === selected) ?? pairs[0]
-  const [how, setHow] = useState<'Median' | 'Mean'>('Median')
-  const [cond, setCond] = useState<'All sessions' | 'Dry only'>('All sessions')
-  const keep = (g: PairGap) => cond === 'All sessions' || g.condition === 'dry'
-  return <Card className="champ-full pace-board" eyebrow="Teammates" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate'}>
-    <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : 'Each pair across the season, session by session; click a pair for its rounds'}</p>
-    <div className="pace-controls">
-      <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
-      {!round && <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>}
-      <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
-    </div>
+  return <Card className="champ-full pace-board" eyebrow="Session detail" title={round ? 'Pace gap to the teammate, this race' : 'Every session, pair by pair'}>
+    <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : 'Each pair across the season, session by session (sprints included); click a pair for its rounds'} · unit, average and conditions as set above</p>
     <Method>Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
       Race and sprint: each driver's race pace from clean laps, fuel, tyre age and compound taken out, as in the race pace view. Each bar
       points to the quicker driver. Season rows: each mark is one session, placed towards the driver who was quicker; the bar is the
