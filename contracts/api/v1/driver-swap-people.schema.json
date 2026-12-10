@@ -1,0 +1,164 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "PeopleCar": {
+      "additionalProperties": false,
+      "properties": {
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/PeopleCarYear"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "seasons",
+        "team"
+      ],
+      "type": "object"
+    },
+    "PeopleCarYear": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "season"
+      ],
+      "type": "object"
+    },
+    "PeopleDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/PeopleSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "PeopleSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "quali_skill": {
+          "type": "boolean"
+        },
+        "race_skill": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "quali_skill",
+        "race_skill",
+        "season",
+        "starts",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SwapPeopleResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/PeopleCar"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/PeopleDriver"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "cars",
+        "drivers",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapPeopleResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap-people"
+}

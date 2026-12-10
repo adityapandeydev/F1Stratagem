@@ -1,0 +1,182 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "GraphDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "first",
+        "last",
+        "starts"
+      ],
+      "type": "object"
+    },
+    "GraphKind": {
+      "additionalProperties": false,
+      "properties": {
+        "links": {
+          "items": {
+            "$ref": "#/$defs/GraphLink"
+          },
+          "type": "array"
+        },
+        "skills": {
+          "items": {
+            "$ref": "#/$defs/GraphSkill"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "links",
+        "skills"
+      ],
+      "type": "object"
+    },
+    "GraphLink": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "comparisons": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wet": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "comparisons",
+        "season",
+        "team",
+        "wet"
+      ],
+      "type": "object"
+    },
+    "GraphSkill": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "mean_pct": {
+          "type": "number"
+        },
+        "sd_pct": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "comparisons",
+        "driver",
+        "mean_pct",
+        "sd_pct",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeammateGraphResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/GraphDriver"
+          },
+          "type": "array"
+        },
+        "qualifying": {
+          "$ref": "#/$defs/GraphKind"
+        },
+        "race": {
+          "$ref": "#/$defs/GraphKind"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "drivers",
+        "qualifying",
+        "race"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TeammateGraphResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "teammate-graph"
+}

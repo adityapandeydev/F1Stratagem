@@ -159,14 +159,22 @@
         "driver": {
           "$ref": "#/$defs/DriverRef"
         },
+        "season": {
+          "type": "integer"
+        },
         "team": {
           "$ref": "#/$defs/TeamRef"
+        },
+        "visitor": {
+          "type": "boolean"
         }
       },
       "required": [
         "cells",
         "driver",
-        "team"
+        "season",
+        "team",
+        "visitor"
       ],
       "type": "object"
     },

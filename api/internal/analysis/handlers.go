@@ -401,6 +401,12 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Swap(r.Context(), d, from, car, season, rep, round)
 	})
+	route("GET /api/v1/driver-swap/people", func(r *http.Request) (any, error) {
+		return s.SwapPeople(r.Context())
+	})
+	route("GET /api/v1/teammate-graph", func(r *http.Request) (any, error) {
+		return s.TeammateGraph(r.Context())
+	})
 	route("GET /api/v1/driver-swap/matrix", func(r *http.Request) (any, error) {
 		season, err := yearQuery(r, "season", 0)
 		if err != nil {
@@ -410,7 +416,15 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		if err != nil {
 			return nil, err
 		}
-		return s.SwapMatrix(r.Context(), season, round)
+		d, err := idQuery(r, "driver", false)
+		if err != nil {
+			return nil, err
+		}
+		from, err := yearQuery(r, "from", season)
+		if err != nil {
+			return nil, err
+		}
+		return s.SwapMatrix(r.Context(), season, round, d, from)
 	})
 	route("GET /api/v1/driver-compare", func(r *http.Request) (any, error) {
 		a, err := idQuery(r, "a", true)

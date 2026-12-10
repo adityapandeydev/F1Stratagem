@@ -27,7 +27,9 @@ export interface TeamRef {
 export interface SwapMatrixRow {
   cells: SwapCell[]
   driver: DriverRef
+  season: number
   team: TeamRef
+  visitor: boolean
 }
 export interface SwapCell {
   own: boolean

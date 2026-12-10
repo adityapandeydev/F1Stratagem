@@ -656,6 +656,24 @@
 .brings-rank { text-align: right; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .brings-rank small { color: var(--quiet); font-size: 11px; }
 .brings-none { color: var(--quiet); font-size: 12px; }
+/* a trait not measured for this driver-season: the bar greyed, the reason in it */
+.brings > li.off > span:first-child { color: var(--quiet); }
+.brings-track.off { height: 22px; display: flex; align-items: center; padding: 0 10px; border: 1px dashed var(--line); background: transparent; }
+.brings-track.off small { color: var(--quiet); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the driver and car search pickers */
+.swap-pick .search-options { width: 340px; max-height: none; overflow: visible; display: grid; gap: 6px; }
+.search-input { width: 100%; padding: 9px 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+.search-input:focus-visible { outline: 2px solid var(--focus, var(--text)); outline-offset: 1px; }
+.search-list { display: grid; gap: 2px; max-height: 360px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.search-group { display: grid; gap: 1px; }
+.search-head { display: flex; align-items: center; gap: 4px; margin: 6px 0 2px; padding: 4px 11px; color: var(--quiet); font-size: 11px; font-weight: 700;
+  letter-spacing: .1em; text-transform: uppercase; }
+.search-head small { font-size: 11px; letter-spacing: 0; }
+.round-options .search-head.fold { width: 100%; justify-content: flex-start; color: var(--muted); font-size: 11px; padding: 7px 11px; }
+.search-head.fold svg { margin-left: auto; transition: transform 160ms ease; }
+.search-head.fold[aria-expanded=true] svg { transform: rotate(180deg); }
+.swap-pick .search-options button:not(.fold) { justify-content: space-between; }
+.search-none { padding: 6px 11px; color: var(--quiet); font-size: 12.5px; }
 .brings-pair { display: grid; gap: 6px; }
 .brings-one { display: grid; grid-template-columns: 96px minmax(0, 1fr) 72px; align-items: center; gap: 10px; }
 .brings-one > small { color: var(--muted); font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -694,6 +712,10 @@
 .swap-matrix td button:disabled { color: var(--quiet); background: var(--surface); cursor: default; }
 .swap-matrix td button.own { outline: 1.5px dashed currentColor; outline-offset: -5px; }
 .swap-matrix td button.sel { outline: 2.5px solid var(--text); outline-offset: 1px; }
+/* a driver-season of another season: the first row, set apart */
+.swap-matrix tr.visitor th small { color: var(--muted); font-weight: 550; font-size: 12px; }
+.swap-matrix tr.visitor td button:not(:disabled) { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 35%, transparent); }
+.swap-matrix tr.visitor + tr th, .swap-matrix tr.visitor + tr td { border-top: 10px solid transparent; }
 .swap-matrix .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .swap-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 .swap-foot .key { display: inline-block; width: 13px; height: 13px; margin-right: 7px; border-radius: 4px; vertical-align: -2px; }

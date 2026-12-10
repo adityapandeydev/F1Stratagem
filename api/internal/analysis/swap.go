@@ -207,9 +207,13 @@ type SwapMatrixCar struct {
 }
 
 type SwapMatrixRow struct {
-	Driver DriverRef  `json:"driver"`
-	Team   TeamRef    `json:"team"`
-	Cells  []SwapCell `json:"cells"`
+	Driver DriverRef `json:"driver"`
+	Team   TeamRef   `json:"team"`
+	// the driver-season of the row: the matrix's season, or another season for the visitor
+	Season int `json:"season"`
+	// a driver-season from another season, put in every car: each car's lead driver sits out (no exchange)
+	Visitor bool       `json:"visitor"`
+	Cells   []SwapCell `json:"cells"`
 }
 
 type SwapCell struct {
@@ -1011,9 +1015,14 @@ func kindWord(kind string) string {
 
 // ---- every driver in every car ---------------------------------------------------------------
 
-func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMatrixResponse, error) {
+// SwapMatrix: every driver of the season in every car of the season; with a visitor (a driver-season from another season),
+// his row first: him in each car in place of its lead driver, who sits out.
+func (s *Store) SwapMatrix(ctx context.Context, season int, round *int, visitor string, from int) (SwapMatrixResponse, error) {
 	out := SwapMatrixResponse{Season: season, Round: round, Cars: []SwapMatrixCar{}, Rows: []SwapMatrixRow{}, Simulation: simulationPending}
-	f, err := s.loadFit(ctx, []int{season})
+	if from == season {
+		visitor = ""
+	}
+	f, err := s.loadFit(ctx, uniq(season, from))
 	if err != nil {
 		return out, err
 	}
@@ -1091,7 +1100,7 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 	}
 	out.RaceField, out.QualiField = fields["race"], fields["qualifying"]
 	for _, x := range drivers {
-		row := SwapMatrixRow{Driver: p.ref(x), Team: p.team[x], Cells: []SwapCell{}}
+		row := SwapMatrixRow{Driver: p.ref(x), Team: p.team[x], Season: season, Cells: []SwapCell{}}
 		for _, c := range out.Cars {
 			cell := SwapCell{Own: c.Team.ID == p.team[x].ID}
 			for _, kind := range []string{"race", "qualifying"} {
@@ -1138,6 +1147,44 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int) (SwapMat
 	if len(out.Rows) == 0 {
 		return out, notFound("no measured driver pace in %d", season)
 	}
+	if visitor == "" {
+		return out, nil
+	}
+	px, err := s.people(ctx, from)
+	if err != nil {
+		return out, err
+	}
+	if _, ok := px.names[visitor]; !ok {
+		return out, notFound("%s did not race in %d", visitor, from)
+	}
+	row := SwapMatrixRow{Driver: px.ref(visitor), Team: px.team[visitor], Season: from, Visitor: true, Cells: []SwapCell{}}
+	for _, c := range out.Cars {
+		cell := SwapCell{}
+		for _, kind := range []string{"race", "qualifying"} {
+			cp, ok := carPace(carsOf[kind][c.Team.ID], st[seatKey{c.Lead.ID, c.Team.ID}], round, f, kind, visitor, from)
+			if !ok {
+				continue
+			}
+			// the rest of the grid keeps its measured pace; the car's lead driver sits out
+			grid := []float64{}
+			for k := range measured[kind] {
+				if k.driver == c.Lead.ID && k.team == c.Team.ID {
+					continue
+				}
+				if pc := seatOf(kind, k); pc.ok {
+					grid = append(grid, pc.v)
+				}
+			}
+			r := rankAmong(grid, cp.value)
+			if kind == "race" {
+				cell.RacePct, cell.RaceRank = some(cp.value), &r
+			} else {
+				cell.QualiPct, cell.QualiRank = some(cp.value), &r
+			}
+		}
+		row.Cells = append(row.Cells, cell)
+	}
+	out.Rows = append([]SwapMatrixRow{row}, out.Rows...)
 	return out, nil
 }
 

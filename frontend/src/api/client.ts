@@ -40,6 +40,8 @@ import type { SeasonPitStops } from './types/season-pit-stops'
 import type { DriverSwapSeason } from './types/driver-swap-season'
 import type { DriverSwap } from './types/driver-swap'
 import type { DriverSwapMatrix } from './types/driver-swap-matrix'
+import type { DriverSwapPeople } from './types/driver-swap-people'
+import type { TeammateGraph } from './types/teammate-graph'
 import type { DriverCompare } from './types/driver-compare'
 
 /** The sessions the lap table holds (2018 on). */
@@ -143,8 +145,14 @@ export const api = {
   swap: (p: { season: number; car: string; driver: string; from: number; replacing?: string; race?: number }, signal?: AbortSignal) =>
     getJson<DriverSwap>(`/api/v1/driver-swap${q({ season: String(p.season), car: p.car, driver: p.driver, from: String(p.from),
       replacing: p.replacing, race: p.race?.toString() })}`, signal),
-  swapMatrix: (season: number, race?: number, signal?: AbortSignal) =>
-    getJson<DriverSwapMatrix>(`/api/v1/driver-swap/matrix${q({ season: String(season), race: race?.toString() })}`, signal),
+  // `driver` from season `from`: a driver-season of another season added as the first row (each car's lead driver sits out)
+  swapMatrix: (season: number, race?: number, visitor?: { driver: string; from: number }, signal?: AbortSignal) =>
+    getJson<DriverSwapMatrix>(`/api/v1/driver-swap/matrix${q({ season: String(season), race: race?.toString(), driver: visitor?.driver,
+      from: visitor ? String(visitor.from) : undefined })}`, signal),
+  // every driver and car of the measured seasons (the swap's pickers)
+  swapPeople: (signal?: AbortSignal) => getJson<DriverSwapPeople>('/api/v1/driver-swap/people', signal),
+  // every driver-season skill and teammate pairing, 1996 on
+  teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }

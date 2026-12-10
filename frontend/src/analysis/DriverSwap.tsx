@@ -1,5 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi, type ApiState } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -14,6 +14,8 @@ import type { DriverSwapSeason } from '../api/types/driver-swap-season'
 import type { DriverSwap, SwapPace, Trait, ChainStep } from '../api/types/driver-swap'
 import type { DriverSwapMatrix, SwapCell } from '../api/types/driver-swap-matrix'
 import type { DriverCompare, CompareGap } from '../api/types/driver-compare'
+import type { DriverSwapPeople } from '../api/types/driver-swap-people'
+import { SearchPicker, type SearchChoice } from './SwapPicker'
 
 /* Driver swap: any driver-season in any car-season (the car's measured pace with its driver taken out, the driver's skill put
    in), every driver in every car, and two driver-seasons compared. Finishing positions, points and the championship need
@@ -60,6 +62,8 @@ export function DriverSwapView({ year, round }: { year: number; round?: number }
     setSearch(next, { replace: true, preventScrollReset: true })
   }
   const opts = useApi(signal => api.swapSeason(year, signal), [year])
+  const people = useApi(signal => api.swapPeople(signal), [])
+  const all = people.status === 'ok' ? people.data : null
   return <>
     <div className="swap-modes">
       <Segments label="What to do" options={['Put a driver in a car', 'Compare two drivers'] as const}
@@ -74,29 +78,70 @@ export function DriverSwapView({ year, round }: { year: number; round?: number }
       : year < opts.data.seasons[0]
         ? <Card className="champ-full"><Empty>Driver skills are measured from {opts.data.seasons[0]}, the first season with lap-time
           comparisons of teammates. Pick a later season.</Empty></Card>
-        : mode === 'compare' ? <Compare year={year} opts={opts.data} search={search} set={set}/>
-          : <Swap year={year} round={round} opts={opts.data} search={search} set={set}/>}
+        : mode === 'compare' ? <Compare year={year} opts={opts.data} people={all} search={search} set={set}/>
+          : <Swap year={year} round={round} opts={opts.data} people={all} search={search} set={set}/>}
   </>
 }
 
 type SetParams = (changes: Record<string, string | undefined>) => void
 
-/** A driver of a season: the year and the driver pickers. */
-function DriverPicker({ season, seasons, list, value, onSeason, onDriver }: {
-  season: number; seasons: number[]; list: DriverSwapSeason | null; value?: string; onSeason: (y: number) => void; onDriver: (id: string) => void
+const span = (ys: number[]) => ys.length ? (ys[0] === ys[ys.length - 1] ? String(ys[0]) : `${ys[0]}–${ys[ys.length - 1]}`) : ''
+
+/** A driver's seasons with a measured skill. */
+const skilled = (d: DriverSwapPeople['drivers'][number]) => d.seasons.filter(x => x.race_skill || x.quali_skill).map(x => x.season)
+
+/** A driver of a season: every measured driver (the season's grid first), then only his seasons. */
+function DriverPicker({ people, year, season, value, name, onPick }: {
+  people: DriverSwapPeople | null; year: number; season: number; value?: string; name?: string; onPick: (id: string, season: number) => void
 }) {
-  const d = list?.drivers.find(x => x.driver.id === value)
+  const choices: SearchChoice[] = useMemo(() => (people?.drivers ?? []).flatMap(d => {
+    const ys = skilled(d)
+    return ys.length ? [{ id: d.driver.id, label: d.driver.name, detail: span(ys), last: ys[ys.length - 1], current: ys.includes(year) }] : []
+  }), [people, year])
+  const mine = people?.drivers.find(d => d.driver.id === value)
+  const seasons = mine ? skilled(mine) : [season]
   return <div className="swap-who">
-    <ChampionshipPicker docked={false} label="Driver" caption={d?.driver.name ?? 'Pick a driver'} value={value}
-      options={(list?.drivers ?? []).map(x => ({ id: x.driver.id, label: x.driver.name, detail: x.code ?? undefined }))} onChange={onDriver}/>
+    <SearchPicker label="Driver" caption={name ?? mine?.driver.name ?? 'Pick a driver'} value={value} choices={choices} currentLabel={`Raced in ${year}`}
+      onChange={id => {
+        const d = people?.drivers.find(x => x.driver.id === id), ys = d ? skilled(d) : []
+        onPick(id, ys.includes(year) ? year : ys[ys.length - 1] ?? year)
+      }}/>
     <span className="swap-year">
       <ChampionshipPicker docked={false} label="Driver's season" caption={String(season)} value={String(season)}
-        options={[...seasons].reverse().map(y => ({ id: String(y), label: String(y) }))} onChange={k => onSeason(Number(k))}/>
+        options={[...seasons].reverse().map(y => ({ id: String(y), label: String(y) }))} onChange={k => value && onPick(value, Number(k))}/>
     </span>
   </div>
 }
 
-function Swap({ year, round, opts, search, set }: { year: number; round?: number; opts: DriverSwapSeason; search: URLSearchParams; set: SetParams }) {
+/** A car of a season: every car of the measured seasons (the season's cars first), then only its seasons. */
+function CarPicker({ people, year, value, name, onPick }: {
+  people: DriverSwapPeople | null; year: number; value: string; name: string; onPick: (id: string, season: number) => void
+}) {
+  const first = people?.seasons[0] ?? year
+  const choices: SearchChoice[] = useMemo(() => (people?.cars ?? []).flatMap(c => {
+    const ys = c.seasons.map(x => x.season).filter(y => y >= first)
+    if (!ys.length) return []
+    const last = c.seasons[c.seasons.length - 1]
+    return [{ id: c.team.id, label: teamName(last.name, last.season), detail: span(ys), last: last.season, current: ys.includes(year) }]
+  }), [people, year, first])
+  const seasons = people?.cars.find(c => c.team.id === value)?.seasons.map(x => x.season).filter(y => y >= first) ?? [year]
+  return <div className="swap-who">
+    <SearchPicker label="Car" caption={name} value={value} choices={choices} currentLabel={`Raced in ${year}`}
+      onChange={id => {
+        const ys = people?.cars.find(c => c.team.id === id)?.seasons.map(x => x.season) ?? []
+        onPick(id, ys.includes(year) ? year : ys[ys.length - 1] ?? year)
+      }}/>
+    <span className="swap-year">
+      <ChampionshipPicker docked={false} label="Car's season" caption={String(year)} value={String(year)}
+        options={[...seasons].reverse().map(y => ({ id: String(y), label: String(y) }))} onChange={k => onPick(value, Number(k))}/>
+    </span>
+  </div>
+}
+
+function Swap({ year, round, opts, people, search, set }: {
+  year: number; round?: number; opts: DriverSwapSeason; people: DriverSwapPeople | null; search: URLSearchParams; set: SetParams
+}) {
+  const navigate = useNavigate()
   const cars = opts.cars
   const car = cars.find(c => c.team.id === search.get('car')) ?? cars[0]
   const replacing = car?.seats.find(s => s.driver.id === search.get('replacing'))?.driver.id ?? car?.seats[0]?.driver.id
@@ -110,7 +155,18 @@ function Swap({ year, round, opts, search, set }: { year: number; round?: number
   const swap = useApi(signal => driver && car && replacing
     ? api.swap({ season: year, car: car.team.id, driver: driver.driver.id, from, replacing, race: round }, signal) : Promise.resolve(null),
   [year, car?.team.id, driver?.driver.id, from, replacing, round])
-  const matrix = useApi(signal => api.swapMatrix(year, round, signal), [year, round])
+  const visitor = driver && from !== year ? { driver: driver.driver.id, from } : undefined
+  const matrix = useApi(signal => api.swapMatrix(year, round, visitor, signal), [year, round, visitor?.driver, visitor?.from])
+  // a car of another season: the page moves to that season (the car's season is the page's), keeping the driver-season
+  const pickCar = (id: string, y: number) => {
+    if (y === year) { set({ car: id, replacing: undefined }); return }
+    const next = new URLSearchParams()
+    for (const k of ['mode', 'driver']) { const v = search.get(k); if (v) next.set(k, v) }
+    if (driver) next.set('driver', driver.driver.id)
+    next.set('from', String(from))
+    next.set('car', id)
+    navigate(`/analysis/${y}/driver-swap?${next}`, { preventScrollReset: true })
+  }
   if (!car) return <Card className="champ-full"><Empty>No cars with measured pace in {year} yet.</Empty></Card>
   const s = swap.status === 'ok' ? swap.data : null
   return <>
@@ -119,9 +175,8 @@ function Swap({ year, round, opts, search, set }: { year: number; round?: number
         <span className="swap-number" aria-hidden="true">{driver?.number ?? '—'}</span>
         <div>
           <p className="eyebrow">Driver</p>
-          <DriverPicker season={from} seasons={opts.seasons} list={list} value={driver?.driver.id}
-            onSeason={y => set({ from: y === year ? undefined : String(y), driver: driver?.driver.id })}
-            onDriver={id => set({ driver: id, from: from === year ? undefined : String(from) })}/>
+          <DriverPicker people={people} year={year} season={from} value={driver?.driver.id} name={driver?.driver.name}
+            onPick={(id, y) => set({ driver: id, from: y === year ? undefined : String(y) })}/>
           {driver && <small className="swap-sub">{teamName(driver.team.name, from)} · {driver.starts} starts in {from}</small>}
         </div>
       </div>
@@ -130,9 +185,7 @@ function Swap({ year, round, opts, search, set }: { year: number; round?: number
         <i className="swap-stripe" aria-hidden="true"/>
         <div>
           <p className="eyebrow">Car</p>
-          <ChampionshipPicker docked={false} label="Car" caption={`${teamName(car.team.name, year)} ${year}`} value={car.team.id}
-            options={cars.map(c => ({ id: c.team.id, label: teamName(c.team.name, year), detail: c.place != null ? String(c.place) : '–' }))}
-            onChange={id => set({ car: id, replacing: undefined })}/>
+          <CarPicker people={people} year={year} value={car.team.id} name={teamName(car.team.name, year)} onPick={pickCar}/>
           <small className="swap-sub">{car.engine ? car.engine + ' power · ' : ''}{car.place == null ? `not ranked in ${year}`
             : `${car.place === 1 ? 'quickest' : ord(car.place) + ' quickest'} car of ${year}`}{car.place != null && opts.order_basis
             ? ` (${basisWord(opts.order_basis)})` : ''}</small>
@@ -158,7 +211,7 @@ function Swap({ year, round, opts, search, set }: { year: number; round?: number
         <BringsCard s={s}/>
       </div>}
     <MatrixCard state={matrix} year={year} round={round} selected={s ? { driver: s.driver.driver.id, from: s.driver.season, car: s.car.id } : undefined}
-      open={(d, c, lead) => { set({ driver: d, from: undefined, car: c, replacing: lead }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}/>
+      open={(d, y, c, lead) => { set({ driver: d, from: y === year ? undefined : String(y), car: c, replacing: lead }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}/>
   </>
 }
 
@@ -269,7 +322,7 @@ const traitWord: Record<string, (v: number) => string> = {
 
 /** One trait's bar: its place among the season's drivers, the middle of the grid marked. */
 function TraitBar({ t, style }: { t: Trait; style?: CSSProperties }) {
-  if (t.rank == null || t.value == null) return <span className="brings-none">{t.reason}</span>
+  if (t.rank == null || t.value == null) return <span className="brings-track off" style={style} title={t.reason ?? undefined}><small>{t.reason}</small></span>
   const share = t.of > 1 ? (t.of - t.rank) / (t.of - 1) : .5
   return <span className="brings-track" style={style} title={`${traitWord[t.key]?.(t.value) ?? t.value} · ${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'} · ${ord(t.rank)} of ${t.of}`}>
     <i className="brings-fill" style={{ width: `${Math.max(share, .03) * 100}%` }}/><i className="brings-mid"/>
@@ -284,7 +337,7 @@ function BringsCard({ s }: { s: DriverSwap }) {
   const same = s.driver.driver.id === s.replacing.id && s.driver.season === s.season
   return <Card className="swap-card" eyebrow="Why" title="What he brings" actions={<span className="pace-chip">vs the {s.driver.season} grid</span>}>
     <ul className="brings">
-      {s.brings.map(t => <li key={t.key}>
+      {s.brings.map(t => <li key={t.key} className={t.value == null ? 'off' : undefined}>
         <span>{t.label}</span>
         <TraitBar t={t}/>
         <span className="brings-rank">{t.rank != null ? <>{ord(t.rank)}<small> of {t.of}</small></> : '—'}</span>
@@ -351,7 +404,7 @@ const metricOptions = ['Race pace', 'Qualifying', 'Pace place'] as const
 
 function MatrixCard({ state, year, round, selected, open }: {
   state: ApiState<DriverSwapMatrix>; year: number; round?: number; selected?: { driver: string; from: number; car: string }
-  open: (driver: string, car: string, lead: string) => void
+  open: (driver: string, season: number, car: string, lead: string) => void
 }) {
   const data = state.status === 'ok' ? state.data : null
   const hasRace = (data?.race_field ?? 0) > 0
@@ -388,18 +441,19 @@ function MatrixCard({ state, year, round, selected, open }: {
           <thead><tr><th scope="col"><span className="sr-only">Driver</span></th>
             {state.data.cars.map(c => <th key={c.team.id} scope="col" className="tint" style={colour(c.team.name, year)}
               title={`Replaces ${c.lead.name}${c.engine ? ' · ' + c.engine + ' power' : ''}`}><i/>{teamName(c.team.name, year)}</th>)}</tr></thead>
-          <tbody>{state.data.rows.map(r => <tr key={r.driver.id}>
-            <th scope="row" className="tint" style={colour(r.team.name, year)}><i/>{r.driver.name}</th>
+          <tbody>{state.data.rows.map(r => <tr key={r.driver.id + r.season} className={r.visitor ? 'visitor' : undefined}>
+            <th scope="row" className="tint" style={colour(r.team.name, r.season)}><i/>{r.visitor ? <>{r.driver.name.split(' ')[0][0]}. {surname(r.driver.name)} <small>{r.season}</small></> : r.driver.name}</th>
             {r.cells.map((c, j) => {
               const car = state.data.cars[j], v = value(c)
-              const on = selected && selected.driver === r.driver.id && selected.from === year && selected.car === car.team.id
+              const on = selected && selected.driver === r.driver.id && selected.from === r.season && selected.car === car.team.id
               const show = v == null ? '—' : m === 'Pace place' ? 'P' + v : signed(v)
-              const tip = `${r.driver.name} in the ${teamName(car.team.name, year)}${c.own ? ' (his own car, measured)' : ` in place of ${car.lead.name}`}: `
+              const tip = `${r.driver.name}${r.visitor ? ` as in ${r.season}` : ''} in the ${teamName(car.team.name, year)}${c.own ? ' (his own car, measured)'
+                : ` in place of ${car.lead.name}${r.visitor ? ', who sits out' : ''}`}: `
                 + [c.race_pct != null ? `race ${pct(c.race_pct)}, ${ord(c.race_rank!)}` : null, c.quali_pct != null ? `qualifying ${pct(c.quali_pct)}, ${ord(c.quali_rank!)}` : null]
                   .filter(Boolean).join(' · ')
               return <td key={car.team.id}>
                 <button type="button" className={(c.own ? 'own' : '') + (on ? ' sel' : '')} style={v == null ? undefined : tone(v)} title={tip}
-                  disabled={v == null} onClick={() => open(r.driver.id, car.team.id, car.lead.id)}>{show}</button>
+                  disabled={v == null} onClick={() => open(r.driver.id, r.season, car.team.id, car.lead.id)}>{show}</button>
               </td>
             })}
           </tr>)}</tbody>
@@ -409,14 +463,18 @@ function MatrixCard({ state, year, round, selected, open }: {
       <span><i className="key own"/>their own car</span><span><i className="key sel"/>selected</span>
       <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
         over the races of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange. A
-        driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.</span>
+        driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Shades follow each square's place among all squares.
+        {state.status === 'ok' && state.data.rows[0]?.visitor && <> The first row, {state.data.rows[0].driver.name} as in {state.data.rows[0].season}, is a
+          driver of another season: in each car he takes the lead driver's place, who sits out, and the rest of the grid races as it did.</>}</span>
     </div>
   </Card>
 }
 
 // ---- two driver-seasons compared -------------------------------------------------------------
 
-function Compare({ year, opts, search, set }: { year: number; opts: DriverSwapSeason; search: URLSearchParams; set: SetParams }) {
+function Compare({ year, opts, people, search, set }: {
+  year: number; opts: DriverSwapSeason; people: DriverSwapPeople | null; search: URLSearchParams; set: SetParams
+}) {
   const yearOf = (k: string) => { const y = Number(search.get(k)); return opts.seasons.includes(y) ? y : year }
   const as = yearOf('a_season'), bs = yearOf('b_season')
   const la = useApi(signal => as === year ? Promise.resolve(opts) : api.swapSeason(as, signal), [as, year, opts])
@@ -434,16 +492,16 @@ function Compare({ year, opts, search, set }: { year: number; opts: DriverSwapSe
       <div className="swap-pick tint" style={colour(a?.team.name, as)}>
         <span className="swap-number" aria-hidden="true">{a?.number ?? '—'}</span>
         <div><p className="eyebrow">Driver</p>
-          <DriverPicker season={as} seasons={opts.seasons} list={da} value={a?.driver.id}
-            onSeason={y => set({ ...keep, a_season: String(y) })} onDriver={id => set({ ...keep, a: id })}/>
+          <DriverPicker people={people} year={year} season={as} value={a?.driver.id} name={a?.driver.name}
+            onPick={(id, y) => set({ ...keep, a: id, a_season: String(y) })}/>
           {a && <small className="swap-sub">{teamName(a.team.name, as)} · {a.starts} starts in {as}</small>}</div>
       </div>
       <span className="swap-arrow" aria-hidden="true">vs</span>
       <div className="swap-pick tint" style={colour(b?.team.name, bs)}>
         <span className="swap-number" aria-hidden="true">{b?.number ?? '—'}</span>
         <div><p className="eyebrow">Driver</p>
-          <DriverPicker season={bs} seasons={opts.seasons} list={db} value={b?.driver.id}
-            onSeason={y => set({ ...keep, b_season: String(y) })} onDriver={id => set({ ...keep, b: id })}/>
+          <DriverPicker people={people} year={year} season={bs} value={b?.driver.id} name={b?.driver.name}
+            onPick={(id, y) => set({ ...keep, b: id, b_season: String(y) })}/>
           {b && <small className="swap-sub">{teamName(b.team.name, bs)} · {b.starts} starts in {bs}</small>}</div>
       </div>
     </section>

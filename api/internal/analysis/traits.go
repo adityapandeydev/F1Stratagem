@@ -216,7 +216,7 @@ func (s *Store) traits(ctx context.Context, f *fullFit, d string, season int) ([
 			case def.key == "wet" && season < firstWetSeason:
 				t.Reason = reason("Wet skill is measured from 2018.")
 			case def.basis == "teammate" && season < firstTraitSeason:
-				t.Reason = reason("Measured from 2018.")
+				t.Reason = reason("Not measured before 2018.")
 			case def.key == "wet":
 				t.Reason = reason("No wet race against a teammate yet.")
 			case def.basis == "teammate":
