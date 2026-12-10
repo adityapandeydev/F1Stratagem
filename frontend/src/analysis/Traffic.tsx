@@ -28,7 +28,8 @@ function LapBar({ clear, far, close, total }: { clear: number; far: number; clos
 }
 
 const Legend = () => <p className="pace-legend tr-legend">
-  <span><i className="tr-key tr-clear"/>Clear air</span><span><i className="tr-key tr-far"/>1–2 s behind a car</span><span><i className="tr-key tr-close"/>Within 1 s</span>
+  <span><i className="tr-key tr-clear"/>Clear air: more than 2 s behind the car ahead (in the team colour)</span>
+  <span><i className="tr-key tr-far"/>Following: 1–2 s behind (hatched)</span><span><i className="tr-key tr-close"/>In traffic: within 1 s (solid)</span>
 </p>
 
 /** One race: each driver's racing laps in clear air and in traffic, and the time traffic cost them. */

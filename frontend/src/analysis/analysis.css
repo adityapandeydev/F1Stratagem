@@ -221,16 +221,15 @@
 .tr-bar { display: inline-flex; width: 160px; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; background: color-mix(in srgb, var(--line) 45%, transparent); }
 .tr-bar i { display: block; height: 100%; }
 .tr-clear { background: var(--series, var(--text)); }
-.tr-far { background: color-mix(in srgb, var(--muted) 55%, transparent); }
-.tr-close { background: var(--muted); }
-.tr-legend .tr-key { display: inline-block; width: 14px !important; height: 8px !important; border-radius: 2px !important; }
-.tr-legend .tr-clear { background: var(--text); }
+.tr-far { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 55%, transparent) 0 2px, color-mix(in srgb, var(--text) 14%, transparent) 2px 5px); }
+.tr-close { background: var(--text); }
+.tr-legend .tr-key { display: inline-block; width: 18px; height: 10px; border-radius: 3px; }
+.tr-legend .tr-key.tr-clear { background: linear-gradient(90deg, #3671c6 0 33%, #e8002d 33% 66%, #27f4d2 66%); }
+.tr-legend .tr-key.tr-far { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 55%, transparent) 0 2px, color-mix(in srgb, var(--text) 14%, transparent) 2px 5px); }
+.tr-legend .tr-key.tr-close { background: var(--text); }
 .tr-table .pit-note { max-width: 280px; }
 
 /* consistency */
-.cons-bars li { grid-template-columns: minmax(150px, 1fr) minmax(140px, 2.4fr) 64px 70px; }
-.cons-track::after { display: none; }
-.cons-note { grid-column: 2 / -1; max-width: none; }
 .cons-season { margin-bottom: var(--section-gap); }
 
 /* Saturday vs Sunday */
@@ -1071,3 +1070,15 @@ div.sx-stops { position: relative; height: calc(var(--rows) * 14px + 4px); margi
 .tg-pick.on td:first-child { box-shadow: inset 3px 0 0 var(--text); }
 .tg-round { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; } .tg-round small { color: var(--muted); font-size: 10.5px; font-weight: 700; }
 .tg-ahead { white-space: nowrap; font-size: 12px; } .tg-ahead small { color: var(--muted); font-size: 10px; font-weight: 700; }
+
+/* consistency: the same rows as the traffic chart */
+.cs-chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.cs-chart li { display: grid; grid-template-columns: 22px minmax(110px, 170px) minmax(60px, 1fr) 96px; gap: 10px; align-items: center; min-height: 34px; }
+.cs-chart .pace-team i { background: var(--series); }
+.cs-track { position: relative; height: 10px; border-radius: 5px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.cs-track b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: var(--series); }
+.cs-chart li > .fl-num:last-child { text-align: right; font-size: 13px; }
+.cs-chart li > .fl-num small { display: block; font-size: 10.5px; }
+.cs-chart li.cs-none > small { grid-column: 3 / -1; }
+.cons-season .cs-chart { display: block; columns: 2 480px; column-gap: 36px; }
+.cons-season .cs-chart li { break-inside: avoid; margin-bottom: 2px; }
