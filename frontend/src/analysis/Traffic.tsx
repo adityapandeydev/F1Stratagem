@@ -68,7 +68,7 @@ function Row({ d, year, i }: { d: TrafficDriver; year: number; i: number }) {
   const per = (lost?: number | null, laps?: number) => lost != null && laps ? s1(lost / laps) : '–'
   return <tr style={{ '--i': Math.min(i, 24) } as CSSProperties}>
     <td><span className="pace-team tint" style={colour(d.driver.team.name, year)}><i/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span></td>
-    <td><span className="tr-laps"><LapBar clear={d.clear_laps} far={d.traffic_laps - d.close_laps} close={d.close_laps} total={d.racing_laps}/>
+    <td><span className="tr-laps tint" style={colour(d.driver.team.name, year)}><LapBar clear={d.clear_laps} far={d.traffic_laps - d.close_laps} close={d.close_laps} total={d.racing_laps}/>
       <small className="fl-num">{d.racing_laps}</small></span></td>
     <td className="fl-num">{pct(d.clear_laps / Math.max(d.racing_laps, 1))}</td>
     <td className="fl-num">{d.lost_s != null ? s1(d.lost_s) : '–'}{d.note && <small className="pit-note">{d.note}</small>}</td>
