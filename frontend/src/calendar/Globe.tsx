@@ -14,18 +14,20 @@ const mix = (t: number) => `rgb(${VIOLET.map((v, i) => Math.round(v + (ORANGE[i]
 
 /** A revolving globe of every venue: drag to turn it, hover for the venue, click to pick it. Draws the route (in order) when
  * given. Turns to `focus` when it changes. */
-export function Globe({ venues, route, picked, focus, onPick, legColours, label }: {
+export function Globe({ venues, route, picked, focus, onPick, legColours, label, glow }: {
   venues: GlobeVenue[]; route: [number, number][]; picked: string | null; focus: { id: string; n: number } | null; onPick: (id: string) => void
   /** a colour per leg of the route (else violet to orange along it) */
   legColours?: string[]
   label?: string
+  /** a navy sphere in a blue halo, the land as a brighter dot matrix (the season page) */
+  glow?: boolean
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef({ lon: -10, lat: 25, zoom: 1, spin: true, drag: null as null | { x: number; y: number; lon: number; lat: number; moved: boolean }, idle: 0,
     pinch: null as null | { d: number; zoom: number }, pointers: new Map<number, [number, number]>(),
     tween: null as null | { from: [number, number]; to: [number, number]; t0: number } })
-  const props = useRef({ venues, route, picked, legColours })
-  props.current = { venues, route, picked, legColours }
+  const props = useRef({ venues, route, picked, legColours, glow })
+  props.current = { venues, route, picked, legColours, glow }
   const [hover, setHover] = useState<{ v: GlobeVenue; x: number; y: number } | null>(null)
   const hoverRef = useRef<string | null>(null)
   const onPickRef = useRef(onPick)
@@ -70,22 +72,38 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label 
         s.lat = s.tween.from[1] + (s.tween.to[1] - s.tween.from[1]) * e
         if (k >= 1) { s.tween = null; s.idle = now }
       } else if (s.spin && s.zoom < 1.05 && !s.drag && !hoverRef.current && now - s.idle > 4000) s.lon += 0.06
-      const R = (size / 2 - 6) * s.zoom, cx = size / 2, cy = size / 2
+      const halo = props.current.glow
+      const R = (size / 2 - 6) * s.zoom / (halo ? 1.14 : 1), cx = size / 2, cy = size / 2
       const l0 = rad(s.lon), p0 = rad(s.lat), sp0 = Math.sin(p0), cp0 = Math.cos(p0)
+      let facing = 0
       const proj = (lon: number, lat: number): [number, number, boolean] => {
         const l = rad(lon) - l0, p = rad(lat), cp = Math.cos(p), sp = Math.sin(p), cl = Math.cos(l)
-        return [cx + R * cp * Math.sin(l), cy - R * (cp0 * sp - sp0 * cp * cl), sp0 * sp + cp0 * cp * cl > 0]
+        facing = sp0 * sp + cp0 * cp * cl
+        return [cx + R * cp * Math.sin(l), cy - R * (cp0 * sp - sp0 * cp * cl), facing > 0]
       }
+      const light = col('--canvas', '#000').toLowerCase().startsWith('#fff')
       ctx.clearRect(0, 0, size, size)
       // everything inside the round frame (the globe seen through a lens when zoomed)
       const lens = size / 2 - 6
       ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, lens, 0, 2 * Math.PI); ctx.clip()
       // sphere
+      if (halo) {
+        const h = ctx.createRadialGradient(cx, cy, R * .94, cx, cy, R * 1.14)
+        h.addColorStop(0, 'rgba(90,120,255,0)'); h.addColorStop(.35, light ? 'rgba(90,120,255,.22)' : 'rgba(90,120,255,.32)'); h.addColorStop(1, 'rgba(90,120,255,0)')
+        ctx.beginPath(); ctx.arc(cx, cy, R * 1.14, 0, 2 * Math.PI); ctx.fillStyle = h; ctx.fill()
+      }
       const g = ctx.createRadialGradient(cx - R * .3, cy - R * .35, R * .1, cx, cy, R)
-      g.addColorStop(0, col('--surface', '#fff'))
-      g.addColorStop(1, col('--canvas', '#f4f4f6'))
+      if (halo) { for (const [o, c] of (light ? [[0, '#f1f4ff'], [.7, '#dbe2fb'], [1, '#c8d2f3']] : [[0, '#1a2140'], [.7, '#0c1020'], [1, '#070910']]) as [number, string][]) g.addColorStop(o, c) }
+      else { g.addColorStop(0, col('--surface', '#fff')); g.addColorStop(1, col('--canvas', '#f4f4f6')) }
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI); ctx.fillStyle = g; ctx.fill()
-      ctx.lineWidth = 1; ctx.strokeStyle = col('--line', '#ddd'); ctx.stroke()
+      ctx.lineWidth = 1; ctx.strokeStyle = halo ? 'rgba(140,160,255,.35)' : col('--line', '#ddd'); ctx.stroke()
+      if (halo) {
+        // meridians every 30 degrees, faint
+        ctx.strokeStyle = light ? 'rgba(40,60,140,.07)' : 'rgba(255,255,255,.05)'
+        for (let lo = -180; lo < 180; lo += 30) { ctx.beginPath(); let pen = false
+          for (let la = -90; la <= 90; la += 3) { const [x, y, vis] = proj(lo, la); if (!vis) { pen = false; continue } if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true } }
+          ctx.stroke() }
+      }
       // land
       ctx.fillStyle = col('--line', '#ccc')
       const useFine = s.zoom >= 1.8 && fine.current
@@ -93,7 +111,13 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label 
       const dot = useFine ? Math.max(1.6, Math.min(4, R * rad(0.75) * .5)) : Math.min(3, 1.8 * Math.sqrt(s.zoom))
       for (let i = 0; i < d.length; i += 2) {
         const [x, y, vis] = proj(d[i], d[i + 1])
-        if (vis && x > -4 && y > -4 && x < size + 4 && y < size + 4) ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot)
+        if (!vis || x < -4 || y < -4 || x > size + 4 || y > size + 4) continue
+        if (halo) {
+          // brighter toward the middle of the visible face, like light on a sphere
+          ctx.fillStyle = light ? `rgba(50,70,150,${(.16 + .45 * facing).toFixed(3)})` : `rgba(200,210,255,${(.14 + .45 * facing).toFixed(3)})`
+          const r = dot * (.75 + .35 * facing)
+          ctx.beginPath(); ctx.arc(x, y, r / 1.6, 0, 2 * Math.PI); ctx.fill()
+        } else ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot)
       }
       // route
       const { venues: vs, route: rt, picked: pk, legColours: lc } = props.current

@@ -7,7 +7,7 @@ import { seasonCalendar } from '../weekend/calendar'
 import type { SeasonCalendar } from '../api/types/season-calendar'
 import { sunsetUtc } from './geo'
 import { calendarApi } from './builderApi'
-import { Changes, checkRules, DAY, RouteGlobe, RouteNumbers, Summary, WeekendList, WeekStrip, YourTurn, type Stop } from './CalendarViews'
+import { Changes, DAY, RouteGlobe, RouteNumbers, Summary, WeekendList, WeekStrip, YourTurn, type Stop } from './CalendarViews'
 import './calendar.css'
 
 /** Every weekend (cancelled ones too), with its race start, sprint and night flags. */
@@ -70,7 +70,7 @@ export function CalendarPage() {
       : cal.status === 'error' || !cal.data ? <Empty>No calendar published for {year} yet.</Empty>
       // the previous season stays while the next loads; the new one's cards enter as it arrives
       : <Fragment key={cal.data.season}>
-        <Summary cal={cal.data} all={all} checks={builder.status === 'ok' ? checkRules(all, builder.data.rules, cal.data.season) : builder.status === 'error' ? [] : null}/>
+        <Summary cal={cal.data} all={all}/>
         <div className="cs-pair"><RouteGlobe all={all} year={cal.data.season}/><WeekendList cal={cal.data} all={all}/></div>
         <WeekStrip all={all} venues={venues}/>
         <div className="cs-pair two"><Changes all={all}/><RouteNumbers all={all} year={cal.data.season}/></div>

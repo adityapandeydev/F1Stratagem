@@ -4,7 +4,7 @@ import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import type { SeasonCalendar, Weekend } from '../api/types/season-calendar'
-import type { Rules, Venue } from '../api/types/calendar-venues'
+import type { Venue } from '../api/types/calendar-venues'
 import { climateWeek, seasonSundays } from './builderApi'
 import { distanceKm, region } from './geo'
 import { Globe, type GlobeVenue } from './Globe'
@@ -53,34 +53,8 @@ function summerBreak(s: Stop[], year: number) {
   return best
 }
 
-export type RuleCheck = { ok: boolean; text: string }
-/** The season against the calendar builder's hard rules. */
-export function checkRules(all: Stop[], rules: Rules, year: number): RuleCheck[] {
-  const { s, wk, runs } = shapeOf(all)
-  if (!s.length) return []
-  const out: RuleCheck[] = []
-  const long = runs.filter(r => r.length > rules.max_in_a_row)
-  out.push(long.length ? { ok: false, text: `${long[0].length} in a row: ${long[0].map(x => x.w.circuit.locality).join(' – ')}` } : { ok: true, text: `At most ${rules.max_in_a_row} in a row` })
-  const seen = new Map<string, number>(); s.forEach(x => seen.set(x.w.circuit.id, (seen.get(x.w.circuit.id) ?? 0) + 1))
-  const twice = s.filter((x, k) => seen.get(x.w.circuit.id)! > 1 && s.findIndex(y => y.w.circuit.id === x.w.circuit.id) === k)
-  if (rules.unique_venues) out.push(twice.length ? { ok: false, text: `${twice.map(x => x.w.circuit.locality).join(', ')} twice` } : { ok: true, text: 'No venue twice' })
-  const n = s.length
-  out.push(n >= rules.min_races && n <= rules.max_races ? { ok: true, text: `${n} races, within ${rules.min_races}–${rules.max_races}` } : { ok: false, text: `${n} races, outside ${rules.min_races}–${rules.max_races}` })
-  const sundays = seasonSundays(year)
-  const outside = s.filter(x => x.w.date < new Date(Date.parse(sundays[0]) - DAY).toISOString().slice(0, 10) || x.w.date > sundays[sundays.length - 1])
-  out.push(outside.length ? { ok: false, text: `${outside.map(x => x.w.circuit.locality).join(', ')} outside March to mid-December` } : { ok: true, text: 'Inside March to mid-December' })
-  runs.forEach((r, k) => { if (r.length < rules.max_in_a_row || k === runs.length - 1) return
-    const free = wk(runs[k + 1][0].w.date) - wk(r[r.length - 1].w.date) - 1
-    if (free < rules.rest_after_triple) out.push({ ok: false, text: `only ${plural(free, 'free weekend')} after the ${r.map(x => x.w.circuit.locality).join(' – ')} triple` }) })
-  if (runs.some(r => r.length >= rules.max_in_a_row) && !out.some(o => o.text.includes('triple')))
-    out.push({ ok: true, text: `${rules.rest_after_triple} free weekends after each triple` })
-  const brk = summerBreak(s, year)
-  out.push(brk >= rules.summer_break_weekends ? { ok: true, text: `${rules.summer_break_weekends}-week summer break` } : { ok: false, text: `summer break shorter than ${rules.summer_break_weekends} weeks` })
-  return out.sort((a, b) => Number(b.ok) - Number(a.ok))
-}
-
-/** Races, sprints, cancelled and added, and the checks against the builder's rules. */
-export function Summary({ cal, all, checks }: { cal: SeasonCalendar; all: Stop[]; checks: RuleCheck[] | null }) {
+/** Races, sprints, cancelled, added and night races. */
+export function Summary({ cal, all }: { cal: SeasonCalendar; all: Stop[] }) {
   const cancelled = all.filter(x => x.w.status === 'cancelled'), added = all.filter(x => x.w.origin === 'added')
   const run = all.filter(x => x.w.status !== 'cancelled')
   return <section className="cs-summary">
@@ -90,9 +64,6 @@ export function Summary({ cal, all, checks }: { cal: SeasonCalendar; all: Stop[]
       <p><small>Cancelled</small><b>{cancelled.length}</b><span>{cancelled.map(x => x.w.circuit.locality).join(', ') || 'none'}</span></p>
       <p><small>Added</small><b>{added.length}</b><span>{added.map(x => x.w.circuit.locality).join(', ') || 'none'}</span></p>
       <p><small>Under lights</small><b>{run.filter(x => x.night).length}</b><span>night races</span></p>
-    </div>
-    <div className="cs-rules"><small>Against the builder’s rules</small>
-      <p>{checks == null ? <span className="cs-rule wait">checking…</span> : checks.map(c => <span key={c.text} className={'cs-rule ' + (c.ok ? 'ok' : 'bad')}>{c.ok ? '✓' : '✕'} {c.text}</span>)}</p>
     </div>
   </section>
 }
@@ -111,7 +82,7 @@ export function RouteGlobe({ all, year }: { all: Stop[]; year: number }) {
   return <Card className="cs-globe-card" eyebrow="The route" title="Round by round"
     actions={<p className="cs-zones">{ZONES.filter(z => s.some(x => zone(x.w.circuit.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}
       {all.some(x => x.w.status === 'cancelled') && <span><i className="cs-x"/>cancelled</span>}</p>}>
-    <Globe venues={venues} route={s.filter(x => x.at).map(x => x.at!)} legColours={legs.map(l => zc(l.to.w))} picked={picked} focus={null}
+    <Globe glow venues={venues} route={s.filter(x => x.at).map(x => x.at!)} legColours={legs.map(l => zc(l.to.w))} picked={picked} focus={null}
       onPick={id => setPicked(p => p === id ? null : id)} label={`The ${year} route on a globe: every round in order, numbered`}/>
     <p className="cs-hint">Drag to spin · scroll to zoom · numbers = round</p>
   </Card>
