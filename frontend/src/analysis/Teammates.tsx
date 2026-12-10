@@ -30,22 +30,27 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
   const regular = pairs.filter(p => p.races.length >= SHORT), short = pairs.filter(p => p.races.length < SHORT)
   return <>
     <TugOfWar pairs={pairs} year={year} unit={unit} how={how} keep={keep}/>
-    <div className="du-section-head">
-      <div><p className="eyebrow">Duels</p><h2>Round by round</h2></div>
-      <div className="pace-controls">
+    {round ? <div className="story-bar pace-controls">
         <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
-        <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
         <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
+      </div> : <>
+    <div className="du-section-head">
+        <div><p className="eyebrow">Duels</p><h2>Round by round</h2></div>
+        <div className="pace-controls">
+          <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
+          <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
+          <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
+        </div>
       </div>
-    </div>
-    <p className="pace-legend du-legend"><span><i className="du-key-bar"/>qualifying gap (the deepest part both reached)</span><span><i className="du-key-ring"/>race-pace gap</span>
-      <span>💧 a wet or mixed session</span><span><i className="du-key-sq"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="du-und du-key-und"/>tally: undecided</span></p>
-    <div className="du-grid">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
-      {short.length > 0 && <ShortPairs pairs={short} year={year}/>}</div>
-    <Method>Ahead in qualifying: the qualifying classification (the grid before it was published). Ahead in the race: only when both were
-      classified, so a retirement or disqualification leaves the race undecided. Chart: each round's qualifying gap as a bar toward the
-      quicker driver (values past the scale printed at the edge) and the race-pace gap as a ring; the sprint sessions are in the session
-      detail below. Gaps measured as in the card below.</Method>
+      <p className="pace-legend du-legend"><span><i className="du-key-bar"/>qualifying gap (the deepest part both reached)</span><span><i className="du-key-ring"/>race-pace gap</span>
+        <span>💧 a wet or mixed session</span><span><i className="du-key-sq"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="du-und du-key-und"/>tally: undecided</span></p>
+      <div className="du-grid">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
+        {short.length > 0 && <ShortPairs pairs={short} year={year}/>}</div>
+      <Method>Ahead in qualifying: the qualifying classification (the grid before it was published). Ahead in the race: only when both were
+        classified, so a retirement or disqualification leaves the race undecided. Chart: each round's qualifying gap as a bar toward the
+        quicker driver (values past the scale printed at the edge) and the race-pace gap as a ring; the sprint sessions are in the session
+        detail below. Gaps measured as in the card below.</Method>
+    </>}
     <TeammateGaps year={year} pairs={pairs} round={round} races={races} unit={unit} how={how} keep={keep}/>
   </>
 }
@@ -74,7 +79,7 @@ function TeammateGaps({ year, pairs, round, races, unit, how, keep }: { year: nu
   const [selected, select] = useState(pairKey(pairs[0]))
   const chosen = pairs.find(p => pairKey(p) === selected) ?? pairs[0]
   return <><Card className="champ-full pace-board" eyebrow="Session detail" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate, this season'}>
-    <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : `Each pair's ${how.toLowerCase()} gap in every kind of session; click a pair for its race by race below`} · unit, average and conditions as set above</p>
+    <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : `Each pair's ${how.toLowerCase()} gap in every kind of session; click a pair for its race by race below`} · {round ? 'unit and conditions' : 'unit, average and conditions'} as set above</p>
     <Method>Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
       Race and sprint: each driver's race pace from clean laps, fuel, tyre age and compound taken out, as in the race pace view. Each bar
       points to the quicker driver.{!round && ' Season: the pair\'s ' + how.toLowerCase() + ' over the sessions of that kind (how many in brackets); pairs ordered by the size of the qualifying gap.'}</Method>
