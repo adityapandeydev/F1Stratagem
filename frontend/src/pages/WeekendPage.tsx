@@ -1,7 +1,7 @@
 import { TrackCard } from '../components/TrackCard'
 import { useLive } from '../weekend/live'
 import { useNextWeekend } from '../weekend/calendar'
-import { BetweenCards, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
+import { BetweenCards, OpeningCountdown, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
 import '../weekend/weekend.css'
 
 /** Weekend: the event as the page head, the clock and weather, the live track and the top ten, from the live timing feed;
@@ -14,7 +14,8 @@ export function WeekendPage() {
   return (
     <main id="weekend" className="weekend" aria-labelledby="weekend-title">
       <WeekendHead state={state}/>
-      {state.kind === 'between' ? <BetweenCards loading={state.loading}/> : <>
+      {state.kind === 'opening' ? <><OpeningCountdown/><BetweenCards loading={false} opening/></>
+        : state.kind === 'between' ? <BetweenCards loading={state.loading}/> : <>
         <WeekendTiles state={state}/>
         <div className="weekend-grid">
           <TrackCard snap={snap} trails={trails} lag={lag}/>
