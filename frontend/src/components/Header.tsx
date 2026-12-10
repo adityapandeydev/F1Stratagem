@@ -2,6 +2,7 @@ import { Link, NavLink, useLocation } from 'react-router'
 import { useSelectionPill } from './useSelectionPill'
 import { sections } from '../routes'
 import { ThemeSwitch } from './ThemeSwitch'
+import { SignatureMark, Wordmark } from '../brand/SignatureMark'
 import { AccountDialog } from '../account/AccountDialog'
 import { initials, openAccount, useAccount } from '../account/account'
 
@@ -12,8 +13,8 @@ export function Header() {
   return (
     <header className="masthead">
       <Link to="/" className="brand" aria-label="F1 Stratagem home">
-        <img width="34" height="34" src="/favicon.svg" alt="" />
-        <span>F1 Stratagem<small>Race intelligence</small></span>
+        <SignatureMark className="brand-mark" />
+        <Wordmark />
       </Link>
       <nav ref={group} className="tabs" aria-label="Main navigation">
         <span aria-hidden="true" ref={pill} className="navigation-pill" />

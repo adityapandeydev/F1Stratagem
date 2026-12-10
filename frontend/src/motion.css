@@ -4,45 +4,21 @@ html { scrollbar-gutter: stable; }
 .route-panel { min-width: 0; width: 100%; }
 .route-panel[inert] { pointer-events: none; }
 
-.boot-intro {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  isolation: isolate;
-  background: radial-gradient(ellipse 55% 33% at 50% 53%, #252a3e, #0d101a 55%, #06070a);
-  animation: intro-release 980ms linear both;
-}
-.boot-road {
-  position: absolute;
-  inset: 50% 0 0;
-  background: radial-gradient(ellipse 55% 40% at 50% 0%, #69739226, transparent 85%);
-  border-top: 1px solid #969fb914;
-  mask-image: linear-gradient(90deg, transparent, black 35%, black 65%, transparent);
-}
-.boot-car {
-  position: relative;
-  width: min(80vw, 83vh, 720px);
-  transform-origin: 50% 58%;
-  animation: approach 950ms cubic-bezier(.42,.08,.72,.55) both;
-}
-@keyframes approach {
-  0% { transform: translateY(-3%) scale(.075); opacity: 0; }
-  14% { opacity: 1; }
-  73% { transform: scale(1); animation-timing-function: cubic-bezier(.68,.015,.96,.4); }
-  100% { transform: scale(28); }
-}
-@keyframes intro-release {
-  0%, 89% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .boot-intro { animation: intro-fade 120ms ease-out both; }
-  .boot-car, .boot-road { display: none; animation: none; }
-}
+/* the boot (components/BootIntro): drawn over the page, then cleared to it */
+.boot-intro { position: fixed; inset: 0; z-index: 100; overflow: hidden; cursor: pointer; }
+.boot-bg { position: absolute; inset: 0; background: var(--canvas); }
+.boot-mark { position: absolute; left: 0; top: 0; overflow: visible; transform-origin: 0 0; }
+.boot-name { position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap; }
+.boot-name .wordmark { font-size: 1em; }
+.boot-sweep { position: absolute; top: -30%; bottom: -30%; width: 26%; opacity: 0; pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 85%), transparent); mix-blend-mode: overlay; }
+/* on white, screen leaves the paper untouched and only the letters glint ember */
+:root[data-theme="light"] .boot-sweep { background: linear-gradient(90deg, transparent, var(--sig-ember), transparent); mix-blend-mode: screen; }
+.boot-reduced { animation: intro-fade 450ms ease-out both; }
+.boot-reduced .boot-mark, .boot-reduced .boot-name { display: none; }
 @keyframes intro-fade { from { opacity: 1; } to { opacity: 0; } }
+/* the top-bar logo waits for the boot's copy to land on it */
+:root[data-boot] .masthead .brand { visibility: hidden; }
 
 /* data on its way (components/RequestLine): a sweeping line pinned to the top of the window */
 .request-line { position: fixed; z-index: 60; top: 0; left: 0; right: 0; height: 2px; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity .25s ease .1s; }

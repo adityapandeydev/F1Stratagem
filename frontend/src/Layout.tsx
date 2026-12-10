@@ -72,7 +72,10 @@ export function Layout() {
   const { pathname } = useLocation()
   const stage = useRouteHeight(pathname)
   const outlet = useOutlet()
+  // the boot covers the page until it reveals it, and stays on top until it finishes
   const [intro, setIntro] = useState(shouldShowIntro)
+  const [covered, setCovered] = useState(intro)
+  const revealPage = useCallback(() => setCovered(false), [])
   const finishIntro = useCallback(() => setIntro(false), [])
   return (
     <MotionConfig reducedMotion="user">
@@ -81,12 +84,12 @@ export function Layout() {
         <Header />
         <div className="route-stage" ref={stage}>
           <AnimatePresence mode="popLayout">
-            <RoutePanel key={pageKey(pathname)} covered={intro}>{outlet}</RoutePanel>
+            <RoutePanel key={pageKey(pathname)} covered={covered}>{outlet}</RoutePanel>
           </AnimatePresence>
         </div>
         <footer>F1 Stratagem</footer>
       </div>
-      {intro && <BootIntro onFinish={finishIntro} />}
+      {intro && <BootIntro onReveal={revealPage} onFinish={finishIntro} />}
     </MotionConfig>
   )
 }
