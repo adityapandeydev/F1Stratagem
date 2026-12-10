@@ -102,7 +102,7 @@ export function AnalysisPage() {
         <span className="analysis-group-label">{g}</span>
         <div>{views.filter(v => v.group === g).map(v =>
           <Link key={v.id} to={`/analysis/${year}/${v.id}${query}`} className="analysis-tab" aria-current={v.id === view.id ? 'page' : undefined}>
-            {v.label}{v.tag && <small>{v.tag}</small>}</Link>)}</div>
+            {v.label}</Link>)}</div>
       </div>)}
     </nav>
     {view.id === 'race-pace' || view.id === 'qualifying-pace'
