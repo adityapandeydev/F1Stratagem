@@ -5,7 +5,7 @@ import { ApiError } from '../api/client'
 import { Card } from '../ui/Card'
 import { Loaded } from '../ui/States'
 import { Globe, type GlobeVenue } from './Globe'
-import { CheckChips, LineStrip, PickCard, RotationTable, StripKey, Stepper, VenueList, ViewSwitch, fitsFor, short, letter, lineChecks, vColour, type Race, type Role, type View } from './BuilderViews'
+import { CheckChips, LineStrip, PickCard, RotationTable, StripKey, Stepper, VenueList, ViewSwitch, fitsFor, nameVenues, short, letter, lineChecks, vColour, type Race, type Role, type View } from './BuilderViews'
 import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
 import { Segments } from '../championship/Segments'
 import { calendarApi, cycleYears, lineCount, seasonSundays, seasonVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
@@ -80,7 +80,7 @@ export function BuilderPage() {
 
 function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rules: Rules; venues: Venue[]; savedId: number | null; initial: CalendarDocument; initialStatus: string | null }) {
   const navigate = useNavigate()
-  const venues = useMemo(() => new Map(list.map(v => [v.id, v])), [list])
+  const venues = useMemo(() => { nameVenues(list); return new Map(list.map(v => [v.id, v])) }, [list])
   const [doc, setDoc] = useState<CalendarDocument>(() => prune({ ...blank(), ...initial }))
   const [dirty, setDirty] = useState(false)
   const [status, setStatus] = useState<string | null>(initialStatus)

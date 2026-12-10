@@ -4,7 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loaded } from '../ui/States'
 import { Globe, type GlobeVenue } from './Globe'
-import { LineStrip, StripKey, ViewSwitch, letter, short, vColour, type Race, type View } from './BuilderViews'
+import { LineStrip, StripKey, ViewSwitch, letter, nameVenues, short, vColour, type Race, type View } from './BuilderViews'
 import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
 import { Segments } from '../championship/Segments'
 import { calendarApi, type Venue } from './builderApi'
@@ -38,6 +38,7 @@ export function FanCalendarPage() {
   const copy = (doc: object) => { localStorage.setItem('f1s.calendar.draft', JSON.stringify({ ...doc, title: '' })); navigate('/calendar/build') }
   return <main className="championship builder fan">
     <Loaded state={cal}>{c => <Loaded state={venues}>{v => {
+      nameVenues(v.venues)
       const map = new Map(v.venues.map(x => [x.id, x]))
       const doc = c.document, seasons = c.check.seasons
       const shown = seasons.find(s => s.season === line) ?? seasons[0]

@@ -10,6 +10,8 @@ import { distanceKm, region } from './geo'
 import { Globe, type GlobeVenue } from './Globe'
 
 export const DAY = 86_400_000
+/** The font size that fits a name on a narrow vertical weekend tile: every tile shows the full name, never a code. */
+export const tileSize = (text: string) => text.length <= 9 ? '13px' : text.length <= 12 ? '11px' : '9.5px'
 export type Stop = { w: Weekend; at: [number, number] | null; race: number | null; sprint: boolean; night: boolean }
 
 /** The four travel regions the page colours by (Asia and Oceania together, the two Americas together). */
@@ -139,7 +141,6 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
       x.sprint ? 'sprint weekend' : '', l ? `${km(l.km)} from ${l.from.w.circuit.locality}` : '',
       c ? `climate that week: ${c.status === 'ok' ? 'fine' : c.status}${c.why?.[0] ? ' (' + c.why[0] + ')' : ''}, typical high ${Math.round(c.tmax_median)} °C` : ''].filter(Boolean).join('\n')
   }
-  const label = (x: Stop) => x.w.circuit.locality.length > 10 ? x.w.circuit.code : x.w.circuit.locality
   return <Card className="champ-full cs-strip-card" eyebrow="The season, weekend by weekend" title={`${day(dated[0].w.date, { day: 'numeric', month: 'long' })} – ${day(dated[dated.length - 1].w.date, { day: 'numeric', month: 'long', year: 'numeric' })}`}
     actions={<Segments label="Colour by" options={['Region', 'Travel', 'Climate'] as const} value={view} change={setView}/>}>
     <div className="cs-strip-wrap"><div className="cs-strip" style={{ '--n': n } as CSSProperties}>
@@ -151,7 +152,7 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
         return <span key={k} className={'cs-tile' + (off ? ' off' : '') + (x.w.origin === 'added' ? ' added' : '') + (x.w.status === 'upcoming' ? ' ahead' : '')}
           style={{ gridColumn: k + 1, '--c': colourOf(x) } as CSSProperties} title={tipOf(x) + (xs.length > 1 ? `\nalso: ${xs.filter(y => y !== x).map(y => y.w.name + (y.w.status === 'cancelled' ? ' (cancelled)' : '')).join(', ')}` : '')}>
           {x.w.origin === 'added' && <i className="cs-new">new</i>}
-          <small>{off ? '✕' : x.w.round}</small><b>{label(x)}</b><small>{Number(x.w.date.slice(8))}</small>
+          <small>{off ? '✕' : x.w.round}</small><b style={{ fontSize: tileSize(x.w.circuit.locality) }}>{x.w.circuit.locality}</b><small>{Number(x.w.date.slice(8))}</small>
           {x.sprint && <i className="cs-s">S</i>}
         </span> })}
       {runs.filter(r => r.length > 1).map(r => { const a = wk(r[0].w.date), b = wk(r[r.length - 1].w.date)

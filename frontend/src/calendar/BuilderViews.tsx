@@ -5,7 +5,7 @@ import type { BuiltSeason } from '../api/types/calendar-build'
 import type { Rules } from '../api/types/calendar-venues'
 import { climateWeek, seasonSundays, weekLabel, type CalendarDocument, type Venue } from './builderApi'
 import { distanceKm } from './geo'
-import { ZONE_COLOUR, zone } from './CalendarViews'
+import { ZONE_COLOUR, tileSize, zone } from './CalendarViews'
 
 export type Race = { circuit: string; date: string }
 export type View = 'Region' | 'Travel' | 'Climate'
@@ -16,9 +16,34 @@ const kShort = (x: number) => x >= 1000 ? `+${Math.round(x / 1000)}k` : `+${Math
 const day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 // a region rather than a town (Kyalami is in Midrand, Long Beach in California): the circuit's own name reads better
 const REGIONISH = new Set(['Midrand', 'Nevada', 'California', 'Florida', 'Kent', 'Ontario', 'Quebec', 'Styria', 'Eastern Cape Province', 'New York State', 'Uttar Pradesh', 'Oyama'])
-/** A venue's short name: its town, or the circuit's name where the town is a region or a suburb. */
-export const short = (v?: Venue, fallback = '') => !v ? fallback
-  : REGIONISH.has(v.locality) ? v.name.replace(/ (International |Street |Motor )?(Circuit|Raceway|Speedway|Park)$/, '') : v.locality || v.name
+/** A circuit's name without the generic words: "Circuit de Pedralbes" -> "Pedralbes", "Las Vegas Strip Street Circuit" -> "Las Vegas Strip". */
+const clean = (n: string) => n
+  .replace(/^(Autódromo|Autodromo|Circuito|Circuit)( (Internacional|Internazionale|Nazionale|Park|de|do|da|di|del|of the))*\s+/i, '')
+  .replace(/\s+(International\s+)?(Street\s+|Motor\s+)?(Grand Prix Circuit|Circuit|Raceway|Speedway|Park|Autodrome|Autodrom)$/i, '')
+const town = (v: Venue) => REGIONISH.has(v.locality) ? clean(v.name) : v.locality || clean(v.name)
+let LABELS = new Map<string, string>()
+/** Names every venue once per list so each name is unique: the venue raced most recently keeps its town ("Barcelona", "Las Vegas",
+ *  "Madrid"); an older venue in the same town goes by its circuit ("Montjuïc", "Pedralbes", "Jarama"), with its last season added
+ *  if even that is taken ("Las Vegas (1982)"). */
+export function nameVenues(list: Venue[]) {
+  const out = new Map<string, string>(), used = new Set<string>()
+  for (const v of [...list].sort((a, b) => b.last_season - a.last_season || b.races - a.races)) {
+    let n = town(v)
+    if (used.has(n)) n = clean(v.name)
+    if (used.has(n)) n = `${town(v)} (${v.last_season})`
+    used.add(n); out.set(v.id, n)
+  }
+  LABELS = out
+}
+/** A venue's short, unique name (see nameVenues). */
+export const short = (v?: Venue, fallback = '') => !v ? fallback : LABELS.get(v.id) ?? town(v)
+/** A name for a narrow vertical tile: the short name, or the circuit's own name where that is shorter ("Jerez" for Jerez de la
+ *  Frontera), and a font size that fits it. */
+export function tileName(v: Venue | undefined, fallback: string): { text: string; size: string } {
+  let text = short(v, fallback)
+  if (v && text.length > 12) { const c = clean(v.name); if (c.length < text.length) text = c }
+  return { text, size: tileSize(text) }
+}
 export const vColour = (v?: Venue) => v ? ZONE_COLOUR[zone(v.country)] : '#5b6170'
 const where = (v: Venue | undefined): [number, number] | null => v && v.latitude != null && v.longitude != null ? [v.longitude, v.latitude] : null
 
@@ -144,7 +169,7 @@ export function VenueList({ list, picked, placing, rules, role, target, onPick, 
       return <li key={x.id} className={sel ? 'on' : ''}>
         <button type="button" className="bd-row" aria-current={sel ? 'true' : undefined} onClick={() => onPick(x.id)}>
           <i style={{ background: vColour(x) }}/>
-          <span><b>{short(x)}</b><small>{r.role === 'rotation' ? `slot ${letter(r.slot!)} · plays ${r.plays}` : r.role === 'permanent' ? `${x.country} · every season`
+          <span><b>{short(x)}<em>{x.code}</em></b><small className="bd-full">{x.name}</small><small>{r.role === 'rotation' ? `slot ${letter(r.slot!)} · plays ${r.plays}` : r.role === 'permanent' ? `${x.country} · every season`
             : `${x.country} · ${x.last_season >= since ? 'raced' : 'last raced'} ${x.last_season}`}</small></span>
         </button>
         {x.id === placing ? <span className="bd-act placing">Placing ↓</span>
@@ -251,7 +276,7 @@ export function LineStrip({ year, races, venues, built, editable, slotOf, view, 
           onDragStart={e => { e.dataTransfer.setData('text/plain', id); setMoving(id) }} onDragEnd={() => setMoving(null)}
           onClick={() => { if (editable) setMoving(moving === id ? null : id) }}>
           {slot != null && <i className="bd-slot">{letter(slot)}</i>}
-          <small>{order.indexOf(id) + 1}</small><b>{short(v, id).length > 10 ? v?.code : short(v, id)}</b><small>{Number(d.slice(8))}</small>
+          <small>{order.indexOf(id) + 1}</small>{(t => <b style={{ fontSize: t.size }}>{t.text}</b>)(tileName(v, id))}<small>{Number(d.slice(8))}</small>
         </button> })}
       {runs.filter(r => r.length > 1).map(r => <span key={'r' + r[0]} className="cs-block" style={{ gridColumn: `${r[0] + 1} / ${r[r.length - 1] + 2}` }}><i/><small>{r.length === 2 ? 'double' : r.length === 3 ? 'triple' : `${r.length} in a row`}</small></span>)}
       {longest.length > 0 && <span className={'cs-block bd-break' + (longest.length < rules.summer_break_weekends ? ' short' : '')} style={{ gridColumn: `${longest[0] + 1} / ${longest[longest.length - 1] + 2}` }}><i/><small>summer break · {longest.length} week{longest.length > 1 ? 's' : ''}</small></span>}
