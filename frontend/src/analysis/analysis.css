@@ -81,7 +81,7 @@
 .pace-tip { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .pace-tip strong { color: var(--text); }
 .pace-tip span, .pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.pace-tip i, .pace-legend i:not(.cp-key) { width: 8px; height: 8px; border-radius: 2px; background: var(--series); }
+.pace-tip i, .pace-legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--k, var(--series)); }
 .pace-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--section-gap); }
 .bump { width: 100%; height: auto; }
@@ -247,8 +247,8 @@
 .analysis .pace-board + .card, .analysis .pace-board + .pace-pair { margin-top: var(--section-gap); }
 
 /* car profile: four kinds of section, the validated categorical set (both modes; every use is labelled or has values) */
-.cp-k-slow { background: #e24d8b; } .cp-k-medium { background: #d28e05; } .cp-k-fast { background: #00a888; } .cp-k-straight { background: #338ced; }
-.cp-k-flat { background: #8fc1f5; }
+.cp-k-slow { --k: #e24d8b; } .cp-k-medium { --k: #d28e05; } .cp-k-fast { --k: #00a888; } .cp-k-straight { --k: #338ced; } .cp-k-flat { --k: #8fc1f5; }
+:is(.cp-k-slow, .cp-k-medium, .cp-k-fast, .cp-k-straight, .cp-k-flat) { background: var(--k); }
 .cpx-kind-slow { stroke: #e24d8b; color: #e24d8b; } .cpx-kind-medium { stroke: #d28e05; color: #d28e05; } .cpx-kind-fast { stroke: #00a888; color: #00a888; }
 .cpx-kind-straight { stroke: #338ced; color: #338ced; } .cpx-kind-flat { stroke: #8fc1f5; color: #8fc1f5; }
 
@@ -807,3 +807,42 @@
   .cpx-char li, .cpx-axis { grid-template-columns: 84px 1fr; }
   .cpx-char-n, .cpx-char-name small { display: none; }
 }
+
+/* top speed */
+.ts-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--section-gap); }
+@media (max-width: 900px) { .ts-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ts-tile { display: grid; gap: 4px; align-content: start; animation: section-enter 640ms cubic-bezier(.18,.82,.22,1) backwards; }
+.ts-tile b { font-size: clamp(26px, 2.6vw, 36px); font-weight: 300; letter-spacing: -.04em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ts-tile small { color: var(--muted); font-size: 12.5px; }
+.ts-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--section-gap); }
+@media (max-width: 1100px) { .ts-two { grid-template-columns: minmax(0, 1fr); } }
+.ts-one { display: grid; }
+.ts-one .ts-tow { display: block; columns: 2; column-gap: 40px; }
+.ts-one .ts-tow li { break-inside: avoid; margin-bottom: 2px; }
+@media (max-width: 900px) { .ts-one .ts-tow { columns: 1; } }
+.ts-one:empty, .ts-two:empty { display: none; }
+.ts-swarm { --cols: minmax(110px, 170px) minmax(0, 1fr) 62px 52px 84px; overflow-x: auto; }
+.ts-swarm ol { list-style: none; margin: 0; padding: 0; min-width: 640px; }
+.ts-swarm li, .ts-swarm-head, .ts-swarm-axis { display: grid; grid-template-columns: var(--cols); gap: 12px; align-items: center; min-width: 640px; }
+.ts-swarm li { min-height: 30px; border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.ts-swarm-head { padding-bottom: 8px; font-size: 11px; }
+.ts-swarm-head > th { display: block; text-align: right; padding: 0; font-weight: 500; }
+.ts-swarm li > .fl-num, .ts-swarm-axis > .pit-n { text-align: right; }
+.ts-swarm .pace-team i { background: var(--series); }
+.ts-lane { position: relative; height: 26px; }
+.ts-gridline { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--line); opacity: .5; }
+.ts-lap { position: absolute; width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: var(--series); opacity: .75; }
+.ts-lap.towed { background: none; box-shadow: inset 0 0 0 1.5px var(--series); opacity: .95; }
+.ts-median { position: absolute; top: 3px; bottom: 3px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); }
+.ts-key.ts-med { width: 2px; height: 12px; border-radius: 1px; background: var(--text); }
+.ts-swarm-axis .ts-lane { height: 18px; }
+.ts-swarm-axis small { position: absolute; transform: translateX(-50%); color: var(--muted); font-size: 10.5px; }
+.ts-tow { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.ts-tow li { display: grid; grid-template-columns: 22px minmax(110px, 160px) minmax(60px, 1fr) 100px; gap: 10px; align-items: center; min-height: 36px; }
+.ts-tow .pace-team i { background: var(--series); }
+.ts-tow-track { height: 10px; border-radius: 5px; background: var(--surface); overflow: hidden; }
+.ts-tow-track i { display: block; height: 100%; border-radius: 5px; background: var(--series); }
+.ts-tow li > .fl-num:last-child { text-align: right; font-size: 13px; }
+.ts-tow li > .fl-num small { display: block; font-size: 10.5px; }
+.ts-gear li { grid-template-columns: 22px minmax(110px, 160px) minmax(60px, 1fr) 56px 50px; min-height: 26px; }
+.ts-gear li > .fl-num:last-child { font-size: 12px; }
