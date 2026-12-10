@@ -1339,3 +1339,11 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 .analysis .pit-table .uc-cars .uc-car + .uc-car { margin-top: 4px; }
 .analysis .pit-table th { white-space: normal; vertical-align: bottom; }
 .analysis .field-table tbody tr > :last-child { border-radius: 0 11px 11px 0; }
+/* Pace standings: column heads, and a key for the bar (season gap) and the white tick (form) */
+.ps-list-wrap { min-width: 0; }
+.ps-colheads { display: grid; grid-template-columns: 28px minmax(200px, 1.3fr) minmax(120px, 2fr) 110px 110px 120px; gap: 14px; padding: 0 4px 6px;
+  font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 700; align-items: end; }
+.ps-key { display: flex; align-items: center; gap: 6px; white-space: nowrap; letter-spacing: .06em; text-transform: none; font-size: 11.5px; font-weight: 600; }
+.ps-key-bar { width: 22px; height: 8px; border-radius: 4px; background: var(--muted); opacity: .7; }
+.ps-key-tick { width: 2px; height: 14px; border-radius: 1px; background: var(--text); margin-left: 8px; }
+@media (max-width: 900px) { .ps-colheads { grid-template-columns: 24px 1fr 90px 90px; } .ps-colheads > :nth-child(3), .ps-colheads > :nth-child(6) { display: none; } }

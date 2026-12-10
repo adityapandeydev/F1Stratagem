@@ -177,6 +177,9 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
       : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
       : <div className="rc-pair"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
           items={rows.map(r => ({ key: r.d.driver.id, code: code(r.d.driver.name), team: r.d.team.name, step: r.step, value: r.avg!, detail: r.d.driver.name }))}/>
+        <div className="ps-list-wrap"><div className="ps-colheads" aria-hidden="true"><span/><span>Driver</span>
+          <span className="ps-key"><i className="ps-key-bar"/>{how.toLowerCase()} gap<i className="ps-key-tick"/>form (last 5)</span>
+          <span>Season {how.toLowerCase()}</span><span>Form · last 5</span><span>Race by race</span></div>
         <ol className="ps-list">{rows.map((r, i) => {
         const trend = r.form == null ? null : r.form - r.avg!
         return <li key={r.d.driver.id} className="tint" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
@@ -191,7 +194,7 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
             <polyline fill="none" stroke="var(--series)" strokeWidth="1.6" strokeLinejoin="round"
               points={r.pts.map((p, k) => `${(k / Math.max(1, r.pts.length - 1) * 116 + 2).toFixed(1)},${(2 + ((unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0) / spark) * 20).toFixed(1)}`).join(' ')}/>
           </svg>
-        </li> })}</ol></div>}
+        </li> })}</ol></div></div>}
     <Method>Left: every driver placed at their gap, quickest at the top. Bar: the season {how.toLowerCase()}; tick: the form, the last five sessions weighted 5, 4, 3, 2 and 1 from the latest
       (shown with three or more). ▲ form quicker than the season, ▼ slower. Line: session by session, lower is quicker.
       {session === 'Race' ? ' Race pace from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.'
