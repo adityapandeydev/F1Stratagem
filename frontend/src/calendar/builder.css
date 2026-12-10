@@ -10,9 +10,8 @@
 button.link { border: 0; background: none; color: #8b7cf6; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
 .b-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .muted { color: var(--muted); } .small { font-size: 12.5px; } .bad { color: #e5484d; }
-.builder-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 16px; align-items: stretch; }
 .builder-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-@media (max-width: 980px) { .builder-top, .builder-bottom { grid-template-columns: 1fr; } }
+@media (max-width: 980px) { .builder-bottom { grid-template-columns: 1fr; } }
 .globe { position: relative; display: grid; place-items: center; touch-action: none; user-select: none; }
 .globe canvas { cursor: grab; }
 .tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: color-mix(in oklab, #8b7cf6 18%, transparent); color: #8b7cf6; }
@@ -38,7 +37,6 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .fan-list a { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; }
 .fan-list a:hover { border-color: var(--muted); }
 .fan-list span, .fan-list small { color: var(--muted); font-size: 13px; }
-.fan-why { white-space: pre-wrap; margin: 0; }
 .b-stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 999px; width: max-content; }
 .b-stepper > button:first-child { border-radius: 999px 0 0 999px; } .b-stepper > button:nth-of-type(2) { border-radius: 0 999px 999px 0; }
 .b-stepper button { border: 0; background: transparent; color: var(--text); width: 38px; height: 38px; font-size: 18px; cursor: pointer; }

@@ -28,8 +28,6 @@
 @media (max-width: 1080px) { .analysis-pickers { flex-wrap: wrap; } }
 
 /* pace views (race and qualifying) */
-.analysis { --seq-light: #ece9ff; --seq-dark: #4a3aa8; }
-:root[data-theme=light] .analysis { --seq-light: #e4e0ff; --seq-dark: #3f2fb0; }
 .analysis .tint { --series: var(--team-dark); }
 :root[data-theme=light] .analysis .tint { --series: var(--team-light); }
 .pace-board { display: grid; gap: 18px; }
@@ -60,8 +58,6 @@
 .pace-range::before { left: 0; } .pace-range::after { right: 0; }
 @keyframes bar-grow { from { transform: scaleX(0); } }
 .pace-reasons { display: grid; gap: 4px; color: var(--muted); font-size: 12px; } .pace-reasons li::before { content: '· '; }
-.seq-key { display: inline-flex; align-items: center; gap: 8px; }
-.seq-key i { width: 110px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, var(--seq-light), var(--seq-dark)); }
 .matrix-scroll { overflow-x: auto; }
 .pace-matrix td, .pace-matrix th { padding: 0; border: 0; }
 .pace-matrix { border-collapse: separate; border-spacing: 2px; font-size: 10px; font-variant-numeric: tabular-nums; }
@@ -309,7 +305,6 @@
 .cp-strip i { display: block; min-width: 2px; border-radius: 3px; }
 .cp-len { margin-left: auto; color: var(--muted); }
 .cp-sections th small { display: block; color: var(--muted); font-weight: 500; }
-.cp-heat { background: color-mix(in srgb, var(--text) calc(var(--h) * 22%), transparent); }
 .cp-circuits { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .cp-circuits li { display: grid; grid-template-columns: minmax(160px, 1fr) minmax(160px, 3fr) 90px; gap: 12px; align-items: center; }
 .cp-circuits li small { color: var(--muted); }
@@ -428,9 +423,6 @@
 .env-table th.env-group { text-align: center; border-bottom: 1px solid var(--line); }
 .env-table th small { display: block; font-weight: 400; color: var(--muted); text-transform: none; letter-spacing: 0; }
 .env-demand { font-size: 10.5px; }
-.env-cell.up { background: color-mix(in srgb, var(--text) calc(var(--h) * 20%), transparent); }
-.env-cell.down { color: var(--muted); }
-.env-none { color: var(--muted); text-align: center; }
 .env-table .cp-sort { flex-direction: column; align-items: center; text-align: center; }
 /* envelope: each measure's bands grouped under it, a divider between measures */
 .env-table .env-start { border-left: 2px solid var(--line); }
@@ -566,8 +558,7 @@
 .lc-sec { display: inline-flex; gap: 10px; } .lc-sec em { font-style: normal; }
 .cp-speed-label text { font-size: 9.5px; font-weight: 600; fill: var(--text); } .cp-speed-label text + text { fill: var(--muted); font-weight: 500; }
 
-/* car summary: shaded cells */
-.cs-table td.cs-cell { background: color-mix(in srgb, var(--text) calc(var(--cs) * 1%), transparent); text-align: right; }
+/* car summary table */
 .cs-table th { text-align: right; } .cs-table th:first-child { text-align: left; }
 .cs-table .pace-team small { margin-left: 6px; }
 
@@ -1247,7 +1238,7 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
 .analysis .vt th:first-child { text-align: left; }
 .analysis .vt td { border-bottom: 0; border-radius: 9px; padding: 9px 8px; text-align: center; font-weight: 650; font-variant-numeric: tabular-nums; }
 .analysis .vt td:first-child { text-align: left; padding-left: 4px; font-weight: 500; }
-.analysis .vt td.v-heat, .analysis .vt td.v-none, .analysis .vt td.v-flat { background-color: var(--surface-2); }
+.analysis .vt td.v-heat, .analysis .vt td.v-none { background-color: var(--surface-2); }
 .analysis .vt td.v-heat { background: color-mix(in srgb, var(--better) calc(8% + var(--h) * 46%), var(--surface-2)); }
 .analysis .vt td.v-heat.worse { background: color-mix(in srgb, var(--worse) calc(8% + var(--h) * 46%), var(--surface-2)); }
 .analysis .vt td.fl-best { box-shadow: inset 0 0 0 2px var(--fastest); color: var(--fastest); }

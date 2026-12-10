@@ -77,7 +77,6 @@
 .fc-figs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; color: var(--quiet); font-size: 11.5px; }
 .fc-figs span { display: grid; } .fc-figs em { font-style: normal; color: var(--text); font-size: 20px; font-weight: 300; }
 
-.updates-nav { display: flex; align-items: center; gap: 8px; }
 .updates-seasons { display: inline-flex; gap: 4px; margin-right: 6px; }
 .updates-seasons button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .updates-seasons button[aria-pressed=true] { background: var(--tab-ink); border-color: var(--tab-ink); color: var(--tab-ink-text); }
@@ -85,7 +84,6 @@
   display: grid; place-items: center; }
 .updates-step:disabled { opacity: .35; cursor: default; }
 .updates-step:not(:disabled):hover { border-color: var(--muted); }
-.updates-when { min-width: 9.5em; text-align: center; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 
 .updates-sum { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
 .updates-sum a { color: inherit; }

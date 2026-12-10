@@ -3,7 +3,7 @@ import { Card } from '../ui/Card'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
-import type { RatingRace, RatingScores } from '../api/types/ratings-season'
+import type { RatingRace } from '../api/types/ratings-season'
 import type { RatingCategory, RatingRaceDriver } from '../api/types/ratings-race'
 
 export const CATS = [
@@ -25,7 +25,6 @@ const quantile = (xs: number[], q: number) => { const s = [...xs].sort((a, b) =>
 /** The seven scores of a season entry or of one drive, by key. */
 export type Scores = Partial<Record<Cat, number | null>>
 export const scoresOf = (cats: RatingCategory[]): Scores => Object.fromEntries(cats.map(c => [c.key, c.score]))
-export const seasonScores = (s: RatingScores): Scores => s
 
 /** A colour step for a score inside the shown range: 0 (lowest) to 1 (highest). */
 export const step = (v: number | null | undefined, lo: number, hi: number) => v == null ? 0 : Math.max(0, Math.min(1, (v - lo) / Math.max(1e-9, hi - lo)))

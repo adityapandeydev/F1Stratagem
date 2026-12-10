@@ -68,5 +68,3 @@ export function arc(from: number, to: number, r = 47.8) {
   const [x0, y0] = p(from), [x1, y1] = p(to)
   return `M${f(x0)} ${f(y0)} A${r} ${r} 0 0 1 ${f(x1)} ${f(y1)}`
 }
-/** The small form (tab icons, under ~64 px): the outer line filled, with the hub hole. */
-export const SOLID = `${LINES[9]} M50 38 a12 12 0 1 0 .01 0Z`
