@@ -9,9 +9,10 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { PickRace } from './RaceStory'
-import type { EventFastestLaps, FastLapDriver } from '../api/types/event-fastest-laps'
+import type { EventFastestLaps } from '../api/types/event-fastest-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { Tyre } from './Tyre'
+import { PartColumns, PoleCard, SectorOwners, TrapDots, type Row } from './FastestViews'
 
 const SESSIONS: { id: LapSession; label: string }[] = [
   { id: 'qualifying', label: 'Qualifying' },
@@ -37,7 +38,6 @@ export function FastestLaps({ year, round, races }: { year: number; round?: numb
   </>
 }
 
-type Row = FastLapDriver & { step: number }
 
 function FastestFor({ year, round, session }: { year: number; round: number; session: LapSession }) {
   const state = useApi(signal => api.fastestLaps(eventKey(year, round), session, signal), [year, round, session])
@@ -58,6 +58,10 @@ function FastestFor({ year, round, session }: { year: number; round: number; ses
   const d = state.data
   const qualifying = session === 'qualifying' || session === 'sprint_qualifying'
   return <>
+    <div className="fx-top">
+      <SectorOwners data={d} rows={rows} year={year}/>
+      <PoleCard data={d} rows={rows} year={year} qualifying={qualifying}/>
+    </div>
     <Leaderboard data={d} rows={rows} year={year} qualifying={qualifying}/>
     <SectorGaps data={d} rows={rows} year={year}/>
     <div className="pace-pair">
@@ -77,6 +81,7 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
   const range = (lo: number | null, hi: number | null) => lo == null || hi == null ? '–'
     : Math.abs(hi - lo) < 0.05 ? `${lo.toFixed(1)} °C` : `${lo.toFixed(1)}–${hi.toFixed(1)} °C`
   const best = (v: number | null | undefined, top: number | null | undefined) => v != null && top != null && Math.abs(v - top) < 1e-6
+  const leftMax = Math.max(.1, ...rows.map(r => r.best && r.ideal != null ? r.best.time_s - r.ideal : 0))
   return <Card className="champ-full" eyebrow="Fastest laps" title="Each driver's quickest lap">
     <div className="tg-table-wrap"><table className="tg-table fl-table">
       <thead><tr><th>#</th><th>Driver</th><th>Lap</th><th>Gap</th><th>{qualifying ? 'Part · lap' : 'Lap no.'}</th><th>Tyre</th>
@@ -97,7 +102,7 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
               return <td key={k} className={'fl-num' + (best(r[k], top) ? ' fl-best' : '')} title={r[k] != null ? `Best ${k.toUpperCase()}: ${sec(r[k]!)}` : undefined}>
                 {v != null ? sec(v) : '–'}</td> })}
             <td className={'fl-num' + (best(r.ideal, b.ideal) ? ' fl-best' : '')}>{r.ideal != null ? lapTime(r.ideal) : '–'}</td>
-            <td className="fl-num">{r.ideal != null ? Math.max(0, l.time_s - r.ideal).toFixed(3) : '–'}</td>
+            <td className="fl-num">{r.ideal != null ? <span className="fx-left"><span className="fx-left-track"><i style={{ width: `${Math.min(100, Math.max(0, l.time_s - r.ideal) / leftMax * 100)}%` }}/></span>{Math.max(0, l.time_s - r.ideal).toFixed(3)}</span> : '–'}</td>
           </> : <td colSpan={10} className="tg-none fl-note">{r.note}</td>}
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
@@ -141,8 +146,9 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
     const fa = parts.findLastIndex(p => time(a, p) != null), fb = parts.findLastIndex(p => time(b, p) != null)
     return fb - fa || (time(a, parts[fa]) ?? 1e9) - (time(b, parts[fb]) ?? 1e9)
   })
-  return <Card eyebrow="Qualifying" title="Part by part">
-    <div className="tg-table-wrap"><table className="tg-table">
+  const [view, setView] = useState<'Columns' | 'Table'>('Columns')
+  return <Card eyebrow="Qualifying" title="Part by part" actions={<Segments label="View" options={['Columns', 'Table'] as const} value={view} change={setView}/>}>
+    {view === 'Columns' ? <PartColumns data={data} rows={rows} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th>{parts.map((p, i) => <th key={p}>{p}{i > 0 && <small> change</small>}</th>)}</tr></thead>
       <tbody>{order.map(r => <tr key={r.driver.id}>
         <td><Name r={r} year={year}/></td>
@@ -150,8 +156,8 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
           return <td key={p} className="fl-num"><span className={t != null && t === partBest.get(p) ? 'fl-best' : undefined}>{t != null ? lapTime(t) : '–'}</span>
             {t != null && prev != null && <small className={'fl-delta' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
       </tr>)}</tbody>
-    </table></div>
-    <Method>Each driver's quickest lap in each part, and the change from the part before (− quicker). Ordered by the furthest part
+    </table></div>}
+    <Method>Each driver's quickest lap in each part{view === 'Table' ? ', and the change from the part before (− quicker)' : ', as the gap to the quickest in that part; below the line: the drivers with no time in the next part (knocked out, or through without a lap that stood)'}. Ordered by the furthest part
       reached, then the time in it. Purple: the quickest in that part.</Method>
   </Card>
 }
@@ -161,8 +167,9 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
   const traps = [['st', 'Speed trap'], ['fl', 'Finish line'], ['i1', 'Intermediate 1'], ['i2', 'Intermediate 2']] as const
   const sorted = [...rows].filter(r => r.st != null).sort((a, b) => b.st! - a.st!)
   const lo = Math.min(...sorted.map(r => r.st!)) - 4, hi = data.best.st ?? 1
-  return <Card eyebrow="Top speed" title="Speed traps">
-    {!sorted.length ? <Empty>No speed trap readings for this session.</Empty> : <div className="tg-table-wrap"><table className="tg-table">
+  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
+  return <Card eyebrow="Top speed" title="Speed traps" actions={sorted.length > 0 && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
+    {view === 'Chart' ? <TrapDots data={data} rows={rows} year={year}/> : !sorted.length ? <Empty>No speed trap readings for this session.</Empty> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th>{traps.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
       <tbody>{sorted.map(r => <tr key={r.driver.id}>
         <td><Name r={r} year={year}/></td>
@@ -172,6 +179,6 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
             : r[k] ?? '–'}</td>)}
       </tr>)}</tbody>
     </table></div>}
-    <Method>km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session's highest.</Method>
+    <Method>{view === 'Chart' ? 'The speed trap only; the finish line and both intermediates are in the table. ' : ''}km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session's highest.</Method>
   </Card>
 }

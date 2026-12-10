@@ -953,3 +953,45 @@
 .ty-missing { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
 .ty-missing b { color: var(--text); }
 @media (max-width: 600px) { .ty-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .ty-card { padding: 10px 10px 6px; } .ty-card-head small { display: none; } }
+
+/* fastest laps */
+.fx-top { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--section-gap); margin-bottom: var(--section-gap); }
+@media (max-width: 1100px) { .fx-top { grid-template-columns: 1fr; } }
+.fx-approx { padding: 4px 10px; border-radius: 999px; border: 1px solid color-mix(in srgb, #ffd60a 50%, transparent); color: #d9a91a; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.fx-map { width: 100%; height: auto; display: block; }
+.fx-map-ph { aspect-ratio: 878 / 475; }
+.fx-road { fill: none; stroke: var(--line); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; }
+.fx-glow { fill: none; stroke: var(--series); stroke-width: 14; stroke-linecap: round; stroke-linejoin: round; opacity: .22; filter: blur(4px); }
+.fx-sector { fill: none; stroke: var(--series); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.fx-start { fill: var(--text); stroke: var(--canvas); stroke-width: 2; }
+.fx-label { fill: color-mix(in srgb, var(--canvas) 88%, transparent); stroke: var(--series); stroke-width: 1.5; }
+.fx-label-t { fill: var(--text); font-size: 12.5px; font-weight: 750; }
+.fx-owners { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.fx-owners li { display: grid; grid-template-columns: 80px 1fr auto; align-items: center; } .fx-owners .pace-team i { background: var(--series); }
+.fx-pole { display: flex; flex-direction: column; }
+.fx-pole-head { margin-bottom: 16px; }
+.fx-pole-time { display: block; font-size: clamp(40px, 4vw, 60px); font-weight: 700; letter-spacing: -.03em; color: var(--fastest); font-variant-numeric: tabular-nums; line-height: 1.05; }
+.fx-pole-who { margin: 6px 0 0; font-size: 26px; font-weight: 750; color: var(--series); }
+.fx-pole-sub { margin: 4px 0 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--muted); font-size: 13px; }
+.fx-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; }
+.fx-tiles div { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.fx-tiles b { font-size: 24px; font-weight: 300; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.fx-tiles small { color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+.fx-left { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.fx-left-track { display: inline-block; width: 60px; height: 6px; } .fx-left-track i { display: block; height: 100%; min-width: 2px; border-radius: 3px; background: #e8892b; }
+.fx-parts { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 700px) { .fx-parts { grid-template-columns: 1fr; } }
+.fx-part { padding: 12px 12px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.fx-part-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 6px; } .fx-part-head small { color: var(--muted); font-size: 11.5px; }
+.fx-part ol { list-style: none; margin: 0; padding: 0; }
+.fx-part li { display: grid; grid-template-columns: 20px 1fr auto; gap: 6px; align-items: center; min-height: 24px; font-size: 12.5px; }
+.fx-part li.out { opacity: .5; }
+.fx-part .pace-team i { background: var(--series); }
+.fx-cut { margin: 4px 0 2px; padding-top: 2px; border-top: 1.5px dashed #e5484d; color: #e5484d; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: right; }
+.fx-traps { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.fx-traps li { display: grid; grid-template-columns: 62px minmax(0, 1fr) 40px; gap: 10px; align-items: center; min-height: 22px; font-size: 12.5px; }
+.fx-traps .pace-team i { background: var(--series); }
+.fx-traps li > .fl-num { text-align: right; }
+.fx-trap-lane { position: relative; height: 12px; }
+.fx-trap-stem { position: absolute; left: 0; top: 50%; height: 1.5px; background: color-mix(in srgb, var(--muted) 45%, transparent); }
+.fx-trap-dot { position: absolute; top: 50%; width: 10px; height: 10px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--series); box-shadow: 0 0 0 2px var(--canvas); }
