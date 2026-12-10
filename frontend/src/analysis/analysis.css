@@ -1143,3 +1143,9 @@ div.sx-stops { position: relative; height: calc(var(--rows) * 14px + 4px); margi
 .du-short h3 { margin: 2px 0 6px; font-size: 18px; } .du-short ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .du-short li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 11.5px; }
 .du-short li i { width: 7px; height: 7px; border-radius: 50%; background: var(--series); flex: none; }
+.tg-pick { cursor: pointer; transition: background .15s; }
+.tg-pick:hover td { background: color-mix(in srgb, var(--surface-hover, var(--line)) 60%, transparent); }
+.tg-pick.on td { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.tg-pick.on td:first-child { box-shadow: inset 3px 0 0 var(--text); }
+.tg-round { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; } .tg-round small { color: var(--muted); font-size: 10.5px; font-weight: 700; }
+.tg-ahead { white-space: nowrap; font-size: 12px; } .tg-ahead small { color: var(--muted); font-size: 10px; font-weight: 700; }
