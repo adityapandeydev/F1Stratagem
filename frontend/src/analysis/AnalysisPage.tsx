@@ -16,12 +16,13 @@ import { CarProfile } from './CarProfile'
 import { TopSpeed } from './TopSpeed'
 import { Overtaking } from './RaceEvents'
 import { DriverSwapView } from './DriverSwap'
+import { TeammateGraphView } from './TeammateGraph'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
 import '../history/history.css'
 import './analysis.css'
 
-type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string }
+type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string; allTime?: boolean }
 
 /** Every analysis view, grouped: the car, the race, the drivers. Each works for a whole season or one race. */
 const views: View[] = [
@@ -36,6 +37,7 @@ const views: View[] = [
   { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Who made up places on track and at the start, lap by lap and over the season.' },
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
   { id: 'drivers', group: 'Drivers', label: 'Drivers vs the field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
+  { id: 'all-time', group: 'Drivers', label: 'All-time', allTime: true, lead: 'Teammates share a car, so their gap is the purest measure there is. Every pair since 1996 links into one graph: follow the links and any two drivers can be compared, each as he was in a chosen season.' },
   { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
 ]
 const groups = ['Car', 'Race', 'Drivers'] as const
@@ -83,11 +85,11 @@ export function AnalysisPage() {
   return <main className="championship analysis" aria-labelledby="analysis-title">
     <header className="champ-heading analysis-heading">
       <div>
-        <p className="eyebrow">Analysis · {race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
+        <p className="eyebrow">Analysis · {view.allTime ? 'every season since 1996' : race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
         <h1 id="analysis-title">{view.label}{view.tag && <span className="analysis-tag">{view.tag}</span>}</h1>
         <p className="analysis-lead">{view.lead}</p>
       </div>
-      <div className="champ-actions analysis-pickers">
+      {!view.allTime && <div className="champ-actions analysis-pickers">
         <span className="season-pick">
           <ChampionshipPicker docked={false} label="Season" caption={`Season ${year}`} value={String(year)}
             options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}${keepDriver()}`)}/>
@@ -95,7 +97,7 @@ export function AnalysisPage() {
         <ChampionshipPicker docked={false} label="Race" caption={race ? shortName(race.event.name) : 'Whole season'} value={round ? String(round) : ''}
           options={[{ id: '', label: 'Whole season' }, ...[...list].reverse().map(r => ({ id: String(r.event.round), label: shortName(r.event.name), detail: 'R' + r.event.round }))]}
           onChange={k => navigate(`/analysis/${year}/${view.id}${keep(k)}`)}/>
-      </div>
+      </div>}
     </header>
     <nav className="analysis-tabs" aria-label="Analysis views">
       {groups.map(g => <div key={g} className="analysis-group">
@@ -119,6 +121,7 @@ export function AnalysisPage() {
       : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round} races={list}/>
       : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>
       : view.id === 'driver-swap' ? <DriverSwapView year={year} round={round}/>
+      : view.id === 'all-time' ? <TeammateGraphView/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>
       </Card>}

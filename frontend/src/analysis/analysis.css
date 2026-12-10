@@ -1104,3 +1104,81 @@ div.sx-stops { position: relative; height: calc(var(--rows) * 14px + 4px); margi
 .cs-chart li.cs-none > small { grid-column: 3 / -1; }
 .cons-season .cs-chart { display: block; columns: 2 480px; column-gap: 36px; }
 .cons-season .cs-chart li { break-inside: avoid; margin-bottom: 2px; }
+
+/* all-time teammate graph: two driver-seasons compared, the graph, the chain link by link, peak seasons */
+.tg-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tg-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; align-items: stretch; }
+.tg-who { --series: #e0a21a; }
+.tg-who.b { --series: #14b89a; }
+.tg-result { display: grid; gap: 4px; align-content: center; padding: 18px 22px; border: 1px solid var(--line); border-radius: 22px; background: var(--surface); }
+.tg-result.stale { opacity: .55; }
+.tg-result .eyebrow { margin: 0; }
+.tg-result b { font-size: 26px; font-weight: 650; letter-spacing: -.02em; }
+.tg-result small { color: var(--muted); font-size: 12.5px; }
+.tg-legend { display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.tg-legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
+.tg-legend i.old, .tg-node.old .dot { background: #7c8cff; fill: #7c8cff; }
+.tg-legend i.new, .tg-node.new .dot { background: #14b89a; fill: #14b89a; }
+.tg-legend i.chain { background: #e0a21a; border-radius: 2px; }
+.tg-plot { position: relative; border: 1px solid var(--line); border-radius: 18px; background: var(--surface-2); padding: 6px 4px; }
+.tg-svg { display: block; width: 100%; height: auto; }
+.tg-full { fill: color-mix(in srgb, #14b89a 6%, transparent); }
+.tg-era { fill: #7c8cff; font-size: 12px; font-weight: 650; }
+.tg-era.full { fill: #14b89a; }
+.tg-grid { stroke: var(--line); }
+.tg-year { fill: var(--quiet); font-size: 12px; text-anchor: middle; }
+.tg-edge { fill: none; stroke: color-mix(in srgb, #8f9bff 30%, transparent); }
+.tg-edge.near { stroke: color-mix(in srgb, var(--text) 70%, transparent); }
+.tg-edge.chain { stroke: #e0a21a; stroke-width: 3.5; filter: drop-shadow(0 0 5px color-mix(in srgb, #e0a21a 60%, transparent)); }
+.tg-node { cursor: pointer; }
+.tg-node .hit { fill: transparent; }
+.tg-node .dot { fill-opacity: .8; stroke: var(--canvas); stroke-width: 1.5; }
+.tg-node.chain .dot { fill: #e0a21a; fill-opacity: 1; }
+.tg-node.hover .dot { fill-opacity: 1; stroke: var(--text); }
+.tg-node text { fill: var(--muted); font-size: 11.5px; font-weight: 550; paint-order: stroke; stroke: var(--surface-2); stroke-width: 3px; }
+.tg-node.chain text { fill: var(--text); font-size: 13.5px; font-weight: 750; }
+.tg-tip { position: absolute; transform: translate(12px, -50%); display: grid; gap: 2px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--glass), var(--canvas); box-shadow: var(--card-shadow); font-size: 12.5px; pointer-events: none; white-space: nowrap; z-index: 5; }
+.tg-tip span { color: var(--muted); } .tg-tip small { color: var(--quiet); }
+.tg-two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
+.tg-steps { display: grid; }
+.tg-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.tg-steps li:first-child { border-top: 0; }
+.tg-steps .n { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; font-size: 12px; font-weight: 800;
+  color: #b37a00; background: color-mix(in srgb, #e0a21a 16%, transparent); border: 1px solid color-mix(in srgb, #e0a21a 50%, transparent); }
+:root:not([data-theme=light]) .tg-steps .n { color: #ffd76a; }
+.tg-steps div { display: grid; gap: 2px; min-width: 0; }
+.tg-steps b { font-size: 14.5px; }
+.tg-steps small { color: var(--muted); font-size: 12.5px; }
+.tg-sw { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; background: var(--series); }
+.tg-steps .g { display: grid; justify-items: end; font-size: 14.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.tg-steps .g small { font-weight: 500; color: var(--quiet); }
+.tg-steps li.total { border-top: 1px solid var(--text-quiet, var(--line)); }
+.tg-steps li.total .n { color: var(--text); background: var(--surface-hover); border-color: var(--line); }
+.tg-peaks { display: grid; gap: 2px; }
+.tg-peaks button { width: 100%; display: grid; grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 64px; gap: 12px; align-items: center;
+  padding: 7px 6px; border-radius: 10px; text-align: left; font-size: 13.5px; }
+.tg-peaks button:hover { background: var(--surface-hover); }
+.tg-peaks .r { color: var(--quiet); font-weight: 700; text-align: right; }
+.tg-peaks .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tg-peaks .nm small { color: var(--quiet); }
+.tg-peaks .bar { position: relative; height: 14px; }
+.tg-peaks .bar i { position: absolute; top: 5px; height: 4px; border-radius: 2px; background: var(--line); }
+.tg-peaks .bar em { position: absolute; top: 1px; width: 12px; height: 12px; border-radius: 50%; transform: translateX(-50%); background: #e0a21a; }
+.tg-peaks .v { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.tg-eras { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tg-eras > div { padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.tg-eras b { display: block; margin-bottom: 4px; }
+.tg-eras p { color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 1100px) {
+  .tg-vs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .tg-vs .tg-result { grid-column: 1 / -1; }
+  .tg-two, .tg-eras { grid-template-columns: 1fr; }
+}
+@media (max-width: 700px) {
+  .tg-vs { grid-template-columns: 1fr; }
+  .tg-vs .swap-arrow { justify-self: center; transform: none; }
+  /* the graph keeps a readable size and scrolls sideways */
+  .tg-plot { overflow-x: auto; overscroll-behavior-x: contain; }
+  .tg-svg { width: 980px; max-width: none; }
+}
