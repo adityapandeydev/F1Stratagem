@@ -1,4 +1,4 @@
-import { Fragment, useState, type KeyboardEvent } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -8,19 +8,11 @@ import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
-import { teamColourByName, teamDisplayName } from '../theme/teamColours'
+import { Segments } from '../championship/Segments'
+import { Anatomy, CardKey, CATS, DriverCard, FieldTable, median, place, scoresOf, SeasonChart, two, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
 import './ratings.css'
 
 const SEASON = 2026
-const cats = [
-  ['qualifying', 'Qualifying'], ['race_pace', 'Race pace'], ['racecraft', 'Racecraft'], ['consistency', 'Consistency'],
-  ['result', 'Result'], ['overtaking', 'Overtaking'], ['defending', 'Defending'],
-] as const
-type Cat = typeof cats[number][0]
-const one = (x: number) => x.toFixed(1)
-const two = (x: number) => x.toFixed(2)
-const whole = (x: number | null | undefined) => x == null ? '–' : Math.round(x).toString()
-
 /** Driver ratings of 2026: the season (mean of the rated Grands Prix) or one Grand Prix. */
 export function RatingsPage() {
   const { round } = useParams()
@@ -32,7 +24,9 @@ export function RatingsPage() {
   const shown = r ? races.find(x => x.round === r) : null
   return <main className="championship ratings" aria-labelledby="ratings-title">
     <header className="champ-heading">
-      <div><p className="eyebrow">{SEASON} · {shown ? `round ${shown.round}` : `${races.length} Grands Prix rated`}</p><h1 id="ratings-title">Ratings</h1></div>
+      <div><p className="eyebrow">{SEASON} · {shown ? `round ${shown.round} · ${shown.name}` : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</p>
+        <h1 id="ratings-title">Ratings</h1>
+        <p className="rt-lead">What each driver did with the car he had: seven categories out of 100, an overall out of 10. 100 is the most the car allowed.</p></div>
       <div className="champ-actions analysis-pickers">
         <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : `Season ${SEASON}`} value={r ? String(r) : 'season'}
           options={options} onChange={k => navigate(k === 'season' ? '/ratings' : `/ratings/${k}`)}/>
@@ -40,7 +34,7 @@ export function RatingsPage() {
     </header>
     {season.status === 'loading' ? <Loading/>
       : season.status === 'error' ? <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
-      : r ? <RaceRatings round={r}/> : <SeasonRatings data={season.data}/>}
+      : r ? <RaceRatings round={r} season={season.data}/> : <SeasonRatings data={season.data}/>}
     <Card eyebrow="Method" title="How a drive is rated">
       <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 100 is the most the car allowed, and an overall out of 10. The season is the mean of the Grands Prix he finished.">
         <p>Every Grand Prix is rated on its own, from that weekend alone, against what the car allowed. The car's potential place
@@ -64,64 +58,93 @@ export function RatingsPage() {
   </main>
 }
 
-function TeamCell({ name, season }: { name: string; season: number }) {
-  return <span className="rt-team"><i style={{ background: teamColourByName(name, season, 'dark') }}/>{teamDisplayName(name, season)}</span>
-}
+const mean = (xs: number[]) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null
+const mediansOf = (rows: Scores[]): Scores => Object.fromEntries(CATS.map(([k]) => [k, median(rows.map(r => r[k]).filter((v): v is number => v != null))]))
+const SORTS = ['Overall', ...CATS.map(c => c[1])] as const
 
-function Bar({ value }: { value: number }) {
-  // the overall on 0-10, the bar from 5 to 10 (where every rating sits)
-  return <span className="rt-bar" aria-hidden="true"><i style={{ width: `${Math.max(0, Math.min(1, (value - 5) / 5)) * 100}%` }}/></span>
-}
-
+/** The season: the top three as cards, every driver in one table with the form round by round, then one driver's season and one drive. */
 function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
   const [min, setMin] = useState(true)
-  const most = Math.max(...data.drivers.map(d => d.races))
+  const [sort, setSort] = useState<string>('Overall')
+  const [picked, setPicked] = useState<{ id: string; round: number | null } | null>(null)
+  const detail = useApi(signal => Promise.all(data.races.map(x => getJson<RatingsRaceResponse>(`/api/v1/ratings/${data.season}/${x.round}`, signal))), [data.season, data.races.length])
+  const most = Math.max(0, ...data.drivers.map(d => d.races))
   const shown = data.drivers.filter(d => !min || d.races >= Math.ceil(most / 2))
-  return <Card eyebrow={`Season ${data.season} · after round ${data.races.length ? data.races[data.races.length - 1].round : 0}`} title="Season ratings"
-    actions={<label className="rt-check"><input type="checkbox" checked={min} onChange={e => setMin(e.target.checked)}/> Half the races or more</label>}>
-    {!shown.length ? <Empty>No driver rated yet.</Empty> : <div className="tg-table-wrap"><table className="tg-table rt-table">
-      <thead><tr><th>#</th><th>Driver</th><th>Team</th><th className="num">Races</th><th className="num">Rating</th>
-        {cats.map(([k, l]) => <th key={k} className="num cat">{l}</th>)}</tr></thead>
-      <tbody>{shown.map((d, i) => <tr key={d.driver.id}>
-        <td className="num">{i + 1}</td><td><b>{d.driver.name}</b></td><td><TeamCell name={d.team.name} season={data.season}/></td>
-        <td className="num">{d.races}</td>
-        <td className="num rt-overall"><b>{two(d.scores.overall)}</b><Bar value={d.scores.overall}/></td>
-        {cats.map(([k]) => <td key={k} className="num cat">{whole(d.scores[k as Cat])}</td>)}
-      </tr>)}</tbody>
-    </table></div>}
-  </Card>
+  if (!shown.length) return <Card eyebrow={`Season ${data.season}`} title="Season ratings"><Empty>No driver rated yet.</Empty></Card>
+  const byRound = new Map(detail.status === 'ok' ? detail.data.map(x => [x.race.round, x]) : [])
+  const driveOf = (id: string, round: number) => byRound.get(round)?.drivers.find(x => x.driver.id === id)
+  const drives = (id: string): Drive[] => data.races.map(x => ({ round: x.round, name: x.name, d: driveOf(id, x.round),
+    field: (byRound.get(x.round)?.drivers ?? []).map(y => y.overall).filter((v): v is number => v != null) }))
+  const medians = mediansOf(shown.map(d => d.scores))
+  const stats = (id: string, races: number): CardStats => {
+    const rated = drives(id).filter(x => x.d?.overall != null)
+    const best = rated.reduce<Drive | null>((a, b) => !a || b.d!.overall! > a.d!.overall! ? b : a, null)
+    const last5 = mean(rated.slice(-5).map(x => x.d!.overall!))
+    return [{ value: String(races), label: 'GPs rated' }, { value: best ? two(best.d!.overall!) : '–', label: best ? `best · ${place(best.name)}` : 'best' },
+      { value: last5 == null ? '–' : two(last5), label: `last ${Math.min(5, rated.length)} GPs` }]
+  }
+  const top = shown.slice(0, 3)
+  const rows: FieldRow[] = shown.map(d => ({ id: d.driver.id, name: d.driver.name, team: d.team.name, overall: d.scores.overall, races: d.races, scores: d.scores,
+    form: detail.status === 'ok' ? data.races.map(x => { const v = driveOf(d.driver.id, x.round)
+      return { round: x.round, name: x.name, v: v?.overall ?? null, why: v ? (v.status ? `did not finish (${v.status.toLowerCase()})` : v.rated ? '' : 'not rated') : '' } }) : undefined }))
+  const sel = shown.find(d => d.driver.id === picked?.id) ?? shown[0]
+  const mine = drives(sel.driver.id)
+  const bestRound = mine.filter(x => x.d?.overall != null).reduce<Drive | null>((a, b) => !a || b.d!.overall! > a.d!.overall! ? b : a, null)?.round ?? null
+  const round = picked?.id === sel.driver.id && picked.round != null ? picked.round : bestRound
+  const ranks = CATS.map(([k, label]) => { const v = sel.scores[k]
+    return { label, rank: v == null ? null : 1 + shown.filter(d => (d.scores[k] ?? -1) > v).length, diff: v == null || medians[k] == null ? null : v - medians[k]! } })
+  const anat = round != null ? driveOf(sel.driver.id, round) : undefined
+  return <>
+    <div className="rt-podium">{[top[1], top[0], top[2]].filter(Boolean).map(d => <DriverCard key={d.driver.id} name={d.driver.name} team={d.team.name} year={data.season}
+      overall={d.scores.overall} rank={shown.indexOf(d) + 1} of={shown.length} stats={stats(d.driver.id, d.races)} scores={d.scores} medians={medians}
+      featured={d === top[0]} eyebrow={`Driver card · ${data.season}`}/>)}</div>
+    <CardKey/>
+    <Card eyebrow="The whole field" title={`Seven categories, ${data.races.length} Grands Prix`}
+      actions={<div className="rt-actions"><Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>
+        <label className="rt-check"><input type="checkbox" checked={min} onChange={e => setMin(e.target.checked)}/> Half the races or more</label></div>}>
+      <FieldTable rows={rows} year={data.season} sort={sort} selected={sel.driver.id} select={id => setPicked({ id, round: null })}
+        rounds={detail.status === 'ok' ? data.races.length : undefined}
+        note={<>Showing {shown.length} of {data.drivers.length}. The season is the mean of the Grands Prix he finished. Form: each Grand Prix's overall, shaded
+          from the lowest to the highest; dashed: not rated that weekend (did not finish), empty: not entered.
+          {detail.status === 'loading' && ' Loading the form round by round…'}{detail.status === 'error' && ' The form round by round could not be loaded.'}</>}/>
+    </Card>
+    {detail.status === 'ok' ? <div className="rt-pair">
+      <SeasonChart name={sel.driver.name} drives={mine} round={round} pick={r => setPicked({ id: sel.driver.id, round: r })} ranks={ranks}/>
+      {anat && round != null ? <Anatomy d={anat} race={data.races.find(x => x.round === round)!} eyebrow={`Anatomy of a drive · round ${round}`}/>
+        : <Card eyebrow="Anatomy of a drive" title={sel.driver.name}><Empty>No rated drive yet.</Empty></Card>}
+    </div> : detail.status === 'loading' ? <Loading/> : null}
+  </>
 }
 
-function RaceRatings({ round }: { round: number }) {
+/** One Grand Prix: the top three of the weekend as cards, every driver in one table, the picked drive taken apart. */
+function RaceRatings({ round, season }: { round: number; season: RatingsSeasonResponse }) {
   const state = useApi(signal => getJson<RatingsRaceResponse>(`/api/v1/ratings/${SEASON}/${round}`, signal), [round])
+  const [sort, setSort] = useState<string>('Overall')
   const [open, setOpen] = useState<string | null>(null)
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return state.error.status === 404 ? <Empty>{state.error.message}</Empty> : <ErrorState message="This Grand Prix's ratings could not be loaded." retry={() => location.reload()}/>
   const d = state.data
-  return <Card eyebrow={`Round ${d.race.round} · ${new Date(d.race.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`}
-    title={d.race.name}>
-    <div className="tg-table-wrap"><table className="tg-table rt-table">
-      <thead><tr><th>#</th><th>Driver</th><th>Team</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num cat">{l}</th>)}</tr></thead>
-      <tbody>{d.drivers.map((x, i) => <Fragment key={x.driver.id}>
-        {/* a driver who did not finish has nothing to open: the row says DNF and why */}
-        <tr {...(x.rated ? { className: 'rt-row' + (open === x.driver.id ? ' open' : ''), onClick: () => setOpen(open === x.driver.id ? null : x.driver.id),
-          'aria-expanded': open === x.driver.id, tabIndex: 0,
-          onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOpen(open === x.driver.id ? null : x.driver.id) } } } : {})}>
-          <td className="num">{i + 1}</td><td><b>{x.driver.name}</b></td><td><TeamCell name={x.team.name} season={d.season}/></td>
-          <td className="num rt-overall">{x.overall == null ? <span className="rt-dnf">{x.status ? `DNF · ${x.status.toLowerCase()}` : 'not rated'}</span>
-            : <><b>{one(x.overall)}</b><Bar value={x.overall}/></>}</td>
-          {cats.map(([k]) => { const c = x.categories.find(c => c.key === k)
-            const tip = !c ? 'Not rated' : c.basis === 'carried' ? 'No evidence this race: carried from his earlier races this season' : c.basis === 'none' ? `Not rated: ${c.detail}` : c.detail
-            return <td key={k} className={'num cat' + (c?.basis === 'carried' ? ' carried' : '')} title={tip}>
-              {whole(c?.score)}{c?.basis === 'carried' && <i className="rt-dot" aria-label="carried forward"/>}</td> })}
-        </tr>
-        {open === x.driver.id && x.rated && <tr className="rt-detail"><td/><td colSpan={3 + cats.length}>
-          {<ul>{x.categories.map(c => <li key={c.key}><b>{cats.find(k => k[0] === c.key)?.[1]}</b> {whole(c.score)}
-            <span>{c.basis === 'measured' ? c.detail : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from his earlier races this season`
-              : `not rated (${c.detail}): its weight went to the other categories`}</span></li>)}</ul>}
-        </td></tr>}
-      </Fragment>)}</tbody>
-    </table></div>
-    <p className="rt-note">Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories. A driver who did not finish is not rated.</p>
-  </Card>
+  const rated = d.drivers.filter(x => x.rated && x.overall != null)
+  const medians = mediansOf(rated.map(x => scoresOf(x.categories)))
+  const seasonOf = (id: string) => season.drivers.find(x => x.driver.id === id)?.scores.overall
+  const rows: FieldRow[] = d.drivers.map(x => ({ id: x.driver.id, name: x.driver.name, team: x.team.name, overall: x.overall, status: x.status,
+    scores: scoresOf(x.categories), carried: new Set(x.categories.filter(c => c.basis === 'carried').map(c => c.key)),
+    tips: Object.fromEntries(x.categories.map(c => [c.key, c.basis === 'carried' ? 'No evidence this race: carried from his earlier races this season' : c.basis === 'none' ? `Not rated: ${c.detail}` : c.detail])) }))
+  const sel = d.drivers.find(x => x.driver.id === open) ?? rated[0] ?? d.drivers[0]
+  const top = rated.slice(0, 3)
+  const date = new Date(d.race.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
+  return <>
+    {top.length > 0 && <><div className="rt-podium">{[top[1], top[0], top[2]].filter(Boolean).map(x => { const s = seasonOf(x.driver.id), measured = x.categories.filter(c => c.basis === 'measured').length
+      return <DriverCard key={x.driver.id} name={x.driver.name} team={x.team.name} year={d.season} overall={x.overall} rank={rated.indexOf(x) + 1} of={rated.length}
+        scores={scoresOf(x.categories)} medians={medians} featured={x === top[0]} eyebrow={`Round ${d.race.round} · ${place(d.race.name)}`}
+        stats={[{ value: `${measured}/7`, label: 'measured' }, { value: s == null ? '–' : two(s), label: 'season' },
+          { value: s == null || x.overall == null ? '–' : `${x.overall >= s ? '+' : '−'}${Math.abs(x.overall - s).toFixed(2)}`, label: 'on his season' }]}/> })}</div>
+      <CardKey/></>}
+    <Card eyebrow={`Round ${d.race.round} · ${date}`} title={d.race.name}
+      actions={<Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>}>
+      <FieldTable rows={rows} year={d.season} sort={sort} selected={sel.driver.id} select={setOpen}
+        note="Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories; faded: no evidence this race, carried from his earlier races. A driver who did not finish is not rated."/>
+    </Card>
+    <Anatomy d={sel} race={d.race} eyebrow={`Anatomy of a drive · ${sel.driver.name}`}/>
+  </>
 }
