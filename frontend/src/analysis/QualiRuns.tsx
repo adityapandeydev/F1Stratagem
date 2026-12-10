@@ -36,7 +36,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const runsOf = useApi(signal => shownCode ? api.qualiRuns(d.event.event_key, session, shownCode.toLowerCase(), signal) : Promise.resolve(null),
     [d.event.event_key, session, shownCode])
   const title = 'Run to run'
-  if (state.status === 'loading') return <Card className="champ-full" eyebrow="Qualifying" title={title}><Loading/></Card>
+  if (state.status === 'loading') return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Loading/></Card>
   if (state.status === 'error') return null
   const drivers = listed
   const traces = runsOf.status === 'ok' && runsOf.data ? runsOf.data.traces : []
@@ -47,7 +47,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   for (const c of none) { const r = leftOut.find(l => l.startsWith(c + ' '))!.split(': ').slice(1).join(': ').replace(/ on its lap$/, '')
     why.set(r, [...(why.get(r) ?? []), c]) }
   const noneLine = why.size > 0 && <p className="qr-left">No run shown for {[...why].map(([r, cs]) => `${cs.join(', ')} (${r})`).join('; ')}.</p>
-  if (!drivers.length) return <Card className="champ-full" eyebrow="Qualifying" title={title}><Empty>No run can be shown for this session.</Empty>{noneLine}</Card>
+  if (!drivers.length) return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Empty>No run can be shown for this session.</Empty>{noneLine}</Card>
   const me = drivers.find(x => x.driver.code === driver) ?? drivers[0]
   const mineLeft = leftOut.filter(l => l.startsWith(me.driver.code + ' ')).map(l => l.slice(me.driver.code.length + 1))
   const runs = me.runs
@@ -63,7 +63,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const a = asLap(ka), b = asLap(kb)
   const mine = Math.min(...runs.map(r => r.lap_time_s))
   const set = (k: 0 | 1) => (key: string) => setPick(k === 0 ? [key, kb] : [ka, key])
-  return <Card className="champ-full" eyebrow="Qualifying" title={title}>
+  return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}>
     <p className="card-sub">A driver's quickest lap of every run (pits to pits), and two runs laid over each other: where the time came from</p>
     <div className="story-bar cp-compare-bar">
       <div className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label="Driver" caption={me.driver.code} value={me.driver.code}

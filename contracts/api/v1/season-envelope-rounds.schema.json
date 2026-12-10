@@ -1,0 +1,156 @@
+{
+  "$defs": {
+    "EnvelopeColumn": {
+      "additionalProperties": false,
+      "properties": {
+        "band": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "band",
+        "group"
+      ],
+      "type": "object"
+    },
+    "EnvelopeRound": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/EnvelopeRoundDriver"
+          },
+          "type": "array"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "drivers",
+        "event_key",
+        "measured",
+        "reason",
+        "round",
+        "session"
+      ],
+      "type": "object"
+    },
+    "EnvelopeRoundDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "fade_vs_field": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vs_field": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "driver",
+        "fade_vs_field",
+        "vs_field"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonEnvelopeRoundsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "columns": {
+          "items": {
+            "$ref": "#/$defs/EnvelopeColumn"
+          },
+          "type": "array"
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/EnvelopeRound"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "columns",
+        "rounds",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonEnvelopeRoundsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-envelope-rounds"
+}

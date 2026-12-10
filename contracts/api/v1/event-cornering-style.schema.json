@@ -1,0 +1,246 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventStyleResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/StyleDriver"
+          },
+          "type": "array"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sections": {
+          "items": {
+            "$ref": "#/$defs/StyleSection"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "drivers",
+        "event",
+        "measured",
+        "reason",
+        "sections",
+        "session"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "StyleDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "values": {
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/StyleValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        "vs_field": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StyleFigure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "values",
+        "vs_field"
+      ],
+      "type": "object"
+    },
+    "StyleFigure": {
+      "additionalProperties": false,
+      "properties": {
+        "back_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "exit": {
+          "type": "number"
+        },
+        "gain": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "sections": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "back_m",
+        "exit",
+        "gain",
+        "min",
+        "sections"
+      ],
+      "type": "object"
+    },
+    "StyleSection": {
+      "additionalProperties": false,
+      "properties": {
+        "end_m": {
+          "type": "number"
+        },
+        "field": {
+          "$ref": "#/$defs/StyleValue"
+        },
+        "index": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "start_m": {
+          "type": "number"
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "end_m",
+        "field",
+        "index",
+        "kind",
+        "start_m",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "StyleValue": {
+      "additionalProperties": false,
+      "properties": {
+        "back_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "exit": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "back_m",
+        "exit",
+        "min"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventStyleResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-cornering-style"
+}

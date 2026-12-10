@@ -8,6 +8,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
+import { HeatLegend } from './HeatLegend'
 
 /** Straights at least this long are shown (m). */
 const MIN_STRAIGHT = 400
@@ -47,23 +48,26 @@ export function EnergyCard({ d, year, session }: { d: EventCorners; year: number
   }).sort((p, q) => p.total - q.total)
   const top = Math.max(...rows.flatMap(r => r.losses.map(l => l && l !== 'lift' ? l.kmh : 0)), 1)
   const topTotal = Math.max(...rows.map(r => r.total), 1)
-  const shade = (v: number, max: number) => ({ '--cs': Math.round(v / max * 22) } as CSSProperties)
-  return <Card className="champ-full" eyebrow="Car profile" title="Speed lost at full throttle">
-    <p className="card-sub">On each straight of {MIN_STRAIGHT} m or more: how far the speed fell from its highest point while the throttle stayed fully open. Darker = more speed lost.</p>
-    {!rows.length ? <Empty>No measured laps.</Empty> : <div className="tg-table-wrap"><table className="tg-table cs-table">
+  const topLine = Math.max(...rows.map(r => Math.abs(r.line)), 1)
+  const leastTotal = Math.min(...rows.map(r => r.total)), bestLine = Math.max(...rows.map(r => r.line))
+  const lost = (v: number, max: number) => ({ '--h': Math.min(1, v / max) } as CSSProperties)
+  const sessionName = session === 'qualifying' ? 'qualifying' : 'sprint qualifying'
+  return <Card className="champ-full" eyebrow={`This race · ${sessionName} · energy`} title="Speed lost at full throttle" actions={<HeatLegend/>}>
+    <p className="card-sub">On each straight of {MIN_STRAIGHT} m or more: how far the speed fell from its highest point while the throttle stayed fully open (km/h). The last column: speed crossing the line at the end of the lap minus at its start.</p>
+    {!rows.length ? <Empty>No measured laps.</Empty> : <div className="tg-table-wrap"><table className="tg-table vt cs-table">
       <thead><tr><th>Team</th>{straights.map(s => <th key={s.index}>{s.label} <small>{Math.round(s.end_m - s.start_m)} m</small></th>)}
-        <th>All straights</th><th title="Speed crossing the line at the end of the lap minus at its start">Line to line</th></tr></thead>
+        <th>All straights <small>sum</small></th><th title="Speed crossing the line at the end of the lap minus at its start">Line to line <small>end − start</small></th></tr></thead>
       <tbody>{rows.map(({ t, losses, total, line }) => <tr key={t.driver.code}>
         <td><span className="pace-team tint" style={colour(t.driver.team.name, year)}><i/>{teamDisplayName(t.driver.team.name, year)}<small>{t.driver.code}</small></span></td>
         {losses.map((l, k) => l == null || l === 'lift'
-          ? <td key={k} className="fl-num cs-cell" title={l === 'lift' ? 'The driver came off the throttle after the highest speed' : 'Not at full throttle here'}>{l === 'lift' ? 'lift' : '–'}</td>
-          : <td key={k} className="fl-num cs-cell" style={shade(l.kmh, top)} title={`${Math.round(l.from)} → ${Math.round(l.to)} km/h over the last ${Math.round(l.over)} m at full throttle`}>
+          ? <td key={k} className="v-none" title={l === 'lift' ? 'The driver came off the throttle after the highest speed' : 'Not at full throttle here'}>{l === 'lift' ? 'lift' : '–'}</td>
+          : <td key={k} className="fl-num v-heat worse" style={lost(l.kmh, top)} title={`${Math.round(l.from)} → ${Math.round(l.to)} km/h over the last ${Math.round(l.over)} m at full throttle`}>
             {l.kmh < 1 ? '0' : '−' + Math.round(l.kmh)}</td>)}
-        <td className="fl-num cs-cell" style={shade(total, topTotal)}><b>{total < 1 ? '0' : '−' + Math.round(total)}</b></td>
-        <td className="fl-num">{(line >= 0 ? '+' : '−') + Math.abs(Math.round(line))}</td>
+        <td className={'fl-num v-heat worse' + (total === leastTotal ? ' fl-best' : '')} style={lost(total, topTotal)}>{total < 1 ? '0' : '−' + Math.round(total)}</td>
+        <td className={'fl-num v-heat' + (line < 0 ? ' worse' : '') + (line === bestLine ? ' fl-best' : '')} style={lost(Math.abs(line), topLine)}>{Math.abs(line) < 0.5 ? '±0' : (line > 0 ? '+' : '−') + Math.abs(Math.round(line))}</td>
       </tr>)}</tbody>
     </table></div>}
-    <Method lead="km/h; one row per team, from its quicker driver's measured lap.">The measured lap is the driver's fastest clean lap in
+    <Method lead="One row per team, from its quicker driver's measured lap. Stronger rose = more speed lost; lift: the driver came off the throttle after the highest speed, so the straight does not count for him.">The measured lap is the driver's fastest clean lap in
       free air, put on the session's reference lap every 10 m. On each straight, the highest speed is found, then the speed where the
       driver last had the throttle at {FULL} % or more; the difference is shown when the throttle stayed fully open between the two
       (“lift” when the driver came off it first, which is a driving choice, not the car). From 2026 the cars run out of electrical

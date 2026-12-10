@@ -32,6 +32,7 @@
   --status-provisional: #ffd60a; --status-swept: #9fb0ff; --status-final: #2de2c6; --status-withdrawn: #ff8a9c;
   --glow-1: #5c6eff31; --glow-2: #ff375f18; --glow-3: #2de2c609;
   --fastest: #b36bff;
+  --better: #2de2c6; --worse: #ff6080;
   --personal: #32d74b;
   /* circuit map: a dark road in both themes (the speed colours need it); the panel around it follows the theme */
   --map-bg: #0c0e13; --map-line: rgb(255 255 255 / 5%);
@@ -74,6 +75,7 @@
   --status-provisional: #9a6b00; --status-swept: #3d47c9; --status-final: #00796b; --status-withdrawn: #b8002c;
   --glow-1: #5c6eff14; --glow-2: #ff375f0c; --glow-3: #2de2c608;
   --fastest: #8a2be2;
+  --better: #0b9a84; --worse: #d42a55;
   --personal: #1b8a3a;
   --map-bg: #fafafc; --map-line: rgb(17 19 24 / 8%);
   --road-glow: rgb(61 71 201 / 12%); --road-edge: #c9ccd6; --road: #2a2d37; --road-plain: #9aa0b0;

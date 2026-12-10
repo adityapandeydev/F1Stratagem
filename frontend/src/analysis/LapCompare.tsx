@@ -30,7 +30,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
   const options = d.drivers.map(o => ({ id: o.driver.code, label: `${o.driver.code} · ${teamDisplayName(o.driver.team.name, year)}` }))
   const set = (k: 0 | 1) => (code: string) => setPick(p => (k === 0 ? [code, p[1]] : [p[0], code]))
   const traces = state.status === 'ok' ? pick.map(c => state.data.traces.find(t => t.driver.code === c)).filter((t): t is LapTrace => !!t) : []
-  return <Card className="champ-full" eyebrow="Car profile" title="Two laps compared">
+  return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · any two drivers`} title="Two laps compared">
     <div className="story-bar cp-compare-bar">{([0, 1] as const).map(k =>
       <div key={k} className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label={k === 0 ? 'First driver' : 'Second driver'}
         caption={pick[k] || 'Pick a driver'} value={pick[k]} options={options.filter(o => o.id !== pick[1 - k])} onChange={set(k)}/></div>)}</div>

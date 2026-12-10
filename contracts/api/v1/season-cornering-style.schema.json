@@ -1,0 +1,167 @@
+{
+  "$defs": {
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonStyleDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "each": {
+          "items": {
+            "$ref": "#/$defs/StyleSessionFigure"
+          },
+          "type": "array"
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "vs_field": {
+          "$ref": "#/$defs/StyleFigure"
+        }
+      },
+      "required": [
+        "driver",
+        "each",
+        "sessions",
+        "vs_field"
+      ],
+      "type": "object"
+    },
+    "SeasonStyleResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SeasonStyleDriver"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drivers",
+        "season"
+      ],
+      "type": "object"
+    },
+    "StyleFigure": {
+      "additionalProperties": false,
+      "properties": {
+        "back_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "exit": {
+          "type": "number"
+        },
+        "gain": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "sections": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "back_m",
+        "exit",
+        "gain",
+        "min",
+        "sections"
+      ],
+      "type": "object"
+    },
+    "StyleSessionFigure": {
+      "additionalProperties": false,
+      "properties": {
+        "back_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "exit": {
+          "type": "number"
+        },
+        "gain": {
+          "type": "number"
+        },
+        "min": {
+          "type": "number"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "sections": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "back_m",
+        "event_key",
+        "exit",
+        "gain",
+        "min",
+        "round",
+        "sections",
+        "session"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonStyleResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-cornering-style"
+}

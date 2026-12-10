@@ -30,6 +30,11 @@ import type { EventTopSpeeds } from './types/event-top-speeds'
 import type { SeasonTopSpeeds } from './types/season-top-speeds'
 import type { EventEnvelope } from './types/event-envelope'
 import type { SeasonEnvelope } from './types/season-envelope'
+import type { SeasonEnvelopeRounds } from './types/season-envelope-rounds'
+import type { EventCorneringStyle } from './types/event-cornering-style'
+import type { SeasonCorneringStyle } from './types/season-cornering-style'
+import type { SeasonCarUpdates } from './types/season-car-updates'
+import type { EventCarUpdates } from './types/event-car-updates'
 import type { EventRaceEvents } from './types/event-race-events'
 import type { SeasonRaceEvents } from './types/season-race-events'
 import type { SeasonSaturdaySunday } from './types/season-saturday-sunday'
@@ -122,6 +127,12 @@ export const api = {
   envelope: (event: string, session: 'qualifying' | 'sprint_qualifying', signal?: AbortSignal) =>
     getJson<EventEnvelope>(`/api/v1/events/${event}/envelope${q({ session })}`, signal),
   seasonEnvelope: (season: number, signal?: AbortSignal) => getJson<SeasonEnvelope>(`/api/v1/seasons/${season}/envelope`, signal),
+  seasonEnvelopeRounds: (season: number, signal?: AbortSignal) => getJson<SeasonEnvelopeRounds>(`/api/v1/seasons/${season}/envelope/rounds`, signal),
+  seasonCarUpdates: (season: number, signal?: AbortSignal) => getJson<SeasonCarUpdates>(`/api/v1/seasons/${season}/car-updates`, signal),
+  eventCarUpdates: (event: string, signal?: AbortSignal) => getJson<EventCarUpdates>(`/api/v1/events/${event}/car-updates`, signal),
+  corneringStyle: (event: string, session: 'qualifying' | 'sprint_qualifying', signal?: AbortSignal) =>
+    getJson<EventCorneringStyle>(`/api/v1/events/${event}/cornering-style${q({ session })}`, signal),
+  seasonCorneringStyle: (season: number, signal?: AbortSignal) => getJson<SeasonCorneringStyle>(`/api/v1/seasons/${season}/cornering-style`, signal),
   raceEvents: (event: string, session: 'race' | 'sprint', signal?: AbortSignal) =>
     getJson<EventRaceEvents>(`/api/v1/events/${event}/race-events${q({ session })}`, signal),
   seasonRaceEvents: (season: number, signal?: AbortSignal) => getJson<SeasonRaceEvents>(`/api/v1/seasons/${season}/race-events`, signal),

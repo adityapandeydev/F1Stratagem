@@ -18,6 +18,8 @@ import { EnvelopeCard } from './Envelope'
 import { CarSummary } from './CarSummary'
 import { EnergyCard } from './Energy'
 import { QualiRunsCard } from './QualiRuns'
+import { HeatLegend } from './HeatLegend'
+import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
@@ -36,7 +38,8 @@ const RULE = "Each driver's fastest clean lap of the session (no other car withi
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
 export function CarProfile({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
-  if (round == null) return <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><PickRace year={year} view="car-profile" races={races}/></>
+  if (round == null) return <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><WhoGetsWhat year={year}/>
+    <PickRace year={year} view="car-profile" races={races}/></>
   return <RaceProfile year={year} round={round} race={races.find(r => r.event.round === round)}/>
 }
 
@@ -63,9 +66,11 @@ function Measured({ d, year, session }: { d: EventCorners; year: number; session
     <SectionLeadersRow d={d} year={year} map={map.status === 'ok' ? map.data : null} mapLoading={map.status === 'loading'}/>
     <KindTable d={d} year={year}/>
     <CarSummary d={d} year={year} session={session}/>
-    <SectionsCard d={d} year={year}/>
+    <SectionsCard d={d} year={year} session={session}/>
     <TurnsCard d={d} year={year} map={map}/>
     <EnvelopeCard year={year} round={d.event.round} session={session}/>
+    <CarThroughSeason year={year} round={d.event.round}/>
+    <WhoGetsWhat year={year} round={d.event.round} session={session}/>
     <LapCompare d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
     <QualiRunsCard d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
     <EnergyCard d={d} year={year} session={session}/>
@@ -84,27 +89,28 @@ export function SortHead({ id, by, set, children, className }: { id: string; by:
 
 
 /** The lap as a strip of sections, then every driver's gap in each. */
-function SectionsCard({ d, year }: { d: EventCorners; year: number }) {
+function SectionsCard({ d, year, session }: { d: EventCorners; year: number; session: 'qualifying' | 'sprint_qualifying' }) {
   const length = d.length_m ?? d.sections[d.sections.length - 1]?.end_m ?? 1
   const worst = d.sections.map((_, k) => Math.max(...d.drivers.map(x => x.gaps_s[k] ?? 0), 0.001))
-  return <Card className="champ-full" eyebrow="Car profile" title="The lap, section by section">
-    <p className="pace-legend cp-sign">Time lost to the quickest driver in each section: +0.050 means 0.050 s slower there. The quickest shows “Best”.</p>
+  return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · every driver, every section`} title="The lap, section by section"
+    actions={<HeatLegend better={false} none={false} worse="time lost"/>}>
+    <p className="card-sub">Time lost to the quickest driver in each section, in seconds. Read across for a driver's lap; read down for who owned a section.</p>
     <div className="cp-strip" aria-hidden="true">{d.sections.map(s =>
       <i key={s.index} className={'cp-k-' + s.kind} style={{ flexGrow: s.end_m - s.start_m }} title={`${sectionName(s)}: ${Math.round(s.start_m)}–${Math.round(s.end_m)} m`}/>)}</div>
     <p className="pace-legend">{KINDS.filter(k => d.sections.some(s => s.kind === k)).map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}
       <span className="cp-len">{(length / 1000).toFixed(3)} km</span></p>
-    <div className="tg-table-wrap"><table className="tg-table cp-sections">
+    <div className="tg-table-wrap"><table className="tg-table vt cp-sections">
       <thead><tr><th>Driver</th>{d.sections.map(s => <th key={s.index}><i className={'cp-key cp-k-' + s.kind}/>{sectionName(s)}
         <small>{s.kind === 'straight' ? `${Math.round(s.max_speed)} km/h` : `${Math.round(s.min_speed)} km/h`}</small></th>)}</tr></thead>
       <tbody>{d.drivers.map(x => <tr key={x.driver.number}>
         <td><Driver d={x} year={year}/></td>
         {d.sections.map((_, k) => {
           const v = x.gaps_s[k] ?? 0
-          return <td key={k} className={'fl-num cp-heat' + (v < 0.0005 ? ' fl-best' : '')} style={{ '--h': v / worst[k] } as CSSProperties}>{v < 0.0005 ? 'Best' : gap(v)}</td>
+          return <td key={k} className={'fl-num v-heat worse' + (v < 0.0005 ? ' fl-best' : '')} style={{ '--h': v < 0.0005 ? 0 : v / worst[k] } as CSSProperties}>{v < 0.0005 ? 'Best' : gap(v)}</td>
         })}
       </tr>)}</tbody>
     </table></div>
-    <Method>Seconds behind the quickest driver in each section; the darker, the more time lost there. Under each section:
+    <Method>Seconds behind the quickest driver in each section; the stronger the rose, the more time lost there. Under each section:
       the reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a
       straight is taken flat out.</Method>
   </Card>

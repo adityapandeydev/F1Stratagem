@@ -6,6 +6,7 @@ import { Card } from '../ui/Card'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventCorners } from '../api/types/event-corners'
+import { HeatLegend } from './HeatLegend'
 
 type Col = { key: string; label: string; unit: string; high: boolean; digits: number }
 const COLS: Col[] = [
@@ -39,19 +40,23 @@ export function CarSummary({ d, year, session }: { d: EventCorners; year: number
     const lo = Math.min(...vals), hi = Math.max(...vals)
     return hi === lo ? 1 : c.high ? (v - lo) / (hi - lo) : (hi - v) / (hi - lo)
   }
-  const fmtv = (c: Col, v: number) => c.key === 'lap' ? `${Math.floor(v / 60)}:${(v % 60).toFixed(3).padStart(6, '0')}` : v.toFixed(c.digits)
-  return <Card className="champ-full" eyebrow="Car profile" title="The cars at a glance">
-    <div className="tg-table-wrap"><table className="tg-table cs-table">
-      <thead><tr><th>Team</th>{cols.map(c => <th key={c.key}>{c.label} <small>{c.unit}</small></th>)}</tr></thead>
+  const lap0 = Math.min(...rows.map(r => r.v.lap ?? Infinity))
+  const fmtv = (c: Col, v: number) => c.key === 'lap'
+    ? v - lap0 < 0.0005 ? `${Math.floor(v / 60)}:${(v % 60).toFixed(3).padStart(6, '0')}` : '+' + (v - lap0).toFixed(3)
+    : v.toFixed(c.digits)
+  const sessionName = session === 'qualifying' ? 'qualifying' : 'sprint qualifying'
+  return <Card className="champ-full" eyebrow={`This race · ${sessionName} · each team's quicker driver`} title="The cars at a glance" actions={<HeatLegend worse="weaker" none={false}/>}>
+    <div className="tg-table-wrap"><table className="tg-table vt cs-table">
+      <thead><tr><th>Team</th>{cols.map(c => <th key={c.key}>{c.label} <small>{c.key === 'lap' ? 'gap, s' : c.key === 'full' ? '% of the lap' : c.unit}</small></th>)}</tr></thead>
       <tbody>{rows.map(({ x, v }) => <tr key={x.driver.team.id}>
         <td><span className="pace-team tint" style={colour(x.driver.team.name, year)}><i/>{teamDisplayName(x.driver.team.name, year)}<small>{x.driver.code}</small></span></td>
         {cols.map(c => { const r = rank(c, v[c.key])
-          return <td key={c.key} className={'fl-num cs-cell' + (r === 1 ? ' fl-best' : '')} style={{ '--cs': r == null ? 0 : 4 + r * 18 } as CSSProperties}>
+          return <td key={c.key} className={v[c.key] == null ? 'v-none' : 'fl-num v-heat' + (r === 1 ? ' fl-best' : '')} style={{ '--h': r ?? 0 } as CSSProperties}>
             {v[c.key] == null ? '–' : fmtv(c, v[c.key]!)}</td> })}
       </tr>)}</tbody>
     </table></div>
-    <Method lead="One row per team: its quicker driver's measured lap. Darker cell = better in that column.">Lap: the driver's measured lap
-      (their fastest clean lap in free air). Top speed: the highest speed on that lap. Corner columns: the average apex speed through the
+    <Method lead="One row per team: its quicker driver's measured lap. Stronger teal = better in that column; the best is outlined.">Lap: the driver's measured lap
+      (their fastest clean lap in free air); the quickest shows its time, the others their gap to it. Top speed: the highest speed on that lap. Corner columns: the average apex speed through the
       session's fast, medium or slow turns, as in “Every corner”. Full throttle: the share of the lap with the throttle at 98 % or more;
       a car that is quick through the corners reaches full throttle sooner, so a high share is not only the engine.</Method>
   </Card>
