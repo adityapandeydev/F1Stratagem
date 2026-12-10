@@ -50,7 +50,7 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
       <CompoundCards compounds={d.compounds} stints={d.stints} year={year}/>
       <Method>{METHOD} Each compound’s figure comes from all its laps together. Number: the compound’s rate for the race; white line: that rate;
         thin lines: each stint measured on its own, from its first lap of tyre age (seconds slower than at that point), in the team’s colour.
-        One vertical scale for every compound.</Method>
+        Each card has its own vertical scale (a wet race can move one compound by tens of seconds and another by a fraction): compare the numbers.</Method>
     </Card>
     <Card className="champ-full" eyebrow="Stints" title="Every stint on its own" actions={by.length > 0 && <Segments label="View" options={['Chart', 'List'] as const} value={view} change={setView}/>}>
       {by.length > 0 && view === 'Chart' ? <>

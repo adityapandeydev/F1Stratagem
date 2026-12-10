@@ -15,26 +15,33 @@ const cls = (c: string) => 'c-' + (ORDER.includes(c) ? c.toLowerCase() : 'unknow
 export function CompoundCards({ compounds, stints, year }: { compounds: CompoundWear[]; stints: StintWear[]; year: number }) {
   const sorted = [...compounds].sort((a, b) => ORDER.indexOf(a.compound) - ORDER.indexOf(b.compound))
   const maxAge = Math.max(10, ...stints.map(s => s.age_to)) + 1
-  // one vertical scale for every card, so the slopes compare across compounds
-  const ends = stints.map(s => s.rate_s * (s.age_to - s.age_from))
-  const top = Math.max(1, ...ends, ...sorted.map(c => c.rate_s * maxAge)), bottom = Math.min(0, ...ends)
-  const W = 300, H = 150, l = 26, r = 6, t = 8, b = 18
+  const W = 300, H = 150, l = 30, r = 6, t = 8, b = 18
   const x = (a: number) => l + a / maxAge * (W - l - r)
-  const y = (v: number) => t + (top - v) / (top - bottom) * (H - t - b)
-  const yTicks = [0, Math.round(top / 2), Math.floor(top)].filter((v, i, a) => a.indexOf(v) === i)
   const xTicks = [1, Math.round(maxAge / 3), Math.round(2 * maxAge / 3), maxAge - 1]
   return <div className="ty-cards">{sorted.map(c => {
     const own = stints.filter(s => s.compound === c.compound)
+    // each card fits its own lines (a wet race can lose or gain tens of seconds on one compound and a fraction on another)
+    const ends = [0, c.rate_s * maxAge, ...own.map(s => s.rate_s * (s.age_to - s.age_from))]
+    const hiE = Math.max(0, ...ends), loE = Math.min(0, ...ends), pad = Math.max(.5, (hiE - loE) * .04)
+    const top = hiE + pad, bottom = loE - (loE < 0 ? pad : 0)
+    const y = (v: number) => t + (top - v) / (top - bottom) * (H - t - b)
+    // ticks rounded toward zero so they stay inside the box; one closer than 15 % of the height to zero is dropped so labels never collide
+    const nice = (v: number) => Math.abs(v) >= 10 ? Math.trunc(v / 5) * 5 : Math.abs(v) >= 2 ? Math.trunc(v) : Math.trunc(v * 10) / 10
+    const yTicks = [0, nice(hiE), nice(loE)].filter((v, i, a) => a.indexOf(v) === i && (v === 0 || Math.abs(v) >= (top - bottom) * .15))
+    const clip = 'ty-clip-' + c.compound
     return <div key={c.compound} className={'ty-card ' + cls(c.compound)}>
       <p className="ty-card-head"><Tyre compound={c.compound}/><small>{count(c.stints, 'stint')} measured on their own</small></p>
       <p className="ty-rate"><b>{signedRate(c.rate_s)}</b><small>s a lap of tyre age</small></p>
       <svg viewBox={`0 0 ${W} ${H}`} className="pace-lines" role="img" aria-label={`${TYRE_NAMES[c.compound] ?? c.compound}: each stint's time lost against tyre age`}>
-        {yTicks.map(v => <g key={v}><line x1={l} x2={W - r} y1={y(v)} y2={y(v)} className="grid"/><text x={l - 4} y={y(v) + 3} textAnchor="end" className="axis">{v ? `+${v}s` : '0'}</text></g>)}
+        <defs><clipPath id={clip}><rect x={l} y={t} width={W - l - r} height={H - t - b}/></clipPath></defs>
+        {yTicks.map(v => <g key={v}><line x1={l} x2={W - r} y1={y(v)} y2={y(v)} className="grid"/><text x={l - 4} y={y(v) + 3} textAnchor="end" className="axis">{v > 0 ? `+${v}s` : v < 0 ? `−${-v}s` : '0'}</text></g>)}
         {xTicks.map(a => <text key={a} x={x(a)} y={H - 4} textAnchor="middle" className="axis">{a === 1 ? 'lap 1' : a}</text>)}
+        <g clipPath={`url(#${clip})`}>
         {own.map(s => <line key={s.driver.id + s.stint} x1={x(s.age_from)} x2={x(s.age_to)} y1={y(0)} y2={y(s.rate_s * (s.age_to - s.age_from))}
           className="tint ty-stint" style={colour(s.driver.team.name, year)}>
           <title>{s.driver.code}, laps {s.first_lap}–{s.last_lap} (tyre age {s.age_from}–{s.age_to}): {rate(s.rate_s)} a lap</title></line>)}
         <line x1={x(0)} x2={x(maxAge)} y1={y(0)} y2={y(c.rate_s * maxAge)} className="ty-race"><title>Race rate: {rate(c.rate_s)} a lap</title></line>
+        </g>
       </svg>
     </div>
   })}</div>
