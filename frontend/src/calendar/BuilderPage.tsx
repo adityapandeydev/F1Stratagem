@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { ApiError } from '../api/client'
 import { Card } from '../ui/Card'
 import { Loaded } from '../ui/States'
 import { Globe, type GlobeVenue } from './Globe'
-import { SeasonLegend, SeasonLine, type Race } from './SeasonLine'
-import { calendarApi, cycleYears, lineCount, seasonVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
+import { CheckChips, LineStrip, PickCard, RotationTable, StripKey, Stepper, VenueList, ViewSwitch, fitsFor, short, letter, lineChecks, vColour, type Race, type Role, type View } from './BuilderViews'
+import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
+import { Segments } from '../championship/Segments'
+import { calendarApi, cycleYears, lineCount, seasonSundays, seasonVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
+import type { BuiltRoute } from '../api/types/calendar-build'
 import { currentAccount, openAccount, useAccount } from '../account/account'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { InfoDialog } from '../ui/InfoDialog'
@@ -89,6 +92,8 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const [checking, setChecking] = useState(false)
   const [notice, setNotice] = useState<string | null>((useLocation().state as { notice?: string } | null)?.notice ?? null)
   const [busy, setBusy] = useState(false)
+  const [view, setView] = useState<View>('Region')
+  const [moving, setMoving] = useState<string | null>(null)
 
   const update = (f: (d: CalendarDocument) => CalendarDocument) => { setDoc(d => prune(f(d))); setDirty(true) }
   const [active, setActive] = useState<Slot | null>(null)
@@ -101,10 +106,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   // rotation slots allowed for a number of races: half, rounded down
   const maxRot = (r: number) => Math.floor(r * (rules.max_rotation_slot_share || 0.5))
   const races = doc.permanent.length + doc.rotations.length
-  const visited = doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)
   const lines = Array.from({ length: n }, (_, k) => doc.first_season + offset + k)
-  // the venues of the rotation slots: drawn as rotation venues in the season lines
-  const rotationIds = new Set(doc.rotations.flat().filter(Boolean))
   const editable = offset === 0
   const shownLine = line != null && lines.includes(line) ? line : lines[0]
 
@@ -127,32 +129,51 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [JSON.stringify(doc.permanent), JSON.stringify(doc.rotations), JSON.stringify(doc.seasons), doc.first_season, offset])
 
-  const role = (id: string): { role: GlobeVenue['role']; slot?: number } => {
+  const role = (id: string): Role => {
     if (doc.permanent.includes(id)) return { role: 'permanent' }
     const s = doc.rotations.findIndex(r => r.includes(id))
-    return s >= 0 ? { role: 'rotation', slot: s + 1 } : { role: 'none' }
+    if (s < 0) return { role: 'none' }
+    const r = doc.rotations[s], k = r.indexOf(id)
+    let y = doc.first_season + k
+    while (y < shownLine) y += r.length
+    return { role: 'rotation', slot: s, plays: y }
   }
-  const globe: GlobeVenue[] = list.filter(v => v.latitude != null && v.longitude != null).map(v => ({
-    id: v.id, name: v.name, country: v.country, lon: v.longitude!, lat: v.latitude!, code: v.code, recent: v.recent, last: v.last_season, ...role(v.id) }))
   const built = (y: number) => check?.seasons.find(s => s.season === y) ?? null
   const lineRaces = (y: number): { races: Race[]; suggested: boolean } => {
     const own = editable ? doc.seasons.find(s => s.season === y) : undefined
     if (own) return { races: own.races, suggested: false }
     return { races: (built(y)?.best?.races ?? []).map(r => ({ circuit: r.circuit, date: r.date })), suggested: true }
   }
-  const route: [number, number][] = lineRaces(shownLine).races.map(r => venues.get(r.circuit)).filter((v): v is Venue => !!v && v.latitude != null)
-    .map(v => [v.longitude!, v.latitude!])
-  // a venue picked on the globe or in the list goes into the highlighted slot (the first empty one unless the user chose
-  // another); the next empty slot is highlighted after it
-  const pick = (id: string, turn = true) => {
-    setPicked(id)
-    if (turn) setFocus({ id, n: Date.now() })
+  const shown = lineRaces(shownLine)
+  const order = [...shown.races].sort((a, b) => a.date.localeCompare(b.date))
+  const lineIds = seasonVenues(doc, shownLine).filter(Boolean)
+  const toPlace = shown.races.length ? lineIds.filter(id => !shown.races.some(r => r.circuit === id)) : []
+  const slotIn = (id: string) => { const s = doc.rotations.findIndex(r => r.includes(id)); return s >= 0 ? s : null }
+  // the globe: the shown season's rounds numbered in their region's colour, every other venue a dot to pick
+  const globe: GlobeVenue[] = list.filter(v => v.latitude != null && v.longitude != null).map(v => {
+    const k = order.findIndex(r => r.circuit === v.id), r = role(v.id)
+    const base = { id: v.id, name: v.name, country: v.country, lon: v.longitude!, lat: v.latitude!, code: v.code, recent: v.recent, last: v.last_season,
+      role: r.role, slot: r.slot != null ? r.slot + 1 : undefined }
+    if (k < 0) return base
+    const prev = k > 0 ? venues.get(order[k - 1].circuit) : undefined, leg = built(shownLine)?.[shown.suggested ? 'best' : 'user']?.races.find(x => x.circuit === v.id)?.leg_km
+    return { ...base, mark: { colour: vColour(v), label: String(k + 1), tip: [`Round ${k + 1} · ${fmtDay(order[k].date)}${r.role === 'rotation' ? ` · slot ${letter(r.slot!)}` : ''}`,
+      prev ? `from ${short(prev)}${leg ? ` · ${Math.round(leg).toLocaleString('en-GB')} km` : ''}` : 'the opener'] as [string, string] } }
+  })
+  const routeVenues = order.map(r => venues.get(r.circuit)).filter((v): v is Venue => !!v && v.latitude != null)
+  const route: [number, number][] = routeVenues.map(v => [v.longitude!, v.latitude!])
+  // a venue picked on the globe or in the list opens its card; + (or Add in the card) puts it into the highlighted slot (the
+  // first empty one unless the user chose another), and the next empty slot is highlighted after it
+  const pick = (id: string, turn = true) => { setPicked(p => p === id && !turn ? null : id); if (turn) setFocus({ id, n: Date.now() }) }
+  const add = (id: string) => {
     if (role(id).role !== 'none' || !target) return
     const next = put(doc, target, id)
     update(() => next)
     setActive(slots(next).find(sl => !slotOf(next, sl)) ?? null)
+    setPicked(id); setFocus({ id, n: Date.now() })
+    // a season the user ordered by hand has no weekend for it yet: place it on the strip
+    if (editable && doc.seasons.some(s => s.season === shownLine) && seasonVenues(next, shownLine).includes(id)) setMoving(id)
   }
-  const remove = (id: string) => update(d => ({ ...d, permanent: d.permanent.map(x => x === id ? '' : x), rotations: d.rotations.map(r => r.map(x => x === id ? '' : x)) }))
+  const remove = (id: string) => { update(d => ({ ...d, permanent: d.permanent.map(x => x === id ? '' : x), rotations: d.rotations.map(r => r.map(x => x === id ? '' : x)) })); if (moving === id) setMoving(null) }
   const clear = (sl: Slot) => { update(d => put(d, sl, '')); setActive(sl) }
   const useSuggested = () => {
     if (!check) return
@@ -178,133 +199,150 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
     try { const r = on ? await calendarApi.publish(savedId) : await calendarApi.unpublish(savedId); setStatus(r.status); setNotice(on ? 'Published: it is listed in the Community tab.' : 'Back to draft: only you see it.') }
     catch (e) { fail(e) } finally { setBusy(false) }
   }
+  const share = async () => {
+    if (!savedId) return
+    const url = `${location.origin}/community/calendars/${savedId}`
+    try { await navigator.clipboard.writeText(url); setNotice(`Link copied: ${url}`) } catch { setNotice(`Share this link: ${url}`) }
+  }
   const del = async () => {
     if (!savedId || !confirm('Delete this calendar? This cannot be undone.')) return
     try { await calendarApi.remove(savedId); navigate('/calendar/build', { replace: true }) } catch (e) { fail(e) }
   }
-  const startOver = () => { if (confirm('Start a new calendar? The one on screen stays only if it is saved.')) { localStorage.removeItem(DRAFT); setDoc(blank()); setOffset(0); if (savedId) navigate('/calendar/build') } }
+  const startOver = () => { if (confirm('Start a new calendar? The one on screen stays only if it is saved.')) { localStorage.removeItem(DRAFT); setDoc(blank()); setOffset(0); setMoving(null); if (savedId) navigate('/calendar/build') } }
 
   const problems = check?.problems ?? []
   const publishable = !!check?.publishable && offset === 0
   const anySuggested = lines.some(y => lineRaces(y).suggested)
   const sim = !savedId || dirty ? 'Save the calendar to your account first.' : !publishable ? 'Fix the broken rules of every season line first.' : 'Simulations open later: the championship simulation of a season line is being built.'
+  const b = built(shownLine)
+  const checks = lineChecks(shownLine, shown.races, venues, rules, toPlace.map(id => short(venues.get(id), id)), empty.length)
+  const brokenRules = b?.broken ?? []
+  if (brokenRules.length && !shown.suggested) checks.push({ ok: false, text: `${brokenRules.length} rule${brokenRules.length > 1 ? 's' : ''} broken: see the season` })
+  const pv = picked ? venues.get(picked) : undefined
+  const big = doc.rotations.filter(r => r.length === rules.max_rotation).length
+  const rot = doc.rotations.length
+  const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
+  const span = order.length ? `${fmtDay(order[0].date, true)} – ${fmtDay(order[order.length - 1].date, true)} ${shownLine}` : `${shownLine}`
 
   return <>
     <header className="champ-heading builder-head">
       <div>
-        <p className="eyebrow"><Link to="/calendar">Calendar</Link> · builder{savedId ? ` · ${status === 'published' ? 'published' : 'draft'}` : ''}{dirty && savedId ? ' · unsaved changes' : ''}</p>
-        <input id="builder-title" className="builder-title" value={doc.title} maxLength={80} placeholder="Name your calendar" aria-label="Calendar title"
-          onChange={e => update(d => ({ ...d, title: e.target.value }))}/>
+        <p className="eyebrow"><Link to="/calendar">Calendar</Link> · build your own · “{doc.title.trim() || 'Untitled'}” · from {doc.first_season}
+          {savedId ? ` · ${status === 'published' ? 'published' : 'draft'}` : ''}{dirty && savedId ? ' · unsaved changes' : ''}</p>
+        <h1 id="builder-title">Build a season</h1>
+        <p className="bd-lede">Set the shape, pick venues on the globe, then drop each one on a weekend. Every weekend that breaks a rule says which one.</p>
       </div>
       <div className="builder-actions">
         <MyCalendars/>
         <button type="button" className="b-btn" onClick={startOver}>New</button>
-        <button type="button" className="b-btn primary" disabled={busy || (!!savedId && !dirty)} onClick={save}>Save</button>
+        <button type="button" className="b-btn" disabled={!savedId || status !== 'published'} title={status === 'published' ? 'Copy the link to this calendar' : 'Publish the calendar first'} onClick={share}>Share</button>
+        <button type="button" className="b-btn ghost" disabled title={sim}>Simulate championship · coming</button>
         {savedId && (status === 'published'
           ? <button type="button" className="b-btn" disabled={busy} onClick={() => publish(false)}>Unpublish</button>
           : <button type="button" className="b-btn" disabled={busy || dirty || !publishable} title={dirty ? 'Save first' : !publishable ? 'Every season line must keep every rule' : ''} onClick={() => publish(true)}>Publish</button>)}
         {savedId && <button type="button" className="b-btn danger" onClick={del}>Delete</button>}
+        <button type="button" className="b-btn primary" disabled={busy || (!!savedId && !dirty)} onClick={save}>Save calendar</button>
       </div>
     </header>
     {notice && <p className="b-notice" role="status">{notice}</p>}
 
-    <Card eyebrow="Shape" title={`${races} races a season · ${visited} venues${doc.rotations.length ? ` over ${cycle} season${cycle > 1 ? 's' : ''}` : ''}`}
-      actions={<span className="year-range b-year">First season
-        <ChampionshipPicker docked={false} label="First season" caption={String(doc.first_season)} value={String(doc.first_season)}
-          options={Array.from({ length: 10 }, (_, k) => nextYear() + k).map(y => ({ id: String(y), label: String(y) }))}
-          onChange={k => { setOffset(0); update(d => ({ ...d, first_season: Number(k), seasons: [] })) }}/></span>}>
-      <div className="b-shape">
-        <div className="b-step">
-          <header><span>1</span><b>Races a season</b><small>{rules.min_races}–{rules.max_races}</small></header>
-          <Stepper label="races a season" value={races} min={rules.min_races} max={rules.max_races}
-            onChange={v => update(d => reshape(d, v, d.rotations.map(r => r.length).slice(0, maxRot(v))))}/>
-        </div>
-        <div className="b-step">
-          <header><span>2</span><b>Rotation slots</b><small>0–{maxRot(races)}</small></header>
-          <Stepper label="rotation slots" value={doc.rotations.length} min={0} max={maxRot(races)}
-            onChange={v => update(d => reshape(d, races, Array.from({ length: v }, (_, s) => d.rotations[s]?.length ?? rules.min_rotation)))}/>
-        </div>
-        <div className="b-step">
-          <header><span>3</span><b>{doc.rotations.length > 1 ? `Slots with ${rules.max_rotation} venues` : 'Venues in the rotation'}</b>
-            <small>{doc.rotations.length > 1 ? `0–${doc.rotations.length}, the rest ${rules.min_rotation}` : `${rules.min_rotation} or ${rules.max_rotation}`}</small></header>
-          {doc.rotations.length === 1 ? <div className="b-sizes"><span className="b-seg" role="group" aria-label="Venues in the rotation">
-            {[rules.min_rotation, rules.max_rotation].map(n => <button key={n} type="button" aria-pressed={doc.rotations[0].length === n}
-              onClick={() => update(d => reshape(d, races, [n]))}>{n} venues</button>)}
-          </span></div>
-            : doc.rotations.length > 1 ? <>
-              <Stepper label={`slots with ${rules.max_rotation} venues`} value={doc.rotations.filter(r => r.length === rules.max_rotation).length} min={0} max={doc.rotations.length}
-                onChange={v => update(d => bigFirst(d, races, v, rules.min_rotation, rules.max_rotation))}/>
-              <p className="b-split">{(() => { const big = doc.rotations.filter(r => r.length === rules.max_rotation).length, small = doc.rotations.length - big
-                return [big ? `${big} slot${big > 1 ? 's' : ''} of ${rules.max_rotation}` : '', small ? `${small} slot${small > 1 ? 's' : ''} of ${rules.min_rotation}` : ''].filter(Boolean).join(' · ') })()}</p>
-            </> : <p className="b-none">No rotation slots</p>}
-        </div>
+    <Card className="bd-shape">
+      <div className="bd-shape-row">
+        <div className="bd-field"><small>Races a season</small>
+          <Stepper label="races a season" value={races} min={rules.min_races} max={rules.max_races} hint={`${rules.min_races}–${rules.max_races}`}
+            onChange={v => update(d => reshape(d, v, d.rotations.map(r => r.length).slice(0, maxRot(v))))}/></div>
+        <div className="bd-field"><small>Rotation slots</small>
+          <Stepper label="rotation slots" value={rot} min={0} max={maxRot(races)} hint={`max ${maxRot(races)}`}
+            onChange={v => update(d => reshape(d, races, Array.from({ length: v }, (_, s) => d.rotations[s]?.length ?? rules.min_rotation)))}/></div>
+        <div className="bd-field"><small>{rot > 1 ? `Slots with ${rules.max_rotation} venues` : 'Venues in the slot'}</small>
+          {rot === 1 ? <span className="b-seg" role="group" aria-label="Venues in the rotation slot">
+            {[rules.min_rotation, rules.max_rotation].map(k => <button key={k} type="button" aria-pressed={doc.rotations[0].length === k}
+              onClick={() => update(d => reshape(d, races, [k]))}>{k} venues</button>)}</span>
+            : rot > 1 ? <Stepper label={`slots with ${rules.max_rotation} venues`} value={big} min={0} max={rot} hint={`the other ${rot - big} hold ${rules.min_rotation}`}
+              onChange={v => update(d => bigFirst(d, races, v, rules.min_rotation, rules.max_rotation))}/>
+            : <span className="bd-none">no rotation slots</span>}</div>
+        <div className="bd-field"><small>First season</small>
+          <span className="year-range b-year"><ChampionshipPicker docked={false} label="First season" caption={String(doc.first_season)} value={String(doc.first_season)}
+            options={Array.from({ length: 10 }, (_, k) => nextYear() + k).map(y => ({ id: String(y), label: String(y) }))}
+            onChange={k => { setOffset(0); setMoving(null); update(d => ({ ...d, first_season: Number(k), seasons: [] })) }}/></span></div>
+        <CheckChips checks={checks} busy={checking}/>
       </div>
     </Card>
 
-    <div className="builder-top">
-      <Card className="globe-card" eyebrow="Pick venues" title="Every Formula One venue">
-        <Globe venues={globe} route={route} picked={picked} focus={focus} onPick={id => pick(id, false)}/>
-        <p className="cal-legend globe-legend">
-          <span><i className="dot permanent"/>permanent</span><span><i className="dot rotation"/>in a rotation</span>
-          <span><i className="dot recent"/>raced in the last {rules.recent_years} years</span><span><i className="dot historic"/>historic</span>
-          {route.length > 1 && <span>line: route of {shownLine}</span>}
-        </p>
+    <div className="bd-top">
+      <Card className="bd-globe-card" eyebrow="Pick venues" title="The route, round by round"
+        actions={<p className="cs-zones">{ZONES.filter(z => routeVenues.some(v => zone(v.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}</p>}>
+        <div className="bd-globe">
+          <Globe glow venues={globe} route={route} legColours={routeVenues.slice(1).map(v => vColour(v))} picked={picked} focus={focus} onPick={id => pick(id, false)}
+            label={`Every Formula One venue on a globe, with the ${shownLine} route of this calendar numbered round by round`}/>
+          {pv && <PickCard v={pv} r={role(pv.id)} year={shownLine} target={target ? slotName(target) : null}
+            fits={lineIds.includes(pv.id) || role(pv.id).role === 'none' ? fitsFor(pv.id, shownLine, shown.races, venues, rules) : null}
+            onAdd={() => add(pv.id)} onRemove={() => remove(pv.id)} onClose={() => setPicked(null)}
+            onPlace={editable && lineIds.includes(pv.id) && shown.races.length ? () => { setMoving(pv.id); document.querySelector(".bd-season")?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } : null}/>}
+        </div>
+        <p className="cs-hint">Drag to spin · scroll to zoom · far side faded · numbers = round · click a venue to see it</p>
       </Card>
-      <VenuePanel list={list} picked={picked} rules={rules} role={role} target={target ? slotName(target) : null} onPick={pick} onRemove={remove}/>
+      <VenueList list={list} picked={picked} placing={moving} rules={rules} role={role} target={target ? slotName(target) : null} year={doc.first_season}
+        onPick={id => pick(id)} onAdd={add} onRemove={remove}/>
     </div>
 
-    <Card eyebrow="4 · Fill the slots" title={empty.length ? `${slots(doc).length - empty.length} of ${slots(doc).length} filled` : 'Every slot is filled'}>
-      <p className="muted b-explain">{target ? <>Pick a venue on the globe or in the list: it goes into <b>{slotName(target)}</b>. Click any slot to fill or replace it.</> : 'Click a slot to replace its venue.'}</p>
-      <div className="b-setup">
-        <div>
-          <h4>Permanent ({doc.permanent.length})</h4>
-          <div className="b-pgrid">{doc.permanent.map((id, i) => <SlotButton key={i} label={`${i + 1}`} v={venues.get(id)} active={sameSlot(target, { kind: 'p', i })}
-            onClick={() => { setActive({ kind: 'p', i }); if (id) pick(id) }} onClear={() => clear({ kind: 'p', i })}/>)}</div>
-        </div>
-        <div>
-          <h4>Rotations ({doc.rotations.length})</h4>
-          {doc.rotations.length === 0 && <p className="muted b-none">None: add rotation slots in step 2.</p>}
-          <div className="b-slots">{doc.rotations.map((r, s) => <div key={s} className="b-slot">
-            <b>Rotation {s + 1}<small>{r.length} venues, one a season</small></b>
-            {r.map((id, k) => <div key={k} className="b-slot-row">
-              <span className="yrs">{Array.from({ length: 2 }, (_, j) => doc.first_season + k + j * r.length).join(', ')}…</span>
-              <SlotButton label={`R${s + 1}.${k + 1}`} v={venues.get(id)} active={sameSlot(target, { kind: 'r', s, k })}
-                onClick={() => { setActive({ kind: 'r', s, k }); if (id) pick(id) }} onClear={() => clear({ kind: 'r', s, k })}/>
-              <span className="b-move">
-                <button type="button" disabled={k === 0} aria-label="Race earlier in the cycle" onClick={() => update(d => ({ ...d, rotations: d.rotations.map((x, j) => j !== s ? x : x.map((y, i) => i === k - 1 ? x[k] : i === k ? x[k - 1] : y)) }))}>↑</button>
-                <button type="button" disabled={k === r.length - 1} aria-label="Race later in the cycle" onClick={() => update(d => ({ ...d, rotations: d.rotations.map((x, j) => j !== s ? x : x.map((y, i) => i === k + 1 ? x[k] : i === k ? x[k + 1] : y)) }))}>↓</button>
-              </span>
-            </div>)}
-          </div>)}</div>
-        </div>
-      </div>
-      {problems.length > 0 && <ul className="b-problems">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
-    </Card>
-
-    <Card eyebrow="Season lines" title={empty.length ? 'Fill every slot to see the seasons' : problems.length ? 'Fix the points above to see the seasons' : `${lines[0]}${n > 1 ? `–${lines[lines.length - 1]}` : ''}`}
-      actions={problems.length || empty.length ? null : <div className="b-roll">
-        {checking && <span className="muted">checking…</span>}
-        {editable && anySuggested && check && <button type="button" className="b-btn primary" onClick={useSuggested}>Use the suggested order</button>}
-        {editable && !anySuggested && <button type="button" className="b-btn" onClick={useSuggested}>Reset to the suggested order</button>}
-        {doc.rotations.length > 0 && <>
-          <button type="button" className="b-btn" disabled={offset === 0} onClick={() => setOffset(o => Math.max(0, o - n))}>◂ Earlier</button>
-          <button type="button" className="b-btn" onClick={() => setOffset(o => o + n)}>Later ▸</button>
-        </>}
+    <Card className="bd-season" eyebrow="The season, weekend by weekend"
+      title={empty.length ? 'Fill every slot to see the seasons' : problems.length ? 'Fix the points below to see the seasons' : span}
+      actions={<div className="bd-season-tools">
+        {n > 1 && <Segments label="Season" options={lines.map(String)} value={String(shownLine)} change={y => { setLine(Number(y)); setMoving(null) }}/>}
+        <ViewSwitch view={view} setView={setView}/>
       </div>}>
+      {problems.length > 0 && <ul className="b-problems">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+      {empty.length > 0 && <p className="muted">{empty.length} of {slots(doc).length} slots are empty: pick venues on the globe or in the list. The next pick goes into <b>{target ? slotName(target) : ''}</b>.</p>}
       {problems.length === 0 && empty.length === 0 && <>
-        <p className="muted b-explain">{editable
-          ? <>The calendar keeps {n === 1 ? 'one season line' : `${n} season lines`}: {doc.rotations.length ? `with the rotations, the venues repeat every ${cycle} season${cycle > 1 ? 's' : ''}; ` : ''}the program suggests the shortest-travel order that keeps every rule. Drag a round to another weekend, or click it and then a free week; every change is checked.</>
-          : <>Later seasons of the cycle, as the program would order them (only the first {n === 1 ? 'season is' : `${n} seasons are`} saved with the calendar).</>}</p>
         {!check && <p className="muted">Searching the best order…</p>}
-        <SeasonLegend/>
-        {lines.map(y => { const l = lineRaces(y); return <SeasonLine key={y} year={y} races={l.races} venues={venues} built={built(y)} editable={editable} suggested={l.suggested}
-          rotation={rotationIds}
-          selected={y === shownLine} onSelect={() => setLine(y)} onChange={rs => setLineRaces(y, rs)}/> })}
+        <LineStrip year={shownLine} races={shown.races} venues={venues} built={b} editable={editable} slotOf={slotIn} view={view}
+          moving={moving} setMoving={setMoving} onChange={rs => setLineRaces(shownLine, rs)} rules={rules} toPlace={editable ? toPlace : []}/>
+        <StripKey view={view} venues={routeVenues}/>
+        <div className="bd-verdict">
+          <p>{b == null ? (checking ? 'checking…' : '') : b.infeasible ? <span className="bad">{b.infeasible}</span>
+            : shown.suggested ? b.best && <>{km(b.best.total_km)} · {b.proved ? 'the shortest order that keeps every rule' : `the best order found, at most ${km(b.gap_km)} above the shortest possible`}</>
+            : b.user && <>{km(b.user.total_km)}{b.more_km != null && (b.more_km > 0.5 ? ` · ${km(b.more_km)} more than the best order` : ' · as short as the best order')}</>}
+            {shown.suggested && editable && <em className="sl-tag">Suggested</em>}</p>
+          <span>
+            {editable && anySuggested && check && <button type="button" className="b-btn primary" onClick={useSuggested}>Use the suggested order</button>}
+            {editable && !anySuggested && <button type="button" className="b-btn" onClick={useSuggested}>Reset to the suggested order</button>}
+            {rot > 0 && <>
+              <button type="button" className="b-btn" disabled={offset === 0} onClick={() => { setOffset(o => Math.max(0, o - n)); setMoving(null) }}>◂ Earlier</button>
+              <button type="button" className="b-btn" onClick={() => { setOffset(o => o + n); setMoving(null) }}>Later ▸</button></>}
+          </span>
+        </div>
+        {brokenRules.length > 0 && !shown.suggested && <ul className="sl-broken">{brokenRules.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+        <p className="muted small">{editable
+          ? <>The program suggests the shortest-travel order that keeps every rule. Drag a round to another weekend, or click it and then a free weekend; every change is checked.{n > 1 ? ` The calendar keeps ${n} season lines` : ''}{rot ? `; with the rotations, the venues repeat every ${cycle} season${cycle > 1 ? 's' : ''}.` : '.'}</>
+          : <>Later seasons of the cycle, as the program would order them (only the first {n === 1 ? 'season is' : `${n} seasons are`} saved with the calendar).</>}</p>
       </>}
     </Card>
 
+    <div className="bd-bottom">
+      <Card eyebrow="Rotation" title={rot ? `${words[rot] ?? rot} slot${rot > 1 ? 's' : ''}, ${big === 0 ? `${rules.min_rotation} venues each` : big === rot ? `${rules.max_rotation} venues each` : `${rules.min_rotation} or ${rules.max_rotation} venues each`}` : 'Every venue races every season'}
+        actions={rot ? <span className="bd-pill">pattern repeats every {cycle} year{cycle > 1 ? 's' : ''}</span> : null}>
+        <RotationTable doc={doc} years={lines} shown={shownLine} venues={venues} active={target?.kind === 'r' ? target : null}
+          raceOf={id => { const k = order.findIndex(r => r.circuit === id); return k < 0 ? null : { date: order[k].date, round: k + 1 } }}
+          onCell={(s, k) => { setActive({ kind: 'r', s, k }); const id = doc.rotations[s][k]; if (id) pick(id) }} onClear={(s, k) => clear({ kind: 'r', s, k })}
+          onMove={(s, k, by) => update(d => ({ ...d, rotations: d.rotations.map((x, j) => j !== s ? x : x.map((y, i) => i === k + by ? x[k] : i === k ? x[k + by] : y)) }))}
+          permanent={<div className="bd-perm">
+            <p className="bd-perm-h"><b>Permanent</b><small>{doc.permanent.filter(Boolean).length} of {doc.permanent.length} · every season</small></p>
+            <div className="bd-perm-grid">{doc.permanent.map((id, i) => { const v = venues.get(id), on = sameSlot(target, { kind: 'p', i })
+              return <span key={i} className={'bd-cell' + (on ? ' target' : '') + (id ? '' : ' empty')} style={{ '--c': vColour(v) } as CSSProperties}>
+                <button type="button" onClick={() => { setActive({ kind: 'p', i }); if (id) pick(id) }} title={v ? v.name : 'Empty: click, then pick a venue'}>{v ? short(v) : <i>{on ? 'pick a venue' : 'empty'}</i>}</button>
+                {id && <span className="bd-cell-tools"><button type="button" aria-label={`Empty this slot (${v?.name})`} onClick={() => clear({ kind: 'p', i })}>×</button></span>}
+              </span> })}</div>
+          </div>}/>
+        <p className="muted small bd-foot">Each slot keeps its weekend and sets its own venue count: {rules.min_rotation} venues take turns every other year, {rules.max_rotation} venues every third year.
+          {` ${doc.permanent.length} permanent venues + ${rot} slot${rot === 1 ? '' : 's'} = ${races} races a season, ${doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)} venues in all.`}</p>
+      </Card>
+      <RouteFigures year={shownLine} route={b ? (shown.suggested ? b.best : b.user) : null} order={order} venues={venues} rules={rules}/>
+    </div>
+
     <div className="builder-bottom">
-      <Card eyebrow="Why this calendar" title="Your reasoning">
+      <Card eyebrow="This calendar" title="Name and reasoning">
+        <input className="bd-name" value={doc.title} maxLength={80} placeholder="Name your calendar" aria-label="Calendar title" onChange={e => update(d => ({ ...d, title: e.target.value }))}/>
         <textarea className="b-text" value={doc.philosophy} maxLength={2000} rows={6} placeholder="What the calendar is built around: regions, travel, heritage, the fans…"
           onChange={e => update(d => ({ ...d, philosophy: e.target.value }))}/>
       </Card>
@@ -314,91 +352,32 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   </>
 }
 
-const slotName = (sl: Slot) => sl.kind === 'p' ? `permanent slot ${sl.i + 1}` : `rotation ${sl.s + 1}, place ${sl.k + 1}`
+const slotName = (sl: Slot) => sl.kind === 'p' ? `permanent slot ${sl.i + 1}` : `slot ${letter(sl.s)}, place ${sl.k + 1}`
+const km = (x: number) => Math.round(x).toLocaleString('en-GB') + ' km'
+const fmtDay = (d: string, short = false) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: short ? 'long' : 'short' })
 
-function SlotButton({ label, v, active, onClick, onClear }: { label: string; v?: Venue; active: boolean; onClick: () => void; onClear: () => void }) {
-  return <span className="b-slotbtn" data-active={active ? '' : undefined} data-empty={v ? undefined : ''}>
-    <button type="button" onClick={onClick} title={v?.name ?? 'Empty slot'}><small>{label}</small>{v ? <><b>{v.code}</b> {v.locality || v.name}</> : <i>empty</i>}</button>
-    {v && <button type="button" className="x" aria-label={`Empty this slot (${v.name})`} onClick={onClear}>×</button>}
-  </span>
-}
-
-/** A number the user types (kept within min-max when the field is left) or steps with − and +. */
-function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
-  const [text, setText] = useState(String(value))
-  useEffect(() => setText(String(value)), [value])
-  const commit = (t: string) => {
-    const n = Math.round(Number(t))
-    if (t.trim() === '' || !Number.isFinite(n)) { setText(String(value)); return }
-    const c = Math.min(max, Math.max(min, n))
-    setText(String(c))
-    if (c !== value) onChange(c)
-  }
-  const n = Number(text), out = text !== '' && Number.isFinite(n) && (n < min || n > max)
-  return <span className="b-stepper" data-out={out ? '' : undefined}>
-    <button type="button" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
-    <input type="text" inputMode="numeric" maxLength={2} aria-label={label} value={text}
-      onFocus={e => { const el = e.target; requestAnimationFrame(() => el.select()) }}
-      onChange={e => { const t = e.target.value.replace(/[^0-9]/g, ''); setText(t); const v = Number(t); if (t && v >= min && v <= max) onChange(v) }}
-      onBlur={e => commit(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') commit((e.target as HTMLInputElement).value); if (e.key === 'ArrowUp' && value < max) { e.preventDefault(); onChange(value + 1) } if (e.key === 'ArrowDown' && value > min) { e.preventDefault(); onChange(value - 1) } }}/>
-    <button type="button" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
-  </span>
-}
-
-type Filter = 'all' | 'recent' | 'historic' | 'chosen'
-function VenuePanel({ list, picked, rules, role, target, onPick, onRemove }: {
-  list: Venue[]; picked: string | null; rules: Rules; role: (id: string) => { role: string; slot?: number }; target: string | null
-  onPick: (id: string) => void; onRemove: (id: string) => void
-}) {
-  const [q, setQ] = useState(''), [filter, setFilter] = useState<Filter>('recent')
-  const v = list.find(x => x.id === picked) ?? null
-  const shown = list.filter(x => (filter === 'all' || (filter === 'recent' ? x.recent : filter === 'historic' ? !x.recent : role(x.id).role !== 'none'))
-    && (!q || `${x.name} ${x.locality} ${x.country} ${x.code}`.toLowerCase().includes(q.toLowerCase())))
-    .sort((a, b) => b.last_season - a.last_season || a.name.localeCompare(b.name))
-  const r = v ? role(v.id) : null
-  return <Card className="venue-card" eyebrow="Venues" title={`${list.length} circuits`}>
-    {v && r && <div className="v-detail">
-      <h4>{v.name}</h4>
-      <p className="muted">{[v.locality, v.country].filter(Boolean).join(', ')} · {v.races} championship race{v.races === 1 ? '' : 's'}, last in {v.last_season}
-        {v.length_km ? ` · ${v.length_km.toFixed(3)} km` : ''}{v.recent ? '' : ' · historic'}</p>
-      <p className="muted small">Races on the layout last used there, at the time it last raced.</p>
-      <ClimateStrip v={v}/>
-      <div className="v-actions">
-        {r.role !== 'none' ? <>
-          <span className="tag">{r.role === 'permanent' ? 'Permanent' : `Rotation ${r.slot}`}</span>
-          <button type="button" className="b-btn" onClick={() => onRemove(v.id)}>Take it out</button>
-        </> : <span className="muted small">Not in the calendar: every slot is filled, so empty one first (or click a slot to replace its venue).</span>}
-      </div>
-    </div>}
-    {target && <p className="v-target">Next pick goes into <b>{target}</b></p>}
-    <div className="v-tools">
-      <input type="search" placeholder="Search circuit, city, country" value={q} onChange={e => setQ(e.target.value)} aria-label="Search venues"/>
-      <div className="v-filters" role="group" aria-label="Show">
-        {([['recent', `Last ${rules.recent_years} years`], ['historic', 'Historic'], ['all', 'All'], ['chosen', 'Chosen']] as [Filter, string][]).map(([k, l]) =>
-          <button key={k} type="button" aria-pressed={filter === k} onClick={() => setFilter(k)}>{l}</button>)}
-      </div>
-    </div>
-    <ul className="v-list">{shown.map(x => { const rr = role(x.id); return <li key={x.id}>
-      <button type="button" aria-current={x.id === picked ? 'true' : undefined} onClick={() => onPick(x.id)}>
-        <b>{x.code}</b><span>{x.name}<small>{x.country} · last {x.last_season}{x.recent ? ` · last ${rules.recent_years} years` : ''}</small></span>
-        {rr.role !== 'none' && <em className={rr.role}>{rr.role === 'permanent' ? 'P' : `R${rr.slot}`}</em>}
-      </button></li> })}
-      {shown.length === 0 && <li className="muted">No venue matches.</li>}
-    </ul>
+/** The shown season's route in numbers: travel, longest leg, back-to-backs and triples, the summer break. */
+function RouteFigures({ year, route, order, venues, rules }: { year: number; route: BuiltRoute | null; order: Race[]; venues: Map<string, Venue>; rules: Rules }) {
+  const name = (id?: string) => { const v = id ? venues.get(id) : undefined; return short(v) }
+  const legs = (route?.races ?? []).map((r, k, a) => ({ km: r.leg_km, from: a[k - 1]?.circuit, to: r.circuit })).filter(l => l.from)
+  const longest = legs.reduce<(typeof legs)[number] | null>((b, l) => !b || l.km > b.km ? l : b, null)
+  const sundays = seasonSundays(year), weeks = order.map(r => sundays.indexOf(r.date)).filter(k => k >= 0).sort((a, b) => a - b)
+  const runs: number[][] = []
+  for (const w of weeks) { const l = runs[runs.length - 1]; if (l && w === l[l.length - 1] + 1) l.push(w); else runs.push([w]) }
+  const doubles = runs.filter(r => r.length === 2).length, triples = runs.filter(r => r.length >= 3).length
+  const taken = new Set(weeks)
+  let brk: number[] = [], cur: number[] = []
+  sundays.forEach((d, k) => { if ((d.slice(5, 7) === '07' || d.slice(5, 7) === '08') && !taken.has(k)) cur.push(k); else { if (cur.length > brk.length) brk = cur; cur = [] } })
+  if (cur.length > brk.length) brk = cur
+  return <Card className="bd-figs" eyebrow="This calendar" title="The route in numbers" actions={<span className="bd-pill">{year}</span>}>
+    {order.length ? <div className="cs-tiles">
+      <p><small>Travel</small><b>{route ? `${Math.round(route.total_km / 1000)}k km` : '–'}</b><span>great circle, race to race</span></p>
+      <p><small>Longest leg</small><b>{longest ? km(longest.km) : '–'}</b><span>{longest ? `${name(longest.from)} → ${name(longest.to)}` : 'no route yet'}</span></p>
+      <p><small>Back-to-backs</small><b>{doubles}</b><span>and {triples} triple-header{triples === 1 ? '' : 's'}</span></p>
+      <p><small>Summer break</small><b>{brk.length} week{brk.length === 1 ? '' : 's'}</b>
+        <span>{brk.length ? `${fmtDay(sundays[brk[0]])} – ${fmtDay(sundays[brk[brk.length - 1]])}, nothing raced` : 'no free weekend in July–August'}{brk.length < rules.summer_break_weekends ? ` · needs ${rules.summer_break_weekends}` : ''}</span></p>
+    </div> : <p className="muted">The figures appear once every slot is filled and the season is ordered.</p>}
   </Card>
-}
-
-/** The venue's climate over the racing season (March to mid-December), week by week. */
-function ClimateStrip({ v }: { v: Venue }) {
-  const weeks = v.climate.filter(w => w.week >= 9 && w.week <= 50)
-  if (!weeks.length) return null
-  return <div className="v-climate">
-    <div className="v-weeks">{weeks.map(w => <i key={w.week} data-s={w.status}
-      title={`Week ${w.week}: typical top ${w.tmax_median.toFixed(0)} °C, rain on ${Math.round(w.rain_day_share * 100)} % of days${w.why.length ? '\n' + w.why.join('\n') : ''}`}/>)}</div>
-    <p className="muted small"><span>Mar</span><span>Jun</span><span>Sep</span><span>Dec</span></p>
-    <p className="muted small">{v.climate_source === 'estimated' ? 'Estimated climate (from latitude) until the measured 30-year climate of this venue is in. ' : 'Climate of 30 years (1996-2025). '}
-      <i className="key blocked"/> snow or freezing: weeks blocked · <i className="key warn"/> heat warning</p>
-  </div>
 }
 
 function SimulationCard({ reason, line }: { reason: string; line: number }) {
