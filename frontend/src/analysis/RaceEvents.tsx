@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
 import { RaceHighlights } from './RaceHighlights'
+import { GridFlag, PassBars, PassLaps, PassesPerRace, SeasonPassBars } from './OvertakingViews'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
 import type { EventRaceEvents, RacePenalty } from '../api/types/event-race-events'
@@ -130,23 +131,26 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
 export function Overtaking({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   if (year < 2018) return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Lap data starts in 2018.</Empty></Card>
-  if (round == null) return <><SeasonOvertaking year={year}/><PickRace year={year} view="overtaking" races={races}/></>
+  if (round == null) return <><SeasonOvertaking year={year} races={races}/><PickRace year={year} view="overtaking" races={races}/></>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
   return <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div>
     <RaceOvertaking key={`${year}-${round}-${shown}`} year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>
 }
 
-function SeasonOvertaking({ year }: { year: number }) {
+function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonRaceEvents(year, signal), [year])
+  const name = (key: string) => { const r = races.find(x => eventKey(year, x.event.round) === key); return r ? shortName(r.event.name) : key }
   const [by, setBy] = useState('made')
+  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Nothing measured for {year} yet.</Empty></Card>
   const key = (r: (typeof state.data.drivers)[number]) => by === 'lost' ? -r.passes_lost : by === 'net' ? r.passes_made - r.passes_lost
     : by === 'start' ? r.start_gained : by === 'per' ? r.passes_made / Math.max(r.races, 1) : r.passes_made
   const rows = [...state.data.drivers].sort((a, b) => key(b) - key(a))
   const best = (f: (r: (typeof rows)[number]) => number) => Math.max(...rows.map(f))
-  return <Card className="champ-full" eyebrow="Overtaking" title={`${year}: places made on track`}>
-    <div className="tg-table-wrap"><table className="tg-table">
+  return <><div className="ov-season-pair"><Card eyebrow="Overtaking" title={`${year}: places made on track`}
+    actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
+    {view === 'Chart' ? <SeasonPassBars rows={state.data.drivers} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>#</th><th>Driver</th><th>Races</th><SortHead id="made" by={by} set={setBy}>Passes made</SortHead><SortHead id="per" by={by} set={setBy}>Per race</SortHead>
         <SortHead id="lost" by={by} set={setBy}>Passed</SortHead><SortHead id="net" by={by} set={setBy}>Net</SortHead><SortHead id="start" by={by} set={setBy}>Places at the start</SortHead></tr></thead>
       <tbody>{rows.map((r, k) => <tr key={r.driver.id}>
@@ -158,39 +162,38 @@ function SeasonOvertaking({ year }: { year: number }) {
         <td className={'fl-num' + (by === 'lost' ? ' cp-sorted' : '')}>{r.passes_lost}</td>
         <td className={'fl-num' + (by === 'net' ? ' cp-sorted' : '')}>{signed(r.passes_made - r.passes_lost)}</td>
         <td className={'fl-num' + (r.start_gained === best(x => x.start_gained) ? ' fl-best' : '') + (by === 'start' ? ' cp-sorted' : '')}>{signed(r.start_gained)}</td>
-      </tr>)}</tbody></table></div>
-    <Method>Grands prix only. Passes made: times the driver moved ahead of another car on track between the ends of two laps, both
+      </tr>)}</tbody></table></div>}
+    <Method>{view === 'Chart' ? 'Ranked by the net (passes made minus times passed); the table has passes per race and the places made at the start. ' : ''}Grands prix only. Passes made: times the driver moved ahead of another car on track between the ends of two laps, both
       cars running, neither on an in-lap or out-lap, and the lap green; passed: the other way round. A car slowing with a problem counts as
       passed. Places at the start: grid slot (after penalties; the back of the field for a pit lane start) to the end of lap 1, added over the
       season. A driver starting further back has more cars to pass, so compare with the grid in mind. Click a column to rank by it.</Method>
   </Card>
+  <Card eyebrow="Races" title="Passes per race"><PassesPerRace races={state.data.races} name={name}/>
+    <Method>Passes on track at each grand prix of {year} (round numbers below), counted as above.</Method></Card></div></>
 }
 
 function RaceOvertaking({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
   const state = useApi(signal => api.raceEvents(eventKey(year, round), session, signal), [year, round, session])
   const [focus, setFocus] = useState('')
+  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Overtaking" title="Passes"><Empty>Not measured for this {session}.</Empty></Card>
   const d = state.data
   const laps = d.laps ?? 1
-  const perLap = Array.from({ length: laps }, (_, k) => d.passes.filter(p => p.lap === k + 1))
-  const top = Math.max(...perLap.map(p => p.length), 1)
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
   const mine = focus ? d.passes.filter(p => p.passer === focus || p.passed === focus) : []
-  const neutralAt = (lap: number) => d.neutral.find(n => (n.from_lap ?? 0) <= lap && lap <= (n.to_lap ?? laps))?.kind
+  const pick = (c: string) => setFocus(focus === c ? '' : c)
+  const passList = focus && <div className="re-passes"><h3 className="re-h">{focus}: every pass</h3>
+    {mine.length === 0 ? <Empty>No passes on track either way.</Empty> : <ol className="re-list">{mine.map((p, k) => <li key={k}>
+      <span className="pit-n">lap {p.lap}</span>
+      {p.passer === focus ? <span>passed <span className="pace-team tint" style={colour(team(p.passed), year) as CSSProperties}><i/>{p.passed}</span> for P{p.position}</span>
+        : <span>passed by <span className="pace-team tint" style={colour(team(p.passer), year) as CSSProperties}><i/>{p.passer}</span>, down to P{p.position + 1}</span>}
+    </li>)}</ol>}</div>
   return <>
-    <Card className="champ-full" eyebrow="Overtaking" title="Passes lap by lap">
-      <div className="re-laps" role="img" aria-label="Passes on each lap">{perLap.map((p, k) => {
-        const n = neutralAt(k + 1)
-        return <span key={k} className={'re-lap' + (n ? ' re-n-' + n : '')} title={`Lap ${k + 1}: ${n ? NEUTRAL[n] : p.length + ' pass' + (p.length === 1 ? '' : 'es')}`}>
-          <i style={{ height: `${p.length / top * 100}%` }} className={focus && p.some(x => x.passer === focus || x.passed === focus) ? 'on' : ''}/></span>
-      })}</div>
-      <div className="re-axis"><span>Lap 1</span><span>Lap {Math.round(laps / 2)}</span><span>Lap {laps}</span></div>
-      <p className="pace-legend"><span><i className="re-key re-pass"/>Passes on the lap</span>{d.neutral.length > 0 && <span><i className="re-key re-sc"/>Neutralised (not counted)</span>}
-        <span className="pit-n">{d.passes.length} passes in all · tallest bar {top}</span></p>
-    </Card>
-    <Card className="champ-full" eyebrow="Overtaking" title="Each driver's race">
-      <div className="tg-table-wrap"><table className="tg-table">
+    <Card className="champ-full" eyebrow="Each driver's race" title="Grid, lap one, flag"
+      actions={<><span className="pit-n ov-count">{d.passes.length} passes on track · × did not finish</span><Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
+      {view === 'Chart' ? <div className="ov-top"><GridFlag d={d} year={year} focus={focus} pick={pick}/><PassBars d={d} year={year} focus={focus} pick={pick}/></div>
+        : <div className="tg-table-wrap"><table className="tg-table">
         <thead><tr><th>Driver</th><th>Grid</th><th>Lap 1</th><th>Finish</th><th>At the start</th><th>Passes made</th><th>Passed</th><th/></tr></thead>
         <tbody>{d.drivers.map(r => { const g = r.lap1 == null ? null : (r.grid ?? d.starters) - r.lap1
           return <tr key={r.driver.number} className={focus === r.driver.code ? 'cp-marked' : ''}>
@@ -200,15 +203,17 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
             <td className={'fl-num' + (g != null && g > 0 ? ' re-up' : g != null && g < 0 ? ' re-down' : '')}>{g == null ? '–' : signed(g)}</td>
             <td className="fl-num">{r.passes_made || '–'}</td><td className="fl-num">{r.passes_lost || '–'}</td>
             <td><button type="button" className="re-show" aria-pressed={focus === r.driver.code} onClick={() => setFocus(focus === r.driver.code ? '' : r.driver.code)}>{focus === r.driver.code ? 'Hide' : 'Show'} passes</button></td>
-          </tr> })}</tbody></table></div>
-      {focus && <div className="re-passes"><h3 className="re-h">{focus}: every pass</h3>
-        {mine.length === 0 ? <Empty>No passes on track either way.</Empty> : <ol className="re-list">{mine.map((p, k) => <li key={k}>
-          <span className="pit-n">lap {p.lap}</span>
-          {p.passer === focus ? <span>passed <span className="pace-team tint" style={colour(team(p.passed), year) as CSSProperties}><i/>{p.passed}</span> for P{p.position}</span>
-            : <span>passed by <span className="pace-team tint" style={colour(team(p.passer), year) as CSSProperties}><i/>{p.passer}</span>, down to P{p.position + 1}</span>}
-        </li>)}</ol>}</div>}
-      <Method>At the start: places from the grid (after penalties) to the end of lap 1. Passes as in the season table: on track, green laps,
-        no stops. Show passes lists every pass a driver made or lost, with the lap.</Method>
+          </tr> })}</tbody></table></div>}
+      {passList}
+      <Method>Left: each driver's grid slot (after penalties; PL a pit lane start), place at the end of lap 1 and at the flag; the four who moved
+        most in colour (or the driver picked). Right: passes made on track and times passed, the places gained at the start and the net from
+        passes; click a driver to light them up and list every pass. Passes: on track, green laps, no stops; lap 1 is the start.</Method>
+    </Card>
+    <Card className="champ-full" eyebrow="Overtaking" title="Passes lap by lap"
+      actions={<p className="pace-legend">{d.neutral.length > 0 && <span><i className="sx-key sx-sc"/>neutralised (not counted)</span>}<span><i className="ov-sq-key"/>a pass</span>
+        {focus && <span><i className="ov-sq-key on"/>{focus}'s passes</span>}{focus && <span><i className="ov-sq-key lost"/>{focus} passed</span>}</p>}>
+      <PassLaps d={d} focus={focus} year={year}/>
+      <p className="pace-legend"><span className="pit-n">{d.passes.length} passes in all · pick a driver above to label their passes</span></p>
     </Card>
   </>
 }

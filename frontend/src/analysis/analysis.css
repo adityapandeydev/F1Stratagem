@@ -1032,3 +1032,53 @@ div.sx-stops { position: relative; height: calc(var(--rows) * 14px + 4px); margi
 .sx-fam-seq { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; } .sx-fam-seq span { display: inline-flex; align-items: center; gap: 3px; }
 .sx-fam-seq i { color: var(--muted); font-style: normal; font-size: 11px; } .sx-fam-seq .tyre { width: 36px; font-size: 9.5px; }
 .sx-fam-best { color: var(--muted); white-space: nowrap; } .sx-fam-best b { color: var(--text); }
+
+/* overtaking */
+.ov-count { font-size: 11.5px; margin-right: 6px; }
+.ov-top { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 28px; align-items: start; }
+@media (max-width: 1100px) { .ov-top { grid-template-columns: 1fr; } }
+.ov-slope { width: 100%; height: auto; overflow: visible; }
+.ov-col { fill: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.ov-slope g { cursor: pointer; }
+.ov-line { fill: none; stroke: var(--muted); stroke-opacity: .3; stroke-width: 1.2; }
+.ov-dot { fill: var(--muted); fill-opacity: .5; }
+.ov-lab { fill: var(--muted); font-size: 10.5px; font-weight: 600; }
+.ov-out { fill: #e5484d; font-size: 10px; font-weight: 700; }
+.ov-slope g.on .ov-line { stroke: var(--series); stroke-opacity: 1; stroke-width: 2.6; }
+.ov-slope g.on .ov-dot { fill: var(--series); fill-opacity: 1; }
+.ov-slope g.on .ov-lab { fill: var(--text); font-weight: 800; }
+.ov-bars ol { list-style: none; margin: 0; padding: 0; }
+.ov-bars li, .ov-bars-head { display: grid; grid-template-columns: 22px minmax(100px, 150px) minmax(0, 1fr) 40px 40px; gap: 10px; align-items: center; }
+.ov-season li, .ov-season .ov-bars-head { grid-template-columns: minmax(90px, 140px) minmax(0, 1fr) 44px; }
+.ov-bars li { min-height: 25px; font-size: 12.5px; cursor: pointer; border-radius: 6px; }
+.ov-season li { cursor: default; }
+.ov-bars li.on { background: color-mix(in srgb, var(--series) 14%, transparent); }
+.ov-bars li > .fl-num, .ov-bars li > b { text-align: right; }
+.ov-bars-head { color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding-bottom: 6px; }
+.ov-bars-head > span:nth-last-child(-n+2) { text-align: right; }
+.ov-season .ov-bars-head > span:nth-last-child(2) { text-align: left; }
+.ov-dual-h { display: grid; grid-template-columns: 1fr 1fr; } .ov-dual-h b { font-weight: 700; } .ov-dual-h b:first-child { text-align: right; padding-right: 8px; color: #e5484d; } .ov-dual-h b:last-child { padding-left: 8px; color: #2f9e57; }
+.ov-bars .pace-team i { background: var(--series); }
+.ov-dual { display: grid; grid-template-columns: 1fr 1fr; align-items: center; height: 12px; }
+.ov-lost, .ov-made { display: flex; align-items: center; gap: 5px; height: 100%; }
+.ov-lost { justify-content: flex-end; border-right: 1.5px solid var(--muted); padding-right: 0; }
+.ov-lost i { height: 9px; border-radius: 4px 0 0 4px; background: #e5484d; opacity: .85; }
+.ov-made i { height: 9px; border-radius: 0 4px 4px 0; background: var(--series); }
+.ov-dual small { color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ov-laps { position: relative; height: calc(var(--rows) * 14px + 22px); }
+.ov-sq { display: block; width: min(12px, 90%); aspect-ratio: 1; border-radius: 2px; background: color-mix(in srgb, var(--muted) 70%, transparent); position: relative; }
+.ov-sq.on { background: var(--series); box-shadow: 0 0 0 1.5px var(--text); }
+.ov-sq.lost { background: #e5484d; }
+.ov-tag { position: absolute; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 10px; font-weight: 750; color: var(--text); }
+.ov-sq + .ov-sq.on .ov-tag { display: none; }
+.ov-sq-key { width: 10px !important; height: 10px !important; border-radius: 2px !important; background: color-mix(in srgb, var(--muted) 70%, transparent) !important; }
+.ov-sq-key.on { background: var(--text) !important; } .ov-sq-key.lost { background: #e5484d !important; }
+.ov-season-pair { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--section-gap); align-items: start; margin-bottom: var(--section-gap); }
+@media (max-width: 1100px) { .ov-season-pair { grid-template-columns: 1fr; } }
+.ov-per { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; height: 180px; align-items: end; margin-top: 14px; }
+.ov-per span { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; gap: 3px; }
+.ov-per span i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, #5b6cf0 75%, transparent); }
+.ov-per span b { font-size: 9.5px; color: var(--muted); font-weight: 650; }
+.ov-avg { position: absolute; left: 0; right: 0; height: 0; border-top: 1.5px dashed var(--text); opacity: .6; z-index: 1; }
+.ov-avg-key { width: 16px !important; height: 0 !important; border-top: 1.5px dashed var(--text); border-radius: 0 !important; background: none !important; }
+.ov-per-axis { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; margin-top: 4px; } .ov-per-axis small { text-align: center; color: var(--muted); font-size: 10px; }
