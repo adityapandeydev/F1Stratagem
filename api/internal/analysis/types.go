@@ -55,7 +55,8 @@ type Card struct {
 }
 
 // Reason explains a team (or the whole session, empty team) the card cannot show as a plain published figure.
-// State: unmeasured (no figure), hidden (measured, not published) or not_in_season_table (published, not counted).
+// State: unmeasured (no figure), hidden (measured, not published), not_in_season_table (published, not counted) or note
+// (counted and published, with a short note for readers, e.g. a race run at managed pace).
 type Reason struct {
 	State   string              `json:"state"`
 	Code    string              `json:"code"`

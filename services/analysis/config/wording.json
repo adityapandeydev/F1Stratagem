@@ -84,5 +84,11 @@
   "driver_skill": {
     "no_prior_estimate": "No prior estimate: this driver had not been compared with a teammate before this weekend. The model starts them at the average, and that starting point is not shown as a measured skill.",
     "estimate": "Driver skill before this weekend, from {comparisons} teammate comparisons made before it (lower is quicker)."
+  },
+  "race_notes": {
+    "_about": "A short note shown under one race's pace card (keyed by event, then session), for a race whose gaps the method counts but readers should read with care.",
+    "2025-08": {
+      "race": "Monaco 2025: two pit stops were compulsory and the leading teams managed their pace to hold track position, so the gaps at this race show managed pace, not the cars' full pace."
+    }
   }
 }

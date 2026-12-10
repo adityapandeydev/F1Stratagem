@@ -138,6 +138,7 @@ func (s *Store) PaceEvent(ctx context.Context, m measure, st site, event string,
 	if err != nil {
 		return PaceEventResponse{}, err
 	}
+	reasons = append(reasons, st.wording.raceNote(event, m.Session)...)
 	return PaceEventResponse{Measure: m.ref(), Event: ev, Card: card, Rows: rows, Reasons: reasons}, nil
 }
 

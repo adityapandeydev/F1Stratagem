@@ -53,6 +53,21 @@ type wordingFile struct {
 	Reasons     map[string]map[string]string `json:"reasons"`
 	Notes       map[string]string            `json:"notes"`
 	DriverSkill map[string]string            `json:"driver_skill"`
+	// RaceNotes: a short note under one race's cards, keyed by event then session (race or qualifying).
+	RaceNotes map[string]json.RawMessage `json:"race_notes"`
+}
+
+// raceNote: the note for an event's session, as a reason of state "note" (none when there is no note).
+func (w wordingFile) raceNote(event, session string) []Reason {
+	raw, ok := w.RaceNotes[event]
+	if !ok {
+		return nil
+	}
+	var bySession map[string]string
+	if json.Unmarshal(raw, &bySession) != nil || bySession[session] == "" {
+		return nil
+	}
+	return []Reason{{State: "note", Code: "race_note", Session: session, Details: []map[string]string{}, Text: []string{bySession[session]}}}
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
