@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
 import { RaceSummaryCard, SeasonEventsCards } from './RaceEvents'
 import { Link } from 'react-router'
@@ -18,16 +18,12 @@ import { Tyre, count } from './Tyre'
 import { RaceUndercuts, SeasonUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
 import { RaceConsistency, SeasonConsistency } from './Consistency'
+import { Bands, LapRows, WhatHappened, fmtLap, type Driver, type Lap } from './RaceStoryViews'
+import type { Neutralisation } from '../api/types/event-race-events'
 
-/** One lap of one driver. */
-type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
-  age: number | null; pitIn: boolean; pitOut: boolean; clean: boolean; track: string | null; fresh: boolean | null }
-/** One driver's race: laps by lap number, final place, team and shade among teammates. */
-type Driver = { id: string; code: string; team: string; step: number; laps: Lap[]; byLap: Map<number, Lap>; finish: number }
 
 const COMPOUNDS: Record<string, string> = { SOFT: 'Soft', MEDIUM: 'Medium', HARD: 'Hard', INTERMEDIATE: 'Intermediate', WET: 'Wet' }
 const compoundClass = (c: string | null) => 'c-' + (c ?? 'unknown').toLowerCase()
-const fmtLap = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
 
 function build(data: EventLaps): Driver[] {
   const c = data.columns
@@ -95,28 +91,34 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
   const { state, drivers } = useRaceLaps(year, round, session === 'Race' ? 'race' : 'sprint')
   const [focus, setFocus] = useState<string | null>(null)
   const [scope, setScope] = useState<'Top 10' | 'All'>('Top 10')
-  const shown = scope === 'Top 10' ? drivers.slice(0, 10) : drivers
+  const [traffic, setTraffic] = useState<'Chart' | 'Table'>('Chart')
+  const id = session === 'Race' ? 'race' : 'sprint'
+  const ev = useApi(signal => api.raceEvents(eventKey(year, round), id, signal), [year, round, id])
+  const neutral = ev.status === 'ok' ? ev.data.neutral : []
+  // Top 10: the first ten finishers in colour, the rest of the field in grey behind them
+  const hi = new Set((scope === 'Top 10' ? drivers.slice(0, 10) : drivers).map(d => d.id))
   return <Gate state={state} year={year}>
     <div className="story-bar">{switcher}<Segments label="Drivers" options={['Top 10', 'All'] as const} value={scope} change={setScope}/>
       <p className="story-chips">{drivers.map(d => <button key={d.id} type="button" className={'tint' + (focus === d.id ? ' on' : '')}
         style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} title="Highlight this driver"><i/>{d.code}</button>)}</p>
     </div>
-    <div className="pace-pair">
-      <Card eyebrow="Positions" title="Lap by lap"><PositionChart drivers={shown} year={year} focus={focus}/></Card>
-      <Card eyebrow="Race trace" title="Gap to the leader"><RaceTrace drivers={shown} year={year} focus={focus}/></Card>
-    </div>
-    <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver"><Spread drivers={drivers} year={year} focus={focus}/></Card>
-    <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={shown.slice(0, 6)} year={year} focus={focus}/></Card>
+    <WhatHappened drivers={drivers} ev={ev.status === 'ok' ? ev.data : null} year={year}/>
+    <Card className="champ-full" eyebrow="Positions" title="Lap by lap"><PositionChart drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
+    <Card className="champ-full" eyebrow="Race trace" title="Gap to the leader"><RaceTrace drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
+    <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver"><LapRows drivers={drivers} year={year} focus={focus}/></Card>
+    <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
     <StintCompare drivers={drivers} year={year}/>
-    <RaceTraffic year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
-    <RaceConsistency year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
-    <RaceSummaryCard year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}/>
+    <div className={traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}>
+      <RaceConsistency year={year} round={round} session={id}/>
+      <RaceTraffic year={year} round={round} session={id} view={traffic} setView={setTraffic}/>
+    </div>
+    <RaceSummaryCard year={year} round={round} session={id}/>
   </Gate>
 }
 
 // ---- charts ---------------------------------------------------------------------------
 
-const Wd = 640, Hd = 320, L = 40, R = 52, T = 14, B = 26
+const Wd = 1200, Hd = 420, L = 44, R = 56, T = 14, B = 26
 
 function Axes({ laps, y, ticks, label }: { laps: number; y: (v: number) => number; ticks: number[]; label: (v: number) => string }) {
   const x = (l: number) => L + (l - 1) / Math.max(1, laps - 1) * (Wd - L - R)
@@ -128,9 +130,23 @@ function Axes({ laps, y, ticks, label }: { laps: number; y: (v: number) => numbe
   </>
 }
 
-function lines(drivers: Driver[], laps: number, y: (l: Lap, d: Driver) => number | null, focus: string | null, year: number, label = true) {
-  const x = (l: number) => L + (l - 1) / Math.max(1, laps - 1) * (Wd - L - R)
-  return drivers.map(d => {
+const xLap = (laps: number) => (l: number) => L + (l - 1) / Math.max(1, laps - 1) * (Wd - L - R)
+
+/** One line per driver; drivers outside the highlighted set drawn thin and grey behind the rest, without a label. */
+function lines(drivers: Driver[], laps: number, y: (l: Lap, d: Driver) => number | null, focus: string | null, year: number, label = true, hi?: Set<string>) {
+  const x = xLap(laps)
+  const order = hi ? [...drivers].sort((a, b) => Number(hi.has(a.id)) - Number(hi.has(b.id))) : drivers
+  // end labels: pushed apart so close finishers do not print on top of each other
+  const ends = new Map<string, number>()
+  if (label) {
+    const ls = order.filter(d => !(hi && !hi.has(d.id) && focus !== d.id)).flatMap(d => {
+      const last = [...d.laps].reverse().find(l => y(l, d) != null)
+      return last ? [{ id: d.id, x: x(last.lap), y: y(last, d)! }] : []
+    }).sort((a, b) => a.y - b.y)
+    ls.forEach((l, i) => { const p = ls.slice(0, i).reverse().find(q => Math.abs(q.x - l.x) < 30); if (p && l.y < p.y + 11) l.y = p.y + 11; ends.set(l.id, l.y) })
+  }
+  return order.map(d => {
+    const grey = hi && !hi.has(d.id) && focus !== d.id
     let path = '', prev = false
     for (const l of d.laps) {
       const v = y(l, d)
@@ -140,26 +156,29 @@ function lines(drivers: Driver[], laps: number, y: (l: Lap, d: Driver) => number
     }
     const last = [...d.laps].reverse().find(l => y(l, d) != null)
     const dim = focus && focus !== d.id
-    return <g key={d.id} className="tint" style={colour(d.team, year, d.step)} opacity={dim ? .15 : 1}>
-      <path d={path} fill="none" stroke="var(--series)" strokeWidth={focus === d.id ? 3 : 1.8} strokeLinejoin="round"/>
-      {d.laps.filter(l => l.pitIn && y(l, d) != null).map(l => <circle key={l.lap} cx={x(l.lap)} cy={y(l, d)!} r="3" fill="var(--series)"><title>{d.code} pits, lap {l.lap}</title></circle>)}
-      {label && last && <text x={x(last.lap) + 6} y={y(last, d)! + 3} className="end-label">{d.code}</text>}
+    return <g key={d.id} className={'tint' + (grey ? ' rs-grey' : '')} style={colour(d.team, year, d.step)} opacity={dim ? .15 : 1}>
+      <path d={path} fill="none" stroke={grey ? 'var(--muted)' : 'var(--series)'} strokeOpacity={grey ? .35 : 1} strokeWidth={focus === d.id ? 3.2 : grey ? 1 : 2.2} strokeLinejoin="round"/>
+      {!grey && d.laps.filter(l => l.pitIn && y(l, d) != null).map(l => <circle key={l.lap} cx={x(l.lap)} cy={y(l, d)!} r="3" fill="var(--series)"><title>{d.code} pits, lap {l.lap}</title></circle>)}
+      {label && !grey && last && ends.has(d.id) && <text x={x(last.lap) + 6} y={ends.get(d.id)! + 3} className="end-label">{d.code}</text>}
       <title>{d.code}</title>
     </g>
   })
 }
 
-function PositionChart({ drivers, year, focus }: { drivers: Driver[]; year: number; focus: string | null }) {
+type ChartProps = { drivers: Driver[]; hi: Set<string>; year: number; focus: string | null; neutral: Neutralisation[] }
+
+function PositionChart({ drivers, hi, year, focus, neutral }: ChartProps) {
   const laps = Math.max(...drivers.map(d => d.laps.at(-1)?.lap ?? 0), 1)
   const n = Math.max(...drivers.flatMap(d => d.laps.map(l => l.position ?? 0)), 10)
   const y = (p: number) => T + (p - 1) / Math.max(1, n - 1) * (Hd - T - B)
-  return <svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines" role="img" aria-label="Positions lap by lap">
+  return <div className="rs-scroll"><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines rs-big" role="img" aria-label="Positions lap by lap">
+    <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={[1, 5, 10, 15, 20].filter(t => t <= n)} label={v => 'P' + v}/>
-    {lines(drivers, laps, l => l.position != null ? y(l.position) : null, focus, year)}
-  </svg>
+    {lines(drivers, laps, l => l.position != null ? y(l.position) : null, focus, year, true, hi)}
+  </svg></div>
 }
 
-function RaceTrace({ drivers, year, focus }: { drivers: Driver[]; year: number; focus: string | null }) {
+function RaceTrace({ drivers, hi, year, focus, neutral }: ChartProps) {
   const laps = Math.max(...drivers.map(d => d.laps.at(-1)?.lap ?? 0), 1)
   // the leader's time at the end of each lap: the first car to complete it
   const lead = new Map<number, number>()
@@ -169,13 +188,14 @@ function RaceTrace({ drivers, year, focus }: { drivers: Driver[]; year: number; 
   const max = Math.min(Math.max(...all, 10), 90)
   const y = (v: number) => T + Math.min(v, max) / max * (Hd - T - B)
   const ticks = [0, max / 3, 2 * max / 3, max].map(v => Math.round(v))
-  return <><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines" role="img" aria-label="Gap to the leader lap by lap">
+  return <><div className="rs-scroll"><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines rs-big" role="img" aria-label="Gap to the leader lap by lap">
+    <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={v => '+' + v + 's'}/>
-    {lines(drivers, laps, l => { const g = gap(l); return g == null ? null : y(g) }, focus, year)}
-  </svg>{all.some(v => v > max) && <Method>Gaps beyond {max} s are drawn at the bottom edge.</Method>}</>
+    {lines(drivers, laps, l => { const g = gap(l); return g == null ? null : y(g) }, focus, year, true, hi)}
+  </svg></div>{all.some(v => v > max) && <Method>Gaps beyond {max} s are drawn at the bottom edge.</Method>}</>
 }
 
-function Smoothed({ drivers, year, focus }: { drivers: Driver[]; year: number; focus: string | null }) {
+function Smoothed({ drivers, hi, year, focus, neutral }: ChartProps) {
   const laps = Math.max(...drivers.map(d => d.laps.at(-1)?.lap ?? 0), 1)
   // a rolling median of five clean laps, so pit laps and traffic do not jump the line
   const smooth = new Map(drivers.map(d => {
@@ -187,46 +207,45 @@ function Smoothed({ drivers, year, focus }: { drivers: Driver[]; year: number; f
   }))
   const vals = [...smooth.values()].flatMap(m => [...m.values()])
   if (!vals.length) return <Empty>No clean laps to smooth.</Empty>
-  const lo = Math.min(...vals), hi = Math.max(...vals)
-  const y = (v: number) => T + (v - lo) / Math.max(.5, hi - lo) * (Hd - T - B)
-  const ticks = [lo, (lo + hi) / 2, hi]
-  return <><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines" role="img" aria-label="Smoothed lap times">
+  const sv = [...vals].sort((p, q) => p - q), vlo = sv[0], vhi = sv[Math.floor((sv.length - 1) * .95)]
+  // the slowest 5 % (wet laps, a slow first stint) drawn at the bottom edge so the race's dry pace keeps the height
+  const y = (v: number) => T + (Math.min(v, vhi) - vlo) / Math.max(.5, vhi - vlo) * (Hd - T - B)
+  const ticks = [vlo, (vlo + vhi) / 2, vhi]
+  return <><div className="rs-scroll"><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines rs-big" role="img" aria-label="Smoothed lap times">
+    <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={fmtLap}/>
-    {lines(drivers, laps, (l, d) => { const v = smooth.get(d.id)?.get(l.lap); return v == null ? null : y(v) }, focus, year)}
-  </svg><Method>The six highest finishers shown (all drivers with All); a rolling median of five clean laps. Higher is quicker.</Method></>
+    {lines(drivers, laps, (l, d) => { const v = smooth.get(d.id)?.get(l.lap); return v == null ? null : y(v) }, focus, year, true, hi)}
+  </svg></div><Method>The six highest finishers in colour, the rest of the field in grey (everyone in colour with All); a rolling median of five clean laps. Higher is quicker. The slowest 5 % of the smoothed values are drawn at the bottom edge.</Method></>
 }
 
-/** Every clean lap as a dot coloured by compound, with each driver's median and middle half. */
-function Spread({ drivers, year, focus }: { drivers: Driver[]; year: number; focus: string | null }) {
-  const rows = drivers.map(d => {
-    const t = d.laps.filter(l => l.clean && l.time != null)
-    const s = t.map(l => l.time!).sort((a, b) => a - b)
-    const q = (p: number) => s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))]
-    return { d, laps: t, median: s.length ? q(.5) : null, q1: s.length ? q(.25) : null, q3: s.length ? q(.75) : null, mean: s.length ? s.reduce((a, b) => a + b, 0) / s.length : null }
-  }).filter(r => r.median != null).sort((a, b) => a.median! - b.median!)
-  if (!rows.length) return <Empty>No clean laps in this session.</Empty>
-  const all = rows.flatMap(r => r.laps.map(l => l.time!)).sort((a, b) => a - b)
-  const lo = all[0], hi = all[Math.floor(all.length * .98)]
-  const W2 = Math.max(720, rows.length * 46), H2 = 300, top = 12, bottom = 44, left = 56
-  const x = (i: number) => left + (i + .5) * (W2 - left - 10) / rows.length
-  const y = (v: number) => top + (Math.min(v, hi) - lo) / Math.max(.3, hi - lo) * (H2 - top - bottom)
-  const compounds = [...new Set(rows.flatMap(r => r.laps.map(l => l.compound ?? 'UNKNOWN')))]
-  return <>
-    <div className="matrix-scroll"><svg viewBox={`0 0 ${W2} ${H2}`} className="spread" style={{ minWidth: Math.min(W2, 1400) }} role="img" aria-label="Clean lap times per driver">
-      {[lo, (lo + hi) / 2, hi].map(t => <g key={t}><line x1={left} x2={W2 - 10} y1={y(t)} y2={y(t)} className="grid"/><text x={left - 6} y={y(t) + 3} textAnchor="end" className="axis">{fmtLap(t)}</text></g>)}
-      {rows.map((r, i) => <g key={r.d.id} className="tint" style={colour(r.d.team, year, r.d.step)} opacity={focus && focus !== r.d.id ? .25 : 1}>
-        <rect x={x(i) - 9} y={y(r.q1!)} width="18" height={Math.max(2, y(r.q3!) - y(r.q1!))} rx="4" className="box"/>
-        <line x1={x(i) - 12} x2={x(i) + 12} y1={y(r.median!)} y2={y(r.median!)} stroke="var(--series)" strokeWidth="3" strokeLinecap="round"/>
-        {r.laps.map((l, j) => <circle key={l.lap} cx={x(i) + ((j * 7) % 15) - 7} cy={y(l.time!)} r="2.6" className={'dot ' + compoundClass(l.compound)}>
-          <title>{r.d.code} lap {l.lap}: {fmtLap(l.time!)} · {COMPOUNDS[l.compound ?? ''] ?? l.compound ?? 'tyre unknown'}{l.age != null ? `, ${l.age} laps old` : ''}</title></circle>)}
-        <text x={x(i)} y={H2 - 26} textAnchor="middle" className="bump-label">{r.d.code}</text>
-        <text x={x(i)} y={H2 - 12} textAnchor="middle" className="axis">{r.median! - rows[0].median! > 0 ? '+' + (r.median! - rows[0].median!).toFixed(2) : fmtLap(r.median!)}</text>
-        <title>{r.d.code}: median {fmtLap(r.median!)}, mean {fmtLap(r.mean!)}, {count(r.laps.length, 'clean lap')}</title>
-      </g>)}
+/** The two drivers' clean lap times as lines on one scale, and a strip per driver with the tyre on every lap. */
+function PairLaps({ da, db, common, tint }: { da: Driver; db: Driver; common: number[]; tint: (d: Driver) => CSSProperties }) {
+  const n = common.length
+  if (!n) return null
+  const W4 = 1200, H4 = 230, l0 = 44, r0 = 10, t0 = 10, b0 = 22
+  const x = (i: number) => l0 + i * (W4 - l0 - r0) / Math.max(1, n - 1)
+  const t = [da, db].flatMap(d => common.map(c => d.byLap.get(c)!).filter(l => l.clean && l.time != null).map(l => l.time!)).sort((p, q) => p - q)
+  if (!t.length) return null
+  const lo = t[0], hi = t[Math.floor((t.length - 1) * .97)]
+  const y = (v: number) => t0 + (Math.min(v, hi) - lo) / Math.max(.3, hi - lo) * (H4 - t0 - b0)
+  const path = (d: Driver) => common.reduce((p, c, i) => { const l = d.byLap.get(c)!; const ok = l.clean && l.time != null
+    const prevOk = i > 0 && (() => { const q = d.byLap.get(common[i - 1])!; return q.clean && q.time != null })()
+    return ok ? p + (prevOk ? ' L' : ' M') + x(i).toFixed(1) + ',' + y(l.time!).toFixed(1) : p }, '')
+  const step = Math.ceil(n / 10 / 5) * 5 || 5
+  return <div className="sc-pair">
+    <div className="rs-scroll"><svg viewBox={`0 0 ${W4} ${H4}`} className="pace-lines rs-big" role="img" aria-label="Both drivers' clean lap times">
+      {[lo, (lo + hi) / 2, hi].map(v => <g key={v}><line x1={l0} x2={W4 - r0} y1={y(v)} y2={y(v)} className="grid"/><text x={l0 - 6} y={y(v) + 3} textAnchor="end" className="axis">{fmtLap(v)}</text></g>)}
+      {common.map((c, i) => (c === 1 || c % step === 0) && <text key={c} x={x(i)} y={H4 - 6} textAnchor="middle" className="axis">{c}</text>)}
+      {[da, db].map(d => <path key={d.id} d={path(d)} className="tint" style={tint(d)} fill="none" stroke="var(--series)" strokeWidth="2.2" strokeLinejoin="round"><title>{d.code}</title></path>)}
     </svg></div>
-    <p className="pace-legend">{compounds.map(c => <span key={c}><i className={'dot-key ' + compoundClass(c)}/>{COMPOUNDS[c] ?? 'Unknown'}</span>)}
-      <span>Bar: median · box: middle half of the clean laps · order: quickest median first · laps slower than the 98th percentile drawn at the edge</span></p>
-  </>
+    <div className="sc-strips" style={{ '--n': n } as CSSProperties}>{[da, db].map(d => <Fragment key={d.id}>
+      <span className="pace-team tint" style={tint(d)}><i/>{d.code}</span>
+      <span className="sc-strip">{common.map(c => { const l = d.byLap.get(c)!
+        return <i key={c} className={'c-' + (l.compound ?? 'unknown').toLowerCase() + (l.fresh === false ? ' used' : '') + (l.pitIn ? ' pit' : '')}
+          title={`${d.code} lap ${c}: ${l.compound?.toLowerCase() ?? 'tyre unknown'}${l.age != null ? `, ${l.age} laps old` : ''}${l.pitIn ? ' · pits' : ''}`}/> })}</span>
+    </Fragment>)}</div>
+    <p className="pace-legend"><span>Lines: clean laps only (gaps where a lap was not clean) · laps slower than the 97th percentile at the bottom edge</span><span>Strips: the tyre on every lap, a used set paler, a pit lap marked</span></p>
+  </div>
 }
 
 /** Two drivers lap by lap: the gap between them on the road, each lap's difference and each stint. */
@@ -238,7 +257,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
   const gap = common.map(n => { const x = da!.byLap.get(n)!, y = db!.byLap.get(n)!; return x.end != null && y.end != null ? y.end - x.end : null })
   const delta = common.map(n => { const x = da!.byLap.get(n)!, y = db!.byLap.get(n)!; return x.time != null && y.time != null && x.clean && y.clean ? y.time - x.time : null })
   const span = Math.max(1, ...gap.filter((v): v is number => v != null).map(Math.abs), ...delta.filter((v): v is number => v != null).map(v => Math.abs(v) * 4))
-  const W3 = 640, H3 = 240, mid = H3 / 2, x = (i: number) => 40 + i * (W3 - 50) / Math.max(1, common.length - 1)
+  const W3 = 1200, H3 = 200, mid = H3 / 2, x = (i: number) => 40 + i * (W3 - 50) / Math.max(1, common.length - 1)
   const yv = (v: number) => mid - v / span * (mid - 16)
   // teammates are told apart by shade; drivers of different teams each wear their team's main colour
   const sameTeam = da && db && da.team === db.team
@@ -278,7 +297,8 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
           </tbody></table>
           <small className="pit-n">{count(n, 'lap')} both clean</small>
         </div> })}</div>}
-      <svg viewBox={`0 0 ${W3} ${H3}`} className="pace-lines" role="img" aria-label="Gap between the two drivers">
+      <PairLaps da={da} db={db} common={common} tint={tint}/>
+      <div className="rs-scroll"><svg viewBox={`0 0 ${W3} ${H3}`} className="pace-lines rs-big" role="img" aria-label="Gap between the two drivers">
         <line x1={40} x2={W3 - 10} y1={mid} y2={mid} className="grid"/>
         <g className="tint" style={tint(da)}><rect x={0} y={9} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={8} y={18} className="axis">{da.code} ahead</text></g>
         <g className="tint" style={tint(db)}><rect x={0} y={H3 - 17} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={8} y={H3 - 8} className="axis">{db.code} ahead</text></g>
@@ -287,7 +307,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
         {summary.map(({ ph, avg }) => <line key={'avg' + ph.from} x1={x(ph.i0) - 3} x2={x(ph.i1) + 3} y1={yv(avg! * 4)} y2={yv(avg! * 4)} className="sc-avg">
           <title>Laps {ph.from}–{ph.to}: {avg! > 0 ? da.code : db.code} quicker by {Math.abs(avg!).toFixed(3)} s a lap on average</title></line>)}
         <path d={gap.reduce((p, v, i) => v == null ? p : p + (p ? ' L' : 'M') + x(i).toFixed(1) + ',' + yv(v).toFixed(1), '')} fill="none" stroke="var(--text)" strokeWidth="2"/>
-      </svg>
+      </svg></div>
       <p className="pace-legend"><span>Line: the gap on the road</span><span>Bars: each lap's difference, in the quicker driver's colour</span><span>Dashes: the stint average</span><span>Above the middle: {da.code} ahead or quicker</span></p>
       <Method>Stints compared: the stretches where each driver stayed on one set of tyres, from the laps both drivers ran clean (the same clean laps as the lap charts);
         stretches with under three such laps are left out. Line: the gap on the road at the end of each lap.

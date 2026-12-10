@@ -3,6 +3,7 @@ import { Method } from '../ui/Method'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
+import { Segments } from '../championship/Segments'
 import { Empty, Loading } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
@@ -31,11 +32,14 @@ const Legend = () => <p className="pace-legend tr-legend">
 </p>
 
 /** One race: each driver's racing laps in clear air and in traffic, and the time traffic cost them. */
-export function RaceTraffic({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
+export function RaceTraffic({ year, round, session, view = 'Table', setView }: { year: number; round: number; session: 'race' | 'sprint';
+  view?: 'Chart' | 'Table'; setView?: (v: 'Chart' | 'Table') => void }) {
   const state = useApi(signal => api.traffic(eventKey(year, round), session, signal), [year, round, session])
-  return <Card className="champ-full" eyebrow="Clear air and traffic" title="Who was held up, and how much it cost">
+  return <Card className="champ-full" eyebrow="Clear air and traffic" title={view === 'Chart' ? 'Who raced in traffic' : 'Who was held up, and how much it cost'}
+    actions={setView && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Traffic is measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
+      : view === 'Chart' ? <TrafficChart rows={state.data.drivers} year={year}/>
       : <>
         <Legend/>
         <div className="tg-table-wrap"><table className="tg-table tr-table">
@@ -45,6 +49,18 @@ export function RaceTraffic({ year, round, session }: { year: number; round: num
       </>}
     <Method>{RULE}</Method>
   </Card>
+}
+
+/** Each driver's racing laps as clear air, 1-2 s and within 1 s, most time lost first; the table has every figure. */
+function TrafficChart({ rows, year }: { rows: TrafficDriver[]; year: number }) {
+  const sorted = [...rows].sort((a, b) => (b.lost_s ?? -Infinity) - (a.lost_s ?? -Infinity))
+  return <><Legend/>
+    <ol className="tr-chart">{sorted.map((d, i) => <li key={d.driver.id} className="tint" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
+      <span className="fl-num pit-n">{i + 1}</span>
+      <span className="pace-team"><i/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span>
+      <LapBar clear={d.clear_laps} far={d.traffic_laps - d.close_laps} close={d.close_laps} total={d.racing_laps}/>
+      <span className="fl-num">{d.lost_s != null ? s1(d.lost_s) : '–'}<small className="pit-n">{d.traffic_laps} of {d.racing_laps} laps in traffic</small></span>
+    </li>)}</ol></>
 }
 
 function Row({ d, year, i }: { d: TrafficDriver; year: number; i: number }) {

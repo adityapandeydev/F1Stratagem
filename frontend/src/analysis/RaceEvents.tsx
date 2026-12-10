@@ -34,30 +34,11 @@ export function penaltyName(p: RacePenalty): string {
   return p.kind
 }
 
-/** Lap strip: the race's laps with the safety car, virtual safety car and red flag periods, retirements marked. */
-function LapStrip({ d }: { d: EventRaceEvents }) {
-  const laps = d.laps ?? 1
-  const x = (lap: number) => (lap - 1) / laps * 100
-  const out = d.drivers.filter(r => r.cause && r.cause_group !== 'dns' && r.laps != null)
-  return <div className="re-strip-wrap">
-    <div className="re-strip" role="img" aria-label="Neutralised laps and retirements">
-      {d.neutral.map((n, k) => <span key={k} className={'re-band re-' + n.kind} title={`${NEUTRAL[n.kind]}: lap ${n.from_lap ?? '?'}${n.to_lap && n.to_lap !== n.from_lap ? `–${n.to_lap}` : ''}`}
-        style={{ left: `${x(n.from_lap ?? 1)}%`, width: `${Math.max(0.8, ((n.to_lap ?? laps) - (n.from_lap ?? 1) + 1) / laps * 100)}%` }}/>)}
-      {out.map(r => <span key={r.driver.number} className="re-out" style={{ left: `${x(Math.max(1, (r.laps ?? 0) + 1))}%` }}
-        title={`${r.driver.code} out on lap ${(r.laps ?? 0) + 1}: ${r.cause}`}/>)}
-    </div>
-    <div className="re-axis"><span>Lap 1</span><span>Lap {Math.round(laps / 2)}</span><span>Lap {laps}</span></div>
-    <p className="pace-legend">{(['sc', 'vsc', 'red'] as const).filter(k => d.neutral.some(n => n.kind === k)).map(k =>
-      <span key={k}><i className={'re-key re-' + k}/>{NEUTRAL[k]}</span>)}{out.length > 0 && <span><i className="re-key re-out-key"/>A car out</span>}
-      {d.neutral.length === 0 && <span className="pit-n">No safety car, virtual safety car or red flag.</span>}</p>
-  </div>
-}
-
 /** One race: neutralisations, the start, retirements and penalties. */
 export function RaceSummaryCard({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
   const state = useApi(signal => api.raceEvents(eventKey(year, round), session, signal), [year, round, session])
   if (state.status === 'loading') return <Loading/>
-  if (state.status === 'error') return <Card className="champ-full" eyebrow="Race summary" title="What happened"><Empty>Not measured for this {session}.</Empty></Card>
+  if (state.status === 'error') return <Card className="champ-full" eyebrow="Race summary" title="The details"><Empty>Not measured for this {session}.</Empty></Card>
   const d = state.data
   const starters = d.drivers.filter(r => r.cause_group !== 'dns')
   const gain = (r: (typeof d.drivers)[number]) => r.lap1 == null ? null : (r.grid ?? d.starters) - r.lap1
@@ -67,10 +48,8 @@ export function RaceSummaryCard({ year, round, session }: { year: number; round:
   const warnings = d.penalties.filter(p => p.kind === 'warning').length
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
   const who = (code: string) => <span className="pace-team tint" style={colour(team(code), year)}><i/>{code}</span>
-  return <Card className="champ-full" eyebrow="Race summary" title="What happened">
+  return <Card className="champ-full" eyebrow="Race summary" title="The details">
     <RaceHighlights d={d} year={year} session={session}/>
-    <h3 className="re-h rh-details">Lap by lap and the details</h3>
-    <LapStrip d={d}/>
     <p className="re-facts"><b>{d.starters}</b> starters · <b>{d.drivers.filter(r => !r.cause).length}</b> finished · <b>{d.passes.length}</b> passes on track ·{' '}
       <b>{d.neutral.filter(n => n.kind === 'sc').length}</b> safety car{d.neutral.filter(n => n.kind === 'sc').length === 1 ? '' : 's'} ·{' '}
       <b>{d.neutral.filter(n => n.kind === 'vsc').length}</b> virtual · <b>{d.neutral.filter(n => n.kind === 'red').length}</b> red flag{d.neutral.filter(n => n.kind === 'red').length === 1 ? '' : 's'}</p>
