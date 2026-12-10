@@ -62,20 +62,6 @@
 .leaderboard tr.past > * { color: color-mix(in srgb, var(--text) 45%, transparent); }
 .leaderboard tr.past:hover > * { color: var(--text); }
 .rank { display: block; color: var(--muted); font-size: 10px; font-weight: 600; }
-.h2h-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; }
-.h2h { padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); display: grid; gap: 8px;
-  animation: tile-in .45s calc(var(--j) * 30ms) both; }
-.h2h-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 13px; }
-.h2h-head strong { font-size: 14px; } .h2h-head small { color: var(--muted); font-weight: 500; }
-.h2h-row { display: grid; grid-template-columns: 78px 92px 1fr; grid-template-areas: "label score marks" ". . streak"; align-items: center; gap: 2px 10px; font-size: 12.5px; }
-.h2h-label { grid-area: label; color: var(--muted); }
-.h2h-score { grid-area: score; font-variant-numeric: tabular-nums; } .h2h-score b { font-weight: 600; } .h2h-score b.lead { font-weight: 800; }
-.h2h-score small { display: block; color: var(--muted); font-size: 10.5px; }
-.h2h-marks { grid-area: marks; display: flex; flex-wrap: wrap; gap: 3px; }
-.h2h-marks i { width: 9px; height: 9px; border-radius: 2px; }
-.h2h-marks i.a { background: var(--series); } .h2h-marks i.b { box-shadow: inset 0 0 0 1.6px var(--series); }
-.h2h-marks i.none { background: var(--line); border-radius: 50%; transform: scale(.6); }
-.h2h-streak { grid-area: streak; color: var(--muted); font-size: 11px; }
 .show-all { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
   color: var(--text); font-size: 13px; font-weight: 650; }
 .show-all:hover { border-color: var(--muted); }

@@ -12,7 +12,6 @@ type Season = { teams: string[] }
 const teams = data.teams as unknown as Team[]
 const seasons = data.seasons as unknown as Record<string, Season>
 const byId = new Map(teams.map(t => [t.id, t]))
-const byName = new Map(teams.map(t => [t.name.toLowerCase(), t]))
 const unknown = '#8a8f9c'
 /** Dark-mode card, the darkest surface a team colour sits on, and the contrast a colour needs on it. */
 const darkCard = '#1C1E24'
@@ -76,12 +75,6 @@ function inMode(base: string, mode: Mode): string {
   let c = lifted.get(base)
   if (!c) { c = lift(base); lifted.set(base, c) }
   return c
-}
-
-/** The colour of a team (by id, or by name) in a mode, as the `step`-th driver of the team; grey when unknown. */
-export function teamColour(team: string, mode: Mode = 'dark', step = 0): string {
-  const t = byId.get(team) ?? byName.get(team.toLowerCase())
-  return shade(inMode(t ? t.light : unknown, mode), step)
 }
 
 const normal = (s: string) => s.toLowerCase().replace(/\b(f1 team|formula one team|team|scuderia)\b/g, '').replace(/[^a-z0-9]+/g, ' ').trim()

@@ -66,7 +66,6 @@ export function BuilderPage() {
 
 function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rules: Rules; venues: Venue[]; savedId: number | null; initial: CalendarDocument; initialStatus: string | null }) {
   const navigate = useNavigate()
-  const account = useAccount()
   const venues = useMemo(() => new Map(list.map(v => [v.id, v])), [list])
   const [doc, setDoc] = useState<CalendarDocument>(() => prune({ ...blank(), ...initial }))
   const [dirty, setDirty] = useState(false)

@@ -108,7 +108,7 @@ export function PartColumns({ data, rows, year }: { data: EventFastestLaps; rows
       <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{k === 0 ? lapTime(time(r, p)!) : '+' + sec(time(r, p)! - best)}</span></li>
     return <div key={p} className="fx-part">
       <p className="fx-part-head"><b>{p}</b><small>{list.length} cars</small></p>
-      <ol>{ins.map((r, k) => line(r, list.indexOf(r)))}</ol>
+      <ol>{ins.map(r => line(r, list.indexOf(r)))}</ol>
       {outs.length > 0 && <><p className="fx-cut">no time in {next}</p><ol>{outs.map(r => line(r, list.indexOf(r), true))}</ol></>}
     </div>
   })}</div>

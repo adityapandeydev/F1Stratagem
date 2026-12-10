@@ -9,7 +9,6 @@ import { Empty, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
-import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import type { EventLaps } from '../api/types/event-laps'
 import type { RaceSummary } from '../api/types/season-races'
@@ -23,8 +22,6 @@ import { CrewLoss, Families, StintChart, StintLegend, StopTimeline } from './Str
 import type { Neutralisation } from '../api/types/event-race-events'
 
 
-const COMPOUNDS: Record<string, string> = { SOFT: 'Soft', MEDIUM: 'Medium', HARD: 'Hard', INTERMEDIATE: 'Intermediate', WET: 'Wet' }
-const compoundClass = (c: string | null) => 'c-' + (c ?? 'unknown').toLowerCase()
 
 function build(data: EventLaps): Driver[] {
   const c = data.columns

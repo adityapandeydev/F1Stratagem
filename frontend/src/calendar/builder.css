@@ -11,7 +11,6 @@
 .b-btn.danger { color: #e5484d; }
 .b-btn:disabled { opacity: .5; cursor: not-allowed; }
 button.link { border: 0; background: none; color: #8b7cf6; cursor: pointer; padding: 0; font: inherit; text-decoration: underline; }
-.b-account { color: var(--muted); font-size: 13px; }
 .b-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .muted { color: var(--muted); } .small { font-size: 12.5px; } .bad { color: #e5484d; }
 .builder-top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); gap: 16px; align-items: stretch; }
@@ -50,8 +49,6 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .v-list span { display: grid; font-size: 14px; } .v-list small { color: var(--muted); font-size: 12px; }
 .v-list em { font-style: normal; font-size: 11px; font-weight: 750; padding: 2px 7px; border-radius: 999px; color: #fff; }
 .v-list em.permanent { background: #8b7cf6; } .v-list em.rotation { background: #f08a4b; }
-.b-field { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
-.b-field select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
 .b-setup { display: grid; gap: 22px; }
 .b-setup h4 { margin: 0 0 8px; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--quiet, var(--muted)); }
 .b-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; align-items: start; }
@@ -102,13 +99,6 @@ i.key.blocked { background: #60a5fa; } i.key.warn { background: #f5a524; }
 .sim-states small { font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .sim-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .sim-bar i { display: block; width: 35%; height: 100%; background: #8b7cf6; }
 .b-rules { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: var(--muted); font-size: 13.5px; }
-.b-overlay { position: fixed; inset: 0; background: rgb(0 0 0 / .35); display: grid; place-items: center; z-index: 50; }
-.b-dialog { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px 22px; width: min(420px, 92vw); display: grid; gap: 10px; box-shadow: var(--card-shadow); }
-.b-dialog h3 { margin: 0; } .b-dialog p { margin: 0; }
-.b-dialog label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
-.b-dialog input { font: inherit; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--canvas, var(--surface)); color: var(--text); }
-.b-dialog-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 4px; }
-.b-dialog-actions .link { margin-right: auto; }
 .fan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .fan-list a { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; }
 .fan-list a:hover { border-color: var(--muted); }

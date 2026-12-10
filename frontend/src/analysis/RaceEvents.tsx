@@ -13,9 +13,8 @@ import { RaceHighlights } from './RaceHighlights'
 import { GridFlag, PassBars, PassLaps, PassesPerRace, SeasonPassBars } from './OvertakingViews'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
-import type { EventRaceEvents, RacePenalty } from '../api/types/event-race-events'
+import type { RacePenalty } from '../api/types/event-race-events'
 
-const NEUTRAL: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
 const sentence = (s: string) => s ? s.charAt(0) + s.slice(1).toLowerCase() : ''
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
 
@@ -179,7 +178,6 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Overtaking" title="Passes"><Empty>Not measured for this {session}.</Empty></Card>
   const d = state.data
-  const laps = d.laps ?? 1
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
   const mine = focus ? d.passes.filter(p => p.passer === focus || p.passed === focus) : []
   const pick = (c: string) => setFocus(focus === c ? '' : c)

@@ -19,7 +19,7 @@ import { CarSummary } from './CarSummary'
 import { EnergyCard } from './Energy'
 import { QualiRunsCard } from './QualiRuns'
 import type { RaceSummary } from '../api/types/season-races'
-import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
+import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
 import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SeasonCharacter, SectionLeadersRow, sectionName } from './CarProfileViews'
 

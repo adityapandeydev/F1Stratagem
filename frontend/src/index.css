@@ -246,7 +246,6 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 .spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--text); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .button { justify-self: start; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
-.status-provisional { color: var(--status-provisional); } .status-swept { color: var(--status-swept); } .status-final { color: var(--status-final); } .status-withdrawn { color: var(--status-withdrawn); }
 .reason { color: var(--muted); font-size: 13px; margin-top: 8px; }
 .stack > .card + .card { margin-top: 16px; }
 
