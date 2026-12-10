@@ -70,6 +70,16 @@ const BRAKE_REACH_M: f64 = 600.0;
 const MIN_BRAKE_KMH: f64 = 30.0;
 /// Apex search either side of a numbered turn (m).
 const APEX_WINDOW_M: f64 = 60.0;
+/// Sessions whose car positions run out of step with lap timing (seen in 2018-19 data): their numbered turns are moved
+/// this far along the lap (m), the shift that lines the session's speed trace up with the same layout's other seasons.
+const TURN_OFFSETS: &str = include_str!("../config/corner-offsets.csv");
+
+fn turn_offset(event_key: &str, session_type: &str) -> Option<f64> {
+    TURN_OFFSETS.lines().skip(1).find_map(|l| {
+        let c: Vec<&str> = l.splitn(4, ',').collect();
+        (c.len() >= 3 && c[0] == event_key && c[1] == session_type).then(|| c[2].trim().parse().ok()).flatten()
+    })
+}
 /// A driver's laps tried, fastest first, within 1 % of their best clean lap.
 const WITHIN: f64 = 1.01;
 const TRIES: usize = 3;
@@ -495,6 +505,9 @@ impl Product for Corners {
             inputs.insert(format!("session/{}", s.session_id), v.clone());
             inputs.insert(format!("entrants/{}", s.session_id), entrants.version(&s.session_id));
             inputs.insert(format!("circuits.maps/{layout}"), fps.get(layout).cloned().unwrap_or_else(|| "none".into()));
+            if let Some(o) = turn_offset(&s.event_key, &s.session_type) {
+                inputs.insert(format!("corner-offset/{}", s.session_id), o.to_string());
+            }
             out.push(Target { scope_key: s.session_id.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -587,6 +600,11 @@ impl Product for Corners {
             let name = format!("{}{}", t.get("number")?.as_i64()?, t.get("letter").and_then(Value::as_str).unwrap_or(""));
             Some((name, t.get("distance_m")?.as_f64()? / map_length * length))
         }).collect();
+        if let Some(o) = turn_offset(&info.event_key, &info.session_type) {
+            for t in &mut turn_at {
+                t.1 = (t.1 + o).clamp(0.0, length);
+            }
+        }
         turn_at.sort_by(|a, b| a.1.total_cmp(&b.1));
         let mut secs = sections(reference);
         for (name, at) in &turn_at {
