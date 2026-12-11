@@ -1874,3 +1874,54 @@ def test_lap_simulator_groups_a_corner_across_the_timing_line():
     result = {"v": speeds, "forward": speeds, "backward": speeds}
     corners = lapsim.corners(track, result, merge_m=11.)
     assert [(c["start_m"], c["apex_m"], c["end_m"]) for c in corners] == [(70., 0., 10.), (40., 40., 40.)]
+
+
+def test_retirement_laps_none_or_all_minus_one_change_nothing():
+    """E2 guard: no retirement laps (None or every car -1) gives today's races, sequential and keyed."""
+    from predictor import race_sim
+    model = race_sim.PassModel()
+    model.coef = np.array([-0.8, -1.9, -0.3, -1.6, 0.2, 0.7])
+    rng = np.random.default_rng(3)
+    pace = rng.normal(0, 0.8, (300, 10))
+    grid = np.argsort(rng.random((300, 10)), axis=1) + 1.0
+    for keyed in (False, True):
+        plain = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4), -0.5, keyed=keyed)
+        none = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4), -0.5, keyed=keyed,
+                                 retire=np.full((300, 10), -1))
+        assert np.array_equal(plain, none["positions"])
+        assert (none["run"] == 25).all()
+
+
+def test_a_retired_car_leaves_at_its_lap_and_frees_the_car_it_held_up():
+    from predictor import race_sim
+    import predictor.race_sim as sim
+    keep = sim.LAP_NOISE
+    sim.LAP_NOISE = 0.0
+    try:
+        # car 1 leads and is slow; car 2 (2% faster) can never pass it
+        pace, grid = np.array([[2.0, 0.0]]), np.array([[1.0, 2.0]])
+        run = lambda retire, **kw: race_sim.simulate(pace, grid, _passing(False), 0.0, 10, 90.0, 0.0,
+                                                     np.random.default_rng(0), keyed=True, trace=True,
+                                                     retire=np.array([retire]), **kw)
+        held, gone = run([-1, -1]), run([3, -1])
+        lap = np.diff(np.vstack([np.zeros(2), gone["time"][0]]), axis=0)     # per-lap times (laps x cars)
+        before = np.diff(np.vstack([np.zeros(2), held["time"][0]]), axis=0)
+        assert np.allclose(lap[:3, 1], before[:3, 1])                         # laps 1-3: still held up
+        assert (lap[3:, 1] < before[3:, 1] - 1.0).all()                       # from lap 4: its own pace
+        assert (gone["time"][0][3:, 0] >= 1e12).all()                         # car 1 gone after lap 3
+        assert gone["positions"][0].tolist() == [2, 1]
+        # isolated: with no traffic, the other car's race is exactly the same
+        free_held, free_gone = run([-1, -1], free_traffic=True), run([0, -1], free_traffic=True)
+        assert np.array_equal(free_held["time"][0][:, 1], free_gone["time"][0][:, 1])
+    finally:
+        sim.LAP_NOISE = keep
+
+
+def test_a_red_flag_ends_the_race_and_reports_the_laps_run():
+    from predictor import race_sim
+    pace, grid = np.array([[0.0, 1.0, -2.0]]), np.array([[1.0, 2.0, 3.0]])
+    neutral = _neutral(0.0, "red", 1, red_end=1.0)
+    neutral["hazard"][5] = 1.0                                               # red flag on lap 6, not restarted
+    out = race_sim.simulate(pace, grid, _passing(True), 0.0, 30, 90.0, 0.0, np.random.default_rng(0),
+                            neutral=neutral, keyed=True, retire=np.array([[-1, 20, -1]]))
+    assert out["run"].tolist() == [5]                                        # 5 laps completed

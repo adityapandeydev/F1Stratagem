@@ -194,7 +194,7 @@ def circuit_propensity(frame, base):
 def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, rng, pass_shift=0.0, neutral=None,
              strategy=None, with_stops=False, trace=False, keyed=False, free_traffic=False, fixed_counts=None,
              stop_laps=None, follow=None, follow_release=0.0, follow_penalty=None, fresh_peak=None, windows=None,
-             roles=None, battles=None):
+             roles=None, battles=None, retire=None):
     """Finishing order (draws x entrants, 1 = first) of `laps` laps, run natively
     (`predictor_race_native.simulate`, its own random numbers seeded from `rng`).
 
@@ -221,7 +221,11 @@ def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, r
     a stop (None: none); `follow_penalty`: lap-time penalties (% of a lap) of a lap begun within 1, 2, 3 s
     of the car ahead (None: none). `battles`: (attack, defence) per entrant, added to the
     log-odds of each pass as the car behind (attack) and subtracted as the car ahead
-    (defence) (`battles.offsets`; None: none, the call is unchanged)."""
+    (defence) (`battles.offsets`; None: none, the call is unchanged). `retire`: each car's
+    laps completed before it retires, per draw (draws x entrants, -1 = runs to the flag;
+    a retired car leaves at its line crossing and takes no further part); with it the
+    result is a dict of positions, stops and laps run per draw (None: the call is
+    unchanged)."""
     laps = int(laps)
     if neutral is None:
         neutral = {"hazard": np.zeros(laps), "kinds": np.array([1.0, 0.0, 0.0]),
@@ -272,12 +276,18 @@ def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, r
                                           np.asarray(() if roles is None or windows is None else roles[0], dtype=float).ravel(),
                                           np.asarray(() if roles is None or windows is None else roles[1], dtype=float).ravel())
     check_native_inputs(args)
-    if battles is None:
-        return predictor_race_native.simulate(*args)
-    attack, defence = (np.asarray(x, dtype=float) for x in battles)
-    if any(offset.shape != (seconds.shape[1],) or not np.isfinite(offset).all() for offset in (attack, defence)):
-        raise ValueError("battle offsets need one finite value per entrant")
-    return predictor_race_native.simulate(*args, offsets=(attack.tolist(), defence.tolist()))
+    extra = {}
+    if battles is not None:
+        attack, defence = (np.asarray(x, dtype=float) for x in battles)
+        if any(offset.shape != (seconds.shape[1],) or not np.isfinite(offset).all() for offset in (attack, defence)):
+            raise ValueError("battle offsets need one finite value per entrant")
+        extra["offsets"] = (attack.tolist(), defence.tolist())
+    if retire is not None:
+        extra["retire"] = np.ascontiguousarray(retire, dtype=np.int64)
+    out = predictor_race_native.simulate(*args, **extra)
+    if retire is not None:
+        out["run"] = np.asarray(out["run"], dtype=np.int64)
+    return out
 
 
 def check_native_inputs(args):

@@ -554,6 +554,26 @@ struct Diag<'a> {
     free: bool,
     /// each car's planned stop laps (1-based), instead of evenly spread ones
     laps_of: Option<&'a [Vec<usize>]>,
+    /// each car's retirement: laps completed before it leaves the race (-1: runs to the
+    /// flag). A retired car leaves at its line crossing at the end of that lap (0: before
+    /// lap 1) and takes no further part: it is held far behind the field, so it neither
+    /// blocks, battles nor joins a safety-car queue. Its random numbers are still drawn.
+    retire: Option<&'a [i64]>,
+    /// laps run in the draw (a red flag can end the race early), set by `race_times`
+    ran: std::cell::Cell<usize>,
+}
+
+/// Where a retired car is held (s): far behind every running car, in entrant order.
+const GONE: f64 = 1.0e12;
+
+fn hold_retired(time: &mut [f64], retire: Option<&[i64]>, lap: usize) {
+    if let Some(r) = retire {
+        for (car, &after) in r.iter().enumerate() {
+            if after >= 0 && lap as i64 >= after {
+                time[car] = GONE + car as f64;
+            }
+        }
+    }
 }
 
 /// What happened in one draw, lap by lap (`lap * n + car`): race time at the lap's
@@ -659,9 +679,11 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
     let mut held_ahead = vec![usize::MAX; n];
     let mut follow_u = vec![0.0f64; if race.follow.is_empty() { 0 } else { n }];
     let mut attack_u = vec![0.0f64; if race.follow.is_empty() { 0 } else { n }];
+    diag.ran.set(race.laps);
     for lap in 0..race.laps {
         let lap1 = lap + 1;
         let mut started = false;
+        hold_retired(&mut time, diag.retire, lap);
         event.iter_mut().for_each(|e| *e = 0);
         held.iter_mut().for_each(|h| *h = 0.0);
         if neutral_left == 0 && race.neutral.hazard[lap] > 0.0 && rng.uniform(P_NEUTRAL, lap, 0) < race.neutral.hazard[lap] {
@@ -678,6 +700,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
             let lengths = &race.neutral.lengths[kind];
             neutral_left = if lengths.is_empty() { 1 } else { lengths[rng.index(P_LENGTH, lap, 0, lengths.len())].max(1) };
             if kind == RED && rng.uniform(P_RED, lap, 0) < race.neutral.red_end {
+                diag.ran.set(lap);
                 break; // the race is not restarted: classified as it stands
             }
             if kind == RED && pits {
@@ -796,6 +819,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                     }
                 }
             }
+            hold_retired(&mut time, diag.retire, lap); // a safety-car close-up does not bring it back
             neutral_left -= 1; // neutralised: nobody passes, pace does not act
             if let Some(t) = trace.as_deref_mut() {
                 t.record(lap, &time, &tyre_laps, &event, &held, None);
@@ -834,6 +858,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 }
             }
         }
+        hold_retired(&mut time, diag.retire, lap);
         for car in 0..n {
             intended[car] = time[car] + effective[car] + race.scale * noise[car];
         }
@@ -915,7 +940,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
 /// slots per draw; `scale`: s of lap noise per unit normal; `seed`: the forecast's.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
-#[pyo3(signature = (seconds, grid, coef, term, shift, laps, start_noise, start_spacing, scale, battle_gap, min_follow, seed, hazard, kinds, sc_lengths, vsc_lengths, red_lengths, sc_gap, red_end, wear, pit_loss, sc_ratio, stops_mean, stint_noise, window, residuals, deviate, team, team_mean, team_sd, pit_coef, passing, lap_seconds, with_stops, trace, keyed, free_traffic, fixed_counts, stop_laps, follow, follow_release, follow_penalty, fresh_peak, windows, role_chances, role_shift, offsets=None))]
+#[pyo3(signature = (seconds, grid, coef, term, shift, laps, start_noise, start_spacing, scale, battle_gap, min_follow, seed, hazard, kinds, sc_lengths, vsc_lengths, red_lengths, sc_gap, red_end, wear, pit_loss, sc_ratio, stops_mean, stint_noise, window, residuals, deviate, team, team_mean, team_sd, pit_coef, passing, lap_seconds, with_stops, trace, keyed, free_traffic, fixed_counts, stop_laps, follow, follow_release, follow_penalty, fresh_peak, windows, role_chances, role_shift, offsets=None, retire=None))]
 fn simulate<'py>(
     py: Python<'py>,
     seconds: PyReadonlyArray2<f64>,
@@ -965,6 +990,7 @@ fn simulate<'py>(
     role_chances: PyReadonlyArray1<f64>,
     role_shift: PyReadonlyArray1<f64>,
     offsets: Option<(Vec<f64>, Vec<f64>)>,
+    retire: Option<PyReadonlyArray2<i64>>,
 ) -> PyResult<PyObject> {
     let shape = seconds.as_array().shape().to_vec();
     if grid.as_array().shape() != shape.as_slice() {
@@ -1069,6 +1095,49 @@ fn simulate<'py>(
     if !laps_of.is_empty() && laps_of.len() != n {
         return Err(PyValueError::new_err("stop laps: one row per entrant"));
     }
+    // retirement laps (E2): draws x entrants, -1 = runs to the flag; None = today's call
+    let retire: Vec<i64> = match &retire {
+        None => vec![],
+        Some(r) => {
+            if r.as_array().shape() != [draws, n] {
+                return Err(PyValueError::new_err("retirement laps: one per draw and entrant"));
+            }
+            let v = r.as_array().iter().copied().collect::<Vec<i64>>();
+            if v.iter().any(|&l| l < -1) {
+                return Err(PyValueError::new_err("retirement laps: -1 (none) or laps completed (>= 0)"));
+            }
+            v
+        }
+    };
+    if !retire.is_empty() && !trace && !free_traffic && fixed.is_empty() && laps_of.is_empty() {
+        // a forecast with retirement laps: positions, stops and the laps run per draw
+        let mut positions = vec![0i64; draws * n];
+        let mut stops = vec![0i64; draws * n];
+        let mut ran = vec![0i64; draws];
+        py.allow_threads(|| {
+            positions.par_chunks_mut(n).zip(stops.par_chunks_mut(n)).zip(ran.par_iter_mut()).enumerate()
+                .for_each(|(d, ((out, made), run))| {
+                    let draw_seed = seed ^ (d as u64 + 1).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+                    let mut generator = Pcg64::seed_from_u64(draw_seed);
+                    let mut rng = if keyed { Rand::Keyed(draw_seed) } else { Rand::Seq(&mut generator) };
+                    let cars = d * n..(d + 1) * n;
+                    let diag = Diag { retire: Some(&retire[cars.clone()]), ..Default::default() };
+                    let (time, k) = race_times(&race, &seconds[cars.clone()], &grid[cars], &mut rng, &diag, None);
+                    for (o, &x) in made.iter_mut().zip(&k) {
+                        *o = x as i64;
+                    }
+                    rank(&time, out);
+                    *run = diag.ran.get() as i64;
+                });
+        });
+        let array2 = |v: Vec<i64>| numpy::ndarray::Array2::from_shape_vec((draws, n), v)
+            .map(|a| a.into_pyarray_bound(py).into_py(py)).map_err(|e| PyValueError::new_err(e.to_string()));
+        let out = pyo3::types::PyDict::new_bound(py);
+        out.set_item("positions", array2(positions)?)?;
+        out.set_item("stops", array2(stops)?)?;
+        out.set_item("run", ran)?;
+        return Ok(out.into_py(py));
+    }
     if trace || free_traffic || !fixed.is_empty() || !laps_of.is_empty() {
         // diagnostics: fixed per-car stop counts, no traffic, the lap-by-lap trace
         // (optionally keyed random numbers)
@@ -1081,7 +1150,9 @@ fn simulate<'py>(
                     let mut rng = if keyed { Rand::Keyed(draw_seed) } else { Rand::Seq(&mut generator) };
                     let cars = d * n..(d + 1) * n;
                     let diag = Diag { fixed: if fixed.is_empty() { None } else { Some(&fixed[cars.clone()]) }, free: free_traffic,
-                                      laps_of: if laps_of.is_empty() { None } else { Some(&laps_of) } };
+                                      laps_of: if laps_of.is_empty() { None } else { Some(&laps_of) },
+                                      retire: if retire.is_empty() { None } else { Some(&retire[cars.clone()]) },
+                                      ..Default::default() };
                     let mut record = Trace::new(laps, n);
                     let (time, made) = race_times(&race, &seconds[cars.clone()], &grid[cars], &mut rng, &diag, Some(&mut record));
                     let mut positions = vec![0i64; n];
@@ -1469,7 +1540,7 @@ mod tests {
         };
         let grid = [1.0, 1.0 + 50.0 / 0.25]; // the second car starts 50 s behind
         let fixed = [1i64, 0];
-        let diag = Diag { fixed: if learned { None } else { Some(&fixed) }, free: false, laps_of: None };
+        let diag = Diag { fixed: if learned { None } else { Some(&fixed) }, free: false, laps_of: None, ..Default::default() };
         let mut trace = Trace::new(20, 2);
         race_times(&race, &[0.0, 0.0], &grid, &mut Rand::Seq(&mut Pcg64::seed_from_u64(1)), &diag, Some(&mut trace));
         assert!(trace.event[4 * 2] == 2 && trace.event[4 * 2 + 1] == 0, "only the leader stops, on lap 5");
