@@ -566,13 +566,39 @@ struct Diag<'a> {
 /// Where a retired car is held (s): far behind every running car, in entrant order.
 const GONE: f64 = 1.0e12;
 
-fn hold_retired(time: &mut [f64], retire: Option<&[i64]>, lap: usize) {
+/// Marks the cars that have retired by the start of `lap` (0-based) in `gone` and holds every
+/// retired car at its marker time.
+fn hold_retired(time: &mut [f64], gone: &mut [bool], retire: Option<&[i64]>, lap: usize) {
     if let Some(r) = retire {
         for (car, &after) in r.iter().enumerate() {
             if after >= 0 && lap as i64 >= after {
-                time[car] = GONE + car as f64;
+                gone[car] = true;
             }
         }
+    }
+    pin_retired(time, gone);
+}
+
+fn pin_retired(time: &mut [f64], gone: &[bool]) {
+    for (car, &g) in gone.iter().enumerate() {
+        if g {
+            time[car] = GONE + car as f64;
+        }
+    }
+}
+
+/// `close_up` over the running cars only (retired ones are not in the queue). With no car
+/// retired it is `close_up` exactly.
+fn close_up_running(time: &mut [f64], order: &mut Vec<usize>, gap: f64, gone: &[bool]) {
+    order.clear();
+    order.extend((0..time.len()).filter(|&car| !gone[car]));
+    if order.is_empty() {
+        return;
+    }
+    order.sort_by(|&a, &b| time[a].partial_cmp(&time[b]).unwrap());
+    let leader = time[order[0]];
+    for (place, &car) in order.iter().enumerate() {
+        time[car] = leader + gap * place as f64;
     }
 }
 
@@ -592,12 +618,24 @@ struct Trace {
     held: Vec<f64>,
     wear_age: Vec<f64>,
     run: usize,
+    /// per lap: 0 green, 1 safety car, 2 virtual safety car, 3 red flag (E2 output only)
+    neutral: Vec<i64>,
+    /// per lap and car: 1 once the car has retired (E2 output only)
+    gone: Vec<i64>,
 }
 
 impl Trace {
     fn new(laps: usize, n: usize) -> Self {
         Trace { n, time: vec![0.0; laps * n], tyre: vec![0.0; laps * n], event: vec![0; laps * n],
-                held: vec![0.0; laps * n], wear_age: vec![f64::NAN; laps * n], run: 0 }
+                held: vec![0.0; laps * n], wear_age: vec![f64::NAN; laps * n], run: 0,
+                neutral: vec![0; laps], gone: vec![0; laps * n] }
+    }
+
+    fn mark(&mut self, lap: usize, neutral: i64, gone: &[bool]) {
+        self.neutral[lap] = neutral;
+        for (car, &g) in gone.iter().enumerate() {
+            self.gone[lap * self.n + car] = g as i64;
+        }
     }
 
     fn record(&mut self, lap: usize, time: &[f64], tyre: &[f64], event: &[i64], held: &[f64],
@@ -680,10 +718,12 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
     let mut follow_u = vec![0.0f64; if race.follow.is_empty() { 0 } else { n }];
     let mut attack_u = vec![0.0f64; if race.follow.is_empty() { 0 } else { n }];
     diag.ran.set(race.laps);
+    let retiring = diag.retire.is_some();
+    let mut gone = vec![false; n];
     for lap in 0..race.laps {
         let lap1 = lap + 1;
         let mut started = false;
-        hold_retired(&mut time, diag.retire, lap);
+        hold_retired(&mut time, &mut gone, diag.retire, lap);
         event.iter_mut().for_each(|e| *e = 0);
         held.iter_mut().for_each(|h| *h = 0.0);
         if neutral_left == 0 && race.neutral.hazard[lap] > 0.0 && rng.uniform(P_NEUTRAL, lap, 0) < race.neutral.hazard[lap] {
@@ -705,19 +745,26 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
             }
             if kind == RED && pits {
                 // tyres may be changed under the red flag: a new set, no pit visit
-                tyre_laps.iter_mut().for_each(|a| *a = 0.0);
-                event.iter_mut().for_each(|e| *e = 4);
+                for car in (0..n).filter(|&car| !gone[car]) {
+                    tyre_laps[car] = 0.0;
+                    event[car] = 4;
+                }
             }
             if hazard {
                 if kind == RED {
-                    age.iter_mut().for_each(|a| *a = 0.0);
                     // a set changed under the red flag has no out-lap: not a fresh-peak set (as fitted)
-                    fresh_set.iter_mut().for_each(|f| *f = false);
-                    stops.iter_mut().for_each(|k| *k += 1);
+                    for car in (0..n).filter(|&car| !gone[car]) {
+                        age[car] = 0.0;
+                        fresh_set[car] = false;
+                        stops[car] += 1;
+                    }
                 } else {
                     let on_lap: Vec<f64> = tyre_laps.iter().map(|a| a + 1.0).collect();
                     boxed = strategy.decide(lap1, race.laps, true, strategy.sc_ratio * strategy.pit_loss, &time, seconds,
                                             &on_lap, &wear, &stops, &pitted, rng);
+                    for car in (0..n).filter(|&car| gone[car]) {
+                        boxed[car] = false;
+                    }
                     // stopped as the neutralisation begins, before the field closes up (as planned stops)
                     for car in 0..n {
                         if boxed[car] {
@@ -738,7 +785,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 }
             } else if pits {
                 for car in 0..n {
-                    let due = next[car] < plans[car].len() && plans[car][next[car]] <= lap1 + strategy.window;
+                    let due = !gone[car] && next[car] < plans[car].len() && plans[car][next[car]] <= lap1 + strategy.window;
                     if kind == RED {
                         age[car] = 0.0; // tyres may be changed under the red flag
                         fresh_set[car] = false; // no out-lap: not a fresh-peak set (as fitted)
@@ -756,7 +803,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 }
             }
             if kind != 1 {
-                close_up(&mut time, &mut order, race.neutral.sc_gap);
+                if retiring { close_up_running(&mut time, &mut order, race.neutral.sc_gap, &gone) } else { close_up(&mut time, &mut order, race.neutral.sc_gap) };
             }
         }
         if neutral_left > 0 {
@@ -768,6 +815,9 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                     let on_lap: Vec<f64> = tyre_laps.iter().map(|a| a + 1.0).collect();
                     boxed = strategy.decide(lap1, race.laps, true, strategy.sc_ratio * strategy.pit_loss, &time, seconds,
                                             &on_lap, &wear, &stops, &pitted, rng);
+                    for car in (0..n).filter(|&car| gone[car]) {
+                        boxed[car] = false;
+                    }
                     for car in 0..n {
                         if boxed[car] {
                             if stops[car] == 0 && lap1 + PIT_LAST_LAPS == race.laps {
@@ -784,7 +834,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                         }
                     }
                     if boxed.iter().any(|&b| b) && neutral_kind == SC {
-                        close_up(&mut time, &mut order, race.neutral.sc_gap);
+                        if retiring { close_up_running(&mut time, &mut order, race.neutral.sc_gap, &gone) } else { close_up(&mut time, &mut order, race.neutral.sc_gap) };
                     }
                     boxed = vec![false; n];
                 }
@@ -799,7 +849,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 if pits && !started && neutral_kind != RED {
                     let mut stopped = false;
                     for car in 0..n {
-                        if next[car] < plans[car].len() && plans[car][next[car]] <= lap1 + strategy.window {
+                        if !gone[car] && next[car] < plans[car].len() && plans[car][next[car]] <= lap1 + strategy.window {
                             time[car] += strategy.sc_ratio * strategy.cost(lap1, car, rng);
                             age[car] = 0.0;
                         fresh_set[car] = true;
@@ -810,7 +860,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                         }
                     }
                     if stopped && neutral_kind == SC {
-                        close_up(&mut time, &mut order, race.neutral.sc_gap);
+                        if retiring { close_up_running(&mut time, &mut order, race.neutral.sc_gap, &gone) } else { close_up(&mut time, &mut order, race.neutral.sc_gap) };
                     }
                 }
                 for car in 0..n {
@@ -819,10 +869,11 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                     }
                 }
             }
-            hold_retired(&mut time, diag.retire, lap); // a safety-car close-up does not bring it back
+            pin_retired(&mut time, &gone); // a safety-car close-up does not bring it back
             neutral_left -= 1; // neutralised: nobody passes, pace does not act
             if let Some(t) = trace.as_deref_mut() {
                 t.record(lap, &time, &tyre_laps, &event, &held, None);
+                t.mark(lap, neutral_kind as i64 + 1, &gone);
             }
             continue;
         }
@@ -830,6 +881,9 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
             let on_lap: Vec<f64> = tyre_laps.iter().map(|a| a + 1.0).collect();
             boxed = strategy.decide(lap1, race.laps, false, strategy.pit_loss, &time, seconds, &on_lap, &wear, &stops,
                                     &pitted, rng);
+            for car in (0..n).filter(|&car| gone[car]) {
+                boxed[car] = false;
+            }
             for car in 0..n {
                 if boxed[car] && stops[car] == 0 && lap1 + PIT_LAST_LAPS == race.laps {
                     event[car] = 3;
@@ -858,7 +912,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 }
             }
         }
-        hold_retired(&mut time, diag.retire, lap);
+        pin_retired(&mut time, &gone);
         for car in 0..n {
             intended[car] = time[car] + effective[car] + race.scale * noise[car];
         }
@@ -915,7 +969,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
             pitted = std::mem::replace(&mut boxed, vec![false; n]);
         } else if pits {
             for car in 0..n {
-                if next[car] < plans[car].len() && plans[car][next[car]] <= lap1 {
+                if !gone[car] && next[car] < plans[car].len() && plans[car][next[car]] <= lap1 {
                     time[car] += strategy.cost(lap1, car, rng); // in and out of the pits: the field goes by
                     age[car] = 0.0;
                         fresh_set[car] = true;
@@ -928,8 +982,10 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 }
             }
         }
+        pin_retired(&mut time, &gone); // held exactly at its marker (no pace or noise added)
         if let Some(t) = trace.as_deref_mut() {
             t.record(lap, &time, &tyre_laps, &event, &held, used_age.as_deref());
+            t.mark(lap, 0, &gone);
         }
     }
     (time, if hazard { stops } else { next })
@@ -1177,6 +1233,12 @@ fn simulate<'py>(
         out.set_item("held", array3f(runs.iter().flat_map(|r| r.2.held.clone()).collect())?)?;
         out.set_item("wear_age", array3f(runs.iter().flat_map(|r| r.2.wear_age.clone()).collect())?)?;
         out.set_item("run", runs.iter().map(|r| r.2.run as i64).collect::<Vec<i64>>())?;
+        if !retire.is_empty() {
+            let neutral = numpy::ndarray::Array2::from_shape_vec((draws, laps), runs.iter().flat_map(|r| r.2.neutral.clone()).collect())
+                .map_err(|e| PyValueError::new_err(e.to_string()))?;
+            out.set_item("neutral", neutral.into_pyarray_bound(py))?;
+            out.set_item("retired", array3i(runs.iter().flat_map(|r| r.2.gone.clone()).collect())?)?;
+        }
         return Ok(out.into_py(py));
     }
     let mut positions = vec![0i64; draws * n];

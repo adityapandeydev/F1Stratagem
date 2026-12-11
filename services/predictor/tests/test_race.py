@@ -1925,3 +1925,49 @@ def test_a_red_flag_ends_the_race_and_reports_the_laps_run():
     out = race_sim.simulate(pace, grid, _passing(True), 0.0, 30, 90.0, 0.0, np.random.default_rng(0),
                             neutral=neutral, keyed=True, retire=np.array([[-1, 20, -1]]))
     assert out["run"].tolist() == [5]                                        # 5 laps completed
+
+
+def _sc_stop_race(stop_lap_car0, retire_car0, laps=30, red_lap=None):
+    """Three cars, planned stops only for car 0, a four-lap safety car from lap 9 (or a terminal red flag
+    on `red_lap`), keyed numbers, traced."""
+    from predictor import race_sim
+    pace, grid = np.array([[0.0, 0.5, 1.0]]), np.array([[1.0, 2.0, 3.0]])
+    strategy = {"pit_loss": 22.0, "stops": 1.0, "wear": 0.0, "sc_ratio": 0.5, "residuals": np.zeros(1),
+                "stint_noise": 0.0}
+    if red_lap is None:
+        neutral = {"hazard": np.r_[np.zeros(8), 1.0, np.zeros(laps - 9)], "kinds": np.array([1.0, 0.0, 0.0]),
+                   "lengths": {"sc": np.array([4]), "vsc": np.array([1]), "red": np.array([1])}, "red_end": 0.0}
+    else:
+        neutral = {"hazard": np.r_[np.zeros(red_lap - 1), 1.0, np.zeros(laps - red_lap)],
+                   "kinds": np.array([0.0, 0.0, 1.0]),
+                   "lengths": {"sc": np.array([1]), "vsc": np.array([1]), "red": np.array([1])}, "red_end": 1.0}
+    stop_laps = np.array([[stop_lap_car0], [0], [0]], dtype=np.int64)
+    return race_sim.simulate(pace, grid, _passing(False), 0.0, laps, 90.0, 0.0, np.random.default_rng(0),
+                             neutral=neutral, strategy=strategy, trace=True, keyed=True, stop_laps=stop_laps,
+                             retire=np.array([[retire_car0, -1, -1]]))
+
+
+def test_a_retired_car_makes_no_stop_and_leaves_the_safety_car_queue_alone():
+    """E2 (review 49): the retired car is the only car due to pit during a safety car (planned stop lap 12,
+    taken under the safety car from lap 9 when running). Retired after lap 5: no stop, no stop event, and
+    the survivors' race is exactly the race where it never planned a stop."""
+    running = _sc_stop_race(12, -1)
+    assert running["stops"][0, 0] == 1 and (running["event"][0, :, 0] == 2).any()   # running: it stops under the SC
+    due, plain = _sc_stop_race(12, 5), _sc_stop_race(0, 5)
+    assert due["stops"][0, 0] == 0 and (due["event"][0, 5:, 0] == 0).all()
+    assert np.array_equal(due["time"][0][:, 1:], plain["time"][0][:, 1:])
+    assert np.array_equal(due["neutral"], plain["neutral"]) and (due["neutral"][0, 8:12] == 1).all()
+    assert (due["retired"][0, :5, 0] == 0).all() and (due["retired"][0, 5:, 0] == 1).all()
+    assert (due["time"][0, 5:, 0] == 1e12).all()                                  # held exactly at its marker
+
+
+def test_a_red_flag_before_lap_one_ends_with_no_laps():
+    out = _sc_stop_race(0, 0, red_lap=1)
+    assert out["run"] == [0] and _sc_stop_race(0, -1, red_lap=1)["run"] == [0]
+
+
+def test_the_retirement_trace_fields_come_only_with_retirement_laps():
+    from predictor import race_sim
+    pace, grid = np.array([[0.0, 1.0]]), np.array([[1.0, 2.0]])
+    plain = race_sim.simulate(pace, grid, _passing(True), 0.0, 5, 90.0, 0.0, np.random.default_rng(0), trace=True)
+    assert "neutral" not in plain and "retired" not in plain
