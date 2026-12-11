@@ -164,23 +164,32 @@ class Hyper:
     driver_affinity_prior: float = 0.0   # spread of a driver x circuit affinity; 0 disables it
     driver_affinity_drift: float = 0.0   # its variance added per 14 days
     driver_affinity_winter: float = 0.0  # its variance added at each season start
+    # pace fixes (docs/model-completion/PACE/spec.md); all 0 unless the model has the fix
+    offset_winter: float = 0.0        # P1: offset variance added at each season start (x regulation_multiplier)
+    race_offset_drift: float = 0.0    # P2: the cars' race offsets' own drift
+    race_weekend_prior: float = 0.0   # P3: spread of a car's race-only weekend effect
+    driver_offset_prior: float = 0.0  # P4: spread of a driver's race offset
+    driver_offset_drift: float = 0.0  # P4: its variance added per 14 days
 
     SCALARS = ("car_drift", "driver_drift", "offset_drift", "car_prior", "driver_prior", "offset_prior",
                "car_winter", "driver_winter", "regulation_multiplier", "weekend_prior",
                "affinity_prior", "affinity_drift", "affinity_winter", "form_prior", "skill_prior", "skill_drift",
                "season_skill_prior", "estimate_scale", "evolution_scale", "robust_dof", "wet_prior", "wet_drift",
-               "driver_affinity_prior", "driver_affinity_drift", "driver_affinity_winter")
+               "driver_affinity_prior", "driver_affinity_drift", "driver_affinity_winter",
+               "offset_winter", "race_offset_drift", "race_weekend_prior", "driver_offset_prior",
+               "driver_offset_drift")
     SHARED = ("car_drift", "driver_drift", "car_prior", "driver_prior")
 
     @staticmethod
     def fitted(types, winter=False, regulation=False, weekend=False, affinity=False, new_cars=True, new_drivers=True,
                form=False, skills=False, season_skills=False, estimates=False, robust=False, wet=False,
-               driver_affinity=False, evolution=False):
+               driver_affinity=False, evolution=False, fixes=()):
         """Scalars that affect the likelihood. Offsets exist only for non-qualifying
         sessions; winter terms only if the data crosses a season start; the regulation
         multiplier only if it crosses a season that began under new regulations; the
         car and driver priors only if a lineage or a driver first appears in the data."""
         offsets = any(base_type(t) not in REFERENCE_TYPES for t in types)
+        races = {base_type(t) for t in types}
         return ("car_drift", "driver_drift", *(("offset_drift",) if offsets else ()),
                 *(("car_prior",) if new_cars else ()), *(("driver_prior",) if new_drivers else ()),
                 *(("offset_prior",) if offsets else ()), *(("car_winter", "driver_winter") if winter else ()),
@@ -193,7 +202,11 @@ class Hyper:
                 *(("robust_dof",) if robust else ()),
                 *(("wet_prior", "wet_drift") if wet else ()),
                 *(("driver_affinity_prior", "driver_affinity_drift", *(("driver_affinity_winter",) if winter else ()))
-                  if driver_affinity else ()))
+                  if driver_affinity else ()),
+                *(("offset_winter",) if "P1" in fixes and offsets and winter else ()),
+                *(("race_offset_drift",) if "P2" in fixes and "R" in races else ()),
+                *(("race_weekend_prior",) if "P3" in fixes and weekend and "R" in races else ()),
+                *(("driver_offset_prior", "driver_offset_drift") if "P4" in fixes and "R" in races else ()))
 
     def vector(self, noise_types, scalars):
         return np.log([self.noise[t] for t in noise_types] + [getattr(self, name) for name in scalars])
@@ -531,6 +544,8 @@ class PaceModel:
         self.form = form
         self.skills, self.season_skills = tuple(skills), tuple(season_skills)
         self.driver_offsets = tuple(driver_offsets)
+        # pace fixes P1-P4 (docs/model-completion/PACE/spec.md); set by evaluation.with_pace_fixes
+        self.fixes = frozenset()
         # practice read as low-fuel push pace (compound-corrected) instead of each best lap,
         # and practice long runs as their own evidence (session type L)
         # practice_push "own": push-pace observations are their own session types (FP1P..),
@@ -866,7 +881,7 @@ class PaceModel:
         objective = objective or self.objective
         recorder = Recorder(self.session_types, weekend, affinity, form, self.skills if skills else (),
                             self.season_skills if season_skills else (), self.driver_offsets, self.wet_ability,
-                            driver_affinity, retire)
+                            driver_affinity, retire, self.fixes)
         event = None
         for session in sessions.itertuples():
             recorder.advance(session.scheduled_start_utc)
@@ -977,7 +992,7 @@ class PaceModel:
                                            form, skills, season_skills,
                                            self.race_estimates and not self.stint_scale and "R" in types,
                                            self.robust, wet, driver_affinity,
-                                           self.dry_evolution and EVOLUTION_TYPE in types)
+                                           self.dry_evolution and EVOLUTION_TYPE in types, self.fixes)
                    if s not in frozen]
         noise_types = [t for t in types if f"noise:{t}" not in frozen
                        and not (t.endswith(WET_SUFFIX) and base_type(t) != t and counts.get(t, 0) < MIN_WET_SESSIONS)]
@@ -1119,7 +1134,11 @@ class PaceModel:
                      **({"robust_dof": 5.0} if self.robust else {}),
                      **({"wet_prior": 0.2, "wet_drift": 0.001} if self.wet_ability else {}),
                      **({"driver_affinity_prior": 0.1, "driver_affinity_drift": 0.0005,
-                         "driver_affinity_winter": 0.01} if self.driver_affinity else {}))
+                         "driver_affinity_winter": 0.01} if self.driver_affinity else {}),
+                     **({"offset_winter": 0.02} if "P1" in self.fixes and self.winter else {}),
+                     **({"race_offset_drift": 0.005} if "P2" in self.fixes else {}),
+                     **({"race_weekend_prior": 0.1} if "P3" in self.fixes and self.weekend else {}),
+                     **({"driver_offset_prior": 0.1, "driver_offset_drift": 0.001} if "P4" in self.fixes else {}))
 
     def fit(self, history, view_for):
         return self
@@ -1136,6 +1155,7 @@ class PaceModel:
                 **({"wet_evolution": True} if self.wet_evolution else {}),
                 **({"wet_segments": True} if self.wet_segments else {}),
                 **({"driver_affinity": True} if self.driver_affinity else {}),
+                **({"pace_fixes": sorted(self.fixes)} if self.fixes else {}),
                 # final review 2026-11-26: both change the fit (were kept apart only by the name)
                 **({"race_read": dict(self.race_read)} if self.race_read else {}),
                 **({"stint_scale": True} if self.stint_scale else {}),

@@ -22,7 +22,8 @@ const UPDATE: i64 = 4;
 const SNAPSHOT: i64 = 5;
 const DROP: i64 = 6;
 const TRACKS: usize = 2;
-const KINDS: usize = 10; // car, driver, offset, weekend, affinity, form, skill, season_skill, wet, driver_affinity
+const KINDS: usize = 13; // car, driver, offset, weekend, affinity, form, skill, season_skill, wet, driver_affinity,
+                          // race_offset, race_weekend, driver_offset (pace fixes P2-P4)
 
 pub struct Settings<'a> {
     pub priors: &'a [f64],

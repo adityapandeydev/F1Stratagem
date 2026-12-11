@@ -267,6 +267,43 @@ RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "race_mix3
                   "last": "race_mix3ffnps51aps5of", "after_grid": "race_mix3ffnps51aps5go"}
 
 
+PACE_FIXES = ("P1", "P2", "P3", "P4")   # docs/model-completion/PACE/spec.md
+
+
+def with_pace_fixes(model, fixes):
+    """`model` (a pace model, a race model, a mixture of them, or anything holding them) with the pace fixes
+    `fixes` set on every pace model inside it; every name gets the suffix "-x" + the fix numbers, so its fits
+    and scores never meet the model's without them."""
+    from .pace import PaceModel
+    fixes = frozenset(fixes)
+    assert fixes and fixes <= set(PACE_FIXES), fixes
+    suffix = "-x" + "".join(sorted(f[1:] for f in fixes))
+    seen = set()
+
+    def visit(part):
+        if id(part) in seen:
+            return
+        seen.add(id(part))
+        if isinstance(part, PaceModel):
+            part.fixes = fixes
+        for child in [getattr(part, "pace", None), *getattr(part, "components", [])]:
+            if child is not None:
+                visit(child)
+        part.name += suffix
+        if getattr(part, "fit_name", None):
+            part.fit_name += suffix
+    visit(model)
+    return model
+
+
+def fixed_router(champions, name, fixes):
+    """A champion router whose every champion carries the pace fixes `fixes`."""
+    registry = model_registry()
+    wrapped = {key: (lambda key=key: with_pace_fixes(registry[key](), fixes)) for key in dict.fromkeys(champions.values())}
+    router = ChampionRouter(champions, registry=wrapped, name=name + "-x" + "".join(sorted(f[1:] for f in fixes)))
+    return router
+
+
 class ChampionRouter:
     """Serves each forecast with the champion of its forecast moment: one model
     instance per champion, fitted and asked only for the examples it serves."""
@@ -463,6 +500,10 @@ def model_registry():
             "pace3wru": lambda: _pace_model(3, weekend=True, races=True, race_estimates=True),
             "champion": lambda: ChampionRouter(),
             "race_champion": lambda: ChampionRouter(RACE_CHAMPIONS, name="race_champion"),
+            # pace-fix arms (docs/model-completion/PACE/spec.md): the serving routers with one fix each
+            **{f"race_champion_x{f[1:]}": (lambda f=f: fixed_router(RACE_CHAMPIONS, "race_champion", {f}))
+               for f in PACE_FIXES},
+            **{f"champion_x{f[1:]}": (lambda f=f: fixed_router(CHAMPIONS, "champion", {f})) for f in PACE_FIXES},
             # shadow challenger on 'last' (2026-12-02, docs/quali-evidence): the serving router with
             # the dry qualifying evolution mixture at 'last'; where serving falls back (grid not
             # observed) it falls back to the same 'after_session' champion, so it differs from

@@ -25,7 +25,7 @@ except ImportError as error:   # pragma: no cover - the build step is part of in
     raise ImportError("predictor_native is not built; run `make predictor-native`") from error
 
 KINDS = ("car", "driver", "offset", "weekend", "affinity", "form", "skill", "season_skill", "wet",
-         "driver_affinity")
+         "driver_affinity", "race_offset", "race_weekend", "driver_offset")
 PARKED = ("affinity", "driver_affinity")   # per-circuit kinds: parked between visits to their circuit
 REFERENCE_TYPES = ("Q", "H")  # session types read without an offset: qualifying and historical qualifying
 WET_SUFFIX = "W"               # a session in wet or mixed conditions: "QW", "FP2W" (own noise, shared offsets)
@@ -103,15 +103,19 @@ EVOLUTION_TYPE = "Q"     # the noise type whose estimation covariance evolution_
 
 def settings(hyper, noise_types):
     """Settings as the arrays the native filter reads."""
+    # race_offset: a car's race offset with its own drift (pace fix P2; prior and winter as the offsets);
+    # race_weekend: a car's race-only weekend effect (P3, reset each event); driver_offset: a driver's race
+    # offset with its own prior and drift (P4). offset_winter (P1) is 0 unless fitted.
     priors = [hyper.car_prior, hyper.driver_prior, hyper.offset_prior, hyper.weekend_prior, hyper.affinity_prior,
               hyper.form_prior, hyper.skill_prior, hyper.season_skill_prior, hyper.wet_prior,
-              hyper.driver_affinity_prior]
+              hyper.driver_affinity_prior, hyper.offset_prior, hyper.race_weekend_prior, hyper.driver_offset_prior]
     drifts = [hyper.car_drift, hyper.driver_drift, hyper.offset_drift, 0.0, hyper.affinity_drift, 0.0,
-              hyper.skill_drift, 0.0, hyper.wet_drift, hyper.driver_affinity_drift]
-    winters = [hyper.car_winter, hyper.driver_winter, 0.0, 0.0, hyper.affinity_winter, 0.0, 0.0, 0.0, 0.0,
-               hyper.driver_affinity_winter]
-    # which kinds the regulation multiplier scales: the car's, not the driver's
-    multiplied = [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+              hyper.skill_drift, 0.0, hyper.wet_drift, hyper.driver_affinity_drift, hyper.race_offset_drift, 0.0,
+              hyper.driver_offset_drift]
+    winters = [hyper.car_winter, hyper.driver_winter, hyper.offset_winter, 0.0, hyper.affinity_winter, 0.0, 0.0,
+               0.0, 0.0, hyper.driver_affinity_winter, hyper.offset_winter, 0.0, 0.0]
+    # which kinds the regulation multiplier scales: the car's and the car's offsets, not the driver's
+    multiplied = [1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0]
     noise = [hyper.noise.get(t, 0.0) for t in noise_types]
     # the scale of a group's estimation covariance, per noise type: dry qualifying ("Q") its
     # evolution covariance (pace.dry_evolution), every other type the race estimates'
@@ -142,8 +146,11 @@ class Recorder:
     weekend / affinity switches. `columns` adds the states a forecast reads."""
 
     def __init__(self, noise_types, weekend=False, affinity=False, form=False, skills=(), season_skills=(),
-                 driver_offsets=(), wet_ability=False, driver_affinity=False, retire=None):
+                 driver_offsets=(), wet_ability=False, driver_affinity=False, retire=None, fixes=()):
         self.weekend, self.affinity, self.form = weekend, affinity, form
+        # pace fixes (docs/model-completion/PACE/spec.md): "P2" the cars' race offsets are their own kind,
+        # "P3" a race-only weekend effect per car, "P4" a race offset per driver ("P1" is a setting only)
+        self.fixes = frozenset(fixes)
         # a driver's own affinity for a circuit (against his teammates), kept between visits
         self.driver_affinity = driver_affinity
         # a driver's pace in the wet against his dry pace, read by wet sessions ("QW", "FP2W")
@@ -241,6 +248,8 @@ class Recorder:
             self.circuit = circuit
         if self.weekend:
             self._reset("weekend", 0)
+        if "P3" in self.fixes:
+            self._reset("race_weekend", 0)
 
     def _reset(self, kind, track):
         t = self.tracks[track]
@@ -264,9 +273,14 @@ class Recorder:
             row = [self.column(car, "car", track), self.column(driver, "driver", track)]
             base = base_type(session_type)
             if base not in REFERENCE_TYPES:
-                row.append(self.column((car, base), "offset", track))
+                kind = "race_offset" if base == "R" and "P2" in self.fixes else "offset"
+                row.append(self.column((car, base), kind, track))
                 if base in self.driver_offsets:
                     row.append(self.column((driver, base), "offset", track))
+                if base == "R" and "P4" in self.fixes:
+                    row.append(self.column((driver, base), "driver_offset", track))
+                if base == "R" and "P3" in self.fixes:
+                    row.append(self.column(car, "race_weekend", track))
             if self.wet_ability and base != session_type:
                 row.append(self.column(driver, "wet", track))
             if self.weekend and session_type != "H":   # a historical session is its weekend's only one
@@ -340,6 +354,8 @@ class Recorder:
                 self.weekend, self.affinity, self.form, bool(self.skills), bool(self.season_skills),
                 self.driver_affinity):
             raise ValueError("settings switch a term the recorded program does not have")
+        if (hyper.race_weekend_prior > 0, hyper.driver_offset_prior > 0) != ("P3" in self.fixes, "P4" in self.fixes):
+            raise ValueError("a pace fix's prior does not match the recorded program's fixes")
 
     def objective(self, hyper):
         """Counted log-likelihood under `hyper` (the settings fit's objective)."""
