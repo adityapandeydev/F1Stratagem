@@ -101,9 +101,18 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
     control.race(season, round, ctl.signal).then(setData, e => { if (!ctl.signal.aborted) setError((e as Error).message) })
     return () => ctl.abort()
   }, [season, round])
-  const act = async (f: () => Promise<ControlRatingsRace>) => {
+  // true when every step succeeded; a failure part-way (one correction stored, the next refused) reloads the race so the
+  // table shows what was actually stored
+  const act = async (f: () => Promise<ControlRatingsRace>): Promise<boolean> => {
     setBusy(true); setError(null)
-    try { setData(await f()); onChange() } catch (e) { setError(e instanceof ApiError ? e.message : String(e)) } finally { setBusy(false) }
+    try {
+      setData(await f()); onChange()
+      return true
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : String(e))
+      control.race(season, round).then(d => { setData(d); onChange() }, () => {})
+      return false
+    } finally { setBusy(false) }
   }
   if (!data) return <Card>{error ? <ErrorState message={error}/> : <Loading/>}</Card>
   const r = data.race
@@ -152,7 +161,7 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
 
 function DriveRow({ x, season, open, busy, toggle, save }: {
   x: ControlDrive; season: number; open: boolean; busy: boolean; toggle: () => void
-  save: (changes: [string, number | null][], note: string) => void
+  save: (changes: [string, number | null][], note: string) => Promise<boolean>
 }) {
   const ov = (c: string) => x.overrides.find(o => o.category === c)
   const [draft, setDraft] = useState<Record<string, string>>({})
@@ -184,7 +193,7 @@ function DriveRow({ x, season, open, busy, toggle, save }: {
         <input className="ctl-input" placeholder="Why (shown on the site with the corrected score)" value={note} onChange={e => setNote(e.target.value)}/>
         <button type="button" className="ctl-btn" onClick={cancel}>Cancel</button>
         <button type="button" className="ctl-btn primary" disabled={busy || !changed.length || !!bad}
-          onClick={() => { save(changed.map(([c, v]) => [c, v.trim() === '' ? null : Number(v)]), note); setDraft({}) }}>
+          onClick={async () => { if (await save(changed.map(([c, v]) => [c, v.trim() === '' ? null : Number(v)]), note)) setDraft({}) }}>
           Save{changed.length ? ` ${changed.length} change${changed.length > 1 ? 's' : ''}` : ''}</button>
       </div>
       {bad && <p className="ctl-error" style={{ marginTop: 8 }}>{longName[bad[0]]} takes 0 to {bad[0] === 'overall' ? 10 : 100}.</p>}
