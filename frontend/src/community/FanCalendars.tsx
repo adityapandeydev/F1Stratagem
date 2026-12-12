@@ -10,6 +10,7 @@ import type { CalendarSaved } from '../api/types/calendar-saved'
 
 type Sort = 'Newest' | 'Fewest km' | 'Most races' | 'Most rotation'
 const SORTS: Sort[] = ['Newest', 'Fewest km', 'Most races', 'Most rotation']
+const sortButton = 'rounded-pill border border-line px-[13px] py-1.5 text-[12.5px] font-semibold text-muted aria-pressed:border-(--tab-ink) aria-pressed:bg-(image:--tab-ink) aria-pressed:text-tab-ink-text disabled:cursor-default disabled:border-dashed disabled:text-quiet'
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 const firstKm = (c: CalendarSaved | undefined) => { const s = c?.check.seasons[0]; return s ? (s.user ?? s.best)?.total_km ?? null : null }
 
@@ -25,18 +26,18 @@ export function FanCalendars() {
   const full = useApi(signal => ids ? Promise.all(ids.split(',').map(id => calendarApi.get(Number(id), signal))) : Promise.resolve([]), [ids])
   const byId = new Map((full.status === 'ok' ? full.data : []).map(c => [c.id, c]))
   const map = new Map((venues.status === 'ok' && venues.data ? venues.data.venues : []).map(v => [v.id, v]))
-  return <Card className="fc-card" eyebrow="Browse" title="Fan calendars"
-    actions={<div className="fc-sorts" role="group" aria-label="Sort">
-      {SORTS.map(s => <button key={s} type="button" aria-pressed={s === sort} onClick={() => setSort(s)}>{s}</button>)}
-      <button type="button" disabled title="Likes are coming">Most liked · soon</button>
+  return <Card eyebrow="Browse" title="Fan calendars"
+    actions={<div className="flex flex-wrap gap-1.5" role="group" aria-label="Sort">
+      {SORTS.map(s => <button key={s} type="button" className={sortButton} aria-pressed={s === sort} onClick={() => setSort(s)}>{s}</button>)}
+      <button type="button" className={sortButton} disabled title="Likes are coming">Most liked · soon</button>
     </div>}>
     <Loaded state={pub}>{p => {
       if (!p.calendars.length) return <Empty>No calendar published yet: build one in the Calendar tab and publish it.</Empty>
       const key = (c: CalendarListItem) => sort === 'Fewest km' ? firstKm(byId.get(c.id)) ?? Infinity : sort === 'Most races' ? -c.races : sort === 'Most rotation' ? -c.rotations : -Date.parse(c.updated)
       const items = [...p.calendars].sort((a, b) => key(a) - key(b) || b.id - a.id)
-      return <ul className="fc-grid">{items.map(c => <li key={c.id}><FanCard c={c} full={byId.get(c.id)} venues={map}/></li>)}</ul>
+      return <ul className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-3.5">{items.map(c => <li key={c.id}><FanCard c={c} full={byId.get(c.id)} venues={map}/></li>)}</ul>
     }}</Loaded>
-    <p className="updates-note">Likes and comments on fan calendars are coming.</p>
+    <p className="mt-4 text-[12px] text-quiet">Likes and comments on fan calendars are coming.</p>
   </Card>
 }
 
@@ -45,15 +46,15 @@ function FanCard({ c, full, venues }: { c: CalendarListItem; full?: CalendarSave
   const races = full?.document.seasons.find(x => x.year === s?.year)?.races ?? route?.races ?? []
   const at = new Map(races.map(r => [r.weekend, r.circuit]))
   const km = route?.total_km
-  return <Link className="fc-item" to={`/community/calendars/${c.id}`}>
-    <b>{c.title}</b>
-    <small>by {c.author} · updated {day(c.updated)}</small>
-    <span className="fc-strip" style={{ '--n': WEEKENDS.length } as CSSProperties} aria-hidden="true">
-      {WEEKENDS.map(w => { const id = at.get(w); return <i key={w} className={id ? 'on' : ''} style={id ? { background: vColour(venues.get(id)) } : undefined}/> })}</span>
-    <span className="fc-figs">
-      <span><em>{c.races}</em>races</span>
-      <span><em>{km != null ? `${Math.round(km / 1000)}k` : '–'}</em>km in Year 1</span>
-      <span><em>{c.venues}</em>venues{c.rotations ? ` · ${c.rotations} slot${c.rotations > 1 ? 's' : ''}` : ''}</span>
+  return <Link className="grid gap-1 rounded-2xl border border-line bg-ink-2 px-5 py-4.5 text-ink no-underline transition-[border-color,transform] hover:transform-[translateY(-1px)] hover:border-muted" to={`/community/calendars/${c.id}`}>
+    <b className="text-[18px] tracking-[-.01em]">{c.title}</b>
+    <small className="text-[12.5px] text-quiet">by {c.author} · updated {day(c.updated)}</small>
+    <span className="mt-3.5 mb-3 grid h-10 grid-cols-[repeat(var(--n),1fr)] items-end gap-0.5" style={{ '--n': WEEKENDS.length } as CSSProperties} aria-hidden="true">
+      {WEEKENDS.map(w => { const id = at.get(w); return <i key={w} className={id ? 'h-full rounded-[3px]' : 'h-[30%] rounded-[2px] bg-ink-8'} style={id ? { background: vColour(venues.get(id)) } : undefined}/> })}</span>
+    <span className="grid grid-cols-3 gap-2 text-[11.5px] text-quiet">
+      <span className="grid"><em className="text-[20px] font-light text-ink not-italic">{c.races}</em>races</span>
+      <span className="grid"><em className="text-[20px] font-light text-ink not-italic">{km != null ? `${Math.round(km / 1000)}k` : '–'}</em>km in Year 1</span>
+      <span className="grid"><em className="text-[20px] font-light text-ink not-italic">{c.venues}</em>venues{c.rotations ? ` · ${c.rotations} slot${c.rotations > 1 ? 's' : ''}` : ''}</span>
     </span>
   </Link>
 }

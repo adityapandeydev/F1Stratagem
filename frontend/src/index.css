@@ -1,5 +1,24 @@
 @import "tailwindcss";
 
+/* Tailwind reads the site's own colours (the variables below, one set per theme), so there is one palette. ink-4 = the text
+   colour at 4 %. max-width variants include the width they name, as the site's media queries always have. */
+@theme inline {
+  --color-ink: var(--text); --color-muted: var(--muted); --color-quiet: var(--quiet); --color-line: var(--line); --color-team: var(--team);
+  --color-tab-ink-text: var(--tab-ink-text);
+  --color-ink-2: color-mix(in srgb, var(--text) 2%, transparent); --color-ink-4: color-mix(in srgb, var(--text) 4%, transparent);
+  --color-ink-6: color-mix(in srgb, var(--text) 6%, transparent); --color-ink-8: color-mix(in srgb, var(--text) 8%, transparent);
+  --color-ink-10: color-mix(in srgb, var(--text) 10%, transparent);
+  --radius-pill: 999px;
+  --default-transition-timing-function: ease;
+  --animate-updates-in: updates-in 260ms ease-out both;
+}
+/* from the side --from names: a newer weekend from the right, an earlier one from the left */
+@keyframes updates-in { from { opacity: 0; transform: translateX(var(--from, 0)); } to { opacity: 1; transform: none; } }
+@custom-variant hover (&:hover);
+@custom-variant light (:root[data-theme=light] &);
+@custom-variant upto-760 (@media (max-width: 760px));
+@custom-variant upto-1180 (@media (max-width: 1180px));
+
 @layer components {
 :root {
   color-scheme: dark;
