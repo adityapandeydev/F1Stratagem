@@ -164,14 +164,15 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
 export function Anatomy({ d, race, eyebrow }: { d: RatingRaceDriver; race: RatingRace; eyebrow: string }) {
   const used = d.categories.filter(c => c.score != null)
   const wsum = used.reduce((a, c) => a + c.weight, 0) || 1
+  const parts = used.map(c => { const part = (c.score! / 100) * (c.weight / wsum) * 10; return { c, part, text: `${catName(c.key)} ${part.toFixed(2)}` } })
   const missing = d.categories.filter(c => c.score == null).map(c => catName(c.key).toLowerCase())
   return <Card className="rt-anatomy" eyebrow={eyebrow} title={race.name}
     actions={<p className="rt-anat-score"><b>{d.overall == null ? '–' : two(d.overall)}</b><small>overall</small></p>}>
     <p className="card-sub">{d.driver.name} · how the seven categories add up to the overall (score × weight{missing.length ? `; ${missing.join(', ')} unmeasured, the other weights rescaled` : ''})</p>
     {d.rated ? <>
-      <div className="rt-stack">{used.map(c => { const part = (c.score! / 100) * (c.weight / wsum) * 10
-        return <span key={c.key} className={c.basis === 'carried' ? 'carried' : ''} style={{ flexGrow: part } as CSSProperties}
-          title={`${catName(c.key)}: ${whole(c.score)} × ${(c.weight / wsum * 100).toFixed(1)} % = ${part.toFixed(2)}`}>{catName(c.key)} {part.toFixed(2)}</span> })}</div>
+      <div className="rt-stack" style={{ '--chars': parts.reduce((n, p) => n + p.text.length, 0) } as CSSProperties}><div>{parts.map(({ c, part, text }) =>
+        <span key={c.key} className={c.basis === 'carried' ? 'carried' : ''}
+          title={`${catName(c.key)}: ${whole(c.score)} × ${(c.weight / wsum * 100).toFixed(1)} % = ${part.toFixed(2)}`}>{text}</span>)}</div></div>
       <dl className="rt-why">{d.categories.map(c => <div key={c.key}><dt>{catName(c.key)}</dt><dd className={'rt-why-n' + (c.basis === 'carried' ? ' carried' : '')}>{whole(c.score)}</dd>
         <dd>{c.basis === 'measured' ? c.detail : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from his earlier races this season`
           : `not rated (${c.detail}): its weight went to the other categories`}</dd></div>)}</dl>

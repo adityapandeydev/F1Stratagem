@@ -116,11 +116,15 @@
 .rt-anat-score { margin: 0; display: grid; justify-items: end; }
 .rt-anat-score b { font-size: 40px; font-weight: 300; letter-spacing: -.04em; line-height: 1; }
 .rt-anat-score small { color: var(--muted); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
-.rt-stack { display: flex; gap: 2px; margin: 14px 0 6px; border-radius: 10px; overflow: hidden; }
-.rt-stack span { flex-basis: 0; min-width: 0; padding: 9px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; font-weight: 700; color: #fff;
+/* each part as wide as its text with the same space either side, never cut: the type shrinks a little when all seven are tight
+   (--chars: the characters in the bar), and a narrow card puts them on two rows */
+.rt-stack { container-type: inline-size; margin: 14px 0 6px; border-radius: 10px; overflow: hidden; }
+.rt-stack > div { display: flex; gap: 2px; }
+.rt-stack span { flex: 1 1 auto; padding: 9px 0; line-height: 16px; text-align: center; white-space: nowrap; font-size: min(10.5px, calc((100cqi - 66px) / (var(--chars) * .49))); font-weight: 700; color: #fff;
   background: color-mix(in srgb, var(--chip) 85%, transparent); }
 .rt-stack span:nth-child(even) { background: color-mix(in srgb, var(--chip) 65%, transparent); }
 .rt-stack span.carried { opacity: .6; }
+@container (max-width: 480px) { .rt-stack > div { flex-wrap: wrap; } .rt-stack span { padding: 7px 8px; font-size: 10.5px; } }
 .rt-why { margin: 6px 0 0; display: grid; }
 .rt-why > div { display: grid; grid-template-columns: 110px 40px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); align-items: baseline; }
 .rt-why dt { font-size: 13px; font-weight: 650; }
