@@ -70,6 +70,12 @@ function hasWork(d: CalendarDocument | null): boolean {
   return !!d && (!!d.title.trim() || !!d.philosophy.trim() || d.permanent.some(Boolean) || d.rotations.some(r => r.some(Boolean)))
 }
 
+/** Two calendars with nothing between them to lose: every field the owner of one could have edited is equal. */
+function sameCalendar(a: CalendarDocument, b: CalendarDocument): boolean {
+  const all = (d: CalendarDocument) => JSON.stringify([d.title.trim(), d.philosophy.trim(), d.first_season, d.permanent, d.rotations, d.seasons])
+  return all(a) === all(b)
+}
+
 export function BuilderPage() {
   const { id } = useParams()
   const savedId = id ? Number(id) : null
@@ -87,8 +93,8 @@ export function BuilderPage() {
     handled.current = location.key
     const next = start === 'blank' ? blank() : { ...blank(), ...start }
     const old = readDraft()
-    const same = old && JSON.stringify([old.permanent, old.rotations]) === JSON.stringify([next.permanent, next.rotations])
-    if (!hasWork(old) || same || confirm('Replace the calendar you were building (it is not saved) with this start?')) {
+    // the same venues are not the same calendar: a title, the reasons, the first season or moved dates are work too
+    if (!old || !hasWork(old) || sameCalendar({ ...blank(), ...old }, next) || confirm('Replace the calendar you were building (it is not saved) with this start?')) {
       localStorage.setItem(DRAFT, JSON.stringify(next))
       setSeed(n => n + 1)
     }
