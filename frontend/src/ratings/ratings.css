@@ -160,8 +160,6 @@
   font-size: 15px; font-variant-numeric: tabular-nums; }
 /* each side's figures in its driver's colour */
 .hh-stats b { color: var(--series); }
-/* a teammate's lighter shade is too pale for text on the light cards */
-:root[data-theme=light] .hh-stats.mates b:last-child { color: color-mix(in srgb, var(--series) 72%, #000); }
 .hh-stats b:last-child { text-align: right; }
 .hh-stats span { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .hh-stats small { color: var(--muted); font-size: 12px; font-weight: 500; }
