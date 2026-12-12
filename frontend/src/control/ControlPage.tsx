@@ -39,7 +39,7 @@ export function ControlPage() {
       </div>
       <div className="ctl-bar-end">
         <RunnerChip/>
-        <button type="button" className="ctl-btn ghost" onClick={() => control.logout().finally(() => { setEndedNote(false); setSigned(false) })}>Sign out</button>
+        <SignOut onOut={() => { setEndedNote(false); setSigned(false) }}/>
       </div>
     </header>
     {tab === 'ratings' ? <RatingsControl/> : <JobsControl/>}
@@ -61,6 +61,21 @@ function RunnerChip() {
     <i className={'ctl-dot ' + (runners == null ? '' : live.length ? 'on' : 'warn')}/>
     {runners == null ? 'Runner…' : live.length ? 'Runner connected' : 'No runner'}
   </span>
+}
+
+/** Signs out. The password form comes back only once the server has ended the session (or says it already had, which the
+ *  page hears through onControlEnded); a request that fails leaves the panel open, says so and can be tried again. */
+function SignOut({ onOut }: { onOut: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const out = async () => {
+    setBusy(true); setFailed(false)
+    try { await control.logout(); onOut() } catch { setFailed(true); setBusy(false) }
+  }
+  return <>
+    {failed && <p className="ctl-error" role="alert">You are still signed in: signing out failed.</p>}
+    <button type="button" className="ctl-btn ghost" disabled={busy} onClick={out}>{busy ? 'Signing out…' : failed ? 'Try again' : 'Sign out'}</button>
+  </>
 }
 
 function Login({ onIn, note }: { onIn: () => void; note: string | null }) {
