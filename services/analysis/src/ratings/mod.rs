@@ -219,7 +219,8 @@ impl Product for DriverRatings {
         // 2: a missing upstream output fails the run; battle chances held within 2-98 %; spreads over driver-seasons
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
-        9
+        // 10: a start behind the safety car counts once (the neutralisation that ended before the real start is not a restart)
+        10
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -566,7 +567,9 @@ fn rate(races: &[Race]) -> Run {
                         obs.push((place_score(l1 as f64, g as f64, n), format!("start P{g} to P{l1}")));
                     }
                 }
-                for &end in &r.neutral_ends {
+                // every start counts once: a neutralisation that ended before the real start (a start behind the safety car)
+                // is the start itself, already scored above; the starts are averaged, so more of them never add weight
+                for &end in r.neutral_ends.iter().filter(|&&end| end >= r.start_lap) {
                     let a = pos(&e.code, end);
                     let b1 = pos(&e.code, end + 1);
                     let b = pos(&e.code, end + 2);

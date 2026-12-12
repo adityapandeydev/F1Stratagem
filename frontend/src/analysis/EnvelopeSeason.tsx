@@ -31,6 +31,13 @@ function useRounds(year: number) {
 }
 
 /** One team, race by race: each band against the field in every qualifying session, with the parts it declared to the FIA. */
+/** A short label for why a session was not measured (the full reason is the cell's title). */
+function unmeasuredLabel(reason: string | null): string {
+  if (reason?.startsWith('a wet')) return 'wet'
+  if (reason === 'no laps') return 'no laps'
+  return 'n/a'
+}
+
 export function CarThroughSeason({ year, round }: { year: number; round?: number }) {
   const rounds = useRounds(year)
   const updates = useApi(signal => api.seasonCarUpdates(year, signal).catch(() => null), [year])
@@ -70,7 +77,7 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
         ...d.columns.map((c, k) => ({ c, k })).filter(({ c }) => c.group === g).map(({ c, k }) => <tr key={g + k}>
           <td>{bandName(c)}</td>
           {qs.map(r => { const v = r.measured ? value(r, k) : null, now = r.round === round ? ' env-now' : ''
-            if (!r.measured) return <td key={r.round} className={'v-none' + now} title={`Not measured: ${r.reason}`}>{k === 0 ? 'wet' : ''}</td>
+            if (!r.measured) return <td key={r.round} className={'v-none' + now} title={`Not measured: ${r.reason}`}>{k === 0 ? unmeasuredLabel(r.reason) : ''}</td>
             if (v == null) return <td key={r.round} className={'v-none' + now} title="This band is not on the circuit, or fewer than 3 drivers had it"/>
             return <td key={r.round} className={'fl-num v-heat' + (v < 0 ? ' worse' : '') + now} style={{ '--h': Math.min(1, Math.abs(v) / FULL_AT) } as CSSProperties}
               title={`R${r.round} · ${bandName(c)}: ${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)} % against the field`}>{Math.round(v)}</td> })}
