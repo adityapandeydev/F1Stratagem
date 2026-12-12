@@ -18,6 +18,7 @@ var Contracts = map[string]any{
 	"event-traffic":               EventTrafficResponse{},
 	"event-corners":               EventCornersResponse{},
 	"season-corners":              SeasonCornersResponse{},
+	"season-circuit-fit":          CircuitFitResponse{},
 	"event-lap-traces":            LapTracesResponse{},
 	"event-cornering-style":       EventStyleResponse{},
 	"season-cornering-style":      SeasonStyleResponse{},

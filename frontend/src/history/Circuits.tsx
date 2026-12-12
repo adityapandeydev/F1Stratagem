@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
+import { Drawing } from '../ui/Drawing'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
@@ -22,13 +23,6 @@ import './history.css'
 type Order = 'Races' | 'A–Z' | 'Latest'
 const typeName: Record<string, string> = { street: 'Street', race: 'Permanent', road: 'Road' }
 const span = (a?: number | null, b?: number | null) => a == null ? '–' : a === b ? String(a) : `${a}–${b}`
-
-/** F1DB's drawing of a layout (white stroke), painted in the text colour through a mask so it suits both themes. */
-export function Drawing({ id, className = '' }: { id?: string | null; className?: string }) {
-  if (!id) return <span className={'circuit-drawing none ' + className} aria-hidden="true"/>
-  const url = `url(/circuits/f1db/${id}.svg)`
-  return <span className={'circuit-drawing ' + className} aria-hidden="true" style={{ maskImage: url, WebkitMaskImage: url }}/>
-}
 
 /** Every circuit that held a championship race, and those on the newest calendar still to hold one: a tile each with
  *  the drawing of its latest layout. */

@@ -214,6 +214,7 @@ commercial release.
 | [design/backend.md](design/backend.md) | The Go backend: what is built, accounts and logins, database, testing |
 | [design/analysis/team-race-pace.md](design/analysis/team-race-pace.md) | Team race pace from a race's own laps |
 | [design/analysis/car-only-race-pace.md](design/analysis/car-only-race-pace.md) | Race pace after adjusting for the drivers' estimated contributions |
+| [design/analysis/circuit-fit.md](design/analysis/circuit-fit.md) | What each car is good at, and which circuits that suits on paper |
 | [design/analysis/driver-skills.md](design/analysis/driver-skills.md) | Teammate gaps and the driver skill models |
 | [design/analysis/qualifying-pace.md](design/analysis/qualifying-pace.md) | Team and car-only qualifying pace |
 | [design/analysis/combined-pace.md](design/analysis/combined-pace.md) | One number per team per weekend from qualifying and race |

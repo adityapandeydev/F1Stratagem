@@ -8,7 +8,6 @@ import { teamDisplayName } from '../theme/teamColours'
 import { H, W, projector } from '../components/TrackCard'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
-import type { SeasonCorners } from '../api/types/season-corners'
 
 export const KINDS = ['slow', 'medium', 'fast', 'straight'] as const
 export const KIND_NAMES: Record<string, string> = { straight: 'Straights', slow: 'Slow corners', medium: 'Medium corners', fast: 'Fast corners', flat: 'Flat out' }
@@ -187,31 +186,4 @@ export function CornerMatrix({ d, year, open }: { d: EventCorners; year: number;
     </tr>)}
     <tr className="cpx-best"><td>Quickest</td>{turns.map(t => <td key={t.turn} className="fl-num">{Math.round(t.best)}</td>)}</tr></tbody>
   </table></div>
-}
-
-/** The season: each car's typical gap in each kind of section, one row per team or driver, the four kinds as dots on one scale. */
-export function SeasonCharacter({ d, year, who }: { d: SeasonCorners; year: number; who: 'Teams' | 'Drivers' }) {
-  const rows = [...(who === 'Teams' ? d.teams : d.drivers)]
-    .map(r => ({ r, sum: KINDS.reduce((a, k) => a + (r.gap_pct[k] ?? 0), 0) })).sort((a, b) => a.sum - b.sum)
-  const max = Math.max(...rows.flatMap(({ r }) => KINDS.map(k => r.gap_pct[k] ?? 0)), 0.5) * 1.05
-  const step = max > 6 ? 2 : max > 3 ? 1 : 0.5
-  const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step)
-  return <div className="cpx-char">
-    <p className="pace-legend">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
-    <ol>{rows.map(({ r }, i) => {
-      const vals = KINDS.map(k => r.gap_pct[k]).filter((v): v is number => v != null)
-      const lo = Math.min(...vals), hi = Math.max(...vals)
-      return <li key={(r.driver?.id ?? r.team.id) + i} className="tint" style={colour(r.team.name, year)}>
-        <span className="cpx-char-name">{r.driver ? r.driver.code : teamDisplayName(r.team.name, year)}{r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span>
-        <span className="cpx-char-track">
-          {ticks.map(t => <i key={t} className="cpx-tick" style={{ left: `${t / max * 100}%` }}/>)}
-          {vals.length > 1 && <i className="cpx-range" style={{ left: `${lo / max * 100}%`, width: `${(hi - lo) / max * 100}%` }}/>}
-          {KINDS.map(k => r.gap_pct[k] != null && <i key={k} className={'cpx-dot cp-k-' + k} style={{ left: `${r.gap_pct[k]! / max * 100}%` }}
-            title={`${KIND_NAMES[k]}: +${r.gap_pct[k]!.toFixed(2)} %`}/>)}
-        </span>
-        <span className="cpx-char-n">{r.sessions} sessions</span>
-      </li>
-    })}</ol>
-    <div className="cpx-axis"><span/><span className="cpx-char-track">{ticks.map(t => <small key={t} style={{ left: `${t / max * 100}%` }}>{t} %</small>)}</span><span/></div>
-  </div>
 }

@@ -1,0 +1,61 @@
+# Circuit fit
+
+What each car (and driver) is good at on the lap, which circuits that suits on paper, and what happened when it raced
+there. Shown in Analysis → Circuit fit, for a season or one race, from 2018 (the first season with car telemetry).
+
+Computed by the API (`api/internal/analysis/circuitfit.go`) from stored measurements: the corner and straight times of
+every dry qualifying session, and the car-only qualifying and race pace.
+
+```
+GET /api/v1/seasons/{season}/circuit-fit            the season
+GET /api/v1/seasons/{season}/circuit-fit?as_of=KEY  the season as it stood at that race
+```
+
+Every figure reads as a lap time does: minus is quicker.
+
+## Strengths
+
+Each driver's fastest clean lap of dry qualifying is split into straights (at least 200 m at full throttle) and the
+corner sections between them, by lowest speed: slow under 120 km/h, medium 120–200, fast 200 and over. A car's lap is the
+average of its drivers'.
+
+For each session and kind of section:
+
+- **Against the field**: the time against the session's median car (or driver), in %.
+- **Against its own lap**: the same minus the gap over the whole lap, so a quick car's strengths and weaknesses show.
+
+A season figure is the mean over the sessions, with an 80 % range (normal, from the spread between sessions) from three
+sessions on. Drivers with fewer than three sessions are left out. Fast corners are few, so their figures are the least
+certain. A few words sum up each car from its figures against the field (`fitVerdict`).
+
+## On paper
+
+For a circuit, each kind's share of the quickest lap's time is compared with the season's average circuit:
+
+```
+fit (s a lap) = lap time × Σ over kinds (share here − average share) × strength against its own lap at the OTHER circuits
+```
+
+The circuit's own session is always left out, and at least three others are needed. With `as_of`, only the sessions up to
+that race exist, so its fit comes from the races before it.
+
+It is not a forecast. The page shows how often the direction was right beside it.
+
+## What happened
+
+The car-only gap of each race (the drivers' skill taken out) minus the car's own average gap, with the shift the whole
+field shared that weekend (the median of those differences) taken out, turned into seconds with that race's lap time.
+Weekends the season's pace table does not count (wet or managed) have no figure.
+
+## Circuit types
+
+From the quickest lap's mix, tried in this order:
+
+| Type | Rule |
+|---|---|
+| Slow and twisty | at least 50 % in slow corners and at most 42 % on straights |
+| Flowing | at least 24 % in medium and fast corners |
+| Flat out | at least 55 % on straights |
+| Stop and go | any other |
+
+The types only group the circuits on the page; no figure depends on them.

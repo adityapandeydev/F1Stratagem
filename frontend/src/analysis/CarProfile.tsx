@@ -1,4 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { Method } from '../ui/Method'
 import { api, getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
@@ -22,8 +23,7 @@ import { HeatLegend } from './HeatLegend'
 import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
-import type { SeasonCornerEntry } from '../api/types/season-corners'
-import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SeasonCharacter, SectionLeadersRow, sectionName } from './CarProfileViews'
+import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
 
 const KIND_SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow', medium: 'Medium', fast: 'Fast', flat: 'Flat' }
 
@@ -254,36 +254,19 @@ function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: stri
   </svg>
 }
 
-/** The season: each team's and driver's typical gap by section type, and each circuit's mix of straights and corners. */
+/** The season: each circuit's mix of straights and corners (the cars it suits: the Circuit fit view). */
 function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) {
-  const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams')
-  const [by, setBy] = useState<(typeof KINDS)[number]>('straight')
-  const [view, setView] = useState<'Chart' | 'Table'>('Chart')
   const state = useApi(signal => api.seasonCorners(year, signal), [year])
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Car profile" title={`${year} season`}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'Nothing measured for this season yet.'}</Empty></Card>
   const d = state.data
-  // sorted by the chosen column, quickest first; anyone not measured in it last
-  const rows = [...(who === 'Teams' ? d.teams : d.drivers)].sort((x, y) => (x.gap_pct[by] ?? Infinity) - (y.gap_pct[by] ?? Infinity))
-  const best = Object.fromEntries(KINDS.map(k => [k, Math.min(...rows.map(r => r.gap_pct[k] ?? Infinity))]))
   const name = (key: string) => {
     const r = races.find(x => eventKey(year, x.event.round) === key)
     return r ? shortName(r.event.name) : key
   }
-  return <>
-    <Card className="champ-full" eyebrow={`Cars · ${year} season`} title="Each car's character"
-      actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-      <div className="story-bar"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/></div>
-      {view === 'Chart' ? <SeasonCharacter d={d} year={year} who={who}/> : <div className="tg-table-wrap"><table className="tg-table cp-table">
-        <thead><tr><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{KINDS.map(k => <SortHead key={k} id={k} by={by} set={v => setBy(v as (typeof KINDS)[number])}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</SortHead>)}<th>Sessions</th></tr></thead>
-        <tbody>{rows.map((r, i) => <SeasonRow key={(r.driver?.id ?? r.team.id) + i} r={r} year={year} best={best} by={by}/>)}</tbody>
-      </table></div>}
-      <Method lead={view === 'Chart' ? 'Each dot: the typical gap in one kind of section, in % slower than the quickest; the closer to the left, the better. Rows ranked by the four added up.' : undefined}>The typical gap to the quickest {who === 'Teams' ? 'team' : 'driver'} in each session, in % of that
-        session's quickest time on its straights or in that type of corner (click a column to rank by it): the median over the season's dry qualifying and sprint
-        qualifying sessions, so one bad session does not set the season. {who === 'Teams' ? "A team's lap: its quicker driver's." : ''} {RULE}</Method>
-    </Card>
-    <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for">
+  return <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for"
+      actions={<Link className="season-switch" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>}>
       <p className="pace-legend cp-key-top">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
       <ul className="cp-circuits">{d.circuits.map(c => <li key={c.event_key + c.session}>
         <span><small>R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n"> · sprint qualifying</small>}</span>
@@ -297,17 +280,4 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
       <Method>Share of the session's quickest lap spent on straights and in each type of corner section (a part under 7 % of the lap is
         left unlabelled: hover it for its share). Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.</Method>
     </Card>
-  </>
-}
-
-function SeasonRow({ r, year, best, by }: { r: SeasonCornerEntry; year: number; best: Record<string, number>; by: string }) {
-  return <tr>
-    <td><span className="pace-team tint" style={colour(r.team.name, year)}><i/>{r.driver ? r.driver.code : teamDisplayName(r.team.name, year)}
-      {r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span></td>
-    {KINDS.map(k => {
-      const v = r.gap_pct[k]
-      return <td key={k} className={'fl-num' + (v != null && v <= best[k] ? ' fl-best' : '') + (k === by ? ' cp-sorted' : '')}>{v == null ? '–' : '+' + v.toFixed(2) + ' %'}</td>
-    })}
-    <td className="fl-num">{r.sessions}</td>
-  </tr>
 }
