@@ -37,7 +37,7 @@ const views: View[] = [
   { id: 'fastest-laps', group: 'Race', label: 'Fastest laps', lead: "Each driver's quickest lap of a session with its sectors and tyre, the best sectors, every part of qualifying and the speed traps." },
   { id: 'tyres', group: 'Race', label: 'Tyre degradation', lead: 'Time lost per lap of tyre age for every compound and every stint, with the fuel burn and the track rubbering in taken out, and who was easiest on the tyres.' },
   { id: 'strategies', group: 'Race', label: 'Strategies', lead: 'Every stint of the race: compounds, stop laps and what each strategy was worth.' },
-  { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Who made up places on track and at the start, lap by lap and over the season.' },
+  { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Who made up places on track and at the start, how hard each circuit is to pass at, and where the passes happen.' },
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
   { id: 'drivers', group: 'Drivers', label: 'Drivers vs the field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
   { id: 'all-time', group: 'Drivers', label: 'All-time', allTime: true, lead: 'Teammates share a car, so their gap is the purest measure there is. Every pair since 1996 links into one graph: follow the links and any two drivers can be compared, each as he was in a chosen season.' },

@@ -1,0 +1,53 @@
+/* Generated from contracts/api/v1/season-circuit-passing.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface SeasonCircuitPassing {
+  as_of: string | null
+  changes: PassingChange[]
+  circuit_share: number | null
+  circuits: PassingCircuit[]
+  min_races: number
+  season: number
+}
+export interface PassingChange {
+  before: number
+  circuits: number
+  fewer: number
+  more: number
+  now: number
+  season: number
+}
+export interface PassingCircuit {
+  before: number | null
+  before_races: number
+  code: string
+  drawing: string
+  event: Event
+  group: string
+  last_season: number | null
+  passes: number
+  place: string
+  races: PassingRace[]
+}
+export interface Event {
+  circuit_id: string
+  date: string
+  event_key: string
+  name: string
+  round: number
+  season: number
+}
+export interface PassingRace {
+  event_key: string
+  layout_id: string
+  passes: number
+  placed: number | null
+  reason: string | null
+  round: number
+  season: number
+  turns: PassPlaceTurn[]
+  wet: boolean
+}
+export interface PassPlaceTurn {
+  passes: number
+  turn: string
+}

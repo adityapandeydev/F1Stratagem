@@ -1,0 +1,241 @@
+{
+  "$defs": {
+    "CircuitPassingResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/PassingChange"
+          },
+          "type": "array"
+        },
+        "circuit_share": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "circuits": {
+          "items": {
+            "$ref": "#/$defs/PassingCircuit"
+          },
+          "type": "array"
+        },
+        "min_races": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "changes",
+        "circuit_share",
+        "circuits",
+        "min_races",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "PassPlaceTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "passes": {
+          "type": "integer"
+        },
+        "turn": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "passes",
+        "turn"
+      ],
+      "type": "object"
+    },
+    "PassingChange": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "type": "number"
+        },
+        "circuits": {
+          "type": "integer"
+        },
+        "fewer": {
+          "type": "integer"
+        },
+        "more": {
+          "type": "integer"
+        },
+        "now": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "before",
+        "circuits",
+        "fewer",
+        "more",
+        "now",
+        "season"
+      ],
+      "type": "object"
+    },
+    "PassingCircuit": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "before_races": {
+          "type": "integer"
+        },
+        "code": {
+          "type": "string"
+        },
+        "drawing": {
+          "type": "string"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "group": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passes": {
+          "type": "number"
+        },
+        "place": {
+          "type": "string"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/PassingRace"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "before",
+        "before_races",
+        "code",
+        "drawing",
+        "event",
+        "group",
+        "last_season",
+        "passes",
+        "place",
+        "races"
+      ],
+      "type": "object"
+    },
+    "PassingRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "layout_id": {
+          "type": "string"
+        },
+        "passes": {
+          "type": "integer"
+        },
+        "placed": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "turns": {
+          "items": {
+            "$ref": "#/$defs/PassPlaceTurn"
+          },
+          "type": "array"
+        },
+        "wet": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_key",
+        "layout_id",
+        "passes",
+        "placed",
+        "reason",
+        "round",
+        "season",
+        "turns",
+        "wet"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CircuitPassingResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-circuit-passing"
+}
