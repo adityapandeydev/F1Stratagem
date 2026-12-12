@@ -158,6 +158,10 @@
 .hh-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0 0; padding: 0; list-style: none; }
 .hh-stats li { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; padding: 11px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
   font-size: 15px; font-variant-numeric: tabular-nums; }
+/* each side's figures in its driver's colour */
+.hh-stats b { color: var(--series); }
+/* a teammate's lighter shade is too pale for text on the light cards */
+:root[data-theme=light] .hh-stats.mates b:last-child { color: color-mix(in srgb, var(--series) 72%, #000); }
 .hh-stats b:last-child { text-align: right; }
 .hh-stats span { color: var(--muted); font-size: 10px; letter-spacing: .1em; text-align: center; text-transform: uppercase; }
 .hh-stats small { color: var(--muted); font-size: 12px; font-weight: 500; }

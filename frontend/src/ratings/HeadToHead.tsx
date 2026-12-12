@@ -68,11 +68,11 @@ export function HeadToHead({ sides, races, year }: { sides: Side[]; races: Ratin
       <div className="hh-record"><p><b className={won(1) > won(-1) ? 'tint on' : ''} style={ca}>{won(1)}</b><i>–</i><b className={won(-1) > won(1) ? 'tint on' : ''} style={cb}>{won(-1)}</b></p>
         <span>{both.length ? `better drive in the ${both.length === 1 ? 'race' : `${both.length} races`} both finished${level ? `, ${level} level` : ''}` : 'no race both finished'}</span></div>
       {panel(b, 1)}</div>
-    <ul className="hh-stats">
-      <li><b>{num(ba?.va)}{ba && <small> {place(ba.name)}</small>}</b><span>Best drive</span><b>{bb && <small>{place(bb.name)} </small>}{num(bb?.vb)}</b></li>
-      <li><b>{num(last5('va'))}</b><span>Last five rated</span><b>{num(last5('vb'))}</b></li>
-      {shared ? <li><b>{num(a.scores.overall)}</b><span>Every rated race</span><b>{num(b.scores.overall)}</b></li>
-        : <li><b>{num(bothMean('va'))}</b><span>In the races both finished</span><b>{num(bothMean('vb'))}</b></li>}
+    <ul className={'hh-stats' + (a.team === b.team ? ' mates' : '')}>
+      <li><b className="tint" style={ca}>{num(ba?.va)}{ba && <small> {place(ba.name)}</small>}</b><span>Best drive</span><b className="tint" style={cb}>{bb && <small>{place(bb.name)} </small>}{num(bb?.vb)}</b></li>
+      <li><b className="tint" style={ca}>{num(last5('va'))}</b><span>Last five rated</span><b className="tint" style={cb}>{num(last5('vb'))}</b></li>
+      {shared ? <li><b className="tint" style={ca}>{num(a.scores.overall)}</b><span>Every rated race</span><b className="tint" style={cb}>{num(b.scores.overall)}</b></li>
+        : <li><b className="tint" style={ca}>{num(bothMean('va'))}</b><span>In the races both finished</span><b className="tint" style={cb}>{num(bothMean('vb'))}</b></li>}
     </ul>
     <div className="hh-two">
       <div><h3>Category by category</h3>
