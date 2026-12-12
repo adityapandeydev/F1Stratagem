@@ -5,26 +5,22 @@ import { Wordmark } from '../brand/SignatureMark'
 /* The boot (2.5 s): the bezel's three sector arcs fly in and close; a light drives the Suzuka pole lap at the lap's own
    speed profile, signing the outer line and lighting the slowest corner; the nine inner lines fly in from all round
    the screen and nest; the name reveals; mark and name glide into the top bar; the page rises in behind.
-   Plays on the first page load of a browser session only: never on a reload, never while another tab of the site is
-   open (each open tab keeps a heartbeat in localStorage), never on in-app navigation. A click or key skips it. */
+   Plays on the first page load of a browser session only: never on a reload, never in a second tab, never on in-app
+   navigation. A click or key skips it. "This session already played it" is a session cookie (no expiry): every tab of
+   the browser shares it and the browser drops it when it closes, so no timer has to keep other tabs alive. */
 
-const ALIVE = 'f1stratagem.alive'
-const BEAT = 2000, STALE = 6000
+const PLAYED = 'f1s_boot_played'
 
-// decided once per page load, before this tab writes its own heartbeat
+// decided once per page load, then the session is marked so no later page load or tab plays it again
 const showIntro = (() => {
   try {
     const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
-    const last = Number(localStorage.getItem(ALIVE) || 0)
-    return nav?.type !== 'reload' && Date.now() - last > STALE
+    const played = document.cookie.split('; ').some(c => c.startsWith(PLAYED + '='))
+    document.cookie = `${PLAYED}=1; path=/; SameSite=Lax`
+    return nav?.type !== 'reload' && !played
   } catch { return false }
 })()
 export const shouldShowIntro = () => showIntro
-// every open tab marks the site alive, so a second tab never plays the boot
-const beat = () => { try { localStorage.setItem(ALIVE, String(Date.now())) } catch { /* storage blocked */ } }
-beat()
-window.setInterval(beat, BEAT)
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') beat() })
 
 const DUR = 2500
 /** When the page starts to rise in behind the boot (ms). */
