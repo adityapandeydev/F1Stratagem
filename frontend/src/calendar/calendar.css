@@ -1,3 +1,4 @@
+@layer components {
 /* calendar page */
 .cal-tip { position: absolute; transform: translate(14px, 14px); min-width: 210px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--canvas, var(--surface)); box-shadow: var(--card-shadow); pointer-events: none; display: grid; gap: 2px; font-size: 13px; z-index: 2; }
@@ -111,3 +112,4 @@
 
 @media (max-width: 1100px) { .cs-summary { flex-wrap: wrap; } .cs-pair, .cs-pair.two, .cs-turn { grid-template-columns: 1fr; } .cs-list { flex: none; max-height: 560px; } }
 @media (max-width: 600px) { .cs-tiles { grid-template-columns: 1fr; } .cs-figs { gap: 12px 24px; } .cs-figs b { font-size: 32px; } .cs-turn { padding: 26px 22px; } }
+}

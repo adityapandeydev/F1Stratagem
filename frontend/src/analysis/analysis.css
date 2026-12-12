@@ -1,3 +1,4 @@
+@layer components {
 /* The Analysis tab: heading with the view's explanation, season and race pickers, the grouped views */
 .analysis-heading { align-items: flex-end; }
 .analysis-heading h1 { display: flex; align-items: center; gap: 14px; }
@@ -1519,4 +1520,5 @@ i.v-key.v-key-none { background: repeating-linear-gradient(135deg, var(--line) 0
   .oc-row .circuit-drawing { width: 24px; }
   .oc-strip { grid-column: 1 / -1; grid-row: 2; height: 26px; }
   .oc-diff, .oc-axis, .oc-years { gap: 5px; }
+}
 }

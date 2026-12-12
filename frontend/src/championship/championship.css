@@ -1,3 +1,4 @@
+@layer components {
 .championship { --section-gap: clamp(16px, 1.5vw, 24px); display: grid; gap: var(--section-gap); }
 .championship .tint { --series: var(--team-dark); }
 :root[data-theme=light] .championship .tint { --series: var(--team-light); }
@@ -182,3 +183,4 @@
 }
 @keyframes dock-in { from { transform: translateY(-100%); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .champ-filter-bar[data-pinned=true] { animation: none; } }
+}

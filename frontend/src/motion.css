@@ -1,3 +1,4 @@
+@layer components {
 /* Reserve the scrollbar space when moving between long and short routes. */
 html { scrollbar-gutter: stable; }
 .route-stage { position: relative; isolation: isolate; }
@@ -32,4 +33,4 @@ html { scrollbar-gutter: stable; }
 .page { min-height: 100dvh; display: flex; flex-direction: column; }
 .page > .route-stage { margin-bottom: 32px; }
 .page > footer { margin-top: auto; }
-
+}

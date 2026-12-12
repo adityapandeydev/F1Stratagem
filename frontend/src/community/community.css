@@ -1,3 +1,4 @@
+@layer components {
 /* Community: car updates (season matrix, the weekend's parts, what each team declared), the news, then fan calendars. */
 .community { display: grid; gap: 18px; }
 .co-section { display: grid; gap: 18px; scroll-margin-top: 90px; }
@@ -107,3 +108,4 @@
 .updates-weekend.slide-forward { --from: 28px; }
 @keyframes updates-in { from { opacity: 0; transform: translateX(var(--from, 0)); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .updates-weekend { animation: none; } }
+}

@@ -16,6 +16,8 @@
         document.documentElement.dataset.theme = t
       } catch (e) {}
     </script>
+    <!-- the order the styles win in; set before any stylesheet loads -->
+    <style>@layer theme, base, components, utilities;</style>
   </head>
   <body>
     <div id="root"></div>

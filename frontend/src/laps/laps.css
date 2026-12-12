@@ -1,3 +1,4 @@
+@layer components {
 /* Lap explorer (docs/web-mockups/6-lap-explorer.png) */
 .lx-head { align-items: flex-end; }
 .lx-sub { margin: 10px 0 0; color: var(--muted); font-size: 15px; }
@@ -159,3 +160,4 @@ button.lx-chip[aria-pressed=true] { background: var(--tab-ink); color: var(--tab
 .lx-race-lap.is-best > span:nth-of-type(1) { color: #bf5af2; font-weight: 650; }
 .lx-flags { display: flex; gap: 3px; overflow: hidden; }
 .lx-flags .lx-flag { font-size: 9.5px; padding: 1px 4px; }
+}

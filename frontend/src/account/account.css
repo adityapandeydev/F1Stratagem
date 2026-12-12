@@ -1,3 +1,4 @@
+@layer components {
 /* account dialog: the site's dialog surface, animated open/close, every state of every field */
 dialog.acct { width: min(600px, calc(100% - 24px)); max-height: none; box-sizing: border-box; padding: 26px 30px 20px; border-radius: 26px; overflow: visible;
   box-shadow: 0 30px 80px rgb(0 0 0 / .45), 0 0 0 1px var(--dialog-line); }
@@ -166,3 +167,4 @@ a.am-item:hover, button.am-item:hover, .am-item:focus-visible { background: var(
 .am-out button.dim { color: var(--muted); }
 .am-out button.danger { color: var(--error); border-color: color-mix(in oklab, var(--error) 40%, transparent); }
 @media (prefers-reduced-motion: reduce) { .acct-menu, .acct-menu[data-closing] { animation-duration: .01ms !important; } }
+}

@@ -1,3 +1,4 @@
+@layer components {
 /* info dialog: a card above the blurred page; the page underneath never changes size */
 .info-open { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 99px;
   background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer; transition: color .15s, background .15s; }
@@ -22,3 +23,4 @@ dialog.info h2 { margin: 0 40px 8px 0; font-size: 24px; }
 @keyframes info-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
 @keyframes info-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { dialog.info[open], dialog.info[data-closing], dialog.info::backdrop { animation-duration: .01ms !important; } }
+}

@@ -1,3 +1,4 @@
+@layer components {
 /* History directories: drivers and constructors with career figures; same table, type and motion as the standings */
 .history-nav { position: relative; justify-self: start; border: 1px solid var(--line); background: var(--surface); }
 .history-nav a { position: relative; z-index: 1; border-radius: 8px; padding: 7px 14px; color: var(--muted); font-size: 13px;
@@ -71,3 +72,4 @@ main.seasons h1 { background: none; color: var(--text); }
   background: color-mix(in srgb, #e0a21a 22%, transparent); color: #f2c94c; font-weight: 800; }
 :root[data-theme=light] .dir-table td.titles strong { color: #8a5a00; background: color-mix(in srgb, #e0a21a 24%, transparent); }
 .dir-table td.titles small { margin-top: 2px; }
+}

@@ -1,5 +1,6 @@
 @import "tailwindcss";
 
+@layer components {
 :root {
   color-scheme: dark;
   font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
@@ -267,3 +268,4 @@ html.theme-easing, html.theme-easing *, html.theme-easing *::before, html.theme-
 :is(body, .champ-full) table.rows-pill tbody tr > :first-child { border-radius: 11px 0 0 11px; }
 :is(body, .champ-full) table.rows-pill tbody tr > :last-child { border-radius: 0 11px 11px 0; }
 :is(body, .champ-full) table.rows-pill tbody tr:hover > * { background: var(--surface-hover); }
+}

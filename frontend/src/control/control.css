@@ -1,3 +1,4 @@
+@layer components {
 /* The control panel: its own page outside the site's layout, styled only here (never from another page's stylesheet:
    load order decides ties). The site's tokens (colours, glass, lines) come from index.css. */
 .ctl {
@@ -151,3 +152,4 @@
 .ctl-log-head { display: flex; align-items: center; justify-content: space-between; margin-top: 18px; }
 .ctl-empty { padding: 28px 0; text-align: center; color: var(--muted); }
 .ctl-count { display: inline-grid; place-items: center; min-width: 18px; height: 16px; padding: 0 5px; border-radius: 999px; border: 1px solid var(--line); color: var(--text); font-size: 10.5px; font-weight: 700; }
+}

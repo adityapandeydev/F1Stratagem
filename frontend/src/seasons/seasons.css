@@ -1,3 +1,4 @@
+@layer components {
 /* Seasons: every season by decade, a season's races as cards, a race's classifications. Same cards, type and motion as the
    Championship page. */
 .seasons .tint { --series: var(--team-dark); }
@@ -109,3 +110,4 @@ a.race-card:hover { transform: translateY(-2px); border-color: color-mix(in srgb
 .race-tiles span { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .race-table tr:has(td.on-podium) td { color: var(--text); font-weight: 700; }
 @media (max-width: 800px) { .race-tiles { grid-template-columns: 1fr 1fr; } }
+}
