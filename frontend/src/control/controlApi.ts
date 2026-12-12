@@ -6,7 +6,36 @@ import type { ControlRatingsRace } from '../api/types/control-ratings-race'
 
 let csrf = ''
 
+// The control session can end at any time (12 h, 2 h idle, or a new password ending every session). An answer saying so
+// drops the stale token and tells the page, which goes back to the password form.
+const ENDED = new Set(['not_signed_in', 'bad_csrf', 'not_admin'])
+const ended = new Set<() => void>()
+
+/** Calls `f` whenever a request finds the control session ended; returns the unsubscribe. */
+export function onControlEnded(f: () => void): () => void {
+  ended.add(f)
+  return () => { ended.delete(f) }
+}
+
+async function guard<T>(p: Promise<T>): Promise<T> {
+  try {
+    return await p
+  } catch (e) {
+    if (e instanceof ApiError && ENDED.has(e.code)) {
+      csrf = ''
+      ended.forEach(f => f())
+    }
+    throw e
+  }
+}
+
+const get = <T,>(path: string, signal?: AbortSignal) => guard(getJson<T>(path, signal))
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
+  return guard(request<T>(method, path, body))
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (csrf) headers['X-CSRF-Token'] = csrf
@@ -36,23 +65,23 @@ export const control = {
     return r.signed_in
   },
   async login(password: string): Promise<void> {
-    const r = await send<{ csrf_token: string }>('POST', '/api/v1/control/login', { password })
+    const r = await request<{ csrf_token: string }>('POST', '/api/v1/control/login', { password })
     csrf = r.csrf_token
   },
   async logout(): Promise<void> {
     await send('POST', '/api/v1/control/logout')
     csrf = ''
   },
-  seasons: (signal?: AbortSignal) => getJson<ControlRatingsSeasons>('/api/v1/control/ratings', signal),
-  season: (y: number, signal?: AbortSignal) => getJson<ControlRatingsSeason>(`/api/v1/control/ratings/${y}`, signal),
-  race: (y: number, round: number, signal?: AbortSignal) => getJson<ControlRatingsRace>(`/api/v1/control/ratings/${y}/${round}`, signal),
+  seasons: (signal?: AbortSignal) => get<ControlRatingsSeasons>('/api/v1/control/ratings', signal),
+  season: (y: number, signal?: AbortSignal) => get<ControlRatingsSeason>(`/api/v1/control/ratings/${y}`, signal),
+  race: (y: number, round: number, signal?: AbortSignal) => get<ControlRatingsRace>(`/api/v1/control/ratings/${y}/${round}`, signal),
   override: (y: number, round: number, driver: string, category: string, score: number | null, note: string) =>
     send<ControlRatingsRace>('PUT', `/api/v1/control/ratings/${y}/${round}/${driver}`, { category, score, note }),
   approve: (y: number, round: number, note: string) => send<ControlRatingsRace>('POST', `/api/v1/control/ratings/${y}/${round}/approval`, { note }),
   withdraw: (y: number, round: number) => send<ControlRatingsRace>('DELETE', `/api/v1/control/ratings/${y}/${round}/approval`),
-  jobs: (signal?: AbortSignal) => getJson<{ jobs: Job[] }>('/api/v1/admin/jobs?limit=25', signal),
-  runners: (signal?: AbortSignal) => getJson<{ runners: Runner[] }>('/api/v1/admin/runners', signal),
+  jobs: (signal?: AbortSignal) => get<{ jobs: Job[] }>('/api/v1/admin/jobs?limit=25', signal),
+  runners: (signal?: AbortSignal) => get<{ runners: Runner[] }>('/api/v1/admin/runners', signal),
   run: (command: string, args: Record<string, string>) => send<{ job: Job; joined: boolean }>('POST', '/api/v1/admin/jobs', { command, args }),
   cancel: (id: number) => send<Job>('POST', `/api/v1/admin/jobs/${id}/cancel`),
-  log: (id: number, signal?: AbortSignal) => getJson<{ lines: { stream: string; line: string }[] }>(`/api/v1/admin/jobs/${id}/log?limit=400`, signal),
+  log: (id: number, signal?: AbortSignal) => get<{ lines: { stream: string; line: string }[] }>(`/api/v1/admin/jobs/${id}/log?limit=400`, signal),
 }

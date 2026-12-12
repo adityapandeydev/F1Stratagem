@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { Loading } from '../ui/States'
-import { control, type Runner } from './controlApi'
+import { control, onControlEnded, type Runner } from './controlApi'
 import { RatingsControl } from './RatingsControl'
 import { JobsControl } from './JobsControl'
 import './control.css'
@@ -12,9 +12,23 @@ type Tab = 'ratings' | 'ops'
 export function ControlPage() {
   const [signed, setSigned] = useState<boolean | null>(null)
   const [tab, setTab] = useState<Tab>('ratings')
+  // why the password form is back: the session ended while the panel was open
+  const [endedNote, setEndedNote] = useState(false)
   useEffect(() => { document.title = 'Control · F1 Stratagem'; control.me().then(setSigned, () => setSigned(false)) }, [])
+  // signed in -> signed out whenever a request finds the session ended, a periodic check does, or the tab comes back
+  useEffect(() => {
+    if (!signed) return
+    const out = () => { setSigned(false); setEndedNote(true) }
+    const off = onControlEnded(out)
+    const check = () => { control.me().then(ok => { if (!ok) out() }, () => {}) }
+    const timer = setInterval(check, 5 * 60_000)
+    const back = () => { if (document.visibilityState === 'visible') check() }
+    document.addEventListener('visibilitychange', back)
+    return () => { off(); clearInterval(timer); document.removeEventListener('visibilitychange', back) }
+  }, [signed])
   if (signed == null) return <main className="ctl"><Loading/></main>
-  if (!signed) return <Login onIn={() => setSigned(true)}/>
+  if (!signed) return <Login note={endedNote ? 'Your control session ended. Enter the password again.' : null}
+    onIn={() => { setEndedNote(false); setSigned(true) }}/>
   return <main className="ctl">
     <header className="ctl-bar">
       <div className="ctl-brand"><p className="eyebrow">F1 Stratagem</p><h1>Control</h1></div>
@@ -24,7 +38,7 @@ export function ControlPage() {
       </div>
       <div className="ctl-bar-end">
         <RunnerChip/>
-        <button type="button" className="ctl-btn ghost" onClick={() => control.logout().finally(() => setSigned(false))}>Sign out</button>
+        <button type="button" className="ctl-btn ghost" onClick={() => control.logout().finally(() => { setEndedNote(false); setSigned(false) })}>Sign out</button>
       </div>
     </header>
     {tab === 'ratings' ? <RatingsControl/> : <JobsControl/>}
@@ -48,7 +62,7 @@ function RunnerChip() {
   </span>
 }
 
-function Login({ onIn }: { onIn: () => void }) {
+function Login({ onIn, note }: { onIn: () => void; note: string | null }) {
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -61,7 +75,7 @@ function Login({ onIn }: { onIn: () => void }) {
   return <main className="ctl-login">
     <form onSubmit={submit}>
       <div><p className="eyebrow">F1 Stratagem</p><h1>Control</h1></div>
-      <p className="ctl-hint">Enter the control password.</p>
+      <p className="ctl-hint">{note ?? 'Enter the control password.'}</p>
       <label htmlFor="ctl-pw">Password</label>
       <input id="ctl-pw" className="ctl-input big" type="password" autoComplete="current-password" autoFocus value={password}
         onChange={e => setPassword(e.target.value)}/>
