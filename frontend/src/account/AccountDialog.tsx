@@ -1,19 +1,20 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { useNavigate } from 'react-router'
 import { ApiError } from '../api/client'
-import { auth, closeAccount, initials, passwordChecks, passwordStrength, useAccount, useAccountDialog, type Account } from './account'
+import { auth, closeAccount, passwordChecks, passwordStrength, useAccount, useAccountDialog, type Account } from './account'
+import { SignatureMark } from '../brand/SignatureMark'
 import './account.css'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const message = (e: unknown) => e instanceof ApiError ? e.message.charAt(0).toUpperCase() + e.message.slice(1) + (/[.!?]$/.test(e.message) ? '' : '.') : 'Something went wrong. Try again.'
 
-/** The account dialog (one for the site, opened from the header's account button or by a page that needs an account). */
+/** The account dialog: signing in and creating an account (beside what an account is for), and changing the password. When
+ *  signed in, the header's account button opens the account panel (AccountMenu) instead. */
 export function AccountDialog() {
   const d = useAccountDialog()
   const account = useAccount()
   const ref = useRef<HTMLDialogElement>(null)
   const [closing, setClosing] = useState(false)
-  const [view, setView] = useState<'in' | 'new' | 'panel' | 'password' | 'done'>('in')
+  const [view, setView] = useState<'in' | 'new' | 'password' | 'done' | 'changed'>('in')
   const [welcome, setWelcome] = useState<Account | null>(null)
   // each opening counts: the delayed close after signing in closes only the opening it belongs to
   const opening = useRef(0)
@@ -21,7 +22,8 @@ export function AccountDialog() {
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    if (d.open && !el.open) { opening.current++; setView(d.mode); setClosing(false); setWelcome(null); el.showModal() }
+    // the signed-in panel is not a dialog (AccountMenu)
+    if (d.open && d.mode !== 'panel' && !el.open) { opening.current++; setView(d.mode); setClosing(false); setWelcome(null); el.showModal() }
   }, [d.open, d.mode])
 
   const close = () => {
@@ -36,14 +38,25 @@ export function AccountDialog() {
     setTimeout(() => { if (opening.current === k) close() }, d.reason ? 900 : 1300)
   }
 
-  return <dialog ref={ref} className="acct" data-closing={closing ? '' : undefined} aria-labelledby="acct-title"
+  const changed = () => {
+    const k = opening.current
+    setView('changed')
+    setTimeout(() => { if (opening.current === k) close() }, 1500)
+  }
+  // signing in and creating an account sit beside what an account is for; changing the password is the form alone
+  const split = view === 'in' || view === 'new' || view === 'done'
+  return <dialog ref={ref} className="acct" data-split={split ? '' : undefined} data-closing={closing ? '' : undefined} aria-labelledby="acct-title"
     onCancel={e => { e.preventDefault(); close() }} onClick={e => { if (e.target === ref.current) close() }}>
     <button type="button" className="acct-x" aria-label="Close" onClick={close}>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>
     </button>
-    {view === 'done' && welcome ? <Done user={welcome} reason={d.reason}/>
-      : (view === 'panel' || view === 'password') && account.status === 'in' ? <Panel user={account.user!} view={view} setView={setView} close={close}/>
-      : <AuthForm mode={view === 'new' ? 'new' : 'in'} setMode={m => setView(m)} reason={d.reason} onSignedIn={signedIn}/>}
+    {split && <Aside/>}
+    <div className="acct-main">
+      {view === 'done' && welcome ? <Done user={welcome} reason={d.reason}/>
+        : view === 'changed' ? <Changed/>
+        : view === 'password' && account.status === 'in' ? <PasswordForm user={account.user!} onDone={changed} onBack={close}/>
+        : <AuthForm mode={view === 'new' ? 'new' : 'in'} setMode={m => setView(m)} reason={d.reason} onSignedIn={signedIn}/>}
+    </div>
   </dialog>
 }
 
@@ -163,36 +176,32 @@ function Done({ user, reason }: { user: Account; reason?: string }) {
   </div>
 }
 
-function Panel({ user, view, setView, close }: { user: Account; view: 'panel' | 'password'; setView: (v: 'panel' | 'password' | 'in') => void; close: () => void }) {
-  const navigate = useNavigate()
-  const [confirmAll, setConfirmAll] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null), [n, setN] = useState(0)
-  const [note, setNote] = useState<string | null>(null)
-  const since = new Date(user.created_at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
-  const out = async (all: boolean) => {
-    setBusy(true); setError(null)
-    try { if (all) await auth.logoutAll(); else await auth.logout(); setView('in') } catch (x) { setError(message(x)); setN(k => k + 1) } finally { setBusy(false) }
-  }
-  if (view === 'password') return <PasswordForm user={user} onDone={() => { setNote('Password changed. Every other device was signed out.'); setView('panel') }} onBack={() => setView('panel')}/>
-  return <div className="acct-panel">
-    <div className="acct-head">
-      <span className="acct-avatar" aria-hidden="true">{initials(user.display_name)}</span>
-      <h2 id="acct-title">{user.display_name}</h2>
-      <p>{user.email} · member since {since}</p>
+/** What an account is for (the site stays free to read): beside the sign-in and create-account forms. */
+function Aside() {
+  const icon = (d: string) => <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg></i>
+  return <aside className="acct-aside">
+    <div>
+      <SignatureMark className="acct-mark"/>
+      <h3>Your seasons, on every screen.</h3>
+      <p>The site is free to read. An account only keeps what you build.</p>
     </div>
-    {note && <p className="acct-good" role="status">{note}</p>}
-    <div className="acct-actions">
-      <button type="button" onClick={() => { close(); navigate('/calendar/fans') }}><b>My calendars</b><span>Your saved and published calendars</span><i aria-hidden="true">→</i></button>
-      <button type="button" onClick={() => { close(); navigate('/calendar/build') }}><b>Build a calendar</b><span>Start a new season plan</span><i aria-hidden="true">→</i></button>
-      <button type="button" onClick={() => { setNote(null); setView('password') }}><b>Change password</b><span>Signs out every other device</span><i aria-hidden="true">→</i></button>
-    </div>
-    <Banner error={error} n={n}/>
-    <div className="acct-out">
-      <button type="button" className="acct-ghost" disabled={busy} onClick={() => out(false)}>Sign out</button>
-      {confirmAll
-        ? <span className="acct-confirm">Sign out on every device? <button type="button" className="acct-danger" disabled={busy} onClick={() => out(true)}>Yes, everywhere</button>
-            <button type="button" className="acct-ghost" onClick={() => setConfirmAll(false)}>Cancel</button></span>
-        : <button type="button" className="acct-ghost" onClick={() => setConfirmAll(true)}>Sign out everywhere</button>}
-    </div>
+    <ul>
+      <li>{icon('M4 6.5h16M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM8 2.5v4M16 2.5v4')}
+        <div><b>Your calendars, saved</b><span>Drafts and published seasons on any device</span></div></li>
+      <li>{icon('M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM3.5 12h17M12 3.5c3 3 3 14 0 17M12 3.5c-3 3-3 14 0 17')}
+        <div><b>Publish to the Community</b><span>Your name beside the calendars you share</span></div></li>
+      <li>{icon('M5 21V4h11l-2 4 2 4H5')}
+        <div><b>Run your season <em className="acct-soon">Soon</em></b><span>Simulate the championship on your calendar</span></div></li>
+    </ul>
+    <p className="acct-fine">We keep your email, the name you choose and a hashed password. Nothing is sold, no newsletters.</p>
+  </aside>
+}
+
+function Changed() {
+  return <div className="acct-done" role="status">
+    <svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="23"/><path d="m15 27 7.5 7.5L37.5 19"/></svg>
+    <h2 id="acct-title">Password changed</h2>
+    <p>Every other device you were signed in on is signed out.</p>
   </div>
 }
 
@@ -223,6 +232,6 @@ function PasswordForm({ user, onDone, onBack }: { user: Account; onDone: () => v
     </div>
     <Banner error={error} n={n}/>
     <Submit busy={busy}>Change password</Submit>
-    <p className="acct-foot"><button type="button" onClick={onBack}>← Back to your account</button></p>
+    <p className="acct-foot"><button type="button" onClick={onBack}>Cancel</button></p>
   </form>
 }

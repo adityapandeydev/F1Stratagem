@@ -63,6 +63,19 @@ function switchTheme(apply: () => void) {
   document.startViewTransition(() => flushSync(apply)).finished.finally(() => root.classList.remove('theme-fading'))
 }
 
+/** The stored choice: 'light', 'dark' or null (follow the system). */
+export function useThemeChoice(): Theme | null {
+  useSyncExternalStore(subscribe, currentTheme)
+  return choice
+}
+
+/** Sets the theme (null = follow the system), with the same cross-fade as the switch. */
+export function setThemeChoice(next: Theme | null) {
+  choice = next
+  try { if (next) localStorage.setItem(key, next); else localStorage.removeItem(key) } catch { /* Keep this tab's choice. */ }
+  switchTheme(applyTheme)
+}
+
 export function ThemeSwitch() {
   const theme = useSyncExternalStore(subscribe, currentTheme)
   function toggle() {

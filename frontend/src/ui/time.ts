@@ -4,7 +4,7 @@
 // The zone's short name ("IST", "CET", "EST", "AEDT") from the first English locale that has one; never a "GMT+5:30"
 // offset: where no locale names the zone (e.g. Tokyo), the time is shown without a label (it is still the viewer's time).
 const NAMING_LOCALES = [undefined, 'en-US', 'en-GB', 'en-IN', 'en-AU', 'en-CA', 'en-NZ', 'en-IE', 'en-ZA', 'en-SG']
-const zoneName = (d: Date) => {
+export const zoneName = (d: Date) => {
   for (const locale of NAMING_LOCALES) {
     const name = new Intl.DateTimeFormat(locale, { timeZoneName: 'short' }).formatToParts(d).find(p => p.type === 'timeZoneName')?.value ?? ''
     if (name && !/^(GMT|UTC)[+-−]/.test(name)) return name
