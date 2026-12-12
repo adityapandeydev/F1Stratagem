@@ -60,20 +60,46 @@ function prune(doc: CalendarDocument): CalendarDocument {
   }).filter(s => s.season >= doc.first_season && s.season < doc.first_season + lineCount(doc.rotations)) }
 }
 
+/** The unsaved calendar kept on this device, if any. */
+function readDraft(): CalendarDocument | null {
+  try { return JSON.parse(localStorage.getItem(DRAFT) ?? '') as CalendarDocument } catch { return null }
+}
+
+/** A draft worth keeping: a title, a reason or any venue placed. */
+function hasWork(d: CalendarDocument | null): boolean {
+  return !!d && (!!d.title.trim() || !!d.philosophy.trim() || d.permanent.some(Boolean) || d.rotations.some(r => r.some(Boolean)))
+}
+
 export function BuilderPage() {
   const { id } = useParams()
   const savedId = id ? Number(id) : null
   const navigate = useNavigate()
+  const location = useLocation()
   const venues = useApi(signal => calendarApi.venues(signal), [])
   const saved = useApi(signal => savedId ? calendarApi.get(savedId, signal) : Promise.resolve(null), [savedId])
-  // "Start from a season" or "Start blank" on the calendar page
-  const start = (useLocation().state as { start?: 'blank' | Pick<CalendarDocument, 'permanent' | 'rotations'> } | null)?.start
+  // "Start from a season" or "Start blank" on the calendar page: applied ONCE to the draft (asking before an unsaved calendar
+  // is replaced), then cleared from the address, so a reload brings back the draft and never the start again
+  const start = (location.state as { start?: 'blank' | Pick<CalendarDocument, 'permanent' | 'rotations'> } | null)?.start
+  const [seed, setSeed] = useState(0)
+  const handled = useRef<string | null>(null)
+  useEffect(() => {
+    if (!start || savedId != null || handled.current === location.key) return
+    handled.current = location.key
+    const next = start === 'blank' ? blank() : { ...blank(), ...start }
+    const old = readDraft()
+    const same = old && JSON.stringify([old.permanent, old.rotations]) === JSON.stringify([next.permanent, next.rotations])
+    if (!hasWork(old) || same || confirm('Replace the calendar you were building (it is not saved) with this start?')) {
+      localStorage.setItem(DRAFT, JSON.stringify(next))
+      setSeed(n => n + 1)
+    }
+    navigate(location.pathname, { replace: true, state: null })
+  }, [start, savedId, location.key, location.pathname, navigate])
   if (saved.status === 'ok' && saved.data && !saved.data.mine) { navigate(`/community/calendars/${savedId}`, { replace: true }); return null }
+  if (start && savedId == null) return null
   return <main className="championship builder" aria-labelledby="builder-title">
     <Loaded state={venues}>{v => <Loaded state={saved}>{s =>
-      <Builder key={savedId ?? (start ? JSON.stringify(start).length : 'draft')} rules={v.rules} venues={v.venues} savedId={savedId}
-        initial={s ? s.document : start === 'blank' ? blank() : start ? { ...blank(), ...start }
-          : (() => { try { return JSON.parse(localStorage.getItem(DRAFT) ?? '') as CalendarDocument } catch { return blank() } })()}
+      <Builder key={savedId ?? `draft-${seed}`} rules={v.rules} venues={v.venues} savedId={savedId}
+        initial={s ? s.document : readDraft() ?? blank()}
         initialStatus={s?.status ?? null}/>}</Loaded>}</Loaded>
   </main>
 }
