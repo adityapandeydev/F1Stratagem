@@ -5,26 +5,31 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
 // BuildRequest is a user's calendar: permanent venues, rotation slots (2-3 venues each, taking turns year by year from
-// the first season) and, optionally, their own order and dates for some seasons.
+// Year 1) and, optionally, their own order and weekends for some years.
 type BuildRequest struct {
-	FirstSeason int          `json:"first_season"`
-	Permanent   []string     `json:"permanent"`
-	Rotations   [][]string   `json:"rotations"`
-	Seasons     []UserSeason `json:"seasons"`
-	// the seasons to check (default: the first lines, as many as the largest rotation); at most MaxLines
+	Permanent []string     `json:"permanent"`
+	Rotations [][]string   `json:"rotations"`
+	Seasons   []UserSeason `json:"seasons"`
+	// the years to check, from 1 (default: the first lines, as many as the largest rotation); at most MaxLines
 	Lines []int `json:"lines"`
-	// find the best order of each line (otherwise only the user's seasons are checked)
+	// find the best order of each line (otherwise only the user's years are checked)
 	Search bool `json:"search"`
 }
 
-// MaxLines: the most season lines checked in one request.
-const MaxLines = 6
+const (
+	// MaxLines: the most season lines checked in one request
+	MaxLines = 6
+	// MaxYear: the last year of a calendar that can be checked (the pattern has repeated long before)
+	MaxYear = 50
+)
 
 // lineCount: the season lines a calendar shows: as many as its largest rotation (one without rotations: 1).
 func lineCount(rot [][]string) int {
@@ -35,27 +40,28 @@ func lineCount(rot [][]string) int {
 	return n
 }
 
-// UserSeason is the user's own order for one season: venue and race Sunday per race.
+// UserSeason is the user's own order for one year of the calendar (from 1): venue and weekend per race.
 type UserSeason struct {
-	Season int        `json:"season"`
-	Races  []UserRace `json:"races"`
+	Year  int        `json:"year"`
+	Races []UserRace `json:"races"`
 }
 
 type UserRace struct {
 	Circuit string `json:"circuit"`
-	Date    string `json:"date"`
+	// 1 (first weekend of March) to 42 (second weekend of December), the same in every year
+	Weekend int `json:"weekend"`
 }
 
 // BuiltRace is one race of a season.
 type BuiltRace struct {
 	Circuit string `json:"circuit"`
-	Date    string `json:"date"`
+	Weekend int    `json:"weekend"`
 	// travel from the previous race (km, great circle)
 	LegKm    float64  `json:"leg_km"`
 	Warnings []string `json:"warnings"`
 }
 
-// BuiltRoute is an order of a season's races with its dates and travel.
+// BuiltRoute is an order of a season's races with its weekends and travel.
 type BuiltRoute struct {
 	Races   []BuiltRace `json:"races"`
 	TotalKm float64     `json:"total_km"`
@@ -64,7 +70,7 @@ type BuiltRoute struct {
 // BuiltSeason is one season of the cycle: the best order found and, when the user gave one, theirs with any broken rule.
 // Proved: the best order is the shortest one keeping every rule; otherwise it is at most GapKm above the shortest.
 type BuiltSeason struct {
-	Season     int         `json:"season"`
+	Year       int         `json:"year"`
 	Venues     []string    `json:"venues"`
 	Best       *BuiltRoute `json:"best"`
 	Proved     bool        `json:"proved"`
@@ -104,11 +110,8 @@ func cycleYears(rot [][]string) int {
 }
 
 // requestProblems: the rules a request breaks before any route is tried.
-func requestProblems(req BuildRequest, venues map[string]*Venue, now time.Time) []string {
+func requestProblems(req BuildRequest, venues map[string]*Venue) []string {
 	var out []string
-	if req.FirstSeason < now.Year()+1 || req.FirstSeason > now.Year()+10 {
-		out = append(out, fmt.Sprintf("the first season must be from %d to %d", now.Year()+1, now.Year()+10))
-	}
 	n := len(req.Permanent) + len(req.Rotations)
 	if n < MinRacesPerSeason || n > MaxRacesPerSeason {
 		out = append(out, fmt.Sprintf("a season has %d races: it must have %d to %d (permanent venues plus one per rotation)", n, MinRacesPerSeason, MaxRacesPerSeason))
@@ -171,31 +174,39 @@ func requestProblems(req BuildRequest, venues map[string]*Venue, now time.Time) 
 	return out
 }
 
-// seasonVenues: the venues racing in a season of the cycle.
-func seasonVenues(req BuildRequest, season int) []string {
+// yearVenues: the venues racing in a year of the calendar (from 1).
+func yearVenues(req BuildRequest, year int) []string {
 	out := append([]string(nil), req.Permanent...)
 	for _, r := range req.Rotations {
-		out = append(out, r[(season-req.FirstSeason)%len(r)])
+		out = append(out, r[(year-1)%len(r)])
 	}
 	return out
 }
 
-func blockedFn(ids []string, venues map[string]*Venue) func(v, week int) bool {
-	return func(v, week int) bool {
-		c := venues[ids[v]].Climate
-		return len(c) == 52 && c[week-1].Status == "blocked"
+// weekendClimate: a venue's climate in the week of a weekend's reference Sunday; nil when the venue has none.
+func (v *Venue) weekendClimate(weekend int) *ClimateWeek {
+	if len(v.Climate) != 52 {
+		return nil
+	}
+	return &v.Climate[climateWeek(weekendSunday(weekend))-1]
+}
+
+func blockedFn(ids []string, venues map[string]*Venue) func(v, weekend int) bool {
+	return func(v, weekend int) bool {
+		c := venues[ids[v]].weekendClimate(weekend)
+		return c != nil && c.Status == "blocked"
 	}
 }
 
-func (p *problem) routeOut(ids []string, venues map[string]*Venue, order []int, sundays []time.Time) *BuiltRoute {
+func (p *problem) routeOut(ids []string, venues map[string]*Venue, order, weekends []int) *BuiltRoute {
 	out := &BuiltRoute{Races: []BuiltRace{}}
 	for i, v := range order {
-		r := BuiltRace{Circuit: ids[v], Date: sundays[i].Format(time.DateOnly), Warnings: []string{}}
+		r := BuiltRace{Circuit: ids[v], Weekend: weekends[i], Warnings: []string{}}
 		if i > 0 {
 			r.LegKm = math.Round(p.dist[order[i-1]][v])
 		}
-		if c := venues[ids[v]].Climate; len(c) == 52 {
-			r.Warnings = append(r.Warnings, c[climateWeek(sundays[i])-1].Why...)
+		if c := venues[ids[v]].weekendClimate(weekends[i]); c != nil {
+			r.Warnings = append(r.Warnings, c.Why...)
 		}
 		out.TotalKm += r.LegKm
 		out.Races = append(out.Races, r)
@@ -203,45 +214,39 @@ func (p *problem) routeOut(ids []string, venues map[string]*Venue, order []int, 
 	return out
 }
 
-// broken: the rules a user's order and dates break.
-func (p *problem) broken(ids []string, venues map[string]*Venue, order []int, sundays []time.Time) []string {
+// broken: the rules a user's order and weekends break.
+func (p *problem) broken(ids []string, venues map[string]*Venue, order, weekends []int) []string {
 	var out []string
-	week := make([]int, len(order))
-	for i, d := range sundays {
-		week[i] = -1
-		for k, s := range p.sundays {
-			if s.Equal(d) {
-				week[i] = k
-			}
+	for i, w := range weekends {
+		v := venues[ids[order[i]]]
+		if w < 1 || w > Weekends {
+			out = append(out, fmt.Sprintf("%s on weekend %d: a season has weekends 1 to %d, the first of March to the second of December", v.Name, w, Weekends))
+			continue
 		}
-		name := venues[ids[order[i]]].Name
-		switch {
-		case week[i] < 0:
-			out = append(out, fmt.Sprintf("%s on %s: races are on Sundays from the first weekend of March to the second weekend of December", name, d.Format(time.DateOnly)))
-		case p.blocked[order[i]][week[i]]:
-			out = append(out, fmt.Sprintf("%s on %s: %s", name, d.Format(time.DateOnly), venues[ids[order[i]]].Climate[climateWeek(d)-1].Why[0]))
+		if p.blocked[order[i]][w-1] {
+			out = append(out, fmt.Sprintf("%s on the %s: %s", v.Name, weekendLabel(w), v.weekendClimate(w).Why[0]))
 		}
-		if i > 0 && !d.After(sundays[i-1]) {
-			out = append(out, fmt.Sprintf("%s on %s: dates must follow the order, one race a weekend", name, d.Format(time.DateOnly)))
+		if i > 0 && w <= weekends[i-1] {
+			out = append(out, fmt.Sprintf("%s on the %s: weekends must follow the order, one race a weekend", v.Name, weekendLabel(w)))
 		}
 	}
 	if len(out) > 0 {
 		return out
 	}
 	run, brk := 1, false
-	for i := 1; i < len(week); i++ {
-		gap, name, day := week[i]-week[i-1], venues[ids[order[i]]].Name, sundays[i].Format(time.DateOnly)
+	for i := 1; i < len(weekends); i++ {
+		gap, name, on := weekends[i]-weekends[i-1], venues[ids[order[i]]].Name, weekendLabel(weekends[i])
 		switch {
 		case gap == 1:
 			run++
 			if run > MaxInARow {
-				out = append(out, fmt.Sprintf("%s on %s: at most %d races in a row", name, day, MaxInARow))
+				out = append(out, fmt.Sprintf("%s on the %s: at most %d races in a row", name, on, MaxInARow))
 			}
 		case run >= MaxInARow && gap-1 < RestAfterTriple:
-			out = append(out, fmt.Sprintf("%s on %s: a triple-header needs %d free weekends after it", name, day, RestAfterTriple))
+			out = append(out, fmt.Sprintf("%s on the %s: a triple-header needs %d free weekends after it", name, on, RestAfterTriple))
 			run = 1
 		default:
-			brk = brk || p.brk[week[i-1]][week[i]]
+			brk = brk || p.brk[weekends[i-1]-1][weekends[i]-1]
 			run = 1
 		}
 	}
@@ -254,7 +259,8 @@ func (p *problem) broken(ids []string, venues map[string]*Venue, order []int, su
 // searchLimit: the time the route search may take per season.
 const searchLimit = 2 * time.Second
 
-// Build checks a user's calendar and finds the best order and dates of every season of its rotation cycle.
+// Build checks a user's calendar and finds the best order and weekends of each year asked for. `now` only
+// dates the venues ("raced in the last 20 years"): the rules and the routes are the same whenever it is called.
 func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (BuildResponse, error) {
 	out := BuildResponse{Problems: []string{}, Seasons: []BuiltSeason{}}
 	vs, err := c.Venues(ctx, now)
@@ -265,43 +271,45 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 	for i := range vs.Venues {
 		venues[vs.Venues[i].ID] = &vs.Venues[i]
 	}
-	if out.Problems = append(out.Problems, requestProblems(req, venues, now)...); len(out.Problems) > 0 {
+	if out.Problems = append(out.Problems, requestProblems(req, venues)...); len(out.Problems) > 0 {
 		return out, nil
 	}
 	user := map[int]UserSeason{}
 	for _, s := range req.Seasons {
-		user[s.Season] = s
+		user[s.Year] = s
 	}
 	out.CycleYears = cycleYears(req.Rotations)
 	lines := req.Lines
 	if len(lines) == 0 {
-		for y := req.FirstSeason; y < req.FirstSeason+lineCount(req.Rotations); y++ {
+		for y := 1; y <= lineCount(req.Rotations); y++ {
 			lines = append(lines, y)
 		}
 	}
 	if len(lines) > MaxLines {
-		out.Problems = append(out.Problems, fmt.Sprintf("at most %d seasons are checked at once", MaxLines))
+		out.Problems = append(out.Problems, fmt.Sprintf("at most %d years are checked at once", MaxLines))
 		return out, nil
 	}
 	for _, y := range lines {
-		if y < req.FirstSeason || y > req.FirstSeason+50 {
-			out.Problems = append(out.Problems, fmt.Sprintf("season %d is outside the calendar", y))
+		if y < 1 || y > MaxYear {
+			out.Problems = append(out.Problems, fmt.Sprintf("Year %d is outside the calendar", y))
 			return out, nil
 		}
 	}
 	out.Publishable = true
 	for _, y := range lines {
-		ids := seasonVenues(req, y)
+		racing := yearVenues(req, y)
+		// the search takes the venues in one fixed order, so the same set of venues always gets the same route
+		ids := slices.Sorted(slices.Values(racing))
 		coords := make([][2]float64, len(ids))
 		for i, id := range ids {
 			coords[i] = [2]float64{*venues[id].Latitude, *venues[id].Longitude}
 		}
-		p := newProblem(y, coords, blockedFn(ids, venues))
-		s := BuiltSeason{Season: y, Venues: ids, Broken: []string{}}
+		p := newProblem(coords, blockedFn(ids, venues))
+		s := BuiltSeason{Year: y, Venues: racing, Broken: []string{}}
 		if req.Search {
-			r := c.cachedSearch(y, ids, &p)
+			r := c.cachedSearch(ids, &p)
 			if r.Feasible {
-				s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Sundays), r.Proved, math.Round(r.Bound)
+				s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Weekends), r.Proved, math.Round(r.Bound)
 			} else {
 				why := "no order of these venues keeps every rule: the weeks the climate leaves open to them leave no room"
 				s.Infeasible = &why
@@ -312,24 +320,24 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 			for i, id := range ids {
 				at[id] = i
 			}
-			var order []int
-			var days []time.Time
+			var order, weekends []int
 			for _, rc := range us.Races {
 				i, ok := at[rc.Circuit]
-				d, err := time.Parse(time.DateOnly, rc.Date)
-				if !ok || err != nil {
-					s.Broken = append(s.Broken, fmt.Sprintf("%s on %s: not a venue of %d, or not a date", rc.Circuit, rc.Date, y))
+				if !ok {
+					s.Broken = append(s.Broken, fmt.Sprintf("%s: not a venue of Year %d, or placed twice", rc.Circuit, y))
 					continue
 				}
 				delete(at, rc.Circuit)
-				order, days = append(order, i), append(days, d)
+				order, weekends = append(order, i), append(weekends, rc.Weekend)
 			}
-			for id := range at {
-				s.Broken = append(s.Broken, fmt.Sprintf("%s races in %d but has no date", venues[id].Name, y))
+			for _, id := range ids {
+				if _, left := at[id]; left {
+					s.Broken = append(s.Broken, fmt.Sprintf("%s races in Year %d but has no weekend", venues[id].Name, y))
+				}
 			}
 			if len(s.Broken) == 0 {
-				s.Broken = p.broken(ids, venues, order, days)
-				s.User = p.routeOut(ids, venues, order, days)
+				s.Broken = append(s.Broken, p.broken(ids, venues, order, weekends)...)
+				s.User = p.routeOut(ids, venues, order, weekends)
 				if s.Best != nil {
 					more := s.User.TotalKm - s.Best.TotalKm
 					s.MoreKm = &more
@@ -344,10 +352,10 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 	return out, nil
 }
 
-// cachedSearch: the route search of a season's venues, kept (by season and venue set) so that checking again is
-// instant. The cache holds at most searchCacheSize entries and is emptied when full.
-func (c *Calendar) cachedSearch(season int, ids []string, p *problem) route {
-	key := fmt.Sprint(season, ids)
+// cachedSearch: the route search of a set of venues (sorted by id: the route holds their places in that order), kept so
+// that checking again is instant; every year has the same weekends, so the venues alone decide it. The cache holds at most searchCacheSize entries and is emptied when full.
+func (c *Calendar) cachedSearch(ids []string, p *problem) route {
+	key := strings.Join(ids, " ")
 	c.smu.Lock()
 	r, ok := c.searches[key]
 	c.smu.Unlock()

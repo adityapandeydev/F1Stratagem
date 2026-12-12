@@ -6,7 +6,6 @@ export interface CalendarList {
 export interface CalendarListItem {
   author: string
   featured: boolean
-  first_season: number
   id: number
   races: number
   rotations: number

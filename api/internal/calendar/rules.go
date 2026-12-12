@@ -2,10 +2,8 @@ package calendar
 
 // The calendar builder's rules (owner, 2026-12-09): the same for every user, never broken by the route search or by hand.
 const (
-	// first race not before the first weekend of March; last race not after the second weekend of December
-	FirstWeekendMonth = 3
-	LastWeekendMonth  = 12
-	LastWeekendOfThat = 2
+	// first race not before the first weekend of March; last race not after the second weekend of December: the 42
+	// Weekends (weekends.go)
 	// at most 3 races on consecutive weekends
 	MaxInARow = 3
 	// free weekends after a triple-header, and after a double-header or a single race

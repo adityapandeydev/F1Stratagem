@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loaded } from '../ui/States'
-import { calendarApi, seasonSundays, type Venue } from '../calendar/builderApi'
+import { WEEKENDS, calendarApi, type Venue } from '../calendar/builderApi'
 import { vColour } from '../calendar/BuilderViews'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import type { CalendarSaved } from '../api/types/calendar-saved'
@@ -13,7 +13,7 @@ const SORTS: Sort[] = ['Newest', 'Fewest km', 'Most races', 'Most rotation']
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 const firstKm = (c: CalendarSaved | undefined) => { const s = c?.check.seasons[0]; return s ? (s.user ?? s.best)?.total_km ?? null : null }
 
-/** Every published fan calendar as an equal card (no calendar is featured over the others): its first season as a strip of
+/** Every published fan calendar as an equal card (no calendar is featured over the others): its Year 1 as a strip of
  *  weekends coloured by region, races, kilometres and venues; sorted by the reader. */
 export function FanCalendars() {
   const pub = useApi(signal => calendarApi.published(signal), [])
@@ -42,17 +42,17 @@ export function FanCalendars() {
 
 function FanCard({ c, full, venues }: { c: CalendarListItem; full?: CalendarSaved; venues: Map<string, Venue> }) {
   const s = full?.check.seasons[0], route = s ? s.user ?? s.best : null
-  const races = full?.document.seasons.find(x => x.season === s?.season)?.races ?? route?.races ?? []
-  const sundays = seasonSundays(c.first_season), at = new Map(races.map(r => [r.date, r.circuit]))
+  const races = full?.document.seasons.find(x => x.year === s?.year)?.races ?? route?.races ?? []
+  const at = new Map(races.map(r => [r.weekend, r.circuit]))
   const km = route?.total_km
   return <Link className="fc-item" to={`/community/calendars/${c.id}`}>
     <b>{c.title}</b>
-    <small>by {c.author} · updated {day(c.updated)} · from {c.first_season}</small>
-    <span className="fc-strip" style={{ '--n': sundays.length } as CSSProperties} aria-hidden="true">
-      {sundays.map(d => { const id = at.get(d); return <i key={d} className={id ? 'on' : ''} style={id ? { background: vColour(venues.get(id)) } : undefined}/> })}</span>
+    <small>by {c.author} · updated {day(c.updated)}</small>
+    <span className="fc-strip" style={{ '--n': WEEKENDS.length } as CSSProperties} aria-hidden="true">
+      {WEEKENDS.map(w => { const id = at.get(w); return <i key={w} className={id ? 'on' : ''} style={id ? { background: vColour(venues.get(id)) } : undefined}/> })}</span>
     <span className="fc-figs">
       <span><em>{c.races}</em>races</span>
-      <span><em>{km != null ? `${Math.round(km / 1000)}k` : '–'}</em>km in {c.first_season}</span>
+      <span><em>{km != null ? `${Math.round(km / 1000)}k` : '–'}</em>km in Year 1</span>
       <span><em>{c.venues}</em>venues{c.rotations ? ` · ${c.rotations} slot${c.rotations > 1 ? 's' : ''}` : ''}</span>
     </span>
   </Link>

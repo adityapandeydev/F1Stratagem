@@ -24,9 +24,6 @@
         "featured": {
           "type": "boolean"
         },
-        "first_season": {
-          "type": "integer"
-        },
         "id": {
           "type": "integer"
         },
@@ -53,7 +50,6 @@
       "required": [
         "author",
         "featured",
-        "first_season",
         "id",
         "races",
         "rotations",

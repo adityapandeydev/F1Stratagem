@@ -85,7 +85,7 @@ function Panel({ refEl, closing }: { refEl: React.RefObject<HTMLDivElement | nul
     <section className="am-sec">
       <p>Calendars</p>
       {list.slice(0, 3).map(c => <Link key={c.id} className="am-item" to={`/calendar/build/${c.id}`} onClick={() => closeAccount()}>
-        {icon(CAL)}<div>{c.title}<small>{c.races} races · from {c.first_season}</small></div><em className={'am-tag ' + c.status}>{c.status === 'published' ? 'Published' : 'Draft'}</em>
+        {icon(CAL)}<div>{c.title}<small>{c.races} races · {c.venues} venues</small></div><em className={'am-tag ' + c.status}>{c.status === 'published' ? 'Published' : 'Draft'}</em>
       </Link>)}
       <Link className="am-item" to="/calendar/build" onClick={() => closeAccount()}>{icon(PLUS)}<div>Build a new calendar<small>Start blank or from this season</small></div><em>→</em></Link>
       <span className="am-item off">{icon(FLAG)}<div>My simulations <em className="acct-soon">Soon</em><small>Championships run on your calendars</small></div><em/></span>

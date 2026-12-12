@@ -2,21 +2,25 @@ package calendar
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 )
 
-func TestSeasonSundays(t *testing.T) {
-	s := seasonSundays(2027)
-	if got := s[0].Format(time.DateOnly); got != "2027-03-07" {
-		t.Errorf("first Sunday %s", got)
-	}
-	if got := s[len(s)-1].Format(time.DateOnly); got != "2027-12-12" {
-		t.Errorf("last Sunday %s", got)
+// The weekends of every year: the first of March to the second of December, with the labels the site shows.
+func TestWeekends(t *testing.T) {
+	for w, want := range map[int]string{1: "1st weekend of March", 5: "5th weekend of March", 6: "1st weekend of April",
+		18: "4th weekend of June", 19: "1st weekend of July", 27: "5th weekend of August", 41: "1st weekend of December", Weekends: "2nd weekend of December"} {
+		if got := weekendLabel(w); got != want {
+			t.Errorf("weekend %d: %s, want %s", w, got, want)
+		}
+		if weekendSunday(w).Weekday() != time.Sunday {
+			t.Errorf("weekend %d is not a Sunday", w)
+		}
 	}
 }
 
-// checkRules: the week indices of a route keep every rule.
+// checkRules: the weekends of a route keep every rule.
 func checkRules(t *testing.T, p *problem, weeks []int) {
 	t.Helper()
 	run, brk := 1, false
@@ -31,7 +35,7 @@ func checkRules(t *testing.T, p *problem, weeks []int) {
 		case run == MaxInARow && gap-1 < RestAfterTriple, gap-1 < RestAfterOther:
 			t.Fatalf("rest of %d after a run of %d at %d", gap-1, run, i)
 		default:
-			brk = brk || p.brk[weeks[i-1]][weeks[i]]
+			brk = brk || p.brk[weeks[i-1]-1][weeks[i]-1]
 			run = 1
 		}
 	}
@@ -40,22 +44,10 @@ func checkRules(t *testing.T, p *problem, weeks []int) {
 	}
 }
 
-func idx(p *problem, days []time.Time) []int {
-	out := make([]int, len(days))
-	for i, d := range days {
-		for k, s := range p.sundays {
-			if s.Equal(d) {
-				out[i] = k
-			}
-		}
-	}
-	return out
-}
-
 // Venues on a line along the equator: the shortest order is west to east (or back), and the weeks keep the rules.
 func TestRouteOnALine(t *testing.T) {
 	coords := [][2]float64{{0, 40}, {0, 0}, {0, 30}, {0, 10}, {0, 20}, {0, 50}}
-	p := newProblem(2027, coords, func(int, int) bool { return false })
+	p := newProblem(coords, func(int, int) bool { return false })
 	r := p.search(5 * time.Second)
 	if !r.Feasible || !r.Proved {
 		t.Fatalf("%+v", r)
@@ -73,25 +65,24 @@ func TestRouteOnALine(t *testing.T) {
 	if !same(r.Order, want) && !same(r.Order, rev) {
 		t.Errorf("order %v", r.Order)
 	}
-	checkRules(t, &p, idx(&p, r.Sundays))
+	checkRules(t, &p, r.Weekends)
 }
 
-// 24 races fit, with every rule kept; a venue blocked all season except one week is placed in that week.
+// 24 races fit, with every rule kept; a venue blocked all season except one weekend is placed on it.
 func TestRouteFull(t *testing.T) {
 	coords := make([][2]float64, 24)
 	for i := range coords {
 		coords[i] = [2]float64{float64(i%6) * 8, float64(i/6) * 20}
 	}
-	p := newProblem(2027, coords, func(v, week int) bool { return v == 7 && week != 20 })
+	p := newProblem(coords, func(v, weekend int) bool { return v == 7 && weekend != 12 })
 	r := p.search(3 * time.Second)
-	if !r.Feasible || len(r.Sundays) != 24 {
-		t.Fatalf("feasible %v, %d weeks", r.Feasible, len(r.Sundays))
+	if !r.Feasible || len(r.Weekends) != 24 {
+		t.Fatalf("feasible %v, %d weeks", r.Feasible, len(r.Weekends))
 	}
-	w := idx(&p, r.Sundays)
-	checkRules(t, &p, w)
+	checkRules(t, &p, r.Weekends)
 	for i, v := range r.Order {
-		if v == 7 && climateWeek(r.Sundays[i]) != 20 {
-			t.Errorf("venue 7 in week %d", climateWeek(r.Sundays[i]))
+		if v == 7 && r.Weekends[i] != 12 {
+			t.Errorf("venue 7 on weekend %d", r.Weekends[i])
 		}
 	}
 }
@@ -106,27 +97,41 @@ func TestCycleYears(t *testing.T) {
 }
 
 func TestBrokenRules(t *testing.T) {
-	p := newProblem(2027, [][2]float64{{0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}}, func(int, int) bool { return false })
+	p := newProblem([][2]float64{{0, 0}, {0, 1}, {0, 2}, {0, 3}, {0, 4}}, func(int, int) bool { return false })
 	ids := []string{"a", "b", "c", "d", "e"}
 	venues := map[string]*Venue{}
 	for _, id := range ids {
 		venues[id] = &Venue{Circuit: Circuit{ID: id, Name: id}}
 	}
-	day := func(s string) time.Time { d, _ := time.Parse(time.DateOnly, s); return d }
 	order := []int{0, 1, 2, 3, 4}
 	// four in a row in March, no summer break
-	got := p.broken(ids, venues, order, []time.Time{day("2027-03-07"), day("2027-03-14"), day("2027-03-21"), day("2027-03-28"), day("2027-06-06")})
+	got := p.broken(ids, venues, order, []int{1, 2, 3, 4, 14})
 	if len(got) != 2 {
 		t.Errorf("%v", got)
 	}
-	// a triple then one free weekend; a Saturday
-	got = p.broken(ids, venues, order, []time.Time{day("2027-03-07"), day("2027-03-14"), day("2027-03-21"), day("2027-04-04"), day("2027-09-04")})
+	// a triple then one free weekend
+	got = p.broken(ids, venues, order, []int{1, 2, 3, 5, 27})
 	if len(got) != 1 {
 		t.Errorf("%v", got)
 	}
-	got = p.broken(ids, venues, order, []time.Time{day("2027-03-07"), day("2027-03-14"), day("2027-03-21"), day("2027-04-11"), day("2027-09-05")})
+	got = p.broken(ids, venues, order, []int{1, 2, 3, 6, 28})
 	if len(got) != 0 {
 		t.Errorf("%v", got)
+	}
+	// outside the season, and two races on one weekend
+	got = p.broken(ids, venues, order, []int{0, 2, 2, 6, 43})
+	if len(got) != 3 {
+		t.Errorf("%v", got)
+	}
+}
+
+// Year y of a rotation of n venues has its venue (y-1) mod n: pairs and threes over the six years of their pattern.
+func TestYearVenues(t *testing.T) {
+	req := BuildRequest{Permanent: []string{"p"}, Rotations: [][]string{{"a", "b"}, {"c", "d", "e"}}}
+	for y, want := range []string{"p a c", "p b d", "p a e", "p b c", "p a d", "p b e", "p a c"} {
+		if got := strings.Join(yearVenues(req, y+1), " "); got != want {
+			t.Errorf("Year %d: %s, want %s", y+1, got, want)
+		}
 	}
 }
 
@@ -134,7 +139,7 @@ func TestEmptySlots(t *testing.T) {
 	venues := map[string]*Venue{"a": {Circuit: Circuit{ID: "a", Name: "A"}}}
 	perm := make([]string, 16)
 	perm[0] = "a"
-	got := requestProblems(BuildRequest{FirstSeason: time.Now().Year() + 1, Permanent: perm, Rotations: [][]string{{"", ""}}}, venues, time.Now())
+	got := requestProblems(BuildRequest{Permanent: perm, Rotations: [][]string{{"", ""}}}, venues)
 	if len(got) != 1 || got[0] != "17 slots are still empty: fill them with venues" {
 		t.Errorf("%v", got)
 	}
@@ -158,11 +163,10 @@ func TestRotationShare(t *testing.T) {
 		}
 		return out
 	}
-	year := time.Now().Year() + 1
-	if got := requestProblems(BuildRequest{FirstSeason: year, Permanent: mk(12, "p"), Rotations: rot(11)}, venues, time.Now()); len(got) != 0 {
+	if got := requestProblems(BuildRequest{Permanent: mk(12, "p"), Rotations: rot(11)}, venues); len(got) != 0 {
 		t.Errorf("23 races, 11 rotating: %v", got)
 	}
-	if got := requestProblems(BuildRequest{FirstSeason: year, Permanent: mk(11, "q"), Rotations: rot(12)}, venues, time.Now()); len(got) != 1 {
+	if got := requestProblems(BuildRequest{Permanent: mk(11, "q"), Rotations: rot(12)}, venues); len(got) != 1 {
 		t.Errorf("23 races, 12 rotating: %v", got)
 	}
 }

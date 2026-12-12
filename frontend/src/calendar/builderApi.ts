@@ -26,36 +26,46 @@ export const calendarApi = {
 
 // ---- calendar arithmetic shared by the builder's views (the API applies the same rules) ----
 
-/** The Sundays a season may race on: first Sunday of March to the second Sunday of December (YYYY-MM-DD). */
-export function seasonSundays(year: number): string[] {
-  const d = new Date(Date.UTC(year, 2, 1))
-  while (d.getUTCDay() !== 0) d.setUTCDate(d.getUTCDate() + 1)
-  const end = new Date(Date.UTC(year, 11, 1))
-  while (end.getUTCDay() !== 0) end.setUTCDate(end.getUTCDate() + 1)
-  end.setUTCDate(end.getUTCDate() + 7)
-  const out: string[] = []
-  for (; d <= end; d.setUTCDate(d.getUTCDate() + 7)) out.push(d.toISOString().slice(0, 10))
-  return out
-}
+// A fan calendar has no real years: its seasons are Year 1, 2, 3..., and every year has the same 42 weekends. Each weekend has
+// a reference Sunday (1 March, then every 7 days), which only gives its month and its week of the climate table and is never
+// shown as a date.
 
-/** The climate table's week of the year (1-52) of a date. */
-export function climateWeek(date: string): number {
-  const d = Date.parse(date + 'T00:00:00Z'), start = Date.UTC(Number(date.slice(0, 4)), 0, 1)
-  return Math.min(52, Math.floor((d - start) / 86_400_000 / 7) + 1)
-}
+/** The weekends of every year: 1 (the first of March) to 42 (the second of December). */
+export const WEEKENDS = Array.from({ length: 42 }, (_, k) => k + 1)
+const reference = (w: number) => new Date(Date.UTC(2026, 2, 1 + 7 * (w - 1)))
+/** The month of a weekend (0 = January). */
+export const weekendMonth = (w: number) => reference(w).getUTCMonth()
+/** Whether a weekend is in July or August, where the summer break is. */
+export const inSummer = (w: number) => weekendMonth(w) === 6 || weekendMonth(w) === 7
 
 const ORD = ['1st', '2nd', '3rd', '4th', '5th']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** A weekend's place in its month: "2nd". */
+export const weekendOrdinal = (w: number) => ORD[Math.floor((reference(w).getUTCDate() - 1) / 7)]
 /** "2nd weekend of April". */
-export function weekLabel(date: string): string {
-  const day = Number(date.slice(8, 10)), m = Number(date.slice(5, 7)) - 1
-  return `${ORD[Math.floor((day - 1) / 7)]} weekend of ${MONTHS[m]}`
+export const weekendLabel = (w: number) => `${weekendOrdinal(w)} weekend of ${MONTHS[weekendMonth(w)]}`
+/** The weekend of a week of the climate table (1-52), and a venue's climate on a weekend. */
+export const weekendOfClimateWeek = (week: number) => week - 8
+export const weekendClimate = (v: Venue | undefined, w: number) => v?.climate?.[w + 7]
+
+/** A calendar kept in a browser before fan calendars lost their real years (first season, seasons by year, races by date) in
+ *  today's shape, as the saved ones were converted: the year counted from its first season, each race on the weekend whose
+ *  reference Sunday is nearest to its day and month. Anything else is returned as it is. */
+export function withoutRealYears(d: unknown): CalendarDocument {
+  type Old = Omit<CalendarDocument, 'seasons'> & { first_season: number; seasons?: { season: number; races?: { circuit: string; date: string }[] }[] }
+  if (!d || typeof d !== 'object' || !('first_season' in d)) return d as CalendarDocument
+  const { first_season, seasons, ...rest } = d as Old
+  const weekend = (date: string) => Math.min(42, Math.max(1, 1 + Math.round((Date.parse(`2026${date.slice(4)}T00:00:00Z`) - reference(1).getTime()) / (7 * 86_400_000))))
+  return { ...rest, seasons: (seasons ?? []).map(s => ({ year: s.season - first_season + 1,
+    races: (s.races ?? []).map(r => ({ circuit: r.circuit, weekend: weekend(String(r.date)) })).filter(r => Number.isFinite(r.weekend)) })) }
 }
 
-/** Seasons after which every rotation is back where it started, and the lines shown (as many as the largest rotation). */
+/** Years after which every rotation is back where it started, and the lines shown (as many as the largest rotation). */
 export const cycleYears = (rot: string[][]) => rot.reduce((n, r) => { const g = (a: number, b: number): number => b ? g(b, a % b) : a; return r.length ? n / g(n, r.length) * r.length : n }, 1)
 export const lineCount = (rot: string[][]) => Math.max(1, ...rot.map(r => r.length))
 
-/** The venues racing in a season of the calendar. */
-export const seasonVenues = (doc: CalendarDocument, season: number) =>
-  [...doc.permanent, ...doc.rotations.filter(r => r.length).map(r => r[(season - doc.first_season) % r.length])]
+/** Which place of a rotation of n venues races in a year of the calendar (from 1). */
+export const turn = (year: number, n: number) => (year - 1) % n
+/** The venues racing in a year of the calendar (from 1). */
+export const yearVenues = (doc: CalendarDocument, year: number) =>
+  [...doc.permanent, ...doc.rotations.filter(r => r.length).map(r => r[turn(year, r.length)])]

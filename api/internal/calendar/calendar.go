@@ -22,7 +22,7 @@ type Calendar struct {
 	pool *pgxpool.Pool
 	src  Sources
 	mu   sync.Mutex
-	// route searches by season and venue set
+	// route searches by venue set
 	smu      sync.Mutex
 	searches map[string]route
 }

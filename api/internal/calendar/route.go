@@ -6,38 +6,10 @@ import (
 	"time"
 )
 
-// Season weekends: every Sunday from the first Sunday of March to the second Sunday of December.
-func seasonSundays(year int) []time.Time {
-	d := time.Date(year, time.March, 1, 0, 0, 0, 0, time.UTC)
-	for d.Weekday() != time.Sunday {
-		d = d.AddDate(0, 0, 1)
-	}
-	end := time.Date(year, time.December, 1, 0, 0, 0, 0, time.UTC)
-	for end.Weekday() != time.Sunday {
-		end = end.AddDate(0, 0, 1)
-	}
-	end = end.AddDate(0, 0, 7*(LastWeekendOfThat-1))
-	var out []time.Time
-	for ; !d.After(end); d = d.AddDate(0, 0, 7) {
-		out = append(out, d)
-	}
-	return out
-}
-
-// climateWeek is the week of the year (1-52) of a date, as the climate table counts them.
-func climateWeek(d time.Time) int {
-	w := (d.YearDay()-1)/7 + 1
-	if w > 52 {
-		w = 52
-	}
-	return w
-}
-
-// problem is one season line to order: venues, the distances between them, the season's Sundays, which venue-weeks the
-// climate blocks, and which Sundays are in July or August (the summer break).
+// problem is one season line to order: venues, the distances between them, which venue-weekends the climate blocks, and
+// which weekends are in July or August (the summer break). Weeks are counted from 0 here: week k is weekend k+1.
 type problem struct {
 	dist    [][]float64
-	sundays []time.Time
 	blocked [][]bool
 	summer  []bool
 	// brk[a][b]: the free weeks strictly between race weeks a and b hold the summer break
@@ -47,8 +19,9 @@ type problem struct {
 	more [][4][2]int
 }
 
-func newProblem(year int, coords [][2]float64, blocked func(v, week int) bool) problem {
-	p := problem{sundays: seasonSundays(year)}
+// blocked(v, w): the climate blocks venue v on weekend w (1 to Weekends).
+func newProblem(coords [][2]float64, blocked func(v, weekend int) bool) problem {
+	var p problem
 	n := len(coords)
 	p.dist = make([][]float64, n)
 	for i := range coords {
@@ -59,16 +32,17 @@ func newProblem(year int, coords [][2]float64, blocked func(v, week int) bool) p
 	}
 	p.blocked = make([][]bool, n)
 	for v := range coords {
-		p.blocked[v] = make([]bool, len(p.sundays))
-		for k, d := range p.sundays {
-			p.blocked[v][k] = blocked(v, climateWeek(d))
+		p.blocked[v] = make([]bool, Weekends)
+		for k := range p.blocked[v] {
+			p.blocked[v][k] = blocked(v, k+1)
 		}
 	}
-	p.summer = make([]bool, len(p.sundays))
-	for k, d := range p.sundays {
-		p.summer[k] = d.Month() == time.July || d.Month() == time.August
+	p.summer = make([]bool, Weekends)
+	for k := range p.summer {
+		m := weekendSunday(k + 1).Month()
+		p.summer[k] = m == time.July || m == time.August
 	}
-	W := len(p.sundays)
+	const W = Weekends
 	p.brk = make([][]bool, W)
 	for a := range p.brk {
 		p.brk[a] = make([]bool, W)
@@ -109,7 +83,7 @@ func newProblem(year int, coords [][2]float64, blocked func(v, week int) bool) p
 
 // lastOpen[v]: the last season week the climate leaves open to venue v (-1: none).
 func (p *problem) lastOpen(v int) int {
-	for b := len(p.sundays) - 1; b >= 0; b-- {
+	for b := Weekends - 1; b >= 0; b-- {
 		if !p.blocked[v][b] {
 			return b
 		}
@@ -163,7 +137,7 @@ func (p *problem) fits(l layer, n int) bool {
 // layer: the reachable states after placing some venues: [week][run 1..3][summer break done].
 type layer [][4][2]bool
 
-// breakBetween: the free Sundays strictly between race weeks a and b hold SummerBreakWeekends consecutive July-August ones.
+// breakBetween: the free weekends strictly between race weeks a and b hold SummerBreakWeekends consecutive July-August ones.
 func (p *problem) breakBetween(a, b int) bool {
 	run := 0
 	for k := a + 1; k < b; k++ {
@@ -182,7 +156,7 @@ func (p *problem) breakBetween(a, b int) bool {
 // next: the states after the next race is at venue v. A race on the week after the last continues the run (at most
 // MaxInARow); otherwise it starts a new run after at least RestAfterOther free weekends (RestAfterTriple after a triple).
 func (p *problem) next(l layer, v int) (layer, bool) {
-	W := len(p.sundays)
+	const W = Weekends
 	out := make(layer, W)
 	any := false
 	if l == nil {
@@ -263,12 +237,12 @@ func (p *problem) mst(nodes []int) float64 {
 	return total
 }
 
-// Route is the result of a search: the order (indices of the venues given), each race's Sunday, the travel, and whether
+// route is the result of a search: the order (indices of the venues given), each race's weekend, the travel, and whether
 // the search proved it the shortest feasible order (false when stopped by the time limit; Bound is then the most the
 // shortest can be below it).
 type route struct {
 	Order    []int
-	Sundays  []time.Time
+	Weekends []int
 	Km       float64
 	Proved   bool
 	Bound    float64
@@ -363,14 +337,15 @@ func (p *problem) search(limit time.Duration) route {
 		}
 		best.Bound = math.Max(0, best.Km-p.mst(all))
 	}
-	best.Sundays = p.weeks(best.Order)
+	best.Weekends = p.weeks(best.Order)
 	return best
 }
 
-// weeks: the race Sundays of an order, spread as evenly as the rules allow (least squared difference between each gap and
+// weeks: the race weekends (1 to Weekends) of an order, spread as evenly as the rules allow (least squared difference between each gap and
 // the even gap), found by dynamic programming over the same states.
-func (p *problem) weeks(order []int) []time.Time {
-	W, n := len(p.sundays), len(order)
+func (p *problem) weeks(order []int) []int {
+	const W = Weekends
+	n := len(order)
 	even := float64(W-1) / float64(max(1, n-1))
 	type key struct{ w, r, s int }
 	inf := math.Inf(1)
@@ -421,9 +396,9 @@ func (p *problem) weeks(order []int) []time.Time {
 	if math.IsInf(bc, 1) {
 		return nil
 	}
-	out := make([]time.Time, n)
+	out := make([]int, n)
 	for i := n - 1; i >= 0; i-- {
-		out[i] = p.sundays[end.w]
+		out[i] = end.w + 1
 		if i > 0 {
 			end = from[i][end]
 		}

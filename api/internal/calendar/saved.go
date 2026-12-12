@@ -18,14 +18,13 @@ import (
 )
 
 // Document is a saved calendar (design §11.3): its title, the author's reasoning, the venues and rotations, and the
-// races and dates of each season line.
+// races and weekends of each season line (Year 1, 2, 3: a fan calendar has no real years).
 type Document struct {
-	Title       string       `json:"title"`
-	Philosophy  string       `json:"philosophy"`
-	FirstSeason int          `json:"first_season"`
-	Permanent   []string     `json:"permanent"`
-	Rotations   [][]string   `json:"rotations"`
-	Seasons     []UserSeason `json:"seasons"`
+	Title      string       `json:"title"`
+	Philosophy string       `json:"philosophy"`
+	Permanent  []string     `json:"permanent"`
+	Rotations  [][]string   `json:"rotations"`
+	Seasons    []UserSeason `json:"seasons"`
 }
 
 // SavedCalendar is one calendar at its current revision, with the check of that revision.
@@ -43,16 +42,15 @@ type SavedCalendar struct {
 
 // CalendarListItem is a calendar in a list.
 type CalendarListItem struct {
-	ID          int64     `json:"id"`
-	Title       string    `json:"title"`
-	Author      string    `json:"author"`
-	Status      string    `json:"status"`
-	Featured    bool      `json:"featured"`
-	FirstSeason int       `json:"first_season"`
-	Races       int       `json:"races"`
-	Venues      int       `json:"venues"`
-	Rotations   int       `json:"rotations"`
-	Updated     time.Time `json:"updated"`
+	ID        int64     `json:"id"`
+	Title     string    `json:"title"`
+	Author    string    `json:"author"`
+	Status    string    `json:"status"`
+	Featured  bool      `json:"featured"`
+	Races     int       `json:"races"`
+	Venues    int       `json:"venues"`
+	Rotations int       `json:"rotations"`
+	Updated   time.Time `json:"updated"`
 }
 
 type CalendarList struct {
@@ -93,11 +91,11 @@ func (d *Document) tidy() error {
 
 // check: the document's lines (as many as its largest rotation) checked as the user arranged them.
 func (c *Calendar) checkDoc(ctx context.Context, d Document, now time.Time) (BuildResponse, error) {
-	return c.Build(ctx, BuildRequest{FirstSeason: d.FirstSeason, Permanent: d.Permanent, Rotations: d.Rotations, Seasons: d.Seasons}, now)
+	return c.Build(ctx, BuildRequest{Permanent: d.Permanent, Rotations: d.Rotations, Seasons: d.Seasons}, now)
 }
 
 const listSQL = `
-	select c.id, c.title, u.display_name, c.status, c.featured, (r.document->>'first_season')::int,
+	select c.id, c.title, u.display_name, c.status, c.featured,
 	       jsonb_array_length(r.document->'permanent') + jsonb_array_length(r.document->'rotations'),
 	       jsonb_array_length(r.document->'permanent') + coalesce((select sum(jsonb_array_length(x))::int from jsonb_array_elements(r.document->'rotations') x), 0),
 	       jsonb_array_length(r.document->'rotations'), c.updated_at
@@ -113,7 +111,7 @@ func (c *Calendar) list(ctx context.Context, where string, args ...any) (Calenda
 	defer rows.Close()
 	for rows.Next() {
 		var i CalendarListItem
-		if err := rows.Scan(&i.ID, &i.Title, &i.Author, &i.Status, &i.Featured, &i.FirstSeason, &i.Races, &i.Venues, &i.Rotations, &i.Updated); err != nil {
+		if err := rows.Scan(&i.ID, &i.Title, &i.Author, &i.Status, &i.Featured, &i.Races, &i.Venues, &i.Rotations, &i.Updated); err != nil {
 			return out, err
 		}
 		out.Calendars = append(out.Calendars, i)

@@ -24,9 +24,9 @@ export interface BuiltSeason {
   infeasible: string | null
   more_km: number | null
   proved: boolean
-  season: number
   user: BuiltRoute | null
   venues: string[]
+  year: number
 }
 export interface BuiltRoute {
   races: BuiltRace[]
@@ -34,12 +34,11 @@ export interface BuiltRoute {
 }
 export interface BuiltRace {
   circuit: string
-  date: string
   leg_km: number
   warnings: string[]
+  weekend: number
 }
 export interface Document {
-  first_season: number
   permanent: string[]
   philosophy: string
   rotations: string[][]
@@ -48,9 +47,9 @@ export interface Document {
 }
 export interface UserSeason {
   races: UserRace[]
-  season: number
+  year: number
 }
 export interface UserRace {
   circuit: string
-  date: string
+  weekend: number
 }

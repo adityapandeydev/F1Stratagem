@@ -3,9 +3,6 @@
     "Document": {
       "additionalProperties": false,
       "properties": {
-        "first_season": {
-          "type": "integer"
-        },
         "permanent": {
           "items": {
             "type": "string"
@@ -35,7 +32,6 @@
         }
       },
       "required": [
-        "first_season",
         "permanent",
         "philosophy",
         "rotations",
@@ -50,13 +46,13 @@
         "circuit": {
           "type": "string"
         },
-        "date": {
-          "type": "string"
+        "weekend": {
+          "type": "integer"
         }
       },
       "required": [
         "circuit",
-        "date"
+        "weekend"
       ],
       "type": "object"
     },
@@ -69,13 +65,13 @@
           },
           "type": "array"
         },
-        "season": {
+        "year": {
           "type": "integer"
         }
       },
       "required": [
         "races",
-        "season"
+        "year"
       ],
       "type": "object"
     }

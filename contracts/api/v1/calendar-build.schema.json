@@ -36,9 +36,6 @@
         "circuit": {
           "type": "string"
         },
-        "date": {
-          "type": "string"
-        },
         "leg_km": {
           "type": "number"
         },
@@ -47,13 +44,16 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "weekend": {
+          "type": "integer"
         }
       },
       "required": [
         "circuit",
-        "date",
         "leg_km",
-        "warnings"
+        "warnings",
+        "weekend"
       ],
       "type": "object"
     },
@@ -113,9 +113,6 @@
         "proved": {
           "type": "boolean"
         },
-        "season": {
-          "type": "integer"
-        },
         "user": {
           "anyOf": [
             {
@@ -131,6 +128,9 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "year": {
+          "type": "integer"
         }
       },
       "required": [
@@ -140,9 +140,9 @@
         "infeasible",
         "more_km",
         "proved",
-        "season",
         "user",
-        "venues"
+        "venues",
+        "year"
       ],
       "type": "object"
     }

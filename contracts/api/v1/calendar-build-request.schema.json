@@ -3,9 +3,6 @@
     "BuildRequest": {
       "additionalProperties": false,
       "properties": {
-        "first_season": {
-          "type": "integer"
-        },
         "lines": {
           "items": {
             "type": "integer"
@@ -38,7 +35,6 @@
         }
       },
       "required": [
-        "first_season",
         "lines",
         "permanent",
         "rotations",
@@ -53,13 +49,13 @@
         "circuit": {
           "type": "string"
         },
-        "date": {
-          "type": "string"
+        "weekend": {
+          "type": "integer"
         }
       },
       "required": [
         "circuit",
-        "date"
+        "weekend"
       ],
       "type": "object"
     },
@@ -72,13 +68,13 @@
           },
           "type": "array"
         },
-        "season": {
+        "year": {
           "type": "integer"
         }
       },
       "required": [
         "races",
-        "season"
+        "year"
       ],
       "type": "object"
     }

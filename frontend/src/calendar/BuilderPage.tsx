@@ -8,10 +8,9 @@ import { Globe, type GlobeVenue } from './Globe'
 import { CheckChips, LineStrip, PickCard, RotationTable, StripKey, Stepper, VenueList, ViewSwitch, fitsFor, nameVenues, short, letter, lineChecks, vColour, type Race, type Role, type View } from './BuilderViews'
 import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
 import { Segments } from '../championship/Segments'
-import { calendarApi, cycleYears, lineCount, seasonSundays, seasonVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
+import { WEEKENDS, calendarApi, cycleYears, inSummer, lineCount, weekendLabel, withoutRealYears, yearVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
 import type { BuiltRoute } from '../api/types/calendar-build'
 import { currentAccount, openAccount, useAccount } from '../account/account'
-import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { InfoDialog } from '../ui/InfoDialog'
 import { CalendarList } from './FansPage'
 import type { Rules } from '../api/types/calendar-venues'
@@ -19,8 +18,7 @@ import './calendar.css'
 import './builder.css'
 
 const DRAFT = 'f1s.calendar.draft'
-const nextYear = () => new Date().getUTCFullYear() + 1
-const blank = (): CalendarDocument => ({ title: '', philosophy: '', first_season: nextYear(), permanent: Array(16).fill(''), rotations: [], seasons: [] })
+const blank = (): CalendarDocument => ({ title: '', philosophy: '', permanent: Array(16).fill(''), rotations: [], seasons: [] })
 
 /** A slot of the calendar: permanent slot i, or place k (year order) of rotation slot s. */
 type Slot = { kind: 'p'; i: number } | { kind: 'r'; s: number; k: number }
@@ -52,17 +50,17 @@ function bigFirst(d: CalendarDocument, races: number, big: number, small: number
   return reshape({ ...d, rotations: order.map(x => x.r) }, races, order.map((_, k) => k < big ? large : small))
 }
 
-/** A document whose stored seasons hold only the venues racing in them. */
+/** A document whose stored years hold only the venues racing in them. */
 function prune(doc: CalendarDocument): CalendarDocument {
   return { ...doc, seasons: doc.seasons.map(s => {
-    const ids = new Set(seasonVenues(doc, s.season))
+    const ids = new Set(yearVenues(doc, s.year))
     return { ...s, races: s.races.filter(r => ids.has(r.circuit)) }
-  }).filter(s => s.season >= doc.first_season && s.season < doc.first_season + lineCount(doc.rotations)) }
+  }).filter(s => s.year >= 1 && s.year <= lineCount(doc.rotations)) }
 }
 
-/** The unsaved calendar kept on this device, if any. */
+/** The unsaved calendar kept on this device, if any (one kept with real years is converted). */
 function readDraft(): CalendarDocument | null {
-  try { return JSON.parse(localStorage.getItem(DRAFT) ?? '') as CalendarDocument } catch { return null }
+  try { return withoutRealYears(JSON.parse(localStorage.getItem(DRAFT) ?? '')) } catch { return null }
 }
 
 /** A draft worth keeping: a title, a reason or any venue placed. */
@@ -72,7 +70,7 @@ function hasWork(d: CalendarDocument | null): boolean {
 
 /** Two calendars with nothing between them to lose: every field the owner of one could have edited is equal. */
 function sameCalendar(a: CalendarDocument, b: CalendarDocument): boolean {
-  const all = (d: CalendarDocument) => JSON.stringify([d.title.trim(), d.philosophy.trim(), d.first_season, d.permanent, d.rotations, d.seasons])
+  const all = (d: CalendarDocument) => JSON.stringify([d.title.trim(), d.philosophy.trim(), d.permanent, d.rotations, d.seasons])
   return all(a) === all(b)
 }
 
@@ -93,7 +91,7 @@ export function BuilderPage() {
     handled.current = location.key
     const next = start === 'blank' ? blank() : { ...blank(), ...start }
     const old = readDraft()
-    // the same venues are not the same calendar: a title, the reasons, the first season or moved dates are work too
+    // the same venues are not the same calendar: a title, the reasons or moved races are work too
     if (!old || !hasWork(old) || sameCalendar({ ...blank(), ...old }, next) || confirm('Replace the calendar you were building (it is not saved) with this start?')) {
       localStorage.setItem(DRAFT, JSON.stringify(next))
       setSeed(n => n + 1)
@@ -138,7 +136,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   // rotation slots allowed for a number of races: half, rounded down
   const maxRot = (r: number) => Math.floor(r * (rules.max_rotation_slot_share || 0.5))
   const races = doc.permanent.length + doc.rotations.length
-  const lines = Array.from({ length: n }, (_, k) => doc.first_season + offset + k)
+  const lines = Array.from({ length: n }, (_, k) => 1 + offset + k)
   const editable = offset === 0
   const shownLine = line != null && lines.includes(line) ? line : lines[0]
 
@@ -153,32 +151,32 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
     if (doc.permanent.includes('') || doc.rotations.some(r => r.includes(''))) { setCheck(null); setChecking(false); return }
     const t = setTimeout(() => {
       setChecking(true)
-      calendarApi.check({ first_season: doc.first_season, permanent: doc.permanent, rotations: doc.rotations, seasons: editable ? doc.seasons : [], lines, search: true }, ctl.signal)
+      calendarApi.check({ permanent: doc.permanent, rotations: doc.rotations, seasons: editable ? doc.seasons : [], lines, search: true }, ctl.signal)
         .then(r => { if (k === req.current) setCheck(r) }, () => null)
         .finally(() => { if (k === req.current) setChecking(false) })
     }, 350)
     return () => { clearTimeout(t); ctl.abort() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(doc.permanent), JSON.stringify(doc.rotations), JSON.stringify(doc.seasons), doc.first_season, offset])
+  }, [JSON.stringify(doc.permanent), JSON.stringify(doc.rotations), JSON.stringify(doc.seasons), offset])
 
   const role = (id: string): Role => {
     if (doc.permanent.includes(id)) return { role: 'permanent' }
     const s = doc.rotations.findIndex(r => r.includes(id))
     if (s < 0) return { role: 'none' }
     const r = doc.rotations[s], k = r.indexOf(id)
-    let y = doc.first_season + k
+    let y = 1 + k
     while (y < shownLine) y += r.length
     return { role: 'rotation', slot: s, plays: y }
   }
-  const built = (y: number) => check?.seasons.find(s => s.season === y) ?? null
+  const built = (y: number) => check?.seasons.find(s => s.year === y) ?? null
   const lineRaces = (y: number): { races: Race[]; suggested: boolean } => {
-    const own = editable ? doc.seasons.find(s => s.season === y) : undefined
+    const own = editable ? doc.seasons.find(s => s.year === y) : undefined
     if (own) return { races: own.races, suggested: false }
-    return { races: (built(y)?.best?.races ?? []).map(r => ({ circuit: r.circuit, date: r.date })), suggested: true }
+    return { races: (built(y)?.best?.races ?? []).map(r => ({ circuit: r.circuit, weekend: r.weekend })), suggested: true }
   }
   const shown = lineRaces(shownLine)
-  const order = [...shown.races].sort((a, b) => a.date.localeCompare(b.date))
-  const lineIds = seasonVenues(doc, shownLine).filter(Boolean)
+  const order = [...shown.races].sort((a, b) => a.weekend - b.weekend)
+  const lineIds = yearVenues(doc, shownLine).filter(Boolean)
   const toPlace = shown.races.length ? lineIds.filter(id => !shown.races.some(r => r.circuit === id)) : []
   const slotIn = (id: string) => { const s = doc.rotations.findIndex(r => r.includes(id)); return s >= 0 ? s : null }
   // the globe: the shown season's rounds numbered in their region's colour, every other venue a dot to pick
@@ -188,7 +186,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
       role: r.role, slot: r.slot != null ? r.slot + 1 : undefined }
     if (k < 0) return base
     const prev = k > 0 ? venues.get(order[k - 1].circuit) : undefined, leg = built(shownLine)?.[shown.suggested ? 'best' : 'user']?.races.find(x => x.circuit === v.id)?.leg_km
-    return { ...base, mark: { colour: vColour(v), label: String(k + 1), tip: [`Round ${k + 1} · ${fmtDay(order[k].date)}${r.role === 'rotation' ? ` · slot ${letter(r.slot!)}` : ''}`,
+    return { ...base, mark: { colour: vColour(v), label: String(k + 1), tip: [`Round ${k + 1} · ${weekendLabel(order[k].weekend)}${r.role === 'rotation' ? ` · slot ${letter(r.slot!)}` : ''}`,
       prev ? `from ${short(prev)}${leg ? ` · ${Math.round(leg).toLocaleString('en-GB')} km` : ''}` : 'the opener'] as [string, string] } }
   })
   const routeVenues = order.map(r => venues.get(r.circuit)).filter((v): v is Venue => !!v && v.latitude != null)
@@ -203,15 +201,15 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
     setActive(slots(next).find(sl => !slotOf(next, sl)) ?? null)
     setPicked(id); setFocus({ id, n: Date.now() })
     // a season the user ordered by hand has no weekend for it yet: place it on the strip
-    if (editable && doc.seasons.some(s => s.season === shownLine) && seasonVenues(next, shownLine).includes(id)) setMoving(id)
+    if (editable && doc.seasons.some(s => s.year === shownLine) && yearVenues(next, shownLine).includes(id)) setMoving(id)
   }
   const remove = (id: string) => { update(d => ({ ...d, permanent: d.permanent.map(x => x === id ? '' : x), rotations: d.rotations.map(r => r.map(x => x === id ? '' : x)) })); if (moving === id) setMoving(null) }
   const clear = (sl: Slot) => { update(d => put(d, sl, '')); setActive(sl) }
   const useSuggested = () => {
     if (!check) return
-    update(d => ({ ...d, seasons: lines.map(y => ({ season: y, races: (built(y)?.best?.races ?? []).map(r => ({ circuit: r.circuit, date: r.date })) })).filter(s => s.races.length) }))
+    update(d => ({ ...d, seasons: lines.map(y => ({ year: y, races: (built(y)?.best?.races ?? []).map(r => ({ circuit: r.circuit, weekend: r.weekend })) })).filter(s => s.races.length) }))
   }
-  const setLineRaces = (y: number, rs: Race[]) => update(d => ({ ...d, seasons: [...d.seasons.filter(s => s.season !== y), { season: y, races: rs }] }))
+  const setLineRaces = (y: number, rs: Race[]) => update(d => ({ ...d, seasons: [...d.seasons.filter(s => s.year !== y), { year: y, races: rs }] }))
 
   const fail = (e: unknown) => setNotice(e instanceof ApiError ? e.message : String(e))
   const save = async () => {
@@ -247,19 +245,19 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const anySuggested = lines.some(y => lineRaces(y).suggested)
   const sim = !savedId || dirty ? 'Save the calendar to your account first.' : !publishable ? 'Fix the broken rules of every season line first.' : 'Simulations open later: the championship simulation of a season line is being built.'
   const b = built(shownLine)
-  const checks = lineChecks(shownLine, shown.races, venues, rules, toPlace.map(id => short(venues.get(id), id)), empty.length)
+  const checks = lineChecks(shown.races, venues, rules, toPlace.map(id => short(venues.get(id), id)), empty.length)
   const brokenRules = b?.broken ?? []
   if (brokenRules.length && !shown.suggested) checks.push({ ok: false, text: `${brokenRules.length} rule${brokenRules.length > 1 ? 's' : ''} broken: see the season` })
   const pv = picked ? venues.get(picked) : undefined
   const big = doc.rotations.filter(r => r.length === rules.max_rotation).length
   const rot = doc.rotations.length
   const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve']
-  const span = order.length ? `${fmtDay(order[0].date, true)} – ${fmtDay(order[order.length - 1].date, true)} ${shownLine}` : `${shownLine}`
+  const span = order.length ? `Year ${shownLine}: ${weekendLabel(order[0].weekend)} – ${weekendLabel(order[order.length - 1].weekend)}` : `Year ${shownLine}`
 
   return <>
     <header className="champ-heading builder-head">
       <div>
-        <p className="eyebrow"><Link to="/calendar">Calendar</Link> · build your own · “{doc.title.trim() || 'Untitled'}” · from {doc.first_season}
+        <p className="eyebrow"><Link to="/calendar">Calendar</Link> · build your own · “{doc.title.trim() || 'Untitled'}”
           {savedId ? ` · ${status === 'published' ? 'published' : 'draft'}` : ''}{dirty && savedId ? ' · unsaved changes' : ''}</p>
         <h1 id="builder-title">Build a season</h1>
         <p className="bd-lede">Set the shape, pick venues on the globe, then drop each one on a weekend. Every weekend that breaks a rule says which one.</p>
@@ -293,10 +291,6 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
             : rot > 1 ? <Stepper label={`slots with ${rules.max_rotation} venues`} value={big} min={0} max={rot} hint={`the other ${rot - big} hold ${rules.min_rotation}`}
               onChange={v => update(d => bigFirst(d, races, v, rules.min_rotation, rules.max_rotation))}/>
             : <span className="bd-none">no rotation slots</span>}</div>
-        <div className="bd-field"><small>First season</small>
-          <span className="year-range b-year"><ChampionshipPicker docked={false} label="First season" caption={String(doc.first_season)} value={String(doc.first_season)}
-            options={Array.from({ length: 10 }, (_, k) => nextYear() + k).map(y => ({ id: String(y), label: String(y) }))}
-            onChange={k => { setOffset(0); setMoving(null); update(d => ({ ...d, first_season: Number(k), seasons: [] })) }}/></span></div>
         <CheckChips checks={checks} busy={checking}/>
       </div>
     </Card>
@@ -306,29 +300,29 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
         actions={<p className="cs-zones">{ZONES.filter(z => routeVenues.some(v => zone(v.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}</p>}>
         <div className="bd-globe">
           <Globe glow venues={globe} route={route} legColours={routeVenues.slice(1).map(v => vColour(v))} picked={picked} focus={focus} onPick={id => pick(id, false)}
-            label={`Every Formula One venue on a globe, with the ${shownLine} route of this calendar numbered round by round`}/>
+            label={`Every Formula One venue on a globe, with the Year ${shownLine} route of this calendar numbered round by round`}/>
           {pv && <PickCard v={pv} r={role(pv.id)} year={shownLine} target={target ? slotName(target) : null}
-            fits={lineIds.includes(pv.id) || role(pv.id).role === 'none' ? fitsFor(pv.id, shownLine, shown.races, venues, rules) : null}
+            fits={lineIds.includes(pv.id) || role(pv.id).role === 'none' ? fitsFor(pv.id, shown.races, venues, rules) : null}
             onAdd={() => add(pv.id)} onRemove={() => remove(pv.id)} onClose={() => setPicked(null)}
             onPlace={editable && lineIds.includes(pv.id) && shown.races.length ? () => { setMoving(pv.id); document.querySelector(".bd-season")?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } : null}/>}
         </div>
         <p className="cs-hint">Drag to spin · scroll to zoom · far side faded · numbers = round · click a venue to see it</p>
       </Card>
-      <VenueList list={list} picked={picked} placing={moving} rules={rules} role={role} target={target ? slotName(target) : null} year={doc.first_season}
+      <VenueList list={list} picked={picked} placing={moving} rules={rules} role={role} target={target ? slotName(target) : null}
         onPick={id => pick(id)} onAdd={add} onRemove={remove}/>
     </div>
 
     <Card className="bd-season" eyebrow="The season, weekend by weekend"
       title={empty.length ? 'Fill every slot to see the seasons' : problems.length ? 'Fix the points below to see the seasons' : span}
       actions={<div className="bd-season-tools">
-        {n > 1 && <Segments label="Season" options={lines.map(String)} value={String(shownLine)} change={y => { setLine(Number(y)); setMoving(null) }}/>}
+        {n > 1 && <Segments label="Year" options={lines.map(y => `Year ${y}`)} value={`Year ${shownLine}`} change={y => { setLine(Number(y.slice(5))); setMoving(null) }}/>}
         <ViewSwitch view={view} setView={setView}/>
       </div>}>
       {problems.length > 0 && <ul className="b-problems">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
       {empty.length > 0 && <p className="muted">{empty.length} of {slots(doc).length} slots are empty: pick venues on the globe or in the list. The next pick goes into <b>{target ? slotName(target) : ''}</b>.</p>}
       {problems.length === 0 && empty.length === 0 && <>
         {!check && <p className="muted">Searching the best order…</p>}
-        <LineStrip year={shownLine} races={shown.races} venues={venues} built={b} editable={editable} slotOf={slotIn} view={view}
+        <LineStrip races={shown.races} venues={venues} built={b} editable={editable} slotOf={slotIn} view={view}
           moving={moving} setMoving={setMoving} onChange={rs => setLineRaces(shownLine, rs)} rules={rules} toPlace={editable ? toPlace : []}/>
         <StripKey view={view} venues={routeVenues}/>
         <div className="bd-verdict">
@@ -346,8 +340,8 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
         </div>
         {brokenRules.length > 0 && !shown.suggested && <ul className="sl-broken">{brokenRules.map((x, i) => <li key={i}>{x}</li>)}</ul>}
         <p className="muted small">{editable
-          ? <>The program suggests the shortest-travel order that keeps every rule. Drag a round to another weekend, or click it and then a free weekend; every change is checked.{n > 1 ? ` The calendar keeps ${n} season lines` : ''}{rot ? `; with the rotations, the venues repeat every ${cycle} season${cycle > 1 ? 's' : ''}.` : '.'}</>
-          : <>Later seasons of the cycle, as the program would order them (only the first {n === 1 ? 'season is' : `${n} seasons are`} saved with the calendar).</>}</p>
+          ? <>The program suggests the shortest-travel order that keeps every rule. Drag a round to another weekend, or click it and then a free weekend; every change is checked.{n > 1 ? ` The calendar keeps ${n} season lines` : ''}{rot ? `; with the rotations, the venues repeat every ${cycle} year${cycle > 1 ? 's' : ''}.` : '.'}</>
+          : <>Later years of the cycle, as the program would order them (only the first {n === 1 ? 'year is' : `${n} years are`} saved with the calendar).</>}</p>
       </>}
     </Card>
 
@@ -355,7 +349,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
       <Card eyebrow="Rotation" title={rot ? `${words[rot] ?? rot} slot${rot > 1 ? 's' : ''}, ${big === 0 ? `${rules.min_rotation} venues each` : big === rot ? `${rules.max_rotation} venues each` : `${rules.min_rotation} or ${rules.max_rotation} venues each`}` : 'Every venue races every season'}
         actions={rot ? <span className="bd-pill">pattern repeats every {cycle} year{cycle > 1 ? 's' : ''}</span> : null}>
         <RotationTable doc={doc} years={lines} shown={shownLine} venues={venues} active={target?.kind === 'r' ? target : null}
-          raceOf={id => { const k = order.findIndex(r => r.circuit === id); return k < 0 ? null : { date: order[k].date, round: k + 1 } }}
+          raceOf={id => { const k = order.findIndex(r => r.circuit === id); return k < 0 ? null : { weekend: order[k].weekend, round: k + 1 } }}
           onCell={(s, k) => { setActive({ kind: 'r', s, k }); const id = doc.rotations[s][k]; if (id) pick(id) }} onClear={(s, k) => clear({ kind: 'r', s, k })}
           onMove={(s, k, by) => update(d => ({ ...d, rotations: d.rotations.map((x, j) => j !== s ? x : x.map((y, i) => i === k + by ? x[k] : i === k ? x[k + by] : y)) }))}
           permanent={<div className="bd-perm">
@@ -384,34 +378,33 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
 
 const slotName = (sl: Slot) => sl.kind === 'p' ? `permanent slot ${sl.i + 1}` : `slot ${letter(sl.s)}, place ${sl.k + 1}`
 const km = (x: number) => Math.round(x).toLocaleString('en-GB') + ' km'
-const fmtDay = (d: string, short = false) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: short ? 'long' : 'short' })
 
 /** The shown season's route in numbers: travel, longest leg, back-to-backs and triples, the summer break. */
 function RouteFigures({ year, route, order, venues, rules }: { year: number; route: BuiltRoute | null; order: Race[]; venues: Map<string, Venue>; rules: Rules }) {
   const name = (id?: string) => { const v = id ? venues.get(id) : undefined; return short(v) }
   const legs = (route?.races ?? []).map((r, k, a) => ({ km: r.leg_km, from: a[k - 1]?.circuit, to: r.circuit })).filter(l => l.from)
   const longest = legs.reduce<(typeof legs)[number] | null>((b, l) => !b || l.km > b.km ? l : b, null)
-  const sundays = seasonSundays(year), weeks = order.map(r => sundays.indexOf(r.date)).filter(k => k >= 0).sort((a, b) => a - b)
+  const weeks = order.map(r => r.weekend).filter(w => WEEKENDS.includes(w)).sort((a, b) => a - b)
   const runs: number[][] = []
   for (const w of weeks) { const l = runs[runs.length - 1]; if (l && w === l[l.length - 1] + 1) l.push(w); else runs.push([w]) }
   const doubles = runs.filter(r => r.length === 2).length, triples = runs.filter(r => r.length >= 3).length
   const taken = new Set(weeks)
   let brk: number[] = [], cur: number[] = []
-  sundays.forEach((d, k) => { if ((d.slice(5, 7) === '07' || d.slice(5, 7) === '08') && !taken.has(k)) cur.push(k); else { if (cur.length > brk.length) brk = cur; cur = [] } })
+  WEEKENDS.forEach(w => { if (inSummer(w) && !taken.has(w)) cur.push(w); else { if (cur.length > brk.length) brk = cur; cur = [] } })
   if (cur.length > brk.length) brk = cur
-  return <Card className="bd-figs" eyebrow="This calendar" title="The route in numbers" actions={<span className="bd-pill">{year}</span>}>
+  return <Card className="bd-figs" eyebrow="This calendar" title="The route in numbers" actions={<span className="bd-pill">Year {year}</span>}>
     {order.length ? <div className="cs-tiles">
       <p><small>Travel</small><b>{route ? `${Math.round(route.total_km / 1000)}k km` : '–'}</b><span>great circle, race to race</span></p>
       <p><small>Longest leg</small><b>{longest ? km(longest.km) : '–'}</b><span>{longest ? `${name(longest.from)} → ${name(longest.to)}` : 'no route yet'}</span></p>
       <p><small>Back-to-backs</small><b>{doubles}</b><span>and {triples} triple-header{triples === 1 ? '' : 's'}</span></p>
       <p><small>Summer break</small><b>{brk.length} week{brk.length === 1 ? '' : 's'}</b>
-        <span>{brk.length ? `${fmtDay(sundays[brk[0]])} – ${fmtDay(sundays[brk[brk.length - 1]])}, nothing raced` : 'no free weekend in July–August'}{brk.length < rules.summer_break_weekends ? ` · needs ${rules.summer_break_weekends}` : ''}</span></p>
+        <span>{brk.length ? `${weekendLabel(brk[0])} – ${weekendLabel(brk[brk.length - 1])}, nothing raced` : 'no free weekend in July–August'}{brk.length < rules.summer_break_weekends ? ` · needs ${rules.summer_break_weekends}` : ''}</span></p>
     </div> : <p className="muted">The figures appear once every slot is filled and the season is ordered.</p>}
   </Card>
 }
 
 function SimulationCard({ reason, line }: { reason: string; line: number }) {
-  return <Card className="sim-card" eyebrow="Simulation" title={`Run the ${line} championship on your calendar`}>
+  return <Card className="sim-card" eyebrow="Simulation" title={`Run the Year ${line} championship on your calendar`}>
     <div className="sim-empty">
       <p>A simulation runs the whole season on this calendar, race by race, with each venue's weather, and shows the
         championship it produces: points, titles and how often each driver wins.</p>
@@ -419,7 +412,7 @@ function SimulationCard({ reason, line }: { reason: string; line: number }) {
       <p className="muted small">{reason}</p>
     </div>
     <div className="sim-states" aria-hidden="true">
-      <div><small>While it runs</small><div className="sim-bar"><i/></div><span className="muted small">Simulating {line}: races run so far, time left</span></div>
+      <div><small>While it runs</small><div className="sim-bar"><i/></div><span className="muted small">Simulating Year {line}: races run so far, time left</span></div>
       <div><small>Results</small><span className="muted small">Shown here: the standings it produces and each driver's chances.</span></div>
     </div>
   </Card>
@@ -427,7 +420,7 @@ function SimulationCard({ reason, line }: { reason: string; line: number }) {
 
 function RulesCard({ rules }: { rules: Rules }) {
   const items: ReactNode[] = [
-    `Races from the ${rules.first_weekend} to the ${rules.last_weekend}, on Sundays.`,
+    `Races from the ${rules.first_weekend} to the ${rules.last_weekend}: the same ${WEEKENDS.length} weekends every year.`,
     `${rules.min_races} to ${rules.max_races} races a season; a venue appears once in a calendar.`,
     `At most ${rules.max_in_a_row} races in a row; ${rules.rest_after_triple} free weekends after a triple-header, ${rules.rest_after_other} after a double-header or a single race.`,
     `A summer break of at least ${rules.summer_break_weekends} free weekends in a row in July and August.`,

@@ -5,7 +5,6 @@ import { Method } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import type { SeasonCalendar, Weekend } from '../api/types/season-calendar'
 import type { Venue } from '../api/types/calendar-venues'
-import { climateWeek, seasonSundays } from './builderApi'
 import { distanceKm, region } from './geo'
 import { Globe, type GlobeVenue } from './Globe'
 
@@ -40,6 +39,24 @@ export function shapeOf(all: Stop[]) {
   const legs = s.slice(1).map((x, k) => ({ from: s[k], to: x, km: s[k].at && x.at ? distanceKm(s[k].at!, x.at) : 0,
     days: Math.round((Date.parse(x.w.date) - Date.parse(s[k].w.date)) / DAY) }))
   return { dated, s, wk, runs, legs }
+}
+
+/** The Sundays a season may race on: first Sunday of March to the second Sunday of December (YYYY-MM-DD). */
+function seasonSundays(year: number): string[] {
+  const d = new Date(Date.UTC(year, 2, 1))
+  while (d.getUTCDay() !== 0) d.setUTCDate(d.getUTCDate() + 1)
+  const end = new Date(Date.UTC(year, 11, 1))
+  while (end.getUTCDay() !== 0) end.setUTCDate(end.getUTCDate() + 1)
+  end.setUTCDate(end.getUTCDate() + 7)
+  const out: string[] = []
+  for (; d <= end; d.setUTCDate(d.getUTCDate() + 7)) out.push(d.toISOString().slice(0, 10))
+  return out
+}
+
+/** The climate table's week of the year (1-52) of a date. */
+function climateWeek(date: string): number {
+  const d = Date.parse(date + 'T00:00:00Z'), start = Date.UTC(Number(date.slice(0, 4)), 0, 1)
+  return Math.min(52, Math.floor((d - start) / 86_400_000 / 7) + 1)
 }
 
 /** The longest run of free weekends in July and August. */

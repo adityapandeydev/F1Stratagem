@@ -74,8 +74,9 @@ the program suggests the best order and weeks, the shortest travel that avoids
 back-and-forth trips and respects the season's rules. Snow rules a circuit out
 for those weeks (Canada in winter, for example); extreme heat gives a warning.
 Rotations let circuits take turns by year (Zandvoort and Baku, Suzuka and Fuji),
-so a calendar shows a line per year of its cycle and repeats from its first
-season. Calendars are scored for travel, regional flow and weather risk; signed-in
+so a calendar shows a line per year of its cycle (Year 1, 2, 3) and then repeats.
+A user's calendar has no real years: every year has the same 42 weekends, from the
+first of March to the second of December. Calendars are scored for travel, regional flow and weather risk; signed-in
 users can save as many as they like, publish them, and run a championship
 simulation on them with a button.
 
