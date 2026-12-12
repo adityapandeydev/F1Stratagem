@@ -33,6 +33,3 @@ html { scrollbar-gutter: stable; }
 .page > .route-stage { margin-bottom: 32px; }
 .page > footer { margin-top: auto; }
 
-/* a loading note fades in after a moment, so quick loads never flash it */
-.state.loading { animation: state-in 260ms ease 160ms backwards; }
-@keyframes state-in { from { opacity: 0; } }

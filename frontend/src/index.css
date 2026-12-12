@@ -213,8 +213,21 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 .card-actions { display: flex; gap: 8px; align-items: center; }
 .state { color: var(--muted); font-size: 14px; display: flex; align-items: center; gap: 10px; padding: 12px 0; }
 .state.error { display: grid; gap: 10px; color: var(--error); }
-.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--text); animation: spin .8s linear infinite; }
+/* loading: a skeleton of what is coming (ui/States Loading). One light sweeps across the whole window, so every skeleton on
+   the page shimmers in step; it enters like the page's cards (after a moment, rising a little) and is replaced in place */
+.skeleton { display: grid; gap: 12px; padding: 8px 0 6px; animation: sk-in 320ms cubic-bezier(.18,.82,.22,1) 160ms backwards; }
+.sk-row { display: grid; grid-template-columns: 18px 4px 128px minmax(0, 1fr) 56px; gap: 14px; align-items: center; height: 24px; }
+.sk-row > span { display: block; height: 10px; border-radius: 6px; background: var(--sk) fixed; background-size: 220vw 100%; animation: sk-sweep 1.6s ease-in-out infinite; }
+.sk-row .sk-dot { width: 18px; height: 18px; border-radius: 50%; }
+.sk-row .sk-stripe { width: 4px; height: 18px; border-radius: 2px; }
+.sk-row .sk-bar { height: 11px; }
+:root { --sk: linear-gradient(100deg, var(--surface-hover) 40%, rgb(255 255 255 / 17%) 50%, var(--surface-hover) 60%); }
+:root[data-theme="light"] { --sk: linear-gradient(100deg, var(--surface-hover) 40%, #fff 50%, var(--surface-hover) 60%); }
+@keyframes sk-in { from { opacity: 0; transform: translateY(6px); } }
+@keyframes sk-sweep { from { background-position: 110vw 0; } to { background-position: -110vw 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } .sk-row > span { animation: none; background: var(--surface-hover); } }
 @keyframes spin { to { transform: rotate(360deg); } }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .button { justify-self: start; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font-size: 13px; font-weight: 600; }
 .reason { color: var(--muted); font-size: 13px; margin-top: 8px; }
 .stack > .card + .card { margin-top: 16px; }
