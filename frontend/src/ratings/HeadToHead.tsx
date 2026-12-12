@@ -1,0 +1,158 @@
+import { useState, type CSSProperties } from 'react'
+import { Card } from '../ui/Card'
+import { Method } from '../ui/Method'
+import { Segments } from '../championship/Segments'
+import { ChampionshipPicker } from '../championship/ChampionshipPicker'
+import { colour } from '../championship/standings'
+import { teamDisplayName } from '../theme/teamColours'
+import type { RatingRace } from '../api/types/ratings-season'
+import type { RatingRaceDriver } from '../api/types/ratings-race'
+import { CATS, code, place, two, whole, type Cat, type Scores } from './RatingsViews'
+
+/** A driver to compare: the season's scores and place, and every Grand Prix entered. */
+export type Side = { id: string; name: string; team: string; races: number; rank: number | null; scores: Scores & { overall?: number | null }; drives: Map<number, RatingRaceDriver> }
+
+const last = (name: string) => name.split(' ').slice(-1)[0]
+const mean = (v: number[]) => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
+const num = (v: number | null | undefined) => v == null ? '–' : two(v)
+/** Who is ahead by the figures as shown: 1 the first, -1 the second, 0 level. */
+const ahead = (a: number | null | undefined, b: number | null | undefined, digits: number) =>
+  a == null || b == null ? 0 : Math.sign(Number(a.toFixed(digits)) - Number(b.toFixed(digits)))
+/** A drive's score in a category when this race measured it (a score carried from earlier races says nothing about this one). */
+const measured = (d: RatingRaceDriver | undefined, k: string) => { const c = d?.categories.find(c => c.key === k); return c && c.basis !== 'carried' ? c.score : null }
+/** The two sides' colours: teammates get two shades of their team's. */
+const shades = (a: string, b: string, year: number): [CSSProperties, CSSProperties] => [colour(a, year), colour(b, year, a === b ? 1 : 0)]
+
+function Pick({ side, label, others, pick }: { side: { id: string; name: string }; label: string; others: { id: string; name: string; team: string }[]; pick: (id: string) => void }) {
+  return <span className="analysis-pickers hh-pick"><ChampionshipPicker docked={false} label={label} caption={side.name} value={side.id}
+    options={others.map(o => ({ id: o.id, label: o.name, detail: code(o.name) }))} onChange={pick}/></span>
+}
+
+// ---- the season
+
+/** Two drivers' seasons of ratings side by side: the record, the categories, every race, and one race's reasons. */
+export function HeadToHead({ sides, races, year }: { sides: Side[]; races: RatingRace[]; year: number }) {
+  const [ids, setIds] = useState<[string, string] | null>(null)
+  const [view, setView] = useState<'Every rated race' | 'Both finished'>('Every rated race')
+  const [open, setOpen] = useState<number | null>(null)
+  const find = (id?: string) => sides.find(s => s.id === id)
+  const a = find(ids?.[0]) ?? sides[0], b = find(ids?.[1]) ?? sides.find(s => s !== a)
+  if (!a || !b) return null
+  const [ca, cb] = shades(a.team, b.team, year)
+  const rows = races.map(r => { const x = a.drives.get(r.round), y = b.drives.get(r.round)
+    return { ...r, x, y, va: x?.rated ? x.overall : null, vb: y?.rated ? y.overall : null } })
+  const both = rows.filter(r => r.va != null && r.vb != null)
+  const shared = view === 'Both finished'
+  const won = (s: 1 | -1) => both.filter(r => ahead(r.va, r.vb, 2) === s).length
+  const level = both.length - won(1) - won(-1)
+  const rated = (k: 'va' | 'vb') => (shared ? both : rows).filter(r => r[k] != null)
+  const best = (k: 'va' | 'vb') => rated(k).reduce<typeof rows[number] | null>((p, r) => !p || r[k]! > p[k]! ? r : p, null)
+  const last5 = (k: 'va' | 'vb') => mean(rated(k).slice(-5).map(r => r[k]!))
+  const bothMean = (k: 'va' | 'vb') => mean(both.map(r => r[k]!))
+  const overall = (s: Side, k: 'va' | 'vb') => shared ? bothMean(k) : s.scores.overall ?? null
+  // a category over the races both finished: the mean of the two drivers' scores there, as the season's mean is made
+  const score = (s: Side, k: Cat) => shared ? mean(both.map(r => s.drives.get(r.round)!.categories.find(c => c.key === k)?.score).filter((v): v is number => v != null)) : s.scores[k] ?? null
+  // the race taken apart: the picked one, else the one they differed most in
+  const widest = both.reduce<typeof rows[number] | null>((p, r) => !p || Math.abs(r.va! - r.vb!) > Math.abs(p.va! - p.vb!) ? r : p, null)
+  const shown = both.find(r => r.round === open) ?? widest
+  const choose = (k: 0 | 1) => (id: string) => { const next: [string, string] = [a.id, b.id]; next[k] = id; setIds(next); setOpen(null) }
+  const ba = best('va'), bb = best('vb')
+  const panel = (s: Side, k: 0 | 1) => <div className={'hh-who tint' + (k ? ' r' : '')} style={k ? cb : ca}>
+    <span className="rt-badge hh-badge"><small>{code(s.name)}</small><b>{s.rank ?? '–'}</b></span>
+    <div><Pick side={s} label={k ? 'Second driver' : 'First driver'} others={sides.filter(o => o !== (k ? a : b))} pick={choose(k)}/>
+      <p>{teamDisplayName(s.team, year)} · {s.races} race{s.races === 1 ? '' : 's'} rated</p></div>
+    <strong>{num(overall(s, k ? 'vb' : 'va'))}<small>{shared ? 'both finished' : 'overall / 10'}</small></strong></div>
+  return <Card className="hh" eyebrow={`Head to head · ${year}`} title={`${last(a.name)} against ${last(b.name)}`}
+    actions={<Segments label="Races" options={['Every rated race', 'Both finished'] as const} value={view} change={setView}/>}>
+    <div className="hh-head">{panel(a, 0)}
+      <div className="hh-record"><p><b className={won(1) > won(-1) ? 'tint on' : ''} style={ca}>{won(1)}</b><i>–</i><b className={won(-1) > won(1) ? 'tint on' : ''} style={cb}>{won(-1)}</b></p>
+        <span>{both.length ? `better drive in the ${both.length === 1 ? 'race' : `${both.length} races`} both finished${level ? `, ${level} level` : ''}` : 'no race both finished'}</span></div>
+      {panel(b, 1)}</div>
+    <ul className="hh-stats">
+      <li><b>{num(ba?.va)}{ba && <small> {place(ba.name)}</small>}</b><span>Best drive</span><b>{bb && <small>{place(bb.name)} </small>}{num(bb?.vb)}</b></li>
+      <li><b>{num(last5('va'))}</b><span>Last five rated</span><b>{num(last5('vb'))}</b></li>
+      {shared ? <li><b>{num(a.scores.overall)}</b><span>Every rated race</span><b>{num(b.scores.overall)}</b></li>
+        : <li><b>{num(bothMean('va'))}</b><span>In the races both finished</span><b>{num(bothMean('vb'))}</b></li>}
+    </ul>
+    <div className="hh-two">
+      <div><h3>Category by category</h3>
+        <p className="hh-sub">{shared ? 'Mean over the races both finished' : 'Season score'}, out of 100. In brackets: the races both finished in which each was better.</p>
+        <ul className="hh-cats">{CATS.map(([k, label]) => { const va = score(a, k), vb = score(b, k), w = ahead(va, vb, 0)
+          const n = (s: 1 | -1) => both.filter(r => ahead(measured(r.x, k), measured(r.y, k), 0) === s).length
+          const bar = (v: number | null, c: CSSProperties) => <div><i className="tint" style={{ ...c, width: `${v == null ? 0 : Math.max(0, Math.min(1, (v - 30) / 70)) * 100}%` }}/></div>
+          return <li key={k} className={w > 0 ? 'a' : w < 0 ? 'b' : ''}><b>{whole(va)}<small>({n(1)})</small></b>{bar(va, ca)}<span>{label}</span>{bar(vb, cb)}<b><small>({n(-1)})</small>{whole(vb)}</b></li> })}</ul></div>
+      <div><h3>Race by race</h3>
+        <p className="hh-sub">The overall of every drive. The line between the two takes the colour of the better one; click a race for the reasons.</p>
+        <Races rows={rows} a={a} b={b} ca={ca} cb={cb} shared={shared} open={shown?.round ?? null} pick={setOpen}/></div>
+    </div>
+    {shown && <Why eyebrow={`Round ${shown.round} · ${shown === widest ? 'their biggest difference' : 'the picked race'}`} title={shown.name} x={shown.x!} y={shown.y!} ca={ca} cb={cb}/>}
+    <Method>Both drivers' ratings as on the rest of the page: every Grand Prix rates what a driver did with that car that weekend, so two cars can be compared. Every rated race: each driver's whole
+      season, so one's retirement never hides the other's drive. Both finished: only the Grands Prix in which both were rated. The record always counts those. A category counts for a race
+      when both had something to measure there; figures equal as shown are level. Bars run from 30 (last place) to 100.</Method>
+  </Card>
+}
+
+type Row = RatingRace & { x?: RatingRaceDriver; y?: RatingRaceDriver; va: number | null; vb: number | null }
+
+function Races({ rows, a, b, ca, cb, shared, open, pick }: { rows: Row[]; a: Side; b: Side; ca: CSSProperties; cb: CSSProperties; shared: boolean; open: number | null; pick: (round: number) => void }) {
+  const W = 640, H = 330, l = 34, r = 4, t = 16, foot = 46
+  const vals = rows.flatMap(x => [x.va, x.vb]).filter((v): v is number => v != null)
+  const lo = Math.floor(Math.min(7.5, ...vals) * 2) / 2 - .25, hi = 10
+  const x = (i: number) => l + (i + .5) * (W - l - r) / rows.length, y = (v: number) => t + (hi - v) / (hi - lo) * (H - t - foot)
+  const ticks = Array.from({ length: 10 - Math.ceil(lo) + 1 }, (_, k) => 10 - k)
+  const step = (W - l - r) / rows.length
+  return <>
+    <svg viewBox={`0 0 ${W} ${H}`} className="hh-chart" role="img" aria-label={`${a.name} and ${b.name}: the overall of every drive`}>
+      {ticks.map(v => <g key={v}><line x1={l} x2={W} y1={y(v)} y2={y(v)} className="rt-grid"/><text x={l - 8} y={y(v) + 3.5} textAnchor="end">{v}</text></g>)}
+      {rows.map((d, i) => { const both = d.va != null && d.vb != null, w = ahead(d.va, d.vb, 2)
+        const say = (s: Side, v: number | null, e?: RatingRaceDriver) => `${last(s.name)} ${v != null ? two(v) : !e ? 'not entered' : `not rated${e.status ? ` (${e.status.toLowerCase()})` : ''}`}`
+        // a drive without a rating: a tag under the chart, the second driver's above the first's when both have one
+        const tag = (c: CSSProperties, e: RatingRaceDriver | undefined, up: boolean) => <g className="tint hh-tag" style={c} transform={`translate(${x(i)} ${H - foot + (up ? -9 : 8)})`}>
+          <rect x="-13" y="-8" width="26" height="14" rx="4"/><text y="2.5" textAnchor="middle">{e ? 'DNF' : 'OUT'}</text></g>
+        const at = (v: number, c: CSSProperties) => <circle className="tint hh-dot" style={c} cx={x(i)} cy={y(v)} r="6"/>
+        return <g key={d.round} className={(both ? 'hh-race' : '') + (shared && !both ? ' hh-dim' : '')} onClick={both ? () => pick(d.round) : undefined}>
+          <title>{`Round ${d.round} · ${place(d.name)}: ${say(a, d.va, d.x)}, ${say(b, d.vb, d.y)}`}</title>
+          <rect x={x(i) - Math.min(step, 30) / 2} y={t - 10} width={Math.min(step, 30)} height={H - t} rx="8" className={'hh-hit' + (open === d.round ? ' on' : '')}/>
+          {both && w !== 0 && <line className="tint hh-join" style={w > 0 ? ca : cb} x1={x(i)} x2={x(i)} y1={y(d.va!)} y2={y(d.vb!)}/>}
+          {d.vb != null ? at(d.vb, cb) : tag(cb, d.y, d.va == null)}{d.va != null ? at(d.va, ca) : tag(ca, d.x, false)}
+          <text x={x(i)} y={H - 10} textAnchor="middle" className={open === d.round ? 'on' : ''}>{d.round}</text>
+        </g> })}
+    </svg>
+    <p className="rt-legend"><span><i className="tint hh-key" style={ca}/>{last(a.name)}</span><span><i className="tint hh-key" style={cb}/>{last(b.name)}</span>
+      <span>DNF: did not finish, so not rated · OUT: not entered</span></p>
+  </>
+}
+
+// ---- one race
+
+/** Two drives of one Grand Prix, category by category, each score with what it rests on. */
+function Why({ eyebrow, title, x, y, ca, cb }: { eyebrow?: string; title?: string; x: RatingRaceDriver; y: RatingRaceDriver; ca: CSSProperties; cb: CSSProperties }) {
+  const cell = (d: RatingRaceDriver, k: string) => { const c = d.categories.find(c => c.key === k)
+    return { score: c?.score ?? null, text: !c ? '' : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from earlier races` : c.score == null ? `not rated: ${c.detail}` : c.detail } }
+  const w = ahead(x.overall, y.overall, 2)
+  return <div className="hh-why">
+    <header><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}{title && <h3>{title}</h3>}</div>
+      <p><b className={w > 0 ? 'tint on' : ''} style={ca}>{num(x.overall)}</b><i>–</i><b className={w < 0 ? 'tint on' : ''} style={cb}>{num(y.overall)}</b></p></header>
+    <div className="hh-why-wrap"><table>
+      <thead><tr><th colSpan={2}>{last(x.driver.name)}</th><th aria-label="Category"/><th colSpan={2}>{last(y.driver.name)}</th></tr></thead>
+      <tbody>{CATS.map(([k, label]) => { const p = cell(x, k), q = cell(y, k), s = ahead(p.score, q.score, 0)
+        return <tr key={k}><td>{p.text}</td><td className={'hh-n' + (s > 0 ? ' on' : '')}>{whole(p.score)}</td><th scope="row">{label}</th><td className={'hh-n' + (s < 0 ? ' on' : '')}>{whole(q.score)}</td><td>{q.text}</td></tr> })}</tbody>
+    </table></div>
+  </div>
+}
+
+/** One Grand Prix: any two of its rated drivers side by side. */
+export function RaceHeadToHead({ drivers, race, year }: { drivers: RatingRaceDriver[]; race: RatingRace; year: number }) {
+  const [ids, setIds] = useState<[string, string] | null>(null)
+  const find = (id?: string) => drivers.find(d => d.driver.id === id)
+  const a = find(ids?.[0]) ?? drivers[0], b = find(ids?.[1]) ?? drivers.find(d => d !== a)
+  if (!a || !b) return null
+  const [ca, cb] = shades(a.team.name, b.team.name, year)
+  const choose = (k: 0 | 1) => (id: string) => { const next: [string, string] = [a.driver.id, b.driver.id]; next[k] = id; setIds(next) }
+  const pick = (d: RatingRaceDriver, k: 0 | 1) => <Pick side={d.driver} label={k ? 'Second driver' : 'First driver'} pick={choose(k)}
+    others={drivers.filter(o => o !== (k ? a : b)).map(o => ({ id: o.driver.id, name: o.driver.name, team: o.team.name }))}/>
+  return <Card className="hh" eyebrow={`Head to head · round ${race.round} · ${place(race.name)}`} title={`${last(a.driver.name)} against ${last(b.driver.name)}`}
+    actions={<div className="hh-picks">{pick(a, 0)}<span>against</span>{pick(b, 1)}</div>}>
+    <Why x={a} y={b} ca={ca} cb={cb}/>
+  </Card>
+}

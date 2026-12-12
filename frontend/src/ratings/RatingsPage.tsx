@@ -10,6 +10,7 @@ import { Empty, ErrorState, Loading } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
 import { Anatomy, CardKey, CATS, DriverCard, FieldTable, median, place, scoresOf, SeasonChart, two, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
+import { HeadToHead, RaceHeadToHead, type Side } from './HeadToHead'
 import './ratings.css'
 
 const SEASON = 2026
@@ -94,6 +95,10 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
   const ranks = CATS.map(([k, label]) => { const v = sel.scores[k]
     return { label, rank: v == null ? null : 1 + shown.filter(d => (d.scores[k] ?? -1) > v).length, diff: v == null || medians[k] == null ? null : v - medians[k]! } })
   const anat = round != null ? driveOf(sel.driver.id, round) : undefined
+  // the head to head offers every rated driver; only those with half the races have a place
+  const regular = data.drivers.filter(d => d.races >= Math.ceil(most / 2))
+  const sides: Side[] = data.drivers.filter(d => d.races > 0).map(d => ({ id: d.driver.id, name: d.driver.name, team: d.team.name, races: d.races, scores: d.scores,
+    rank: regular.indexOf(d) + 1 || null, drives: new Map(data.races.flatMap(x => { const v = driveOf(d.driver.id, x.round); return v ? [[x.round, v] as const] : [] })) }))
   return <>
     <div className="rt-podium">{[top[1], top[0], top[2]].filter(Boolean).map(d => <DriverCard key={d.driver.id} name={d.driver.name} team={d.team.name} year={data.season}
       overall={d.scores.overall} rank={shown.indexOf(d) + 1} of={shown.length} stats={stats(d.driver.id, d.races)} scores={d.scores} medians={medians}
@@ -108,6 +113,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
           from the lowest to the highest; dashed: not rated that weekend (did not finish), empty: not entered.
           {detail.status === 'loading' && ' Loading the form round by round…'}{detail.status === 'error' && ' The form round by round could not be loaded.'}</>}/>
     </Card>
+    {detail.status === 'ok' && <HeadToHead sides={sides} races={data.races} year={data.season}/>}
     {detail.status === 'ok' ? <div className="rt-pair">
       <SeasonChart name={sel.driver.name} drives={mine} round={round} pick={r => setPicked({ id: sel.driver.id, round: r })} ranks={ranks}/>
       {anat && round != null ? <Anatomy d={anat} race={data.races.find(x => x.round === round)!} eyebrow={`Anatomy of a drive · round ${round}`}/>
@@ -146,5 +152,6 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
         note="Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories; faded: no evidence this race, carried from his earlier races. A driver who did not finish is not rated."/>
     </Card>
     <Anatomy d={sel} race={d.race} eyebrow={`Anatomy of a drive · ${sel.driver.name}`}/>
+    <RaceHeadToHead key={round} drivers={rated} race={d.race} year={d.season}/>
   </>
 }
