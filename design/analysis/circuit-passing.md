@@ -18,6 +18,9 @@ A pass is a position change on track between the ends of two laps, both cars run
 Lap 1 is the start and is not counted. Passes on a restart after a safety car or a red flag are: how often a circuit brings
 those out is part of what it is. Grands prix only, and a race stopped within ten laps is left out.
 
+A car passed five times or more on one lap dropped back (a spin, a problem, a bad restart). Its passes count like every other;
+the card of that circuit or race names the car, the lap and the turn where at least half of them were made.
+
 A race is marked for rain when at least a tenth of its laps were on intermediates or wets. The mark changes no figure.
 
 ## Against the season before

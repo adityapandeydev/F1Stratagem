@@ -37,6 +37,7 @@ export interface Event {
   season: number
 }
 export interface PassingRace {
+  drops: PassingDrop[]
   event_key: string
   layout_id: string
   passes: number
@@ -46,6 +47,13 @@ export interface PassingRace {
   season: number
   turns: PassPlaceTurn[]
   wet: boolean
+}
+export interface PassingDrop {
+  at_turn: number
+  driver: string
+  lap: number
+  passes: number
+  turn: string | null
 }
 export interface PassPlaceTurn {
   passes: number

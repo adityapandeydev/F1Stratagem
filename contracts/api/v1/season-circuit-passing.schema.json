@@ -181,9 +181,46 @@
       ],
       "type": "object"
     },
+    "PassingDrop": {
+      "additionalProperties": false,
+      "properties": {
+        "at_turn": {
+          "type": "integer"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "passes": {
+          "type": "integer"
+        },
+        "turn": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "at_turn",
+        "driver",
+        "lap",
+        "passes",
+        "turn"
+      ],
+      "type": "object"
+    },
     "PassingRace": {
       "additionalProperties": false,
       "properties": {
+        "drops": {
+          "items": {
+            "$ref": "#/$defs/PassingDrop"
+          },
+          "type": "array"
+        },
         "event_key": {
           "type": "string"
         },
@@ -222,6 +259,7 @@
         }
       },
       "required": [
+        "drops",
         "event_key",
         "layout_id",
         "passes",

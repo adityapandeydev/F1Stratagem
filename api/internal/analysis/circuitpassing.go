@@ -25,10 +25,22 @@ const (
 	passMinLaps = 10
 	// passOffset: added to a race's passes before the logarithm, so a race with none has one.
 	passOffset = 3
+	// passDrop: a car passed at least this often on one lap dropped back, and the race names it (the passes still count).
+	passDrop = 5
 )
 
+// PassingDrop is a car passed many times on one lap. Turn: where most of those passes were made, AtTurn of them; null when
+// no turn had at least half of them.
+type PassingDrop struct {
+	Driver string  `json:"driver"`
+	Lap    int     `json:"lap"`
+	Passes int     `json:"passes"`
+	Turn   *string `json:"turn"`
+	AtTurn int     `json:"at_turn"`
+}
+
 // PassingRace is one race at a circuit. Placed: the passes whose turn is known (Turns); null with the Reason when the
-// cars' positions were not recorded.
+// cars' positions were not recorded. Drops: the cars that lost many places on one lap, the most first.
 type PassingRace struct {
 	EventKey string          `json:"event_key"`
 	Season   int             `json:"season"`
@@ -39,6 +51,7 @@ type PassingRace struct {
 	Placed   *int            `json:"placed"`
 	Reason   *string         `json:"reason"`
 	Turns    []PassPlaceTurn `json:"turns"`
+	Drops    []PassingDrop   `json:"drops"`
 }
 
 // PassingCircuit is a circuit of the season with every race measured there since 2018, oldest first. Event: its (latest)
@@ -235,7 +248,7 @@ func (s *Store) CircuitPassing(ctx context.Context, season int, asOf *string) (C
 	for rows.Next() {
 		var id, circuit string
 		var x site
-		r := PassingRace{Turns: []PassPlaceTurn{}}
+		r := PassingRace{Turns: []PassPlaceTurn{}, Drops: []PassingDrop{}}
 		if err := rows.Scan(&id, &r.EventKey, &r.Season, &r.Round, &r.Passes, &r.Wet, &circuit, &r.LayoutID, &r.Placed, &r.Reason, &x.drawing, &x.place); err != nil {
 			return out, err
 		}
@@ -269,6 +282,32 @@ func (s *Store) CircuitPassing(ctx context.Context, season int, asOf *string) (C
 		r.Turns = append(r.Turns, t)
 	}
 	if err := turns.Err(); err != nil {
+		return out, err
+	}
+	drops, err := s.pool.Query(ctx, `with d as (
+			select session_id, lap, passed, count(*)::int as n from analysis.race_passes_current where session_id = any($1) group by 1, 2, 3 having count(*) >= $2)
+		select d.session_id, coalesce(e.driver_family_name, d.passed), d.lap, d.n, t.turn, coalesce(t.n, 0)
+		from d join analysis.race_event_sessions_current r using (session_id)
+		left join analysis.event_results_current e on e.event_key = r.event_key and e.session = r.session and e.driver_code = d.passed
+		left join lateral (select p.turn, count(*)::int as n from analysis.pass_places_current p
+			where p.session_id = d.session_id and p.lap = d.lap and p.passed = d.passed and p.turn is not null
+			group by 1 order by 2 desc, 1 limit 1) t on t.n * 2 >= d.n
+		order by d.session_id, d.n desc, d.lap, d.passed`, ids, passDrop)
+	if err != nil {
+		return out, err
+	}
+	defer drops.Close()
+	for drops.Next() {
+		var id string
+		var x PassingDrop
+		if err := drops.Scan(&id, &x.Driver, &x.Lap, &x.Passes, &x.Turn, &x.AtTurn); err != nil {
+			return out, err
+		}
+		i := index[id]
+		r := &at[i[0].(string)][i[1].(int)]
+		r.Drops = append(r.Drops, x)
+	}
+	if err := drops.Err(); err != nil {
 		return out, err
 	}
 	keys := make([]string, 0, len(latest))
