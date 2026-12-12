@@ -2,7 +2,9 @@ package server
 
 import (
 	"context"
+	"net/http"
 	"testing"
+	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/auth"
 )
@@ -57,4 +59,53 @@ func TestControlPanelPassword(t *testing.T) {
 	if r := c.do("POST", "/api/v1/control/login", `{"password":"another long password"}`); r.status != 429 {
 		t.Fatalf("sixth attempt: %d %s", r.status, r.raw)
 	}
+}
+
+// The idle deadline moves only when someone uses the panel: polling (the session check, the runners, the jobs) and the
+// site's own pages leave it; a request marked as use, or one that changes something, moves it; two idle hours end it.
+func TestControlIdleIgnoresPolling(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	if err := auth.SetControlPassword(ctx, e.pool, "correct horse battery staple"); err != nil {
+		t.Fatal(err)
+	}
+	b := e.browser()
+	want(t, b.do("POST", "/api/v1/control/login", `{"password":"correct horse battery staple"}`), 200, "")
+	idle := func(d time.Duration) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, `update app.control_sessions set last_seen_at = now() - make_interval(secs => $1)`, d.Seconds()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	since := func() time.Duration {
+		t.Helper()
+		var s float64
+		if err := e.pool.QueryRow(ctx, `select extract(epoch from now() - last_seen_at)::float8 from app.control_sessions`).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return time.Duration(s * float64(time.Second))
+	}
+	used := func(r *http.Request) { r.Header.Set(auth.ControlActiveHeader, "1") }
+
+	idle(time.Hour)
+	for _, path := range []string{"/api/v1/control/me", "/api/v1/admin/runners", "/api/v1/admin/jobs?limit=25", "/api/v1/seasons"} {
+		b.do("GET", path, "")
+		if since() < 59*time.Minute {
+			t.Fatalf("%s kept the idle session alive", path)
+		}
+	}
+	want(t, b.do("GET", "/api/v1/admin/runners", "", used), 200, "")
+	if since() > time.Minute {
+		t.Fatal("using the panel did not move the idle deadline")
+	}
+	idle(time.Hour)
+	if r := b.do("POST", "/api/v1/admin/jobs", `{"command":"analysis.standings-check"}`); r.status != 201 {
+		t.Fatalf("job: %d %s", r.status, r.raw)
+	}
+	if since() > time.Minute {
+		t.Fatal("a change did not move the idle deadline")
+	}
+	// past the deadline neither polling nor use brings it back
+	idle(2*time.Hour + time.Minute)
+	want(t, b.do("GET", "/api/v1/admin/runners", "", used), 401, "not_signed_in")
 }

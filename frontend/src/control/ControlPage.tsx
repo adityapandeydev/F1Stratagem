@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { ApiError } from '../api/client'
 import { Loading } from '../ui/States'
-import { control, onControlEnded, type Runner } from './controlApi'
+import { control, onControlEnded, trackControlUse, type Runner } from './controlApi'
 import { RatingsControl } from './RatingsControl'
 import { JobsControl } from './JobsControl'
 import './control.css'
@@ -20,11 +20,12 @@ export function ControlPage() {
     if (!signed) return
     const out = () => { setSigned(false); setEndedNote(true) }
     const off = onControlEnded(out)
+    const idle = trackControlUse()
     const check = () => { control.me().then(ok => { if (!ok) out() }, () => {}) }
     const timer = setInterval(check, 5 * 60_000)
     const back = () => { if (document.visibilityState === 'visible') check() }
     document.addEventListener('visibilitychange', back)
-    return () => { off(); clearInterval(timer); document.removeEventListener('visibilitychange', back) }
+    return () => { off(); idle(); clearInterval(timer); document.removeEventListener('visibilitychange', back) }
   }, [signed])
   if (signed == null) return <main className="ctl"><Loading/></main>
   if (!signed) return <Login note={endedNote ? 'Your control session ended. Enter the password again.' : null}

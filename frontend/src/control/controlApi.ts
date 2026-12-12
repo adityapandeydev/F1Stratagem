@@ -29,7 +29,27 @@ async function guard<T>(p: Promise<T>): Promise<T> {
   }
 }
 
-const get = <T,>(path: string, signal?: AbortSignal) => guard(getJson<T>(path, signal))
+// The server ends a session after 2 h without use, and polling is not use: the panel counts what the owner does (a click, a
+// key, a scroll) and the next request after it says so; a request that fails leaves it to the one after.
+const USE = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const
+let used = 0, told = 0
+
+/** Counts the owner's use of the panel while it is open; returns the stop. */
+export function trackControlUse(): () => void {
+  const count = () => { used++ }
+  USE.forEach(e => window.addEventListener(e, count, { passive: true }))
+  return () => USE.forEach(e => window.removeEventListener(e, count))
+}
+
+async function withUse<T>(run: (headers: Record<string, string>) => Promise<T>): Promise<T> {
+  const now = used
+  const r = await run(now > told ? { 'X-Control-Active': '1' } : {})
+  told = Math.max(told, now)
+  return r
+}
+
+const read = <T,>(path: string, signal?: AbortSignal) => withUse(headers => getJson<T>(path, signal, headers))
+const get = <T,>(path: string, signal?: AbortSignal) => guard(read<T>(path, signal))
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   return guard(request<T>(method, path, body))
@@ -60,7 +80,7 @@ export type Runner = { name: string; commands: string[]; version: string; starte
 
 export const control = {
   async me(): Promise<boolean> {
-    const r = await getJson<{ signed_in: boolean; csrf_token?: string }>('/api/v1/control/me')
+    const r = await read<{ signed_in: boolean; csrf_token?: string }>('/api/v1/control/me')
     csrf = r.csrf_token ?? ''
     return r.signed_in
   },

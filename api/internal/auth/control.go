@@ -20,8 +20,10 @@ import (
 
 const (
 	ControlCookie = "__Host-control"
-	controlMax    = 12 * time.Hour
-	controlIdle   = 2 * time.Hour
+	// ControlActiveHeader marks a request sent after someone used the panel (a click, a key, a scroll) since its last one.
+	ControlActiveHeader = "X-Control-Active"
+	controlMax          = 12 * time.Hour
+	controlIdle         = 2 * time.Hour
 )
 
 // ControlSession is a signed-in control panel.
@@ -65,7 +67,15 @@ func SetControlPassword(ctx context.Context, pool *pgxpool.Pool, password string
 	return tx.Commit(ctx)
 }
 
-// LoadControl puts a live control session in the request's context; an unknown or expired cookie is cleared.
+// controlUsed: whether the request shows someone at the control panel: it changes something, or says the panel was used.
+// The panel's own polling and the site's pages (the cookie goes with every request) are not use, so they never keep a
+// session alive: a request that does not say so leaves the idle deadline where it was.
+func controlUsed(r *http.Request) bool {
+	return r.Method != http.MethodGet && r.Method != http.MethodHead || r.Header.Get(ControlActiveHeader) == "1"
+}
+
+// LoadControl puts a live control session in the request's context; an unknown or expired cookie is cleared. Only use of
+// the panel (controlUsed) moves the idle deadline.
 func (s *Service) LoadControl(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(ControlCookie)
@@ -75,9 +85,12 @@ func (s *Service) LoadControl(next http.Handler) http.Handler {
 		}
 		h := hashToken(c.Value)
 		var sess ControlSession
-		err = s.pool.QueryRow(r.Context(), `update app.control_sessions set last_seen_at = now()
-			where token_hash = $1 and expires_at > now() and last_seen_at > now() - make_interval(secs => $2)
-			returning csrf_token`, h, controlIdle.Seconds()).Scan(&sess.CSRFToken)
+		live := `where token_hash = $1 and expires_at > now() and last_seen_at > now() - make_interval(secs => $2)`
+		q := `select csrf_token from app.control_sessions ` + live
+		if controlUsed(r) {
+			q = `update app.control_sessions set last_seen_at = now() ` + live + ` returning csrf_token`
+		}
+		err = s.pool.QueryRow(r.Context(), q, h, controlIdle.Seconds()).Scan(&sess.CSRFToken)
 		if errors.Is(err, pgx.ErrNoRows) {
 			clearControl(w)
 			next.ServeHTTP(w, r)

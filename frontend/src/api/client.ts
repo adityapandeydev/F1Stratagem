@@ -57,10 +57,10 @@ export class ApiError extends Error {
   constructor(public status: number, public code: string, message: string) { super(message) }
 }
 
-export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
+export async function getJson<T>(path: string, signal?: AbortSignal, headers?: Record<string, string>): Promise<T> {
   let res: Response
   try {
-    res = await fetch(path, { signal, headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+    res = await fetch(path, { signal, headers: { Accept: 'application/json', ...headers }, credentials: 'same-origin' })
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e
     throw new ApiError(0, 'network', 'Could not reach the server.')

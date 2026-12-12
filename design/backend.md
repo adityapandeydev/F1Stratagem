@@ -401,7 +401,9 @@ The site's administration at `/control` (outside the site's navigation). One pas
 in `.env`, stored in the database only as its Argon2id hash (`app.control_password`) by `manage admin-password`
 (`make admin-password`), which also ends every control session. A correct password starts a control session: its own
 cookie (`__Host-control`, HttpOnly, Secure, SameSite=Strict, 12 hours, 2 hours idle) and CSRF token; every admin route
-accepts it like an admin account's session. Wrong passwords are counted per address (5 in 15 minutes lock it) and
+accepts it like an admin account's session. Only use moves the idle deadline: a request that changes something, or one the
+panel marks with `X-Control-Active: 1` because someone clicked, typed or scrolled since its last one. The panel's polling
+and the site's own pages do not. Wrong passwords are counted per address (5 in 15 minutes lock it) and
 rate-limited.
 
 ```
