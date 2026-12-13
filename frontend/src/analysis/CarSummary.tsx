@@ -46,10 +46,10 @@ export function CarSummary({ d, year, session }: { d: EventCorners; year: number
     : v.toFixed(c.digits)
   const sessionName = session === 'qualifying' ? 'qualifying' : 'sprint qualifying'
   return <Card className="champ-full" eyebrow={`This race · ${sessionName} · each team's quicker driver`} title="The cars at a glance" actions={<HeatLegend worse="weaker" none={false}/>}>
-    <div className="tg-table-wrap"><table className="tg-table vt cs-table">
+    <div className="tg-table-wrap"><table className="tg-table vt border-separate w-full [border-spacing:4px]">
       <thead><tr><th>Team</th>{cols.map(c => <th key={c.key}>{c.label} <small>{c.key === 'lap' ? 'gap, s' : c.key === 'full' ? '% of the lap' : c.unit}</small></th>)}</tr></thead>
       <tbody>{rows.map(({ x, v }) => <tr key={x.driver.team.id}>
-        <td><span className="pace-team tint" style={colour(x.driver.team.name, year)}><i/>{teamDisplayName(x.driver.team.name, year)}<small>{x.driver.code}</small></span></td>
+        <td><span className="pace-team tint" style={colour(x.driver.team.name, year)}><i/>{teamDisplayName(x.driver.team.name, year)}<small className="ml-1.5">{x.driver.code}</small></span></td>
         {cols.map(c => { const r = rank(c, v[c.key])
           return <td key={c.key} className={v[c.key] == null ? 'v-none' : 'fl-num v-heat' + (r === 1 ? ' fl-best' : '')} style={{ '--h': r ?? 0 } as CSSProperties}>
             {v[c.key] == null ? '–' : fmtv(c, v[c.key]!)}</td> })}

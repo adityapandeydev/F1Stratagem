@@ -15,6 +15,10 @@ import { Tyre, count } from './Tyre'
 import { Segments } from '../championship/Segments'
 import { CompoundCards, RaceGrid, StintDots } from './TyresViews'
 
+const tgBar = 'inset-y-px rounded-sm absolute bg-(color:--series)'
+const wearWhisker = 'top-[50%] border-t-[1.5px] border-t-ink absolute h-0 opacity-55'
+const tyEndsSpan = 'first:text-[#2f9e57] [&&]:last:text-[#d9822b]'
+
 /** 80 % interval: 1.28 standard errors either side. */
 const Z = 1.2816
 const rate = (v: number) => v.toFixed(3) + ' s'
@@ -59,8 +63,8 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
         <StintDots stints={d.stints} compounds={d.compounds} year={year}/>
       </> : !by.length ? <Empty>No stint had {6} clean laps over at least 5 laps of tyre age, so none is measured on its own.</Empty>
         : by.map(g => <section key={g.c.compound} className="wear-group">
-          <h3><Tyre compound={g.c.compound}/> <small>race rate {rate(g.c.rate_s)} per lap</small></h3>
-          <ol className="wear-list">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
+          <h3 className="mb-2 gap-2.5 flex items-center text-[14px]"><Tyre compound={g.c.compound}/> <small className="text-muted font-medium text-[12px]">race rate {rate(g.c.rate_s)} per lap</small></h3>
+          <ol className="wear-list gap-1.25 grid">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
         </section>)}
       <Method>Bar: seconds lost per lap of tyre age; whisker: 80 % interval; line: the race’s rate on that compound. Stints need 6 clean
         laps over at least 5 laps of tyre age. A hatched label is a used set. Below zero: the car got quicker as the tyre aged (a drying track,
@@ -75,10 +79,10 @@ function StintRow({ s, year, x, zero, i }: { s: StintWear; year: number; x: (v: 
     <span className="pace-team"><i/>{s.driver.code}<small>{teamDisplayName(s.driver.team.name, year)}</small></span>
     <Tyre compound={s.compound} used={s.fresh_tyre === false}/>
     <small className="wear-laps">laps {s.first_lap}–{s.last_lap} · age {s.age_from}–{s.age_to} · {s.laps} clean</small>
-    <span className="wear-track" title={`${rate(s.rate_s)} per lap, 80 % interval ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}`}>
-      <span className="tg-bar" style={{ left: `${a}%`, width: `${b - a}%` }}/>
-      <span className="wear-whisker" style={{ left: `${x(s.rate_s - Z * s.se_s)}%`, width: `${x(s.rate_s + Z * s.se_s) - x(s.rate_s - Z * s.se_s)}%` }}/>
-      <span className="wear-ref" style={{ left: `${zero}%` }}/>
+    <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)]" title={`${rate(s.rate_s)} per lap, 80 % interval ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}`}>
+      <span className={tgBar} style={{ left: `${a}%`, width: `${b - a}%` }}/>
+      <span className={wearWhisker} style={{ left: `${x(s.rate_s - Z * s.se_s)}%`, width: `${x(s.rate_s + Z * s.se_s) - x(s.rate_s - Z * s.se_s)}%` }}/>
+      <span className="-inset-y-0.75 absolute w-[1.5px] bg-muted" style={{ left: `${zero}%` }}/>
     </span>
     <span className="fl-num">{rate(s.rate_s)}</span>
     <small className="fl-num">{signed(s.vs_compound_s)}</small>
@@ -109,15 +113,15 @@ function SeasonTyres({ year }: { year: number }) {
 
 function WearBars({ rows, year, span }: { rows: SeasonWear[]; year: number; span: number }) {
   const x = (v: number) => 50 + v / span * 50
-  return <ol className="pit-crews wear-bars">{rows.map(w => <li key={w.driver?.id ?? w.team.id} className="tint" style={colour(w.team.name, year)}>
+  return <ol className="pit-crews gap-1.5 grid">{rows.map(w => <li key={w.driver?.id ?? w.team.id} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] items-center text-[13px]" style={colour(w.team.name, year)}>
     <span className="pace-team"><i/>{w.driver ? w.driver.code : teamDisplayName(w.team.name, year)}{w.driver && <small>{teamDisplayName(w.team.name, year)}</small>}</span>
-    <span className="tg-track" title={`80 % interval ${signed(w.vs_s - Z * w.se_s)} to ${signed(w.vs_s + Z * w.se_s)} per lap`}>
-      <span className="tg-bar" style={{ [w.vs_s < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(w.vs_s) / span * 50}%` } as CSSProperties}/>
-      <span className="wear-whisker" style={{ left: `${x(w.vs_s - Z * w.se_s)}%`, width: `${(2 * Z * w.se_s) / span * 50}%` }}/>
+    <span className="overflow-visible rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60" title={`80 % interval ${signed(w.vs_s - Z * w.se_s)} to ${signed(w.vs_s + Z * w.se_s)} per lap`}>
+      <span className={tgBar} style={{ [w.vs_s < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(w.vs_s) / span * 50}%` } as CSSProperties}/>
+      <span className={wearWhisker} style={{ left: `${x(w.vs_s - Z * w.se_s)}%`, width: `${(2 * Z * w.se_s) / span * 50}%` }}/>
     </span>
     <span className="fl-num">{signed(w.vs_s)}</span>
     <small>{count(w.stints, 'stint')} · {count(w.races, 'race')}</small>
   </li>)}</ol>
 }
 
-const EasierHarder = () => <p className="ty-ends"><span>← easier on the tyres</span><span>harder →</span></p>
+const EasierHarder = () => <p className="mt-2.5 flex justify-between text-[11.5px] font-semibold"><span className={tyEndsSpan}>← easier on the tyres</span><span className={tyEndsSpan}>harder →</span></p>

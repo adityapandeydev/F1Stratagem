@@ -13,6 +13,8 @@ import { Anatomy, CardKey, CATS, DriverCard, FieldTable, median, place, scoresOf
 import { HeadToHead, RaceHeadToHead, type Side } from './HeadToHead'
 import './ratings.css'
 
+const rtPodium = 'mt-1.5 gap-4.5 grid grid-cols-3 items-end [&&]:upto-1000:grid-cols-[1fr]'
+
 const SEASON = 2026
 /** Driver ratings of 2026: the season (mean of the rated Grands Prix) or one Grand Prix. */
 export function RatingsPage() {
@@ -23,12 +25,12 @@ export function RatingsPage() {
   const races = season.status === 'ok' ? season.data.races : []
   const options = [{ id: 'season', label: `Season ${SEASON}` }, ...[...races].reverse().map(x => ({ id: String(x.round), label: x.name, short: `R${x.round}` }))]
   const shown = r ? races.find(x => x.round === r) : null
-  return <main className="championship ratings" aria-labelledby="ratings-title">
+  return <main className="championship ratings [--chip:#6f78ff] [--weak:#ff9f0a] light:[--chip:#4f58e6] light:[--weak:#d97706]" aria-labelledby="ratings-title">
     <header className="champ-heading">
       <div><p className="eyebrow">{SEASON} · {shown ? `round ${shown.round} · ${shown.name}` : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</p>
         <h1 id="ratings-title">Ratings</h1>
-        <p className="rt-lead">What each driver did with the car he had: seven categories out of 100, an overall out of 10. 100 is the most the car allowed.</p></div>
-      <div className="champ-actions analysis-pickers">
+        <p className="mt-2 max-w-[640px] text-muted text-[15px] leading-[1.5]">What each driver did with the car he had: seven categories out of 100, an overall out of 10. 100 is the most the car allowed.</p></div>
+      <div className="champ-actions analysis-pickers gap-2 flex items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
         <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : `Season ${SEASON}`} value={r ? String(r) : 'season'}
           options={options} onChange={k => navigate(k === 'season' ? '/ratings' : `/ratings/${k}`)}/>
       </div>
@@ -100,13 +102,13 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
   const sides: Side[] = data.drivers.filter(d => d.races > 0).map(d => ({ id: d.driver.id, name: d.driver.name, team: d.team.name, races: d.races, scores: d.scores,
     rank: regular.indexOf(d) + 1 || null, drives: new Map(data.races.flatMap(x => { const v = driveOf(d.driver.id, x.round); return v ? [[x.round, v] as const] : [] })) }))
   return <>
-    <div className="rt-podium">{[top[1], top[0], top[2]].filter(Boolean).map(d => <DriverCard key={d.driver.id} name={d.driver.name} team={d.team.name} year={data.season}
+    <div className={rtPodium}>{[top[1], top[0], top[2]].filter(Boolean).map(d => <DriverCard key={d.driver.id} name={d.driver.name} team={d.team.name} year={data.season}
       overall={d.scores.overall} rank={shown.indexOf(d) + 1} of={shown.length} stats={stats(d.driver.id, d.races)} scores={d.scores} medians={medians}
       featured={d === top[0]} eyebrow={`Driver card · ${data.season}`}/>)}</div>
     <CardKey/>
     <Card eyebrow="The whole field" title={`Seven categories, ${data.races.length} Grands Prix`}
-      actions={<div className="rt-actions"><Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>
-        <label className="rt-check"><input type="checkbox" checked={min} onChange={e => setMin(e.target.checked)}/> Half the races or more</label></div>}>
+      actions={<div className="gap-x-4 gap-y-2.5 flex flex-wrap items-center justify-end"><Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>
+        <label className="gap-2 inline-flex items-center text-muted text-[13px] whitespace-nowrap"><input type="checkbox" checked={min} onChange={e => setMin(e.target.checked)}/> Half the races or more</label></div>}>
       <FieldTable rows={rows} year={data.season} sort={sort} selected={sel.driver.id} select={id => setPicked({ id, round: null })}
         rounds={detail.status === 'ok' ? data.races.length : undefined}
         note={<>Showing {shown.length} of {data.drivers.length}. The season is the mean of the Grands Prix he finished. Form: each Grand Prix's overall, shaded
@@ -114,7 +116,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
           {detail.status === 'loading' && ' Loading the form round by round…'}{detail.status === 'error' && ' The form round by round could not be loaded.'}</>}/>
     </Card>
     {detail.status === 'ok' && <HeadToHead sides={sides} races={data.races} year={data.season}/>}
-    {detail.status === 'ok' ? <div className="rt-pair">
+    {detail.status === 'ok' ? <div className="gap-4.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start [&&]:upto-1200:grid-cols-[1fr]">
       <SeasonChart name={sel.driver.name} drives={mine} round={round} pick={r => setPicked({ id: sel.driver.id, round: r })} ranks={ranks}/>
       {anat && round != null ? <Anatomy d={anat} race={data.races.find(x => x.round === round)!} eyebrow={`Anatomy of a drive · round ${round}`}/>
         : <Card eyebrow="Anatomy of a drive" title={sel.driver.name}><Empty>No rated drive yet.</Empty></Card>}
@@ -140,7 +142,7 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
   const top = rated.slice(0, 3)
   const date = new Date(d.race.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
   return <>
-    {top.length > 0 && <><div className="rt-podium">{[top[1], top[0], top[2]].filter(Boolean).map(x => { const s = seasonOf(x.driver.id), measured = x.categories.filter(c => c.basis === 'measured').length
+    {top.length > 0 && <><div className={rtPodium}>{[top[1], top[0], top[2]].filter(Boolean).map(x => { const s = seasonOf(x.driver.id), measured = x.categories.filter(c => c.basis === 'measured').length
       return <DriverCard key={x.driver.id} name={x.driver.name} team={x.team.name} year={d.season} overall={x.overall} rank={rated.indexOf(x) + 1} of={rated.length}
         scores={scoresOf(x.categories)} medians={medians} featured={x === top[0]} eyebrow={`Round ${d.race.round} · ${place(d.race.name)}`}
         stats={[{ value: `${measured}/7`, label: 'measured' }, { value: s == null ? '–' : two(s), label: 'season' },

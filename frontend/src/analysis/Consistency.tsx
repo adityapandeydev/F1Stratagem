@@ -9,6 +9,8 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { count } from './Tyre'
 
+const csChartLi = 'gap-2.5 grid grid-cols-[22px_minmax(110px,170px)_minmax(60px,1fr)_96px] items-center min-h-8.5'
+
 const s3 = (v: number) => v.toFixed(3) + ' s'
 
 const RULE = 'Every lap at racing speed counts, in clear air or behind another car: not the start, not an in-lap or out-lap, not a lap ' +
@@ -25,16 +27,16 @@ function Bars({ rows, year }: { rows: Row[]; year: number }) {
   const rest = rows.filter(r => r.sd == null)
   const max = Math.max(...measured.map(r => r.sd!), .1) * 1.05
   return <ol className="cs-chart">
-    {measured.map((r, i) => <li key={r.key} className="tint" style={{ ...colour(r.team, year), '--i': Math.min(i, 24) } as CSSProperties}>
+    {measured.map((r, i) => <li key={r.key} className={`tint ${csChartLi}`} style={{ ...colour(r.team, year), '--i': Math.min(i, 24) } as CSSProperties}>
       <span className="fl-num pit-n">{i + 1}</span>
-      <span className="pace-team"><i/>{r.code}<small>{teamDisplayName(r.team, year)}</small></span>
-      <span className="cs-track"><b style={{ width: `${r.sd! / max * 100}%` }}/></span>
-      <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{s3(r.sd!)}<small className="pit-n">{r.detail}</small></span>
+      <span className="pace-team"><i className="bg-(color:--series)"/>{r.code}<small>{teamDisplayName(r.team, year)}</small></span>
+      <span className="rounded-[5px] relative h-2.5 bg-ink-6"><b className="right-auto left-0 inset-y-0 rounded-[5px] absolute bg-(color:--series)" style={{ width: `${r.sd! / max * 100}%` }}/></span>
+      <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{s3(r.sd!)}<small className="pit-n text-[10.5px] block">{r.detail}</small></span>
     </li>)}
-    {rest.map(r => <li key={r.key} className="tint cs-none" style={colour(r.team, year)}>
+    {rest.map(r => <li key={r.key} className={`tint ${csChartLi}`} style={colour(r.team, year)}>
       <span className="fl-num pit-n">–</span>
-      <span className="pace-team"><i/>{r.code}<small>{teamDisplayName(r.team, year)}</small></span>
-      <small className="pit-n">{r.note || 'Not measured.'}</small>
+      <span className="pace-team"><i className="bg-(color:--series)"/>{r.code}<small>{teamDisplayName(r.team, year)}</small></span>
+      <small className="pit-n col-[3/-1]">{r.note || 'Not measured.'}</small>
     </li>)}
   </ol>
 }
@@ -55,7 +57,7 @@ export function RaceConsistency({ year, round, session }: { year: number; round:
 export function SeasonConsistency({ year }: { year: number }) {
   const state = useApi(signal => api.seasonTraffic(year, signal), [year])
   if (state.status !== 'ok') return null
-  return <Card className="champ-full cons-season" eyebrow="Consistency" title="Most consistent drivers" actions={<span className="chip">typical race, lap scatter in seconds · lower is steadier</span>}>
+  return <Card className="champ-full cons-season mb-(--section-gap)" eyebrow="Consistency" title="Most consistent drivers" actions={<span className="chip">typical race, lap scatter in seconds · lower is steadier</span>}>
     <Bars year={year} rows={state.data.drivers.map(d => ({ key: d.driver!.id, code: d.driver!.code, team: d.team.name,
       sd: d.consistency_sd_s, detail: count(d.consistency_races, 'race'), note: 'No race with 10 measured laps.' }))}/>
     <Method>A driver’s typical race: the median of their races’ figures. {RULE}</Method>

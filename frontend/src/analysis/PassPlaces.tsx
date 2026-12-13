@@ -9,6 +9,8 @@ import { CircuitMapView } from '../history/CircuitMapView'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventRaceEvents, PassPlaceTurn } from '../api/types/event-race-events'
 
+const ppSub = 'mb-2.5 text-muted text-[13px]'
+
 /** Where the passes were made: a bubble on each numbered turn, at this race or at every race on the layout up to it. */
 export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'race' | 'sprint' }) {
   const map = useApi(signal => getJson<CircuitMap>(`/api/v1/circuits/${d.event.circuit_id}/map?event=${d.event.event_key}`, signal),
@@ -30,22 +32,22 @@ export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'r
   const zones = d.event.season >= 2026 ? 'straight_mode' as const : 'drs' as const
   const what = all ? `${p.layout.races} ${session}s on this layout, ${p.layout.first_season} to ${d.event.season}` : `the ${d.event.name}`
   return card(<>
-    <div className="pp-body">
+    <div className="gap-5.5 grid grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] items-center [&&]:upto-860:grid-cols-[1fr]">
       <div className="pp-map">
-        {map.status === 'loading' ? <div className="pp-map-ph"/> : map.status === 'error' ? <Empty>No map of this layout.</Empty>
-          : <CircuitMapView map={map.data} zones={zones} marks={marks} className="circuit pp-circuit"/>}
+        {map.status === 'loading' ? <div className="rounded-[14px] h-[min(460px,52vw)] bg-[color:var(--hatch,var(--panel))] [&&]:upto-860:h-[72vw]"/> : map.status === 'error' ? <Empty>No map of this layout.</Empty>
+          : <CircuitMapView map={map.data} zones={zones} marks={marks} className="circuit h-[min(460px,52vw)] [&&]:upto-860:h-[72vw]"/>}
       </div>
       <div className="pp-list">
-        <p className="pp-sub">{placed} of {passes} passes placed · {what}</p>
-        <table className="rows-pill pp-table">
-          <thead><tr><th>Turn</th><th>Passes</th><th className="pp-bar-h">Share</th></tr></thead>
+        <p className={ppSub}>{placed} of {passes} passes placed · {what}</p>
+        <table className="rows-pill pp-table w-full">
+          <thead><tr><th>Turn</th><th>Passes</th><th className="w-[50%]">Share</th></tr></thead>
           <tbody>{turns.slice(0, 8).map(t => <tr key={t.turn}>
             <td><b>T{t.turn}</b></td><td className="fl-num">{t.passes}</td>
-            <td className="pp-bar-cell"><span className="pp-bar" style={{ width: `${100 * t.passes / most}%` }}/>
-              <small>{Math.round(100 * t.passes / Math.max(1, placed))} %</small></td>
+            <td className="text-left whitespace-nowrap"><span className="mr-2 rounded-sm inline-block h-2 bg-[#f2a900] opacity-85 align-middle max-w-[calc(100%_-_48px)]" style={{ width: `${100 * t.passes / most}%` }}/>
+              <small className="text-muted">{Math.round(100 * t.passes / Math.max(1, placed))} %</small></td>
           </tr>)}</tbody>
         </table>
-        {turns.length > 8 && <p className="pp-sub">{turns.length - 8} more turns with {turns.slice(8).reduce((a, t) => a + t.passes, 0)} passes</p>}
+        {turns.length > 8 && <p className={ppSub}>{turns.length - 8} more turns with {turns.slice(8).reduce((a, t) => a + t.passes, 0)} passes</p>}
       </div>
     </div>
     <Method>Each pass counted above is placed from the cars' positions: the moment the passer's distance into the race went past the

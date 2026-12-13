@@ -16,6 +16,12 @@ import { seasonRaces, shortDate, shortName } from './shared'
 import { SeasonNotes } from './SeasonNotes'
 import './seasons.css'
 
+const raceCardTop = 'gap-2 flex items-center text-muted text-[11.5px] font-[650]'
+const raceCodeClass = 'px-1.75 py-0.5 rounded-md bg-ink text-canvas text-[11px] font-[760] tracking-[.04em] last:ml-auto'
+const raceName = 'truncate text-[14.5px] font-bold tracking-[-.01em]'
+const raceFirstsDt = 'text-muted text-[10px] font-[650] tracking-[.08em] uppercase'
+const raceFirstsDd = 'text-[color:var(--series,var(--text))] text-[12.5px] font-bold'
+
 /** A season's overview: its championship as of any round (standings first), then a card for every race. Its analysis
  *  is in the Analysis tab. */
 export function SeasonPage() {
@@ -30,8 +36,8 @@ export function SeasonPage() {
 /** Back to every season, and across to the season in the Analysis tab. */
 function SeasonLinks({ year }: { year: number }) {
   return <>
-    <Link className="back-link" to="/history/seasons">← All seasons</Link>
-    <Link className="season-switch" to={`/analysis/${year}`}>{year} analysis →</Link>
+    <Link className="mb-0 inline-block text-muted text-[13px] font-semibold hover:text-ink" to="/history/seasons">← All seasons</Link>
+    <Link className="px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}`}>{year} analysis →</Link>
   </>
 }
 
@@ -48,12 +54,12 @@ function RaceGrid({ year }: { year: number }) {
     {races.status === 'loading' ? <Loading label="Loading races…"/>
       : races.status === 'error' && races.error.status !== 404 ? <ErrorState message="The races could not be loaded." retry={() => location.reload()}/>
       : !ran.length && !upcoming.length ? <Empty>No races of {year} have results yet.</Empty>
-      : <ol className="race-grid">
+      : <ol className="gap-2.5 grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))]">
         {ran.map((r, i) => <RaceCard key={r.event.event_key} race={r} year={year} index={i}/>)}
-        {upcoming.map((w, i) => <li key={w.date + w.circuit.id} className="race-card upcoming" style={{ '--i': Math.min(ran.length + i, 30) } as CSSProperties}>
-          <div className="race-card-top"><span className="race-code">{w.circuit.code}</span><span>R{w.round}</span><span>{shortDate(w.date)}</span></div>
-          <strong className="race-name">{shortName(w.name)}</strong>
-          <p className="race-upcoming">{w.status === 'upcoming' ? 'Upcoming' : 'Results to come'}</p>
+        {upcoming.map((w, i) => <li key={w.date + w.circuit.id} className="px-3.5 pt-3.25 pb-3 gap-2 rounded-2xl border border-line grid h-full bg-surface [transition:transform_.22s_cubic-bezier(.2,.8,.2,1),border-color_.22s,background_.22s] animate-[tile-enter_460ms_cubic-bezier(.2,.8,.2,1)_calc(var(--i)_*_28ms)_backwards] opacity-62 content-start [&&]:motion-reduce:animate-none" style={{ '--i': Math.min(ran.length + i, 30) } as CSSProperties}>
+          <div className={raceCardTop}><span className={raceCodeClass}>{w.circuit.code}</span><span className="last:ml-auto">R{w.round}</span><span className="last:ml-auto">{shortDate(w.date)}</span></div>
+          <strong className={raceName}>{shortName(w.name)}</strong>
+          <p className="text-muted text-[12px]">{w.status === 'upcoming' ? 'Upcoming' : 'Results to come'}</p>
         </li>)}
       </ol>}
   </Card>
@@ -69,19 +75,19 @@ function places(podium: PodiumPlace[]) {
 function RaceCard({ race, year, index }: { race: RaceSummary; year: number; index: number }) {
   const e = race.event
   const who = (a: { driver: { code?: string | null; family_name: string } }) => a.driver.code || a.driver.family_name
-  return <li className="race-card-wrap" style={{ '--i': Math.min(index, 30) } as CSSProperties}>
-    <Link className="race-card" to={`/history/seasons/${year}/${e.round}`} aria-label={`${e.name}, round ${e.round}`}>
-      <div className="race-card-top"><span className="race-code">{raceCode(e)}</span><span>R{e.round}{e.has_sprint && <i className="sprint-dot" title="Sprint weekend"/>}</span><span>{shortDate(e.date)}</span></div>
-      <strong className="race-name">{shortName(e.name)}</strong>
-      <ol className="podium">{places(race.podium).map(([pos, drivers]) =>
-        <li key={pos} className="tint" style={colour(drivers[0].constructor.name, year)}>
-          <span className="podium-pos">{pos}</span>
-          <span className="podium-name">{drivers.map(d => d.driver.family_name).join(' / ')}</span>
-          <span className="podium-team">{teamCode(teamDisplayName(drivers[0].constructor.name, year))}</span>
+  return <li className="animate-[tile-enter_460ms_cubic-bezier(.2,.8,.2,1)_calc(var(--i)_*_28ms)_backwards] [&&]:motion-reduce:animate-none" style={{ '--i': Math.min(index, 30) } as CSSProperties}>
+    <Link className="px-3.5 pt-3.25 pb-3 gap-2 rounded-2xl border border-line grid h-full bg-surface [transition:transform_.22s_cubic-bezier(.2,.8,.2,1),border-color_.22s,background_.22s] hover:border-[color-mix(in_srgb,var(--text)_18%,var(--line))] hover:bg-pressed hover:transform-[translateY(-2px)]" to={`/history/seasons/${year}/${e.round}`} aria-label={`${e.name}, round ${e.round}`}>
+      <div className={raceCardTop}><span className={raceCodeClass}>{raceCode(e)}</span><span className="last:ml-auto">R{e.round}{e.has_sprint && <i className="ml-1.25 size-1.5 rounded-circle inline-block bg-(color:--status-provisional) align-middle" title="Sprint weekend"/>}</span><span className="last:ml-auto">{shortDate(e.date)}</span></div>
+      <strong className={raceName}>{shortName(e.name)}</strong>
+      <ol className="gap-0.75 grid">{places(race.podium).map(([pos, drivers]) =>
+        <li key={pos} className="tint gap-1.75 grid grid-cols-[14px_1fr_auto] items-center text-[12.5px]" style={colour(drivers[0].constructor.name, year)}>
+          <span className="text-muted font-bold">{pos}</span>
+          <span className="pl-2.25 truncate relative font-semibold before:left-0 before:inset-y-0.5 before:rounded-[2px] before:absolute before:content-[''] before:w-0.75 before:bg-(color:--series)">{drivers.map(d => d.driver.family_name).join(' / ')}</span>
+          <span className="text-muted text-[10.5px] font-bold">{teamCode(teamDisplayName(drivers[0].constructor.name, year))}</span>
         </li>)}</ol>
-      <dl className="race-firsts">
-        <div><dt>Pole</dt><dd className="tint" style={race.pole ? colour(race.pole.constructor.name, year) : undefined}>{race.pole ? who(race.pole) : '–'}</dd></div>
-        <div><dt>Fastest lap</dt><dd className="tint" style={race.fastest_lap ? colour(race.fastest_lap.constructor.name, year) : undefined}>
+      <dl className="pt-2 gap-2 border-t border-t-line grid grid-cols-[1fr_1fr]">
+        <div><dt className={raceFirstsDt}>Pole</dt><dd className={`tint ${raceFirstsDd}`} style={race.pole ? colour(race.pole.constructor.name, year) : undefined}>{race.pole ? who(race.pole) : '–'}</dd></div>
+        <div><dt className={raceFirstsDt}>Fastest lap</dt><dd className={`tint ${raceFirstsDd}`} style={race.fastest_lap ? colour(race.fastest_lap.constructor.name, year) : undefined}>
           {race.fastest_lap ? who(race.fastest_lap) : <span title="No fastest lap published for this race">–</span>}</dd></div>
       </dl>
     </Link>

@@ -13,6 +13,9 @@ import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
 import type { QualiRun, QualiRunDriver } from '../api/types/event-quali-runs'
 
+const qrLeft = 'mt-2 text-muted text-[13px]'
+const qrTableTd = 'first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px] [&:nth-child(7)]:capitalize'
+
 const runKey = (r: { segment: string | null; run: number }) => `${r.segment ?? '–'}-${r.run}`
 const runName = (r: { segment: string | null; run: number }) => `${r.segment ? r.segment + ' ' : ''}run ${r.run}`
 const best = (d: QualiRunDriver) => Math.min(...d.runs.map(r => r.lap_time_s))
@@ -46,7 +49,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const why = new Map<string, string[]>()
   for (const c of none) { const r = leftOut.find(l => l.startsWith(c + ' '))!.split(': ').slice(1).join(': ').replace(/ on its lap$/, '')
     why.set(r, [...(why.get(r) ?? []), c]) }
-  const noneLine = why.size > 0 && <p className="qr-left">No run shown for {[...why].map(([r, cs]) => `${cs.join(', ')} (${r})`).join('; ')}.</p>
+  const noneLine = why.size > 0 && <p className={qrLeft}>No run shown for {[...why].map(([r, cs]) => `${cs.join(', ')} (${r})`).join('; ')}.</p>
   if (!drivers.length) return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Empty>No run can be shown for this session.</Empty>{noneLine}</Card>
   const me = drivers.find(x => x.driver.code === driver) ?? drivers[0]
   const mineLeft = leftOut.filter(l => l.startsWith(me.driver.code + ' ')).map(l => l.slice(me.driver.code.length + 1))
@@ -65,27 +68,27 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const set = (k: 0 | 1) => (key: string) => setPick(k === 0 ? [key, kb] : [ka, key])
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}>
     <p className="card-sub">A driver's quickest lap of every run (pits to pits), and two runs laid over each other: where the time came from</p>
-    <div className="story-bar cp-compare-bar">
+    <div className="story-bar gap-2.5 flex flex-wrap">
       <div className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label="Driver" caption={me.driver.code} value={me.driver.code}
         options={options} onChange={c => { setDriver(c); setPick(null) }}/></div>
       {runs.length > 1 && ([0, 1] as const).map(k => <div key={k} className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false}
         label={k === 0 ? 'First run' : 'Second run'} caption={runs.find(r => runKey(r) === (k ? kb : ka)) ? runName(runs.find(r => runKey(r) === (k ? kb : ka))!) : 'Pick a run'}
         value={k ? kb : ka} options={runOptions.filter(o => o.id !== (k ? ka : kb))} onChange={set(k)}/></div>)}
     </div>
-    <div className="tg-table-wrap"><table className="tg-table qr-table">
-      <thead><tr><th>Run</th><th>Lap</th><th>To their best</th><th>Sector 1</th><th>Sector 2</th><th>Sector 3</th><th>Tyre</th><th/></tr></thead>
+    <div className="tg-table-wrap"><table className="tg-table qr-table border-separate [border-spacing:0_6px]">
+      <thead><tr><th className="border-b-0">Run</th><th className="border-b-0">Lap</th><th className="border-b-0">To their best</th><th className="border-b-0">Sector 1</th><th className="border-b-0">Sector 2</th><th className="border-b-0">Sector 3</th><th className="border-b-0">Tyre</th><th className="border-b-0"/></tr></thead>
       <tbody>{runs.map(r => { const key = runKey(r), on = key === ka || key === kb
         const bestS = (f: 's1_s' | 's2_s' | 's3_s') => Math.min(...runs.map(x => x[f] ?? Infinity))
         return <tr key={key} className={on ? 'qr-on' : undefined}>
-          <td><span className="pace-team tint" style={colour(me.driver.team.name, year)}><i/>{runName(r)}</span></td>
-          <td className={'fl-num' + (r.lap_time_s === mine ? ' fl-best' : '')}>{r.lap_time_s.toFixed(3)}</td>
-          <td className="fl-num">{r.lap_time_s === mine ? 'Best' : '+' + (r.lap_time_s - mine).toFixed(3)}</td>
-          {(['s1_s', 's2_s', 's3_s'] as const).map(f => <td key={f} className={'fl-num' + (r[f] != null && r[f] === bestS(f) ? ' fl-best' : '')}>{r[f] != null ? r[f]!.toFixed(3) : '–'}</td>)}
-          <td>{r.compound.toLowerCase()}</td>
-          <td className="qr-note">{r.free ? '' : 'traffic'}</td>
+          <td className={qrTableTd}><span className="pace-team tint" style={colour(me.driver.team.name, year)}><i/>{runName(r)}</span></td>
+          <td className={`${qrTableTd} fl-num` + (r.lap_time_s === mine ? ' fl-best' : '')}>{r.lap_time_s.toFixed(3)}</td>
+          <td className={`fl-num ${qrTableTd}`}>{r.lap_time_s === mine ? 'Best' : '+' + (r.lap_time_s - mine).toFixed(3)}</td>
+          {(['s1_s', 's2_s', 's3_s'] as const).map(f => <td key={f} className={`${qrTableTd} fl-num` + (r[f] != null && r[f] === bestS(f) ? ' fl-best' : '')}>{r[f] != null ? r[f]!.toFixed(3) : '–'}</td>)}
+          <td className={qrTableTd}>{r.compound.toLowerCase()}</td>
+          <td className="text-muted text-[12px] first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px] [&:nth-child(7)]:capitalize">{r.free ? '' : 'traffic'}</td>
         </tr> })}</tbody>
     </table></div>
-    {mineLeft.length > 0 && <p className="qr-left">Not shown: {mineLeft.join('; ')}.</p>}
+    {mineLeft.length > 0 && <p className={qrLeft}>Not shown: {mineLeft.join('; ')}.</p>}
     {noneLine}
     {runs.length < 2 ? <Empty>{me.driver.code} set one timed run in this session: nothing to compare.</Empty>
       : runsOf.status === 'loading' ? <Loading/>

@@ -20,6 +20,15 @@ import { Telemetry } from './Telemetry'
 import { RAMP, Track3D, type TrackMode } from './Track3D'
 import './laps.css'
 
+const lxKey = 'mr-1.5 inline-block align-[-1px]'
+const lxBig = 'text-[34px] font-[250] tracking-[-.04em]'
+const lxBigSmall = 'ml-1 text-[12px] text-quiet tracking-normal font-medium'
+const lxPb = 'mt-1.5 overflow-hidden rounded-[5px] h-1.75 bg-(color:--progress)'
+const lxPbI = 'rounded-[5px] block h-full transition-[width] duration-120 [transition-timing-function:linear]'
+const lxPopButton = 'disabled:opacity-40 disabled:cursor-default aria-selected:bg-pressed aria-selected:text-ink [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:hover:text-ink'
+const lxPopButtonClass = 'disabled:cursor-default disabled:opacity-40 aria-selected:bg-pressed aria-selected:text-ink [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:hover:text-ink'
+const isBestSpan = 'text-muted [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]'
+
 const FIRST = 2018, LAST = 2026
 type Shown = { d: EventLapExplorer; map: CircuitMap | null }
 
@@ -146,13 +155,13 @@ export function LapExplorerPage() {
   const title = d ? `${d.event.season} ${d.event.name}` : `${season}`
   const shownSessions = [...new Set(laps.map(l => SESSION_NAMES[l.info.session]))].join(' vs ')
   return <main className="championship lx" aria-labelledby="lx-title">
-    <header className="champ-heading lx-head">
+    <header className="champ-heading">
       <div>
         <p className="eyebrow">{title}{shownSessions ? ` · ${shownSessions}` : ''}</p>
         <h1 id="lx-title">Lap explorer</h1>
-        <p className="lx-sub">Ride along two laps of a weekend, metre by metre: qualifying, sprint or race. Drag the track or the traces; everything follows.</p>
+        <p className="mt-2.5 text-muted text-[15px]">Ride along two laps of a weekend, metre by metre: qualifying, sprint or race. Drag the track or the traces; everything follows.</p>
       </div>
-      <div className="lx-pickers">
+      <div className="lx-pickers gap-2.5 flex items-end flex-nowrap">
         <span className="lx-season"><ChampionshipPicker docked={false} label="Season" caption={String(season)} value={String(season)} options={seasonOptions}
           onChange={y => setSearch(new URLSearchParams({ y }), { replace: true })}/></span>
         <ChampionshipPicker docked={false} label="Weekend" caption={d ? `R${d.event.round} · ${d.event.name.replace(' Grand Prix', '')}` : 'Pick a weekend'}
@@ -193,19 +202,19 @@ function Explorer(p: ExplorerProps) {
   const turns = (p.map?.corners ?? []).map(c => ({ name: `${c.number}${c.letter}`, d: c.distance_m / (p.map!.length_m || 1) * length }))
   const scrubD = (dm: number) => { p.setPlaying(() => false); p.setT(timeAt(laps[0], dm)) }
   const scrubT = (tt: number) => { p.setPlaying(() => false); p.setT(tt) }
-  return <div className={'lx-body' + (p.loading ? ' is-loading' : '')}>
-    <div className="lx-pickrow">
+  return <div className={'gap-6 grid transition-[opacity] duration-250 [&.is-loading]:opacity-60' + (p.loading ? ' is-loading' : '')}>
+    <div className="gap-3.5 flex items-stretch flex-wrap">
       {laps.map((l, k) => <Slot key={k} lap={l} k={k} d={d} chosen={laps.map(x => x.id)} onPick={id => p.setLap(k, id)}
         onRemove={laps.length > 2 ? () => p.setLap(k, null) : undefined}/>)}
       {laps.length < 3 && <Slot key={laps.length} k={laps.length} d={d} chosen={laps.map(x => x.id)} onPick={id => p.setLap(laps.length, id)}/>}
       {laps.length >= 2 && <div className="card lx-stats">
         <div><p className="eyebrow">Gap at the line</p><b className="fl-num">{(laps[1].t[laps[1].t.length - 1] - laps[0].t[laps[0].t.length - 1]).toFixed(3)} s</b></div>
-        <div><p className="eyebrow">Mini-sectors</p><b className="fl-num">{wins.map((w, k) => <span key={k}>{k > 0 && <i className="lx-dash"> – </i>}<span style={{ color: laps[k].colour }}>{w}</span></span>)}</b></div>
+        <div><p className="eyebrow">Mini-sectors</p><b className="fl-num">{wins.map((w, k) => <span key={k}>{k > 0 && <i className="text-quiet not-italic text-[20px]"> – </i>}<span style={{ color: laps[k].colour }}>{w}</span></span>)}</b></div>
       </div>}
     </div>
     {laps.length < 2 ? <Empty>Pick a second lap to compare.</Empty> : <>
-      <div className="lx-top">
-        <section className="card lx-map-card">
+      <div className="gap-6 grid grid-cols-[minmax(0,1fr)_400px] [&&]:upto-1100:grid-cols-[1fr]">
+        <section className="card relative flex flex-col min-h-[690px]">
           <header className="card-head">
             <div><p className="eyebrow">Track · {p.mode === 'faster' ? 'coloured by who was faster' : p.mode === 'speed' ? `coloured by ${laps[0].who.driver.code}'s speed` : p.mode === 'gear' ? `coloured by ${laps[0].who.driver.code}'s gear` : 'where the brakes were on'}</p>
               <h2>{d.event.name.replace(' Grand Prix', '')}, {MINI} mini-sectors</h2></div>
@@ -217,24 +226,24 @@ function Explorer(p: ExplorerProps) {
           </header>
           {p.map && p.map.kind !== 'outline'
             ? <Track3D map={p.map} laps={laps} length={length} t={t} mode={p.mode} view={p.view} follow={p.follow} onScrub={scrubD}/>
-            : <div className="lx-track"><Empty>No measured map of this layout yet.</Empty></div>}
+            : <div className="flex-1 relative min-h-[470px]"><Empty>No measured map of this layout yet.</Empty></div>}
           <TrackKey mode={p.mode} laps={laps}/>
-          <div className="lx-player">
-            <button type="button" className="lx-play" aria-label={p.playing ? 'Pause' : 'Play'} onClick={() => { if (!p.playing && t >= p.tMax) p.setT(0); p.setPlaying(x => !x) }}>
-              {p.playing ? <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5"/><rect x="10" y="1" width="5" height="16" rx="1.5"/></svg>
-                : <svg width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15l13-7.5z"/></svg>}
+          <div className="lx-player px-4.5 py-3.5 gap-4.5 rounded-[20px] border border-dialog-line flex items-center bg-[color-mix(in_srgb,var(--map-bg)_75%,transparent)] [backdrop-filter:blur(16px)]">
+            <button type="button" className="size-11.5 rounded-circle flex-none bg-transparent bg-(image:--tab-ink) text-tab-ink-text grid items-center justify-items-center cursor-pointer shadow-(--tab-ink-shadow) transition-[transform] active:transform-[scale(.94)] enabled:cursor-pointer" aria-label={p.playing ? 'Pause' : 'Play'} onClick={() => { if (!p.playing && t >= p.tMax) p.setT(0); p.setPlaying(x => !x) }}>
+              {p.playing ? <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5"/><rect x="10" y="1" width="5" height="16" rx="1.5"/></svg>
+                : <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15l13-7.5z"/></svg>}
             </button>
             <span className="lx-time fl-num">{t.toFixed(1)} s</span>
-            <input className="lx-scrub" type="range" min={0} max={p.tMax} step={0.05} value={t} aria-label="Time into the lap"
+            <input className="flex-1 appearance-none h-7.5 bg-transparent cursor-pointer [--f:0%] [&::-moz-range-track]:rounded-[3px] [&::-moz-range-track]:h-1 [&::-moz-range-track]:[background:linear-gradient(90deg,#7c8cff,#bf5af2)_0_0/var(--f)_100%_no-repeat,var(--progress)] [&::-moz-range-thumb]:size-4.5 [&::-moz-range-thumb]:rounded-circle [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:[box-shadow:0_0_0_6px_rgb(191_90_242/25%)] [&::-webkit-slider-thumb]:-mt-1.75 [&::-webkit-slider-thumb]:size-4.5 [&::-webkit-slider-thumb]:rounded-circle [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:[box-shadow:0_0_0_6px_rgb(191_90_242/25%)] [&::-webkit-slider-runnable-track]:rounded-[3px] [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:[background:linear-gradient(90deg,#7c8cff,#bf5af2)_0_0/var(--f)_100%_no-repeat,var(--progress)]" type="range" min={0} max={p.tMax} step={0.05} value={t} aria-label="Time into the lap"
               style={{ '--f': `${t / p.tMax * 100}%` } as React.CSSProperties} onChange={e => scrubT(Number(e.target.value))}/>
             <Choice label="Playback speed" value={p.rate} change={p.setRate} items={[[.5, '½×'], [1, '1×'], [2, '2×']]}/>
             <button type="button" className="lx-chip" aria-pressed={p.follow} onClick={() => p.setFollow(!p.follow)}>Follow car</button>
           </div>
         </section>
-        <section className="card lx-read">
-          <header className="lx-read-head">
-            <div><p className="eyebrow">At {t.toFixed(1)} s into the lap</p><h3>Live readout</h3></div>
-            {t > 0.05 && behind.k >= 0 && Number.isFinite(behind.v) && <span className="lx-chip lx-ahead" style={{ color: laps[ahead].colour, borderColor: laps[ahead].colour + '55' }}>
+        <section className="card gap-3.5 flex flex-col min-h-[690px]">
+          <header className="lx-read-head gap-2.5 flex justify-between items-start">
+            <div><p className="eyebrow">At {t.toFixed(1)} s into the lap</p><h3 className="mt-1.5 text-[20px]">Live readout</h3></div>
+            {t > 0.05 && behind.k >= 0 && Number.isFinite(behind.v) && <span className="lx-chip tabular-nums" style={{ color: laps[ahead].colour, borderColor: laps[ahead].colour + '55' }}>
               {laps[ahead].who.driver.code} ahead {Math.max(0, behind.v).toFixed(3)} s</span>}
           </header>
           {laps.map((l, k) => <Readout key={l.id + k} lap={l} d={at[k]} year={year}/>)}
@@ -243,13 +252,13 @@ function Explorer(p: ExplorerProps) {
             const times = sectors.map(x => x[s]), order = times.map((v, k) => [v, k]).sort((a, b) => a[0] - b[0])
             const [best, next] = [order[0], order[1]], g = next[0] - best[0]
             const lead = laps[best[1]], left = best[1] === 0
-            return <div key={s} className="lx-sector fl-num"><span>Sector {s + 1}</span>
-              <div className="lx-sbar"><i style={{ [left ? 'right' : 'left']: '50%', width: `${Math.min(50, g / .15 * 50)}%`, background: lead.colour }}/></div>
-              <b style={{ color: lead.colour }}>{lead.who.driver.code} {g.toFixed(3)}</b></div> })}</div>
+            return <div key={s} className="fl-num gap-2.5 border-t border-t-line flex items-center justify-between h-10.5"><span className="text-muted">Sector {s + 1}</span>
+              <div className="ml-auto rounded-[5px] w-30 h-2 bg-(color:--progress) relative"><i className="inset-y-0 rounded-[5px] absolute transition-[width] duration-300" style={{ [left ? 'right' : 'left']: '50%', width: `${Math.min(50, g / .15 * 50)}%`, background: lead.colour }}/></div>
+              <b className="w-24 text-right font-[680]" style={{ color: lead.colour }}>{lead.who.driver.code} {g.toFixed(3)}</b></div> })}</div>
             : <Empty>No sector lines for this session.</Empty>}
         </section>
       </div>
-      <section className="card lx-tel-card">
+      <section className="card">
         <header className="card-head">
           <div><p className="eyebrow">Telemetry</p><h2>Speed, pedals, gear and the gap</h2></div>
           <div className="card-actions lx-actions">
@@ -257,8 +266,8 @@ function Explorer(p: ExplorerProps) {
             <Choice label="Laps" value={p.stacked} change={p.setStacked} items={[[false, 'Overlay'], [true, 'Stacked']]}/>
           </div>
         </header>
-        <div className="lx-chart"><Telemetry laps={laps} length={length} turns={turns} axis={p.axis} stacked={p.stacked} t={t} onScrub={scrubT}/></div>
-        <p className="pace-legend">{laps.map((l, k) => <span key={k}><i className="lx-key" style={{ background: l.colour }}/>{l.who.driver.code} · {lapLabel(l.info)} · {lapClock(l.info.lap_time_s)}</span>)}</p>
+        <div className="px-2 pt-2.5 pb-1 rounded-[18px] bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={p.axis} stacked={p.stacked} t={t} onScrub={scrubT}/></div>
+        <p className="pace-legend">{laps.map((l, k) => <span className="mr-4.5" key={k}><i className={lxKey} style={{ background: l.colour }}/>{l.who.driver.code} · {lapLabel(l.info)} · {lapClock(l.info.lap_time_s)}</span>)}</p>
         <Method>Each lap is the car's own telemetry (speed, throttle, brake, gear) and position feed, laid every 10 m on its
           session's reference lap (the median of the five quickest drivers' laps), so the laps line up metre by metre; a lap of
           another session is scaled to the first lap's reference (the references differ by a few metres). Quickest lap: the
@@ -285,25 +294,25 @@ function Choice<V>({ label, items, value, change }: { label: string; items: read
 }
 
 function TrackKey({ mode, laps }: { mode: TrackMode; laps: Lap[] }) {
-  if (mode === 'faster') return <p className="pace-legend lx-track-key">{laps.map((l, k) => <span key={k}><i className="lx-key" style={{ background: l.colour }}/>{l.who.driver.code} quicker</span>)}</p>
-  if (mode === 'braking') return <p className="pace-legend lx-track-key"><span><i className="lx-key" style={{ background: '#ff453a' }}/>{laps[0].who.driver.code} braking</span>
-    {laps[1] && <span><i className="lx-key thin" style={{ background: laps[1].colour }}/>{laps[1].who.driver.code} braking</span>}</p>
-  return <p className="pace-legend lx-track-key"><span className="lx-ramp-key">{mode === 'speed' ? 'slow' : 'gear 1'}
-    <i className="lx-ramp" style={{ background: `linear-gradient(90deg, ${RAMP.join(', ')})` }}/>{mode === 'speed' ? 'fast' : 'gear 8'}</span></p>
+  if (mode === 'faster') return <p className="pace-legend mt-1 mb-3">{laps.map((l, k) => <span key={k}><i className={lxKey} style={{ background: l.colour }}/>{l.who.driver.code} quicker</span>)}</p>
+  if (mode === 'braking') return <p className="pace-legend mt-1 mb-3"><span><i className={lxKey} style={{ background: '#ff453a' }}/>{laps[0].who.driver.code} braking</span>
+    {laps[1] && <span><i className="mr-1.5 rounded-[2px] inline-block w-3.5 h-0.75 align-[2px]" style={{ background: laps[1].colour }}/>{laps[1].who.driver.code} braking</span>}</p>
+  return <p className="pace-legend mt-1 mb-3"><span>{mode === 'speed' ? 'slow' : 'gear 1'}
+    <i className="inline-block" style={{ background: `linear-gradient(90deg, ${RAMP.join(', ')})` }}/>{mode === 'speed' ? 'fast' : 'gear 8'}</span></p>
 }
 
 function Readout({ lap, d, year }: { lap: Lap; d: number; year: number }) {
   const k = indexAt(lap, d)
   const speed = lap.speed[k], thr = lap.throttle[k], brake = lap.brake[k], gear = lap.gear[k]
-  return <div className="lx-gauge" style={{ '--c': lap.colour } as React.CSSProperties}>
-    <div className="lx-gauge-head"><span className="lx-bar"/><b>{lap.who.name.split(' ').slice(-1)[0]}</b>
-      <small className="lx-team">{teamDisplayName(lap.who.driver.team.name, year)}</small>
+  return <div className="px-4.5 py-3.5 rounded-[20px] border border-[color-mix(in_srgb,var(--c)_35%,transparent)] bg-transparent bg-[linear-gradient(150deg,color-mix(in_srgb,var(--c)_12%,transparent),var(--surface-2)_55%)]" style={{ '--c': lap.colour } as React.CSSProperties}>
+    <div className="lx-gauge-head gap-2.5 flex items-center"><span className="rounded-[3px] flex-none inline-block w-1 h-5.5 bg-(color:--c)"/><b className="text-[16px]">{lap.who.name.split(' ').slice(-1)[0]}</b>
+      <small className="text-quiet text-[12px]">{teamDisplayName(lap.who.driver.team.name, year)}</small>
       <span className="lx-chip fl-num">{Math.round(d)} m{gear != null ? ` · gear ${gear}` : ''}</span></div>
-    <div className="lx-gauge-grid fl-num">
-      <div><p className="eyebrow">Speed</p><span className="lx-big">{Math.round(speed)}<small>km/h</small></span></div>
-      <div><p className="eyebrow">Throttle</p><span className="lx-big">{Math.round(thr)}<small>%</small></span>
-        <div className="lx-pb"><i style={{ width: `${Math.max(0, Math.min(100, thr))}%`, background: '#32d74b' }}/></div>
-        <p className="eyebrow lx-brake-name">Brake</p><div className="lx-pb"><i style={{ width: `${brake ? 100 : 0}%`, background: '#ff453a' }}/></div></div>
+    <div className="lx-gauge-grid fl-num mt-3 gap-3.5 grid grid-cols-[1fr_1fr]">
+      <div><p className="eyebrow">Speed</p><span className={lxBig}>{Math.round(speed)}<small className={lxBigSmall}>km/h</small></span></div>
+      <div><p className="eyebrow">Throttle</p><span className={lxBig}>{Math.round(thr)}<small className={lxBigSmall}>%</small></span>
+        <div className={lxPb}><i className={lxPbI} style={{ width: `${Math.max(0, Math.min(100, thr))}%`, background: '#32d74b' }}/></div>
+        <p className="eyebrow lx-brake-name">Brake</p><div className={lxPb}><i className={lxPbI} style={{ width: `${brake ? 100 : 0}%`, background: '#ff453a' }}/></div></div>
     </div>
   </div>
 }
@@ -337,11 +346,11 @@ function Slot({ lap, k, d, chosen, onPick, onRemove }: { lap?: Lap; k: number; d
     const id = matchingLap(d.laps, lap?.info, number, chosen.filter(c => c !== lap?.id))
     if (id) onPick(id)
   }
-  return <div className="lx-slot">
+  return <div className="gap-2 relative grid content-start w-85 max-w-full">
     <DriverBox lap={lap} k={k} d={d} onPick={pickDriver}/>
     {lap && <LapBox lap={lap} d={d} chosen={chosen} onPick={onPick}/>}
-    {onRemove && <button type="button" className="lx-remove" aria-label={`Remove ${lap?.who.driver.code}'s lap`} onClick={onRemove}>×</button>}
-    {!lap && <p className="lx-slot-note">{year >= 2025 ? 'Then any of their qualifying, sprint or race laps' : 'Then any of their qualifying laps'}</p>}
+    {onRemove && <button type="button" className="-right-2 -top-2 size-6 rounded-circle border border-line absolute bg-dialog text-muted cursor-pointer enabled:cursor-pointer" aria-label={`Remove ${lap?.who.driver.code}'s lap`} onClick={onRemove}>×</button>}
+    {!lap && <p className="mx-1.5 text-quiet text-[12.5px]">{year >= 2025 ? 'Then any of their qualifying, sprint or race laps' : 'Then any of their qualifying laps'}</p>}
   </div>
 }
 
@@ -349,19 +358,19 @@ function DriverBox({ lap, k, d, onPick }: { lap?: Lap; k: number; d: EventLapExp
   const { open, setOpen, root } = usePop()
   const year = d.event.season
   const colour = (x: ExplorerDriver) => explorerColours([x.driver.team.name], year, currentMode())[0]
-  return <div className="lx-box" ref={root}>
-    {lap ? <button type="button" className="lx-lapcard lx-driver fl-num" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
-      <span className="lx-bar tall"/>
-      <span className="lx-lapname"><small className="eyebrow">{teamDisplayName(lap.who.driver.team.name, year)}</small><b>{lap.who.name}</b></span>
-      <span className="lx-caret" aria-hidden="true">▾</span>
+  return <div className="relative" ref={root}>
+    {lap ? <button type="button" className="lx-lapcard fl-num pr-5 pl-4.5 py-3.5 w-full h-auto min-h-18 hover:border-[color:var(--c,var(--text))] hover:transform-[translateY(-1px)]" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <span className="rounded-[3px] flex-none inline-block w-1.25 h-11 bg-(color:--c)"/>
+      <span className="lx-lapname gap-0.75 grid"><small className="eyebrow">{teamDisplayName(lap.who.driver.team.name, year)}</small><b className="text-[18px] font-[680]">{lap.who.name}</b></span>
+      <span className="ml-auto text-quiet text-[12px]" aria-hidden="true">▾</span>
     </button>
-      : <button type="button" className="lx-lapcard lx-add" aria-expanded={open} onClick={() => setOpen(o => !o)}>＋ Add a {k === 1 ? 'second' : 'third'} driver</button>}
-    {open && <div className="lx-pop" role="listbox" aria-label="Drivers of the weekend">
+      : <button type="button" className="lx-lapcard pr-5 pl-4.5 py-3.5 border-line border-dashed w-full h-auto min-h-18 min-w-57.5 text-quiet shadow-none justify-center text-[15px] hover:border-[color:var(--c,var(--text))] hover:transform-[translateY(-1px)]" aria-expanded={open} onClick={() => setOpen(o => !o)}>＋ Add a {k === 1 ? 'second' : 'third'} driver</button>}
+    {open && <div className="lx-pop p-3 left-0 top-[calc(100%_+_8px)] overflow-y-auto rounded-[18px] border border-dialog-line absolute z-30 w-[min(560px,92vw)] max-h-[420px] bg-dialog [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out]" role="listbox" aria-label="Drivers of the weekend">
       <p className="eyebrow">Drivers · qualifying and race result</p>
       {d.drivers.map(x => <button key={x.driver.number} type="button" role="option" aria-selected={lap?.who.driver.number === x.driver.number}
-        className="lx-pop-driver fl-num" onClick={() => { onPick(x.driver.number); setOpen(false) }}>
-        <i className="lx-key" style={{ background: colour(x) }}/><b>{x.driver.code}</b><span className="lx-pop-name">{x.name}</span>
-        <span>{x.quali_position ? `Q P${x.quali_position}` : ''}</span><span>{x.race_position ? `Race P${x.race_position}` : ''}</span></button>)}
+        className={`lx-pop-driver fl-num ${lxPopButton}`} onClick={() => { onPick(x.driver.number); setOpen(false) }}>
+        <i className="mr-1.5 size-2.5 rounded-circle inline-block align-[-1px]" style={{ background: colour(x) }}/><b>{x.driver.code}</b><span className="lx-pop-name truncate text-muted">{x.name}</span>
+        <span className="truncate text-muted">{x.quali_position ? `Q P${x.quali_position}` : ''}</span><span className="truncate text-muted">{x.race_position ? `Race P${x.race_position}` : ''}</span></button>)}
     </div>}
   </div>
 }
@@ -375,18 +384,18 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
   const list = useRef<HTMLDivElement>(null)
   // the list opens on the shown lap
   useEffect(() => { if (open) list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'center' }) }, [open])
-  return <div className="lx-box" ref={root}>
-    <button type="button" className="lx-lapbox fl-num" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
-      <span className="lx-lapname">
-        <span className="lx-lapmeta"><small className="eyebrow">Lap</small>
+  return <div className="relative" ref={root}>
+    <button type="button" className="lx-lapbox fl-num hover:border-[color-mix(in_srgb,var(--c,var(--text))_70%,transparent)] hover:transform-[translateY(-1px)]" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
+      <span className="lx-lapname gap-0.5 grid min-w-0">
+        <span className="lx-lapmeta gap-1.75 flex items-center min-h-4.5"><small className="eyebrow">Lap</small>
           {lap.info.compound && <Tyre compound={lap.info.compound}/>}
-          {lap.info.kind === 'race' && lap.info.tyre_life != null && <span className="lx-age">{lap.info.tyre_life} {lap.info.tyre_life === 1 ? 'lap' : 'laps'} old</span>}
+          {lap.info.kind === 'race' && lap.info.tyre_life != null && <span className="text-muted text-[12px] whitespace-nowrap">{lap.info.tyre_life} {lap.info.tyre_life === 1 ? 'lap' : 'laps'} old</span>}
           {flags.map(f => <span key={f} className={'lx-flag f-' + f.toLowerCase()} title={FLAG_NAMES[f]}>{f}</span>)}</span>
         <b>{lapLabel(lap.info)}</b></span>
-      <span className="lx-laptime">{lapClock(lap.info.lap_time_s)}</span>
-      <span className="lx-caret" aria-hidden="true">▾</span>
+      <span className="ml-auto text-[20px] font-semibold tracking-[-.03em]">{lapClock(lap.info.lap_time_s)}</span>
+      <span className="text-quiet text-[12px]" aria-hidden="true">▾</span>
     </button>
-    {open && <div className="lx-pop lx-pop-laps" role="listbox" aria-label={`${lap.who.driver.code}'s laps`} ref={list}>
+    {open && <div className="lx-pop p-3 left-0 top-[calc(100%_+_8px)] overflow-y-auto rounded-[18px] border border-dialog-line absolute z-30 w-[min(620px,92vw)] max-h-[460px] bg-dialog [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out]" role="listbox" aria-label={`${lap.who.driver.code}'s laps`} ref={list}>
       {d.sessions.map(x => {
         const here = mine.filter(l => l.session === x.session)
         if (!here.length) return null
@@ -395,11 +404,11 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
           const best = here.find(l => l.kind === 'best'), runs = here.filter(l => l.kind === 'run')
           return <div key={x.session} className="lx-pop-group">
             <p className="eyebrow">{SESSION_NAMES[x.session]}{wet} · quickest lap and runs from the pits</p>
-            <div className="lx-pop-row">
-              {best && <button type="button" className="lx-pop-best fl-num" role="option" aria-selected={lap.id === best.id} disabled={taken(best.id)} onClick={() => pick(best.id)}>
-                <b>Quickest</b><span>{best.position ? `P${best.position}` : ''}</span><span>{lapClock(best.lap_time_s)}</span></button>}
-              <span className="lx-pop-runs">{runs.map(r => <button key={r.id} type="button" role="option" aria-selected={lap.id === r.id} disabled={taken(r.id)}
-                className="fl-num" title={`${r.segment ?? 'Run'} run ${r.run}${r.compound ? `, ${r.compound.toLowerCase()} tyres` : ''}${r.traffic ? ', another car within 2 s ahead' : ''}`}
+            <div className="py-0.75 gap-2 border-t border-t-line flex items-center">
+              {best && <button type="button" className={`lx-pop-best fl-num ${lxPopButtonClass}`} role="option" aria-selected={lap.id === best.id} disabled={taken(best.id)} onClick={() => pick(best.id)}>
+                <b>Quickest</b><span className="text-muted">{best.position ? `P${best.position}` : ''}</span><span className="text-muted">{lapClock(best.lap_time_s)}</span></button>}
+              <span className="lx-pop-runs gap-1 flex flex-wrap">{runs.map(r => <button key={r.id} type="button" role="option" aria-selected={lap.id === r.id} disabled={taken(r.id)}
+                className={`fl-num ${lxPopButtonClass}`} title={`${r.segment ?? 'Run'} run ${r.run}${r.compound ? `, ${r.compound.toLowerCase()} tyres` : ''}${r.traffic ? ', another car within 2 s ahead' : ''}`}
                 onClick={() => pick(r.id)}>{r.segment ?? 'R'}·{r.run} {lapClock(r.lap_time_s).slice(2)}{r.traffic ? '*' : ''}</button>)}</span>
             </div>
           </div>
@@ -407,18 +416,18 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
         const fastest = Math.min(...here.map(l => l.lap_time_s))
         return <div key={x.session} className="lx-pop-group">
           <p className="eyebrow">{SESSION_NAMES[x.session]}{wet} · every lap · position at the end of the lap</p>
-          <div className="lx-race-laps">{here.map(l => {
+          <div className="pt-1 gap-x-2 gap-y-0.5 border-t border-t-line grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">{here.map(l => {
             const f = lapFlags(l)
             return <button key={l.id} type="button" role="option" aria-selected={lap.id === l.id} disabled={taken(l.id)}
-              className={'lx-race-lap fl-num' + (l.lap_time_s === fastest ? ' is-best' : '')} onClick={() => pick(l.id)}
+              className={`${lxPopButton} lx-race-lap fl-num` + (l.lap_time_s === fastest ? ' is-best' : '')} onClick={() => pick(l.id)}
               title={[`Lap ${l.lap}`, l.lap_time_s === fastest ? 'the driver\'s quickest' : '', ...f.map(x => FLAG_NAMES[x])].filter(Boolean).join(', ')}>
-              <b>L{l.lap}</b><span>{lapClock(l.lap_time_s)}</span><Tyre compound={l.compound}/><span className="lx-age">{l.tyre_life ?? ''}</span>
-              <span>{l.position ? `P${l.position}` : ''}</span><span className="lx-flags">{f.map(x => <i key={x} className={'lx-flag f-' + x.toLowerCase()}>{x}</i>)}</span>
+              <b>L{l.lap}</b><span className={isBestSpan}>{lapClock(l.lap_time_s)}</span><Tyre compound={l.compound}/><span className="text-muted text-[12px] whitespace-nowrap [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]">{l.tyre_life ?? ''}</span>
+              <span className={isBestSpan}>{l.position ? `P${l.position}` : ''}</span><span className="lx-flags gap-0.75 overflow-hidden text-muted flex [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]">{f.map(x => <i key={x} className={'lx-flag f-' + x.toLowerCase()}>{x}</i>)}</span>
             </button>
           })}</div>
         </div>
       })}
-      {mine.some(l => l.traffic) && <p className="lx-pop-note">* another car within 2 s ahead on that lap</p>}
+      {mine.some(l => l.traffic) && <p className="mx-1.5 mt-2 mb-0.5 text-quiet text-[11.5px]">* another car within 2 s ahead on that lap</p>}
     </div>}
   </div>
 }

@@ -25,6 +25,12 @@ import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
 
+const cpSectionsTh = 'text-[9.5px] tracking-[.06em]'
+const cpArrow = 'size-8.5 rounded-circle border border-line grid items-center justify-items-center bg-surface text-ink cursor-pointer transition-[background] duration-200 hover:bg-surface-hover enabled:cursor-pointer'
+const cpSlideHead = 'mb-2.5 gap-1 flex items-center text-muted'
+const cpPos = 'text-muted tabular-nums text-right'
+const cpSpeedbarI = 'rounded-[3px] block h-full bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]'
+
 const KIND_SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow', medium: 'Medium', fast: 'Fast', flat: 'Flat' }
 
 const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
@@ -84,7 +90,7 @@ function Driver({ d, year }: { d: CornerDriver; year: number }) {
 /** A column header that ranks the table by its column when clicked; the chosen one in bold. */
 export function SortHead({ id, by, set, children, className }: { id: string; by: string; set: (id: string) => void; children: ReactNode; className?: string }) {
   return <th aria-sort={id === by ? 'ascending' : 'none'} className={className}>
-    <button type="button" className="cp-sort" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
+    <button type="button" className="cp-sort hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
 }
 
 
@@ -95,13 +101,13 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · every driver, every section`} title="The lap, section by section"
     actions={<HeatLegend better={false} none={false} worse="time lost"/>}>
     <p className="card-sub">Time lost to the quickest driver in each section, in seconds. Read across for a driver's lap; read down for who owned a section.</p>
-    <div className="cp-strip" aria-hidden="true">{d.sections.map(s =>
-      <i key={s.index} className={'cp-k-' + s.kind} style={{ flexGrow: s.end_m - s.start_m }} title={`${sectionName(s)}: ${Math.round(s.start_m)}–${Math.round(s.end_m)} m`}/>)}</div>
+    <div className="mt-1 mb-2.5 gap-0.5 flex h-3.5" aria-hidden="true">{d.sections.map(s =>
+      <i key={s.index} className={'rounded-[3px] block min-w-0.5 cp-k-' + s.kind} style={{ flexGrow: s.end_m - s.start_m }} title={`${sectionName(s)}: ${Math.round(s.start_m)}–${Math.round(s.end_m)} m`}/>)}</div>
     <p className="pace-legend">{KINDS.filter(k => d.sections.some(s => s.kind === k)).map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}
-      <span className="cp-len">{(length / 1000).toFixed(3)} km</span></p>
-    <div className="tg-table-wrap"><table className="tg-table vt cp-sections">
-      <thead><tr><th>Driver</th>{d.sections.map(s => <th key={s.index}><i className={'cp-key cp-k-' + s.kind}/>{sectionName(s)}
-        <small>{s.kind === 'straight' ? `${Math.round(s.max_speed)} km/h` : `${Math.round(s.min_speed)} km/h`}</small></th>)}</tr></thead>
+      <span className="ml-auto text-muted">{(length / 1000).toFixed(3)} km</span></p>
+    <div className="tg-table-wrap"><table className="tg-table vt cp-sections border-separate w-full [border-spacing:3px]">
+      <thead><tr><th className={cpSectionsTh}>Driver</th>{d.sections.map(s => <th className={cpSectionsTh} key={s.index}><i className={'cp-key cp-k-' + s.kind}/>{sectionName(s)}
+        <small className="font-medium block text-muted text-[9.5px]">{s.kind === 'straight' ? `${Math.round(s.max_speed)} km/h` : `${Math.round(s.min_speed)} km/h`}</small></th>)}</tr></thead>
       <tbody>{d.drivers.map(x => <tr key={x.driver.number}>
         <td><Driver d={x} year={year}/></td>
         {d.sections.map((_, k) => {
@@ -131,29 +137,29 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
   const open = (turn: string) => { go(turns.findIndex(t => t.turn === turn)); setShow('One corner') }
   const switcher = <Segments label="Show" options={['All corners', 'One corner'] as const} value={show} change={setShow}/>
   if (show === 'All corners') return <Card className="champ-full" eyebrow="Corners" title="Every corner, apex speed" actions={switcher}>
-    <p className="pace-legend cp-sign"><span className="fl-best">Purple</span>: quickest through the turn, in km/h. Other cells: km/h slower than
+    <p className="pace-legend text-muted"><span className="fl-best">Purple</span>: quickest through the turn, in km/h. Other cells: km/h slower than
       the quickest. Click a turn to open it on the map with braking points and the fastest each season.</p>
     <CornerMatrix d={d} year={year} open={open}/>
     <Method>Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest clean lap;
       in a flat-out turn, the speed through it. Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest.</Method>
   </Card>
   return <Card className="champ-full" eyebrow="Corners" title="Every corner" actions={switcher}>
-    <div className="story-bar cp-turn-bar">
-      <div className="cp-turn-nav" role="group" aria-label="Turn">
-        <button type="button" className="cp-arrow" aria-label="Previous turn" onClick={() => go(i - 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
-        <span className="cp-turn-name">Turn {turns[i].turn}<small>{i + 1} of {turns.length}</small></span>
-        <button type="button" className="cp-arrow" aria-label="Next turn" onClick={() => go(i + 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+    <div className="story-bar gap-3 flex flex-wrap items-center justify-between">
+      <div className="gap-2.5 flex items-center" role="group" aria-label="Turn">
+        <button type="button" className={cpArrow} aria-label="Previous turn" onClick={() => go(i - 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
+        <span className="min-w-23 text-center font-[750] text-[17px]">Turn {turns[i].turn}<small className="block text-muted text-[11px] font-medium">{i + 1} of {turns.length}</small></span>
+        <button type="button" className={cpArrow} aria-label="Next turn" onClick={() => go(i + 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m6 3.5 4.5 4.5-4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
       </div>
       <Segments label="Measure" options={['Apex speed', 'Braking point'] as const} value={measure} change={setMeasure}/>
       <div className="analysis-pickers cp-mark"><ChampionshipPicker docked={false} label="Highlight a driver"
         caption={marked ? `Highlight: ${marked.driver.code}` : 'Highlight a driver'} value={mark} options={options} onChange={setMark}/></div>
     </div>
-    <div className="cp-turns-grid" onKeyDown={e => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1) }}>
-      <div className="cp-map">{map.status === 'ok' && map.data.kind !== 'outline'
+    <div className="gap-5 grid grid-cols-[minmax(0,1.25fr)_minmax(300px,1fr)] items-start [&&]:upto-900:grid-cols-[1fr]" onKeyDown={e => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1) }}>
+      <div className="p-2 rounded-[14px] bg-(color:--map-bg)">{map.status === 'ok' && map.data.kind !== 'outline'
         ? <TurnMap map={map.data} current={turns[i].turn} turns={turns.map(t => t.turn)} pick={t => go(turns.findIndex(x => x.turn === t))}/>
         : <Empty>{map.status === 'loading' ? 'Loading the map…' : 'No map of this layout yet.'}</Empty>}</div>
-      <div className="cp-slides" aria-live="polite">
-        <div className="cp-track" style={{ transform: `translateX(${-i * 100}%)` }}>
+      <div className="overflow-hidden" aria-live="polite">
+        <div className="flex transition-[transform] duration-450 ease-[cubic-bezier(.2,.7,.2,1)] [&&]:motion-reduce:transition-none" style={{ transform: `translateX(${-i * 100}%)` }}>
           {turns.map((t, k) => measure === 'Apex speed'
             ? <TurnSlide key={t.turn} d={d} t={t} year={year} mark={mark} hidden={k !== i}/>
             : <BrakeSlide key={t.turn} d={d} t={t} year={year} mark={mark} hidden={k !== i}/>)}
@@ -176,26 +182,26 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
   const ranked = d.drivers.map((o, k) => ({ o, v: t.speeds[k] })).filter((r): r is { o: CornerDriver; v: number } => r.v != null)
     .sort((a, b) => b.v - a.v)
   const slowest = ranked[ranked.length - 1]?.v ?? t.best
-  return <section className="cp-slide" aria-hidden={hidden} inert={hidden}>
-    <p className="cp-slide-head"><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
-      <span>Fastest <b className="fl-best">{Math.round(t.best)} km/h</b></span></p>
-    <ol className="cp-rank">{ranked.map(({ o, v }, k) => <li key={o.driver.number} className={o.driver.number === mark ? 'cp-marked' : ''}>
-      <span className="cp-pos">{k + 1}</span>
+  return <section className="flex-[0_0_100%] min-w-0" aria-hidden={hidden} inert={hidden}>
+    <p className={cpSlideHead}><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
+      <span className="ml-auto">Fastest <b className="fl-best">{Math.round(t.best)} km/h</b></span></p>
+    <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, v }, k) => <li key={o.driver.number} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(120px,1.3fr)_minmax(50px,1fr)_70px_34px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
+      <span className={cpPos}>{k + 1}</span>
       <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small>{teamDisplayName(o.driver.team.name, year)}</small></span>
-      <span className="cp-speedbar"><i style={{ width: `${8 + (v - slowest) / Math.max(t.best - slowest, 1) * 92}%` }}/></span>
+      <span className="block h-1.5"><i className={cpSpeedbarI} style={{ width: `${8 + (v - slowest) / Math.max(t.best - slowest, 1) * 92}%` }}/></span>
       <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(v)} km/h</span>
       <span className="fl-num cp-delta">{k === 0 ? '' : '−' + Math.round(t.best - v)}</span>
     </li>)}</ol>
-    {t.record && <div className="cp-history">
-      <p className="cp-record">Fastest on this layout up to this weekend: <b className="fl-best">{Math.round(t.record.speed)} km/h</b>
+    {t.record && <div className="pt-3 mt-3.5 border-t border-t-line">
+      <p className="mb-2.5 gap-2 flex items-center flex-wrap text-muted">Fastest on this layout up to this weekend: <b className="fl-best">{Math.round(t.record.speed)} km/h</b>
         <span className="pace-team tint" style={colour(t.record.team.name, t.record.season)}><i/>{t.record.code}</span>
         <small>{t.record.season}{t.record.session === 'sprint_qualifying' ? ' sprint qualifying' : ' qualifying'}</small></p>
-      {t.seasons.length > 1 && <ol className="cp-seasons" aria-label="Fastest each season">{t.seasons.map(b => {
+      {t.seasons.length > 1 && <ol className="gap-1.5 flex" aria-label="Fastest each season">{t.seasons.map(b => {
         const lo = Math.min(...t.seasons.map(x => x.speed)), hi = Math.max(...t.seasons.map(x => x.speed))
-        return <li key={b.season} title={`${b.season}: ${Math.round(b.speed)} km/h, ${b.code}`}>
-          <span className="cp-season-bar"><i style={{ height: `${25 + (b.speed - lo) / Math.max(hi - lo, 1) * 75}%` }}
+        return <li className="gap-0.5 flex-1 grid justify-items-center text-[11px] min-w-0" key={b.season} title={`${b.season}: ${Math.round(b.speed)} km/h, ${b.code}`}>
+          <span className="cp-season-bar flex items-end h-11 w-full max-w-7.5"><i style={{ height: `${25 + (b.speed - lo) / Math.max(hi - lo, 1) * 75}%` }}
             className={b.speed === t.record!.speed ? 'on' : ''}/></span>
-          <b className="fl-num">{Math.round(b.speed)}</b><small>{b.code}</small><small>{String(b.season).slice(2)}</small>
+          <b className="fl-num">{Math.round(b.speed)}</b><small className="text-muted text-[10.5px]">{b.code}</small><small className="text-muted text-[10.5px]">{String(b.season).slice(2)}</small>
         </li>
       })}</ol>}
     </div>}
@@ -207,16 +213,16 @@ function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCor
   const ranked = d.drivers.map((o, k) => ({ o, m: t.brake_m[k], v: t.entry_speed[k], apex: t.speeds[k] }))
     .filter((r): r is { o: CornerDriver; m: number; v: number; apex: number | null } => r.m != null && r.v != null).sort((a, b) => a.m - b.m)
   const latest = ranked[0]?.m ?? 0, earliest = ranked[ranked.length - 1]?.m ?? 0
-  return <section className="cp-slide" aria-hidden={hidden} inert={hidden}>
-    <p className="cp-slide-head"><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
-      {ranked.length > 0 && <span>Latest <b className="fl-best">{Math.round(latest)} m</b></span>}</p>
+  return <section className="flex-[0_0_100%] min-w-0" aria-hidden={hidden} inert={hidden}>
+    <p className={cpSlideHead}><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
+      {ranked.length > 0 && <span className="ml-auto">Latest <b className="fl-best">{Math.round(latest)} m</b></span>}</p>
     {ranked.length === 0 ? <Empty>No braking point: no driver took 30 km/h or more off here (a flat turn or a lift).</Empty>
-      : <ol className="cp-rank cp-brake">{ranked.map(({ o, m, v, apex }, k) => <li key={o.driver.number} className={o.driver.number === mark ? 'cp-marked' : ''}>
-        <span className="cp-pos">{k + 1}</span>
+      : <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, m, v, apex }, k) => <li key={o.driver.number} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(110px,1.3fr)_minmax(40px,1fr)_54px_92px_34px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
+        <span className={cpPos}>{k + 1}</span>
         <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small>{teamDisplayName(o.driver.team.name, year)}</small></span>
-        <span className="cp-speedbar"><i style={{ width: `${8 + (earliest - m) / Math.max(earliest - latest, 1) * 92}%` }}/></span>
+        <span className="block h-1.5"><i className={cpSpeedbarI} style={{ width: `${8 + (earliest - m) / Math.max(earliest - latest, 1) * 92}%` }}/></span>
         <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(m)} m</span>
-        <span className="fl-num cp-brake-at" title="Speed when braking began, and the lowest speed in the turn">{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
+        <span className="fl-num text-muted" title="Speed when braking began, and the lowest speed in the turn">{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
         <span className="fl-num cp-delta">{k === 0 ? '' : '+' + Math.round(m - latest)}</span>
       </li>)}</ol>}
     {ranked.length > 0 && ranked.length < d.drivers.length && <Method>{d.drivers.length - ranked.length} driver{d.drivers.length - ranked.length === 1 ? '' : 's'} took under 30 km/h off here: no braking point.</Method>}
@@ -237,17 +243,17 @@ function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: stri
   const corner = map.corners.find(c => c.number + c.letter === current)
   const step = map.length_m / Math.max(pts.length, 1)
   const lit = corner ? pts.filter((_, k) => Math.abs(k * step - corner.distance_m) <= 90) : []
-  return <svg className="circuit circuit-static cp-turn-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Circuit map, turn ${current}`}>
+  return <svg className="circuit circuit-static h-auto" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Circuit map, turn ${current}`}>
     <g fill="none" strokeLinejoin="round" strokeLinecap="round">
       <path d={path} className="road-edge" strokeWidth="24"/>
       <path d={path} className="road" strokeWidth="20"/>
-      {lit.length > 1 && <path className="cp-lit" strokeWidth="12" d={'M' + lit.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}/>}
+      {lit.length > 1 && <path className="stroke-ink" strokeWidth="12" d={'M' + lit.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}/>}
     </g>
     {map.corners.filter(c => turns.includes(c.number + c.letter)).map(c => {
       const name = c.number + c.letter
       const [x0, y0] = project(c.x, c.y)
       const a = Math.atan2(y0 - cy, x0 - cx)
-      return <g key={name} className={'cp-turn-dot' + (name === current ? ' on' : '')} transform={`translate(${x0 + Math.cos(a) * 29} ${y0 + Math.sin(a) * 29})`}
+      return <g key={name} className={'cp-turn-dot cursor-pointer' + (name === current ? ' on' : '')} transform={`translate(${x0 + Math.cos(a) * 29} ${y0 + Math.sin(a) * 29})`}
         onClick={() => pick(name)} role="button" aria-label={`Turn ${name}`}>
         <circle r={name === current ? 14 : 10} className="turn-dot"/><text className="turn-number" y="3.8">{name}</text></g>
     })}
@@ -266,12 +272,12 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
     return r ? shortName(r.event.name) : key
   }
   return <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for"
-      actions={<Link className="season-switch" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>}>
-      <p className="pace-legend cp-key-top">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
-      <ul className="cp-circuits">{d.circuits.map(c => <li key={c.event_key + c.session}>
-        <span><small>R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n"> · sprint qualifying</small>}</span>
+      actions={<Link className="px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>}>
+      <p className="pace-legend mb-3">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
+      <ul className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-3 grid grid-cols-[minmax(160px,1fr)_minmax(160px,3fr)_90px] items-center" key={c.event_key + c.session}>
+        <span><small className="text-muted">R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n text-muted"> · sprint qualifying</small>}</span>
         {c.measured ? <>
-          <span className="cp-strip cp-share">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'cp-k-' + k} style={{ flexGrow: c.share[k] }}
+          <span className="cp-share m-0 gap-0.5 flex h-6">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'px-1.75 overflow-hidden rounded-[3px] flex min-w-0.5 items-center not-italic text-[11px] font-[650] whitespace-nowrap text-[#0b0c0f] [&.cp-k-straight]:text-ink cp-k-' + k} style={{ flexGrow: c.share[k] }}
             title={`${KIND_NAMES[k]}: ${Math.round(c.share[k] * 100)} % of the lap, ${count(c.sections[k] ?? 0, 'section')}`}>
             {c.share[k] >= 0.07 ? `${KIND_SHORT[k]} ${Math.round(c.share[k] * 100)} %` : ''}</i>)}</span>
           <span className="fl-num">{Math.round((c.share.straight ?? 0) * 100)} % flat out</span>

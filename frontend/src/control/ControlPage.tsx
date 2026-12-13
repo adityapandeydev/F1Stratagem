@@ -6,6 +6,9 @@ import { RatingsControl } from './RatingsControl'
 import { JobsControl } from './JobsControl'
 import './control.css'
 
+const ctlClass = 'px-(--gutter) pt-5.5 pb-16 mx-auto gap-5.5 [--gutter:clamp(16px,3vw,48px)] [--card-pad:clamp(18px,1.6vw,26px)] [--radius:18px] [--row:44px] max-w-[1640px] grid content-start min-h-[100vh] text-[14px] text-ink'
+const ctlError = 'text-[color:var(--error,#f87171)] text-[13px]'
+
 type Tab = 'ratings' | 'ops'
 
 /** The control panel (/control): one password, then the ratings review and the operations (downloads, analysis, predictions). */
@@ -27,17 +30,17 @@ export function ControlPage() {
     document.addEventListener('visibilitychange', back)
     return () => { off(); idle(); clearInterval(timer); document.removeEventListener('visibilitychange', back) }
   }, [signed])
-  if (signed == null) return <main className="ctl"><Loading/></main>
+  if (signed == null) return <main className={`ctl ${ctlClass}`}><Loading/></main>
   if (!signed) return <Login note={endedNote ? 'Your control session ended. Enter the password again.' : null}
     onIn={() => { setEndedNote(false); setSigned(true) }}/>
-  return <main className="ctl">
-    <header className="ctl-bar">
-      <div className="ctl-brand"><p className="eyebrow">F1 Stratagem</p><h1>Control</h1></div>
-      <div className="ctl-seg" role="group" aria-label="Section">
+  return <main className={`ctl ${ctlClass}`}>
+    <header className="pb-4.5 gap-4 border-b border-b-line grid grid-cols-[1fr_auto_1fr] items-center [&&]:upto-900:grid-cols-[1fr]">
+      <div className="gap-0.5 grid"><p className="eyebrow">F1 Stratagem</p><h1 className="mt-0 text-[26px] font-bold tracking-[-.02em] leading-[1.1]">Control</h1></div>
+      <div className="p-0.75 gap-0.5 rounded-pill border border-line inline-flex bg-surface" role="group" aria-label="Section">
         {([['ratings', 'Ratings'], ['ops', 'Data and analysis']] as const).map(([t, l]) =>
-          <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{l}</button>)}
+          <button className="px-4 py-1.75 rounded-pill text-muted text-[13px] font-semibold whitespace-nowrap hover:text-ink aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:[box-shadow:var(--tab-ink-shadow,none)] [&&]:aria-pressed:text-tab-ink-text" key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{l}</button>)}
       </div>
-      <div className="ctl-bar-end">
+      <div className="gap-2.5 flex items-center justify-end [&&]:upto-900:justify-start">
         <RunnerChip/>
         <SignOut onOut={() => { setEndedNote(false); setSigned(false) }}/>
       </div>
@@ -57,7 +60,7 @@ function RunnerChip() {
     return () => { alive = false; clearInterval(t) }
   }, [])
   const live = (runners ?? []).filter(r => Date.now() - new Date(r.last_seen_at).getTime() < 2 * 60_000)
-  return <span className="ctl-chip" title={live.length ? live.map(r => r.name).join(', ') : 'Start it with make dev; jobs wait in the queue meanwhile'}>
+  return <span className="px-3 gap-1.75 rounded-pill border border-line inline-flex items-center h-7.5 text-muted text-[12.5px] font-semibold whitespace-nowrap" title={live.length ? live.map(r => r.name).join(', ') : 'Start it with make dev; jobs wait in the queue meanwhile'}>
     <i className={'ctl-dot ' + (runners == null ? '' : live.length ? 'on' : 'warn')}/>
     {runners == null ? 'Runner…' : live.length ? 'Runner connected' : 'No runner'}
   </span>
@@ -73,8 +76,8 @@ function SignOut({ onOut }: { onOut: () => void }) {
     try { await control.logout(); onOut() } catch { setFailed(true); setBusy(false) }
   }
   return <>
-    {failed && <p className="ctl-error" role="alert">You are still signed in: signing out failed.</p>}
-    <button type="button" className="ctl-btn ghost" disabled={busy} onClick={out}>{busy ? 'Signing out…' : failed ? 'Try again' : 'Sign out'}</button>
+    {failed && <p className={`ctl-error ${ctlError}`} role="alert">You are still signed in: signing out failed.</p>}
+    <button type="button" className="ctl-btn ghost bg-transparent" disabled={busy} onClick={out}>{busy ? 'Signing out…' : failed ? 'Try again' : 'Sign out'}</button>
   </>
 }
 
@@ -88,15 +91,15 @@ function Login({ onIn, note }: { onIn: () => void; note: string | null }) {
     setBusy(true); setError(null)
     try { await control.login(password); onIn() } catch (err) { setError(err instanceof ApiError ? err.message : String(err)) } finally { setBusy(false) }
   }
-  return <main className="ctl-login">
-    <form onSubmit={submit}>
-      <div><p className="eyebrow">F1 Stratagem</p><h1>Control</h1></div>
+  return <main className="ctl-login p-6 min-h-[100vh] grid items-center justify-items-center">
+    <form className="px-7.5 pt-8.5 pb-7.5 gap-3.5 rounded-[22px] border border-line w-[min(380px,100%)] grid bg-transparent bg-(image:--glass) shadow-(--card-shadow)" onSubmit={submit}>
+      <div><p className="eyebrow">F1 Stratagem</p><h1 className="mt-0.5 text-[26px] font-bold tracking-[-.02em]">Control</h1></div>
       <p className="ctl-hint">{note ?? 'Enter the control password.'}</p>
-      <label htmlFor="ctl-pw">Password</label>
-      <input id="ctl-pw" className="ctl-input big" type="password" autoComplete="current-password" autoFocus value={password}
+      <label className="text-muted text-[12.5px] font-semibold" htmlFor="ctl-pw">Password</label>
+      <input id="ctl-pw" className="ctl-input h-11 text-[15px] focus:border-ink focus:[outline:none] placeholder:text-[color:var(--quiet,var(--muted))]" type="password" autoComplete="current-password" autoFocus value={password}
         onChange={e => setPassword(e.target.value)}/>
-      {error && <p className="ctl-error" role="alert">{error}</p>}
-      <button type="submit" className="ctl-btn primary wide" disabled={busy || !password}>{busy ? 'Checking…' : 'Sign in'}</button>
+      {error && <p className={`ctl-error ${ctlError}`} role="alert">{error}</p>}
+      <button type="submit" className="ctl-btn wide border-(color:--tab-ink) h-10.5 bg-transparent bg-(image:--tab-ink) text-tab-ink-text w-full hover:enabled:border-muted" disabled={busy || !password}>{busy ? 'Checking…' : 'Sign in'}</button>
     </form>
   </main>
 }

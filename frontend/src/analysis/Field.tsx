@@ -14,6 +14,9 @@ import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { SeasonTeammates } from '../api/types/season-teammates'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
 
+const fieldTableTd = 'last:rounded-l-none last:rounded-r-[11px]'
+const psColheadsSpan = 'upto-900:[&:nth-child(3)]:hidden upto-900:[&:nth-child(6)]:hidden'
+
 /** A driver's figures with their season pace (median gap to the quickest driver, %) beside them. */
 type Row = EntityStat & { racePace: number | null; qualiPace: number | null; run: number | null }
 type Metric = { key: string; label: string; title: string; value: (r: Row) => number | null; show: (v: number) => string; low?: boolean }
@@ -81,19 +84,19 @@ function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pa
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
         : <ErrorState message="The figures could not be loaded." retry={() => location.reload()}/>)
       : !rows.length ? <Empty>No races of {year} have results yet.</Empty>
-      : <><CompareTwo year={year} rows={rows} ranks={ranks} pace={pace}/><HeatLegend worse="worse than the field" none={false}/><div className="standings-scroll"><table className="dir-table field-table">
+      : <><CompareTwo year={year} rows={rows} ranks={ranks} pace={pace}/><HeatLegend worse="worse than the field" none={false}/><div className="overflow-auto [scrollbar-width:thin]"><table className="dir-table field-table border-separate [border-spacing:3px_4px]">
         <thead><tr><th>Driver</th><th title="Races started">Starts</th>
           {metrics.map(m => <th key={m.key} aria-sort={sort === m.key ? 'descending' : undefined}>
-            <button type="button" className={'sort' + (sort === m.key ? ' on' : '')} title={m.title + ' · sort by rank'} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
+            <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort === m.key ? ' on' : '')} title={m.title + ' · sort by rank'} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
           <th title="Best and worst classified finish">Best / worst</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id} className="standing-row">
-          <th scope="row"><div className="entry-name">{r.name}</div></th><td>{r.counts.starts}</td>
+          <th className="px-2 py-0 rounded-l-[11px] rounded-r-none h-12.5 bg-surface-2 last:rounded-l-none last:rounded-r-[11px]" scope="row"><div className="gap-2.25 flex items-center font-[650]">{r.name}</div></th><td className={fieldTableTd}>{r.counts.starts}</td>
           {metrics.map(m => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id)
             // the one colour rule: teal = top half of the field, rose = bottom half, stronger further from the middle; the leader outlined
             const t = v == null || !k ? null : (mid - k) / (mid - 1)
-            return <td key={m.key} className={(sort === m.key ? 'score ' : '') + (t == null ? '' : 'v-rank' + (t < 0 ? ' worse' : '') + (k === 1 ? ' best' : ''))}
-              style={t == null ? undefined : { '--h': Math.abs(t) } as CSSProperties}>{v == null ? '–' : m.show(v)}{k ? <small className="rank">P{k}</small> : null}</td> })}
-          <td>{r.counts.best_finish ?? '–'} / {r.counts.worst_finish ?? '–'}</td>
+            return <td key={m.key} className={`last:rounded-l-none last:rounded-r-[11px] [&.score]:text-ink [&.score]:font-bold [&.score]:text-[15px] ${(sort === m.key ? 'score ' : '') + (t == null ? '' : 'v-rank' + (t < 0 ? ' worse' : '') + (k === 1 ? ' best' : ''))}`}
+              style={t == null ? undefined : { '--h': Math.abs(t) } as CSSProperties}>{v == null ? '–' : m.show(v)}{k ? <small className="block text-muted text-[10px] font-semibold">P{k}</small> : null}</td> })}
+          <td className={fieldTableTd}>{r.counts.best_finish ?? '–'} / {r.counts.worst_finish ?? '–'}</td>
         </tr>)}</tbody>
       </table></div></>}
     {data && <Method>Ranks among the {rows.length} drivers who started in {year}; ties share a rank. As of {data.as_of.name}.</Method>}
@@ -114,23 +117,23 @@ function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ra
   const options = byPoints.map(r => ({ id: r.id, label: r.name, detail: team.has(r.id) ? teamDisplayName(team.get(r.id)!, year) : '' }))
   const style = (r: Row, i: number) => team.has(r.id) ? colour(team.get(r.id)!, year, steps.get(r.id) ?? i) : undefined
   const ord = (k: number) => k + (k % 100 >= 11 && k % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][k % 10] ?? 'th')
-  return <div className="c2">
-    <div className="c2-head">
-      {pick.map((r, i) => <div key={i} className={'c2-pick tint c2-' + i} style={style(r, i)}>
-        <i/><span className="analysis-pickers"><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
+  return <div className="c2 px-4 py-3.5 mt-1 mb-4.5 rounded-2xl border border-line">
+    <div className="mb-2.5 gap-x-4.5 gap-y-2.5 flex flex-wrap items-center">
+      {pick.map((r, i) => <div key={i} className={'tint gap-2 inline-flex items-center c2-' + i} style={style(r, i)}>
+        <i className="rounded-[2px] w-1 h-4.5 bg-(color:--series)"/><span className="analysis-pickers"><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
           onChange={id => setIds(i ? [ids[0], id] : [id, ids[1]])}/></span>
       </div>)}
-      <small className="c2-note">Dot: rank among the {n} drivers who started (right = better)</small>
+      <small className="ml-auto text-muted text-[12px]">Dot: rank among the {n} drivers who started (right = better)</small>
     </div>
-    <div className="c2-grid">{metrics.map(m => <div key={m.key} className="c2-metric">
-      <p className="c2-label" title={m.title}>{m.title.replace(/ \(.*\)$/, '')}</p>
+    <div className="gap-x-7 gap-y-1.5 grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))]">{metrics.map(m => <div key={m.key} className="py-1.5 border-t border-t-[color-mix(in_srgb,var(--line)_60%,transparent)]">
+      <p className="mb-1 text-[12.5px] font-semibold" title={m.title}>{m.title.replace(/ \(.*\)$/, '')}</p>
       {pick.map((r, i) => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id) ?? 0, of = [...ranks.get(m.key)!.values()].filter(Boolean).length
         const other = pick[1 - i], ko = ranks.get(m.key)!.get(other.id) ?? 0
-        return <div key={i} className={'c2-row tint' + (k && (!ko || k < ko) ? ' best' : '')} style={style(r, i)}>
-          <span className="c2-code">{r.name.split(' ').slice(-1)[0]}</span>
-          <span className="c2-track">{k > 0 && <b style={{ left: `${of > 1 ? (of - k) / (of - 1) * 100 : 100}%` }}/>}</span>
-          <span className="c2-rank">{k ? <>{ord(k)} <small>/ {of}</small></> : '–'}</span>
-          <span className="c2-val">{v == null ? '–' : m.show(v)}</span>
+        return <div key={i} className={'c2-row tint gap-2.5 grid grid-cols-[92px_1fr_70px_72px] items-center text-[12.5px] text-muted [&.best]:text-ink' + (k && (!ko || k < ko) ? ' best' : '')} style={style(r, i)}>
+          <span className="truncate">{r.name.split(' ').slice(-1)[0]}</span>
+          <span className="rounded-[3px] relative h-1.5 bg-[color-mix(in_srgb,var(--series)_18%,var(--line))]">{k > 0 && <b className="-ml-1.5 -mt-1.5 top-[50%] size-3 rounded-circle absolute bg-(color:--series) [box-shadow:0_0_0_2px_var(--surface)]" style={{ left: `${of > 1 ? (of - k) / (of - 1) * 100 : 100}%` }}/>}</span>
+          <span className="text-right tabular-nums">{k ? <>{ord(k)} <small className="text-muted text-[10.5px]">/ {of}</small></> : '–'}</span>
+          <span className="text-right tabular-nums [.c2-row.best_&]:font-bold">{v == null ? '–' : m.show(v)}</span>
         </div> })}
     </div>)}</div>
   </div>
@@ -166,31 +169,31 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
   const show = (v: number) => unit === 'Percent' ? '+' + v.toFixed(2) + ' %' : '+' + v.toFixed(3) + ' s'
   const max = Math.max(...rows.map(r => r.avg!), ...rows.map(r => r.form ?? 0), unit === 'Percent' ? .5 : .4)
   const spark = Math.max(...rows.flatMap(r => r.pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0)), .1)
-  return <Card className="champ-full pace-board" eyebrow="Pace standings" title={`${session} pace standings`}>
+  return <Card className="champ-full pace-board gap-4.5 grid" eyebrow="Pace standings" title={`${session} pace standings`}>
     <p className="card-sub">Every driver's gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}, with the recent form beside it</p>
-    <div className="pace-controls">
+    <div className="pace-controls gap-x-4.5 gap-y-3 flex flex-wrap items-end">
       <label><span>Session</span><Segments label="Session" options={['Race', 'Qualifying'] as const} value={session} change={setSession}/></label>
       <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
       <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
     </div>
     {loading ? <Loading/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
       : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
-      : <div className="rc-pair"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
+      : <div className="gap-4.5 grid grid-cols-[minmax(240px,1fr)_minmax(0,2fr)] items-start [&&]:upto-860:grid-cols-[1fr]"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
           items={rows.map(r => ({ key: r.d.driver.id, code: code(r.d.driver.name), team: r.d.team.name, step: r.step, value: r.avg!, detail: r.d.driver.name }))}/>
-        <div className="ps-list-wrap"><div className="ps-colheads" aria-hidden="true"><span/><span>Driver</span>
-          <span className="ps-key"><i className="ps-key-bar"/>{how.toLowerCase()} gap<i className="ps-key-tick"/>form (last 5)</span>
-          <span>Season {how.toLowerCase()}</span><span>Form · last 5</span><span>Race by race</span></div>
-        <ol className="ps-list">{rows.map((r, i) => {
+        <div className="min-w-0"><div className="px-1 pb-1.5 gap-3.5 grid grid-cols-[28px_minmax(200px,1.3fr)_minmax(120px,2fr)_110px_110px_120px] text-[10.5px] tracking-[.12em] uppercase text-muted font-bold items-end [&&]:upto-900:grid-cols-[24px_1fr_90px_90px]" aria-hidden="true"><span className={psColheadsSpan}/><span className={psColheadsSpan}>Driver</span>
+          <span className="gap-1.5 flex items-center whitespace-nowrap tracking-[.06em] normal-case text-[11.5px] font-semibold upto-900:[&:nth-child(3)]:hidden upto-900:[&:nth-child(6)]:hidden"><i className="rounded-sm w-5.5 h-2 bg-muted opacity-70"/>{how.toLowerCase()} gap<i className="ml-2 rounded-[1px] w-0.5 h-3.5 bg-ink"/>form (last 5)</span>
+          <span className={psColheadsSpan}>Season {how.toLowerCase()}</span><span className={psColheadsSpan}>Form · last 5</span><span className={psColheadsSpan}>Race by race</span></div>
+        <ol className="gap-1 grid">{rows.map((r, i) => {
         const trend = r.form == null ? null : r.form - r.avg!
-        return <li key={r.d.driver.id} className="tint" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
-          <span className="ps-rank">{i + 1}</span>
+        return <li key={r.d.driver.id} className="tint px-1 py-1.25 gap-3.5 grid grid-cols-[28px_minmax(200px,1.3fr)_minmax(120px,2fr)_110px_110px_120px] items-center text-[13px] [&&]:upto-900:grid-cols-[24px_1fr_90px_90px]" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
+          <span className="text-muted tabular-nums text-right">{i + 1}</span>
           <span className="pace-team"><i/>{r.d.driver.name}<small>{teamDisplayName(r.d.team.name, year)}</small></span>
-          <span className="ps-bar"><span style={{ width: `${r.avg! / max * 100}%` }}/>{r.form != null && <b style={{ left: `${Math.min(100, r.form / max * 100)}%` }} title={`Form ${show(r.form)}`}/>}</span>
-          <span className="ps-value">{show(r.avg!)}<small>{r.n} {r.n === 1 ? 'session' : 'sessions'}</small></span>
-          <span className={'ps-form' + (trend == null ? '' : trend < -0.02 ? ' up' : trend > 0.02 ? ' down' : '')}
+          <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] upto-900:hidden"><span className="left-0 inset-y-px rounded-sm absolute min-w-0.5 bg-(color:--series)" style={{ width: `${r.avg! / max * 100}%` }}/>{r.form != null && <b className="-ml-px -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: `${Math.min(100, r.form / max * 100)}%` }} title={`Form ${show(r.form)}`}/>}</span>
+          <span className="grid tabular-nums font-semibold">{show(r.avg!)}<small className="text-muted font-medium text-[11px]">{r.n} {r.n === 1 ? 'session' : 'sessions'}</small></span>
+          <span className={'text-muted text-[12px] tabular-nums [&.up]:text-better [&&]:[&.down]:text-worse' + (trend == null ? '' : trend < -0.02 ? ' up' : trend > 0.02 ? ' down' : '')}
             title={r.form == null ? 'Form needs three of the last five sessions measured' : `Form ${show(r.form)}: ${trend! < 0 ? 'quicker' : 'slower'} than the season ${how.toLowerCase()}`}>
             {r.form == null ? '–' : <>{trend! < -0.02 ? '▲' : trend! > 0.02 ? '▼' : '•'} {show(r.form)}</>}</span>
-          <svg className="ps-spark" viewBox={`0 0 120 24`} aria-hidden="true">
+          <svg className="w-30 h-6 upto-900:hidden" viewBox={`0 0 120 24`} aria-hidden="true">
             <polyline fill="none" stroke="var(--series)" strokeWidth="1.6" strokeLinejoin="round"
               points={r.pts.map((p, k) => `${(k / Math.max(1, r.pts.length - 1) * 116 + 2).toFixed(1)},${(2 + ((unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0) / spark) * 20).toFixed(1)}`).join(' ')}/>
           </svg>

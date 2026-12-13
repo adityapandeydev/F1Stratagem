@@ -29,7 +29,7 @@ const labels: Record<Kind, { title: string; one: string; noun: string; search: s
 type Column = { key: Key; label: string; title?: string; cell: (e: DirectoryEntry) => ReactNode }
 
 const titleCell = (count: number, list: number[]) =>
-  count ? <><strong>{count}</strong><small>{years(list)}</small></> : '–'
+  count ? <><strong className="px-1.25 rounded-[7px] text-[#f2c94c] font-extrabold inline-grid items-center justify-items-center min-w-5.5 h-5.5 bg-[color-mix(in_srgb,#e0a21a_22%,transparent)] light:text-[#8a5a00] light:bg-[color-mix(in_srgb,#e0a21a_24%,transparent)]">{count}</strong><small className="mt-0.5 block text-muted text-[10.5px]">{years(list)}</small></> : '–'
 
 const common: Record<string, Column> = {
   seasons: { key: 'first_season', label: 'Seasons', cell: e => e.first_season === e.last_season ? e.first_season : `${e.first_season}–${e.last_season}` },
@@ -100,23 +100,23 @@ export function Directory({ kind }: { kind: Kind }) {
   const by = (key: Key) => setSort(s => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))
   const header = (key: Key, label: string, hint?: string) =>
     <th key={key} aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
-      <button type="button" className={'sort' + (sort.key === key ? ' on' : '')} title={hint} onClick={() => by(key)}>
-        {label}{sort.key === key && <i aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>
+      <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === key ? ' on' : '')} title={hint} onClick={() => by(key)}>
+        {label}{sort.key === key && <i className="not-italic" aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>
   const current = data?.current_season
-  return <main className="seasons history-dir" aria-labelledby="dir-title">
+  return <main className="seasons gap-[clamp(22px,2vw,32px)] grid" aria-labelledby="dir-title">
     <HistoryNav/>
-    <header className="seasons-heading">
-      <div><p className="eyebrow">History · 1950 to today</p><h1 id="dir-title">{title}</h1></div>
+    <header className="-mt-1.5">
+      <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">{title}</h1></div>
     </header>
     {state.status === 'loading' ? <Loading label={`Loading ${kind}…`}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
       : <Card className="champ-full" eyebrow={L.lead}
         title={`${rows.length} ${rows.length === 1 ? L.one : kind}`} actions={<>
-          <input className="dir-search" type="search" placeholder={L.search}
+          <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder={L.search}
             aria-label="Search" value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE) }}/>
           <Segments label="Show" options={['All', 'Active', 'Champions'] as const} value={filter} change={f => { setFilter(f); setShown(PAGE) }}/>
         </>}>
-        <div className="standings-scroll" role="region" aria-label={title} tabIndex={0}>
+        <div className="overflow-auto [scrollbar-width:thin]" role="region" aria-label={title} tabIndex={0}>
           <table className="dir-table rows-pill">
             <thead><tr><th>#</th>{header('name', L.noun)}
               {columns.map(c => header(c.key, c.label, c.title))}
@@ -125,16 +125,16 @@ export function Directory({ kind }: { kind: Kind }) {
               const team = kind === 'drivers' ? e.last_team?.name : kind === 'nations' ? undefined : e.name
               return <tr key={e.id} className="tint standing-row" style={{ ...colour(team, e.last_season), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
                 <td>{i + 1}</td>
-                <th scope="row"><div className="entry-name">{kind !== 'nations' && <i/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : e.name}
-                  {e.nationality && <span className="nationality">{e.nationality}</span>}</div></th>
-                {columns.map(c => <td key={c.key + c.label} className={c.key === 'wins' ? 'score' : c.key.includes('titles') ? 'titles' : undefined}>{c.cell(e)}</td>)}
-                {current ? <td>{e.current ? <>{fmt(e.current.points)}<small className="current-pos">{e.current.position ? `P${e.current.position}` : ''}</small></> : '–'}</td> : null}
+                <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : e.name}
+                  {e.nationality && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{e.nationality}</span>}</div></th>
+                {columns.map(c => <td key={c.key + c.label} className={`[&.score]:text-ink [&.score]:font-bold [&.score]:text-[15px] ${c.key === 'wins' ? 'score' : c.key.includes('titles') ? 'titles' : undefined}`}>{c.cell(e)}</td>)}
+                {current ? <td>{e.current ? <>{fmt(e.current.points)}<small className="block text-muted text-[10.5px]">{e.current.position ? `P${e.current.position}` : ''}</small></> : '–'}</td> : null}
               </tr>
             })}</tbody>
           </table>
         </div>
         {!rows.length && <p className="state empty">No {kind} match this search.</p>}
-        {rows.length > shown && <button type="button" className="show-more" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
+        {rows.length > shown && <button type="button" className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed enabled:cursor-pointer" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
         <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
           : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps before 2004 are from F1DB (CC BY 4.0); tied fastest laps count for every driver who set them. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
       </Card>}

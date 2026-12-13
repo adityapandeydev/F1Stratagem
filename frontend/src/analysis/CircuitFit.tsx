@@ -17,6 +17,17 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
 import type { FitCircuit, FitEntry, FitRound, SeasonCircuitFit } from '../api/types/season-circuit-fit'
 
+const cfStrengthsTh = '[&:not(:first-child)]:text-center'
+const cfLeft = 'upto-1280:pl-3 upto-1280:whitespace-normal'
+const cfMatrixTh = 'first:w-33 [&&]:upto-1280:first:w-30.5'
+const cfGap = 'p-0 w-3 bg-transparent first:w-33 [&&]:upto-1280:first:w-30.5'
+const smallStyle = 'block text-muted text-[12px] leading-[1.4]'
+const cfTileDiv = 'gap-2 flex justify-between'
+const cfTileDd = 'font-[650] tabular-nums whitespace-nowrap'
+const h3Style = 'mb-3.5 text-[16px] font-bold'
+const cfOneH3 = 'mt-6 mb-3.5 text-[16px] font-bold'
+const cfTiles = 'gap-3 grid grid-cols-3 [&&]:upto-600:grid-cols-2'
+
 const KINDS = ['straight', 'slow', 'medium', 'fast'] as const
 const TYPES: Record<string, [name: string, what: string]> = {
   slow: ['Slow and twisty', 'mostly corners under 120 km/h'],
@@ -43,7 +54,7 @@ function Name({ e, year }: { e: FitEntry; year: number }) {
   return <span className="pace-team tint" style={colour(e.team.name, year)}><i/>{e.driver ? e.driver.code : teamDisplayName(e.team.name, year)}
     {e.driver && <small>{teamDisplayName(e.team.name, year)}</small>}</span>
 }
-const KindKey = ({ children }: { children?: ReactNode }) => <p className="pace-legend cf-legend">
+const KindKey = ({ children }: { children?: ReactNode }) => <p className="pace-legend mt-4">
   {KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}{children}</p>
 
 const load = (year: number, asOf: string | undefined, signal: AbortSignal) =>
@@ -74,17 +85,17 @@ function Strengths({ d }: { d: SeasonCircuitFit }) {
   return <Card className="champ-full" eyebrow={`${d.season} season · qualifying · ${d.sessions} dry session${d.sessions === 1 ? '' : 's'}`} title="Good everywhere, or only in places?"
     actions={<Segments label="Show" options={['Cars', 'Drivers'] as const} value={who} change={setWho}/>}>
     <p className="card-sub">Time spent in each part of the lap against the {who === 'Cars' ? 'median car' : 'median driver, car included'}. Minus is quicker.</p>
-    <div className="tg-table-wrap"><table className="tg-table vt cf-strengths">
-      <thead><tr><th>{who === 'Cars' ? 'Car' : 'Driver'}</th>{KINDS.map(k => <th key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</th>)}
-        <th className="cf-left">What it is</th><th className="cf-left">How much the circuit matters</th></tr></thead>
+    <div className="tg-table-wrap"><table className="tg-table vt cf-strengths border-separate w-full [border-spacing:4px]">
+      <thead><tr><th className={cfStrengthsTh}>{who === 'Cars' ? 'Car' : 'Driver'}</th>{KINDS.map(k => <th className={cfStrengthsTh} key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</th>)}
+        <th className={`cf-left ${cfLeft}`}>What it is</th><th className={`cf-left ${cfLeft}`}>How much the circuit matters</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.driver?.id ?? r.team.id}>
-        <td><Name e={r} year={d.season}/></td>
+        <td className="border-y-0"><Name e={r} year={d.season}/></td>
         {KINDS.map(k => { const s = r.strengths[k]
-          return s ? <td key={k} {...heat(s.vs_field_pct, 4)} title={`${KIND_NAMES[k]}: ${s.sessions} sessions`}>{signed(s.vs_field_pct, 1)} %<small>P{s.rank}</small></td>
+          return s ? <td key={k} {...heat(s.vs_field_pct, 4)} title={`${KIND_NAMES[k]}: ${s.sessions} sessions`}>{signed(s.vs_field_pct, 1)} %<small className="ml-2 text-muted text-[11.5px] font-medium">P{s.rank}</small></td>
             : <td key={k} className="v-none">not measured</td> })}
-        <td className="cf-left cf-verdict">{r.verdict}</td>
-        <td className="cf-left">{r.spread_s == null ? <small>needs {d.min_sessions + 1} sessions</small>
-          : <span className="cf-spread"><i><b className="tint" style={{ ...colour(r.team.name, d.season), width: `${r.spread_s / top * 100}%` }}/></i>{r.spread_s.toFixed(2)} s</span>}</td>
+        <td className="cf-left border-y-0 first:pl-1 upto-1280:pl-3 upto-1280:whitespace-normal upto-1280:min-w-37.5">{r.verdict}</td>
+        <td className="cf-left border-y-0 first:pl-1 upto-1280:pl-3 upto-1280:whitespace-normal">{r.spread_s == null ? <small>needs {d.min_sessions + 1} sessions</small>
+          : <span className="gap-2.5 inline-flex items-center tabular-nums whitespace-nowrap"><i className="overflow-hidden rounded-[9px] w-32.5 h-2 bg-surface-hover [&&]:upto-1280:w-16"><b className="tint rounded-[9px] block h-full bg-(color:--series)" style={{ ...colour(r.team.name, d.season), width: `${r.spread_s / top * 100}%` }}/></i>{r.spread_s.toFixed(2)} s</span>}</td>
       </tr>)}</tbody>
     </table></div>
     <Method lead="How much the circuit matters: the circuit that suits it least minus the one that suits it best, in seconds a lap. Fast corners are few and change most from race to race, so that column is the least certain.">
@@ -100,7 +111,7 @@ function held(rounds: FitRound[], key: 'qualifying_s' | 'race_s'): [right: numbe
   return [calls.filter(r => r.fit_s! * r[key]! > 0).length, calls.length]
 }
 
-const Mix = ({ share }: { share: FitCircuit['share'] }) => <span className="cf-mix" aria-hidden="true">
+const Mix = ({ share }: { share: FitCircuit['share'] }) => <span className="gap-px overflow-hidden rounded-sm flex h-1.25" aria-hidden="true">
   {KINDS.filter(k => share[k]).map(k => <i key={k} className={'cp-k-' + k} style={{ flexGrow: share[k] }}/>)}</span>
 
 /** Every car at every circuit: the fit on paper, the circuits drawn and grouped by type or in round order. */
@@ -119,16 +130,16 @@ function Suits({ d }: { d: SeasonCircuitFit }) {
     actions={<Segments label="Order" options={['By circuit type', 'By round'] as const} value={order} change={setOrder}/>}>
     <p className="card-sub">Each car's strengths applied to each circuit's mix of straights and corners: seconds a lap against the same car's own average.
       Teal suits it, rose does not. It does not rank the cars: a quick car can be quickest at a circuit that does not suit it.</p>
-    <div className="tg-table-wrap"><table className="tg-table vt cf-matrix">
+    <div className="tg-table-wrap"><table className="tg-table vt cf-matrix border-separate w-full [border-spacing:4px] min-w-[1080px] table-fixed [&&]:upto-1280:min-w-[930px]">
       <thead>
-        {order === 'By circuit type' && <tr className="cf-groups"><th/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className="cf-gap"/>,
-          <th key={g.type} colSpan={g.circuits.length}><b>{TYPES[g.type][0]}</b>{g.circuits.length > 2 && <small>{TYPES[g.type][1]}</small>}</th>])}</tr>}
-        <tr><th/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className="cf-gap"/>, ...g.circuits.map(c => <th key={c.event.event_key} className="cf-circuit">
-          <Link to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`} title={`${c.event.name} · round ${c.event.round} · ${c.place}`}>
-            <Drawing id={c.drawing}/><b>{c.code}{twice(c) && <small> R{c.event.round}</small>}</b><Mix share={c.share}/></Link></th>)])}</tr>
+        {order === 'By circuit type' && <tr className="cf-groups"><th className={cfMatrixTh}/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className={cfGap}/>,
+          <th className={cfMatrixTh} key={g.type} colSpan={g.circuits.length}><b className="block text-ink text-[13.5px]">{TYPES[g.type][0]}</b>{g.circuits.length > 2 && <small className="mt-0.75 block text-quiet text-[11px] whitespace-nowrap">{TYPES[g.type][1]}</small>}</th>])}</tr>}
+        <tr><th className={cfMatrixTh}/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className={cfGap}/>, ...g.circuits.map(c => <th key={c.event.event_key} className={`cf-circuit ${cfMatrixTh}`}>
+          <Link className="p-0.5 rounded-[9px] block hover:bg-surface-hover" to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`} title={`${c.event.name} · round ${c.event.round} · ${c.place}`}>
+            <Drawing id={c.drawing}/><b className="mb-1.5 block text-ink text-[11.5px] tracking-[.03em]">{c.code}{twice(c) && <small className="text-[9.5px]"> R{c.event.round}</small>}</b><Mix share={c.share}/></Link></th>)])}</tr>
       </thead>
       <tbody>{d.cars.map(car => <tr key={car.team.id}><td><Name e={car} year={d.season}/></td>
-        {groups.map((g, i) => [i > 0 && <td key={g.type + 'gap'} className="cf-gap"/>, ...g.circuits.map(c => { const v = at.get(car.team.id)!.get(c.event.event_key)
+        {groups.map((g, i) => [i > 0 && <td key={g.type + 'gap'} className="p-0 w-3 bg-transparent first:pl-1 first:w-33 [&&]:upto-1280:first:w-30.5"/>, ...g.circuits.map(c => { const v = at.get(car.team.id)!.get(c.event.event_key)
           return v == null ? <td key={c.event.event_key} className="v-none" title={`Needs ${d.min_sessions} other dry qualifying sessions`}/>
             : <td key={c.event.event_key} {...heat(v, .35)} title={`${teamDisplayName(car.team.name, d.season)} at ${c.place}: ${signed(v)} s a lap on paper`}>{signed(v).replace('0.', '.')}</td> })])}
       </tr>)}</tbody>
@@ -155,30 +166,30 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
   const max = Math.max(1, ...KINDS.map(k => { const s = car.strengths[k]; return s ? Math.max(Math.abs(s.own_pct), Math.abs(s.lo80_pct ?? 0), Math.abs(s.hi80_pct ?? 0)) : 0 }))
   const x = (v: number) => 50 + v / max * 50
   const tile = (r: FitRound) => { const c = circuit.get(r.event_key)!
-    return <Link key={r.event_key} className="cf-tile" to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`}>
-      <Drawing id={c.drawing}/><div><b>{c.place}</b><small>{TYPES[c.type]?.[0]}</small></div>
-      <dl><div><dt>On paper</dt><dd className={r.fit_s! < 0 ? 'v-better' : 'v-worse'}>{signed(r.fit_s)} s</dd></div>
-        <div><dt>Qualifying was</dt><dd>{signed(r.qualifying_s)}{r.qualifying_s != null && ' s'}</dd></div>
-        <div><dt>Race pace was</dt><dd>{signed(r.race_s)}{r.race_s != null && ' s'}</dd></div></dl></Link> }
+    return <Link key={r.event_key} className="cf-tile px-4 py-3.5 gap-x-3.5 gap-y-1 rounded-2xl border border-line bg-surface-2 grid grid-cols-[74px_minmax(0,1fr)] items-center transition-[border-color] duration-200 hover:border-muted [&&]:upto-1280:p-3 [&&]:upto-1280:grid-cols-[52px_minmax(0,1fr)]" to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`}>
+      <Drawing id={c.drawing}/><div><b className="block text-[15px] [&&]:upto-1280:text-[14px]">{c.place}</b><small className={smallStyle}>{TYPES[c.type]?.[0]}</small></div>
+      <dl className="mt-2 gap-1.25 col-span-full grid text-[13px]"><div className={cfTileDiv}><dt className="text-muted">On paper</dt><dd className={`${cfTileDd} ${r.fit_s! < 0 ? 'v-better' : 'v-worse'}`}>{signed(r.fit_s)} s</dd></div>
+        <div className={cfTileDiv}><dt className="text-muted">Qualifying was</dt><dd className={cfTileDd}>{signed(r.qualifying_s)}{r.qualifying_s != null && ' s'}</dd></div>
+        <div className={cfTileDiv}><dt className="text-muted">Race pace was</dt><dd className={cfTileDd}>{signed(r.race_s)}{r.race_s != null && ' s'}</dd></div></dl></Link> }
   return <Card className="champ-full" eyebrow={`${d.season} season · one car`} title={`${name}: ${car.verdict.charAt(0).toLowerCase() + car.verdict.slice(1)}`}
     actions={<div className="analysis-pickers"><ChampionshipPicker docked={false} label="Car" caption={name} value={car.team.id}
       options={d.cars.map(c => ({ id: c.team.id, label: teamDisplayName(c.team.name, d.season) })).sort((a, b) => a.label.localeCompare(b.label))} onChange={setTeam}/></div>}>
-    {!n ? <Empty>The circuits that suit it need {d.min_sessions + 1} dry qualifying sessions.</Empty> : <div className="cf-one">
+    {!n ? <Empty>The circuits that suit it need {d.min_sessions + 1} dry qualifying sessions.</Empty> : <div className="gap-12 grid grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] [&&]:upto-1080:gap-7 [&&]:upto-1080:grid-cols-[minmax(0,1fr)]">
       <div>
-        <h3>Where it gains, against its own lap</h3>
-        <p className="card-sub">Time gained or lost in each part of the lap once the car's overall speed is taken out. The line is the 80 % range.</p>
-        <ul className="cf-own">{KINDS.map(k => { const s = car.strengths[k]
-          return <li key={k}><span>{KIND_NAMES[k]}</span>{s ? <><div><i/><b className={'cp-k-' + k} style={{ left: `${Math.min(50, x(s.own_pct))}%`, width: `${Math.abs(s.own_pct) / max * 50}%` }}/>
-            {s.lo80_pct != null && s.hi80_pct != null && <em style={{ left: `${x(s.lo80_pct)}%`, width: `${x(s.hi80_pct) - x(s.lo80_pct)}%` }}/>}</div>
-            <strong>{signed(s.own_pct, 1)} %</strong></> : <small>not measured</small>}</li> })}</ul>
-        <p className="cf-ends"><span>← quicker</span><span>slower →</span></p>
-        <h3>Did it hold up?</h3>
-        <div className="cf-held">{([['Qualifying', 'qualifying_s'], ['Race', 'race_s']] as const).map(([label, key]) => { const [a, b] = held(car.rounds, key)
-          return <div key={key}><small>{label}</small><p>{a}<em> of {b}</em></p><span>circuits went the way its strengths said</span></div> })}</div>
+        <h3 className={h3Style}>Where it gains, against its own lap</h3>
+        <p className="card-sub mt-0">Time gained or lost in each part of the lap once the car's overall speed is taken out. The line is the 80 % range.</p>
+        <ul className="gap-4 grid text-[14px]">{KINDS.map(k => { const s = car.strengths[k]
+          return <li className="gap-3.5 grid grid-cols-[118px_minmax(0,1fr)_64px] items-center [&&]:upto-600:gap-2.5 [&&]:upto-600:grid-cols-[96px_minmax(0,1fr)_56px]" key={k}><span>{KIND_NAMES[k]}</span>{s ? <><div className="rounded-[7px] relative h-6.5 bg-surface-2"><i className="left-[50%] -inset-y-1 absolute w-px bg-muted"/><b className={'inset-y-1.25 rounded-[5px] absolute transition-[left,width] duration-450 cp-k-' + k} style={{ left: `${Math.min(50, x(s.own_pct))}%`, width: `${Math.abs(s.own_pct) / max * 50}%` }}/>
+            {s.lo80_pct != null && s.hi80_pct != null && <em className="top-3 rounded-[2px] absolute h-0.5 bg-ink transition-[left,width] duration-450" style={{ left: `${x(s.lo80_pct)}%`, width: `${x(s.hi80_pct) - x(s.lo80_pct)}%` }}/>}</div>
+            <strong className="text-right tabular-nums">{signed(s.own_pct, 1)} %</strong></> : <small>not measured</small>}</li> })}</ul>
+        <p className="mr-19.5 ml-33 mt-2.5 mb-0 flex justify-between text-quiet text-[12px] upto-600:mt-2.5 upto-600:mb-0 [&&]:upto-600:mr-16.5 [&&]:upto-600:ml-26.5"><span>← quicker</span><span>slower →</span></p>
+        <h3 className={cfOneH3}>Did it hold up?</h3>
+        <div className="gap-3 grid grid-cols-2">{([['Qualifying', 'qualifying_s'], ['Race', 'race_s']] as const).map(([label, key]) => { const [a, b] = held(car.rounds, key)
+          return <div className="px-4 py-3.5 rounded-2xl border border-line bg-surface-2" key={key}><small className={smallStyle}>{label}</small><p className="my-0.5 text-[30px] font-light tabular-nums">{a}<em className="text-[16px] not-italic text-muted"> of {b}</em></p><span className={smallStyle}>circuits went the way its strengths said</span></div> })}</div>
       </div>
       <div>
-        <h3>Circuits that suit it most</h3><div className="cf-tiles">{fits.slice(0, n).map(tile)}</div>
-        <h3>and least</h3><div className="cf-tiles">{fits.slice(-n).reverse().map(tile)}</div>
+        <h3 className={h3Style}>Circuits that suit it most</h3><div className={cfTiles}>{fits.slice(0, n).map(tile)}</div>
+        <h3 className={cfOneH3}>and least</h3><div className={cfTiles}>{fits.slice(-n).reverse().map(tile)}</div>
       </div>
     </div>}
     <Method lead="On paper comes from the car's strengths alone. The other two are what happened there, against the car's own season average: set-up, weather, upgrades and the driver's lap all add to it, so one weekend can go the other way.">
@@ -208,17 +219,17 @@ function Asks({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
   const distance = (x: FitCircuit) => Math.hypot(...KINDS.map(k => (x.share[k] ?? 0) - (c.share[k] ?? 0)))
   const like = d.circuits.filter(x => x.measured && x.event.circuit_id !== c.event.circuit_id).sort((a, b) => distance(a) - distance(b)).slice(0, 4)
   return <Card className="champ-full" eyebrow={`Round ${c.event.round} · ${shortName(c.event.name)}`} title={`What ${c.place} asks of a car`}>
-    {!c.measured ? <Empty>Not measured: {c.reason}.</Empty> : <div className="cf-asks">
+    {!c.measured ? <Empty>Not measured: {c.reason}.</Empty> : <div className="cf-asks gap-11 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-center [&&]:upto-1080:gap-7 [&&]:upto-1080:grid-cols-[minmax(0,1fr)]">
       <div>{map.status === 'loading' || lap.status === 'loading' ? <Loading/>
         : map.status === 'ok' && lap.status === 'ok' && lap.data ? <KindMap map={map.data} lap={lap.data}/> : <Drawing id={c.drawing} className="large"/>}</div>
       <div>
-        <h3>{TYPES[c.type][0]}: {TYPES[c.type][1]}</h3>
-        <ul className="cf-shares">{KINDS.map(k => <li key={k}><span><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>
-          <div><b className={'cp-k-' + k} style={{ width: `${(c.share[k] ?? 0) * 100}%` }}/>{d.sessions > 1 && <em style={{ left: `${(d.mean_share[k] ?? 0) * 100}%` }}/>}</div>
-          <strong>{Math.round((c.share[k] ?? 0) * 100)} %</strong></li>)}</ul>
+        <h3 className={h3Style}>{TYPES[c.type][0]}: {TYPES[c.type][1]}</h3>
+        <ul className="gap-4 grid text-[14px]">{KINDS.map(k => <li className="gap-3 grid grid-cols-[140px_minmax(0,1fr)_46px] items-center" key={k}><span><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>
+          <div className="rounded-[9px] relative h-2.5 bg-surface-2"><b className={'right-auto left-0 inset-y-0 rounded-[9px] absolute cp-k-' + k} style={{ width: `${(c.share[k] ?? 0) * 100}%` }}/>{d.sessions > 1 && <em className="-inset-y-1 absolute w-0.5 bg-ink" style={{ left: `${(d.mean_share[k] ?? 0) * 100}%` }}/>}</div>
+          <strong className="text-right tabular-nums">{Math.round((c.share[k] ?? 0) * 100)} %</strong></li>)}</ul>
         <p className="dir-foot">Share of the quickest lap's time.{d.sessions > 1 && ' The tick is the average circuit of the season so far.'}</p>
-        {like.length > 0 && <><h3>Most like it so far this season</h3>
-          <div className="cf-like">{like.map(x => <Link key={x.event.event_key} to={`/analysis/${d.season}/circuit-fit?race=${x.event.round}`}><Drawing id={x.drawing}/><b>{x.place}</b></Link>)}</div></>}
+        {like.length > 0 && <><h3 className={h3Style}>Most like it so far this season</h3>
+          <div className="cf-like gap-2.5 grid grid-cols-4 [&&]:upto-600:grid-cols-2">{like.map(x => <Link className="p-2.5 rounded-[14px] border border-line text-center text-[12px] transition-[border-color] duration-200 hover:border-muted" key={x.event.event_key} to={`/analysis/${d.season}/circuit-fit?race=${x.event.round}`}><Drawing id={x.drawing}/><b>{x.place}</b></Link>)}</div></>}
       </div>
     </div>}
   </Card>
@@ -234,7 +245,7 @@ function KindMap({ map, lap }: { map: CircuitMap; lap: EventCorners }) {
   // the outline is closed: its first point again at the end
   const closed = [...pts, pts[0]]
   const cx = pts.reduce((a, p) => a + p[0], 0) / n, cy = pts.reduce((a, p) => a + p[1], 0) / n
-  return <svg className="circuit circuit-static cf-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Circuit map: straights, slow, medium and fast corners">
+  return <svg className="circuit circuit-static w-full h-auto block min-h-0" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Circuit map: straights, slow, medium and fast corners">
     <polyline className="road-edge" fill="none" strokeWidth="18" strokeLinejoin="round" points={line(closed)}/>
     {lap.sections.map(s => <polyline key={s.index} className={'cpx-kind-' + s.kind} fill="none" strokeWidth="8" strokeLinejoin="round" points={line(closed.slice(at(s.start_m), at(s.end_m) + 1))}/>)}
     {map.corners.map(t => { const [x, y] = project(t.x, t.y), a = Math.atan2(y - cy, x - cx)
@@ -246,7 +257,7 @@ function KindMap({ map, lap }: { map: CircuitMap; lap: EventCorners }) {
 const FULL = 0.5
 function Bar({ v, team, year, soft }: { v: number | null; team: string; year: number; soft?: boolean }) {
   const w = v == null ? 0 : Math.min(50, Math.abs(v) / FULL * 50)
-  return <div className={'cf-bar' + (soft ? ' soft' : '')}><i/>{v != null && <b className="tint" style={{ ...colour(team, year), left: `${v < 0 ? 50 - w : 50}%`, width: `${w}%` }}/>}</div>
+  return <div className={'cf-bar overflow-hidden rounded-md relative h-4 bg-surface-2' + (soft ? ' soft' : '')}><i className="left-[50%] inset-y-0 absolute w-px bg-muted"/>{v != null && <b className="tint inset-y-0.75 rounded-sm absolute bg-(color:--series) [.cf-bar.soft_&]:opacity-55" style={{ ...colour(team, year), left: `${v < 0 ? 50 - w : 50}%`, width: `${w}%` }}/>}</div>
 }
 
 /** Every car at this circuit: on paper from its earlier races, then qualifying and race pace as they were. */
@@ -259,10 +270,10 @@ function Outcome({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
     <Empty>Too early in the season: a car's own average needs {d.min_sessions} races, and its strengths {d.min_sessions} dry qualifying sessions before this one.</Empty></Card>
   return <Card className="champ-full" eyebrow={eyebrow} title={title}>
     <p className="card-sub">Seconds a lap against each car's own average up to this race. Left of the line is quicker than usual.</p>
-    <div className="tg-table-wrap"><table className="tg-table cf-outcome">
+    <div className="tg-table-wrap"><table className="tg-table cf-outcome w-full min-w-[760px]">
       <thead><tr><th>Car</th><th colSpan={2}>On paper</th><th colSpan={2}>Qualifying was</th><th colSpan={2}>Race pace was</th></tr></thead>
       <tbody>{rows.map(({ car, r }) => <tr key={car.team.id}><td><Name e={car} year={d.season}/></td>
-        {[r.fit_s, r.qualifying_s, r.race_s].flatMap((v, i) => [<td key={i + 'b'} className="cf-bar-cell"><Bar v={v} team={car.team.name} year={d.season} soft={i > 0}/></td>,
+        {[r.fit_s, r.qualifying_s, r.race_s].flatMap((v, i) => [<td key={i + 'b'} className="pr-2.5 w-[20%]"><Bar v={v} team={car.team.name} year={d.season} soft={i > 0}/></td>,
           <td key={i + 'n'} className={'fl-num' + (i ? ' cf-soft' : '')}>{signed(v)}</td>])}</tr>)}</tbody>
     </table></div>
     <Method lead={paper ? "On paper uses only the car's strengths at the races before this one, with this circuit's mix of straights and corners. It is not a forecast: set-up, weather, upgrades and the driver's lap all add to what happened."

@@ -6,7 +6,18 @@ import { setThemeChoice, useThemeChoice } from '../components/ThemeSwitch'
 import { auth, closeAccount, initials, openAccount, useAccount, useAccountDialog } from './account'
 import { zoneName } from '../ui/time'
 
-const icon = (d: string) => <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg></i>
+const amWhoSpan = 'mt-0.5 block text-[12.5px] text-muted [overflow-wrap:anywhere]'
+const amStatsB = 'block text-[18px] tabular-nums'
+const amStatsDiv = 'py-2.75 border-l border-l-line text-center'
+const amSec = 'px-3 pt-3 pb-0.5 gap-0.5 grid'
+const amSecP = 'mx-2 mb-1 text-[10.5px] font-bold tracking-[.14em] uppercase text-quiet'
+const amItem = 'p-2 gap-3 rounded-xl grid grid-cols-[32px_minmax(0,1fr)_auto] items-center text-ink [font-family:inherit] text-[14px] [font-weight:inherit] [font-style:inherit] [line-height:inherit] [font-variant-numeric:inherit] no-underline bg-transparent text-left w-full cursor-pointer transition-[background] hover:bg-surface-hover hover:[outline:none] focus-visible:bg-surface-hover focus-visible:[outline:none]'
+const amItemSmall = 'block text-muted text-[12px] whitespace-normal'
+const amItemEm = 'not-italic text-quiet text-[13px]'
+const amItemClass = 'p-2 gap-3 rounded-xl grid grid-cols-[32px_minmax(0,1fr)_auto] items-center text-ink [font-family:inherit] text-[14px] [font-weight:inherit] [font-style:inherit] [line-height:inherit] [font-variant-numeric:inherit] no-underline bg-transparent text-left w-full cursor-default transition-[background] focus-visible:bg-surface-hover focus-visible:[outline:none]'
+const amOutButton = 'rounded-xl border border-line flex-1 h-10 bg-transparent text-ink text-[13.5px] font-semibold cursor-pointer transition-[background,border-color] hover:bg-surface-hover enabled:cursor-pointer'
+
+const icon = (d: string) => <i className="size-8 rounded-[10px] border border-line grid items-center justify-items-center bg-surface text-ink not-italic" aria-hidden="true"><svg className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={d}/></svg></i>
 const CAL = 'M4 6.5h16M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM8 2.5v4M16 2.5v4'
 const PLUS = 'M12 5v14M5 12h14'
 const FLAG = 'M5 21V4h11l-2 4 2 4H5'
@@ -72,44 +83,44 @@ function Panel({ refEl, closing }: { refEl: React.RefObject<HTMLDivElement | nul
     try { if (all) await auth.logoutAll(); else await auth.logout(); closeAccount() }
     catch { setError('Could not sign out. Try again.') } finally { setBusy(false) }
   }
-  return <div ref={refEl} className="acct-menu" data-closing={closing ? '' : undefined} role="dialog" aria-label="Your account">
-    <div className="am-who">
-      <span className="am-avatar" aria-hidden="true">{initials(user.display_name)}</span>
-      <div><b>{user.display_name}</b><span>{user.email}</span><span>Member since {since}</span></div>
+  return <div ref={refEl} className="right-0 top-[calc(100%_+_12px)] overflow-hidden rounded-[22px] border border-dialog-line absolute z-40 w-[min(380px,calc(100vw_-_24px))] bg-dialog [box-shadow:0_40px_90px_-30px_rgb(0_0_0/.6)] origin-[top_right] animate-[am-in_.2s_cubic-bezier(.2,.9,.25,1.05)] text-left data-closing:animate-[am-out_.16s_ease-in_forwards] motion-reduce:[animation-duration:.01ms] motion-reduce:data-closing:[animation-duration:.01ms]" data-closing={closing ? '' : undefined} role="dialog" aria-label="Your account">
+    <div className="px-5 pt-5 pb-4 gap-3.5 grid grid-cols-[54px_1fr] items-center bg-transparent bg-[radial-gradient(300px_160px_at_0%_0%,var(--glow-1),transparent_70%)]">
+      <span className="size-13.5 rounded-circle grid items-center justify-items-center font-[750] text-[18px] tracking-[.02em] bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:0_8px_24px_rgb(0_0_0/.25)]" aria-hidden="true">{initials(user.display_name)}</span>
+      <div><b className="block text-[16.5px]">{user.display_name}</b><span className={amWhoSpan}>{user.email}</span><span className={amWhoSpan}>Member since {since}</span></div>
     </div>
-    <div className="am-stats" aria-label="Your calendars">
-      <div><b>{mine.status === 'ok' ? list.length : '–'}</b><span>calendars</span></div>
-      <div><b>{mine.status === 'ok' ? published : '–'}</b><span>published</span></div>
-      <div><b>{mine.status === 'ok' ? list.length - published : '–'}</b><span>drafts</span></div>
+    <div className="mx-3.5 rounded-[15px] border border-line grid grid-cols-[repeat(3,1fr)] bg-surface" aria-label="Your calendars">
+      <div className="py-2.75 text-center"><b className={amStatsB}>{mine.status === 'ok' ? list.length : '–'}</b><span className="text-[11.5px] text-muted">calendars</span></div>
+      <div className={amStatsDiv}><b className={amStatsB}>{mine.status === 'ok' ? published : '–'}</b><span className="text-[11.5px] text-muted">published</span></div>
+      <div className={amStatsDiv}><b className={amStatsB}>{mine.status === 'ok' ? list.length - published : '–'}</b><span className="text-[11.5px] text-muted">drafts</span></div>
     </div>
-    <section className="am-sec">
-      <p>Calendars</p>
-      {list.slice(0, 3).map(c => <Link key={c.id} className="am-item" to={`/calendar/build/${c.id}`} onClick={() => closeAccount()}>
-        {icon(CAL)}<div>{c.title}<small>{c.races} races · {c.venues} venues</small></div><em className={'am-tag ' + c.status}>{c.status === 'published' ? 'Published' : 'Draft'}</em>
+    <section className={amSec}>
+      <p className={amSecP}>Calendars</p>
+      {list.slice(0, 3).map(c => <Link key={c.id} className={amItem} to={`/calendar/build/${c.id}`} onClick={() => closeAccount()}>
+        {icon(CAL)}<div className="truncate min-w-0">{c.title}<small className={amItemSmall}>{c.races} races · {c.venues} venues</small></div><em className={'px-2 py-0.5 rounded-pill border border-line not-italic text-quiet text-[11px] font-[650] [&.published]:text-ink ' + c.status}>{c.status === 'published' ? 'Published' : 'Draft'}</em>
       </Link>)}
-      <Link className="am-item" to="/calendar/build" onClick={() => closeAccount()}>{icon(PLUS)}<div>Build a new calendar<small>Start blank or from this season</small></div><em>→</em></Link>
-      <span className="am-item off">{icon(FLAG)}<div>My simulations <em className="acct-soon">Soon</em><small>Championships run on your calendars</small></div><em/></span>
+      <Link className={amItem} to="/calendar/build" onClick={() => closeAccount()}>{icon(PLUS)}<div className="truncate min-w-0">Build a new calendar<small className={amItemSmall}>Start blank or from this season</small></div><em className={amItemEm}>→</em></Link>
+      <span className="off p-2 gap-3 rounded-xl grid grid-cols-[32px_minmax(0,1fr)_auto] items-center text-muted [font-family:inherit] text-[14px] [font-weight:inherit] [font-style:inherit] [line-height:inherit] [font-variant-numeric:inherit] no-underline bg-transparent text-left w-full cursor-default transition-[background] focus-visible:bg-surface-hover focus-visible:[outline:none]">{icon(FLAG)}<div className="truncate min-w-0">My simulations <em className="px-1.75 py-px ml-1.5 rounded-pill border border-line not-italic text-[10.5px] font-bold tracking-[.04em] uppercase text-quiet align-[1px]">Soon</em><small className={amItemSmall}>Championships run on your calendars</small></div><em className={amItemEm}/></span>
     </section>
-    <section className="am-sec">
-      <p>This site</p>
-      <div className="am-item static">{icon(THEME)}<div>Theme</div>
-        <span className="am-seg" role="group" aria-label="Theme">
+    <section className={amSec}>
+      <p className={amSecP}>This site</p>
+      <div className={amItemClass}>{icon(THEME)}<div className="truncate min-w-0">Theme</div>
+        <span className="p-0.75 rounded-[10px] border border-line inline-flex bg-surface" role="group" aria-label="Theme">
           {([[null, 'System'], ['dark', 'Dark'], ['light', 'Light']] as const).map(([v, l]) =>
-            <button key={l} type="button" aria-pressed={theme === v} onClick={() => setThemeChoice(v)}>{l}</button>)}
+            <button className="px-2.25 py-1 rounded-[7px] bg-transparent text-[12px] font-semibold text-muted cursor-pointer enabled:cursor-pointer aria-pressed:bg-pressed aria-pressed:text-ink" key={l} type="button" aria-pressed={theme === v} onClick={() => setThemeChoice(v)}>{l}</button>)}
         </span></div>
-      <div className="am-item static">{icon(CLOCK)}<div>Time zone<small>From your browser: {zone()}</small></div><em/></div>
+      <div className={amItemClass}>{icon(CLOCK)}<div className="truncate min-w-0">Time zone<small className={amItemSmall}>From your browser: {zone()}</small></div><em className={amItemEm}/></div>
     </section>
-    <section className="am-sec">
-      <p>Account</p>
-      <button type="button" className="am-item" onClick={() => openAccount({ mode: 'password' })}>{icon(KEY)}<div>Change password<small>Signs out your other devices</small></div><em>→</em></button>
+    <section className={amSec}>
+      <p className={amSecP}>Account</p>
+      <button type="button" className="p-2 gap-3 rounded-xl grid grid-cols-[32px_minmax(0,1fr)_auto] items-center text-ink text-[14px] no-underline bg-transparent text-left w-full cursor-pointer transition-[background] hover:bg-surface-hover hover:[outline:none] enabled:cursor-pointer focus-visible:bg-surface-hover focus-visible:[outline:none]" onClick={() => openAccount({ mode: 'password' })}>{icon(KEY)}<div className="truncate min-w-0">Change password<small className={amItemSmall}>Signs out your other devices</small></div><em className={amItemEm}>→</em></button>
     </section>
-    {error && <p className="am-error" role="alert">{error}</p>}
-    <div className="am-out">
+    {error && <p className="mx-4 mt-2 text-error text-[12.5px]" role="alert">{error}</p>}
+    <div className="am-out px-3.5 pt-3 pb-4 mt-2 gap-2.5 border-t border-t-line flex">
       {confirmAll
-        ? <><button type="button" className="danger" disabled={busy} onClick={() => out(true)}>Yes, sign out everywhere</button>
-            <button type="button" onClick={() => setConfirmAll(false)}>Cancel</button></>
-        : <><button type="button" disabled={busy} onClick={() => out(false)}>Sign out</button>
-            <button type="button" className="dim" onClick={() => setConfirmAll(true)}>Sign out everywhere</button></>}
+        ? <><button type="button" className="danger rounded-xl border flex-1 h-10 bg-transparent text-[13.5px] font-semibold cursor-pointer transition-[background,border-color] hover:bg-surface-hover enabled:cursor-pointer" disabled={busy} onClick={() => out(true)}>Yes, sign out everywhere</button>
+            <button className={amOutButton} type="button" onClick={() => setConfirmAll(false)}>Cancel</button></>
+        : <><button className={amOutButton} type="button" disabled={busy} onClick={() => out(false)}>Sign out</button>
+            <button type="button" className="dim rounded-xl border border-line flex-1 h-10 bg-transparent text-muted text-[13.5px] font-semibold cursor-pointer transition-[background,border-color] hover:bg-surface-hover enabled:cursor-pointer" onClick={() => setConfirmAll(true)}>Sign out everywhere</button></>}
     </div>
   </div>
 }

@@ -12,6 +12,9 @@ import { shortName } from '../seasons/shared'
 import type { PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
 import { DuelCard, SHORT, ShortPairs, TugOfWar, type Unit } from './TeammatesViews'
 
+const tgCell = 'gap-1 text-center grid min-w-29.5 text-muted'
+const tgAheadSmall = 'text-muted text-[10px] font-bold'
+
 const surname = (name: string) => name.split(' ').slice(-1)[0]
 
 /** The Teammates view: every pair on one line, a duel card per pair, then the measured gaps session by session (season or one race). */
@@ -34,17 +37,17 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
         <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
         <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
       </div> : <>
-    <div className="du-section-head">
-        <div><p className="eyebrow">Duels</p><h2>Round by round</h2></div>
-        <div className="pace-controls">
+    <div className="mt-(--section-gap) mb-2 gap-3 flex justify-between items-end flex-wrap">
+        <div><p className="eyebrow">Duels</p><h2 className="text-[26px] font-bold tracking-[-.02em]">Round by round</h2></div>
+        <div className="pace-controls gap-x-4.5 gap-y-3 flex flex-wrap items-end">
           <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
           <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
           <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
         </div>
       </div>
-      <p className="pace-legend du-legend"><span><i className="du-key-bar"/>qualifying gap (the deepest part both reached)</span><span><i className="du-key-ring"/>race-pace gap</span>
-        <span>💧 a wet or mixed session</span><span><i className="du-key-sq"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="du-und du-key-und"/>tally: undecided</span></p>
-      <div className="du-grid">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
+      <p className="pace-legend mb-3"><span><i className="rounded-[1.5px] w-1.5 h-3 bg-muted"/>qualifying gap (the deepest part both reached)</span><span><i className="size-2 rounded-circle border-[1.6px] border-ink bg-transparent"/>race-pace gap</span>
+        <span>💧 a wet or mixed session</span><span><i className="rounded-[1.5px] w-2.5 h-1.25 bg-muted"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="rounded-[3px] w-4.5 h-2.25 bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]"/>tally: undecided</span></p>
+      <div className="gap-(--section-gap) grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))]">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
         {short.length > 0 && <ShortPairs pairs={short} year={year}/>}</div>
       <Method>Ahead in qualifying: the qualifying classification (the grid before it was published). Ahead in the race: only when both were
         classified, so a retirement or disqualification leaves the race undecided. Chart: each round's qualifying gap as a bar toward the
@@ -78,7 +81,7 @@ function TeammateGaps({ year, pairs, round, races, unit, how, keep }: { year: nu
   unit: Unit; how: 'Median' | 'Mean'; keep: (g: PairGap) => boolean }) {
   const [selected, select] = useState(pairKey(pairs[0]))
   const chosen = pairs.find(p => pairKey(p) === selected) ?? pairs[0]
-  return <><Card className="champ-full pace-board" eyebrow="Session detail" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate, this season'}>
+  return <><Card className="champ-full pace-board gap-4.5 grid" eyebrow="Session detail" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate, this season'}>
     <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : `Each pair's ${how.toLowerCase()} gap in every kind of session; click a pair for its race by race below`} · {round ? 'unit and conditions' : 'unit, average and conditions'} as set above</p>
     <Method>Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
       Race and sprint: each driver's race pace from clean laps, fuel, tyre age and compound taken out, as in the race pace view. Each bar
@@ -86,7 +89,7 @@ function TeammateGaps({ year, pairs, round, races, unit, how, keep }: { year: nu
     {round ? <RaceGaps year={year} pairs={pairs} round={round} unit={unit} keep={keep}/>
       : <SeasonGaps year={year} pairs={pairs} unit={unit} how={how} keep={keep} selected={pairKey(chosen)} select={select}/>}
   </Card>
-  {!round && <Card className="champ-full pace-board" eyebrow="Race by race" title={`${surnames(chosen).join(' vs ')}`}>
+  {!round && <Card className="champ-full pace-board gap-4.5 grid" eyebrow="Race by race" title={`${surnames(chosen).join(' vs ')}`}>
     <p className="card-sub">{teamDisplayName(chosen.constructor.name, year)} · every round of the season, each session · pick another pair in the table above</p>
     <PairRounds year={year} p={chosen} races={races} unit={unit} keep={keep}/>
   </Card>}</>
@@ -96,19 +99,19 @@ const surnames = (p: TeammatePair) => [surname(p.a.name), surname(p.b.name)] as 
 
 /** A driver beside the sessions, with the shade their bars use. */
 function DriverCell({ p, year, side, name }: { p: TeammatePair; year: number; side: 'a' | 'b'; name: string }) {
-  return <td className={'tg-driver tg-driver-' + side}><span className="pace-team tint" style={colour(p.constructor.name, year, side === 'a' ? 0 : 1)}>
+  return <td className={'whitespace-nowrap tg-driver-' + side}><span className="pace-team tint" style={colour(p.constructor.name, year, side === 'a' ? 0 : 1)}>
     {side === 'a' ? <>{name}<i/></> : <><i/>{name}</>}</span></td>
 }
 
 /** A bar from the middle towards the quicker driver, in that driver's shade. */
 function GapBar({ v, scale, p, year, label, title }: { v: number | null; scale: number; p: TeammatePair; year: number; label?: string; title?: string }) {
-  if (v == null) return <span className="tg-cell tg-none" title={title}>–</span>
+  if (v == null) return <span className={`tg-cell tg-none ${tgCell}`} title={title}>–</span>
   const [a, b] = surnames(p), aQuicker = v > 0
   const w = Math.min(50, Math.abs(v) / scale * 50)
-  return <span className={'tg-cell ' + (aQuicker ? 'to-a' : 'to-b')} title={`${aQuicker ? a : b} quicker${title ? ' · ' + title : ''}`}>
-    <span className="tg-track"><span className="tg-bar tint" style={{ ...colour(p.constructor.name, year, aQuicker ? 0 : 1),
+  return <span className={'tg-cell gap-1 grid min-w-29.5 ' + (aQuicker ? 'to-a' : 'to-b')} title={`${aQuicker ? a : b} quicker${title ? ' · ' + title : ''}`}>
+    <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60"><span className="tint inset-y-px rounded-sm absolute bg-(color:--series)" style={{ ...colour(p.constructor.name, year, aQuicker ? 0 : 1),
       [aQuicker ? 'right' : 'left']: '50%', width: `${w}%` } as CSSProperties}/></span>
-    <span className="tg-value">{label}</span>
+    <span className="tg-value text-[12px] text-muted [.tg-cell.to-a_&]:text-left [&&]:[.tg-cell.to-b_&]:text-right">{label}</span>
   </span>
 }
 
@@ -134,14 +137,14 @@ function SeasonGaps({ year, pairs, unit, how, keep, selected, select }: { year: 
   return <div className="tg-table-wrap"><table className="tg-table tg-season">
     <thead><tr><th>Team</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th></tr></thead>
     <tbody>{rows.map(({ p, cells }) => { const [a, b] = surnames(p), k = pairKey(p)
-      return <tr key={k} className={'tg-pick' + (k === selected ? ' on' : '')} onClick={() => select(k)} tabIndex={0}
+      return <tr key={k} className={'tg-pick cursor-pointer transition-[background]' + (k === selected ? ' on' : '')} onClick={() => select(k)} tabIndex={0}
         onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k) } }} aria-selected={k === selected} title={`${a} against ${b}: show race by race below`}>
         <td><span className="pace-team tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span></td>
         <DriverCell p={p} year={year} side="a" name={a}/>
         {sessions.map(s => { const c = cells.get(s.id)!
           return <td key={s.id}>{c.avg != null ? <GapBar v={c.avg} scale={scale} p={p} year={year} label={`${fmt(c.avg, unit)} (${c.n})`}
             title={`${how} of ${c.n} ${c.n === 1 ? 'session' : 'sessions'}${c.wet ? ', some wet or mixed' : ''}`}/>
-            : <span className="tg-cell tg-none" title="No measured session of this kind">–</span>}</td> })}
+            : <span className={`tg-cell tg-none ${tgCell}`} title="No measured session of this kind">–</span>}</td> })}
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table></div>
@@ -159,18 +162,18 @@ function PairRounds({ year, p, races, unit, keep }: { year: number; p: TeammateP
   return <div className="tg-table-wrap"><table className="tg-table">
     <thead><tr><th>Round</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th><th title="Who finished ahead: qualifying · race">Ahead</th></tr></thead>
     <tbody>{p.races.map(r => <tr key={r.round}>
-      <td><span className="tg-round"><small>R{r.round}</small>{name(r.round)}</span></td>
+      <td><span className="gap-1.75 inline-flex items-baseline whitespace-nowrap"><small className="text-muted text-[10.5px] font-bold">R{r.round}</small>{name(r.round)}</span></td>
       <DriverCell p={p} year={year} side="a" name={a}/>
       {sessions.map(s => { const g = r.gaps.find(x => x.session === s.id), v = g && keep(g) ? value(g, unit) : null
         const hasSprint = races.find(x => x.event.round === r.round)?.event.has_sprint
         return <td key={s.id}>{g && v != null
           ? <GapBar v={v} scale={scale} p={p} year={year} label={fmt(v, unit) + (g.segment ? ` · ${g.segment}` : '') + (g.condition !== 'dry' ? ' · wet' : '')}
             title={[g.condition !== 'dry' ? g.condition : '', g.laps_a != null ? `${g.laps_a} and ${g.laps_b} laps` : '', g.note].filter(Boolean).join(' · ')}/>
-          : <span className="tg-cell tg-none" title={g ? 'A wet or mixed session: hidden by Dry only' : (s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint ? 'No sprint at this round' : reason(r, s.id)}>
+          : <span className={`tg-cell tg-none ${tgCell}`} title={g ? 'A wet or mixed session: hidden by Dry only' : (s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint ? 'No sprint at this round' : reason(r, s.id)}>
             {g ? 'wet' : (s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint ? '' : '–'}</span>}</td> })}
       <DriverCell p={p} year={year} side="b" name={b}/>
-      <td className="tg-ahead" title={`Qualifying: ${r.quali_winner == null ? 'undecided' + (r.quali_reason ? ` (${r.quali_reason})` : '') : ahead(r.quali_winner) + ' ahead'} · race: ${r.race_winner == null ? 'undecided' + (r.race_reason ? ` (${r.race_reason})` : '') : ahead(r.race_winner) + ' ahead'}`}>
-        <small>Q</small> {ahead(r.quali_winner)} <small>R</small> {ahead(r.race_winner)}</td>
+      <td className="whitespace-nowrap text-[12px]" title={`Qualifying: ${r.quali_winner == null ? 'undecided' + (r.quali_reason ? ` (${r.quali_reason})` : '') : ahead(r.quali_winner) + ' ahead'} · race: ${r.race_winner == null ? 'undecided' + (r.race_reason ? ` (${r.race_reason})` : '') : ahead(r.race_winner) + ' ahead'}`}>
+        <small className={tgAheadSmall}>Q</small> {ahead(r.quali_winner)} <small className={tgAheadSmall}>R</small> {ahead(r.race_winner)}</td>
     </tr>)}</tbody>
   </table>
     <MissingNotes items={p.races.flatMap(r => sessions.flatMap(s => {
@@ -202,7 +205,7 @@ function RaceGaps({ year, pairs, round, unit, keep }: { year: number; pairs: Tea
           return <td key={s.id}>{g && v != null
             ? <GapBar v={v} scale={scale} p={p} year={year} label={fmt(v, unit) + (g.segment ? ` · ${g.segment}` : '') + (g.condition !== 'dry' ? ' · wet' : '')}
               title={[g.condition !== 'dry' ? g.condition : '', g.laps_a != null ? `${g.laps_a} and ${g.laps_b} laps` : '', g.note].filter(Boolean).join(' · ')}/>
-            : <span className="tg-cell tg-none" title={g ? 'A wet or mixed session: hidden by Dry only' : reason(r, s.id)}>{g ? 'wet' : '–'}</span>}</td> })}
+            : <span className={`tg-cell tg-none ${tgCell}`} title={g ? 'A wet or mixed session: hidden by Dry only' : reason(r, s.id)}>{g ? 'wet' : '–'}</span>}</td> })}
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table>
@@ -223,6 +226,6 @@ function MissingNotes({ items }: { items: { who: string; session: string; why: s
     sessions.set(i.session, [...(sessions.get(i.session) ?? []), i.who])
     by.set(i.why, sessions)
   }
-  return <div className="tg-missing"><p className="tg-missing-head">Why a dash</p><ul>{[...by].map(([why, sessions]) =>
-    <li key={why}><span>{why}</span>{[...sessions].map(([session, who]) => <small key={session}><b>{session}:</b> {who.join(', ')}</small>)}</li>)}</ul></div>
+  return <div className="pt-3 mt-3.5 border-t border-t-line"><p className="mb-1.5 text-[12px] tracking-[.08em] uppercase text-muted">Why a dash</p><ul className="gap-1.5 grid">{[...by].map(([why, sessions]) =>
+    <li className="gap-x-3.5 gap-y-1 flex flex-wrap text-[13px] text-muted" key={why}><span className="flex-[1_1_100%] text-ink">{why}</span>{[...sessions].map(([session, who]) => <small className="text-[12px]" key={session}><b className="font-semibold text-ink">{session}:</b> {who.join(', ')}</small>)}</li>)}</ul></div>
 }

@@ -12,6 +12,12 @@ import type { TeammateGraph as Graph } from '../api/types/teammate-graph'
 import type { DriverCompare, CompareGap } from '../api/types/driver-compare'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
+const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
+const tgErasDiv = 'px-4 py-3.5 rounded-2xl border border-line bg-surface'
+const tgErasP = 'text-muted text-[13px] leading-[1.5]'
+const tgResultB = 'text-[26px] font-[650] tracking-[-.02em]'
+const gClass = 'grid justify-items-end text-[14.5px] font-[650] tabular-nums'
+
 /* The all-time teammate graph: every driver since 1996 linked by the teammates he was measured against, any two
    driver-seasons compared through the chain of teammates, link by link, and each driver's best season. */
 
@@ -109,22 +115,22 @@ function GraphBody({ g, kind, search, set }: { g: Graph; kind: Kind; search: URL
   const keep = { a, b, a_season: String(as), b_season: String(bs), kind: kind === 'race' ? 'race' : undefined }
   const names = useMemo(() => new Map(g.drivers.map(d => [d.driver.id, d.driver.name])), [g])
   return <>
-    <div className="tg-top">
+    <div className="gap-3 flex items-center flex-wrap">
       <Segments label="Skill" options={['Qualifying', 'Race pace'] as const} value={kind === 'race' ? 'Race pace' : 'Qualifying'}
         change={v => set({ ...keep, kind: v === 'Race pace' ? 'race' : undefined })}/>
-      <span className="pace-chip">each driver-season its own skill</span>
+      <span className={paceChip}>each driver-season its own skill</span>
     </div>
-    <section className="tg-vs" aria-label="The two drivers compared">
+    <section className="tg-vs gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1.1fr)] items-stretch [&&]:upto-1100:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] [&&&]:upto-700:grid-cols-[1fr]" aria-label="The two drivers compared">
       <Who g={g} skills={skills} id={a} season={as} tone="a" onPick={(id, y) => set({ ...keep, a: id, a_season: String(y ?? bestOf(id)) })}/>
-      <span className="swap-arrow" aria-hidden="true">vs</span>
+      <span className="swap-arrow size-15 rounded-circle border border-line self-center grid items-center justify-items-center bg-surface text-[22px] font-semibold [box-shadow:0_0_44px_-8px_#8a5cff90]" aria-hidden="true">vs</span>
       <Who g={g} skills={skills} id={b} season={bs} tone="b" onPick={(id, y) => set({ ...keep, b: id, b_season: String(y ?? bestOf(id)) })}/>
       <Result c={c} kind={kind} stale={cmp.status === 'ok' && !!cmp.stale}/>
     </section>
     <GraphCard g={g} kind={kind} chain={c?.chain ?? []} onPick={id => set({ ...keep, b: id, b_season: String(bestOf(id)) })}/>
-    <div className="tg-two">
+    <div className="gap-5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]">
       <ChainCard c={c} kind={kind} skill={skill}/>
       <Card className="swap-card" eyebrow={`Best season of each driver · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title="Peak seasons"
-        actions={<span className="pace-chip">against the average driver</span>}>
+        actions={<span className={paceChip}>against the average driver</span>}>
         <PeakList best={best.slice(0, 12)} names={names} onPick={(id, y) => set({ ...keep, b: id, b_season: String(y) })}/>
         <p className="swap-note">Each driver's quickest season with at least 8 teammate comparisons, in % of lap time against the average
           driver of the whole graph (lower is quicker). The line is the 80 % range: drivers far from the rest of the graph, or with
@@ -132,11 +138,11 @@ function GraphBody({ g, kind, search, set }: { g: Graph; kind: Kind; search: URL
       </Card>
     </div>
     <Card className="champ-full swap-card" eyebrow="What the comparison stands on" title="Two eras of data">
-      <div className="tg-eras">
-        <div><b>1996 – 2017 · times only</b><p>Qualifying: the teammates' times in the furthest session both set a valid time in. Race: each
+      <div className="gap-3.5 grid grid-cols-[1fr_1fr] [&&]:upto-1100:grid-cols-[1fr]">
+        <div className={tgErasDiv}><b className="mb-1 block">1996 – 2017 · times only</b><p className={tgErasP}>Qualifying: the teammates' times in the furthest session both set a valid time in. Race: each
           driver's lap times with lap 1, stop laps, the lap after a stop, neutralised laps and laps within 2 s of another car left out;
           one term per lap number and a tyre-age slope taken out. These gaps carry extra uncertainty, measured against the full method.</p></div>
-        <div><b>2018 – 2026 · laps and telemetry</b><p>The full method: clean laps with tyre compound and age, fuel and track evolution
+        <div className={tgErasDiv}><b className="mb-1 block">2018 – 2026 · laps and telemetry</b><p className={tgErasP}>The full method: clean laps with tyre compound and age, fuel and track evolution
           accounted for, the teammates compared in the same car on the same day.</p></div>
       </div>
       <p className="swap-note">Across eras this compares speed against teammates, not who would win in the same car: cars, tyres and rules
@@ -154,32 +160,32 @@ function Who({ g, skills, id, season, tone, onPick }: {
   [g, skills])
   const d = g.drivers.find(x => x.driver.id === id)
   const ys = skills.filter(s => s.driver === id).map(s => s.season)
-  return <div className={'swap-pick tg-who ' + tone}>
-    <div>
+  return <div className={'swap-pick px-6 py-5 gap-4.5 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))] [--series:#e0a21a] [&.b]:[--series:#14b89a] ' + tone}>
+    <div className="gap-1 grid min-w-0">
       <p className="eyebrow">Driver</p>
-      <div className="swap-who">
+      <div className="gap-2.5 flex items-center flex-wrap">
         <SearchPicker label="Driver" caption={d?.driver.name ?? id} value={id} choices={choices} currentLabel="On the grid now" onChange={x => onPick(x)}/>
         <span className="swap-year">
           <ChampionshipPicker docked={false} label="Season" caption={String(season)} value={String(season)}
             options={[...ys].reverse().map(y => ({ id: String(y), label: String(y) }))} onChange={k => onPick(id, Number(k))}/>
         </span>
       </div>
-      {d && <small className="swap-sub">{span(d.first, d.last)} · {d.starts} starts{season < FIRST_FULL ? ' · this season from times only' : ''}</small>}
+      {d && <small className="text-muted text-[13px]">{span(d.first, d.last)} · {d.starts} starts{season < FIRST_FULL ? ' · this season from times only' : ''}</small>}
     </div>
   </div>
 }
 
 function Result({ c, kind, stale }: { c: DriverCompare | null; kind: Kind; stale: boolean }) {
-  if (!c) return <div className="tg-result"><Loading/></div>
+  if (!c) return <div className="tg-result px-5.5 py-4.5 gap-1 rounded-[22px] border border-line grid content-center bg-surface"><Loading/></div>
   const g: CompareGap = c[kind]
   const A = `${surname(c.a.driver.name)} ${c.a.season}`, B = `${surname(c.b.driver.name)} ${c.b.season}`
   const links = c.chain.filter(x => x.link === 'teammates').length
-  return <div className={'tg-result' + (stale ? ' stale' : '')}>
+  return <div className={'tg-result px-5.5 py-4.5 gap-1 rounded-[22px] border border-line grid content-center bg-surface [&.stale]:opacity-55' + (stale ? ' stale' : '')}>
     <p className="eyebrow">{kind === 'race' ? 'Race pace' : 'Qualifying'}, as teammates</p>
-    {!g.available ? <><b className="muted">—</b><small>{g.reason}</small></> : <>
-      <b>{g.lo_pct! < 0 && g.hi_pct! > 0 ? 'Too close to call' : `${g.gap_pct! < 0 ? A : B} by ${Math.abs(g.gap_pct!).toFixed(2)} %`}</b>
-      <small>{A} {signed(g.gap_pct!)} · 80 % range {signed(g.lo_pct!)} to {signed(g.hi_pct!)}</small>
-      <small>{g.teammates ? 'teammates that season, compared directly' : `${links} teammate pairing${links === 1 ? '' : 's'} between them`}</small>
+    {!g.available ? <><b className={`muted ${tgResultB}`}>—</b><small className="text-muted text-[12.5px]">{g.reason}</small></> : <>
+      <b className={tgResultB}>{g.lo_pct! < 0 && g.hi_pct! > 0 ? 'Too close to call' : `${g.gap_pct! < 0 ? A : B} by ${Math.abs(g.gap_pct!).toFixed(2)} %`}</b>
+      <small className="text-muted text-[12.5px]">{A} {signed(g.gap_pct!)} · 80 % range {signed(g.lo_pct!)} to {signed(g.hi_pct!)}</small>
+      <small className="text-muted text-[12.5px]">{g.teammates ? 'teammates that season, compared directly' : `${links} teammate pairing${links === 1 ? '' : 's'} between them`}</small>
     </>}
   </div>
 }
@@ -200,37 +206,37 @@ function GraphCard({ g, kind, chain, onPick }: { g: Graph; kind: Kind; chain: Dr
   const years = []
   for (let y = Math.ceil(L.y0 / 5) * 5; y <= L.y1; y += 5) years.push(y)
   return <Card className="champ-full swap-card" eyebrow={`${L.nodes.length} drivers · ${L.edges.length} teammate pairs · ${kind === 'race' ? 'race pace' : 'qualifying'}`}
-    title="The teammate graph" actions={<div className="tg-legend">
-      <span><i className="old"/>career ended before {FIRST_FULL}</span><span><i className="new"/>raced in {FIRST_FULL} or later</span>
-      <span><i className="chain"/>the chain compared</span></div>}>
-    <div className="tg-plot">
-      <svg viewBox={`0 0 ${W} ${H}`} className="tg-svg" role="img" aria-label="Every driver since 1996, linked to his teammates; drivers placed at the middle of their career"
+    title="The teammate graph" actions={<div className="gap-4 flex flex-wrap text-muted text-[12px]">
+      <span><i className="old mr-1.5 size-2.5 rounded-circle inline-block align-[-1px] bg-[#7c8cff] fill-[#7c8cff]"/>career ended before {FIRST_FULL}</span><span><i className="new mr-1.5 size-2.5 rounded-circle inline-block align-[-1px] bg-[#14b89a] fill-[#14b89a]"/>raced in {FIRST_FULL} or later</span>
+      <span><i className="chain mr-1.5 size-2.5 rounded-[2px] inline-block align-[-1px] bg-[#e0a21a]"/>the chain compared</span></div>}>
+    <div className="px-1 py-1.5 rounded-[18px] border border-line relative bg-surface-2 upto-700:overflow-x-auto upto-700:[overscroll-behavior-x:contain]">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto upto-700:max-w-none [&&]:upto-700:w-[980px]" role="img" aria-label="Every driver since 1996, linked to his teammates; drivers placed at the middle of their career"
         onPointerLeave={() => setHover(null)}>
-        <rect className="tg-full" x={L.X(FIRST_FULL)} y={4} width={W - PX + 12 - L.X(FIRST_FULL)} height={H - PB} rx={14}/>
-        <text className="tg-era" x={PX} y={18}>{L.y0}–{FIRST_FULL - 1} · times only</text>
-        <text className="tg-era full" x={L.X(FIRST_FULL) + 10} y={22}>{FIRST_FULL}+ · laps and telemetry</text>
-        {years.map(y => <g key={y}><line className="tg-grid" x1={L.X(y)} x2={L.X(y)} y1={PT - 8} y2={H - PB + 4}/>
-          <text className="tg-year" x={L.X(y)} y={H - 10}>{y}</text></g>)}
+        <rect className="fill-[color-mix(in_srgb,#14b89a_6%,transparent)]" x={L.X(FIRST_FULL)} y={4} width={W - PX + 12 - L.X(FIRST_FULL)} height={H - PB} rx={14}/>
+        <text className="fill-[#7c8cff] text-[12px] font-[650]" x={PX} y={18}>{L.y0}–{FIRST_FULL - 1} · times only</text>
+        <text className="fill-[#14b89a] text-[12px] font-[650]" x={L.X(FIRST_FULL) + 10} y={22}>{FIRST_FULL}+ · laps and telemetry</text>
+        {years.map(y => <g key={y}><line className="stroke-line" x1={L.X(y)} x2={L.X(y)} y1={PT - 8} y2={H - PB + 4}/>
+          <text className="fill-quiet text-[12px] [text-anchor:middle]" x={L.X(y)} y={H - 10}>{y}</text></g>)}
         {L.edges.map(e => {
           const on = chainEdges.has(e.a + '|' + e.b), near = h && (e.a === h.id || e.b === h.id)
-          return on ? null : <path key={e.a + e.b} d={curve(e.i, e.j)} className={'tg-edge' + (near ? ' near' : '')}
+          return on ? null : <path key={e.a + e.b} d={curve(e.i, e.j)} className={'fill-none stroke-[color-mix(in_srgb,#8f9bff_30%,transparent)] [&.near]:stroke-ink-70' + (near ? ' near' : '')}
             style={{ strokeWidth: Math.min(3, .6 + e.n / 40) }}/>
         })}
-        {L.edges.filter(e => chainEdges.has(e.a + '|' + e.b)).map(e => <path key={'c' + e.a + e.b} d={curve(e.i, e.j)} className="tg-edge chain"/>)}
+        {L.edges.filter(e => chainEdges.has(e.a + '|' + e.b)).map(e => <path key={'c' + e.a + e.b} d={curve(e.i, e.j)} className="chain fill-none stroke-[#e0a21a] stroke-[number:3.5] [filter:drop-shadow(0_0_5px_color-mix(in_srgb,#e0a21a_60%,transparent))]"/>)}
         {L.nodes.map(n => {
           const on = onChain.has(n.id)
-          return <g key={n.id} className={'tg-node' + (on ? ' chain' : '') + (n.last >= FIRST_FULL ? ' new' : ' old') + (hover === n.id ? ' hover' : '')}
+          return <g key={n.id} className={'tg-node cursor-pointer' + (on ? ' chain' : '') + (n.last >= FIRST_FULL ? ' new' : ' old') + (hover === n.id ? ' hover' : '')}
             onPointerEnter={() => setHover(n.id)} onClick={() => onPick(n.id)}>
-            <circle cx={n.x} cy={n.y} r={14} className="hit"/>
+            <circle cx={n.x} cy={n.y} r={14} className="fill-transparent"/>
             <circle cx={n.x} cy={n.y} r={on ? 7.5 : 2.4 + Math.sqrt(n.starts) / 3.4} className="dot"/>
-            {labelled.has(n.id) && <text x={n.x + (on ? 11 : 7)} y={n.y + 4}>{surname(n.name)}</text>}
+            {labelled.has(n.id) && <text className="fill-muted text-[11.5px] font-[550] [paint-order:stroke] stroke-surface-2 stroke-[3px] [.tg-node.chain_&]:fill-ink [.tg-node.chain_&]:text-[13.5px] [.tg-node.chain_&]:font-[750]" x={n.x + (on ? 11 : 7)} y={n.y + 4}>{surname(n.name)}</text>}
           </g>
         })}
       </svg>
-      {h && <div className="tg-tip" style={{ left: `${h.x / W * 100}%`, top: `${h.y / H * 100}%` }}>
-        <b>{h.name}</b><span>{span(h.first, h.last)} · {h.starts} starts</span>
-        <span>{mates.length} teammate{mates.length === 1 ? '' : 's'} measured · {mates.reduce((s, e) => s + e.n, 0)} comparisons</span>
-        <small>click to compare</small>
+      {h && <div className="px-3 py-2.25 gap-0.5 rounded-xl border border-line absolute transform-[translate(12px,-50%)] grid [background:var(--glass),var(--canvas)] shadow-(--card-shadow) text-[12.5px] pointer-events-none whitespace-nowrap z-5" style={{ left: `${h.x / W * 100}%`, top: `${h.y / H * 100}%` }}>
+        <b>{h.name}</b><span className="text-muted">{span(h.first, h.last)} · {h.starts} starts</span>
+        <span className="text-muted">{mates.length} teammate{mates.length === 1 ? '' : 's'} measured · {mates.reduce((s, e) => s + e.n, 0)} comparisons</span>
+        <small className="text-quiet">click to compare</small>
       </div>}
     </div>
     <p className="swap-note">Each dot is a driver at the middle of his career, sized by starts; each line two teammates measured against
@@ -252,24 +258,24 @@ function ChainCard({ c, kind, skill }: { c: DriverCompare | null; kind: Kind; sk
   const g = c[kind]
   const A = `${surname(c.a.driver.name)} ${c.a.season}`, B = `${surname(c.b.driver.name)} ${c.b.season}`
   return <Card className="swap-card" eyebrow={`How ${A} reaches ${B}`} title="The chain, link by link"
-    actions={<span className="pace-chip">the best-measured route</span>}>
-    {steps.length === 0 ? <Empty>The same driver-season.</Empty> : <ol className="tg-steps">
+    actions={<span className={paceChip}>the best-measured route</span>}>
+    {steps.length === 0 ? <Empty>The same driver-season.</Empty> : <ol className="tg-steps grid">
       {steps.map((s, i) => {
         const p = val(s.from), q = val(s.to), d = p != null && q != null ? p - q : null
-        return <li key={i}>
+        return <li className="py-3 gap-3.5 border-t border-t-line grid grid-cols-[28px_minmax(0,1fr)_auto] items-center first:border-t-0" key={i}>
           <span className="n">{i + 1}</span>
-          <div>
-            <b>{s.mates ? `${surname(s.from.driver.name)} → ${surname(s.to.driver.name)}`
+          <div className="gap-0.5 grid min-w-0">
+            <b className="text-[14.5px]">{s.mates ? `${surname(s.from.driver.name)} → ${surname(s.to.driver.name)}`
               : `${surname(s.from.driver.name)} ${s.from.season} → ${s.to.season}`}</b>
-            <small>{s.mates ? <><span className="tint" style={colour(s.to.team?.name, s.to.season)}><i className="tg-sw"/></span>
+            <small className="text-muted text-[12.5px]">{s.mates ? <><span className="tint" style={colour(s.to.team?.name, s.to.season)}><i className="mr-1.5 size-2 rounded-[2px] inline-block bg-(color:--series)"/></span>
               {s.to.team ? teamDisplayName(s.to.team.name, s.to.season) : ''} {s.to.season} · {s.n} races compared{s.to.season < FIRST_FULL ? ' · times only' : ''}</>
               : `his own change over ${Math.abs(s.to.season - s.from.season)} season${Math.abs(s.to.season - s.from.season) === 1 ? '' : 's'}`}</small>
           </div>
-          <span className="g">{d == null ? '—' : signed(d)}</span>
+          <span className={gClass}>{d == null ? '—' : signed(d)}</span>
         </li>
       })}
-      <li className="total"><span className="n">=</span><div><b>{A} vs {B}</b><small>the links added up, with the range from every link's uncertainty</small></div>
-        <span className="g">{g.available ? <>{signed(g.gap_pct!)}<small>{signed(g.lo_pct!)} to {signed(g.hi_pct!)}</small></> : '—'}</span></li>
+      <li className="total py-3 gap-3.5 border-t border-t-[color:var(--text-quiet,var(--line))] grid grid-cols-[28px_minmax(0,1fr)_auto] items-center"><span className="n">=</span><div className="gap-0.5 grid min-w-0"><b className="text-[14.5px]">{A} vs {B}</b><small className="text-muted text-[12.5px]">the links added up, with the range from every link's uncertainty</small></div>
+        <span className={gClass}>{g.available ? <>{signed(g.gap_pct!)}<small className="text-quiet text-[12.5px] font-medium">{signed(g.lo_pct!)} to {signed(g.hi_pct!)}</small></> : '—'}</span></li>
     </ol>}
     <p className="swap-note">Each figure is the first driver's skill minus the second's (minus = the first quicker), in % of lap time. The links
       are the fit's figures; the total comes from all comparisons at once, so it can differ a little from their sum.</p>
@@ -280,14 +286,14 @@ function PeakList({ best, names, onPick }: { best: Skill[]; names: Map<string, s
   if (!best.length) return <Empty>No driver has 8 comparisons in a season yet.</Empty>
   const lo = Math.min(...best.map(s => s.mean_pct - Z80 * s.sd_pct)), hi = Math.max(...best.map(s => s.mean_pct + Z80 * s.sd_pct))
   const x = (v: number) => (v - lo) / Math.max(1e-6, hi - lo) * 100
-  return <ol className="tg-peaks">
+  return <ol className="gap-0.5 grid">
     {best.map((s, i) => <li key={s.driver}>
-      <button type="button" onClick={() => onPick(s.driver, s.season)} title={`80 % range ${signed(s.mean_pct - Z80 * s.sd_pct)} to ${signed(s.mean_pct + Z80 * s.sd_pct)} · ${s.comparisons} comparisons`}>
-        <span className="r">{i + 1}</span>
-        <span className="nm">{names.get(s.driver) ?? s.driver} <small>{s.season}</small></span>
-        <span className="bar"><i style={{ left: `${x(s.mean_pct - Z80 * s.sd_pct)}%`, width: `${x(s.mean_pct + Z80 * s.sd_pct) - x(s.mean_pct - Z80 * s.sd_pct)}%` }}/>
-          <em style={{ left: `${x(s.mean_pct)}%` }}/></span>
-        <span className="v">{signed(s.mean_pct)}</span>
+      <button className="px-1.5 py-1.75 gap-3 rounded-[10px] w-full grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_64px] items-center text-left text-[13.5px] hover:bg-surface-hover" type="button" onClick={() => onPick(s.driver, s.season)} title={`80 % range ${signed(s.mean_pct - Z80 * s.sd_pct)} to ${signed(s.mean_pct + Z80 * s.sd_pct)} · ${s.comparisons} comparisons`}>
+        <span className="r text-quiet font-bold text-right">{i + 1}</span>
+        <span className="truncate">{names.get(s.driver) ?? s.driver} <small className="text-quiet">{s.season}</small></span>
+        <span className="relative h-3.5"><i className="top-1.25 rounded-[2px] absolute h-1 bg-line" style={{ left: `${x(s.mean_pct - Z80 * s.sd_pct)}%`, width: `${x(s.mean_pct + Z80 * s.sd_pct) - x(s.mean_pct - Z80 * s.sd_pct)}%` }}/>
+          <em className="top-px size-3 rounded-circle absolute transform-[translateX(-50%)] bg-[#e0a21a]" style={{ left: `${x(s.mean_pct)}%` }}/></span>
+        <span className="text-right text-muted tabular-nums">{signed(s.mean_pct)}</span>
       </button>
     </li>)}
   </ol>

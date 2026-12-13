@@ -13,6 +13,8 @@ import { HeatLegend } from './HeatLegend'
 import type { EnvelopeColumn, EnvelopeRound, LapDriver } from '../api/types/season-envelope-rounds'
 import type { EventCarUpdates } from '../api/types/event-car-updates'
 
+const envMiniRow = 'gap-1.5 grid grid-cols-[58px_1fr] items-center h-4.25 text-[10.5px] text-muted'
+
 const GROUP_NAMES: Record<string, string> = { acceleration: 'Acceleration', braking: 'Braking', cornering: 'Cornering' }
 /** The colour of a round's cell is full at this many % against the field. */
 const FULL_AT = 12
@@ -64,16 +66,16 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
     actions={<><div className="analysis-pickers"><ChampionshipPicker docked={false} label="Team" caption={teamDisplayName(teams.get(chosen)!, year)} value={chosen}
       options={[...teams].sort((a, b) => teamDisplayName(a[1], year).localeCompare(teamDisplayName(b[1], year))).map(([id, name]) => ({ id, label: teamDisplayName(name, year) }))}
       onChange={id => { setTeam(id); setOpen(null) }}/></div><HeatLegend worse="weaker"/></>}>
-    <div className="tg-table-wrap"><table className="tg-table vt env-evo">
+    <div className="tg-table-wrap"><table className="tg-table vt env-evo border-separate w-full [border-spacing:3px]">
       <thead>
-        <tr><th/>{qs.map(r => { const n = parts.get(r.round) ?? 0
-          return <th key={r.round} className="env-parts"><button type="button" onClick={() => setOpen(r.round)} aria-pressed={shown === r.round}
+        <tr><th className="p-0.5 text-[10.5px]"/>{qs.map(r => { const n = parts.get(r.round) ?? 0
+          return <th key={r.round} className="p-0.5 text-[10.5px]"><button className="gap-0.75 flex flex-col items-center justify-end w-full h-13" type="button" onClick={() => setOpen(r.round)} aria-pressed={shown === r.round}
             title={n ? `${n} performance part${n > 1 ? 's' : ''} declared: tap to list them` : 'No performance parts declared'}>
-            {n > 0 && <small>{n}</small>}<b className="tint" style={{ ...colour(teams.get(chosen), year), height: n ? 6 + n / topParts * 30 : 2 } as CSSProperties}/></button></th> })}</tr>
-        <tr><th>Parts</th>{qs.map(r => <th key={r.round} className={r.round === round ? 'env-now' : ''}><button type="button" className="cp-sort" onClick={() => setOpen(r.round)}>R{r.round}</button></th>)}</tr>
+            {n > 0 && <small className="tracking-normal normal-case text-[10px] text-muted [button[aria-pressed=true]_&]:font-extrabold [button[aria-pressed=true]_&]:text-ink">{n}</small>}<b className="tint rounded-[3px] w-[70%] bg-[color-mix(in_srgb,var(--series)_55%,transparent)] [button[aria-pressed=true]_&]:bg-(color:--series)" style={{ ...colour(teams.get(chosen), year), height: n ? 6 + n / topParts * 30 : 2 } as CSSProperties}/></button></th> })}</tr>
+        <tr><th className="p-0.5 text-[10.5px]">Parts</th>{qs.map(r => <th key={r.round} className={`p-0.5 text-[10.5px] [&.env-now]:text-ink ${r.round === round ? 'env-now' : ''}`}><button type="button" className="cp-sort hover:text-ink" onClick={() => setOpen(r.round)}>R{r.round}</button></th>)}</tr>
       </thead>
       <tbody>{groups.map(g => [
-        <tr key={g} className="env-evo-group"><td colSpan={qs.length + 1}>{GROUP_NAMES[g]}</td></tr>,
+        <tr key={g}><td className="pt-2.5 text-muted font-bold text-[10px] tracking-[.16em] uppercase bg-transparent" colSpan={qs.length + 1}>{GROUP_NAMES[g]}</td></tr>,
         ...d.columns.map((c, k) => ({ c, k })).filter(({ c }) => c.group === g).map(({ c, k }) => <tr key={g + k}>
           <td>{bandName(c)}</td>
           {qs.map(r => { const v = r.measured ? value(r, k) : null, now = r.round === round ? ' env-now' : ''
@@ -97,10 +99,10 @@ function RoundParts({ year, round, team }: { year: number; round: number; team: 
   if (state.status !== 'ok') return null
   const t = (state.data as EventCarUpdates | null)?.teams.find(x => x.team.id === team)
   const parts = (t?.updates ?? []).filter(u => u.reason_group === 'performance')
-  return <div className="env-round-parts">
+  return <div className="gap-2 grid">
     <p><span className="eyebrow">Round {round} · {parts.length ? `${parts.length} performance part${parts.length > 1 ? 's' : ''}` : 'no performance parts declared'}</span>
-      {parts.length > 0 && <small> from the FIA's car presentation document</small>}</p>
-    {parts.length > 0 && <div className="env-chips">{parts.map(u => <span key={u.item} title={u.description}>{u.component}</span>)}</div>}
+      {parts.length > 0 && <small className="ml-2 text-muted"> from the FIA's car presentation document</small>}</p>
+    {parts.length > 0 && <div className="gap-1.5 flex flex-wrap">{parts.map(u => <span className="px-2.5 py-1.25 rounded-[99px] border border-line text-[12px] bg-surface text-muted" key={u.item} title={u.description}>{u.component}</span>)}</div>}
   </div>
 }
 
@@ -142,23 +144,23 @@ export function WhoGetsWhat({ year, round, session }: { year: number; round?: nu
   const eyebrow = show === 'Season' ? `${year} season · qualifying · teammates in one car` : `This race · ${session === 'sprint_qualifying' ? 'sprint qualifying' : 'qualifying'} · teammates in one car`
   return <Card className="champ-full" eyebrow={eyebrow} title="Who gets what from the car"
     actions={here ? <Segments label="Show" options={['Season', 'This race'] as const} value={view} change={setView}/> : undefined}>
-    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="env-minis">{pairs.map(([a, b]) => {
+    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="gap-3.5 grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">{pairs.map(([a, b]) => {
       const { out, both } = bands(a, b)
       const ca = colour(a.team.name, year, 0), cb = colour(b.team.name, year, 1)
-      return <section key={a.team.id} className="env-mini">
-        <header><b><span className="tint" style={ca}>{a.code}</span> <i>vs</i> <span className="tint" style={cb}>{b.code}</span></b>
-          <small>{teamDisplayName(a.team.name, year)}{show === 'Season' ? ` · ${both} sessions` : ''}</small></header>
-        <p className="env-mini-ends"><span>← {a.code} better</span><span>{b.code} better →</span></p>
-        {groups.map(g => <div key={g}><p className="env-mini-group">{GROUP_NAMES[g]}</p>
+      return <section key={a.team.id} className="px-3.5 pt-3.5 pb-2.5 rounded-2xl border border-line bg-surface-2">
+        <header className="gap-2 flex justify-between items-baseline"><b><span className="tint text-(color:--series)" style={ca}>{a.code}</span> <i className="not-italic text-quiet font-medium">vs</i> <span className="tint text-(color:--series)" style={cb}>{b.code}</span></b>
+          <small className="text-muted text-[11.5px] whitespace-nowrap">{teamDisplayName(a.team.name, year)}{show === 'Season' ? ` · ${both} sessions` : ''}</small></header>
+        <p className="mt-1.5 flex justify-between text-[10px] text-quiet"><span>← {a.code} better</span><span>{b.code} better →</span></p>
+        {groups.map(g => <div key={g}><p className="mt-2 mb-0.5 text-[9.5px] tracking-[.14em] uppercase text-quiet font-bold">{GROUP_NAMES[g]}</p>
           {d.columns.map((c, k) => ({ c, k })).filter(({ c }) => c.group === g).map(({ c, k }) => { const x = out[k]
             const few = x.diff == null || (show === 'Season' && x.n < MIN_SESSIONS)
-            if (few) return <div key={k} className="env-mini-row"><span>{c.band}</span><em>{x.n ? 'too few sessions' : 'not measured'}</em></div>
+            if (few) return <div key={k} className={`env-mini-row ${envMiniRow}`}><span>{c.band}</span><em className="not-italic text-quiet">{x.n ? 'too few sessions' : 'not measured'}</em></div>
             const v = x.diff!, w = Math.max(x.wins, x.n - x.wins), clear = show === 'This race' || w / x.n >= CLEAR
-            return <div key={k} className={'env-mini-row' + (clear ? '' : ' faint')}>
+            return <div key={k} className={`${envMiniRow} env-mini-row` + (clear ? '' : ' faint')}>
               <span>{c.band}</span>
-              <div className="env-mini-track"><i/>
-                <b className="tint" style={{ ...(v > 0 ? ca : cb), [v > 0 ? 'right' : 'left']: '50%', width: `${Math.min(50, Math.abs(v) / 8 * 50)}%` } as CSSProperties}/>
-                <small style={{ [v > 0 ? 'left' : 'right']: '52%' } as CSSProperties}>{Math.abs(v).toFixed(1)}{show === 'Season' ? ` · ${v > 0 ? x.wins : x.n - x.wins}/${x.n}` : ''}</small>
+              <div className="relative h-2.75"><i className="left-[50%] -inset-y-0.5 absolute w-px bg-line"/>
+                <b className="tint top-0 rounded-[3px] absolute h-2.75 bg-(color:--series) [.env-mini-row.faint_&]:opacity-30" style={{ ...(v > 0 ? ca : cb), [v > 0 ? 'right' : 'left']: '50%', width: `${Math.min(50, Math.abs(v) / 8 * 50)}%` } as CSSProperties}/>
+                <small className="-top-px absolute text-[10px] whitespace-nowrap [.env-mini-row.faint_&]:text-quiet" style={{ [v > 0 ? 'left' : 'right']: '52%' } as CSSProperties}>{Math.abs(v).toFixed(1)}{show === 'Season' ? ` · ${v > 0 ? x.wins : x.n - x.wins}/${x.n}` : ''}</small>
               </div>
             </div> })}
         </div>)}

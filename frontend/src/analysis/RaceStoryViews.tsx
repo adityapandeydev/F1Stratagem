@@ -7,6 +7,9 @@ import { teamDisplayName } from '../theme/teamColours'
 import { Tyre, count } from './Tyre'
 import type { EventRaceEvents, Neutralisation as RaceNeutral } from '../api/types/event-race-events'
 
+const rsRowName = 'text-muted text-[10.5px] font-bold tracking-[.12em] uppercase'
+const rsRow = 'gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[calc(var(--n)_*_9px)] h-8.5 items-end'
+
 /** One lap of one driver. */
 export type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
   age: number | null; pitIn: boolean; pitOut: boolean; clean: boolean; track: string | null; fresh: boolean | null }
@@ -21,7 +24,7 @@ const NEUTRAL_NAME: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual s
 export function Bands({ neutral, x, top, bottom }: { neutral: RaceNeutral[]; x: (lap: number) => number; top: number; bottom: number }) {
   return <>{neutral.filter(n => n.from_lap != null).map((n, k) => {
     const a = x(n.from_lap! - .5), b = x((n.to_lap ?? n.from_lap!) + .5)
-    return <rect key={k} x={a} y={top} width={Math.max(2, b - a)} height={bottom - top} className={'rs-band rs-' + n.kind}>
+    return <rect key={k} x={a} y={top} width={Math.max(2, b - a)} height={bottom - top} className={'rs-band [&.rs-sc]:fill-[rgb(255_214_10/10%)] [&&]:[&.rs-vsc]:fill-[rgb(255_159_10/9%)] rs-' + n.kind}>
       <title>{`${NEUTRAL_NAME[n.kind] ?? n.kind}: lap ${n.from_lap}${n.to_lap && n.to_lap !== n.from_lap ? '–' + n.to_lap : ''}`}</title></rect>
   })}</>
 }
@@ -64,24 +67,24 @@ export function WhatHappened({ drivers, ev, year }: { drivers: Driver[]; ev: Eve
   ]
   const tick = laps > 40 ? 5 : laps > 20 ? 5 : 2
   return <Card className="champ-full" eyebrow="Race summary" title="What happened"
-    actions={<p className="pace-legend rs-legend">{[['green', 'Green'], ['yellow', 'Yellow'], ['vsc', 'Virtual safety car'], ['sc', 'Safety car'], ['red', 'Red flag']]
-      .filter(([k]) => k === 'green' || (st as string[]).includes(k)).map(([k, n]) => <span key={k}><i className={'rs-k rs-' + k}/>{n}</span>)}
-      {maxRain > 0 && <span><i className="rs-k rs-rain"/>share on wet-weather tyres</span>}</p>}>
-    <div className="rs-tiles">{tiles.map(t => <div key={t.label} className={'rs-tile' + (t.tint ? ' tint lead' : '')} style={t.tint}>
-      <p className="eyebrow">{t.label}</p><b>{t.value}</b><small>{t.detail}</small></div>)}</div>
-    <div className="rs-time" style={{ '--n': laps } as CSSProperties} role="img" aria-label="Rain, track status and pit stops lap by lap">
-      {maxRain > 0 && <><span className="rs-row-name">Rain</span>
-        <span className="rs-row rs-rain-row">{rain.map((r, i) => <i key={i} style={{ height: `${r * 100}%` }} title={`Lap ${i + 1}: ${Math.round(r * 100)} % on wet-weather tyres`}/>)}</span></>}
-      <span className="rs-row-name">Track</span>
-      <span className="rs-row rs-track-row">{st.map((s, i) => {
+    actions={<p className="pace-legend justify-end">{[['green', 'Green'], ['yellow', 'Yellow'], ['vsc', 'Virtual safety car'], ['sc', 'Safety car'], ['red', 'Red flag']]
+      .filter(([k]) => k === 'green' || (st as string[]).includes(k)).map(([k, n]) => <span key={k}><i className={'rs-k rounded-[3px] [&.rs-green]:bg-[#2f9e57] [&&&]:[&.rs-vsc]:bg-[#ff9f0a] [&&&&]:[&.rs-sc]:bg-[#ffd60a] [&&]:[&.rs-yellow]:bg-[color-mix(in_srgb,#ffd60a_60%,#2f9e57)] rs-' + k}/>{n}</span>)}
+      {maxRain > 0 && <span><i className="rs-k rounded-[3px] bg-(color:--c-wet)"/>share on wet-weather tyres</span>}</p>}>
+    <div className="mb-5.5 gap-2.5 grid grid-cols-6 [&&]:upto-1100:grid-cols-3 [&&&]:upto-600:grid-cols-2">{tiles.map(t => <div key={t.label} className={'px-4 py-3.5 gap-1 rounded-2xl border border-line grid content-start bg-surface bg-none [&.lead]:border-[color-mix(in_srgb,var(--series)_55%,transparent)] [&.lead]:bg-transparent [&.lead]:bg-[linear-gradient(140deg,color-mix(in_srgb,var(--series)_28%,transparent),color-mix(in_srgb,var(--series)_6%,transparent))]' + (t.tint ? ' tint lead' : '')} style={t.tint}>
+      <p className="eyebrow">{t.label}</p><b className="text-[clamp(22px,2.2vw,30px)] font-light tracking-[-.03em] tabular-nums">{t.value}</b><small className="text-muted text-[12px] leading-[1.4]">{t.detail}</small></div>)}</div>
+    <div className="gap-x-2.5 gap-y-1.5 overflow-x-auto grid grid-cols-[54px_minmax(0,1fr)] items-center" style={{ '--n': laps } as CSSProperties} role="img" aria-label="Rain, track status and pit stops lap by lap">
+      {maxRain > 0 && <><span className={rsRowName}>Rain</span>
+        <span className={rsRow}>{rain.map((r, i) => <i className="rounded-t-[2px] rounded-b-none block bg-[color-mix(in_srgb,var(--c-wet)_70%,transparent)]" key={i} style={{ height: `${r * 100}%` }} title={`Lap ${i + 1}: ${Math.round(r * 100)} % on wet-weather tyres`}/>)}</span></>}
+      <span className={rsRowName}>Track</span>
+      <span className="mt-3.5 gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[calc(var(--n)_*_9px)] h-5.5">{st.map((s, i) => {
         const gone = out.filter(r => r.laps! + 1 === i + 1)
-        return <i key={i} className={'rs-' + s} title={`Lap ${i + 1}: ${s === 'green' ? 'green' : s === 'yellow' ? 'yellow flag' : NEUTRAL_NAME[s]}${gone.length ? ` · out: ${gone.map(r => r.driver.code).join(', ')}` : ''}`}>
-          {gone.length > 0 && <b className="rs-out">{gone.map(r => <span key={r.driver.code} className="tint" style={colour(team(r.driver.code), year)}>× {r.driver.code}</span>)}</b>}</i>
+        return <i key={i} className={'rounded-[3px] relative block h-full rs-' + s} title={`Lap ${i + 1}: ${s === 'green' ? 'green' : s === 'yellow' ? 'yellow flag' : NEUTRAL_NAME[s]}${gone.length ? ` · out: ${gone.map(r => r.driver.code).join(', ')}` : ''}`}>
+          {gone.length > 0 && <b className="left-[50%] bottom-[calc(100%_+_2px)] gap-px absolute transform-[translateX(-50%)] grid text-[9.5px] font-extrabold whitespace-nowrap text-center">{gone.map(r => <span key={r.driver.code} className="tint text-ink" style={colour(team(r.driver.code), year)}>× {r.driver.code}</span>)}</b>}</i>
       })}</span>
-      <span className="rs-row-name">Stops</span>
-      <span className="rs-row rs-stop-row">{stops.map((n, i) => <i key={i} style={{ height: `${n / maxStops * 100}%` }} title={`Lap ${i + 1}: ${count(n, 'car')} pitted`}/>)}</span>
+      <span className={rsRowName}>Stops</span>
+      <span className={rsRow}>{stops.map((n, i) => <i className="rounded-t-[2px] rounded-b-none block min-h-0 bg-[color-mix(in_srgb,var(--muted)_70%,transparent)]" key={i} style={{ height: `${n / maxStops * 100}%` }} title={`Lap ${i + 1}: ${count(n, 'car')} pitted`}/>)}</span>
       <span/>
-      <span className="rs-row rs-axis">{lapsN.map(n => <small key={n}>{n === 1 || n % tick === 0 ? n : ''}</small>)}</span>
+      <span className="gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[calc(var(--n)_*_9px)]">{lapsN.map(n => <small className="text-muted text-[10px] text-center" key={n}>{n === 1 || n % tick === 0 ? n : ''}</small>)}</span>
     </div>
     <Method>Track: each lap's status: the safety car, virtual safety car and red flag periods from race control; yellow where any car's lap
       had a yellow flag. Rain: the share of the cars running that lap on intermediates or wets. Stops: cars entering the pit lane on that lap.
@@ -109,20 +112,20 @@ export function LapRows({ drivers, year, focus }: { drivers: Driver[]; year: num
   const fmtTick = (v: number) => `${Math.floor(v / 60)}:${(v % 60).toFixed(step < 1 ? 1 : 0).padStart(step < 1 ? 4 : 2, '0')}`
   return <div className="rs-laps">
     <p className="pace-legend">{compounds.map(c => <span key={c}><Tyre compound={c === 'UNKNOWN' ? null : c}/></span>)}
-      <span><i className="rs-key-box"/>middle half</span><span><i className="rs-key-med"/>median</span><span className="pit-n">quickest median first · laps slower than the scale (wet or slowed laps) drawn at the right edge</span></p>
-    <ol>{rows.map((r, i) => <li key={r.d.id} className={'tint' + (focus && focus !== r.d.id ? ' dim' : '')} style={colour(r.d.team, year, r.d.step)}
+      <span><i className="rounded-[3px] border border-muted w-3.5 h-2.25 bg-ink-15"/>middle half</span><span><i className="w-0.75 h-3 bg-ink"/>median</span><span className="pit-n">quickest median first · laps slower than the scale (wet or slowed laps) drawn at the right edge</span></p>
+    <ol>{rows.map((r, i) => <li key={r.d.id} className={'tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_76px_150px] items-center min-h-8 transition-[opacity] duration-200 [&.dim]:opacity-30 [&&]:upto-700:grid-cols-[70px_minmax(0,1fr)_60px]' + (focus && focus !== r.d.id ? ' dim' : '')} style={colour(r.d.team, year, r.d.step)}
       title={`${r.d.code}: median ${fmtLap(r.median!)}, mean ${fmtLap(r.mean!)}, ${count(r.laps.length, 'clean lap')}`}>
-      <span className="pace-team"><i/>{r.d.code}<small>{teamDisplayName(r.d.team, year)}</small></span>
-      <span className="rs-lane">
-        {ticks.map(t => <i key={t} className="rs-grid" style={{ left: `${x(t)}%` }}/>)}
-        <i className="rs-box" style={{ left: `${x(r.q1!)}%`, width: `${Math.max(.4, x(r.q3!) - x(r.q1!))}%` }}/>
-        {r.laps.map((l, j) => <i key={l.lap} className={'rs-dot c-' + (l.compound ?? 'unknown').toLowerCase() + (l.time! > hi ? ' off' : '')} style={{ left: `${x(l.time!)}%`, top: `${50 + ((j % 3) - 1) * 24}%` }}
+      <span className="pace-team upto-700:last:hidden"><i className="bg-(color:--series)"/>{r.d.code}<small className="upto-700:hidden">{teamDisplayName(r.d.team, year)}</small></span>
+      <span className="relative h-7 upto-700:last:hidden">
+        {ticks.map(t => <i key={t} className="inset-y-0 absolute w-px bg-line opacity-50" style={{ left: `${x(t)}%` }}/>)}
+        <i className="inset-y-1.25 rounded-[5px] border border-[color-mix(in_srgb,var(--series)_55%,transparent)] absolute bg-[color-mix(in_srgb,var(--series)_18%,transparent)]" style={{ left: `${x(r.q1!)}%`, width: `${Math.max(.4, x(r.q3!) - x(r.q1!))}%` }}/>
+        {r.laps.map((l, j) => <i key={l.lap} className={'ml-[-3.5px] mt-[-3.5px] size-1.75 rounded-circle absolute bg-(color:--compound) [box-shadow:0_0_0_1px_var(--canvas)] [&.off]:-ml-1.25 [&.off]:rounded-[2px] [&.off]:w-1.25 c-' + (l.compound ?? 'unknown').toLowerCase() + (l.time! > hi ? ' off' : '')} style={{ left: `${x(l.time!)}%`, top: `${50 + ((j % 3) - 1) * 24}%` }}
           title={`${r.d.code} lap ${l.lap}: ${fmtLap(l.time!)}${l.age != null ? `, tyres ${l.age} laps old` : ''}`}/>)}
-        <i className="rs-med" style={{ left: `${x(r.median!)}%` }}/>
+        <i className="ml-[-1.5px] inset-y-0.5 rounded-[2px] absolute w-0.75 bg-(color:--series)" style={{ left: `${x(r.median!)}%` }}/>
       </span>
-      <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{i === 0 ? fmtLap(r.median!) : '+' + (r.median! - rows[0].median!).toFixed(2)}</span>
-      <span className="fl-num pit-n">{r.laps.length} laps · best {fmtLap(r.best!)}</span>
+      <span className={'fl-num upto-700:last:hidden' + (i === 0 ? ' fl-best' : '')}>{i === 0 ? fmtLap(r.median!) : '+' + (r.median! - rows[0].median!).toFixed(2)}</span>
+      <span className="fl-num pit-n upto-700:last:hidden">{r.laps.length} laps · best {fmtLap(r.best!)}</span>
     </li>)}</ol>
-    <div className="rs-laps-axis"><span/><span className="rs-lane">{ticks.map(t => <small key={t} style={{ left: `${x(t)}%` }}>{fmtTick(t)}</small>)}</span><span/><span/></div>
+    <div className="gap-3 grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_76px_150px] items-center [&&]:upto-700:grid-cols-[70px_minmax(0,1fr)_60px]"><span className="upto-700:last:hidden"/><span className="relative h-4.5 upto-700:last:hidden">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap" key={t} style={{ left: `${x(t)}%` }}>{fmtTick(t)}</small>)}</span><span className="upto-700:last:hidden"/><span className="upto-700:last:hidden"/></div>
   </div>
 }

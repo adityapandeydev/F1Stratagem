@@ -1,14 +1,44 @@
 @import "tailwindcss";
 
-/* Tailwind reads the site's own colours (the variables below, one set per theme), so there is one palette. ink-4 = the text
-   colour at 4 %. max-width variants include the width they name, as the site's media queries always have. */
+/* Tailwind reads the site's own colours (the variables below, one set per theme), so there is one palette: text-ink, text-muted,
+   border-line; ink-4 = the text colour at 4 %. Sizes are in px, as the whole site is. upto-900 = screens up to and including 900 px. */
 @theme inline {
-  --color-ink: var(--text); --color-muted: var(--muted); --color-quiet: var(--quiet); --color-line: var(--line); --color-team: var(--team);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-quiet: var(--quiet);
+  --color-line: var(--line);
+  --color-team: var(--team);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-hover: var(--surface-hover);
+  --color-pressed: var(--pressed);
+  --color-dialog: var(--dialog);
+  --color-dialog-line: var(--dialog-line);
+  --color-error: var(--error);
+  --color-better: var(--better);
+  --color-worse: var(--worse);
+  --color-canvas: var(--canvas);
   --color-tab-ink-text: var(--tab-ink-text);
-  --color-ink-2: color-mix(in srgb, var(--text) 2%, transparent); --color-ink-4: color-mix(in srgb, var(--text) 4%, transparent);
-  --color-ink-6: color-mix(in srgb, var(--text) 6%, transparent); --color-ink-8: color-mix(in srgb, var(--text) 8%, transparent);
+  --color-ink-2: color-mix(in srgb, var(--text) 2%, transparent);
+  --color-ink-3: color-mix(in srgb, var(--text) 3%, transparent);
+  --color-ink-4: color-mix(in srgb, var(--text) 4%, transparent);
+  --color-ink-5: color-mix(in srgb, var(--text) 5%, transparent);
+  --color-ink-6: color-mix(in srgb, var(--text) 6%, transparent);
+  --color-ink-7: color-mix(in srgb, var(--text) 7%, transparent);
+  --color-ink-8: color-mix(in srgb, var(--text) 8%, transparent);
+  --color-ink-9: color-mix(in srgb, var(--text) 9%, transparent);
   --color-ink-10: color-mix(in srgb, var(--text) 10%, transparent);
-  --radius-pill: 999px;
+  --color-ink-12: color-mix(in srgb, var(--text) 12%, transparent);
+  --color-ink-14: color-mix(in srgb, var(--text) 14%, transparent);
+  --color-ink-15: color-mix(in srgb, var(--text) 15%, transparent);
+  --color-ink-20: color-mix(in srgb, var(--text) 20%, transparent);
+  --color-ink-26: color-mix(in srgb, var(--text) 26%, transparent);
+  --color-ink-34: color-mix(in srgb, var(--text) 34%, transparent);
+  --color-ink-45: color-mix(in srgb, var(--text) 45%, transparent);
+  --color-ink-62: color-mix(in srgb, var(--text) 62%, transparent);
+  --color-ink-70: color-mix(in srgb, var(--text) 70%, transparent);
+  --spacing: 4px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-xl: 12px; --radius-2xl: 16px; --radius-pill: 999px; --radius-circle: 50%;
   --default-transition-timing-function: ease;
   --animate-updates-in: updates-in 260ms ease-out both;
 }
@@ -16,8 +46,28 @@
 @keyframes updates-in { from { opacity: 0; transform: translateX(var(--from, 0)); } to { opacity: 1; transform: none; } }
 @custom-variant hover (&:hover);
 @custom-variant light (:root[data-theme=light] &);
-@custom-variant upto-760 (@media (max-width: 760px));
+@custom-variant upto-1400 (@media (max-width: 1400px));
+@custom-variant upto-1280 (@media (max-width: 1280px));
+@custom-variant upto-1250 (@media (max-width: 1250px));
+@custom-variant upto-1200 (@media (max-width: 1200px));
 @custom-variant upto-1180 (@media (max-width: 1180px));
+@custom-variant upto-1100 (@media (max-width: 1100px));
+@custom-variant upto-1080 (@media (max-width: 1080px));
+@custom-variant upto-1050 (@media (max-width: 1050px));
+@custom-variant upto-1000 (@media (max-width: 1000px));
+@custom-variant upto-980 (@media (max-width: 980px));
+@custom-variant upto-960 (@media (max-width: 960px));
+@custom-variant upto-900 (@media (max-width: 900px));
+@custom-variant upto-860 (@media (max-width: 860px));
+@custom-variant upto-800 (@media (max-width: 800px));
+@custom-variant upto-780 (@media (max-width: 780px));
+@custom-variant upto-760 (@media (max-width: 760px));
+@custom-variant upto-700 (@media (max-width: 700px));
+@custom-variant upto-640 (@media (max-width: 640px));
+@custom-variant upto-620 (@media (max-width: 620px));
+@custom-variant upto-600 (@media (max-width: 600px));
+@custom-variant upto-560 (@media (max-width: 560px));
+@custom-variant from-781 (@media (min-width: 781px));
 
 @layer components {
 :root {

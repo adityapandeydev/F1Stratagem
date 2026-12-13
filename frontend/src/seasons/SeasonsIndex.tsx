@@ -9,13 +9,18 @@ import { seasonsList } from './shared'
 import { HistoryNav } from '../history/HistoryNav'
 import './seasons.css'
 
+const smallStyle = 'text-muted text-[11px] font-semibold tracking-[.06em] uppercase'
+const champName = 'gap-2 text-[14px] font-[650] whitespace-nowrap flex items-center min-w-0'
+const champNameI = 'rounded-[3px] flex-none w-1 h-4.25 bg-(color:--series)'
+const champNameSpan = 'overflow-hidden grid text-ellipsis'
+
 /** Every season, newest first, grouped by decade; a season opens its page. */
 export function SeasonsIndex() {
   const state = useApi(seasonsList, [])
-  return <main className="seasons" aria-labelledby="seasons-title">
+  return <main className="seasons gap-[clamp(22px,2vw,32px)] grid" aria-labelledby="seasons-title">
     <HistoryNav/>
-    <header className="seasons-heading">
-      <div><p className="eyebrow">History · 1950 to today</p><h1 id="seasons-title">Seasons</h1></div>
+    <header>
+      <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="seasons-title">Seasons</h1></div>
     </header>
     <Loaded state={state}>{({ seasons }) => {
       const decades = new Map<number, SeasonSummary[]>()
@@ -24,13 +29,13 @@ export function SeasonsIndex() {
         decades.set(d, [...(decades.get(d) ?? []), s])
       }
       return <>
-        <nav className="decade-jump" aria-label="Jump to a decade">
-          {[...decades.keys()].map(d => <a key={d} href={'#decade-' + d} onClick={glide}>{d}s</a>)}
+        <nav className="gap-1.5 flex flex-wrap" aria-label="Jump to a decade">
+          {[...decades.keys()].map(d => <a className="px-3 py-1.5 rounded-[99px] border border-line bg-surface text-muted text-[13px] font-semibold transition-[color,background] duration-200 hover:bg-pressed hover:text-ink" key={d} href={'#decade-' + d} onClick={glide}>{d}s</a>)}
         </nav>
-        {[...decades].map(([decade, list], i) => <section key={decade} id={'decade-' + decade} className="decade"
+        {[...decades].map(([decade, list], i) => <section key={decade} id={'decade-' + decade} className="scroll-mt-22.5 animate-[section-enter_640ms_cubic-bezier(.18,.82,.22,1)_calc(var(--i)_*_70ms)_backwards] [&&]:motion-reduce:animate-none"
           style={{ '--i': Math.min(i, 4) } as React.CSSProperties}>
-          <h2>{decade}s</h2>
-          <div className="season-grid">{list.map((s, j) => <SeasonTile key={s.season} s={s} index={j}/>)}</div>
+          <h2 className="mb-3 text-muted text-[13px] font-bold tracking-[.14em] uppercase">{decade}s</h2>
+          <div className="gap-3 grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">{list.map((s, j) => <SeasonTile key={s.season} s={s} index={j}/>)}</div>
         </section>)}
       </>
     }}</Loaded>
@@ -57,14 +62,14 @@ function SeasonTile({ s, index }: { s: SeasonSummary; index: number }) {
   const constructor = decided ? s.constructors_champion : s.constructors_leader
   const constructorText = constructor ? teamDisplayName(constructor.name, s.season)
     : s.season < 1958 ? 'Not held until 1958' : '–'
-  return <Link to={'/history/seasons/' + s.season} className="season-tile" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
-    <span className="season-year">{s.season}{s.has_notes && <sup title="This season has notes on its standings: see the season page">?</sup>}</span>
-    <span className="season-champs">
-      <span><small>{decided ? 'Drivers' : 'Leading driver'}</small>
-        <strong className="champ-name tint" style={driverTeam ? colour(driverTeam, s.season) : undefined}><i/><span>{driver?.name ?? '–'}</span></strong></span>
-      <span><small>{decided ? 'Constructors' : 'Leading constructor'}</small>
-        <strong className="champ-name tint" style={constructor ? colour(constructor.name, s.season) : undefined}>{constructor && <i/>}<span>{constructorText}</span></strong></span>
+  return <Link to={'/history/seasons/' + s.season} className="pr-4.5 pl-5.5 pt-4.5 pb-4 gap-3 overflow-hidden rounded-[20px] border border-line relative grid bg-transparent bg-(image:--glass) shadow-(--card-shadow) [transition:transform_.25s_cubic-bezier(.2,.8,.2,1),border-color_.25s] animate-[tile-enter_520ms_cubic-bezier(.2,.8,.2,1)_calc(var(--i,0)_*_70ms_+_var(--j)_*_35ms)_backwards] hover:border-[color-mix(in_srgb,var(--text)_18%,var(--line))] hover:transform-[translateY(-3px)] [&&]:motion-reduce:animate-none" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
+    <span className="text-[30px] font-[760] tracking-[-.03em] leading-none">{s.season}{s.has_notes && <sup className="ml-1 text-muted text-[13px]" title="This season has notes on its standings: see the season page">?</sup>}</span>
+    <span className="gap-1.5 grid">
+      <span className="grid"><small className={smallStyle}>{decided ? 'Drivers' : 'Leading driver'}</small>
+        <strong className={`tint ${champName}`} style={driverTeam ? colour(driverTeam, s.season) : undefined}><i className={champNameI}/><span className={champNameSpan}>{driver?.name ?? '–'}</span></strong></span>
+      <span className="grid"><small className={smallStyle}>{decided ? 'Constructors' : 'Leading constructor'}</small>
+        <strong className={`tint ${champName}`} style={constructor ? colour(constructor.name, s.season) : undefined}>{constructor && <i className={champNameI}/>}<span className={champNameSpan}>{constructorText}</span></strong></span>
     </span>
-    <span className="season-meta">{decided ? '' : 'In progress · '}{s.rounds} rounds{s.sprints ? ` · ${s.sprints} sprints` : ''}</span>
+    <span className={smallStyle}>{decided ? '' : 'In progress · '}{s.rounds} rounds{s.sprints ? ` · ${s.sprints} sprints` : ''}</span>
   </Link>
 }

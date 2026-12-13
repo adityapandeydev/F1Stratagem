@@ -39,7 +39,7 @@ export function CircuitMapView({ map, zones, marks, className = 'circuit circuit
     </g>}
     {marks && map.corners.filter(c => marks[c.number + c.letter]).map(c => {
       const [x0, y0] = project(c.x, c.y), n = marks[c.number + c.letter]
-      return <circle key={'m' + c.number + c.letter} cx={x0} cy={y0} r={6 + 26 * Math.sqrt(n / most)} className="pass-mark">
+      return <circle key={'m' + c.number + c.letter} cx={x0} cy={y0} r={6 + 26 * Math.sqrt(n / most)} className="fill-[#f2a900] [fill-opacity:.4] stroke-[#f2a900] stroke-[number:2.5]">
         <title>Turn {c.number}{c.letter}: {n} {n === 1 ? 'pass' : 'passes'}</title></circle>
     })}
     {map.corners.map(c => {

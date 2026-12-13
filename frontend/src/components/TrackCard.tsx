@@ -6,6 +6,9 @@ import { seasonCalendar } from '../weekend/calendar'
 import { teamColourByName } from '../theme/teamColours'
 import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
 
+const trackSplitsSpan = 'px-3 py-2.5 rounded-xl border border-line block bg-surface-2 text-[15px] font-bold tabular-nums text-ink [&.none]:border-line [&.none]:bg-surface-2 [&.overall]:bg-surface-2 [&.overall]:text-(color:--fastest) [&.personal]:bg-surface-2 [&&&]:[&.none]:text-muted [&&]:[&.overall]:border-[color-mix(in_srgb,var(--fastest)_45%,transparent)] [&&]:[&.personal]:text-(color:--personal) [&&&]:[&.personal]:border-line'
+const trackSplitsSmall = 'mb-1 block text-[10.5px] tracking-[.12em] uppercase text-quiet font-bold'
+
 type Outline = { rotation: number; points: [number, number, number][]; corners: { label: string; x: number; y: number }[]; pit: [number, number][] | null
   kind: string; zones: CircuitMap['zones']; note: string }
 
@@ -209,18 +212,18 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
           ) : mode === 'Speed' ? <div className="speed-key">80 <i /> 330 km/h</div> : <span className="speed-key">Car markers show team colours</span>}
         </div>
       </div>
-      <div className="splits track-splits">
+      <div className="splits track-splits mt-3 gap-2 grid grid-cols-4 [&&]:upto-620:grid-cols-2">
         {/* fastest of the session in purple; with a car selected, that driver's best (purple when it is the session's best) */}
         {[0, 1, 2].map(i => {
           const t = focus ? focus.best_sectors?.[i] ?? null : sectors[i]?.time ?? null
           const overall = !!t && t === sectors[i]?.time && (!focus || sectors[i]?.driver === focus.code)
           const who = focus ? focus.code : sectors[i]?.driver
-          return <span key={i} className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Sector ${i + 1}: ${who}` : undefined}><small>Sector {i + 1}</small>{t ?? '–'}</span>
+          return <span key={i} className={`${trackSplitsSpan} ${!t ? 'none' : overall ? 'overall' : 'personal'}`} title={t ? `Sector ${i + 1}: ${who}` : undefined}><small className={trackSplitsSmall}>Sector {i + 1}</small>{t ?? '–'}</span>
         })}
         {(() => {
           const t = focus ? focus.best : lap?.time ?? null
           const overall = !!t && t === lap?.time && (!focus || lap?.driver === focus.code)
-          return <span className={!t ? 'none' : overall ? 'overall' : 'personal'} title={t ? `Best lap: ${focus ? focus.code : lap?.driver}` : undefined}><small>Lap</small>{t ?? '–'}</span>
+          return <span className={`${trackSplitsSpan} ${!t ? 'none' : overall ? 'overall' : 'personal'}`} title={t ? `Best lap: ${focus ? focus.code : lap?.driver}` : undefined}><small className={trackSplitsSmall}>Lap</small>{t ?? '–'}</span>
         })()}
       </div>
     </section>

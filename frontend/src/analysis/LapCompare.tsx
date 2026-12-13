@@ -12,6 +12,11 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
 
+const lcFigsSpan = 'gap-0.5 inline-flex items-start flex-col'
+const lcFigsSmall = 'text-muted text-[10px] tracking-[.14em] uppercase font-bold'
+const cpSpeedLabelText = 'text-[9.5px] font-semibold fill-ink'
+const cpSpeedLabelTextClass = 'text-[9.5px] font-medium fill-muted'
+
 /** Mini-sectors the lap is cut into for the map (equal lengths). */
 const MINI = 25
 const CW = 900, CH = 230, DH = 110, PAD = 34
@@ -31,7 +36,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
   const set = (k: 0 | 1) => (code: string) => setPick(p => (k === 0 ? [code, p[1]] : [p[0], code]))
   const traces = state.status === 'ok' ? pick.map(c => state.data.traces.find(t => t.driver.code === c)).filter((t): t is LapTrace => !!t) : []
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · any two drivers`} title="Two laps compared">
-    <div className="story-bar cp-compare-bar">{([0, 1] as const).map(k =>
+    <div className="story-bar gap-2.5 flex flex-wrap">{([0, 1] as const).map(k =>
       <div key={k} className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label={k === 0 ? 'First driver' : 'Second driver'}
         caption={pick[k] || 'Pick a driver'} value={pick[k]} options={options.filter(o => o.id !== pick[1 - k])} onChange={set(k)}/></div>)}</div>
     {state.status === 'loading' ? <Loading/>
@@ -80,41 +85,41 @@ export function Compare({ a, b, d, year, map }: { a: LapTrace; b: LapTrace; d: E
   const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(Math.round(v))
   const full = (t: LapTrace) => t.throttle.length ? t.throttle.slice(0, n).filter(v => v >= 98).length / Math.min(n, t.throttle.length) * 100 : null
   return <>
-    <div className="lc-strip">{[a, b].map((t, k) => { const f = full(t)
-      return <div key={k} className="lc-figs tint" style={styles[k]}><span className="pace-team"><i/>{t.driver.code}</span>
-        <span><small>Lap</small><b className="fl-num">{t.lap_time_s.toFixed(3)}</b></span>
-        <span><small>Gap</small><b className="fl-num">{k === 0 ? '–' : (b.lap_time_s >= a.lap_time_s ? '+' : '−') + Math.abs(b.lap_time_s - a.lap_time_s).toFixed(3)}</b></span>
-        <span><small>Full throttle</small><b className="fl-num">{f != null ? f.toFixed(1) + ' %' : '–'}</b></span>
-        <span><small>Top speed</small><b className="fl-num">{Math.round(t.top_speed)} km/h</b></span>
-        {sa.length === 3 && <span><small>Sectors</small><b className="fl-num lc-sec">{(k === 0 ? sa : sb).map((v, j) => { const o = (k === 0 ? sb : sa)[j]
-          return <em key={j} className={v <= o ? 'fl-best' : ''}>{k === 0 ? v.toFixed(3) : (v - sa[j] >= 0 ? '+' : '−') + Math.abs(v - sa[j]).toFixed(3)}</em> })}</b></span>}
+    <div className="mb-2.5 gap-1.5 grid">{[a, b].map((t, k) => { const f = full(t)
+      return <div key={k} className="lc-figs tint px-4 py-3 gap-x-7.5 gap-y-2 rounded-[14px] border border-line flex flex-wrap items-center bg-surface-2" style={styles[k]}><span className="pace-team"><i/>{t.driver.code}</span>
+        <span className={lcFigsSpan}><small className={lcFigsSmall}>Lap</small><b className="fl-num">{t.lap_time_s.toFixed(3)}</b></span>
+        <span className={lcFigsSpan}><small className={lcFigsSmall}>Gap</small><b className="fl-num">{k === 0 ? '–' : (b.lap_time_s >= a.lap_time_s ? '+' : '−') + Math.abs(b.lap_time_s - a.lap_time_s).toFixed(3)}</b></span>
+        <span className={lcFigsSpan}><small className={lcFigsSmall}>Full throttle</small><b className="fl-num">{f != null ? f.toFixed(1) + ' %' : '–'}</b></span>
+        <span className={lcFigsSpan}><small className={lcFigsSmall}>Top speed</small><b className="fl-num">{Math.round(t.top_speed)} km/h</b></span>
+        {sa.length === 3 && <span className={lcFigsSpan}><small className={lcFigsSmall}>Sectors</small><b className="fl-num gap-2.5 inline-flex">{(k === 0 ? sa : sb).map((v, j) => { const o = (k === 0 ? sb : sa)[j]
+          return <em key={j} className={`not-italic ${v <= o ? 'fl-best' : ''}`}>{k === 0 ? v.toFixed(3) : (v - sa[j] >= 0 ? '+' : '−') + Math.abs(v - sa[j]).toFixed(3)}</em> })}</b></span>}
       </div> })}</div>
-    <div className="cp-compare-grid">
-      <svg className="cp-chart" viewBox={`0 0 ${CW} ${CH + DH + 16}`} role="img" aria-label={`Speed and gap, ${a.driver.code} against ${b.driver.code}`}>
-        {sectors.map((s, k) => { const sx = x(s / (d.length_m ?? length) * length); return <g key={k}><line x1={sx} x2={sx} y1={0} y2={CH + DH + 10} className="cp-sector-line"/><text x={sx + 4} y={12} className="cp-axis">S{k + 2}</text></g> })}
+    <div className="gap-4.5 grid grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] items-start [&&]:upto-1000:grid-cols-[1fr]">
+      <svg className="w-full h-auto block" viewBox={`0 0 ${CW} ${CH + DH + 16}`} role="img" aria-label={`Speed and gap, ${a.driver.code} against ${b.driver.code}`}>
+        {sectors.map((s, k) => { const sx = x(s / (d.length_m ?? length) * length); return <g key={k}><line x1={sx} x2={sx} y1={0} y2={CH + DH + 10} className="stroke-line [stroke-dasharray:3_4]"/><text x={sx + 4} y={12} className="cp-axis">S{k + 2}</text></g> })}
         {turnMarks.map(t => <text key={t.name} x={x(t.at)} y={CH - 4} className="cp-axis cp-turn-tick" textAnchor="middle">{t.name}</text>)}
-        {[a, b].map((t, k) => <g key={k} className="tint" style={styles[k]}><path d={line(t.speed, y)} className={'cp-trace' + (k === 1 && same ? ' dashed' : '')}/></g>)}
-        {lows.map((l, k) => <g key={'lo' + k} transform={`translate(${x(l.at)} ${Math.min(y(Math.min(l.va, l.vb)) + 12, CH - 27)})`} className="cp-speed-label">
-          <text textAnchor="middle" className="tint" style={styles[0]}>{Math.round(l.va)}</text>
-          <text textAnchor="middle" y="11" className="tint" style={styles[1]}>{signed(l.vb - l.va)}</text>
+        {[a, b].map((t, k) => <g key={k} className="tint" style={styles[k]}><path d={line(t.speed, y)} className={'fill-none stroke-(color:--series) stroke-2 [stroke-linejoin:round] [&.dashed]:[stroke-dasharray:6_4]' + (k === 1 && same ? ' dashed' : '')}/></g>)}
+        {lows.map((l, k) => <g key={'lo' + k} transform={`translate(${x(l.at)} ${Math.min(y(Math.min(l.va, l.vb)) + 12, CH - 27)})`}>
+          <text textAnchor="middle" className={`tint ${cpSpeedLabelText}`} style={styles[0]}>{Math.round(l.va)}</text>
+          <text textAnchor="middle" y="11" className={`tint ${cpSpeedLabelTextClass}`} style={styles[1]}>{signed(l.vb - l.va)}</text>
           <title>{`Lowest speed: ${a.driver.code} ${Math.round(l.va)} km/h, ${b.driver.code} ${Math.round(l.vb)} km/h`}</title></g>)}
-        {highs.map((h, k) => <g key={'hi' + k} transform={`translate(${x(h.at)} ${y(Math.max(h.va, h.vb)) - 15})`} className="cp-speed-label">
-          <text textAnchor="middle" className="tint" style={styles[0]}>{Math.round(h.va)}</text>
-          <text textAnchor="middle" y="10" className="tint" style={styles[1]}>{signed(h.vb - h.va)}</text>
+        {highs.map((h, k) => <g key={'hi' + k} transform={`translate(${x(h.at)} ${y(Math.max(h.va, h.vb)) - 15})`}>
+          <text textAnchor="middle" className={`tint ${cpSpeedLabelText}`} style={styles[0]}>{Math.round(h.va)}</text>
+          <text textAnchor="middle" y="10" className={`tint ${cpSpeedLabelTextClass}`} style={styles[1]}>{signed(h.vb - h.va)}</text>
           <title>{`Highest speed on the straight: ${a.driver.code} ${Math.round(h.va)} km/h, ${b.driver.code} ${Math.round(h.vb)} km/h`}</title></g>)}
         <text x={2} y={y(hi) + 4} className="cp-axis">{Math.round(hi)}</text><text x={2} y={y(lo)} className="cp-axis">{Math.round(lo)}</text>
         <g transform={`translate(0 ${CH + 10})`}>
-          <line x1={PAD} x2={CW - 8} y1={gy(0)} y2={gy(0)} className="cp-zero"/>
-          <g className="tint" style={styles[1]}><path d={line(gap, gy)} className="cp-trace thin"/></g>
+          <line x1={PAD} x2={CW - 8} y1={gy(0)} y2={gy(0)} className="stroke-line stroke-1"/>
+          <g className="tint" style={styles[1]}><path d={line(gap, gy)} className="fill-none stroke-(color:--series) stroke-[number:1.6] [stroke-linejoin:round]"/></g>
           <text x={2} y={gy(0) + 4} className="cp-axis">gap</text>
           <text x={CW - 8} y={12} className="cp-axis" textAnchor="end">{b.driver.code} {gap[n - 1] >= 0 ? '+' : '−'}{Math.abs(b.lap_time_s - a.lap_time_s).toFixed(3)} s at the line</text>
         </g>
       </svg>
       {map && map.kind !== 'outline' ? <MiniMap map={map} a={a} b={b} styles={styles} dist={dist}/> : <Empty>No map of this layout yet.</Empty>}
     </div>
-    <p className="pace-legend">{[a, b].map((t, k) => <span key={k} className="tint" style={styles[k]}><i className={'cp-line-key' + (k === 1 && same ? ' dashed' : '')}/>{t.driver.code} · {t.lap_time_s.toFixed(3)}
+    <p className="pace-legend">{[a, b].map((t, k) => <span key={k} className="tint" style={styles[k]}><i className={'mr-1.5 border-t-[2.5px] border-t-(color:--series) inline-block align-[3px] [&.dashed]:border-dashed' + (k === 1 && same ? ' dashed' : '')}/>{t.driver.code} · {t.lap_time_s.toFixed(3)}
       <small className="pit-n"> · top {Math.round(t.top_speed)} km/h{t.top_gear != null ? `, gear ${t.top_gear}` : ''}{t.top_rpm != null ? `, ${Math.round(t.top_rpm).toLocaleString()} rpm` : ''}</small></span>)}</p>
-    {sectors.length === 2 && <div className="tg-table-wrap"><table className="tg-table cp-sector-table">
+    {sectors.length === 2 && <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th><th>Sector 1</th><th>Sector 2</th><th>Sector 3</th><th>Lap</th></tr></thead>
       <tbody>{[[a, sa, sb], [b, sb, sa]].map(([t, mine, theirs]) => {
         const tr = t as LapTrace, m = mine as number[], o = theirs as number[]
@@ -139,14 +144,14 @@ function MiniMap({ map, a, b, styles, dist }: { map: CircuitMap; a: LapTrace; b:
     return { who: ta <= tb ? 0 : 1, d: 'M' + pts.slice(i0, i1 + 1).map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L'), gain: Math.abs(ta - tb) }
   })
   const wins = [segs.filter(s => s.who === 0).length, segs.filter(s => s.who === 1).length]
-  return <div className="cp-map">
-    <svg className="circuit circuit-static cp-turn-map" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Who was quicker in each mini-sector">
+  return <div className="p-2 rounded-[14px] bg-(color:--map-bg)">
+    <svg className="circuit circuit-static h-auto" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Who was quicker in each mini-sector">
       <g fill="none" strokeLinejoin="round" strokeLinecap="round">
         <path d={'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L') + ' Z'} className="road-edge" strokeWidth="24"/>
-        {segs.map((s, k) => <g key={k} className="tint" style={styles[s.who]}><path d={s.d} className="cp-mini" strokeWidth="12">
+        {segs.map((s, k) => <g key={k} className="tint" style={styles[s.who]}><path d={s.d} className="stroke-(color:--series)" strokeWidth="12">
           <title>{`Stretch ${k + 1}: ${[a, b][s.who].driver.code} quicker by ${s.gain.toFixed(3)} s`}</title></path></g>)}
       </g>
     </svg>
-    <p className="pace-legend cp-mini-key">{[a, b].map((t, k) => <span key={k} className="tint" style={styles[k]}><i className="cp-key cp-series"/>{t.driver.code} quicker in {wins[k]} of {MINI}</span>)}</p>
+    <p className="pace-legend justify-center">{[a, b].map((t, k) => <span key={k} className="tint" style={styles[k]}><i className="cp-key"/>{t.driver.code} quicker in {wins[k]} of {MINI}</span>)}</p>
   </div>
 }

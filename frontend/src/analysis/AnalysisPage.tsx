@@ -24,6 +24,8 @@ import '../championship/championship.css'
 import '../history/history.css'
 import './analysis.css'
 
+const championshipClass = '[--c-soft:#e8344a] [--c-medium:#f2c230] [--c-hard:#e9edf2] [--c-intermediate:#3dbb5c] [--c-wet:#3a7fe0] [--c-unknown:#7b8494] light:[--c-soft:#d4213a] light:[--c-medium:#c99a00] light:[--c-hard:#9aa3ad] light:[--c-intermediate:#23964a] light:[--c-wet:#1f63c6] light:[--c-unknown:#8a93a3]'
+
 type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string; allTime?: boolean }
 
 /** Every analysis view, grouped: the car, the race, the drivers. Each works for a whole season or one race. */
@@ -49,7 +51,7 @@ const groups = ['Car', 'Race', 'Drivers'] as const
 /** /analysis: the newest season. */
 export function AnalysisIndex() {
   const seasons = useApi(seasonsList, [])
-  if (seasons.status === 'loading') return <main className="championship analysis"><Loading/></main>
+  if (seasons.status === 'loading') return <main className={`championship analysis ${championshipClass}`}><Loading/></main>
   const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
   return <Navigate replace to={`/analysis/${latest}/race-pace`}/>
 }
@@ -86,14 +88,14 @@ export function AnalysisPage() {
     return s ? '?' + s : ''
   }
   const years = seasons.status === 'ok' ? [...seasons.data.seasons].map(s => s.season).sort((a, b) => a - b) : [year]
-  return <main className="championship analysis" aria-labelledby="analysis-title">
-    <header className="champ-heading analysis-heading">
+  return <main className={`championship analysis ${championshipClass}`} aria-labelledby="analysis-title">
+    <header className="champ-heading items-end">
       <div>
         <p className="eyebrow">Analysis · {view.allTime ? 'every season since 1996' : race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
-        <h1 id="analysis-title">{view.label}{view.tag && <span className="analysis-tag">{view.tag}</span>}</h1>
-        <p className="analysis-lead">{view.lead}</p>
+        <h1 className="gap-3.5 flex items-center" id="analysis-title">{view.label}{view.tag && <span className="px-3 py-1.25 rounded-[99px] border border-line text-muted text-[12px] font-bold tracking-[.12em] uppercase">{view.tag}</span>}</h1>
+        <p className="mt-2.5 max-w-[64ch] text-muted text-[15px] leading-[1.55]">{view.lead}</p>
       </div>
-      {!view.allTime && <div className="champ-actions analysis-pickers">
+      {!view.allTime && <div className="champ-actions analysis-pickers gap-2 flex items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
         <span className="season-pick">
           <ChampionshipPicker docked={false} label="Season" caption={`Season ${year}`} value={String(year)}
             options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}${keepDriver()}`)}/>
@@ -103,11 +105,11 @@ export function AnalysisPage() {
           onChange={k => navigate(`/analysis/${year}/${view.id}${keep(k)}`)}/>
       </div>}
     </header>
-    <nav className="analysis-tabs" aria-label="Analysis views">
-      {groups.map(g => <div key={g} className="analysis-group">
-        <span className="analysis-group-label">{g}</span>
-        <div>{views.filter(v => v.group === g).map(v =>
-          <Link key={v.id} to={`/analysis/${year}/${v.id}${query}`} className="analysis-tab" aria-current={v.id === view.id ? 'page' : undefined}>
+    <nav className="gap-x-6.5 gap-y-2.5 flex flex-wrap" aria-label="Analysis views">
+      {groups.map(g => <div key={g} className="gap-1.75 grid">
+        <span className="pl-1 text-[color:var(--quiet,var(--muted))] text-[10.5px] font-bold tracking-[.16em] uppercase">{g}</span>
+        <div className="gap-2 flex flex-wrap">{views.filter(v => v.group === g).map(v =>
+          <Link key={v.id} to={`/analysis/${year}/${v.id}${query}`} className="px-4.5 py-2.5 gap-2 rounded-[99px] border border-line inline-flex items-center bg-surface text-muted text-[14px] font-semibold transition-[color,background,border-color] duration-200 hover:border-muted hover:text-ink aria-[current=page]:bg-ink [&&]:aria-[current=page]:border-ink [&&]:aria-[current=page]:text-canvas" aria-current={v.id === view.id ? 'page' : undefined}>
             {v.label}</Link>)}</div>
       </div>)}
     </nav>

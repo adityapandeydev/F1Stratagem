@@ -34,17 +34,17 @@ function DockedPicker({ options, value, label, caption, onChange }: {
     document.addEventListener('keydown', escape)
     return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape) }
   }, [open])
-  return <div className="dock-picker" ref={root}>
-    {open && <div className="dock-sheet" id={id} role="group" aria-label={label}>
-      {options.map(option => <button type="button" key={option.id} aria-current={value === option.id}
+  return <div className="pointer-events-auto min-w-0" ref={root}>
+    {open && <div className="dock-sheet p-1.5 inset-x-3 bottom-[calc(70px_+_env(safe-area-inset-bottom))] gap-0.5 overflow-y-auto rounded-[18px] border border-line fixed max-h-[min(62vh,520px)] [overscroll-behavior:contain] grid grid-cols-2 [background:var(--glass),var(--canvas)] shadow-(--card-shadow) animate-[dock-sheet-in_200ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" id={id} role="group" aria-label={label}>
+      {options.map(option => <button className="px-3 py-2.75 gap-2.5 rounded-xl flex items-baseline text-muted text-[14px] text-left aria-current:font-[650] [&&]:aria-current:bg-pressed [&:is(:hover,:focus-visible,[aria-current=true])]:text-ink [&:is(:hover,:focus-visible,[aria-current=true])]:bg-surface-hover" type="button" key={option.id} aria-current={value === option.id}
         onClick={() => { onChange(option.id); setOpen(false) }}>
-        {option.detail && <small>{option.detail}</small>}{option.label}
+        {option.detail && <small className="min-w-[3ch] text-quiet tabular-nums">{option.detail}</small>}{option.label}
       </button>)}
     </div>}
-    <button type="button" className="dock-pill" aria-controls={id} aria-expanded={open} aria-label={label + ', ' + caption}
+    <button type="button" className="dock-pill px-4 py-2.75 gap-2 rounded-pill border border-line flex items-center max-w-full [background:var(--glass),var(--canvas)] text-ink text-[13px] font-[650] shadow-(--card-shadow) animate-[dock-pill-in_220ms_cubic-bezier(.2,.8,.2,1)] [&&]:motion-reduce:animate-none" aria-controls={id} aria-expanded={open} aria-label={label + ', ' + caption}
       disabled={options.length < 2} onClick={() => setOpen(!open)}>
-      <span>{caption}</span>
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
+      <span className="truncate">{caption}</span>
+      <svg className="flex-none transition-[transform] duration-180 [.dock-pill[aria-expanded=true]_&]:transform-[rotate(180deg)]" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 10 4-4 4 4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
     </button>
   </div>
 }
@@ -98,10 +98,10 @@ export function ChampionshipPicker({ options, value, label, caption, docked, onC
     <button style={{visibility: docked ? 'hidden' : undefined}} className="round-trigger" type="button" ref={trigger} aria-controls={id} aria-expanded={open}
       aria-label={label + ', ' + caption} disabled={options.length < 2} onClick={() => setOpen(!open)}>
       {caption}
-      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
+      <svg className="transition-[transform] duration-180 [&&]:motion-reduce:transition-none [.round-trigger[aria-expanded=true]_&]:transform-[rotate(180deg)]" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
     </button>
-    <div id={id} className="round-options" data-open={open} inert={!open} role="group" aria-label={label}>
-      {options.map(option => <button type="button" key={option.id}
+    <div id={id} className="round-options motion-reduce:transition-none data-[open=true]:opacity-100 data-[open=true]:transform-none data-[open=true]:visible data-[open=true]:[transition-delay:0s]" data-open={open} inert={!open} role="group" aria-label={label}>
+      {options.map(option => <button className="aria-current:font-[650] [&&]:aria-current:bg-pressed [&:is(:hover,:focus-visible,[aria-current=true])]:text-ink [&:is(:hover,:focus-visible,[aria-current=true])]:bg-surface-hover" type="button" key={option.id}
         aria-current={value === option.id} onClick={() => { onChange(option.id); close() }}>
         {option.detail && <small>{option.detail}</small>}{option.label}
       </button>)}

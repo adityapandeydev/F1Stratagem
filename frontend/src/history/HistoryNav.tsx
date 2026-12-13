@@ -16,7 +16,7 @@ export function HistoryNav() {
   const { pathname } = useLocation()
   const { group, pill } = useSelectionPill<HTMLElement>(pathname)
   return <nav ref={group} className="seg champ-segments history-nav" aria-label="History">
-    <span aria-hidden="true" className="selection-pill" ref={pill}/>
-    {historyParts.map(p => <NavLink key={p.path} to={p.path}><span className="tab-label">{p.label}</span></NavLink>)}
+    <span aria-hidden="true" className="rounded-lg absolute origin-[left_center] pointer-events-none bg-pressed [box-shadow:inset_0_1px_0_var(--line)]" ref={pill}/>
+    {historyParts.map(p => <NavLink className="px-3.5 py-1.75 rounded-lg relative z-1 text-muted text-[13px] font-semibold whitespace-nowrap transition-[color] duration-200 hover:text-ink aria-[current=page]:text-ink" key={p.path} to={p.path}><span className="tab-label">{p.label}</span></NavLink>)}
   </nav>
 }

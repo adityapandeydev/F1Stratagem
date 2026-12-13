@@ -9,6 +9,8 @@ import { colour, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { CircuitLeaderboard as Board, CircuitRecord } from '../api/types/circuit-leaderboard'
 
+const yearRange = 'gap-1.5 inline-flex items-center text-muted text-[12.5px] font-semibold'
+
 type Col = { key: string; label: string; title: string; value: (c: CircuitRecord['counts']) => number | null; show: (v: number) => string }
 const avg = (sum: number, n: number) => n ? sum / n : null
 const pct = (a: number, b: number) => b ? a / b * 100 : null
@@ -54,30 +56,30 @@ export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seas
   }, [state, sort, currentOnly])
   const by = (key: string) => setSort(s => ({ key, desc: s.key === key ? !s.desc : !lowerIsBetter.has(key) }))
   return <Card className="champ-full" eyebrow="Leaderboard" title={`Records here · ${from === to ? from : `${from}–${to}`}`} actions={<>
-    <span className="year-range">From
+    <span className={`year-range ${yearRange}`}>From
       <ChampionshipPicker docked={false} label="First season" caption={String(from)} value={String(from)} options={yearOptions}
         onChange={k => { const v = +k; setFrom(v); if (v > to) setTo(v) }}/></span>
-    <span className="year-range">to
+    <span className={`year-range ${yearRange}`}>to
       <ChampionshipPicker docked={false} label="Last season" caption={String(to)} value={String(to)} options={yearOptions}
         onChange={k => { const v = +k; setTo(v); if (v < from) setFrom(v) }}/></span>
     <Segments label="Who" options={['Drivers', 'Constructors'] as const} value={entity} change={setEntity}/>
     <Segments label="Show" options={['All', 'Current'] as const} value={currentOnly ? 'Current' : 'All'} change={v => setCurrentOnly(v === 'Current')}/>
   </>}>
     {state.status === 'loading' ? <Loading/> : state.status === 'error' ? <ErrorState message="The leaderboard could not be loaded." retry={() => location.reload()}/>
-      : <div className="standings-scroll"><table className="dir-table leaderboard">
+      : <div className="overflow-auto [scrollbar-width:thin]"><table className="dir-table">
         <thead><tr><th>#</th><th>{entity === 'Drivers' ? 'Driver' : 'Constructor'}</th>
           {cols.map(c => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
-            <button type="button" className={'sort' + (sort.key === c.key ? ' on' : '')} title={c.title} onClick={() => by(c.key)}>
-              {c.label}{sort.key === c.key && <i aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>)}</tr></thead>
+            <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === c.key ? ' on' : '')} title={c.title} onClick={() => by(c.key)}>
+              {c.label}{sort.key === c.key && <i className="not-italic" aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>)}</tr></thead>
         <tbody>{(all ? rows : rows.slice(0, PAGE)).map((r, i) => <tr key={r.id} className={'standing-row' + (r.current ? '' : ' past') + (kind === 'constructor' ? ' tint' : '')}
           style={{ ...(kind === 'constructor' ? colour(r.name, r.last_season) : {}), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
-          <td>{i + 1}</td>
-          <th scope="row"><div className="entry-name">{kind === 'constructor' && <i/>}{kind === 'constructor' ? teamDisplayName(r.name, r.last_season) : r.name}
-            {!r.current && <span className="nationality">last {r.last_season}</span>}</div></th>
-          {cols.map(c => { const v = c.value(r.counts); return <td key={c.key} className={c.key === sort.key ? 'score' : undefined}>{v == null ? '–' : c.show(v)}</td> })}
+          <td className="[.past>&]:text-ink-45 [.past:hover>&]:text-ink">{i + 1}</td>
+          <th className="px-2 py-0 h-12.5 [.past>&]:text-ink-45 [.past:hover>&]:text-ink" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind === 'constructor' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructor' ? teamDisplayName(r.name, r.last_season) : r.name}
+            {!r.current && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">last {r.last_season}</span>}</div></th>
+          {cols.map(c => { const v = c.value(r.counts); return <td key={c.key} className={`[&.score]:text-ink [&.score]:font-bold [&.score]:text-[15px] [&&]:[.past>&]:text-ink-45 [&&]:[.past:hover>&]:text-ink ${c.key === sort.key ? 'score' : undefined}`}>{v == null ? '–' : c.show(v)}</td> })}
         </tr>)}</tbody>
       </table></div>}
-    {rows.length > PAGE && <button type="button" className="show-all" onClick={() => setAll(!all)}>
+    {rows.length > PAGE && <button type="button" className="px-4 py-2 mx-auto mt-3 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] hover:border-muted" onClick={() => setAll(!all)}>
       {all ? `Show the first ${PAGE}` : `Show all ${rows.length} ${entity.toLowerCase()}`}</button>}
     {state.status === 'ok' && !rows.length && <p className="state empty">No {entity.toLowerCase()} raced here in these seasons.</p>}
     <p className="dir-foot">Greyed: not racing in {state.status === 'ok' ? state.data.current_season : 'the current season'}. Averages count only races with that figure; places gained count classified finishers with a grid slot. Drivers carry no team colour: they may have raced here for several teams.</p>

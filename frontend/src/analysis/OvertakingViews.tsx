@@ -4,6 +4,17 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { EventRaceEvents, RaceEventDriver } from '../api/types/event-race-events'
 import { count } from './Tyre'
 
+const ovLab = 'fill-muted text-[10.5px] font-semibold [.on_&]:fill-ink [.on_&]:font-extrabold'
+const ovBarsHeadSpan = '[&:nth-last-child(-n+2)]:text-right'
+const ovDualHB = 'font-bold last:pl-2 first:pr-2 first:text-right first:text-[#e5484d] [&&]:last:text-[#2f9e57]'
+const ovDual = 'grid grid-cols-[1fr_1fr] items-center h-3'
+const ovLost = 'gap-1.25 border-r-[1.5px] border-r-muted flex items-center h-full justify-end'
+const ovDualSmall = 'text-muted text-[10.5px] tabular-nums'
+const ovLostI = 'rounded-l-sm rounded-r-none h-2.25 bg-[#e5484d] opacity-85'
+const ovMade = 'gap-1.25 flex items-center h-full'
+const ovMadeI = 'rounded-l-none rounded-r-sm h-2.25 bg-(color:--series)'
+const ovBarsHeadSpanClass = '[&:nth-last-child(-n+2)]:text-right [&&]:[&:nth-last-child(2)]:text-left'
+
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
 const NEUTRAL: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
 
@@ -17,16 +28,16 @@ export function GridFlag({ d, year, focus, pick }: { d: EventRaceEvents; year: n
   const moved = [...runners].filter(r => r.finish != null).sort((a, b) => Math.abs(grid(b) - b.finish!) - Math.abs(grid(a) - a.finish!)).slice(0, 4).map(r => r.driver.code)
   const lit = new Set(focus ? [focus] : moved)
   const order = [...runners].sort((a, b) => Number(lit.has(a.driver.code)) - Number(lit.has(b.driver.code)))
-  return <svg viewBox={`0 0 ${W} ${H}`} className="ov-slope" role="img" aria-label="Grid, lap 1 and finishing positions">
-    {[['Grid', left], ['Lap 1', mid], ['Flag', right]].map(([t, x]) => <text key={t} x={x} y={12} textAnchor="middle" className="ov-col">{t}</text>)}
+  return <svg viewBox={`0 0 ${W} ${H}`} className="overflow-visible w-full h-auto" role="img" aria-label="Grid, lap 1 and finishing positions">
+    {[['Grid', left], ['Lap 1', mid], ['Flag', right]].map(([t, x]) => <text key={t} x={x} y={12} textAnchor="middle" className="fill-muted text-[10.5px] font-bold tracking-[.1em] uppercase">{t}</text>)}
     {order.map(r => { const on = lit.has(r.driver.code), c = r.driver.code
       const pts = [[left, y(grid(r))], ...(r.lap1 != null ? [[mid, y(r.lap1)]] : []), ...(r.finish != null && !r.cause ? [[right, y(r.finish)]] : [])]
-      return <g key={c} className={'tint' + (on ? ' on' : '')} style={colour(r.driver.team.name, year)} onClick={() => pick(c)}>
-        <polyline points={pts.map(p => p.join(',')).join(' ')} className="ov-line"/>
-        {pts.map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r={on ? 4 : 2.5} className="ov-dot"/>)}
-        <text x={left - 8} y={y(grid(r)) + 3.5} textAnchor="end" className="ov-lab">{r.pit_lane_start ? 'PL' : grid(r)} {c}</text>
-        {r.finish != null && !r.cause ? <text x={right + 8} y={y(r.finish) + 3.5} className="ov-lab">{c} {r.finish}</text>
-          : r.lap1 != null && <text x={mid + 6} y={y(r.lap1) - 5} className="ov-out">× {c}</text>}
+      return <g key={c} className={'tint cursor-pointer' + (on ? ' on' : '')} style={colour(r.driver.team.name, year)} onClick={() => pick(c)}>
+        <polyline points={pts.map(p => p.join(',')).join(' ')} className="fill-none stroke-muted [stroke-opacity:.3] stroke-[number:1.2] [.on_&]:stroke-(color:--series) [.on_&]:[stroke-opacity:1] [.on_&]:stroke-[number:2.6]"/>
+        {pts.map((p, k) => <circle key={k} cx={p[0]} cy={p[1]} r={on ? 4 : 2.5} className="fill-muted [fill-opacity:.5] [.on_&]:fill-(color:--series) [.on_&]:[fill-opacity:1]"/>)}
+        <text x={left - 8} y={y(grid(r)) + 3.5} textAnchor="end" className={ovLab}>{r.pit_lane_start ? 'PL' : grid(r)} {c}</text>
+        {r.finish != null && !r.cause ? <text x={right + 8} y={y(r.finish) + 3.5} className={ovLab}>{c} {r.finish}</text>
+          : r.lap1 != null && <text x={mid + 6} y={y(r.lap1) - 5} className="fill-[#e5484d] text-[10px] font-bold">× {c}</text>}
         <title>{c}: {r.pit_lane_start ? 'pit lane' : 'P' + grid(r)} → P{r.lap1 ?? '–'} after lap 1 → {r.cause ? r.cause : 'P' + (r.finish ?? '–')}</title>
       </g> })}
   </svg>
@@ -38,16 +49,16 @@ export function PassBars({ d, year, focus, pick }: { d: EventRaceEvents; year: n
     .sort((a, b) => b.net - a.net || b.r.passes_made - a.r.passes_made)
   const max = Math.max(1, ...rows.flatMap(x => [x.r.passes_made, x.r.passes_lost]))
   return <div className="ov-bars">
-    <div className="ov-bars-head"><span/><span>Driver</span><span className="ov-dual-h"><b>passed by others</b><b>passes made</b></span><span>Start</span><span>Net</span></div>
-    <ol>{rows.map(({ r, start, net }, i) => <li key={r.driver.number} className={'tint' + (focus === r.driver.code ? ' on' : '')} style={colour(r.driver.team.name, year)}
+    <div className="pb-1.5 gap-2.5 grid grid-cols-[22px_minmax(100px,150px)_minmax(0,1fr)_40px_40px] items-center text-muted text-[10.5px] font-bold tracking-[.08em] uppercase"><span className={ovBarsHeadSpan}/><span className={ovBarsHeadSpan}>Driver</span><span className="grid grid-cols-[1fr_1fr] [&:nth-last-child(-n+2)]:text-right"><b className={ovDualHB}>passed by others</b><b className={ovDualHB}>passes made</b></span><span className={ovBarsHeadSpan}>Start</span><span className={ovBarsHeadSpan}>Net</span></div>
+    <ol>{rows.map(({ r, start, net }, i) => <li key={r.driver.number} className={'tint gap-2.5 rounded-md grid grid-cols-[22px_minmax(100px,150px)_minmax(0,1fr)_40px_40px] items-center min-h-6.25 text-[12.5px] cursor-pointer' + (focus === r.driver.code ? ' on' : '')} style={colour(r.driver.team.name, year)}
       onClick={() => pick(r.driver.code)} title={`${r.driver.code}: ${count(r.passes_made, 'pass', 'passes')} made, passed ${r.passes_lost} times. Click to show every pass.`}>
       <span className="fl-num pit-n">{i + 1}</span>
-      <span className="pace-team"><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>
-      <span className="ov-dual">
-        <span className="ov-lost">{r.passes_lost > 0 && <small>{r.passes_lost}</small>}<i style={{ width: `${r.passes_lost / max * 100}%` }}/></span>
-        <span className="ov-made"><i style={{ width: `${r.passes_made / max * 100}%` }}/>{r.passes_made > 0 && <small>{r.passes_made}</small>}</span>
+      <span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>
+      <span className={ovDual}>
+        <span className={ovLost}>{r.passes_lost > 0 && <small className={ovDualSmall}>{r.passes_lost}</small>}<i className={ovLostI} style={{ width: `${r.passes_lost / max * 100}%` }}/></span>
+        <span className={ovMade}><i className={ovMadeI} style={{ width: `${r.passes_made / max * 100}%` }}/>{r.passes_made > 0 && <small className={ovDualSmall}>{r.passes_made}</small>}</span>
       </span>
-      <span className={'fl-num' + (start != null && start > 0 ? ' re-up' : start != null && start < 0 ? ' re-down' : '')}>{start == null ? '–' : signed(start)}</span>
+      <span className={'fl-num [&.re-down]:text-muted' + (start != null && start > 0 ? ' re-up' : start != null && start < 0 ? ' re-down' : '')}>{start == null ? '–' : signed(start)}</span>
       <b className="fl-num">{signed(net)}</b>
     </li>)}</ol>
   </div>
@@ -62,16 +73,16 @@ export function PassLaps({ d, focus, year }: { d: EventRaceEvents; focus: string
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
   const step = laps > 40 ? 10 : 5
   return <>
-    <div className="ov-laps" style={{ '--rows': tall } as CSSProperties}>
-      {d.neutral.filter(n => n.from_lap != null).map((n, k) => <i key={k} className={'sx-band sx-' + n.kind} title={`${NEUTRAL[n.kind]}: passes not counted`}
+    <div className="relative h-[calc(var(--rows)_*_14px_+_22px)]" style={{ '--rows': tall } as CSSProperties}>
+      {d.neutral.filter(n => n.from_lap != null).map((n, k) => <i key={k} className={'-inset-y-0.5 absolute pointer-events-none [&.sx-sc]:bg-[rgb(255_214_10/16%)] [&&]:[&.sx-vsc]:bg-[rgb(255_159_10/14%)] [&&&]:[&.sx-red]:bg-[rgb(229_72_77/18%)] sx-' + n.kind} title={`${NEUTRAL[n.kind]}: passes not counted`}
         style={{ left: `${x(n.from_lap!)}%`, width: `${((n.to_lap ?? n.from_lap!) - n.from_lap! + 1) / laps * 100}%` }}/>)}
-      {by.map((list, k) => list.length > 0 && <span key={k} className="sx-col" style={{ left: `${x(k + 1)}%`, width: `${100 / laps}%` }}>
+      {by.map((list, k) => list.length > 0 && <span key={k} className="bottom-0 gap-0.5 absolute flex flex-col-reverse items-center" style={{ left: `${x(k + 1)}%`, width: `${100 / laps}%` }}>
         {[...list].sort((a, b) => Number(a.passer === focus) - Number(b.passer === focus)).map((p, j) => { const mine = focus && p.passer === focus
           return <i key={j} className={'ov-sq' + (mine ? ' on tint' : focus && p.passed === focus ? ' lost' : '')} style={mine ? colour(team(p.passer), year) : undefined}
             title={`Lap ${p.lap}: ${p.passer} passed ${p.passed} for P${p.position}`}>
-            {mine && <b className="ov-tag">on {p.passed} for P{p.position}</b>}</i> })}</span>)}
+            {mine && <b className="ov-tag left-[50%] bottom-[calc(100%_+_3px)] absolute transform-[translateX(-50%)] whitespace-nowrap text-[10px] font-[750] text-ink">on {p.passed} for P{p.position}</b>}</i> })}</span>)}
     </div>
-    <div className="sx-stops-axis">{Array.from({ length: Math.floor(laps / step) + 1 }, (_, k) => Math.max(1, k * step)).map(l => <small key={l} style={{ left: `${x(l)}%` }}>{l}</small>)}</div>
+    <div className="mt-1 relative h-4">{Array.from({ length: Math.floor(laps / step) + 1 }, (_, k) => Math.max(1, k * step)).map(l => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px]" key={l} style={{ left: `${x(l)}%` }}>{l}</small>)}</div>
   </>
 }
 
@@ -81,14 +92,14 @@ type SeasonDriver = { driver: { id: string; code: string; team: { name: string }
 export function SeasonPassBars({ rows, year }: { rows: SeasonDriver[]; year: number }) {
   const sorted = [...rows].sort((a, b) => (b.passes_made - b.passes_lost) - (a.passes_made - a.passes_lost))
   const max = Math.max(1, ...rows.flatMap(r => [r.passes_made, r.passes_lost]))
-  return <div className="ov-bars ov-season">
-    <div className="ov-bars-head"><span>Driver</span><span className="ov-dual-h"><b>← passed by others</b><b>passes made →</b></span><span>Net</span></div>
-    <ol>{sorted.map(r => <li key={r.driver.id} className="tint" style={colour(r.driver.team.name, year)}
+  return <div className="ov-bars">
+    <div className="pb-1.5 gap-2.5 grid grid-cols-[minmax(90px,140px)_minmax(0,1fr)_44px] items-center text-muted text-[10.5px] font-bold tracking-[.08em] uppercase"><span className={ovBarsHeadSpanClass}>Driver</span><span className="grid grid-cols-[1fr_1fr] [&:nth-last-child(-n+2)]:text-right [&&]:[&:nth-last-child(2)]:text-left"><b className={ovDualHB}>← passed by others</b><b className={ovDualHB}>passes made →</b></span><span className={ovBarsHeadSpanClass}>Net</span></div>
+    <ol>{sorted.map(r => <li key={r.driver.id} className="tint gap-2.5 rounded-md grid grid-cols-[minmax(90px,140px)_minmax(0,1fr)_44px] items-center min-h-6.25 text-[12.5px] cursor-default" style={colour(r.driver.team.name, year)}
       title={`${r.driver.code}: ${r.passes_made} made, passed ${r.passes_lost} times, ${count(r.races, 'race')}`}>
-      <span className="pace-team"><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>
-      <span className="ov-dual">
-        <span className="ov-lost"><small>{r.passes_lost}</small><i style={{ width: `${r.passes_lost / max * 100}%` }}/></span>
-        <span className="ov-made"><i style={{ width: `${r.passes_made / max * 100}%` }}/><small>{r.passes_made}</small></span>
+      <span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>
+      <span className={ovDual}>
+        <span className={ovLost}><small className={ovDualSmall}>{r.passes_lost}</small><i className={ovLostI} style={{ width: `${r.passes_lost / max * 100}%` }}/></span>
+        <span className={ovMade}><i className={ovMadeI} style={{ width: `${r.passes_made / max * 100}%` }}/><small className={ovDualSmall}>{r.passes_made}</small></span>
       </span>
       <b className="fl-num">{signed(r.passes_made - r.passes_lost)}</b>
     </li>)}</ol>
@@ -100,11 +111,11 @@ export function PassesPerRace({ races, name }: { races: { event_key: string; ses
   const gp = races.filter(r => r.session !== 'sprint')
   const max = Math.max(1, ...gp.map(r => r.passes)), avg = gp.reduce((a, r) => a + r.passes, 0) / Math.max(1, gp.length)
   return <>
-    <div className="ov-per" style={{ '--n': gp.length } as CSSProperties}>
-      <i className="ov-avg" style={{ bottom: `${avg / max * 100}%` }} title={`Average ${avg.toFixed(0)} passes`}/>
-      {gp.map(r => <span key={r.event_key} title={`${name(r.event_key)}: ${r.passes} passes`}><b>{r.passes}</b><i style={{ height: `${r.passes / max * 100}%` }}/></span>)}
+    <div className="mt-3.5 gap-1 relative grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-45 items-end" style={{ '--n': gp.length } as CSSProperties}>
+      <i className="inset-x-0 border-t-[1.5px] border-t-ink border-dashed absolute h-0 opacity-60 z-1" style={{ bottom: `${avg / max * 100}%` }} title={`Average ${avg.toFixed(0)} passes`}/>
+      {gp.map(r => <span className="gap-0.75 flex flex-col justify-end items-center h-full" key={r.event_key} title={`${name(r.event_key)}: ${r.passes} passes`}><b className="text-[9.5px] text-muted font-[650]">{r.passes}</b><i className="rounded-t-sm rounded-b-none block w-full bg-[color-mix(in_srgb,#5b6cf0_75%,transparent)]" style={{ height: `${r.passes / max * 100}%` }}/></span>)}
     </div>
-    <div className="ov-per-axis" style={{ '--n': gp.length } as CSSProperties}>{gp.map((r, k) => <small key={r.event_key}>{k + 1}</small>)}</div>
-    <p className="pace-legend"><span><i className="ov-avg-key"/>season average, {avg.toFixed(0)} a race</span><span className="pit-n">grands prix only</span></p>
+    <div className="mt-1 gap-1 grid grid-cols-[repeat(var(--n),minmax(0,1fr))]" style={{ '--n': gp.length } as CSSProperties}>{gp.map((r, k) => <small className="text-center text-muted text-[10px]" key={r.event_key}>{k + 1}</small>)}</div>
+    <p className="pace-legend"><span><i className="rounded-none border-t-[1.5px] border-t-ink border-dashed w-4 h-0 bg-transparent"/>season average, {avg.toFixed(0)} a race</span><span className="pit-n">grands prix only</span></p>
   </>
 }

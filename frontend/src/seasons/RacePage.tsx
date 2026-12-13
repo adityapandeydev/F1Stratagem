@@ -16,6 +16,16 @@ import type { RaceSummary } from '../api/types/season-races'
 import '../championship/championship.css'
 import './seasons.css'
 
+const raceStepsA = 'px-3 py-1.75 rounded-[99px] border border-line bg-surface text-[13px] font-[650] hover:bg-pressed'
+const raceAnalysisLinkSpan = 'last:text-[22px] first:gap-1 first:grid'
+const standingsScroll = 'overflow-auto [scrollbar-width:thin]'
+const entryName = 'gap-2.25 flex items-center font-[650]'
+const entryNameI = 'rounded-[3px] w-1 h-6.5 bg-(color:--series)'
+const raceTilesDiv = 'px-4 py-3.5 rounded-2xl border border-line bg-surface-2 min-w-0'
+const raceTilesSmall = 'block text-[10.5px] tracking-[.14em] uppercase text-muted font-bold'
+const raceTilesB = 'mt-1.5 truncate block text-[24px] font-light tracking-[-.02em] text-ink'
+const raceTilesSpan = 'mt-0.5 truncate block text-[12px] text-muted'
+
 type Session = 'Race' | 'Sprint' | 'Qualifying'
 
 /** Stepping to a later race slides the page in from the right, to an earlier one from the left. */
@@ -56,9 +66,9 @@ export function RacePage() {
   }, [prev, next])
   if (!Number.isInteger(year) || !Number.isInteger(round) || round < 1) return <NotFound />
   if (races.status === 'ok' && i < 0) return <NotFound />
-  return <div className="race-slider">
+  return <div className="overflow-x-clip relative">
     <AnimatePresence mode="popLayout" initial={false} custom={step.dir}>
-      <motion.main key={`${year}-${round}`} className="championship race-page" aria-labelledby="race-title"
+      <motion.main key={`${year}-${round}`} className="championship race-page w-full" aria-labelledby="race-title"
         custom={step.dir} variants={slide} initial="enter" animate="center" exit="exit">
         {races.status === 'loading' ? <Loading label="Loading the race…"/>
           : races.status === 'error' ? <ErrorState message="The race could not be loaded." retry={() => location.reload()}/>
@@ -78,13 +88,13 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
   if (seen.shown !== shown) setSeen({ shown, dir: sessions.indexOf(shown) > sessions.indexOf(seen.shown) ? 1 : -1 })
   return <>
     <header className="champ-heading">
-      <div><Link className="back-link" to={`/history/seasons/${year}`}>← {year} season</Link>
+      <div><Link className="mb-2.5 inline-block text-muted text-[13px] font-semibold hover:text-ink" to={`/history/seasons/${year}`}>← {year} season</Link>
         <p className="eyebrow">Round {e.round} · {longDate(e.date)}</p>
-        <h1 id="race-title" className="race-title">{e.name}</h1></div>
-      <div className="champ-actions">
-        <nav className="race-steps" aria-label="Other races">
-          {prev && <Link to={`/history/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link>}
-          {next && <Link to={`/history/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link>}
+        <h1 id="race-title" className="font-[760] tracking-[-.045em] leading-[.95]">{e.name}</h1></div>
+      <div className="champ-actions gap-2 flex items-center flex-wrap justify-end relative z-3 [&&]:upto-1080:justify-start">
+        <nav className="gap-1.5 flex" aria-label="Other races">
+          {prev && <Link className={raceStepsA} to={`/history/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link>}
+          {next && <Link className={raceStepsA} to={`/history/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link>}
         </nav>
         <Segments label="Session" options={sessions} value={shown} change={setSession}/>
       </div>
@@ -92,7 +102,7 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
     <RaceTiles season={year} keyed={key}/>
     <Card className="champ-full" eyebrow={shown === 'Qualifying' ? 'Qualifying' : 'Classification'}
       title={shown === 'Race' ? shortName(e.name) : `${shown} · ${shortName(e.name)}`}>
-      <div className="session-slider">
+      <div className="overflow-hidden relative">
         <AnimatePresence mode="popLayout" initial={false} custom={seen.dir}>
           <motion.div key={shown} custom={seen.dir} variants={sessionSlide} initial="enter" animate="center" exit="exit">
             {shown === 'Qualifying' ? <QualifyingTable season={year} keyed={key}/>
@@ -101,10 +111,10 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
         </AnimatePresence>
       </div>
     </Card>
-    <Link className="race-analysis-link" to={`/analysis/${year}/race-pace?race=${e.round}`}>
-      <span><small>Analysis</small><strong>{shortName(e.name)} analysis</strong>
-        <em>Race and qualifying pace, car only, tyres, teammates and drivers for this race</em></span>
-      <span aria-hidden="true">→</span>
+    <Link className="px-7 py-5.5 gap-4 rounded-[var(--radius-card,28px)] border border-line flex items-center justify-between bg-surface text-ink transition-[border-color,transform] duration-200 hover:border-muted hover:transform-[translateY(-1px)]" to={`/analysis/${year}/race-pace?race=${e.round}`}>
+      <span className={raceAnalysisLinkSpan}><small className="text-muted text-[11px] font-bold tracking-[.14em] uppercase">Analysis</small><strong className="text-[20px]">{shortName(e.name)} analysis</strong>
+        <em className="text-muted not-italic text-[13px]">Race and qualifying pace, car only, tyres, teammates and drivers for this race</em></span>
+      <span className={raceAnalysisLinkSpan} aria-hidden="true">→</span>
     </Link>
   </>
 }
@@ -116,18 +126,18 @@ function ResultsTable({ season, keyed, session }: { season: number; keyed: strin
     : <ErrorState message="The classification could not be loaded." retry={() => location.reload()}/>
   const rows = state.data.results
   const fl = rows.some(r => r.fastest_lap?.time)
-  return <div className="standings-scroll"><table className="standings-table race-table rows-pill">
+  return <div className={standingsScroll}><table className="standings-table race-table rows-pill">
     <thead><tr><th>Pos</th><th>Driver</th><th>Team</th><th>Grid</th><th>Laps</th><th>Time / status</th><th>Points</th>{fl && <th>Fastest lap</th>}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={r.driver.id + r.constructor.id + i} className="standing-row tint"
       style={{ ...colour(r.constructor.name, season), '--row-delay': Math.min(i, 20) * 22 + 'ms' } as CSSProperties}>
       <td className={r.position != null && r.position <= 3 ? 'on-podium' : undefined}>{r.position ?? r.position_text}</td>
-      <td><div className="entry-name"><i/>{fullName(r.driver)}{r.driver.number && <span className="nationality">#{r.driver.number}</span>}</div></td>
+      <td><div className={entryName}><i className={entryNameI}/>{fullName(r.driver)}{r.driver.number && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">#{r.driver.number}</span>}</div></td>
       <td>{teamDisplayName(r.constructor.name, season)}</td>
       <td>{r.grid === 0 ? 'Pit lane' : r.grid ?? '–'}</td>
       <td>{r.laps ?? '–'}</td>
       <td>{status(r)}</td>
       <td>{r.points ? fmt(r.points) : '–'}</td>
-      {fl && <td className={r.fastest_lap?.rank === 1 ? 'fastest-lap' : undefined}>{r.fastest_lap?.time ?? '–'}</td>}
+      {fl && <td className={`[&.fastest-lap]:text-(color:--fastest) [&.fastest-lap]:font-bold [tr:has(td.on-podium)_&]:font-bold [&&]:[tr:has(td.on-podium)_&]:text-ink ${r.fastest_lap?.rank === 1 ? 'fastest-lap' : undefined}`}>{r.fastest_lap?.time ?? '–'}</td>}
     </tr>)}</tbody>
   </table></div>
 }
@@ -144,13 +154,13 @@ function RaceTiles({ season, keyed }: { season: number; keyed: string }) {
   const team = (name: string) => teamDisplayName(name, season)
   return <section className="card champ-full race-tiles-card" aria-label="What happened">
     <header className="card-head"><div><p className="eyebrow">The race</p><h2>What happened</h2></div></header>
-    <div className="race-tiles">
-      <div><small>Winner</small><b>{fullName(win.driver)}</b><span>{team(win.constructor.name)}{win.time ? ' · ' + win.time : ''}</span></div>
-      <div><small>Winning margin</small><b>{second?.time ? second.time.replace(/^\+/, '') + ' s' : second ? status(second) : '–'}</b>
-        <span>{second ? 'over ' + fullName(second.driver) : ''}</span></div>
-      <div><small>Pole</small><b>{pole ? fullName(pole.driver) : '–'}</b>
-        <span>{poleFinish ? `finished ${poleFinish.position != null ? 'P' + poleFinish.position : poleFinish.position_text}` : pole ? team(pole.constructor.name) : 'no qualifying published'}</span></div>
-      <div><small>Fastest lap</small><b className="fastest-lap">{fl?.fastest_lap?.time ?? '–'}</b><span>{fl ? fullName(fl.driver) : 'not in the classification'}</span></div>
+    <div className="gap-3 grid grid-cols-4 [&&]:upto-800:grid-cols-[1fr_1fr]">
+      <div className={raceTilesDiv}><small className={raceTilesSmall}>Winner</small><b className={raceTilesB}>{fullName(win.driver)}</b><span className={raceTilesSpan}>{team(win.constructor.name)}{win.time ? ' · ' + win.time : ''}</span></div>
+      <div className={raceTilesDiv}><small className={raceTilesSmall}>Winning margin</small><b className={raceTilesB}>{second?.time ? second.time.replace(/^\+/, '') + ' s' : second ? status(second) : '–'}</b>
+        <span className={raceTilesSpan}>{second ? 'over ' + fullName(second.driver) : ''}</span></div>
+      <div className={raceTilesDiv}><small className={raceTilesSmall}>Pole</small><b className={raceTilesB}>{pole ? fullName(pole.driver) : '–'}</b>
+        <span className={raceTilesSpan}>{poleFinish ? `finished ${poleFinish.position != null ? 'P' + poleFinish.position : poleFinish.position_text}` : pole ? team(pole.constructor.name) : 'no qualifying published'}</span></div>
+      <div className={raceTilesDiv}><small className={raceTilesSmall}>Fastest lap</small><b className="fastest-lap mt-1.5 truncate block text-[24px] font-light tracking-[-.02em] text-(color:--fastest)">{fl?.fastest_lap?.time ?? '–'}</b><span className={raceTilesSpan}>{fl ? fullName(fl.driver) : 'not in the classification'}</span></div>
     </div>
   </section>
 }
@@ -168,12 +178,12 @@ function QualifyingTable({ season, keyed }: { season: number; keyed: string }) {
     : <ErrorState message="Qualifying could not be loaded." retry={() => location.reload()}/>
   const rows = state.data.results
   const parts = (['q1', 'q2', 'q3'] as const).filter(q => rows.some(r => r[q]))
-  return <div className="standings-scroll"><table className="standings-table race-table rows-pill">
+  return <div className={standingsScroll}><table className="standings-table race-table rows-pill">
     <thead><tr><th>Pos</th><th>Driver</th><th>Team</th>{parts.map(q => <th key={q}>{parts.length === 1 ? 'Time' : q.toUpperCase()}</th>)}</tr></thead>
     <tbody>{rows.map((r, i) => <tr key={r.driver.id + i} className="standing-row tint"
       style={{ ...colour(r.constructor.name, season), '--row-delay': Math.min(i, 20) * 22 + 'ms' } as CSSProperties}>
       <td>{r.position ?? '–'}</td>
-      <td><div className="entry-name"><i/>{fullName(r.driver)}</div></td>
+      <td><div className={entryName}><i className={entryNameI}/>{fullName(r.driver)}</div></td>
       <td>{teamDisplayName(r.constructor.name, season)}</td>
       {parts.map(q => <td key={q}>{r[q] ?? '–'}</td>)}
     </tr>)}</tbody>

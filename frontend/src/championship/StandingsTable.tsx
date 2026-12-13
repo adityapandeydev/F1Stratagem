@@ -23,7 +23,7 @@ function Sparkline({ series }: {series:Entry['series']}) {
     run.push([3+i*142/Math.max(1,series.length-1), 32-(point.points-min)*27/Math.max(1,max-min)])
   })
   const last = paths.at(-1)!.at(-1)!
-  return <svg className="sparkline" viewBox="0 0 150 38" role="img" aria-label={`Season trend from ${fmt(values[0])} to ${fmt(values.at(-1)!)} points`}>
+  return <svg className="inline-block w-[clamp(88px,9vw,150px)] h-8.5 text-(color:--series) align-middle" viewBox="0 0 150 38" role="img" aria-label={`Season trend from ${fmt(values[0])} to ${fmt(values.at(-1)!)} points`}>
     {paths.map((points,i)=><path key={i} d={curve(points)} stroke="currentColor" strokeWidth="2" fill="none"/>)}
     <circle cx={last[0]} cy={last[1]} r="2.5" fill="currentColor"/>
   </svg>
@@ -48,7 +48,7 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
     {individual && <Segments options={modes} label="Standings order" value={metric} change={setMode}/>}
     {!!rows.length && <span className="chip">{rows.length} {driverView ? 'drivers' : division.toLowerCase()}</span>}
   </>}>
-    <div className="standings-scroll" role="region" aria-label="Championship standings" tabIndex={0}>
+    <div className="overflow-auto [scrollbar-width:thin]" role="region" aria-label="Championship standings" tabIndex={0}>
       <table className="rows-pill"><thead><tr>
         <th scope="col">Pos</th><th scope="col">{identity}</th>{driverView && <th scope="col">Team</th>}
         <th scope="col">{metric}</th><th scope="col">Gap</th><th scope="col">Wins</th>
@@ -57,14 +57,14 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
       </tr></thead>
       <tbody ref={body}>{sorted.map((r,i) => <tr className="tint standing-row" key={r.id}
         style={{...colour(r.team,year),'--row-delay':Math.min(i,14)*20+'ms'} as CSSProperties}>
-        <td>{r.positionText || '–'}</td><th scope="row"><div className="entry-name"><i/>{r.name}
-          {r.country && <span className="nationality">{r.country}</span>}</div></th>
+        <td>{r.positionText || '–'}</td><th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{r.name}
+          {r.country && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{r.country}</span>}</div></th>
         {driverView && <td>{r.teamName ?? r.team ?? '–'}</td>}
-        <td className="score"><Counter value={score(r)}/></td>
+        <td className="score text-ink font-bold text-[15px]"><Counter value={score(r)}/></td>
         <td><Counter value={r.points-rows[0].points}/></td>
         <td><Counter value={r.wins}/></td>{individual && <><td><Counter value={r.stats?.podiums}/></td><td><Counter value={r.stats?.poles}/></td>
-          <td><div className="finish-strip" title={driverView ? 'Race classifications' : 'Best car in each race'}>
-            {r.finishes.map((f,j)=><span key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
+          <td><div className="gap-1 flex items-center justify-end" title={driverView ? 'Race classifications' : 'Best car in each race'}>
+            {r.finishes.map((f,j)=><span className="px-0.75 rounded-md grid items-center justify-items-center min-w-6 h-5.5 text-[11px] font-bold bg-surface data-[place=1]:bg-(color:--status-provisional) data-[place=1]:text-canvas [&:is([data-place='2'],[data-place='3'])]:text-canvas [&&]:[&:is([data-place=R],[data-place=DNF])]:text-error [&&]:[&:is([data-place='2'],[data-place='3'])]:bg-ink" key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
         <td><Sparkline series={r.series}/></td>
       </tr>)}</tbody></table>
     </div>

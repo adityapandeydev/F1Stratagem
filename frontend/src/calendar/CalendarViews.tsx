@@ -8,6 +8,17 @@ import type { Venue } from '../api/types/calendar-venues'
 import { distanceKm, region } from './geo'
 import { Globe, type GlobeVenue } from './Globe'
 
+const smallStyle = 'text-quiet text-[11px] font-bold tracking-[.16em] uppercase'
+const csFigsB = 'text-[42px] font-light tracking-[-.03em] leading-[1.05] tabular-nums [&&]:upto-600:text-[32px]'
+const csFigsSpan = 'text-muted text-[13px] max-w-40'
+const csZonesSpan = 'gap-1.5 inline-flex items-center'
+const csTileSmall = 'text-[10.5px] font-bold opacity-90'
+const csChP = 'gap-x-1.5 gap-y-0 text-[16px] flex flex-wrap items-baseline'
+const csChSmall = 'basis-full text-quiet text-[12.5px]'
+const csNote = 'mt-3.5 text-quiet text-[12.5px]'
+const csSub = 'mt-1 mb-2 text-quiet text-[11px] font-bold tracking-[.16em] uppercase block'
+const csBtn = 'px-4.5 py-2.75 rounded-[14px] border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted'
+
 export const DAY = 86_400_000
 /** The font size that fits a name on a narrow vertical weekend tile: every tile shows the full name, never a code. */
 export const tileSize = (text: string) => text.length <= 9 ? '13px' : text.length <= 12 ? '11px' : '9.5px'
@@ -76,13 +87,13 @@ function summerBreak(s: Stop[], year: number) {
 export function Summary({ cal, all }: { cal: SeasonCalendar; all: Stop[] }) {
   const cancelled = all.filter(x => x.w.status === 'cancelled'), added = all.filter(x => x.w.origin === 'added')
   const run = all.filter(x => x.w.status !== 'cancelled')
-  return <section className="cs-summary">
-    <div className="cs-figs">
-      <p><small>Races</small><b>{run.length}</b><span>of {cal.planned} planned</span></p>
-      <p><small>Sprints</small><b>{run.filter(x => x.sprint).length}</b><span>weekends</span></p>
-      <p><small>Cancelled</small><b>{cancelled.length}</b><span>{cancelled.map(x => x.w.circuit.locality).join(', ') || 'none'}</span></p>
-      <p><small>Added</small><b>{added.length}</b><span>{added.map(x => x.w.circuit.locality).join(', ') || 'none'}</span></p>
-      <p><small>Under lights</small><b>{run.filter(x => x.night).length}</b><span>night races</span></p>
+  return <section className="px-7 py-5.5 gap-x-8 gap-y-4.5 rounded-[24px] border border-line flex flex-nowrap justify-between bg-transparent bg-(image:--glass) shadow-(--card-shadow) [&&]:upto-1100:flex-wrap">
+    <div className="gap-x-9 gap-y-3.5 flex-[0_1_auto] flex flex-wrap [&&]:upto-600:gap-x-6 [&&]:upto-600:gap-y-3">
+      <p className="gap-1 grid content-start"><small className={smallStyle}>Races</small><b className={csFigsB}>{run.length}</b><span className={csFigsSpan}>of {cal.planned} planned</span></p>
+      <p className="gap-1 grid content-start"><small className={smallStyle}>Sprints</small><b className={csFigsB}>{run.filter(x => x.sprint).length}</b><span className={csFigsSpan}>weekends</span></p>
+      <p className="gap-1 grid content-start"><small className={smallStyle}>Cancelled</small><b className={csFigsB}>{cancelled.length}</b><span className={csFigsSpan}>{cancelled.map(x => x.w.circuit.locality).join(', ') || 'none'}</span></p>
+      <p className="gap-1 grid content-start"><small className={smallStyle}>Added</small><b className={csFigsB}>{added.length}</b><span className={csFigsSpan}>{added.map(x => x.w.circuit.locality).join(', ') || 'none'}</span></p>
+      <p className="gap-1 grid content-start"><small className={smallStyle}>Under lights</small><b className={csFigsB}>{run.filter(x => x.night).length}</b><span className={csFigsSpan}>night races</span></p>
     </div>
   </section>
 }
@@ -99,11 +110,11 @@ export function RouteGlobe({ all, year }: { all: Stop[]; year: number }) {
           leg ? `from ${leg.from.w.circuit.locality} · ${km(leg.km)} · ${leg.days} days` : x === s[0] ? 'the opener' : ''] } }
   })
   return <Card className="cs-globe-card" eyebrow="The route" title="Round by round"
-    actions={<p className="cs-zones">{ZONES.filter(z => s.some(x => zone(x.w.circuit.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}
-      {all.some(x => x.w.status === 'cancelled') && <span><i className="cs-x"/>cancelled</span>}</p>}>
+    actions={<p className="gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{ZONES.filter(z => s.some(x => zone(x.w.circuit.country) === z)).map(z => <span className={csZonesSpan} key={z}><i className="size-2.25 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}
+      {all.some(x => x.w.status === 'cancelled') && <span className={csZonesSpan}><i className="size-2.25 rounded-circle border-[1.6px] border-[#ff6b6b] box-border bg-transparent"/>cancelled</span>}</p>}>
     <Globe glow venues={venues} route={s.filter(x => x.at).map(x => x.at!)} legColours={legs.map(l => zc(l.to.w))} picked={picked} focus={null}
       onPick={id => setPicked(p => p === id ? null : id)} label={`The ${year} route on a globe: every round in order, numbered`}/>
-    <p className="cs-hint">Drag to spin · scroll to zoom · numbers = round</p>
+    <p className="mt-1.5 text-quiet text-[12.5px]">Drag to spin · scroll to zoom · numbers = round</p>
   </Card>
 }
 
@@ -115,18 +126,18 @@ export function WeekendList({ cal, all }: { cal: SeasonCalendar; all: Stop[] }) 
   const days = (x: Stop) => Math.ceil((Date.parse(x.w.date + 'T00:00:00Z') - Date.now()) / DAY)
   const changed = (x: Stop) => x.w.status === 'cancelled' || x.w.origin === 'added' || (x.w.planned_round != null && x.w.round != null && x.w.round !== x.w.planned_round)
   const rows = dated.filter(x => show === 'All' || (show === 'Sprints' ? x.sprint : changed(x)))
-  return <Card className="cs-list-card" eyebrow={`${cal.planned} weekends planned`} title={`${cal.rounds} on the calendar`}
+  return <Card className="flex flex-col" eyebrow={`${cal.planned} weekends planned`} title={`${cal.rounds} on the calendar`}
     actions={<Segments label="Show" options={['All', 'Sprints', 'Changes'] as const} value={show} change={setShow}/>}>
-    <ol className="cs-list">{rows.map(x => <li key={x.w.date + x.w.circuit.id} className={x.w.status + (x === next ? ' next' : '')}>
-      <span className="cs-r">{x.w.round ? 'R' + x.w.round : '–'}</span>
-      <i className="cs-dot" style={{ background: zc(x.w) }}/>
-      <span className="cs-where"><b>{x.w.circuit.locality}</b><small>{gp(x.w.name)} · {day(x.w.date)}{x === next && days(x) >= 0 ? ` · in ${plural(days(x), 'day')}` : ''}</small></span>
-      <span className="cs-tags">{x.w.status === 'run' && <em className="run" title="Raced">✓</em>}{x === next && <em className="next">next</em>}
-        {x.sprint && <em className="spr">sprint</em>}{x.night && <em className="night">night</em>}
-        {x.w.status === 'cancelled' && <em className="cancel">cancelled</em>}{x.w.origin === 'added' && <em className="added">added</em>}
-        {x.w.planned_round != null && x.w.round != null && x.w.round !== x.w.planned_round && <em className="moved" title={`Round ${x.w.planned_round} when first published`}>was R{x.w.planned_round}</em>}</span>
+    <ol className="cs-list overflow-y-auto flex-[1_1_0] min-h-0 [overscroll-behavior-y:contain] [scrollbar-width:none] [mask-image:linear-gradient(180deg,#000_calc(100%_-_36px),transparent)] upto-1100:max-h-[560px] [&&]:upto-1100:flex-none [&::-webkit-scrollbar]:hidden">{rows.map(x => <li key={x.w.date + x.w.circuit.id} className={`py-2.5 gap-2.5 border-t border-t-[color-mix(in_srgb,var(--line)_60%,transparent)] grid grid-cols-[34px_12px_minmax(0,1fr)_auto] items-center first:border-t-0 ${x.w.status + (x === next ? ' next' : '')}`}>
+      <span className="text-quiet text-[12.5px] tabular-nums">{x.w.round ? 'R' + x.w.round : '–'}</span>
+      <i className="cs-dot size-2.25 rounded-circle" style={{ background: zc(x.w) }}/>
+      <span className="cs-where grid min-w-0"><b className="text-[15px]">{x.w.circuit.locality}</b><small>{gp(x.w.name)} · {day(x.w.date)}{x === next && days(x) >= 0 ? ` · in ${plural(days(x), 'day')}` : ''}</small></span>
+      <span className="gap-1.25 flex flex-wrap justify-end">{x.w.status === 'run' && <em className="run p-0.5 rounded-[7px] border-0 border-current not-italic text-[11px] font-bold text-quiet" title="Raced">✓</em>}{x === next && <em className="next px-2 py-0.5 rounded-[7px] border border-current not-italic text-[11px] font-bold text-[#a99cff]">next</em>}
+        {x.sprint && <em className="px-2 py-0.5 rounded-[7px] border border-current not-italic text-[11px] font-bold text-[#e0b400]">sprint</em>}{x.night && <em className="px-2 py-0.5 rounded-[7px] border border-current not-italic text-[11px] font-bold text-[#38bdf8]">night</em>}
+        {x.w.status === 'cancelled' && <em className="px-2 py-0.5 rounded-[7px] border border-current not-italic text-[11px] font-bold text-[#ff6b6b]">cancelled</em>}{x.w.origin === 'added' && <em className="added px-2 py-0.5 rounded-[7px] border border-current not-italic text-[11px] font-bold text-[#4ade80]">added</em>}
+        {x.w.planned_round != null && x.w.round != null && x.w.round !== x.w.planned_round && <em className="px-2 py-0.5 rounded-[7px] border border-line not-italic text-[11px] font-bold text-muted" title={`Round ${x.w.planned_round} when first published`}>was R{x.w.planned_round}</em>}</span>
     </li>)}
-      {!rows.length && <li className="cs-empty">{show === 'Changes' ? 'Raced as first published.' : 'No sprint weekends.'}</li>}</ol>
+      {!rows.length && <li className="py-2.5 gap-2.5 border-t border-t-[color-mix(in_srgb,var(--line)_60%,transparent)] block grid-cols-[34px_12px_minmax(0,1fr)_auto] items-center text-muted first:border-t-0">{show === 'Changes' ? 'Raced as first published.' : 'No sprint weekends.'}</li>}</ol>
     <Method lead="Every weekend of the season in date order.">
       A weekend is cancelled when it never got results while a later race of the season did, or when it left the schedule and its date
       passed. "Added" weekends joined after the calendar was first published. Under lights: the race (about 1 h 45 min from its start)
@@ -160,26 +171,26 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
   }
   return <Card className="champ-full cs-strip-card" eyebrow="The season, weekend by weekend" title={`${day(dated[0].w.date, { day: 'numeric', month: 'long' })} – ${day(dated[dated.length - 1].w.date, { day: 'numeric', month: 'long', year: 'numeric' })}`}
     actions={<Segments label="Colour by" options={['Region', 'Travel', 'Climate'] as const} value={view} change={setView}/>}>
-    <div className="cs-strip-wrap"><div className="cs-strip" style={{ '--n': n } as CSSProperties}>
+    <div className="pb-1 overflow-x-auto"><div className="gap-x-1.25 gap-y-1.5 grid grid-cols-[repeat(var(--n),minmax(22px,1fr))] min-w-[760px]" style={{ '--n': n } as CSSProperties}>
       {Array.from({ length: n }, (_, k) => { const d = sunday(k), prev = k ? sunday(k - 1) : ''
-        return d.slice(5, 7) !== prev.slice(5, 7) ? <span key={'m' + k} className="cs-month" style={{ gridColumn: k + 1 }}>{day(d, { month: 'short' })}</span> : null })}
+        return d.slice(5, 7) !== prev.slice(5, 7) ? <span key={'m' + k} className="row-[1] text-quiet text-[11px] font-bold tracking-[.12em] uppercase whitespace-nowrap" style={{ gridColumn: k + 1 }}>{day(d, { month: 'short' })}</span> : null })}
       {Array.from({ length: n }, (_, k) => { const xs = at.get(k) ?? [], x = xs.find(y => y.w.status !== 'cancelled') ?? xs[0]
-        if (!x) return <span key={k} className={'cs-week' + (rest.has(k) ? ' rest' : '')} style={{ gridColumn: k + 1 }} title={`${day(sunday(k))}: free${rest.has(k) ? ' · rest after a triple' : ''}`}><small>{Number(sunday(k).slice(8))}</small></span>
+        if (!x) return <span key={k} className={'pt-1.5 pb-1.75 rounded-[9px] row-[2] relative h-32 grid grid-rows-[auto_1fr_auto] justify-items-center bg-ink-4 bg-none content-end [&.rest]:bg-transparent [&.rest]:bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--text)_13%,transparent)_0_2px,transparent_2px_6px)]' + (rest.has(k) ? ' rest' : '')} style={{ gridColumn: k + 1 }} title={`${day(sunday(k))}: free${rest.has(k) ? ' · rest after a triple' : ''}`}><small className="row-[3] text-quiet text-[10px]">{Number(sunday(k).slice(8))}</small></span>
         const off = x.w.status === 'cancelled'
-        return <span key={k} className={'cs-tile' + (off ? ' off' : '') + (x.w.origin === 'added' ? ' added' : '') + (x.w.status === 'upcoming' ? ' ahead' : '')}
+        return <span key={k} className={'cs-tile pt-1.5 pb-1.75 rounded-[9px] row-[2] relative h-32 grid grid-rows-[auto_1fr_auto] justify-items-center bg-transparent bg-[linear-gradient(180deg,var(--c),color-mix(in_srgb,var(--c)_62%,#000))] text-white [&.off]:bg-transparent [&.off]:bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,#ff6b6b_22%,transparent)_0_2px,transparent_2px_6px)] [&.off]:text-[#ff6b6b] [&.off]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,#ff6b6b_55%,transparent)] [&.added]:[outline:2px_dashed_#4ade80] [&.added]:outline-offset-2 [&.ahead]:opacity-80' + (off ? ' off' : '') + (x.w.origin === 'added' ? ' added' : '') + (x.w.status === 'upcoming' ? ' ahead' : '')}
           style={{ gridColumn: k + 1, '--c': colourOf(x) } as CSSProperties} title={tipOf(x) + (xs.length > 1 ? `\nalso: ${xs.filter(y => y !== x).map(y => y.w.name + (y.w.status === 'cancelled' ? ' (cancelled)' : '')).join(', ')}` : '')}>
-          {x.w.origin === 'added' && <i className="cs-new">new</i>}
-          <small>{off ? '✕' : x.w.round}</small><b style={{ fontSize: tileSize(x.w.circuit.locality) }}>{x.w.circuit.locality}</b><small>{Number(x.w.date.slice(8))}</small>
-          {x.sprint && <i className="cs-s">S</i>}
+          {x.w.origin === 'added' && <i className="px-1.25 py-px left-[50%] -top-2.25 rounded-md border border-[#4ade80] absolute transform-[translateX(-50%)] not-italic text-[9px] font-extrabold bg-[#0f3d2c] text-[#4ade80]">new</i>}
+          <small className={csTileSmall}>{off ? '✕' : x.w.round}</small><b className="overflow-hidden [writing-mode:vertical-rl] transform-[rotate(180deg)] text-[13px] font-[750] tracking-[.01em] whitespace-nowrap self-center max-h-21 [.cs-tile.off_&]:[text-decoration-line:line-through]" style={{ fontSize: tileSize(x.w.circuit.locality) }}>{x.w.circuit.locality}</b><small className={csTileSmall}>{Number(x.w.date.slice(8))}</small>
+          {x.sprint && <i className="left-[50%] -bottom-2 size-4 rounded-circle absolute transform-[translateX(-50%)] bg-[#ffd60a] text-[#111] not-italic text-[9.5px] font-extrabold grid items-center justify-items-center">S</i>}
         </span> })}
       {runs.filter(r => r.length > 1).map(r => { const a = wk(r[0].w.date), b = wk(r[r.length - 1].w.date)
-        return <span key={'b' + a} className="cs-block" style={{ gridColumn: `${a + 1} / ${b + 2}` }}><i/><small>{r.length === 2 ? 'double' : r.length === 3 ? 'triple' : `${r.length} in a row`}</small></span> })}
+        return <span key={'b' + a} className="mt-1.5 row-[3] relative text-center" style={{ gridColumn: `${a + 1} / ${b + 2}` }}><i className="mx-1 rounded-t-none rounded-b-[5px] border-x-[1.5px] border-t-0 border-b-[1.5px] border-muted block h-1.75 opacity-70"/><small className="text-muted text-[11px]">{r.length === 2 ? 'double' : r.length === 3 ? 'triple' : `${r.length} in a row`}</small></span> })}
     </div></div>
-    <p className="cs-key">{view === 'Region' ? ZONES.filter(z => dated.some(x => zone(x.w.circuit.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)
-      : view === 'Travel' ? <span><i className="cs-travel"/>distance from the race before: short hop to longest leg ({km(maxKm)})</span>
+    <p className="cs-key mt-3.5 gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{view === 'Region' ? ZONES.filter(z => dated.some(x => zone(x.w.circuit.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)
+      : view === 'Travel' ? <span><i className="w-15 bg-transparent bg-[linear-gradient(90deg,color-mix(in_srgb,#ff7a3d_15%,#2b3140),#ff7a3d)]"/>distance from the race before: short hop to longest leg ({km(maxKm)})</span>
       : venues ? <><span><i style={{ background: '#14b89a' }}/>fine</span><span><i style={{ background: '#e0a21a' }}/>caution (heat or rain likely)</span><span><i style={{ background: '#e5484d' }}/>blocked in the builder (cold)</span></>
       : <span>Loading the climate…</span>}
-      <span><i className="cs-s-key">S</i>sprint weekend</span><span><i className="cs-off-key"/>cancelled</span><span><i className="cs-rest-key"/>rest weekend after a triple</span><span><i className="cs-new-key"/>added during the season</span></p>
+      <span><i className="size-3.5 rounded-circle grid bg-[#ffd60a] text-[#111] text-[8.5px] font-extrabold items-center justify-items-center">S</i>sprint weekend</span><span><i className="bg-transparent bg-[repeating-linear-gradient(135deg,#ff6b6b_0_2px,transparent_2px_4px)]"/>cancelled</span><span><i className="bg-transparent bg-[repeating-linear-gradient(135deg,var(--muted)_0_2px,transparent_2px_4px)]"/>rest weekend after a triple</span><span><i className="border-[1.5px] border-[#4ade80] border-dashed"/>added during the season</span></p>
   </Card>
 }
 
@@ -196,15 +207,15 @@ export function Changes({ all }: { all: Stop[] }) {
   return <Card className="cs-changes" eyebrow="Changes" title="Planned against raced"
     actions={renumbered ? <span className="chip">{plural(renumbered, 'round')} renumbered</span> : undefined}>
     {rows.length ? <>
-      <div className="cs-ch-head"><small>First published</small><span/><small>Raced</small></div>
-      <ol className="cs-ch">{rows.map(x => <li key={x.w.date + x.w.circuit.id}>
-        {x.w.planned_round != null ? <p><b>R{x.w.planned_round}</b> {x.w.circuit.locality}<small>{day(x.w.date)}</small></p> : <p className="none">not on the calendar</p>}
-        <span className="cs-arrow">→</span>
-        {x.w.status === 'cancelled' ? <p className="cancel">cancelled</p>
-          : <p><b>R{x.w.round ?? '–'}</b> {x.w.circuit.locality}{x.w.origin === 'added' && <em className="added">added</em>}{x.w.status === 'upcoming' && <small>to come</small>}</p>}
+      <div className="pt-1 pb-2 border-b border-b-line grid grid-cols-[1fr_40px_1fr]"><small className={smallStyle}>First published</small><span/><small className={smallStyle}>Raced</small></div>
+      <ol className="cs-ch">{rows.map(x => <li className="py-3 border-b border-b-[color-mix(in_srgb,var(--line)_60%,transparent)] grid grid-cols-[1fr_40px_1fr] items-center" key={x.w.date + x.w.circuit.id}>
+        {x.w.planned_round != null ? <p className={csChP}><b>R{x.w.planned_round}</b> {x.w.circuit.locality}<small className={csChSmall}>{day(x.w.date)}</small></p> : <p className={`none ${csChP}`}>not on the calendar</p>}
+        <span className="text-quiet">→</span>
+        {x.w.status === 'cancelled' ? <p className="gap-x-1.5 gap-y-0 text-[16px] flex flex-wrap items-baseline text-[#ff6b6b] font-bold">cancelled</p>
+          : <p className={csChP}><b>R{x.w.round ?? '–'}</b> {x.w.circuit.locality}{x.w.origin === 'added' && <em className="added px-1.75 py-px rounded-[7px] border border-[#4ade80] not-italic text-[11px] font-bold text-[#4ade80]">added</em>}{x.w.status === 'upcoming' && <small className={csChSmall}>to come</small>}</p>}
       </li>)}</ol>
-      <p className="cs-note">The cancellations, the added rounds and the rounds either side of each change. Every round after a change moves in number.</p>
-    </> : <p className="cs-note">Raced as first published: no weekend cancelled or added.</p>}
+      <p className={csNote}>The cancellations, the added rounds and the rounds either side of each change. Every round after a change moves in number.</p>
+    </> : <p className={csNote}>Raced as first published: no weekend cancelled or added.</p>}
   </Card>
 }
 
@@ -221,7 +232,7 @@ export function RouteNumbers({ all, year }: { all: Stop[]; year: number }) {
   const brk = summerBreak(s, year)
   const counts = ZONES.map(z => [z, s.filter(x => zone(x.w.circuit.country) === z).length] as const).filter(([, c]) => c)
   const maxKm = Math.max(1, ...legs.map(l => l.km))
-  return <Card className="cs-numbers" eyebrow="This calendar" title="The route in numbers"
+  return <Card eyebrow="This calendar" title="The route in numbers"
     actions={<span className="chip">{s.some(x => x.w.status === 'upcoming') ? 'as planned' : 'as raced'}</span>}>
     <div className="cs-tiles">
       <p><small>Travel</small><b>{Math.round(travel / 1000)}k km</b><span>great circle, race to race</span></p>
@@ -229,13 +240,13 @@ export function RouteNumbers({ all, year }: { all: Stop[]; year: number }) {
       <p><small>Back-to-backs</small><b>{backs}</b><span>{triples ? `and ${plural(triples, 'triple-header')}` : 'two races on consecutive weekends'}</span></p>
       <p><small>Summer break</small><b>{plural(brk, 'week')}</b><span>longest gap in July–August</span></p>
     </div>
-    <small className="cs-sub">Races by region</small>
-    <div className="cs-regbar">{counts.map(([z, c]) => <i key={z} style={{ flexGrow: c, background: ZONE_COLOUR[z] }} title={`${z}: ${c}`}/>)}</div>
-    <p className="cs-zones">{counts.map(([z, c]) => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z} {c}</span>)}<span>{plural(moves, 'move')} between regions</span></p>
-    <small className="cs-sub">Kilometres each leg</small>
-    <div className="cs-legs">{legs.map(l => <i key={l.to.w.date} style={{ height: `${Math.max(2, l.km / maxKm * 100)}%`, background: zc(l.to.w) }}
+    <small className={csSub}>Races by region</small>
+    <div className="mb-2 gap-0.75 overflow-hidden rounded-md flex h-3">{counts.map(([z, c]) => <i className="block" key={z} style={{ flexGrow: c, background: ZONE_COLOUR[z] }} title={`${z}: ${c}`}/>)}</div>
+    <p className="mb-4.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{counts.map(([z, c]) => <span className={csZonesSpan} key={z}><i className="size-2.25 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z} {c}</span>)}<span className={csZonesSpan}>{plural(moves, 'move')} between regions</span></p>
+    <small className={csSub}>Kilometres each leg</small>
+    <div className="gap-0.75 flex items-end h-30">{legs.map(l => <i className="rounded-t-[3px] rounded-b-none flex-1 min-w-1" key={l.to.w.date} style={{ height: `${Math.max(2, l.km / maxKm * 100)}%`, background: zc(l.to.w) }}
       title={`${l.from.w.circuit.locality} → ${l.to.w.circuit.locality}: ${km(l.km)}, ${l.days} days`}/>)}</div>
-    <p className="cs-legs-ends"><small>{s[0].w.circuit.locality}</small><small>{s[s.length - 1].w.circuit.locality}</small></p>
+    <p className="mt-1 flex justify-between text-quiet text-[11.5px]"><small>{s[0].w.circuit.locality}</small><small>{s[s.length - 1].w.circuit.locality}</small></p>
     <Method lead="Every weekend that ran or is still to run, in date order.">
       Travel: the great-circle distance between consecutive venues, the shortest way over the Earth's surface; freight and people
       travel further. Back-to-back: two races on consecutive weekends; a triple-header is three in a row. Regions: Europe (with Baku, Istanbul
@@ -250,18 +261,18 @@ export function YourTurn({ all, year }: { all: Stop[]; year: number }) {
   const n = dated.length ? wk(dated[dated.length - 1].w.date) + 1 : 0
   const at = new Map(run.map(x => [wk(x.w.date), x]))
   const start = { permanent: [...new Set(run.map(x => x.w.circuit.id))], rotations: [] as string[][] }
-  return <section className="cs-turn">
+  return <section className="cs-turn px-11 py-10 gap-7 rounded-[28px] border border-[color-mix(in_srgb,#ff5c8a_25%,var(--line))] grid grid-cols-[minmax(0,1fr)_minmax(0,.9fr)] items-center [background:linear-gradient(120deg,color-mix(in_srgb,#ff2d6f_14%,transparent),transparent_60%),var(--glass)] shadow-(--card-shadow) [&&]:upto-600:px-5.5 [&&]:upto-600:py-6.5 [&&]:upto-1100:grid-cols-[1fr]">
     <div>
       <p className="eyebrow">Your turn</p>
-      <h2>Build a better season</h2>
+      <h2 className="mt-1.5 mb-3 text-[clamp(34px,5vw,60px)] font-[750] tracking-[-.04em] leading-[1.02]">Build a better season</h2>
       <p>Start from this calendar or a blank one, pick venues on the globe, set rotation slots and drop each race on a weekend. The builder checks every rule as you go.</p>
-      <p className="cs-turn-actions">
-        <Link className="cs-btn primary" to="/calendar/build" state={{ start }}>Start from {year}</Link>
-        <Link className="cs-btn" to="/calendar/build" state={{ start: 'blank' }}>Start blank</Link>
-        <Link className="cs-btn" to="/community">Browse fan calendars</Link>
+      <p className="mt-5.5 gap-2.5 flex flex-wrap">
+        <Link className="px-4.5 py-2.75 rounded-[14px] border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build" state={{ start }}>Start from {year}</Link>
+        <Link className={csBtn} to="/calendar/build" state={{ start: 'blank' }}>Start blank</Link>
+        <Link className={csBtn} to="/community">Browse fan calendars</Link>
       </p>
     </div>
-    <div className="cs-turn-art" aria-hidden="true" style={{ '--n': n } as CSSProperties}>{Array.from({ length: n }, (_, k) => { const x = at.get(k)
+    <div className="cs-turn-art gap-1 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] items-end h-22.5" aria-hidden="true" style={{ '--n': n } as CSSProperties}>{Array.from({ length: n }, (_, k) => { const x = at.get(k)
       return <i key={k} className={x ? 'on' : ''} style={x ? { background: zc(x.w) } : undefined}/> })}</div>
   </section>
 }

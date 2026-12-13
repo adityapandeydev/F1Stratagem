@@ -12,6 +12,10 @@ import { SortHead } from './CarProfile'
 import type { EnvelopeColumn } from '../api/types/event-envelope'
 import { HeatLegend } from './HeatLegend'
 
+const cpSort = 'hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold'
+const envGroup = 'border-b border-b-line text-[12.5px] text-ink bg-transparent'
+const envTableSmall = 'tracking-normal normal-case font-normal block text-muted text-[9.5px]'
+
 const GROUPS: Record<string, string> = { acceleration: 'Acceleration at', braking: 'Braking from', cornering: 'Cornering in corners taken at' }
 const PARTS = ['All', 'Acceleration', 'Braking', 'Cornering'] as const
 const fmt = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1)
@@ -75,13 +79,13 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
     actions={<><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>
       <Segments label="Measure" options={PARTS} value={part} change={p => { setPart(p); setBy('name') }}/></>}>
     <HeatLegend worse="weaker"/>
-    <div className="tg-table-wrap"><table className="tg-table vt env-table">
+    <div className="tg-table-wrap"><table className="tg-table vt env-table border-separate w-full [border-spacing:3px]">
       <thead>
-        <tr><th rowSpan={2}><button type="button" className={'cp-sort' + (by === 'name' ? ' cp-sorted' : '')} aria-pressed={by === 'name'} onClick={() => setBy('name')}>{who === 'Teams' ? 'Team' : 'Driver'}</button></th>
-          {groups.map(g => <th key={g} colSpan={shown.filter(({ c }) => c.group === g).length} className={'env-group env-start env-' + g}>{GROUPS[g]}<small>speed band, km/h</small></th>)}
-          {hasFade && <th rowSpan={2} className="env-group env-start"><button type="button" className={'cp-sort' + (by === 'fade' ? ' cp-sorted' : '')} aria-pressed={by === 'fade'} onClick={() => setBy('fade')}>Energy fade<small>m/s²</small></button></th>}
+        <tr><th rowSpan={2}><button type="button" className={`${cpSort} cp-sort` + (by === 'name' ? ' cp-sorted' : '')} aria-pressed={by === 'name'} onClick={() => setBy('name')}>{who === 'Teams' ? 'Team' : 'Driver'}</button></th>
+          {groups.map(g => <th key={g} colSpan={shown.filter(({ c }) => c.group === g).length} className={`${envGroup} env-start env-` + g}>{GROUPS[g]}<small className={envTableSmall}>speed band, km/h</small></th>)}
+          {hasFade && <th rowSpan={2} className={`env-start ${envGroup}`}><button type="button" className={`${cpSort} cp-sort` + (by === 'fade' ? ' cp-sorted' : '')} aria-pressed={by === 'fade'} onClick={() => setBy('fade')}>Energy fade<small className={envTableSmall}>m/s²</small></button></th>}
           {counted && <th rowSpan={2}>{round != null ? 'Laps' : 'Sessions'}</th>}</tr>
-        <tr>{shown.map(({ c, k }) => <SortHead key={k} id={String(k)} by={by} set={setBy} className={'env-band env-' + c.group + (starts.has(k) ? ' env-start' : '')}>{c.band}{share(k) && <small className="env-demand">{share(k)}</small>}</SortHead>)}</tr>
+        <tr>{shown.map(({ c, k }) => <SortHead key={k} id={String(k)} by={by} set={setBy} className={'border-t-0 bg-transparent env-' + c.group + (starts.has(k) ? ' env-start' : '')}>{c.band}{share(k) && <small className={envTableSmall}>{share(k)}</small>}</SortHead>)}</tr>
       </thead>
       <tbody>{sorted.map(r => <tr key={r.key}>
         <td><span className="pace-team tint" style={colour(r.team, year)}><i/>{r.code ?? teamDisplayName(r.team, year)}{r.code && <small>{teamDisplayName(r.team, year)}</small>}</span></td>

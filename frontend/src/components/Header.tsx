@@ -28,9 +28,9 @@ export function Header() {
           </NavLink>
         ))}
       </nav>
-      <div className="tools">
+      <div className="tools relative">
         <ThemeSwitch />
-        <button type="button" className="avatar" data-in={account.status === 'in' ? '' : undefined} aria-expanded={account.status === 'in' ? menuOpen : undefined}
+        <button type="button" className="avatar cursor-pointer [font-size:inherit] [font-weight:inherit] transition-[background-color,transform] active:transform-[scale(.95)] enabled:cursor-pointer data-in:border-(color:--tab-ink) data-in:text-[13px] data-in:font-[750] data-in:bg-transparent data-in:bg-(image:--tab-ink) data-in:text-tab-ink-text data-in:tracking-[.02em]" data-in={account.status === 'in' ? '' : undefined} aria-expanded={account.status === 'in' ? menuOpen : undefined}
           onClick={() => menuOpen ? closeAccount() : openAccount()}
           aria-label={account.status === 'in' ? `Account: ${account.user!.display_name}` : 'Sign in'} title={account.status === 'in' ? account.user!.display_name : 'Sign in'}>
           {account.status === 'in' ? initials(account.user!.display_name)

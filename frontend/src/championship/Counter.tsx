@@ -36,5 +36,5 @@ export function Counter({ value }: { value?: number | null }) {
     if (!frame) frame = requestAnimationFrame(tick)
     return () => { updates.delete(update) }
   }, [value])
-  return <span className="champ-counter" ref={node}/>
+  return <span className="tabular-nums" ref={node}/>
 }

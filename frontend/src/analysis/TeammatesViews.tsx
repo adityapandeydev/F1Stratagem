@@ -5,6 +5,15 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { PairGap, TeammatePair } from '../api/types/season-teammates'
 
+const twWhoI = 'size-2 rounded-[2px] flex-none bg-(color:--series)'
+const twWhoSmall = 'text-muted text-[11px] upto-760:hidden'
+const duTallyB = 'text-(color:--series) text-[18px] font-semibold tabular-nums last:text-right'
+const duBarI = 'block h-full bg-(color:--series)'
+const duCard = 'px-4.5 pt-4 pb-3.5 rounded-[22px] border border-line bg-transparent bg-(image:--glass) shadow-(--card-shadow) min-w-0'
+const duNamesSmall = 'text-muted text-[10px] font-bold tracking-[.1em] uppercase'
+const duNamesB = 'text-(color:--series) text-[24px] font-bold tracking-[-.02em] leading-[1.1]'
+const duLab = 'fill-(color:--series) text-[8.5px] font-bold'
+
 export type Unit = 'Percent' | 'Seconds'
 export type How = 'Median' | 'Mean'
 const surname = (name: string) => name.split(' ').slice(-1)[0]
@@ -31,23 +40,23 @@ export function TugOfWar({ pairs, year, unit, how, keep }: { pairs: TeammatePair
   const x = (v: number) => 50 - Math.max(-1, Math.min(1, v / span)) * 50
   const ticks = [-1, -.5, 0, .5, 1].map(k => k * span)
   return <Card className="champ-full" eyebrow="Tug of war" title="Every pair on one line"
-    actions={<p className="pace-legend"><span><i className="tw-key-bar"/>{how.toLowerCase()} qualifying gap, toward the quicker driver</span>
-      <span><i className="tw-key-dia"/>{how.toLowerCase()} race-pace gap</span><span className="pit-n">Q · R: sessions ahead</span></p>}>
-    <ol className="tw-rows">{rows.map(({ p, q, r }) => { const a = surname(p.a.name), b = surname(p.b.name)
-      return <li key={p.constructor.id + p.a.id + p.b.id}>
-        <span className="tw-team tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span>
-        <span className="tw-who tint" style={colour(p.constructor.name, year, 0)}><i/><b>{a}</b><small>Q {p.quali.a} · R {p.race.a}</small></span>
-        <span className="tw-lane">
-          <i className="tw-zero"/>
-          {q != null && <span className="tw-bar tint" style={{ ...colour(p.constructor.name, year, q > 0 ? 0 : 1), left: `${Math.min(50, x(q))}%`, width: `${Math.abs(x(q) - 50)}%` } as CSSProperties}
+    actions={<p className="pace-legend"><span><i className="rounded-sm w-4.5 h-1.75 bg-[#8a8fff]"/>{how.toLowerCase()} qualifying gap, toward the quicker driver</span>
+      <span><i className="size-2 rounded-[1px] bg-[#8a8fff] transform-[rotate(45deg)]"/>{how.toLowerCase()} race-pace gap</span><span className="pit-n">Q · R: sessions ahead</span></p>}>
+    <ol>{rows.map(({ p, q, r }) => { const a = surname(p.a.name), b = surname(p.b.name)
+      return <li className="gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_45%,transparent)] grid grid-cols-[minmax(90px,130px)_minmax(120px,190px)_minmax(0,1fr)_minmax(120px,190px)] items-center min-h-10 [&&]:upto-760:grid-cols-[70px_minmax(0,1fr)_70px]" key={p.constructor.id + p.a.id + p.b.id}>
+        <span className="tw-team tint" style={colour(p.constructor.name, year)}><i className="size-1.75 rounded-circle bg-(color:--series)"/>{teamDisplayName(p.constructor.name, year)}</span>
+        <span className="tw-who tint" style={colour(p.constructor.name, year, 0)}><i className={twWhoI}/><b>{a}</b><small className={twWhoSmall}>Q {p.quali.a} · R {p.race.a}</small></span>
+        <span className="relative h-6.5">
+          <i className="left-[50%] -inset-y-1.5 absolute w-[1.5px] bg-muted opacity-60"/>
+          {q != null && <span className="tint top-1.75 rounded-md absolute h-3 bg-transparent bg-[linear-gradient(90deg,var(--series),color-mix(in_srgb,var(--series)_70%,transparent))]" style={{ ...colour(p.constructor.name, year, q > 0 ? 0 : 1), left: `${Math.min(50, x(q))}%`, width: `${Math.abs(x(q) - 50)}%` } as CSSProperties}
             title={`Qualifying: ${q > 0 ? a : b} quicker by ${fmt(q, unit)} (${how.toLowerCase()})`}>
-            <small className={q > 0 ? 'l' : 'r'}>{fmt(q, unit)}</small></span>}
-          {r != null && <i className="tw-dia tint" style={{ ...colour(p.constructor.name, year, r > 0 ? 0 : 1), left: `${x(r)}%` } as CSSProperties}
+            <small className={`top-[50%] absolute transform-[translateY(-50%)] text-[11px] font-bold text-(color:--series) whitespace-nowrap [&.l]:right-[calc(100%_+_6px)] [&.r]:left-[calc(100%_+_6px)] ${q > 0 ? 'l' : 'r'}`}>{fmt(q, unit)}</small></span>}
+          {r != null && <i className="tint -ml-1 top-5.25 size-2 absolute transform-[rotate(45deg)] bg-(color:--series) [box-shadow:0_0_0_1.5px_var(--canvas)]" style={{ ...colour(p.constructor.name, year, r > 0 ? 0 : 1), left: `${x(r)}%` } as CSSProperties}
             title={`Race pace: ${r > 0 ? a : b} quicker by ${fmt(r, unit)} (${how.toLowerCase()})`}/>}
         </span>
-        <span className="tw-who b tint" style={colour(p.constructor.name, year, 1)}><small>Q {p.quali.b} · R {p.race.b}</small><b>{b}</b><i/></span>
+        <span className="tw-who b tint justify-end" style={colour(p.constructor.name, year, 1)}><small className={twWhoSmall}>Q {p.quali.b} · R {p.race.b}</small><b>{b}</b><i className={twWhoI}/></span>
       </li> })}</ol>
-    <div className="tw-axis"><span/><span/><span className="tw-lane">{ticks.map(t => <small key={t} style={{ left: `${x(t)}%` }}>{Math.abs(t) < 1e-9 ? 'level' : fmt(t, unit)}</small>)}</span><span/></div>
+    <div className="mt-1.5 gap-3 grid grid-cols-[minmax(90px,130px)_minmax(120px,190px)_minmax(0,1fr)_minmax(120px,190px)] items-center [&&]:upto-760:grid-cols-[70px_minmax(0,1fr)_70px]"><span className="upto-760:first:hidden"/><span className="upto-760:first:hidden"/><span className="relative h-4 upto-760:first:hidden">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap" key={t} style={{ left: `${x(t)}%` }}>{Math.abs(t) < 1e-9 ? 'level' : fmt(t, unit)}</small>)}</span><span className="upto-760:first:hidden"/></div>
     <Method>Each pair that raced together at least {SHORT} times. Bar: the {how.toLowerCase()} qualifying gap (qualifying and sprint qualifying),
       drawn toward the quicker driver; diamond: the {how.toLowerCase()} race-pace gap (race and sprint). Q and R: qualifying sessions and races
       each driver finished ahead. Ordered by the size of the qualifying gap. The unit, average and conditions below apply here too.</Method>
@@ -67,54 +76,54 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
   const bw = Math.max(3, (W - l - r0) / rounds.length * .55)
   const qAvg = avgGap(p, ['qualifying'], unit, how, keep), rAvg = avgGap(p, ['race'], unit, how, keep)
   const tally = (t: TeammatePair['quali'], label: string) => { const n = Math.max(1, t.a + t.b + t.undecided)
-    return <div className="du-tally"><span className="du-label">{label}</span>
-      <b className="tint" style={colour(p.constructor.name, year, 0)}>{t.a}</b>
-      <span className="du-bar"><i className="tint" style={{ ...colour(p.constructor.name, year, 0), width: `${t.a / n * 100}%` } as CSSProperties}/>
-        <i className="du-und" style={{ width: `${t.undecided / n * 100}%` }} title={`${t.undecided} undecided`}/>
-        <i className="tint" style={{ ...colour(p.constructor.name, year, 1), width: `${t.b / n * 100}%` } as CSSProperties}/></span>
-      <b className="tint" style={colour(p.constructor.name, year, 1)}>{t.b}</b></div> }
-  const streak = (s: TeammatePair['quali_streak'], what: string) => s && s.count > 1 ? <small className="du-chip">{s.driver === p.a.id ? a : b} · {s.count} {what} in a row</small> : null
-  return <div className="du-card">
-    <p className="du-head"><span className="tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span>
-      <span className="du-chips">{streak(p.quali_streak, 'qualifyings')}{streak(p.race_streak, 'races')}</span></p>
-    <div className="du-names">
-      <p className="tint" style={colour(p.constructor.name, year, 0)}><small>{first(p.a.name)}</small><b>{a}</b></p><small className="du-vs">vs</small>
-      <p className="tint b" style={colour(p.constructor.name, year, 1)}><small>{first(p.b.name)}</small><b>{b}</b></p>
+    return <div className="my-1.25 gap-2 grid grid-cols-[78px_24px_minmax(0,1fr)_24px] items-center"><span className="text-muted text-[10.5px] font-bold tracking-[.08em] uppercase">{label}</span>
+      <b className={`tint ${duTallyB}`} style={colour(p.constructor.name, year, 0)}>{t.a}</b>
+      <span className="gap-0.5 overflow-hidden rounded-[5px] flex h-2.5"><i className={`tint ${duBarI}`} style={{ ...colour(p.constructor.name, year, 0), width: `${t.a / n * 100}%` } as CSSProperties}/>
+        <i className="block h-full bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]" style={{ width: `${t.undecided / n * 100}%` }} title={`${t.undecided} undecided`}/>
+        <i className={`tint ${duBarI}`} style={{ ...colour(p.constructor.name, year, 1), width: `${t.b / n * 100}%` } as CSSProperties}/></span>
+      <b className={`tint ${duTallyB}`} style={colour(p.constructor.name, year, 1)}>{t.b}</b></div> }
+  const streak = (s: TeammatePair['quali_streak'], what: string) => s && s.count > 1 ? <small className="px-2.25 py-0.75 rounded-pill border border-line text-muted text-[10.5px] whitespace-nowrap">{s.driver === p.a.id ? a : b} · {s.count} {what} in a row</small> : null
+  return <div className={duCard}>
+    <p className="du-head mb-2.5 gap-2 flex justify-between items-center text-[12.5px] font-[650]"><span className="tint" style={colour(p.constructor.name, year)}><i className="[span:first-child_&]:size-2 [span:first-child_&]:rounded-circle [span:first-child_&]:bg-(color:--series)"/>{teamDisplayName(p.constructor.name, year)}</span>
+      <span className="gap-1 flex flex-wrap justify-end first:gap-1.75 first:inline-flex">{streak(p.quali_streak, 'qualifyings')}{streak(p.race_streak, 'races')}</span></p>
+    <div className="mb-2.5 gap-2 grid grid-cols-[1fr_auto_1fr] items-end">
+      <p className="tint grid" style={colour(p.constructor.name, year, 0)}><small className={duNamesSmall}>{first(p.a.name)}</small><b className={duNamesB}>{a}</b></p><small className="pb-1.25 text-muted text-[10px] font-bold tracking-[.1em] uppercase">vs</small>
+      <p className="tint b grid text-right" style={colour(p.constructor.name, year, 1)}><small className={duNamesSmall}>{first(p.b.name)}</small><b className={duNamesB}>{b}</b></p>
     </div>
     {tally(p.quali, 'Qualifying')}{tally(p.race, 'Race')}
-    <svg viewBox={`0 0 ${W} ${H}`} className="du-chart" role="img" aria-label={`${a} against ${b}, round by round`}>
-      <text x={l} y={10} className="du-lab tint" style={colour(p.constructor.name, year, 0)}>▲ {a} quicker</text>
-      <text x={l} y={mid + half + 12} className="du-lab tint" style={colour(p.constructor.name, year, 1)}>▼ {b} quicker</text>
-      <line x1={l} x2={W - r0} y1={mid} y2={mid} className="du-zero"/>
+    <svg viewBox={`0 0 ${W} ${H}`} className="pt-1.5 mt-2.5 rounded-[14px] w-full h-auto block bg-[color-mix(in_srgb,var(--surface)_70%,transparent)]" role="img" aria-label={`${a} against ${b}, round by round`}>
+      <text x={l} y={10} className={`tint ${duLab}`} style={colour(p.constructor.name, year, 0)}>▲ {a} quicker</text>
+      <text x={l} y={mid + half + 12} className={`tint ${duLab}`} style={colour(p.constructor.name, year, 1)}>▼ {b} quicker</text>
+      <line x1={l} x2={W - r0} y1={mid} y2={mid} className="stroke-muted [stroke-opacity:.45] [stroke-dasharray:2_3]"/>
       {rounds.map(round => { const q = gap(round, 'qualifying'), rc = gap(round, 'race'), race = by.get(round)
         const wet = race?.gaps.some(g => g.condition !== 'dry'), cx = x(round)
         return <g key={round}>
           {q?.v != null && <rect x={cx - bw / 2} width={bw} y={Math.min(mid, y(q.v))} height={Math.max(1.5, Math.abs(y(q.v) - mid))} rx="1.5"
-            className="tint du-q" style={colour(p.constructor.name, year, q.v > 0 ? 0 : 1)}>
+            className="tint fill-(color:--series)" style={colour(p.constructor.name, year, q.v > 0 ? 0 : 1)}>
             <title>{`R${round} qualifying${q.g.segment ? ' (' + q.g.segment + ')' : ''}: ${q.v > 0 ? a : b} quicker by ${fmt(q.v, unit)}${q.g.condition !== 'dry' ? ' · ' + q.g.condition : ''}`}</title></rect>}
-          {q?.v != null && Math.abs(q.v) > span && <text x={cx} y={q.v > 0 ? mid - half - 3 : mid + half + 3} textAnchor="middle" className="du-over">{Math.abs(q.v).toFixed(1)}</text>}
-          {rc?.v != null && <circle cx={cx} cy={y(rc.v)} r="3.4" className="du-r">
+          {q?.v != null && Math.abs(q.v) > span && <text x={cx} y={q.v > 0 ? mid - half - 3 : mid + half + 3} textAnchor="middle" className="fill-muted text-[7.5px] font-bold">{Math.abs(q.v).toFixed(1)}</text>}
+          {rc?.v != null && <circle cx={cx} cy={y(rc.v)} r="3.4" className="fill-canvas stroke-ink stroke-[number:1.6]">
             <title>{`R${round} race pace: ${rc.v > 0 ? a : b} quicker by ${fmt(rc.v, unit)}${rc.g.condition !== 'dry' ? ' · ' + rc.g.condition : ''}`}</title></circle>}
-          {wet && <text x={cx} y={H - 14} textAnchor="middle" className="du-wet"><title>{`R${round}: a wet or mixed session`}</title>💧</text>}
-          <text x={cx} y={H - 3} textAnchor="middle" className="du-round">{round}</text>
+          {wet && <text x={cx} y={H - 14} textAnchor="middle" className="text-[7.5px]"><title>{`R${round}: a wet or mixed session`}</title>💧</text>}
+          <text x={cx} y={H - 3} textAnchor="middle" className="fill-muted text-[7.5px]">{round}</text>
         </g> })}
     </svg>
-    <div className="du-ahead" style={{ '--n': rounds.length } as CSSProperties}>{(['quali', 'race'] as const).map(k => <span key={k} className="du-ahead-row">
+    <div className="px-1.5 mt-1 gap-0.5 grid" style={{ '--n': rounds.length } as CSSProperties}>{(['quali', 'race'] as const).map(k => <span key={k} className="du-ahead-row gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))]">
       {rounds.map(round => { const r = by.get(round), w = r ? (k === 'quali' ? r.quali_winner : r.race_winner) : undefined, why = r ? (k === 'quali' ? r.quali_reason : r.race_reason) : ''
-        return <i key={round} className={'tint ' + (!r ? 'gone' : w == null ? 'none' : w === p.a.id ? 'a' : 'b')} style={colour(p.constructor.name, year, w === p.b.id ? 1 : 0)}
+        return <i key={round} className={'tint rounded-[1.5px] h-1.25 bg-(color:--series) [&.none]:bg-transparent [&.gone]:bg-transparent ' + (!r ? 'gone' : w == null ? 'none' : w === p.a.id ? 'a' : 'b')} style={colour(p.constructor.name, year, w === p.b.id ? 1 : 0)}
           title={`R${round} ${k === 'quali' ? 'qualifying' : 'race'}: ${!r ? 'not together' : w == null ? `undecided${why ? ` (${why})` : ''}` : (w === p.a.id ? a : b) + ' ahead'}`}/> })}
     </span>)}</div>
-    <p className="du-foot"><span>{how} gap · qualifying {qAvg != null ? <b className="tint" style={colour(p.constructor.name, year, qAvg > 0 ? 0 : 1)}>{fmt(qAvg, unit)} {qAvg > 0 ? a : b}</b> : '–'}</span>
-      <span>race {rAvg != null ? <b className="tint" style={colour(p.constructor.name, year, rAvg > 0 ? 0 : 1)}>{fmt(rAvg, unit)} {rAvg > 0 ? a : b}</b> : '–'}</span></p>
+    <p className="mt-2.5 gap-x-3 gap-y-1 flex justify-between flex-wrap text-muted text-[11.5px]"><span>{how} gap · qualifying {qAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, qAvg > 0 ? 0 : 1)}>{fmt(qAvg, unit)} {qAvg > 0 ? a : b}</b> : '–'}</span>
+      <span>race {rAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, rAvg > 0 ? 0 : 1)}>{fmt(rAvg, unit)} {rAvg > 0 ? a : b}</b> : '–'}</span></p>
   </div>
 }
 
 /** Pairs that met fewer than five times: tallies only, kept out of the averages above. */
 export function ShortPairs({ pairs, year }: { pairs: TeammatePair[]; year: number }) {
-  return <div className="du-card du-short">
-    <p className="eyebrow">Short pairings</p><h3>Stand-ins and changes</h3>
+  return <div className={duCard}>
+    <p className="eyebrow">Short pairings</p><h3 className="mt-0.5 mb-1.5 text-[18px]">Stand-ins and changes</h3>
     <p className="pit-n">Pairs that met fewer than {SHORT} times: counted, kept out of the tug of war above.</p>
-    <ul>{pairs.map(p => <li key={p.constructor.id + p.a.id + p.b.id} className="tint" style={colour(p.constructor.name, year)}><i/>
+    <ul className="mt-3 gap-2 grid">{pairs.map(p => <li key={p.constructor.id + p.a.id + p.b.id} className="tint px-2.5 py-1.5 gap-2 rounded-pill border border-line flex items-center text-[11.5px]" style={colour(p.constructor.name, year)}><i className="size-1.75 rounded-circle flex-none bg-(color:--series)"/>
       {teamDisplayName(p.constructor.name, year)} · {surname(p.a.name)} vs {surname(p.b.name)} · Q {p.quali.a}–{p.quali.b} · R {p.race.a}–{p.race.b} · {p.races.length} {p.races.length === 1 ? 'race' : 'races'}</li>)}</ul>
   </div>
 }

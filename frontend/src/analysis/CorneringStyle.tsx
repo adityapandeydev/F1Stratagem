@@ -13,6 +13,12 @@ import type { RaceSummary } from '../api/types/season-races'
 import type { EventCorneringStyle, LapDriver, StyleFigure, StyleSection } from '../api/types/event-cornering-style'
 import type { SeasonCorneringStyle } from '../api/types/season-cornering-style'
 
+const cstCard = 'gap-3.5 grid content-start'
+const cstGridLine = '[&.cst-grid-line]:stroke-line [&&]:[&.cst-zero]:stroke-ink-26'
+const cstQuad = 'text-[10.5px] tracking-[.14em] uppercase font-bold fill-ink-34'
+const cstMore = 'px-3 py-1.5 rounded-[99px] justify-self-center text-muted text-[12.5px] hover:text-ink hover:bg-surface-hover'
+const cstLabel = 'text-[12px] font-bold fill-(color:--series)'
+
 type Session = 'qualifying' | 'sprint_qualifying'
 /** A driver needs this many sessions to be drawn on the season chart. */
 const MIN_SESSIONS = 3
@@ -58,17 +64,17 @@ export function CorneringStyle({ year, round, races }: { year: number; round?: n
   const why = event.status === 'ok' && event.data && !event.data.measured ? `Not measured: ${event.data.reason}.` : 'Not measured for this session.'
   return <>
     {switcher}
-    <div className="cst-grid">
+    <div className="gap-5 grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]">
       <StyleScatter year={year} season={s} event={ev} who={race ? sessionLabel.toLowerCase() : ''}/>
       {ev && ev.measured ? <RacePairs d={ev} year={year}/> : <SeasonPairs d={s} year={year}/>}
     </div>
     {notMeasured && <Card className="champ-full" eyebrow={`This race · ${sessionLabel.toLowerCase()}`} title="Every slow and medium corner"><Empty>{why}</Empty></Card>}
-    {ev && ev.measured && <div className="cst-grid cst-even">
+    {ev && ev.measured && <div className="gap-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]">
       <CloseUp d={ev} year={year} session={session}/>
       <RaceTable d={ev} year={year}/>
     </div>}
     {round == null && <SeasonTable d={s} year={year}/>}
-    <div className="cst-limit"><span aria-hidden="true">ⓘ</span><p><b>What the telemetry can show.</b> The car's data arrives about four
+    <div className="px-4.5 py-4 gap-3.5 rounded-2xl border border-line border-dashed flex items-start text-[13px] text-muted leading-[1.55]"><span className="text-[20px] leading-none" aria-hidden="true">ⓘ</span><p><b className="text-ink">What the telemetry can show.</b> The car's data arrives about four
       times a second: at 100 km/h that is one reading every 7 m. Speeds at the slowest point and at the exit are solid; the point where a
       driver is back on full throttle is known only to about 10 m, so it is shown as sooner, level or later and no driver is ranked on it.</p></div>
   </>
@@ -105,24 +111,24 @@ function StyleScatter({ year, season, event, who }: { year: number; season: Seas
     label.set(p.driver.id, t)
   }
   const eyebrow = show === 'Season' ? `${year} season · qualifying and sprint qualifying` : `This race · ${who}`
-  return <Card className="cst-card" eyebrow={eyebrow + ' · slow and medium corners'} title="Speed kept to the slowest point, speed gained to the exit"
+  return <Card className={cstCard} eyebrow={eyebrow + ' · slow and medium corners'} title="Speed kept to the slowest point, speed gained to the exit"
     actions={race ? <Segments label="Show" options={['Season', 'This race'] as const} value={view} change={setView}/> : undefined}>
-    {points.length < 2 ? <Empty>Too few drivers measured.</Empty> : <svg className="cst-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Drivers by speed at the slowest point and speed gained to the exit">
-      {every(x0, x1).map(v => <g key={'x' + v}><line x1={X(v)} x2={X(v)} y1={m.t} y2={H - m.b} className={v === 0 ? 'cst-zero' : 'cst-grid-line'}/>
-        <text x={X(v)} y={H - m.b + 18} textAnchor="middle" className="cst-axis">{signed(v, 0)}</text></g>)}
-      {every(y0, y1).map(v => <g key={'y' + v}><line x1={m.l} x2={W - m.r} y1={Y(v)} y2={Y(v)} className={v === 0 ? 'cst-zero' : 'cst-grid-line'}/>
-        <text x={m.l - 10} y={Y(v) + 4} textAnchor="end" className="cst-axis">{signed(v, 0)}</text></g>)}
-      <text x={(m.l + W - m.r) / 2} y={H - 10} textAnchor="middle" className="cst-axis-title">Speed at the slowest point, km/h against the field →</text>
-      <text x={14} y={(m.t + H - m.b) / 2} textAnchor="middle" className="cst-axis-title" transform={`rotate(-90 14 ${(m.t + H - m.b) / 2})`}>Speed gained to the exit, km/h against the field →</text>
-      <text x={m.l + 12} y={m.t + 18} className="cst-quad">Slows more · fires out</text>
-      <text x={W - m.r - 12} y={m.t + 18} textAnchor="end" className="cst-quad">Quick in and quick out</text>
-      <text x={m.l + 12} y={H - m.b - 12} className="cst-quad">Slow in and slow out</text>
-      <text x={W - m.r - 12} y={H - m.b - 12} textAnchor="end" className="cst-quad">Carries speed · gains less</text>
+    {points.length < 2 ? <Empty>Too few drivers measured.</Empty> : <svg className="w-full h-auto block" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Drivers by speed at the slowest point and speed gained to the exit">
+      {every(x0, x1).map(v => <g key={'x' + v}><line x1={X(v)} x2={X(v)} y1={m.t} y2={H - m.b} className={`${cstGridLine} ${v === 0 ? 'cst-zero' : 'cst-grid-line'}`}/>
+        <text x={X(v)} y={H - m.b + 18} textAnchor="middle" className="text-[12px] fill-muted">{signed(v, 0)}</text></g>)}
+      {every(y0, y1).map(v => <g key={'y' + v}><line x1={m.l} x2={W - m.r} y1={Y(v)} y2={Y(v)} className={`${cstGridLine} ${v === 0 ? 'cst-zero' : 'cst-grid-line'}`}/>
+        <text x={m.l - 10} y={Y(v) + 4} textAnchor="end" className="text-[12px] fill-muted">{signed(v, 0)}</text></g>)}
+      <text x={(m.l + W - m.r) / 2} y={H - 10} textAnchor="middle" className="text-[13px] fill-muted">Speed at the slowest point, km/h against the field →</text>
+      <text x={14} y={(m.t + H - m.b) / 2} textAnchor="middle" className="text-[13px] fill-muted" transform={`rotate(-90 14 ${(m.t + H - m.b) / 2})`}>Speed gained to the exit, km/h against the field →</text>
+      <text x={m.l + 12} y={m.t + 18} className={cstQuad}>Slows more · fires out</text>
+      <text x={W - m.r - 12} y={m.t + 18} textAnchor="end" className={cstQuad}>Quick in and quick out</text>
+      <text x={m.l + 12} y={H - m.b - 12} className={cstQuad}>Slow in and slow out</text>
+      <text x={W - m.r - 12} y={H - m.b - 12} textAnchor="end" className={cstQuad}>Carries speed · gains less</text>
       {[...teams.values()].filter(l => l.length === 2).map(([a, b]) => <g key={a.driver.team.id} className="tint" style={colour(a.driver.team.name, year)}>
-        <line x1={X(a.f.min)} y1={Y(a.f.gain)} x2={X(b.f.min)} y2={Y(b.f.gain)} className="cst-pair-line"/></g>)}
+        <line x1={X(a.f.min)} y1={Y(a.f.gain)} x2={X(b.f.min)} y2={Y(b.f.gain)} className="stroke-(color:--series) stroke-2 [stroke-opacity:.55]"/></g>)}
       {points.map(p => <g key={p.driver.id} className="tint cst-dot" style={colour(p.driver.team.name, year, shade.get(p.driver.id))}>
-        <circle cx={X(p.f.min)} cy={Y(p.f.gain)} r={7}/>
-        {(l => <text x={l.x} y={l.y} textAnchor={l.end ? 'end' : 'start'}>{p.driver.code}</text>)(label.get(p.driver.id)!)}
+        <circle className="fill-(color:--series) stroke-canvas stroke-2 [.cst-dot:hover_&]:stroke-ink" cx={X(p.f.min)} cy={Y(p.f.gain)} r={7}/>
+        {(l => <text className="text-[12.5px] font-[650] fill-ink" x={l.x} y={l.y} textAnchor={l.end ? 'end' : 'start'}>{p.driver.code}</text>)(label.get(p.driver.id)!)}
         <title>{`${p.driver.code} · ${teamDisplayName(p.driver.team.name, year)}: slowest point ${signed(p.f.min)} km/h, gained to the exit ${signed(p.f.gain)} km/h${p.sessions ? `, ${p.sessions} sessions` : `, ${p.f.sections} corners`}`}</title>
       </g>)}
     </svg>}
@@ -138,15 +144,15 @@ function StyleScatter({ year, season, event, who }: { year: number; season: Seas
 /** Ahead-in counts for one measure: a strip with each driver's share (grey = level) and who was clearly ahead. */
 function Strip({ diffs, tol, unit, a, b, year, shades }: { diffs: number[]; tol: number; unit: string; a: LapDriver; b: LapDriver; year: number; shades: [number, number] }) {
   const n = diffs.length
-  if (!n) return <div className="cst-strip-cell"><span className="cst-level">not measured</span></div>
+  if (!n) return <div><span className="text-muted font-medium">not measured</span></div>
   const wa = diffs.filter(d => d > tol).length, wb = diffs.filter(d => d < -tol).length
   const sorted = [...diffs].sort((p, q) => p - q), md = sorted[Math.floor(n / 2)]
   const lead = wa >= wb ? a : b, w = Math.max(wa, wb), clear = w / n >= CLEAR && Math.abs(md) >= tol
-  return <div className="cst-strip-cell">
-    <div className="cst-strip"><b className="tint" style={{ ...colour(a.team.name, year, shades[0]), flexGrow: wa }}/><i style={{ flexGrow: n - wa - wb }}/>
-      <b className="tint" style={{ ...colour(b.team.name, year, shades[1]), flexGrow: wb }}/></div>
-    <p>{clear ? <><b className="tint" style={colour(lead.team.name, year, lead === a ? shades[0] : shades[1])}>{lead.code}</b> {w} of {n}{unit === 'm' ? '' : ` · ${Math.abs(md).toFixed(1)} ${unit}`}</>
-      : <span className="cst-level">even · {wa}–{wb}</span>}</p>
+  return <div>
+    <div className="gap-0.5 overflow-hidden rounded-sm flex h-2 bg-surface"><b className="tint bg-(color:--series)" style={{ ...colour(a.team.name, year, shades[0]), flexGrow: wa }}/><i className="bg-ink-14" style={{ flexGrow: n - wa - wb }}/>
+      <b className="tint bg-(color:--series)" style={{ ...colour(b.team.name, year, shades[1]), flexGrow: wb }}/></div>
+    <p className="mt-1.5 text-[12px] whitespace-nowrap text-muted">{clear ? <><b className="tint text-(color:--series)" style={colour(lead.team.name, year, lead === a ? shades[0] : shades[1])}>{lead.code}</b> {w} of {n}{unit === 'm' ? '' : ` · ${Math.abs(md).toFixed(1)} ${unit}`}</>
+      : <span className="text-muted font-medium">even · {wa}–{wb}</span>}</p>
   </div>
 }
 
@@ -154,11 +160,11 @@ type Pair = { a: LapDriver; b: LapDriver; min: number[]; gain: number[]; back: n
 
 function PairsCard({ pairs, year, eyebrow, title, note, backTol }: { pairs: Pair[]; year: number; eyebrow: string; title: string; note: string; backTol: number }) {
   const shade = steps(pairs.flatMap(p => [p.a, p.b]))
-  return <Card className="cst-card" eyebrow={eyebrow} title={title}>
-    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="cst-pairs">
-      <div className="cst-pair cst-pair-head"><span/><span>Slowest point</span><span>Gained to the exit</span><span>Full throttle</span></div>
+  return <Card className={cstCard} eyebrow={eyebrow} title={title}>
+    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="grid">
+      <div className="cst-pair pt-0 pb-2.5 gap-3 border-t-0 border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center text-[10.5px] tracking-[.14em] uppercase text-muted font-bold [&&]:upto-700:grid-cols-[1fr_1fr_1fr]"><span/><span>Slowest point</span><span>Gained to the exit</span><span>Full throttle</span></div>
       {pairs.map(p => { const sh: [number, number] = [shade.get(p.a.id) ?? 0, shade.get(p.b.id) ?? 1]
-        return <div key={p.a.team.id} className="cst-pair">
+        return <div key={p.a.team.id} className="cst-pair py-2.5 gap-3 border-t border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center [&&]:upto-700:grid-cols-[1fr_1fr_1fr]">
           <span className="pace-team tint" style={colour(p.a.team.name, year)}><i/>{teamDisplayName(p.a.team.name, year)}<small>{p.a.code} · {p.b.code}</small></span>
           <Strip diffs={p.min} tol={0.3} unit="km/h" a={p.a} b={p.b} year={year} shades={sh}/>
           <Strip diffs={p.gain} tol={0.3} unit="km/h" a={p.a} b={p.b} year={year} shades={sh}/>
@@ -202,15 +208,15 @@ function RacePairs({ d, year }: { d: EventCorneringStyle; year: number }) {
     note="Each strip counts this session's slow and medium corner sections: the share each driver was ahead in (grey = level), then who led most often and the median gap."/>
 }
 
-const backWord = (v: number | null | undefined) => v == null ? <span className="cst-level">–</span>
-  : Math.abs(v) < LEVEL_M ? <span className="cst-level">level</span> : v < 0 ? <span className="v-better">sooner</span> : <span className="v-worse">later</span>
+const backWord = (v: number | null | undefined) => v == null ? <span className="text-muted font-medium">–</span>
+  : Math.abs(v) < LEVEL_M ? <span className="text-muted font-medium">level</span> : v < 0 ? <span className="v-better">sooner</span> : <span className="v-worse">later</span>
 
 /** Card 4 (race): each driver against the field over the session's slow and medium corners. */
 function RaceTable({ d, year }: { d: EventCorneringStyle; year: number }) {
   const [all, setAll] = useState(false)
   const rows = d.drivers.filter(x => x.vs_field).sort((p, q) => q.vs_field!.min - p.vs_field!.min)
   const shown = all ? rows : rows.slice(0, 12)
-  return <Card className="cst-card" eyebrow="This race · every slow and medium corner" title="Each driver against the field">
+  return <Card className={cstCard} eyebrow="This race · every slow and medium corner" title="Each driver against the field">
     <StyleLegend/>
     <div className="tg-table-wrap"><table className="tg-table cst-table">
       <thead><tr><th>Driver</th><th>Corners</th><th>Slowest point</th><th>Exit</th><th>Gained to exit</th><th>Full throttle</th></tr></thead>
@@ -220,7 +226,7 @@ function RaceTable({ d, year }: { d: EventCorneringStyle; year: number }) {
           <td className={'fl-num' + tone(f.min, 1)}>{signed(f.min)}</td><td className={'fl-num' + tone(f.exit, 1)}>{signed(f.exit)}</td>
           <td className={'fl-num' + tone(f.gain, 1)}>{signed(f.gain)}</td><td className="fl-num">{backWord(f.back_m)}</td></tr> })}</tbody>
     </table></div>
-    {rows.length > 12 && <button type="button" className="cst-more" onClick={() => setAll(!all)}>{all ? 'Fewer drivers ▴' : `${rows.length - 12} more drivers ▾`}</button>}
+    {rows.length > 12 && <button type="button" className={cstMore} onClick={() => setAll(!all)}>{all ? 'Fewer drivers ▴' : `${rows.length - 12} more drivers ▾`}</button>}
     <Method lead="km/h against the field's median in each corner section; the driver's median over the sections.">Corners: the
       slow and medium corner sections the driver was measured in. Coloured when at least 1 km/h from the field: teal = more speed,
       rose = less. Full throttle: sooner or later than the field by {LEVEL_M} m or more, else level.</Method>
@@ -241,7 +247,7 @@ function SeasonTable({ d, year }: { d: SeasonCorneringStyle; year: number }) {
           <td className={'fl-num' + tone(f.min, 1)}>{signed(f.min)}</td><td className={'fl-num' + tone(f.exit, 1)}>{signed(f.exit)}</td>
           <td className={'fl-num' + tone(f.gain, 1)}>{signed(f.gain)}</td><td className="fl-num">{backWord(f.back_m)}</td></tr> })}</tbody>
     </table></div>
-    {rows.length > 12 && <button type="button" className="cst-more" onClick={() => setAll(!all)}>{all ? 'Fewer drivers ▴' : `${rows.length - 12} more drivers ▾`}</button>}
+    {rows.length > 12 && <button type="button" className={cstMore} onClick={() => setAll(!all)}>{all ? 'Fewer drivers ▴' : `${rows.length - 12} more drivers ▾`}</button>}
     <Method lead="km/h against the field; each session's figure is the driver's median over its slow and medium corners, the season the median over his sessions.">
       Dry qualifying and sprint qualifying only. A driver who raced for two teams is listed with his latest. Coloured when at least
       1 km/h from the field: teal = more speed, rose = less. Full throttle: sooner or later than the field by {LEVEL_M} m or more, else level.</Method>
@@ -249,7 +255,7 @@ function SeasonTable({ d, year }: { d: SeasonCorneringStyle; year: number }) {
 }
 
 export function StyleLegend() {
-  return <p className="pace-legend cst-legend"><span><i className="v-key v-key-better"/>better than the field</span><span><i className="v-key v-key-worse"/>worse</span></p>
+  return <p className="pace-legend cst-legend"><span><i className="size-3 rounded-sm bg-[color-mix(in_srgb,var(--better)_55%,transparent)] inline-block align-[-2px]"/>better than the field</span><span><i className="size-3 rounded-sm bg-[color-mix(in_srgb,var(--worse)_55%,transparent)] inline-block align-[-2px]"/>worse</span></p>
 }
 
 /** Card 3 (race): one corner section, two teammates: speed, the slowest point, the return to full throttle, the throttle below. */
@@ -264,16 +270,16 @@ function CloseUp({ d, year, session }: { d: EventCorneringStyle; year: number; s
   const shade = steps(pair.map(p => p.driver))
   const sec = d.sections[Math.min(at, d.sections.length - 1)]
   const labels = d.sections.map(sectionLabel)
-  const head = <div className="cst-closeup-bar">
+  const head = <div className="cst-closeup-bar gap-2.5 flex flex-wrap items-center">
     <div className="analysis-pickers"><ChampionshipPicker docked={false} label="Team" caption={teamDisplayName(pair[0].driver.team.name, year)} value={pair[0].driver.team.id}
       options={pairs.map(([a, b]) => ({ id: a.driver.team.id, label: teamDisplayName(a.driver.team.name, year), detail: `${a.driver.code} · ${b.driver.code}` }))} onChange={setTeam}/></div>
     <Segments label="Corner" options={labels} value={labels[d.sections.indexOf(sec)]} change={v => setAt(labels.indexOf(v))}/>
   </div>
   const title = 'One corner, two drivers'
   const eyebrow = `This race · ${pair[0].driver.code} and ${pair[1].driver.code}`
-  if (traces.status !== 'ok' || !traces.data) return <Card className="cst-card" eyebrow={eyebrow} title={title}>{head}{traces.status === 'loading' ? <Loading/> : <Empty>No lap traces for these drivers.</Empty>}</Card>
+  if (traces.status !== 'ok' || !traces.data) return <Card className={cstCard} eyebrow={eyebrow} title={title}>{head}{traces.status === 'loading' ? <Loading/> : <Empty>No lap traces for these drivers.</Empty>}</Card>
   const tr = pair.map(p => traces.data!.traces.find(t => t.driver.code === p.driver.code)).filter(t => t != null)
-  if (tr.length < 2) return <Card className="cst-card" eyebrow={eyebrow} title={title}>{head}<Empty>No lap traces for these drivers.</Empty></Card>
+  if (tr.length < 2) return <Card className={cstCard} eyebrow={eyebrow} title={title}>{head}<Empty>No lap traces for these drivers.</Empty></Card>
   const step = tr[0].step_m, n = Math.min(tr[0].speed.length, tr[1].speed.length)
   const i0 = Math.max(0, Math.round((sec.start_m - 250) / step)), i1 = Math.min(n - 1, Math.round((sec.end_m + 150) / step))
   const W = 700, H = 420, m = { l: 48, r: 14, t: 18, b: 92 }
@@ -290,27 +296,27 @@ function CloseUp({ d, year, session }: { d: EventCorneringStyle; year: number; s
   })
   const ticks = []
   for (let v = v0; v <= v1; v += (v1 - v0) > 160 ? 40 : 20) ticks.push(v)
-  return <Card className="cst-card" eyebrow={eyebrow} title={title}>
+  return <Card className={cstCard} eyebrow={eyebrow} title={title}>
     {head}
-    <svg className="cst-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${labels[d.sections.indexOf(sec)]}: speed and throttle of ${pair[0].driver.code} and ${pair[1].driver.code}`}>
-      {ticks.map(v => <g key={v}><line x1={m.l} x2={W - m.r} y1={Y(v)} y2={Y(v)} className="cst-grid-line"/><text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="cst-axis">{v}</text></g>)}
-      <rect x={X(a)} y={m.t} width={X(b) - X(a)} height={H - m.t - m.b} className="cst-section"/>
-      <text x={X(a) + 8} y={m.t + 14} className="cst-axis">{sec.turns.length > 1 ? `Turns ${sec.turns[0]}–${sec.turns[sec.turns.length - 1]}` : `Turn ${sec.turns[0] ?? ''}`} · {sec.kind} corner section</text>
+    <svg className="w-full h-auto block" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${labels[d.sections.indexOf(sec)]}: speed and throttle of ${pair[0].driver.code} and ${pair[1].driver.code}`}>
+      {ticks.map(v => <g key={v}><line x1={m.l} x2={W - m.r} y1={Y(v)} y2={Y(v)} className="cst-grid-line stroke-line"/><text x={m.l - 8} y={Y(v) + 4} textAnchor="end" className="text-[12px] fill-muted">{v}</text></g>)}
+      <rect x={X(a)} y={m.t} width={X(b) - X(a)} height={H - m.t - m.b} className="fill-[color-mix(in_srgb,var(--worse)_6%,transparent)]"/>
+      <text x={X(a) + 8} y={m.t + 14} className="text-[12px] fill-muted">{sec.turns.length > 1 ? `Turns ${sec.turns[0]}–${sec.turns[sec.turns.length - 1]}` : `Turn ${sec.turns[0] ?? ''}`} · {sec.kind} corner section</text>
       {tr.map((t, k) => { const st = colour(t.driver.team.name, year, shade.get(pair[k].driver.id)), mk = marks[k], yb = H - m.b + 20 + k * 26
         let path = ''
         for (let i = i0; i <= i1; i++) path += (path ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(t.speed[i]).toFixed(1)
         return <g key={t.driver.code} className="tint" style={st}>
-          <path d={path} className="cst-trace"/>
-          {mk.full != null && <line x1={X(mk.full)} x2={X(mk.full)} y1={m.t} y2={yb + 18} className="cst-full"/>}
-          <circle cx={X(mk.lo)} cy={Y(t.speed[mk.lo])} r={5} className="cst-low"/>
-          <text x={X(mk.lo) + (k ? 9 : -9)} y={Y(t.speed[mk.lo]) + (k ? 18 : -9)} textAnchor={k ? 'start' : 'end'} className="cst-label">{t.driver.code} {Math.round(t.speed[mk.lo])} km/h</text>
-          <text x={m.l - 8} y={yb + 13} textAnchor="end" className="cst-label">{t.driver.code}</text>
+          <path d={path} className="fill-none stroke-(color:--series) stroke-[number:2.4]"/>
+          {mk.full != null && <line x1={X(mk.full)} x2={X(mk.full)} y1={m.t} y2={yb + 18} className="stroke-(color:--series) [stroke-dasharray:3_4] stroke-[number:1.4]"/>}
+          <circle cx={X(mk.lo)} cy={Y(t.speed[mk.lo])} r={5} className="fill-(color:--series) stroke-canvas stroke-2"/>
+          <text x={X(mk.lo) + (k ? 9 : -9)} y={Y(t.speed[mk.lo]) + (k ? 18 : -9)} textAnchor={k ? 'start' : 'end'} className={cstLabel}>{t.driver.code} {Math.round(t.speed[mk.lo])} km/h</text>
+          <text x={m.l - 8} y={yb + 13} textAnchor="end" className={cstLabel}>{t.driver.code}</text>
           {Array.from({ length: i1 - i0 }, (_, j) => { const i = i0 + j, th = Math.max(0, Math.min(100, t.throttle[i] ?? 0))
-            return <rect key={i} x={X(i)} y={yb} width={X(i + 1) - X(i) + 0.5} height={18} className="cst-throttle" style={{ opacity: th >= 98 && th <= 100 ? 0.95 : th / 100 * 0.45 } as CSSProperties}/> })}
+            return <rect key={i} x={X(i)} y={yb} width={X(i + 1) - X(i) + 0.5} height={18} className="fill-(color:--series)" style={{ opacity: th >= 98 && th <= 100 ? 0.95 : th / 100 * 0.45 } as CSSProperties}/> })}
         </g> })}
-      <text x={m.l} y={H - 6} className="cst-axis">Throttle below the speed: full colour = full throttle. Distance along the lap →</text>
+      <text x={m.l} y={H - 6} className="text-[12px] fill-muted">Throttle below the speed: full colour = full throttle. Distance along the lap →</text>
     </svg>
-    <p className="pace-legend">{tr.map((t, k) => <span key={t.driver.code} className="tint" style={colour(t.driver.team.name, year, shade.get(pair[k].driver.id))}><i className="cp-key cp-series"/>{t.driver.code}</span>)}
+    <p className="pace-legend">{tr.map((t, k) => <span key={t.driver.code} className="tint" style={colour(t.driver.team.name, year, shade.get(pair[k].driver.id))}><i className="cp-key"/>{t.driver.code}</span>)}
       <span>● slowest point</span><span>┆ back on full throttle</span></p>
   </Card>
 }

@@ -3,6 +3,8 @@
 import { memo, useMemo, useRef } from 'react'
 import { distAt, timeAt, type Lap } from './lapMath'
 
+const lxGrid = 'stroke-(color:--map-line)'
+
 const W = 1400, L = 70, R = 24, TOP = 34
 type Lane = { key: 'speed' | 'throttle' | 'brake' | 'gear' | 'gap'; name: string; y: number; h: number }
 const LANES: Lane[] = [
@@ -45,13 +47,13 @@ export function Telemetry(p: Props) {
     const a = Math.floor(lo / 50) * 50, b = Math.ceil(hi / 50) * 50
     return { a, b, y: (v: number, band = 0, bands = 1) => { const ln = LANES[0], h = ln.h / bands; return ln.y + band * h + h - (v - a) / (b - a) * (h - 6) - 3 } }
   }, [p.laps])
-  return <svg ref={svg} className="lx-tel" viewBox={`0 0 ${W} ${HEIGHT}`} role="img"
+  return <svg ref={svg} className="block w-full h-auto cursor-col-resize [touch-action:none] select-none" viewBox={`0 0 ${W} ${HEIGHT}`} role="img"
     aria-label={`Speed, throttle, brake, gear and the gap of ${p.laps.map(l => l.who.driver.code).join(', ')} along the lap`}
     onPointerDown={e => { drag.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); p.onScrub(toT(e.clientX)) }}
     onPointerMove={e => { if (drag.current) p.onScrub(toT(e.clientX)) }}
     onPointerUp={() => { drag.current = false }} onPointerCancel={() => { drag.current = false }}>
     {/* a new axis, layout or set of laps fades in */}
-    <g key={`${p.axis}-${p.stacked}-${p.laps.map(l => l.id).join(',')}`} className="lx-fade"><Static {...p} speedY={speedY} tMax={tMax}/></g>
+    <g key={`${p.axis}-${p.stacked}-${p.laps.map(l => l.id).join(',')}`} className="animate-[lx-fade_320ms_ease-out] [&&]:motion-reduce:animate-none"><Static {...p} speedY={speedY} tMax={tMax}/></g>
     {/* cursor: the first lap solid, the others dashed in their colour */}
     {p.laps.map((l, k) => { const x = cx(k), kk = Math.min(l.d.length - 1, Math.round(at[k] / (l.d[1] || 10)))
       const bands = p.stacked ? p.laps.length : 1, band = p.stacked ? k : 0
@@ -60,7 +62,7 @@ export function Telemetry(p: Props) {
         <circle cx={x} cy={speedY.y(l.speed[kk], band, bands)} r={5} fill={l.colour} stroke="var(--map-bg)" strokeWidth={2.5}/>
       </g> })}
     {(() => { const x = cx(0), label = p.axis === 'distance' ? `${Math.round(at[0])} m` : `${p.t.toFixed(1)} s`
-      return <g className="lx-cursor-label"><rect x={x - 34} y={HEIGHT - 24} width={68} height={18} rx={9}/><text x={x} y={HEIGHT - 11} textAnchor="middle">{label}</text></g> })()}
+      return <g><rect className="fill-ink" x={x - 34} y={HEIGHT - 24} width={68} height={18} rx={9}/><text className="text-[10.5px] font-[750] fill-canvas" x={x} y={HEIGHT - 11} textAnchor="middle">{label}</text></g> })()}
   </svg>
 }
 
@@ -98,16 +100,16 @@ const Static = memo(function Static({ laps, length, turns, axis, stacked, speedY
       <clipPath id="lx-dn"><rect x={0} y={g0} width={W} height={HEIGHT}/></clipPath>
     </defs>
     {LANES.map(ln => <g key={ln.key}>
-      <rect x={L} y={ln.y} width={W - L - R} height={ln.h} rx={8} className="lx-lane"/>
-      <text x={L - 12} y={ln.y + 15} textAnchor="end" className="lx-lane-name">{ln.name}</text>
-      {stacked && ln.key !== 'gap' && laps.length > 1 && laps.slice(1).map((_, b) => <line key={b} x1={L} x2={W - R} y1={ln.y + (b + 1) * ln.h / bands} y2={ln.y + (b + 1) * ln.h / bands} className="lx-grid"/>)}
+      <rect x={L} y={ln.y} width={W - L - R} height={ln.h} rx={8} className="fill-surface-2"/>
+      <text x={L - 12} y={ln.y + 15} textAnchor="end" className="text-[11px] font-[650] fill-quiet">{ln.name}</text>
+      {stacked && ln.key !== 'gap' && laps.length > 1 && laps.slice(1).map((_, b) => <line key={b} x1={L} x2={W - R} y1={ln.y + (b + 1) * ln.h / bands} y2={ln.y + (b + 1) * ln.h / bands} className={lxGrid}/>)}
     </g>)}
     {turns.map(tn => { const x = turnX(tn.d)
-      return <g key={tn.name}><line x1={x} x2={x} y1={TOP - 4} y2={HEIGHT - 28} className="lx-grid"/>
-        <circle cx={x} cy={TOP - 16} r={9} className="lx-turn"/><text x={x} y={TOP - 12.5} textAnchor="middle" className="lx-turn-n">{tn.name}</text></g> })}
+      return <g key={tn.name}><line x1={x} x2={x} y1={TOP - 4} y2={HEIGHT - 28} className={lxGrid}/>
+        <circle cx={x} cy={TOP - 16} r={9} className="fill-(color:--turn-bg) stroke-(color:--turn-stroke)"/><text x={x} y={TOP - 12.5} textAnchor="middle" className="text-[9.5px] font-bold fill-(color:--turn-text)">{tn.name}</text></g> })}
     {!stacked && [speedY.a, (speedY.a + speedY.b) / 2, speedY.b].map(v => <g key={v}>
-      <line x1={L} x2={W - R} y1={speedY.y(v)} y2={speedY.y(v)} className="lx-grid"/>
-      <text x={L + 6} y={speedY.y(v) - 4} className="lx-axis">{Math.round(v)}</text></g>)}
+      <line x1={L} x2={W - R} y1={speedY.y(v)} y2={speedY.y(v)} className={lxGrid}/>
+      <text x={L + 6} y={speedY.y(v) - 4} className="text-[10px] fill-quiet">{Math.round(v)}</text></g>)}
     {laps.map((l, k) => { const band = stacked ? k : 0
       return <g key={l.id} stroke={l.colour} fill="none" strokeLinejoin="round" opacity={k === 0 ? 1 : .92}>
         <path d={path(l, i => speedY.y(l.speed[i], band, bands))} strokeWidth={2.2}/>
@@ -116,14 +118,14 @@ const Static = memo(function Static({ laps, length, turns, axis, stacked, speedY
         <path d={path(l, i => l.gear[i] == null ? null : laneY(LANES[3], band, (l.gear[i]! - 1) / 7))} strokeWidth={1.6}/>
       </g> })}
     {gaps.length > 0 && <g>
-      <line x1={L} x2={W - R} y1={g0} y2={g0} className="lx-zero"/>
+      <line x1={L} x2={W - R} y1={g0} y2={g0} className="stroke-quiet [stroke-opacity:.5]"/>
       <path d={area} fill={laps[0].colour} fillOpacity={.32} clipPath="url(#lx-up)"/>
       <path d={area} fill={laps[1].colour} fillOpacity={.32} clipPath="url(#lx-dn)"/>
       {gaps.map((g, i) => <path key={i} d={'M' + g.map((v, k) => gx(k).toFixed(1) + ',' + gy(v).toFixed(1)).join('L')} fill="none"
         stroke={i === 0 ? 'var(--text)' : laps[i + 1].colour} strokeOpacity={.85} strokeWidth={1.6}/>)}
-      <text x={W - R - 8} y={gl.y + 15} textAnchor="end" className="lx-gap-key" fill={laps[0].colour}>{laps[0].who.driver.code} ahead ↑</text>
-      <text x={W - R - 8} y={gl.y + gl.h - 7} textAnchor="end" className="lx-gap-key" fill={laps[1].colour}>{laps[1].who.driver.code} ahead ↓</text>
-      <text x={L + 6} y={gl.y + 15} className="lx-axis">±{gmax.toFixed(2)} s</text>
+      <text x={W - R - 8} y={gl.y + 15} textAnchor="end" className="text-[11px] font-[650]" fill={laps[0].colour}>{laps[0].who.driver.code} ahead ↑</text>
+      <text x={W - R - 8} y={gl.y + gl.h - 7} textAnchor="end" className="text-[11px] font-[650]" fill={laps[1].colour}>{laps[1].who.driver.code} ahead ↓</text>
+      <text x={L + 6} y={gl.y + 15} className="text-[10px] fill-quiet">±{gmax.toFixed(2)} s</text>
     </g>}
   </g>
 })

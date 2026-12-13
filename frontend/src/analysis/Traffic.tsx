@@ -22,14 +22,14 @@ const RULE = 'Racing laps: green flag, after lap 1, no pit laps. Clear air: more
 
 function LapBar({ clear, far, close, total }: { clear: number; far: number; close: number; total: number }) {
   const w = (n: number) => `${n / Math.max(total, 1) * 100}%`
-  return <span className="tr-bar" title={`${count(clear, 'lap')} in clear air, ${far} within 1-2 s, ${close} within 1 s`}>
-    <i className="tr-clear" style={{ width: w(clear) }}/><i className="tr-far" style={{ width: w(far) }}/><i className="tr-close" style={{ width: w(close) }}/>
+  return <span className="gap-0.5 overflow-hidden rounded-[5px] inline-flex w-full h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)]" title={`${count(clear, 'lap')} in clear air, ${far} within 1-2 s, ${close} within 1 s`}>
+    <i className="block h-full bg-[color:var(--series,var(--text))]" style={{ width: w(clear) }}/><i className="block h-full bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--text)_55%,transparent)_0_2px,color-mix(in_srgb,var(--text)_14%,transparent)_2px_5px)]" style={{ width: w(far) }}/><i className="block h-full bg-ink" style={{ width: w(close) }}/>
   </span>
 }
 
-const Legend = () => <p className="pace-legend tr-legend">
-  <span><i className="tr-key tr-clear"/>Clear air: more than 2 s behind the car ahead (in the team colour)</span>
-  <span><i className="tr-key tr-far"/>Following: 1–2 s behind (hatched)</span><span><i className="tr-key tr-close"/>In traffic: within 1 s (solid)</span>
+const Legend = () => <p className="pace-legend">
+  <span><i className="rounded-[3px] w-4.5 h-2.5 bg-transparent bg-[linear-gradient(90deg,#3671c6_0_33%,#e8002d_33%_66%,#27f4d2_66%)] inline-block"/>Clear air: more than 2 s behind the car ahead (in the team colour)</span>
+  <span><i className="rounded-[3px] w-4.5 h-2.5 bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--text)_55%,transparent)_0_2px,color-mix(in_srgb,var(--text)_14%,transparent)_2px_5px)] inline-block"/>Following: 1–2 s behind (hatched)</span><span><i className="rounded-[3px] w-4.5 h-2.5 bg-ink inline-block"/>In traffic: within 1 s (solid)</span>
 </p>
 
 /** One race: each driver's racing laps in clear air and in traffic, and the time traffic cost them. */
@@ -56,11 +56,11 @@ export function RaceTraffic({ year, round, session, view = 'Table', setView }: {
 function TrafficChart({ rows, year }: { rows: TrafficDriver[]; year: number }) {
   const sorted = [...rows].sort((a, b) => (b.lost_s ?? -Infinity) - (a.lost_s ?? -Infinity))
   return <><Legend/>
-    <ol className="tr-chart">{sorted.map((d, i) => <li key={d.driver.id} className="tint" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
+    <ol className="tr-chart gap-0.5 grid">{sorted.map((d, i) => <li key={d.driver.id} className="tint gap-2.5 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_120px] items-center min-h-8.5" style={{ ...colour(d.driver.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
       <span className="fl-num pit-n">{i + 1}</span>
-      <span className="pace-team"><i/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span>
+      <span className="pace-team"><i className="bg-(color:--series)"/>{d.driver.code}<small>{teamDisplayName(d.driver.team.name, year)}</small></span>
       <LapBar clear={d.clear_laps} far={d.traffic_laps - d.close_laps} close={d.close_laps} total={d.racing_laps}/>
-      <span className="fl-num">{d.lost_s != null ? s1(d.lost_s) : '–'}<small className="pit-n">{d.traffic_laps} of {d.racing_laps} laps in traffic</small></span>
+      <span className="fl-num">{d.lost_s != null ? s1(d.lost_s) : '–'}<small className="pit-n text-[10.5px] block">{d.traffic_laps} of {d.racing_laps} laps in traffic</small></span>
     </li>)}</ol></>
 }
 

@@ -10,6 +10,8 @@ import { eventKey } from '../seasons/shared'
 import type { UndercutSummary, UndercutPair } from '../api/types/event-undercuts'
 import { Tyre, count } from './Tyre'
 
+const pitMedians = 'mb-3.5 gap-x-7 gap-y-3 flex flex-wrap'
+
 const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
 const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
 
@@ -18,10 +20,10 @@ const RULE = 'A pair: two cars within 3 s of each other on the lap before the fi
   'car behind stays out. It worked when the car that was behind came out ahead once both had stopped. Gain: seconds the first stop made up.'
 
 function Summary({ u, label }: { u: UndercutSummary; label: string }) {
-  return <div>
-    <span>{label}</span>
-    <strong>{u.gain_s != null ? signed(u.gain_s) : '–'}</strong>
-    <small>{u.pairs ? <>to the first stopper · undercuts worked {of(u.undercuts_worked, u.undercuts)} · overcuts {of(u.overcuts_worked, u.overcuts)}
+  return <div className="gap-0.5 grid">
+    <span className="text-muted text-[10.5px] font-bold tracking-[.12em] uppercase">{label}</span>
+    <strong className="text-[22px] tabular-nums">{u.gain_s != null ? signed(u.gain_s) : '–'}</strong>
+    <small className="text-muted text-[12px]">{u.pairs ? <>to the first stopper · undercuts worked {of(u.undercuts_worked, u.undercuts)} · overcuts {of(u.overcuts_worked, u.overcuts)}
       {u.races > 1 ? ` · ${count(u.races, 'race')}` : ''}</> : 'no pairs'}</small>
   </div>
 }
@@ -33,7 +35,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Undercuts are measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
       : <>
-        <div className="pit-medians">
+        <div className={pitMedians}>
           <Summary u={state.data.race} label="This race"/>
           {session === 'race' && <Summary u={state.data.circuit} label="This circuit since 2018"/>}
         </div>
@@ -48,7 +50,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
 }
 
 function Car({ d, compound, fresh, year }: { d: UndercutPair['first']; compound?: string | null; fresh?: boolean | null; year: number }) {
-  return <span className="uc-car"><span className="pace-team tint" style={colour(d.team.name, year)}><i/>{d.code}</span><Tyre compound={compound} used={fresh === false}/></span>
+  return <span className="uc-car gap-2 flex items-center"><span className="pace-team tint" style={colour(d.team.name, year)}><i/>{d.code}</span><Tyre compound={compound} used={fresh === false}/></span>
 }
 
 function Row({ p, year, i }: { p: UndercutPair; year: number; i: number }) {
@@ -59,7 +61,7 @@ function Row({ p, year, i }: { p: UndercutPair; year: number; i: number }) {
     <td className="fl-num">{p.first_lap} · {p.second_lap}</td>
     <td className="fl-num">{signed(p.gap_before_s)} → {signed(p.gap_after_s)}</td>
     <td className="fl-num">{signed(p.gain_s)}</td>
-    <td><span className={'pit-cond' + (p.worked ? ' uc-worked' : '')}>{p.kind === 'undercut' ? 'Undercut' : 'Overcut'} {p.worked ? 'worked' : 'failed'}</span>
+    <td><span className={'px-2 py-0.5 rounded-pill border border-line inline-block text-[11.5px] text-muted [&.uc-worked]:border-ink [&.uc-worked]:text-ink [&.uc-worked]:font-bold' + (p.worked ? ' uc-worked' : '')}>{p.kind === 'undercut' ? 'Undercut' : 'Overcut'} {p.worked ? 'worked' : 'failed'}</span>
       <small className="pit-note">{behind} was behind</small></td>
   </tr>
 }
@@ -70,9 +72,9 @@ export function SeasonUndercuts({ year }: { year: number }) {
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return null
   const d = state.data
-  return <div className="pace-pair">
+  return <div className="pace-pair mt-(--section-gap)">
     <Card eyebrow="Undercuts and overcuts" title="By team">
-      <div className="pit-medians"><Summary u={d.all} label={`${year} season`}/></div>
+      <div className={pitMedians}><Summary u={d.all} label={`${year} season`}/></div>
       <div className="tg-table-wrap"><table className="tg-table">
         <thead><tr><th>Team</th><th>Undercuts worked</th><th>Overcuts worked</th><th>Gain when first</th></tr></thead>
         <tbody>{d.teams.map(t => <tr key={t.team.id}>

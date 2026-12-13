@@ -5,6 +5,8 @@ import { useApi } from '../api/useApi'
 import { colour } from '../championship/standings'
 import type { EventRaceEvents } from '../api/types/event-race-events'
 
+const rhCodes = 'gap-x-2 gap-y-1 flex flex-wrap basis-full text-[12px]'
+
 const clock = (s: number) => { const m = Math.floor(s / 60), r = s - m * 60; return m ? `${m}:${r.toFixed(3).padStart(6, '0')}` : r.toFixed(3) }
 const parse = (t: string | null) => { if (!t) return null; const [m, s] = t.includes(':') ? t.split(':') : ['0', t]; const v = +m * 60 + +s; return isFinite(v) ? v : null }
 const plus = (v: number) => '+' + v.toFixed(3)
@@ -84,18 +86,18 @@ export function RaceHighlights({ d, year, session }: { d: EventRaceEvents; year:
   }
   // interruptions, retirements, penalties
   const n = (k: string) => d.neutral.filter(x => x.kind === k).length
-  tiles.push({ label: 'Interruptions', big: <><b>{n('sc')}</b> SC <b>{n('vsc')}</b> VSC <b>{n('red')}</b> red</> })
+  tiles.push({ label: 'Interruptions', big: <><b className="text-[24px] text-ink">{n('sc')}</b> SC <b className="text-[24px] text-ink">{n('vsc')}</b> VSC <b className="text-[24px] text-ink">{n('red')}</b> red</> })
   const out = d.drivers.filter(r => r.cause)
-  tiles.push({ label: 'Out of the race', big: <><b>{out.length}</b>{out.length > 0 && <span className="rh-codes">{out.map(r => <Chip key={r.driver.code} w={who(r.driver.code)} year={year}/>)}</span>}</> })
+  tiles.push({ label: 'Out of the race', big: <><b className="text-[24px] text-ink">{out.length}</b>{out.length > 0 && <span className={rhCodes}>{out.map(r => <Chip key={r.driver.code} w={who(r.driver.code)} year={year}/>)}</span>}</> })
   const pens = d.penalties.filter(p => p.kind !== 'warning')
-  tiles.push({ label: 'Penalties', big: <><b>{pens.length}</b>{pens.length > 0 && <span className="rh-codes">{[...new Set(pens.map(p => p.code))].map(c => <Chip key={c} w={who(c)} year={year}/>)}</span>}</> })
-  return <div className="rh-grid">{tiles.map(t => <div key={t.label} className={'rh-tile' + (t.wide ? ' wide' : '')}>
-    <p className="rh-label">{t.label}{t.note && <small> ({t.note})</small>}</p>
-    {t.empty ? <p className="rh-empty">{t.empty}</p>
-      : t.big ? <p className="rh-big">{t.big}</p>
+  tiles.push({ label: 'Penalties', big: <><b className="text-[24px] text-ink">{pens.length}</b>{pens.length > 0 && <span className={rhCodes}>{[...new Set(pens.map(p => p.code))].map(c => <Chip key={c} w={who(c)} year={year}/>)}</span>}</> })
+  return <div className="mb-4.5 gap-2.5 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">{tiles.map(t => <div key={t.label} className={'rh-tile px-3.5 py-3 gap-1.5 rounded-[14px] border border-line grid content-start [&.wide]:row-span-2' + (t.wide ? ' wide' : '')}>
+    <p className="text-[12px] font-semibold text-muted">{t.label}{t.note && <small className="font-normal"> ({t.note})</small>}</p>
+    {t.empty ? <p className="text-muted text-[13px]">{t.empty}</p>
+      : t.big ? <p className="gap-1.5 flex flex-wrap items-baseline text-muted text-[13px]">{t.big}</p>
       : t.lead && <>
-        <p className="rh-lead tint" style={colour(t.lead.who.team, year) as CSSProperties}><i/><b>{t.lead.who.code}</b><span>{t.lead.value}</span></p>
-        {t.rest && t.rest.length > 0 && <ol className="rh-rest">{t.rest.map(r => <li key={r.who.code} className="tint" style={colour(r.who.team, year)}><i/>{r.who.code}<span>{r.value}</span></li>)}</ol>}
+        <p className="tint gap-2 flex items-baseline flex-wrap" style={colour(t.lead.who.team, year) as CSSProperties}><i className="rounded-[2px] self-center w-1 h-5 bg-(color:--series)"/><b className="text-[24px] leading-[1.1] [.rh-tile.wide_&]:text-[34px]">{t.lead.who.code}</b><span className="text-muted text-[13px] tabular-nums">{t.lead.value}</span></p>
+        {t.rest && t.rest.length > 0 && <ol className="gap-0.75 grid text-[12.5px]">{t.rest.map(r => <li key={r.who.code} className="tint gap-1.5 flex items-center" style={colour(r.who.team, year)}><i className="rounded-[1.5px] w-0.75 h-2.75 bg-(color:--series)"/>{r.who.code}<span className="ml-auto text-muted tabular-nums">{r.value}</span></li>)}</ol>}
       </>}
   </div>)}</div>
 }

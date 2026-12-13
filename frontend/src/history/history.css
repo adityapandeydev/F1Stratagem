@@ -1,75 +1,26 @@
 @layer components {
 /* History directories: drivers and constructors with career figures; same table, type and motion as the standings */
 .history-nav { position: relative; justify-self: start; border: 1px solid var(--line); background: var(--surface); }
-.history-nav a { position: relative; z-index: 1; border-radius: 8px; padding: 7px 14px; color: var(--muted); font-size: 13px;
-  font-weight: 600; white-space: nowrap; transition: color .2s; }
-.history-nav a:hover { color: var(--text); }
-.history-nav a[aria-current=page] { color: var(--text); }
-.history-dir .seasons-heading { margin-top: -6px; }
-.dir-search { width: min(260px, 60vw); height: 38px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px;
-  background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; outline: none; transition: border-color .2s; }
-.dir-search:focus { border-color: color-mix(in srgb, var(--text) 35%, var(--line)); }
 .dir-table th .sort { display: inline-flex; gap: 4px; padding: 0; border: 0; background: none; color: inherit; font: inherit;
   letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-.dir-table th .sort:hover, .dir-table th .sort.on { color: var(--text); }
-.dir-table th .sort i { font-style: normal; }
 .dir-table :is(th, td):nth-child(3) { text-align: left; }
-.dir-table td.titles strong { color: var(--text); font-weight: 700; }
-.dir-table td.titles small, .current-pos { display: block; color: var(--muted); font-size: 10.5px; }
-.show-more { margin: 14px auto 0; display: block; padding: 9px 18px; border: 1px solid var(--line); border-radius: 99px;
-  background: var(--surface); color: var(--text); font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; }
-.show-more:hover { background: var(--pressed); }
 .dir-foot { margin-top: 14px; color: var(--muted); font-size: 12px; }
 
 /* circuits */
 .circuit-page .circuit-map-card .track-well { min-height: 0; }
 .circuit-static { width: 100%; height: min(520px, 56vw); display: block; }
-.circuit-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 20px; margin: 0; }
-.circuit-facts dt { color: var(--muted); font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
-.circuit-facts dd { margin: 4px 0 0; font-size: 18px; font-weight: 700; }
-.circuit-facts dd.word::first-letter { text-transform: uppercase; }
-.circuit-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: inherit; grid-column: 1 / -1; }
-@media (max-width: 900px) { .circuit-pair { grid-template-columns: 1fr; } }
-.circuit-wins { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.circuit-wins ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; }
-.circuit-wins li { display: flex; justify-content: space-between; gap: 10px; font-size: 13.5px; }
-.circuit-wins strong { font-variant-numeric: tabular-nums; }
-
-.circuit-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px; }
-.circuit-tile { display: grid; gap: 4px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: var(--surface);
-  color: var(--text); transition: transform .25s, border-color .25s, background .25s; animation: tile-in .45s calc(var(--j) * 22ms) both; }
-.circuit-tile:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--text) 30%, var(--line)); }
-.circuit-tile-top { display: flex; justify-content: space-between; align-items: center; }
-.circuit-active { font-size: 10.5px; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
 .circuit-drawing { display: block; width: 100%; aspect-ratio: 1.6; margin: 6px 0 8px; background: var(--text); opacity: .85;
   mask-size: contain; mask-repeat: no-repeat; mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }
 .circuit-drawing.none { background: none; }
 .circuit-drawing.large { aspect-ratio: auto; height: min(420px, 50vw); margin: 24px 0; }
-.circuit-tile-name { font-size: 14.5px; line-height: 1.25; }
-.circuit-tile-place, .circuit-tile-meta { color: var(--muted); font-size: 12px; }
-.layout-thumb { width: 64px; }
 .layout-thumb .circuit-drawing { width: 52px; margin: 0; aspect-ratio: 1.2; }
 @keyframes tile-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .circuit-tile { animation: none; } }
 
 /* leaderboards, head-to-heads, the field */
-.year-range { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; font-weight: 600; }
 .year-range .round-picker { position: relative; }
 .year-range .round-trigger { justify-content: center; padding: 8px 12px 8px 14px; font-variant-numeric: tabular-nums; }
 /* the years: a scrolling grid of five columns */
 .year-range .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 280px; overflow-y: auto;
   overscroll-behavior: contain; scrollbar-width: thin; }
 .year-range .round-options button { justify-content: center; padding: 8px 0; text-align: center; font-variant-numeric: tabular-nums; }
-.leaderboard tr.past > * { color: color-mix(in srgb, var(--text) 45%, transparent); }
-.leaderboard tr.past:hover > * { color: var(--text); }
-.rank { display: block; color: var(--muted); font-size: 10px; font-weight: 600; }
-.show-all { display: block; margin: 12px auto 0; padding: 8px 16px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface);
-  color: var(--text); font-size: 13px; font-weight: 650; }
-.show-all:hover { border-color: var(--muted); }
-/* History titles in plain ink like every other page title; titles won as small badges */
-main.seasons h1 { background: none; color: var(--text); }
-.dir-table td.titles strong { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 7px;
-  background: color-mix(in srgb, #e0a21a 22%, transparent); color: #f2c94c; font-weight: 800; }
-:root[data-theme=light] .dir-table td.titles strong { color: #8a5a00; background: color-mix(in srgb, #e0a21a 24%, transparent); }
-.dir-table td.titles small { margin-top: 2px; }
 }

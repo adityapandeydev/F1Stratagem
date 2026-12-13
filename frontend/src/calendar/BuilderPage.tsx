@@ -17,6 +17,12 @@ import type { Rules } from '../api/types/calendar-venues'
 import './calendar.css'
 import './builder.css'
 
+const primaryClass = 'border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:var(--tab-ink-shadow,none)] [&:not(:disabled)]:hover:border-muted'
+const bdFieldSmall = 'text-quiet text-[11px] font-bold tracking-[.16em] uppercase'
+const bdPill = 'px-3 py-1.25 rounded-pill border border-line text-muted text-[12.5px] whitespace-nowrap'
+const simStatesDiv = 'p-2.5 gap-1.5 rounded-xl border border-line border-dashed grid'
+const simStatesSmall = 'text-[11px] tracking-[.12em] uppercase text-muted'
+
 const DRAFT = 'f1s.calendar.draft'
 const blank = (): CalendarDocument => ({ title: '', philosophy: '', permanent: Array(16).fill(''), rotations: [], seasons: [] })
 
@@ -255,50 +261,50 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const span = order.length ? `Year ${shownLine}: ${weekendLabel(order[0].weekend)} – ${weekendLabel(order[order.length - 1].weekend)}` : `Year ${shownLine}`
 
   return <>
-    <header className="champ-heading builder-head">
+    <header className="champ-heading">
       <div>
         <p className="eyebrow"><Link to="/calendar">Calendar</Link> · build your own · “{doc.title.trim() || 'Untitled'}”
           {savedId ? ` · ${status === 'published' ? 'published' : 'draft'}` : ''}{dirty && savedId ? ' · unsaved changes' : ''}</p>
         <h1 id="builder-title">Build a season</h1>
-        <p className="bd-lede">Set the shape, pick venues on the globe, then drop each one on a weekend. Every weekend that breaks a rule says which one.</p>
+        <p className="mt-2.5 max-w-[640px] text-muted text-[15px] leading-[1.5]">Set the shape, pick venues on the globe, then drop each one on a weekend. Every weekend that breaks a rule says which one.</p>
       </div>
-      <div className="builder-actions">
+      <div className="gap-2 flex items-center flex-wrap justify-end">
         <MyCalendars/>
         <button type="button" className="b-btn" onClick={startOver}>New</button>
         <button type="button" className="b-btn" disabled={!savedId || status !== 'published'} title={status === 'published' ? 'Copy the link to this calendar' : 'Publish the calendar first'} onClick={share}>Share</button>
-        <button type="button" className="b-btn ghost" disabled title={sim}>Simulate championship · coming</button>
+        <button type="button" className="b-btn ghost border-dashed bg-transparent text-muted" disabled title={sim}>Simulate championship · coming</button>
         {savedId && (status === 'published'
           ? <button type="button" className="b-btn" disabled={busy} onClick={() => publish(false)}>Unpublish</button>
           : <button type="button" className="b-btn" disabled={busy || dirty || !publishable} title={dirty ? 'Save first' : !publishable ? 'Every season line must keep every rule' : ''} onClick={() => publish(true)}>Publish</button>)}
         {savedId && <button type="button" className="b-btn danger" onClick={del}>Delete</button>}
-        <button type="button" className="b-btn primary" disabled={busy || (!!savedId && !dirty)} onClick={save}>Save calendar</button>
+        <button type="button" className={`b-btn ${primaryClass}`} disabled={busy || (!!savedId && !dirty)} onClick={save}>Save calendar</button>
       </div>
     </header>
-    {notice && <p className="b-notice" role="status">{notice}</p>}
+    {notice && <p className="px-3.5 py-2.5 mb-3 rounded-xl border border-line bg-surface" role="status">{notice}</p>}
 
     <Card className="bd-shape">
-      <div className="bd-shape-row">
-        <div className="bd-field"><small>Races a season</small>
+      <div className="gap-x-7.5 gap-y-4.5 flex flex-wrap items-end">
+        <div className="gap-2.5 grid"><small className={bdFieldSmall}>Races a season</small>
           <Stepper label="races a season" value={races} min={rules.min_races} max={rules.max_races} hint={`${rules.min_races}–${rules.max_races}`}
             onChange={v => update(d => reshape(d, v, d.rotations.map(r => r.length).slice(0, maxRot(v))))}/></div>
-        <div className="bd-field"><small>Rotation slots</small>
+        <div className="gap-2.5 grid"><small className={bdFieldSmall}>Rotation slots</small>
           <Stepper label="rotation slots" value={rot} min={0} max={maxRot(races)} hint={`max ${maxRot(races)}`}
             onChange={v => update(d => reshape(d, races, Array.from({ length: v }, (_, s) => d.rotations[s]?.length ?? rules.min_rotation)))}/></div>
-        <div className="bd-field"><small>{rot > 1 ? `Slots with ${rules.max_rotation} venues` : 'Venues in the slot'}</small>
-          {rot === 1 ? <span className="b-seg" role="group" aria-label="Venues in the rotation slot">
-            {[rules.min_rotation, rules.max_rotation].map(k => <button key={k} type="button" aria-pressed={doc.rotations[0].length === k}
+        <div className="gap-2.5 grid"><small className={bdFieldSmall}>{rot > 1 ? `Slots with ${rules.max_rotation} venues` : 'Venues in the slot'}</small>
+          {rot === 1 ? <span className="b-seg overflow-hidden rounded-pill border border-line inline-flex items-center" role="group" aria-label="Venues in the rotation slot">
+            {[rules.min_rotation, rules.max_rotation].map(k => <button className="px-3.5 py-2 border-l border-l-line bg-transparent bg-none text-muted cursor-pointer text-[13px] enabled:cursor-pointer aria-pressed:bg-transparent aria-pressed:bg-(image:--tab-ink) aria-pressed:text-tab-ink-text" key={k} type="button" aria-pressed={doc.rotations[0].length === k}
               onClick={() => update(d => reshape(d, races, [k]))}>{k} venues</button>)}</span>
             : rot > 1 ? <Stepper label={`slots with ${rules.max_rotation} venues`} value={big} min={0} max={rot} hint={`the other ${rot - big} hold ${rules.min_rotation}`}
               onChange={v => update(d => bigFirst(d, races, v, rules.min_rotation, rules.max_rotation))}/>
-            : <span className="bd-none">no rotation slots</span>}</div>
+            : <span className="text-quiet text-[13px] leading-[40px] list-none">no rotation slots</span>}</div>
         <CheckChips checks={checks} busy={checking}/>
       </div>
     </Card>
 
-    <div className="bd-top">
+    <div className="gap-4 grid grid-cols-[minmax(0,1.6fr)_minmax(330px,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]">
       <Card className="bd-globe-card" eyebrow="Pick venues" title="The route, round by round"
-        actions={<p className="cs-zones">{ZONES.filter(z => routeVenues.some(v => zone(v.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}</p>}>
-        <div className="bd-globe">
+        actions={<p className="gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{ZONES.filter(z => routeVenues.some(v => zone(v.country) === z)).map(z => <span className="gap-1.5 inline-flex items-center" key={z}><i className="size-2.25 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}</p>}>
+        <div className="bd-globe relative">
           <Globe glow venues={globe} route={route} legColours={routeVenues.slice(1).map(v => vColour(v))} picked={picked} focus={focus} onPick={id => pick(id, false)}
             label={`Every Formula One venue on a globe, with the Year ${shownLine} route of this calendar numbered round by round`}/>
           {pv && <PickCard v={pv} r={role(pv.id)} year={shownLine} target={target ? slotName(target) : null}
@@ -306,7 +312,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
             onAdd={() => add(pv.id)} onRemove={() => remove(pv.id)} onClose={() => setPicked(null)}
             onPlace={editable && lineIds.includes(pv.id) && shown.races.length ? () => { setMoving(pv.id); document.querySelector(".bd-season")?.scrollIntoView({ behavior: 'smooth', block: 'center' }) } : null}/>}
         </div>
-        <p className="cs-hint">Drag to spin · scroll to zoom · far side faded · numbers = round · click a venue to see it</p>
+        <p className="mt-1.5 text-quiet text-[12.5px]">Drag to spin · scroll to zoom · far side faded · numbers = round · click a venue to see it</p>
       </Card>
       <VenueList list={list} picked={picked} placing={moving} rules={rules} role={role} target={target ? slotName(target) : null}
         onPick={id => pick(id)} onAdd={add} onRemove={remove}/>
@@ -314,31 +320,31 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
 
     <Card className="bd-season" eyebrow="The season, weekend by weekend"
       title={empty.length ? 'Fill every slot to see the seasons' : problems.length ? 'Fix the points below to see the seasons' : span}
-      actions={<div className="bd-season-tools">
+      actions={<div className="gap-2.5 flex flex-wrap">
         {n > 1 && <Segments label="Year" options={lines.map(y => `Year ${y}`)} value={`Year ${shownLine}`} change={y => { setLine(Number(y.slice(5))); setMoving(null) }}/>}
         <ViewSwitch view={view} setView={setView}/>
       </div>}>
-      {problems.length > 0 && <ul className="b-problems">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
+      {problems.length > 0 && <ul className="pr-3.5 pl-7.5 py-2.5 mt-3.5 gap-0.75 rounded-xl bg-[color-mix(in_oklab,#e5484d_9%,transparent)] text-[#e5484d] grid text-[13.5px]">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
       {empty.length > 0 && <p className="muted">{empty.length} of {slots(doc).length} slots are empty: pick venues on the globe or in the list. The next pick goes into <b>{target ? slotName(target) : ''}</b>.</p>}
       {problems.length === 0 && empty.length === 0 && <>
         {!check && <p className="muted">Searching the best order…</p>}
         <LineStrip races={shown.races} venues={venues} built={b} editable={editable} slotOf={slotIn} view={view}
           moving={moving} setMoving={setMoving} onChange={rs => setLineRaces(shownLine, rs)} rules={rules} toPlace={editable ? toPlace : []}/>
         <StripKey view={view} venues={routeVenues}/>
-        <div className="bd-verdict">
-          <p>{b == null ? (checking ? 'checking…' : '') : b.infeasible ? <span className="bad">{b.infeasible}</span>
+        <div className="mt-4.5 mb-2 gap-2.5 flex flex-wrap items-center justify-between">
+          <p className="gap-2.5 flex items-center">{b == null ? (checking ? 'checking…' : '') : b.infeasible ? <span className="bad gap-2 flex flex-wrap">{b.infeasible}</span>
             : shown.suggested ? b.best && <>{km(b.best.total_km)} · {b.proved ? 'the shortest order that keeps every rule' : `the best order found, at most ${km(b.gap_km)} above the shortest possible`}</>
             : b.user && <>{km(b.user.total_km)}{b.more_km != null && (b.more_km > 0.5 ? ` · ${km(b.more_km)} more than the best order` : ' · as short as the best order')}</>}
-            {shown.suggested && editable && <em className="sl-tag">Suggested</em>}</p>
-          <span>
-            {editable && anySuggested && check && <button type="button" className="b-btn primary" onClick={useSuggested}>Use the suggested order</button>}
+            {shown.suggested && editable && <em className="not-italic text-[11px] font-[750] text-[#8b7cf6] tracking-[.05em] uppercase">Suggested</em>}</p>
+          <span className="gap-2 flex flex-wrap">
+            {editable && anySuggested && check && <button type="button" className={`b-btn ${primaryClass}`} onClick={useSuggested}>Use the suggested order</button>}
             {editable && !anySuggested && <button type="button" className="b-btn" onClick={useSuggested}>Reset to the suggested order</button>}
             {rot > 0 && <>
               <button type="button" className="b-btn" disabled={offset === 0} onClick={() => { setOffset(o => Math.max(0, o - n)); setMoving(null) }}>◂ Earlier</button>
               <button type="button" className="b-btn" onClick={() => { setOffset(o => o + n); setMoving(null) }}>Later ▸</button></>}
           </span>
         </div>
-        {brokenRules.length > 0 && !shown.suggested && <ul className="sl-broken">{brokenRules.map((x, i) => <li key={i}>{x}</li>)}</ul>}
+        {brokenRules.length > 0 && !shown.suggested && <ul className="pl-4.5 mt-2 gap-0.5 text-[#e5484d] text-[13px] grid">{brokenRules.map((x, i) => <li key={i}>{x}</li>)}</ul>}
         <p className="muted small">{editable
           ? <>The program suggests the shortest-travel order that keeps every rule. Drag a round to another weekend, or click it and then a free weekend; every change is checked.{n > 1 ? ` The calendar keeps ${n} season lines` : ''}{rot ? `; with the rotations, the venues repeat every ${cycle} year${cycle > 1 ? 's' : ''}.` : '.'}</>
           : <>Later years of the cycle, as the program would order them (only the first {n === 1 ? 'year is' : `${n} years are`} saved with the calendar).</>}</p>
@@ -347,27 +353,27 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
 
     <RouteFigures year={shownLine} route={b ? (shown.suggested ? b.best : b.user) : null} order={order} venues={venues} rules={rules}/>
       <Card eyebrow="Rotation" title={rot ? `${words[rot] ?? rot} slot${rot > 1 ? 's' : ''}, ${big === 0 ? `${rules.min_rotation} venues each` : big === rot ? `${rules.max_rotation} venues each` : `${rules.min_rotation} or ${rules.max_rotation} venues each`}` : 'Every venue races every season'}
-        actions={rot ? <span className="bd-pill">pattern repeats every {cycle} year{cycle > 1 ? 's' : ''}</span> : null}>
+        actions={rot ? <span className={bdPill}>pattern repeats every {cycle} year{cycle > 1 ? 's' : ''}</span> : null}>
         <RotationTable doc={doc} years={lines} shown={shownLine} venues={venues} active={target?.kind === 'r' ? target : null}
           raceOf={id => { const k = order.findIndex(r => r.circuit === id); return k < 0 ? null : { weekend: order[k].weekend, round: k + 1 } }}
           onCell={(s, k) => { setActive({ kind: 'r', s, k }); const id = doc.rotations[s][k]; if (id) pick(id) }} onClear={(s, k) => clear({ kind: 'r', s, k })}
           onMove={(s, k, by) => update(d => ({ ...d, rotations: d.rotations.map((x, j) => j !== s ? x : x.map((y, i) => i === k + by ? x[k] : i === k ? x[k + by] : y)) }))}
-          permanent={<div className="bd-perm">
-            <p className="bd-perm-h"><b>Permanent</b><small>{doc.permanent.filter(Boolean).length} of {doc.permanent.length} · every season</small></p>
-            <div className="bd-perm-grid">{doc.permanent.map((id, i) => { const v = venues.get(id), on = sameSlot(target, { kind: 'p', i })
-              return <span key={i} className={'bd-cell' + (on ? ' target' : '') + (id ? '' : ' empty')} style={{ '--c': vColour(v) } as CSSProperties}>
-                <button type="button" onClick={() => { setActive({ kind: 'p', i }); if (id) pick(id) }} title={v ? v.name : 'Empty: click, then pick a venue'}>{v ? short(v) : <i>{on ? 'pick a venue' : 'empty'}</i>}</button>
-                {id && <span className="bd-cell-tools"><button type="button" aria-label={`Empty this slot (${v?.name})`} onClick={() => clear({ kind: 'p', i })}>×</button></span>}
+          permanent={<div className="pl-9 mt-0 border-l border-l-line [&&]:upto-1100:pl-0 [&&]:upto-1100:border-l-0">
+            <p className="mb-2.5 gap-3 min-h-3.75 flex items-baseline"><b className="text-[14px]">Permanent</b><small className="text-quiet text-[12px]">{doc.permanent.filter(Boolean).length} of {doc.permanent.length} · every season</small></p>
+            <div className="gap-2 grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))]">{doc.permanent.map((id, i) => { const v = venues.get(id), on = sameSlot(target, { kind: 'p', i })
+              return <span key={i} className={'bd-cell relative block' + (on ? ' target' : '') + (id ? '' : ' empty')} style={{ '--c': vColour(v) } as CSSProperties}>
+                <button className="px-2.5 py-2.25 truncate rounded-[10px] border-r border-l-3 border-y border-r-line border-l-(color:--c) border-y-line w-full box-border text-left bg-ink-2 text-ink text-[13px] cursor-pointer enabled:cursor-pointer [.bd-cell.empty>&]:border-l-line [.bd-cell.empty>&]:border-dashed [.bd-cell.target>&]:[outline:2px_dashed_#ff5c8a] [.bd-cell.target>&]:outline-offset-1" type="button" onClick={() => { setActive({ kind: 'p', i }); if (id) pick(id) }} title={v ? v.name : 'Empty: click, then pick a venue'}>{v ? short(v) : <i className="text-quiet">{on ? 'pick a venue' : 'empty'}</i>}</button>
+                {id && <span className="right-1.5 top-[50%] gap-px absolute transform-[translateY(-50%)] flex opacity-0 transition-[opacity] [.bd-cell:hover_&]:opacity-100 [.bd-cell:focus-within_&]:opacity-100"><button className="size-5.5 rounded-md bg-surface text-muted cursor-pointer text-[12px] enabled:cursor-pointer disabled:opacity-30 [&:not(:disabled)]:hover:text-ink" type="button" aria-label={`Empty this slot (${v?.name})`} onClick={() => clear({ kind: 'p', i })}>×</button></span>}
               </span> })}</div>
           </div>}/>
-        <p className="muted small bd-foot">Each slot keeps its weekend and sets its own venue count: {rules.min_rotation} venues take turns every other year, {rules.max_rotation} venues every third year.
+        <p className="muted small mt-4.5 leading-[1.5]">Each slot keeps its weekend and sets its own venue count: {rules.min_rotation} venues take turns every other year, {rules.max_rotation} venues every third year.
           {` ${doc.permanent.length} permanent venues + ${rot} slot${rot === 1 ? '' : 's'} = ${races} races a season, ${doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)} venues in all.`}</p>
       </Card>
 
-    <div className="builder-bottom">
+    <div className="gap-4 grid grid-cols-[1fr_1fr] [&&]:upto-980:grid-cols-[1fr]">
       <Card eyebrow="This calendar" title="Name and reasoning">
-        <input className="bd-name" value={doc.title} maxLength={80} placeholder="Name your calendar" aria-label="Calendar title" onChange={e => update(d => ({ ...d, title: e.target.value }))}/>
-        <textarea className="b-text" value={doc.philosophy} maxLength={2000} rows={6} placeholder="What the calendar is built around: regions, travel, heritage, the fans…"
+        <input className="py-1 mb-3 border-b border-b-line border-dashed text-[20px] font-[650] w-full box-border bg-transparent text-ink focus:border-b-[#ff5c8a] focus:[outline:none]" value={doc.title} maxLength={80} placeholder="Name your calendar" aria-label="Calendar title" onChange={e => update(d => ({ ...d, title: e.target.value }))}/>
+        <textarea className="px-3 py-2.5 rounded-xl border border-line w-full box-border bg-surface text-ink [resize:vertical]" value={doc.philosophy} maxLength={2000} rows={6} placeholder="What the calendar is built around: regions, travel, heritage, the fans…"
           onChange={e => update(d => ({ ...d, philosophy: e.target.value }))}/>
       </Card>
       <SimulationCard reason={sim} line={shownLine}/>
@@ -392,8 +398,8 @@ function RouteFigures({ year, route, order, venues, rules }: { year: number; rou
   let brk: number[] = [], cur: number[] = []
   WEEKENDS.forEach(w => { if (inSummer(w) && !taken.has(w)) cur.push(w); else { if (cur.length > brk.length) brk = cur; cur = [] } })
   if (cur.length > brk.length) brk = cur
-  return <Card className="bd-figs" eyebrow="This calendar" title="The route in numbers" actions={<span className="bd-pill">Year {year}</span>}>
-    {order.length ? <div className="cs-tiles">
+  return <Card className="bd-figs" eyebrow="This calendar" title="The route in numbers" actions={<span className={bdPill}>Year {year}</span>}>
+    {order.length ? <div className="cs-tiles upto-900:grid-cols-2">
       <p><small>Travel</small><b>{route ? `${Math.round(route.total_km / 1000)}k km` : '–'}</b><span>great circle, race to race</span></p>
       <p><small>Longest leg</small><b>{longest ? km(longest.km) : '–'}</b><span>{longest ? `${name(longest.from)} → ${name(longest.to)}` : 'no route yet'}</span></p>
       <p><small>Back-to-backs</small><b>{doubles}</b><span>and {triples} triple-header{triples === 1 ? '' : 's'}</span></p>
@@ -405,15 +411,15 @@ function RouteFigures({ year, route, order, venues, rules }: { year: number; rou
 
 function SimulationCard({ reason, line }: { reason: string; line: number }) {
   return <Card className="sim-card" eyebrow="Simulation" title={`Run the Year ${line} championship on your calendar`}>
-    <div className="sim-empty">
+    <div className="gap-2.5 grid justify-items-start">
       <p>A simulation runs the whole season on this calendar, race by race, with each venue's weather, and shows the
         championship it produces: points, titles and how often each driver wins.</p>
-      <button type="button" className="b-btn primary" disabled aria-disabled="true" title={reason}>Run your own simulation</button>
+      <button type="button" className={`b-btn ${primaryClass}`} disabled aria-disabled="true" title={reason}>Run your own simulation</button>
       <p className="muted small">{reason}</p>
     </div>
-    <div className="sim-states" aria-hidden="true">
-      <div><small>While it runs</small><div className="sim-bar"><i/></div><span className="muted small">Simulating Year {line}: races run so far, time left</span></div>
-      <div><small>Results</small><span className="muted small">Shown here: the standings it produces and each driver's chances.</span></div>
+    <div className="mt-3.5 gap-2.5 grid grid-cols-[1fr_1fr] opacity-55" aria-hidden="true">
+      <div className={simStatesDiv}><small className={simStatesSmall}>While it runs</small><div className="overflow-hidden rounded-[3px] h-1.5 bg-line"><i className="block w-[35%] h-full bg-[#8b7cf6]"/></div><span className="muted small">Simulating Year {line}: races run so far, time left</span></div>
+      <div className={simStatesDiv}><small className={simStatesSmall}>Results</small><span className="muted small">Shown here: the standings it produces and each driver's chances.</span></div>
     </div>
   </Card>
 }
@@ -428,7 +434,7 @@ function RulesCard({ rules }: { rules: Rules }) {
     `A week is blocked at a venue where its race weekend (Friday to Sunday) had snow or a freezing day in ${Math.round(rules.blocked_cold_share * 100)} % of years or more; heat (a 31 °C weekend day in half the years, a 40 °C one in ${Math.round(rules.warn_extreme_heat_share * 100)} %) only warns. Only the race weekend counts, never the rest of the week.`,
     'Each venue races on the layout last used there, at the time it last raced.',
   ]
-  return <Card eyebrow="Rules" title="What every calendar keeps"><ul className="b-rules">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></Card>
+  return <Card eyebrow="Rules" title="What every calendar keeps"><ul className="pl-4.5 gap-1 grid text-muted text-[13.5px]">{items.map((x, i) => <li key={i}>{x}</li>)}</ul></Card>
 }
 
 /** The signed-in user's saved calendars, drafts first, in a card above the page: open one in the builder. */
@@ -437,8 +443,8 @@ function MyCalendars() {
   const mine = useApi(signal => account.status === 'in' ? calendarApi.mine(signal) : Promise.resolve(null), [account.status])
   return <InfoDialog buttonClass="b-btn" icon={false} label="My calendars" eyebrow="Builder" title="My calendars">
     {account.status !== 'in'
-      ? <div className="b-mine-out"><p>Sign in to see the calendars you saved.</p>
-        <button type="button" className="b-btn primary" onClick={() => openAccount({ reason: 'Sign in to see the calendars you saved.' })}>Sign in</button></div>
+      ? <div className="gap-3 grid justify-items-start"><p className="text-muted">Sign in to see the calendars you saved.</p>
+        <button type="button" className={`b-btn ${primaryClass}`} onClick={() => openAccount({ reason: 'Sign in to see the calendars you saved.' })}>Sign in</button></div>
       : <Loaded state={mine}>{m => {
         const items = [...(m?.calendars ?? [])].sort((a, b) => (a.status === 'draft' ? 0 : 1) - (b.status === 'draft' ? 0 : 1))
         return <CalendarList items={items} empty="No calendar saved yet: build one and save it." href={c => `/calendar/build/${c.id}`} status/>

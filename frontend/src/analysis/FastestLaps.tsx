@@ -14,6 +14,9 @@ import type { RaceSummary } from '../api/types/season-races'
 import { Tyre } from './Tyre'
 import { PartColumns, PoleCard, SectorOwners, TrapDots, type Row } from './FastestViews'
 
+const flTrack = 'rounded-sm relative block h-2.25 bg-[color-mix(in_srgb,var(--line)_40%,transparent)]'
+const flTrackSpan = 'left-0 inset-y-0 rounded-sm absolute bg-(color:--series)'
+
 const SESSIONS: { id: LapSession; label: string }[] = [
   { id: 'qualifying', label: 'Qualifying' },
   { id: 'sprint_qualifying', label: 'Sprint qualifying' },
@@ -58,7 +61,7 @@ function FastestFor({ year, round, session }: { year: number; round: number; ses
   const d = state.data
   const qualifying = session === 'qualifying' || session === 'sprint_qualifying'
   return <>
-    <div className="fx-top">
+    <div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
       <SectorOwners data={d} rows={rows} year={year}/>
       <PoleCard data={d} rows={rows} year={year} qualifying={qualifying}/>
     </div>
@@ -89,21 +92,21 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
         <th title="Best sectors minus the quickest lap: time left on the table">Left out</th><th title="Highest speed at the speed trap, any lap">Top speed</th></tr></thead>
       <tbody>{rows.map((r, i) => { const l = r.best
         return <tr key={r.driver.id} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
-          <td className="fl-pos">{l ? i + 1 : '–'}</td>
+          <td className="tabular-nums">{l ? i + 1 : '–'}</td>
           <td><Name r={r} year={year}/></td>
           {l ? <>
-            <td className={'fl-time' + (best(l.time_s, b.lap) ? ' fl-best' : '')}>{lapTime(l.time_s)}</td>
+            <td className={'tabular-nums font-semibold [&.fl-best]:font-extrabold' + (best(l.time_s, b.lap) ? ' fl-best' : '')}>{lapTime(l.time_s)}</td>
             <td className="fl-num">{b.lap != null && !best(l.time_s, b.lap) ? plus(l.time_s - b.lap) : ''}</td>
             <td className="fl-num">{qualifying ? `${l.part ?? '–'} · ${l.lap}` : l.lap}</td>
             <td>{l.compound ? <><Tyre compound={l.compound} used={l.fresh_tyre === false}/>
-              {l.tyre_age != null && <small className="fl-age">{l.tyre_age} {l.tyre_age === 1 ? 'lap' : 'laps'}</small>}</> : '–'}</td>
+              {l.tyre_age != null && <small className="ml-1.5 text-muted text-[11.5px]">{l.tyre_age} {l.tyre_age === 1 ? 'lap' : 'laps'}</small>}</> : '–'}</td>
             <td className="fl-num">{l.track_c != null ? `${l.track_c.toFixed(1)} °C` : '–'}</td>
             {([['s1', b.s1], ['s2', b.s2], ['s3', b.s3]] as const).map(([k, top]) => { const v = l[k]
               return <td key={k} className={'fl-num' + (best(r[k], top) ? ' fl-best' : '')} title={r[k] != null ? `Best ${k.toUpperCase()}: ${sec(r[k]!)}` : undefined}>
                 {v != null ? sec(v) : '–'}</td> })}
             <td className={'fl-num' + (best(r.ideal, b.ideal) ? ' fl-best' : '')}>{r.ideal != null ? lapTime(r.ideal) : '–'}</td>
-            <td className="fl-num">{r.ideal != null ? <span className="fx-left"><span className="fx-left-track"><i style={{ width: `${Math.min(100, Math.max(0, l.time_s - r.ideal) / leftMax * 100)}%` }}/></span>{Math.max(0, l.time_s - r.ideal).toFixed(3)}</span> : '–'}</td>
-          </> : <td colSpan={10} className="tg-none fl-note">{r.note}</td>}
+            <td className="fl-num">{r.ideal != null ? <span className="gap-2 inline-flex items-center justify-end"><span className="inline-block w-15 h-1.5"><i className="rounded-[3px] block h-full min-w-0.5 bg-[#e8892b]" style={{ width: `${Math.min(100, Math.max(0, l.time_s - r.ideal) / leftMax * 100)}%` }}/></span>{Math.max(0, l.time_s - r.ideal).toFixed(3)}</span> : '–'}</td>
+          </> : <td colSpan={10} className="tg-none">{r.note}</td>}
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>
@@ -123,13 +126,13 @@ function SectorGaps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
     return { k, n: n + 1, top, list, max: Math.max(...list.map(x => x.gap), .05) }
   })
   return <Card className="champ-full" eyebrow="Sectors" title="Best sector gaps">
-    <div className="fl-sectors">{sectors.map(s => <div key={s.k}>
-      <h3>Sector {s.n} <small>{s.top != null ? `best ${sec(s.top)} s` : ''}</small></h3>
-      <ol className="fl-bars">{s.list.map(({ r, gap }) => <li key={r.driver.id} className="tint" style={colour(r.driver.team.name, year, r.step)}
+    <div className="gap-5.5 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <div key={s.k}>
+      <h3 className="mb-2 text-[14px]">Sector {s.n} <small className="ml-1.5 text-muted font-medium text-[12px]">{s.top != null ? `best ${sec(s.top)} s` : ''}</small></h3>
+      <ol className="gap-0.75 grid">{s.list.map(({ r, gap }) => <li key={r.driver.id} className="tint gap-2 grid grid-cols-[38px_minmax(0,1fr)_64px] items-center text-[12px]" style={colour(r.driver.team.name, year, r.step)}
         title={`${r.driver.code}: ${sec(r[s.k]!)} s`}>
-        <span className="fl-code">{r.driver.code}</span>
-        <span className="fl-track"><span style={{ width: `${Math.max(1.5, gap / s.max * 100)}%` }}/></span>
-        <span className={'fl-gap' + (gap < 1e-6 ? ' fl-best' : '')}>{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
+        <span className="font-semibold">{r.driver.code}</span>
+        <span className={flTrack}><span className={flTrackSpan} style={{ width: `${Math.max(1.5, gap / s.max * 100)}%` }}/></span>
+        <span className={'text-muted text-right tabular-nums [&.fl-best]:text-(color:--fastest)' + (gap < 1e-6 ? ' fl-best' : '')}>{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
       </li>)}</ol>
     </div>)}</div>
     <Method>Each driver's best time in the sector from any flying lap, against the session's best (purple).</Method>
@@ -154,7 +157,7 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
         <td><Name r={r} year={year}/></td>
         {parts.map((p, i) => { const t = time(r, p), prev = i > 0 ? time(r, parts[i - 1]) : undefined
           return <td key={p} className="fl-num"><span className={t != null && t === partBest.get(p) ? 'fl-best' : undefined}>{t != null ? lapTime(t) : '–'}</span>
-            {t != null && prev != null && <small className={'fl-delta' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
+            {t != null && prev != null && <small className={'block text-[11px] text-muted [&.gain]:text-ink' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
       </tr>)}</tbody>
     </table></div>}
     <Method>Each driver's quickest lap in each part{view === 'Table' ? ', and the change from the part before (− quicker)' : ', as the gap to the quickest in that part; below the line: the drivers with no time in the next part (knocked out, or through without a lap that stood)'}. Ordered by the furthest part
@@ -175,7 +178,7 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
         <td><Name r={r} year={year}/></td>
         {traps.map(([k]) => <td key={k} className={'fl-num' + (r[k] != null && r[k] === data.best[k] ? ' fl-top' : '')}>
           {k === 'st' ? <span className="fl-st tint" style={colour(r.driver.team.name, year, r.step)}>
-            <span className="fl-track"><span style={{ width: `${Math.max(2, (r.st! - lo) / (hi - lo) * 100)}%` }}/></span>{r.st}</span>
+            <span className={flTrack}><span className={flTrackSpan} style={{ width: `${Math.max(2, (r.st! - lo) / (hi - lo) * 100)}%` }}/></span>{r.st}</span>
             : r[k] ?? '–'}</td>)}
       </tr>)}</tbody>
     </table></div>}

@@ -301,9 +301,9 @@ export function Track3D({ map, laps, length, t, mode, view, follow, onScrub }: P
   const onScrubRef = useRef(onScrub)
   onScrubRef.current = onScrub
 
-  return <div className="lx-track">
-    <canvas ref={canvas} role="img" aria-label={`Track map${view === '3d' ? ' in 3D with the height of the track' : ''}: click or drag along the track to move both laps to that point.`}/>
-    {view === '3d' && <p className="lx-height">{geo.hasHeight && geo.range > .5
+  return <div className="flex-1 relative min-h-[470px]">
+    <canvas className="inset-0 size-full absolute [touch-action:none]" ref={canvas} role="img" aria-label={`Track map${view === '3d' ? ' in 3D with the height of the track' : ''}: click or drag along the track to move both laps to that point.`}/>
+    {view === '3d' && <p className="left-1 bottom-1.5 absolute text-[12px] text-quiet pointer-events-none">{geo.hasHeight && geo.range > .5
       ? <>Height range {Math.round(geo.range)} m, drawn ×{geo.exag} · drag to turn the view</>
       : <>No height data for this lap · drag to turn the view</>}</p>}
   </div>

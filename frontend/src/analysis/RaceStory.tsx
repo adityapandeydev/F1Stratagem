@@ -21,6 +21,8 @@ import { Bands, LapRows, WhatHappened, fmtLap, type Driver, type Lap } from './R
 import { CrewLoss, Families, StintChart, StintLegend, StopTimeline } from './StrategyViews'
 import type { Neutralisation } from '../api/types/event-race-events'
 
+const paceLines = 'overflow-visible w-full h-auto upto-760:min-w-[760px]'
+
 
 
 function build(data: EventLaps): Driver[] {
@@ -50,8 +52,8 @@ export function PickRace({ year, view, races }: { year: number; view: string; ra
   const ran = races.filter(r => r.event.season >= 2018)
   return <Card className="champ-full" eyebrow="Pick a race" title={`${year} races`}>
     {!ran.length ? <Empty>Lap data starts in 2018: there are no laps for {year}.</Empty>
-      : <div className="race-pick">{ran.map(r => <Link key={r.event.round} to={`/analysis/${year}/${view}?race=${r.event.round}`}>
-        <small>R{r.event.round}</small>{shortName(r.event.name)}</Link>)}</div>}
+      : <div className="gap-2 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">{ran.map(r => <Link className="px-3 py-2.5 gap-2.5 rounded-xl border border-line flex items-center text-ink no-underline font-semibold text-[13px] hover:border-muted" key={r.event.round} to={`/analysis/${year}/${view}?race=${r.event.round}`}>
+        <small className="text-muted min-w-[3.4ch]">R{r.event.round}</small>{shortName(r.event.name)}</Link>)}</div>}
   </Card>
 }
 
@@ -97,8 +99,8 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
   const hi = new Set((scope === 'Top 10' ? drivers.slice(0, 10) : drivers).map(d => d.id))
   return <Gate state={state} year={year}>
     <div className="story-bar">{switcher}<Segments label="Drivers" options={['Top 10', 'All'] as const} value={scope} change={setScope}/>
-      <p className="story-chips">{drivers.map(d => <button key={d.id} type="button" className={'tint' + (focus === d.id ? ' on' : '')}
-        style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} title="Highlight this driver"><i/>{d.code}</button>)}</p>
+      <p className="story-chips gap-1.5 flex flex-wrap">{drivers.map(d => <button key={d.id} type="button" className={'tint px-2.25 py-1 gap-1.5 rounded-pill border border-line inline-flex items-center bg-transparent text-ink text-[12px] font-semibold cursor-pointer [&.on]:border-(color:--series) [&.on]:bg-[color-mix(in_srgb,var(--series)_18%,transparent)] enabled:cursor-pointer' + (focus === d.id ? ' on' : '')}
+        style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} title="Highlight this driver"><i className="rounded-[2px] w-0.75 h-3 bg-(color:--series)"/>{d.code}</button>)}</p>
     </div>
     <WhatHappened drivers={drivers} ev={ev.status === 'ok' ? ev.data : null} year={year}/>
     <Card className="champ-full" eyebrow="Positions" title="Lap by lap"><PositionChart drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
@@ -106,7 +108,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
     <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver"><LapRows drivers={drivers} year={year} focus={focus}/></Card>
     <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
     <StintCompare drivers={drivers} year={year}/>
-    <div className={traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}>
+    <div className={`[&.rs-stack]:gap-(--section-gap) [&.rs-stack]:grid ${traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}`}>
       <RaceConsistency year={year} round={round} session={id}/>
       <RaceTraffic year={year} round={round} session={id} view={traffic} setView={setTraffic}/>
     </div>
@@ -157,7 +159,7 @@ function lines(drivers: Driver[], laps: number, y: (l: Lap, d: Driver) => number
     return <g key={d.id} className={'tint' + (grey ? ' rs-grey' : '')} style={colour(d.team, year, d.step)} opacity={dim ? .15 : 1}>
       <path d={path} fill="none" stroke={grey ? 'var(--muted)' : 'var(--series)'} strokeOpacity={grey ? .35 : 1} strokeWidth={focus === d.id ? 3.2 : grey ? 1 : 2.2} strokeLinejoin="round"/>
       {!grey && d.laps.filter(l => l.pitIn && y(l, d) != null).map(l => <circle key={l.lap} cx={x(l.lap)} cy={y(l, d)!} r="3" fill="var(--series)"><title>{d.code} pits, lap {l.lap}</title></circle>)}
-      {label && !grey && last && ends.has(d.id) && <text x={x(last.lap) + 6} y={ends.get(d.id)! + 3} className="end-label">{d.code}</text>}
+      {label && !grey && last && ends.has(d.id) && <text x={x(last.lap) + 6} y={ends.get(d.id)! + 3} className="fill-ink text-[11px] font-semibold [.rs-grey_&]:hidden">{d.code}</text>}
       <title>{d.code}</title>
     </g>
   })
@@ -169,7 +171,7 @@ function PositionChart({ drivers, hi, year, focus, neutral }: ChartProps) {
   const laps = Math.max(...drivers.map(d => d.laps.at(-1)?.lap ?? 0), 1)
   const n = Math.max(...drivers.flatMap(d => d.laps.map(l => l.position ?? 0)), 10)
   const y = (p: number) => T + (p - 1) / Math.max(1, n - 1) * (Hd - T - B)
-  return <div className="rs-scroll"><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines rs-big" role="img" aria-label="Positions lap by lap">
+  return <div className="overflow-x-auto"><svg viewBox={`0 0 ${Wd} ${Hd}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Positions lap by lap">
     <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={[1, 5, 10, 15, 20].filter(t => t <= n)} label={v => 'P' + v}/>
     {lines(drivers, laps, l => l.position != null ? y(l.position) : null, focus, year, true, hi)}
@@ -186,7 +188,7 @@ function RaceTrace({ drivers, hi, year, focus, neutral }: ChartProps) {
   const max = Math.min(Math.max(...all, 10), 90)
   const y = (v: number) => T + Math.min(v, max) / max * (Hd - T - B)
   const ticks = [0, max / 3, 2 * max / 3, max].map(v => Math.round(v))
-  return <><div className="rs-scroll"><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines rs-big" role="img" aria-label="Gap to the leader lap by lap">
+  return <><div className="overflow-x-auto"><svg viewBox={`0 0 ${Wd} ${Hd}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Gap to the leader lap by lap">
     <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={v => '+' + v + 's'}/>
     {lines(drivers, laps, l => { const g = gap(l); return g == null ? null : y(g) }, focus, year, true, hi)}
@@ -209,7 +211,7 @@ function Smoothed({ drivers, hi, year, focus, neutral }: ChartProps) {
   // the slowest 5 % (wet laps, a slow first stint) drawn at the bottom edge so the race's dry pace keeps the height
   const y = (v: number) => T + (Math.min(v, vhi) - vlo) / Math.max(.5, vhi - vlo) * (Hd - T - B)
   const ticks = [vlo, (vlo + vhi) / 2, vhi]
-  return <><div className="rs-scroll"><svg viewBox={`0 0 ${Wd} ${Hd}`} className="pace-lines rs-big" role="img" aria-label="Smoothed lap times">
+  return <><div className="overflow-x-auto"><svg viewBox={`0 0 ${Wd} ${Hd}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Smoothed lap times">
     <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={fmtLap}/>
     {lines(drivers, laps, (l, d) => { const v = smooth.get(d.id)?.get(l.lap); return v == null ? null : y(v) }, focus, year, true, hi)}
@@ -230,16 +232,16 @@ function PairLaps({ da, db, common, tint }: { da: Driver; db: Driver; common: nu
     const prevOk = i > 0 && (() => { const q = d.byLap.get(common[i - 1])!; return q.clean && q.time != null })()
     return ok ? p + (prevOk ? ' L' : ' M') + x(i).toFixed(1) + ',' + y(l.time!).toFixed(1) : p }, '')
   const step = Math.ceil(n / 10 / 5) * 5 || 5
-  return <div className="sc-pair">
-    <div className="rs-scroll"><svg viewBox={`0 0 ${W4} ${H4}`} className="pace-lines rs-big" role="img" aria-label="Both drivers' clean lap times">
+  return <div className="mt-1.5 mb-3.5">
+    <div className="overflow-x-auto"><svg viewBox={`0 0 ${W4} ${H4}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Both drivers' clean lap times">
       {[lo, (lo + hi) / 2, hi].map(v => <g key={v}><line x1={l0} x2={W4 - r0} y1={y(v)} y2={y(v)} className="grid"/><text x={l0 - 6} y={y(v) + 3} textAnchor="end" className="axis">{fmtLap(v)}</text></g>)}
       {common.map((c, i) => (c === 1 || c % step === 0) && <text key={c} x={x(i)} y={H4 - 6} textAnchor="middle" className="axis">{c}</text>)}
       {[da, db].map(d => <path key={d.id} d={path(d)} className="tint" style={tint(d)} fill="none" stroke="var(--series)" strokeWidth="2.2" strokeLinejoin="round"><title>{d.code}</title></path>)}
     </svg></div>
-    <div className="sc-strips" style={{ '--n': n } as CSSProperties}>{[da, db].map(d => <Fragment key={d.id}>
-      <span className="pace-team tint" style={tint(d)}><i/>{d.code}</span>
-      <span className="sc-strip">{common.map(c => { const l = d.byLap.get(c)!
-        return <i key={c} className={'c-' + (l.compound ?? 'unknown').toLowerCase() + (l.fresh === false ? ' used' : '') + (l.pitIn ? ' pit' : '')}
+    <div className="mt-1 mb-1.5 gap-x-2.5 gap-y-1 grid grid-cols-[54px_minmax(0,1fr)] items-center" style={{ '--n': n } as CSSProperties}>{[da, db].map(d => <Fragment key={d.id}>
+      <span className="pace-team tint" style={tint(d)}><i className="bg-(color:--series)"/>{d.code}</span>
+      <span className="gap-[1.5px] grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-3.5">{common.map(c => { const l = d.byLap.get(c)!
+        return <i key={c} className={'rounded-[2px] block bg-(color:--compound) [&.pit]:[box-shadow:inset_0_-3px_0_var(--canvas)] [&.used]:opacity-55 c-' + (l.compound ?? 'unknown').toLowerCase() + (l.fresh === false ? ' used' : '') + (l.pitIn ? ' pit' : '')}
           title={`${d.code} lap ${c}: ${l.compound?.toLowerCase() ?? 'tyre unknown'}${l.age != null ? `, ${l.age} laps old` : ''}${l.pitIn ? ' · pits' : ''}`}/> })}</span>
     </Fragment>)}</div>
     <p className="pace-legend"><span>Lines: clean laps only (gaps where a lap was not clean) · laps slower than the 97th percentile at the bottom edge</span><span>Strips: the tyre on every lap, a used set paler, a pit lap marked</span></p>
@@ -278,31 +280,31 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
   }).filter(x => x.n >= 3)
   const cleanAvg = (d: Driver) => { const t = d.laps.filter(l => l.clean && l.time != null).map(l => l.time!); return t.length ? { avg: t.reduce((p, q) => p + q, 0) / t.length, n: t.length } : null }
   const options = drivers.map(d => ({ id: d.id, label: d.code }))
-  const pick = (value: string, set: (v: string) => void, label: string) => <span className="year-range">
+  const pick = (value: string, set: (v: string) => void, label: string) => <span className="year-range gap-1.5 inline-flex items-center text-muted text-[12.5px] font-semibold">
     <ChampionshipPicker docked={false} label={label} caption={drivers.find(d => d.id === value)?.code ?? '–'} value={value} options={options} onChange={set}/></span>
-  return <Card className="champ-full" eyebrow="Two drivers" title="Stint by stint" actions={<span className="story-pair">{pick(a, setA, 'First driver')}<small>vs</small>{pick(b, setB, 'Second driver')}</span>}>
+  return <Card className="champ-full" eyebrow="Two drivers" title="Stint by stint" actions={<span className="gap-2 inline-flex items-center">{pick(a, setA, 'First driver')}<small className="text-muted">vs</small>{pick(b, setB, 'Second driver')}</span>}>
     {!da || !db || !common.length ? <Empty>Pick two drivers who ran laps together.</Empty> : <>
-      <div className="sc-head">{[da, db].map(d => { const c = cleanAvg(d)
-        return <p key={d.id} className="tint" style={tint(d)}><span className="pace-team"><i/>{d.code}</span>
-          <b className="fl-num">{c ? fmtLap(c.avg) : '–'}</b><small>{c ? `average of ${count(c.n, 'clean lap')}` : 'no clean laps'}</small></p> })}</div>
-      {summary.length > 0 && <div className="sc-cards">{summary.map(({ ph, avg, wonA, wonB, ma, mb, ba, bb, n }) => { const q = avg! > 0 ? da : db
-        return <div key={ph.from} className="sc-card">
-          <p className="sc-when"><Tyre compound={ph.ca} used={ph.fa === false}/>{ph.ca !== ph.cb && <Tyre compound={ph.cb} used={ph.fb === false}/>}<span>laps {ph.from}–{ph.to}</span></p>
-          <p className="sc-who tint" style={tint(q)}><i/><b>{q.code}</b> <span className="fl-num">{Math.abs(avg!).toFixed(3)} s</span><small>a lap quicker</small></p>
-          <table className="sc-table"><thead><tr><th/><th>Average</th><th>Best</th><th>Laps won</th></tr></thead><tbody>
+      <div className="sc-head mb-2.5 gap-7 flex flex-wrap">{[da, db].map(d => { const c = cleanAvg(d)
+        return <p key={d.id} className="tint gap-2 flex items-baseline" style={tint(d)}><span className="pace-team"><i/>{d.code}</span>
+          <b className="fl-num">{c ? fmtLap(c.avg) : '–'}</b><small className="text-muted text-[12px]">{c ? `average of ${count(c.n, 'clean lap')}` : 'no clean laps'}</small></p> })}</div>
+      {summary.length > 0 && <div className="mb-3 gap-2.5 grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))]">{summary.map(({ ph, avg, wonA, wonB, ma, mb, ba, bb, n }) => { const q = avg! > 0 ? da : db
+        return <div key={ph.from} className="px-3 py-2.5 gap-1.5 rounded-xl border border-line grid">
+          <p className="gap-1.5 flex items-center text-[12px] text-muted"><Tyre compound={ph.ca} used={ph.fa === false}/>{ph.ca !== ph.cb && <Tyre compound={ph.cb} used={ph.fb === false}/>}<span>laps {ph.from}–{ph.to}</span></p>
+          <p className="sc-who tint gap-1.5 flex items-baseline" style={tint(q)}><i className="rounded-[2px] self-center w-1 h-4 bg-(color:--series)"/><b className="text-[18px]">{q.code}</b> <span className="fl-num">{Math.abs(avg!).toFixed(3)} s</span><small className="text-muted">a lap quicker</small></p>
+          <table className="sc-table w-full"><thead><tr><th/><th>Average</th><th>Best</th><th>Laps won</th></tr></thead><tbody>
             <tr><td>{da.code}</td><td className="fl-num">{ma != null ? fmtLap(ma) : '–'}</td><td className="fl-num">{ba != null ? fmtLap(ba) : '–'}</td><td className="fl-num">{wonA}</td></tr>
             <tr><td>{db.code}</td><td className="fl-num">{mb != null ? fmtLap(mb) : '–'}</td><td className="fl-num">{bb != null ? fmtLap(bb) : '–'}</td><td className="fl-num">{wonB}</td></tr>
           </tbody></table>
           <small className="pit-n">{count(n, 'lap')} both clean</small>
         </div> })}</div>}
       <PairLaps da={da} db={db} common={common} tint={tint}/>
-      <div className="rs-scroll"><svg viewBox={`0 0 ${W3} ${H3}`} className="pace-lines rs-big" role="img" aria-label="Gap between the two drivers">
+      <div className="overflow-x-auto"><svg viewBox={`0 0 ${W3} ${H3}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Gap between the two drivers">
         <line x1={40} x2={W3 - 10} y1={mid} y2={mid} className="grid"/>
         <g className="tint" style={tint(da)}><rect x={0} y={9} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={8} y={18} className="axis">{da.code} ahead</text></g>
         <g className="tint" style={tint(db)}><rect x={0} y={H3 - 17} width="3" height="12" rx="1.5" fill="var(--series)"/><text x={8} y={H3 - 8} className="axis">{db.code} ahead</text></g>
         {delta.map((v, i) => v == null ? null : <rect key={i} x={x(i) - 2} width="4" y={Math.min(mid, yv(v * 4))} height={Math.abs(yv(v * 4) - mid)} rx="1"
-          className="tint delta" style={tint(v > 0 ? da : db)}><title>Lap {common[i]}: {v > 0 ? da.code : db.code} quicker by {Math.abs(v).toFixed(3)} s</title></rect>)}
-        {summary.map(({ ph, avg }) => <line key={'avg' + ph.from} x1={x(ph.i0) - 3} x2={x(ph.i1) + 3} y1={yv(avg! * 4)} y2={yv(avg! * 4)} className="sc-avg">
+          className="tint fill-(color:--series)" style={tint(v > 0 ? da : db)}><title>Lap {common[i]}: {v > 0 ? da.code : db.code} quicker by {Math.abs(v).toFixed(3)} s</title></rect>)}
+        {summary.map(({ ph, avg }) => <line key={'avg' + ph.from} x1={x(ph.i0) - 3} x2={x(ph.i1) + 3} y1={yv(avg! * 4)} y2={yv(avg! * 4)} className="stroke-ink stroke-[number:1.6] [stroke-dasharray:4_3]">
           <title>Laps {ph.from}–{ph.to}: {avg! > 0 ? da.code : db.code} quicker by {Math.abs(avg!).toFixed(3)} s a lap on average</title></line>)}
         <path d={gap.reduce((p, v, i) => v == null ? p : p + (p ? ' L' : 'M') + x(i).toFixed(1) + ',' + yv(v).toFixed(1), '')} fill="none" stroke="var(--text)" strokeWidth="2"/>
       </svg></div>
@@ -310,11 +312,11 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
       <Method>Stints compared: the stretches where each driver stayed on one set of tyres, from the laps both drivers ran clean (the same clean laps as the lap charts);
         stretches with under three such laps are left out. Line: the gap on the road at the end of each lap.
         Bars: each clean lap's difference, drawn four times larger than the gap line's scale.</Method>
-      <div className="stint-cards">{[da, db].map(d => <div key={d.id} className="tint" style={tint(d)}>
+      <div className="mt-3.5 gap-3.5 grid grid-cols-[1fr_1fr] [&&]:upto-760:grid-cols-[1fr]">{[da, db].map(d => <div key={d.id} className="tint" style={tint(d)}>
         <span className="pace-team"><i/>{d.code}</span>
         {[...new Set(d.laps.map(l => l.stint))].filter(s => s != null).map(s => {
           const st = d.laps.filter(l => l.stint === s), clean = st.filter(l => l.clean && l.time != null).map(l => l.time!)
-          return <p key={s}><Tyre compound={st[0].compound} used={st[0].fresh === false}/>
+          return <p className="mt-2 gap-2 text-[12.5px] text-muted flex items-center" key={s}><Tyre compound={st[0].compound} used={st[0].fresh === false}/>
             laps {st[0].lap}–{st.at(-1)!.lap} · {clean.length ? `avg ${fmtLap(clean.reduce((x, y) => x + y, 0) / clean.length)} · best ${fmtLap(Math.min(...clean))}` : 'no clean laps'}</p>
         })}
       </div>)}</div>
@@ -349,7 +351,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
     <Card className="champ-full" eyebrow="Strategy families" title="What each plan was worth"><Families drivers={drivers} ev={events} year={year}/>
       <Method>Drivers grouped by the order of compounds they ran (a used set counts as its compound), most common plan first, with the best finish on each.</Method></Card>
     <RacePitStops year={year} round={round} session={id}/>
-    <div className="sx-pair">
+    <div className="my-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
       {pits.status === 'ok' ? <CrewLoss stops={pits.data.stops} year={year}/> : <span/>}
       <RaceUndercuts year={year} round={round} session={id}/>
     </div>

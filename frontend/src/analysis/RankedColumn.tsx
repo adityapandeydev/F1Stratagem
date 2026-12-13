@@ -30,20 +30,20 @@ export function RankedColumn({ items, year, show, axis, higherIsBetter = false, 
   const minSlot = Math.min(...placed.map(p => p.slot)), maxSlot = Math.max(...placed.map(p => p.slot))
   const cx0 = X0 + 14 + (-minSlot) * SLOT, w = Math.max(W, cx0 + (maxSlot + 1) * SLOT)
   const ticks = niceTicks(lo, hi, 5)
-  return <div className={'rc' + (list ? ' with-list' : '')}>
-    <figure className="rc-fig"><figcaption className="rc-cap">{axis}</figcaption>
-    <svg viewBox={`0 0 ${w} ${height}`} width={w} height={height} className="rc-col" role="img" aria-label={axis}>
+  return <div className={'gap-4.5 grid items-start [&.with-list]:grid-cols-[minmax(260px,1fr)_minmax(240px,1fr)] [&&]:upto-860:[&.with-list]:grid-cols-[1fr]' + (list ? ' with-list' : '')}>
+    <figure className="min-w-0"><figcaption className="mb-1 text-muted text-[12px]">{axis}</figcaption>
+    <svg viewBox={`0 0 ${w} ${height}`} width={w} height={height} className="rc-col block max-w-full h-auto" role="img" aria-label={axis}>
       {ticks.map(t => <g key={t}><line x1={X0 - 4} x2={w - 4} y1={y(t)} y2={y(t)} className="grid"/>
         <text x={X0 - 8} y={y(t) + 3.5} textAnchor="end" className="axis">{show(t)}</text></g>)}
-      <line x1={X0} x2={X0} y1={T} y2={B} className="rc-spine"/>
+      <line x1={X0} x2={X0} y1={T} y2={B} className="stroke-muted stroke-[number:1.5] opacity-50"/>
       {placed.map(({ it, cy, slot }) => <g key={it.key} className="tint" style={colour(it.team, year, it.step ?? 0)}
         transform={`translate(${cx0 + slot * SLOT} ${cy})`}>
-        <circle r="5.5" className="rc-dot"/><text x="9" y="3.8" className="rc-code">{it.code}</text>
+        <circle r="5.5" className="fill-(color:--series) stroke-surface stroke-2"/><text x="9" y="3.8" className="fill-ink text-[11px] font-semibold">{it.code}</text>
         <title>{`${it.code}${it.detail ? ' · ' + it.detail : ''}: ${show(it.value)}`}</title>
       </g>)}
     </svg></figure>
-    {list && <ol className="rc-list">{sorted.map((it, k) => <li key={it.key}>
-      <span className="rc-pos">{k + 1}</span>
+    {list && <ol className="gap-px grid text-[13px]">{sorted.map((it, k) => <li className="px-2 py-1.25 gap-2 rounded-lg grid grid-cols-[26px_1fr_auto] items-center [&:nth-child(odd)]:bg-[color-mix(in_srgb,var(--line)_22%,transparent)]" key={it.key}>
+      <span className="text-muted text-[11.5px] tabular-nums">{k + 1}</span>
       <span className="pace-team tint" style={colour(it.team, year, it.step ?? 0)}><i/>{it.code}<small>{it.detail ?? teamDisplayName(it.team, year)}</small></span>
       <b className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{k === 0 && best ? best : show(it.value)}</b>
     </li>)}</ol>}

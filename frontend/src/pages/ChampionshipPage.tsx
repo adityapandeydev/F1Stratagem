@@ -69,10 +69,10 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
     <header className="champ-heading" ref={heading}>
       <div><p className="eyebrow">{year} season{current && ' · after round '+current.event.round}</p>
         <h1 id="champ-title">{title}</h1></div>
-      {links && <nav className="champ-links" aria-label="Season pages">{links}</nav>}
-      <div className="champ-actions">
-        <div className="champ-filter-bar" data-pinned={desktop && docked}>
-        {desktop && docked && <p className="dock-summary"><strong>{year}</strong>{current && <span>after round {current.event.round}</span>}</p>}
+      {links && <nav className="champ-links right-0 -top-2 gap-4.5 absolute flex items-center upto-1080:[order:-1] [&&]:upto-1080:static" aria-label="Season pages">{links}</nav>}
+      <div className="champ-actions gap-2 flex items-center flex-wrap justify-end relative z-3 [&&]:upto-1080:justify-start">
+        <div className="champ-filter-bar contents from-781:data-[pinned=true]:px-[calc(var(--gutter)_+_max(0px,(100%_-_1700px)/2))] from-781:data-[pinned=true]:py-2.25 from-781:data-[pinned=true]:inset-x-0 from-781:data-[pinned=true]:top-0 from-781:data-[pinned=true]:gap-2 from-781:data-[pinned=true]:border-b from-781:data-[pinned=true]:border-b-line from-781:data-[pinned=true]:flex from-781:data-[pinned=true]:fixed from-781:data-[pinned=true]:z-20 from-781:data-[pinned=true]:items-center from-781:data-[pinned=true]:min-h-15 from-781:data-[pinned=true]:bg-[color-mix(in_srgb,var(--canvas)_82%,transparent)] from-781:data-[pinned=true]:[backdrop-filter:blur(18px)_saturate(1.2)] from-781:data-[pinned=true]:[box-shadow:0_18px_40px_-30px_rgb(0_0_0/55%)] from-781:data-[pinned=true]:animate-[dock-in_300ms_cubic-bezier(.2,.85,.25,1)_both] [.champ-actions:has(.champ-links)>&]:w-max [.champ-actions:has(.champ-links)>&]:max-w-full [&&]:motion-reduce:data-[pinned=true]:animate-none" data-pinned={desktop && docked}>
+        {desktop && docked && <p className="dock-summary"><strong className="from-781:text-ink from-781:text-[18px] from-781:font-[680] from-781:tracking-[-.02em]">{year}</strong>{current && <span>after round {current.event.round}</span>}</p>}
         <Segments label="Championship division" options={divisions} value={division} change={setDivision}/>
         {division === 'Teammates' && <ChampionshipPicker docked={docked && !desktop} label="Team to compare" value={selectedTeam}
           caption={current?.constructors.find(c => c.id === selectedTeam)?.name ?? 'Select team'}
@@ -87,7 +87,7 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
     </header>
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
     {season.status === 'empty' && <p className="state empty">No standings published for the {year} season yet.</p>}
-    <div className="champ-lead">
+    <div className="champ-lead gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
       <Leader entries={entries} year={year} loading={loading}
         odds={division === 'Drivers' || division === 'Constructors' ? extra?.titleProbability?.[division] : undefined}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>

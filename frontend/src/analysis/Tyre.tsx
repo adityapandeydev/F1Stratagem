@@ -5,7 +5,7 @@ export const TYRE_NAMES: Record<string, string> = { SOFT: 'Soft', MEDIUM: 'Mediu
 export function Tyre({ compound, used }: { compound?: string | null; used?: boolean | null }) {
   const c = (compound ?? '').toUpperCase()
   const known = c in TYRE_CODES
-  return <b className={'tyre c-' + (known ? c.toLowerCase() : 'unknown') + (used ? ' used' : '')}
+  return <b className={'tyre [&.used]:bg-transparent [&.used]:bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--compound)_45%,transparent)_0_1.5px,transparent_1.5px_5px)] [&.used]:[text-shadow:0_0_3px_var(--surface),0_0_3px_var(--surface),0_0_2px_var(--surface)] c-' + (known ? c.toLowerCase() : 'unknown') + (used ? ' used' : '')}
     title={`${known ? TYRE_NAMES[c] : 'Unknown tyre'}${used ? ', a used set' : used === false ? ', a new set' : ''}`}>{known ? TYRE_CODES[c] : '?'}</b>
 }
 

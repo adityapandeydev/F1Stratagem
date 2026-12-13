@@ -18,6 +18,20 @@ import type { DriverCompare, CompareGap } from '../api/types/driver-compare'
 import type { DriverSwapPeople } from '../api/types/driver-swap-people'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
+const swapWho = 'gap-2.5 flex items-center flex-wrap'
+const swapPick = 'px-6 py-5 gap-4.5 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))]'
+const swapNumber = 'text-(color:--series) text-[60px] font-extralight leading-none tabular-nums'
+const swapArrow = 'size-15 rounded-circle border border-line self-center grid items-center justify-items-center bg-surface text-[22px] font-semibold [box-shadow:0_0_44px_-8px_#8a5cff90]'
+const swapMain = 'gap-5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200 [&&]:upto-1180:grid-cols-[minmax(0,1fr)]'
+const swapKinds = 'gap-2.5 flex items-center flex-wrap justify-end'
+const swapSoon = 'p-1 gap-0.5 rounded-[13px] border border-line border-dashed inline-flex'
+const swapSoonButton = 'px-3 py-1.5 rounded-lg text-quiet text-[12px] font-semibold cursor-not-allowed opacity-70 enabled:cursor-pointer'
+const swapTile = 'px-4.5 py-4 gap-1.5 rounded-2xl border border-line border-dashed grid content-start bg-transparent'
+const swapTileB = 'text-[30px] font-bold tabular-nums tracking-[-.01em] text-quiet'
+const swapTileSmall = 'text-muted text-[12px] leading-[1.45]'
+const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
+const swapVsB = 'text-[30px] font-[650] tabular-nums tracking-[-.01em] [&.good]:text-(color:--personal) [&&]:[&.bad]:text-error'
+
 /* Driver swap: any driver-season in any car-season (the car's measured pace with its driver taken out, the driver's skill put
    in), every driver in every car, and two driver-seasons compared. Finishing positions, points and the championship need
    simulating the races: those parts are shown, greyed, with the reason, until the simulations exist. */
@@ -66,7 +80,7 @@ export function DriverSwapView({ year, round }: { year: number; round?: number }
   const people = useApi(signal => api.swapPeople(signal), [])
   const all = people.status === 'ok' ? people.data : null
   return <>
-    <div className="swap-modes">
+    <div className="flex">
       <Segments label="What to do" options={['Put a driver in a car', 'Compare two drivers'] as const}
         value={mode === 'compare' ? 'Compare two drivers' : 'Put a driver in a car'}
         change={v => set({ mode: v === 'Compare two drivers' ? 'compare' : undefined })}/>
@@ -101,7 +115,7 @@ function DriverPicker({ people, year, season, value, name, onPick }: {
   }), [people, year])
   const mine = people?.drivers.find(d => d.driver.id === value)
   const seasons = mine ? skilled(mine) : [season]
-  return <div className="swap-who">
+  return <div className={swapWho}>
     <SearchPicker label="Driver" caption={name ?? mine?.driver.name ?? 'Pick a driver'} value={value} choices={choices} currentLabel={`Raced in ${year}`}
       onChange={id => {
         const d = people?.drivers.find(x => x.driver.id === id), ys = d ? skilled(d) : []
@@ -126,7 +140,7 @@ function CarPicker({ people, year, value, name, onPick }: {
     return [{ id: c.team.id, label: teamName(last.name, last.season), detail: span(ys), last: last.season, current: ys.includes(year) }]
   }), [people, year, first])
   const seasons = people?.cars.find(c => c.team.id === value)?.seasons.map(x => x.season).filter(y => y >= first) ?? [year]
-  return <div className="swap-who">
+  return <div className={swapWho}>
     <SearchPicker label="Car" caption={name} value={value} choices={choices} currentLabel={`Raced in ${year}`}
       onChange={id => {
         const ys = people?.cars.find(c => c.team.id === id)?.seasons.map(x => x.season) ?? []
@@ -171,43 +185,43 @@ function Swap({ year, round, opts, people, search, set }: {
   if (!car) return <Card className="champ-full"><Empty>No cars with measured pace in {year} yet.</Empty></Card>
   const s = swap.status === 'ok' ? swap.data : null
   return <>
-    <section className="swap-bar" aria-label="The swap">
-      <div className="swap-pick swap-driver tint" style={colour(driver?.team.name, from)}>
-        <span className="swap-number" aria-hidden="true">{driver?.number ?? '—'}</span>
-        <div>
+    <section className="swap-bar gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,.82fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The swap">
+      <div className={`swap-pick swap-driver tint ${swapPick}`} style={colour(driver?.team.name, from)}>
+        <span className={swapNumber} aria-hidden="true">{driver?.number ?? '—'}</span>
+        <div className="gap-1 grid min-w-0">
           <p className="eyebrow">Driver</p>
           <DriverPicker people={people} year={year} season={from} value={driver?.driver.id} name={driver?.driver.name}
             onPick={(id, y) => set({ driver: id, from: y === year ? undefined : String(y) })}/>
-          {driver && <small className="swap-sub">{teamName(driver.team.name, from)} · {driver.starts} starts in {from}</small>}
+          {driver && <small className="text-muted text-[13px]">{teamName(driver.team.name, from)} · {driver.starts} starts in {from}</small>}
         </div>
       </div>
-      <span className="swap-arrow" aria-hidden="true">→</span>
-      <div className="swap-pick swap-car tint" style={colour(car.team.name, year)}>
-        <i className="swap-stripe" aria-hidden="true"/>
-        <div>
+      <span className={`swap-arrow ${swapArrow}`} aria-hidden="true">→</span>
+      <div className={`swap-pick swap-car tint ${swapPick}`} style={colour(car.team.name, year)}>
+        <i className="rounded-sm self-stretch w-2 bg-(color:--series)" aria-hidden="true"/>
+        <div className="gap-1 grid min-w-0">
           <p className="eyebrow">Car</p>
           <CarPicker people={people} year={year} value={car.team.id} name={teamName(car.team.name, year)} onPick={pickCar}/>
-          <small className="swap-sub">{car.engine ? car.engine + ' power · ' : ''}{car.place == null ? `not ranked in ${year}`
+          <small className="text-muted text-[13px]">{car.engine ? car.engine + ' power · ' : ''}{car.place == null ? `not ranked in ${year}`
             : `${car.place === 1 ? 'quickest' : ord(car.place) + ' quickest'} car of ${year}`}{car.place != null && opts.order_basis
             ? ` (${basisWord(opts.order_basis)})` : ''}</small>
         </div>
       </div>
-      <div className="swap-pick swap-replacing">
+      <div className="swap-pick px-6 py-5 gap-3 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-stretch min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))] flex-col justify-between">
         <p className="eyebrow">Replacing</p>
-        <div className="swap-seats">
+        <div className="gap-1 grid min-w-0 items-center flex-wrap">
           {car.seats.length > 1
             ? <Segments label="Driver replaced" options={car.seats.map(x => surname(x.driver.name))}
               value={surname(car.seats.find(x => x.driver.id === replacing)?.driver.name ?? '')}
               change={v => set({ replacing: car.seats.find(x => surname(x.driver.name) === v)?.driver.id })}/>
             : <b>{car.seats[0]?.driver.name}</b>}
-          <small>his races, his car</small>
+          <small className="text-muted text-[12.5px]">his races, his car</small>
         </div>
-        <small className="swap-sim" title={s?.simulation.reason}>Simulated seasons: not available yet</small>
+        <small className="text-quiet text-[12.5px]" title={s?.simulation.reason}>Simulated seasons: not available yet</small>
       </div>
     </section>
     {swap.status === 'error' ? <Card className="champ-full"><ErrorState message={swap.error.message} retry={() => location.reload()}/></Card>
       : !s ? <Card className="champ-full"><Loading/></Card>
-      : <div className={'swap-main' + (swap.status === 'ok' && swap.stale ? ' stale' : '')}>
+      : <div className={`${swapMain}` + (swap.status === 'ok' && swap.stale ? ' stale' : '')}>
         <PlaceCard s={s} round={round}/>
         <BringsCard s={s}/>
       </div>}
@@ -225,19 +239,19 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
   const car = teamName(s.car.name, s.season)
   const who = surname(s.driver.driver.name)
   return <Card className="swap-card" eyebrow={`Pace rank against the recorded field · ${round ? 'Round ' + round : 'whole season'}`} title={`${who} in the ${car}`}
-    actions={<div className="swap-kinds">
+    actions={<div className={swapKinds}>
       <Segments label="Pace" options={['Race pace', 'Qualifying'] as const} value={shown === 'race' ? 'Race pace' : 'Qualifying'}
         change={v => setKind(v === 'Race pace' ? 'race' : 'qualifying')}/>
-      <span className="swap-soon" title={s.simulation.reason}><button type="button" disabled>Finishing position</button></span>
+      <span className={swapSoon} title={s.simulation.reason}><button className={swapSoonButton} type="button" disabled>Finishing position</button></span>
     </div>}>
     {!p.available ? <Empty>{s.race.reason ?? s.qualifying.reason}</Empty> : <PlaceChart p={p} car={car} season={s.season}/>}
-    <div className="swap-tiles">
+    <div className="gap-3 grid grid-cols-2 [&&]:upto-640:grid-cols-[minmax(0,1fr)]">
       <PlaceTile label="Race pace place" p={s.race}/>
       <PlaceTile label="Qualifying place" p={s.qualifying}/>
     </div>
-    <div className="swap-tiles off" title={s.simulation.reason}>
-      {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className="swap-tile">
-        <p className="eyebrow">{t}</p><b>—</b><small>needs the races simulated</small></div>)}
+    <div className="off gap-3 grid grid-cols-3 [&&]:upto-640:grid-cols-[minmax(0,1fr)]" title={s.simulation.reason}>
+      {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className={`swap-tile ${swapTile}`}>
+        <p className="eyebrow">{t}</p><b className={swapTileB}>—</b><small className={swapTileSmall}>needs the races simulated</small></div>)}
     </div>
     <Method lead={`His estimated ${shown === 'race' ? 'race' : 'qualifying'} pace in the same conditions, ranked against the recorded field of the ${round ? 'race' : 'season'}: the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`}>
       <p>His pace in the {car} = the car's pace with its own drivers taken out, plus his skill. The car's pace comes from both of
@@ -252,14 +266,14 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
 }
 
 function PlaceTile({ label, p }: { label: string; p: SwapPace }) {
-  if (!p.available || p.pace_pct == null || p.sd_pct == null || p.rank == null) return <div className="swap-tile off"><p className="eyebrow">{label}</p><b>—</b><small>{p.reason}</small></div>
+  if (!p.available || p.pace_pct == null || p.sd_pct == null || p.rank == null) return <div className={`swap-tile off ${swapTile}`}><p className="eyebrow">{label}</p><b className={swapTileB}>—</b><small className={swapTileSmall}>{p.reason}</small></div>
   const avg = meanPlace(placeChances(p.pace_pct, p.sd_pct, p.grid_pct))
   // like with like: his central place in the car against his measured place in his own car
   const diff = p.own ? p.own.rank - p.rank : 0
-  return <div className="swap-tile">
+  return <div className="swap-tile px-4.5 py-4 gap-1.5 rounded-2xl border border-line grid content-start bg-surface">
     <p className="eyebrow">{label}</p>
-    <b>P{p.rank}</b>
-    <small>P{p.rank_best}–P{p.rank_worst} of {p.field} · average P{avg.toFixed(1)}{p.own && <> · {diff !== 0
+    <b className="text-[30px] font-bold tabular-nums tracking-[-.01em]">P{p.rank}</b>
+    <small className={swapTileSmall}>P{p.rank_best}–P{p.rank_worst} of {p.field} · average P{avg.toFixed(1)}{p.own && <> · {diff !== 0
       ? <span className={diff > 0 ? 'v-better' : 'v-worse'}>{diff > 0 ? '▲' : '▼'} {Math.abs(diff)} place{Math.abs(diff) === 1 ? '' : 's'}</span> : 'the same place'} vs
       P{p.own.rank} in his {teamName(p.own.team.name, p.own.season)}</>}</small>
   </div>
@@ -281,15 +295,15 @@ function PlaceChart({ p, car, season }: { p: SwapPace; car: string; season: numb
   const y = (v: number) => T + (H - T - B) * (1 - v / top)
   const ownName = p.own ? `his ${teamName(p.own.team.name, p.own.season)}${p.own.season !== season ? ' ' + p.own.season : ''}` : ''
   const at = (k: number, xs: number[] | null) => xs && k < xs.length ? Math.round(xs[k] * 100) + ' %' : '—'
-  return <div className="swap-chart tint" style={colour(car, season)}>
-    <div className="swap-legend">
-      <span className="tint"><i className="fill"/>in the {car}</span>
-      {p.own && <span className="tint" style={colour(p.own.team.name, p.own.season)}><i className="ring"/>in {ownName}</span>}
-      <span className="swap-read" aria-live="polite">{hover == null
-        ? <>Quickest <b>{Math.round(mine[0] * 100)} %</b> · top three <b>{Math.round((mine[0] + (mine[1] ?? 0) + (mine[2] ?? 0)) * 100)} %</b></>
-        : <>P{hover + 1}: <b>{at(hover, mine)}</b> in the {car}{own && <> · <b>{at(hover, own)}</b> in {ownName}</>}</>}</span>
+  return <div className="tint px-4 pt-4 pb-2 gap-2 rounded-[18px] border border-line grid bg-surface-2" style={colour(car, season)}>
+    <div className="swap-legend gap-4.5 flex items-center flex-wrap text-muted text-[12.5px]">
+      <span className="tint"><i className="size-2.75 rounded-[3px] bg-(color:--series)"/>in the {car}</span>
+      {p.own && <span className="tint" style={colour(p.own.team.name, p.own.season)}><i className="ring size-2.75 rounded-[3px]"/>in {ownName}</span>}
+      <span className="px-3 py-1.5 ml-auto rounded-[10px] border border-line text-muted" aria-live="polite">{hover == null
+        ? <>Quickest <b className="text-ink tabular-nums">{Math.round(mine[0] * 100)} %</b> · top three <b className="text-ink tabular-nums">{Math.round((mine[0] + (mine[1] ?? 0) + (mine[2] ?? 0)) * 100)} %</b></>
+        : <>P{hover + 1}: <b className="text-ink tabular-nums">{at(hover, mine)}</b> in the {car}{own && <> · <b className="text-ink tabular-nums">{at(hover, own)}</b> in {ownName}</>}</>}</span>
     </div>
-    <svg viewBox={`0 0 ${W} ${H}`} className="swap-svg" role="img"
+    <svg viewBox={`0 0 ${W} ${H}`} className="swap-svg overflow-visible w-full h-auto" role="img"
       aria-label={`Chance of each place in the pace order: ${mine.map((v, i) => `P${i + 1} ${Math.round(v * 100)} %`).filter((_, i) => mine[i] >= .005).join(', ')}`}>
       {[0, top / 2, top].map(v => <g key={v}>
         <line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)}/>
@@ -298,11 +312,11 @@ function PlaceChart({ p, car, season }: { p: SwapPace; car: string; season: numb
       {Array.from({ length: n }, (_, k) => {
         const cx = L + band * (k + .5)
         return <g key={k} className={hover === k ? 'on' : undefined}>
-          <path className="bar tint" d={barPath(cx - bw / 2, y(mine[k] ?? 0), bw, y(0) - y(mine[k] ?? 0))}/>
-          {own && (own[k] ?? 0) > .002 && <path className="own tint" style={colour(p.own!.team.name, p.own!.season)}
+          <path className="tint fill-(color:--series) [fill-opacity:.9] [.on_&]:[fill-opacity:1] [.on_&]:[filter:brightness(1.15)]" d={barPath(cx - bw / 2, y(mine[k] ?? 0), bw, y(0) - y(mine[k] ?? 0))}/>
+          {own && (own[k] ?? 0) > .002 && <path className="own tint fill-none stroke-(color:--series) stroke-[number:1.6] [stroke-dasharray:4_3]" style={colour(p.own!.team.name, p.own!.season)}
             d={barPath(cx - bw / 2 + 1, y(own[k]), bw - 2, y(0) - y(own[k]))}/>}
           <text className="axis" x={cx} y={H - 8} textAnchor="middle">P{k + 1}</text>
-          <rect className="hit" x={cx - band / 2} y={T} width={band} height={H - T} onPointerEnter={() => setHover(k)} onPointerLeave={() => setHover(null)}/>
+          <rect className="fill-transparent" x={cx - band / 2} y={T} width={band} height={H - T} onPointerEnter={() => setHover(k)} onPointerLeave={() => setHover(null)}/>
         </g>
       })}
     </svg>
@@ -323,10 +337,10 @@ const traitWord: Record<string, (v: number) => string> = {
 
 /** One trait's bar: its place among the season's drivers, the middle of the grid marked. */
 function TraitBar({ t, style }: { t: Trait; style?: CSSProperties }) {
-  if (t.rank == null || t.value == null) return <span className="brings-track off" style={style} title={t.reason ?? undefined}><small>{t.reason}</small></span>
+  if (t.rank == null || t.value == null) return <span className="off px-2.5 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" style={style} title={t.reason ?? undefined}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
   const share = t.of > 1 ? (t.of - t.rank) / (t.of - 1) : .5
-  return <span className="brings-track" style={style} title={`${traitWord[t.key]?.(t.value) ?? t.value} · ${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'} · ${ord(t.rank)} of ${t.of}`}>
-    <i className="brings-fill" style={{ width: `${Math.max(share, .03) * 100}%` }}/><i className="brings-mid"/>
+  return <span className="rounded-sm relative h-2 bg-surface-hover" style={style} title={`${traitWord[t.key]?.(t.value) ?? t.value} · ${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'} · ${ord(t.rank)} of ${t.of}`}>
+    <i className="brings-fill" style={{ width: `${Math.max(share, .03) * 100}%` }}/><i className="left-[50%] -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink opacity-55"/>
   </span>
 }
 
@@ -336,22 +350,22 @@ function BringsCard({ s }: { s: DriverSwap }) {
   const starts = (ts: Trait[]) => ts.find(t => t.key === 'starts')?.value ?? null
   const sx = starts(s.brings), sd = starts(s.replaced)
   const same = s.driver.driver.id === s.replacing.id && s.driver.season === s.season
-  return <Card className="swap-card" eyebrow="Why" title="What he brings" actions={<span className="pace-chip">vs the {s.driver.season} grid</span>}>
-    <ul className="brings">
-      {s.brings.map(t => <li key={t.key} className={t.value == null ? 'off' : undefined}>
-        <span>{t.label}</span>
+  return <Card className="swap-card" eyebrow="Why" title="What he brings" actions={<span className={paceChip}>vs the {s.driver.season} grid</span>}>
+    <ul className="gap-0.5 grid">
+      {s.brings.map(t => <li key={t.key} className={`py-2.25 gap-3.5 grid grid-cols-[132px_minmax(0,1fr)_72px] items-center text-[14px] [&&]:upto-640:grid-cols-[110px_minmax(0,1fr)_60px] ${t.value == null ? 'off' : undefined}`}>
+        <span className="[.off>&]:first:text-quiet">{t.label}</span>
         <TraitBar t={t}/>
-        <span className="brings-rank">{t.rank != null ? <>{ord(t.rank)}<small> of {t.of}</small></> : '—'}</span>
+        <span className="text-right text-muted text-[12.5px] tabular-nums whitespace-nowrap [.off>&]:first:text-quiet">{t.rank != null ? <>{ord(t.rank)}<small className="text-quiet text-[11px]"> of {t.of}</small></> : '—'}</span>
       </li>)}
     </ul>
-    <div className="swap-vs-wrap">
+    <div className="swap-vs-wrap pt-4.5 gap-3.5 border-t border-t-line grid">
       <p className="eyebrow">Compared with the driver he replaces</p>
-      {same ? <p className="swap-note">The same driver: the car's own pace, as measured.</p> : <div className="swap-vs">
+      {same ? <p className="swap-note">The same driver: the car's own pace, as measured.</p> : <div className="gap-x-7.5 gap-y-4.5 flex flex-wrap">
         <DeltaFigure p={d} label={`race pace vs ${rep}`}/>
         <DeltaFigure p={q} label={`qualifying vs ${rep}`}/>
-        {sx != null && sd != null && <div>
-          <b className={sx - sd > .05 ? 'good' : sx - sd < -.05 ? 'bad' : undefined}>{signed(sx - sd, 1)}</b>
-          <small>places gained per start vs {rep}</small><small>each against his own teammates</small>
+        {sx != null && sd != null && <div className="gap-0.5 grid">
+          <b className={`${swapVsB} ${sx - sd > .05 ? 'good' : sx - sd < -.05 ? 'bad' : undefined}`}>{signed(sx - sd, 1)}</b>
+          <small className="text-muted text-[12.5px]">places gained per start vs {rep}</small><small className="text-quiet text-[11.5px]">each against his own teammates</small>
         </div>}
       </div>}
       {s.exchange && <p className="swap-note swap-exchange">A straight exchange: <b>{s.exchange.driver.name}</b> drives {surname(s.driver.driver.name)}'s{' '}
@@ -369,12 +383,12 @@ function BringsCard({ s }: { s: DriverSwap }) {
 }
 
 function DeltaFigure({ p, label }: { p: SwapPace; label: string }) {
-  if (!p.available || p.delta_pct == null) return <div><b className="muted">—</b><small>{label}</small><small>{p.reason}</small></div>
+  if (!p.available || p.delta_pct == null) return <div className="gap-0.5 grid"><b className="muted text-[30px] font-[650] tabular-nums tracking-[-.01em]">—</b><small className="text-muted text-[12.5px]">{label}</small><small className="text-quiet text-[11.5px]">{p.reason}</small></div>
   const v = p.delta_pct, close = p.delta_lo_pct! < 0 && p.delta_hi_pct! > 0
-  return <div title={`80 % range ${pct(p.delta_lo_pct!)} to ${pct(p.delta_hi_pct!)}${p.teammates ? ' · teammates that season, compared directly' : ''}`}>
-    <b className={close ? undefined : v < 0 ? 'good' : 'bad'}>{pct(v)}</b>
-    <small>{label}</small>
-    <small>{close ? 'too close to call' : v < 0 ? 'quicker' : 'slower'} · {pct(p.delta_lo_pct!)} to {pct(p.delta_hi_pct!)}</small>
+  return <div className="gap-0.5 grid" title={`80 % range ${pct(p.delta_lo_pct!)} to ${pct(p.delta_hi_pct!)}${p.teammates ? ' · teammates that season, compared directly' : ''}`}>
+    <b className={`${swapVsB} ${close ? undefined : v < 0 ? 'good' : 'bad'}`}>{pct(v)}</b>
+    <small className="text-muted text-[12.5px]">{label}</small>
+    <small className="text-quiet text-[11.5px]">{close ? 'too close to call' : v < 0 ? 'quicker' : 'slower'} · {pct(p.delta_lo_pct!)} to {pct(p.delta_hi_pct!)}</small>
   </div>
 }
 
@@ -388,11 +402,11 @@ function Chain({ chain }: { chain: ChainStep[] }) {
     <p className="swap-note">Two drivers who never shared a car are compared through drivers who did. Each pairing below measured one
       driver against the other in the same car; a driver's own seasons are joined by how drivers change from one year to the next.
       Every step adds uncertainty, so a longer chain gives a wider range.</p>
-    <ol className="chain-steps">
-      {chain.map((c, i) => <li key={i} className="tint" style={colour(c.team?.name, c.season)}>
-        {i > 0 && <span className="chain-link">{c.link === 'teammates'
-          ? <>teammates in {c.season} · <b>{c.comparisons}</b> races compared</> : <>same driver, {c.season > chain[i - 1].season ? 'next' : 'previous'} season</>}</span>}
-        <span className="chain-step"><i/><b>{c.driver.name}</b><span>{c.season}</span><small>{c.team ? teamName(c.team.name, c.season) : ''}</small></span>
+    <ol className="mt-3.5 grid">
+      {chain.map((c, i) => <li key={i} className="tint grid" style={colour(c.team?.name, c.season)}>
+        {i > 0 && <span className="pl-4.5 py-1.75 ml-3.75 border-l-2 border-l-line border-dashed relative text-quiet text-[12px]">{c.link === 'teammates'
+          ? <>teammates in {c.season} · <b className="text-ink font-semibold">{c.comparisons}</b> races compared</> : <>same driver, {c.season > chain[i - 1].season ? 'next' : 'previous'} season</>}</span>}
+        <span className="px-3.5 py-2.25 gap-2.5 rounded-xl border border-line grid grid-cols-[4px_auto_auto_1fr] items-baseline bg-surface text-[14px]"><i className="rounded-[2px] self-stretch bg-(color:--series)"/><b>{c.driver.name}</b><span className="text-muted tabular-nums">{c.season}</span><small className="justify-self-end text-quiet text-[12px]">{c.team ? teamName(c.team.name, c.season) : ''}</small></span>
       </li>)}
     </ol>
   </InfoDialog>
@@ -426,26 +440,26 @@ function MatrixCard({ state, year, round, selected, open }: {
   }
   const colBest = (data?.cars ?? []).map((_, j) => Math.min(...(data?.rows ?? []).map(r => r.cells[j] ? value(r.cells[j]) : null).filter((v): v is number => v != null)))
   const title = m === 'Race pace' ? 'Race pace in every car' : m === 'Qualifying' ? 'Qualifying pace in every car' : 'Pace place in every car'
-  return <Card className="champ-full swap-card" eyebrow="Every driver in every car" title={title} actions={<div className="swap-kinds">
+  return <Card className="champ-full swap-card" eyebrow="Every driver in every car" title={title} actions={<div className={swapKinds}>
     <Segments label="Figure" options={metricOptions.filter(o => o !== 'Race pace' || hasRace || !data)} value={m} change={setMetric}/>
-    <span className="swap-soon" title={data?.simulation.reason}>
-      {['Season points', 'Average finish', 'Title chance'].map(t => <button key={t} type="button" disabled>{t}</button>)}</span>
-    <span className="pace-chip">click a square to open it</span>
+    <span className={swapSoon} title={data?.simulation.reason}>
+      {['Season points', 'Average finish', 'Title chance'].map(t => <button className={swapSoonButton} key={t} type="button" disabled>{t}</button>)}</span>
+    <span className={paceChip}>click a square to open it</span>
   </div>}>
-    <p className="swap-key">{m === 'Pace place'
-      ? <>Pace rank against the recorded field ({hasRace ? 'race' : 'qualifying'} pace): <b>P1</b> = the quickest of the grid.</>
-      : <>Estimated pace in the same conditions, as the gap to the quickest driver, % of lap time: <b>0</b> = as quick as the quickest driver of the race, <b>+0.50</b> = half a
-        percent slower, <b>minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
+    <p className="text-muted text-[13px] leading-[1.5]">{m === 'Pace place'
+      ? <>Pace rank against the recorded field ({hasRace ? 'race' : 'qualifying'} pace): <b className="text-ink">P1</b> = the quickest of the grid.</>
+      : <>Estimated pace in the same conditions, as the gap to the quickest driver, % of lap time: <b className="text-ink">0</b> = as quick as the quickest driver of the race, <b className="text-ink">+0.50</b> = half a
+        percent slower, <b className="text-ink">minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>
         : <ErrorState message="The grid could not be loaded." retry={() => location.reload()}/>)
-      : <><HeatLegend better={false} worse="time lost" none={false}/><div className={'matrix-scroll' + (state.stale ? ' stale' : '')}>
-        <table className="swap-matrix"><colgroup><col className="name"/>{state.data.cars.map(c => <col key={c.team.id}/>)}</colgroup>
-          <thead><tr><th scope="col"><span className="sr-only">Driver</span></th>
+      : <><HeatLegend better={false} worse="time lost" none={false}/><div className={'overflow-x-auto [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200' + (state.stale ? ' stale' : '')}>
+        <table className="swap-matrix w-full min-w-[900px] table-fixed [border-spacing:4px] tabular-nums"><colgroup><col className="w-47.5"/>{state.data.cars.map(c => <col key={c.team.id}/>)}</colgroup>
+          <thead><tr><th scope="col"><span className="sr-only size-px overflow-hidden absolute [clip-path:inset(50%)] whitespace-nowrap">Driver</span></th>
             {state.data.cars.map(c => <th key={c.team.id} scope="col" className="tint" style={colour(c.team.name, year)}
-              title={`Replaces ${c.lead.name}${c.engine ? ' · ' + c.engine + ' power' : ''}`}><i/>{teamName(c.team.name, year)}</th>)}</tr></thead>
+              title={`Replaces ${c.lead.name}${c.engine ? ' · ' + c.engine + ' power' : ''}`}><i className="mr-1.25 size-1.75 rounded-circle inline-block bg-(color:--series) align-[1px]"/>{teamName(c.team.name, year)}</th>)}</tr></thead>
           <tbody>{state.data.rows.map(r => <tr key={r.driver.id + r.season} className={r.visitor ? 'visitor' : undefined}>
-            <th scope="row" className="tint" style={colour(r.team.name, r.season)}><i/>{r.visitor ? <>{r.driver.name.split(' ')[0][0]}. {surname(r.driver.name)} <small>{r.season}</small></> : r.driver.name}</th>
+            <th scope="row" className="tint pl-2 py-0 h-12.5 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" style={colour(r.team.name, r.season)}><i className="mr-2.5 rounded-[2px] inline-block w-0.75 h-3.75 bg-(color:--series) align-[-3px]"/>{r.visitor ? <>{r.driver.name.split(' ')[0][0]}. {surname(r.driver.name)} <small className="text-muted font-[550] text-[12px]">{r.season}</small></> : r.driver.name}</th>
             {r.cells.map((c, j) => {
               const car = state.data.cars[j], v = value(c)
               const on = selected && selected.driver === r.driver.id && selected.from === r.season && selected.car === car.team.id
@@ -454,16 +468,16 @@ function MatrixCard({ state, year, round, selected, open }: {
                 : ` in place of ${car.lead.name}${r.visitor ? ', who sits out' : ''}`}: `
                 + [c.race_pct != null ? `race ${pct(c.race_pct)}, ${ord(c.race_rank!)}` : null, c.quali_pct != null ? `qualifying ${pct(c.quali_pct)}, ${ord(c.quali_rank!)}` : null]
                   .filter(Boolean).join(' · ')
-              return <td key={car.team.id}>
-                <button type="button" className={(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))} style={v == null ? undefined : tone(v)} title={tip}
+              return <td className="p-0 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" key={car.team.id}>
+                <button type="button" className={`rounded-lg w-full h-9 text-[12.5px] font-[650] cursor-pointer transition-[transform,filter] [&.own]:[outline:1.5px_dashed_currentColor] [&.own]:-outline-offset-5 disabled:cursor-default disabled:text-quiet disabled:bg-surface [&&]:[&.sel]:[outline:2.5px_solid_var(--text)] [&&]:[&.sel]:outline-offset-1 [&&]:[&.v-tile]:text-ink [&&]:[&.v-tile]:bg-[color-mix(in_srgb,var(--worse)_calc(6%_+_var(--h)_*_48%),var(--surface-2))] [&.v-tile.best]:[box-shadow:inset_0_0_0_2px_var(--fastest)] [&&]:[&.v-tile.best]:text-(color:--fastest) [&:not(:disabled)]:hover:transform-[translateY(-1px)] [&:not(:disabled)]:hover:[filter:brightness(1.08)] [&&]:[.visitor_&]:[&:not(:disabled)]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--text)_35%,transparent)] ${(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))}`} style={v == null ? undefined : tone(v)} title={tip}
                   disabled={v == null} onClick={() => open(r.driver.id, r.season, car.team.id, car.lead.id)}>{show}</button>
               </td>
             })}
           </tr>)}</tbody>
         </table>
       </div></>}
-    <div className="swap-foot">
-      <span><i className="key own"/>their own car</span><span><i className="key sel"/>selected</span>
+    <div className="gap-x-4.5 gap-y-2.5 flex flex-wrap items-center text-muted text-[12px] leading-[1.5]">
+      <span><i className="own mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:1.5px_dashed_var(--muted)] -outline-offset-2"/>their own car</span><span><i className="sel mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:2.5px_solid_var(--text)] -outline-offset-2"/>selected</span>
       <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
         over the races of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange. A
         driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Rose: time lost, by each square's place among all squares; purple outline: the quickest driver in that car.
@@ -491,33 +505,33 @@ function Compare({ year, opts, people, search, set }: {
   const keep = { a: a?.driver.id, b: b?.driver.id, a_season: String(as), b_season: String(bs) }
   const c = cmp.status === 'ok' ? cmp.data : null
   return <>
-    <section className="swap-bar compare" aria-label="The two drivers">
-      <div className="swap-pick tint" style={colour(a?.team.name, as)}>
-        <span className="swap-number" aria-hidden="true">{a?.number ?? '—'}</span>
-        <div><p className="eyebrow">Driver</p>
+    <section className="swap-bar compare gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The two drivers">
+      <div className={`swap-pick tint ${swapPick}`} style={colour(a?.team.name, as)}>
+        <span className={swapNumber} aria-hidden="true">{a?.number ?? '—'}</span>
+        <div className="gap-1 grid min-w-0"><p className="eyebrow">Driver</p>
           <DriverPicker people={people} year={year} season={as} value={a?.driver.id} name={a?.driver.name}
             onPick={(id, y) => set({ ...keep, a: id, a_season: String(y) })}/>
-          {a && <small className="swap-sub">{teamName(a.team.name, as)} · {a.starts} starts in {as}</small>}</div>
+          {a && <small className="text-muted text-[13px]">{teamName(a.team.name, as)} · {a.starts} starts in {as}</small>}</div>
       </div>
-      <span className="swap-arrow" aria-hidden="true">vs</span>
-      <div className="swap-pick tint" style={colour(b?.team.name, bs)}>
-        <span className="swap-number" aria-hidden="true">{b?.number ?? '—'}</span>
-        <div><p className="eyebrow">Driver</p>
+      <span className={`swap-arrow ${swapArrow}`} aria-hidden="true">vs</span>
+      <div className={`swap-pick tint ${swapPick}`} style={colour(b?.team.name, bs)}>
+        <span className={swapNumber} aria-hidden="true">{b?.number ?? '—'}</span>
+        <div className="gap-1 grid min-w-0"><p className="eyebrow">Driver</p>
           <DriverPicker people={people} year={year} season={bs} value={b?.driver.id} name={b?.driver.name}
             onPick={(id, y) => set({ ...keep, b: id, b_season: String(y) })}/>
-          {b && <small className="swap-sub">{teamName(b.team.name, bs)} · {b.starts} starts in {bs}</small>}</div>
+          {b && <small className="text-muted text-[13px]">{teamName(b.team.name, bs)} · {b.starts} starts in {bs}</small>}</div>
       </div>
     </section>
     {cmp.status === 'error' ? <Card className="champ-full"><ErrorState message={cmp.error.message} retry={() => location.reload()}/></Card>
       : !c ? <Card className="champ-full"><Loading/></Card>
-      : <div className={'swap-main' + (cmp.status === 'ok' && cmp.stale ? ' stale' : '')}>
+      : <div className={`${swapMain}` + (cmp.status === 'ok' && cmp.stale ? ' stale' : '')}>
         <CompareCard c={c}/>
         <Card className="swap-card" eyebrow="Side by side" title="What each brings"
-          actions={<span className="pace-chip">each vs his own season's grid</span>}>
-          <ul className="brings two">
-            {c.a_traits.map((t, i) => <li key={t.key}>
+          actions={<span className={paceChip}>each vs his own season's grid</span>}>
+          <ul className="gap-0.5 grid">
+            {c.a_traits.map((t, i) => <li className="py-2.25 gap-3.5 grid grid-cols-[132px_minmax(0,1fr)] items-center text-[14px]" key={t.key}>
               <span>{t.label}</span>
-              <span className="brings-pair">
+              <span className="gap-1.5 grid">
                 <TraitRow t={t} who={c.a} />
                 <TraitRow t={c.b_traits[i]} who={c.b} />
               </span>
@@ -532,9 +546,9 @@ function Compare({ year, opts, people, search, set }: {
 
 function TraitRow({ t, who }: { t: Trait; who: DriverCompare['a'] }) {
   return <span className="brings-one tint" style={colour(who.team?.name, who.season)}>
-    <small>{surname(who.driver.name)} {who.season}</small>
+    <small className="truncate text-muted text-[11.5px]">{surname(who.driver.name)} {who.season}</small>
     <TraitBar t={t}/>
-    <span className="brings-rank">{t.rank != null ? <>{ord(t.rank)}<small> of {t.of}</small></> : '—'}</span>
+    <span className="text-right text-muted text-[12.5px] tabular-nums whitespace-nowrap">{t.rank != null ? <>{ord(t.rank)}<small className="text-quiet text-[11px]"> of {t.of}</small></> : '—'}</span>
   </span>
 }
 
@@ -546,17 +560,17 @@ function CompareCard({ c }: { c: DriverCompare }) {
   return <Card className="swap-card" eyebrow="Head to head" title={`${A} vs ${B}`}>
     <p className="swap-note">As if they were teammates in the same car: the gap in lap time between their skills, each measured against
       every teammate he had. The bar is the 80 % range.</p>
-    <ul className="cmp-gaps">
-      {gaps.map(([label, g]) => <li key={label}>
+    <ul className="gap-4.5 grid">
+      {gaps.map(([label, g]) => <li className="gap-4 grid grid-cols-[96px_minmax(0,1fr)_210px] items-center text-[14px] [&&]:upto-640:grid-cols-[minmax(0,1fr)]" key={label}>
         <span>{label}</span>
-        {!g.available ? <span className="brings-none">{g.reason}</span> : <>
-          <span className="cmp-track" role="img" aria-label={`${label}: ${A} ${pct(g.gap_pct!)}, 80 % range ${pct(g.lo_pct!)} to ${pct(g.hi_pct!)}`}>
-            <i className="cmp-zero" style={{ left: '50%' }}/>
-            <i className="cmp-range" style={{ left: `${x(g.lo_pct!)}%`, width: `${x(g.hi_pct!) - x(g.lo_pct!)}%` }}/>
-            <i className="cmp-dot" style={{ left: `${x(g.gap_pct!)}%` }}/>
-            <small className="cmp-end left">{A} quicker</small><small className="cmp-end right">{B} quicker</small>
+        {!g.available ? <span className="text-quiet text-[12px]">{g.reason}</span> : <>
+          <span className="relative h-8.5" role="img" aria-label={`${label}: ${A} ${pct(g.gap_pct!)}, 80 % range ${pct(g.lo_pct!)} to ${pct(g.hi_pct!)}`}>
+            <i className="top-0 bottom-3 absolute w-px bg-muted opacity-60" style={{ left: '50%' }}/>
+            <i className="top-2.5 rounded-[2px] absolute h-1 bg-ink-45" style={{ left: `${x(g.lo_pct!)}%`, width: `${x(g.hi_pct!) - x(g.lo_pct!)}%` }}/>
+            <i className="-ml-1.5 top-1.5 size-3 rounded-circle absolute bg-ink [box-shadow:0_0_0_2px_var(--canvas)]" style={{ left: `${x(g.gap_pct!)}%` }}/>
+            <small className="left-0 bottom-0 absolute text-quiet text-[10.5px]">{A} quicker</small><small className="right-0 bottom-0 absolute text-quiet text-[10.5px]">{B} quicker</small>
           </span>
-          <span className="cmp-text">{verdict(g, A, B)}<small>{pct(g.lo_pct!)} to {pct(g.hi_pct!)}{g.teammates ? ' · teammates, compared directly' : ''}</small></span>
+          <span className="cmp-text gap-0.5 grid">{verdict(g, A, B)}<small className="text-muted text-[11.5px]">{pct(g.lo_pct!)} to {pct(g.hi_pct!)}{g.teammates ? ' · teammates, compared directly' : ''}</small></span>
         </>}
       </li>)}
     </ul>
