@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -125,7 +126,7 @@ export function Directory({ kind }: { kind: Kind }) {
               const team = kind === 'drivers' ? e.last_team?.name : kind === 'nations' ? undefined : e.name
               return <tr key={e.id} className="tint standing-row" style={{ ...colour(team, e.last_season), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
                 <td>{i + 1}</td>
-                <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : e.name}
+                <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : kind === 'drivers' ? <Link to={`/history/drivers/${e.id}`} className="hover:underline underline-offset-3">{e.name}</Link> : e.name}
                   {e.nationality && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{e.nationality}</span>}</div></th>
                 {columns.map(c => <td key={c.key + c.label} className={`[&.score]:text-ink [&.score]:font-bold [&.score]:text-[15px] ${c.key === 'wins' ? 'score' : c.key.includes('titles') ? 'titles' : undefined}`}>{c.cell(e)}</td>)}
                 {current ? <td>{e.current ? <>{fmt(e.current.points)}<small className="block text-muted text-[10.5px]">{e.current.position ? `P${e.current.position}` : ''}</small></> : '–'}</td> : null}

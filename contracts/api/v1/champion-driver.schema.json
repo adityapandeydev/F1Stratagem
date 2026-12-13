@@ -1,0 +1,455 @@
+{
+  "$defs": {
+    "Best50": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "string"
+        },
+        "podiums": {
+          "type": "integer"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "to": {
+          "type": "string"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from",
+        "podiums",
+        "poles",
+        "to",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "ChampionCar": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "integer"
+        },
+        "gap": {
+          "$ref": "#/$defs/Ranged"
+        },
+        "of": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "p_fastest": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank_hi": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rank_lo": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "regular": {
+          "type": "boolean"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "vs_next": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ranged"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "weak": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "events",
+        "gap",
+        "of",
+        "p_fastest",
+        "rank",
+        "rank_hi",
+        "rank_lo",
+        "regular",
+        "team",
+        "vs_next",
+        "weak"
+      ],
+      "type": "object"
+    },
+    "ChampionDriverResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "last_team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/ChampionSeason"
+          },
+          "type": "array"
+        },
+        "spans": {
+          "items": {
+            "$ref": "#/$defs/ChampionSpan"
+          },
+          "type": "array"
+        },
+        "titles": {
+          "items": {
+            "$ref": "#/$defs/ChampionTitle"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "driver",
+        "last_team",
+        "seasons",
+        "spans",
+        "titles"
+      ],
+      "type": "object"
+    },
+    "ChampionSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChampionCar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "champion": {
+          "type": "boolean"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "car",
+        "champion",
+        "place",
+        "points",
+        "season",
+        "starts",
+        "team"
+      ],
+      "type": "object"
+    },
+    "ChampionSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "avg_gap_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "back_wins": {
+          "$ref": "#/$defs/Count"
+        },
+        "best50": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Best50"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fastest_car": {
+          "$ref": "#/$defs/Count"
+        },
+        "fastest_laps": {
+          "$ref": "#/$defs/Count"
+        },
+        "field_middle_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "field_third_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "first": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "front_row_wins": {
+          "$ref": "#/$defs/Count"
+        },
+        "front_rows": {
+          "$ref": "#/$defs/Count"
+        },
+        "last": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "podiums": {
+          "$ref": "#/$defs/Count"
+        },
+        "pole_wins": {
+          "$ref": "#/$defs/Count"
+        },
+        "poles": {
+          "$ref": "#/$defs/Count"
+        },
+        "retirements": {
+          "$ref": "#/$defs/Count"
+        },
+        "seasons": {
+          "type": "integer"
+        },
+        "span": {
+          "type": "string"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "vs_next_other_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "vs_next_titles_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "wins": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "avg_gap_pct",
+        "back_wins",
+        "best50",
+        "fastest_car",
+        "fastest_laps",
+        "field_middle_pct",
+        "field_third_pct",
+        "first",
+        "front_row_wins",
+        "front_rows",
+        "last",
+        "podiums",
+        "pole_wins",
+        "poles",
+        "retirements",
+        "seasons",
+        "span",
+        "starts",
+        "titles",
+        "vs_next_other_pct",
+        "vs_next_titles_pct",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "ChampionTitle": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChampionCar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "diff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ranged"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "margin_points": {
+          "type": "number"
+        },
+        "relation": {
+          "type": "string"
+        },
+        "runner": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "runner_team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "car",
+        "diff",
+        "driver",
+        "margin_points",
+        "relation",
+        "runner",
+        "runner_team",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Count": {
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "share": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "n",
+        "of",
+        "share"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ChampionDriverResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "champion-driver"
+}

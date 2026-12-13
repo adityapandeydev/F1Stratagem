@@ -18,6 +18,7 @@ import { TopSpeed } from './TopSpeed'
 import { Overtaking } from './RaceEvents'
 import { DriverSwapView } from './DriverSwap'
 import { TeammateGraphView } from './TeammateGraph'
+import { ChampionsView } from './Champions'
 import { CorneringStyle } from './CorneringStyle'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
@@ -26,7 +27,7 @@ import './analysis.css'
 
 const championshipClass = '[--c-soft:#e8344a] [--c-medium:#f2c230] [--c-hard:#e9edf2] [--c-intermediate:#3dbb5c] [--c-wet:#3a7fe0] [--c-unknown:#7b8494] light:[--c-soft:#d4213a] light:[--c-medium:#c99a00] light:[--c-hard:#9aa3ad] light:[--c-intermediate:#23964a] light:[--c-wet:#1f63c6] light:[--c-unknown:#8a93a3]'
 
-type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string; allTime?: boolean }
+type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string; allTime?: boolean; since?: number }
 
 /** Every analysis view, grouped: the car, the race, the drivers. Each works for a whole season or one race. */
 const views: View[] = [
@@ -43,6 +44,7 @@ const views: View[] = [
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
   { id: 'drivers', group: 'Drivers', label: 'Drivers vs the field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
   { id: 'all-time', group: 'Drivers', label: 'All-time', allTime: true, lead: 'Teammates share a car, so their gap is the purest measure there is. Every pair since 1996 links into one graph: follow the links and any two drivers can be compared, each as he was in a chosen season.' },
+  { id: 'champions', group: 'Drivers', label: 'Champions', allTime: true, since: 1950, lead: "Every world champion's car against the field, how close the field was in each era, and any two or three champions side by side: what they won, and what they won it with." },
   { id: 'cornering-style', group: 'Drivers', label: 'Cornering style', lead: 'How each driver takes the slow and medium corners: how much speed he keeps to the slowest point, how soon he is back on full throttle, and how much speed he has at the exit. Same car, two drivers, two ways through a corner.' },
   { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
 ]
@@ -94,7 +96,7 @@ export function AnalysisPage() {
   return <main className={`championship analysis ${championshipClass}`} aria-labelledby="analysis-title">
     <header className="champ-heading items-end">
       <div>
-        <p className="eyebrow">Analysis · {view.allTime ? 'every season since 1996' : race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
+        <p className="eyebrow">Analysis · {view.allTime ? `every season since ${view.since ?? 1996}` : race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
         <h1 className="gap-3.5 flex items-center" id="analysis-title">{view.label}{view.tag && <span className="px-3 py-1.25 rounded-[99px] border border-line text-muted text-[12px] font-bold tracking-[.12em] uppercase">{view.tag}</span>}</h1>
         <p className="mt-2.5 max-w-[64ch] text-muted text-[15px] leading-[1.55]">{view.lead}</p>
       </div>
@@ -133,6 +135,7 @@ export function AnalysisPage() {
       : view.id === 'driver-swap' ? <DriverSwapView year={year} round={round}/>
       : view.id === 'cornering-style' ? <CorneringStyle year={year} round={round} races={list}/>
       : view.id === 'all-time' ? <TeammateGraphView/>
+      : view.id === 'champions' ? <ChampionsView/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>
       </Card>}

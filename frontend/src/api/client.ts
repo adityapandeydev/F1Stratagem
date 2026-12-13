@@ -47,6 +47,8 @@ import type { DriverSwap } from './types/driver-swap'
 import type { DriverSwapMatrix } from './types/driver-swap-matrix'
 import type { DriverSwapPeople } from './types/driver-swap-people'
 import type { TeammateGraph } from './types/teammate-graph'
+import type { Champions } from './types/champions'
+import type { ChampionDriver } from './types/champion-driver'
 import type { DriverCompare } from './types/driver-compare'
 
 /** The sessions the lap table holds (2018 on). */
@@ -164,6 +166,10 @@ export const api = {
   swapPeople: (signal?: AbortSignal) => getJson<DriverSwapPeople>('/api/v1/driver-swap/people', signal),
   // every driver-season skill and teammate pairing, 1996 on
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
+  // every season's field, every title and its car, 1950 on
+  champions: (signal?: AbortSignal) => getJson<Champions>('/api/v1/champions', signal),
+  // one driver's seasons, cars and figures over four spans
+  championDriver: (id: string, signal?: AbortSignal) => getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}`, signal),
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }

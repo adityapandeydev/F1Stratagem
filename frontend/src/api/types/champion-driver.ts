@@ -1,0 +1,92 @@
+/* Generated from contracts/api/v1/champion-driver.schema.json by scripts/gen-api-types.mjs. Do not edit. */
+
+export interface ChampionDriver {
+  as_of_event: string
+  driver: DriverRef
+  last_team: TeamRef
+  seasons: ChampionSeason[]
+  spans: ChampionSpan[]
+  titles: ChampionTitle[]
+}
+export interface DriverRef {
+  id: string
+  name: string
+  segment?: string
+}
+export interface TeamRef {
+  id: string
+  name: string
+}
+export interface ChampionSeason {
+  car: ChampionCar | null
+  champion: boolean
+  place: number | null
+  points: number | null
+  season: number
+  starts: number
+  team: TeamRef
+}
+export interface ChampionCar {
+  events: number
+  gap: Ranged
+  of: number | null
+  p_fastest: number | null
+  rank: number | null
+  rank_hi: number | null
+  rank_lo: number | null
+  regular: boolean
+  team: TeamRef
+  vs_next: Ranged | null
+  weak: boolean
+}
+export interface Ranged {
+  hi: number
+  lo: number
+  pct: number
+}
+export interface ChampionSpan {
+  avg_gap_pct: number | null
+  back_wins: Count
+  best50: Best50 | null
+  fastest_car: Count
+  fastest_laps: Count
+  field_middle_pct: number | null
+  field_third_pct: number | null
+  first: number | null
+  front_row_wins: Count
+  front_rows: Count
+  last: number | null
+  podiums: Count
+  pole_wins: Count
+  poles: Count
+  retirements: Count
+  seasons: number
+  span: string
+  starts: number
+  titles: number
+  vs_next_other_pct: number | null
+  vs_next_titles_pct: number | null
+  wins: Count
+}
+export interface Count {
+  n: number
+  of: number
+  share: number | null
+}
+export interface Best50 {
+  from: string
+  podiums: number
+  poles: number
+  to: string
+  wins: number
+}
+export interface ChampionTitle {
+  car: ChampionCar | null
+  diff: Ranged | null
+  driver: DriverRef
+  margin_points: number
+  relation: string
+  runner: DriverRef
+  runner_team: TeamRef
+  season: number
+}

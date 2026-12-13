@@ -1,3 +1,4 @@
+import { DriverHistory } from './history/DriverHistory'
 import { LapExplorerPage } from './laps/LapExplorerPage'
 import { CalendarPage } from './calendar/CalendarPage'
 import { BuilderPage } from './calendar/BuilderPage'
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
       { path: '/analysis/:season/:view', element: <AnalysisPage /> },
       { path: '/history/seasons/:season/:round', element: <RacePage /> },
       { path: '/history/drivers', element: <Directory key="drivers" kind="drivers" /> },
+      { path: '/history/drivers/:id', element: <DriverHistory /> },
       { path: '/history/constructors', element: <Directory key="constructors" kind="constructors" /> },
       { path: '/history/engines', element: <Directory key="engines" kind="engines" /> },
       { path: '/history/nations', element: <Directory key="nations" kind="nations" /> },

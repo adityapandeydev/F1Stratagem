@@ -1,0 +1,40 @@
+import { useMemo, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { api } from '../api/client'
+import { useApi } from '../api/useApi'
+import { Card } from '../ui/Card'
+import { ErrorState, Loading } from '../ui/States'
+import { Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, SideCard, SpanPicker, usePicked, type SpanKey } from '../analysis/Champions'
+import { HistoryNav } from './HistoryNav'
+
+/** /history/drivers/:id: one driver's seasons and cars, the field they raced in, their figures over a span of seasons. */
+export function DriverHistory() {
+  const id = useParams().id ?? ''
+  const one = useApi(signal => api.championDriver(id, signal), [id])
+  const all = useApi(signal => api.champions(signal), [])
+  const [span, setSpan] = useState<SpanKey>('career')
+  const ds = useMemo(() => one.status === 'ok' ? [one.data] : [], [one])
+  const picks = usePicked(ds)
+  const d = one.status === 'ok' ? one.data : null
+  const first = d?.seasons[0]?.season, last = d?.seasons[d.seasons.length - 1]?.season
+  return <main className="seasons [--section-gap:clamp(16px,1.5vw,24px)] gap-(--section-gap) grid" aria-labelledby="driver-title">
+    <HistoryNav/>
+    <header className="-mt-1.5">
+      <p className="eyebrow"><Link to="/history/drivers" className="hover:text-ink">History · Drivers</Link></p>
+      <h1 className="text-[clamp(40px,5vw,78px)] font-[760] tracking-[-.045em] leading-[.95] text-ink" id="driver-title">{d?.driver.name ?? (one.status === 'loading' ? '…' : 'Driver')}</h1>
+      {d && <p className="mt-2.5 text-muted text-[15px]">{first === last ? first : `${first}–${last}`} · {d.seasons.length} season{d.seasons.length > 1 ? 's' : ''} · last with {d.last_team.name}</p>}
+    </header>
+    {one.status === 'loading' || all.status === 'loading' ? <Loading label="Loading the driver…"/>
+      : one.status === 'error' ? <ErrorState message="This driver could not be found." retry={() => location.reload()}/>
+      : all.status === 'error' ? <ErrorState message="The field could not be loaded." retry={() => location.reload()}/>
+      : <>
+        <Card><div className="gap-4 flex flex-wrap items-center justify-between">
+          <p className="max-w-[64ch] text-muted text-[14px] leading-normal">Their cars on one-lap pace with the drivers taken out, the field they raced in, and what they did with it.</p>
+          <SpanPicker value={span} change={setSpan}/></div></Card>
+        <FieldCard field={all.data.field} picks={picks} span={span}/>
+        <SeasonsCard picks={picks} span={span}/>
+        <SideCard picks={picks} span={span} title="Their figures"/>
+        <div className={PAIR}>{d && d.titles.length > 0 && <BeatCard picks={picks} span={span}/>}<Best50Card picks={picks} span={span}/></div>
+      </>}
+  </main>
+}

@@ -140,3 +140,27 @@ export function explorerColours(teams: string[], season: number, mode: Mode): st
   }
   return out
 }
+
+/** Colours of drivers shown together across eras (owner 2026-12-13): each driver in the colour of their last team, assigned from
+ *  the driver whose last season is latest back to the oldest; a second driver of the same team takes the team's next shade, a
+ *  third the newest season's first special teammate colour, and any colour too close to one already given takes the next special
+ *  colour. `people`: each driver's last team name and last season; colours come back in the same order. */
+export function driverColours(people: { team: string; season: number }[], mode: Mode): string[] {
+  const latest = Math.max(...Object.keys(seasons).map(Number))
+  const special = (seasons[String(latest)] as unknown as { teammate?: Record<Mode, string[]> })?.teammate?.[mode] ?? []
+  const order = people.map((p, i) => ({ ...p, i })).sort((a, b) => b.season - a.season || a.i - b.i)
+  const out: string[] = new Array(people.length)
+  const given: string[] = []
+  const seen = new Map<string, number>()
+  let used = 0
+  for (const p of order) {
+    const key = match(p.team, p.season)?.id ?? p.team
+    const step = seen.get(key) ?? 0
+    seen.set(key, step + 1)
+    let c = step < 2 ? teamColourByName(p.team, p.season, mode, step) : null
+    if ((!c || given.some(o => distance(o, c!) < tooClose)) && used < special.length) c = special[used++]
+    out[p.i] = c ?? teamColourByName(p.team, p.season, mode, step)
+    given.push(out[p.i])
+  }
+  return out
+}
