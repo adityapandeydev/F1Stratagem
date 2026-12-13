@@ -1,6 +1,6 @@
 import { UpdatedLine } from '../ui/Status'
 import { Method } from '../ui/Method'
-import { paceSkill, paceSplit } from '../methods/car'
+import { paceCarQuali, paceCarRace, paceSkill, paceSplit, paceTeamQuali, paceTeamRace } from '../methods/car'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -48,7 +48,6 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const season = useApi(signal => api.paceSeason(measure, year, key, signal), [measure, year, key])
   const events = useApi(signal => api.paceSeasonEvents(measure, year, signal), [measure, year])
   const catalog = useApi(signal => api.catalog(signal), [])
-  const text = catalog.status === 'ok' ? catalog.data.measures.find(x => x.key === measure)?.text : undefined
 
   const seasonRows: PaceSeasonRow[] = season.status === 'ok'
     ? season.data.views.find(v => v.view === (races === 'All races' ? 'all events' : 'common events'))?.rows ?? [] : []
@@ -86,7 +85,6 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
         {season.status === 'ok' && season.data.publication && <span className={paceChip} title={season.data.publication.rule}>
           {season.data.publication.published_team_events} team {session === 'race' ? 'races' : 'sessions'} measured · {season.data.publication.teams_published} teams</span>}
       </div>
-      {text?.what && <p className={paceWhat}>{text.what}</p>}
       <div className="gap-5 grid grid-cols-[minmax(0,5fr)_minmax(0,8fr)] [&&]:upto-1180:grid-cols-[1fr]">
         <div className={pacePanel}>
           {round
@@ -102,6 +100,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
           {events.status === 'ok' && <RaceByRace events={events.data.events} order={order} unit={unit} year={year} codes={codes}/>}
         </div>
       </div>
+      <Method m={session === 'race' ? (view === 'Car only' ? paceCarRace : paceTeamRace) : (view === 'Car only' ? paceCarQuali : paceTeamQuali)}/>
     </section>
     <div className="pace-pair mt-(--section-gap)">
       <OrderShift m={m} year={year} asOf={key} races={races} />

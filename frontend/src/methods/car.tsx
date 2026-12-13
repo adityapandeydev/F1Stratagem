@@ -139,6 +139,30 @@ export const envPair = method<{ clear: number; min: number }>({ id: 'car-pair', 
   ['Faint', `A band is faint when neither driver was better in at least ${c.clear != null ? c.clear * 100 : 'a set share'} % of the sessions; for the season a band needs ${c.min ?? 'a few'} sessions with both drivers measured.`],
   ['How sure', "One lap's band can be a few metres of track, so a single session's difference says less than the season's."]] })
 
+export const paceTeamRace = method({ id: 'pace-team-race', area: 'Car', card: 'Race pace, team by team', at: at('race-pace'), parts: () => [
+  ['The figure', "Each team's pace over the race from its quicker driver, as the gap to the quickest team in percent and seconds."],
+  ['Which laps', <><T k="clean">Clean laps</T>: green flag, no pit laps, more than 2 seconds clear of the car ahead.</>],
+  ['Taken out', 'Laps are compared lap number by lap number, which takes out the changing track and fuel load.'],
+  ['Tyre age', 'Corrected for where the race allows it; races where it could not be are flagged.'],
+  ['80 % range', 'How much the pace estimate varies when the stints of the race are resampled.']] })
+
+export const paceCarRace = method({ id: 'pace-car-race', area: 'Car', card: 'Race pace, car only', at: at('race-pace'), parts: () => [
+  ['The figure', <>An estimate of each car's <T k="racePace">race pace</T> after adjusting for its drivers' estimated contributions (<T k="carOnly">car-only pace</T>).</>],
+  ['No look ahead', "Each driver's contribution is estimated only from teammate comparisons made before that weekend."],
+  ['80 % range', 'It and the chance of being the quickest car include the uncertainty of the race pace and of the driver estimates.']] })
+
+export const paceTeamQuali = method({ id: 'pace-team-quali', area: 'Car', card: 'One-lap pace, team by team', at: at('qualifying-pace'), parts: () => [
+  ['The figure', "Each team's quickest valid lap across the eligible parts of qualifying, from either driver, as the gap to the quickest team."],
+  ['Knocked out early', 'A team knocked out early had fewer chances to set a time on a faster track.'],
+  ['Changing conditions', 'When conditions changed during the session, only the part every team ran in the same conditions is compared.'],
+  ['Range', 'A single lap has none.'],
+  ['Older seasons', 'Before 2018 these come from the official lap times. Before 2006 qualifying ran in a different format, so compare those seasons with each other rather than with later ones.']] })
+
+export const paceCarQuali = method({ id: 'pace-car-quali', area: 'Car', card: 'One-lap pace, car only', at: at('qualifying-pace'), parts: () => [
+  ['The figure', <>An estimate of each car's qualifying pace after adjusting for its drivers' estimated contributions (<T k="carOnly">car-only pace</T>).</>],
+  ['Knocked out early', "A driver knocked out early has their lap moved to the final part of qualifying by how much the track improved for the drivers who went through."],
+  ['80 % range', 'It, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.']] })
+
 export const paceSplit = method<{ all: boolean }>({ id: 'pace-split', area: 'Car', card: 'How much the drivers moved the order', at: at('race-pace'), parts: c => [
   ['Reading it', 'Rising lines: the car is better than its drivers made it look. Falling: the drivers lifted it.'],
   ['Season', `Means over ${c.all === true ? 'every race measured' : c.all === false ? 'the races every team was measured at' : 'every race measured, or the races every team was measured at'}.`]] })
