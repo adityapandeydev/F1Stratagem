@@ -28,6 +28,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		})))
 	}
 	route("GET /api/v1/seasons", func(r *http.Request) (any, error) { return s.Seasons(r.Context()) })
+	route("GET /api/v1/history/points-systems", func(r *http.Request) (any, error) { return s.PointsSystems(r.Context()) })
+	route("GET /api/v1/seasons/{season}/points-systems", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonPoints(r.Context(), season)
+	})
 	route("GET /api/v1/history/circuits", func(r *http.Request) (any, error) { return s.Circuits(r.Context()) })
 	route("GET /api/v1/history/circuits/{circuit}/leaderboard", func(r *http.Request) (any, error) {
 		circuit := r.PathValue("circuit")

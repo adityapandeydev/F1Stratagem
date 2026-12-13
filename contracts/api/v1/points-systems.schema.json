@@ -1,0 +1,143 @@
+{
+  "$defs": {
+    "PointsSystem": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "integer"
+        },
+        "fastest_lap": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "best",
+        "fastest_lap",
+        "id",
+        "label",
+        "of",
+        "points"
+      ],
+      "type": "object"
+    },
+    "PointsSystemsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "seasons": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "systems": {
+          "items": {
+            "$ref": "#/$defs/SystemTitles"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seasons",
+        "systems"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SystemTitles": {
+      "additionalProperties": false,
+      "properties": {
+        "changes": {
+          "items": {
+            "$ref": "#/$defs/TitleChange"
+          },
+          "type": "array"
+        },
+        "system": {
+          "$ref": "#/$defs/PointsSystem"
+        }
+      },
+      "required": [
+        "changes",
+        "system"
+      ],
+      "type": "object"
+    },
+    "TitleChange": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "$ref": "#/$defs/TitleDriver"
+        },
+        "on_wins": {
+          "type": "boolean"
+        },
+        "real": {
+          "$ref": "#/$defs/TitleDriver"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion",
+        "on_wins",
+        "real",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TitleDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        },
+        "points": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "driver",
+        "points",
+        "team"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/PointsSystemsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "points-systems"
+}

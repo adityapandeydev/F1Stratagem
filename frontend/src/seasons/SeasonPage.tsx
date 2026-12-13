@@ -14,6 +14,7 @@ import type { RaceSummary, PodiumPlace } from '../api/types/season-races'
 import type { Weekend } from '../api/types/season-calendar'
 import { seasonRaces, shortDate, shortName } from './shared'
 import { SeasonNotes } from './SeasonNotes'
+import { SeasonPoints } from './PointsSystems'
 import './seasons.css'
 
 const raceCardTop = 'gap-2 flex items-center text-muted text-[11.5px] font-[650]'
@@ -29,6 +30,7 @@ export function SeasonPage() {
   if (!Number.isInteger(year) || year < 1950 || year > 2100) return <NotFound />
   return <ChampionshipPage key={year} year={year} title={String(year)} links={<SeasonLinks year={year}/>}>
     <SeasonNotes year={year}/>
+    <SeasonPoints year={year}/>
     <RaceGrid year={year}/>
   </ChampionshipPage>
 }

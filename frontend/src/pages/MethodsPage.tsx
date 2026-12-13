@@ -4,7 +4,7 @@ import { Card } from '../ui/Card'
 import { BY_AREA } from '../methods'
 import { GLOSSARY } from '../methods/glossary'
 
-const EYEBROW: Record<string, string> = { Car: 'Analysis · Car', Race: 'Analysis · Race', Drivers: 'Analysis · Drivers', Ratings: 'Ratings tab', 'Lap explorer': 'Lap explorer tab', Calendar: 'Calendar tab' }
+const EYEBROW: Record<string, string> = { Car: 'Analysis · Car', Race: 'Analysis · Race', Drivers: 'Analysis · Drivers', History: 'History tab', Ratings: 'Ratings tab', 'Lap explorer': 'Lap explorer tab', Calendar: 'Calendar tab' }
 
 /** How we measure: the glossary, then every card's method, folded, by where it is on the site. The ? on a card opens the same text. */
 export function MethodsPage() {

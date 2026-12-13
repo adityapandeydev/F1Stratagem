@@ -216,6 +216,7 @@ commercial release.
 | [design/analysis/car-only-race-pace.md](design/analysis/car-only-race-pace.md) | Race pace after adjusting for the drivers' estimated contributions |
 | [design/analysis/circuit-fit.md](design/analysis/circuit-fit.md) | What each car is good at, and which circuits that suits on paper |
 | [design/analysis/circuit-passing.md](design/analysis/circuit-passing.md) | Passes by circuit: harder or easier than most, and against the season before |
+| [design/points-systems.md](design/points-systems.md) | Every season's title under the points rules of every other era |
 | [design/analysis/driver-skills.md](design/analysis/driver-skills.md) | Teammate gaps and the driver skill models |
 | [design/analysis/qualifying-pace.md](design/analysis/qualifying-pace.md) | Team and car-only qualifying pace |
 | [design/analysis/combined-pace.md](design/analysis/combined-pace.md) | One number per team per weekend from qualifying and race |

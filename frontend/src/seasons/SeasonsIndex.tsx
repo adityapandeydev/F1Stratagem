@@ -7,6 +7,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { SeasonSummary } from '../api/types/seasons'
 import { seasonsList } from './shared'
 import { HistoryNav } from '../history/HistoryNav'
+import { TitlesCard } from './PointsSystems'
 import './seasons.css'
 
 const smallStyle = 'text-muted text-[11px] font-semibold tracking-[.06em] uppercase'
@@ -22,6 +23,7 @@ export function SeasonsIndex() {
     <header>
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="seasons-title">Seasons</h1></div>
     </header>
+    <TitlesCard/>
     <Loaded state={state}>{({ seasons }) => {
       const decades = new Map<number, SeasonSummary[]>()
       for (const s of [...seasons].sort((a, b) => b.season - a.season)) {

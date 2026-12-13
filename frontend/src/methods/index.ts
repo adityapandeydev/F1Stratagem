@@ -1,6 +1,7 @@
 import './car'
 import './race'
 import './drivers'
+import './history'
 import './other'
 import { ALL, AREAS } from './method'
 

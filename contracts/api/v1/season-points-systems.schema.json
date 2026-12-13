@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "PointsEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        },
+        "family": {
+          "type": "string"
+        },
+        "gross": {
+          "type": "number"
+        },
+        "official": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "number"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "seconds": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "family",
+        "gross",
+        "official",
+        "points",
+        "position",
+        "seconds",
+        "team",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "PointsRound": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "round"
+      ],
+      "type": "object"
+    },
+    "PointsSystem": {
+      "additionalProperties": false,
+      "properties": {
+        "best": {
+          "type": "integer"
+        },
+        "fastest_lap": {
+          "type": "boolean"
+        },
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "points": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "best",
+        "fastest_lap",
+        "id",
+        "label",
+        "of",
+        "points"
+      ],
+      "type": "object"
+    },
+    "PointsTable": {
+      "additionalProperties": false,
+      "properties": {
+        "counting": {
+          "type": "string"
+        },
+        "entries": {
+          "items": {
+            "$ref": "#/$defs/PointsEntry"
+          },
+          "type": "array"
+        },
+        "gaps": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "own": {
+          "type": "boolean"
+        },
+        "rival": {
+          "type": "string"
+        },
+        "system": {
+          "$ref": "#/$defs/PointsSystem"
+        }
+      },
+      "required": [
+        "counting",
+        "entries",
+        "gaps",
+        "own",
+        "rival",
+        "system"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SeasonPointsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "excluded": {
+          "items": {
+            "$ref": "#/$defs/Ref"
+          },
+          "type": "array"
+        },
+        "finished": {
+          "type": "boolean"
+        },
+        "half_points": {
+          "type": "boolean"
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/PointsRound"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "shared_cars": {
+          "type": "boolean"
+        },
+        "systems": {
+          "items": {
+            "$ref": "#/$defs/PointsTable"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "excluded",
+        "finished",
+        "half_points",
+        "rounds",
+        "season",
+        "shared_cars",
+        "systems"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonPointsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-points-systems"
+}
