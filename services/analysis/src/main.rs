@@ -122,6 +122,11 @@ enum Command {
     DbSyncCloud,
     /// Compare every season's final standings with the results source's own table.
     StandingsCheck,
+    /// Test: the 1996-2017 times-only race method on 2018 on races against the published team race pace.
+    TimesOnlyCheck {
+        #[arg(long, value_delimiter = ',', default_value = "2018,2019,2020")]
+        seasons: Vec<i32>,
+    },
 }
 
 
@@ -421,6 +426,10 @@ fn main() -> Result<()> {
                 println!("migration {name}");
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
+        }
+        Command::TimesOnlyCheck { seasons } => {
+            let mut client = analysis::store::connect()?;
+            analysis::times_only_check::run(&mut client, &seasons)?;
         }
         Command::Generate { preview, kind, no_cloud_sync } => {
             use analysis::pipeline::{self, Status};

@@ -197,14 +197,11 @@ fn fit(k: &[Kept]) -> Fit {
     Fit { x, beta, di, solved }
 }
 
-/// Teammate gaps of one race: (team, driver_a, driver_b, gap in s) and the median kept lap.
-pub fn teammate_gaps(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, threshold: f64) -> RaceResult {
-    let kept_all = kept_laps(laps, stops, threshold);
-    let mut res = RaceResult { stops: stops.clone(), neutral: neutral_laps(laps, threshold), kept: kept_all.clone(), ..Default::default() };
+/// The kept laps after the 5-lap minimum and up to two 3-sigma (MAD) trims (empty: nothing left).
+fn trimmed(kept_all: Vec<Kept>) -> Vec<Kept> {
     let mut k = at_least_min_laps(kept_all);
     if k.is_empty() {
-        res.base = f64::NAN;
-        return res;
+        return k;
     }
     for _ in 0..2 {
         let f = fit(&k);
@@ -212,16 +209,43 @@ pub fn teammate_gaps(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, thres
         let resid: Vec<f64> = k.iter().zip(pred.iter()).map(|(r, p)| r.t - p).collect();
         let mut absr: Vec<f64> = resid.iter().map(|r| r.abs()).collect();
         let sigma = 1.4826 * median(&mut absr);
-        let trimmed: Vec<Kept> = k.iter().zip(&resid).filter(|(_, r)| r.abs() <= TRIM * sigma).map(|(x, _)| x.clone()).collect();
-        let trimmed = at_least_min_laps(trimmed);
-        if trimmed.len() == k.len() {
+        let t: Vec<Kept> = k.iter().zip(&resid).filter(|(_, r)| r.abs() <= TRIM * sigma).map(|(x, _)| x.clone()).collect();
+        let t = at_least_min_laps(t);
+        if t.len() == k.len() {
             break;
         }
-        k = trimmed;
+        k = t;
         if k.is_empty() {
-            res.base = f64::NAN;
-            return res;
+            return k;
         }
+    }
+    k
+}
+
+/// Every driver's term of one race's times-only fit (seconds, relative: only differences mean anything), each driver's team,
+/// and the median kept lap; None when no lap is left.
+pub fn driver_terms(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, threshold: f64) -> Option<(BTreeMap<String, (Option<String>, f64)>, f64)> {
+    let k = trimmed(kept_laps(laps, stops, threshold));
+    if k.is_empty() {
+        return None;
+    }
+    let f = fit(&k);
+    let mut out = BTreeMap::new();
+    for x in &k {
+        out.entry(x.driver.clone()).or_insert((x.team.clone(), f.beta[f.di[&x.driver]]));
+    }
+    let mut ts: Vec<f64> = k.iter().map(|x| x.t).collect();
+    Some((out, median(&mut ts)))
+}
+
+/// Teammate gaps of one race: (team, driver_a, driver_b, gap in s) and the median kept lap.
+pub fn teammate_gaps(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, threshold: f64) -> RaceResult {
+    let kept_all = kept_laps(laps, stops, threshold);
+    let mut res = RaceResult { stops: stops.clone(), neutral: neutral_laps(laps, threshold), kept: kept_all.clone(), ..Default::default() };
+    let k = trimmed(kept_all);
+    if k.is_empty() {
+        res.base = f64::NAN;
+        return res;
     }
     let f = fit(&k);
     let mut teams: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
