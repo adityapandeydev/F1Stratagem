@@ -214,8 +214,16 @@ def early_qualifying_rows(archive, results_source_drivers, results_source_result
     (the official classification time, the best of every qualifying session). The Indianapolis 500 (1950-1960) is left out:
     other cars, run to other rules. Drivers are the results source's ids (as in `qualifying_rows`); a constructor is the
     results source's id of the same car in that race, else the one the F1DB constructor most often maps to, else F1DB's
-    own id prefixed `f1db:`. Times F1DB does not hold are left out."""
+    own id prefixed `f1db:`. The entrant is the team that entered the car that round (F1DB's season entries), so works and
+    privately entered cars of one constructor can be told apart; None when F1DB lists no entry for that round. Times F1DB
+    does not hold are left out."""
     races = {r["id"]: (int(r["year"]), int(r["round"]), r["grandPrixId"]) for r in _csv(archive, "f1db-races.csv")}
+    entrant = {}
+    for e in _csv(archive, "f1db-seasons-entrants-drivers.csv"):
+        if int(e["year"]) < FIRST_SEASON and e.get("testDriver", "false").lower() != "true":
+            for rnd in (e["rounds"] or "").split(";"):
+                if rnd:
+                    entrant[(int(e["year"]), int(rnd), e["driverId"], e["constructorId"])] = e["entrantId"]
     ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
     car = {(int(r.season), int(r.round), r.Driver_driverId): r.Constructor_constructorId for r in results_source_results.itertuples()}
     seen_as = {}
@@ -231,7 +239,7 @@ def early_qualifying_rows(archive, results_source_drivers, results_source_result
             seen_as[r["constructorId"]][jolpica] += 1
         rows.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "driver_id": driver,
                      "f1db_driver_id": r["driverId"], "f1db_constructor_id": r["constructorId"], "constructor_id": jolpica,
-                     "time_ms": int(r["timeMillis"])})
+                     "entrant_id": entrant.get((season, round_, r["driverId"], r["constructorId"])), "time_ms": int(r["timeMillis"])})
     for row in rows:
         if row["constructor_id"] is None:
             options = seen_as.get(row["f1db_constructor_id"])

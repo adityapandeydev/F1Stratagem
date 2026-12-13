@@ -161,10 +161,13 @@ def test_early_rows_take_the_results_source_car_and_leave_out_indianapolis(tmp_p
             {"raceId": "2", "driverId": "a-n-other", "constructorId": "mclaren", "timeMillis": "89000"},
             {"raceId": "2", "driverId": "a-n-other", "constructorId": "coloni", "timeMillis": ""},
             {"raceId": "3", "driverId": "ayrton-senna", "constructorId": "mclaren", "timeMillis": "90000"}], QUALI_COLUMNS))
+        z.writestr("f1db-seasons-entrants-drivers.csv", table([
+            {"year": "1988", "entrantId": "honda-marlboro-mclaren", "constructorId": "mclaren", "driverId": "ayrton-senna", "rounds": "1;2", "testDriver": "false"}],
+            ["year", "entrantId", "constructorId", "driverId", "rounds", "testDriver"]))
     drivers = pd.DataFrame([{"driverId": "senna", "familyName": "Senna", "dateOfBirth": "1960-03-21"}])
     results = pd.DataFrame([{"season": "1988", "round": "1", "Driver_driverId": "senna", "Constructor_constructorId": "mclaren_jolpica"}])
     rows = f1db.early_qualifying_rows(zipfile.ZipFile(tmp_path / "e.zip"), drivers, results)
-    assert rows[["event_key", "driver_id", "constructor_id", "time_ms"]].values.tolist() == [
-        ["1988-01", "senna", "mclaren_jolpica", 88096],
-        # a driver the results source does not know: no id, the car the F1DB constructor maps to
-        ["1988-01", None, "mclaren_jolpica", 89000]]
+    assert rows[["event_key", "driver_id", "constructor_id", "entrant_id", "time_ms"]].values.tolist() == [
+        ["1988-01", "senna", "mclaren_jolpica", "honda-marlboro-mclaren", 88096],
+        # a driver the results source does not know: no id, the car the F1DB constructor maps to; no entry listed
+        ["1988-01", None, "mclaren_jolpica", None, 89000]]
