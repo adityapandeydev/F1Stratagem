@@ -244,20 +244,19 @@ function Name({ r }: { r: Rookie }) {
     <i className={stripe}/><span className="truncate">{r.surname}</span><small className="text-muted text-[12px] font-medium">{r.season}</small></span>
 }
 
-const SHOWN = 12
 const row = 'gap-3.5 grid grid-cols-[176px_minmax(0,1fr)_56px] items-center tabular-nums upto-700:grid-cols-[128px_minmax(0,1fr)_48px] upto-700:gap-2.5'
 const two = 'gap-12 grid grid-cols-2 items-start upto-1100:grid-cols-[minmax(0,1fr)] upto-1100:gap-8.5'
 type Figured = Rookie & { figure: NonNullable<Rookie['figure']> }
 type Split = Figured & { figure: { first: number; rest: number } }
 
-/** The quickest first seasons, and the rookies who clearly gained after five races. */
+/** The rookies who clearly gained after five races, all of them, and as many of the quickest first seasons beside them. */
 function Lists({ d }: { d: Rookies }) {
-  const [all, setAll] = useState(false), [more, setMore] = useState(false)
+  const [all, setAll] = useState(false)
   const placed = d.rookies.filter((r): r is Figured => r.figure != null).sort((a, b) => a.figure.pct - b.figure.pct)
   const split = placed.filter((r): r is Split => r.figure.first != null && r.figure.rest != null)
   const gained = split.filter(r => r.figure.clear === 'gained').sort((a, b) => (a.figure.rest - a.figure.first) - (b.figure.rest - b.figure.first)), lost = split.filter(r => r.figure.clear === 'lost').length
-  const quick = all ? placed : placed.slice(0, SHOWN), learned = more ? gained : gained.slice(0, SHOWN)
-  const a = scale(quick.flatMap(r => [r.figure.pct - r.figure.range, r.figure.pct + r.figure.range])), b = scale(learned.flatMap(r => [r.figure.first, r.figure.rest]))
+  const shown = gained.length || 12, quick = all ? placed : placed.slice(0, shown)
+  const a = scale(quick.flatMap(r => [r.figure.pct - r.figure.range, r.figure.pct + r.figure.range])), b = scale(gained.flatMap(r => [r.figure.first, r.figure.rest]))
   const axis = (at: (v: number) => number, last: string) => <div className={`${row} min-h-6 text-muted text-[11.5px]`}><span/><span className="relative h-4"><span className="absolute transform-[translateX(-50%)] whitespace-nowrap" style={{ left: `${Math.max(14, Math.min(86, at(0)))}%` }}>{whom(d.against)}</span></span><span className="text-right">{last}</span></div>
   const zero = (at: (v: number) => number) => <span className="inset-y-0 absolute border-l border-l-line" style={{ left: `${at(0)}%` }}/>
   const button = 'mt-3 text-[13px] font-[650] cursor-pointer hover:underline'
@@ -271,17 +270,16 @@ function Lists({ d }: { d: Rookies }) {
           return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} title={`${r.driver.name}: ${sg(f.pct)} %, 80 % range ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)}, over ${f.counted} sessions`}><Name r={r}/>
             <span className="relative h-5">{zero(a)}<i className="top-2 absolute h-1 rounded-[2px] bg-(color:--series) opacity-40" style={{ left: `${a(f.pct - f.range)}%`, width: `${a(f.pct + f.range) - a(f.pct - f.range)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${a(f.pct)}%` }}/></span><b className="text-right">{sg(f.pct)}</b></div> })}
-        {placed.length > SHOWN && <button type="button" className={button} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `The first ${SHOWN} ↑` : `All ${placed.length} rookies ↓`}</button>}
+        {placed.length > shown && <button type="button" className={button} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Only the first ${shown} ↑` : `The other ${placed.length - shown} rookies ↓`}</button>}
       </section>
       <section>
         <h3 className={h3}>Most gained after five races<small className={h3Small}>○ first five races, ● the rest of the season</small></h3>
         {gained.length ? axis(b, 'Gain, %') : <Empty>No rookie's gain is larger than its range.</Empty>}
-        {learned.map(r => { const f = r.figure
+        {gained.map(r => { const f = r.figure
           return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} title={`${r.driver.name}: ${sg(f.first)} % in the first five races, ${sg(f.rest)} % after`}><Name r={r}/>
             <span className="relative h-5">{zero(b)}<i className="top-2 absolute h-1 rounded-[2px] bg-better opacity-40" style={{ left: `${b(f.rest)}%`, width: `${b(f.first) - b(f.rest)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle border-2 border-muted bg-canvas [translate:-50%_-50%]" style={{ left: `${b(f.first)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${b(f.rest)}%` }}/></span><b className="text-right">{(f.first - f.rest).toFixed(2)}</b></div> })}
-        {gained.length > SHOWN && <button type="button" className={button} aria-expanded={more} onClick={() => setMore(!more)}>{more ? `The first ${SHOWN} ↑` : `All ${gained.length} who clearly gained ↓`}</button>}
       </section>
     </div>
     <Method m={rookieLists} lead={`Of ${split.length} rookies, ${gained.length} clearly gained after five races and ${lost} clearly fell back; for the rest the change is too small to be sure.`}/>
