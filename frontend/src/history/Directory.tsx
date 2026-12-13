@@ -8,6 +8,7 @@ import { Segments } from '../championship/Segments'
 import { colour, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { DirectoryEntry, HistoryDirectory } from '../api/types/history-directory'
+import { EngineReliability } from './EngineReliability'
 import { HistoryNav } from './HistoryNav'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
@@ -139,5 +140,6 @@ export function Directory({ kind }: { kind: Kind }) {
         <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
           : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps before 2004 are from F1DB (CC BY 4.0); tied fastest laps count for every driver who set them. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
       </Card>}
+    {kind === 'engines' && data && <EngineReliability/>}
   </main>
 }

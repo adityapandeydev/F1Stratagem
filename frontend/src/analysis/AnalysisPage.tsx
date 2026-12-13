@@ -16,6 +16,7 @@ import { CarProfile } from './CarProfile'
 import { CircuitFit } from './CircuitFit'
 import { TopSpeed } from './TopSpeed'
 import { Overtaking } from './RaceEvents'
+import { Reliability } from './Reliability'
 import { DriverSwapView } from './DriverSwap'
 import { TeammateGraphView } from './TeammateGraph'
 import { ChampionsView } from './Champions'
@@ -36,6 +37,7 @@ const views: View[] = [
   { id: 'car-profile', group: 'Car', label: 'Car profile', lead: 'Where each car gains and loses time: straights against corners, slow, medium and fast corners, and every corner of the lap.' },
   { id: 'circuit-fit', group: 'Car', label: 'Circuit fit', lead: 'What each car is good at, which circuits that suits on paper, and what happened when it raced there.' },
   { id: 'top-speed', group: 'Car', label: 'Top speed', lead: "Every lap's top speed for each driver with the towed laps marked, gearing, and straight-line speed against corner speed." },
+  { id: 'reliability', group: 'Car', label: 'Reliability', lead: 'How often each car broke down, what failed, and whose engine it was.' },
   { id: 'race-story', group: 'Race', label: 'Race story', lead: 'How the race unfolded: safety cars, retirements and penalties, positions lap by lap, the gaps to the leader, every clean lap time and two drivers side by side.' },
   { id: 'fastest-laps', group: 'Race', label: 'Fastest laps', lead: "Each driver's quickest lap of a session with its sectors and tyre, the best sectors, every part of qualifying and the speed traps." },
   { id: 'tyres', group: 'Race', label: 'Tyre degradation', lead: 'Time lost per lap of tyre age for every compound and every stint, with the fuel burn and the track rubbering in taken out, and who was easiest on the tyres.' },
@@ -125,6 +127,7 @@ export function AnalysisPage() {
       : view.id === 'car-profile' ? <CarProfile year={year} round={round} races={list}/>
       : view.id === 'circuit-fit' ? <CircuitFit year={year} round={round}/>
       : view.id === 'top-speed' ? <TopSpeed year={year} round={round} races={list}/>
+      : view.id === 'reliability' ? <Reliability year={year} round={round}/>
       : view.id === 'overtaking' ? <Overtaking year={year} round={round} races={list}/>
       : view.id === 'race-story' ? <RaceStory year={year} round={round} races={list}/>
       : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>

@@ -36,6 +36,14 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.SeasonPoints(r.Context(), season)
 	})
+	route("GET /api/v1/history/reliability", func(r *http.Request) (any, error) { return s.Reliability(r.Context()) })
+	route("GET /api/v1/seasons/{season}/reliability", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonReliability(r.Context(), season)
+	})
 	route("GET /api/v1/history/circuits", func(r *http.Request) (any, error) { return s.Circuits(r.Context()) })
 	route("GET /api/v1/history/circuits/{circuit}/leaderboard", func(r *http.Request) (any, error) {
 		circuit := r.PathValue("circuit")

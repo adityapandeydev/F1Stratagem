@@ -1,0 +1,183 @@
+{
+  "$defs": {
+    "EngineHistory": {
+      "additionalProperties": false,
+      "properties": {
+        "active": {
+          "type": "boolean"
+        },
+        "count": {
+          "$ref": "#/$defs/ReliabilityCount"
+        },
+        "engine": {
+          "$ref": "#/$defs/Ref"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/ReliabilitySeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "active",
+        "count",
+        "engine",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "EngineRun": {
+      "additionalProperties": false,
+      "properties": {
+        "current": {
+          "type": "boolean"
+        },
+        "engine": {
+          "$ref": "#/$defs/Ref"
+        },
+        "from": {
+          "$ref": "#/$defs/EventRef"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "to": {
+          "$ref": "#/$defs/EventRef"
+        }
+      },
+      "required": [
+        "current",
+        "engine",
+        "from",
+        "starts",
+        "to"
+      ],
+      "type": "object"
+    },
+    "EventRef": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ReliabilityCount": {
+      "additionalProperties": false,
+      "properties": {
+        "broke": {
+          "type": "integer"
+        },
+        "chassis": {
+          "type": "integer"
+        },
+        "drive": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "integer"
+        },
+        "no_cause": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "systems": {
+          "type": "integer"
+        },
+        "unnamed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "broke",
+        "chassis",
+        "drive",
+        "engine",
+        "no_cause",
+        "starts",
+        "systems",
+        "unnamed"
+      ],
+      "type": "object"
+    },
+    "ReliabilityResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "makers": {
+          "items": {
+            "$ref": "#/$defs/EngineHistory"
+          },
+          "type": "array"
+        },
+        "runs": {
+          "items": {
+            "$ref": "#/$defs/EngineRun"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/ReliabilitySeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "makers",
+        "runs",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "ReliabilitySeason": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/ReliabilityCount"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ReliabilityResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "reliability"
+}

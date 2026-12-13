@@ -201,7 +201,7 @@ impl Default for RaceEvents {
 }
 
 /// The retirement rows of one race or sprint: car number -> cause.
-fn causes(season: i64, round: i32, session: &str) -> HashMap<String, String> {
+pub(crate) fn causes(season: i64, round: i32, session: &str) -> HashMap<String, String> {
     RETIREMENTS
         .lines()
         .skip(1)

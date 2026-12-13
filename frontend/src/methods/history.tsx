@@ -9,3 +9,11 @@ export const otherPoints = method({ id: 'points-systems', area: 'History', card:
   ['Shortened races', "A race paid at half points stays at half; today's rules give it their own reduced points for the distance run. Double points (the 2014 finale) count once."],
   ['Sprints', 'Only the seasons that had them count them, in their own era.'],
   ['Level on points', 'The driver with more wins is ahead, then more second places, and so on.']] })
+
+export const engineReliability = method({ id: 'reliability-history', area: 'History', card: 'How often cars broke down', at: '/history/engines', parts: () => [
+  ['What counts', 'A car that stopped because something on it failed, also when it was still classified, and one that failed before the start. Crashes, punctures, running out of fuel and an ill driver do not count. A car that drivers shared is one car.'],
+  ['The share', 'Breakdowns over starts, in Grands Prix only.'],
+  ['Engine makers', 'An engine counts for the company that built it, whatever name it was entered under. The five makers with the most starts can be chosen, those still racing first.'],
+  ['Engine only', "Starts for each failure of the engine, the turbo or the hybrid system. Cooling, fuel and electrical failures are not in it: they can be the team's work."],
+  ['Runs', 'Every start of every car with that engine, over races in a row in which none of them had an engine failure.'],
+  ['Older seasons', 'The causes are as recorded at the time, and early records are shorter: "Engine" can cover what would now be named a leak or an ignition fault.']] })

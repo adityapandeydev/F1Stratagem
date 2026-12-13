@@ -1,0 +1,274 @@
+{
+  "$defs": {
+    "PointsRound": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "round"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ReliabilityCar": {
+      "additionalProperties": false,
+      "properties": {
+        "cause": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        },
+        "group": {
+          "type": "string"
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "part": {
+          "type": "string"
+        },
+        "started": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "cause",
+        "driver",
+        "group",
+        "laps",
+        "outcome",
+        "part",
+        "started"
+      ],
+      "type": "object"
+    },
+    "ReliabilityCount": {
+      "additionalProperties": false,
+      "properties": {
+        "broke": {
+          "type": "integer"
+        },
+        "chassis": {
+          "type": "integer"
+        },
+        "drive": {
+          "type": "integer"
+        },
+        "engine": {
+          "type": "integer"
+        },
+        "no_cause": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "systems": {
+          "type": "integer"
+        },
+        "unnamed": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "broke",
+        "chassis",
+        "drive",
+        "engine",
+        "no_cause",
+        "starts",
+        "systems",
+        "unnamed"
+      ],
+      "type": "object"
+    },
+    "ReliabilityMaker": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/ReliabilityCount"
+        },
+        "engine": {
+          "$ref": "#/$defs/Ref"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/ReliabilityTeam"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "count",
+        "engine",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "ReliabilityPart": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "type": "integer"
+        },
+        "cars": {
+          "type": "integer"
+        },
+        "group": {
+          "type": "string"
+        },
+        "part": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "before",
+        "cars",
+        "group",
+        "part"
+      ],
+      "type": "object"
+    },
+    "ReliabilitySeason": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/ReliabilityCount"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "count",
+        "season"
+      ],
+      "type": "object"
+    },
+    "ReliabilityTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "count": {
+          "$ref": "#/$defs/ReliabilityCount"
+        },
+        "rounds": {
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ReliabilityCar"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "count",
+        "rounds",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonReliabilityResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "before_start": {
+          "type": "integer"
+        },
+        "count": {
+          "$ref": "#/$defs/ReliabilityCount"
+        },
+        "makers": {
+          "items": {
+            "$ref": "#/$defs/ReliabilityMaker"
+          },
+          "type": "array"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/ReliabilityPart"
+          },
+          "type": "array"
+        },
+        "rank": {
+          "type": "string"
+        },
+        "rank_since": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/PointsRound"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/ReliabilitySeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "before_start",
+        "count",
+        "makers",
+        "parts",
+        "rank",
+        "rank_since",
+        "rounds",
+        "season",
+        "seasons"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonReliabilityResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-reliability"
+}

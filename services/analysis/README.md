@@ -51,6 +51,7 @@ repository's `data/`.
 | `store` | Output database (Postgres at `DATABASE_URL`): migrations and status |
 | `pipeline` | Output kinds, fingerprints of their inputs, the generate plan (new, changed, up to date) and the job that computes and publishes them together |
 | `history` | Grand Prix, sprint and qualifying classifications per event; championship standings after every event with each season's scoring rules and penalties (f1data's `config/championship/`) and per-season notes (`config/standings-notes.json`); tables by engine (as entered and by the company that built it) and by driver nationality after every event, from each car's engine and the rebadged engines in f1data's `config/engines/`; driver and constructor statistics after every event (the event, season to date, career to date; anyone's figures as of an event are their latest rows at or before it) |
+| `history::reliability` | Job `results.reliability`: every car of every Grand Prix from 1950 with its engine and whether it broke down, by what failed (`config/breakdown-parts.csv`); see `design/reliability.md` |
 | `tyre_history` | Historical tyre wear per track layout and physical tyre, for races that cannot measure their own |
 | `teammates` | Teammate gaps: qualifying 1996 on, races 2018 on (from team race pace and sprints), races 1996-2017 (times-only), one unified table |
 | `skills` | Race and qualifying skill models, one fit per weekend over its entry list, joint uncertainty |

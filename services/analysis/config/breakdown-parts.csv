@@ -1,0 +1,127 @@
+cause,group,part
+Engine,engine,Engine
+Power Unit,engine,Engine
+Turbo,engine,Turbo
+Turbocharger,engine,Turbo
+ERS,engine,Hybrid
+Battery,engine,Hybrid
+Supercharger,engine,Supercharger
+Crankshaft,engine,Engine
+Engine misfire,engine,Engine
+Engine fire,engine,Engine
+Ignition,engine,Ignition
+Magneto,engine,Ignition
+Distributor,engine,Ignition
+Injection,engine,Injection
+Spark plugs,engine,Ignition
+Pneumatics,engine,Pneumatics
+Power loss,engine,Power loss
+Overheating,systems,Cooling
+Radiator,systems,Cooling
+Cooling system,systems,Cooling
+Coolant leak,systems,Cooling
+Water leak,systems,Cooling
+Water pressure,systems,Cooling
+Water pump,systems,Cooling
+Water pipe,systems,Cooling
+Oil leak,systems,Oil
+Oil pressure,systems,Oil
+Oil pump,systems,Oil
+Oil pipe,systems,Oil
+Oil line,systems,Oil
+Fuel system,systems,Fuel system
+Fuel pump,systems,Fuel system
+Fuel leak,systems,Fuel system
+Fuel pressure,systems,Fuel system
+Fuel pipe,systems,Fuel system
+Fuel,systems,Fuel system
+Electrical,systems,Electrical
+Electronics,systems,Electrical
+Alternator,systems,Electrical
+Throttle,systems,Throttle
+Exhaust,systems,Exhaust
+Launch control,systems,Electrical
+Heat shield fire,systems,Fire
+Fire,systems,Fire
+Gearbox,drive,Gearbox
+Transmission,drive,Gearbox
+Clutch,drive,Clutch
+Driveshaft,drive,Driveshaft
+Driveshaft hub,drive,Driveshaft
+Differential,drive,Driveshaft
+Halfshaft,drive,Driveshaft
+Axle,drive,Driveshaft
+Hydraulics,drive,Hydraulics
+Drivetrain,drive,Driveshaft
+CV joint,drive,Driveshaft
+Brakes,chassis,Brakes
+Brake duct,chassis,Brakes
+Suspension,chassis,Suspension
+Steering,chassis,Steering
+Wheel,chassis,Wheels
+Wheel bearing,chassis,Wheels
+Wheel nut,chassis,Wheels
+Wheel rim,chassis,Wheels
+Track rod,chassis,Suspension
+Chassis,chassis,Chassis
+Handling,chassis,Handling
+Broken wing,chassis,Wings
+Rear wing,chassis,Wings
+Front wing,chassis,Wings
+Undertray,chassis,Floor
+Vibrations,chassis,Handling
+Vibration,chassis,Handling
+Seat,chassis,Seat
+Driver Seat,chassis,Seat
+Broken seat,chassis,Seat
+Safety switch,chassis,Safety switch
+Safety belt,chassis,Seat
+Mechanical,unnamed,Not named
+Technical,unnamed,Not named
+Accident,crash,
+Collision,crash,
+Collision damage,crash,
+Accident damage,crash,
+Accident on formation lap,crash,
+Accident in qualifying,crash,
+Car damaged in qualifying,crash,
+Fatal accident,crash,
+Spun off,crash,
+Debris,crash,
+Damage,crash,
+Out of fuel,other,
+Fuel rig,other,
+Refuelling,other,
+Tyre,other,
+Tyre puncture,other,
+Puncture,other,
+Puncture damage,other,
+Tyre shortage,other,
+Pit stop issue,other,
+Stalled,other,
+Not restarted,other,
+Withdrew,other,
+Did not start,other,
+Physical,other,
+Injury,other,
+Injured,other,
+Eye injury,other,
+Driver unwell,other,
+Unwell,other,
+Illness,other,
+Safety,other,
+Safety concerns,other,
+Finished,ran,
+Lapped,ran,
+Not classified,ran,
+Disqualified,ran,
+Excluded,ran,
+Underweight,ran,
+Car underweight,ran,
+Illegal skid block wear,ran,
+Illegal floor,ran,
+Brake bias,ran,
+Fuel sample,ran,
+Received outside assistance,ran,
+Retired,no_cause,
+Retirement,no_cause,

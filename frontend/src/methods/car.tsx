@@ -191,3 +191,14 @@ const SAT_SUN: Part[] = [
   ['Which races', 'Only races with a dry qualifying and a measured race.']]
 export const satSunSeason = method({ id: 'sat-sun-season', area: 'Car', card: 'Saturday vs Sunday: the season', at: at('race-pace'), parts: () => [['Season', 'Medians over the races.'], ...SAT_SUN] })
 export const satSunRace = method({ id: 'sat-sun-race', area: 'Car', card: 'Saturday vs Sunday: this race', at: at('race-pace'), parts: () => SAT_SUN })
+
+const COUNTS: Part[] = [
+  ['What counts', 'A car that stopped because something on it failed, also when it was still classified, and one that failed before the start. Crashes, damage from them, punctures, running out of fuel and an ill driver do not count.'],
+  ['Where the cause comes from', 'The cause given for each car in the race records. A retirement with no cause given is never counted as a breakdown.'],
+  ['The groups', "Engine and hybrid: the engine, the turbo, the battery. Cooling, fuel and electrics: leaks, overheating, wiring; these can be the engine maker's work or the team's, so they stand apart. Gearbox, drive and hydraulics, and brakes, suspension and body, are the team's."]]
+export const reliabilitySeason = method({ id: 'reliability-season', area: 'Car', card: 'Reliability: the season', at: at('reliability'), parts: () => [
+  ...COUNTS,
+  ['Engine makers', 'An engine counts for the company that built it, whatever name it was entered under. "1 in 40 starts" counts only the engine and hybrid failures, over every start of every car it powered.'],
+  ['Few starts', 'A maker with one team has some 40 starts a season, so one failure more or less moves its figure a lot. Read it with the counts beside it.'],
+  ['Season by season', 'The same count for every season since 2018, as a share of the starts. "The most since" compares with every season from 1950.']] })
+export const reliabilityRace = method({ id: 'reliability-race', area: 'Car', card: 'Reliability: one race', at: at('reliability'), parts: () => COUNTS })

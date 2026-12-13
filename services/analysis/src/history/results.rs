@@ -124,7 +124,7 @@ impl EventTable {
 
 /// Version of an event's rows: SHA-256 over the rows' values, rows sorted, so a
 /// reordered file does not count as a change.
-fn rows_version(rows: &[Row]) -> String {
+pub(crate) fn rows_version(rows: &[Row]) -> String {
     let mut lines: Vec<String> = rows
         .iter()
         .map(|r| r.iter().map(|v| v.as_deref().unwrap_or("\u{0}")).collect::<Vec<_>>().join("\u{1f}"))

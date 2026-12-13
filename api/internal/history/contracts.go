@@ -17,6 +17,8 @@ var Contracts = map[string]any{
 	"season-driver-pace":    DriverPaceResponse{},
 	"season-points-systems": SeasonPointsResponse{},
 	"points-systems":        PointsSystemsResponse{},
+	"season-reliability":    SeasonReliabilityResponse{},
+	"reliability":           ReliabilityResponse{},
 	"event":                 EventResponse{},
 	"event-results":         ResultsResponse{},
 	"event-qualifying":      QualifyingResponse{},

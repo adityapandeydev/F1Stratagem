@@ -3,6 +3,7 @@
 
 pub mod circuits;
 pub mod groups;
+pub mod reliability;
 pub mod results;
 pub mod standings;
 pub mod stats;
