@@ -25,6 +25,7 @@ pub mod pass_places;
 pub mod race_laps;
 pub mod ratings;
 pub mod pipeline;
+pub mod rookies;
 pub mod season;
 pub mod site_copy;
 pub mod skills;

@@ -220,6 +220,7 @@ commercial release.
 | [design/points-systems.md](design/points-systems.md) | Every season's title under the points rules of every other era |
 | [design/reliability.md](design/reliability.md) | How often cars broke down since 1950, what failed and whose engine they had |
 | [design/analysis/driver-skills.md](design/analysis/driver-skills.md) | Teammate gaps and the driver skill models |
+| [design/analysis/rookies.md](design/analysis/rookies.md) | Every first season since 1980, race by race, and what the typical rookie gains |
 | [design/analysis/qualifying-pace.md](design/analysis/qualifying-pace.md) | Team and car-only qualifying pace |
 | [design/analysis/combined-pace.md](design/analysis/combined-pace.md) | One number per team per weekend from qualifying and race |
 | [design/analysis/published-tables.md](design/analysis/published-tables.md) | Published tables, reasons, versions and status |

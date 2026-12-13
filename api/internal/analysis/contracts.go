@@ -33,6 +33,7 @@ var Contracts = map[string]any{
 	"driver-compare":              DriverCompareResponse{},
 	"driver-swap-people":          SwapPeopleResponse{},
 	"teammate-graph":              TeammateGraphResponse{},
+	"rookies":                     RookiesResponse{},
 	"champions":                   ChampionsResponse{},
 	"champion-driver":             ChampionDriverResponse{},
 	"ratings-season":              RatingsSeasonResponse{},

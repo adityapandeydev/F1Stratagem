@@ -1,0 +1,347 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "LateStarter": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "starts_before": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "season",
+        "starts_before"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "Rookie": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "figure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RookieFigure"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/RookieGap"
+          },
+          "type": "array"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "starts_before": {
+          "type": "integer"
+        },
+        "surname": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "driver",
+        "figure",
+        "gaps",
+        "last",
+        "season",
+        "starts",
+        "starts_before",
+        "surname",
+        "team"
+      ],
+      "type": "object"
+    },
+    "RookieFigure": {
+      "additionalProperties": false,
+      "properties": {
+        "change_range": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "clear": {
+          "type": "string"
+        },
+        "counted": {
+          "type": "integer"
+        },
+        "first": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "line": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "line_from": {
+          "type": "integer"
+        },
+        "pct": {
+          "type": "number"
+        },
+        "range": {
+          "type": "number"
+        },
+        "rest": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "change_range",
+        "clear",
+        "counted",
+        "first",
+        "line",
+        "line_from",
+        "pct",
+        "range",
+        "rest"
+      ],
+      "type": "object"
+    },
+    "RookieGap": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "left_out": {
+          "type": "string"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "pct": {
+          "type": "number"
+        },
+        "race": {
+          "type": "string"
+        },
+        "teammate_pct": {
+          "type": "number"
+        },
+        "teammates": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event_key",
+        "left_out",
+        "number",
+        "pct",
+        "race",
+        "teammate_pct",
+        "teammates"
+      ],
+      "type": "object"
+    },
+    "RookiePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "number": {
+          "type": "integer"
+        },
+        "pct": {
+          "type": "number"
+        },
+        "rookies": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "number",
+        "pct",
+        "rookies"
+      ],
+      "type": "object"
+    },
+    "RookieStages": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "$ref": "#/$defs/Ranged"
+        },
+        "first": {
+          "type": "number"
+        },
+        "last": {
+          "type": "number"
+        },
+        "middle": {
+          "type": "number"
+        },
+        "rookies": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "change",
+        "first",
+        "last",
+        "middle",
+        "rookies",
+        "session"
+      ],
+      "type": "object"
+    },
+    "RookiesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "against": {
+          "type": "string"
+        },
+        "as_of_event": {
+          "type": "string"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "late": {
+          "items": {
+            "$ref": "#/$defs/LateStarter"
+          },
+          "type": "array"
+        },
+        "rookies": {
+          "items": {
+            "$ref": "#/$defs/Rookie"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "stages": {
+          "items": {
+            "$ref": "#/$defs/RookieStages"
+          },
+          "type": "array"
+        },
+        "to": {
+          "type": "integer"
+        },
+        "typical": {
+          "items": {
+            "$ref": "#/$defs/RookiePoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "against",
+        "as_of_event",
+        "from",
+        "late",
+        "rookies",
+        "session",
+        "stages",
+        "to",
+        "typical"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/RookiesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "rookies"
+}

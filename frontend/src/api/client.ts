@@ -48,6 +48,7 @@ import type { DriverSwapMatrix } from './types/driver-swap-matrix'
 import type { DriverSwapPeople } from './types/driver-swap-people'
 import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
+import type { Rookies } from './types/rookies'
 import type { ChampionDriver } from './types/champion-driver'
 import type { DriverCompare } from './types/driver-compare'
 
@@ -166,6 +167,9 @@ export const api = {
   swapPeople: (signal?: AbortSignal) => getJson<DriverSwapPeople>('/api/v1/driver-swap/people', signal),
   // every driver-season skill and teammate pairing, 1996 on
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
+  // every driver's first season: since 1996 (qualifying or race, against the average driver or the teammate) or 1980-1995
+  rookies: (from: 1996 | 1980, session: 'qualifying' | 'race', against: 'average' | 'teammate', signal?: AbortSignal) =>
+    getJson<Rookies>(`/api/v1/rookies${q({ from: String(from), session, against })}`, signal),
   // every season's field, every title and its car, 1950 on
   champions: (basis: 'car' | 'team', signal?: AbortSignal) => getJson<Champions>(`/api/v1/champions${q({ basis })}`, signal),
   // one driver's seasons, cars and figures over four spans

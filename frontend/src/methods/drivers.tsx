@@ -96,3 +96,31 @@ export const champBeat = method({ id: 'champ-beat', area: 'Drivers', card: 'Who 
 
 export const champBest50 = method({ id: 'champ-best50', area: 'Drivers', card: 'Best run of 50 races', at: at('champions'), parts: () => [
   ['The run', 'The 50 Grand Prix starts in a row, within the chosen seasons, with the most wins; ties go to the most podiums, then the earlier run.']] })
+
+const ROOKIE: Part = ['Who is a rookie', 'A driver in the first season with 8 starts or more, with fewer than 8 starts before it. Earlier races count in the number, so someone with 3 races behind them starts at race 4. A Grand Prix the driver tried to qualify for counts too.']
+const ROOKIE_QUALI: Part = ['Qualifying gap', 'The best valid lap of the rookie and of the teammate in the last part of qualifying both took part in, a dry part preferred, in % of lap time. 2003 to 2005: the first session, where the fuel was the same. 2006 to 2009: the second or first part, because the third was run on race fuel. Before 1996: each driver\'s best time of the weekend.']
+const ROOKIE_RACE: Part = ['Race gap', <>Their <T k="racePace">race pace</T> on clean laps: the first lap, stop laps, safety cars and laps close behind another car are out. From 2018 fuel, tyre and tyre age are taken out too. From 1996 to 2017 there are only lap times, so those gaps are less exact.</>]
+const ROOKIE_AGAINST: Part = ['Against an average driver', <>The gap to the teammate, plus that teammate's own <T k="skill">skill</T> that season against the average driver. Skill comes from every pair of teammates since 1996, linked into one chain. Without this, a rookie beside a champion would look slow and one beside a weak teammate quick. The skills use every season, also later ones.</>]
+const ROOKIE_MATE: Part = ['Against the teammate', 'The plain gap, as measured: the only view before 1996. With two teammates in a race, the average of the two.']
+const ROOKIE_COUNTED: Part = ['Which sessions count', <><T k="dry">Dry</T> ones. Wet, mixed and unclear sessions are shown but not counted, and neither is a gap over 5 %, which is a car in trouble. There is no weather record before 1996, so there every session counts.</>]
+const ROOKIE_ENOUGH: Part = ['Enough races', 'A season figure needs 8 counted qualifying sessions or 5 races. It is the middle one of the gaps, so one bad weekend does not decide it.']
+
+export const rookieTypical = method({ id: 'rookie-typical', area: 'Drivers', card: 'The typical rookie', at: at('rookies'), parts: () => [
+  ROOKIE, ROOKIE_QUALI, ROOKIE_RACE, ROOKIE_AGAINST, ROOKIE_MATE, ROOKIE_COUNTED,
+  ['The typical rookie', 'At each race number, the middle one of all rookies, each with the average gap of that race and the ones beside it. The shaded band holds the middle half of them.'],
+  ['The three figures', 'The middle rookie over races 1 to 3, 4 to 12 and from 13. Only rookies measured in all three parts are used, so the change is not caused by slower ones dropping out.'],
+  ['The gain', <>Each of those rookies' own change from the first part to the last, and the middle one of them. Its <T k="range">80 % range</T> comes from where that middle could lie with this many rookies. A gain is claimed only when the whole range is one.</>],
+  ['A rookie\'s line', 'A straight line fitted around each race, the nearest races counting most. One odd weekend hardly moves it.']] })
+
+export const rookieGrid = method({ id: 'rookie-grid', area: 'Drivers', card: 'Every rookie, race by race', at: at('rookies'), parts: () => [
+  ['A square', 'One Grand Prix of the career: the gap in % of lap time. Teal is quicker, rose slower, darker is further; hatched is a session that was not measured or does not count.'],
+  ['First 5 and after', 'The middle gap of the first five races and of the rest of the season, each from three counted gaps or more.'],
+  ROOKIE, ROOKIE_ENOUGH, ROOKIE_COUNTED,
+  ['The gaps', 'Measured as for the typical rookie: against the teammate, or against an average driver with the teammate\'s own skill added.']] })
+
+export const rookieLists = method({ id: 'rookie-lists', area: 'Drivers', card: 'Quickest rookies and fastest learners', at: at('rookies'), parts: () => [
+  ROOKIE_ENOUGH,
+  ['The range', <>The <T k="range">80 % range</T> comes from how much the gaps of all rookies swing from race to race, how many races this rookie has, and, against an average driver, how sure the teammate's skill is. Two rookies whose bars overlap cannot be told apart.</>],
+  ['Gained after five races', 'The middle gap of the first five races minus that of the rest. Listed only when the change is larger than its own range.'],
+  ['Luck', 'About one rookie in ten would pass that line by luck alone, in each direction.'],
+  ['A slow teammate', 'A rookie far ahead of a slow teammate leans most on the teammate\'s skill, which is less certain for drivers with few seasons.']] })

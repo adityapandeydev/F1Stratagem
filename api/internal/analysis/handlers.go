@@ -483,6 +483,13 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.ChampionDriver(r.Context(), id, basis)
 	})
+	route("GET /api/v1/rookies", func(r *http.Request) (any, error) {
+		from, session, against, err := rookiesQuery(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Rookies(r.Context(), from, session, against)
+	})
 	route("GET /api/v1/teammate-graph", func(r *http.Request) (any, error) {
 		return s.TeammateGraph(r.Context())
 	})

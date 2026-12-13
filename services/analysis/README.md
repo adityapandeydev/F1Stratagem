@@ -55,6 +55,7 @@ repository's `data/`.
 | `tyre_history` | Historical tyre wear per track layout and physical tyre, for races that cannot measure their own |
 | `teammates` | Teammate gaps: qualifying 1996 on, races 2018 on (from team race pace and sprints), races 1996-2017 (times-only), one unified table |
 | `skills` | Race and qualifying skill models, one fit per weekend over its entry list, joint uncertainty |
+| `rookies` | Job `skills.rookies`: every driver's first season from 1980 against the teammate and (from 1996) the average driver, and the typical rookie's gain; see `design/analysis/rookies.md` |
 | `weekend_skills` | Every entered driver's race and qualifying skill before every weekend |
 | `team_quali` | Team qualifying pace per session: class, comparison segment, achieved pace, segment-adjusted diagnostic |
 | `car_race` | Car-only race pace per race, strong-link rule |
