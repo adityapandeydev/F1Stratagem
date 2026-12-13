@@ -4,14 +4,15 @@ import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
-import { Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, SideCard, SpanPicker, usePicked, type SpanKey } from '../analysis/Champions'
+import { BasisPicker, Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, SideCard, SpanPicker, usePicked, type Basis, type SpanKey } from '../analysis/Champions'
 import { HistoryNav } from './HistoryNav'
 
 /** /history/drivers/:id: one driver's seasons and cars, the field they raced in, their figures over a span of seasons. */
 export function DriverHistory() {
   const id = useParams().id ?? ''
-  const one = useApi(signal => api.championDriver(id, signal), [id])
-  const all = useApi(signal => api.champions(signal), [])
+  const [basis, setBasis] = useState<Basis>('car')
+  const one = useApi(signal => api.championDriver(id, basis, signal), [id, basis])
+  const all = useApi(signal => api.champions(basis, signal), [basis])
   const [span, setSpan] = useState<SpanKey>('career')
   const ds = useMemo(() => one.status === 'ok' ? [one.data] : [], [one])
   const picks = usePicked(ds)
@@ -29,10 +30,10 @@ export function DriverHistory() {
       : all.status === 'error' ? <ErrorState message="The field could not be loaded." retry={() => location.reload()}/>
       : <>
         <Card><div className="gap-4 flex flex-wrap items-center justify-between">
-          <p className="max-w-[64ch] text-muted text-[14px] leading-normal">Their cars on one-lap pace with the drivers taken out, the field they raced in, and what they did with it.</p>
-          <SpanPicker value={span} change={setSpan}/></div></Card>
+          <p className="max-w-[64ch] text-muted text-[14px] leading-normal">Their cars on one-lap pace, {basis === 'car' ? 'with the drivers taken out' : 'as driven'}, the field they raced in, and what they did with it.</p>
+          <div className="gap-3 flex flex-wrap"><BasisPicker value={basis} change={setBasis}/><SpanPicker value={span} change={setSpan}/></div></div></Card>
         <FieldCard field={all.data.field} picks={picks} span={span}/>
-        <SeasonsCard picks={picks} span={span}/>
+        <SeasonsCard picks={picks} span={span} basis={basis}/>
         <SideCard picks={picks} span={span} title="Their figures"/>
         <div className={PAIR}>{d && d.titles.length > 0 && <BeatCard picks={picks} span={span}/>}<Best50Card picks={picks} span={span}/></div>
       </>}

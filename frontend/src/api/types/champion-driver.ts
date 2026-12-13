@@ -2,6 +2,7 @@
 
 export interface ChampionDriver {
   as_of_event: string
+  basis: string
   driver: DriverRef
   last_team: TeamRef
   seasons: ChampionSeason[]

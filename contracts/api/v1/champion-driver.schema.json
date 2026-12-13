@@ -108,6 +108,9 @@
         "as_of_event": {
           "type": "string"
         },
+        "basis": {
+          "type": "string"
+        },
         "driver": {
           "$ref": "#/$defs/DriverRef"
         },
@@ -135,6 +138,7 @@
       },
       "required": [
         "as_of_event",
+        "basis",
         "driver",
         "last_team",
         "seasons",

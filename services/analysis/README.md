@@ -58,7 +58,7 @@ repository's `data/`.
 | `team_quali` | Team qualifying pace per session: class, comparison segment, achieved pace, segment-adjusted diagnostic |
 | `car_race` | Car-only race pace per race, strong-link rule |
 | `car_quali` | Car-only qualifying pace per session: segment improvements and their calibration from earlier sessions |
-| `champions` | Champions and their cars, 1950 on: every season's cars on one-lap pace with the driver taken out (teammate chain from 1950), the field, each title and runner-up, every driver's seasons and figures over four spans |
+| `champions` | Champions and their cars, 1950 on: every season's cars on one-lap pace, car only (from 1996 the published car qualifying pace; before, a teammate chain from 1950) and team pace, the field, each title and runner-up, every driver's seasons and figures over four spans |
 | `combined` | Combined team and car-only pace per weekend |
 | `tables` | The published event and season tables, publication, reasons, card versions |
 | `site_copy` | The site's catalog of published measures (`config/catalog.json`: address, card family, session, first season) and the reader-facing wording (`config/wording.json`), published with the data; a new measure is added to the catalog when it is published |

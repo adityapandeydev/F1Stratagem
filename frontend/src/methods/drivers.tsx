@@ -64,9 +64,9 @@ export const mateTug = method<{ short: number; how: string }>({ id: 'mate-tug', 
   ['Bar and diamond', `Bar: the ${c.how?.toLowerCase() ?? 'average'} qualifying gap (qualifying and sprint qualifying), drawn toward the quicker driver; diamond: the race-pace gap (race and sprint).`],
   ['Q and R', 'Qualifying sessions and races each driver finished ahead. Ordered by the size of the qualifying gap.'], ['Units', 'The unit, average and conditions below apply here too.']] })
 
-const CAR_SEASON: Part = ['A car\'s season', <>At every Grand Prix each team's quickest qualifying lap against the quickest, with the drivers' <T k="skill">skill</T> taken out (<T k="carOnly">car-only pace</T>); the season is the median over its Grand Prix.</>]
-const DRIVER_OUT: Part = ['Driver out', 'Skills come from every pair of teammates since 1950 (before 1996 from each Grand Prix\'s best qualifying time), linked into one chain, so a great driver does not make their car look quicker.']
-const RANGES: Part = ['Ranges', <>The <T k="range">80 % range</T> comes from redrawing the skills and the races 1,000 times.</>]
+const CAR_SEASON: Part = ['A car\'s season', <>Two views. Team pace: at every Grand Prix the team's quickest qualifying lap against the quickest team, as driven. Car only: the same with the drivers' <T k="skill">skill</T> taken out (<T k="carOnly">car-only pace</T>); from 1996 these are the qualifying pace figures of each Grand Prix, dry sessions (before 2018 also those of undecided weather). The season is the median over its Grand Prix.</>]
+const DRIVER_OUT: Part = ['Driver out', 'From 1996 each driver\'s skill as known before that weekend, as on the qualifying pace cards. Before 1996 skills come from every pair of teammates since 1950 (from each Grand Prix\'s best qualifying time), linked into one chain, so a great driver does not make their car look quicker.']
+const RANGES: Part = ['Ranges', <>The <T k="range">80 % range</T> comes from redrawing the races 1,000 times, and for car only the drivers' skills with them.</>]
 
 export const champField = method({ id: 'champ-field', area: 'Drivers', card: 'How close the field was', at: at('champions'), parts: () => [
   CAR_SEASON, DRIVER_OUT,

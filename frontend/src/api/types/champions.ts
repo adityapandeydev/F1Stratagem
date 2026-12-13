@@ -2,6 +2,7 @@
 
 export interface Champions {
   as_of_event: string
+  basis: string
   champions: ChampionPerson[]
   field: ChampionField[]
   title_cars: TitleCarSummary

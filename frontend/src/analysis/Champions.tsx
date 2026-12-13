@@ -53,18 +53,27 @@ export function SpanPicker({ value, change }: { value: SpanKey; change: (k: Span
   return <Segments label="Seasons" options={Object.values(SPANS)} value={SPANS[value]} change={l => change(BY_LABEL[l])}/>
 }
 
+export type Basis = 'car' | 'team'
+const BASIS_LABEL = { car: 'Car only', team: 'Team pace' } as const
+/** Car only (the drivers taken out) or team pace (the team's quickest lap as driven). */
+export function BasisPicker({ value, change }: { value: Basis; change: (b: Basis) => void }) {
+  return <Segments label="View" options={['Car only', 'Team pace'] as const} value={BASIS_LABEL[value]} change={l => change(l === 'Car only' ? 'car' : 'team')}/>
+}
+
 export const PAIR = 'gap-(--section-gap) grid grid-cols-2 items-start upto-1180:grid-cols-1'
 const label = 'block text-muted text-[11px] font-bold tracking-[.14em] uppercase'
 
 /** Analysis → Drivers → Champions. */
 export function ChampionsView() {
   const [search, setSearch] = useSearchParams()
-  const all = useApi(signal => api.champions(signal), [])
+  const basis: Basis = search.get('basis') === 'team' ? 'team' : 'car'
+  const all = useApi(signal => api.champions(basis, signal), [basis])
   const ids = (search.get('drivers')?.split(',').filter(Boolean) ?? DEFAULT).slice(0, 3)
   const asked = search.get('span') as SpanKey | null
   const span: SpanKey = asked && asked in SPANS ? asked : 'first12'
-  const picks = useApi(signal => Promise.all(ids.map(id => api.championDriver(id, signal))), [ids.join(',')])
-  const set = (next: string[], s: SpanKey = span) => setSearch(q => { const n = new URLSearchParams(q); n.set('drivers', next.join(',')); n.set('span', s); return n }, { replace: true })
+  const picks = useApi(signal => Promise.all(ids.map(id => api.championDriver(id, basis, signal))), [ids.join(','), basis])
+  const set = (next: string[], s: SpanKey = span, b: Basis = basis) => setSearch(q => {
+    const n = new URLSearchParams(q); n.set('drivers', next.join(',')); n.set('span', s); n.set('basis', b); return n }, { replace: true })
   const ds = useMemo(() => picks.status === 'ok' ? picks.data : [], [picks])
   const picked = usePicked(ds)
   if (all.status === 'loading' || picks.status === 'loading') return <Loading label="Loading the champions…"/>
@@ -87,13 +96,16 @@ export function ChampionsView() {
             {ids.length < 3 && <SearchPicker label="Add a champion" caption="+ Add a champion" choices={choices} currentLabel="Racing now" onChange={id => set([...ids, id])}/>}
           </div>
         </div>
-        <div className="gap-1.75 grid"><span className={label}>Seasons</span><SpanPicker value={span} change={s => set(ids, s)}/></div>
+        <div className="gap-4 flex flex-wrap items-end">
+          <div className="gap-1.75 grid"><span className={label}>View</span><BasisPicker value={basis} change={b => set(ids, span, b)}/></div>
+          <div className="gap-1.75 grid"><span className={label}>Seasons</span><SpanPicker value={span} change={s => set(ids, s)}/></div>
+        </div>
       </div>
     </Card>
     <FieldCard field={data.field} picks={picked} span={span}/>
     <TitleCarCard data={data} picks={picked}/>
     <SideCard picks={picked} span={span}/>
-    <SeasonsCard picks={picked} span={span}/>
+    <SeasonsCard picks={picked} span={span} basis={basis}/>
     <div className={PAIR}><BeatCard picks={picked} span={span}/><Best50Card picks={picked} span={span}/></div>
   </div>
 }
@@ -254,7 +266,7 @@ export function SideCard({ picks, span, title = 'Side by side' }: { picks: Picke
 }
 
 /** Where each driver's car ranked, season by season. */
-export function SeasonsCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
+export function SeasonsCard({ picks, span, basis }: { picks: Picked[]; span: SpanKey; basis: Basis }) {
   const n = Math.max(1, ...picks.map(p => seasonsIn(p, span).length))
   const cell = (s: ChampionSeason | undefined, i: number) => {
     if (!s) return <span key={i}/>
@@ -277,7 +289,7 @@ export function SeasonsCard({ picks, span }: { picks: Picked[]; span: SpanKey })
           <span><b>{s?.vs_next_titles_pct == null ? '–' : pct(s.vs_next_titles_pct)}</b>title years</span>
           <span><b>{s?.vs_next_other_pct == null ? '–' : pct(s.vs_next_other_pct)}</b>other years</span></div>
       </div> })}
-    <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on one-lap pace that season, drivers taken out</span><span>★ champion</span>
+    <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on one-lap pace that season, {basis === 'team' ? 'as driven' : 'drivers taken out'}</span><span>★ champion</span>
       <span>darker: quicker car</span><span>right: the car against the quickest other car on average, minus is ahead of it</span></p>
     <Method m={champSeasons} notes={[['2003–2005', 'Hatched: a weaker measure, left out of the averages on the right.'], ['A dash', 'The car was not ranked: hover the cell for why.']]}/>
   </Card>

@@ -220,6 +220,9 @@
         "as_of_event": {
           "type": "string"
         },
+        "basis": {
+          "type": "string"
+        },
         "champions": {
           "items": {
             "$ref": "#/$defs/ChampionPerson"
@@ -244,6 +247,7 @@
       },
       "required": [
         "as_of_event",
+        "basis",
         "champions",
         "field",
         "title_cars",

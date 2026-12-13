@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"math"
+	"net/http"
 )
 
 // Champions and their cars: every season's field from 1950, every title with its car and runner-up, and per driver their
@@ -10,7 +11,9 @@ import (
 // counts into shares.
 
 type ChampionsResponse struct {
-	AsOf      string           `json:"as_of_event"`
+	AsOf string `json:"as_of_event"`
+	// "car" (the driver taken out) or "team" (the team's quickest lap as driven)
+	Basis     string           `json:"basis"`
 	Field     []ChampionField  `json:"field"`
 	Titles    []ChampionTitle  `json:"titles"`
 	TitleCars TitleCarSummary  `json:"title_cars"`
@@ -87,6 +90,7 @@ type ChampionPerson struct {
 
 type ChampionDriverResponse struct {
 	AsOf     string           `json:"as_of_event"`
+	Basis    string           `json:"basis"`
 	Driver   DriverRef        `json:"driver"`
 	LastTeam TeamRef          `json:"last_team"`
 	Seasons  []ChampionSeason `json:"seasons"`
@@ -155,6 +159,18 @@ type Best50 struct {
 	Poles   int    `json:"poles"`
 }
 
+// championBasis: the ?basis= of a champions request, car (default) or team.
+func championBasis(r *http.Request) (string, error) {
+	switch b := r.URL.Query().Get("basis"); b {
+	case "", "car":
+		return "car", nil
+	case "team":
+		return b, nil
+	default:
+		return "", invalid("basis", "basis must be car or team")
+	}
+}
+
 func (s *Store) championsAsOf(ctx context.Context) (string, error) {
 	var asOf *string
 	if err := s.pool.QueryRow(ctx, `select max(as_of_event) from analysis.outputs where kind = 'champions.cars' and current`).Scan(&asOf); err != nil {
@@ -167,9 +183,9 @@ func (s *Store) championsAsOf(ctx context.Context) (string, error) {
 }
 
 // cars: every measured car, by season and team.
-func (s *Store) championCars(ctx context.Context) (map[int]map[string]*ChampionCar, error) {
+func (s *Store) championCars(ctx context.Context, basis string) (map[int]map[string]*ChampionCar, error) {
 	rows, err := s.pool.Query(ctx, `select season, team_id, team_name, events, regular, gap_pct, gap_lo, gap_hi, rank, rank_lo, rank_hi, of_teams,
-			p_fastest, vs_next_pct, vs_next_lo, vs_next_hi from analysis.champion_cars_current`)
+			p_fastest, vs_next_pct, vs_next_lo, vs_next_hi from analysis.champion_cars_current where basis = $1`, basis)
 	if err != nil {
 		return nil, err
 	}
@@ -196,12 +212,12 @@ func (s *Store) championCars(ctx context.Context) (map[int]map[string]*ChampionC
 }
 
 // titles: every title (optionally one driver's), with the cars.
-func (s *Store) championTitles(ctx context.Context, cars map[int]map[string]*ChampionCar, driver string) ([]ChampionTitle, error) {
+func (s *Store) championTitles(ctx context.Context, cars map[int]map[string]*ChampionCar, driver, basis string) ([]ChampionTitle, error) {
 	rows, err := s.pool.Query(ctx, `select t.season, t.driver_id, coalesce(d.driver_name, t.driver_id), t.team_id, t.runner_id, t.runner_name, t.runner_team_id,
 			t.runner_team_name, t.margin_points, t.same_team, t.car_diff_pct, t.car_diff_lo, t.car_diff_hi
 		from analysis.champion_titles_current t
 		left join analysis.champion_driver_seasons_current d on d.driver_id = t.driver_id and d.season = t.season
-		where $1 = '' or t.driver_id = $1 order by t.season`, driver)
+		where ($1 = '' or t.driver_id = $1) and t.basis = $2 order by t.season`, driver, basis)
 	if err != nil {
 		return nil, err
 	}
@@ -242,15 +258,15 @@ func (s *Store) championTitles(ctx context.Context, cars map[int]map[string]*Cha
 }
 
 // Champions: the field of every season, every title, the title-car counts and the champions for the pickers.
-func (s *Store) Champions(ctx context.Context) (ChampionsResponse, error) {
-	out := ChampionsResponse{Field: []ChampionField{}, Titles: []ChampionTitle{}, Champions: []ChampionPerson{}}
+func (s *Store) Champions(ctx context.Context, basis string) (ChampionsResponse, error) {
+	out := ChampionsResponse{Basis: basis, Field: []ChampionField{}, Titles: []ChampionTitle{}, Champions: []ChampionPerson{}}
 	asOf, err := s.championsAsOf(ctx)
 	if err != nil {
 		return out, err
 	}
 	out.AsOf = asOf
 	rows, err := s.pool.Query(ctx, `select season, events, teams, second_pct, second_lo, second_hi, third_pct, third_lo, third_hi, middle_pct, middle_lo,
-			middle_hi, last_pct, last_lo, last_hi, weak, conditions from analysis.champion_field_current order by season`)
+			middle_hi, last_pct, last_lo, last_hi, weak, conditions from analysis.champion_field_current where basis = $1 order by season`, basis)
 	if err != nil {
 		return out, err
 	}
@@ -274,11 +290,11 @@ func (s *Store) Champions(ctx context.Context) (ChampionsResponse, error) {
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	cars, err := s.championCars(ctx)
+	cars, err := s.championCars(ctx, basis)
 	if err != nil {
 		return out, err
 	}
-	if out.Titles, err = s.championTitles(ctx, cars, ""); err != nil {
+	if out.Titles, err = s.championTitles(ctx, cars, "", basis); err != nil {
 		return out, err
 	}
 	sum := &out.TitleCars
@@ -302,7 +318,7 @@ func (s *Store) Champions(ctx context.Context) (ChampionsResponse, error) {
 			from analysis.champion_driver_seasons_current group by driver_id having bool_or(champion))
 		select c.driver_id, d.driver_name, c.titles, c.first, c.last, d.team_id, coalesce(k.team_name, d.team_id)
 		from c join analysis.champion_driver_seasons_current d on d.driver_id = c.driver_id and d.season = c.last
-		left join analysis.champion_cars_current k on k.season = d.season and k.team_id = d.team_id
+		left join analysis.champion_cars_current k on k.season = d.season and k.team_id = d.team_id and k.basis = 'team'
 		order by c.first, c.driver_id`)
 	if err != nil {
 		return out, err
@@ -319,21 +335,21 @@ func (s *Store) Champions(ctx context.Context) (ChampionsResponse, error) {
 }
 
 // ChampionDriver: one driver's seasons, cars and figures over the four spans (any driver, not only champions).
-func (s *Store) ChampionDriver(ctx context.Context, id string) (ChampionDriverResponse, error) {
-	out := ChampionDriverResponse{Seasons: []ChampionSeason{}, Spans: []ChampionSpan{}, Titles: []ChampionTitle{}}
+func (s *Store) ChampionDriver(ctx context.Context, id, basis string) (ChampionDriverResponse, error) {
+	out := ChampionDriverResponse{Basis: basis, Seasons: []ChampionSeason{}, Spans: []ChampionSpan{}, Titles: []ChampionTitle{}}
 	asOf, err := s.championsAsOf(ctx)
 	if err != nil {
 		return out, err
 	}
 	out.AsOf = asOf
-	cars, err := s.championCars(ctx)
+	cars, err := s.championCars(ctx, basis)
 	if err != nil {
 		return out, err
 	}
 	rows, err := s.pool.Query(ctx, `select d.driver_name, d.season, d.team_id, d.starts, d.place, d.points, d.champion,
 			coalesce(k.team_name, (select r.constructor_name from analysis.event_results_current r where r.season = d.season and r.constructor_id = d.team_id
 			  and r.constructor_name is not null limit 1), d.team_id)
-		from analysis.champion_driver_seasons_current d left join analysis.champion_cars_current k on k.season = d.season and k.team_id = d.team_id
+		from analysis.champion_driver_seasons_current d left join analysis.champion_cars_current k on k.season = d.season and k.team_id = d.team_id and k.basis = 'team'
 		where d.driver_id = $1 order by d.season`, id)
 	if err != nil {
 		return out, err
@@ -359,8 +375,8 @@ func (s *Store) ChampionDriver(ctx context.Context, id string) (ChampionDriverRe
 	sp, err := s.pool.Query(ctx, `select span, first_season, last_season, seasons, starts, titles, wins, podiums, fastest_laps, retirements, poles, pole_wins,
 			front_rows, front_row_wins, back_starts, back_wins, car_seasons, fastest_car_seasons, avg_gap_pct, vs_next_titles_pct, vs_next_other_pct,
 			field_middle_pct, field_third_pct, best50_from, best50_to, best50_wins, best50_podiums, best50_poles
-		from analysis.champion_driver_spans_current where driver_id = $1
-		order by array_position(array['career', 'first12', 'titles', 'other'], span)`, id)
+		from analysis.champion_driver_spans_current where driver_id = $1 and basis = $2
+		order by array_position(array['career', 'first12', 'titles', 'other'], span)`, id, basis)
 	if err != nil {
 		return out, err
 	}
@@ -386,6 +402,6 @@ func (s *Store) ChampionDriver(ctx context.Context, id string) (ChampionDriverRe
 	if err := sp.Err(); err != nil {
 		return out, err
 	}
-	out.Titles, err = s.championTitles(ctx, cars, id)
+	out.Titles, err = s.championTitles(ctx, cars, id, basis)
 	return out, err
 }

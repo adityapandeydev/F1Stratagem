@@ -167,9 +167,10 @@ export const api = {
   // every driver-season skill and teammate pairing, 1996 on
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
   // every season's field, every title and its car, 1950 on
-  champions: (signal?: AbortSignal) => getJson<Champions>('/api/v1/champions', signal),
+  champions: (basis: 'car' | 'team', signal?: AbortSignal) => getJson<Champions>(`/api/v1/champions${q({ basis })}`, signal),
   // one driver's seasons, cars and figures over four spans
-  championDriver: (id: string, signal?: AbortSignal) => getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}`, signal),
+  championDriver: (id: string, basis: 'car' | 'team', signal?: AbortSignal) =>
+    getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}${q({ basis })}`, signal),
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }
