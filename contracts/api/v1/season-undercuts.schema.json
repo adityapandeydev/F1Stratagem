@@ -6,6 +6,9 @@
         "all": {
           "$ref": "#/$defs/UndercutSummary"
         },
+        "odds": {
+          "$ref": "#/$defs/UndercutOdds"
+        },
         "races": {
           "items": {
             "$ref": "#/$defs/UndercutRace"
@@ -24,9 +27,34 @@
       },
       "required": [
         "all",
+        "odds",
         "races",
         "season",
         "teams"
+      ],
+      "type": "object"
+    },
+    "Share": {
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "type": "number"
+        },
+        "k": {
+          "type": "integer"
+        },
+        "low": {
+          "type": "number"
+        },
+        "n": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "high",
+        "k",
+        "low",
+        "n"
       ],
       "type": "object"
     },
@@ -43,6 +71,95 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "UndercutBand": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "number"
+        },
+        "to": {
+          "type": "number"
+        },
+        "worked": {
+          "$ref": "#/$defs/Share"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "worked"
+      ],
+      "type": "object"
+    },
+    "UndercutCircuit": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "place": {
+          "type": "string"
+        },
+        "worked": {
+          "$ref": "#/$defs/Share"
+        }
+      },
+      "required": [
+        "code",
+        "place",
+        "worked"
+      ],
+      "type": "object"
+    },
+    "UndercutOdds": {
+      "additionalProperties": false,
+      "properties": {
+        "circuits": {
+          "items": {
+            "$ref": "#/$defs/UndercutCircuit"
+          },
+          "type": "array"
+        },
+        "few": {
+          "type": "integer"
+        },
+        "gaps": {
+          "items": {
+            "$ref": "#/$defs/UndercutBand"
+          },
+          "type": "array"
+        },
+        "min_tried": {
+          "type": "integer"
+        },
+        "overcuts": {
+          "$ref": "#/$defs/Share"
+        },
+        "since": {
+          "type": "integer"
+        },
+        "undercuts": {
+          "$ref": "#/$defs/Share"
+        },
+        "waits": {
+          "items": {
+            "$ref": "#/$defs/UndercutBand"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuits",
+        "few",
+        "gaps",
+        "min_tried",
+        "overcuts",
+        "since",
+        "undercuts",
+        "waits"
       ],
       "type": "object"
     },

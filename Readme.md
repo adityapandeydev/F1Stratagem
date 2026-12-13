@@ -215,6 +215,7 @@ commercial release.
 | [design/analysis/team-race-pace.md](design/analysis/team-race-pace.md) | Team race pace from a race's own laps |
 | [design/analysis/car-only-race-pace.md](design/analysis/car-only-race-pace.md) | Race pace after adjusting for the drivers' estimated contributions |
 | [design/analysis/circuit-fit.md](design/analysis/circuit-fit.md) | What each car is good at, and which circuits that suits on paper |
+| [design/analysis/pit-crews.md](design/analysis/pit-crews.md) | Pit crews: quick against dependable, and when an undercut works |
 | [design/analysis/circuit-passing.md](design/analysis/circuit-passing.md) | Passes by circuit: harder or easier than most, and against the season before |
 | [design/points-systems.md](design/points-systems.md) | Every season's title under the points rules of every other era |
 | [design/reliability.md](design/reliability.md) | How often cars broke down since 1950, what failed and whose engine they had |

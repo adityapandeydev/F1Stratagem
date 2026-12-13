@@ -24,15 +24,25 @@ type PitStop struct {
 	Note         string    `json:"note"`
 	// more than 10 s over the race's median pit lane time: a repair, a penalty or a problem
 	Long bool `json:"long"`
+	// a time penalty was served at it: part of its time is the penalty
+	Penalty bool `json:"penalty"`
 }
 
-// stopsWithLong is pit_stops_current with each stop's race median pit lane time and its long flag.
-const stopsWithLong = `(select p.*, m.lane_median, coalesce(p.pit_lane_s > m.lane_median + 10, false) long
+// penaltyStops lists the stops at which a penalty was served: the driver's first stop from the lap the penalty was given.
+const penaltyStops = `(select distinct session_id, driver_number, lap from (
+	select pe.session_id, pe.driver_number, min(q.lap) lap from analysis.race_penalties_current pe
+	join analysis.pit_stops_current q on q.session_id = pe.session_id and q.driver_number = pe.driver_number and q.lap >= pe.lap
+	where pe.kind in ('time', 'drive_through', 'stop_go') group by pe.session_id, pe.driver_number, pe.lap) x)`
+
+// stopsWithLong is pit_stops_current with each stop's race median pit lane time, its long flag and its penalty flag.
+const stopsWithLong = `(select p.*, m.lane_median, coalesce(p.pit_lane_s > m.lane_median + 10, false) long, sv.lap is not null penalty
 	from analysis.pit_stops_current p
+	left join ` + penaltyStops + ` sv using (session_id, driver_number, lap)
 	left join (select session_id, percentile_cont(0.5) within group (order by pit_lane_s) lane_median
 	           from analysis.pit_stops_current where condition <> 'red' group by session_id) m using (session_id)) p`
 
-// PitMedian is the median time lost and pit lane time of the stops made under one condition, long stops left out.
+// PitMedian is the median time lost and pit lane time of the stops made under one condition, long stops and stops with a
+// penalty left out.
 type PitMedian struct {
 	Condition string   `json:"condition"`
 	Stops     int      `json:"stops"`
@@ -47,16 +57,6 @@ type EventPitStopsResponse struct {
 	Medians []PitMedian   `json:"medians"`
 }
 
-// SeasonPitTeam is one team's stops over a season: each stop's pit lane time against its race's median (a fair
-// comparison across pit lanes of different length), long stops counted apart.
-type SeasonPitTeam struct {
-	Team  TeamRef `json:"team"`
-	Stops int     `json:"stops"`
-	// median of pit lane time minus the race's median, long stops left out
-	VsRaceS   *float64 `json:"vs_race_s"`
-	LongStops int      `json:"long_stops"`
-}
-
 // SeasonPitRace is one race's median time lost per condition: the cost of a stop at that track.
 type SeasonPitRace struct {
 	EventKey string      `json:"event_key"`
@@ -66,7 +66,7 @@ type SeasonPitRace struct {
 
 type SeasonPitStopsResponse struct {
 	Season int             `json:"season"`
-	Teams  []SeasonPitTeam `json:"teams"`
+	Crews  PitCrews        `json:"crews"`
 	Races  []SeasonPitRace `json:"races"`
 }
 
@@ -78,7 +78,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	out := EventPitStopsResponse{Event: ev, Session: session, Stops: []PitStop{}, Medians: []PitMedian{}}
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name, stop, lap,
-		       compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition, note, long
+		       compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition, note, long, penalty
 		from `+stopsWithLong+` where event_key = $1 and session = $2 order by lap, pit_lane_s`, event, session)
 	if err != nil {
 		return out, err
@@ -87,7 +87,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	for rows.Next() {
 		var p PitStop
 		if err := rows.Scan(&p.Driver.ID, &p.Driver.Code, &p.Driver.Number, &p.Driver.Team.ID, &p.Driver.Team.Name, &p.Stop, &p.Lap,
-			&p.CompoundFrom, &p.CompoundTo, &p.FreshTyre, &p.PitLaneS, &p.LossS, &p.Condition, &p.Note, &p.Long); err != nil {
+			&p.CompoundFrom, &p.CompoundTo, &p.FreshTyre, &p.PitLaneS, &p.LossS, &p.Condition, &p.Note, &p.Long, &p.Penalty); err != nil {
 			return out, err
 		}
 		out.Stops = append(out.Stops, p)
@@ -106,7 +106,7 @@ func (s *Store) pitMedians(ctx context.Context, where string, args ...any) ([]Pi
 	rows, err := s.pool.Query(ctx, `
 		select condition, count(*)::int, percentile_cont(0.5) within group (order by loss_s),
 		       percentile_cont(0.5) within group (order by pit_lane_s)
-		from `+stopsWithLong+` where `+where+` and condition <> 'red' and not long
+		from `+stopsWithLong+` where `+where+` and condition <> 'red' and not long and not penalty
 		group by condition order by array_position(array['green', 'vsc', 'sc'], condition)`, args...)
 	if err != nil {
 		return nil, err
@@ -124,29 +124,12 @@ func (s *Store) pitMedians(ctx context.Context, where string, args ...any) ([]Pi
 }
 
 func (s *Store) SeasonPitStops(ctx context.Context, season int) (SeasonPitStopsResponse, error) {
-	out := SeasonPitStopsResponse{Season: season, Teams: []SeasonPitTeam{}, Races: []SeasonPitRace{}}
-	rows, err := s.pool.Query(ctx, `
-		select coalesce(team_id, ''), (array_agg(team_name order by event_key desc))[1], count(*)::int,
-		       percentile_cont(0.5) within group (order by pit_lane_s - lane_median) filter (where not long),
-		       (count(*) filter (where long))::int
-		from `+stopsWithLong+`
-		where season = $1 and session = 'race' and condition <> 'red' and pit_lane_s is not null and not (event_key = any($2))
-		group by 1 order by 4`, season, sealed.Events)
+	out := SeasonPitStopsResponse{Season: season, Races: []SeasonPitRace{}}
+	stops, err := s.crewStops(ctx, season)
 	if err != nil {
 		return out, err
 	}
-	for rows.Next() {
-		var t SeasonPitTeam
-		if err := rows.Scan(&t.Team.ID, &t.Team.Name, &t.Stops, &t.VsRaceS, &t.LongStops); err != nil {
-			rows.Close()
-			return out, err
-		}
-		out.Teams = append(out.Teams, t)
-	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
+	out.Crews = pitCrews(stops, season)
 	ev, err := s.pool.Query(ctx, `select distinct event_key, round from analysis.pit_stops_current
 		where season = $1 and session = 'race' and not (event_key = any($2)) order by 1`, season, sealed.Events)
 	if err != nil {

@@ -30,6 +30,7 @@ export interface PitStop {
   long: boolean
   loss_s: number | null
   note: string
+  penalty: boolean
   pit_lane_s: number | null
   stop: number
 }

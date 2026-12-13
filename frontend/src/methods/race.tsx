@@ -75,28 +75,37 @@ const LOST: Part = ['Time lost', "The in-lap and the out-lap against what the ca
 export const pitStops = method({ id: 'pit-stops', area: 'Race', card: 'Every stop', at: at('strategies'), parts: () => [
   ['Pit lane', 'From the pit entry line to the exit line.'], LOST, ['Hatched tyre', 'A used set.'],
   ['Long stops', "More than 10 s over the race's median pit lane time: left out of the race's typical cost."],
+  ['Penalties', "A time penalty is served at the driver's first stop after it was given. Such a stop is named, and left out of the typical cost."],
   ['Not a stop', 'When the whole field came through the pit lane together.']] })
 
-export const pitCrews = method({ id: 'pit-crews', area: 'Race', card: 'Time in the pit lane', at: at('strategies'), parts: () => [
-  ['The figure', "Each stop's pit lane time against the median of its race (pit lanes differ in length); the team's median over the season. Left of the line is quicker."],
-  ['Left apart', 'Long stops (repairs, penalties, problems) are counted apart; red flags are left out.']] })
+export const pitCrews = method({ id: 'pit-crews', area: 'Race', card: 'Pit crews', at: at('strategies'), parts: () => [
+  ['The figure', "The whole time in the pit lane, from the entry line to the exit line, against the typical stop (the median) of the same race, because pit lanes differ in length. The time standing still is not in the data."],
+  ['What counts', "Stops under green in Grands Prix. Left out, because their time is not the crew's work: stops with a penalty served, stops in the first three laps (damage), the second car when a team stops both on one lap, and stops over 10 s longer than typical (repairs)."],
+  ['Typical stop', "The median of the crew's stops. Below zero is quicker than the race's typical stop."],
+  ['Slow stop', 'More than 2 s over the typical stop of its race. Time lost adds up what those stops took over it.'],
+  ['Since 2018', 'A crew keeps its record when its team changes name: Sauber, Alfa Romeo and Audi are one. Only seasons up to the one shown are used.'],
+  ['The range', 'One season has too few slow stops to judge a crew by, so the share runs over every season. The bar is the 80 % range: where the true share lies eight times in ten.']] })
 
 export const pitTracks = method({ id: 'pit-tracks', area: 'Race', card: 'What a stop cost, race by race', at: at('strategies'), parts: () => [
-  ['The figure', 'Median time lost per stop at each race, and the number of stops behind it.'], ['More', 'Pick a race above for every stop.']] })
+  ['The figure', 'Median time lost per stop at each race, and the number of stops behind it. Long stops and stops with a penalty served are left out.'], ['More', 'Pick a race above for every stop.']] })
 
 export const pitRace = method({ id: 'pit-race', area: 'Race', card: 'Time lost per stop', at: at('strategies'), parts: () => [
-  ['The figure', "Each team's median time lost per green-flag stop at this race: the in-lap and out-lap against the cars that did not stop, long stops left out."],
+  ['The figure', "Each team's median time lost per green-flag stop at this race: the in-lap and out-lap against the cars that did not stop, long stops and stops with a penalty left out."],
   ['Rows', 'First row: the time lost; the rest: seconds more than the quickest crew.']] })
 
 const PAIR: Part[] = [
-  ['A pair', 'Two cars within 3 s of each other on the lap before the first one stops, the other stopping 1 to 5 laps later; every lap green, no long stops, neither stopping again.'],
+  ['A pair', 'Two cars within 3 s of each other on the lap before the first one stops, the other stopping 1 to 5 laps later; every lap green, no long stops, no penalty served at either stop, neither stopping again.'],
   ['Undercut and overcut', <>An <T k="undercut">undercut</T>: the car behind stops first. An overcut: the car ahead stops first and the car behind stays out.</>],
   ['Worked', 'When the car that was behind came out ahead once both had stopped. Gain: seconds the first stop made up.']]
 
 export const undercuts = method({ id: 'undercuts', area: 'Race', card: 'Who gained by stopping first', at: at('strategies'), parts: () => [...PAIR,
   ['Before and after', 'How far the first stopper was behind (+) or ahead (−) of the other car.']] })
-export const undercutTeams = method({ id: 'undercut-teams', area: 'Race', card: 'Undercuts by team', at: at('strategies'), parts: () => [...PAIR,
-  ['Gain when first', "The team's median over the pairs where its car stopped first, and how many."]] })
+export const undercutOdds = method({ id: 'undercut-odds', area: 'Race', card: 'When an undercut works', at: at('strategies'), parts: () => [...PAIR,
+  ['The gap', 'Between the two cars at the end of the lap before the first one stops.'],
+  ['Which races', 'Every Grand Prix from 2018 up to the season shown.'],
+  ['What it is not', 'A count of what happened, not a forecast: teams try an undercut when they expect it to work, and the quicker car is often the one behind.'],
+  ['Circuits', 'Those with at least 10 undercuts. The bar is the 80 % range: where the true share lies eight times in ten.'],
+  ['Gain when first', "The team's median seconds made up over the pairs where its car stopped first, and how many."]] })
 export const undercutTracks = method({ id: 'undercut-tracks', area: 'Race', card: 'What stopping first gained, race by race', at: at('strategies'), parts: () => [
   ['The figure', 'Median seconds the first stop made up at each race.'], ['A dash', 'No two cars within 3 s stopped a few laps apart under green.']] })
 

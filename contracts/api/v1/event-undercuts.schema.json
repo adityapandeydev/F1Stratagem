@@ -52,6 +52,9 @@
         },
         "session": {
           "type": "string"
+        },
+        "with_penalty": {
+          "type": "integer"
         }
       },
       "required": [
@@ -59,7 +62,8 @@
         "event",
         "pairs",
         "race",
-        "session"
+        "session",
+        "with_penalty"
       ],
       "type": "object"
     },

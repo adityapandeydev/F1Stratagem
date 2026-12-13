@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { undercutTeams, undercutTracks, undercuts } from '../methods/race'
+import { undercuts } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -13,8 +13,9 @@ import { Tyre, count } from './Tyre'
 
 const pitMedians = 'mb-3.5 gap-x-7 gap-y-3 flex flex-wrap'
 
-const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
-const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
+export const seconds = (v: number) => v.toFixed(1) + ' s'
+export const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
+export const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
 
 function Summary({ u, label }: { u: UndercutSummary; label: string }) {
   return <div className="gap-0.5 grid">
@@ -42,7 +43,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
             <tbody>{state.data.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</tbody>
           </table></div>}
       </>}
-    <Method m={undercuts}/>
+    <Method m={undercuts} notes={state.status === 'ok' ? [state.data.with_penalty > 0 && ['Pairs left out', `${count(state.data.with_penalty, 'pair')} in which a car served a penalty at its stop: the penalty decides it, not the undercut.`]] : []}/>
   </Card>
 }
 
@@ -61,40 +62,4 @@ function Row({ p, year, i }: { p: UndercutPair; year: number; i: number }) {
     <td><span className={'px-2 py-0.5 rounded-pill border border-line inline-block text-[11.5px] text-muted [&.uc-worked]:border-ink [&.uc-worked]:text-ink [&.uc-worked]:font-bold' + (p.worked ? ' uc-worked' : '')}>{p.kind === 'undercut' ? 'Undercut' : 'Overcut'} {p.worked ? 'worked' : 'failed'}</span>
       <small className="pit-note">{behind} was behind</small></td>
   </tr>
-}
-
-/** A season: each team's undercuts and overcuts, and what an early stop gained race by race. */
-export function SeasonUndercuts({ year }: { year: number }) {
-  const state = useApi(signal => api.seasonUndercuts(year, signal), [year])
-  if (state.status === 'loading') return <Loading/>
-  if (state.status === 'error') return null
-  const d = state.data
-  return <div className="pace-pair mt-(--section-gap)">
-    <Card eyebrow="Undercuts and overcuts" title="By team">
-      <div className={pitMedians}><Summary u={d.all} label={`${year} season`}/></div>
-      <div className="tg-table-wrap"><table className="tg-table">
-        <thead><tr><th>Team</th><th>Undercuts worked</th><th>Overcuts worked</th><th>Gain when first</th></tr></thead>
-        <tbody>{d.teams.map(t => <tr key={t.team.id}>
-          <td><span className="pace-team tint" style={colour(t.team.name, year)}><i/>{teamDisplayName(t.team.name, year)}</span></td>
-          <td className="fl-num">{of(t.undercuts_worked, t.undercuts)}</td>
-          <td className="fl-num">{of(t.overcuts_worked, t.overcuts)}</td>
-          <td className="fl-num">{t.gain_s != null ? signed(t.gain_s) : '–'}<small className="pit-n"> · {count(t.first_stops, 'pair')}</small></td>
-        </tr>)}</tbody>
-      </table></div>
-      <Method m={undercutTeams}/>
-    </Card>
-    <Card eyebrow="Tracks" title="What stopping first gained, race by race">
-      <div className="tg-table-wrap"><table className="tg-table">
-        <thead><tr><th>Round</th><th>Pairs</th><th>Undercuts worked</th><th>Overcuts worked</th><th>Gain</th></tr></thead>
-        <tbody>{d.races.map(r => <tr key={r.event_key}>
-          <td className="fl-num">R{r.round}</td>
-          <td className="fl-num">{r.summary.pairs || '–'}</td>
-          <td className="fl-num">{of(r.summary.undercuts_worked, r.summary.undercuts)}</td>
-          <td className="fl-num">{of(r.summary.overcuts_worked, r.summary.overcuts)}</td>
-          <td className="fl-num">{r.summary.gain_s != null ? signed(r.summary.gain_s) : '–'}</td>
-        </tr>)}</tbody>
-      </table></div>
-      <Method m={undercutTracks}/>
-    </Card>
-  </div>
 }

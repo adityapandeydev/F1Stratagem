@@ -6,6 +6,7 @@ export interface EventUndercuts {
   pairs: UndercutPair[]
   race: UndercutSummary
   session: string
+  with_penalty: number
 }
 export interface UndercutSummary {
   gain_s: number | null

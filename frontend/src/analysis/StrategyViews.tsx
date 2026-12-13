@@ -106,7 +106,7 @@ export function Families({ drivers, ev, year }: { drivers: Driver[]; ev: EventRa
 /** Each team's typical time lost per green-flag stop at this race, quickest crew first. */
 export function CrewLoss({ stops, year }: { stops: PitStop[]; year: number }) {
   const by = new Map<string, { team: string; losses: number[] }>()
-  for (const s of stops) if (s.condition === 'green' && !s.long && s.loss_s != null) {
+  for (const s of stops) if (s.condition === 'green' && !s.long && !s.penalty && s.loss_s != null) {
     const g = by.get(s.driver.team.id) ?? { team: s.driver.team.name, losses: [] }
     g.losses.push(s.loss_s); by.set(s.driver.team.id, g)
   }

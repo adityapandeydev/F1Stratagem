@@ -1,5 +1,150 @@
 {
   "$defs": {
+    "CrewSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "stops": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "typical_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "season",
+        "stops",
+        "team",
+        "typical_s"
+      ],
+      "type": "object"
+    },
+    "CrewStop": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "race": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "slow": {
+          "type": "boolean"
+        },
+        "vs_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver",
+        "lap",
+        "race",
+        "round",
+        "slow",
+        "vs_s"
+      ],
+      "type": "object"
+    },
+    "PitCrew": {
+      "additionalProperties": false,
+      "properties": {
+        "lost_s": {
+          "type": "number"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/CrewSeason"
+          },
+          "type": "array"
+        },
+        "slow": {
+          "type": "integer"
+        },
+        "slow_share": {
+          "$ref": "#/$defs/Share"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/CrewStop"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "typical_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "lost_s",
+        "seasons",
+        "slow",
+        "slow_share",
+        "stops",
+        "team",
+        "typical_s"
+      ],
+      "type": "object"
+    },
+    "PitCrews": {
+      "additionalProperties": false,
+      "properties": {
+        "crews": {
+          "items": {
+            "$ref": "#/$defs/PitCrew"
+          },
+          "type": "array"
+        },
+        "early": {
+          "type": "integer"
+        },
+        "min_stops": {
+          "type": "integer"
+        },
+        "penalties": {
+          "type": "integer"
+        },
+        "repairs": {
+          "type": "integer"
+        },
+        "repairs_over_s": {
+          "type": "number"
+        },
+        "second_cars": {
+          "type": "integer"
+        },
+        "slow_over_s": {
+          "type": "number"
+        },
+        "slow_share": {
+          "$ref": "#/$defs/Share"
+        }
+      },
+      "required": [
+        "crews",
+        "early",
+        "min_stops",
+        "penalties",
+        "repairs",
+        "repairs_over_s",
+        "second_cars",
+        "slow_over_s",
+        "slow_share"
+      ],
+      "type": "object"
+    },
     "PitMedian": {
       "additionalProperties": false,
       "properties": {
@@ -56,6 +201,9 @@
     "SeasonPitStopsResponse": {
       "additionalProperties": false,
       "properties": {
+        "crews": {
+          "$ref": "#/$defs/PitCrews"
+        },
         "races": {
           "items": {
             "$ref": "#/$defs/SeasonPitRace"
@@ -64,45 +212,36 @@
         },
         "season": {
           "type": "integer"
-        },
-        "teams": {
-          "items": {
-            "$ref": "#/$defs/SeasonPitTeam"
-          },
-          "type": "array"
         }
       },
       "required": [
+        "crews",
         "races",
-        "season",
-        "teams"
+        "season"
       ],
       "type": "object"
     },
-    "SeasonPitTeam": {
+    "Share": {
       "additionalProperties": false,
       "properties": {
-        "long_stops": {
+        "high": {
+          "type": "number"
+        },
+        "k": {
           "type": "integer"
         },
-        "stops": {
+        "low": {
+          "type": "number"
+        },
+        "n": {
           "type": "integer"
-        },
-        "team": {
-          "$ref": "#/$defs/TeamRef"
-        },
-        "vs_race_s": {
-          "type": [
-            "number",
-            "null"
-          ]
         }
       },
       "required": [
-        "long_stops",
-        "stops",
-        "team",
-        "vs_race_s"
+        "high",
+        "k",
+        "low",
+        "n"
       ],
       "type": "object"
     },

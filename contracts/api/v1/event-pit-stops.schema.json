@@ -158,6 +158,9 @@
         "note": {
           "type": "string"
         },
+        "penalty": {
+          "type": "boolean"
+        },
         "pit_lane_s": {
           "type": [
             "number",
@@ -178,6 +181,7 @@
         "long",
         "loss_s",
         "note",
+        "penalty",
         "pit_lane_s",
         "stop"
       ],

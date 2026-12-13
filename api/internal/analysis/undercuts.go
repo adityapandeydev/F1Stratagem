@@ -46,6 +46,8 @@ type EventUndercutsResponse struct {
 	Event   history.Event   `json:"event"`
 	Session string          `json:"session"`
 	Pairs   []UndercutPair  `json:"pairs"`
+	// pairs left out because one of the cars served a penalty at its stop
+	WithPenalty int `json:"with_penalty"`
 	Race    UndercutSummary `json:"race"`
 	// every race at this circuit from 2018 (sealed rounds left out)
 	Circuit UndercutSummary `json:"circuit"`
@@ -74,7 +76,12 @@ type SeasonUndercutsResponse struct {
 	Teams  []UndercutTeam  `json:"teams"`
 	Races  []UndercutRace  `json:"races"`
 	All    UndercutSummary `json:"all"`
+	Odds   UndercutOdds    `json:"odds"`
 }
+
+// fairPairs is pit_undercuts_current without the pairs in which a car served a penalty at its stop.
+const fairPairs = `(select f.* from analysis.pit_undercuts_current f where not exists (select 1 from ` + penaltyStops + ` sv
+	where sv.session_id = f.session_id and (sv.driver_number, sv.lap) in ((f.first_number, f.first_lap), (f.second_number, f.second_lap))))`
 
 const undercutSummary = `count(u.event_key)::int, (count(*) filter (where gap_before_s > 0))::int,
 	(count(*) filter (where gap_before_s > 0 and gap_after_s < 0))::int, (count(*) filter (where gap_before_s <= 0))::int,
@@ -104,7 +111,7 @@ func (s *Store) EventUndercuts(ctx context.Context, event, session string) (Even
 		       coalesce(second_id, second_code), second_code, second_number, coalesce(second_team_id, ''), second_team_name,
 		       first_lap, second_lap, first_compound, second_compound, first_fresh, second_fresh, first_pit_lane_s, second_pit_lane_s,
 		       gap_before_s, gap_after_s
-		from analysis.pit_undercuts_current where event_key = $1 and session = $2 order by first_lap, second_lap`, event, session)
+		from `+fairPairs+` u where event_key = $1 and session = $2 order by first_lap, second_lap`, event, session)
 	if err != nil {
 		return out, err
 	}
@@ -129,20 +136,25 @@ func (s *Store) EventUndercuts(ctx context.Context, event, session string) (Even
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	if err := scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from analysis.pit_undercuts_current u
+	if err := scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from `+fairPairs+` u
 		where event_key = $1 and session = $2`, event, session), &out.Race); err != nil {
 		return out, err
 	}
-	err = scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from analysis.pit_undercuts_current u
+	err = scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from `+fairPairs+` u
 		where u.session = 'race' and not (u.event_key = any($2)) and u.event_key in
 		(select event_key from analysis.event_results_current where circuit_id = $1)`, ev.CircuitID, sealed.Events), &out.Circuit)
+	if err != nil {
+		return out, err
+	}
+	err = s.pool.QueryRow(ctx, `select count(*)::int - $3 from analysis.pit_undercuts_current where event_key = $1 and session = $2`,
+		event, session, len(out.Pairs)).Scan(&out.WithPenalty)
 	return out, err
 }
 
 func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercutsResponse, error) {
 	out := SeasonUndercutsResponse{Season: season, Teams: []UndercutTeam{}, Races: []UndercutRace{}}
 	rows, err := s.pool.Query(ctx, `
-		with u as (select * from analysis.pit_undercuts_current where season = $1 and session = 'race' and not (event_key = any($2))),
+		with u as (select * from `+fairPairs+` f where season = $1 and session = 'race' and not (event_key = any($2))),
 		cars as (
 			select coalesce(first_team_id, '') team, first_team_name team_name, event_key, gap_before_s > 0 und, gap_before_s > 0 and gap_after_s < 0 und_ok,
 			       false ov, false ov_ok, true first, gap_before_s - gap_after_s gain from u
@@ -170,7 +182,7 @@ func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercut
 	}
 	races, err := s.pool.Query(ctx, `select r.event_key, r.round, `+undercutSummary+`
 		from (select distinct event_key, round from analysis.pit_stops_current where season = $1 and session = 'race' and not (event_key = any($2))) r
-		left join analysis.pit_undercuts_current u on u.event_key = r.event_key and u.session = 'race'
+		left join `+fairPairs+` u on u.event_key = r.event_key and u.session = 'race'
 		group by 1, 2 order by 2`, season, sealed.Events)
 	if err != nil {
 		return out, err
@@ -191,7 +203,11 @@ func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercut
 	if len(out.Races) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no undercuts for %d", season)
 	}
-	err = scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from analysis.pit_undercuts_current u
+	err = scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from `+fairPairs+` u
 		where season = $1 and session = 'race' and not (event_key = any($2))`, season, sealed.Events), &out.All)
+	if err != nil {
+		return out, err
+	}
+	out.Odds, err = s.undercutOdds(ctx, season)
 	return out, err
 }
