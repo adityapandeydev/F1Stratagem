@@ -21,6 +21,7 @@ const icon = (d: string) => <i className="size-8 rounded-[10px] border border-li
 const CAL = 'M4 6.5h16M4 6.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM8 2.5v4M16 2.5v4'
 const PLUS = 'M12 5v14M5 12h14'
 const FLAG = 'M5 21V4h11l-2 4 2 4H5'
+const BOOK = 'M5 4.5h5.5a2 2 0 0 1 2 2V20a1.5 1.5 0 0 0-1.5-1.5H5zM19 4.5h-5.5a2 2 0 0 0-2 2V20a1.5 1.5 0 0 1 1.5-1.5H19z'
 const CLOCK = 'M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17zM12 7.5V12l3 2'
 const KEY = 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM11 12l8-8M16 7l2 2'
 const THEME = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 4v16'
@@ -108,6 +109,7 @@ function Panel({ refEl, closing }: { refEl: React.RefObject<HTMLDivElement | nul
           {([[null, 'System'], ['dark', 'Dark'], ['light', 'Light']] as const).map(([v, l]) =>
             <button className="px-2.25 py-1 rounded-[7px] bg-transparent text-[12px] font-semibold text-muted cursor-pointer enabled:cursor-pointer aria-pressed:bg-pressed aria-pressed:text-ink" key={l} type="button" aria-pressed={theme === v} onClick={() => setThemeChoice(v)}>{l}</button>)}
         </span></div>
+      <Link className={amItem} to="/methods" onClick={() => closeAccount()}>{icon(BOOK)}<div className="truncate min-w-0">How we measure<small className={amItemSmall}>Every method and the glossary</small></div><em className={amItemEm}>→</em></Link>
       <div className={amItemClass}>{icon(CLOCK)}<div className="truncate min-w-0">Time zone<small className={amItemSmall}>From your browser: {zone()}</small></div><em className={amItemEm}/></div>
     </section>
     <section className={amSec}>

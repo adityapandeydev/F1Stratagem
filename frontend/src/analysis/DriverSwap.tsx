@@ -4,6 +4,7 @@ import { api } from '../api/client'
 import { useApi, type ApiState } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
+import { swapPace, swapPair } from '../methods/drivers'
 import { InfoDialog } from '../ui/InfoDialog'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { HeatLegend } from './HeatLegend'
@@ -253,15 +254,7 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
       {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className={`swap-tile ${swapTile}`}>
         <p className="eyebrow">{t}</p><b className={swapTileB}>—</b><small className={swapTileSmall}>needs the races simulated</small></div>)}
     </div>
-    <Method lead={`His estimated ${shown === 'race' ? 'race' : 'qualifying'} pace in the same conditions, ranked against the recorded field of the ${round ? 'race' : 'season'}: the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`}>
-      <p>His pace in the {car} = the car's pace with its own drivers taken out, plus his skill. The car's pace comes from both of
-        its drivers {round ? 'at this race' : `in ${surname(s.replacing.name)}'s races (the median over them)`}: each driver's gap to
-        the quickest driver minus his skill, the two combined by how certain each is. A driver's skill is his lap time against every
-        teammate he had, over his whole career, which takes the car out. It assumes his pace carries over to another car: how a
-        driver would adapt to a particular car is not in the data. The bars spread the place by the uncertainty of the skills
-        and of the car's pace (80 % of the chance inside the stated range). Where he would finish, his points and the championship
-        need the races simulated with him in the car: not available yet.</p>
-    </Method>
+    <Method lead={`His estimated ${shown === 'race' ? 'race' : 'qualifying'} pace in the same conditions, ranked against the recorded field of the ${round ? 'race' : 'season'}: the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`} m={swapPace} c={{ car, race: !!round, replacing: surname(s.replacing.name) }}/>
   </Card>
 }
 
@@ -574,12 +567,7 @@ function CompareCard({ c }: { c: DriverCompare }) {
         </>}
       </li>)}
     </ul>
-    <Method lead="Skills carry over to any car and year; how a driver suits one car more than another is not measured.">
-      <p>Each driver's skill in a season comes from his lap times against every teammate he had, over all seasons from 1996, so two
-        drivers who never shared a car are linked through a chain of teammates (below). The longer the chain, the wider the range; a
-        range over 0.26 % is widened a fifth more, as tested. Before 2018 the data are thinner: race skill uses race results and lap
-        times without the tyre and fuel detail of later years.</p>
-    </Method>
+    <Method lead="Skills carry over to any car and year; how a driver suits one car more than another is not measured." m={swapPair}/>
     <Chain chain={c.chain}/>
   </Card>
 }

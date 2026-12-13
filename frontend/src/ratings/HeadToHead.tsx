@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
+import { ratingsPair } from '../methods/other'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
@@ -102,9 +103,7 @@ export function HeadToHead({ sides, races, year }: { sides: Side[]; races: Ratin
         <Races rows={rows} a={a} b={b} ca={ca} cb={cb} shared={shared} open={shown?.round ?? null} pick={setOpen}/></div>
     </div>
     {shown && <Why eyebrow={`Round ${shown.round} · ${shown === widest ? 'their biggest difference' : 'the picked race'}`} title={shown.name} x={shown.x!} y={shown.y!} ca={ca} cb={cb}/>}
-    <Method>Both drivers' ratings as on the rest of the page: every Grand Prix rates what a driver did with that car that weekend, so two cars can be compared. Every rated race: each driver's whole
-      season, so one's retirement never hides the other's drive. Both finished: only the Grands Prix in which both were rated. The record always counts those. A category counts for a race
-      when both had something to measure there; figures equal as shown are level. Bars run from 30 (last place) to 100.</Method>
+    <Method m={ratingsPair}/>
   </Card>
 }
 

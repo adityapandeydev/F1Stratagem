@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { fieldBest, fieldPace } from '../methods/drivers'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -99,7 +100,7 @@ function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pa
           <td className={fieldTableTd}>{r.counts.best_finish ?? '–'} / {r.counts.worst_finish ?? '–'}</td>
         </tr>)}</tbody>
       </table></div></>}
-    {data && <Method>Ranks among the {rows.length} drivers who started in {year}; ties share a rank. As of {data.as_of.name}.</Method>}
+    {data && <Method m={fieldBest} c={{ n: rows.length, year, asOf: data.as_of.name }}/>}
   </Card>
 }
 
@@ -198,9 +199,6 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
               points={r.pts.map((p, k) => `${(k / Math.max(1, r.pts.length - 1) * 116 + 2).toFixed(1)},${(2 + ((unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0) / spark) * 20).toFixed(1)}`).join(' ')}/>
           </svg>
         </li> })}</ol></div></div>}
-    <Method>Left: every driver placed at their gap, quickest at the top. Bar: the season {how.toLowerCase()}; tick: the form, the last five sessions weighted 5, 4, 3, 2 and 1 from the latest
-      (shown with three or more). ▲ form quicker than the season, ▼ slower. Line: session by session, lower is quicker.
-      {session === 'Race' ? ' Race pace from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.'
-        : ' Qualifying: each driver’s best lap, projected to the last part of qualifying through the drivers who ran in both; dry sessions only.'}</Method>
+    <Method m={fieldPace} c={{ how, race: session === 'Race' }}/>
   </Card>
 }

@@ -3,7 +3,8 @@ import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Drawing } from '../ui/Drawing'
-import { Method } from '../ui/Method'
+import { Method, type Note } from '../ui/Method'
+import { ocHarder, ocMore, ocNormal, ocWhere } from '../methods/race'
 import { Empty } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
@@ -28,8 +29,6 @@ const signed = (v: number) => { const n = whole(Math.abs(v)); return n === '0' ?
 const sum = (v: number[]) => v.reduce((a, b) => a + b, 0)
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
-const COUNTED = 'Position changes on track between the ends of two laps, both cars running, neither stopping, the lap green. ' +
-  'Lap 1 is the start and is not counted; passes on a restart after a safety car or a red flag are. '
 
 const load = (year: number, asOf: string | undefined, signal: AbortSignal) =>
   getJson<SeasonCircuitPassing>(`/api/v1/seasons/${year}/circuit-passing${asOf ? '?as_of=' + asOf : ''}`, signal)
@@ -79,8 +78,7 @@ function Change({ d }: { d: SeasonCircuitPassing }) {
         <div className={`oc-axis ${ocAxis}`} style={{ '--n': d.changes.length } as CSSProperties}>{d.changes.map(c => <small key={c.season} className={c.season === d.season ? 'on' : ''}>{c.season}</small>)}</div>
       </div>
     </div>
-    <Method>{COUNTED}Grands prix only. Each season is compared with the one before it at the circuits raced in both, so a change of calendar does not count as a change in the racing.
-      It says that there was more or less passing, not why: rules, tyres, weather and a closer field all play a part.</Method>
+    <Method m={ocMore}/>
   </Card>
 }
 
@@ -120,9 +118,7 @@ function Circuits({ d, selected, open }: { d: SeasonCircuitPassing; selected: st
     </div>
     <p className="oc-legend mx-3 mt-4 gap-x-5 gap-y-2 flex flex-wrap text-muted text-[12.5px]"><span className={ocLegendSpan}><i className="k on"/>{d.season}</span><span className={ocLegendSpan}><i className="k"/>an earlier race</span><span className={ocLegendSpan}><i className="k wet"/>a race with rain tyres</span>
       <span className={ocLegendSpan}><i className="rounded-[2px] w-0.5 h-3.5 bg-ink"/>usual: the average of the races before {d.season}</span></p>
-    <Method>{COUNTED}Grands prix only; a race stopped within ten laps is left out. A race is marked for rain when a tenth of its laps or more were on intermediates or wets.
-      Harder or easier than most: each race is compared with its own season, a circuit with few races is drawn towards the average, and its 80 % range has to lie on one side of the
-      typical circuit{d.circuit_share != null && <>. The circuit explains about {Math.round(d.circuit_share * 100)} % of the difference between races; the rest is the day</>}. Changed layouts count as the same circuit.</Method>
+    <Method m={ocHarder} c={{ share: d.circuit_share }}/>
   </Card>
 }
 
@@ -140,15 +136,18 @@ function Years({ races, current, average }: { races: PassingRace[]; current: (r:
 const YearsKey = ({ races, before }: { races: PassingRace[]; before?: ReactNode }) => <h3 className={ocH}>Passes at every race here
   <small className="gap-1.75 inline-flex items-center text-muted text-[12.5px] font-[450]">{before && <><i className="rounded-none border-t-[1.5px] border-t-ink border-dashed w-4 h-0 bg-transparent"/>{before}</>}{races.some(r => r.wet) && <><i className="border-t-3 border-t-[#4b9cf5] w-3.5 h-0"/>rain tyres</>}</small></h3>
 
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine']
+const list = (xs: string[]) => xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]
+
 /** The cars that lost many places on one lap, when there are any: their passes count like every other, the reader knows whose they are. */
-function Drops({ races }: { races: PassingRace[] }) {
+function drops(races: PassingRace[]): Note | null {
   const all = races.flatMap(r => r.drops.map(x => ({ ...x, round: r.round }))).sort((a, b) => b.passes - a.passes)
   if (!all.length) return null
-  const named = all.slice(0, all.length > 4 ? 3 : 4)
-  const parts = named.map(x => `${x.driver} ${x.passes} on lap ${x.lap}${races.length > 1 ? ` of R${x.round}` : ''}${x.turn ? ` (${x.at_turn === x.passes ? 'all' : x.at_turn} at T${x.turn})` : ''}`)
-  if (all.length > named.length) parts.push(`${all.length - named.length} more`)
-  return <p className={ppSub}>{sum(all.map(x => x.passes))} of the {sum(races.map(r => r.passes))} passes came from{' '}
-    {new Set(all.map(x => x.driver)).size === 1 ? 'one car' : 'cars'} dropping back on a single lap: {parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]}.</p>
+  const named = all.slice(0, all.length > 4 ? 3 : 4), cars = new Set(all.map(x => x.driver)).size
+  const said = named.map(x => `${x.driver} was passed ${x.passes} times on lap ${x.lap}${races.length > 1 ? ` of R${x.round}` : ''}${x.turn ? (x.at_turn === x.passes ? `, all at T${x.turn}` : `, ${x.at_turn} of them at T${x.turn}`) : ''}`)
+  if (all.length > named.length) said.push(`${all.length - named.length} more`)
+  return [`${cars === 1 ? 'A car' : (WORDS[cars] ?? cars) + ' cars'} dropped back on one lap`,
+    `${list(said)}. Those ${sum(all.map(x => x.passes))} are in the ${sum(races.map(r => r.passes))} like every other pass.`]
 }
 
 const byTurn = (races: PassingRace[]) => { const t = new Map<string, number>()
@@ -184,11 +183,9 @@ function OneCircuit({ d, c, pick }: { d: SeasonCircuitPassing; c: PassingCircuit
               {na > 0 && <td className="fl-num pit-n">{pct(share(a, na, t))}</td>}{nb > 0 && <td className="fl-num"><b>{pct(share(b, nb, t))}</b></td>}</tr>)}</tbody></table>
           <p className={ppSub}>{nb > 0 ? `${nb} of ${sum(seasonRaces.map(r => r.passes))} passes placed in ${d.season}` : `${d.season}: ${missing ?? 'no passes placed'}`}
             {na > 0 ? `, ${na} at ${plural(old.length, 'race')} before it on this layout` : ', none before it on this layout'}</p></>}
-        <Drops races={seasonRaces}/>
       </div>
     </div>
-    <Method>The bubbles are {d.season}'s passes at the numbered turn each one led into; area follows the number. Passes the cars' positions do not show are left unplaced.
-      The shares let one race be set against several, and only races on the same layout are added up.</Method>
+    <Method m={ocWhere} notes={[drops(seasonRaces), nb > 0 && seasonRaces.length > 0 && sum(seasonRaces.map(r => r.passes)) > nb && [`${sum(seasonRaces.map(r => r.passes)) - nb} passes are not on the map`, "The cars' positions do not show where they happened, so they count in the total but at no turn."]]}/>
   </Card>
 }
 
@@ -208,9 +205,9 @@ export function RacePassing({ year, round }: { year: number; round: number }) {
   return <Card className="champ-full" eyebrow={eyebrow} title={`A normal ${c.place}?`}>
     <div className={ocChange}>
       <div><p className={`oc-big ${ocBig}`}><span className="now">{race.passes}</span><small className="text-muted text-[14px]">passes, against {whole(average)} on average at the {plural(old.length, 'race')} before</small></p>
-        <p className={ocSay}><b className="text-ink font-[650]">{place}</b></p><Drops races={[race]}/></div>
+        <p className={ocSay}><b className="text-ink font-[650]">{place}</b></p></div>
       <div><YearsKey races={c.races} before="average before this race"/><Years races={c.races} current={r => r === race} average={average}/></div>
     </div>
-    <Method>{COUNTED}Grands prix only, every one measured at this circuit from 2018 up to this race.</Method>
+    <Method m={ocNormal} notes={[drops([race])]}/>
   </Card>
 }

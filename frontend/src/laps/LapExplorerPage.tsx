@@ -13,7 +13,8 @@ import { Tyre } from '../analysis/Tyre'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
 import { currentMode, explorerColours, teamDisplayName } from '../theme/teamColours'
-import { Method } from '../ui/Method'
+import { Method, type Note } from '../ui/Method'
+import { laps as lapsMethod } from '../methods/other'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { distAt, FLAG_NAMES, indexAt, lapClock, lapFlags, lapLabel, makeLap, MINI, miniSectors, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
 import { Telemetry } from './Telemetry'
@@ -268,19 +269,7 @@ function Explorer(p: ExplorerProps) {
         </header>
         <div className="px-2 pt-2.5 pb-1 rounded-[18px] bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={p.axis} stacked={p.stacked} t={t} onScrub={scrubT}/></div>
         <p className="pace-legend">{laps.map((l, k) => <span className="mr-4.5" key={k}><i className={lxKey} style={{ background: l.colour }}/>{l.who.driver.code} · {lapLabel(l.info)} · {lapClock(l.info.lap_time_s)}</span>)}</p>
-        <Method>Each lap is the car's own telemetry (speed, throttle, brake, gear) and position feed, laid every 10 m on its
-          session's reference lap (the median of the five quickest drivers' laps), so the laps line up metre by metre; a lap of
-          another session is scaled to the first lap's reference (the references differ by a few metres). Quickest lap: the
-          driver's fastest clean lap in free air; a run's lap: the quickest lap of one run from the pits, marked when another
-          car was within 2 s ahead. Race and sprint laps (2025 on): every lap with car telemetry, with the running position at
-          the end of the lap, the tyres and their age, pit stops and the track status; a race's first lap starts from the grid,
-          so it is timed from before the line. Laps in the wet can be ridden like any other, but the site compares corner speeds
-          in the dry only. Gap: how much later a lap reached each point than the first lap. Mini-sectors: {MINI}
-          equal stretches of the lap, each in the colour of the lap that was quickest through it. Sectors: the official sector
-          lines where the measured laps crossed them; times from telemetry, so they can differ from the official ones by a few
-          hundredths. 3D: the height of the track comes from the cars' position feed (its vertical axis, in metres), smoothed
-          over about 50 m and drawn exaggerated so the climbs show; the stated range is the real one. Brake is on or off as the
-          feed gives it, not a pressure.{leftOut(d, laps)}</Method>
+        <Method m={lapsMethod} c={{ mini: MINI }} notes={[leftOut(d, laps)]}/>
       </section>
     </>}
   </div>
@@ -318,10 +307,10 @@ function Readout({ lap, d, year }: { lap: Lap; d: number; year: number }) {
 }
 
 /** The laps left out of the shown laps' sessions, with the reason. */
-function leftOut(d: EventLapExplorer, laps: Lap[]) {
+function leftOut(d: EventLapExplorer, laps: Lap[]): Note | null {
   const shown = new Set(laps.map(l => l.info.session))
   const parts = d.sessions.filter(x => shown.has(x.session) && x.left_out.length > 0).map(x => `${SESSION_NAMES[x.session]}: ${x.left_out.join('; ')}`)
-  return parts.length ? <> Not available: {parts.join('. ')}.</> : null
+  return parts.length ? ['Not available', parts.join('. ') + '.'] : null
 }
 
 /** A popover list that closes on a click outside or Escape. */

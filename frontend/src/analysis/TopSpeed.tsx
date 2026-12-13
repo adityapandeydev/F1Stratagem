@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Method } from '../ui/Method'
+import { tsDrag, tsGear, tsLaps, tsSeason, tsTow, tsTrim } from '../methods/car'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -67,11 +68,7 @@ function SeasonTopSpeeds({ year }: { year: number }) {
           <span className="fl-num pit-n">best {Math.round(r.best)} · {r.sessions} sessions</span>
         </li>
       })}</ol>
-      <Method>In each qualifying session, the {who === 'Teams' ? "team's" : "driver's"} highest speed at any of the four speed traps on
-        a lap run more than 1 s behind the car ahead at every timing line (no tow), against the median {who === 'Teams' ? 'team' : 'driver'}'s;
-        the figure is the average of those over the season, leaving out each one's best and worst session (+ = faster than the median).
-        Laps within 107 % of the session's fastest.
-        Top speed shows the car's straight-line trim (wing level and engine), not only its power.</Method>
+      <Method m={tsSeason} c={{ who }}/>
     </Card>
     {cornerRows.length > 0 && <TradeCard year={year} rows={rows} corners={cornerRows} who={who}/>}
   </>
@@ -128,10 +125,7 @@ function TradeCard({ year, rows, corners, who }: { year: number; rows: SeasonTop
         <text x={q.left ? q.x + q.w : q.x} y={q.ly + 4} textAnchor={q.left ? 'end' : 'start'} className="fill-ink text-[14px]">{name(q.r)}</text>
       </g>)}
     </svg>
-    <Method>Across: qualifying top speed against the median {who === 'Teams' ? 'team' : 'driver'} (km/h, as in the card above).
-      Up: the typical gap through slow, medium and fast corners to the quickest (the average of the three Car profile columns; higher
-      = closer to the quickest). A car trimmed for low drag sits to the right and lower; one with more wing to the left and higher; the
-      best cars are high and to the right.</Method>
+    <Method m={tsTrim} c={{ who }}/>
   </Card>
 }
 
@@ -192,10 +186,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
       </table></div>
       <p className="pace-legend"><span><i className={`ts-free ${tsKey}`}/>clear air</span><span><i className={`ts-towed ${tsKeyClass}`}/>within 1 s of the car ahead</span>
         <span className="pit-n">strip: {Math.round(lo)}–{Math.round(hi)} km/h</span></p></>}
-      <Method>Top speed: the highest of a lap's four speed traps (first and second intermediate, finish line, speed trap).
-        No tow: laps more than 1 s behind the car ahead at every timing line; a tow{year <= 2025 ? ' (and DRS, in races)' : ''} can add 10 km/h
-        or more. {quali ? 'Laps within 107 % of the session’s fastest. Gear and rpm: at the top speed of the driver’s measured lap (Car profile), from car telemetry.'
-          : 'Green laps after the first, without a pit stop.'} Click a column to rank by it; the quickest in each column in purple.</Method>
+      <Method m={tsLaps} c={{ year, quali }}/>
     </Card>
     {(() => {
       const gears = quali && rows.some(r => r.top_rpm != null)
@@ -299,9 +290,7 @@ function CornerTrade({ d, rows, year, steps }: { d: EventCorners; rows: TopSpeed
         <circle cx={sx(p.x)} cy={sy(p.y)} r={7} className={tsDot}><title>{`${p.r.driver.code}: ${Math.round(p.x)} km/h, apex ${p.y.toFixed(1)} km/h`}</title></circle>
         <text x={sx(p.x) + 11} y={ly} className="fill-ink text-[14px]">{p.r.driver.code}</text></g>)}
     </svg>
-    <Method>Across: the driver's best top speed on a lap without a tow (their best if every lap was towed). Up: the average apex speed over
-      the session's corners on their measured lap (Car profile), flat-out turns left out. Dashed lines: the field's medians. Right: quicker on
-      the straight; up: quicker through the corners.</Method>
+    <Method m={tsDrag}/>
   </Card>
 }
 
@@ -315,8 +304,7 @@ function TowCard({ tows, year, steps }: { tows: ReturnType<typeof towGains>; yea
       <span className={tsTowTrack}><i className={tsTowTrackI} style={{ width: `${Math.max(0, t.gain) / max * 100}%` }}/></span>
       <span className="fl-num">{signed(t.gain)} km/h<small className="pit-n text-[10.5px] block">{t.n} towed laps</small></span>
     </li>)}</ol>
-    <Method>The median top speed on laps within 1 s of the car ahead at a timing line, minus the median on laps in clear air; drivers with at
-      least 3 laps of each. A tow{year <= 2025 ? ' (and DRS, in races)' : ''} cuts the drag of the car behind.</Method>
+    <Method m={tsTow} c={{ year }}/>
   </Card>
 }
 
@@ -332,7 +320,6 @@ function GearCard({ rows, year, steps }: { rows: TopSpeedDriver[]; year: number;
       <span className="fl-num">{Math.round(x.top_rpm!).toLocaleString('en-GB')}</span>
       <span className="fl-num pit-n" title={`best ${Math.round(x.best)} km/h`}>gear {x.top_gear ?? '–'}</span>
     </li>)}</ol>
-    <Method>At the top speed of the driver's measured lap (Car profile), from car telemetry. A car reaching its top speed at high rpm is
-      geared short, or is still pulling at the end of the straight; low rpm in top gear points to a long gear or a car that has run out of push.</Method>
+    <Method m={tsGear}/>
   </Card>
 }

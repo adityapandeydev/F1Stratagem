@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { traffic, trafficSeason } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -14,11 +15,6 @@ import type { SeasonTraffic1 as SeasonRow } from '../api/types/season-traffic'
 
 const s1 = (v: number) => v.toFixed(1) + ' s'
 const pct = (v: number) => Math.round(v * 100) + ' %'
-
-const RULE = 'Racing laps: green flag, after lap 1, no pit laps. Clear air: more than 2 s behind the car ahead at all three timing lines. ' +
-  'Traffic: within 2 s at any of them, the car ahead a rival or a car being lapped; close: within 1 s. Time lost: each traffic lap against ' +
-  'what that driver ran in clear air on that lap and those tyres, from their clear-air laps with the fuel burn, the track and tyre wear taken out. ' +
-  'Following can also be quicker (the slipstream, DRS): those laps count as time gained.'
 
 function LapBar({ clear, far, close, total }: { clear: number; far: number; close: number; total: number }) {
   const w = (n: number) => `${n / Math.max(total, 1) * 100}%`
@@ -48,7 +44,7 @@ export function RaceTraffic({ year, round, session, view = 'Table', setView }: {
           <tbody>{state.data.drivers.map((d, i) => <Row key={d.driver.id} d={d} year={year} i={i}/>)}</tbody>
         </table></div>
       </>}
-    <Method>{RULE}</Method>
+    <Method m={traffic}/>
   </Card>
 }
 
@@ -89,8 +85,7 @@ export function SeasonTraffic({ year }: { year: number }) {
       <Card eyebrow="Clear air and traffic" title="Drivers"><Table rows={d.drivers} year={year}/></Card>
       <Card eyebrow="Clear air and traffic" title="Teams"><Table rows={d.teams} year={year}/></Card>
     </div>
-    <p className="dir-foot wear-foot">Typical race: the median over the season’s races, so one race stuck in a train does not set the season (a team’s race:
-      both cars together). {RULE}</p>
+    <Method m={trafficSeason}/>
   </>
 }
 

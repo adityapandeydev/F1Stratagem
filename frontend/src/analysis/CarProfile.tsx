@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Method } from '../ui/Method'
+import { cpApex, cpCorner, cpSections, cpShare } from '../methods/car'
 import { api, getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
 import { H, W, projector } from '../components/TrackCard'
@@ -35,12 +36,6 @@ const KIND_SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow',
 
 const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
 
-const RULE = "Each driver's fastest clean lap of the session (no other car within 2 s ahead at the line or either sector line, " +
-  "green flag, dry tyres), put on distance from the car's telemetry. A straight: at least 200 m at full throttle on the session's " +
-  "reference lap (the median of the five quickest drivers); a corner section: everything between two straights, braking, " +
-  'turning and the run back to full throttle, by its lowest speed: slow under 120 km/h, medium 120–200, fast 200 and over. ' +
-  "A straight's time includes the speed carried in from the corner before it. The sections add up to the lap time. Qualifying " +
-  'in the dry only: a session where anyone ran intermediates or wets is left out.'
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
 export function CarProfile({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
@@ -116,9 +111,7 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
         })}
       </tr>)}</tbody>
     </table></div>
-    <Method>Seconds behind the quickest driver in each section; the stronger the rose, the more time lost there. Under each section:
-      the reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a
-      straight is taken flat out.</Method>
+    <Method m={cpSections}/>
   </Card>
 }
 
@@ -140,8 +133,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
     <p className="pace-legend text-muted"><span className="fl-best">Purple</span>: quickest through the turn, in km/h. Other cells: km/h slower than
       the quickest. Click a turn to open it on the map with braking points and the fastest each season.</p>
     <CornerMatrix d={d} year={year} open={open}/>
-    <Method>Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest clean lap;
-      in a flat-out turn, the speed through it. Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest.</Method>
+    <Method m={cpApex}/>
   </Card>
   return <Card className="champ-full" eyebrow="Corners" title="Every corner" actions={switcher}>
     <div className="story-bar gap-3 flex flex-wrap items-center justify-between">
@@ -166,15 +158,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
         </div>
       </div>
     </div>
-    <Method>Apex speed: the lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's fastest
-      clean lap; in a flat-out turn, the speed through it. The figure after each speed: km/h slower than the fastest through the turn.
-      Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest. Click a turn on the map or use
-      the arrows to move between turns. Under the ranking: the fastest through the turn on this layout in each season's dry
-      qualifying and sprint qualifying from 2018, up to this weekend; car speeds differ across rule eras, so the years compare cars as
-      much as drivers. Braking point: how far before their lowest speed in the turn each driver's speed began to fall (the highest speed
-      before it, back to the previous turn and at most 600 m), with the speed there; only turns taking 30 km/h or more off. A car
-      arriving faster has more speed to lose, so it brakes earlier for the same turn; the figure after each distance: metres earlier
-      than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.</Method>
+    <Method m={cpCorner}/>
   </Card>
 }
 
@@ -225,7 +209,7 @@ function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCor
         <span className="fl-num text-muted" title="Speed when braking began, and the lowest speed in the turn">{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
         <span className="fl-num cp-delta">{k === 0 ? '' : '+' + Math.round(m - latest)}</span>
       </li>)}</ol>}
-    {ranked.length > 0 && ranked.length < d.drivers.length && <Method>{d.drivers.length - ranked.length} driver{d.drivers.length - ranked.length === 1 ? '' : 's'} took under 30 km/h off here: no braking point.</Method>}
+    {ranked.length > 0 && ranked.length < d.drivers.length && <Method notes={[['No braking point', `${count(d.drivers.length - ranked.length, 'driver')} took under 30 km/h off here, so they have none.`]]}/>}
   </section>
 }
 
@@ -283,7 +267,6 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
           <span className="fl-num">{Math.round((c.share.straight ?? 0) * 100)} % flat out</span>
         </> : <span className="pit-note">Not measured: {c.reason}.</span>}
       </li>)}</ul>
-      <Method>Share of the session's quickest lap spent on straights and in each type of corner section (a part under 7 % of the lap is
-        left unlabelled: hover it for its share). Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.</Method>
+      <Method m={cpShare}/>
     </Card>
 }

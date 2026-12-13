@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react'
-import { useLocation, useOutlet } from 'react-router'
+import { Link, useLocation, useOutlet } from 'react-router'
 import { BootIntro, shouldShowIntro } from './components/BootIntro'
 import { Header } from './components/Header'
 import { RequestLine } from './components/RequestLine'
@@ -87,7 +87,13 @@ export function Layout() {
             <RoutePanel key={pageKey(pathname)} covered={covered}>{outlet}</RoutePanel>
           </AnimatePresence>
         </div>
-        <footer>F1 Stratagem</footer>
+        <footer>
+          <span>F1 Stratagem</span>
+          <span className="gap-x-5 gap-y-1 flex flex-wrap items-center">
+            <Link to="/methods" className="hover:text-ink">How we measure · glossary</Link>
+            <span>© 2026 Aditya Pandey</span>
+          </span>
+        </footer>
       </div>
       {intro && <BootIntro onReveal={revealPage} onFinish={finishIntro} />}
     </MotionConfig>

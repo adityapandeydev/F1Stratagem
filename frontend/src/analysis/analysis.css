@@ -70,7 +70,6 @@
 .wear-group + .wear-group { margin-top: 18px; }
 .wear-list li { display: grid; grid-template-columns: minmax(130px, 1fr) 48px minmax(150px, 1.1fr) minmax(140px, 2fr) 64px 64px; align-items: center; gap: 12px; font-size: 13px; }
 .wear-laps, .wear-list li > small { color: var(--muted); font-size: 11.5px; }
-.wear-foot { margin: 10px 0 var(--section-gap); }
 @media (max-width: 760px) { .wear-list li { grid-template-columns: 70px 48px minmax(0, 1fr) 60px; } .wear-laps, .wear-list li > small, .wear-list .pace-team small { display: none; } }
 
 /* clear air and traffic */
@@ -144,7 +143,6 @@
 .re-key.re-pass { background: var(--text); opacity: .75; }
 
 /* method notes, folded */
-.method .dir-foot { margin-top: 6px; }
 
 /* ranked dot column */
 .rc-col .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }

@@ -5,6 +5,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Drawing } from '../ui/Drawing'
 import { Method } from '../ui/Method'
+import { fitCar, fitKinds, fitMatrix, fitRound } from '../methods/car'
 import { Empty, Loading } from '../ui/States'
 import { H, W, projector } from '../components/TrackCard'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
@@ -46,9 +47,6 @@ const signed = (v: number | null | undefined, digits = 2) => {
   return Number(n) === 0 ? n : (v < 0 ? '−' : '+') + n
 }
 const heat = (v: number, full: number) => ({ className: 'fl-num v-heat' + (v > 0 ? ' worse' : ''), style: { '--h': Math.min(1, Math.abs(v) / full) } as CSSProperties })
-
-const RULE = "Each driver's fastest clean lap of dry qualifying, split into straights (at least 200 m at full throttle) and the corner " +
-  'sections between them by their lowest speed: slow under 120 km/h, medium 120–200, fast 200 and over. '
 
 function Name({ e, year }: { e: FitEntry; year: number }) {
   return <span className="pace-team tint" style={colour(e.team.name, year)}><i/>{e.driver ? e.driver.code : teamDisplayName(e.team.name, year)}
@@ -98,10 +96,7 @@ function Strengths({ d }: { d: SeasonCircuitFit }) {
           : <span className="gap-2.5 inline-flex items-center tabular-nums whitespace-nowrap"><i className="overflow-hidden rounded-[9px] w-32.5 h-2 bg-surface-hover [&&]:upto-1280:w-16"><b className="tint rounded-[9px] block h-full bg-(color:--series)" style={{ ...colour(r.team.name, d.season), width: `${r.spread_s / top * 100}%` }}/></i>{r.spread_s.toFixed(2)} s</span>}</td>
       </tr>)}</tbody>
     </table></div>
-    <Method lead="How much the circuit matters: the circuit that suits it least minus the one that suits it best, in seconds a lap. Fast corners are few and change most from race to race, so that column is the least certain.">
-      {RULE}Each time is compared with the session's median {who === 'Cars' ? "car (a car's lap: the average of its drivers')" : 'driver'}, in % of it, and averaged over the
-      season's sessions; P is the rank. {who === 'Drivers' && `A driver's time includes what the car gives: teammates are the fair comparison. Drivers with fewer than ${d.min_sessions} sessions are left out. `}
-      A session where anyone ran intermediates or wets is left out.</Method>
+    <Method lead="How much the circuit matters: the circuit that suits it least minus the one that suits it best, in seconds a lap. Fast corners are few and change most from race to race, so that column is the least certain." m={fitKinds} c={{ who, min: d.min_sessions }}/>
   </Card>
 }
 
@@ -145,12 +140,8 @@ function Suits({ d }: { d: SeasonCircuitFit }) {
       </tr>)}</tbody>
     </table></div>
     <KindKey><span>The bar under a circuit: each kind's share of the lap time</span></KindKey>
-    <Method lead={<>{q != null && r != null && <>On paper is not a forecast: this season cars went the way their strengths said {q} % of the time in qualifying and {r} % in the races, where half
-      would be chance. </>}{out.length > 0 && <>Left out: {out.map(c => `${c.place} (${c.reason.split(':')[0]})`).join(', ')}.</>}</>}>
-      A car's strength in each kind of section is its time there against the median car with its overall lap gap taken out, averaged over the season's other circuits: a race never
-      predicts itself. Each is multiplied by how much more or less of the lap that kind takes here than at the season's average circuit, and added up. Circuit types come from the
-      quickest lap: slow and twisty has at least half of it in slow corners and at most 42 % on straights; flowing has at least 24 % in medium and fast corners; flat out has at
-      least 55 % on straights; the rest are stop and go. Only calls of {CLEAR.toFixed(2)} s a lap or more are counted in the check. Drawings from F1DB (CC BY 4.0).</Method>
+    <Method m={fitMatrix} c={{ clear: CLEAR }} lead={q != null && r != null && <>On paper is not a forecast: this season cars went the way their strengths said {q} % of the time in qualifying and {r} % in the races, where half
+      would be chance.</>} notes={out.map(c => [`${c.place} has no column`, c.reason.charAt(0).toUpperCase() + c.reason.slice(1).replace(/\.?$/, '.')] as const)}/>
   </Card>
 }
 
@@ -192,10 +183,7 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
         <h3 className={cfOneH3}>and least</h3><div className={cfTiles}>{fits.slice(-n).reverse().map(tile)}</div>
       </div>
     </div>}
-    <Method lead="On paper comes from the car's strengths alone. The other two are what happened there, against the car's own season average: set-up, weather, upgrades and the driver's lap all add to it, so one weekend can go the other way.">
-      Qualifying and race pace are the car-only figures, the drivers' skill taken out: the car's gap in the race minus its own average gap over the season, with the shift the whole field
-      shared that weekend (the median of those differences) taken out, in seconds a lap. Weekends the season's pace table does not count (wet or managed) have no figure. Did it hold up counts the circuits where the paper figure was {CLEAR.toFixed(2)} s a lap
-      or more either way.</Method>
+    <Method lead="On paper comes from the car's strengths alone. The other two are what happened there, against the car's own season average: set-up, weather, upgrades and the driver's lap all add to it, so one weekend can go the other way." m={fitCar} c={{ clear: CLEAR }}/>
   </Card>
 }
 
@@ -276,10 +264,7 @@ function Outcome({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
         {[r.fit_s, r.qualifying_s, r.race_s].flatMap((v, i) => [<td key={i + 'b'} className="pr-2.5 w-[20%]"><Bar v={v} team={car.team.name} year={d.season} soft={i > 0}/></td>,
           <td key={i + 'n'} className={'fl-num' + (i ? ' cf-soft' : '')}>{signed(v)}</td>])}</tr>)}</tbody>
     </table></div>
-    <Method lead={paper ? "On paper uses only the car's strengths at the races before this one, with this circuit's mix of straights and corners. It is not a forecast: set-up, weather, upgrades and the driver's lap all add to what happened."
-      : c.measured ? `No figure on paper: a car's strengths need ${d.min_sessions} dry qualifying sessions before this race.` : `No figure on paper: ${c.reason}.`}>
-      {RULE}A car's strength in each kind is its time there against the median car with its overall lap gap taken out; each is multiplied by how much more or less of the lap that
-      kind takes here than at the season's average circuit so far. Qualifying and race pace are the car-only figures, the drivers' skill taken out: the car's gap minus its own
-      average up to this race, with the shift the whole field shared that weekend (the median) taken out. A dash: not measured, or not counted in the season's pace table (wet or managed). Bars stop at ±{FULL.toFixed(2)} s.</Method>
+    <Method m={fitRound} c={{ full: FULL }} lead={paper && "On paper uses only the car's strengths at the races before this one, with this circuit's mix of straights and corners. It is not a forecast: set-up, weather, upgrades and the driver's lap all add to what happened."}
+      notes={[!paper && ['No figure on paper', c.measured ? `A car's strengths need ${d.min_sessions} dry qualifying sessions before this race.` : c.reason.charAt(0).toUpperCase() + c.reason.slice(1).replace(/\.?$/, '.')]]}/>
   </Card>
 }

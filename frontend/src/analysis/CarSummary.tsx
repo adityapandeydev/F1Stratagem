@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { carSummary } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -55,9 +56,6 @@ export function CarSummary({ d, year, session }: { d: EventCorners; year: number
             {v[c.key] == null ? '–' : fmtv(c, v[c.key]!)}</td> })}
       </tr>)}</tbody>
     </table></div>
-    <Method lead="One row per team: its quicker driver's measured lap. Stronger teal = better in that column; the best is outlined.">Lap: the driver's measured lap
-      (their fastest clean lap in free air); the quickest shows its time, the others their gap to it. Top speed: the highest speed on that lap. Corner columns: the average apex speed through the
-      session's fast, medium or slow turns, as in “Every corner”. Full throttle: the share of the lap with the throttle at 98 % or more;
-      a car that is quick through the corners reaches full throttle sooner, so a high share is not only the engine.</Method>
+    <Method lead="One row per team: its quicker driver's measured lap. Stronger teal = better in that column; the best is outlined." m={carSummary}/>
   </Card>
 }

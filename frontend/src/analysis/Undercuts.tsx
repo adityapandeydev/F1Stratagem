@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { undercutTeams, undercutTracks, undercuts } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -14,10 +15,6 @@ const pitMedians = 'mb-3.5 gap-x-7 gap-y-3 flex flex-wrap'
 
 const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
 const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
-
-const RULE = 'A pair: two cars within 3 s of each other on the lap before the first one stops, the other stopping 1 to 5 laps later, ' +
-  'every lap green, no long stops, neither stopping again. Undercut: the car behind stops first. Overcut: the car ahead stops first and the ' +
-  'car behind stays out. It worked when the car that was behind came out ahead once both had stopped. Gain: seconds the first stop made up.'
 
 function Summary({ u, label }: { u: UndercutSummary; label: string }) {
   return <div className="gap-0.5 grid">
@@ -45,7 +42,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
             <tbody>{state.data.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</tbody>
           </table></div>}
       </>}
-    <Method>{RULE} Before and after: how far the first stopper was behind (+) or ahead (−) of the other car.</Method>
+    <Method m={undercuts}/>
   </Card>
 }
 
@@ -84,7 +81,7 @@ export function SeasonUndercuts({ year }: { year: number }) {
           <td className="fl-num">{t.gain_s != null ? signed(t.gain_s) : '–'}<small className="pit-n"> · {count(t.first_stops, 'pair')}</small></td>
         </tr>)}</tbody>
       </table></div>
-      <Method>{RULE} Gain when first: the team’s median over the pairs where its car stopped first (and how many).</Method>
+      <Method m={undercutTeams}/>
     </Card>
     <Card eyebrow="Tracks" title="What stopping first gained, race by race">
       <div className="tg-table-wrap"><table className="tg-table">
@@ -97,7 +94,7 @@ export function SeasonUndercuts({ year }: { year: number }) {
           <td className="fl-num">{r.summary.gain_s != null ? signed(r.summary.gain_s) : '–'}</td>
         </tr>)}</tbody>
       </table></div>
-      <Method>Median seconds the first stop made up at each race. A dash: no two cars within 3 s stopped a few laps apart under green.</Method>
+      <Method m={undercutTracks}/>
     </Card>
   </div>
 }

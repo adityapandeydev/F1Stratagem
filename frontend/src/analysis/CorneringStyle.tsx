@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { cornerPairs, cornerRace, cornerSeason, cornerStyle } from '../methods/drivers'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -133,11 +134,7 @@ function StyleScatter({ year, season, event, who }: { year: number; season: Seas
       </g>)}
     </svg>}
     <Method lead={show === 'Season' ? `Each dot is a driver: the median over the season's dry qualifying sessions (at least ${MIN_SESSIONS}) of his difference from the field. Teammates are joined: the car moves both dots together, the line between them is the drivers' own difference.`
-      : 'Each dot is a driver: the median over this session\'s slow and medium corner sections of his difference from the field. Teammates are joined.'}>
-      Measured on each driver's fastest clean lap in free air, every 10 m of the session's reference lap. A slow or medium corner section
-      is everything between two straights whose lowest speed on the reference lap is under 200 km/h. In each: the lowest speed, and the
-      speed where the section ends (the start of the next straight). Each against the median of the drivers measured in that section;
-      speed gained = exit speed minus lowest speed. A car with more grip moves both figures, which is why teammates are the fair comparison.</Method>
+      : 'Each dot is a driver: the median over this session\'s slow and medium corner sections of his difference from the field. Teammates are joined.'} m={cornerStyle}/>
   </Card>
 }
 
@@ -171,9 +168,7 @@ function PairsCard({ pairs, year, eyebrow, title, note, backTol }: { pairs: Pair
           <Strip diffs={p.back} tol={backTol} unit="m" a={p.a} b={p.b} year={year} shades={sh}/>
         </div> })}
     </div>}
-    <Method lead={note}>Slowest point and gained to the exit: ahead by more than 0.3 km/h. Full throttle: back on full throttle sooner by
-      more than {backTol} m (the feed's resolution), so the strip says who was sooner, not by how much. A driver is named only when ahead in
-      at least {CLEAR * 100} % of the comparisons, with the median gap beside the count.</Method>
+    <Method lead={note} m={cornerPairs} c={{ tol: backTol, clear: CLEAR }}/>
   </Card>
 }
 
@@ -227,9 +222,7 @@ function RaceTable({ d, year }: { d: EventCorneringStyle; year: number }) {
           <td className={'fl-num' + tone(f.gain, 1)}>{signed(f.gain)}</td><td className="fl-num">{backWord(f.back_m)}</td></tr> })}</tbody>
     </table></div>
     {rows.length > 12 && <button type="button" className={cstMore} onClick={() => setAll(!all)}>{all ? 'Fewer drivers ▴' : `${rows.length - 12} more drivers ▾`}</button>}
-    <Method lead="km/h against the field's median in each corner section; the driver's median over the sections.">Corners: the
-      slow and medium corner sections the driver was measured in. Coloured when at least 1 km/h from the field: teal = more speed,
-      rose = less. Full throttle: sooner or later than the field by {LEVEL_M} m or more, else level.</Method>
+    <Method lead="km/h against the field's median in each corner section; the driver's median over the sections." m={cornerRace} c={{ level: LEVEL_M }}/>
   </Card>
 }
 
@@ -248,9 +241,7 @@ function SeasonTable({ d, year }: { d: SeasonCorneringStyle; year: number }) {
           <td className={'fl-num' + tone(f.gain, 1)}>{signed(f.gain)}</td><td className="fl-num">{backWord(f.back_m)}</td></tr> })}</tbody>
     </table></div>
     {rows.length > 12 && <button type="button" className={cstMore} onClick={() => setAll(!all)}>{all ? 'Fewer drivers ▴' : `${rows.length - 12} more drivers ▾`}</button>}
-    <Method lead="km/h against the field; each session's figure is the driver's median over its slow and medium corners, the season the median over his sessions.">
-      Dry qualifying and sprint qualifying only. A driver who raced for two teams is listed with his latest. Coloured when at least
-      1 km/h from the field: teal = more speed, rose = less. Full throttle: sooner or later than the field by {LEVEL_M} m or more, else level.</Method>
+    <Method lead="km/h against the field; each session's figure is the driver's median over its slow and medium corners, the season the median over his sessions." m={cornerSeason} c={{ level: LEVEL_M }}/>
   </Card>
 }
 

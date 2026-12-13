@@ -4,6 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty } from '../ui/States'
 import { Method } from '../ui/Method'
+import { fastestOwners } from '../methods/race'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { projector, W, H } from '../components/TrackCard'
@@ -58,9 +59,7 @@ export function SectorOwners({ data, rows, year }: { data: EventFastestLaps; row
           </g> })}
       </svg>
     })()}
-    <Method>Each sector in the colour of the driver with the session’s best time in it (from any flying lap). The timing feed gives the
-      sector times but not where the sector lines are, so they are placed where the share of lap time along the circuit’s measured speed
-      trace matches each sector’s share of the best sectors: close, not exact.</Method>
+    <Method m={fastestOwners}/>
   </Card>
 }
 

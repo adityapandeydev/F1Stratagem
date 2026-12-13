@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { storySummary } from '../methods/race'
 import { Card } from '../ui/Card'
 import { Empty } from '../ui/States'
 import { colour } from '../championship/standings'
@@ -86,9 +87,7 @@ export function WhatHappened({ drivers, ev, year }: { drivers: Driver[]; ev: Eve
       <span/>
       <span className="gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[calc(var(--n)_*_9px)]">{lapsN.map(n => <small className="text-muted text-[10px] text-center" key={n}>{n === 1 || n % tick === 0 ? n : ''}</small>)}</span>
     </div>
-    <Method>Track: each lap's status: the safety car, virtual safety car and red flag periods from race control; yellow where any car's lap
-      had a yellow flag. Rain: the share of the cars running that lap on intermediates or wets. Stops: cars entering the pit lane on that lap.
-      Winner's margin: the gap to second at the line. × a car out of the race on that lap.</Method>
+    <Method m={storySummary}/>
   </Card>
 }
 

@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { energy } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -67,12 +68,6 @@ export function EnergyCard({ d, year, session }: { d: EventCorners; year: number
         <td className={'fl-num v-heat' + (line < 0 ? ' worse' : '') + (line === bestLine ? ' fl-best' : '')} style={lost(Math.abs(line), topLine)}>{Math.abs(line) < 0.5 ? '±0' : (line > 0 ? '+' : '−') + Math.abs(Math.round(line))}</td>
       </tr>)}</tbody>
     </table></div>}
-    <Method lead="One row per team, from its quicker driver's measured lap. Stronger rose = more speed lost; lift: the driver came off the throttle after the highest speed, so the straight does not count for him.">The measured lap is the driver's fastest clean lap in
-      free air, put on the session's reference lap every 10 m. On each straight, the highest speed is found, then the speed where the
-      driver last had the throttle at {FULL} % or more; the difference is shown when the throttle stayed fully open between the two
-      (“lift” when the driver came off it first, which is a driving choice, not the car). From 2026 the cars run out of electrical
-      energy on long straights, so their speed falls while the driver is still flat out; before 2026 this is close to zero. We have
-      no battery data: this is read from speed and throttle only. Line to line: the speed crossing the line at the end of the lap
-      minus at its start; a car that saved energy early can finish faster than it began.</Method>
+    <Method lead="One row per team, from its quicker driver's measured lap. Stronger rose = more speed lost; lift: the driver came off the throttle after the highest speed, so the straight does not count for him." m={energy} c={{ full: FULL }}/>
   </Card>
 }

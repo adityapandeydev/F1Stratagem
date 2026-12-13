@@ -2,6 +2,7 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
+import { calendarList, calendarTravel } from '../methods/other'
 import { Segments } from '../championship/Segments'
 import type { SeasonCalendar, Weekend } from '../api/types/season-calendar'
 import type { Venue } from '../api/types/calendar-venues'
@@ -138,10 +139,7 @@ export function WeekendList({ cal, all }: { cal: SeasonCalendar; all: Stop[] }) 
         {x.w.planned_round != null && x.w.round != null && x.w.round !== x.w.planned_round && <em className="px-2 py-0.5 rounded-[7px] border border-line not-italic text-[11px] font-bold text-muted" title={`Round ${x.w.planned_round} when first published`}>was R{x.w.planned_round}</em>}</span>
     </li>)}
       {!rows.length && <li className="py-2.5 gap-2.5 border-t border-t-[color-mix(in_srgb,var(--line)_60%,transparent)] block grid-cols-[34px_12px_minmax(0,1fr)_auto] items-center text-muted first:border-t-0">{show === 'Changes' ? 'Raced as first published.' : 'No sprint weekends.'}</li>}</ol>
-    <Method lead="Every weekend of the season in date order.">
-      A weekend is cancelled when it never got results while a later race of the season did, or when it left the schedule and its date
-      passed. "Added" weekends joined after the calendar was first published. Under lights: the race (about 1 h 45 min from its start)
-      ends after local sunset, worked out from the circuit's position and the race date. Dates are the race days.</Method>
+    <Method lead="Every weekend of the season in date order." m={calendarList}/>
   </Card>
 }
 
@@ -247,10 +245,7 @@ export function RouteNumbers({ all, year }: { all: Stop[]; year: number }) {
     <div className="gap-0.75 flex items-end h-30">{legs.map(l => <i className="rounded-t-[3px] rounded-b-none flex-1 min-w-1" key={l.to.w.date} style={{ height: `${Math.max(2, l.km / maxKm * 100)}%`, background: zc(l.to.w) }}
       title={`${l.from.w.circuit.locality} → ${l.to.w.circuit.locality}: ${km(l.km)}, ${l.days} days`}/>)}</div>
     <p className="mt-1 flex justify-between text-quiet text-[11.5px]"><small>{s[0].w.circuit.locality}</small><small>{s[s.length - 1].w.circuit.locality}</small></p>
-    <Method lead="Every weekend that ran or is still to run, in date order.">
-      Travel: the great-circle distance between consecutive venues, the shortest way over the Earth's surface; freight and people
-      travel further. Back-to-back: two races on consecutive weekends; a triple-header is three in a row. Regions: Europe (with Baku, Istanbul
-      and Sochi), the Middle East, Asia and Oceania, the Americas and Africa. Land outline: Natural Earth (public domain).</Method>
+    <Method lead="Every weekend that ran or is still to run, in date order." m={calendarTravel}/>
   </Card>
 }
 

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Method } from '../ui/Method'
+import { qualiRuns } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -94,11 +95,6 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
       : runsOf.status === 'loading' ? <Loading/>
       : !a || !b ? <Empty>Pick two runs.</Empty>
       : <Compare a={a} b={b} d={d} year={year} map={map}/>}
-    <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them.">Each run's lap is the
-      quickest timed, accurate, undeleted lap of the run under green flags, within 107 % of the driver's best in the session (so an
-      aborted run's cooling lap is left out). Q1, Q2 and Q3 come from the session's own start and finish signals. “traffic”: another
-      car was within 2 s ahead at a timing line on that lap. The two laps are put on the same reference lap as every measured lap, so
-      the speed trace, the gap building up and the map line up turn by turn. Sector times in the table are the official ones; in the
-      chart they come from the telemetry and can differ by a few hundredths. A lap whose speed feed froze is left out.</Method>
+    <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them." m={qualiRuns}/>
   </Card>
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { fastestLaps, fastestParts, fastestSectors, fastestTraps } from '../methods/race'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -110,11 +111,7 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>
-    <Method>Each driver's quickest lap of the session{qualifying ? ', from any part of qualifying (not the qualifying order)' : ''}; deleted laps
-      never count, nor do out-laps and in-laps{qualifying ? ', nor laps more than 10 s off the session’s best (a crash, a flag, a cool-down)' : ''}. Sectors are those of that lap; purple marks the session's best. Best sectors: the driver's three quickest sectors from any of their laps
-      added up (session best {b.ideal != null ? lapTime(b.ideal) : '–'}). Track: the track temperature the timing feed reported
-      nearest the middle of the lap (readings about once a minute){w ? <>; through the session the track was {range(w.track_min, w.track_max)} and
-      the air {range(w.air_min, w.air_max)}{w.rain ? ', with rain reported' : ''}</> : '; no readings for this session'}.</Method>
+    <Method m={fastestLaps} c={{ quali: qualifying, weather: w ? <>The track was {range(w.track_min, w.track_max)} and the air {range(w.air_min, w.air_max)}{w.rain ? ', with rain reported' : ''}. Best sectors, session best: {b.ideal != null ? lapTime(b.ideal) : '–'}.</> : 'No temperature readings for this session.' }}/>
   </Card>
 }
 
@@ -135,7 +132,7 @@ function SectorGaps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
         <span className={'text-muted text-right tabular-nums [&.fl-best]:text-(color:--fastest)' + (gap < 1e-6 ? ' fl-best' : '')}>{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
       </li>)}</ol>
     </div>)}</div>
-    <Method>Each driver's best time in the sector from any flying lap, against the session's best (purple).</Method>
+    <Method m={fastestSectors}/>
   </Card>
 }
 
@@ -160,8 +157,7 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
             {t != null && prev != null && <small className={'block text-[11px] text-muted [&.gain]:text-ink' + (t < prev ? ' gain' : ' loss')}>{plus(t - prev)}</small>}</td> })}
       </tr>)}</tbody>
     </table></div>}
-    <Method>Each driver's quickest lap in each part{view === 'Table' ? ', and the change from the part before (− quicker)' : ', as the gap to the quickest in that part; below the line: the drivers with no time in the next part (knocked out, or through without a lap that stood)'}. Ordered by the furthest part
-      reached, then the time in it. Purple: the quickest in that part.</Method>
+    <Method m={fastestParts} c={{ table: view === 'Table' }}/>
   </Card>
 }
 
@@ -182,6 +178,6 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
             : r[k] ?? '–'}</td>)}
       </tr>)}</tbody>
     </table></div>}
-    <Method>{view === 'Chart' ? 'The speed trap only; the finish line and both intermediates are in the table. ' : ''}km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session's highest.</Method>
+    <Method m={fastestTraps} c={{ chart: view === 'Chart' }}/>
   </Card>
 }

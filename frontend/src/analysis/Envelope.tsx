@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { envelope } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -94,16 +95,6 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
         {counted && <td className="fl-num pit-n">{r.laps ?? r.sessions ?? ''}</td>}
       </tr>)}</tbody>
     </table></div>
-    <Method>Each figure: against the {round != null ? "session's" : 'session'} field median of the same measure, in % (+ = stronger: more
-      acceleration, harder braking, more sideways grip at the apex); the strongest in each column outlined in purple; teal = stronger than the median, rose = weaker, the stronger the colour the further
-      from it; hatched = not measured. Measured on each driver's fastest clean laps in free air (up to 3, within 1 % of their best) in dry qualifying and sprint
-      qualifying. Acceleration: speed gained per second at full throttle in each speed band{year < 2026 ? ', with DRS shut' : ''};
-      braking: speed lost per second through each braking zone, by the speed braking starts from; cornering: sideways acceleration at
-      each corner's slowest point, by that corner's speed. {round != null ? 'Under each band: how much of this lap it covers (time at full throttle in that band; braking zones and corners per km).' : `Season: the median over the sessions; a team's figure in a session is the average of its drivers.`}
-      {hasFade && ' Energy fade (2026): how much acceleration drops late in long full-throttle stretches against early, compared with the field (m/s²; + = fades less).'}
-      {' '}A dash: the band is not on {round != null ? 'this circuit' : 'enough circuits'}, or fewer than 3 drivers had it. The bands above 300 km/h and under
-      150 km/h are short and rare, so their percentages move a lot. These figures describe the car as driven: setup, fuel load and the
-      driver all play a part, and telemetry at about four samples a second reads the absolute levels low, which is why only comparisons
-      are shown.</Method>
+    <Method m={envelope} c={{ race: round != null, year, fade: hasFade }}/>
   </Card>
 }

@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
+import { cpLeaders, cpLost, cpWon } from '../methods/car'
 import { Card } from '../ui/Card'
 import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
@@ -58,8 +59,7 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
       {map && map.kind !== 'outline' && map.points.length > 2
         ? <SectionMap d={d} year={year} map={map} own={own} steps={steps} focus={focus} byKind={colourBy !== 'Drivers'}/>
         : <Empty>{mapLoading ? 'Loading the map…' : 'No map of this layout yet.'}</Empty>}
-      <Method>Each section is drawn in the team colour of the driver with the quickest time through it on their measured lap (dotted
-        line: the kind of section). A section is a straight, or a corner section from the end of one straight to the start of the next.</Method>
+      <Method m={cpLeaders}/>
     </Card>
     <Card eyebrow="What the lap is made of" title={`${(length / 1000).toFixed(3)} km`}>
       <div className="mt-1.5 mb-4 gap-0.75 flex h-4" aria-hidden="true">{KINDS.filter(k => share[k] > 0).map(k => <i key={k} className={'rounded-md block cp-k-' + k} style={{ flexGrow: share[k] }}/>)}</div>
@@ -75,7 +75,7 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
           <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} title={`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}`}/>)}</span>
           <b className="fl-num">{idx.length}</b>
         </li>)}</ol>
-      <Method>Squares: each section won, in the colour of its kind. Point at a driver to light their sections on the map.</Method>
+      <Method m={cpWon}/>
     </Card>
   </div>
 }
@@ -161,9 +161,7 @@ export function KindTable({ d, year }: { d: EventCorners; year: number }) {
       })}</tbody>
     </table></div>
     {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
-    <Method lead={`Seconds lost against the best time in each section, added up over each kind of section.${who === 'Teams' ? " A team's row: its quicker driver." : ''} Purple: the least lost.`}>
-      Lap: the measured lap, or its gap to the quickest. Total lost: what the lap left against a lap made of every section's best time,
-      so a lap can lose less in total than another and still be slower if it was beaten in different places. Click a column to rank by it.</Method>
+    <Method lead={`Seconds lost against the best time in each section, added up over each kind of section.${who === 'Teams' ? " A team's row: its quicker driver." : ''} Purple: the least lost.`} m={cpLost}/>
   </Card>
 }
 

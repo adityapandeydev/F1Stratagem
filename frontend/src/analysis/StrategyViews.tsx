@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { Card } from '../ui/Card'
 import { Empty } from '../ui/States'
 import { Method } from '../ui/Method'
+import { pitRace } from '../methods/race'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventRaceEvents } from '../api/types/event-race-events'
@@ -119,7 +120,6 @@ export function CrewLoss({ stops, year }: { stops: PitStop[]; year: number }) {
         <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{i === 0 ? r.v.toFixed(1) + ' s' : '+' + (r.v - rows[0].v).toFixed(1) + ' s'}</span>
         <small>{count(r.n, 'stop')}</small>
       </li>)}</ol>}
-    <Method>Each team’s median time lost per green-flag stop at this race (the in-lap and out-lap against the cars that did not stop; long
-      stops left out). First row: the time lost; the rest: seconds more than the quickest crew.</Method>
+    <Method m={pitRace}/>
   </Card>
 }

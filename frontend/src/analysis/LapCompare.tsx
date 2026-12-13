@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { lapCompare } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -42,12 +43,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
     {state.status === 'loading' ? <Loading/>
       : traces.length < 2 ? <Empty>Both laps are needed: pick two measured drivers.</Empty>
       : <Compare a={traces[0]} b={traces[1]} d={d} year={year} map={map}/>}
-    <Method>Each driver's measured lap (their fastest clean lap in free air), laid on the session's reference lap. Gap: how
-      far behind the first driver the second was at each point, building up through the lap (above the line: the second driver behind).
-      Map: who was quicker in each of {MINI} equal stretches of the lap. Sectors: the official sector lines, where the measured laps
-      crossed them; the times are from the car's telemetry, so they can differ from the official sector times by a few hundredths.
-      Labels on the speed trace: the lowest speed through each turn and the highest on each straight longer than 350 m, the first driver's
-      value with the second driver's difference below it (km/h). Full throttle: the share of the lap with the throttle at 98 % or more.</Method>
+    <Method m={lapCompare} c={{ mini: MINI }}/>
   </Card>
 }
 

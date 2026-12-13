@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
+import { storyGaps, storyPace, storyPlans, storyStints } from '../methods/race'
 import { RaceSummaryCard, SeasonEventsCards } from './RaceEvents'
 import { Link } from 'react-router'
 import { api } from '../api/client'
@@ -192,7 +193,7 @@ function RaceTrace({ drivers, hi, year, focus, neutral }: ChartProps) {
     <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={v => '+' + v + 's'}/>
     {lines(drivers, laps, l => { const g = gap(l); return g == null ? null : y(g) }, focus, year, true, hi)}
-  </svg></div>{all.some(v => v > max) && <Method>Gaps beyond {max} s are drawn at the bottom edge.</Method>}</>
+  </svg></div>{all.some(v => v > max) && <Method m={storyGaps} c={{ max }}/>}</>
 }
 
 function Smoothed({ drivers, hi, year, focus, neutral }: ChartProps) {
@@ -215,7 +216,7 @@ function Smoothed({ drivers, hi, year, focus, neutral }: ChartProps) {
     <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={fmtLap}/>
     {lines(drivers, laps, (l, d) => { const v = smooth.get(d.id)?.get(l.lap); return v == null ? null : y(v) }, focus, year, true, hi)}
-  </svg></div><Method>The six highest finishers in colour, the rest of the field in grey (everyone in colour with All); a rolling median of five clean laps. Higher is quicker. The slowest 5 % of the smoothed values are drawn at the bottom edge.</Method></>
+  </svg></div><Method m={storyPace}/></>
 }
 
 /** The two drivers' clean lap times as lines on one scale, and a strip per driver with the tyre on every lap. */
@@ -309,9 +310,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
         <path d={gap.reduce((p, v, i) => v == null ? p : p + (p ? ' L' : 'M') + x(i).toFixed(1) + ',' + yv(v).toFixed(1), '')} fill="none" stroke="var(--text)" strokeWidth="2"/>
       </svg></div>
       <p className="pace-legend"><span>Line: the gap on the road</span><span>Bars: each lap's difference, in the quicker driver's colour</span><span>Dashes: the stint average</span><span>Above the middle: {da.code} ahead or quicker</span></p>
-      <Method>Stints compared: the stretches where each driver stayed on one set of tyres, from the laps both drivers ran clean (the same clean laps as the lap charts);
-        stretches with under three such laps are left out. Line: the gap on the road at the end of each lap.
-        Bars: each clean lap's difference, drawn four times larger than the gap line's scale.</Method>
+      <Method m={storyStints}/>
       <div className="mt-3.5 gap-3.5 grid grid-cols-[1fr_1fr] [&&]:upto-760:grid-cols-[1fr]">{[da, db].map(d => <div key={d.id} className="tint" style={tint(d)}>
         <span className="pace-team"><i/>{d.code}</span>
         {[...new Set(d.laps.map(l => l.stint))].filter(s => s != null).map(s => {
@@ -349,7 +348,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
           : <StopTimeline stops={pits.data.stops} ev={events} laps={laps} year={year}/>}
     </Card>
     <Card className="champ-full" eyebrow="Strategy families" title="What each plan was worth"><Families drivers={drivers} ev={events} year={year}/>
-      <Method>Drivers grouped by the order of compounds they ran (a used set counts as its compound), most common plan first, with the best finish on each.</Method></Card>
+      <Method m={storyPlans}/></Card>
     <RacePitStops year={year} round={round} session={id}/>
     <div className="my-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
       {pits.status === 'ok' ? <CrewLoss stops={pits.data.stops} year={year}/> : <span/>}

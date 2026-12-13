@@ -6,6 +6,7 @@ import type { RatingsSeason as RatingsSeasonResponse } from '../api/types/rating
 import type { RatingsRace as RatingsRaceResponse } from '../api/types/ratings-race'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
+import { ratingsDrive } from '../methods/other'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
@@ -39,24 +40,7 @@ export function RatingsPage() {
       : season.status === 'error' ? <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
       : r ? <RaceRatings round={r} season={season.data}/> : <SeasonRatings data={season.data}/>}
     <Card eyebrow="Method" title="How a drive is rated">
-      <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 100 is the most the car allowed, and an overall out of 10. The season is the mean of the Grands Prix he finished.">
-        <p>Every Grand Prix is rated on its own, from that weekend alone, against what the car allowed. The car's potential place
-          is one plus the drivers in quicker cars, from the car's pace that weekend with its drivers taken out. <b>A win scores 100,
-          finishing at the car's potential 90</b>, in between in proportion; below the potential down to 30 for last place.</p>
-        <p><b>Qualifying</b> (14 %): his place by the time he set (never the grid) against the car's potential; from the sixth race
-          the car's pace is half this weekend and half its last five races, so two drivers both going out early still count against
-          them. <b>Result</b> (14 %): his finish among the classified against the potential halfway between his starting grid and the
-          car's place, so a recovery from a grid penalty earns credit and a faster car's retirement does not. <b>Race pace</b> (14 %):
-          his rank on clean laps against the car's; a leader of at least half the race scores at least 90, a winner up to 100 for his
-          margin. <b>Racecraft</b> (15 %): the start and every restart scored the same way from where he began them, less 10 for each
-          penalty that was his doing. <b>Consistency</b> (15 %): the scatter of his laps at racing speed (not the start, in- and out-laps or laps under the safety car), with each run's drift from fuel and tyres taken out, against the field's. <b>Overtaking</b> (14 %): 75 and 6
-          for each pass on track (more for a quicker car, less for a slower one), less for battles without a pass. <b>Defending</b>
-          (14 %): 75 and more for every lap with a car within a second behind, a close finish held, less 8 for each pass lost.</p>
-        <p>A category with nothing to measure (no qualifying time, a wet race, never in a battle) shows a dash and its weight is
-          shared by the others. A driver who did not finish is not rated and the race does not count in his season. The season is
-          the plain mean of his rated races. Fixed arithmetic: the same data always give the same score. It assumes a driver's skill
-          carries over between cars.</p>
-      </Method>
+      <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 100 is the most the car allowed, and an overall out of 10. The season is the mean of the Grands Prix he finished." m={ratingsDrive}/>
     </Card>
   </main>
 }

@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { mateGaps, mates } from '../methods/drivers'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -49,10 +50,7 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
         <span>💧 a wet or mixed session</span><span><i className="rounded-[1.5px] w-2.5 h-1.25 bg-muted"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="rounded-[3px] w-4.5 h-2.25 bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]"/>tally: undecided</span></p>
       <div className="gap-(--section-gap) grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))]">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
         {short.length > 0 && <ShortPairs pairs={short} year={year}/>}</div>
-      <Method>Ahead in qualifying: the qualifying classification (the grid before it was published). Ahead in the race: only when both were
-        classified, so a retirement or disqualification leaves the race undecided. Chart: each round's qualifying gap as a bar toward the
-        quicker driver (values past the scale printed at the edge) and the race-pace gap as a ring; the sprint sessions are in the session
-        detail below. Gaps measured as in the card below.</Method>
+      <Method m={mates}/>
     </>}
     <TeammateGaps year={year} pairs={pairs} round={round} races={races} unit={unit} how={how} keep={keep}/>
   </>
@@ -83,9 +81,7 @@ function TeammateGaps({ year, pairs, round, races, unit, how, keep }: { year: nu
   const chosen = pairs.find(p => pairKey(p) === selected) ?? pairs[0]
   return <><Card className="champ-full pace-board gap-4.5 grid" eyebrow="Session detail" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate, this season'}>
     <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : `Each pair's ${how.toLowerCase()} gap in every kind of session; click a pair for its race by race below`} · {round ? 'unit and conditions' : 'unit, average and conditions'} as set above</p>
-    <Method>Qualifying: the two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.
-      Race and sprint: each driver's race pace from clean laps, fuel, tyre age and compound taken out, as in the race pace view. Each bar
-      points to the quicker driver.{!round && ' Season: the pair\'s ' + how.toLowerCase() + ' over the sessions of that kind (how many in brackets); pairs ordered by the size of the qualifying gap.'}</Method>
+    <Method m={mateGaps} c={{ season: !round, how }}/>
     {round ? <RaceGaps year={year} pairs={pairs} round={round} unit={unit} keep={keep}/>
       : <SeasonGaps year={year} pairs={pairs} unit={unit} how={how} keep={keep} selected={pairKey(chosen)} select={select}/>}
   </Card>

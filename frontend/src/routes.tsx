@@ -10,6 +10,7 @@ import { Layout } from './Layout'
 import { NotFound, Placeholder } from './pages/Placeholder'
 import { WeekendPage } from './pages/WeekendPage'
 import { ChampionshipRoute } from './pages/ChampionshipPage'
+import { MethodsPage } from './pages/MethodsPage'
 import { SeasonsIndex } from './seasons/SeasonsIndex'
 import { SeasonPage } from './seasons/SeasonPage'
 import { AnalysisIndex, AnalysisPage } from './analysis/AnalysisPage'
@@ -65,6 +66,7 @@ export const router = createBrowserRouter([
       { path: '/ratings/:round', element: <RatingsPage /> },
       { path: '/community/calendars/:id', element: <FanCalendarPage /> },
       { path: '/laps', element: <LapExplorerPage /> },
+      { path: '/methods', element: <MethodsPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
       ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps' && s.path !== '/community' && s.path !== '/ratings').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),

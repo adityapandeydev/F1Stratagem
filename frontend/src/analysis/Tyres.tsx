@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { tyresRace, tyresRaces, tyresSeason, tyresStints, tyresWho } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -24,10 +25,6 @@ const Z = 1.2816
 const rate = (v: number) => v.toFixed(3) + ' s'
 const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3) + ' s'
 
-const METHOD = 'Each stint’s clean laps (green flag, 2 s clear of the car ahead, no pit laps) with the race’s lap-by-lap effect taken off: ' +
-  'the fuel burning off and the track rubbering in, the same for every car on the same lap. What is left grows with tyre age; its slope is ' +
-  'the time lost per lap of tyre age. A race whose cars all stopped at about the same time cannot tell tyre wear from fuel, and is not measured.'
-
 /** Tyre degradation: a season's teams and drivers against each race's rate, or one race's every stint. */
 export function Tyres({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
@@ -44,7 +41,7 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
     ? 'Tyre degradation is measured from 2018, when full lap data starts.' : 'No tyre degradation for this session.'}</Empty></Card>
   const d = state.data
   if (d.reason) return <Card className="champ-full" title="Tyre degradation" actions={switcher}><Empty>Not measured: {d.reason}.</Empty>
-    <Method>{METHOD}</Method></Card>
+    <Method m={tyresSeason}/></Card>
   const lo = Math.min(0, ...d.stints.map(s => s.rate_s - Z * s.se_s))
   const hi = Math.max(.05, ...d.stints.map(s => s.rate_s + Z * s.se_s))
   const x = (v: number) => (v - lo) / (hi - lo) * 100
@@ -52,9 +49,7 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
   return <>
     <Card className="champ-full" eyebrow="Tyre degradation" title="Time lost per lap of tyre age" actions={switcher}>
       <CompoundCards compounds={d.compounds} stints={d.stints} year={year}/>
-      <Method>{METHOD} Each compound’s figure comes from all its laps together. Number: the compound’s rate for the race; white line: that rate;
-        thin lines: each stint measured on its own, from its first lap of tyre age (seconds slower than at that point), in the team’s colour.
-        Each card has its own vertical scale (a wet race can move one compound by tens of seconds and another by a fraction): compare the numbers.</Method>
+      <Method m={tyresRace}/>
     </Card>
     <Card className="champ-full" eyebrow="Stints" title="Every stint on its own" actions={by.length > 0 && <Segments label="View" options={['Chart', 'List'] as const} value={view} change={setView}/>}>
       {by.length > 0 && view === 'Chart' ? <>
@@ -66,9 +61,7 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
           <h3 className="mb-2 gap-2.5 flex items-center text-[14px]"><Tyre compound={g.c.compound}/> <small className="text-muted font-medium text-[12px]">race rate {rate(g.c.rate_s)} per lap</small></h3>
           <ol className="wear-list gap-1.25 grid">{g.stints.map((s, i) => <StintRow key={s.driver.id + s.stint} s={s} year={year} x={x} zero={x(g.c.rate_s)} i={i}/>)}</ol>
         </section>)}
-      <Method>Bar: seconds lost per lap of tyre age; whisker: 80 % interval; line: the race’s rate on that compound. Stints need 6 clean
-        laps over at least 5 laps of tyre age. A hatched label is a used set. Below zero: the car got quicker as the tyre aged (a drying track,
-        or a driver who was saving the tyres early in the stint).</Method>
+      <Method m={tyresStints}/>
     </Card>
   </>
 }
@@ -101,12 +94,10 @@ function SeasonTyres({ year }: { year: number }) {
       <Card eyebrow="Teams" title="Easier or harder on the tyres"><WearBars rows={d.teams} year={year} span={span}/><EasierHarder/></Card>
       <Card eyebrow="Drivers" title="Easiest and hardest"><WearBars rows={d.drivers} year={year} span={span}/><EasierHarder/></Card>
     </div>
-    <p className="dir-foot wear-foot">Each stint’s time lost per lap of tyre age against the race’s rate on the same compound, stints pooled over the
-      season (longer stints count more). Left of the line: easier on the tyres. Whisker: 80 % interval from how much the stints scatter.
-      Dry tyres only; races that could not separate tyre wear from fuel are left out. {METHOD}</p>
+    <div className="mb-(--section-gap)"><Method m={tyresWho}/></div>
     <Card className="champ-full" eyebrow="Races" title="Tyre wear race by race">
       <RaceGrid races={d.races}/>
-      <Method>Seconds lost per lap of tyre age, each race and compound measured from all its stints together. {METHOD}</Method>
+      <Method m={tyresRaces}/>
     </Card>
   </>
 }

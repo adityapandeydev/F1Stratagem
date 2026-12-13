@@ -1,4 +1,4 @@
-import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
@@ -51,9 +51,12 @@ const groups = ['Car', 'Race', 'Drivers'] as const
 /** /analysis: the newest season. */
 export function AnalysisIndex() {
   const seasons = useApi(seasonsList, [])
+  const [search] = useSearchParams(), asked = search.get('view'), view = views.some(v => v.id === asked) ? asked : 'race-pace'
+  const here = useLocation().pathname === '/analysis'  // while the page transition plays this panel is still mounted: redirect once only
   if (seasons.status === 'loading') return <main className={`championship analysis ${championshipClass}`}><Loading/></main>
+  if (!here) return null
   const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
-  return <Navigate replace to={`/analysis/${latest}/race-pace`}/>
+  return <Navigate replace to={`/analysis/${latest}/${view}`}/>
 }
 
 /** One analysis view for a season or one of its races (`?race=` round). */

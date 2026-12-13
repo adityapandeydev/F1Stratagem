@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { satSunRace, satSunSeason } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -13,9 +14,6 @@ const ssHeadSpan = '[&:nth-child(2)]:flex [&:nth-child(2)]:justify-between'
 
 const pct = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + ' %'
 
-const RULE = 'Each car’s qualifying pace and race pace (as on this page and the qualifying page), each against the median team of that ' +
-  'day, so it does not matter which team was quickest on Saturday or on Sunday. Shift: Sunday minus Saturday. Left of the line: the car ' +
-  'was relatively quicker in the race than in qualifying; right: it fell back on Sunday. Only races with a dry qualifying and a measured race.'
 
 type Row = { key: string; team: string; quali: number; race: number; shift: number; detail?: string }
 
@@ -46,14 +44,14 @@ export function SaturdaySunday({ year, round }: { year: number; round?: number }
   const season = <Card className={round ? undefined : 'champ-full'} eyebrow="Saturday vs Sunday" title={round ? 'The season to this race' : `${year}: qualifying pace against race pace`}>
     <Shifts year={year} rows={d.teams.map(t => ({ key: t.team.id, team: t.team.name, quali: t.quali_pct, race: t.race_pct, shift: t.shift_pct,
       detail: count(t.races, 'race') }))}/>
-    <Method>Medians over the races. {RULE}</Method>
+    <Method m={satSunSeason}/>
   </Card>
   if (!round) return season
   return <div className="pace-pair mt-(--section-gap)">
     <Card eyebrow="Saturday vs Sunday" title="This race">
       {race ? <Shifts year={year} rows={race.teams.map(t => ({ key: t.team.id, team: t.team.name, quali: t.quali_pct, race: t.race_pct, shift: t.shift_pct }))}/>
         : <Empty>Not compared here: this race needs a dry qualifying and a measured race.</Empty>}
-      <Method>{RULE}</Method>
+      <Method m={satSunRace}/>
     </Card>
     {season}
   </div>

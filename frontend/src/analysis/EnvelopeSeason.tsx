@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
+import { envPair, envSeason } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -86,11 +87,7 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
         </tr>)])}</tbody>
     </table></div>
     {shown != null && <RoundParts year={year} round={shown} team={chosen}/>}
-    <Method lead="Each column is one qualifying session, each row one band, against the field in % as above (the team's figure is the average of its drivers). The bars at the top are the parts the team told the FIA it brought to that weekend to improve performance; tap a weekend to list them. The card shows when parts arrived and what the car did, side by side; it does not say the parts caused the change.">
-      Bands as in “Acceleration, braking and cornering”: acceleration = speed gained per second at full throttle in each speed band;
-      braking = speed lost per second from each speed; cornering = sideways acceleration at each corner's slowest point, by the corner's
-      speed. Colour is full at ±{FULL_AT} %. Parts: the FIA's car presentation documents, counting the items declared for performance (not
-      reliability or circuit-specific parts). The band above 300 km/h is short on most laps, so its figures swing most.</Method>
+    <Method lead="Each column is one qualifying session, each row one band, against the field in % as above (the team's figure is the average of its drivers). The bars at the top are the parts the team told the FIA it brought to that weekend to improve performance; tap a weekend to list them. The card shows when parts arrived and what the car did, side by side; it does not say the parts caused the change." m={envSeason} c={{ full: FULL_AT }}/>
   </Card>
 }
 
@@ -167,9 +164,6 @@ export function WhoGetsWhat({ year, round, session }: { year: number; round?: nu
       </section> })}</div>}
     <Method lead={show === 'Season'
       ? "Both drivers share the car, so the difference in each band is the drivers'. Bars point to the driver who did better in that band: the median over the sessions both were measured, in % of the band's figure; the count is the sessions he was better. Bands where the two swap from session to session are faint."
-      : "Both drivers share the car, so the difference in each band is the drivers'. Bars point to the driver who did better in that band in this session, in % of the band's figure."}>
-      Bands as in “Acceleration, braking and cornering”. A band is faint when neither driver was better in at least {CLEAR * 100} % of the
-      sessions; for the season a band needs {MIN_SESSIONS} sessions with both drivers measured. One lap's band can be a few metres of
-      track, so a single session's difference says less than the season's.</Method>
+      : "Both drivers share the car, so the difference in each band is the drivers'. Bars point to the driver who did better in that band in this session, in % of the band's figure."} m={envPair} c={{ clear: CLEAR, min: MIN_SESSIONS }}/>
   </Card>
 }

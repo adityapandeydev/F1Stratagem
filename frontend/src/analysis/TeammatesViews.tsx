@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
+import { mateTug } from '../methods/drivers'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { PairGap, TeammatePair } from '../api/types/season-teammates'
@@ -57,9 +58,7 @@ export function TugOfWar({ pairs, year, unit, how, keep }: { pairs: TeammatePair
         <span className="tw-who b tint justify-end" style={colour(p.constructor.name, year, 1)}><small className={twWhoSmall}>Q {p.quali.b} · R {p.race.b}</small><b>{b}</b><i className={twWhoI}/></span>
       </li> })}</ol>
     <div className="mt-1.5 gap-3 grid grid-cols-[minmax(90px,130px)_minmax(120px,190px)_minmax(0,1fr)_minmax(120px,190px)] items-center [&&]:upto-760:grid-cols-[70px_minmax(0,1fr)_70px]"><span className="upto-760:first:hidden"/><span className="upto-760:first:hidden"/><span className="relative h-4 upto-760:first:hidden">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap" key={t} style={{ left: `${x(t)}%` }}>{Math.abs(t) < 1e-9 ? 'level' : fmt(t, unit)}</small>)}</span><span className="upto-760:first:hidden"/></div>
-    <Method>Each pair that raced together at least {SHORT} times. Bar: the {how.toLowerCase()} qualifying gap (qualifying and sprint qualifying),
-      drawn toward the quicker driver; diamond: the {how.toLowerCase()} race-pace gap (race and sprint). Q and R: qualifying sessions and races
-      each driver finished ahead. Ordered by the size of the qualifying gap. The unit, average and conditions below apply here too.</Method>
+    <Method m={mateTug} c={{ short: SHORT, how }}/>
   </Card>
 }
 

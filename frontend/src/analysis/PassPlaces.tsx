@@ -4,6 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty } from '../ui/States'
 import { Method } from '../ui/Method'
+import { passPlaces } from '../methods/race'
 import { Segments } from '../championship/Segments'
 import { CircuitMapView } from '../history/CircuitMapView'
 import type { CircuitMap } from '../api/types/circuit-map'
@@ -50,9 +51,6 @@ export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'r
         {turns.length > 8 && <p className={ppSub}>{turns.length - 8} more turns with {turns.slice(8).reduce((a, t) => a + t.passes, 0)} passes</p>}
       </div>
     </div>
-    <Method>Each pass counted above is placed from the cars' positions: the moment the passer's distance into the race went past the
-      other car's for good, put at the numbered turn it led into (or the turn just behind, when it came on the exit). Bubble area follows the
-      number of passes; the pale bands are the {zones === 'drs' ? 'DRS' : 'straight mode'} zones. Passes the positions do not show (an
-      order change with no crossing on track, such as at a restart) are left unplaced.</Method>
+    <Method m={passPlaces} c={{ drs: zones === 'drs' }}/>
   </>, many ? <Segments label="Races" options={scopes} value={scope} change={setScope}/> : undefined)
 }

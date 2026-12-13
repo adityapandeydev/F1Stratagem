@@ -1,0 +1,169 @@
+import { T } from '../ui/Term'
+import { method, type Part } from './method'
+
+const at = (view: string) => `/analysis?view=${view}`
+
+/** How the measured lap and its sections are found (car profile and circuit fit). */
+const LAP: Part = ['The lap', <>Each driver's <T k="clean">clean lap</T>: no car within 2 s ahead at the line or either sector line, green flag, dry
+  tyres, put on distance from the car's telemetry. Qualifying in the dry only: a session where anyone ran intermediates or wets is left out.</>]
+const SECTIONS: Part = ['The sections', <>A straight is at least 200 m at full throttle on the session's reference lap (the median of the five quickest
+  drivers). A corner section is everything between two straights, braking, turning and the run back to full throttle, named by its lowest speed: slow
+  under 120 km/h, medium 120–200, fast 200 and over. A straight's time includes the speed carried in from the corner before it; the sections add up to
+  the lap time.</>]
+const APEX: Part = ['Apex speed', <>The lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's <T k="measured">measured
+  lap</T>; in a flat-out turn, the speed through it.</>]
+const RATE: Part = ['How exact', 'Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest.']
+
+export const cpSections = method({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: () => [
+  ['The figure', 'Seconds behind the quickest driver in each section; the stronger the rose, the more time lost there.'],
+  ['Under each section', "The reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a straight is taken flat out."],
+  LAP, SECTIONS] })
+
+export const cpApex = method({ id: 'car-apex', area: 'Car', card: 'Every corner, apex speed', at: at('car-profile'), parts: () => [APEX, RATE] })
+
+export const cpCorner = method({ id: 'car-corner', area: 'Car', card: 'Every corner', at: at('car-profile'), parts: () => [
+  APEX, ['The gap', 'The figure after each speed: km/h slower than the fastest through the turn.'], RATE,
+  ['Moving around', 'Click a turn on the map or use the arrows to move between turns.'],
+  ['Under the ranking', "The fastest through the turn on this layout in each season's dry qualifying and sprint qualifying from 2018, up to this weekend. Car speeds differ across rule eras, so the years compare cars as much as drivers."],
+  ['Braking point', "How far before their lowest speed in the turn each driver's speed began to fall (the highest speed before it, back to the previous turn and at most 600 m), with the speed there. Only turns taking 30 km/h or more off have one."],
+  ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.']] })
+
+export const cpShare = method({ id: 'car-share', area: 'Car', card: 'Straights and corners', at: at('car-profile'), parts: () => [
+  ['The bar', "Share of the session's quickest lap spent on straights and in each kind of corner section. A part under 7 % of the lap is left unlabelled: hover it for its share."],
+  ['The kinds', 'Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.']] })
+
+export const cpLeaders = method({ id: 'car-leaders', area: 'Car', card: 'Who was quickest in each section', at: at('car-profile'), parts: () => [
+  ['The map', <>Each section is drawn in the team colour of the driver with the quickest time through it on their <T k="measured">measured lap</T>; the
+    dotted line shows the kind of section.</>], ['A section', <>A straight, or a corner section from the end of one straight to the start of the next.</>]] })
+
+export const cpWon = method({ id: 'car-won', area: 'Car', card: 'Sections won', at: at('car-profile'), parts: () => [
+  ['The squares', 'Each section won, in the colour of its kind.'], ['Reading it', 'Point at a driver to light their sections on the map.']] })
+
+export const cpLost = method({ id: 'car-lost', area: 'Car', card: 'Time lost to the best in each kind of section', at: at('car-profile'), parts: () => [
+  ['Lap', <>The <T k="measured">measured lap</T>, or its gap to the quickest.</>],
+  ['Total lost', "What the lap left against a lap made of every section's best time. A lap can lose less in total than another and still be slower, if it was beaten in different places."],
+  ['Ranking', 'Click a column to rank by it.']] })
+
+export const carSummary = method({ id: 'car-summary', area: 'Car', card: 'The cars at a glance', at: at('car-profile'), parts: () => [
+  ['Lap', <>The driver's <T k="measured">measured lap</T>, their fastest clean lap in free air. The quickest shows its time, the others their gap to it.</>],
+  ['Top speed', 'The highest speed on that lap.'],
+  ['Corner columns', <>The average <T k="apex">apex speed</T> through the session's fast, medium or slow turns, as in “Every corner”.</>],
+  ['Full throttle', 'The share of the lap with the throttle at 98 % or more. A car that is quick through the corners reaches full throttle sooner, so a high share is not only the engine.']] })
+
+const FIT_LAP: Part = ['The lap', <>Each driver's fastest <T k="clean">clean lap</T> of <T k="dry">dry</T> qualifying, split into straights (at least
+  200 m at full throttle) and the corner sections between them by their lowest speed: slow under 120 km/h, medium 120–200, fast 200 and over.</>]
+const STRENGTH: Part = ['A strength', <>A car's time in each kind of section against the <T k="median">median car</T>, with its overall lap gap taken out.</>]
+
+export const fitKinds = method<{ who: 'Cars' | 'Drivers'; min: number }>({ id: 'fit-kinds', area: 'Car', card: 'What each car is good at', at: at('circuit-fit'), parts: c => [
+  FIT_LAP,
+  ['The figure', <>Each time against the session's median {c.who === 'Drivers' ? 'driver' : c.who === 'Cars' ? "car (a car's lap: the average of its drivers')" : "car or driver (a car's lap: the average of its drivers')"}, in % of it, averaged over the season's sessions; P is the rank.</>],
+  ...(c.who !== 'Cars' ? [['Drivers', `A driver's time includes what the car gives: teammates are the fair comparison. Drivers with fewer than ${c.min ?? 'a set number of'} sessions are left out.`] as const] : []),
+  ['Wet sessions', 'A session where anyone ran intermediates or wets is left out.']] })
+
+export const fitMatrix = method<{ clear: number }>({ id: 'fit-matrix', area: 'Car', card: 'Which circuits suit which car, on paper', at: at('circuit-fit'), parts: c => [
+  STRENGTH, ['Never itself', "Each strength is averaged over the season's other circuits: a race never predicts itself."],
+  ['On paper', "Each strength is multiplied by how much more or less of the lap that kind takes here than at the season's average circuit, and the kinds are added up."],
+  ['Circuit types', 'From the quickest lap: slow and twisty has at least half of it in slow corners and at most 42 % on straights; flowing has at least 24 % in medium and fast corners; flat out has at least 55 % on straights; the rest are stop and go.'],
+  ['The check', `Only calls of ${(c.clear ?? 0.05).toFixed(2)} s a lap or more are counted.`], ['Drawings', 'From F1DB (CC BY 4.0).']] })
+
+const CAR_PACE: Part = ['Qualifying and race pace', <>The <T k="carOnly">car-only</T> figures, the drivers' skill taken out: the car's gap minus its
+  own average, with the shift the whole field shared that weekend (the median of those differences) taken out, in seconds a lap.</>]
+
+export const fitCar = method<{ clear: number }>({ id: 'fit-car', area: 'Car', card: 'One car, circuit by circuit', at: at('circuit-fit'), parts: c => [
+  ['On paper', "From the car's strengths alone, as in the table of every car and circuit."], CAR_PACE,
+  ['No figure', 'Weekends the season\'s pace table does not count (wet or managed) have none.'],
+  ['Did it hold up', `Counts the circuits where the paper figure was ${(c.clear ?? 0.05).toFixed(2)} s a lap or more either way.`]] })
+
+export const fitRound = method<{ full: number }>({ id: 'fit-round', area: 'Car', card: 'Who it suits, and what happened', at: at('circuit-fit'), parts: c => [
+  FIT_LAP, STRENGTH,
+  ['On paper', "Only the car's strengths at the races before this one, each multiplied by how much more or less of the lap that kind takes here than at the season's average circuit so far."],
+  CAR_PACE, ['A dash', "Not measured, or not counted in the season's pace table (wet or managed)."], ['Bars', `They stop at ±${(c.full ?? 0.5).toFixed(2)} s.`]] })
+
+const TRAP: Part = ['Top speed', 'The highest of a lap\'s four speed traps: first and second intermediate, finish line, speed trap.']
+const NO_TOW = (old?: boolean): Part => ['No tow', <>Laps more than 1 s behind the car ahead at every timing line. A <T k="tow">tow</T>{old === false ? '' : ' (and, before 2026, DRS in races)'} can add 10 km/h or more.</>]
+
+export const tsSeason = method<{ who: string }>({ id: 'top-season', area: 'Car', card: 'Qualifying top speed', at: at('top-speed'), parts: c => [
+  ['The figure', <>In each qualifying session, the {c.who === 'Teams' ? "team's" : c.who === 'Drivers' ? "driver's" : "team's or driver's"} highest speed at any of the four speed traps on a lap with no tow (more than 1 s behind the car ahead at every timing line), against the median's. The season figure averages those, leaving out each one's best and worst session; + is faster than the median.</>],
+  ['Which laps', "Laps within 107 % of the session's fastest."],
+  ['Reading it', "Top speed shows the car's straight-line trim (wing level and engine), not only its power."]] })
+
+export const tsTrim = method<{ who: string }>({ id: 'top-trim', area: 'Car', card: 'Straights against corners', at: at('top-speed'), parts: c => [
+  ['Across', `Qualifying top speed against the median ${c.who === 'Drivers' ? 'driver' : 'team'} (km/h, as in the card above).`],
+  ['Up', 'The typical gap through slow, medium and fast corners to the quickest: the average of the three Car profile columns; higher is closer to the quickest.'],
+  ['Reading it', 'A car trimmed for low drag sits to the right and lower, one with more wing to the left and higher; the best cars are high and to the right.']] })
+
+export const tsLaps = method<{ year: number; quali: boolean }>({ id: 'top-laps', area: 'Car', card: 'Every lap\'s top speed', at: at('top-speed'), parts: c => [
+  TRAP, NO_TOW(c.year == null ? undefined : c.year <= 2025),
+  ...(c.quali !== false ? [['Qualifying', <>Laps within 107 % of the session's fastest. Gear and rpm: at the top speed of the driver's <T k="measured">measured lap</T> (Car profile), from car telemetry.</>] as const] : []),
+  ...(c.quali !== true ? [['Races', 'Green laps after the first, without a pit stop.'] as const] : []),
+  ['Ranking', 'Click a column to rank by it; the quickest in each column is in purple.']] })
+
+export const tsDrag = method({ id: 'top-drag', area: 'Car', card: 'Low drag or high downforce', at: at('top-speed'), parts: () => [
+  ['Across', "The driver's best top speed on a lap without a tow (their best if every lap was towed)."],
+  ['Up', <>The average <T k="apex">apex speed</T> over the session's corners on their measured lap (Car profile), flat-out turns left out.</>],
+  ['Reading it', "Dashed lines: the field's medians. Right is quicker on the straight; up is quicker through the corners."]] })
+
+export const tsTow = method<{ year: number }>({ id: 'top-tow', area: 'Car', card: 'What the tow gave', at: at('top-speed'), parts: c => [
+  ['The figure', 'The median top speed on laps within 1 s of the car ahead at a timing line, minus the median on laps in clear air; drivers with at least 3 laps of each.'],
+  ['Why', <>A <T k="tow">tow</T>{c.year != null && c.year > 2025 ? '' : ' (and, before 2026, DRS in races)'} cuts the drag of the car behind.</>]] })
+
+export const tsGear = method({ id: 'top-gear', area: 'Car', card: 'Gearing', at: at('top-speed'), parts: () => [
+  ['The figure', <>Gear and rpm at the top speed of the driver's <T k="measured">measured lap</T> (Car profile), from car telemetry.</>],
+  ['Reading it', 'A car reaching its top speed at high rpm is geared short, or is still pulling at the end of the straight; low rpm in top gear points to a long gear or a car that has run out of push.']] })
+
+export const energy = method<{ full: number }>({ id: 'car-energy', area: 'Car', card: 'Speed lost at full throttle', at: at('car-profile'), parts: c => [
+  ['The lap', <>The driver's <T k="measured">measured lap</T>, put on the session's reference lap every 10 m.</>],
+  ['The figure', `On each straight: the highest speed, then the speed where the driver last had the throttle at ${c.full ?? 98} % or more; the difference is shown when the throttle stayed fully open between the two. "Lift" means the driver came off it first, which is a driving choice, not the car.`],
+  ['Why', 'From 2026 the cars run out of electrical energy on long straights, so their speed falls while the driver is still flat out; before 2026 this is close to zero. We have no battery data: this is read from speed and throttle only.'],
+  ['Line to line', 'The speed crossing the line at the end of the lap minus at its start; a car that saved energy early can finish faster than it began.']] })
+
+export const envelope = method<{ race: boolean; year: number; fade: boolean }>({ id: 'car-envelope', area: 'Car', card: 'Acceleration, braking and cornering', at: at('car-profile'), parts: c => [
+  ['The figure', `Against the ${c.race ? "session's" : 'session'} field median of the same measure, in % (+ is stronger: more acceleration, harder braking, more sideways grip at the apex).`],
+  ['Colours', 'The strongest in each column is outlined in purple. Teal is stronger than the median, rose weaker; the stronger the colour, the further from it. Hatched: not measured.'],
+  ['The laps', <>Each driver's fastest <T k="clean">clean laps</T> in free air (up to 3, within 1 % of their best) in <T k="dry">dry</T> qualifying and sprint qualifying.</>],
+  ['The bands', `Acceleration: speed gained per second at full throttle in each speed band${c.year != null && c.year >= 2026 ? '' : ' (before 2026 with DRS shut)'}. Braking: speed lost per second through each braking zone, by the speed braking starts from. Cornering: sideways acceleration at each corner's slowest point, by that corner's speed.`],
+  ...(c.race !== false ? [['Under each band', 'How much of this lap it covers: time at full throttle in that band; braking zones and corners per km.'] as const] : []),
+  ...(c.race !== true ? [['Season', "The median over the sessions; a team's figure in a session is the average of its drivers."] as const] : []),
+  ...(c.fade !== false ? [['Energy fade (2026)', 'How much acceleration drops late in long full-throttle stretches against early, compared with the field (m/s²; + fades less).'] as const] : []),
+  ['A dash', `The band is not on ${c.race ? 'this circuit' : c.race === false ? 'enough circuits' : 'the circuit (or enough circuits)'}, or fewer than 3 drivers had it. The bands above 300 km/h and under 150 km/h are short and rare, so their percentages move a lot.`],
+  ['Reading it', 'These figures describe the car as driven: setup, fuel load and the driver all play a part. Telemetry at about four samples a second reads the absolute levels low, which is why only comparisons are shown.']] })
+
+export const envSeason = method<{ full: number }>({ id: 'car-season', area: 'Car', card: 'The car through the season', at: at('car-profile'), parts: c => [
+  ['The bands', 'As in "Acceleration, braking and cornering": acceleration is speed gained per second at full throttle in each speed band; braking, speed lost per second from each speed; cornering, sideways acceleration at each corner\'s slowest point, by the corner\'s speed.'],
+  ['Colour', `Full at ±${c.full ?? 'a set'} %.`],
+  ['Parts', "From the FIA's car presentation documents, counting the items declared for performance (not reliability or circuit-specific parts)."],
+  ['How sure', 'The band above 300 km/h is short on most laps, so its figures swing most.']] })
+
+export const envPair = method<{ clear: number; min: number }>({ id: 'car-pair', area: 'Car', card: 'Who gets what from the car', at: at('car-profile'), parts: c => [
+  ['The bands', 'As in "Acceleration, braking and cornering".'],
+  ['Faint', `A band is faint when neither driver was better in at least ${c.clear != null ? c.clear * 100 : 'a set share'} % of the sessions; for the season a band needs ${c.min ?? 'a few'} sessions with both drivers measured.`],
+  ['How sure', "One lap's band can be a few metres of track, so a single session's difference says less than the season's."]] })
+
+export const paceSplit = method<{ all: boolean }>({ id: 'pace-split', area: 'Car', card: 'How much the drivers moved the order', at: at('race-pace'), parts: c => [
+  ['Reading it', 'Rising lines: the car is better than its drivers made it look. Falling: the drivers lifted it.'],
+  ['Season', `Means over ${c.all === true ? 'every race measured' : c.all === false ? 'the races every team was measured at' : 'every race measured, or the races every team was measured at'}.`]] })
+
+export const paceSkill = method({ id: 'pace-skill', area: 'Car', card: 'Car only: the drivers', at: at('race-pace'), parts: () => [
+  ['The figure', <>Lap time against the average driver (<T k="skill">skill</T>); minus is quicker.</>], ['Who is shown', 'The three quickest and the three slowest drivers measured.']] })
+
+export const lapCompare = method<{ mini: number }>({ id: 'lap-compare', area: 'Car', card: 'Two laps compared', at: at('car-profile'), parts: c => [
+  ['The laps', <>Each driver's <T k="measured">measured lap</T>, laid on the session's reference lap.</>],
+  ['Gap', 'How far behind the first driver the second was at each point, building up through the lap; above the line, the second driver is behind.'],
+  ['Map', `Who was quicker in each of ${c.mini ?? 'a set number of'} equal stretches of the lap.`],
+  ['Sectors', "The official sector lines, where the measured laps crossed them. The times are from the car's telemetry, so they can differ from the official sector times by a few hundredths."],
+  ['Speed labels', "The lowest speed through each turn and the highest on each straight longer than 350 m: the first driver's value with the second driver's difference below it (km/h)."],
+  ['Full throttle', 'The share of the lap with the throttle at 98 % or more.']] })
+
+export const qualiRuns = method({ id: 'quali-runs', area: 'Car', card: 'One driver, every run', at: at('car-profile'), parts: () => [
+  ['The lap of a run', "The quickest timed, accurate, undeleted lap of the run under green flags, within 107 % of the driver's best in the session, so an aborted run's cooling lap is left out."],
+  ['Q1, Q2, Q3', "From the session's own start and finish signals."],
+  ['Traffic', 'Another car was within 2 s ahead at a timing line on that lap.'],
+  ['Lining up', 'The two laps are put on the same reference lap as every measured lap, so the speed trace, the gap building up and the map line up turn by turn.'],
+  ['Sectors', 'In the table, the official times; in the chart, from the telemetry, so they can differ by a few hundredths. A lap whose speed feed froze is left out.']] })
+
+const SAT_SUN: Part[] = [
+  ['The figures', "Each car's qualifying pace and race pace (as on this page and the qualifying page), each against the median team of that day, so it does not matter which team was quickest on Saturday or on Sunday."],
+  ['Shift', 'Sunday minus Saturday. Left of the line: the car was relatively quicker in the race than in qualifying; right: it fell back on Sunday.'],
+  ['Which races', 'Only races with a dry qualifying and a measured race.']]
+export const satSunSeason = method({ id: 'sat-sun-season', area: 'Car', card: 'Saturday vs Sunday: the season', at: at('race-pace'), parts: () => [['Season', 'Medians over the races.'], ...SAT_SUN] })
+export const satSunRace = method({ id: 'sat-sun-race', area: 'Car', card: 'Saturday vs Sunday: this race', at: at('race-pace'), parts: () => SAT_SUN })
