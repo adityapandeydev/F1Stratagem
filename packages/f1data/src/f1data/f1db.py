@@ -4,6 +4,7 @@
       raw/<release>/f1db-csv.zip        the release archive, unchanged
       raw/<release>/manifest.json       release, URL, SHA-256 (checked against the release's checksums)
       tables/qualifying_times.parquet   one row per driver, event, session and segment, 1996 onward
+      tables/qualifying_times_early.parquet   one row per driver and Grand Prix, 1950-1995: the best qualifying time
       tables/pit_stops.parquet          every pit stop from 1996 (lap, pit-lane time), next to the results source's
       tables/pit_stop_events.parquet    one row per Grand Prix: where its stops come from (`none` = unknown)
       tables/manifest.json
@@ -208,6 +209,36 @@ def qualifying_rows(archive, results_source_drivers, results_source_qualifying, 
     return pd.DataFrame(rows).sort_values(["season", "round", "session", "segment", "time_ms"]).reset_index(drop=True)
 
 
+def early_qualifying_rows(archive, results_source_drivers, results_source_results):
+    """One row per driver and Grand Prix of 1950-1995: the driver's best qualifying time of the weekend as F1DB records it
+    (the official classification time, the best of every qualifying session). The Indianapolis 500 (1950-1960) is left out:
+    other cars, run to other rules. Drivers are the results source's ids (as in `qualifying_rows`); a constructor is the
+    results source's id of the same car in that race, else the one the F1DB constructor most often maps to, else F1DB's
+    own id prefixed `f1db:`. Times F1DB does not hold are left out."""
+    races = {r["id"]: (int(r["year"]), int(r["round"]), r["grandPrixId"]) for r in _csv(archive, "f1db-races.csv")}
+    ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
+    car = {(int(r.season), int(r.round), r.Driver_driverId): r.Constructor_constructorId for r in results_source_results.itertuples()}
+    seen_as = {}
+    rows = []
+    for r in _csv(archive, "f1db-races-qualifying-results.csv"):
+        season, round_, grand_prix = races[r["raceId"]]
+        if season >= FIRST_SEASON or grand_prix == "indianapolis" or not r["timeMillis"]:
+            continue
+        driver = ids.get(r["driverId"])
+        jolpica = car.get((season, round_, driver))
+        if jolpica:
+            seen_as.setdefault(r["constructorId"], {}).setdefault(jolpica, 0)
+            seen_as[r["constructorId"]][jolpica] += 1
+        rows.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "driver_id": driver,
+                     "f1db_driver_id": r["driverId"], "f1db_constructor_id": r["constructorId"], "constructor_id": jolpica,
+                     "time_ms": int(r["timeMillis"])})
+    for row in rows:
+        if row["constructor_id"] is None:
+            options = seen_as.get(row["f1db_constructor_id"])
+            row["constructor_id"] = max(options, key=options.get) if options else "f1db:" + row["f1db_constructor_id"]
+    return pd.DataFrame(rows).sort_values(["season", "round", "time_ms"]).reset_index(drop=True)
+
+
 def pit_stop_rows(archive, results_source_drivers, results_source_pitstops):
     """Every pit stop F1DB records from 1996 (lap and pit-lane time), next to the results source's
     own record (which starts in 2011), and one row per Grand Prix saying where its stops come from.
@@ -273,10 +304,12 @@ def build_tables(data_root, release=RELEASE):
         frame = qualifying_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
                                 pd.read_parquet(tables / "qualifying.parquet"),
                                 _config("formats.csv"), _config("resolutions.csv"))
+        early = early_qualifying_rows(archive, pd.read_parquet(tables / "drivers.parquet"), pd.read_parquet(tables / "results.parquet"))
         stops, events = pit_stop_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
                                       pd.read_parquet(tables / "pitstops.parquet"))
     meta = {"f1db_release": release}
     files = {"qualifying_times": write_table(frame, root / "tables" / "qualifying_times.parquet", meta),
+             "qualifying_times_early": write_table(early, root / "tables" / "qualifying_times_early.parquet", meta),
              "pit_stops": write_table(stops, root / "tables" / "pit_stops.parquet", meta),
              "pit_stop_events": write_table(events, root / "tables" / "pit_stop_events.parquet", meta)}
     atomic_json(root / "tables" / "manifest.json", {"release": release, "built_at_utc": utcnow(), "files": files})

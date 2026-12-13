@@ -144,3 +144,27 @@ def test_pit_stops_keep_their_source_compare_from_2011_and_mark_events_without_s
     assert pd.isna(stops[stops.stop == 4].results_source_pit_lane_ms.iloc[0])
     coverage = dict(zip(events.event_key, events.coverage))
     assert coverage == {"2005-01": "f1db", "2012-01": "f1db and results source", "2012-02": "none"}
+
+
+def test_early_rows_take_the_results_source_car_and_leave_out_indianapolis(tmp_path):
+    with zipfile.ZipFile(tmp_path / "e.zip", "w") as z:
+        z.writestr("f1db-races.csv", table([{"id": "1", "year": "1955", "round": "3", "grandPrixId": "indianapolis"},
+                                            {"id": "2", "year": "1988", "round": "1", "grandPrixId": "brazil"},
+                                            {"id": "3", "year": "1997", "round": "1", "grandPrixId": "australia"}],
+                                           ["id", "year", "round", "grandPrixId"]))
+        z.writestr("f1db-drivers.csv", table([{"id": "ayrton-senna", "lastName": "Senna", "dateOfBirth": "1960-03-21"},
+                                              {"id": "a-n-other", "lastName": "Other", "dateOfBirth": "1950-01-01"}],
+                                             ["id", "lastName", "dateOfBirth"]))
+        z.writestr("f1db-races-qualifying-results.csv", table([
+            {"raceId": "1", "driverId": "ayrton-senna", "constructorId": "kurtis-kraft", "timeMillis": "1"},
+            {"raceId": "2", "driverId": "ayrton-senna", "constructorId": "mclaren", "timeMillis": "88096"},
+            {"raceId": "2", "driverId": "a-n-other", "constructorId": "mclaren", "timeMillis": "89000"},
+            {"raceId": "2", "driverId": "a-n-other", "constructorId": "coloni", "timeMillis": ""},
+            {"raceId": "3", "driverId": "ayrton-senna", "constructorId": "mclaren", "timeMillis": "90000"}], QUALI_COLUMNS))
+    drivers = pd.DataFrame([{"driverId": "senna", "familyName": "Senna", "dateOfBirth": "1960-03-21"}])
+    results = pd.DataFrame([{"season": "1988", "round": "1", "Driver_driverId": "senna", "Constructor_constructorId": "mclaren_jolpica"}])
+    rows = f1db.early_qualifying_rows(zipfile.ZipFile(tmp_path / "e.zip"), drivers, results)
+    assert rows[["event_key", "driver_id", "constructor_id", "time_ms"]].values.tolist() == [
+        ["1988-01", "senna", "mclaren_jolpica", 88096],
+        # a driver the results source does not know: no id, the car the F1DB constructor maps to
+        ["1988-01", None, "mclaren_jolpica", 89000]]

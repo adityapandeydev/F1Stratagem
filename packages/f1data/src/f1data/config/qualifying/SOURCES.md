@@ -5,6 +5,10 @@ Qualifying times of every driver at every Grand Prix from 1996, built by `f1data
 before 2026; https://github.com/f1db/f1db, CC BY 4.0) next to the results source's (Jolpica) own
 times. Jolpica holds times for only 7, 10, 7, 3, 4, 1 and 2 events of 1996-2002; F1DB for every one.
 
+Before 1996, `external/f1db/tables/qualifying_times_early.parquet` holds one time per driver and Grand Prix of
+1950-1995: the best qualifying time of the weekend as F1DB records it (the official classification time). It has
+no second source to check against and no fuel or session detail; the Indianapolis 500 (1950-1960) is left out.
+
 ## Files
 
 - `formats.csv`: `season_from,season_to,round_from,round_to,session,segment,fuel,basis,eligible,source`.
