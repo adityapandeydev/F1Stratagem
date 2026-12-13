@@ -119,3 +119,25 @@ pub fn run<C: GenericClient>(c: &mut C, seasons: &[i32]) -> Result<()> {
     }
     Ok(())
 }
+
+/// Whether the times-only method, as the code now stands, gives exactly the stored 1996-2017 race teammate gaps.
+pub fn history_identity<C: GenericClient>(c: &mut C, archive: &crate::archive::Archive) -> Result<()> {
+    let (_, gaps) = crate::teammates::race_history::compute(archive)?;
+    let stored: BTreeMap<(String, String, String), f64> = c
+        .query("select g.event_key, g.driver_a, g.driver_b, g.gap_s from analysis.teammate_race_history_gaps g
+                join analysis.outputs o on o.id = g.output_id and o.current", &[])?
+        .iter().map(|r| ((r.get(0), r.get(1), r.get(2)), r.get(3))).collect();
+    let mut same = 0;
+    let mut differ = Vec::new();
+    for g in &gaps {
+        match stored.get(&(g.event.clone(), g.driver_a.clone(), g.driver_b.clone())) {
+            Some(s) if s.to_bits() == g.gap_s.to_bits() => same += 1,
+            other => differ.push(format!("{} {} {}: now {} stored {:?}", g.event, g.driver_a, g.driver_b, g.gap_s, other)),
+        }
+    }
+    println!("recomputed {} gaps, stored {}: {} bit-identical, {} differ", gaps.len(), stored.len(), same, differ.len());
+    for d in differ.iter().take(10) {
+        println!("  {d}");
+    }
+    Ok(())
+}

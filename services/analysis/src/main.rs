@@ -126,6 +126,9 @@ enum Command {
     TimesOnlyCheck {
         #[arg(long, value_delimiter = ',', default_value = "2018,2019,2020")]
         seasons: Vec<i32>,
+        /// Instead: check the 1996-2017 race teammate gaps recompute exactly as stored.
+        #[arg(long)]
+        history_identity: bool,
     },
 }
 
@@ -427,9 +430,13 @@ fn main() -> Result<()> {
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
         }
-        Command::TimesOnlyCheck { seasons } => {
+        Command::TimesOnlyCheck { seasons, history_identity } => {
             let mut client = analysis::store::connect()?;
-            analysis::times_only_check::run(&mut client, &seasons)?;
+            if history_identity {
+                analysis::times_only_check::history_identity(&mut client, &Archive::locate(cli.data_root.as_deref())?)?;
+            } else {
+                analysis::times_only_check::run(&mut client, &seasons)?;
+            }
         }
         Command::Generate { preview, kind, no_cloud_sync } => {
             use analysis::pipeline::{self, Status};
