@@ -114,7 +114,7 @@ export function CrewLoss({ stops, year }: { stops: PitStop[]; year: number }) {
   const rows = [...by.values()].map(g => ({ team: g.team, v: med(g.losses), n: g.losses.length })).sort((a, b) => a.v - b.v)
   return <Card eyebrow="Pit crews" title="Time lost per stop">
     {!rows.length ? <Empty>No green-flag stops with a measured loss.</Empty> : <ol className="pit-crews sx-crews gap-1.5 grid">{rows.map((r, i) =>
-      <li key={r.team} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] items-center text-[13px]" style={colour(r.team, year)}>
+      <li key={r.team} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] upto-700:grid-cols-[minmax(0,1.3fr)_minmax(0,.7fr)_50px_46px] [&_i]:flex-none upto-700:gap-2 items-center text-[13px]" style={colour(r.team, year)}>
         <span className="pace-team"><i/>{teamDisplayName(r.team, year)}</span>
         <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60"><span className="inset-y-px rounded-sm absolute bg-(color:--series)" style={{ left: 0, width: `${r.v / rows.at(-1)!.v * 100}%` }}/></span>
         <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{i === 0 ? r.v.toFixed(1) + ' s' : '+' + (r.v - rows[0].v).toFixed(1) + ' s'}</span>

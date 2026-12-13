@@ -58,7 +58,7 @@ export function CircuitsIndex() {
     </header>
     {state.status === 'loading' ? <Loading label="Loading circuits…"/>
       : state.status === 'error' ? <ErrorState message="The circuits could not be loaded." retry={() => location.reload()}/>
-      : <Card className="champ-full" eyebrow="Every circuit that held a championship race"
+      : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow="Every circuit that held a championship race"
         title={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} actions={<>
           <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder="Search circuit, place or code" aria-label="Search"
             value={query} onChange={e => setQuery(e.target.value)}/>

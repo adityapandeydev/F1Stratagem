@@ -104,8 +104,8 @@ function SeasonTyres({ year }: { year: number }) {
 
 function WearBars({ rows, year, span }: { rows: SeasonWear[]; year: number; span: number }) {
   const x = (v: number) => 50 + v / span * 50
-  return <ol className="pit-crews gap-1.5 grid">{rows.map(w => <li key={w.driver?.id ?? w.team.id} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] items-center text-[13px]" style={colour(w.team.name, year)}>
-    <span className="pace-team"><i/>{w.driver ? w.driver.code : teamDisplayName(w.team.name, year)}{w.driver && <small>{teamDisplayName(w.team.name, year)}</small>}</span>
+  return <ol className="pit-crews gap-1.5 grid">{rows.map(w => <li key={w.driver?.id ?? w.team.id} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] upto-700:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)_52px_54px] upto-700:gap-2 items-center text-[13px]" style={colour(w.team.name, year)}>
+    <span className="pace-team [&>i]:flex-none"><i/>{w.driver ? w.driver.code : teamDisplayName(w.team.name, year)}{w.driver && <small className="upto-700:hidden">{teamDisplayName(w.team.name, year)}</small>}</span>
     <span className="overflow-visible rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60" title={`80 % interval ${signed(w.vs_s - Z * w.se_s)} to ${signed(w.vs_s + Z * w.se_s)} per lap`}>
       <span className={tgBar} style={{ [w.vs_s < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(w.vs_s) / span * 50}%` } as CSSProperties}/>
       <span className={wearWhisker} style={{ left: `${x(w.vs_s - Z * w.se_s)}%`, width: `${(2 * Z * w.se_s) / span * 50}%` }}/>
