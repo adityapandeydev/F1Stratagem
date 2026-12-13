@@ -79,6 +79,33 @@ pub fn with_allowance(potential: f64, lost: f64, n: f64) -> f64 {
     (potential + lost.max(0.0)).min(n).max(potential)
 }
 
+/// One visit to the pit lane: the lap, the time lost (none where it could not be measured) and the condition.
+#[derive(Debug, Clone)]
+struct Visit {
+    driver: String,
+    lap: i32,
+    loss_s: Option<f64>,
+    condition: String,
+}
+
+/// What each measured stop cost without the penalty served at it. A penalty (driver, lap given, seconds; none for a drive-through
+/// or a stop and go) is served at the driver's first visit from the lap it was given: a time penalty's seconds come off that
+/// stop, and a visit for the other two is not a stop.
+fn losses(mut visits: Vec<Visit>, penalties: &[(String, i32, Option<f64>)]) -> Vec<(String, f64, String)> {
+    visits.sort_by(|a, b| (&a.driver, a.lap).cmp(&(&b.driver, b.lap)));
+    let mut served: HashMap<usize, Option<f64>> = HashMap::new();
+    for (driver, given, seconds) in penalties {
+        if let Some(k) = visits.iter().position(|v| &v.driver == driver && v.lap >= *given) {
+            let so_far = served.entry(k).or_insert(Some(0.0));
+            *so_far = so_far.zip(*seconds).map(|(a, b)| a + b);
+        }
+    }
+    visits.into_iter().enumerate().filter_map(|(k, v)| {
+        let off = served.get(&k).copied().unwrap_or(Some(0.0))?;
+        Some((v.driver, v.loss_s? - off, v.condition))
+    }).collect()
+}
+
 /// Each driver's potential place among `field` (driver, car figure; lower = quicker): 1 + the drivers in quicker cars.
 pub fn potentials(field: &[(String, f64)]) -> HashMap<String, f64> {
     field.iter().map(|(d, f)| (d.clone(), 1.0 + field.iter().filter(|(_, g)| g < f).count() as f64)).collect()
@@ -121,6 +148,7 @@ struct Race {
     /// driver code -> (counted laps, lap scatter s), from laps.traffic
     consistency: HashMap<String, (i32, f64)>,
     penalties: Vec<(String, String)>,
+    /// (driver code, time lost s without a penalty served at the stop, condition)
     pits: Vec<(String, f64, String)>,
     /// driver id -> (gap %, stated range variance)
     race_pace: HashMap<String, (f64, f64)>,
@@ -220,7 +248,8 @@ impl Product for DriverRatings {
         // 3: definitions v2 (owner 2026-12-09): every race from zero; facts direct; qualifying with the car's trend;
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
         // 10: a start behind the safety car counts once (the neutralisation that ended before the real start is not a restart)
-        10
+        // 11: a penalty served at a stop is not the team's slow stop: its seconds come off what the stop cost
+        11
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -302,10 +331,19 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
             pit_out: r.get(6), tyre_age: r.get(7),
             green: status.as_deref().is_some_and(|t| !t.is_empty() && !t.contains(['4', '5', '6', '7'])) });
     }
-    for r in tx.query("select session_id, driver_code, loss_s, condition from analysis.pit_stops where output_id = any($1) and session = 'race' and loss_s is not null",
+    let mut visits: HashMap<String, Vec<Visit>> = HashMap::new();
+    for r in tx.query("select session_id, driver_code, lap, loss_s, condition from analysis.pit_stops where output_id = any($1) and session = 'race'",
         &[id("pits.stops")])? {
-        if let Some(race) = races.get_mut(&r.get::<_, String>(0)) {
-            race.pits.push((r.get(1), r.get(2), r.get(3)));
+        visits.entry(r.get(0)).or_default().push(Visit { driver: r.get(1), lap: r.get(2), loss_s: r.get(3), condition: r.get(4) });
+    }
+    let mut served: HashMap<String, Vec<(String, i32, Option<f64>)>> = HashMap::new();
+    for r in tx.query("select session_id, driver_code, lap, case when kind = 'time' then seconds end from analysis.race_penalties
+        where output_id = any($1) and kind in ('time', 'drive_through', 'stop_go') and lap is not null", &[id("races.events")])? {
+        served.entry(r.get(0)).or_default().push((r.get(1), r.get(2), r.get::<_, Option<i32>>(3).map(f64::from)));
+    }
+    for (sid, v) in visits {
+        if let Some(race) = races.get_mut(&sid) {
+            race.pits = losses(v, served.get(&sid).map(Vec::as_slice).unwrap_or(&[]));
         }
     }
     for r in tx.query("select session_id, start_lap from analysis.race_event_sessions where output_id = any($1)", &[id("races.events")])? {
@@ -740,5 +778,16 @@ mod tests {
         assert_eq!(era(2026), 2026);
         assert_eq!(era(2027), 2026);
         assert_ne!(era(2025), era(2026));
+    }
+
+    #[test]
+    fn a_penalty_served_is_not_a_slow_stop() {
+        let v = |d: &str, lap, loss: Option<f64>| Visit { driver: d.into(), lap, loss_s: loss, condition: "green".into() };
+        let visits = vec![v("A", 30, Some(27.0)), v("A", 10, Some(22.0)), v("B", 12, Some(38.0)), v("C", 20, Some(15.0)), v("C", 25, Some(22.0)), v("D", 9, None), v("D", 15, Some(22.0))];
+        let pens = vec![("A".to_string(), 11, Some(5.0)), ("B".into(), 5, Some(5.0)), ("B".into(), 8, Some(5.0)), ("C".into(), 19, None), ("D".into(), 9, Some(10.0)), ("A".into(), 40, Some(5.0))];
+        let got: Vec<(String, f64)> = losses(visits, &pens).into_iter().map(|x| (x.0, x.1)).collect();
+        // A: only the stop after the penalty; B: two penalties at one stop, and the crew was slow as well; C: a drive-through is no
+        // stop; D: served at a stop that was not measured, so the next one stays as it is
+        assert_eq!(got, vec![("A".into(), 22.0), ("A".into(), 22.0), ("B".into(), 28.0), ("C".into(), 22.0), ("D".into(), 22.0)]);
     }
 }

@@ -94,6 +94,9 @@ or consistency.
 A slow stop: the green-flag stops more than 2 s over the race's median green-flag loss add up to an excess; the finishers who
 beat him by less than the excess on the same lap count are the places it cost (at most excess / 2), and the potential moves
 back by them (never forward, at most the number of finishers).
+A penalty served at a stop is the driver's, not the team's: it is served at his first visit to the pit lane from the lap it was
+given, and a time penalty's seconds come off what that stop cost (also in the race's median); a visit for a drive-through or a
+stop and go is not a stop.
 
 **Overtaking.** Passes on track from lap 2, not on the two laps after a neutralisation ends (those are restarts), weighted by
 the car passed: 1.5 when its race figure is more than 0.1 % quicker than his car's, 0.6 when more than 0.1 % slower, else 1.
