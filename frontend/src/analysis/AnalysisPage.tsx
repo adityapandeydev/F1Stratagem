@@ -32,8 +32,8 @@ const championshipClass = '[--c-soft:#e8344a] [--c-medium:#f2c230] [--c-hard:#e9
 
 type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; lead: string; tag?: string; allTime?: boolean; since?: number }
 
-/** Every analysis view, grouped: the car, the race, the drivers. Each works for a whole season or one race. */
-const views: View[] = [
+/** Every analysis view, grouped: the car, the race, the drivers; each group's filters in alphabetical order. Each works for a whole season or one race. */
+const views = ([
   { id: 'race-pace', group: 'Car', label: 'Race pace', lead: 'How fast each car really was over a race distance, from every clean lap: fuel, tyre age and compound taken out, traffic and safety cars left out.' },
   { id: 'qualifying-pace', group: 'Car', label: 'Qualifying pace', lead: "Each car's one-lap speed in qualifying, as its drivers drove it and with the drivers taken out." },
   { id: 'car-profile', group: 'Car', label: 'Car profile', lead: 'Where each car gains and loses time: straights against corners, slow, medium and fast corners, and every corner of the lap.' },
@@ -53,7 +53,7 @@ const views: View[] = [
   { id: 'drive-of-the-season', group: 'Drivers', label: 'Drive of the season', allTime: true, since: 2018, lead: 'The best single race anyone drove each season: what that car would normally have done from that place on the grid, and how far the driver went beyond it.' },
   { id: 'cornering-style', group: 'Drivers', label: 'Cornering style', lead: 'How each driver takes the slow and medium corners: how much speed he keeps to the slowest point, how soon he is back on full throttle, and how much speed he has at the exit. Same car, two drivers, two ways through a corner.' },
   { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
-]
+] as View[]).sort((a, b) => a.label.localeCompare(b.label))
 const groups = ['Car', 'Race', 'Drivers'] as const
 
 /** /analysis: the newest season. */
