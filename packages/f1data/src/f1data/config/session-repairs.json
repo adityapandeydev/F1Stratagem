@@ -1,0 +1,1051 @@
+{
+  "2018-04-5": {
+    "input": "c1c8474b758d7d6d0cfd3df95a0648759650fdf56949b702cc19f1f1d65510c8",
+    "output": "fd5091b00e9f40e08e39bf411428a3263416813d2e691ea4095bda4fd040e45a",
+    "source": {
+      "timing_app_cache_key": "c88339dd8ae82ecc",
+      "timing_app_sha256": "0ae509053389eb7846ac2087e07c14e5a83e514204eff9cb7f106ddcb7ebd6f0"
+    },
+    "stints": [
+      [
+        "7",
+        3,
+        41,
+        51,
+        "ULTRASOFT",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2018-18-5": {
+    "input": "9d74e944cdd765f5bf5950c19f7857d7b866a4cd99dc17ce3c1c2289ddf2a7df",
+    "output": "7d8ec33fb283b7fd7a28056b1fc66d4356e91ab93efff8d2b59600ddeccbb5b6",
+    "source": {
+      "timing_app_cache_key": "34903d33e6068698",
+      "timing_app_sha256": "6b3ca31bfc37da9efbf4f492bb2f8f19299b920238cfd27b968bf951354c0f7f"
+    },
+    "stints": [
+      [
+        "18",
+        3,
+        6,
+        38,
+        "SOFT",
+        4
+      ]
+    ],
+    "table": "laps"
+  },
+  "2020-03-5": {
+    "input": "a7be3d4c88e62aa4c164a47bd843ff5c59f89ab1627629551a96e0ce6292ce42",
+    "output": "06bab82ba7d78dc2c9b38f6346ec88b71ee45030a056633af6217fc108954e36",
+    "source": {
+      "timing_app_cache_key": "95e5e7b1ab4030fb",
+      "timing_app_sha256": "dc2a9bc4f5dd3486e6d265d9c4895e9c7673892b767f59128c1f382ca697ae8e"
+    },
+    "stints": [
+      [
+        "20",
+        2,
+        36,
+        69,
+        "HARD",
+        0
+      ],
+      [
+        "8",
+        2,
+        35,
+        69,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2022-07-5": {
+    "input": "f3f1c1dce53053903501f3ca22a67f53a41ce96ec3b6dcfbd823776700b289fa",
+    "output": "74c9da73055025731b6d68f5a7a48cb1bf50512941ea76cfb6b6e1e6fa4d0c80",
+    "source": {
+      "timing_app_cache_key": "3c110f3887bff641",
+      "timing_app_sha256": "6cb2306901faa59491a8fa1b8571334d8b84e1e64e654dc2b693f086ad434b7e"
+    },
+    "stints": [
+      [
+        "1",
+        2,
+        19,
+        22,
+        "INTERMEDIATE",
+        0
+      ],
+      [
+        "10",
+        3,
+        23,
+        30,
+        "HARD",
+        0
+      ],
+      [
+        "11",
+        2,
+        17,
+        22,
+        "INTERMEDIATE",
+        0
+      ],
+      [
+        "14",
+        2,
+        22,
+        30,
+        "HARD",
+        0
+      ],
+      [
+        "16",
+        2,
+        19,
+        21,
+        "INTERMEDIATE",
+        0
+      ],
+      [
+        "18",
+        5,
+        30,
+        64,
+        "HARD",
+        6
+      ],
+      [
+        "22",
+        3,
+        22,
+        29,
+        "HARD",
+        0
+      ],
+      [
+        "23",
+        2,
+        19,
+        22,
+        "HARD",
+        0
+      ],
+      [
+        "24",
+        2,
+        20,
+        29,
+        "HARD",
+        0
+      ],
+      [
+        "3",
+        2,
+        20,
+        30,
+        "HARD",
+        0
+      ],
+      [
+        "31",
+        2,
+        22,
+        30,
+        "HARD",
+        0
+      ],
+      [
+        "4",
+        2,
+        18,
+        22,
+        "INTERMEDIATE",
+        0
+      ],
+      [
+        "44",
+        2,
+        16,
+        22,
+        "INTERMEDIATE",
+        0
+      ],
+      [
+        "47",
+        3,
+        18,
+        24,
+        "HARD",
+        0
+      ],
+      [
+        "55",
+        2,
+        22,
+        30,
+        "HARD",
+        0
+      ],
+      [
+        "63",
+        2,
+        22,
+        30,
+        "HARD",
+        0
+      ],
+      [
+        "77",
+        2,
+        21,
+        30,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2022-11-5": {
+    "input": "77824af9a5ad62896ee8d8cb59a26e157b497c6845c458f693ab5c73c5eab097",
+    "output": "1ce9ab44063bd305c50e66df824d4f956bc30ec182550ca54a956e7aa2e9659c",
+    "source": {
+      "timing_app_cache_key": "cf516336d3b76c5b",
+      "timing_app_sha256": "e5c00397ab7e68f34fe10fc59d272fde3effb6b198c2ceec6caba7a89a8774a3"
+    },
+    "stints": [
+      [
+        "1",
+        4,
+        59,
+        71,
+        "MEDIUM",
+        0
+      ],
+      [
+        "10",
+        3,
+        41,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "14",
+        3,
+        58,
+        58,
+        "MEDIUM",
+        0
+      ],
+      [
+        "16",
+        3,
+        50,
+        58,
+        "HARD",
+        0
+      ],
+      [
+        "20",
+        3,
+        42,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "22",
+        3,
+        47,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "23",
+        3,
+        42,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "24",
+        3,
+        47,
+        70,
+        "MEDIUM",
+        0
+      ],
+      [
+        "3",
+        3,
+        45,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "31",
+        3,
+        45,
+        71,
+        "HARD",
+        0
+      ],
+      [
+        "4",
+        3,
+        44,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "44",
+        3,
+        52,
+        71,
+        "MEDIUM",
+        0
+      ],
+      [
+        "47",
+        3,
+        44,
+        70,
+        "HARD",
+        0
+      ],
+      [
+        "5",
+        3,
+        45,
+        70,
+        "MEDIUM",
+        2
+      ],
+      [
+        "55",
+        3,
+        51,
+        56,
+        "HARD",
+        0
+      ],
+      [
+        "6",
+        3,
+        36,
+        48,
+        "HARD",
+        0
+      ],
+      [
+        "63",
+        3,
+        41,
+        71,
+        "HARD",
+        3
+      ],
+      [
+        "77",
+        3,
+        40,
+        70,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2023-08-5": {
+    "input": "16a5e72ddce3beb06f374b8f4aa45c9f73f299a019ad48b72e8f074de4e4334f",
+    "output": "8938ef75d4b687c5e067a7121c8a213f15d2bdbb748cc97407ef91cd011e802f",
+    "source": {
+      "openf1_session_key": 9110,
+      "pit_sha256": "1e4e1b01509a2d7e99ed47a97621f3d797f8ea40ce91a0e07ea9bae0499e9863",
+      "timing_app_cache_key": "74efc052bf5b5175",
+      "timing_app_sha256": "042680ea224531f51556f58ba5510f20ae6191e2e709ba2a450d65d8c5a328b2"
+    },
+    "stints": [
+      [
+        "22",
+        3,
+        35,
+        70,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2024-23-3": {
+    "input": "4cf204447513aa29a230e3f97cd8cc2aa5b216baa28c689df183a0f5e66e882b",
+    "output": "6811281c21b56a960ebf6e99697003154ec44425a7798ea03810b25167d9b9a3",
+    "source": {
+      "openf1_session_key": 9654,
+      "pit_sha256": "467f8982edd4c2ab300380b4c4c6a65fe1715a4e29c3eaa61d14165f00ff1a75",
+      "timing_app_cache_key": "c4c3e95ca835e2e8",
+      "timing_app_sha256": "20eaec40fac6021480c597130208b20a9f66f9fbbee23d2eee1a9a17d6e3c3d6"
+    },
+    "stints": [
+      [
+        "11",
+        1,
+        1,
+        14,
+        "MEDIUM",
+        7
+      ],
+      [
+        "43",
+        1,
+        1,
+        19,
+        "MEDIUM",
+        0
+      ],
+      [
+        "77",
+        1,
+        1,
+        19,
+        "MEDIUM",
+        8
+      ]
+    ],
+    "table": "laps"
+  },
+  "2025-06-4": {
+    "input": "c953f91c4a2cacaf1b0f6dc3be1f873a219e0d495c83da63ca9e986d2fff9fbe",
+    "output": "7fc89f8c5ed6772ae54f78e2d55c5a1eca4b7513148d6c91a04834fa0ea0d390",
+    "segments_ms": {
+      "1": {
+        "Q1": 86870,
+        "Q2": 86643,
+        "Q3": 86204
+      },
+      "10": {
+        "Q1": 87710
+      },
+      "12": {
+        "Q1": 87077,
+        "Q2": 86606,
+        "Q3": 86271
+      },
+      "14": {
+        "Q1": 87604
+      },
+      "16": {
+        "Q1": 87417,
+        "Q2": 86948,
+        "Q3": 86754
+      },
+      "18": {
+        "Q1": 87830
+      },
+      "22": {
+        "Q1": 87298,
+        "Q2": 86959,
+        "Q3": 86943
+      },
+      "23": {
+        "Q1": 87042,
+        "Q2": 86855,
+        "Q3": 86682
+      },
+      "27": {
+        "Q1": 87473
+      },
+      "30": {
+        "Q1": 87444,
+        "Q2": 87363
+      },
+      "31": {
+        "Q1": 87450,
+        "Q2": 86967,
+        "Q3": 86824
+      },
+      "4": {
+        "Q1": 86955,
+        "Q2": 86499,
+        "Q3": 86269
+      },
+      "44": {
+        "Q1": 87279,
+        "Q2": 87006
+      },
+      "5": {
+        "Q1": 87343,
+        "Q2": 87151
+      },
+      "55": {
+        "Q1": 87098,
+        "Q2": 86847,
+        "Q3": 86569
+      },
+      "6": {
+        "Q1": 87301,
+        "Q2": 86987
+      },
+      "63": {
+        "Q1": 87014,
+        "Q2": 86575,
+        "Q3": 86385
+      },
+      "7": {
+        "Q1": 87422,
+        "Q2": 87186
+      },
+      "81": {
+        "Q1": 87006,
+        "Q2": 86269,
+        "Q3": 86375
+      },
+      "87": {
+        "Q1": 87999
+      }
+    },
+    "source": {
+      "classification": "https://www.formula1.com/en/results/2025/races/1259/miami/qualifying",
+      "f1db_sha256": "d80744840a72365e9655bbc867f856710dcc7ea2650496dffee8ad7ac8f864ef"
+    },
+    "table": "results"
+  },
+  "2025-06-5": {
+    "input": "e27e7abed6899956d6e010d562595d0cccf8bc3911969fa532aea63e5e94776a",
+    "output": "019d103f5c4b673f51917bb8f1a919a64621be1972e33afc38df8aba4401abcf",
+    "source": {
+      "openf1_session_key": 10033,
+      "pit_sha256": "f0c7d610b71a8df38b874679870fd74bb2d3a2bf5ed91915d3b88e7ec64b39a3",
+      "timing_app_cache_key": "8427010ba18bc0df",
+      "timing_app_sha256": "621741e05c308c6b2a6efd09829ad8cf3147b4199eeb2e3f86c32900791ff555"
+    },
+    "stints": [
+      [
+        "1",
+        1,
+        1,
+        26,
+        "MEDIUM",
+        0
+      ],
+      [
+        "1",
+        2,
+        27,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "10",
+        1,
+        1,
+        32,
+        "HARD",
+        0
+      ],
+      [
+        "10",
+        2,
+        33,
+        57,
+        "MEDIUM",
+        0
+      ],
+      [
+        "12",
+        1,
+        1,
+        25,
+        "MEDIUM",
+        0
+      ],
+      [
+        "12",
+        2,
+        26,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "14",
+        1,
+        1,
+        28,
+        "HARD",
+        1
+      ],
+      [
+        "14",
+        2,
+        29,
+        56,
+        "MEDIUM",
+        1
+      ],
+      [
+        "16",
+        1,
+        1,
+        29,
+        "MEDIUM",
+        0
+      ],
+      [
+        "16",
+        2,
+        30,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "22",
+        1,
+        1,
+        27,
+        "MEDIUM",
+        0
+      ],
+      [
+        "22",
+        2,
+        28,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "23",
+        1,
+        1,
+        26,
+        "MEDIUM",
+        0
+      ],
+      [
+        "23",
+        2,
+        27,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "27",
+        1,
+        1,
+        36,
+        "HARD",
+        0
+      ],
+      [
+        "27",
+        2,
+        37,
+        56,
+        "MEDIUM",
+        0
+      ],
+      [
+        "30",
+        1,
+        1,
+        28,
+        "HARD",
+        0
+      ],
+      [
+        "30",
+        2,
+        29,
+        36,
+        "MEDIUM",
+        0
+      ],
+      [
+        "4",
+        1,
+        1,
+        29,
+        "MEDIUM",
+        0
+      ],
+      [
+        "4",
+        2,
+        30,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "44",
+        1,
+        1,
+        28,
+        "HARD",
+        0
+      ],
+      [
+        "44",
+        2,
+        29,
+        57,
+        "MEDIUM",
+        0
+      ],
+      [
+        "55",
+        1,
+        1,
+        25,
+        "MEDIUM",
+        6
+      ],
+      [
+        "55",
+        2,
+        26,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "63",
+        1,
+        1,
+        29,
+        "HARD",
+        0
+      ],
+      [
+        "63",
+        2,
+        30,
+        57,
+        "MEDIUM",
+        0
+      ],
+      [
+        "81",
+        1,
+        1,
+        29,
+        "MEDIUM",
+        0
+      ],
+      [
+        "81",
+        2,
+        30,
+        57,
+        "HARD",
+        0
+      ],
+      [
+        "87",
+        1,
+        1,
+        27,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2025-13-5": {
+    "input": "89bbaaa64cbb6784dc3eae08d16cd63870cb68067a5fafd23142f81b6f644a07",
+    "output": "943310fda164b4baef8591f5f149a2acb9085c21201291a9b74704c5cdcedd14",
+    "source": {
+      "openf1_session_key": 9939,
+      "pit_sha256": "095b0741f827a9053f8484d113bd65f3f6b0932d64b9568c660e9191c7add249",
+      "timing_app_cache_key": "52c84cac3eaa60a2",
+      "timing_app_sha256": "ba8d6e25c30cde0978f2f09c566a776fde695c4308b62e89a236c57f14494bcc"
+    },
+    "stints": [
+      [
+        "12",
+        3,
+        31,
+        44,
+        "MEDIUM",
+        0
+      ],
+      [
+        "14",
+        3,
+        30,
+        44,
+        "MEDIUM",
+        0
+      ],
+      [
+        "27",
+        3,
+        33,
+        44,
+        "MEDIUM",
+        0
+      ],
+      [
+        "43",
+        3,
+        29,
+        44,
+        "MEDIUM",
+        0
+      ],
+      [
+        "55",
+        3,
+        27,
+        44,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2026-07-5": {
+    "input": "5620322e3261c9e01353b3ae40d3af4d741669c84a88b202215573c13ac0d58d",
+    "output": "0c53ca4a44c47ee7480b6b1b869b69246fec45cad906c82fb615a852ab3cdd53",
+    "source": {
+      "openf1_session_key": 11307,
+      "pit_sha256": "90d3e0c4cc09ac5b873b90c84f55925d0f825b05cbbca2c8194403d94a001eba",
+      "timing_app_cache_key": "4f05f71c1456cd27",
+      "timing_app_sha256": "482aeefe12b6368d4d716cffd81d2106d7d2ec676c12d326ec8e0b4410ea4960"
+    },
+    "stints": [
+      [
+        "87",
+        3,
+        40,
+        60,
+        "SOFT",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2026-11-5": {
+    "input": "c249e8fae25833b70ef42d336795f8f620acd0d106a7fa36c8cf5ed1ffef4b08",
+    "output": "6b2f1e46ba87133947fda06e5cd6e45ffb89f03bc9c8198e68e5ffed03baeca8",
+    "source": {
+      "openf1_session_key": 11342,
+      "pit_sha256": "baf86d31d1dc8237e2f737951645fd4274d45174a9af166ac927c84dcc1b94f7",
+      "timing_app_cache_key": "fa46ba5c5caeb913",
+      "timing_app_sha256": "9c628996bdbec5d162fa1ab140b68f699fae2077fdfe5d94128c012c405a51c7"
+    },
+    "stints": [
+      [
+        "11",
+        2,
+        22,
+        46,
+        "MEDIUM",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2026-16-5": {
+    "input": "a7553f285f87ccaeb613efcf6e28c0440fb46f61666aaba2294bf58a5d884750",
+    "output": "626d645ed48556d23c3a5ad175428b3e36e37a98f7250270482d3323a63fd502",
+    "source": {
+      "openf1_session_key": 11731,
+      "pit_sha256": "2232b7ee43afa003cdc3e9b76815d17593d0f6f80b0e3c6a402357e72b69fb4a",
+      "timing_app_cache_key": "380ffab284775fe5",
+      "timing_app_sha256": "3872ee70314ec286bc0bbc3e8cbfbdb0831f8d99691d00736ab149960651c7ae"
+    },
+    "stints": [
+      [
+        "14",
+        3,
+        32,
+        45,
+        "HARD",
+        0
+      ],
+      [
+        "14",
+        4,
+        46,
+        55,
+        "SOFT",
+        0
+      ],
+      [
+        "16",
+        4,
+        29,
+        43,
+        "SOFT",
+        3
+      ],
+      [
+        "18",
+        5,
+        44,
+        55,
+        "SOFT",
+        0
+      ],
+      [
+        "23",
+        4,
+        30,
+        41,
+        "SOFT",
+        0
+      ],
+      [
+        "30",
+        3,
+        31,
+        45,
+        "HARD",
+        0
+      ],
+      [
+        "31",
+        3,
+        30,
+        41,
+        "HARD",
+        0
+      ],
+      [
+        "41",
+        4,
+        44,
+        55,
+        "SOFT",
+        0
+      ],
+      [
+        "43",
+        3,
+        32,
+        42,
+        "HARD",
+        0
+      ],
+      [
+        "43",
+        4,
+        43,
+        55,
+        "MEDIUM",
+        0
+      ],
+      [
+        "6",
+        3,
+        32,
+        44,
+        "SOFT",
+        3
+      ],
+      [
+        "87",
+        4,
+        39,
+        55,
+        "HARD",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2026-17-5": {
+    "input": "58616b5bc78d5abac87568e65ca3001083a88373677df03dff08b938a81e0782",
+    "output": "c73e7452d3900e605847d05f029225ed63afe6fe6f651216b7a8b809df6388b3",
+    "source": {
+      "openf1_session_key": 11388,
+      "pit_sha256": "6dfeddad20f581c893d6d93d12aa5b8733af481eac95b132ef698d47a23d7ece",
+      "timing_app_cache_key": "7090b794c57fabac",
+      "timing_app_sha256": "959cc787ee3007837c31f5d38054376ef9bfa545351e3b58eb986cf2c75aed4c"
+    },
+    "stints": [
+      [
+        "14",
+        2,
+        36,
+        61,
+        "MEDIUM",
+        0
+      ],
+      [
+        "18",
+        2,
+        27,
+        36,
+        "MEDIUM",
+        0
+      ],
+      [
+        "6",
+        2,
+        34,
+        62,
+        "SOFT",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2026-18-5": {
+    "input": "6f61f65cd96dfa1fdac1697119cf48455e665a1a9f7cdfaf39b4893fff2040ae",
+    "output": "2f4284a89164e8e48ae11eb63ba2ba8ee2060e591a9bf2c3269c587cba6c8ce2",
+    "source": {
+      "openf1_session_key": 11396,
+      "pit_sha256": "663a15a60839ce38ac2edb8368849068dfa5505b81c603dc75e65017050e907c",
+      "timing_app_cache_key": "5c1520826a2f8454",
+      "timing_app_sha256": "39f37340e651e6b0eb749626a08f05ec9889901afbf06d59688d5de5cbe1e794"
+    },
+    "stints": [
+      [
+        "18",
+        2,
+        16,
+        41,
+        "SOFT",
+        0
+      ]
+    ],
+    "table": "laps"
+  },
+  "2026-20-5": {
+    "input": "20268c48adcfc3a4ecfc08897eb4f46fed3c953af4741558cdd95e72f6319e33",
+    "output": "9c50efdb8dfbd49c7d7a9debcf37a0bc84dd5a41737a625819b26cd5d6b825db",
+    "source": {
+      "openf1_session_key": 11412,
+      "pit_sha256": "6d3c70d2fd6bdcb5ae7cc6fcea94060a5b46bfcd418c3aaeb781e4826738af55",
+      "timing_app_cache_key": "3a9deaf10cd7a313",
+      "timing_app_sha256": "6414c15a289a08f680b480b04fd07e6c69730e18efb3fe7f203411f0597d44cb"
+    },
+    "stints": [
+      [
+        "18",
+        2,
+        17,
+        30,
+        "SOFT",
+        0
+      ]
+    ],
+    "table": "laps"
+  }
+}

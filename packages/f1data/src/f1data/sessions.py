@@ -192,6 +192,8 @@ def export_session(session, directory, metadata, telemetry):
         "source": "FastF1 historical session API; processed provider extracts, not wire captures",
         "availability_note": "Collection time is not original historical publication time. Results and lap accuracy flags may include retrospective corrections.",
     }
+    from .session_repairs import apply_reviewed
+    apply_reviewed(directory, manifest)
     atomic_json(directory / "manifest.json", manifest)
     # an approved lap fill (config/lap-fills.json) is re-applied after every (re)ingestion of its session
     from .lapfill import apply_configured
