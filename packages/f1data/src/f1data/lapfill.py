@@ -19,6 +19,10 @@ Rules (2026-12-06, agreed with the owner and the analysis service):
   3 every lap carries LapSource: "fastf1" or "jolpica";
   4 the session manifest records the fill (laps, rows, Jolpica pages and their SHA-256) and the new file checksum.
 
+  5 with "clock" in the entry (OpenF1 fills only), the laps' clock is rebuilt: each lap starts where the car's last one
+    ended and lasts its lap time, accepted only if OpenF1's own lap starts agree within CLOCK_S; pit entries and exits
+    come from OpenF1's pit list, accepted only if it reproduces FastF1's on the laps both have.
+
     f1data lapfill preview --session-id 2026-19-5 [--csv out.csv]
     f1data lapfill apply   --session-id 2026-19-5
 """
@@ -153,7 +157,11 @@ def build(data_root, fill, *, directory=None):
             merged.loc[mask, "FastF1TrackStatus"] = merged.loc[mask, "TrackStatus"]
             merged.loc[mask, "TrackStatus"] = code
             merged.loc[mask, "TrackStatusSource"] = "openf1"
-    filled = (("Time", "LapStartTime", "LapStartDate", "PitInTime", "PitOutTime", "SpeedFL") if source == "openf1" else
+    if fill.get("clock"):
+        validation["clock"], found = _rebuild_clock(data_root, fill, merged)
+        problems += found
+    filled = (() if fill.get("clock") else ("Time", "LapStartTime", "LapStartDate", "PitInTime", "PitOutTime", "SpeedFL")
+              if source == "openf1" else
               ("Compound", "TyreLife", "Stint", "Sector1Time", "Time", "LapStartTime", "PitInTime", "PitOutTime",
                "TrackStatus", "SpeedST"))
     added = merged[merged.LapSource == source]
@@ -174,6 +182,7 @@ def build(data_root, fill, *, directory=None):
 
 
 GREEN_AGREEMENT_MIN = 0.99           # rebuilt track status must agree with FastF1 (green or not) on this share
+CLOCK_S = 1.0                        # OpenF1's lap starts and pit entries must agree with the rebuilt clock within this
 EDGE_S = 1.0                         # a flag change this close to a lap's start or end: its status stays unknown
 DELETED_RE = r"CAR (\d+) \(\w+\) TIME [\d:.]+ DELETED - (.*?) LAP (\d+)"
 
@@ -225,6 +234,54 @@ def lap_status(changes, start, end):
         if c not in out:
             out.append(c)
     return "".join(out)
+
+
+def _rebuild_clock(data_root, fill, merged):
+    """Clock and pit times of the added laps, written into `merged`; (what was checked, problems)."""
+    from . import openf1
+    data, _ = openf1.load(data_root / "external" / "openf1", fill["openf1_session_key"])
+    problems = []
+    zero = (merged.LapStartDate - merged.LapStartTime).dropna().iloc[0]
+    utc = lambda text: pd.Timestamp(text).tz_convert(None) - zero
+    starts = {(str(x["driver_number"]), int(x["lap_number"])): utc(x["date_start"]) for x in data["laps"] if x["date_start"]}
+    added = merged.LapSource.eq("openf1")
+    offset = [(starts[k] - s).total_seconds() for k, s in zip(zip(merged.DriverNumber[~added], merged.LapNumber[~added].astype(int)),
+                                                              merged.LapStartTime[~added]) if k in starts and k[1] >= fill["laps"][0] - 5]
+    usual, worst = float(np.median(offset)), 0.0
+    for _, rows in merged[added].sort_values("LapNumber").groupby("DriverNumber"):
+        for i, row in rows.iterrows():
+            last = merged[(merged.DriverNumber == row.DriverNumber) & (merged.LapNumber == row.LapNumber - 1)].Time
+            if len(last) != 1 or pd.isna(last.iloc[0]):
+                problems.append(f"clock: car {row.DriverNumber} lap {int(row.LapNumber)} has no lap before it")
+                break
+            merged.loc[i, ["LapStartTime", "Time"]] = [last.iloc[0], last.iloc[0] + row.LapTime]
+            merged.loc[i, "LapStartDate"] = last.iloc[0] + zero
+            start = starts.get((row.DriverNumber, int(row.LapNumber)))
+            worst = max(worst, abs((start - last.iloc[0]).total_seconds() - usual)) if start is not None else np.inf
+    if not worst <= CLOCK_S:
+        problems.append(f"clock: OpenF1's lap starts differ by {worst:.2f} s")
+    # OpenF1 dates a stop by the car's exit and gives the time in the lane
+    stops = {(str(x["driver_number"]), int(x["lap_number"])): (utc(x["date"]), x["lane_duration"]) for x in data["pit"]
+             if x["lane_duration"]}
+    both = [(abs((stops[k][0] - pd.Timedelta(seconds=stops[k][1]) - t).total_seconds()))
+            for k, t in zip(zip(merged.DriverNumber, merged.LapNumber.astype(int)), merged.PitInTime)
+            if pd.notna(t) and k in stops]
+    if not both or max(both) > CLOCK_S:
+        problems.append(f"clock: OpenF1's pit entries differ by {max(both, default=np.inf):.2f} s")
+    filled = []
+    for (car, lap), (left, lane) in sorted(stops.items()):
+        here = merged[(merged.DriverNumber == car) & (merged.LapNumber == lap)]
+        if here.empty or here.LapSource.iloc[0] != "openf1":
+            continue
+        after = merged[(merged.DriverNumber == car) & (merged.LapNumber == lap + 1)]
+        entered = left - pd.Timedelta(seconds=lane)
+        if not here.LapStartTime.iloc[0] < entered <= here.Time.iloc[0] + pd.Timedelta(seconds=1):
+            problems.append(f"clock: car {car} enters the pits outside lap {lap}")
+        merged.loc[here.index, "PitInTime"] = entered
+        merged.loc[after.index, "PitOutTime"] = left
+        filled.append([car, lap])
+    return {"lap_starts_usual_offset_s": usual, "lap_starts_worst_s": worst, "pit_entries_compared": len(both),
+            "pit_entries_worst_s": max(both, default=None), "pit_stops_filled": filled}, problems
 
 
 def _openf1_fields(data_root, fill, laps, add, directory):

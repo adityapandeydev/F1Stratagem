@@ -126,3 +126,16 @@ python -m pytest packages/f1data
 ```
 
 All tests run offline.
+
+## Reviewed repairs
+
+Some sessions reach us with laps, clock times or tyre sets missing or on the wrong lap. `source/` keeps the provider's extract; the
+corrections go into `normalized/` and are applied again after every re-ingestion:
+
+- `config/session-repairs.json` (`session_repairs.py`): qualifying times, tyre sets (each from its pit stop), and races in which the
+  feed lost laps: the laps come back with their official time, the later ones get their right number, clock, position and track status.
+  A rule holds the checksum of the table it starts from and of its result, and refuses anything else.
+- `config/lap-fills.json` (`lapfill.py`): the end of a race the feed never had, from OpenF1 or Jolpica, with the clock rebuilt from the
+  lap times and checked against OpenF1's own lap starts.
+
+Added laps are marked in `LapSource`.
