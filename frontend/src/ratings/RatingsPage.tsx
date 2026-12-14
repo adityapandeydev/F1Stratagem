@@ -1,52 +1,78 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import type { RatingsSeason as RatingsSeasonResponse } from '../api/types/ratings-season'
 import type { RatingsRace as RatingsRaceResponse } from '../api/types/ratings-race'
 import { Card } from '../ui/Card'
-import { Method } from '../ui/Method'
-import { ratingsDrive } from '../methods/other'
+import { Method, type Note } from '../ui/Method'
+import { ratingsDrive } from '../methods/ratings'
+import { seasonsList } from '../seasons/shared'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
-import { Anatomy, CardKey, CATS, DriverCard, FieldTable, median, place, scoresOf, SeasonChart, two, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
+import { Anatomy, CardKey, catName, CATS, DriverCard, FieldTable, median, place, said, scoresOf, SeasonChart, two, whole, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
 import { HeadToHead, RaceHeadToHead, type Side } from './HeadToHead'
 import './ratings.css'
 
 const rtPodium = 'mt-1.5 gap-4.5 grid grid-cols-3 items-end [&&]:upto-1000:grid-cols-[1fr]'
 
-const SEASON = 2026
-/** Driver ratings of 2026: the season (mean of the rated Grands Prix) or one Grand Prix. */
+/** The first season with lap data, so with ratings. */
+const FIRST = 2018
+/** Driver ratings of a season: the season itself or one Grand Prix. /ratings is the newest season. */
 export function RatingsPage() {
-  const { round } = useParams()
+  const { season: asked, round } = useParams()
+  const seasons = useApi(seasonsList, [])
+  if (seasons.status === 'loading') return <main className="championship ratings"><Loading/></main>
+  const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
+  const n = Number(asked)
+  // an address from before the seasons: /ratings/7 was round 7 of 2026
+  if (asked && n > 0 && n < 100) return <Navigate replace to={`/ratings/2026/${n}`}/>
+  const year = asked ? n : latest
+  return <SeasonPage key={year} year={year} round={round ? Number(round) : null} years={Array.from({ length: latest - FIRST + 1 }, (_, i) => latest - i)}/>
+}
+
+function SeasonPage({ year, round: r, years }: { year: number; round: number | null; years: number[] }) {
   const navigate = useNavigate()
-  const r = round ? Number(round) : null
-  const season = useApi(signal => getJson<RatingsSeasonResponse>(`/api/v1/ratings/${SEASON}`, signal), [])
+  const season = useApi(signal => getJson<RatingsSeasonResponse>(`/api/v1/ratings/${year}`, signal), [year])
   const races = season.status === 'ok' ? season.data.races : []
-  const options = [{ id: 'season', label: `Season ${SEASON}` }, ...[...races].reverse().map(x => ({ id: String(x.round), label: x.name, short: `R${x.round}` }))]
+  const options = [{ id: 'season', label: `Season ${year}` }, ...[...races].reverse().map(x => ({ id: String(x.round), label: x.name, short: `R${x.round}` }))]
   const shown = r ? races.find(x => x.round === r) : null
   return <main className="championship ratings [--chip:#6f78ff] [--weak:#ff9f0a] light:[--chip:#4f58e6] light:[--weak:#d97706]" aria-labelledby="ratings-title">
     <header className="champ-heading">
-      <div><p className="eyebrow">{SEASON} · {shown ? `round ${shown.round} · ${shown.name}` : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</p>
+      <div><p className="eyebrow">{year} · {shown ? `round ${shown.round} · ${shown.name}` : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</p>
         <h1 id="ratings-title">Ratings</h1>
-        <p className="mt-2 max-w-[640px] text-muted text-[15px] leading-[1.5]">What each driver did with the car he had: seven categories out of 100, an overall out of 10. 100 is the most the car allowed.</p></div>
+        <p className="mt-2 max-w-[640px] text-muted text-[15px] leading-[1.5]">What each driver did with the car he had, in seven categories and a rating out of 10. 90 is what that car was good for; more is beyond it.</p></div>
       <div className="champ-actions analysis-pickers gap-2 flex items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
-        <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : `Season ${SEASON}`} value={r ? String(r) : 'season'}
-          options={options} onChange={k => navigate(k === 'season' ? '/ratings' : `/ratings/${k}`)}/>
+        <ChampionshipPicker docked={false} label="Season" caption={String(year)} value={String(year)}
+          options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={y => navigate(`/ratings/${y}`)}/>
+        <ChampionshipPicker docked={false} label="Grand Prix" caption={shown ? shown.name : 'Whole season'} value={r ? String(r) : 'season'}
+          options={options} onChange={k => navigate(k === 'season' ? `/ratings/${year}` : `/ratings/${year}/${k}`)}/>
       </div>
     </header>
     {season.status === 'loading' ? <Loading/>
-      : season.status === 'error' ? <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
+      : season.status === 'error' ? season.error.status === 404 ? <Card><Empty>{season.error.message}</Empty></Card> : <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
       : r ? <RaceRatings round={r} season={season.data}/> : <SeasonRatings data={season.data}/>}
-    <Card eyebrow="Method" title="How a drive is rated">
-      <Method lead="Every Grand Prix rates what each driver did with that car that weekend: seven categories out of 100, where 100 is the most the car allowed, and an overall out of 10. The season is the mean of the Grands Prix he finished." m={ratingsDrive}/>
-    </Card>
   </main>
 }
 
 const mean = (xs: number[]) => xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null
 const mediansOf = (rows: Scores[]): Scores => Object.fromEntries(CATS.map(([k]) => [k, median(rows.map(r => r[k]).filter((v): v is number => v != null))]))
+/** Why a score does not come from the drive itself: the reason in words. */
+const REASON: Record<string, string> = { car_failure: 'The car failed', stopped_by_others: 'Stopped by someone else', nothing_to_gain: 'Nothing to gain', own_mistake: "The driver's own mistake" }
+/** What was reviewed in this race, for the ! of its card: a custom score first and marked, then the reasons, then what the rules made neutral. */
+function reviewNotes(d: RatingsRaceResponse): Note[] {
+  const all = d.drivers.flatMap(x => x.categories.map(c => ({ x, c })))
+  const custom = all.filter(({ c }) => c.review?.reason === 'custom'), seen = new Set<string>()
+  return [
+    ...custom.filter(({ x, c }) => { const k = x.driver.id + c.review!.note; return !seen.has(k) && !!seen.add(k) }).map(({ x, c }): Note => [`${x.driver.name}: set by hand`,
+      <span className="block mt-1 px-3 py-2 rounded-[10px] border border-[rgb(242_169_0/55%)] bg-[rgb(242_169_0/12%)] text-ink">{c.detail ? `${catName(c.key)} ${whole(c.score)}. ` : 'The race rating. '}{c.review!.note}</span>]),
+    ...all.filter(({ c }) => c.review && c.review.reason !== 'custom').map(({ x, c }): Note => [`${x.driver.name}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`,
+      <>{c.review!.note || REASON[c.review!.reason]} {c.review!.reason === 'own_mistake' ? 'It counts as last place.' : 'It counts as the average drive, neither for nor against.'}</>]),
+    ...all.filter(({ c }) => c.basis === 'neutral').map(({ x, c }): Note => [`${x.driver.name}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`,
+      <>{c.detail.slice(0, 1).toUpperCase() + c.detail.slice(1)}. It counts as the average drive, neither for nor against.</>]),
+  ]
+}
 const SORTS = ['Overall', ...CATS.map(c => c[1])] as const
 
 /** The season: the top three as cards, every driver in one table with the form round by round, then one driver's season and one drive. */
@@ -95,9 +121,10 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
         <label className="gap-2 inline-flex items-center text-muted text-[13px] whitespace-nowrap"><input type="checkbox" checked={min} onChange={e => setMin(e.target.checked)}/> Half the races or more</label></div>}>
       <FieldTable rows={rows} year={data.season} sort={sort} selected={sel.driver.id} select={id => setPicked({ id, round: null })}
         rounds={detail.status === 'ok' ? data.races.length : undefined}
-        note={<>Showing {shown.length} of {data.drivers.length}. The season is the mean of the Grands Prix he finished. Form: each Grand Prix's overall, shaded
+        note={<>Showing {shown.length} of {data.drivers.length}. Form: each Grand Prix's rating, shaded
           from the lowest to the highest; dashed: not rated that weekend (did not finish), empty: not entered.
           {detail.status === 'loading' && ' Loading the form round by round…'}{detail.status === 'error' && ' The form round by round could not be loaded.'}</>}/>
+      <Method m={ratingsDrive} c={{ rules: data.rules, season: true, best: sel, year: data.season }} lead="Every race counts in full, also what is beyond 100; the season is worked out again after each race."/>
     </Card>
     {detail.status === 'ok' && <HeadToHead sides={sides} races={data.races} year={data.season}/>}
     {detail.status === 'ok' ? <div className="gap-4.5 grid grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] items-start [&&]:upto-1200:grid-cols-[1fr]">
@@ -110,7 +137,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
 
 /** One Grand Prix: the top three of the weekend as cards, every driver in one table, the picked drive taken apart. */
 function RaceRatings({ round, season }: { round: number; season: RatingsSeasonResponse }) {
-  const state = useApi(signal => getJson<RatingsRaceResponse>(`/api/v1/ratings/${SEASON}/${round}`, signal), [round])
+  const state = useApi(signal => getJson<RatingsRaceResponse>(`/api/v1/ratings/${season.season}/${round}`, signal), [season.season, round])
   const [sort, setSort] = useState<string>('Overall')
   const [open, setOpen] = useState<string | null>(null)
   if (state.status === 'loading') return <Loading/>
@@ -120,8 +147,8 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
   const medians = mediansOf(rated.map(x => scoresOf(x.categories)))
   const seasonOf = (id: string) => season.drivers.find(x => x.driver.id === id)?.scores.overall
   const rows: FieldRow[] = d.drivers.map(x => ({ id: x.driver.id, name: x.driver.name, team: x.team.name, overall: x.overall, status: x.status,
-    scores: scoresOf(x.categories), carried: new Set(x.categories.filter(c => c.basis === 'carried').map(c => c.key)),
-    tips: Object.fromEntries(x.categories.map(c => [c.key, c.basis === 'carried' ? 'No evidence this race: carried from his earlier races this season' : c.basis === 'none' ? `Not rated: ${c.detail}` : c.detail])) }))
+    scores: scoresOf(x.categories), soft: new Set(x.categories.filter(c => c.basis === 'neutral' || c.basis === 'reviewed').map(c => c.key)),
+    tips: Object.fromEntries(x.categories.map(c => [c.key, said(c)])) }))
   const sel = d.drivers.find(x => x.driver.id === open) ?? rated[0] ?? d.drivers[0]
   const top = rated.slice(0, 3)
   const date = new Date(d.race.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
@@ -135,7 +162,8 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
     <Card eyebrow={`Round ${d.race.round} · ${date}`} title={d.race.name}
       actions={<Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>}>
       <FieldTable rows={rows} year={d.season} sort={sort} selected={sel.driver.id} select={setOpen}
-        note="Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories; faded: no evidence this race, carried from his earlier races. A driver who did not finish is not rated."/>
+        note="Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories; dashed edge: not from the drive itself, the reason is under the !. A driver who did not finish is not rated."/>
+      <Method m={ratingsDrive} c={{ rules: d.rules, race: rated[0], year: d.season }} notes={reviewNotes(d)} lead="90 is what this car was good for from that place; more is beyond it and counts in full."/>
     </Card>
     <Anatomy d={sel} race={d.race} eyebrow={`Anatomy of a drive · ${sel.driver.name}`}/>
     <RaceHeadToHead key={round} drivers={rated} race={d.race} year={d.season}/>

@@ -12,10 +12,11 @@ export interface ControlRaceRow {
   event_key: string
   name: string
   not_rated: number
-  overrides: number
   published: boolean
   rated: number
+  reviews: number
   round: number
+  to_review: number
 }
 export interface RatingSeasonDriver {
   driver: DriverRef

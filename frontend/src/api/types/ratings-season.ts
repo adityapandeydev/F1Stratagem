@@ -4,6 +4,7 @@ export interface RatingsSeason {
   as_of_event: string
   drivers: RatingSeasonDriver[]
   races: RatingRace[]
+  rules: RatingRule[]
   season: number
 }
 export interface RatingSeasonDriver {
@@ -36,4 +37,11 @@ export interface RatingRace {
   event_key: string
   name: string
   round: number
+}
+export interface RatingRule {
+  average: number
+  key: string
+  neutral: number
+  season_races: number
+  weight: number
 }

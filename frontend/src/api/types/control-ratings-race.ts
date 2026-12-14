@@ -3,6 +3,7 @@
 export interface ControlRatingsRace {
   drivers: ControlDrive[]
   race: ControlRaceRow
+  rules: RatingRule[]
   season: number
 }
 export interface ControlDrive {
@@ -10,8 +11,8 @@ export interface ControlDrive {
   computed: ControlComputed
   driver: DriverRef
   overall: number | null
-  overrides: RatingOverride[]
   rated: boolean
+  reviews: RatingReview[]
   status: string
   team: TeamRef
 }
@@ -19,8 +20,13 @@ export interface RatingCategory {
   basis: string
   detail: string
   key: string
+  review: RatingReason | null
   score: number | null
   weight: number
+}
+export interface RatingReason {
+  note: string
+  reason: string
 }
 export interface ControlComputed {
   categories: {
@@ -33,10 +39,11 @@ export interface DriverRef {
   name: string
   segment?: string
 }
-export interface RatingOverride {
+export interface RatingReview {
   category: string
   note: string
-  score: number
+  reason: string
+  score: number | null
   updated_at: string
 }
 export interface TeamRef {
@@ -50,8 +57,16 @@ export interface ControlRaceRow {
   event_key: string
   name: string
   not_rated: number
-  overrides: number
   published: boolean
   rated: number
+  reviews: number
   round: number
+  to_review: number
+}
+export interface RatingRule {
+  average: number
+  key: string
+  neutral: number
+  season_races: number
+  weight: number
 }

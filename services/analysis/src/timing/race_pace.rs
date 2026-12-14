@@ -611,10 +611,11 @@ mod historical_wear {
         let w = p.historical_wear.as_ref().unwrap();
         assert!(w.iter().all(|h| h.from_event.as_deref() == Some("2019-10")), "{w:?}");
         assert!(season::not_counted(Some(&p)).is_none());
-        // Monaco 2022 has no earlier race on the 18-inch tyres there
+        // Monaco 2022 has no earlier race on the 18-inch tyres there, and measures its own wear (its tyre records are complete)
         let laps = archive.laps("2022-07-5").unwrap();
         let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2022-07", Some(&history));
-        assert!(p.unwrap().historical_wear.is_none() && why.is_some());
+        let p = p.unwrap();
+        assert!(p.tyre_corrected && p.historical_wear.is_none() && why.is_none());
         // Australia 2023: hard and medium from 2022, the C4 soft by the relation rule
         let laps = archive.laps("2023-03-5").unwrap();
         let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2023-03", Some(&history));

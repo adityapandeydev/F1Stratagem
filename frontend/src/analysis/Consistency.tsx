@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react'
+import { Link } from 'react-router'
 import { Method } from '../ui/Method'
 import { steadyRace, steadySeason } from '../methods/race'
-import { api } from '../api/client'
+import { api, getJson } from '../api/client'
+import type { RatingsSeason } from '../api/types/ratings-season'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
@@ -48,13 +50,24 @@ export function RaceConsistency({ year, round, session }: { year: number; round:
   </Card>
 }
 
-/** A season: each driver's typical race (the median of their races' figures). */
+/** A season: each driver's consistency score as the ratings have it (every race moves him from the average driver towards his own
+ *  races, so a few steady races do not beat a steady season), with the lap scatter of his typical race. */
 export function SeasonConsistency({ year }: { year: number }) {
+  const ratings = useApi(signal => getJson<RatingsSeason>(`/api/v1/ratings/${year}`, signal), [year])
   const state = useApi(signal => api.seasonTraffic(year, signal), [year])
-  if (state.status !== 'ok') return null
-  return <Card className="champ-full cons-season mb-(--section-gap)" eyebrow="Consistency" title="Most consistent drivers" actions={<span className="chip">typical race, lap scatter in seconds · lower is steadier</span>}>
-    <Bars year={year} rows={state.data.drivers.map(d => ({ key: d.driver!.id, code: d.driver!.code, team: d.team.name,
-      sd: d.consistency_sd_s, detail: count(d.consistency_races, 'race'), note: 'No race with 10 measured laps.' }))}/>
-    <Method m={steadySeason}/>
+  if (ratings.status !== 'ok') return null
+  const typical = new Map(state.status === 'ok' ? state.data.drivers.map(d => [d.driver!.id, d] as const) : [])
+  const rows = ratings.data.drivers.filter(d => d.scores.consistency != null).sort((a, b) => b.scores.consistency! - a.scores.consistency!)
+  if (!rows.length) return null
+  const top = rows[0].scores.consistency!, low = Math.min(60, ...rows.map(d => d.scores.consistency!)) - 2, rule = ratings.data.rules.find(r => r.key === 'consistency')
+  return <Card className="champ-full cons-season mb-(--section-gap)" eyebrow="Consistency" title="Most consistent drivers" actions={<span className="chip">season score · higher is steadier</span>}>
+    <ol className="cs-chart">{rows.map((d, i) => { const t = typical.get(d.driver.id)
+      return <li key={d.driver.id} className={`tint ${csChartLi}`} style={{ ...colour(d.team.name, year), '--i': Math.min(i, 24) } as CSSProperties}>
+        <span className="fl-num pit-n">{i + 1}</span>
+        <span className="pace-team"><i className="bg-(color:--series)"/>{t?.driver?.code ?? d.driver.name.split(' ').slice(-1)[0]}<small>{teamDisplayName(d.team.name, year)}</small></span>
+        <span className="rounded-[5px] relative h-2.5 bg-ink-6"><b className="right-auto left-0 inset-y-0 rounded-[5px] absolute bg-(color:--series)" style={{ width: `${(d.scores.consistency! - low) / (top - low) * 100}%` }}/></span>
+        <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{d.scores.consistency!.toFixed(1)}<small className="pit-n text-[10.5px] block">{count(d.races, 'race')}{t?.consistency_sd_s != null && ` · ${t.consistency_sd_s.toFixed(2)} s`}</small></span>
+      </li> })}</ol>
+    <Method m={steadySeason} c={{ rule }} lead={<>The same figure as on the <Link className="underline" to={`/ratings/${year}`}>Ratings</Link> page, with the lap scatter of a typical race.</>}/>
   </Card>
 }

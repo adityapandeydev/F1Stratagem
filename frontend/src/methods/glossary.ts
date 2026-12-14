@@ -15,7 +15,7 @@ export const GLOSSARY = {
   tyreAge: ['Tyre age', 'Laps a set of tyres has done, counting any laps in an earlier session.'],
   undercut: ['Undercut', 'Stopping before the car ahead to pass it on fresh tyres while it stays out. Stopping later is an overcut.'],
   tow: ['Tow', "Running in a car's wake on a straight: less air to push through, so more speed."],
-  potential: ['Potential', 'The most the car allowed that weekend. A drive is rated against it.'],
+  potential: ['Potential', 'The place a car was good for that weekend, judged from its earlier races and the teammate that day, never from the drive being rated.'],
   dry: ['Dry session', 'A session in which nobody ran intermediate or wet tyres.'],
 } as const
 

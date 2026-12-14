@@ -410,17 +410,18 @@ rate-limited.
 POST /api/v1/control/login                  {password} → {signed_in, csrf_token} and the cookie
 POST /api/v1/control/logout
 GET  /api/v1/control/me                     {signed_in, csrf_token}
-GET  /api/v1/control/ratings                seasons with ratings (from 2026)
-GET  /api/v1/control/ratings/{season}       its rated races (published, approved, corrections) and the season as shown
-GET  /api/v1/control/ratings/{season}/{round}   every drive: computed, as shown, the corrections
-PUT  /api/v1/control/ratings/{season}/{round}/{driver}   {category, score (null clears), note}
+GET  /api/v1/control/ratings                seasons with ratings (from 2018)
+GET  /api/v1/control/ratings/{season}       its rated races (published, approved, reviews, what is left to explain) and the season as shown
+GET  /api/v1/control/ratings/{season}/{round}   every drive: computed, as shown, the reviews
+PUT  /api/v1/control/ratings/{season}/{round}/{driver}   {category, reason (empty clears), score (custom only), note}
 POST|DELETE /api/v1/control/ratings/{season}/{round}/approval
 ```
 
-Ratings corrections (`app.rating_overrides`): a category score (0-100) replaces the computed one and the race rating is
-recomputed from the categories with the output's weights; a race rating (`overall`, 0-10) sets it directly and is the only
-way to rate a driver who did not finish (the race then counts in his season). The public ratings routes apply them at once
-(not cached). Publication: every race of 2026 as computed; from 2027 a race only once approved (`app.rating_approvals`).
+Ratings reviews (`app.rating_reviews`): the owner gives a reason, each with a fixed effect (car failure, stopped by others, nothing to gain:
+neutral; own mistake, qualifying only: last place); only a custom review carries a score (0-150, or the race rating 0-9.9, the only way
+to rate a driver who did not finish) and it needs its reason in words. The race rating follows at once. The season values and the best drives are stored
+one per key (`app.rating_store`) and replaced when the rating output, the reviews or the published races change. Publication: every race through 2026;
+from 2027 once approved (`app.rating_approvals`) or by itself five days after the race.
 
 Jobs from the panel: a race weekend download (`f1data.race-download`: the archive in the repository's `data/`, then the
 analysis), the analysis (`analysis.generate`: the local database; the cloud copy only with `cloud=yes`), the standings

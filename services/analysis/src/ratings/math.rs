@@ -1,121 +1,135 @@
-//! Battles from laps: the attacker within a second of the car one place ahead, lap after lap. Pure functions.
+//! Small numeric tools of the ratings. Pure functions; every sum runs in the order given, so the same data give the same bits.
 
-use std::collections::{BTreeMap, HashSet};
+use nalgebra::{DMatrix, DVector};
 
-/// One car's lap for battle detection.
-#[derive(Debug, Clone)]
-pub struct BLap {
-    pub driver: String,
-    pub lap: u32,
-    pub end_s: Option<f64>,
-    pub position: Option<u32>,
-    pub pit_in: bool,
-    pub pit_out: bool,
-    pub tyre_age: Option<f64>,
-    /// track status free of safety car, VSC and red flag
-    pub green: bool,
-}
-
-/// A battle: the attacker within `WINDOW_S` of the car one place ahead at the end of the previous lap, lap after lap.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Battle {
-    pub attacker: String,
-    pub defender: String,
-    pub first_lap: u32,
-    pub laps: u32,
-    pub tyre_diff: f64,
-    pub passed: bool,
-}
-
-pub const WINDOW_S: f64 = 1.0;
-
-/// Battles of one race. `excluded` = laps that are not battle laps (the two laps after a neutralisation ends); `passes` =
-/// (lap, passer, passed) on track.
-pub fn battles(laps: &[BLap], excluded: &HashSet<u32>, passes: &HashSet<(u32, String, String)>) -> Vec<Battle> {
-    let mut at: BTreeMap<u32, BTreeMap<&str, &BLap>> = BTreeMap::new();
-    for l in laps {
-        at.entry(l.lap).or_default().insert(l.driver.as_str(), l);
+pub fn median(v: &[f64]) -> Option<f64> {
+    if v.is_empty() {
+        return None;
     }
-    let last = at.keys().copied().max().unwrap_or(0);
-    // (attacker, defender) -> the open battle
-    let mut open: BTreeMap<(String, String), Battle> = BTreeMap::new();
-    let mut out = vec![];
-    for lap in 2..=last {
-        let (Some(prev), Some(now)) = (at.get(&(lap - 1)), at.get(&lap)) else { continue };
-        // the order at the end of the previous lap
-        let mut order: Vec<&BLap> = prev.values().filter(|l| l.position.is_some() && l.end_s.is_some()).copied().collect();
-        order.sort_by_key(|l| l.position);
-        let mut live: HashSet<(String, String)> = HashSet::new();
-        if !excluded.contains(&lap) {
-            for w in order.windows(2) {
-                let (y, x) = (w[0], w[1]);
-                if x.position != y.position.map(|p| p + 1) {
-                    continue;
-                }
-                let (Some(xn), Some(yn)) = (now.get(x.driver.as_str()), now.get(y.driver.as_str())) else { continue };
-                // both racing on this lap: green, no stop, not leaving the pits on the previous lap's end
-                let racing = |a: &BLap, b: &BLap| a.green && !a.pit_in && !a.pit_out && !b.pit_in;
-                if !racing(xn, x) || !racing(yn, y) {
-                    continue;
-                }
-                let gap = x.end_s.unwrap() - y.end_s.unwrap();
-                if !(gap > 0.0 && gap <= WINDOW_S) {
-                    continue;
-                }
-                let key = (x.driver.clone(), y.driver.clone());
-                let b = open.entry(key.clone()).or_insert_with(|| Battle {
-                    attacker: x.driver.clone(), defender: y.driver.clone(), first_lap: lap, laps: 0,
-                    tyre_diff: match (y.tyre_age, x.tyre_age) { (Some(a), Some(b)) => a - b, _ => 0.0 }, passed: false,
-                });
-                b.laps += 1;
-                if passes.contains(&(lap, x.driver.clone(), y.driver.clone())) {
-                    let mut done = open.remove(&key).unwrap();
-                    done.passed = true;
-                    out.push(done);
-                } else {
-                    live.insert(key);
-                }
+    let mut v = v.to_vec();
+    v.sort_by(f64::total_cmp);
+    let n = v.len();
+    Some(if n % 2 == 1 { v[n / 2] } else { 0.5 * (v[n / 2 - 1] + v[n / 2]) })
+}
+
+/// The spread of the middle of the values: 1.4826 x the median distance from the median (an SD that outliers do not move).
+pub fn spread(v: &[f64]) -> Option<f64> {
+    let m = median(v)?;
+    Some(1.4826 * median(&v.iter().map(|x| (x - m).abs()).collect::<Vec<_>>())?)
+}
+
+pub fn mean(v: &[f64]) -> f64 {
+    v.iter().sum::<f64>() / v.len() as f64
+}
+
+pub fn sd(v: &[f64]) -> f64 {
+    let m = mean(v);
+    (v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / v.len() as f64).sqrt()
+}
+
+/// Least squares of y on the rows of x, with `ridge` added to the diagonal.
+pub fn least_squares(x: &[Vec<f64>], y: &[f64], ridge: f64) -> Option<Vec<f64>> {
+    let p = x.first()?.len();
+    let (mut a, mut b) = (DMatrix::<f64>::identity(p, p) * ridge, DVector::<f64>::zeros(p));
+    for (r, t) in x.iter().zip(y) {
+        for i in 0..p {
+            b[i] += r[i] * t;
+            for j in 0..p {
+                a[(i, j)] += r[i] * r[j];
             }
         }
-        // battles not continued on this lap end without a pass
-        let ended: Vec<(String, String)> = open.keys().filter(|k| !live.contains(*k)).cloned().collect();
-        for k in ended {
-            out.push(open.remove(&k).unwrap());
-        }
     }
-    out.extend(open.into_values());
-    out.sort_by(|a, b| (a.first_lap, &a.attacker).cmp(&(b.first_lap, &b.attacker)));
-    out
+    Some(a.lu().solve(&b)?.iter().copied().collect())
+}
+
+/// A logistic model: weights of the features and the constant.
+#[derive(Debug, Clone)]
+pub struct Logistic {
+    pub w: Vec<f64>,
+    pub c: f64,
+}
+
+impl Logistic {
+    /// Maximum likelihood with a unit penalty on every weight (none on the constant), by Newton's method.
+    pub fn fit(x: &[Vec<f64>], y: &[bool]) -> Option<Logistic> {
+        let p = x.first()?.len();
+        let mut b = DVector::<f64>::zeros(p + 1);
+        let loss = |b: &DVector<f64>| -> f64 {
+            let mut l = 0.5 * (0..p).map(|i| b[i] * b[i]).sum::<f64>();
+            for (r, &t) in x.iter().zip(y) {
+                let z = b[p] + r.iter().enumerate().map(|(i, v)| b[i] * v).sum::<f64>();
+                // ln(1 + e^z) - t z
+                l += if z > 0.0 { z + (-z).exp().ln_1p() } else { z.exp().ln_1p() } - if t { z } else { 0.0 };
+            }
+            l
+        };
+        let mut now = loss(&b);
+        for _ in 0..100 {
+            let (mut h, mut g) = (DMatrix::<f64>::zeros(p + 1, p + 1), DVector::<f64>::zeros(p + 1));
+            for i in 0..p {
+                h[(i, i)] = 1.0;
+                g[i] = b[i];
+            }
+            let mut nz: Vec<(usize, f64)> = Vec::with_capacity(p + 1);
+            for (r, &t) in x.iter().zip(y) {
+                nz.clear();
+                nz.extend(r.iter().copied().enumerate().filter(|(_, v)| *v != 0.0));
+                nz.push((p, 1.0));
+                let z: f64 = nz.iter().map(|&(i, v)| b[i] * v).sum();
+                let q = 1.0 / (1.0 + (-z).exp());
+                let (e, w) = (q - f64::from(u8::from(t)), q * (1.0 - q));
+                for &(i, v) in &nz {
+                    g[i] += e * v;
+                    for &(j, u) in &nz {
+                        h[(i, j)] += w * v * u;
+                    }
+                }
+            }
+            let step = h.lu().solve(&g)?;
+            let mut k = 1.0;
+            let mut next = &b - &step * k;
+            let mut l = loss(&next);
+            while l > now && k > 1e-6 {
+                k *= 0.5;
+                next = &b - &step * k;
+                l = loss(&next);
+            }
+            let moved = (&next - &b).amax();
+            b = next;
+            now = l;
+            if moved < 1e-11 {
+                break;
+            }
+        }
+        Some(Logistic { w: b.iter().take(p).copied().collect(), c: b[p] })
+    }
+
+    pub fn p(&self, x: &[f64]) -> f64 {
+        1.0 / (1.0 + (-(self.c + self.w.iter().zip(x).map(|(w, v)| w * v).sum::<f64>())).exp())
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    fn lap(d: &str, n: u32, end: f64, pos: u32) -> BLap {
-        BLap { driver: d.into(), lap: n, end_s: Some(end), position: Some(pos), pit_in: false, pit_out: false, tyre_age: Some(n as f64), green: true }
+    #[test]
+    fn medians_and_squares() {
+        assert_eq!((median(&[3.0, 1.0, 2.0]), median(&[4.0, 1.0]), median(&[])), (Some(2.0), Some(2.5), None));
+        assert!((spread(&[1.0, 2.0, 3.0, 4.0, 100.0]).unwrap() - 1.4826).abs() < 1e-12);
+        let x: Vec<Vec<f64>> = (0..10).map(|i| vec![1.0, i as f64]).collect();
+        let y: Vec<f64> = (0..10).map(|i| 3.0 + 0.5 * i as f64).collect();
+        let b = least_squares(&x, &y, 0.0).unwrap();
+        assert!((b[0] - 3.0).abs() < 1e-9 && (b[1] - 0.5).abs() < 1e-9);
     }
 
     #[test]
-    fn a_close_car_behind_is_a_battle_until_it_passes_or_drops_back() {
-        // b sits 0.5 s behind a on laps 1-3, passes on lap 4; c is 3 s back all race
-        let mut laps = vec![];
-        for n in 1..=5 {
-            let t = 90.0 * n as f64;
-            let (pa, pb) = if n >= 4 { (2, 1) } else { (1, 2) };
-            laps.push(lap("a", n, t + if n >= 4 { 0.4 } else { 0.0 }, pa));
-            laps.push(lap("b", n, t + if n >= 4 { 0.0 } else { 0.5 }, pb));
-            laps.push(lap("c", n, t + 3.5, 3));
-        }
-        let passes: HashSet<(u32, String, String)> = [(4, "b".to_string(), "a".to_string())].into();
-        let b = battles(&laps, &HashSet::new(), &passes);
-        assert_eq!(b.len(), 2, "{b:?}");
-        assert_eq!((b[0].attacker.as_str(), b[0].defender.as_str(), b[0].first_lap, b[0].laps, b[0].passed), ("b", "a", 2, 3, true));
-        // then a is 0.4 s behind b on lap 5: a new battle, no pass
-        assert_eq!((b[1].attacker.as_str(), b[1].first_lap, b[1].passed), ("a", 5, false));
-        // a lap excluded (restart) breaks it
-        let ex: HashSet<u32> = [3].into();
-        let b = battles(&laps, &ex, &passes);
-        assert_eq!(b.iter().filter(|x| x.attacker == "b").count(), 2);
+    fn a_logistic_fit_expects_as_many_as_there_were() {
+        let x: Vec<Vec<f64>> = (0..400).map(|i| vec![(i % 20) as f64 / 10.0]).collect();
+        let y: Vec<bool> = (0..400).map(|i| (i * 7 + i / 20) % 20 < i % 20).collect();
+        let m = Logistic::fit(&x, &y).unwrap();
+        let said: f64 = x.iter().map(|r| m.p(r)).sum();
+        assert!((said - y.iter().filter(|t| **t).count() as f64).abs() < 1e-6, "{said}");
+        assert!(m.w[0] > 1.0 && m.p(&[1.9]) > m.p(&[0.1]));
     }
 }

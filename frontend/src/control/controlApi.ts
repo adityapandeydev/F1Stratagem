@@ -95,8 +95,9 @@ export const control = {
   seasons: (signal?: AbortSignal) => get<ControlRatingsSeasons>('/api/v1/control/ratings', signal),
   season: (y: number, signal?: AbortSignal) => get<ControlRatingsSeason>(`/api/v1/control/ratings/${y}`, signal),
   race: (y: number, round: number, signal?: AbortSignal) => get<ControlRatingsRace>(`/api/v1/control/ratings/${y}/${round}`, signal),
-  override: (y: number, round: number, driver: string, category: string, score: number | null, note: string) =>
-    send<ControlRatingsRace>('PUT', `/api/v1/control/ratings/${y}/${round}/${driver}`, { category, score, note }),
+  /** Reviews one category of a drive: a reason (its effect is fixed), or 'custom' with a score; an empty reason takes the review back. */
+  review: (y: number, round: number, driver: string, category: string, reason: string, score: number | null, note: string) =>
+    send<ControlRatingsRace>('PUT', `/api/v1/control/ratings/${y}/${round}/${driver}`, { category, reason, score, note }),
   approve: (y: number, round: number, note: string) => send<ControlRatingsRace>('POST', `/api/v1/control/ratings/${y}/${round}/approval`, { note }),
   withdraw: (y: number, round: number) => send<ControlRatingsRace>('DELETE', `/api/v1/control/ratings/${y}/${round}/approval`),
   jobs: (signal?: AbortSignal) => get<{ jobs: Job[] }>('/api/v1/admin/jobs?limit=25', signal),

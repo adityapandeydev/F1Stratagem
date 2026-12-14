@@ -43,6 +43,34 @@
       ],
       "type": "object"
     },
+    "RatingRule": {
+      "additionalProperties": false,
+      "properties": {
+        "average": {
+          "type": "number"
+        },
+        "key": {
+          "type": "string"
+        },
+        "neutral": {
+          "type": "number"
+        },
+        "season_races": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "average",
+        "key",
+        "neutral",
+        "season_races",
+        "weight"
+      ],
+      "type": "object"
+    },
     "RatingScores": {
       "additionalProperties": false,
       "properties": {
@@ -146,6 +174,12 @@
           },
           "type": "array"
         },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RatingRule"
+          },
+          "type": "array"
+        },
         "season": {
           "type": "integer"
         }
@@ -154,6 +188,7 @@
         "as_of_event",
         "drivers",
         "races",
+        "rules",
         "season"
       ],
       "type": "object"

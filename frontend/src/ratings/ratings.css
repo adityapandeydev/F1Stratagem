@@ -18,7 +18,6 @@
 .rt-name { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .rt-chip { display: inline-block; min-width: 34px; padding: 3px 0; border-radius: 7px; text-align: center; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
   background: color-mix(in srgb, var(--chip) var(--t), transparent); color: var(--text); }
-.rt-chip.carried { opacity: .55; outline: 1px dashed var(--muted); outline-offset: -1px; }
 .rt-chip.none { background: none; color: var(--muted); font-weight: 500; }
 
 /* one driver's season, one drive */
@@ -30,12 +29,10 @@
 .ratings .rt-heat td { cursor: pointer; }
 /* each part as wide as its text with the same space either side, never cut: the type shrinks a little when all seven are tight
    (--chars: the characters in the bar), and a narrow card puts them on two rows */
-.rt-stack span.carried { opacity: .6; }
-.rt-why dd.carried { color: var(--muted); }
 
 /* two drivers head to head */ .hh-pick .round-trigger { font-size: 15px; white-space: nowrap; }
 .hh-who.r .hh-pick .round-options, .hh-picks .round-options { left: auto; right: 0; }
-.hh-who:not(.r) .hh-pick .round-options { left: 0; right: auto; }
+.hh-who:not(.r) .hh-pick .round-options { left: 0; right: auto; max-width: calc(100vw - 148px); }
 .hh-record b.on, .hh-why header b.on { color: var(--series); }
 /* each side's figures in its driver's colour */
 .hh-cats i { display: block; height: 100%; border-radius: 6px; background: var(--series); opacity: .45; transition: width .45s, opacity .3s; }

@@ -2,33 +2,51 @@ package analysis
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"math"
 	"net/http"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
-// reviewedBasis marks a score the owner set in the control panel.
+// reviewedBasis marks a category the owner reviewed in the control panel (with the reason).
 const reviewedBasis = "reviewed"
 
-// Driver ratings (analysis product ratings.drivers): every Grand Prix rated against what the car allowed, seven categories
-// out of 100 and an overall out of 10, with the owner's overrides from the control panel (app.rating_overrides) applied.
-// Published: every race of 2026 (as computed, plus overrides); from 2027 only the races the owner approved
-// (app.rating_approvals). Earlier seasons are computed but never published.
+// Driver ratings (analysis product ratings.drivers): every Grand Prix from 2018, each drive in seven categories against what was
+// to be expected of that car from that place (90 = as expected, beyond it without a ceiling) and a race rating out of 10. The
+// owner's reviews from the control panel (app.rating_reviews) apply here: a reason, which has its fixed effect, or a custom score.
+// The season is worked out again from the category scores of every published race and stored in place of the one before.
 
-// FirstRatingsSeason is the first season whose ratings are published; seasons after AutoPublishedThrough publish a race
-// only once it is approved.
 const (
-	FirstRatingsSeason   = 2026
+	FirstRatingsSeason = 2018
+	// AutoPublishedThrough: races of the seasons after it are published once the owner approves them, or by themselves
+	// PublishAfter after the race day.
 	AutoPublishedThrough = 2026
+	PublishAfter         = 5 * 24 * time.Hour
 )
 
-// ratingTieOrder (owner 2026-12-10: consistency first): drivers on the same rating as shown (one decimal for a race, two for a season) are
+// Review reasons and what each does to the category. The same reason always has the same effect.
+const (
+	reasonCar     = "car_failure"       // neutral: the average drive
+	reasonOthers  = "stopped_by_others" // neutral
+	reasonNothing = "nothing_to_gain"   // neutral
+	reasonOwn     = "own_mistake"       // last place
+	reasonCustom  = "custom"            // a score, with a reason in words
+)
+
+// lastPlace is the score of a last place, the floor of every category.
+const lastPlace = 30.0
+
+// ratingTieOrder (owner 2026-12-10: consistency first): drivers on the same rating as shown (two decimals) are
 // ranked by these categories in turn, then by driver id; a category not rated ranks last.
 var ratingTieOrder = []string{"consistency", "racecraft", "race_pace", "result", "overtaking", "defending", "qualifying"}
 
@@ -91,30 +109,109 @@ func (d *RatingRaceDriver) category(c string) *float64 {
 // RatingCategories in display order (their weights come from the rating output itself: ratingWeights).
 var RatingCategories = []string{"qualifying", "race_pace", "racecraft", "consistency", "result", "overtaking", "defending"}
 
-// ratingWeights: the weights the current rating output was computed with (driver_rating_constants, weight/<category>).
-func (s *Store) ratingWeights(ctx context.Context) (map[string]float64, error) {
-	rows, err := s.pool.Query(ctx, `select substr(name, 8), value from analysis.driver_rating_constants_current where name like 'weight/%'`)
+// RatingRule is a category's fixed figures, as the current output was computed with them.
+type RatingRule struct {
+	Key    string  `json:"key"`
+	Weight float64 `json:"weight"`
+	// Neutral: what the category counts as when it says nothing about the driver.
+	Neutral float64 `json:"neutral"`
+	// SeasonRaces and Average: a season's score is (n x his mean + season_races x average) / (n + season_races).
+	SeasonRaces float64 `json:"season_races"`
+	Average     float64 `json:"average"`
+}
+
+type ratingRules map[string]RatingRule
+
+func (rs ratingRules) list() []RatingRule {
+	out := make([]RatingRule, 0, len(RatingCategories))
+	for _, c := range RatingCategories {
+		out = append(out, rs[c])
+	}
+	return out
+}
+
+// season is a category's season score from its scores of the season so far (nil: never rated).
+func (r RatingRule) season(scores []float64) *float64 {
+	if len(scores) == 0 {
+		return nil
+	}
+	sum := 0.0
+	for _, v := range scores {
+		sum += v
+	}
+	v := (sum + r.SeasonRaces*r.Average) / (float64(len(scores)) + r.SeasonRaces)
+	return &v
+}
+
+// ratingRules reads the figures from driver_rating_constants (weight/, neutral/, season_races/ and average/ per category).
+func (s *Store) ratingRules(ctx context.Context) (ratingRules, error) {
+	rows, err := s.pool.Query(ctx, `select name, value from analysis.driver_rating_constants_current`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[string]float64{}
+	out := ratingRules{}
 	for rows.Next() {
 		var k, v string
 		if err := rows.Scan(&k, &v); err != nil {
 			return nil, err
 		}
-		w, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			return nil, fmt.Errorf("rating weight %s: %q is not a number", k, v)
+		what, c, ok := strings.Cut(k, "/")
+		x, err := strconv.ParseFloat(v, 64)
+		if !ok || err != nil {
+			return nil, fmt.Errorf("rating figure %s: %q is not a number", k, v)
 		}
-		out[k] = w
+		r := out[c]
+		r.Key = c
+		switch what {
+		case "weight":
+			r.Weight = x
+		case "neutral":
+			r.Neutral = x
+		case "season_races":
+			r.SeasonRaces = x
+		case "average":
+			r.Average = x
+		}
+		out[c] = r
 	}
 	return out, rows.Err()
 }
 
+// outOfTen: the rating from the weighted mean of the categories (out of 100). Above 9 it nears 10 and never reaches it, so the
+// order stays; below it is the mean / 10.
+func outOfTen(mean float64) float64 {
+	if x := mean / 10; x > 9 {
+		return 10 - math.Exp(9-x)
+	}
+	return mean / 10
+}
+
+// fullValue undoes outOfTen: the weighted mean a rating stands for.
+func fullValue(rating float64) float64 {
+	if rating > 9 {
+		return 10 * (9 - math.Log(10-rating))
+	}
+	return 10 * rating
+}
+
+// weighted is the mean of the categories that have a score, their weights scaled to sum to one, and the share of the weight they
+// have.
+func weighted(rules ratingRules, score func(string) *float64) (mean, known float64, ok bool) {
+	for _, c := range RatingCategories {
+		if v := score(c); v != nil {
+			mean += rules[c].Weight * *v
+			known += rules[c].Weight
+		}
+	}
+	if known == 0 {
+		return 0, 0, false
+	}
+	return mean / known, known, true
+}
+
 type RatingScores struct {
-	// Overall: 0-10, full precision (the site rounds once, to one decimal). A category is null when it was never rated.
+	// Overall: 0-10, full precision. A category is 0-100 and more where he went beyond what was expected; null: never rated.
 	Overall     float64  `json:"overall"`
 	Qualifying  *float64 `json:"qualifying"`
 	RacePace    *float64 `json:"race_pace"`
@@ -143,17 +240,26 @@ type RatingsSeasonResponse struct {
 	Season  int                  `json:"season"`
 	AsOf    string               `json:"as_of_event"`
 	Races   []RatingRace         `json:"races"`
+	Rules   []RatingRule         `json:"rules"`
 	Drivers []RatingSeasonDriver `json:"drivers"`
 }
 
-// RatingCategory is one category of one drive: its score (null: not rated, its weight went to the others), its basis
-// (measured this race; carried: a feature with no evidence, from his earlier races this season; none) and the evidence.
+// RatingCategory is one category of one drive: its score (null: nothing to measure, its weight went to the others), its basis
+// (measured; neutral: it says nothing about the driver and counts as the average drive; reviewed: the owner gave a reason; none)
+// and what it rests on.
 type RatingCategory struct {
-	Key    string   `json:"key"`
-	Weight float64  `json:"weight"`
-	Score  *float64 `json:"score"`
-	Basis  string   `json:"basis"`
-	Detail string   `json:"detail"`
+	Key    string        `json:"key"`
+	Weight float64       `json:"weight"`
+	Score  *float64      `json:"score"`
+	Basis  string        `json:"basis"`
+	Detail string        `json:"detail"`
+	Review *RatingReason `json:"review"`
+}
+
+// RatingReason: why the owner reviewed a score, and the words shown with it.
+type RatingReason struct {
+	Reason string `json:"reason"`
+	Note   string `json:"note"`
 }
 
 // RatingRaceDriver: a rated drive, or (rated false, overall null) a driver who did not finish, with why.
@@ -170,6 +276,7 @@ type RatingsRaceResponse struct {
 	Season  int                `json:"season"`
 	Race    RatingRace         `json:"race"`
 	Races   []RatingRace       `json:"races"`
+	Rules   []RatingRule       `json:"rules"`
 	Drivers []RatingRaceDriver `json:"drivers"`
 }
 
@@ -180,8 +287,18 @@ func ratingsPublished(season int) error {
 	return nil
 }
 
+// published: whether the site shows a race: every race through AutoPublishedThrough; after it once approved, or by itself
+// PublishAfter after the race day.
+func published(season int, approved *time.Time, date string, now time.Time) bool {
+	if season <= AutoPublishedThrough || approved != nil {
+		return true
+	}
+	day, err := time.Parse("2006-01-02", date)
+	return err == nil && !now.Before(day.Add(PublishAfter))
+}
+
 // ratedRaces: the season's rated Grands Prix in order, with their names and approval; public = only the races the site
-// publishes (every race through AutoPublishedThrough, approved races after it).
+// publishes.
 func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]controlRace, error) {
 	rows, err := s.pool.Query(ctx, `select distinct r.event_key, r.round, a.approved_at, coalesce(a.note, '')
 		from analysis.driver_ratings_current r left join app.rating_approvals a on a.event_key = r.event_key
@@ -196,10 +313,6 @@ func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]cont
 			rows.Close()
 			return nil, err
 		}
-		r.Published = season <= AutoPublishedThrough || r.ApprovedAt != nil
-		if public && !r.Published {
-			continue
-		}
 		keys = append(keys, r)
 	}
 	rows.Close()
@@ -211,7 +324,9 @@ func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]cont
 		if ev, err := s.history.EventByKey(ctx, r.EventKey); err == nil {
 			r.Name, r.Date = ev.Name, ev.Date
 		}
-		out = append(out, r)
+		if r.Published = published(season, r.ApprovedAt, r.Date, time.Now()); r.Published || !public {
+			out = append(out, r)
+		}
 	}
 	return out, nil
 }
@@ -232,24 +347,28 @@ func publicRaces(rs []controlRace) []RatingRace {
 	return out
 }
 
-// RatingOverride is one value the owner set: a category score (0-100) or the race rating ("overall", 0-10).
-type RatingOverride struct {
+// RatingReview is one thing the owner reviewed: a category with a reason, or with a custom score; "overall" rates the race
+// itself, the only way to rate a driver who did not finish.
+type RatingReview struct {
 	Category  string    `json:"category"`
-	Score     float64   `json:"score"`
+	Reason    string    `json:"reason"`
+	Score     *float64  `json:"score"`
 	Note      string    `json:"note"`
 	UpdatedAt time.Time `json:"updated_at"`
 }
 
-// drive is one driver's rating in one race: computed, then with the overrides applied.
+// drive is one driver's rating in one race: computed, then with the reviews applied.
 type drive struct {
 	RatingRaceDriver
 	computedOverall *float64
 	computed        map[string]*float64
-	overrides       []RatingOverride
+	reviews         []RatingReview
+	// the weighted mean of the categories before it becomes a rating out of 10, and the share of the weight that had a score
+	value, known float64
 }
 
-// loadDrives reads the computed ratings of these races and the owner's overrides, and applies them.
-func (s *Store) loadDrives(ctx context.Context, events []string, p *seasonPeople, weights map[string]float64) (map[string][]*drive, error) {
+// loadDrives reads the computed ratings of these races and the owner's reviews, and applies them.
+func (s *Store) loadDrives(ctx context.Context, events []string, people func(event string) *seasonPeople, rules ratingRules) (map[string][]*drive, error) {
 	out := map[string][]*drive{}
 	if len(events) == 0 {
 		return out, nil
@@ -274,6 +393,7 @@ func (s *Store) loadDrives(ctx context.Context, events []string, p *seasonPeople
 		}
 		k := [2]string{ev, d}
 		if by[k] == nil {
+			p := people(ev)
 			by[k] = &drive{RatingRaceDriver: RatingRaceDriver{Driver: p.ref(d), Team: TeamRef{ID: t, Name: p.teams[t]}, Rated: rated, Status: status,
 				Overall: overall, Categories: []RatingCategory{}}, computedOverall: overall, computed: map[string]*float64{}}
 			cats[k] = map[string]RatingCategory{}
@@ -288,20 +408,20 @@ func (s *Store) loadDrives(ctx context.Context, events []string, p *seasonPeople
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	rows, err = s.pool.Query(ctx, `select event_key, driver_id, category, score, note, updated_at from app.rating_overrides
+	rows, err = s.pool.Query(ctx, `select event_key, driver_id, category, reason, score, note, updated_at from app.rating_reviews
 		where event_key = any($1) order by event_key, driver_id, category`, events)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var ev, d string
-		var o RatingOverride
-		if err := rows.Scan(&ev, &d, &o.Category, &o.Score, &o.Note, &o.UpdatedAt); err != nil {
+		var o RatingReview
+		if err := rows.Scan(&ev, &d, &o.Category, &o.Reason, &o.Score, &o.Note, &o.UpdatedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
 		if x := by[[2]string{ev, d}]; x != nil {
-			x.overrides = append(x.overrides, o)
+			x.reviews = append(x.reviews, o)
 		}
 	}
 	rows.Close()
@@ -309,62 +429,62 @@ func (s *Store) loadDrives(ctx context.Context, events []string, p *seasonPeople
 		return nil, err
 	}
 	for k, x := range by {
-		applyOverrides(x, cats[k], weights)
+		applyReviews(x, cats[k], rules)
 	}
 	return out, nil
 }
 
-// applyOverrides: a category override replaces that score (basis "reviewed") and the race rating is recomputed from the
-// categories with the output's weights; an "overall" override sets the race rating itself and rates a driver who did not
-// finish. Without overrides the computed values stand unchanged.
-func applyOverrides(x *drive, cats map[string]RatingCategory, weights map[string]float64) {
-	var overall *RatingOverride
-	changed := false
-	for i, o := range x.overrides {
+// applyReviews: a reason gives a category its fixed score (neutral, or last place for his own mistake), a custom review the score
+// the owner set; the race rating then follows from the categories. A custom "overall" counts as that rating in every category,
+// so that the season can use it, and rates a driver who did not finish.
+func applyReviews(x *drive, cats map[string]RatingCategory, rules ratingRules) {
+	var overall *RatingReview
+	for i, o := range x.reviews {
 		if o.Category == "overall" {
-			overall = &x.overrides[i]
+			overall = &x.reviews[i]
 			continue
 		}
-		c := cats[o.Category]
-		v := o.Score
-		c.Key, c.Score, c.Basis, c.Detail = o.Category, &v, reviewedBasis, reviewDetail(o.Note)
+		c, ok := cats[o.Category]
+		if !ok {
+			continue
+		}
+		v := rules[o.Category].Neutral
+		switch o.Reason {
+		case reasonOwn:
+			v = lastPlace
+		case reasonCustom:
+			if o.Score == nil {
+				continue
+			}
+			v = *o.Score
+		}
+		c.Score, c.Basis, c.Review = &v, reviewedBasis, &RatingReason{Reason: o.Reason, Note: o.Note}
 		cats[o.Category] = c
-		changed = true
+	}
+	if overall != nil && overall.Score != nil {
+		for _, c := range RatingCategories {
+			v := fullValue(*overall.Score)
+			cats[c] = RatingCategory{Key: c, Score: &v, Basis: reviewedBasis, Review: &RatingReason{Reason: overall.Reason, Note: overall.Note}}
+		}
+		x.Rated = true
 	}
 	for _, c := range RatingCategories {
 		if v, ok := cats[c]; ok {
-			v.Weight = weights[c]
+			v.Weight = rules[c].Weight
 			x.Categories = append(x.Categories, v)
 		}
 	}
-	switch {
-	case overall != nil:
-		v := overall.Score
-		x.Overall, x.Rated = &v, true
-	case changed && x.Rated:
-		sum, w := 0.0, 0.0
-		for _, c := range x.Categories {
-			if c.Score != nil {
-				sum += c.Weight * *c.Score
-				w += c.Weight
-			}
-		}
-		if w > 0 {
-			v := sum / w / 10
-			x.Overall = &v
-		}
+	if !x.Rated {
+		return
 	}
-}
-
-func reviewDetail(note string) string {
-	if note == "" {
-		return "set in review"
+	if mean, known, ok := weighted(rules, x.category); ok {
+		v := outOfTen(mean)
+		x.value, x.known, x.Overall = mean, known, &v
 	}
-	return "set in review: " + note
 }
 
 func (s *Store) RatingsSeason(ctx context.Context, season int) (RatingsSeasonResponse, error) {
-	out := RatingsSeasonResponse{Season: season, Races: []RatingRace{}, Drivers: []RatingSeasonDriver{}}
+	out := RatingsSeasonResponse{Season: season, Races: []RatingRace{}, Rules: []RatingRule{}, Drivers: []RatingSeasonDriver{}}
 	if err := ratingsPublished(season); err != nil {
 		return out, err
 	}
@@ -376,61 +496,98 @@ func (s *Store) RatingsSeason(ctx context.Context, season int) (RatingsSeasonRes
 		return out, notFound("No Grand Prix of %d is rated yet.", season)
 	}
 	out.Races, out.AsOf = publicRaces(races), races[len(races)-1].EventKey
-	drivers, err := s.seasonRatings(ctx, season, races)
+	rules, err := s.ratingRules(ctx)
 	if err != nil {
 		return out, err
 	}
-	out.Drivers = drivers
-	return out, nil
+	out.Rules = rules.list()
+	out.Drivers, err = s.seasonRatings(ctx, season, races, rules)
+	return out, err
 }
 
-// seasonRatings: each driver's mean over his rated races (overrides applied) at full precision; a category's mean over the
-// races it was rated in; his team = the one he raced most for (ties: the first by id).
-func (s *Store) seasonRatings(ctx context.Context, season int, races []controlRace) ([]RatingSeasonDriver, error) {
-	p, err := s.people(ctx, season)
-	if err != nil {
-		return nil, err
-	}
-	weights, err := s.ratingWeights(ctx)
-	if err != nil {
-		return nil, err
-	}
-	events := make([]string, len(races))
+func eventKeys(races []controlRace) []string {
+	out := make([]string, len(races))
 	for i, r := range races {
-		events[i] = r.EventKey
+		out[i] = r.EventKey
 	}
-	drives, err := s.loadDrives(ctx, events, p, weights)
-	if err != nil {
-		return nil, err
+	return out
+}
+
+// stored answers from app.rating_store, or works the value out and puts it in place of the one before: one value per key, no
+// versions. It is worked out again when what it rests on has changed: the rating output, the owner's reviews or the races that
+// are published, so a new race and the season it belongs to always change together.
+func stored[T any](ctx context.Context, s *Store, key string, events []string, work func() (T, error)) (T, error) {
+	var out T
+	var basis string
+	if err := s.pool.QueryRow(ctx, `select concat_ws('/', (select id from analysis.outputs where kind = 'ratings.drivers' and current),
+			(select count(*) || '.' || coalesce(max(updated_at)::text, '') from app.rating_reviews), md5($1))`, strings.Join(events, ",")).Scan(&basis); err != nil {
+		return out, err
 	}
+	var value []byte
+	err := s.pool.QueryRow(ctx, `select value from app.rating_store where key = $1 and basis = $2`, key, basis).Scan(&value)
+	if err == nil {
+		return out, json.Unmarshal(value, &out)
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return out, err
+	}
+	if out, err = work(); err != nil {
+		return out, err
+	}
+	if value, err = json.Marshal(out); err != nil {
+		return out, err
+	}
+	_, err = s.pool.Exec(ctx, `insert into app.rating_store (key, basis, value) values ($1, $2, $3)
+		on conflict (key) do update set basis = excluded.basis, value = excluded.value, updated_at = now()`, key, basis, value)
+	return out, err
+}
+
+// seasonRatings: the season of every driver over these races, worked out from their category scores (reviews applied, before any
+// rating out of 10): per category the season rule, then the weights, then once out of 10. His team = the one he raced most for
+// (ties: the first by id).
+func (s *Store) seasonRatings(ctx context.Context, season int, races []controlRace, rules ratingRules) ([]RatingSeasonDriver, error) {
+	events := eventKeys(races)
+	return stored(ctx, s, fmt.Sprintf("season/%d", season), events, func() ([]RatingSeasonDriver, error) {
+		p, err := s.people(ctx, season)
+		if err != nil {
+			return nil, err
+		}
+		drives, err := s.loadDrives(ctx, events, func(string) *seasonPeople { return p }, rules)
+		if err != nil {
+			return nil, err
+		}
+		var all []*drive
+		for _, ev := range events {
+			all = append(all, drives[ev]...)
+		}
+		return seasonOf(all, p.teams, rules), nil
+	})
+}
+
+func seasonOf(drives []*drive, teams map[string]string, rules ratingRules) []RatingSeasonDriver {
 	type acc struct {
 		ref   DriverRef
 		teams map[string]int
 		n     int
-		sum   float64
-		cats  map[string][2]float64
+		cats  map[string][]float64
 	}
 	by := map[string]*acc{}
 	var order []string
-	for _, ev := range events {
-		for _, x := range drives[ev] {
-			if !x.Rated || x.Overall == nil {
-				continue
-			}
-			a := by[x.Driver.ID]
-			if a == nil {
-				a = &acc{ref: x.Driver, teams: map[string]int{}, cats: map[string][2]float64{}}
-				by[x.Driver.ID] = a
-				order = append(order, x.Driver.ID)
-			}
-			a.n++
-			a.sum += *x.Overall
-			a.teams[x.Team.ID]++
-			for _, c := range x.Categories {
-				if c.Score != nil {
-					v := a.cats[c.Key]
-					a.cats[c.Key] = [2]float64{v[0] + *c.Score, v[1] + 1}
-				}
+	for _, x := range drives {
+		if !x.Rated || x.Overall == nil {
+			continue
+		}
+		a := by[x.Driver.ID]
+		if a == nil {
+			a = &acc{ref: x.Driver, teams: map[string]int{}, cats: map[string][]float64{}}
+			by[x.Driver.ID] = a
+			order = append(order, x.Driver.ID)
+		}
+		a.n++
+		a.teams[x.Team.ID]++
+		for _, c := range x.Categories {
+			if c.Score != nil {
+				a.cats[c.Key] = append(a.cats[c.Key], *c.Score)
 			}
 		}
 	}
@@ -443,27 +600,21 @@ func (s *Store) seasonRatings(ctx context.Context, season int, races []controlRa
 				team = t
 			}
 		}
-		mean := func(c string) *float64 {
-			v, ok := a.cats[c]
-			if !ok || v[1] == 0 {
-				return nil
-			}
-			m := v[0] / v[1]
-			return &m
-		}
-		out = append(out, RatingSeasonDriver{Driver: a.ref, Team: TeamRef{ID: team, Name: p.teams[team]}, Races: a.n,
-			Scores: RatingScores{Overall: a.sum / float64(a.n), Qualifying: mean("qualifying"), RacePace: mean("race_pace"), Racecraft: mean("racecraft"),
-				Consistency: mean("consistency"), Result: mean("result"), Overtaking: mean("overtaking"), Defending: mean("defending")}})
+		of := func(c string) *float64 { return rules[c].season(a.cats[c]) }
+		mean, _, _ := weighted(rules, of)
+		out = append(out, RatingSeasonDriver{Driver: a.ref, Team: TeamRef{ID: team, Name: teams[team]}, Races: a.n,
+			Scores: RatingScores{Overall: outOfTen(mean), Qualifying: of("qualifying"), RacePace: of("race_pace"), Racecraft: of("racecraft"),
+				Consistency: of("consistency"), Result: of("result"), Overtaking: of("overtaking"), Defending: of("defending")}})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		return ratedAhead(&a.Scores.Overall, &b.Scores.Overall, 2, a.Scores.category, b.Scores.category, a.Driver.ID, b.Driver.ID)
 	})
-	return out, nil
+	return out
 }
 
 func (s *Store) RatingsRace(ctx context.Context, season, round int) (RatingsRaceResponse, error) {
-	out := RatingsRaceResponse{Season: season, Races: []RatingRace{}, Drivers: []RatingRaceDriver{}}
+	out := RatingsRaceResponse{Season: season, Races: []RatingRace{}, Rules: []RatingRule{}, Drivers: []RatingRaceDriver{}}
 	if err := ratingsPublished(season); err != nil {
 		return out, err
 	}
@@ -477,7 +628,12 @@ func (s *Store) RatingsRace(ctx context.Context, season, round int) (RatingsRace
 		return out, notFound("Round %d of %d is not rated.", round, season)
 	}
 	out.Race = race.RatingRace
-	drives, err := s.raceDrives(ctx, season, race.EventKey)
+	rules, err := s.ratingRules(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.Rules = rules.list()
+	drives, err := s.raceDrives(ctx, season, race.EventKey, rules)
 	if err != nil {
 		return out, err
 	}
@@ -496,17 +652,13 @@ func findRace(races []controlRace, round int) (controlRace, bool) {
 	return controlRace{}, false
 }
 
-// raceDrives: one race's drives with overrides applied, rated drives by their rating, then the drivers not rated.
-func (s *Store) raceDrives(ctx context.Context, season int, event string) ([]*drive, error) {
+// raceDrives: one race's drives with the reviews applied, rated drives by their rating, then the drivers not rated.
+func (s *Store) raceDrives(ctx context.Context, season int, event string, rules ratingRules) ([]*drive, error) {
 	p, err := s.people(ctx, season)
 	if err != nil {
 		return nil, err
 	}
-	weights, err := s.ratingWeights(ctx)
-	if err != nil {
-		return nil, err
-	}
-	all, err := s.loadDrives(ctx, []string{event}, p, weights)
+	all, err := s.loadDrives(ctx, []string{event}, func(string) *seasonPeople { return p }, rules)
 	if err != nil {
 		return nil, err
 	}
@@ -519,12 +671,12 @@ func (s *Store) raceDrives(ctx context.Context, season int, event string) ([]*dr
 	}
 	sort.SliceStable(ds, func(i, j int) bool {
 		a, b := ds[i], ds[j]
-		return ratedAhead(val(a), val(b), 1, a.category, b.category, a.Driver.ID, b.Driver.ID)
+		return ratedAhead(val(a), val(b), 2, a.category, b.category, a.Driver.ID, b.Driver.ID)
 	})
 	return ds, nil
 }
 
-// RatingsRoutes: the public ratings (not cached: an override changes them at once) and the control panel's ratings.
+// RatingsRoutes: the public ratings (not cached: a review changes them at once) and the control panel's ratings.
 func (s *Store) RatingsRoutes(mux *http.ServeMux) {
 	reply := func(w http.ResponseWriter, r *http.Request, v any, err error) {
 		if err != nil {
@@ -533,6 +685,10 @@ func (s *Store) RatingsRoutes(mux *http.ServeMux) {
 		}
 		web.JSON(w, http.StatusOK, v)
 	}
+	mux.Handle("GET /api/v1/ratings/drives", web.NoStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		out, err := s.BestDrives(r.Context())
+		reply(w, r, out, err)
+	})))
 	mux.Handle("GET /api/v1/ratings/{season}", web.NoStore(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		season, err := strconv.Atoi(r.PathValue("season"))
 		if err != nil {

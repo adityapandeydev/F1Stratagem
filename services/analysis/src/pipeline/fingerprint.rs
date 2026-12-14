@@ -4,6 +4,8 @@ use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
 
+use super::versions::{status_starts_late, STATUS_RULE};
+
 /// Input name (e.g. `session/2024-05-4`, `jolpica/results`) -> version.
 pub type Inputs = BTreeMap<String, String>;
 
@@ -103,7 +105,7 @@ pub fn upstream_inputs<C: postgres::GenericClient>(c: &mut C, outputs: &[i64]) -
 }
 
 /// What each race's pace output actually used, per event: its algorithm version, the checksum of the one session file it reads
-/// (normalized/laps.parquet, from the session manifest), the entrant list version, and the earlier-race tyre wear it borrowed
+/// (normalized/laps.parquet, from the session manifest) with how it is read ([`STATUS_RULE`]), the entrant list version, and the earlier-race tyre wear it borrowed
 /// (donor events and rates). Narrower than the output fingerprint, which covers the whole session folder (a results-only
 /// correction) and every earlier race (any could have lent tyre wear).
 pub fn race_inputs_used<C: postgres::GenericClient>(c: &mut C, race_outputs: &[i64], root: &std::path::Path)
@@ -116,13 +118,14 @@ pub fn race_inputs_used<C: postgres::GenericClient>(c: &mut C, race_outputs: &[i
         &[&race_outputs],
     )? {
         let (ev, sid, season, v, ent, w): (String, String, i32, i32, String, String) = (r.get(0), r.get(1), r.get(2), r.get(3), r.get(4), r.get(5));
-        let manifest = root.join("sessions").join(season.to_string()).join(&sid).join("manifest.json");
-        let laps = std::fs::read(&manifest)
+        let dir = root.join("sessions").join(season.to_string()).join(&sid);
+        let read_as = if status_starts_late(&dir)? { format!(", {STATUS_RULE}") } else { String::new() };
+        let laps = std::fs::read(dir.join("manifest.json"))
             .ok()
             .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
             .and_then(|m| m["files"]["normalized/laps.parquet"]["sha256"].as_str().map(String::from))
             .unwrap_or_else(|| "none".into());
-        out.insert(ev, format!("pace.race/v{v}|laps {laps}|entrants {ent}|{w}"));
+        out.insert(ev, format!("pace.race/v{v}|laps {laps}{read_as}|entrants {ent}|{w}"));
     }
     Ok(out)
 }

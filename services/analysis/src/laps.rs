@@ -57,6 +57,48 @@ pub fn read(path: &Path) -> Result<Vec<Lap>> {
 
 /// Every lap of a laps table with its row index (rows without a driver or a lap
 /// number are skipped), so other columns of the same row can be read alongside.
+/// The feed records only changes of the track status, so a lap that ended before the session's first recorded change has none: the
+/// track was clear. (A lap without a status after that stays unknown.) Returns the laps filled.
+fn clear_before_first_change(status: &mut [Option<String>], ended: &[Option<i64>]) -> Vec<usize> {
+    let known = |s: &Option<String>| s.as_deref().is_some_and(|s| !s.is_empty());
+    let Some(first) = status.iter().zip(ended).filter(|(s, _)| known(s)).filter_map(|(_, t)| *t).min() else { return vec![] };
+    let filled: Vec<usize> = (0..status.len()).filter(|&i| !known(&status[i]) && ended[i].is_some_and(|t| t < first)).collect();
+    for &i in &filled {
+        status[i] = Some("1".into());
+    }
+    filled
+}
+
+/// Each lap's track status and whether its timing is accurate. The timing library never calls a lap without a status accurate, so for
+/// the laps filled by [`clear_before_first_change`] its own test is made here: not an in- or out-lap, not generated, the three sectors
+/// add up to the lap time and the lap time to the time between the lap's two ends, each within 3 ms.
+pub fn status_and_accuracy(t: &Table) -> Result<(Vec<Option<String>>, Vec<bool>)> {
+    const WITHIN_NS: i64 = 3_000_000;
+    let n = t.len();
+    let ns = |name: &str| if t.has(name) { t.i64s(name) } else { Ok(vec![None; n]) };
+    let mut status = if t.has("TrackStatus") { t.strings("TrackStatus")? } else { vec![None; n] };
+    let mut accurate: Vec<bool> = if t.has("IsAccurate") { t.bools("IsAccurate")?.into_iter().map(|a| a.unwrap_or(false)).collect() } else { vec![false; n] };
+    let end = ns("Time")?;
+    let filled = clear_before_first_change(&mut status, &end);
+    if filled.is_empty() || !t.has("LapNumber") {
+        return Ok((status, accurate));
+    }
+    let (driver, number, time) = (t.strings("DriverNumber")?, t.f64s("LapNumber")?, ns("LapTime")?);
+    let (s1, s2, s3) = (ns("Sector1Time")?, ns("Sector2Time")?, ns("Sector3Time")?);
+    let (pit_in, pit_out) = (ns("PitInTime")?, ns("PitOutTime")?);
+    let generated = if t.has("FastF1Generated") { t.bools("FastF1Generated")? } else { vec![None; n] };
+    let at: std::collections::HashMap<(&str, i64), i64> =
+        (0..n).filter_map(|i| Some(((driver[i].as_deref()?, number[i]? as i64), end[i]?))).collect();
+    for i in filled {
+        accurate[i] = (|| {
+            let (lap, before) = (time[i]?, at.get(&(driver[i].as_deref()?, number[i]? as i64 - 1))?);
+            Some(pit_in[i].is_none() && pit_out[i].is_none() && !generated[i].unwrap_or(false)
+                && (s1[i]? + s2[i]? + s3[i]? - lap).abs() < WITHIN_NS && (before + lap - end[i]?).abs() < WITHIN_NS)
+        })().unwrap_or(false);
+    }
+    Ok((status, accurate))
+}
+
 pub fn from_table(t: &Table) -> Result<Vec<(usize, Lap)>> {
     let seconds = |name: &str| -> Result<Vec<Option<f64>>> {
         Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / NS_PER_S)).collect())
@@ -74,10 +116,9 @@ pub fn from_table(t: &Table) -> Result<Vec<(usize, Lap)>> {
     let compound = t.strings("Compound")?;
     let tyre_life = t.f64s("TyreLife")?;
     let fresh = t.bools("FreshTyre")?;
-    let status = t.strings("TrackStatus")?;
+    let (status, accurate) = status_and_accuracy(t)?;
     let position = t.f64s("Position")?;
     let deleted = t.bools("Deleted")?;
-    let accurate = t.bools("IsAccurate")?;
 
     Ok((0..t.len())
         .filter_map(|i| {
@@ -98,7 +139,7 @@ pub fn from_table(t: &Table) -> Result<Vec<(usize, Lap)>> {
                 track_status: status[i].clone(),
                 position: position[i].map(|p| p as u32),
                 deleted: deleted[i].unwrap_or(false),
-                accurate: accurate[i].unwrap_or(false),
+                accurate: accurate[i],
             }))
         })
         .collect())
@@ -186,6 +227,17 @@ mod tests {
             deleted: false,
             accurate: true,
         }
+    }
+
+    #[test]
+    fn before_the_first_change_the_track_was_clear() {
+        let mut s = vec![None, Some(String::new()), Some("2".to_string()), None, Some("1".into())];
+        assert_eq!(clear_before_first_change(&mut s, &[Some(90), Some(91), Some(180), Some(270), Some(271)]), [0, 1]);
+        assert_eq!(s, [Some("1".to_string()), Some("1".into()), Some("2".into()), None, Some("1".into())]);
+        // a session without any status says nothing
+        let mut none = vec![None, None];
+        assert!(clear_before_first_change(&mut none, &[Some(90), Some(180)]).is_empty());
+        assert_eq!(none, [None, None]);
     }
 
     #[test]

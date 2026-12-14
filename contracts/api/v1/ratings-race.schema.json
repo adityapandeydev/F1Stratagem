@@ -31,6 +31,16 @@
         "key": {
           "type": "string"
         },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RatingReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "score": {
           "type": [
             "number",
@@ -45,6 +55,7 @@
         "basis",
         "detail",
         "key",
+        "review",
         "score",
         "weight"
       ],
@@ -112,6 +123,50 @@
       ],
       "type": "object"
     },
+    "RatingReason": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "note",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "RatingRule": {
+      "additionalProperties": false,
+      "properties": {
+        "average": {
+          "type": "number"
+        },
+        "key": {
+          "type": "string"
+        },
+        "neutral": {
+          "type": "number"
+        },
+        "season_races": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "average",
+        "key",
+        "neutral",
+        "season_races",
+        "weight"
+      ],
+      "type": "object"
+    },
     "RatingsRaceResponse": {
       "additionalProperties": false,
       "properties": {
@@ -130,6 +185,12 @@
           },
           "type": "array"
         },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RatingRule"
+          },
+          "type": "array"
+        },
         "season": {
           "type": "integer"
         }
@@ -138,6 +199,7 @@
         "drivers",
         "race",
         "races",
+        "rules",
         "season"
       ],
       "type": "object"

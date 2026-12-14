@@ -29,16 +29,19 @@
         "not_rated": {
           "type": "integer"
         },
-        "overrides": {
-          "type": "integer"
-        },
         "published": {
           "type": "boolean"
         },
         "rated": {
           "type": "integer"
         },
+        "reviews": {
+          "type": "integer"
+        },
         "round": {
+          "type": "integer"
+        },
+        "to_review": {
           "type": "integer"
         }
       },
@@ -49,10 +52,11 @@
         "event_key",
         "name",
         "not_rated",
-        "overrides",
         "published",
         "rated",
-        "round"
+        "reviews",
+        "round",
+        "to_review"
       ],
       "type": "object"
     },

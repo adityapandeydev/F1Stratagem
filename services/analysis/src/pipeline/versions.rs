@@ -44,6 +44,22 @@ fn session_version(manifest: &Path) -> Result<Option<String>> {
     Ok(Some(sha256(joined.as_bytes())))
 }
 
+/// How the laps of such a session are read: named in every version made from them.
+pub const STATUS_RULE: &str = "clear and accurate before the first track status";
+
+/// Whether the session's first recorded track status came after its start: the laps before it are read as clear
+/// ([`crate::laps::status_and_accuracy`]), which is part of what its outputs are made from.
+pub fn status_starts_late(dir: &Path) -> Result<bool> {
+    let (status, session) = (dir.join("normalized/track_status.parquet"), dir.join("normalized/session_status.parquet"));
+    if !status.exists() || !session.exists() {
+        return Ok(false);
+    }
+    let first = crate::table::Table::read(&status)?.i64s("Time")?.into_iter().flatten().min();
+    let s = crate::table::Table::read(&session)?;
+    let start = s.strings("Status")?.into_iter().zip(s.i64s("Time")?).filter(|(k, _)| k.as_deref() == Some("Started")).filter_map(|(_, t)| t).min();
+    Ok(first.zip(start).is_some_and(|(f, s)| f > s))
+}
+
 impl DataVersions {
     pub fn load(archive: &Archive) -> Result<Self> {
         let t = crate::table::Table::read(&archive.root().join("reference/sessions.parquet"))?;
@@ -60,6 +76,7 @@ impl DataVersions {
             }
             let dir = archive.session_dir(&id)?;
             if let Some(v) = session_version(&dir.join("manifest.json"))? {
+                let v = if status_starts_late(&dir)? { sha256(format!("{v} {STATUS_RULE}").as_bytes()) } else { v };
                 session_versions.insert(id.clone(), v);
             }
             sessions.insert(

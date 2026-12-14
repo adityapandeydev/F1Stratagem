@@ -33,6 +33,21 @@ const quantile = (xs: number[], q: number) => { const s = [...xs].sort((a, b) =>
 export type Scores = Partial<Record<Cat, number | null>>
 export const scoresOf = (cats: RatingCategory[]): Scores => Object.fromEntries(cats.map(c => [c.key, c.score]))
 
+/** What a score rests on, in words. */
+export const said = (c: RatingCategory) => c.review ? c.review.note || 'reviewed' : c.basis === 'none' ? `not rated: ${c.detail}` : c.detail
+/** Bars run from 30 (last place) past 100 (the most a place can give) to 130: what is beyond the car is drawn beyond the line at 100. */
+const LOW = 30, HUNDRED = 100, TOP = 130
+const at = (v: number) => Math.max(0, Math.min(1, (v - LOW) / (TOP - LOW))) * 100
+/** A score's bar with the line at 100; `tone`: the classes of its fill. */
+export function ScoreBar({ v, m, tone = 'bg-ink-62', className = '' }: { v: number | null | undefined; m?: number | null; tone?: string; className?: string }) {
+  return <i className={`relative block overflow-visible rounded-[3px] bg-ink-9 ${className}`}>
+    {v != null && <i className={`absolute left-0 inset-y-0 rounded-[3px] ${tone}`} style={{ width: `${at(Math.min(v, HUNDRED))}%` }}/>}
+    {v != null && v > HUNDRED && <i className={`absolute inset-y-0 rounded-r-[3px] brightness-150 saturate-150 ${tone}`} style={{ left: `calc(${at(HUNDRED)}% + 1px)`, width: `calc(${at(v) - at(HUNDRED)}% - 1px)` }}/>}
+    <i className="absolute -inset-y-0.5 w-px bg-muted" style={{ left: `${at(HUNDRED)}%` }}/>
+    {m != null && <i className="absolute -inset-y-0.75 -ml-px w-0.5 rounded-[1px] bg-ink" style={{ left: `${at(m)}%` }} title={`Field median ${whole(m)}`}/>}
+  </i>
+}
+
 /** A colour step for a score inside the shown range: 0 (lowest) to 1 (highest). */
 export const step = (v: number | null | undefined, lo: number, hi: number) => v == null ? 0 : Math.max(0, Math.min(1, (v - lo) / Math.max(1e-9, hi - lo)))
 export const chipStyle = (t: number) => ({ '--t': `${Math.round(18 + t * 77)}%` } as CSSProperties)
@@ -48,7 +63,6 @@ export function DriverCard({ name, team, year, overall, rank, of, stats, scores,
   const rated = CATS.filter(([k]) => scores[k] != null)
   const lo = rated.length > 1 ? rated.reduce((a, b) => (scores[b[0]]! < scores[a[0]]! ? b : a))[0] : null
   const hi = rated.length > 1 ? rated.reduce((a, b) => (scores[b[0]]! > scores[a[0]]! ? b : a))[0] : null
-  const x = (v: number) => `${Math.max(0, Math.min(1, (v - 30) / 70)) * 100}%`
   const parts = name.split(' '), last = parts.pop(), first = parts.join(' ')
   return <article className={'rt-card tint px-5.5 pt-5 pb-4.5 overflow-hidden rounded-[24px] border border-line relative [background:linear-gradient(160deg,color-mix(in_srgb,var(--series)_16%,transparent),transparent_55%),var(--glass)] shadow-(--card-shadow) [&.featured]:px-6 [&.featured]:pt-6 [&.featured]:pb-5.5 [&.featured]:border-[color-mix(in_srgb,var(--series)_55%,transparent)] [&.featured]:[box-shadow:0_0_60px_-18px_color-mix(in_srgb,var(--series)_70%,transparent),var(--card-shadow)] upto-1000:[&.featured]:[order:-1]' + (featured ? ' featured' : '')} style={colour(team, year)}>
     <header className="gap-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start">
@@ -60,27 +74,28 @@ export function DriverCard({ name, team, year, overall, rank, of, stats, scores,
     <ul className="gap-2.25 grid">{CATS.map(([k, label]) => { const v = scores[k], m = medians[k]
       return <li key={k} className={`gap-y-1.25 grid grid-cols-[1fr_auto] items-end ${k === lo ? 'weak' : k === hi ? 'strong' : ''}`}>
         <span className="text-muted text-[10.5px] tracking-[.12em] uppercase">{label}</span><b className="text-[16px] font-semibold tabular-nums [.strong>&]:text-(color:--series) [&&]:[.weak>&]:text-(color:--weak)">{whole(v)}</b>
-        <i className="rounded-[3px] col-span-full relative h-1.25 bg-ink-9">{v != null && <i className="right-auto left-0 inset-y-0 rounded-[3px] absolute bg-ink-62 [.strong_&]:bg-(color:--series) [&&]:[.weak_&]:bg-(color:--weak)" style={{ width: x(v) }}/>}{m != null && <i className="-ml-px -inset-y-0.75 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: x(m) }} title={`Field median ${whole(m)}`}/>}</i>
+        <ScoreBar v={v} m={m} className="col-span-full h-1.25" tone="bg-ink-62 [.strong_&]:bg-(color:--series) [&&]:[.weak_&]:bg-(color:--weak)"/>
       </li> })}</ul>
   </article>
 }
 
 export function CardKey() {
   return <p className="-mt-1.5 gap-x-4.5 gap-y-1.5 flex flex-wrap justify-end text-muted text-[11.5px]"><span className={spanStyle}><i className="w-0.5 h-2.75 bg-ink"/>field median</span><span className={spanStyle}><i className="size-2.25 rounded-[2px] bg-(color:--weak)"/>weakest category</span>
-    <span className={spanStyle}><i className="size-2.25 rounded-[2px] bg-muted"/>in the team colour: strongest</span><span className={spanStyle}>bars from 30 (last place) to 100</span></p>
+    <span className={spanStyle}><i className="size-2.25 rounded-[2px] bg-muted"/>in the team colour: strongest</span><span className={spanStyle}><i className="w-px h-2.75 bg-muted"/>100; past it: beyond the car</span></p>
 }
 
 // ---- the whole field
 
 export type FieldRow = { id: string; name: string; team: string; overall: number | null; races?: number; scores: Scores
-  status?: string; carried?: Set<string>; tips?: Partial<Record<string, string>>; form?: { round: number; name: string; v: number | null; why: string }[] }
+  status?: string; soft?: Set<string>; tips?: Partial<Record<string, string>>; form?: { round: number; name: string; v: number | null; why: string }[] }
 
 /** Every driver in one table: the overall, the seven categories as shaded chips, and (season) the form round by round. */
 export function FieldTable({ rows, year, sort, selected, select, note, rounds }: {
   rows: FieldRow[]; year: number; sort: string; selected: string | null; select: (id: string) => void
   note?: ReactNode; rounds?: number }) {
   const all = rows.flatMap(r => CATS.map(([k]) => r.scores[k]).filter((v): v is number => v != null))
-  const lo = all.length ? Math.min(...all) : 0, hi = all.length ? Math.max(...all) : 100
+  // shaded up to 115: one score far beyond it would leave the others pale
+  const lo = all.length ? Math.min(...all) : 0, hi = all.length ? Math.min(115, Math.max(...all)) : 100
   const forms = rows.flatMap(r => (r.form ?? []).map(f => f.v).filter((v): v is number => v != null))
   const flo = forms.length ? Math.min(...forms) : 0, fhi = forms.length ? Math.max(...forms) : 10
   const order = sort === 'Overall' ? rows : [...rows].sort((a, b) => {
@@ -96,15 +111,15 @@ export function FieldTable({ rows, year, sort, selected, select, note, rounds }:
         <td className={rtFieldTd}><span className="rt-name tint" style={colour(r.team, year)}><i className="rounded-[2px] flex-none w-0.75 h-4.25 bg-(color:--series)"/><b>{r.name}</b><small className="text-muted text-[11.5px]">{teamDisplayName(r.team, year)}</small></span></td>
         {r.races != null && <td className={`num ${rtFieldTd}`}>{r.races}</td>}
         <td className="num text-[17px] font-light tracking-[-.02em] first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px]">{r.overall == null ? <span className="text-muted text-[12px] font-medium whitespace-nowrap">{r.status ? `DNF · ${r.status.toLowerCase()}` : 'not rated'}</span> : two(r.overall)}</td>
-        {CATS.map(([k]) => { const v = r.scores[k], carried = r.carried?.has(k)
+        {CATS.map(([k]) => { const v = r.scores[k], soft = r.soft?.has(k)
           return <td key={k} className="text-center w-17.5 first:rounded-l-[10px] first:rounded-r-none upto-760:hidden [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px]" title={r.tips?.[k]}>{v == null ? <span className="rt-chip none">–</span>
-            : <span className={'rt-chip [&.deep]:text-white' + (carried ? ' carried' : '') + (step(v, lo, hi) > .55 ? ' deep' : '')} style={chipStyle(step(v, lo, hi))}>{whole(v)}</span>}</td> })}
+            : <span className={'rt-chip [&.deep]:text-white' + (soft ? ' outline-1 outline-dashed outline-muted -outline-offset-1' : '') + (step(v, lo, hi) > .55 ? ' deep' : '')} style={chipStyle(step(v, lo, hi))}>{whole(v)}</span>}</td> })}
         {rounds ? <td className={rtFieldTd}><span className="gap-0.75 grid grid-cols-[repeat(var(--n),minmax(6px,1fr))] min-w-50">{(r.form ?? []).map(f => <i key={f.round} className={`rounded-[3px] h-4 bg-[color-mix(in_srgb,var(--chip)_var(--t),transparent)] bg-none [&.dnf]:bg-transparent [&.dnf]:bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_srgb,var(--muted)_35%,transparent)_3px_4px)] [&.dnf]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&.out]:bg-transparent [&&]:[&.out]:bg-none [&&]:[&.out]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--muted)_35%,transparent)] ${f.v == null ? (f.why ? 'dnf' : 'out') : ''}`}
           style={f.v == null ? undefined : chipStyle(step(f.v, flo, fhi))} title={`R${f.round} ${f.name}: ${f.v == null ? f.why || 'not entered' : two(f.v)}`}/>)}</span></td> : null}
       </tr>)}</tbody>
     </table></div>
     <div className="mt-2 gap-x-4 gap-y-1.5 flex justify-between flex-wrap text-muted text-[11.5px]">
-      <span className="gap-2 inline-flex items-center">Category {whole(lo)}<i className={rtScaleI}/>{whole(hi)}{rounds ? <> · form {flo.toFixed(1)}<i className={rtScaleI}/>{fhi.toFixed(1)}</> : null}</span>
+      <span className="gap-2 inline-flex items-center">Category {whole(lo)}<i className={rtScaleI}/>{whole(hi)}{hi === 115 && '+'}{rounds ? <> · form {flo.toFixed(1)}<i className={rtScaleI}/>{fhi.toFixed(1)}</> : null}</span>
       <span>Click a row to open its card</span>
     </div>
     {note && <p className={rtNote}>{note}</p>}
@@ -130,7 +145,7 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
     if (!segs.length) segs.push([]); segs[segs.length - 1].push({ i, v }) })
   const ticks: number[] = []; for (let v = ylo; v <= yhi + 1e-9; v += .5) ticks.push(v)
   const all = drives.flatMap(d => (d.d?.categories ?? []).map(c => c.score).filter((v): v is number => v != null))
-  const clo = all.length ? Math.min(...all) : 30, chi = all.length ? Math.max(...all) : 100
+  const clo = all.length ? Math.min(...all) : 30, chi = all.length ? Math.min(115, Math.max(...all)) : 100
   return <Card className="rt-season" eyebrow={`${name} · the season, race by race`} title="Every drive against the field"
     actions={<Segments label="View" options={['Overall', 'By category'] as const} value={view} change={setView}/>}>
     {view === 'Overall' ? <>
@@ -156,8 +171,8 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
     </> : <div className="overflow-x-auto"><table className="rt-heat">
       <thead><tr><th/>{drives.map(d => <th key={d.round} title={d.name}>{d.round}</th>)}</tr></thead>
       <tbody>{CATS.map(([k, label]) => <tr key={k}><th>{label}</th>{drives.map(d => { const c = d.d?.categories.find(c => c.key === k)
-        return <td key={d.round} onClick={() => d.d?.rated && pick(d.round)} title={`R${d.round} ${place(d.name)} · ${label}: ${!d.d ? 'not entered' : !d.d.rated ? d.d.status || 'not rated' : c?.score == null ? `not rated (${c?.detail ?? ''})` : `${whole(c.score)}${c.basis === 'carried' ? ' (carried from his earlier races)' : ''} · ${c.detail}`}`}>
-          {c?.score != null ? <span className={'rt-chip px-0 py-1 rounded-[5px] min-w-0 text-[10px] w-full [&.deep]:text-white' + (c.basis === 'carried' ? ' carried' : '') + (step(c.score, clo, chi) > .55 ? ' deep' : '')} style={chipStyle(step(c.score, clo, chi))}>{whole(c.score)}</span>
+        return <td key={d.round} onClick={() => d.d?.rated && pick(d.round)} title={`R${d.round} ${place(d.name)} · ${label}: ${!d.d ? 'not entered' : !d.d.rated ? d.d.status || 'not rated' : c?.score == null ? `not rated (${c?.detail ?? ''})` : `${whole(c.score)} · ${said(c)}`}`}>
+          {c?.score != null ? <span className={'rt-chip px-0 py-1 rounded-[5px] min-w-0 text-[10px] w-full [&.deep]:text-white' + (step(c.score, clo, chi) > .55 ? ' deep' : '')} style={chipStyle(step(c.score, clo, chi))}>{whole(c.score)}</span>
             : <span className="rt-chip none px-0 py-1 rounded-[5px] min-w-0 text-[10px] w-full">{d.d && !d.d.rated ? '' : '–'}</span>}</td> })}</tr>)}</tbody>
     </table></div>}
     <div className="mt-3.5 gap-2 grid grid-cols-7 [&&]:upto-1000:grid-cols-4">{ranks.map(x => <p className="px-2 py-2.5 gap-0.75 rounded-xl border border-line bg-surface grid min-w-0" key={x.label}><b className="text-[20px] font-light">{x.rank == null ? '–' : ordinal(x.rank)}</b><small className="overflow-hidden text-muted text-[9px] tracking-[.1em] uppercase text-ellipsis">{x.label}</small>
@@ -167,22 +182,23 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
 
 // ---- one drive
 
-/** How the seven categories add up to one drive's overall: score times weight, the weights of unmeasured categories shared out. */
+/** How the seven categories add up to one drive's rating: score times weight, the weights of unmeasured categories shared out; a sum
+ *  above 9 is then brought below 10. */
 export function Anatomy({ d, race, eyebrow }: { d: RatingRaceDriver; race: RatingRace; eyebrow: string }) {
   const used = d.categories.filter(c => c.score != null)
   const wsum = used.reduce((a, c) => a + c.weight, 0) || 1
   const parts = used.map(c => { const part = (c.score! / 100) * (c.weight / wsum) * 10; return { c, part, text: `${catName(c.key)} ${part.toFixed(2)}` } })
   const missing = d.categories.filter(c => c.score == null).map(c => catName(c.key).toLowerCase())
+  const sum = parts.reduce((a, p) => a + p.part, 0)
   return <Card className="rt-anatomy" eyebrow={eyebrow} title={race.name}
     actions={<p className="grid justify-items-end"><b className="text-[40px] font-light tracking-[-.04em] leading-none">{d.overall == null ? '–' : two(d.overall)}</b><small className="text-muted text-[10px] tracking-[.12em] uppercase">overall</small></p>}>
-    <p className="card-sub">{d.driver.name} · how the seven categories add up to the overall (score × weight{missing.length ? `; ${missing.join(', ')} unmeasured, the other weights rescaled` : ''})</p>
+    <p className="card-sub">{d.driver.name} · how the seven categories add up to the rating (score × weight{missing.length ? `; ${missing.join(', ')} unmeasured, the other weights rescaled` : ''}){d.rated && sum > 9 ? `. They sum to ${two(sum)}, which is ${two(d.overall ?? 0)} on the scale that never reaches 10` : ''}</p>
     {d.rated ? <>
       <div className="rt-stack mt-3.5 mb-1.5 overflow-hidden rounded-[10px] [container-type:inline-size]" style={{ '--chars': parts.reduce((n, p) => n + p.text.length, 0) } as CSSProperties}><div className="gap-0.5 flex [@container_(max-width:480px)]:flex-wrap">{parts.map(({ c, part, text }) =>
-        <span key={c.key} className={`px-0 py-2.25 flex-auto leading-[16px] text-center whitespace-nowrap text-[min(10.5px,calc((100cqi_-_66px)/(var(--chars)_*_.49)))] font-bold text-white bg-[color-mix(in_srgb,var(--chip)_85%,transparent)] [&:nth-child(even)]:bg-[color-mix(in_srgb,var(--chip)_65%,transparent)] [&&]:[@container_(max-width:480px)]:px-2 [&&]:[@container_(max-width:480px)]:py-1.75 [&&]:[@container_(max-width:480px)]:text-[10.5px] ${c.basis === 'carried' ? 'carried' : ''}`}
+        <span key={c.key} className={`px-0 py-2.25 flex-auto leading-[16px] text-center whitespace-nowrap text-[min(10.5px,calc((100cqi_-_66px)/(var(--chars)_*_.49)))] font-bold text-white bg-[color-mix(in_srgb,var(--chip)_85%,transparent)] [&:nth-child(even)]:bg-[color-mix(in_srgb,var(--chip)_65%,transparent)] [&&]:[@container_(max-width:480px)]:px-2 [&&]:[@container_(max-width:480px)]:py-1.75 [&&]:[@container_(max-width:480px)]:text-[10.5px]`}
           title={`${catName(c.key)}: ${whole(c.score)} × ${(c.weight / wsum * 100).toFixed(1)} % = ${part.toFixed(2)}`}>{text}</span>)}</div></div>
-      <dl className="rt-why mt-1.5 grid">{d.categories.map(c => <div className="py-2.5 gap-3 border-t border-t-line grid grid-cols-[110px_40px_minmax(0,1fr)] items-baseline [&&]:upto-760:grid-cols-[90px_34px_minmax(0,1fr)]" key={c.key}><dt className="text-[13px] font-[650]">{catName(c.key)}</dt><dd className={'text-ink text-[15px] leading-[1.45] font-bold text-right tabular-nums [&.carried]:text-muted' + (c.basis === 'carried' ? ' carried' : '')}>{whole(c.score)}</dd>
-        <dd className="text-muted text-[12.5px] leading-[1.45]">{c.basis === 'measured' ? c.detail : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from his earlier races this season`
-          : `not rated (${c.detail}): its weight went to the other categories`}</dd></div>)}</dl>
+      <dl className="rt-why mt-1.5 grid">{d.categories.map(c => <div className="py-2.5 gap-3 border-t border-t-line grid grid-cols-[110px_40px_minmax(0,1fr)] items-baseline [&&]:upto-760:grid-cols-[90px_34px_minmax(0,1fr)]" key={c.key}><dt className="text-[13px] font-[650]">{catName(c.key)}</dt><dd className={'text-ink text-[15px] leading-[1.45] font-bold text-right tabular-nums'}>{whole(c.score)}</dd>
+        <dd className="text-muted text-[12.5px] leading-[1.45]">{c.basis === 'none' ? `not rated (${c.detail}): its weight went to the other categories` : c.basis === 'neutral' ? `${c.detail}: counts as the average drive` : said(c)}</dd></div>)}</dl>
     </> : <p className={rtNote}>Not rated: {d.status ? `did not finish (${d.status.toLowerCase()})` : 'no rating this race'}. A driver who did not finish is not rated and the race does not count in his season.</p>}
   </Card>
 }

@@ -4,14 +4,15 @@ import (
 	"context"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/auth"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
-// The control panel's ratings (admin only): every rated race of a season with its approval, each drive computed and as
-// shown (the owner's overrides applied), and the routes that set or clear an override and approve a race.
+// The control panel's ratings (admin only): every rated race of a season with its approval and what is left to review, each drive
+// computed and as shown (the owner's reviews applied), and the routes that set or clear a review and approve a race.
 
 type ControlRatingsSeasons struct {
 	Seasons              []int `json:"seasons"`
@@ -20,23 +21,26 @@ type ControlRatingsSeasons struct {
 
 type ControlRaceRow struct {
 	RatingRace
-	// Published: the site shows this race (every race through auto_published_through, approved races after it).
+	// Published: the site shows this race (every race through auto_published_through; after it once approved, or by itself five
+	// days after the race).
 	Published    bool       `json:"published"`
 	ApprovedAt   *time.Time `json:"approved_at"`
 	ApprovalNote string     `json:"approval_note"`
 	Rated        int        `json:"rated"`
 	NotRated     int        `json:"not_rated"`
-	Overrides    int        `json:"overrides"`
+	Reviews      int        `json:"reviews"`
+	// ToReview: scores only the owner can explain (no qualifying time) without a reason yet.
+	ToReview int `json:"to_review"`
 }
 
 type ControlRatingsSeason struct {
 	Season int              `json:"season"`
 	Races  []ControlRaceRow `json:"races"`
-	// Standings: the season as the site shows it (published races, overrides applied).
+	// Standings: the season as the site shows it (published races, reviews applied).
 	Standings []RatingSeasonDriver `json:"standings"`
 }
 
-// ControlComputed: what the rating job computed for this drive, before any override.
+// ControlComputed: what the rating job computed for this drive, before any review.
 type ControlComputed struct {
 	Overall    *float64            `json:"overall"`
 	Categories map[string]*float64 `json:"categories"`
@@ -44,13 +48,14 @@ type ControlComputed struct {
 
 type ControlDrive struct {
 	RatingRaceDriver
-	Computed  ControlComputed  `json:"computed"`
-	Overrides []RatingOverride `json:"overrides"`
+	Computed ControlComputed `json:"computed"`
+	Reviews  []RatingReview  `json:"reviews"`
 }
 
 type ControlRatingsRace struct {
 	Season  int            `json:"season"`
 	Race    ControlRaceRow `json:"race"`
+	Rules   []RatingRule   `json:"rules"`
 	Drivers []ControlDrive `json:"drivers"`
 }
 
@@ -71,23 +76,28 @@ func (s *Store) controlSeasons(ctx context.Context) (ControlRatingsSeasons, erro
 	return out, rows.Err()
 }
 
+// noTime is the rating job's account of a qualifying without a time and without a known reason.
+const noTime = "no time set"
+
 func (s *Store) controlRows(ctx context.Context, season int, races []controlRace) ([]ControlRaceRow, error) {
 	out := []ControlRaceRow{}
-	counts := map[string][3]int{}
+	counts := map[string][4]int{}
 	rows, err := s.pool.Query(ctx, `select r.event_key, count(*) filter (where r.rated), count(*) filter (where not r.rated),
-			(select count(*) from app.rating_overrides o where o.event_key = r.event_key)
-		from analysis.driver_ratings_current r where r.season = $1 group by r.event_key`, season)
+			(select count(*) from app.rating_reviews o where o.event_key = r.event_key),
+			(select count(*) from analysis.driver_rating_evidence_current e where e.event_key = r.event_key and e.category = 'qualifying' and e.detail = $2
+				and not exists (select 1 from app.rating_reviews o where o.event_key = e.event_key and o.driver_id = e.driver_id and o.category = 'qualifying'))
+		from analysis.driver_ratings_current r where r.season = $1 group by r.event_key`, season, noTime)
 	if err != nil {
 		return nil, err
 	}
 	for rows.Next() {
 		var ev string
-		var a, b, c int
-		if err := rows.Scan(&ev, &a, &b, &c); err != nil {
+		var a, b, c, d int
+		if err := rows.Scan(&ev, &a, &b, &c, &d); err != nil {
 			rows.Close()
 			return nil, err
 		}
-		counts[ev] = [3]int{a, b, c}
+		counts[ev] = [4]int{a, b, c, d}
 	}
 	rows.Close()
 	if err := rows.Err(); err != nil {
@@ -96,7 +106,7 @@ func (s *Store) controlRows(ctx context.Context, season int, races []controlRace
 	for _, r := range races {
 		c := counts[r.EventKey]
 		out = append(out, ControlRaceRow{RatingRace: r.RatingRace, Published: r.Published, ApprovedAt: r.ApprovedAt, ApprovalNote: r.ApprovalNote,
-			Rated: c[0], NotRated: c[1], Overrides: c[2]})
+			Rated: c[0], NotRated: c[1], Reviews: c[2], ToReview: c[3]})
 	}
 	return out, nil
 }
@@ -120,7 +130,11 @@ func (s *Store) ControlSeason(ctx context.Context, season int) (ControlRatingsSe
 		}
 	}
 	if len(published) > 0 {
-		if out.Standings, err = s.seasonRatings(ctx, season, published); err != nil {
+		rules, err := s.ratingRules(ctx)
+		if err != nil {
+			return out, err
+		}
+		if out.Standings, err = s.seasonRatings(ctx, season, published, rules); err != nil {
 			return out, err
 		}
 	}
@@ -128,7 +142,7 @@ func (s *Store) ControlSeason(ctx context.Context, season int) (ControlRatingsSe
 }
 
 func (s *Store) ControlRace(ctx context.Context, season, round int) (ControlRatingsRace, error) {
-	out := ControlRatingsRace{Season: season, Drivers: []ControlDrive{}}
+	out := ControlRatingsRace{Season: season, Rules: []RatingRule{}, Drivers: []ControlDrive{}}
 	if err := ratingsPublished(season); err != nil {
 		return out, err
 	}
@@ -145,44 +159,80 @@ func (s *Store) ControlRace(ctx context.Context, season, round int) (ControlRati
 		return out, err
 	}
 	out.Race = rows[0]
-	drives, err := s.raceDrives(ctx, season, race.EventKey)
+	rules, err := s.ratingRules(ctx)
+	if err != nil {
+		return out, err
+	}
+	out.Rules = rules.list()
+	drives, err := s.raceDrives(ctx, season, race.EventKey, rules)
 	if err != nil {
 		return out, err
 	}
 	for _, x := range drives {
-		ov := x.overrides
+		ov := x.reviews
 		if ov == nil {
-			ov = []RatingOverride{}
+			ov = []RatingReview{}
 		}
 		out.Drivers = append(out.Drivers, ControlDrive{RatingRaceDriver: x.RatingRaceDriver, Computed: ControlComputed{Overall: x.computedOverall, Categories: x.computed},
-			Overrides: ov})
+			Reviews: ov})
 	}
 	return out, nil
 }
 
-// SetOverride sets (score given) or clears (score null) one override of a drive in a rated race.
-func (s *Store) SetOverride(ctx context.Context, season, round int, driver, category string, score *float64, note string) error {
+// customNoteMin: a custom score needs its reason in words.
+const customNoteMin = 20
+
+// checkReview: a reason gives a category its fixed score; his own mistake counts as last place and exists for qualifying only (in
+// the race a mistake already costs him the places and the laps); only a custom review has a score, and it must say why.
+func checkReview(v RatingReview) error {
+	bad := func(code, format string, a ...any) error {
+		return web.Errorf(http.StatusBadRequest, code, format, a...)
+	}
+	valid := v.Category == "overall"
+	for _, c := range RatingCategories {
+		valid = valid || c == v.Category
+	}
+	if !valid {
+		return bad("bad_category", "no rating category %q", v.Category)
+	}
+	if len(v.Note) > 500 {
+		return bad("bad_note", "the note is longer than 500 characters")
+	}
+	if v.Reason != reasonCustom {
+		switch {
+		case v.Reason != reasonCar && v.Reason != reasonOthers && v.Reason != reasonNothing && v.Reason != reasonOwn:
+			return bad("bad_reason", "no review reason %q", v.Reason)
+		case v.Category == "overall":
+			return bad("bad_reason", "a race rating takes a custom review only")
+		case v.Reason == reasonOwn && v.Category != "qualifying":
+			return bad("bad_reason", "a mistake in the race already counts in its result: only qualifying takes this reason")
+		case v.Score != nil:
+			return bad("bad_score", "a reason has its fixed score")
+		}
+		return nil
+	}
+	if len(strings.TrimSpace(v.Note)) < customNoteMin {
+		return bad("bad_note", "a custom score needs its reason in words (at least %d characters)", customNoteMin)
+	}
+	most := 150.0
+	if v.Category == "overall" {
+		most = 9.9
+	}
+	if v.Score == nil || *v.Score < 0 || *v.Score > most {
+		return bad("bad_score", "%s takes a score from 0 to %g", v.Category, most)
+	}
+	return nil
+}
+
+// SetReview sets a review of one category of a drive in a rated race, or clears it (reason empty).
+func (s *Store) SetReview(ctx context.Context, season, round int, driver string, v RatingReview) error {
 	if err := ratingsPublished(season); err != nil {
 		return err
 	}
-	valid := category == "overall"
-	for _, c := range RatingCategories {
-		valid = valid || c == category
-	}
-	if !valid {
-		return web.Errorf(http.StatusBadRequest, "bad_category", "no rating category %q", category)
-	}
-	if score != nil {
-		max := 100.0
-		if category == "overall" {
-			max = 10
+	if v.Reason != "" {
+		if err := checkReview(v); err != nil {
+			return err
 		}
-		if *score < 0 || *score > max {
-			return web.Errorf(http.StatusBadRequest, "bad_score", "%s takes a score from 0 to %g", category, max)
-		}
-	}
-	if len(note) > 500 {
-		return web.Errorf(http.StatusBadRequest, "bad_note", "the note is longer than 500 characters")
 	}
 	races, err := s.ratedRaces(ctx, season, false)
 	if err != nil {
@@ -200,17 +250,17 @@ func (s *Store) SetOverride(ctx context.Context, season, round int, driver, cate
 	if n == 0 {
 		return notFound("%s did not start round %d of %d", driver, round, season)
 	}
-	if score == nil {
-		_, err = s.pool.Exec(ctx, `delete from app.rating_overrides where event_key = $1 and driver_id = $2 and category = $3`, race.EventKey, driver, category)
+	if v.Reason == "" {
+		_, err = s.pool.Exec(ctx, `delete from app.rating_reviews where event_key = $1 and driver_id = $2 and category = $3`, race.EventKey, driver, v.Category)
 		return err
 	}
-	_, err = s.pool.Exec(ctx, `insert into app.rating_overrides (event_key, driver_id, category, score, note) values ($1, $2, $3, $4, $5)
-		on conflict (event_key, driver_id, category) do update set score = excluded.score, note = excluded.note, updated_at = now()`,
-		race.EventKey, driver, category, *score, note)
+	_, err = s.pool.Exec(ctx, `insert into app.rating_reviews (event_key, driver_id, category, reason, score, note) values ($1, $2, $3, $4, $5, $6)
+		on conflict (event_key, driver_id, category) do update set reason = excluded.reason, score = excluded.score, note = excluded.note, updated_at = now()`,
+		race.EventKey, driver, v.Category, v.Reason, v.Score, strings.TrimSpace(v.Note))
 	return err
 }
 
-// SetApproval approves a race's ratings (from 2027 the site then publishes them) or withdraws the approval.
+// SetApproval approves a race's ratings (from 2027 the site then publishes them at once) or withdraws the approval.
 func (s *Store) SetApproval(ctx context.Context, season, round int, approve bool, note string) error {
 	if err := ratingsPublished(season); err != nil {
 		return err
@@ -275,6 +325,7 @@ func (s *Store) controlRatingsRoutes(mux *http.ServeMux, reply func(http.Respons
 		}
 		var body struct {
 			Category string   `json:"category"`
+			Reason   string   `json:"reason"`
 			Score    *float64 `json:"score"`
 			Note     string   `json:"note"`
 		}
@@ -282,7 +333,7 @@ func (s *Store) controlRatingsRoutes(mux *http.ServeMux, reply func(http.Respons
 			web.Fail(w, r, err)
 			return
 		}
-		if err := s.SetOverride(r.Context(), v[0], v[1], r.PathValue("driver"), body.Category, body.Score, body.Note); err != nil {
+		if err := s.SetReview(r.Context(), v[0], v[1], r.PathValue("driver"), RatingReview{Category: body.Category, Reason: body.Reason, Score: body.Score, Note: body.Note}); err != nil {
 			web.Fail(w, r, err)
 			return
 		}

@@ -1,7 +1,7 @@
 //! Running a plan: a job row records the run; every target that is not up to date is
 //! computed as an unpublished output version; when all succeeded, one transaction
 //! publishes them together (each replaces the current version of its key, which is
-//! kept), and unpublishes the outputs whose targets are gone. If any target fails, this
+//! kept unless its kind keeps no versions), and unpublishes the outputs whose targets are gone. If any target fails, this
 //! run's unpublished versions are deleted and nothing published changes.
 //!
 //! One generate job at a time: the job holds a Postgres advisory lock on its connection
@@ -135,6 +135,9 @@ pub fn run(
             &[&made],
         )?;
         tx.execute("update analysis.outputs set current = true where id = any($1)", &[&made])?;
+        for p in products.iter().filter(|p| !p.keeps_versions()) {
+            tx.execute("delete from analysis.outputs where kind = $1 and not current", &[&p.kind()])?;
+        }
         for i in &gone {
             tx.execute(
                 "update analysis.outputs set current = false

@@ -1,14 +1,14 @@
 import { useState, type CSSProperties } from 'react'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
-import { ratingsPair } from '../methods/other'
+import { ratingsPair } from '../methods/ratings'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { RatingRace } from '../api/types/ratings-season'
 import type { RatingRaceDriver } from '../api/types/ratings-race'
-import { CATS, code, place, two, whole, type Cat, type Scores } from './RatingsViews'
+import { CATS, code, place, said, two, whole, type Cat, type Scores } from './RatingsViews'
 
 const hhRecordB = 'text-[54px] font-light leading-none tracking-[-.04em] tabular-nums'
 const hhStatsLi = 'px-4 py-2.75 gap-2.5 rounded-xl border border-line grid grid-cols-[1fr_auto_1fr] items-center bg-surface text-[15px] tabular-nums'
@@ -35,8 +35,8 @@ const num = (v: number | null | undefined) => v == null ? '–' : two(v)
 /** Who is ahead by the figures as shown: 1 the first, -1 the second, 0 level. */
 const ahead = (a: number | null | undefined, b: number | null | undefined, digits: number) =>
   a == null || b == null ? 0 : Math.sign(Number(a.toFixed(digits)) - Number(b.toFixed(digits)))
-/** A drive's score in a category when this race measured it (a score carried from earlier races says nothing about this one). */
-const measured = (d: RatingRaceDriver | undefined, k: string) => { const c = d?.categories.find(c => c.key === k); return c && c.basis !== 'carried' ? c.score : null }
+/** A drive's score in a category when this race measured it (a neutral one says nothing about the driver). */
+const measured = (d: RatingRaceDriver | undefined, k: string) => { const c = d?.categories.find(c => c.key === k); return c?.basis === 'measured' ? c.score : null }
 /** The two sides' colours: teammates get two shades of their team's. */
 const shades = (a: string, b: string, year: number): [CSSProperties, CSSProperties] => [colour(a, year), colour(b, year, a === b ? 1 : 0)]
 
@@ -93,10 +93,10 @@ export function HeadToHead({ sides, races, year }: { sides: Side[]; races: Ratin
     </ul>
     <div className="mt-7.5 gap-11 grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] [&&]:upto-1200:gap-7.5 [&&]:upto-1200:grid-cols-[minmax(0,1fr)]">
       <div><h3 className={hhH3}>Category by category</h3>
-        <p className={hhSub}>{shared ? 'Mean over the races both finished' : 'Season score'}, out of 100. In brackets: the races both finished in which each was better.</p>
+        <p className={hhSub}>{shared ? 'Mean over the races both finished' : 'Season score'}. In brackets: the races both finished in which each was better.</p>
         <ul className="hh-cats pt-1.5 gap-6.75 grid [&&]:upto-1200:gap-4">{CATS.map(([k, label]) => { const va = score(a, k), vb = score(b, k), w = ahead(va, vb, 0)
           const n = (s: 1 | -1) => both.filter(r => ahead(measured(r.x, k), measured(r.y, k), 0) === s).length
-          const bar = (v: number | null, c: CSSProperties) => <div className="overflow-hidden rounded-md flex h-2.75 bg-surface-hover [b+&]:justify-end"><i className="tint" style={{ ...c, width: `${v == null ? 0 : Math.max(0, Math.min(1, (v - 30) / 70)) * 100}%` }}/></div>
+          const bar = (v: number | null, c: CSSProperties) => <div className="overflow-hidden rounded-md flex h-2.75 bg-surface-hover [b+&]:justify-end"><i className="tint" style={{ ...c, width: `${v == null ? 0 : Math.max(0, Math.min(1, (v - 30) / 90)) * 100}%` }}/></div>
           return <li key={k} className={`gap-2.5 grid grid-cols-[62px_1fr_96px_1fr_62px] items-center [&&]:upto-760:gap-2 [&&]:upto-760:grid-cols-[54px_1fr_80px_1fr_54px] ${w > 0 ? 'a' : w < 0 ? 'b' : ''}`}><b className={hhCatsB}>{whole(va)}<small className={hhCatsSmall}>({n(1)})</small></b>{bar(va, ca)}<span className="text-[12.5px] font-semibold text-center [&&]:upto-760:text-[11.5px]">{label}</span>{bar(vb, cb)}<b className={hhCatsB}><small className={hhCatsSmall}>({n(-1)})</small>{whole(vb)}</b></li> })}</ul></div>
       <div><h3 className={hhH3}>Race by race</h3>
         <p className={hhSub}>The overall of every drive. The line between the two takes the colour of the better one; click a race for the reasons.</p>
@@ -143,7 +143,7 @@ function Races({ rows, a, b, ca, cb, shared, open, pick }: { rows: Row[]; a: Sid
 /** Two drives of one Grand Prix, category by category, each score with what it rests on. */
 function Why({ eyebrow, title, x, y, ca, cb }: { eyebrow?: string; title?: string; x: RatingRaceDriver; y: RatingRaceDriver; ca: CSSProperties; cb: CSSProperties }) {
   const cell = (d: RatingRaceDriver, k: string) => { const c = d.categories.find(c => c.key === k)
-    return { score: c?.score ?? null, text: !c ? '' : c.basis === 'carried' ? `no evidence this race (${c.detail}): carried from earlier races` : c.score == null ? `not rated: ${c.detail}` : c.detail } }
+    return { score: c?.score ?? null, text: c ? said(c) : '' } }
   const w = ahead(x.overall, y.overall, 2)
   return <div className="hh-why px-5.5 py-5 mt-7.5 rounded-[18px] border border-line bg-surface last:mt-1">
     <header className="mb-2 gap-4 flex items-center justify-between"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}{title && <h3 className="m-0 text-[19px] font-bold">{title}</h3>}</div>

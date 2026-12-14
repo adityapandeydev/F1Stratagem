@@ -2,7 +2,9 @@
 //! results (from 1950), sprint results (from 2021) and qualifying (from 1994), from
 //! `external/jolpica/tables`. One output per event and session; its version is the
 //! content of that event's rows, so a correction to one event (a penalty, a
-//! disqualification) recomputes only that event.
+//! disqualification) recomputes only that event. A qualifying session whose times
+//! the results source does not have at all (2025-06) takes them from F1DB
+//! (`external/f1db/tables/qualifying_times`), matched by driver.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -118,7 +120,51 @@ impl EventTable {
             }
             events.entry(key).or_default().push(cols.iter().map(|c| c[i].clone()).collect());
         }
+        if self.session == Session::Qualifying {
+            let path = data.root().join(F1DB_TIMES);
+            if path.exists() {
+                fill_times(&mut events, &f1db_times(&Table::read(&path)?)?);
+            }
+        }
         Ok(self.events.get_or_init(|| events))
+    }
+}
+
+const F1DB_TIMES: &str = "external/f1db/tables/qualifying_times.parquet";
+/// Where Q1 starts in a qualifying row, and the driver id.
+const Q1: usize = COMMON.len();
+const DRIVER: usize = 3;
+
+/// (event, driver, part 0-2) -> the time in ms, of the Grand Prix qualifying sessions run in three parts.
+fn f1db_times(t: &Table) -> Result<BTreeMap<(String, String, usize), i64>> {
+    let (ev, session, part, driver, ms) = (t.strings("event_key")?, t.strings("session")?, t.strings("segment")?, t.strings("driver_id")?, t.i64s("time_ms")?);
+    Ok((0..t.len()).filter_map(|i| {
+        let k = ["Q1", "Q2", "Q3"].iter().position(|p| part[i].as_deref() == Some(p))?;
+        (session[i].as_deref() == Some("qualifying")).then_some(())?;
+        Some(((ev[i].clone()?, driver[i].clone()?, k), ms[i]?))
+    }).collect())
+}
+
+/// `1:26.204`, as the results source writes a time.
+fn clock(ms: i64) -> String {
+    format!("{}:{:02}.{:03}", ms / 60_000, ms / 1000 % 60, ms % 1000)
+}
+
+/// Fills a session no driver has a time in; a session with any time is the results source's own and stays as it is (a
+/// driver without a time there set none).
+fn fill_times(events: &mut BTreeMap<String, Vec<Row>>, times: &BTreeMap<(String, String, usize), i64>) {
+    for (event, rows) in events.iter_mut() {
+        if rows.iter().any(|r| (Q1..Q1 + 3).any(|c| r[c].as_deref().is_some_and(|v| !v.is_empty()))) {
+            continue;
+        }
+        for r in rows.iter_mut() {
+            let Some(driver) = r[DRIVER].clone() else { continue };
+            for k in 0..3 {
+                if let Some(ms) = times.get(&(event.clone(), driver.clone(), k)) {
+                    r[Q1 + k] = Some(clock(*ms));
+                }
+            }
+        }
     }
 }
 
@@ -243,6 +289,18 @@ mod tests {
         assert_eq!(rows_version(&[a.clone(), b.clone()]), rows_version(&[b.clone(), a.clone()]));
         b[2] = Some("25".into());
         assert_ne!(rows_version(&[a.clone(), b.clone()]), rows_version(&[a]));
+    }
+
+    #[test]
+    fn only_a_session_without_any_time_is_filled() {
+        let row = |d: &str, q1: &str| -> Row { (0..18).map(|i| match i { DRIVER => Some(d.into()), 15 => Some(q1.into()), _ => Some(String::new()) }).collect() };
+        let mut ev = BTreeMap::from([("2025-06".to_string(), vec![row("a", ""), row("b", "")]), ("2025-07".to_string(), vec![row("a", "1:15.000"), row("b", "")])]);
+        let t = BTreeMap::from([(("2025-06".to_string(), "a".to_string(), 0), 86_204), (("2025-06".into(), "a".into(), 1), 60_007), (("2025-07".into(), "b".into(), 0), 75_100)]);
+        fill_times(&mut ev, &t);
+        assert_eq!(ev["2025-06"][0][15..18], [Some("1:26.204".to_string()), Some("1:00.007".into()), Some(String::new())]);
+        assert_eq!(ev["2025-06"][1][15].as_deref(), Some(""));
+        // b set no time in a session that has times: he stays without one
+        assert_eq!(ev["2025-07"][1][15].as_deref(), Some(""));
     }
 
     #[test]

@@ -109,7 +109,7 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
         <Method m={reliability}/>
       </Card>
       <Card eyebrow="Neutralisations" title="Safety cars by circuit">
-        <ol className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-2.5 grid grid-cols-[minmax(120px,1.3fr)_minmax(80px,1.4fr)_48px_minmax(110px,1fr)] items-center text-[13.5px]" key={c.circuit_id}>
+        <ol className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-2.5 grid grid-cols-[minmax(120px,1.3fr)_minmax(80px,1.4fr)_48px_minmax(110px,1fr)] upto-560:grid-cols-[minmax(0,1.5fr)_minmax(24px,.6fr)_44px_minmax(0,1.2fr)] items-center text-[13.5px]" key={c.circuit_id}>
           <span className="truncate">{c.name}</span>
           <span className={reBar}><i className="re-sc bg-[#d9a91a] block h-full" style={{ width: `${c.any / c.races * 100}%` }}/></span>
           <b className="fl-num">{Math.round(c.any / c.races * 100)} %</b>

@@ -120,7 +120,11 @@ const STEADY: Part[] = [
   ['Taken out', "What the whole field felt on each lap (fuel, track, wind, a drying line: the median of everyone's time on it), then the driver's own drift through each run of laps between stops: a straight line through the run, his tyres wearing."],
   ['The figure', 'The spread of what is left. Lower is more consistent. Needs 10 such laps.']]
 export const steadyRace = method({ id: 'steady-race', area: 'Drivers', card: 'Who drove the steadiest laps', at: at('drivers'), parts: () => STEADY })
-export const steadySeason = method({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('drivers'), parts: () => [['Season', "A driver's typical race: the median of their races' figures."], ...STEADY] })
+export const steadySeason = method<{ rule: { season_races: number; average: number } }>({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('race-story'), parts: c => [
+  ['Each race', "80 at the field's middle lap scatter; steadier scores more: 80 + 35 × ln(the field's middle scatter / the driver's)."],
+  ['The season', c.rule ? `(races × the driver's mean + ${c.rule.season_races.toFixed(1)} × ${c.rule.average.toFixed(1)}) / (races + ${c.rule.season_races.toFixed(1)}). Everyone starts as the average driver and every race moves the score towards the driver's own, so three steady races do not beat a steady season.`
+    : 'Everyone starts as the average driver and every race moves the score towards what the driver does, so three steady races do not beat a steady season.'],
+  ...STEADY] })
 
 export const startGains = method({ id: 'start-gains', area: 'Race', card: 'The start', at: at('race-story'), parts: () => [
   ['The figure', 'Places gained from the grid (after penalties) to the end of lap 1.'], ['Who is shown', 'The three who gained most and the three who lost most.']] })

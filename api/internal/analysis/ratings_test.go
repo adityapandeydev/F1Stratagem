@@ -3,44 +3,163 @@ package analysis
 import (
 	"math"
 	"testing"
+	"time"
 )
 
 func f(v float64) *float64 { return &v }
 
-// Overrides: none leaves the computed rating; a category recomputes the race rating with the weights; an overall
-// override sets it and rates a driver who did not finish.
-func TestApplyOverrides(t *testing.T) {
-	w := map[string]float64{"qualifying": 0.5, "result": 0.5}
+func testRules() ratingRules {
+	r := ratingRules{}
+	for _, c := range RatingCategories {
+		r[c] = RatingRule{Key: c, Weight: 0.1, Neutral: 85, SeasonRaces: 4, Average: 88}
+	}
+	q := r["qualifying"]
+	q.Weight, q.Neutral = 0.4, 80
+	r["qualifying"] = q
+	return r
+}
+
+// Reviews: a reason has its fixed effect, a custom review its score; the race rating follows from the categories and stays below 10.
+func TestApplyReviews(t *testing.T) {
 	base := func(rated bool) (*drive, map[string]RatingCategory) {
-		x := &drive{RatingRaceDriver: RatingRaceDriver{Rated: rated, Overall: f(8.0)}}
-		if !rated {
-			x.Overall = nil
+		x := &drive{RatingRaceDriver: RatingRaceDriver{Rated: rated}}
+		cats := map[string]RatingCategory{}
+		if rated {
+			for _, c := range RatingCategories {
+				cats[c] = RatingCategory{Key: c, Score: f(90), Basis: "measured", Detail: "d"}
+			}
 		}
-		return x, map[string]RatingCategory{"qualifying": {Key: "qualifying", Score: f(80), Basis: "measured"}, "result": {Key: "result", Score: f(80), Basis: "measured"}}
+		return x, cats
 	}
-	x, c := base(true)
-	applyOverrides(x, c, w)
-	if *x.Overall != 8.0 || len(x.Categories) != 2 {
-		t.Fatalf("no override: %v %d", *x.Overall, len(x.Categories))
+	rate := func(rated bool, rs ...RatingReview) *drive {
+		x, c := base(rated)
+		x.reviews = rs
+		applyReviews(x, c, testRules())
+		return x
 	}
-	x, c = base(true)
-	x.overrides = []RatingOverride{{Category: "result", Score: 100, Note: "n"}}
-	applyOverrides(x, c, w)
-	if math.Abs(*x.Overall-9.0) > 1e-12 || x.Categories[1].Basis != reviewedBasis {
-		t.Fatalf("category override: %v %+v", *x.Overall, x.Categories[1])
+	if x := rate(true); math.Abs(*x.Overall-9) > 1e-12 || math.Abs(x.known-1) > 1e-12 {
+		t.Fatalf("no review: %v %v", *x.Overall, x.known)
 	}
-	x, c = base(false)
-	x.overrides = []RatingOverride{{Category: "overall", Score: 3.5}}
-	applyOverrides(x, c, w)
-	if !x.Rated || *x.Overall != 3.5 {
-		t.Fatalf("DNF rated by the owner: %v %v", x.Rated, x.Overall)
+	if x := rate(true, RatingReview{Category: "qualifying", Reason: reasonCar, Note: "n"}); *x.category("qualifying") != 80 || x.Categories[0].Basis != reviewedBasis ||
+		x.Categories[0].Review.Reason != reasonCar || math.Abs(*x.Overall-8.6) > 1e-12 {
+		t.Fatalf("car failure is neutral: %v %+v", *x.Overall, x.Categories[0])
 	}
-	// a category override alone does not rate a driver who did not finish
-	x, c = base(false)
-	x.overrides = []RatingOverride{{Category: "result", Score: 10}}
-	applyOverrides(x, c, w)
-	if x.Rated || x.Overall != nil {
-		t.Fatal("a category override must not rate a DNF")
+	if x := rate(true, RatingReview{Category: "qualifying", Reason: reasonOwn}); *x.category("qualifying") != lastPlace {
+		t.Fatalf("his own mistake is last place: %v", *x.category("qualifying"))
+	}
+	x := rate(true, RatingReview{Category: "result", Reason: reasonCustom, Score: f(150), Note: "n"})
+	if x.value <= 90 || *x.Overall <= 9 || *x.Overall >= 10 {
+		t.Fatalf("custom: %v %v", x.value, *x.Overall)
+	}
+	// a driver who did not finish: only a custom race rating rates him, and it is the rating shown
+	if x := rate(false); x.Rated || x.Overall != nil {
+		t.Fatal("a DNF is not rated")
+	}
+	for _, v := range []float64{3.5, 9.4} {
+		if x := rate(false, RatingReview{Category: "overall", Reason: reasonCustom, Score: f(v)}); !x.Rated || math.Abs(*x.Overall-v) > 1e-9 {
+			t.Fatalf("DNF rated by the owner: %v %v", v, x.Overall)
+		}
+	}
+}
+
+func TestRatingNeverReachesTen(t *testing.T) {
+	last := 0.0
+	for _, m := range []float64{30, 89.9, 90, 90.1, 100, 130, 200} {
+		v := outOfTen(m)
+		if v <= last || v >= 10 || math.Abs(fullValue(v)-m) > 1e-6 {
+			t.Fatalf("%v -> %v (before %v), back %v", m, v, last, fullValue(v))
+		}
+		last = v
+	}
+}
+
+// The season: everyone starts as the average driver, every race moves him; one brilliant race costs nothing.
+func TestSeasonRule(t *testing.T) {
+	r := RatingRule{SeasonRaces: 5, Average: 79}
+	of := func(v float64, n int) float64 {
+		xs := make([]float64, n)
+		for i := range xs {
+			xs[i] = v
+		}
+		return *r.season(xs)
+	}
+	if !(of(90, 18) > of(95, 3) && of(95, 3) > of(78, 18)) {
+		t.Fatalf("%v %v %v", of(90, 18), of(95, 3), of(78, 18))
+	}
+	if r.season(nil) != nil {
+		t.Fatal("never rated: no score")
+	}
+	rules := testRules()
+	season := func(scores ...float64) float64 {
+		var ds []*drive
+		for _, v := range scores {
+			d := &drive{RatingRaceDriver: RatingRaceDriver{Driver: DriverRef{ID: "x"}, Rated: true, Overall: f(1)}}
+			for _, c := range RatingCategories {
+				d.Categories = append(d.Categories, RatingCategory{Key: c, Score: f(v)})
+			}
+			ds = append(ds, d)
+		}
+		return seasonOf(ds, map[string]string{}, rules)[0].Scores.Overall
+	}
+	if x, y := season(110, 90), season(100, 100); math.Abs(x-y) > 1e-12 {
+		t.Fatalf("the same in total is the same season: %v %v", x, y)
+	}
+}
+
+func TestPublished(t *testing.T) {
+	now := time.Date(2027, 3, 10, 12, 0, 0, 0, time.UTC)
+	if !published(2026, nil, "2026-03-08", now) || published(2027, nil, "2027-03-07", now) || !published(2027, &now, "2027-03-07", now) ||
+		!published(2027, nil, "2027-03-05", now) {
+		t.Fatal("2026 at once; from 2027 approved, or five days after the race")
+	}
+}
+
+func TestCheckReview(t *testing.T) {
+	long := "a reason that says enough"
+	for i, c := range []struct {
+		v  RatingReview
+		ok bool
+	}{
+		{RatingReview{Category: "qualifying", Reason: reasonCar}, true},
+		{RatingReview{Category: "race_pace", Reason: reasonOthers}, true},
+		{RatingReview{Category: "qualifying", Reason: reasonOwn}, true},
+		{RatingReview{Category: "result", Reason: reasonOwn}, false},
+		{RatingReview{Category: "qualifying", Reason: reasonCar, Score: f(90)}, false},
+		{RatingReview{Category: "overall", Reason: reasonCar}, false},
+		{RatingReview{Category: "qualifying", Reason: "because"}, false},
+		{RatingReview{Category: "speed", Reason: reasonCar}, false},
+		{RatingReview{Category: "result", Reason: reasonCustom, Score: f(95), Note: "short"}, false},
+		{RatingReview{Category: "result", Reason: reasonCustom, Score: f(95), Note: long}, true},
+		{RatingReview{Category: "result", Reason: reasonCustom, Note: long}, false},
+		{RatingReview{Category: "overall", Reason: reasonCustom, Score: f(10), Note: long}, false},
+		{RatingReview{Category: "overall", Reason: reasonCustom, Score: f(9.5), Note: long}, true},
+	} {
+		if err := checkReview(c.v); (err == nil) != c.ok {
+			t.Errorf("%d: %+v: %v", i, c.v, err)
+		}
+	}
+}
+
+func TestFirstShare(t *testing.T) {
+	d := func(q, rest float64) *drive {
+		x := &drive{}
+		for _, c := range RatingCategories {
+			v := rest
+			if c == "qualifying" {
+				v = q
+			}
+			x.Categories = append(x.Categories, RatingCategory{Key: c, Score: f(v)})
+		}
+		return x
+	}
+	rules := testRules()
+	if s := firstShare([]*drive{d(100, 100), d(90, 90)}, rules); s != 100 {
+		t.Fatalf("better everywhere: %v", s)
+	}
+	// level at the real weights, one better in qualifying and one in the rest: about half each, the same every time
+	a := firstShare([]*drive{d(106, 100), d(100, 104)}, rules)
+	if a < 35 || a > 65 || a != firstShare([]*drive{d(106, 100), d(100, 104)}, rules) {
+		t.Fatalf("level: %v", a)
 	}
 }
 

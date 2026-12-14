@@ -34,7 +34,7 @@ const fmt = (x: number | null | undefined, d = 0) => x == null ? '–' : x.toFix
 
 function raceState(r: ControlRaceRow): { dot: string; text: string } {
   if (r.approved_at) return { dot: 'on', text: 'Approved' }
-  if (r.published) return { dot: 'on', text: 'Published' }
+  if (r.published) return { dot: r.to_review ? 'warn' : 'on', text: 'Published' }
   return { dot: 'warn', text: 'To review' }
 }
 
@@ -63,18 +63,18 @@ export function RatingsControl() {
           </div>
         </div>
         {y != null && <p className="ctl-hint" style={{ marginTop: 10 }}>{y <= auto
-          ? 'Published as computed. Corrections show on the site at once.'
-          : 'A race reaches the site once you approve it.'}</p>}
+          ? 'Published. A review shows on the site at once, also in the season.'
+          : 'A race reaches the site once you approve it, or by itself five days after the race.'}</p>}
         {data.status === 'loading' ? <Loading/> : data.status === 'error' ? <p className={`ctl-error ${ctlError}`}>Could not load the races.</p>
           : !races.length ? <p className={ctlEmpty}>No race of {y} is rated yet.</p>
           : <ul className="mt-1 overflow-y-auto max-h-[calc(100vh_-_230px)] [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] upto-1400:gap-x-1.5 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">{races.map(x => { const st = raceState(x)
             return <li key={x.round}><button className="px-2.5 gap-2 rounded-[10px] w-full h-(--row) grid grid-cols-[34px_minmax(0,1fr)_auto] items-center text-ink text-left relative hover:bg-[color:var(--surface-hover,var(--surface))] [&&]:aria-current:bg-[color:var(--surface-2,var(--surface))] aria-current:before:left-0 aria-current:before:inset-y-2.5 aria-current:before:rounded-[2px] aria-current:before:w-0.75 aria-current:before:absolute aria-current:before:bg-ink aria-current:before:content-['']" type="button" aria-current={view === 'race' && x.round === r} onClick={() => { setRound(x.round); setView('race') }}
-              title={`${x.name}: ${st.text}${x.overrides ? `, ${x.overrides} correction${x.overrides > 1 ? 's' : ''}` : ''}`}>
+              title={`${x.name}: ${st.text}${x.reviews ? `, ${x.reviews} review${x.reviews > 1 ? 's' : ''}` : ''}${x.to_review ? `, ${x.to_review} to explain` : ''}`}>
               <span className="text-muted text-[12px] font-bold tabular-nums">R{x.round}</span><span className="truncate text-[13.5px]">{x.name.replace(' Grand Prix', '')}</span>
-              <span className="gap-2 inline-flex items-center text-muted text-[12px] tabular-nums">{x.overrides > 0 && <span className="px-1.5 py-px rounded-pill border border-line text-[11px] font-bold text-ink">{x.overrides}</span>}{day(x.date)}<i className={'ctl-dot ' + st.dot}/></span>
+              <span className="gap-2 inline-flex items-center text-muted text-[12px] tabular-nums">{x.to_review > 0 && <span className="px-1.5 py-px rounded-pill border border-[#f5a524] text-[11px] font-bold text-[#f5a524]">{x.to_review}?</span>}{x.reviews > 0 && <span className="px-1.5 py-px rounded-pill border border-line text-[11px] font-bold text-ink">{x.reviews}</span>}{day(x.date)}<i className={'ctl-dot ' + st.dot}/></span>
             </button></li> })}</ul>}
         <div className="px-1.5 pt-2 gap-3 flex flex-wrap text-muted text-[11.5px]"><span className={ctlLegendSpan}><i className="ctl-dot on"/>On the site</span><span className={ctlLegendSpan}><i className="ctl-dot warn"/>To review</span>
-          <span className={ctlLegendSpan}><b className="px-1.25 rounded-pill border border-line inline-grid items-center justify-items-center min-w-4.5 h-4 text-ink text-[10.5px] font-bold">1</b>corrections</span></div>
+          <span className={ctlLegendSpan}><b className="px-1.25 rounded-pill border border-line inline-grid items-center justify-items-center min-w-4.5 h-4 text-ink text-[10.5px] font-bold">1</b>reviewed</span></div>
       </Card>
     </aside>
     <section>
@@ -151,68 +151,79 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
     <div className="mb-4.5 gap-2.5 grid grid-cols-4 [&&]:upto-700:grid-cols-2">
       <div className={ctlTile}><b className={ctlTileB}>{r.rated}</b><span className="text-muted text-[12px]">rated</span></div>
       <div className={ctlTile}><b className={ctlTileB}>{r.not_rated}</b><span className="text-muted text-[12px]">did not finish (not rated)</span></div>
-      <div className={ctlTile}><b className={ctlTileB}>{r.overrides}</b><span className="text-muted text-[12px]">your corrections</span></div>
+      <div className={ctlTile}><b className={ctlTileB}>{r.reviews}{r.to_review > 0 && <span className="text-[#f5a524]"> · {r.to_review} open</span>}</b><span className="text-muted text-[12px]">your reviews{r.to_review > 0 && ' · no qualifying time: why?'}</span></div>
       <div className={ctlTile}><b className={ctlTileB}>{r.published ? 'Yes' : 'No'}</b><span className="text-muted text-[12px]">on the site</span></div>
     </div>
     {error && <p className={`ctl-error ${ctlError}`} role="alert" style={{ marginBottom: 12 }}>{error}</p>}
     <div className={ctlTableWrap}><table className={`ctl-table ${ctlTable}`}>
       <thead><tr><th>Driver</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num" title={longName[k]}>{l}</th>)}<th/></tr></thead>
-      <tbody>{data.drivers.map(x => <DriveRow key={x.driver.id} x={x} season={season} open={open === x.driver.id} busy={busy}
+      <tbody>{data.drivers.map(x => <DriveRow key={x.driver.id} x={x} season={season} rules={data.rules} open={open === x.driver.id} busy={busy}
         toggle={() => setOpen(open === x.driver.id ? null : x.driver.id)}
-        save={(changes, n) => act(async () => {
-          // one correction after another: each answer is the race as it now stands
-          let last: ControlRatingsRace | undefined
-          for (const [cat, score] of changes) last = await control.override(season, round, x.driver.id, cat, score, n)
-          return last!
-        })}/>)}</tbody>
+        save={(category, reason, score, n) => act(() => control.review(season, round, x.driver.id, category, reason, score, n))}/>)}</tbody>
     </table></div>
-    <p className="ctl-hint" style={{ marginTop: 16 }}>A corrected category replaces the computed score and the race rating is worked out again
-      from the categories. Setting the race rating itself overrides it; it is the only way to rate a driver who did not finish, and that race
-      then counts in his season. Clear a field to remove a correction. Corrected values are marked <i className={ctlFix}/>.</p>
+    <p className="ctl-hint" style={{ marginTop: 16 }}>You say why a score does not tell about the driver; what that does is fixed, so the same reason always gives the same rating, and the
+      race and the season are worked out again at once. A score by hand is the exception and needs its reason in words. Without a review a missing qualifying time counts as
+      the average drive. Reviewed values are marked <i className={ctlFix}/>.</p>
   </Card>
 }
 
-function DriveRow({ x, season, open, busy, toggle, save }: {
-  x: ControlDrive; season: number; open: boolean; busy: boolean; toggle: () => void
-  save: (changes: [string, number | null][], note: string) => Promise<boolean>
+/** What a review can say, and what it does: the same reason always has the same effect. */
+const REASONS = [
+  ['car_failure', 'The car failed', 'neutral'], ['stopped_by_others', 'Stopped by someone else', 'neutral'], ['nothing_to_gain', 'Nothing to gain', 'neutral'],
+  ['own_mistake', "The driver's own mistake", 'last'], ['custom', 'Set a score by hand', 'custom'],
+] as const
+const reasonName = (r: string) => REASONS.find(x => x[0] === r)?.[1] ?? r
+const NOTE_MIN = 20
+type Draft = { category: string; reason: string; score: string; note: string }
+
+function DriveRow({ x, season, rules, open, busy, toggle, save }: {
+  x: ControlDrive; season: number; rules: ControlRatingsRace['rules']; open: boolean; busy: boolean; toggle: () => void
+  save: (category: string, reason: string, score: number | null, note: string) => Promise<boolean>
 }) {
-  const ov = (c: string) => x.overrides.find(o => o.category === c)
-  const [draft, setDraft] = useState<Record<string, string>>({})
-  const [note, setNote] = useState('')
-  const field = (c: string) => draft[c] ?? (ov(c) ? String(ov(c)!.score) : '')
-  const changed = Object.entries(draft).filter(([c, v]) => v.trim() !== (ov(c) ? String(ov(c)!.score) : ''))
-  const bad = changed.find(([c, v]) => v.trim() !== '' && (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > (c === 'overall' ? 10 : 100)))
+  const of = (c: string) => x.reviews.find(o => o.category === c)
+  const start = (category: string): Draft => { const o = of(category); return { category, reason: o?.reason ?? '', score: o?.score != null ? String(o.score) : '', note: o?.note ?? '' } }
+  // a driver who did not finish has no categories: only his race rating can be set
+  const [draft, setDraft] = useState<Draft>(() => start(x.rated ? 'qualifying' : 'overall'))
+  const set = (d: Partial<Draft>) => setDraft(o => ({ ...o, ...d }))
+  const custom = draft.reason === 'custom', overall = draft.category === 'overall', value = Number(draft.score)
+  const most = overall ? 9.9 : 150, neutral = rules.find(r => r.key === draft.category)?.neutral
+  const effect = REASONS.find(r => r[0] === draft.reason)?.[2]
+  const problem = !draft.reason ? 'Choose a reason.' : !custom ? '' : draft.score.trim() === '' || !Number.isFinite(value) || value < 0 || value > most ? `A score from 0 to ${most}.`
+    : draft.note.trim().length < NOTE_MIN ? `Say why, in at least ${NOTE_MIN} characters: it is shown highlighted on the site.` : ''
   const shown = (c: string) => x.categories.find(k => k.key === c)
-  const cancel = () => { setDraft({}); setNote(''); toggle() }
-  const corrected = !!ov('overall') || x.categories.some(c => c.basis === 'reviewed')
+  const waiting = x.categories.some(c => c.key === 'qualifying' && c.detail === 'no time set' && !c.review)
   return <>
     <tr className={(x.rated ? '' : 'off ') + (open ? 'editing' : '')}>
       <td><span className={ctlDriver}><i className={ctlDriverI} style={{ background: teamColourByName(x.team.name, season, 'dark') }}/>{x.driver.name}
-        {!x.rated && <small className="text-muted font-medium text-[12px]">DNF · {x.status.toLowerCase()}</small>}</span></td>
-      <td className="num"><b className="text-[15px]">{x.rated ? fmt(x.overall, 2) : '–'}</b>{ov('overall') && <i className={ctlFix}/>}
-        {corrected && <small className="block text-muted text-[11px] leading-[1.2]">computed {fmt(x.computed.overall, 2)}</small>}</td>
+        {!x.rated && <small className="text-muted font-medium text-[12px]">DNF · {x.status.toLowerCase()}</small>}
+        {waiting && <small className="px-1.5 py-px rounded-pill border border-[#f5a524] text-[11px] font-bold text-[#f5a524]">why no time?</small>}</span></td>
+      <td className="num"><b className="text-[15px]">{x.rated ? fmt(x.overall, 2) : '–'}</b>{of('overall') && <i className={ctlFix}/>}
+        {x.reviews.length > 0 && <small className="block text-muted text-[11px] leading-[1.2]">computed {fmt(x.computed.overall, 2)}</small>}</td>
       {cats.map(([k]) => { const c = shown(k)
-        return <td key={k} className="num" title={c?.detail}>{fmt(c?.score)}{c?.basis === 'reviewed' && <i className={ctlFix}/>}</td> })}
-      <td className="w-[1%] text-right"><button type="button" className={'ctl-btn small px-2.75 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (open ? '' : ' ghost')} onClick={open ? cancel : toggle}>{open ? 'Close' : 'Correct'}</button></td>
+        return <td key={k} className="num" title={c?.review ? `${reasonName(c.review.reason)}. ${c.review.note}` : c?.detail}>{fmt(c?.score)}{c?.review && <i className={ctlFix}/>}</td> })}
+      <td className="w-[1%] text-right"><button type="button" className={'ctl-btn small px-2.75 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (open ? '' : ' ghost')} onClick={toggle}>{open ? 'Close' : 'Review'}</button></td>
     </tr>
     {open && <tr className="ctl-editor"><td colSpan={3 + cats.length}>
-      <div className="gap-2.5 grid grid-cols-[repeat(8,minmax(84px,1fr))] [&&]:upto-1250:grid-cols-[repeat(4,minmax(84px,1fr))]">
-        <label className="gap-1.25 grid text-ink text-[11.5px] font-semibold">Race rating (0-10)<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={field('overall')} placeholder={fmt(x.computed.overall, 2)}
-          onChange={e => setDraft(d => ({ ...d, overall: e.target.value }))}/></label>
-        {cats.map(([k]) => <label className="gap-1.25 grid text-muted text-[11.5px] font-semibold" key={k}>{longName[k]}<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={field(k)} disabled={!x.rated}
-          placeholder={fmt(x.computed.categories?.[k] as number | null | undefined)} onChange={e => setDraft(d => ({ ...d, [k]: e.target.value }))}/></label>)}
+      <div className="gap-3 grid">
+        <div className="gap-2 flex flex-wrap" role="group" aria-label="What to review">{[...(x.rated ? cats.map(([k]) => k as string) : []), 'overall'].map(k =>
+          <button key={k} type="button" aria-pressed={draft.category === k} onClick={() => setDraft(start(k))} className="px-3 py-1.5 rounded-pill border border-line text-muted text-[12.5px] font-semibold hover:text-ink aria-pressed:bg-ink aria-pressed:text-canvas aria-pressed:border-ink">
+            {longName[k]}{of(k) && <i className={ctlFix}/>}</button>)}</div>
+        <div className="gap-2 flex flex-wrap" role="group" aria-label="Reason">{REASONS.filter(([r]) => overall ? r === 'custom' : r !== 'own_mistake' || draft.category === 'qualifying').map(([r, name, does]) =>
+          <button key={r} type="button" aria-pressed={draft.reason === r} onClick={() => set({ reason: r, ...(r === 'custom' ? {} : { score: '' }) })}
+            className={`px-3.5 py-2 rounded-xl border text-left text-[13px] font-semibold ${r === 'custom' ? 'border-[rgb(242_169_0/55%)]' : 'border-line'} bg-surface hover:bg-surface-hover aria-pressed:bg-surface-2 aria-pressed:border-ink`}>
+            {name}<small className="block text-muted text-[11.5px] font-medium">{does === 'neutral' ? `counts as the average drive (${fmt(neutral)})` : does === 'last' ? 'counts as last place (30)' : 'only with a strong reason'}</small></button>)}</div>
+        <div className="gap-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-end [&&]:upto-700:grid-cols-[minmax(0,1fr)]">
+          {custom && <label className="gap-1.25 grid text-ink text-[11.5px] font-semibold w-32">{overall ? 'Race rating (0-9.9)' : 'Score (0-150)'}<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={draft.score} placeholder={overall ? fmt(x.computed.overall, 2) : fmt(x.computed.categories?.[draft.category])} onChange={e => set({ score: e.target.value })}/></label>}
+          <label className={`gap-1.25 grid text-[11.5px] font-semibold ${custom ? 'text-[#f5a524]' : 'text-muted col-span-2 upto-700:col-span-1'}`}>{custom ? 'Why (required, highlighted under the ! of this race)' : 'Note (shown under the ! of this race)'}<input className={`ctl-input ${ctlInput}`} value={draft.note} maxLength={500} onChange={e => set({ note: e.target.value })}/></label>
+          {of(draft.category) && <button type="button" className="ctl-btn" disabled={busy} onClick={async () => { if (await save(draft.category, '', null, '')) setDraft({ category: draft.category, reason: '', score: '', note: '' }) }}>Take back</button>}
+          <button type="button" className={`ctl-btn ${primaryClass}`} disabled={busy || !!problem} onClick={() => save(draft.category, draft.reason, custom ? value : null, draft.note)}>Save</button>
+        </div>
+        {problem && draft.reason && <p className={`ctl-error ${ctlError}`}>{problem}</p>}
+        {effect === 'neutral' && <p className="ctl-hint">The {longName[draft.category].toLowerCase()} then says nothing about the driver, neither for nor against.</p>}
+        {!x.rated && <p className="ctl-hint">A driver who did not finish: a race rating set by hand rates this race and counts in the season.</p>}
+        {x.reviews.length > 0 && <ul className="gap-1 grid text-muted text-[12.5px]">{x.reviews.map(o => <li key={o.category}>
+          <b className="text-ink font-semibold">{longName[o.category]}</b> · {reasonName(o.reason)}{o.score != null ? ` (${o.score})` : ''}{o.note ? ` · ${o.note}` : ''} · {new Date(o.updated_at).toLocaleString()}</li>)}</ul>}
       </div>
-      <div className="mt-3 gap-2.5 grid grid-cols-[minmax(0,1fr)_auto_auto] items-center">
-        <input className={`ctl-input ${ctlInput}`} placeholder="Why (shown on the site with the corrected score)" value={note} onChange={e => setNote(e.target.value)}/>
-        <button type="button" className="ctl-btn" onClick={cancel}>Cancel</button>
-        <button type="button" className={`ctl-btn ${primaryClass}`} disabled={busy || !changed.length || !!bad}
-          onClick={async () => { if (await save(changed.map(([c, v]) => [c, v.trim() === '' ? null : Number(v)]), note)) setDraft({}) }}>
-          Save{changed.length ? ` ${changed.length} change${changed.length > 1 ? 's' : ''}` : ''}</button>
-      </div>
-      {bad && <p className={`ctl-error ${ctlError}`} style={{ marginTop: 8 }}>{longName[bad[0]]} takes 0 to {bad[0] === 'overall' ? 10 : 100}.</p>}
-      {!x.rated && <p className="ctl-hint" style={{ marginTop: 8 }}>He did not finish: give a race rating to rate this race (its categories stay unrated).</p>}
-      {x.overrides.length > 0 && <ul className="mt-3 gap-1 grid text-muted text-[12.5px]">{x.overrides.map(o => <li key={o.category}>
-        <b className="text-ink font-semibold">{longName[o.category]}</b> set to {o.score}{o.note ? ` · ${o.note}` : ''} · {new Date(o.updated_at).toLocaleString()}</li>)}</ul>}
     </td></tr>}
   </>
 }

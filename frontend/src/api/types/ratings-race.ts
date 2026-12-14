@@ -4,6 +4,7 @@ export interface RatingsRace {
   drivers: RatingRaceDriver[]
   race: RatingRace
   races: RatingRace[]
+  rules: RatingRule[]
   season: number
 }
 export interface RatingRaceDriver {
@@ -18,8 +19,13 @@ export interface RatingCategory {
   basis: string
   detail: string
   key: string
+  review: RatingReason | null
   score: number | null
   weight: number
+}
+export interface RatingReason {
+  note: string
+  reason: string
 }
 export interface DriverRef {
   id: string
@@ -35,4 +41,11 @@ export interface RatingRace {
   event_key: string
   name: string
   round: number
+}
+export interface RatingRule {
+  average: number
+  key: string
+  neutral: number
+  season_races: number
+  weight: number
 }

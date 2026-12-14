@@ -46,14 +46,14 @@
             "null"
           ]
         },
-        "overrides": {
-          "items": {
-            "$ref": "#/$defs/RatingOverride"
-          },
-          "type": "array"
-        },
         "rated": {
           "type": "boolean"
+        },
+        "reviews": {
+          "items": {
+            "$ref": "#/$defs/RatingReview"
+          },
+          "type": "array"
         },
         "status": {
           "type": "string"
@@ -67,8 +67,8 @@
         "computed",
         "driver",
         "overall",
-        "overrides",
         "rated",
+        "reviews",
         "status",
         "team"
       ],
@@ -103,16 +103,19 @@
         "not_rated": {
           "type": "integer"
         },
-        "overrides": {
-          "type": "integer"
-        },
         "published": {
           "type": "boolean"
         },
         "rated": {
           "type": "integer"
         },
+        "reviews": {
+          "type": "integer"
+        },
         "round": {
+          "type": "integer"
+        },
+        "to_review": {
           "type": "integer"
         }
       },
@@ -123,10 +126,11 @@
         "event_key",
         "name",
         "not_rated",
-        "overrides",
         "published",
         "rated",
-        "round"
+        "reviews",
+        "round",
+        "to_review"
       ],
       "type": "object"
     },
@@ -142,6 +146,12 @@
         "race": {
           "$ref": "#/$defs/ControlRaceRow"
         },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RatingRule"
+          },
+          "type": "array"
+        },
         "season": {
           "type": "integer"
         }
@@ -149,6 +159,7 @@
       "required": [
         "drivers",
         "race",
+        "rules",
         "season"
       ],
       "type": "object"
@@ -184,6 +195,16 @@
         "key": {
           "type": "string"
         },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RatingReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "score": {
           "type": [
             "number",
@@ -198,12 +219,29 @@
         "basis",
         "detail",
         "key",
+        "review",
         "score",
         "weight"
       ],
       "type": "object"
     },
-    "RatingOverride": {
+    "RatingReason": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "note",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "RatingReview": {
       "additionalProperties": false,
       "properties": {
         "category": {
@@ -212,8 +250,14 @@
         "note": {
           "type": "string"
         },
+        "reason": {
+          "type": "string"
+        },
         "score": {
-          "type": "number"
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "updated_at": {
           "format": "date-time",
@@ -223,8 +267,37 @@
       "required": [
         "category",
         "note",
+        "reason",
         "score",
         "updated_at"
+      ],
+      "type": "object"
+    },
+    "RatingRule": {
+      "additionalProperties": false,
+      "properties": {
+        "average": {
+          "type": "number"
+        },
+        "key": {
+          "type": "string"
+        },
+        "neutral": {
+          "type": "number"
+        },
+        "season_races": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "average",
+        "key",
+        "neutral",
+        "season_races",
+        "weight"
       ],
       "type": "object"
     },

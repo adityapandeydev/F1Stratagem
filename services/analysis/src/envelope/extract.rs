@@ -71,8 +71,9 @@ pub fn read_laps(path: &Path) -> Result<Vec<TimedLap>> {
     let (lap_time, start, time) = (opt_i64("LapTime")?, opt_i64("LapStartDate")?, opt_i64("Time")?);
     let (s1, s2) = (opt_i64("Sector1SessionTime")?, opt_i64("Sector2SessionTime")?);
     let (pit_in, pit_out) = (opt_i64("PitInTime")?, opt_i64("PitOutTime")?);
-    let (accurate, deleted) = (opt_bool("IsAccurate")?, opt_bool("Deleted")?);
-    let (compound, status) = (opt_str("Compound")?, opt_str("TrackStatus")?);
+    let deleted = opt_bool("Deleted")?;
+    let compound = opt_str("Compound")?;
+    let (status, accurate) = crate::laps::status_and_accuracy(&t)?;
     Ok((0..t.len())
         .map(|i| TimedLap {
             driver: driver[i].clone().unwrap_or_default(),
@@ -83,7 +84,7 @@ pub fn read_laps(path: &Path) -> Result<Vec<TimedLap>> {
             s2: s2[i],
             pit_in: pit_in[i].is_some(),
             pit_out: pit_out[i].is_some(),
-            accurate: accurate[i].unwrap_or(false),
+            accurate: accurate[i],
             deleted: deleted[i].unwrap_or(false),
             compound: compound[i].clone().unwrap_or_default().to_uppercase(),
             track_status: status[i].clone().unwrap_or_default(),

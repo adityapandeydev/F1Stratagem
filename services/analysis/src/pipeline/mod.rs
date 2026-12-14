@@ -65,6 +65,11 @@ pub trait Product {
     fn algorithm_version(&self) -> i32;
     /// Every target this kind is computed for, given the archive's data versions.
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>>;
+    /// Whether replaced versions are kept. Not when the method is public and the same data give the same figures again: the new
+    /// version then takes the place of the old one.
+    fn keeps_versions(&self) -> bool {
+        true
+    }
     /// Computes one target and writes its rows (or card payload) for `output_id`.
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()>;
 }

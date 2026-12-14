@@ -1,0 +1,302 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RatingCategory": {
+      "additionalProperties": false,
+      "properties": {
+        "basis": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "key": {
+          "type": "string"
+        },
+        "review": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RatingReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "score": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "basis",
+        "detail",
+        "key",
+        "review",
+        "score",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "RatingDrive": {
+      "additionalProperties": false,
+      "properties": {
+        "categories": {
+          "items": {
+            "$ref": "#/$defs/RatingCategory"
+          },
+          "type": "array"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "facts": {
+          "$ref": "#/$defs/RatingDriveFacts"
+        },
+        "overall": {
+          "type": "number"
+        },
+        "race": {
+          "$ref": "#/$defs/RatingRace"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "categories",
+        "driver",
+        "facts",
+        "overall",
+        "race",
+        "team"
+      ],
+      "type": "object"
+    },
+    "RatingDriveFacts": {
+      "additionalProperties": false,
+      "properties": {
+        "expected_finish": {
+          "type": "number"
+        },
+        "finish": {
+          "type": "integer"
+        },
+        "grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "lost": {
+          "type": "integer"
+        },
+        "lost_likely": {
+          "type": "number"
+        },
+        "pace_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "passes": {
+          "type": "integer"
+        },
+        "passes_likely": {
+          "type": "number"
+        },
+        "pressed_laps": {
+          "type": "integer"
+        },
+        "wet": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "expected_finish",
+        "finish",
+        "grid",
+        "lost",
+        "lost_likely",
+        "pace_pct",
+        "passes",
+        "passes_likely",
+        "pressed_laps",
+        "wet"
+      ],
+      "type": "object"
+    },
+    "RatingDriveSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "clear": {
+          "type": "boolean"
+        },
+        "drives": {
+          "items": {
+            "$ref": "#/$defs/RatingDrive"
+          },
+          "type": "array"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "rated": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "clear",
+        "drives",
+        "races",
+        "rated",
+        "running",
+        "season",
+        "share"
+      ],
+      "type": "object"
+    },
+    "RatingDrivesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/RatingRule"
+          },
+          "type": "array"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/RatingDriveSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rules",
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "RatingRace": {
+      "additionalProperties": false,
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "date",
+        "event_key",
+        "name",
+        "round"
+      ],
+      "type": "object"
+    },
+    "RatingReason": {
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "note",
+        "reason"
+      ],
+      "type": "object"
+    },
+    "RatingRule": {
+      "additionalProperties": false,
+      "properties": {
+        "average": {
+          "type": "number"
+        },
+        "key": {
+          "type": "string"
+        },
+        "neutral": {
+          "type": "number"
+        },
+        "season_races": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "average",
+        "key",
+        "neutral",
+        "season_races",
+        "weight"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/RatingDrivesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ratings-drives"
+}
