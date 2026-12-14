@@ -15,6 +15,29 @@ def _sim():
     return SeasonSimulator(model=None, setting={}, fastest=np.zeros(31), draws=3)
 
 
+def test_driver_race_offset_walks_at_its_own_rate_and_weekend_resets():
+    from types import SimpleNamespace
+    from predictor.pace import Hyper
+    from predictor.program import DAY_SCALE
+
+    hyper = Hyper(driver_offset_drift=0.04, offset_drift=0.001)
+    state = SimpleNamespace(kind=["driver_offset", "weekend"], mean=np.zeros(2), cov=np.eye(2))
+    designs = {"Q": np.array([[0., 1.]]), "R": np.array([[1., 1.]])}
+    pace = SimpleNamespace(hyper=hyper, _ensure_hyper=lambda *args: None,
+                           state_at=lambda *args: (state, designs))
+    sim = _sim()
+    sim.model = SimpleNamespace(pace=pace)
+    s = sim._state(None, SimpleNamespace(season=2025))
+    assert s["fresh"].tolist() == [False, True]
+    assert s["drift"].tolist() == [0.04, 0.0]
+    times = [END, END + pd.Timedelta(days=DAY_SCALE)]
+    paths = sim.state_paths(s, times, np.random.default_rng(43))
+    rng = np.random.default_rng(43)
+    rng.standard_normal((3, 2))
+    np.testing.assert_allclose(paths[:, 1, 0] - paths[:, 0, 0], rng.standard_normal(3) * 0.2)
+    np.testing.assert_allclose(paths[:, 1, 1], rng.standard_normal(3))
+
+
 def test_driver_missing_from_the_roster_keeps_points_and_title_chance():
     # 2020 before Sakhir: Hamilton leads but is not in the next race's roster
     carried = standings(_entries([

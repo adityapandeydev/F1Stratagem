@@ -296,12 +296,17 @@ def with_pace_fixes(model, fixes):
     return model
 
 
-def fixed_router(champions, name, fixes):
+def fixed_router(champions, name, fixes, *, public_name=False):
     """A champion router whose every champion carries the pace fixes `fixes`."""
     registry = model_registry()
     wrapped = {key: (lambda key=key: with_pace_fixes(registry[key](), fixes)) for key in dict.fromkeys(champions.values())}
-    router = ChampionRouter(champions, registry=wrapped, name=name + "-x" + "".join(sorted(f[1:] for f in fixes)))
-    return router
+    suffix = "-x" + "".join(sorted(f[1:] for f in fixes))
+    return ChampionRouter(champions, registry=wrapped, name=name if public_name else name + suffix)
+
+
+def serving_router(champions, name):
+    """Keep public forecast IDs stable. Component names and fit keys identify the driver race offset."""
+    return fixed_router(champions, name, {"P4"}, public_name=True)
 
 
 class ChampionRouter:
@@ -498,9 +503,11 @@ def model_registry():
             "pace3wrpn": lambda: _pace_model(3, weekend=True, races=True, push="own"),
             "pace3wrl": lambda: _pace_model(3, weekend=True, races=True, long_runs=True),
             "pace3wru": lambda: _pace_model(3, weekend=True, races=True, race_estimates=True),
-            "champion": lambda: ChampionRouter(),
-            "race_champion": lambda: ChampionRouter(RACE_CHAMPIONS, name="race_champion"),
-            # pace-fix arms (docs/model-completion/PACE/spec.md): the serving routers with one fix each
+            "champion": lambda: serving_router(CHAMPIONS, "champion"),
+            "race_champion": lambda: serving_router(RACE_CHAMPIONS, "race_champion"),
+            "champion_legacy": lambda: ChampionRouter(name="champion_legacy"),
+            "race_champion_legacy": lambda: ChampionRouter(RACE_CHAMPIONS, name="race_champion_legacy"),
+            # Single changes relative to the legacy routers.
             **{f"race_champion_x{f[1:]}": (lambda f=f: fixed_router(RACE_CHAMPIONS, "race_champion", {f}))
                for f in PACE_FIXES},
             **{f"champion_x{f[1:]}": (lambda f=f: fixed_router(CHAMPIONS, "champion", {f})) for f in PACE_FIXES},
@@ -515,11 +522,11 @@ def model_registry():
             **{f"champion_cal{arm}": (lambda arm=arm: ChampionRouter({**CHAMPIONS, "pre_weekend": f"pace3wrqwtrps_cal{arm}"},
                                                                      name=f"champion_cal{arm}"))
                for arm in ("B", "C", "C0")},
-            "race_champion_vof": lambda: ChampionRouter({**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"},
+            "race_champion_vof": lambda: serving_router({**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"},
                                                         name="race_champion_vof"),
             # the serving router with driver battles in the simulator half at 'last' (A4 Part 4b arm E:
             # 131 races, 3 batches, RPS -0.000258 [-0.000404, -0.000111] after the identity fix)
-            "race_champion_e": lambda: ChampionRouter({**RACE_CHAMPIONS, "last": "race_mix3ffnps5e1aps5of"},
+            "race_champion_e": lambda: serving_router({**RACE_CHAMPIONS, "last": "race_mix3ffnps5e1aps5of"},
                                                       name="race_champion_e"),
             "pace3wrq": lambda: _pace_model(3, weekend=True, races=True, knockout=True),
             "pace3wrqf": lambda: _pace_model(3, weekend=True, races=True, knockout=True, failures=True),

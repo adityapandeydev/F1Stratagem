@@ -258,6 +258,18 @@ def _set_batch(batch):
     race.DRAWS, race.FIT_DRAWS = shadow.RACE_DRAWS, shadow.RACE_FIT_DRAWS
 
 
+def _pack_models(registry, session_type, label):
+    """Routers already carry P4. Give standalone shadow models the same pace inputs."""
+    from .evaluation import ChampionRouter, with_pace_fixes
+    models = {}
+    for _, name in shadow.models(session_type, label):
+        model = registry[name]()
+        if not isinstance(model, ChampionRouter):
+            model = with_pace_fixes(model, {"P4"})
+        models[name] = model
+    return _share(models)
+
+
 def _share(models):
     """{name: model} with every leaf model (a race or pace model) of the same class and
     name made one instance: the router's route models and a challenger often contain
@@ -346,7 +358,7 @@ class SeasonPack:
                 past = past if past is not None else history(archive, session_type, label, self.season)
                 started = time.monotonic()
                 _set_batch(batch)
-                models = _share({name: registry[name]() for _, name in shadow.models(session_type, label)})
+                models = _pack_models(registry, session_type, label)
                 for model in models.values():
                     if fit_cache is not None and hasattr(model, "fit_cache"):
                         model.fit_cache = fit_cache

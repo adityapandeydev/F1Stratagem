@@ -39,7 +39,7 @@ from .pace import knockout_positions
 from .program import DAY_SCALE
 from .targets import OUTCOMES
 
-CARRIED = ("car", "driver", "offset", "wet")
+CARRIED = ("car", "driver", "offset", "driver_offset", "wet")
 FRESH = ("weekend",)
 SPRINT_RETIREMENT_SHARE = 1 / 3
 CLASSIFIED = OUTCOMES.index("outside_points")     # outcome indices up to this one are finishers
@@ -112,7 +112,7 @@ class SeasonSimulator:
         if unknown:
             raise ValueError(f"state kinds the season simulator does not handle: {unknown}")
         drift = {"car": hyper.car_drift, "driver": hyper.driver_drift, "offset": hyper.offset_drift,
-                 "wet": getattr(hyper, "wet_drift", 0.0)}
+                 "driver_offset": hyper.driver_offset_drift, "wet": getattr(hyper, "wet_drift", 0.0)}
         return {"mean": state.mean[used], "cov": state.cov[np.ix_(used, used)], "kinds": kinds,
                 "Q": designs["Q"][:, used], "R": designs["R"][:, used],
                 "drift": np.array([drift.get(k, 0.0) for k in kinds]),

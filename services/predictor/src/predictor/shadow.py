@@ -45,7 +45,9 @@ PLANS = {
     "2026-12-03": {("R", "after_grid"): _AFTER_GRID,
                    ("R", "last"): {"challengers": ("race3ffnps5o", "race_champion_vof", "race_champion_e")}},
 }
-PLAN = "2026-12-03"           # what a capture forecasts with now
+# Same slot IDs and counts. Every current slot uses the driver race offset.
+PLAN = "2026-12-14"
+PLANS[PLAN] = dict(PLANS["2026-12-03"])
 FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)
 RACE_DRAWS, RACE_FIT_DRAWS = 20000, 4000     # qualifying forecasts draw pace.DRAWS

@@ -42,6 +42,29 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
         assert set(shadow.all_models(plan)) <= set(model_registry())
 
 
+def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
+    from predictor.evaluation import model_registry, ChampionRouter
+    registry = model_registry()
+    for session, cutoff in shadow.ROUTES:
+        pack = weekend._pack_models(registry, session, cutoff)
+        for model in pack.values():
+            routes = model.models.values() if isinstance(model, ChampionRouter) else [model]
+            for route in routes:
+                for component in getattr(route, "components", [route]):
+                    pace = getattr(component, "pace", component)
+                    assert pace.fixes == {"P4"} and pace.name.endswith("-x4")
+        if (session, cutoff) == ("R", "last"):
+            simulator, simple = pack["race_champion"].models["last"].components
+            assert pack["race3ffnps5o"] is simulator
+            assert pack["race_champion_e"].models["last"].components[1] is simple
+    for name in ("champion", "race_champion"):
+        current, tested, original = (registry[name + suffix]() for suffix in ("", "_x4", "_legacy"))
+        assert current.name == name and original.name == name + "_legacy"
+        assert current.champions == tested.champions == original.champions
+        for key, route in current.models.items():
+            assert route.name == tested.models[key].name == original.models[key].name + "-x4"
+
+
 def test_the_challenger_router_differs_from_serving_only_at_last():
     """Review 2026-12-02: where serving falls back (the grid not observed at 'last') the
     challenger falls back to the same champion; it differs only where it was tested."""
@@ -49,7 +72,7 @@ def test_the_challenger_router_differs_from_serving_only_at_last():
     router = model_registry()["race_champion_vof"]()
     assert router.name == "race_champion_vof"
     assert router.champions == {**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"}
-    assert [c.name for c in router.models["last"].components] == ["race:v3ffnps5o", "race:v1aps5vof"]
+    assert [c.name for c in router.models["last"].components] == ["race:v3ffnps5o-x4", "race:v1aps5vof-x4"]
     assert router.models["last"].components[1].pace.dry_evolution
     example = type("E", (), {"cutoff_label": "last", "condition": "dry"})()
     router._grid_observed = lambda view, e: False
@@ -65,8 +88,8 @@ def test_the_driver_battles_router_differs_from_serving_only_in_its_simulator_at
     router = model_registry()["race_champion_e"]()
     assert router.champions == {**RACE_CHAMPIONS, "last": "race_mix3ffnps5e1aps5of"}
     sim, simple = router.models["last"].components
-    assert sim.name == "race:v3ffnps5oe" and sim.driver_battles
-    assert simple.name == "race:v1aps5of" and not getattr(simple, "driver_battles", False)
+    assert sim.name == "race:v3ffnps5oe-x4" and sim.driver_battles
+    assert simple.name == "race:v1aps5of-x4" and not getattr(simple, "driver_battles", False)
     served = model_registry()["race_mix3ffnps51aps5of"]().components[0]
     assert not served.driver_battles
     assert all(not getattr(m, "driver_battles", False) for k, m in router.models.items() if k != "last")
