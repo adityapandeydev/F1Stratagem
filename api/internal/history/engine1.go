@@ -84,6 +84,16 @@ type TeammatesResponse struct {
 	Season int            `json:"season"`
 	AsOf   string         `json:"as_of_event"`
 	Pairs  []TeammatePair `json:"pairs"`
+	// teams that raced with no pair of teammates, by event, and why
+	NoPair []NoPair `json:"no_pair"`
+}
+
+// NoPair is a team whose two drivers did not both start a race.
+type NoPair struct {
+	EventKey    string `json:"event_key"`
+	Round       int    `json:"round"`
+	Constructor Ref    `json:"constructor"`
+	Why         string `json:"why"`
 }
 
 // TeammatePair is two drivers of one constructor over the season's races they shared.
@@ -144,7 +154,7 @@ type PairGap struct {
 
 // Teammates returns a season's head-to-heads up to an event (default: the season's latest).
 func (s *Store) Teammates(ctx context.Context, season int, asOfParam string) (TeammatesResponse, error) {
-	out := TeammatesResponse{Season: season, Pairs: []TeammatePair{}}
+	out := TeammatesResponse{Season: season, Pairs: []TeammatePair{}, NoPair: []NoPair{}}
 	asOf, err := s.asOf(ctx, asOfParam, season)
 	if err != nil {
 		return out, err
@@ -202,6 +212,9 @@ func (s *Store) Teammates(ctx context.Context, season int, asOfParam string) (Te
 	if err := s.pairGaps(ctx, season, asOf.EventKey, sealed, &out); err != nil {
 		return out, err
 	}
+	if err := s.noPairs(ctx, season, asOf.EventKey, sealed, &out); err != nil {
+		return out, err
+	}
 	for i := range out.Pairs {
 		p := &out.Pairs[i]
 		p.QualiStreak = streak(p.Races, func(r PairRace) *string { return r.QualiWinner })
@@ -210,6 +223,40 @@ func (s *Store) Teammates(ctx context.Context, season int, asOfParam string) (Te
 	// most races together first, then by constructor
 	sort.SliceStable(out.Pairs, func(i, j int) bool { return len(out.Pairs[i].Races) > len(out.Pairs[j].Races) })
 	return out, nil
+}
+
+// noPairs lists the teams of each race that have no head-to-head there: a driver who did not start, or only one entered.
+func (s *Store) noPairs(ctx context.Context, season int, asOf string, sealed []string, out *TeammatesResponse) error {
+	rows, err := s.pool.Query(ctx, `
+		select r.event_key, r.round, r.constructor_id, max(r.constructor_name), count(*)::int,
+		       coalesce(string_agg(concat_ws(' ', r.driver_given_name, r.driver_family_name), ' and ' order by r.driver_id)
+		         filter (where r.position_text in ('W', 'F') or r.status ilike 'did not start%'), '')
+		from analysis.event_results_current r
+		where r.season = $1 and r.session = 'race' and r.event_key <= $2 and not (r.event_key = any($3))
+		  and not exists (select 1 from analysis.teammate_h2h_current h where h.event_key = r.event_key and h.constructor_id = r.constructor_id)
+		group by 1, 2, 3 order by 1, 4`, season, asOf, sealed)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var n NoPair
+		var entered int
+		var absent string
+		if err := rows.Scan(&n.EventKey, &n.Round, &n.Constructor.ID, &n.Constructor.Name, &entered, &absent); err != nil {
+			return err
+		}
+		switch {
+		case absent != "":
+			n.Why = absent + " did not start"
+		case entered < 2:
+			n.Why = "only one car was entered"
+		default:
+			n.Why = "no two drivers to compare"
+		}
+		out.NoPair = append(out.NoPair, n)
+	}
+	return rows.Err()
 }
 
 func streak(races []PairRace, winner func(PairRace) *string) *Streak {

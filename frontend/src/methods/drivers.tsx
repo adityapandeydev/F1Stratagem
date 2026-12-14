@@ -60,7 +60,7 @@ export const mateGaps = method<{ season: boolean; how: string }>({ id: 'mate-gap
   ...(c.season !== false ? [['Season', `The pair's ${c.how?.toLowerCase() ?? 'average'} over the sessions of that kind (how many in brackets); pairs ordered by the size of the qualifying gap.`] as const] : [])] })
 
 export const mateTug = method<{ short: number; how: string }>({ id: 'mate-tug', area: 'Drivers', card: 'Tug of war', at: at('teammates'), parts: c => [
-  ['Which pairs', `Each pair that raced together at least ${c.short ?? 5} times.`],
+  ['Which pairs', `Each pair that raced together at least 5 times; before round 9, in at least half of the races so far${c.short ? ` (here: ${c.short})` : ''}. Stand-ins are left out.`],
   ['Bar and diamond', `Bar: the ${c.how?.toLowerCase() ?? 'average'} qualifying gap (qualifying and sprint qualifying), drawn toward the quicker driver; diamond: the race-pace gap (race and sprint).`],
   ['Q and R', 'Qualifying sessions and races each driver finished ahead. Ordered by the size of the qualifying gap.'], ['Units', 'The unit, average and conditions below apply here too.']] })
 

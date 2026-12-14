@@ -2,8 +2,19 @@
 
 export interface SeasonTeammates {
   as_of_event: string
+  no_pair: NoPair[]
   pairs: TeammatePair[]
   season: number
+}
+export interface NoPair {
+  constructor: Ref
+  event_key: string
+  round: number
+  why: string
+}
+export interface Ref {
+  id: string
+  name: string
 }
 export interface TeammatePair {
   a: Ref
@@ -14,10 +25,6 @@ export interface TeammatePair {
   race: Tally2
   race_streak: Streak | null
   races: PairRace[]
-}
-export interface Ref {
-  id: string
-  name: string
 }
 export interface Tally2 {
   a: number

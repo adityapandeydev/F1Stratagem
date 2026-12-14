@@ -17,6 +17,7 @@ export function Method<C extends object>({ m, c = {}, lead, notes = [] }: { m?: 
   const id = useId(), q = useRef<HTMLButtonElement>(null), x = useRef<HTMLButtonElement>(null)
   useEffect(() => { const other = (e: Event) => (e as CustomEvent).detail !== id && setOpen(null); addEventListener(OPEN, other); return () => removeEventListener(OPEN, other) }, [id])
   const toggle = (k: '?' | '!') => setOpen(o => { if (o === k) return null; dispatchEvent(new CustomEvent(OPEN, { detail: id })); return k })
+  if (!m && !shown.length && !lead) return null
   const btn = 'size-7.5 flex-none rounded-circle border grid place-items-center text-[14px] font-bold leading-none cursor-pointer transition-[background,color,border-color] duration-150'
   return <div className="mt-4 gap-2 flex items-center">
     {m && <button ref={q} type="button" aria-expanded={open === '?'} aria-label="How this is measured" title="How this is measured" onClick={() => toggle('?')}

@@ -120,7 +120,6 @@
 .cp-sort { display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--muted); font: inherit;
   font-weight: 500; cursor: pointer; transition: color .2s, font-weight .2s; }
 .cp-sorted { font-weight: 700; }
-.cp-left-out { margin: 10px 0 0; }
 .cp-season-bar i { display: block; width: 100%; border-radius: 4px 4px 0 0; background: color-mix(in srgb, var(--muted) 45%, transparent); }
 .cp-season-bar i.on { background: var(--fastest); }
 

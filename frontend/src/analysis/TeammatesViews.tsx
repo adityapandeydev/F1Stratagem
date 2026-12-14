@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
 import { Card } from '../ui/Card'
-import { Method } from '../ui/Method'
+import { Method, type Note } from '../ui/Method'
 import { mateTug } from '../methods/drivers'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
-import type { PairGap, TeammatePair } from '../api/types/season-teammates'
+import type { NoPair, PairGap, TeammatePair } from '../api/types/season-teammates'
 
 const twWhoI = 'size-2 rounded-[2px] flex-none bg-(color:--series)'
 const twWhoSmall = 'text-muted text-[11px] upto-760:hidden'
@@ -31,12 +31,27 @@ const QUALI = ['qualifying', 'sprint_qualifying'], RACE = ['race', 'sprint']
 /** The pair's average gap over a group of sessions (positive: the first driver quicker). */
 const avgGap = (p: TeammatePair, sessions: string[], unit: Unit, how: How, keep: (g: PairGap) => boolean) =>
   average(p.races.flatMap(r => r.gaps.filter(g => sessions.includes(g.session) && keep(g)).map(g => value(g, unit)).filter((v): v is number => v != null)), how)
-export const SHORT = 5
+/** Races a pair needs to be shown among the regular ones after `rounds` races of the season: 5, and early in the season half of
+ *  the races so far, so every regular pair is there from the first race and a stand-in is not. */
+export const racesNeeded = (rounds: number) => Math.min(5, Math.ceil(rounds / 2))
+export const times = (n: number) => n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`
+
+/** Teams that are not in a table because their two drivers did not both start. */
+export const noPairNote = (teams: NoPair[], year: number): Note | false => teams.length > 0 && ['Teams not shown',
+  `${teams.map(t => `${teamDisplayName(t.constructor.name, year)}: ${t.why}`).join('; ')}. A pair needs both drivers to start the race.`]
 
 /** Every regular pair on one line: the qualifying average as a bar towards the quicker driver, the race average as a diamond. */
-export function TugOfWar({ pairs, year, unit, how, keep }: { pairs: TeammatePair[]; year: number; unit: Unit; how: How; keep: (g: PairGap) => boolean }) {
-  const rows = pairs.filter(p => p.races.length >= SHORT).map(p => ({ p, q: avgGap(p, QUALI, unit, how, keep), r: avgGap(p, RACE, unit, how, keep) }))
+export function TugOfWar({ pairs, noPair, need, year, unit, how, keep }: { pairs: TeammatePair[]; noPair: NoPair[]; need: number; year: number; unit: Unit; how: How; keep: (g: PairGap) => boolean }) {
+  const rows = pairs.filter(p => p.races.length >= need).map(p => ({ p, q: avgGap(p, QUALI, unit, how, keep), r: avgGap(p, RACE, unit, how, keep) }))
     .sort((a, b) => Math.abs(b.q ?? 0) - Math.abs(a.q ?? 0))
+  const name = (p: TeammatePair) => `${surname(p.a.name)} and ${surname(p.b.name)} (${teamDisplayName(p.constructor.name, year)})`
+  const out = pairs.filter(p => p.races.length < need), noQuali = rows.filter(x => x.q == null), noRace = rows.filter(x => x.r == null)
+  const alone = noPair.filter((n, i) => !pairs.some(p => p.constructor.id === n.constructor.id) && noPair.findIndex(x => x.constructor.id === n.constructor.id) === i)
+  const notes: (Note | false)[] = [
+    noPairNote(alone, year),
+    out.length > 0 && ['Pairs not shown', `${out.map(p => `${name(p)}: raced together ${times(p.races.length)}`).join('; ')}. At this point of the season a pair needs ${need} ${need === 1 ? 'race' : 'races'} together.`],
+    noQuali.length > 0 && ['No qualifying bar', `${noQuali.map(x => name(x.p)).join('; ')}: no qualifying session so far in which both can be compared.`],
+    noRace.length > 0 && ['No race-pace diamond', `${noRace.map(x => name(x.p)).join('; ')}: no race so far in which both had 5 clean laps (green flag, 2 s clear of the car ahead).`]]
   const span = Math.max(unit === 'Percent' ? .3 : .25, ...rows.flatMap(x => [Math.abs(x.q ?? 0), Math.abs(x.r ?? 0)])) * 1.08
   const x = (v: number) => 50 - Math.max(-1, Math.min(1, v / span)) * 50
   const ticks = [-1, -.5, 0, .5, 1].map(k => k * span)
@@ -58,7 +73,7 @@ export function TugOfWar({ pairs, year, unit, how, keep }: { pairs: TeammatePair
         <span className="tw-who b tint justify-end" style={colour(p.constructor.name, year, 1)}><small className={twWhoSmall}>Q {p.quali.b} · R {p.race.b}</small><b>{b}</b><i className={twWhoI}/></span>
       </li> })}</ol>
     <div className="mt-1.5 gap-3 grid grid-cols-[minmax(90px,130px)_minmax(120px,190px)_minmax(0,1fr)_minmax(120px,190px)] items-center [&&]:upto-760:grid-cols-[70px_minmax(0,1fr)_70px]"><span className="upto-760:first:hidden"/><span className="upto-760:first:hidden"/><span className="relative h-4 upto-760:first:hidden">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap" key={t} style={{ left: `${x(t)}%` }}>{Math.abs(t) < 1e-9 ? 'level' : fmt(t, unit)}</small>)}</span><span className="upto-760:first:hidden"/></div>
-    <Method m={mateTug} c={{ short: SHORT, how }}/>
+    <Method m={mateTug} c={{ short: need, how }} notes={notes}/>
   </Card>
 }
 
@@ -117,11 +132,11 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
   </div>
 }
 
-/** Pairs that met fewer than five times: tallies only, kept out of the averages above. */
-export function ShortPairs({ pairs, year }: { pairs: TeammatePair[]; year: number }) {
+/** Pairs that met too few times: tallies only, kept out of the averages above. */
+export function ShortPairs({ pairs, need, year }: { pairs: TeammatePair[]; need: number; year: number }) {
   return <div className={duCard}>
     <p className="eyebrow">Short pairings</p><h3 className="mt-0.5 mb-1.5 text-[18px]">Stand-ins and changes</h3>
-    <p className="pit-n">Pairs that met fewer than {SHORT} times: counted, kept out of the tug of war above.</p>
+    <p className="pit-n">Pairs that raced together fewer than {need} times so far: counted, kept out of the tug of war above.</p>
     <ul className="mt-3 gap-2 grid">{pairs.map(p => <li key={p.constructor.id + p.a.id + p.b.id} className="tint px-2.5 py-1.5 gap-2 rounded-pill border border-line flex items-center text-[11.5px]" style={colour(p.constructor.name, year)}><i className="size-1.75 rounded-circle flex-none bg-(color:--series)"/>
       {teamDisplayName(p.constructor.name, year)} · {surname(p.a.name)} vs {surname(p.b.name)} · Q {p.quali.a}–{p.quali.b} · R {p.race.a}–{p.race.b} · {p.races.length} {p.races.length === 1 ? 'race' : 'races'}</li>)}</ul>
   </div>

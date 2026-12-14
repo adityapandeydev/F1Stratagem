@@ -1,5 +1,5 @@
 import { useState, type CSSProperties } from 'react'
-import { Method } from '../ui/Method'
+import { Method, type Note } from '../ui/Method'
 import { mateGaps, mates } from '../methods/drivers'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -10,8 +10,8 @@ import { teamDisplayName } from '../theme/teamColours'
 import { Segments } from '../championship/Segments'
 import type { RaceSummary } from '../api/types/season-races'
 import { shortName } from '../seasons/shared'
-import type { PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
-import { DuelCard, SHORT, ShortPairs, TugOfWar, type Unit } from './TeammatesViews'
+import type { NoPair, PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
+import { DuelCard, noPairNote, racesNeeded, ShortPairs, TugOfWar, type Unit } from './TeammatesViews'
 
 const tgCell = 'gap-1 text-center grid min-w-29.5 text-muted'
 const tgAheadSmall = 'text-muted text-[10px] font-bold'
@@ -31,9 +31,10 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
   const pairs = state.data.pairs
   if (!pairs.length) return <Card className="champ-full" eyebrow="Teammates" title="Head to head"><Empty>No teammates raced together in {year} yet.</Empty></Card>
   const rounds = [...new Set(pairs.flatMap(p => p.races.map(r => r.round)))].sort((a, b) => a - b)
-  const regular = pairs.filter(p => p.races.length >= SHORT), short = pairs.filter(p => p.races.length < SHORT)
+  const need = racesNeeded(rounds.length)
+  const regular = pairs.filter(p => p.races.length >= need), short = pairs.filter(p => p.races.length < need)
   return <>
-    <TugOfWar pairs={pairs} year={year} unit={unit} how={how} keep={keep}/>
+    <TugOfWar pairs={pairs} noPair={state.data.no_pair} need={need} year={year} unit={unit} how={how} keep={keep}/>
     {round ? <div className="story-bar pace-controls">
         <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
         <label><span>Conditions</span><Segments label="Conditions" options={['All sessions', 'Dry only'] as const} value={cond} change={setCond}/></label>
@@ -49,10 +50,10 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
       <p className="pace-legend mb-3"><span><i className="rounded-[1.5px] w-1.5 h-3 bg-muted"/>qualifying gap (the deepest part both reached)</span><span><i className="size-2 rounded-circle border-[1.6px] border-ink bg-transparent"/>race-pace gap</span>
         <span>💧 a wet or mixed session</span><span><i className="rounded-[1.5px] w-2.5 h-1.25 bg-muted"/>who was ahead: qualifying row, race row (outlined: undecided)</span><span><i className="rounded-[3px] w-4.5 h-2.25 bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]"/>tally: undecided</span></p>
       <div className="gap-(--section-gap) grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))]">{regular.map(p => <DuelCard key={p.constructor.id + p.a.id + p.b.id} p={p} year={year} rounds={rounds} unit={unit} how={how} keep={keep}/>)}
-        {short.length > 0 && <ShortPairs pairs={short} year={year}/>}</div>
+        {short.length > 0 && <ShortPairs pairs={short} need={need} year={year}/>}</div>
       <Method m={mates}/>
     </>}
-    <TeammateGaps year={year} pairs={pairs} round={round} races={races} unit={unit} how={how} keep={keep}/>
+    <TeammateGaps year={year} pairs={pairs} noPair={state.data.no_pair} round={round} races={races} unit={unit} how={how} keep={keep}/>
   </>
 }
 
@@ -75,19 +76,20 @@ const average = (xs: number[], how: 'Median' | 'Mean') => {
   return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
 }
 
-function TeammateGaps({ year, pairs, round, races, unit, how, keep }: { year: number; pairs: TeammatePair[]; round?: number; races: RaceSummary[]
+function TeammateGaps({ year, pairs, noPair, round, races, unit, how, keep }: { year: number; pairs: TeammatePair[]; noPair: NoPair[]; round?: number; races: RaceSummary[]
   unit: Unit; how: 'Median' | 'Mean'; keep: (g: PairGap) => boolean }) {
   const [selected, select] = useState(pairKey(pairs[0]))
   const chosen = pairs.find(p => pairKey(p) === selected) ?? pairs[0]
   return <><Card className="champ-full pace-board gap-4.5 grid" eyebrow="Session detail" title={round ? 'Pace gap to the teammate, this race' : 'Pace gap to the teammate, this season'}>
     <p className="card-sub">{round ? 'Each pair in every session of the race weekend' : `Each pair's ${how.toLowerCase()} gap in every kind of session; click a pair for its race by race below`} · {round ? 'unit and conditions' : 'unit, average and conditions'} as set above</p>
-    <Method m={mateGaps} c={{ season: !round, how }}/>
     {round ? <RaceGaps year={year} pairs={pairs} round={round} unit={unit} keep={keep}/>
       : <SeasonGaps year={year} pairs={pairs} unit={unit} how={how} keep={keep} selected={pairKey(chosen)} select={select}/>}
+    <Method m={mateGaps} c={{ season: !round, how }} notes={round ? [...raceMissing(year, pairs, round, unit, keep), noPairNote(noPair.filter(n => n.round === round), year)] : []}/>
   </Card>
   {!round && <Card className="champ-full pace-board gap-4.5 grid" eyebrow="Race by race" title={`${surnames(chosen).join(' vs ')}`}>
     <p className="card-sub">{teamDisplayName(chosen.constructor.name, year)} · every round of the season, each session · pick another pair in the table above</p>
     <PairRounds year={year} p={chosen} races={races} unit={unit} keep={keep}/>
+    <Method notes={pairMissing(chosen, races, unit, keep)}/>
   </Card>}</>
 }
 
@@ -152,8 +154,6 @@ function PairRounds({ year, p, races, unit, keep }: { year: number; p: TeammateP
   const sessions = sessionsFor(p.races.flatMap(r => r.gaps))
   const scale = Math.max(unit === 'Percent' ? .3 : .2, ...p.races.flatMap(r => r.gaps.filter(keep).map(g => Math.abs(value(g, unit) ?? 0))))
   const name = (round: number) => { const e = races.find(x => x.event.round === round); return e ? shortName(e.event.name) : '' }
-  const reason = (r: PairRace, s: Session) => r.gap_reasons[s] ?? (s === 'sprint' ? 'Not measured: a sprint is short, and the pace measurement needs 5 clean laps from each driver.'
-    : s === 'sprint_qualifying' ? 'No comparable sprint qualifying times for both drivers.' : 'Not measured.')
   const ahead = (w: string | null | undefined) => w == null ? '·' : w === p.a.id ? a : b
   return <div className="tg-table-wrap"><table className="tg-table">
     <thead><tr><th>Round</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th><th title="Who finished ahead: qualifying · race">Ahead</th></tr></thead>
@@ -172,12 +172,6 @@ function PairRounds({ year, p, races, unit, keep }: { year: number; p: TeammateP
         <small className={tgAheadSmall}>Q</small> {ahead(r.quali_winner)} <small className={tgAheadSmall}>R</small> {ahead(r.race_winner)}</td>
     </tr>)}</tbody>
   </table>
-    <MissingNotes items={p.races.flatMap(r => sessions.flatMap(s => {
-      const g = r.gaps.find(x => x.session === s.id), hasSprint = races.find(x => x.event.round === r.round)?.event.has_sprint
-      if ((s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint) return []
-      if (g && (!keep(g) || value(g, unit) == null)) return [{ who: 'R' + r.round, session: s.label, why: 'A wet or mixed session: hidden by Dry only.' }]
-      return g ? [] : [{ who: 'R' + r.round, session: s.label, why: reason(r, s.id) }]
-    }))}/>
   </div>
 }
 
@@ -188,9 +182,6 @@ function RaceGaps({ year, pairs, round, unit, keep }: { year: number; pairs: Tea
   const sprint = here.some(({ r }) => r.gaps.some(g => g.session === 'sprint' || g.session === 'sprint_qualifying'))
   const sessions = SESSIONS.filter(s => sprint || (s.id !== 'sprint' && s.id !== 'sprint_qualifying'))
   const scale = Math.max(...here.flatMap(({ r }) => r.gaps.filter(keep).map(g => Math.abs(value(g, unit) ?? 0))), unit === 'Percent' ? .3 : .2)
-  const reason = (r: PairRace, s: Session) => r.gap_reasons[s]
-    ?? (s === 'sprint' ? 'Not measured: a sprint is short, and the pace measurement needs 5 clean laps from each driver.'
-      : s === 'sprint_qualifying' ? 'No comparable sprint qualifying times for both drivers.' : 'Not measured.')
   return <div className="tg-table-wrap"><table className="tg-table">
     <thead><tr><th>Team</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th></tr></thead>
     <tbody>{here.map(({ p, r }) => { const [a, b] = surnames(p)
@@ -205,23 +196,46 @@ function RaceGaps({ year, pairs, round, unit, keep }: { year: number; pairs: Tea
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table>
-    <MissingNotes items={here.flatMap(({ p, r }) => sessions.flatMap(s => {
-      const g = r.gaps.find(x => x.session === s.id)
-      if (g && (!keep(g) || value(g, unit) == null)) return [{ who: teamDisplayName(p.constructor.name, year), session: s.label, why: 'A wet or mixed session: hidden by Dry only.' }]
-      return g ? [] : [{ who: teamDisplayName(p.constructor.name, year), session: s.label, why: reason(r, s.id) }]
-    }))}/>
   </div>
 }
 
-/** Why the dashes in the table are empty: each reason once, with the sessions and teams it applies to. */
-function MissingNotes({ items }: { items: { who: string; session: string; why: string }[] }) {
-  if (!items.length) return null
-  const by = new Map<string, Map<string, string[]>>()
-  for (const i of items) {
-    const sessions = by.get(i.why) ?? new Map<string, string[]>()
-    sessions.set(i.session, [...(sessions.get(i.session) ?? []), i.who])
-    by.set(i.why, sessions)
+/** Why a session of a pair has no gap. */
+const reason = (r: PairRace, s: Session) => r.gap_reasons[s] ?? (s === 'sprint' ? 'Not measured: a sprint is short, and the pace measurement needs 5 clean laps from each driver.'
+  : s === 'sprint_qualifying' ? 'No comparable sprint qualifying times for both drivers.' : 'Not measured.')
+
+type Missing = { session: string; who: string; why: string }
+const WET = 'A wet or mixed session: hidden by Dry only.'
+
+/** The dashes of the one-race table: which pair, which session, why. */
+function raceMissing(year: number, pairs: TeammatePair[], round: number, unit: Unit, keep: (g: PairGap) => boolean): Note[] {
+  const here = pairs.flatMap(p => { const r = p.races.find(x => x.round === round); return r ? [{ p, r }] : [] })
+  const sessions = sessionsFor(here.flatMap(({ r }) => r.gaps))
+  return missingNotes(here.flatMap(({ p, r }) => sessions.flatMap((s): Missing[] => {
+    const g = r.gaps.find(x => x.session === s.id), who = teamDisplayName(p.constructor.name, year)
+    return g && keep(g) && value(g, unit) != null ? [] : [{ session: s.label, who, why: g ? WET : reason(r, s.id) }]
+  })))
+}
+
+/** The dashes of a pair's round-by-round table. */
+function pairMissing(p: TeammatePair, races: RaceSummary[], unit: Unit, keep: (g: PairGap) => boolean): Note[] {
+  const sessions = sessionsFor(p.races.flatMap(r => r.gaps))
+  return missingNotes(p.races.flatMap(r => sessions.flatMap((s): Missing[] => {
+    const g = r.gaps.find(x => x.session === s.id), hasSprint = races.find(x => x.event.round === r.round)?.event.has_sprint
+    if ((s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint) return []
+    return g && keep(g) && value(g, unit) != null ? [] : [{ session: s.label, who: 'R' + r.round, why: g ? WET : reason(r, s.id) }]
+  })))
+}
+
+/** One note per kind of reason and session: the drivers a reason names are listed in it, not repeated as a note each. */
+function missingNotes(items: Missing[]): Note[] {
+  const by = new Map<string, { title: string; rest: string; who: string[] }>()
+  for (const { session, who, why } of items) {
+    const m = why.match(/^(.+) (had fewer than 5 clean laps|set no valid qualifying time)(?: \((.+)\))?$/)
+    const unmeasured = why.match(/^Not measured: (.)(.*)$/)
+    const title = `${session}: ${m ? m[2].replace(/^had /, '').replace(/^set /, '') : unmeasured ? 'not measured' : why.charAt(0).toLowerCase() + why.slice(1).replace(/\.$/, '')}`
+    const e = by.get(title) ?? { title, rest: m?.[3] ? `A clean lap: ${m[3]}.` : unmeasured ? unmeasured[1].toUpperCase() + unmeasured[2] : '', who: [] }
+    e.who.push(m ? `${m[1]} (${who})` : who)
+    by.set(title, e)
   }
-  return <div className="pt-3 mt-3.5 border-t border-t-line"><p className="mb-1.5 text-[12px] tracking-[.08em] uppercase text-muted">Why a dash</p><ul className="gap-1.5 grid">{[...by].map(([why, sessions]) =>
-    <li className="gap-x-3.5 gap-y-1 flex flex-wrap text-[13px] text-muted" key={why}><span className="flex-[1_1_100%] text-ink">{why}</span>{[...sessions].map(([session, who]) => <small className="text-[12px]" key={session}><b className="font-semibold text-ink">{session}:</b> {who.join(', ')}</small>)}</li>)}</ul></div>
+  return [...by.values()].map(e => [e.title, `${e.who.join(', ')}.${e.rest ? ' ' + e.rest : ''}`] as const)
 }

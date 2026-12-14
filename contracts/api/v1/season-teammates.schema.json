@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "NoPair": {
+      "additionalProperties": false,
+      "properties": {
+        "constructor": {
+          "$ref": "#/$defs/Ref"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "constructor",
+        "event_key",
+        "round",
+        "why"
+      ],
+      "type": "object"
+    },
     "PairGap": {
       "additionalProperties": false,
       "properties": {
@@ -223,6 +247,12 @@
         "as_of_event": {
           "type": "string"
         },
+        "no_pair": {
+          "items": {
+            "$ref": "#/$defs/NoPair"
+          },
+          "type": "array"
+        },
         "pairs": {
           "items": {
             "$ref": "#/$defs/TeammatePair"
@@ -235,6 +265,7 @@
       },
       "required": [
         "as_of_event",
+        "no_pair",
         "pairs",
         "season"
       ],

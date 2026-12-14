@@ -232,8 +232,8 @@ function LapSwarm({ rows, year, steps, quali, by, setBy, top }: { rows: TopSpeed
   return <div className="ts-swarm overflow-x-auto [--cols:minmax(110px,170px)_minmax(0,1fr)_62px_52px_84px]">
     <div className="ts-swarm-head pb-2 gap-3 grid grid-cols-[var(--cols)] items-center min-w-[640px] text-[11px]"><span/><span className="pace-legend"><span><i className={`ts-free ${tsKey}`}/>clear air</span>
       <span><i className={`ts-towed ${tsKeyClass}`}/>within 1 s of the car ahead</span><span><i className="mr-1.5 rounded-[1px] w-0.5 h-3 bg-ink inline-block"/>median in clear air</span></span>
-      <SortHead id="free" by={by} set={setBy}>No tow</SortHead><SortHead id="best" by={by} set={setBy}>Best</SortHead>
-      {quali ? <SortHead id="rpm" by={by} set={setBy}>Gear · rpm</SortHead> : <SortHead id="median" by={by} set={setBy}>Median</SortHead>}</div>
+      <SortHead as="div" className="text-right font-medium" id="free" by={by} set={setBy}>No tow</SortHead><SortHead as="div" className="text-right font-medium" id="best" by={by} set={setBy}>Best</SortHead>
+      {quali ? <SortHead as="div" className="text-right font-medium" id="rpm" by={by} set={setBy}>Gear · rpm</SortHead> : <SortHead as="div" className="text-right font-medium" id="median" by={by} set={setBy}>Median</SortHead>}</div>
     <ol className="min-w-[640px]">{rows.map(r => {
       const free = median(r.speeds.filter(s => !s.followed).map(s => s.speed))
       return <li key={r.driver.id} className="tint gap-3 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[var(--cols)] items-center min-w-[640px] min-h-7.5" style={colour(r.driver.team.name, year, steps.get(r.driver.id))}>

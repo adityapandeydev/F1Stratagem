@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Method } from '../ui/Method'
+import { Method, type Note } from '../ui/Method'
 import { qualiRuns } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -14,7 +14,6 @@ import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
 import type { QualiRun, QualiRunDriver } from '../api/types/event-quali-runs'
 
-const qrLeft = 'mt-2 text-muted text-[13px]'
 const qrTableTd = 'first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px] [&:nth-child(7)]:capitalize'
 
 const runKey = (r: { segment: string | null; run: number }) => `${r.segment ?? '–'}-${r.run}`
@@ -50,8 +49,8 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const why = new Map<string, string[]>()
   for (const c of none) { const r = leftOut.find(l => l.startsWith(c + ' '))!.split(': ').slice(1).join(': ').replace(/ on its lap$/, '')
     why.set(r, [...(why.get(r) ?? []), c]) }
-  const noneLine = why.size > 0 && <p className={qrLeft}>No run shown for {[...why].map(([r, cs]) => `${cs.join(', ')} (${r})`).join('; ')}.</p>
-  if (!drivers.length) return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Empty>No run can be shown for this session.</Empty>{noneLine}</Card>
+  const noneNote: Note | false = why.size > 0 && ['Drivers without a run', [...why].map(([r, cs]) => `${cs.join(', ')} (${r})`).join('; ') + '.']
+  if (!drivers.length) return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Empty>No run can be shown for this session.</Empty><Method notes={[noneNote]}/></Card>
   const me = drivers.find(x => x.driver.code === driver) ?? drivers[0]
   const mineLeft = leftOut.filter(l => l.startsWith(me.driver.code + ' ')).map(l => l.slice(me.driver.code.length + 1))
   const runs = me.runs
@@ -89,12 +88,11 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
           <td className="text-muted text-[12px] first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px] [&:nth-child(7)]:capitalize">{r.free ? '' : 'traffic'}</td>
         </tr> })}</tbody>
     </table></div>
-    {mineLeft.length > 0 && <p className={qrLeft}>Not shown: {mineLeft.join('; ')}.</p>}
-    {noneLine}
     {runs.length < 2 ? <Empty>{me.driver.code} set one timed run in this session: nothing to compare.</Empty>
       : runsOf.status === 'loading' ? <Loading/>
       : !a || !b ? <Empty>Pick two runs.</Empty>
       : <Compare a={a} b={b} d={d} year={year} map={map}/>}
-    <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them." m={qualiRuns}/>
+    <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them." m={qualiRuns}
+      notes={[mineLeft.length > 0 && [`${me.driver.code}: runs not shown`, mineLeft.join('; ') + '.'], noneNote]}/>
   </Card>
 }

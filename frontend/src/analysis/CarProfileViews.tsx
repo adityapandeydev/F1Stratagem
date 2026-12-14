@@ -135,7 +135,7 @@ export function KindTable({ d, year }: { d: EventCorners; year: number }) {
   const worst = Math.max(...kinds.flatMap(k => base.map(x => x.by_kind[k] ?? 0)), 0.001)
   const least = Object.fromEntries(kinds.map(k => [k, Math.min(...base.map(x => x.by_kind[k] ?? Infinity))]))
   const quickest = Math.min(...base.map(x => x.lap_time_s))
-  const head = (id: string, label: ReactNode, cls = '') => <th aria-sort={id === by ? 'ascending' : 'none'} className={cls}>
+  const head = (id: string, label: ReactNode, cls = '') => <th key={id} aria-sort={id === by ? 'ascending' : 'none'} className={cls}>
     <button type="button" className="cp-sort hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold" aria-pressed={id === by} onClick={() => setBy(id)}>{label}</button></th>
   return <Card className="champ-full" eyebrow={who === 'Teams' ? 'Cars' : 'Drivers'} title="Time lost to the best in each kind of section"
     actions={<Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>}>
@@ -160,8 +160,7 @@ export function KindTable({ d, year }: { d: EventCorners; year: number }) {
         </tr>
       })}</tbody>
     </table></div>
-    {d.left_out.length > 0 && <p className="pit-note cp-left-out">Not measured: {d.left_out.join('; ')}.</p>}
-    <Method lead={`Seconds lost against the best time in each section, added up over each kind of section.${who === 'Teams' ? " A team's row: its quicker driver." : ''} Purple: the least lost.`} m={cpLost}/>
+    <Method lead={`Seconds lost against the best time in each section, added up over each kind of section.${who === 'Teams' ? " A team's row: its quicker driver." : ''} Purple: the least lost.`} m={cpLost} notes={[d.left_out.length > 0 && ['Not measured', d.left_out.join('; ') + '.']]}/>
   </Card>
 }
 

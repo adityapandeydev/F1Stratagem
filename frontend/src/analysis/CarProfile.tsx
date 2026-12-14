@@ -83,9 +83,9 @@ function Driver({ d, year }: { d: CornerDriver; year: number }) {
 }
 
 /** A column header that ranks the table by its column when clicked; the chosen one in bold. */
-export function SortHead({ id, by, set, children, className }: { id: string; by: string; set: (id: string) => void; children: ReactNode; className?: string }) {
-  return <th aria-sort={id === by ? 'ascending' : 'none'} className={className}>
-    <button type="button" className="cp-sort hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></th>
+export function SortHead({ id, by, set, children, className, as: Cell = 'th' }: { id: string; by: string; set: (id: string) => void; children: ReactNode; className?: string; as?: 'th' | 'div' }) {
+  return <Cell aria-sort={Cell === 'th' ? id === by ? 'ascending' : 'none' : undefined} className={className}>
+    <button type="button" className="cp-sort hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold" aria-pressed={id === by} onClick={() => set(id)}>{children}</button></Cell>
 }
 
 
