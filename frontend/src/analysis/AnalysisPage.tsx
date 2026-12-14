@@ -21,7 +21,7 @@ import { DriverSwapView } from './DriverSwap'
 import { TeammateGraphView } from './TeammateGraph'
 import { ChampionsView } from './Champions'
 import { RookiesView } from './Rookies'
-import { DriveOfSeasonView } from './DriveOfSeason'
+import { BestDrivesView } from './BestDrives'
 import { CorneringStyle } from './CorneringStyle'
 import { raceCode } from '../championship/Progression'
 import '../championship/championship.css'
@@ -46,11 +46,11 @@ const views = ([
   { id: 'strategies', group: 'Race', label: 'Strategies', lead: 'Every stint of the race: compounds, stop laps and what each strategy was worth.' },
   { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Who made up places on track and at the start, how hard each circuit is to pass at, and where the passes happen.' },
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
-  { id: 'drivers', group: 'Drivers', label: 'Drivers vs the field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
+  { id: 'drivers', group: 'Drivers', label: 'Driver v Field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
   { id: 'all-time', group: 'Drivers', label: 'All-time', allTime: true, lead: 'Teammates share a car, so their gap is the purest measure there is. Every pair since 1996 links into one graph: follow the links and any two drivers can be compared, each as he was in a chosen season.' },
   { id: 'champions', group: 'Drivers', label: 'Champions', allTime: true, since: 1950, lead: "Every world champion's car against the field, how close the field was in each era, and any two or three champions side by side: what they won, and what they won it with." },
   { id: 'rookies', group: 'Drivers', label: 'Rookies', allTime: true, since: 1980, lead: 'How a driver learns: every first season, race by race, against an average driver or against the teammate in the same car.' },
-  { id: 'drive-of-the-season', group: 'Drivers', label: 'Drive of the season', allTime: true, since: 2018, lead: 'The best single race anyone drove each season: what that car would normally have done from that place on the grid, and how far the driver went beyond it.' },
+  { id: 'best-drives', group: 'Drivers', label: 'Best drives', allTime: true, since: 2018, lead: 'The best single race anyone drove each season: what that car would normally have done from that place on the grid, and how far the driver went beyond it.' },
   { id: 'cornering-style', group: 'Drivers', label: 'Cornering style', lead: 'How each driver takes the slow and medium corners: how much speed he keeps to the slowest point, how soon he is back on full throttle, and how much speed he has at the exit. Same car, two drivers, two ways through a corner.' },
   { id: 'driver-swap', group: 'Drivers', label: 'Driver swap', tag: 'Experimental', lead: "Put any driver in any car: the car's pace with its own drivers taken out, the driver's measured skill put in." },
 ] as View[]).sort((a, b) => a.label.localeCompare(b.label))
@@ -144,7 +144,7 @@ export function AnalysisPage() {
       : view.id === 'all-time' ? <TeammateGraphView/>
       : view.id === 'champions' ? <ChampionsView/>
       : view.id === 'rookies' ? <RookiesView/>
-      : view.id === 'drive-of-the-season' ? <DriveOfSeasonView/>
+      : view.id === 'best-drives' ? <BestDrivesView/>
       : <Card className="champ-full" eyebrow={view.group} title={view.label}>
         <Empty>Not published yet: this view is being built. {view.lead}</Empty>
       </Card>}

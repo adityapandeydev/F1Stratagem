@@ -1,7 +1,7 @@
 # Driver ratings
 
 Job `ratings.drivers` rates every Grand Prix from 2018. The site shows every season since 2018: each race, the season, and the best drives of each season
-(Analysis, Drivers, Drive of the season). Sprints are not rated. Every category asks the same question: what was to be expected of that car from that
+(Analysis, Drivers, Best drives). Sprints are not rated. Every category asks the same question: what was to be expected of that car from that
 place, and what did the driver do. **90 = exactly that.** More is beyond it and has no ceiling; all of it counts. The same data always give the same ratings
 (every list is put in a fixed order before it is summed).
 
@@ -100,7 +100,7 @@ season score = (n x his mean + k x average) / (n + k) over the n races the categ
 k = the variance of a drive from race to race / the variance between drivers (drivers with 5 races or more, less the noise in their means), and the average, per category, learned from 2018
 to 2025 (`driver_rating_constants`: `season_races/`, `average/`).
 
-## Drive of the season
+## Best drives
 
 The race ratings of a season ranked by the weighted mean; only drives with three quarters of the weight measured. Clear when the first drive stays first in 80 % of 2,000 trials with every
 weight moved at random by up to a quarter (always the same draws), otherwise close.
