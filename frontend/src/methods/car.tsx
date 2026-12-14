@@ -60,6 +60,13 @@ export const fitKinds = method<{ who: 'Cars' | 'Drivers'; min: number }>({ id: '
   ...(c.who !== 'Cars' ? [['Drivers', `A driver's time includes what the car gives: teammates are the fair comparison. Drivers with fewer than ${c.min ?? 'a set number of'} sessions are left out.`] as const] : []),
   ['Wet sessions', 'A session where anyone ran intermediates or wets is left out.']] })
 
+export const cornerRanks = method<{ min: number }>({ id: 'corner-ranks', area: 'Car', card: 'Who is best in each type of corner', at: at('car-profile'), parts: c => [
+  FIT_LAP,
+  ['The figure', "The season's average time in those corners, less the best one's, in % of the median car's (or driver's) time there. A car's lap is the average of its drivers'."],
+  ['The ranks', 'The same as on Circuit fit: the same sessions, the same figures.'],
+  ['Drivers', `A driver's time includes what the car gives: teammates are the fair comparison. Drivers with fewer than ${c.min ?? 'a set number of'} sessions are left out.`],
+  ['Left out', 'Sprint qualifying, and any session where anyone ran intermediates or wets.']] })
+
 export const fitMatrix = method<{ clear: number }>({ id: 'fit-matrix', area: 'Car', card: 'Which circuits suit which car, on paper', at: at('circuit-fit'), parts: c => [
   STRENGTH, ['Never itself', "Each strength is averaged over the season's other circuits: a race never predicts itself."],
   ['On paper', "Each strength is multiplied by how much more or less of the lap that kind takes here than at the season's average circuit, and the kinds are added up."],

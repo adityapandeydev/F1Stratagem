@@ -78,12 +78,14 @@ function SeasonFit({ year }: { year: number }) {
 /** Every car or driver in the four kinds of section, in a word, and how much the circuit matters to it. */
 function Strengths({ d }: { d: SeasonCircuitFit }) {
   const [who, setWho] = useState<'Cars' | 'Drivers'>('Cars')
+  const [view, setView] = useState<'Table' | 'Chart'>('Table')
   const rows = who === 'Cars' ? d.cars : d.drivers
   const top = Math.max(...rows.map(r => r.spread_s ?? 0), 0.01)
   return <Card className="champ-full" eyebrow={`${d.season} season · qualifying · ${d.sessions} dry session${d.sessions === 1 ? '' : 's'}`} title="Good everywhere, or only in places?"
-    actions={<Segments label="Show" options={['Cars', 'Drivers'] as const} value={who} change={setWho}/>}>
+    actions={<><Segments label="View" options={['Table', 'Chart'] as const} value={view} change={setView}/>
+      <Segments label="Show" options={['Cars', 'Drivers'] as const} value={who} change={setWho}/></>}>
     <p className="card-sub">Time spent in each part of the lap against the {who === 'Cars' ? 'median car' : 'median driver, car included'}. Minus is quicker.</p>
-    <div className="tg-table-wrap"><table className="tg-table vt cf-strengths border-separate w-full [border-spacing:4px]">
+    {view === 'Chart' ? <StrengthDots rows={rows} year={d.season} who={who}/> : <div className="tg-table-wrap"><table className="tg-table vt cf-strengths border-separate w-full [border-spacing:4px]">
       <thead><tr><th className={cfStrengthsTh}>{who === 'Cars' ? 'Car' : 'Driver'}</th>{KINDS.map(k => <th className={cfStrengthsTh} key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</th>)}
         <th className={`cf-left ${cfLeft}`}>What it is</th><th className={`cf-left ${cfLeft}`}>How much the circuit matters</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.driver?.id ?? r.team.id}>
@@ -95,9 +97,37 @@ function Strengths({ d }: { d: SeasonCircuitFit }) {
         <td className="cf-left border-y-0 first:pl-1 upto-1280:pl-3 upto-1280:whitespace-normal">{r.spread_s == null ? <small>needs {d.min_sessions + 1} sessions</small>
           : <span className="gap-2.5 inline-flex items-center tabular-nums whitespace-nowrap"><i className="overflow-hidden rounded-[9px] w-32.5 h-2 bg-surface-hover [&&]:upto-1280:w-16"><b className="tint rounded-[9px] block h-full bg-(color:--series)" style={{ ...colour(r.team.name, d.season), width: `${r.spread_s / top * 100}%` }}/></i>{r.spread_s.toFixed(2)} s</span>}</td>
       </tr>)}</tbody>
-    </table></div>
-    <Method lead="How much the circuit matters: the circuit that suits it least minus the one that suits it best, in seconds a lap. Fast corners are few and change most from race to race, so that column is the least certain." m={fitKinds} c={{ who, min: d.min_sessions }}/>
+    </table></div>}
+    <Method lead={(view === 'Table' ? 'How much the circuit matters: the circuit that suits it least minus the one that suits it best, in seconds a lap. ' : '') + `Fast corners are few and change most from race to race, so ${view === 'Table' ? 'that column is' : 'those dots are'} the least certain.`} m={fitKinds} c={{ who, min: d.min_sessions }}/>
   </Card>
+}
+
+/** The table's figures as a chart: a row per car or driver, the four kinds of section as dots on one scale, the median at 0. */
+function StrengthDots({ rows, year, who }: { rows: FitEntry[]; year: number; who: 'Cars' | 'Drivers' }) {
+  const all = rows.flatMap(r => KINDS.flatMap(k => r.strengths[k]?.vs_field_pct ?? []))
+  const lo = Math.floor(Math.min(0, ...all)), hi = Math.max(Math.ceil(Math.max(0, ...all)), lo + 1)
+  const x = (v: number) => (v - lo) / (hi - lo) * 100, step = hi - lo > 24 ? 5 : hi - lo > 10 ? 2 : 1
+  const ticks = Array.from({ length: Math.floor(hi / step) - Math.ceil(lo / step) + 1 }, (_, i) => (Math.ceil(lo / step) + i) * step)
+  const row = 'gap-4.5 grid grid-cols-[150px_minmax(0,1fr)_200px] items-center [&&]:upto-960:grid-cols-[104px_minmax(0,1fr)] upto-960:gap-3'
+  const tick = 'absolute transform-[translateX(-50%)] text-muted text-[11px] whitespace-nowrap'
+  return <div>
+    <KindKey/>
+    <div className={`${row} mt-3 h-6`} aria-hidden="true"><span/><p className="flex justify-between text-muted text-[11px]"><span>← quicker</span><span>slower →</span></p><span className="upto-960:hidden"/></div>
+    <ol>{rows.map(r => {
+      const dots = KINDS.flatMap(k => { const v = r.strengths[k]?.vs_field_pct; return v == null ? [] : [{ k, v }] })
+      const from = Math.min(...dots.map(d => d.v)), to = Math.max(...dots.map(d => d.v))
+      return <li key={r.driver?.id ?? r.team.id} className={`tint ${row} min-h-9.5`} style={colour(r.team.name, year)}>
+        <Name e={r} year={year}/>
+        <span className="relative h-5.5">
+          {ticks.map(t => <i key={t} className={`-inset-y-2 absolute ${t === 0 ? 'w-0.5 -ml-px bg-muted opacity-70' : 'w-px bg-line'}`} style={{ left: `${x(t)}%` }}/>)}
+          {dots.length > 1 && <i className="top-[50%] rounded-[2px] absolute h-0.75 -mt-0.5 bg-(color:--series) opacity-55" style={{ left: `${x(from)}%`, width: `${x(to) - x(from)}%` }}/>}
+          {dots.map(({ k, v }) => <i key={k} className={`cp-k-${k} top-[50%] size-3.25 -mt-1.75 -ml-1.75 rounded-circle absolute [box-shadow:0_0_0_2px_var(--canvas)]`} style={{ left: `${x(v)}%` }}
+            title={`${KIND_NAMES[k]}: ${signed(v, 1)} %, P${r.strengths[k]!.rank}`}/>)}
+        </span>
+        <small className="text-muted text-[12.5px] leading-[1.35] upto-960:hidden">{r.verdict}</small>
+      </li> })}</ol>
+    <div className={`${row} h-7`} aria-hidden="true"><span/><span className="relative h-4">{ticks.map(t => <small key={t} className={tick + (hi - lo > 6 && t % (2 * step) ? ' upto-600:hidden' : '')} style={{ left: `${x(t)}%` }}>{t === 0 ? `median${who === 'Cars' ? ' car' : ''}` : signed(t, 0) + ' %'}</small>)}</span><span className="upto-960:hidden"/></div>
+  </div>
 }
 
 /** How often a season's fits pointed the way the results went (clear calls only). */

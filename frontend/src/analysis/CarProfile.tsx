@@ -20,6 +20,7 @@ import { EnvelopeCard } from './Envelope'
 import { CarSummary } from './CarSummary'
 import { EnergyCard } from './Energy'
 import { QualiRunsCard } from './QualiRuns'
+import { CornerRanks } from './CornerRanks'
 import { HeatLegend } from './HeatLegend'
 import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
@@ -244,7 +245,7 @@ function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: stri
   </svg>
 }
 
-/** The season: each circuit's mix of straights and corners (the cars it suits: the Circuit fit view). */
+/** The season: who is best in each type of corner, and each circuit's mix of straights and corners (the cars it suits: the Circuit fit view). */
 function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonCorners(year, signal), [year])
   if (state.status === 'loading') return <Loading/>
@@ -255,7 +256,7 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
     const r = races.find(x => eventKey(year, x.event.round) === key)
     return r ? shortName(r.event.name) : key
   }
-  return <Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for"
+  return <><CornerRanks year={year}/><Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for"
       actions={<Link className="px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>}>
       <p className="pace-legend mb-3">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
       <ul className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-3 grid grid-cols-[minmax(160px,1fr)_minmax(160px,3fr)_90px] items-center" key={c.event_key + c.session}>
@@ -268,5 +269,5 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
         </> : <span className="pit-note">Not measured: {c.reason}.</span>}
       </li>)}</ul>
       <Method m={cpShare}/>
-    </Card>
+    </Card></>
 }
