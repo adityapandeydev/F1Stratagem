@@ -1,0 +1,44 @@
+{
+  "$defs": {
+    "Rain": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "chance": {
+          "type": "integer"
+        },
+        "circuit": {
+          "type": "string"
+        },
+        "fetched_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "at",
+        "chance",
+        "circuit",
+        "fetched_at",
+        "source"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/Rain",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "circuit-rain"
+}

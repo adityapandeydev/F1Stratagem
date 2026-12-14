@@ -25,6 +25,7 @@ type Calendar struct {
 	// route searches by venue set
 	smu      sync.Mutex
 	searches map[string]route
+	rain     rainCache
 }
 
 func New(pool *pgxpool.Pool, src Sources) *Calendar { return &Calendar{pool: pool, src: src} }
@@ -98,6 +99,7 @@ var Contracts = map[string]any{
 	"calendar-list":          CalendarList{},
 	"calendar-saved-ref":     SavedRef{},
 	"calendar-document":      Document{},
+	"circuit-rain":           Rain{},
 }
 
 // ---- reading -------------------------------------------------------------------------
@@ -193,7 +195,8 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 	})
 	c.buildRoute(mux)
 	c.savedRoutes(mux)
-	// the builder's venues with their climate by week and the rules
+	c.rainRoute(mux)
+	// the builder's venues with their climate by weekend and the rules
 	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
 		out, err := c.Venues(r.Context(), time.Now().UTC())
 		if err != nil {

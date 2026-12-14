@@ -1,14 +1,15 @@
-//! Job `calendar.climate`: the long-run weather of every week of the year at every circuit, for the calendar builder's
-//! limits (snow and freezing block a venue-week; heat warns). From f1data's `external/open-meteo/tables/climate_daily.parquet`
-//! (daily Open-Meteo history at the circuit, local dates), one output per circuit with every year of `YEARS` complete.
+//! Job `calendar.climate`: the long-run weather of every race weekend of the year at every circuit, for the calendar
+//! builder's limits (snow and freezing block a venue on a weekend; heat warns) and the Weekend page's chance of rain. From
+//! f1data's `external/open-meteo/tables/climate_daily.parquet` (daily Open-Meteo history at the circuit, local dates), one
+//! output per circuit with every year of `YEARS` complete.
 //!
-//! Week w of the year = its days 7(w-1)+1 .. 7w (week 52 also takes the last 8 or 9 days). A race weekend is Friday to
-//! Sunday, so the hazards count only the week's Friday, Saturday and Sunday (a hot Tuesday says nothing about the race).
-//! Per circuit and week, over the years: the share of years whose race weekend had snow (a day with 0.5 cm or more of
-//! snowfall), a freezing day (top temperature 3 °C or less), either (cold), a heat-hazard day (31 °C or more: the level
-//! at which the FIA's driver heat rule is expected), an extreme-heat day (40 °C or more); the share of weekend days with
-//! 1 mm of rain or more. The typical weather of the week uses all its days: the 10th, 50th and 90th percentiles of the
-//! daily top temperature and the median low.
+//! Weekends are the calendar builder's: 1 is the first of March, 42 the second of December. In each year a weekend is the
+//! Sunday nearest to 1 March + 7(weekend-1) days, with the Friday and Saturday before it. Per circuit and weekend, over the
+//! years: the share of years whose Friday to Sunday had snow (a day with 0.5 cm or more of snowfall), a freezing day (top
+//! temperature 3 °C or less), either (cold), a heat-hazard day (31 °C or more: the level at which the FIA's driver heat rule
+//! is expected), an extreme-heat day (40 °C or more). Rain changes slowly through the year and one weekend of each year is
+//! too few days to measure it, so its share of days with 1 mm or more counts the days within `RAIN_SPAN` days of the Sunday.
+//! The typical weather uses the Monday to Sunday: the 10th, 50th and 90th percentiles of the daily top and the median low.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -27,24 +28,29 @@ const HEAT_C: f64 = 31.0;
 const EXTREME_C: f64 = 40.0;
 const RAIN_MM: f64 = 1.0;
 
-/// The week of the year (1-52) of a local date "YYYY-MM-DD".
-pub fn week_of(date: &str) -> Option<(i32, usize)> {
-    let (y, m, d): (i32, u32, u32) = (date.get(0..4)?.parse().ok()?, date.get(5..7)?.parse().ok()?, date.get(8..10)?.parse().ok()?);
-    let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let before = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334][(m - 1) as usize] + if leap && m > 2 { 1 } else { 0 };
-    let doy = before + d as usize;
-    Some((y, ((doy - 1) / 7 + 1).min(52)))
+/// Weekends of a season (the first of March to the second of December).
+pub const WEEKENDS: i64 = 42;
+/// Days either side of the Sunday whose rain counts.
+const RAIN_SPAN: i64 = 10;
+
+/// Days since 1970-01-01 of a date (Gregorian).
+fn day_number(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let doy = (153 * (m + if m > 2 { -3 } else { 9 }) + 2) / 5 + d - 1;
+    era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468
 }
 
-/// Friday, Saturday or Sunday (Sakamoto's day of the week: 0 = Sunday).
-pub fn is_weekend(date: &str) -> Option<bool> {
-    let (mut y, m, d): (i32, usize, i32) = (date.get(0..4)?.parse().ok()?, date.get(5..7)?.parse().ok()?, date.get(8..10)?.parse().ok()?);
-    const T: [i32; 12] = [0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4];
-    if m < 3 {
-        y -= 1;
-    }
-    let dow = (y + y / 4 - y / 100 + y / 400 + T[m - 1] + d).rem_euclid(7);
-    Some(dow == 0 || dow >= 5)
+fn parse_day(date: &str) -> Option<i64> {
+    Some(day_number(date.get(0..4)?.parse().ok()?, date.get(5..7)?.parse().ok()?, date.get(8..10)?.parse().ok()?))
+}
+
+/// The Sunday (day number) of a weekend (1 to `WEEKENDS`) in a year: the one nearest to 1 March + 7(weekend-1) days.
+fn sunday(year: i32, weekend: i64) -> i64 {
+    let reference = day_number(year as i64, 3, 1) + 7 * (weekend - 1);
+    let dow = (reference + 4).rem_euclid(7); // 0 = Sunday (1970-01-01 was a Thursday)
+    if dow <= 3 { reference - dow } else { reference + 7 - dow }
 }
 
 fn pct(v: &mut [f64], p: f64) -> f64 {
@@ -79,7 +85,7 @@ impl Product for CalendarClimate {
     }
 
     fn algorithm_version(&self) -> i32 {
-        2
+        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -113,40 +119,41 @@ impl Product for CalendarClimate {
         let t = Table::read(&data.root().join(DAILY))?;
         let (cid, date, tmax, tmin, rain, snow, tz) = (t.strings("circuit_id")?, t.strings("date")?, t.f64s("temperature_2m_max")?,
             t.f64s("temperature_2m_min")?, t.f64s("precipitation_sum")?, t.f64s("snowfall_sum")?, t.strings("timezone")?);
-        // week -> year -> days (tmax, tmin, rain, snow, Friday to Sunday)
-        type Day = (f64, f64, f64, f64, bool);
-        let mut weeks: BTreeMap<usize, HashMap<i32, Vec<Day>>> = BTreeMap::new();
+        // day number -> tmax, tmin, rain, snow
+        type Day = (f64, f64, f64, f64);
+        let mut days: HashMap<i64, Day> = HashMap::new();
         let mut zone = String::new();
         for i in 0..t.len() {
             if cid[i].as_deref() != Some(target.scope_key.as_str()) {
                 continue;
             }
-            let (Some(d), Some(hi), Some(lo)) = (date[i].as_deref(), tmax[i], tmin[i]) else { continue };
-            let (Some((y, w)), Some(weekend)) = (week_of(d), is_weekend(d)) else { continue };
-            if y < YEARS.0 || y > YEARS.1 {
-                continue;
-            }
+            let (Some(d), Some(hi), Some(lo), Some(r), Some(s)) = (date[i].as_deref().and_then(parse_day), tmax[i], tmin[i], rain[i], snow[i]) else { continue };
             if zone.is_empty() {
                 zone = tz[i].clone().unwrap_or_default();
             }
-            weeks.entry(w).or_default().entry(y).or_default().push((hi, lo, rain[i].unwrap_or(0.0), snow[i].unwrap_or(0.0), weekend));
+            days.insert(d, (hi, lo, r, s));
         }
-        anyhow::ensure!(weeks.len() == 52, "{}: {} weeks with data", target.scope_key, weeks.len());
-        for (w, years) in &weeks {
-            let n = years.len() as f64;
-            // the share of years whose race weekend (Friday to Sunday of the week) had a day like this
-            let share = |f: &dyn Fn(&Day) -> bool| years.values().filter(|d| d.iter().any(|x| x.4 && f(x))).count() as f64 / n;
-            let days: Vec<&Day> = years.values().flatten().collect();
-            let weekend: Vec<&&Day> = days.iter().filter(|d| d.4).collect();
-            anyhow::ensure!(!weekend.is_empty(), "{} week {w}: no Friday to Sunday", target.scope_key);
-            let mut hi: Vec<f64> = days.iter().map(|d| d.0).collect();
-            let mut lo: Vec<f64> = days.iter().map(|d| d.1).collect();
-            let rain_days = weekend.iter().filter(|d| d.2 >= RAIN_MM).count() as f64 / weekend.len() as f64;
+        let span = |from: i64, to: i64| -> Result<Vec<Day>> {
+            (from..=to).map(|d| days.get(&d).copied().with_context(|| format!("{}: day {d} of the history is missing", target.scope_key))).collect()
+        };
+        for w in 1..=WEEKENDS {
+            let (mut weekends, mut week, mut around) = (vec![], vec![], vec![]);
+            for y in YEARS.0..=YEARS.1 {
+                let s = sunday(y, w);
+                weekends.push(span(s - 2, s)?);
+                week.extend(span(s - 6, s)?);
+                around.extend(span(s - RAIN_SPAN, s + RAIN_SPAN)?);
+            }
+            // the share of years whose Friday to Sunday had a day like this
+            let share = |f: &dyn Fn(&Day) -> bool| weekends.iter().filter(|d| d.iter().any(f)).count() as f64 / weekends.len() as f64;
+            let mut hi: Vec<f64> = week.iter().map(|d| d.0).collect();
+            let mut lo: Vec<f64> = week.iter().map(|d| d.1).collect();
+            let rain_days = around.iter().filter(|d| d.2 >= RAIN_MM).count() as f64 / around.len() as f64;
             tx.execute(
-                "insert into analysis.circuit_climate (output_id, circuit_id, week, years, snow_share, freeze_share, cold_share, heat_share,
+                "insert into analysis.circuit_climate (output_id, circuit_id, weekend, years, snow_share, freeze_share, cold_share, heat_share,
                      extreme_heat_share, rain_day_share, tmax_p10, tmax_median, tmax_p90, tmin_median, timezone)
                  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
-                &[&output_id, &target.scope_key, &(*w as i32), &(years.len() as i32), &share(&|d| d.3 >= SNOW_CM), &share(&|d| d.0 <= FREEZE_MAX_C),
+                &[&output_id, &target.scope_key, &(w as i32), &(weekends.len() as i32), &share(&|d| d.3 >= SNOW_CM), &share(&|d| d.0 <= FREEZE_MAX_C),
                   &share(&|d| d.3 >= SNOW_CM || d.0 <= FREEZE_MAX_C), &share(&|d| d.0 >= HEAT_C), &share(&|d| d.0 >= EXTREME_C), &rain_days,
                   &pct(&mut hi, 0.1), &pct(&mut hi, 0.5), &pct(&mut hi, 0.9), &pct(&mut lo, 0.5), &zone],
             )?;
@@ -160,45 +167,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn race_weekend_days() {
-        assert_eq!(is_weekend("2027-03-05"), Some(true)); // Friday
-        assert_eq!(is_weekend("2027-03-06"), Some(true)); // Saturday
-        assert_eq!(is_weekend("2027-03-07"), Some(true)); // Sunday
-        assert_eq!(is_weekend("2027-03-08"), Some(false)); // Monday
-        assert_eq!(is_weekend("2027-03-04"), Some(false)); // Thursday
-        assert_eq!(is_weekend("2024-02-29"), Some(false)); // Thursday, leap day
-        assert_eq!(is_weekend("2000-01-01"), Some(true)); // Saturday
-        assert_eq!(is_weekend("1996-12-13"), Some(true)); // Friday
-        // every 7-day week of the year holds exactly one Friday, Saturday and Sunday
-        for doy in [1u32, 8, 50, 200, 351] {
-            let n = (0..7).filter(|k| {
-                let d = chrono_free(2025, doy + k);
-                is_weekend(&d).unwrap()
-            }).count();
-            assert_eq!(n, 3);
-        }
-    }
-
-    // a date "YYYY-MM-DD" from a day of the (non-leap) year, for the test
-    fn chrono_free(y: i32, doy: u32) -> String {
-        let len = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-        let (mut m, mut d) = (0, doy);
-        while d > len[m] {
-            d -= len[m];
-            m += 1;
-        }
-        format!("{y}-{:02}-{d:02}", m + 1)
+    fn day_numbers() {
+        assert_eq!(parse_day("1970-01-01"), Some(0));
+        assert_eq!(parse_day("2000-03-01"), Some(11_017));
+        assert_eq!(parse_day("2024-03-01").unwrap() - parse_day("2024-02-28").unwrap(), 2); // leap day between
+        assert_eq!(parse_day("2023-03-01").unwrap() - parse_day("2023-02-28").unwrap(), 1);
     }
 
     #[test]
-    fn weeks_of_the_year() {
-        assert_eq!(week_of("2024-01-01"), Some((2024, 1)));
-        assert_eq!(week_of("2024-01-07"), Some((2024, 1)));
-        assert_eq!(week_of("2024-01-08"), Some((2024, 2)));
-        assert_eq!(week_of("2023-12-17"), Some((2023, 51)));
-        assert_eq!(week_of("2023-12-24"), Some((2023, 52)));
-        assert_eq!(week_of("2023-12-31"), Some((2023, 52)));
-        assert_eq!(week_of("2024-12-31"), Some((2024, 52)));
-        assert_eq!(week_of("2024-03-01"), Some((2024, 9)));
+    fn weekend_sundays() {
+        let d = |s: &str| parse_day(s).unwrap();
+        assert_eq!(sunday(2026, 1), d("2026-03-01")); // 1 March is a Sunday
+        assert_eq!(sunday(2026, 42), d("2026-12-13"));
+        assert_eq!(sunday(2023, 1), d("2023-02-26")); // 1 March is a Wednesday: the Sunday before is nearer
+        assert_eq!(sunday(2027, 3), d("2027-03-14"));
+        for y in YEARS.0..=YEARS.1 {
+            for w in 1..=WEEKENDS {
+                let (s, reference) = (sunday(y, w), day_number(y as i64, 3, 1) + 7 * (w - 1));
+                assert_eq!((s + 4).rem_euclid(7), 0);
+                assert!((s - reference).abs() <= 3);
+            }
+        }
     }
 }

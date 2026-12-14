@@ -1,6 +1,6 @@
 {
   "$defs": {
-    "ClimateWeek": {
+    "ClimateWeekend": {
       "additionalProperties": false,
       "properties": {
         "cold_share": {
@@ -24,7 +24,7 @@
         "tmin_median": {
           "type": "number"
         },
-        "week": {
+        "weekend": {
           "type": "integer"
         },
         "why": {
@@ -42,7 +42,7 @@
         "status",
         "tmax_median",
         "tmin_median",
-        "week",
+        "weekend",
         "why"
       ],
       "type": "object"
@@ -130,12 +130,9 @@
         },
         "climate": {
           "items": {
-            "$ref": "#/$defs/ClimateWeek"
+            "$ref": "#/$defs/ClimateWeekend"
           },
           "type": "array"
-        },
-        "climate_source": {
-          "type": "string"
         },
         "code": {
           "type": "string"
@@ -210,7 +207,6 @@
       "required": [
         "bacinger_id",
         "climate",
-        "climate_source",
         "code",
         "country",
         "country_code",

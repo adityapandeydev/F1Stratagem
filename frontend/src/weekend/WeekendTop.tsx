@@ -4,6 +4,7 @@ import { dayTime, fromCircuitLocal, timeRange } from '../ui/time'
 import { isCurrent, isLive, isRace, secondsLeft, useNow, type LiveSnapshot, type NextSession } from './live'
 import { useRoundCount, weekendStart, type NextWeekend } from './calendar'
 import { SEASON_OPENING } from './seasonOpening'
+import { rainBox, type RainChance } from './rain'
 
 const wkTileSmall = 'truncate block text-[10.5px] tracking-[.14em] uppercase text-quiet font-bold'
 const wkTileB = 'mt-1.5 block text-[clamp(22px,1.9vw,30px)] font-light tracking-[-.03em] whitespace-nowrap tabular-nums'
@@ -82,20 +83,21 @@ function Head({ eyebrow, title, sub, chips }: { eyebrow: string; title: string; 
 }
 
 /** The session clock (or the countdown to the next session) and the weather readings, as one row of tiles. */
-export function WeekendTiles({ state }: { state: WeekendState }) {
+export function WeekendTiles({ state, rain }: { state: WeekendState; rain: RainChance | null }) {
   const now = useNow()
   if (state.kind === 'between') return null
   const reading = state.kind === 'feed' && state.current
   const w = reading ? state.snap.weather : null
+  const wet = rainBox(rain, w ? w.rain : null)
   const tiles: [string, string, string][] = [
     ['Track', one(w?.track ?? null, '°'), 'track temperature'], ['Air', one(w?.air ?? null, '°'), 'air temperature'],
     ['Humidity', one(w?.humidity ?? null, ' %'), 'relative'], ['Wind', one(w?.wind_speed ?? null, ' m/s', 1), 'speed'],
-    ['Pressure', one(w?.pressure ?? null, ' hPa'), 'air pressure'], ['Rain', w ? (w.rain ? 'Raining' : 'Dry') : '–', 'on track now'],
+    ['Pressure', one(w?.pressure ?? null, ' hPa'), 'air pressure'], ['Rain', wet.value, wet.what],
   ]
   return <div className="gap-3 grid grid-cols-[minmax(0,1.6fr)_repeat(6,minmax(0,1fr))] [&&]:upto-1250:grid-cols-4 [&&&]:upto-620:grid-cols-2">
     <ClockTile state={state} now={now}/>
     {tiles.map(([label, value, what]) => <div key={label} className="wk-tile px-4 py-3.5 rounded-[18px] border border-line min-w-0 bg-surface-2"><small className={wkTileSmall}>{label}</small><b className={wkTileB}>{value}</b>
-      <span className={wkTileSpan}>{reading ? what : 'during a session'}</span></div>)}
+      <span className={wkTileSpan}>{reading || label === 'Rain' ? what : 'during a session'}</span></div>)}
   </div>
 }
 
@@ -133,8 +135,7 @@ function Countdown({ left }: { left: number }) {
   return <>{days > 0 && <>{days}<em>d </em></>}{pad((left % 86400) / 3600)}<em>h </em>{pad((left % 3600) / 60)}<em>m </em>{pad(left % 60)}<em>s</em></>
 }
 
-/** Before a race weekend: only the countdown, to its first session (or, before the schedule is out, to 00:00 UTC of its
- *  first day). */
+/** Before the next season's schedule is out: only the countdown, to 00:00 UTC of its first weekend's first day. */
 export function BigCountdown({ to }: { to: number }) {
   const now = useNow()
   return <section className="card text-left" aria-label="Countdown"><p className="wk-opening-timer mt-2.5 mb-1.5 text-[clamp(48px,6.5vw,104px)] font-[250] tracking-[-.045em] leading-none tabular-nums whitespace-nowrap"><Countdown left={Math.max(0, (to - now) / 1000)}/></p></section>

@@ -17,10 +17,12 @@ import (
 )
 
 // Sources of the check: the official schedule feed (Jolpica, which carries our circuit
-// ids and every session time) and bacinger/f1-circuits (MIT) for circuit locations.
+// ids and every session time) and bacinger/f1-circuits (MIT) for circuit locations;
+// and the weather forecast (Open-Meteo, CC BY 4.0; free for non-commercial use).
 type Sources struct {
 	Schedule string // e.g. https://api.jolpi.ca/ergast/f1
 	Bacinger string // e.g. https://raw.githubusercontent.com/bacinger/f1-circuits/master
+	Forecast string // e.g. https://api.open-meteo.com/v1/forecast
 	Client   *http.Client
 }
 
@@ -28,6 +30,7 @@ func DefaultSources() Sources {
 	return Sources{
 		Schedule: "https://api.jolpi.ca/ergast/f1",
 		Bacinger: "https://raw.githubusercontent.com/bacinger/f1-circuits/master",
+		Forecast: "https://api.open-meteo.com/v1/forecast",
 		Client:   &http.Client{Timeout: 30 * time.Second},
 	}
 }

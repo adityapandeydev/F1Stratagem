@@ -183,12 +183,12 @@ func yearVenues(req BuildRequest, year int) []string {
 	return out
 }
 
-// weekendClimate: a venue's climate in the week of a weekend's reference Sunday; nil when the venue has none.
-func (v *Venue) weekendClimate(weekend int) *ClimateWeek {
-	if len(v.Climate) != 52 {
+// weekendClimate: a venue's climate on a weekend; nil when the venue has none.
+func (v *Venue) weekendClimate(weekend int) *ClimateWeekend {
+	if len(v.Climate) != Weekends {
 		return nil
 	}
-	return &v.Climate[climateWeek(weekendSunday(weekend))-1]
+	return &v.Climate[weekend-1]
 }
 
 func blockedFn(ids []string, venues map[string]*Venue) func(v, weekend int) bool {

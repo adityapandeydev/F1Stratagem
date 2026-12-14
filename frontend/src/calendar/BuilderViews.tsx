@@ -3,7 +3,7 @@ import { Card } from '../ui/Card'
 import { Segments } from '../championship/Segments'
 import type { BuiltSeason } from '../api/types/calendar-build'
 import type { Rules } from '../api/types/calendar-venues'
-import { WEEKENDS, inSummer, turn, weekendClimate, weekendLabel, weekendMonth, weekendOfClimateWeek, weekendOrdinal, type CalendarDocument, type Venue } from './builderApi'
+import { WEEKENDS, inSummer, turn, weekendClimate, weekendLabel, weekendMonth, weekendOrdinal, type CalendarDocument, type Venue } from './builderApi'
 import { distanceKm } from './geo'
 import { ZONE_COLOUR, tileSize, zone } from './CalendarViews'
 
@@ -113,7 +113,7 @@ export function lineChecks(races: Race[], venues: Map<string, Venue>, rules: Rul
     if (rules.unique_venues) out.push({ ok: new Set(races.map(r => r.circuit)).size === races.length, text: 'No venue twice' })
     const climate = races.map(r => weekendClimate(venues.get(r.circuit), r.weekend))
     const cold = climate.filter(w => w?.status === 'blocked').length, hot = climate.filter(w => w?.status === 'warn').length
-    out.push(cold ? { ok: false, text: `${cold} race${cold > 1 ? 's' : ''} in a blocked week` } : { ok: true, warn: hot > 0, text: hot ? `Climate checked · ${hot} heat warning${hot > 1 ? 's' : ''}` : 'Climate checked' })
+    out.push(cold ? { ok: false, text: `${cold} race${cold > 1 ? 's' : ''} on a blocked weekend` } : { ok: true, warn: hot > 0, text: hot ? `Climate checked · ${hot} heat warning${hot > 1 ? 's' : ''}` : 'Climate checked' })
   }
   const total = races.length + toPlace.length + slotsLeft
   if (toPlace.length || slotsLeft) out.push({ ok: false, text: slotsLeft ? `${slotsLeft} slot${slotsLeft > 1 ? 's' : ''} to fill` : `${races.length} of ${total} placed · ${toPlace.join(', ')} to place` })
@@ -189,16 +189,15 @@ export function VenueList({ list, picked, placing, rules, role, target, onPick, 
   </Card>
 }
 
-/** The venue's climate over the racing season (March to mid-December), week by week. */
+/** The venue's climate over the racing season (March to mid-December), weekend by weekend. */
 export function ClimateStrip({ v }: { v: Venue }) {
-  const weeks = v.climate.filter(w => w.week >= 9 && w.week <= 50)
-  if (!weeks.length) return null
+  if (!v.climate.length) return null
   return <div className="gap-0.75 grid">
-    <div className="gap-px grid grid-cols-[repeat(42,1fr)] h-3.5">{weeks.map(w => <i className="rounded-[2px] bg-[color-mix(in_oklab,#4ade80_45%,var(--line))] data-[s=warn]:bg-[#f5a524] [&&]:data-[s=blocked]:bg-[#60a5fa]" key={w.week} data-s={w.status}
-      title={`${weekendLabel(weekendOfClimateWeek(w.week))}: typical top ${w.tmax_median.toFixed(0)} °C, rain on ${Math.round(w.rain_day_share * 100)} % of days${w.why.length ? '\n' + w.why.join('\n') : ''}`}/>)}</div>
+    <div className="gap-px grid grid-cols-[repeat(42,1fr)] h-3.5">{v.climate.map(w => <i className="rounded-[2px] bg-[color-mix(in_oklab,#4ade80_45%,var(--line))] data-[s=warn]:bg-[#f5a524] [&&]:data-[s=blocked]:bg-[#60a5fa]" key={w.weekend} data-s={w.status}
+      title={`${weekendLabel(w.weekend)}: typical top ${w.tmax_median.toFixed(0)} °C, rain on ${Math.round(w.rain_day_share * 100)} % of days${w.why.length ? '\n' + w.why.join('\n') : ''}`}/>)}</div>
     <p className={`muted small ${vClimateP}`}><span>Mar</span><span>Jun</span><span>Sep</span><span>Dec</span></p>
-    <p className={`muted small ${vClimateP}`}>{v.climate_source === 'estimated' ? 'Estimated climate (from latitude) until the measured 30-year climate of this venue is in. ' : 'Climate of 30 years (1996-2025). '}
-      <i className="size-2.25 rounded-[2px] inline-block align-[-1px] bg-[#60a5fa]"/> snow or freezing: weeks blocked · <i className="warn size-2.25 rounded-[2px] inline-block align-[-1px] bg-[#f5a524]"/> heat warning</p>
+    <p className={`muted small ${vClimateP}`}>Climate of 30 years (1996-2025).{' '}
+      <i className="size-2.25 rounded-[2px] inline-block align-[-1px] bg-[#60a5fa]"/> snow or freezing: blocked · <i className="warn size-2.25 rounded-[2px] inline-block align-[-1px] bg-[#f5a524]"/> heat warning</p>
   </div>
 }
 
@@ -208,14 +207,14 @@ export function PickCard({ v, r, fits, year, target, onAdd, onRemove, onPlace, o
   onAdd: () => void; onRemove: () => void; onPlace: (() => void) | null; onClose: () => void }) {
   const ok = fits?.filter(f => f.add != null) ?? []
   const best = ok.reduce<Fit | null>((b, f) => !b || f.add! < b.add! ? f : b, null)
-  const season = v.climate.filter(w => w.week >= 9 && w.week <= 50), blocked = season.filter(w => w.status === 'blocked').length, warn = season.filter(w => w.status === 'warn').length
+  const blocked = v.climate.filter(w => w.status === 'blocked').length, warn = v.climate.filter(w => w.status === 'warn').length
   return <div className="px-4 pt-3.5 pb-4 right-[2%] bottom-[4%] gap-2 rounded-[14px] border border-[color-mix(in_srgb,#ff5c8a_55%,var(--line))] absolute w-[min(330px,62%)] z-2 bg-[color-mix(in_srgb,var(--surface)_88%,transparent)] [backdrop-filter:blur(10px)] [box-shadow:0_18px_50px_rgba(0,0,0,.35)] grid upto-640:mt-2.5 [&&]:upto-640:static [&&]:upto-640:w-auto" role="dialog" aria-label={v.name}>
     <button type="button" className="right-2 top-2 size-6.5 rounded-circle absolute bg-transparent text-muted text-[18px] cursor-pointer hover:bg-ink-8 hover:text-ink enabled:cursor-pointer" aria-label="Close" onClick={onClose}>×</button>
     <p className="pr-5.5 gap-2.5 flex items-center justify-between"><small className="text-[#ff5c8a] text-[11px] font-[750] tracking-[.18em] uppercase">{r.role === 'none' ? 'Picking' : r.role === 'permanent' ? 'Permanent' : `Slot ${letter(r.slot!)}`}</small>
       <em className="px-2 py-0.5 rounded-md border border-[color-mix(in_srgb,#ffd60a_55%,transparent)] not-italic text-[10.5px] font-[750] tracking-[.08em] uppercase text-[#ffd60a] light:text-[#a16207]">{v.recent ? `raced ${v.last_season}` : `last raced ${v.last_season}`}</em></p>
     <h3 className="text-[20px]">{short(v)}</h3>
     <p className="text-muted text-[13px] leading-[1.45]">{v.name} · {v.country} · {v.races} championship race{v.races === 1 ? '' : 's'}{v.length_km ? ` · ${v.length_km.toFixed(3)} km` : ''}.
-      Races on its {v.last_season} layout, at its last start time · climate {blocked ? `blocked ${blocked} week${blocked > 1 ? 's' : ''}` : 'OK'} March to December{warn ? `, heat warnings in ${warn}` : ''}.</p>
+      Races on its {v.last_season} layout, at its last start time · climate {blocked ? `blocked on ${blocked} weekend${blocked > 1 ? 's' : ''}` : 'OK'} March to December{warn ? `, heat warnings in ${warn}` : ''}.</p>
     <ClimateStrip v={v}/>
     {fits && <p className="text-[13.5px]"><b>{ok.length} weekend{ok.length === 1 ? '' : 's'} of Year {year} fit.</b>{best && <> Best: {weekendLabel(best.weekend)}, adds {km(best.add!)}</>}</p>}
     <p className="mt-0.5 gap-1.5 flex flex-wrap">

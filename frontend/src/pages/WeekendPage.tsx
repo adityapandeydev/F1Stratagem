@@ -1,7 +1,8 @@
 import { TrackCard } from '../components/TrackCard'
 import { useLive } from '../weekend/live'
-import { useNextWeekend, weekendStart } from '../weekend/calendar'
+import { useNextWeekend } from '../weekend/calendar'
 import { SEASON_OPENING } from '../weekend/seasonOpening'
+import { useRain } from '../weekend/rain'
 import { BetweenCards, BigCountdown, ScheduleCards, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
 import '../weekend/weekend.css'
 
@@ -12,13 +13,14 @@ export function WeekendPage() {
   const { snap, trails, lag } = useLive()
   const upcoming = useNextWeekend()
   const state = weekendState(snap, upcoming)
+  const rain = useRain(upcoming)
   return (
     <main id="weekend" className="weekend gap-[clamp(16px,1.5vw,22px)] grid" aria-labelledby="weekend-title">
       <WeekendHead state={state}/>
       {state.kind === 'opening' ? <><BigCountdown to={Date.parse(SEASON_OPENING.start_utc)}/><BetweenCards loading={false} opening/></>
-        : state.kind === 'calendar' ? <><BigCountdown to={weekendStart(state.upcoming.weekend)}/>{state.upcoming.weekend.sessions.length ? <ScheduleCards upcoming={state.upcoming}/> : <BetweenCards loading={false} opening/>}</>
+        : state.kind === 'calendar' ? <><WeekendTiles state={state} rain={rain}/>{state.upcoming.weekend.sessions.length ? <ScheduleCards upcoming={state.upcoming}/> : <BetweenCards loading={false} opening/>}</>
         : state.kind === 'between' ? <BetweenCards loading={state.loading}/> : <>
-        <WeekendTiles state={state}/>
+        <WeekendTiles state={state} rain={rain}/>
         <div className="gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] [&&]:upto-960:grid-cols-[1fr]">
           <TrackCard snap={snap} trails={trails} lag={lag}/>
           <TimingCard state={state}/>

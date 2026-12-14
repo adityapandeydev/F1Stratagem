@@ -23,3 +23,17 @@ export const calendarTravel = method({ id: 'calendar-travel', area: 'Calendar', 
   ['Back-to-back', 'Two races on consecutive weekends; a triple-header is three in a row.'],
   ['Regions', 'Europe (with Baku, Istanbul and Sochi), the Middle East, Asia and Oceania, the Americas and Africa.'],
   ['Map', 'Land outline: Natural Earth (public domain).']] })
+
+export const venueClimate = method({ id: 'calendar-climate', area: 'Calendar', card: 'Build your own: climate of a venue', at: '/calendar/build', parts: () => [
+  ['The weather', 'Every day at the circuit from 1996 to 2025, from a weather model run over past observations. It describes an area of several kilometres, not the track itself, and by the sea it can read cooler than the land.'],
+  ['The weekend', 'Friday to Sunday of that weekend in each of the 30 years.'],
+  ['Blocked', 'Snow (0.5 cm or more) or a day that stays at 3 °C or below, in at least 30 % of the years.'],
+  ['Heat warning', 'A day of 31 °C or more in at least half of the years, or of 40 °C or more in at least 30 %. Air temperature only, so a humid circuit can feel hotter than its warning says.'],
+  ['Rain', 'The share of days with 1 mm or more, within 10 days of the Sunday.'],
+  ['Source', 'Open-Meteo (CC BY 4.0).']] })
+
+export const weekendRain = method({ id: 'weekend-rain', area: 'Weekend', card: 'Rain', at: '/', parts: () => [
+  ['Long before', 'How often it rains there at that time of year: the share of days from 1996 to 2025 with 1 mm or more, within 10 days of the race.'],
+  ['From a week before', "The forecast's highest hourly chance of rain during the session: the race until the weekend starts, then the session running or next. Fetched again every hour."],
+  ['During a session', 'Whether it is raining comes from the timing feed, which says yes or no and gives no chance.'],
+  ['Source', 'Open-Meteo (CC BY 4.0).']] })

@@ -24,8 +24,7 @@ export interface Rules {
 }
 export interface Venue {
   bacinger_id: string | null
-  climate: ClimateWeek[]
-  climate_source: string
+  climate: ClimateWeekend[]
   code: string
   country: string
   country_code: string
@@ -43,7 +42,7 @@ export interface Venue {
   timezone: string | null
   unavailable: string | null
 }
-export interface ClimateWeek {
+export interface ClimateWeekend {
   cold_share: number
   extreme_heat_share: number
   heat_share: number
@@ -51,6 +50,6 @@ export interface ClimateWeek {
   status: string
   tmax_median: number
   tmin_median: number
-  week: number
+  weekend: number
   why: string[]
 }

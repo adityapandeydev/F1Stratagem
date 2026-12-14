@@ -27,8 +27,8 @@ export const calendarApi = {
 // ---- calendar arithmetic shared by the builder's views (the API applies the same rules) ----
 
 // A fan calendar has no real years: its seasons are Year 1, 2, 3..., and every year has the same 42 weekends. Each weekend has
-// a reference Sunday (1 March, then every 7 days), which only gives its month and its week of the climate table and is never
-// shown as a date.
+// a reference Sunday (1 March, then every 7 days), which only gives its month and is never shown as a date. The climate table has
+// the same weekends.
 
 /** The weekends of every year: 1 (the first of March) to 42 (the second of December). */
 export const WEEKENDS = Array.from({ length: 42 }, (_, k) => k + 1)
@@ -44,9 +44,14 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 export const weekendOrdinal = (w: number) => ORD[Math.floor((reference(w).getUTCDate() - 1) / 7)]
 /** "2nd weekend of April". */
 export const weekendLabel = (w: number) => `${weekendOrdinal(w)} weekend of ${MONTHS[weekendMonth(w)]}`
-/** The weekend of a week of the climate table (1-52), and a venue's climate on a weekend. */
-export const weekendOfClimateWeek = (week: number) => week - 8
-export const weekendClimate = (v: Venue | undefined, w: number) => v?.climate?.[w + 7]
+/** A venue's climate on a weekend. */
+export const weekendClimate = (v: Venue | undefined, w: number) => v?.climate[w - 1]
+/** A venue's climate on the weekend of a real date: its Sunday against that year's reference Sundays, as the table is made. */
+export function dateClimate(v: Venue | undefined, date: string) {
+  const d = new Date(date + 'T00:00:00Z')
+  d.setUTCDate(d.getUTCDate() + (7 - d.getUTCDay()) % 7)
+  return weekendClimate(v, Math.floor(((d.getTime() - Date.UTC(d.getUTCFullYear(), 2, 1)) / 86_400_000 + 3) / 7) + 1)
+}
 
 /** A calendar kept in a browser before fan calendars lost their real years (first season, seasons by year, races by date) in
  *  today's shape, as the saved ones were converted: the year counted from its first season, each race on the weekend whose

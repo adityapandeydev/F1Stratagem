@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
 import { calendarList, calendarTravel } from '../methods/other'
+import { dateClimate } from './builderApi'
 import { Segments } from '../championship/Segments'
 import type { SeasonCalendar, Weekend } from '../api/types/season-calendar'
 import type { Venue } from '../api/types/calendar-venues'
@@ -63,12 +64,6 @@ function seasonSundays(year: number): string[] {
   const out: string[] = []
   for (; d <= end; d.setUTCDate(d.getUTCDate() + 7)) out.push(d.toISOString().slice(0, 10))
   return out
-}
-
-/** The climate table's week of the year (1-52) of a date. */
-function climateWeek(date: string): number {
-  const d = Date.parse(date + 'T00:00:00Z'), start = Date.UTC(Number(date.slice(0, 4)), 0, 1)
-  return Math.min(52, Math.floor((d - start) / 86_400_000 / 7) + 1)
 }
 
 /** The longest run of free weekends in July and August. */
@@ -158,14 +153,14 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
   const colourOf = (x: Stop): string => {
     if (view === 'Region') return zc(x.w)
     if (view === 'Travel') { const l = legTo.get(x), t = l ? l.km / maxKm : 0; return `color-mix(in srgb, #ff7a3d ${Math.round(15 + t * 85)}%, #2b3140)` }
-    const c = venues?.get(x.w.circuit.id)?.climate?.[climateWeek(x.w.date) - 1]
+    const c = dateClimate(venues?.get(x.w.circuit.id), x.w.date)
     return !c ? '#5b6170' : c.status === 'blocked' ? '#e5484d' : c.status === 'warn' ? '#e0a21a' : '#14b89a'
   }
   const tipOf = (x: Stop) => {
-    const l = legTo.get(x), c = venues?.get(x.w.circuit.id)?.climate?.[climateWeek(x.w.date) - 1]
+    const l = legTo.get(x), c = dateClimate(venues?.get(x.w.circuit.id), x.w.date)
     return [`${x.w.round ? 'R' + x.w.round + ' ' : ''}${x.w.name} · ${day(x.w.date)}`, x.w.status === 'cancelled' ? 'cancelled' : '', x.w.origin === 'added' ? 'added during the season' : '',
       x.sprint ? 'sprint weekend' : '', l ? `${km(l.km)} from ${l.from.w.circuit.locality}` : '',
-      c ? `climate that week: ${c.status === 'ok' ? 'fine' : c.status}${c.why?.[0] ? ' (' + c.why[0] + ')' : ''}, typical high ${Math.round(c.tmax_median)} °C` : ''].filter(Boolean).join('\n')
+      c ? `climate that weekend: ${c.status === 'ok' ? 'fine' : c.status}${c.why?.[0] ? ' (' + c.why[0] + ')' : ''}, typical high ${Math.round(c.tmax_median)} °C, rain on ${Math.round(c.rain_day_share * 100)} % of days` : ''].filter(Boolean).join('\n')
   }
   return <Card className="champ-full cs-strip-card" eyebrow="The season, weekend by weekend" title={`${day(dated[0].w.date, { day: 'numeric', month: 'long' })} – ${day(dated[dated.length - 1].w.date, { day: 'numeric', month: 'long', year: 'numeric' })}`}
     actions={<Segments label="Colour by" options={['Region', 'Travel', 'Climate'] as const} value={view} change={setView}/>}>
@@ -186,7 +181,7 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
     </div></div>
     <p className="cs-key mt-3.5 gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{view === 'Region' ? ZONES.filter(z => dated.some(x => zone(x.w.circuit.country) === z)).map(z => <span key={z}><i style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)
       : view === 'Travel' ? <span><i className="w-15 bg-transparent bg-[linear-gradient(90deg,color-mix(in_srgb,#ff7a3d_15%,#2b3140),#ff7a3d)]"/>distance from the race before: short hop to longest leg ({km(maxKm)})</span>
-      : venues ? <><span><i style={{ background: '#14b89a' }}/>fine</span><span><i style={{ background: '#e0a21a' }}/>caution (heat or rain likely)</span><span><i style={{ background: '#e5484d' }}/>blocked in the builder (cold)</span></>
+      : venues ? <><span><i style={{ background: '#14b89a' }}/>fine</span><span><i style={{ background: '#e0a21a' }}/>heat likely</span><span><i style={{ background: '#e5484d' }}/>blocked in the builder (cold)</span></>
       : <span>Loading the climate…</span>}
       <span><i className="size-3.5 rounded-circle grid bg-[#ffd60a] text-[#111] text-[8.5px] font-extrabold items-center justify-items-center">S</i>sprint weekend</span><span><i className="bg-transparent bg-[repeating-linear-gradient(135deg,#ff6b6b_0_2px,transparent_2px_4px)]"/>cancelled</span><span><i className="bg-transparent bg-[repeating-linear-gradient(135deg,var(--muted)_0_2px,transparent_2px_4px)]"/>rest weekend after a triple</span><span><i className="border-[1.5px] border-[#4ade80] border-dashed"/>added during the season</span></p>
   </Card>
