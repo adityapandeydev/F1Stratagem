@@ -160,6 +160,20 @@ export const passPlaces = method<{ drs: boolean }>({ id: 'pass-places', area: 'R
 
 const COUNTED: Part = ['What counts', <>A <T k="pass">position change on track</T> between the ends of two laps: both cars running, neither stopping, the lap
   green. Lap 1 is the start and is not counted; passes on a restart after a safety car or a red flag are.</>]
+const LAUNCH: Part = ['The launch', 'The time from the start of the session to 50 metres from the grid slot, read from the car\'s positions (about four a second), against the middle car of the same start. A negative figure is quicker.']
+const LAUNCH_READ: Part = ['Not read', 'A car that started from the pit lane, whose positions break off or jump, or whose positions and speed disagree about a launch far from the others.']
+const REACTION: Part = ['Reaction', 'The moment the lights go out is not in the data, so a driver\'s reaction is part of the launch and cannot be shown on its own.']
+
+export const startsSeason = method<{ needed: number }>({ id: 'starts-season', area: 'Race', card: 'Who gets away best, the season', at: at('overtaking'), parts: c => [
+  LAUNCH, ['A usual start', 'The middle of a driver\'s (or both cars\') Grand Prix starts of the season, so one bad launch does not set the figure. Sprints are left out.'],
+  ['The range', 'The 80 % range of that middle value, from the starts themselves. With fewer than 4 starts there is none.'],
+  ['Who is ranked', `A driver needs 5 starts; early in the season, half of those measured so far${c.needed ? ` (here: ${c.needed})` : ''}.`],
+  ['Places, lap 1', 'Places gained by the end of lap 1, the average of the same starts. The first corners decide part of it, not only the launch.'],
+  ['The driver and the car', 'Both are in the figure: the clutch and the software are the car\'s. Teammates are the fair comparison.'], LAUNCH_READ, REACTION] })
+
+export const startsRace = method({ id: 'starts-race', area: 'Race', card: 'Who got away best, one race', at: at('overtaking'), parts: () => [
+  LAUNCH, ['Grid and lap 1', 'The grid slot after penalties and the place at the end of the first racing lap.'], LAUNCH_READ, REACTION] })
+
 export const ocMore = method({ id: 'oc-more', area: 'Race', card: 'Is there more overtaking?', at: at('overtaking'), parts: () => [COUNTED,
   ['Which races', 'Grands prix only.'],
   ['The comparison', 'Each season against the one before it at the circuits raced in both, so a change of calendar does not count as a change in the racing.'],

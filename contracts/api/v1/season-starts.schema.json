@@ -1,0 +1,183 @@
+{
+  "$defs": {
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SeasonStartsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/StartEntry"
+          },
+          "type": "array"
+        },
+        "left_out": {
+          "items": {
+            "$ref": "#/$defs/StartsLeftOut"
+          },
+          "type": "array"
+        },
+        "needed": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/StartEntry"
+          },
+          "type": "array"
+        },
+        "unmeasured": {
+          "items": {
+            "$ref": "#/$defs/UnmeasuredStart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers",
+        "left_out",
+        "needed",
+        "races",
+        "season",
+        "teams",
+        "unmeasured"
+      ],
+      "type": "object"
+    },
+    "StartEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gained": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "hi80_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "launch_s": {
+          "type": "number"
+        },
+        "lo80_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "driver",
+        "gained",
+        "hi80_s",
+        "launch_s",
+        "lo80_s",
+        "starts",
+        "team"
+      ],
+      "type": "object"
+    },
+    "StartsLeftOut": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "starts": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "starts"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "UnmeasuredStart": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "reason",
+        "round"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonStartsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-starts"
+}

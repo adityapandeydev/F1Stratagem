@@ -55,6 +55,8 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/seasons/2024/envelope":                                 "season-envelope",
 		"/api/v1/events/2024-15/race-events":                            "event-race-events",
 		"/api/v1/seasons/2024/race-events":                              "season-race-events",
+		"/api/v1/events/2024-15/starts":                                 "event-starts",
+		"/api/v1/seasons/2024/starts":                                   "season-starts",
 		"/api/v1/events/2024-15/car-updates":                            "event-car-updates",
 		"/api/v1/seasons/2024/car-updates":                              "season-car-updates",
 		"/api/v1/seasons/2024/saturday-sunday?as_of=2024-15":            "season-saturday-sunday",
