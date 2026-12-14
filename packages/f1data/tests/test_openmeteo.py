@@ -74,6 +74,49 @@ def test_limiter_waits_until_weight_leaves_the_hour(tmp_path):
     assert len(restored.calls) == 3
 
 
+def test_limiter_day_starts_at_midnight_utc(tmp_path):
+    now, slept = [86400 * 100 + 20 * 3600.0], []      # 20:00 UTC
+
+    def sleep(seconds):
+        slept.append(seconds)
+        now[0] += seconds
+
+    limiter = openmeteo.WeightedLimiter(tmp_path / "rate.json", per_day=100, min_interval=0, clock=lambda: now[0], sleep=sleep)
+    limiter.acquire(60)
+    limiter.acquire(40)
+    assert not slept
+    limiter.acquire(60)                               # the day is used up: at 00:02 UTC, not 24 hours later
+    assert now[0] == 86400 * 101 + 120
+    limiter.acquire(40)
+    assert len(slept) == 1
+
+
+def test_climate_downloads_each_set_once_and_joins_the_dew_point(tmp_path):
+    jolpica = tmp_path / "jolpica"
+    (jolpica / "tables").mkdir(parents=True)
+    pd.DataFrame({"season": [2025, 1957], "Circuit_circuitId": ["spa", "pescara"], "Circuit_Location_lat": ["50.4", "42.4"],
+                  "Circuit_Location_long": ["5.9", "14.2"]}).to_parquet(jolpica / "tables" / "races.parquet")
+    asked = []
+
+    class Fake:
+        def get(self, url, params, weight):
+            asked.append((params["daily"], params["start_date"], round(weight, 2)))
+            return {"latitude": 50.0, "longitude": 5.0, "daily": {"time": [params["start_date"]], **{v: [1.0] for v in params["daily"].split(",")}}}
+
+    root = tmp_path / "om"
+    assert openmeteo.download_climate(root, Fake(), jolpica, circuits={"spa"}) == {"fetched": 12, "present": 0, "failed": 0}
+    assert [a[0] for a in asked[5:7]] == ["temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum", "dew_point_2m_mean"]
+    assert asked[-1][2] == 13.04
+    assert openmeteo.download_climate(root, Fake(), jolpica, circuits={"spa"})["present"] == 12
+    (root / "raw" / "climate-dew" / "spa" / "2021-2025.json").unlink()
+    manifest = openmeteo.json.loads((root / "manifest.json").read_text())
+    del manifest["entries"]["climate-dew/spa/2021-2025"]
+    openmeteo.atomic_json(root / "manifest.json", manifest)
+    openmeteo.build_tables(root)
+    table = pd.read_parquet(root / "tables" / "climate_daily.parquet")
+    assert len(table) == 6 and table.dew_point_2m_mean.notna().sum() == 5
+
+
 def test_weekend_window_covers_sessions_and_utc_spill(tmp_path):
     write_races(tmp_path, [RACE_2024, RACE_1955])
     old, miami = openmeteo.weekends(tmp_path)

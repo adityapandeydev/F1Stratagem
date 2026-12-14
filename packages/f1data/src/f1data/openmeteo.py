@@ -30,14 +30,17 @@ archive (run `scripts/jolpica.py` first):
   climate        Historical Weather API, DAILY at every circuit for whole years
                  (CLIMATE_YEARS, in 5-year pieces): the long-run weather of each
                  week of the year, for the calendar builder (snow and heat limits).
-                 Circuits that raced most recently first.
+                 Circuits that raced most recently first. climate-dew is the
+                 daily mean dew point of the same days (with the day's top
+                 temperature it gives the heat index).
       raw/climate/<circuit>/<first>-<last>.json   API response, unchanged
+      raw/climate-dew/<circuit>/<first>-<last>.json
       tables/climate_daily.parquet                one row per circuit-day (local dates)
 
 Free tier (open-meteo.com/en/terms and docs/api-rate-limiting.md in their repository,
 checked 2026-12-14): 600 calls/min, 5,000/h, 10,000/day. A request can count as
-several calls: weight = max(1, vars/10 * max(1, days/14)).
-This client keeps well below that. Licence: CC BY 4.0 with attribution; the free
+several calls: weight = max(1, vars/10 * max(1, days/14)). The day starts at 00:00
+UTC. This client keeps just below the limits. Licence: CC BY 4.0 with attribution; the free
 API is non-commercial only (commercial use needs a paid plan and the customer-
 endpoint).
 """
@@ -93,7 +96,10 @@ SEALED = frozenset({"2026-21", "2026-22", "2026-23"})
 
 CLIMATE_YEARS = (1996, 2025)
 CLIMATE_PIECE_YEARS = 5
-CLIMATE_VARIABLES = ("temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum")
+CLIMATE_SETS = {
+    "climate": ("temperature_2m_max", "temperature_2m_min", "precipitation_sum", "snowfall_sum"),
+    "climate-dew": ("dew_point_2m_mean",),
+}
 
 
 def call_weight(variables, days):
@@ -103,7 +109,7 @@ def call_weight(variables, days):
 class WeightedLimiter:
     """Budget in Open-Meteo's weighted calls, persisted so restarts keep the windows."""
 
-    def __init__(self, path, per_hour=2500, per_day=8000, per_minute=500, min_interval=1.0, clock=time.time, sleep=time.sleep):
+    def __init__(self, path, per_hour=4900, per_day=9900, per_minute=580, min_interval=1.0, clock=time.time, sleep=time.sleep):
         self.path, self.per_hour, self.per_day, self.min_interval = path, per_hour, per_day, min_interval
         self.per_minute = per_minute
         self.clock, self.sleep = clock, sleep
@@ -112,6 +118,11 @@ class WeightedLimiter:
         except (OSError, ValueError, KeyError):
             saved = []
         self.calls = [(t, w) for t, w in saved if t > clock() - 86400]
+
+    def _wait_for_day(self, weight, now):
+        start = now - now % 86400 + 120     # their day starts at 00:00 UTC, up to a minute late
+        used = sum(w for t, w in self.calls if t >= start - 120)
+        return 0.0 if now >= start and used + weight <= self.per_day else start - now if now < start else start + 86400 - now
 
     def _wait_for(self, window, budget, weight, now):
         recent = [(t, w) for t, w in self.calls if t > now - window]
@@ -128,12 +139,13 @@ class WeightedLimiter:
         while True:
             now = self.clock()
             self.calls = [(t, w) for t, w in self.calls if t > now - 86400]
-            wait = max(self._wait_for(window, budget, weight, now)
-                       for window, budget in ((60, self.per_minute), (3600, self.per_hour), (86400, self.per_day)))
+            wait = max(self._wait_for(60, self.per_minute, weight, now), self._wait_for(3600, self.per_hour, weight, now),
+                       self._wait_for_day(weight, now))
             if wait <= 0:
                 break
             if wait > 61:
-                print(f"OPEN-METEO budget reached; waiting {round(wait / 60)} min", flush=True)
+                until = datetime.fromtimestamp(now + wait).strftime("%d %b %H:%M")
+                print(f"OPEN-METEO free limit reached; goes on by itself at {until}", flush=True)
             self.sleep(wait)
         if self.calls and now - self.calls[-1][0] < self.min_interval:
             self.sleep(self.min_interval - (now - self.calls[-1][0]))
@@ -294,7 +306,8 @@ def climate_circuits(jolpica_root):
 
 
 def download_climate(root, client, jolpica_root, circuits=None):
-    """Daily weather at every circuit for CLIMATE_YEARS, one request per circuit and 5-year piece; resumable."""
+    """Daily weather at every circuit for CLIMATE_YEARS, one request per circuit, 5-year piece and set of CLIMATE_SETS;
+    resumable. A set is finished for every circuit before the next one starts."""
     manifest_path = root / "manifest.json"
     try:
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -302,35 +315,34 @@ def download_climate(root, client, jolpica_root, circuits=None):
         manifest = {"schema_version": SCHEMA_VERSION, "licence": "CC BY 4.0 (Open-Meteo; non-commercial free API)", "entries": {}}
     counts = {"fetched": 0, "present": 0, "failed": 0}
     first, last = CLIMATE_YEARS
-    for c in climate_circuits(jolpica_root):
-        if circuits and c["circuit_id"] not in circuits:
+    pieces = [(name, c, a, min(a + CLIMATE_PIECE_YEARS - 1, last)) for name in CLIMATE_SETS for c in climate_circuits(jolpica_root)
+              if not circuits or c["circuit_id"] in circuits for a in range(first, last + 1, CLIMATE_PIECE_YEARS)]
+    for done, (name, c, a, b) in enumerate(pieces, 1):
+        variables = CLIMATE_SETS[name]
+        key, relative = f"{name}/{c['circuit_id']}/{a}-{b}", Path("raw") / name / c["circuit_id"] / f"{a}-{b}.json"
+        entry = manifest["entries"].get(key)
+        if entry and (root / relative).is_file() and checksum(root / relative) == entry["sha256"]:
+            counts["present"] += 1
             continue
-        for a in range(first, last + 1, CLIMATE_PIECE_YEARS):
-            b = min(a + CLIMATE_PIECE_YEARS - 1, last)
-            key, relative = f"climate/{c['circuit_id']}/{a}-{b}", Path("raw") / "climate" / c["circuit_id"] / f"{a}-{b}.json"
-            entry = manifest["entries"].get(key)
-            if entry and (root / relative).is_file() and checksum(root / relative) == entry["sha256"]:
-                counts["present"] += 1
-                continue
-            params = {"latitude": c["latitude"], "longitude": c["longitude"], "start_date": f"{a}-01-01", "end_date": f"{b}-12-31",
-                      "daily": ",".join(CLIMATE_VARIABLES), "timezone": "auto"}
-            days = (date(b, 12, 31) - date(a, 1, 1)).days + 1
-            try:
-                payload = client.get(DATASETS["observed"]["url"], params, call_weight(len(CLIMATE_VARIABLES), days))
-            except RequestRefused as error:
-                counts["failed"] += 1
-                print(f"FAILED {key}: {error}", flush=True)
-                continue
-            atomic_json(root / relative, payload)
-            daily = payload.get("daily", {})
-            manifest["entries"][key] = {
-                **c, "dataset": "climate", "file": relative.as_posix(), "sha256": checksum(root / relative), "fetched_at_utc": utcnow(),
-                "url": DATASETS["observed"]["url"], "params": params,
-                "fill": {k: sum(v is not None for v in vals) for k, vals in daily.items() if k != "time"},
-            }
-            atomic_json(manifest_path, manifest)
-            counts["fetched"] += 1
-            print(f"OK {key}", flush=True)
+        params = {"latitude": c["latitude"], "longitude": c["longitude"], "start_date": f"{a}-01-01", "end_date": f"{b}-12-31",
+                  "daily": ",".join(variables), "timezone": "auto"}
+        days = (date(b, 12, 31) - date(a, 1, 1)).days + 1
+        try:
+            payload = client.get(DATASETS["observed"]["url"], params, call_weight(len(variables), days))
+        except RequestRefused as error:
+            counts["failed"] += 1
+            print(f"FAILED {key}: {error}", flush=True)
+            continue
+        atomic_json(root / relative, payload)
+        daily = payload.get("daily", {})
+        manifest["entries"][key] = {
+            **c, "dataset": name, "file": relative.as_posix(), "sha256": checksum(root / relative), "fetched_at_utc": utcnow(),
+            "url": DATASETS["observed"]["url"], "params": params,
+            "fill": {k: sum(v is not None for v in vals) for k, vals in daily.items() if k != "time"},
+        }
+        atomic_json(manifest_path, manifest)
+        counts["fetched"] += 1
+        print(f"OK {key}  ({done} of {len(pieces)})", flush=True)
     return counts
 
 
@@ -412,11 +424,15 @@ def build_tables(root):
         entries = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["entries"]
     except OSError:
         return {}
-    observed, forecasts, climate = [], [], []
+    observed, forecasts, climate, dew = [], [], [], []
     for key, entry in sorted(entries.items()):
         if entry["dataset"] == "live":
             continue                       # prospective captures stay raw (one file per fetch)
         payload = json.loads((root / entry["file"]).read_text(encoding="utf-8"))
+        if entry["dataset"] == "climate-dew":
+            daily = pd.DataFrame(payload["daily"]).rename(columns={"time": "date"})
+            dew.append(daily.assign(circuit_id=entry["circuit_id"]))
+            continue
         if entry["dataset"] == "climate":
             daily = pd.DataFrame(payload["daily"]).rename(columns={"time": "date"})
             climate.append(daily.assign(circuit_id=entry["circuit_id"], grid_latitude=payload["latitude"],
@@ -441,6 +457,8 @@ def build_tables(root):
     for name, frames in (("observed_hourly", observed), ("forecast_runs_hourly", forecasts), ("climate_daily", climate)):
         if frames:
             frame = pd.concat(frames, ignore_index=True)
+            if name == "climate_daily" and dew:     # null for a circuit-day whose dew point is not downloaded yet
+                frame = frame.merge(pd.concat(dew, ignore_index=True), on=["circuit_id", "date"], how="left", validate="one_to_one")
             written[name] = write_table(frame, root / "tables" / f"{name}.parquet", {})
     atomic_json(root / "tables" / "manifest.json", {
         "built_at_utc": utcnow(), "files": written,
@@ -460,8 +478,8 @@ def register(commands, common):
     parser.add_argument("--datasets", nargs="+", choices=sorted(DATASETS), default=sorted(DATASETS))
     parser.add_argument("--seasons", type=int, nargs="+", help="seasons to fetch (default: all)")
     parser.add_argument("--retry-failed", action="store_true", help="re-attempt requests the API refused earlier")
-    parser.add_argument("--per-hour", type=int, default=2500, help="weighted calls per hour (free tier allows 5000)")
-    parser.add_argument("--per-day", type=int, default=8000, help="weighted calls per day (free tier allows 10000)")
+    parser.add_argument("--per-hour", type=int, default=4900, help="weighted calls per hour (free tier allows 5000)")
+    parser.add_argument("--per-day", type=int, default=9900, help="weighted calls per UTC day (free tier allows 10000)")
     parser.set_defaults(handler=run, parser=parser)
 
 
@@ -470,8 +488,8 @@ def run(args):
     if args.command in ("report", "verify"):
         from . import audit
         return audit.run_source("openmeteo", args.data_root, args.command)
-    if not 1 <= args.per_hour <= 4000:
-        args.parser.error("--per-hour must be between 1 and 4000 (free tier allows 5000/h)")
+    if not 1 <= args.per_hour <= 5000:
+        args.parser.error("--per-hour must be between 1 and 5000 (the free tier's limit)")
     if not 1 <= args.per_day <= 10000:
         args.parser.error("--per-day must be between 1 and 10000 (free tier allows 10000/day)")
     if args.command == "climate":
