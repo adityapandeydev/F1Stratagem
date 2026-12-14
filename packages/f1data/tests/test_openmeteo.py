@@ -39,6 +39,21 @@ def test_call_weight_follows_documented_rule():
     assert openmeteo.call_weight(15, 14) == 1.5
     assert openmeteo.call_weight(10, 28) == 2.0
     assert openmeteo.call_weight(64, 6) == pytest.approx(6.4)
+    assert openmeteo.call_weight(1, 28) == 1.0
+    assert openmeteo.call_weight(4, 1826) == pytest.approx(52.171, abs=0.001)
+
+
+def test_limiter_keeps_the_minute_budget(tmp_path):
+    now, slept = [10_000.0], []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        now[0] += seconds
+
+    limiter = openmeteo.WeightedLimiter(tmp_path / "rate.json", per_minute=100, min_interval=0, clock=lambda: now[0], sleep=sleep)
+    for _ in range(3):
+        limiter.acquire(50)
+    assert slept == [pytest.approx(61)]
 
 
 def test_limiter_waits_until_weight_leaves_the_hour(tmp_path):

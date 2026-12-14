@@ -34,9 +34,9 @@ archive (run `scripts/jolpica.py` first):
       raw/climate/<circuit>/<first>-<last>.json   API response, unchanged
       tables/climate_daily.parquet                one row per circuit-day (local dates)
 
-Free tier (open-meteo.com/en/terms, checked 2026-11-10): 600 calls/min, 5,000/h,
-10,000/day. A request counts as several calls when it asks for more than 10
-variables or more than 2 weeks: weight = max(1, vars/10) * max(1, days/14).
+Free tier (open-meteo.com/en/terms and docs/api-rate-limiting.md in their repository,
+checked 2026-12-14): 600 calls/min, 5,000/h, 10,000/day. A request can count as
+several calls: weight = max(1, vars/10 * max(1, days/14)).
 This client keeps well below that. Licence: CC BY 4.0 with attribution; the free
 API is non-commercial only (commercial use needs a paid plan and the customer-
 endpoint).
@@ -97,14 +97,15 @@ CLIMATE_VARIABLES = ("temperature_2m_max", "temperature_2m_min", "precipitation_
 
 
 def call_weight(variables, days):
-    return max(1.0, variables / 10) * max(1.0, days / 14)
+    return max(1.0, variables / 10 * max(1.0, days / 14))
 
 
 class WeightedLimiter:
     """Budget in Open-Meteo's weighted calls, persisted so restarts keep the windows."""
 
-    def __init__(self, path, per_hour=2500, per_day=8000, min_interval=1.0, clock=time.time, sleep=time.sleep):
+    def __init__(self, path, per_hour=2500, per_day=8000, per_minute=500, min_interval=1.0, clock=time.time, sleep=time.sleep):
         self.path, self.per_hour, self.per_day, self.min_interval = path, per_hour, per_day, min_interval
+        self.per_minute = per_minute
         self.clock, self.sleep = clock, sleep
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))["calls"]
@@ -127,10 +128,11 @@ class WeightedLimiter:
         while True:
             now = self.clock()
             self.calls = [(t, w) for t, w in self.calls if t > now - 86400]
-            wait = max(self._wait_for(3600, self.per_hour, weight, now), self._wait_for(86400, self.per_day, weight, now))
+            wait = max(self._wait_for(window, budget, weight, now)
+                       for window, budget in ((60, self.per_minute), (3600, self.per_hour), (86400, self.per_day)))
             if wait <= 0:
                 break
-            if wait >= 60:
+            if wait > 61:
                 print(f"OPEN-METEO budget reached; waiting {round(wait / 60)} min", flush=True)
             self.sleep(wait)
         if self.calls and now - self.calls[-1][0] < self.min_interval:
