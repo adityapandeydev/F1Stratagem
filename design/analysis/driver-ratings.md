@@ -33,7 +33,7 @@ his car's. Teammates share the potential of their car.
 
 ## Who is rated
 
-A starter (not "did not start", not withdrawn) who is classified at the finish (Finished, Lapped or +N laps). A driver who
+A starter (not "did not start", not withdrawn before the start; a car withdrawn during the race started) who is classified at the finish (Finished, Lapped or +N laps). A driver who
 did not finish, for any cause, is not rated: the race does not count in his season (an admin rating can rate it later).
 
 ## Categories
@@ -107,7 +107,7 @@ no battle: not rated.
 
 **Defending.** A pressure lap: from lap 2, outside the two laps after a neutralisation, he and the car one place behind both
 racing (green, no in- or out-lap), and that car ended the lap within 1.0 s of him. A close finish held: the car behind him at
-the end of his last lap within 1.0 s. Passes lost: passes on track on him (same laps as overtaking). No pressure lap and no
+the end of his last lap within 1.0 s (no close finish when his last lap has no position). Passes lost: passes on track on him (same laps as overtaking). No pressure lap and no
 pass lost: not rated.
 
 ## The overall and the season

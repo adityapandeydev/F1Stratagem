@@ -125,8 +125,10 @@ struct Entrant {
 }
 
 impl Entrant {
+    /// He took the start: not "did not start", and not withdrawn before it (a car withdrawn during the race, which has a
+    /// position after lap 1, started).
     fn started(&self) -> bool {
-        self.status != "Did not start" && self.cause.as_deref() != Some("Withdrew")
+        self.status != "Did not start" && (self.cause.as_deref() != Some("Withdrew") || self.lap1.is_some())
     }
     fn classified(&self) -> bool {
         self.status == "Finished" || self.status == "Lapped" || self.status.starts_with('+')
@@ -249,7 +251,8 @@ impl Product for DriverRatings {
         //    no time set or a missing measurement = not rated, weights rescaled; a DNF is not rated; leaders not penalised
         // 10: a start behind the safety car counts once (the neutralisation that ended before the real start is not a restart)
         // 11: a penalty served at a stop is not the team's slow stop: its seconds come off what the stop cost
-        11
+        // 12: a car withdrawn during the race counts as a starter; a last lap without a position holds no close finish
+        12
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -665,7 +668,8 @@ fn rate(races: &[Race]) -> Run {
                 let lost = r.passes.iter().filter(|(l, _, b)| b == &e.code && *l >= 2 && !excluded.contains(l)).count() as f64;
                 let close = last_end.get(e.code.as_str()).and_then(|&(lap, t)| {
                     let me = pos(&e.code, lap)?;
-                    let f = at.get(&lap)?.iter().find(|l| l.position == me.position.map(|p| p + 1))?;
+                    let behind = me.position? + 1;
+                    let f = at.get(&lap)?.iter().find(|l| l.position == Some(behind))?;
                     Some(f.end_s? - t <= math::WINDOW_S)
                 }).unwrap_or(false);
                 cats.insert("defending", if pressure == 0 && lost == 0.0 { (None, "never under pressure".into()) } else {
@@ -770,6 +774,15 @@ mod tests {
             assert!(q >= p && q <= n.max(p));
             assert!(place_score(9.0, q, n) >= place_score(9.0, p, n));
         }
+    }
+
+    #[test]
+    fn a_car_withdrawn_during_the_race_started() {
+        let e = |status: &str, cause: &str, lap1| Entrant { code: "A".into(), driver: "a".into(), team: None, grid: Some(8), pit_lane: false, lap1,
+            finish: None, status: status.into(), cause: Some(cause.into()) };
+        assert!(e("Retired", "Withdrew", Some(6)).started());
+        assert!(!e("Illness", "Withdrew", None).started());
+        assert!(!e("Did not start", "Engine", None).started());
     }
 
     #[test]
