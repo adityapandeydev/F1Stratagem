@@ -1,6 +1,9 @@
 package history
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+)
 
 func psRef(id string) Ref { return Ref{ID: id, Name: id} }
 
@@ -53,6 +56,26 @@ func TestPointsPlaces(t *testing.T) {
 	got = place(1984, psRun(6, "1984-06", [3]any{"a", 1, 4.5}, [3]any{"b", 2, 3}, [3]any{"c", 3, 2}))
 	if got["a"] != 1 || got["b"] != 2 || got["c"] != 3 {
 		t.Errorf("half points: %v", got)
+	}
+	// double points: eighth's 8 is not an ordinary sixth's
+	finale := psRun(19, "2014-19", [3]any{"1", 1, 50}, [3]any{"2", 2, 36}, [3]any{"3", 3, 30}, [3]any{"4", 4, 24}, [3]any{"5", 5, 20},
+		[3]any{"6", 6, 16}, [3]any{"7", 7, 12}, [3]any{"8", 8, 8}, [3]any{"9", 9, 4}, [3]any{"10", 10, 2}, [3]any{"11", 11, 0})
+	got = place(2014, finale)
+	for d, p := range got {
+		if strconv.Itoa(p) != d {
+			t.Errorf("double points: %s placed %d", d, p)
+		}
+	}
+	if len(got) != 11 {
+		t.Errorf("double points: %v", got)
+	}
+	// and they count once under another era's points
+	s := &psSeason{season: 2014, races: []psRace{finale}}
+	tally := s.tally(pointsSystems[1])
+	for d, want := range map[string]float64{"1": 10, "7": 2, "8": 1, "9": 0} {
+		if p := tally[d].scores[19]; p != want {
+			t.Errorf("double points under 2003-09: %s scored %v, want %v", d, p, want)
+		}
 	}
 }
 

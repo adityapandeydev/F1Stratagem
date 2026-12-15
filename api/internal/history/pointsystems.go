@@ -114,23 +114,30 @@ type placed struct {
 	shared int
 }
 
-func (s *psSeason) half(r *psRace) bool {
+// paidShare: what the race paid of its season's points, read off the win: half for a shortened race, double at the 2014
+// finale, otherwise all of them.
+func (s *psSeason) paidShare(r *psRace) float64 {
 	won := 0.0
 	for _, x := range r.results {
 		if x.position == 1 {
 			won += x.paid
 		}
 	}
-	return won > 0 && won < eraOf(s.season).Points[0]*.75
+	switch full := eraOf(s.season).Points[0]; {
+	case won > 0 && won < full*.75:
+		return .5
+	case won > full*1.5:
+		return 2
+	}
+	return 1
 }
+
+func (s *psSeason) half(r *psRace) bool { return s.paidShare(r) == .5 }
 
 // places reads each finisher's place off the points paid on the day, because the finishing position is not always it: a
 // disqualified car's place can stay empty (Brazil 1983), and a car that could not score can hold a place or give it up.
 func (s *psSeason) places(race *psRace) []placed {
-	scale, factor := eraOf(s.season).Points, 1.0
-	if s.half(race) {
-		factor = .5
-	}
+	scale, factor := eraOf(s.season).Points, s.paidShare(race)
 	by := map[int][]*psResult{}
 	var order []int
 	for i := range race.results {
@@ -263,7 +270,8 @@ type psTally struct {
 	finishes     map[int]int
 }
 
-// tally: every driver's points by round under a system other than the season's own.
+// tally: every driver's points by round under a system other than the season's own. Half points stay half; double points were
+// the 2014 season's own rule and count once.
 func (s *psSeason) tally(sys PointsSystem) map[string]*psTally {
 	out := s.drivers()
 	for i := range s.races {
