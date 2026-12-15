@@ -15,6 +15,7 @@ import type { EventLaps } from '../api/types/event-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { RacePitStops } from './PitStops'
 import { Tyre, count } from './Tyre'
+import { SafetyCarLuck } from './SafetyCarLuck'
 import { SeasonStrategies } from './SeasonStrategies'
 import { RaceUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
@@ -348,6 +349,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
         {pits.status === 'loading' ? <Loading/> : pits.status === 'error' ? <Empty>No pit stops measured for this session.</Empty>
           : <StopTimeline stops={pits.data.stops} ev={events} laps={laps} year={year}/>}
     </Card>
+    {id === 'race' && <SafetyCarLuck year={year} round={round}/>}
     <Card className="champ-full" eyebrow="Strategy families" title="What each plan was worth"><Families drivers={drivers} ev={events} year={year}/>
       <Method m={storyPlans}/></Card>
     <RacePitStops year={year} round={round} session={id}/>

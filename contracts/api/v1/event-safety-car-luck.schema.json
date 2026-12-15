@@ -1,0 +1,233 @@
+{
+  "$defs": {
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "EventSafetyCarLuckResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "periods": {
+          "items": {
+            "$ref": "#/$defs/SafetyCarPeriod"
+          },
+          "type": "array"
+        },
+        "usual_moved2": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "event",
+        "periods",
+        "usual_moved2"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "SafetyCarCar": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "gap_after_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gap_before_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "place_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "place_before": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "stops_after": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "took": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "gap_after_s",
+        "gap_before_s",
+        "place_after",
+        "place_before",
+        "reason",
+        "stops_after",
+        "took"
+      ],
+      "type": "object"
+    },
+    "SafetyCarPeriod": {
+      "additionalProperties": false,
+      "properties": {
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/SafetyCarCar"
+          },
+          "type": "array"
+        },
+        "from_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "green_loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "left_out": {
+          "items": {
+            "$ref": "#/$defs/SafetyCarCar"
+          },
+          "type": "array"
+        },
+        "measured": {
+          "type": "boolean"
+        },
+        "neutral_loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "neutral_stops": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "to_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cars",
+        "from_lap",
+        "green_loss_s",
+        "kind",
+        "left_out",
+        "measured",
+        "neutral_loss_s",
+        "neutral_stops",
+        "reason",
+        "seq",
+        "to_lap"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/EventSafetyCarLuckResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "event-safety-car-luck"
+}

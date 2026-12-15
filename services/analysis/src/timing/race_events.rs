@@ -116,6 +116,30 @@ pub fn neutrals(status: &[(f64, String)]) -> Vec<Neutral> {
     out
 }
 
+/// A race's neutralisations from its laps and track status, each with the leader's laps it ran over: from the lap under way
+/// when it started (from the race start on), to the lap under way when it ended (none: it ran to the end).
+pub fn race_neutrals(session: &[Lap], status: &[(f64, String)]) -> Vec<(Neutral, Option<i32>, Option<i32>)> {
+    // the leader's lap ends: lap n ended for the leader at the earliest end of lap n
+    let mut leader: BTreeMap<u32, f64> = BTreeMap::new();
+    for l in session {
+        if let Some(t) = l.time {
+            let e = leader.entry(l.lap_number).or_insert(t);
+            *e = e.min(t);
+        }
+    }
+    let lap_at = |t: f64| leader.iter().find(|(_, &end)| end >= t).map(|(&n, _)| n as i32).or_else(|| leader.keys().last().map(|&n| n as i32));
+    let first_lap_start = session.iter().filter(|l| l.lap_number == 1).filter_map(|l| Some(l.time? - l.lap_time?)).fold(f64::INFINITY, f64::min);
+    let last = leader.values().last().copied().unwrap_or(f64::INFINITY);
+    neutrals(status)
+        .into_iter()
+        .filter(|n| n.start <= last && n.end.is_none_or(|e| e >= first_lap_start))
+        .map(|n| {
+            let (from, to) = (lap_at(n.start.max(first_lap_start)), n.end.and_then(lap_at));
+            (n, from, to)
+        })
+        .collect()
+}
+
 /// The lap at whose end the race is first run at racing speed: 1 normally. After a start behind the safety car it is the
 /// lap after the one race control names for the standing start or for the safety car coming in ("STANDING START" or
 /// "SAFETY CAR IN THIS LAP" after "RACE START", with no safety car deployed or red flag between): the laps before it are
@@ -291,7 +315,6 @@ impl Product for RaceEvents {
                 *e = e.min(t);
             }
         }
-        let lap_at = |t: f64| leader.iter().find(|(_, &end)| end >= t).map(|(&n, _)| n as i32).or_else(|| leader.keys().last().map(|&n| n as i32));
         // results
         let res = Table::read(&dir.join("results.parquet"))?;
         let (rnum, rcode, rteam, rpos, rclass, rgrid, rstatus, rlaps) = (
@@ -354,12 +377,10 @@ impl Product for RaceEvents {
         let ts = Table::read(&dir.join("track_status.parquet"))?;
         let (tt, st) = (ts.i64s("Time")?, ts.strings("Status")?);
         let status: Vec<(f64, String)> = (0..ts.len()).filter_map(|i| Some((tt[i]? as f64 / 1e9, st[i].clone()?))).collect();
-        let first_lap_start = session.iter().filter(|l| l.lap_number == 1).filter_map(|l| Some(l.time? - l.lap_time?)).fold(f64::INFINITY, f64::min);
-        let last = leader.values().last().copied().unwrap_or(f64::INFINITY);
-        for n in neutrals(&status).into_iter().filter(|n| n.start <= last && n.end.is_none_or(|e| e >= first_lap_start)) {
+        for (n, from, to) in race_neutrals(&session, &status) {
             tx.execute(
                 "insert into analysis.race_neutral (output_id, session_id, kind, from_lap, to_lap, start_s, end_s) values ($1, $2, $3, $4, $5, $6, $7)",
-                &[&output_id, &info.session_id, &n.kind, &lap_at(n.start.max(first_lap_start)), &n.end.and_then(lap_at), &n.start, &n.end],
+                &[&output_id, &info.session_id, &n.kind, &from, &to, &n.start, &n.end],
             )?;
         }
         // penalties: race control, then grid penalties served here
