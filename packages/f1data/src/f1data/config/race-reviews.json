@@ -1,0 +1,359 @@
+{
+  "2018-04-5": {
+    "77": {
+      "driver": "bottas",
+      "position": 14,
+      "laps": 48,
+      "original": [
+        "R",
+        "Puncture"
+      ],
+      "reviewed": [
+        "14",
+        "Puncture"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/bgp_online_media_guide_new_map2018.pdf#page=18"
+      ]
+    }
+  },
+  "2018-06-5": {
+    "16": {
+      "driver": "leclerc",
+      "position": 18,
+      "laps": 70,
+      "original": [
+        "R",
+        "Collision"
+      ],
+      "reviewed": [
+        "18",
+        "Collision"
+      ],
+      "sources": [
+        "https://www.fia.com/file/68685/download?token=yatH-dkt#page=2"
+      ]
+    },
+    "28": {
+      "driver": "brendon_hartley",
+      "position": 19,
+      "laps": 70,
+      "original": [
+        "R",
+        "Collision"
+      ],
+      "reviewed": [
+        "19",
+        "Collision"
+      ],
+      "sources": [
+        "https://www.fia.com/file/68685/download?token=yatH-dkt#page=2"
+      ]
+    }
+  },
+  "2018-10-5": {
+    "33": {
+      "driver": "max_verstappen",
+      "position": 15,
+      "laps": 46,
+      "original": [
+        "R",
+        "Brakes"
+      ],
+      "reviewed": [
+        "15",
+        "Brakes"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/doc_57_-_2018_british_grand_prix_-_final_race_classification_1.pdf#page=2"
+      ]
+    }
+  },
+  "2018-13-5": {
+    "7": {
+      "driver": "raikkonen",
+      "position": 17,
+      "laps": 8,
+      "original": [
+        "R",
+        "Brakes"
+      ],
+      "reviewed": [
+        "R",
+        "Collision damage"
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/winners-and-losers-belgian-grand-prix-edition.5Zy4i5mxLakGM4S8YWiCKu.5Zy4i5mxLakGM4S8YWiCKu",
+        "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-belgium-2018.2utlwuBUNOeG0a4Yiuq2Cc.2utlwuBUNOeG0a4Yiuq2Cc"
+      ]
+    }
+  },
+  "2019-02-5": {
+    "27": {
+      "driver": "hulkenberg",
+      "position": 17,
+      "laps": 53,
+      "original": [
+        "R",
+        "Engine"
+      ],
+      "reviewed": [
+        "17",
+        "Engine"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/doc_42_-_2019_bahrain_grand_prix_-_final_race_classification.pdf#page=2"
+      ]
+    },
+    "3": {
+      "driver": "ricciardo",
+      "position": 18,
+      "laps": 53,
+      "original": [
+        "R",
+        "Out of fuel"
+      ],
+      "reviewed": [
+        "18",
+        "Out of fuel"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/doc_42_-_2019_bahrain_grand_prix_-_final_race_classification.pdf#page=2"
+      ]
+    },
+    "55": {
+      "driver": "sainz",
+      "position": 19,
+      "laps": 53,
+      "original": [
+        "R",
+        "Collision damage"
+      ],
+      "reviewed": [
+        "19",
+        "Collision damage"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/doc_42_-_2019_bahrain_grand_prix_-_final_race_classification.pdf#page=2"
+      ]
+    }
+  },
+  "2019-08-5": {
+    "8": {
+      "driver": "grosjean",
+      "position": 20,
+      "laps": 44,
+      "original": [
+        "20",
+        "Retired"
+      ],
+      "reviewed": [
+        "R",
+        "Retired"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/decision-document/2019%20French%20Grand%20Prix%20-%20Final%20Race%20Classification.pdf#page=2",
+        "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-france-2019.4KBS4b4uXoVaaiTVf3X0ii"
+      ]
+    }
+  },
+  "2019-16-5": {
+    "88": {
+      "driver": "kubica",
+      "position": 16,
+      "laps": 28,
+      "original": [
+        "R",
+        "Brakes"
+      ],
+      "reviewed": [
+        "R",
+        "Retired"
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/kubica-retired-in-russia-to-conserve-parts.2o0lN3ntj4Jp2DQGQgO7aU.2o0lN3ntj4Jp2DQGQgO7aU"
+      ]
+    }
+  },
+  "2019-17-5": {
+    "33": {
+      "driver": "max_verstappen",
+      "position": 18,
+      "laps": 14,
+      "original": [
+        "R",
+        "Brakes"
+      ],
+      "reviewed": [
+        "R",
+        "Collision damage"
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/the-winners-and-losers-of-the-japanese-grand-prix.z0JqQ3wzJYFXkitGRkFd5.z0JqQ3wzJYFXkitGRkFd5"
+      ]
+    }
+  },
+  "2019-18-5": {
+    "4": {
+      "driver": "norris",
+      "position": 20,
+      "laps": 48,
+      "original": [
+        "W",
+        "Withdrew"
+      ],
+      "reviewed": [
+        "R",
+        "Retired"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/media_kit_es.pdf#page=27",
+        "https://www.formula1.com/en/latest/article/mexican-grand-prix-2019-report-and-highlights.2GCUEuCYRquG0pcZeGZuYz"
+      ]
+    }
+  },
+  "2020-13-5": {
+    "20": {
+      "driver": "kevin_magnussen",
+      "position": 18,
+      "laps": 47,
+      "original": [
+        "R",
+        "Illness"
+      ],
+      "reviewed": [
+        "R",
+        "Gearbox"
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/magnussen-explains-gearbox-issue-that-caused-imola-retirement-and-gave-him.3gk0azsqf863kbO76hzNGa"
+      ]
+    }
+  },
+  "2020-14-5": {
+    "20": {
+      "driver": "kevin_magnussen",
+      "position": 17,
+      "laps": 55,
+      "original": [
+        "17",
+        "Withdrew"
+      ],
+      "reviewed": [
+        "17",
+        "Retired"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/doc_55_-_2020_turkish_grand_prix_-_provisional_race_classification.pdf#page=2"
+      ]
+    }
+  },
+  "2021-06-5": {
+    "63": {
+      "driver": "russell",
+      "position": 17,
+      "laps": 48,
+      "original": [
+        "R",
+        "Gearbox"
+      ],
+      "reviewed": [
+        "17",
+        "Gearbox"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/decision-document/2021%20Azerbaijan%20Grand%20Prix%20-%20Final%20Race%20Classification.pdf#page=2"
+      ]
+    },
+    "33": {
+      "driver": "max_verstappen",
+      "position": 18,
+      "laps": 45,
+      "original": [
+        "R",
+        "Accident"
+      ],
+      "reviewed": [
+        "18",
+        "Accident"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/decision-document/2021%20Azerbaijan%20Grand%20Prix%20-%20Final%20Race%20Classification.pdf#page=2"
+      ]
+    }
+  },
+  "2022-02-5": {
+    "22": {
+      "driver": "tsunoda",
+      "position": 19,
+      "laps": 0,
+      "original": [
+        "R",
+        "Power Unit"
+      ],
+      "reviewed": [
+        "W",
+        "Did not start"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/doc_59_-_2022_saudi_arabian_grand_prix_-_final_race_classification.pdf#page=2"
+      ]
+    }
+  },
+  "2022-18-5": {
+    "23": {
+      "driver": "albon",
+      "position": 20,
+      "laps": 0,
+      "original": [
+        "R",
+        "Hydraulics"
+      ],
+      "reviewed": [
+        "R",
+        "Collision damage"
+      ],
+      "sources": [
+        "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-japan-2022.56tkYIB2iH2ZMj9VblYNlP.56tkYIB2iH2ZMj9VblYNlP"
+      ]
+    }
+  },
+  "2023-08-5": {
+    "63": {
+      "driver": "russell",
+      "position": 19,
+      "laps": 53,
+      "original": [
+        "R",
+        "Retired"
+      ],
+      "reviewed": [
+        "R",
+        "Brakes"
+      ],
+      "sources": [
+        "https://www.planetf1.com/news/mercedes-george-russell-crash-canada-dnf",
+        "https://www.motorsport.com/f1/news/russell-suspects-f1-canadian-gp-crash-not-to-blame-for-retirement/10484964/"
+      ]
+    }
+  },
+  "2023-19-5": {
+    "14": {
+      "driver": "alonso",
+      "position": 18,
+      "laps": 47,
+      "original": [
+        "W",
+        "Withdrew"
+      ],
+      "reviewed": [
+        "R",
+        "Damage"
+      ],
+      "sources": [
+        "https://www.fia.com/sites/default/files/decision-document/2023%20Mexico%20City%20Grand%20Prix%20-%20Provisional%20Race%20Classification.pdf#page=2",
+        "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-mexico-city-2023.19MNtx5WO8Ef39RNYfxo9W"
+      ]
+    }
+  }
+}
