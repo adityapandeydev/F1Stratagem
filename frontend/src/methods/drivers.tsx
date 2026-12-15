@@ -33,11 +33,6 @@ export const swapPace = method<{ car: string; race: boolean; replacing: string }
   ['The bars', <>They spread the place by the uncertainty of the skills and of the car's pace: the <T k="range">80 % range</T>.</>],
   ['Not yet', 'Where he would finish, his points and the championship need the races simulated with him in the car.']] })
 
-export const swapPair = method({ id: 'swap-pair', area: 'Drivers', card: 'Head to head', at: at('driver-swap'), parts: () => [
-  ['Skill', "Each driver's skill in a season comes from his lap times against every teammate he had, over all seasons from 1996."],
-  ['The chain', 'Two drivers who never shared a car are linked through a chain of teammates (below). The longer the chain, the wider the range; a range over 0.26 % is widened a fifth more, as tested.'],
-  ['Before 2018', 'The data are thinner: race skill uses race results and lap times without the tyre and fuel detail of later years.']] })
-
 export const fieldBest = method<{ n: number; year: number; asOf: string }>({ id: 'field-best', area: 'Drivers', card: 'Best and worst classified finish', at: at('drivers'), parts: c => [
   ['Ranks', `Among the ${c.n ?? 'all the'} drivers who started in ${c.year ?? 'the season'}; ties share a rank.${c.asOf ? ` As of ${c.asOf}.` : ''}`]] })
 

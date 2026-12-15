@@ -8,7 +8,6 @@ export interface DriverCompare {
   b: SwapWho
   b_record: CompareRecord
   b_traits: Trait[]
-  chain: ChainStep[]
   qualifying: CompareGap
   qualifying_route: CompareRoute
   race: CompareGap
@@ -60,13 +59,6 @@ export interface Trait {
   sessions: number
   unit: string
   value: number | null
-}
-export interface ChainStep {
-  comparisons: number
-  driver: DriverRef
-  link: string
-  season: number
-  team: TeamRef | null
 }
 export interface CompareGap {
   available: boolean

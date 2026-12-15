@@ -93,7 +93,7 @@ export function AnalysisPage() {
   const keepDriver = () => {
     if (view.id !== 'driver-swap') return ''
     const next = new URLSearchParams()
-    for (const k of ['mode', 'driver', 'from', 'a', 'b', 'a_season', 'b_season']) { const v = search.get(k); if (v) next.set(k, v) }
+    for (const k of ['driver', 'from']) { const v = search.get(k); if (v) next.set(k, v) }
     if (next.has('driver') && !next.has('from')) next.set('from', String(year))
     const s = next.toString()
     return s ? '?' + s : ''

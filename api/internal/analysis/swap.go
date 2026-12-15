@@ -246,7 +246,6 @@ type DriverCompareResponse struct {
 	Qualifying CompareGap    `json:"qualifying"`
 	ATraits    []Trait       `json:"a_traits"`
 	BTraits    []Trait       `json:"b_traits"`
-	Chain      []ChainStep   `json:"chain"`
 	ARecord    CompareRecord `json:"a_record"`
 	BRecord    CompareRecord `json:"b_record"`
 	// the route between them by each kind's own comparisons
@@ -1199,7 +1198,7 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int, visitor 
 // ---- two driver-seasons compared -------------------------------------------------------------
 
 func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, bs int) (DriverCompareResponse, error) {
-	out := DriverCompareResponse{ATraits: []Trait{}, BTraits: []Trait{}, Chain: []ChainStep{}}
+	out := DriverCompareResponse{ATraits: []Trait{}, BTraits: []Trait{}}
 	f, err := s.loadFit(ctx, nil) // every season: the route passes through others
 	if err != nil {
 		return out, err
@@ -1271,9 +1270,6 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 		return out, err
 	}
 	if out.BTraits, err = s.traits(ctx, f, b, bs); err != nil {
-		return out, err
-	}
-	if out.Chain, err = s.chain(ctx, f, "race", false, dseason{a, as}, dseason{b, bs}); err != nil {
 		return out, err
 	}
 	if out.ARecord, err = s.compareRecord(ctx, a, as, f.asOf); err != nil {

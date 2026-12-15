@@ -1,10 +1,10 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi, type ApiState } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
-import { swapPace, swapPair } from '../methods/drivers'
+import { swapPace } from '../methods/drivers'
 import { InfoDialog } from '../ui/InfoDialog'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { HeatLegend } from './HeatLegend'
@@ -15,7 +15,6 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { DriverSwapSeason } from '../api/types/driver-swap-season'
 import type { DriverSwap, SwapPace, Trait, ChainStep } from '../api/types/driver-swap'
 import type { DriverSwapMatrix, SwapCell } from '../api/types/driver-swap-matrix'
-import type { DriverCompare, CompareGap } from '../api/types/driver-compare'
 import type { DriverSwapPeople } from '../api/types/driver-swap-people'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
@@ -34,7 +33,7 @@ const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-
 const swapVsB = 'text-[30px] font-[650] tabular-nums tracking-[-.01em] [&.good]:text-(color:--personal) [&&]:[&.bad]:text-error'
 
 /* Driver swap: any driver-season in any car-season (the car's measured pace with its driver taken out, the driver's skill put
-   in), every driver in every car, and two driver-seasons compared. Finishing positions, points and the championship need
+   in), and every driver in every car. Finishing positions, points and the championship need
    simulating the races: those parts are shown, greyed, with the reason, until the simulations exist. */
 
 type Kind = 'race' | 'qualifying'
@@ -68,10 +67,9 @@ export function placeChances(mean: number, sd: number, grid: number[]): number[]
 }
 const meanPlace = (p: number[]) => p.reduce((s, x, i) => s + x * (i + 1), 0)
 
-/** The view: put a driver in a car, or compare two drivers. */
+/** The view: put a driver in a car. */
 export function DriverSwapView({ year, round }: { year: number; round?: number }) {
   const [search, setSearch] = useSearchParams()
-  const mode = search.get('mode') === 'compare' ? 'compare' : 'swap'
   const set = (changes: Record<string, string | undefined>) => {
     const next = new URLSearchParams(search)
     for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k)
@@ -81,11 +79,6 @@ export function DriverSwapView({ year, round }: { year: number; round?: number }
   const people = useApi(signal => api.swapPeople(signal), [])
   const all = people.status === 'ok' ? people.data : null
   return <>
-    <div className="flex">
-      <Segments label="What to do" options={['Put a driver in a car', 'Compare two drivers'] as const}
-        value={mode === 'compare' ? 'Compare two drivers' : 'Put a driver in a car'}
-        change={v => set({ mode: v === 'Compare two drivers' ? 'compare' : undefined })}/>
-    </div>
     {opts.status === 'loading' ? <Loading/>
       : opts.status === 'error' ? (opts.error.status === 404
         ? <Card className="champ-full"><Empty>{opts.error.message.startsWith('no Grand Prix')
@@ -94,8 +87,7 @@ export function DriverSwapView({ year, round }: { year: number; round?: number }
       : year < opts.data.seasons[0]
         ? <Card className="champ-full"><Empty>Driver skills are measured from {opts.data.seasons[0]}, the first season with lap-time
           comparisons of teammates. Pick a later season.</Empty></Card>
-        : mode === 'compare' ? <Compare year={year} opts={opts.data} people={all} search={search} set={set}/>
-          : <Swap year={year} round={round} opts={opts.data} people={all} search={search} set={set}/>}
+        : <Swap year={year} round={round} opts={opts.data} people={all} search={search} set={set}/>}
   </>
 }
 
@@ -177,7 +169,6 @@ function Swap({ year, round, opts, people, search, set }: {
   const pickCar = (id: string, y: number) => {
     if (y === year) { set({ car: id, replacing: undefined }); return }
     const next = new URLSearchParams()
-    for (const k of ['mode', 'driver']) { const v = search.get(k); if (v) next.set(k, v) }
     if (driver) next.set('driver', driver.driver.id)
     next.set('from', String(from))
     next.set('car', id)
@@ -478,102 +469,4 @@ function MatrixCard({ state, year, round, selected, open }: {
           driver of another season: in each car he takes the lead driver's place, who sits out, and the rest of the grid races as it did.</>}</span>
     </div>
   </Card>
-}
-
-// ---- two driver-seasons compared -------------------------------------------------------------
-
-function Compare({ year, opts, people, search, set }: {
-  year: number; opts: DriverSwapSeason; people: DriverSwapPeople | null; search: URLSearchParams; set: SetParams
-}) {
-  const yearOf = (k: string) => { const y = Number(search.get(k)); return opts.seasons.includes(y) ? y : year }
-  const as = yearOf('a_season'), bs = yearOf('b_season')
-  const la = useApi(signal => as === year ? Promise.resolve(opts) : api.swapSeason(as, signal), [as, year, opts])
-  const lb = useApi(signal => bs === year ? Promise.resolve(opts) : api.swapSeason(bs, signal), [bs, year, opts])
-  const da = la.status === 'ok' ? la.data : null, db = lb.status === 'ok' ? lb.data : null
-  const a = da?.drivers.find(d => d.driver.id === search.get('a')) ?? da?.drivers[0]
-  const b = db?.drivers.find(d => d.driver.id === search.get('b')) ?? db?.drivers.find(d => d.driver.id !== a?.driver.id && d.team.id === a?.team.id)
-    ?? db?.drivers.find(d => d.driver.id !== a?.driver.id)
-  const cmp = useApi(signal => a && b ? api.driverCompare(a.driver.id, as, b.driver.id, bs, signal) : Promise.resolve(null),
-    [a?.driver.id, as, b?.driver.id, bs])
-  const keep = { a: a?.driver.id, b: b?.driver.id, a_season: String(as), b_season: String(bs) }
-  const c = cmp.status === 'ok' ? cmp.data : null
-  return <>
-    <section className="swap-bar compare gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch [&&]:upto-1180:grid-cols-[minmax(0,1fr)]" aria-label="The two drivers">
-      <div className={`swap-pick tint ${swapPick}`} style={colour(a?.team.name, as)}>
-        <span className={swapNumber} aria-hidden="true">{a?.number ?? '—'}</span>
-        <div className="gap-1 grid min-w-0"><p className="eyebrow">Driver</p>
-          <DriverPicker people={people} year={year} season={as} value={a?.driver.id} name={a?.driver.name}
-            onPick={(id, y) => set({ ...keep, a: id, a_season: String(y) })}/>
-          {a && <small className="text-muted text-[13px]">{teamName(a.team.name, as)} · {a.starts} starts in {as}</small>}</div>
-      </div>
-      <span className={`swap-arrow ${swapArrow}`} aria-hidden="true">vs</span>
-      <div className={`swap-pick tint ${swapPick}`} style={colour(b?.team.name, bs)}>
-        <span className={swapNumber} aria-hidden="true">{b?.number ?? '—'}</span>
-        <div className="gap-1 grid min-w-0"><p className="eyebrow">Driver</p>
-          <DriverPicker people={people} year={year} season={bs} value={b?.driver.id} name={b?.driver.name}
-            onPick={(id, y) => set({ ...keep, b: id, b_season: String(y) })}/>
-          {b && <small className="text-muted text-[13px]">{teamName(b.team.name, bs)} · {b.starts} starts in {bs}</small>}</div>
-      </div>
-    </section>
-    {cmp.status === 'error' ? <Card className="champ-full"><ErrorState message={cmp.error.message} retry={() => location.reload()}/></Card>
-      : !c ? <Card className="champ-full"><Loading/></Card>
-      : <div className={`${swapMain}` + (cmp.status === 'ok' && cmp.stale ? ' stale' : '')}>
-        <CompareCard c={c}/>
-        <Card className="swap-card" eyebrow="Side by side" title="What each brings"
-          actions={<span className={paceChip}>each vs his own season's grid</span>}>
-          <ul className="gap-0.5 grid">
-            {c.a_traits.map((t, i) => <li className="py-2.25 gap-3.5 grid grid-cols-[132px_minmax(0,1fr)] items-center text-[14px]" key={t.key}>
-              <span>{t.label}</span>
-              <span className="gap-1.5 grid">
-                <TraitRow t={t} who={c.a} />
-                <TraitRow t={c.b_traits[i]} who={c.b} />
-              </span>
-            </li>)}
-          </ul>
-          <p className="swap-note">Race pace, qualifying and wet weather are skills with the car taken out. Tyre management, starts, overtaking and
-            consistency are measured against each driver's own teammates race by race, from 2018.</p>
-        </Card>
-      </div>}
-  </>
-}
-
-function TraitRow({ t, who }: { t: Trait; who: DriverCompare['a'] }) {
-  return <span className="brings-one tint" style={colour(who.team?.name, who.season)}>
-    <small className="truncate text-muted text-[11.5px]">{surname(who.driver.name)} {who.season}</small>
-    <TraitBar t={t}/>
-    <span className="text-right text-muted text-[12.5px] tabular-nums whitespace-nowrap">{t.rank != null ? <>{ord(t.rank)}<small className="text-quiet text-[11px]"> of {t.of}</small></> : '—'}</span>
-  </span>
-}
-
-function CompareCard({ c }: { c: DriverCompare }) {
-  const A = `${surname(c.a.driver.name)} ${c.a.season}`, B = `${surname(c.b.driver.name)} ${c.b.season}`
-  const gaps: [string, CompareGap][] = [['Race pace', c.race], ['Qualifying', c.qualifying]]
-  const ext = Math.max(.25, ...gaps.flatMap(([, g]) => g.available ? [Math.abs(g.lo_pct!), Math.abs(g.hi_pct!)] : [])) * 1.1
-  const x = (v: number) => 50 + v / ext * 50
-  return <Card className="swap-card" eyebrow="Head to head" title={`${A} vs ${B}`}>
-    <p className="swap-note">As if they were teammates in the same car: the gap in lap time between their skills, each measured against
-      every teammate he had. The bar is the 80 % range.</p>
-    <ul className="gap-4.5 grid">
-      {gaps.map(([label, g]) => <li className="gap-4 grid grid-cols-[96px_minmax(0,1fr)_210px] items-center text-[14px] [&&]:upto-640:grid-cols-[minmax(0,1fr)]" key={label}>
-        <span>{label}</span>
-        {!g.available ? <span className="text-quiet text-[12px]">{g.reason}</span> : <>
-          <span className="relative h-8.5" role="img" aria-label={`${label}: ${A} ${pct(g.gap_pct!)}, 80 % range ${pct(g.lo_pct!)} to ${pct(g.hi_pct!)}`}>
-            <i className="top-0 bottom-3 absolute w-px bg-muted opacity-60" style={{ left: '50%' }}/>
-            <i className="top-2.5 rounded-[2px] absolute h-1 bg-ink-45" style={{ left: `${x(g.lo_pct!)}%`, width: `${x(g.hi_pct!) - x(g.lo_pct!)}%` }}/>
-            <i className="-ml-1.5 top-1.5 size-3 rounded-circle absolute bg-ink [box-shadow:0_0_0_2px_var(--canvas)]" style={{ left: `${x(g.gap_pct!)}%` }}/>
-            <small className="left-0 bottom-0 absolute text-quiet text-[10.5px]">{A} quicker</small><small className="right-0 bottom-0 absolute text-quiet text-[10.5px]">{B} quicker</small>
-          </span>
-          <span className="cmp-text gap-0.5 grid">{verdict(g, A, B)}<small className="text-muted text-[11.5px]">{pct(g.lo_pct!)} to {pct(g.hi_pct!)}{g.teammates ? ' · teammates, compared directly' : ''}</small></span>
-        </>}
-      </li>)}
-    </ul>
-    <Method lead="Skills carry over to any car and year; how a driver suits one car more than another is not measured." m={swapPair}/>
-    <Chain chain={c.chain}/>
-  </Card>
-}
-
-function verdict(g: CompareGap, A: string, B: string): ReactNode {
-  const v = g.gap_pct!
-  if (g.lo_pct! < 0 && g.hi_pct! > 0) return <b>Too close to call ({pct(v)})</b>
-  return <b>{v < 0 ? A : B} quicker by {Math.abs(v).toFixed(2)} %</b>
 }

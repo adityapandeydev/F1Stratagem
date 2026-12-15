@@ -162,7 +162,7 @@
 /* qualifying runs */
 .qr-table tr.qr-on td { background: var(--surface-hover); }
 
-/* driver swap: the swap bar (driver, car, replaced driver), pace place, what he brings, every driver in every car, compare */
+/* driver swap: the swap bar (driver, car, replaced driver), pace place, what he brings, every driver in every car */
 .swap-pick .eyebrow { margin: 0; }
 .swap-pick .round-trigger { min-height: 0; padding: 0; border: 0; background: none; font-size: 25px; font-weight: 750; letter-spacing: -.01em; }
 .swap-pick .round-options { left: 0; right: auto; z-index: 30; grid-template-columns: 1fr; width: 300px; max-height: 380px; overflow-y: auto;
@@ -181,10 +181,8 @@
 .brings-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #6f7dff, #c25cff);
   transform-origin: left; animation: bar-grow .6s ease-out both; }
 :root[data-theme=light] .brings-fill { background: linear-gradient(90deg, #3d47c9, #8a2be2); }
-.brings-one .brings-fill { background: var(--series); }
 /* the driver and car search pickers */
 .swap-pick .search-options { width: 340px; max-height: none; overflow: visible; display: grid; gap: 6px; }
-.brings-one { display: grid; grid-template-columns: 96px minmax(0, 1fr) 72px; align-items: center; gap: 10px; }
 .swap-vs-wrap .eyebrow { margin: 0; }
 .swap-note { max-width: 80ch; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .swap-vs-wrap .info-open { justify-self: start; }
@@ -193,10 +191,8 @@
   line-height: 1.25; text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
 .swap-matrix tbody th { padding-right: 12px; text-align: left; font-size: 13.5px; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* a driver-season of another season: the first row, set apart */
-.cmp-text b { font-size: 14px; }
 @media (max-width: 1180px) {
   .swap-arrow { justify-self: center; transform: rotate(90deg); }
-  .swap-bar.compare .swap-arrow { transform: none; }
 }
 
 /* top speed */

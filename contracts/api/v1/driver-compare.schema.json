@@ -1,40 +1,5 @@
 {
   "$defs": {
-    "ChainStep": {
-      "additionalProperties": false,
-      "properties": {
-        "comparisons": {
-          "type": "integer"
-        },
-        "driver": {
-          "$ref": "#/$defs/DriverRef"
-        },
-        "link": {
-          "type": "string"
-        },
-        "season": {
-          "type": "integer"
-        },
-        "team": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/TeamRef"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "required": [
-        "comparisons",
-        "driver",
-        "link",
-        "season",
-        "team"
-      ],
-      "type": "object"
-    },
     "CompareGap": {
       "additionalProperties": false,
       "properties": {
@@ -231,12 +196,6 @@
           },
           "type": "array"
         },
-        "chain": {
-          "items": {
-            "$ref": "#/$defs/ChainStep"
-          },
-          "type": "array"
-        },
         "qualifying": {
           "$ref": "#/$defs/CompareGap"
         },
@@ -258,7 +217,6 @@
         "b",
         "b_record",
         "b_traits",
-        "chain",
         "qualifying",
         "qualifying_route",
         "race",
