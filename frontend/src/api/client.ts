@@ -48,6 +48,10 @@ import type { DriverSwapMatrix } from './types/driver-swap-matrix'
 import type { DriverSwapPeople } from './types/driver-swap-people'
 import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
+import type { Career } from './types/career'
+import type { TypicalCareer } from './types/typical-career'
+import type { TeammatePairs } from './types/teammate-pairs'
+import type { ClosestGrids } from './types/closest-grids'
 import type { FastestDrivers } from './types/fastest-drivers'
 import type { Rookies } from './types/rookies'
 import type { ChampionDriver } from './types/champion-driver'
@@ -170,6 +174,14 @@ export const api = {
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
   // every driver ranked by speed against teammates (qualifying from 1950, race from 1996), and one step in each era
   fastestDrivers: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<FastestDrivers>(`/api/v1/fastest-drivers${q({ session })}`, signal),
+  // one driver's speed in every season, with a typical career beside it
+  career: (id: string, session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<Career>(`/api/v1/careers/${encodeURIComponent(id)}${q({ session })}`, signal),
+  // a typical driver by year in F1 and by age
+  typicalCareer: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<TypicalCareer>(`/api/v1/typical-career${q({ session })}`, signal),
+  // teammates with 15 sessions together or more, from level to one-sided
+  teammatePairs: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<TeammatePairs>(`/api/v1/teammate-pairs${q({ session })}`, signal),
+  // every season ranked by how close its teams were
+  closestGrids: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<ClosestGrids>(`/api/v1/closest-grids${q({ session })}`, signal),
   // every driver's first season: since 1996 (qualifying or race, against the average driver or the teammate) or 1980-1995
   rookies: (from: 1996 | 1980, session: 'qualifying' | 'race', against: 'average' | 'teammate', signal?: AbortSignal) =>
     getJson<Rookies>(`/api/v1/rookies${q({ from: String(from), session, against })}`, signal),

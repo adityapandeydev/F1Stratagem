@@ -1,3 +1,4 @@
+import { T } from '../ui/Term'
 import { method } from './method'
 
 export const otherPoints = method({ id: 'points-systems', area: 'History', card: 'Titles under other points systems', at: '/history/seasons', parts: () => [
@@ -9,6 +10,23 @@ export const otherPoints = method({ id: 'points-systems', area: 'History', card:
   ['Shortened races', "A race paid at half points stays at half; today's rules give it their own reduced points for the distance run. Double points (the 2014 finale) count once."],
   ['Sprints', 'Only the seasons that had them count them, in their own era.'],
   ['Level on points', 'The driver with more wins is ahead, then more second places, and so on.']] })
+
+export const closestGrids = method({ id: 'closest-grids', area: 'History', card: 'The closest grids', at: '/history/seasons', parts: () => [
+  ['A team\'s gap', <>How far the team's quicker driver was behind the quickest team at each Grand Prix, in % of lap time: the best lap in qualifying, or <T k="racePace">race pace</T>. The season's figure is the middle Grand Prix, so one odd weekend hardly counts.</>],
+  ['Counted', "Teams measured in at least half of the season's Grand Prix."],
+  ['The order', 'Seasons are ranked by the gap of the middle team to the quickest one. With an even number of teams it lies halfway between the two in the middle. "Last team" ranks them by the slowest team instead.'],
+  ['Could be', <>The <T k="range">80 % range</T> of the place, from drawing the Grand Prix of every season again 1,000 times.</>],
+  ['Seconds', 'What the gap is worth on a lap of 80 seconds.'],
+  ['Same figures as', 'The team pace in "How close the field was" on the Champions page.']] })
+
+export const careerYears = method({ id: 'career-years', area: 'History', card: 'Their career, year by year', at: '/history/drivers', parts: () => [
+  ['Speed', <>The driver's <T k="skill">skill</T> in each season against the average driver of that season, in % of lap time. It comes only from gaps between teammates in the same car, so the car is taken out.</>],
+  ['A season', 'Needs five counted comparisons with a teammate. It also leans a little on the driver\'s seasons around it and on the usual curve with age.'],
+  ['The best three seasons', 'Three measured seasons in a row (one may be missing) with the highest average, seasons with more comparisons counting more. The same seasons as in "The fastest drivers".'],
+  ['Could be', <>Where the best three seasons lie in 2,000 draws of all the figures together: the <T k="range">80 % range</T>.</>],
+  ['Year in F1', 'Counted from the season of the first start, also through seasons away.'],
+  ['A typical career', 'Every driver with four measured seasons or more, each compared only with themselves in other years. The line is the average of those drivers, who are a little quicker than the whole field.'],
+  ['On Across eras', '"How quick they were, year by year" measures from 1996 against the average driver of all those years, not of one season, so its figures differ.']] })
 
 export const engineReliability = method({ id: 'reliability-history', area: 'History', card: 'How often cars broke down', at: '/history/engines', parts: () => [
   ['What counts', 'A car that stopped because something on it failed, also when it was still classified, and one that failed before the start. Crashes, punctures, running out of fuel and an ill driver do not count. A car that drivers shared is one car.'],

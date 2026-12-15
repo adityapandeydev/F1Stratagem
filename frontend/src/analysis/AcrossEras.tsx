@@ -12,10 +12,12 @@ import { driverColours, teamDisplayName } from '../theme/teamColours'
 import { acrossCareers, acrossGap, acrossResults, acrossRoute, acrossSkills } from '../methods/drivers'
 import type { TeammateGraph as Graph } from '../api/types/teammate-graph'
 import type { CompareGap, CompareWins, DriverCompare } from '../api/types/driver-compare'
+import { BestYearsCard } from './BestYears'
 import { EraCard, FastestCard, useFastest } from './FastestDrivers'
 import { KindSwitch } from './KindSwitch'
 import { FIRST_FULL, GraphCard, span, type Kind } from './TeammateGraph'
 import { surname, TEAM_TONE } from './picked'
+import { PairsCard } from './TeammatePairs'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
 /* Two drivers, each in a season of their own, side by side: who was quicker, what they were good at, what they won, both careers
@@ -102,7 +104,10 @@ function Eras({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearc
     <Section title="Among every driver" text="Where the two stand since 1950, and how far apart drivers were in each era."/>
     <FastestCard state={fastest} kind={kind} setKind={setKind} picked={[A.id, B.id]} canCompare={id => seasons.has(id)}
       onPick={(id, first, last) => { choose('b', id, bestOf(id, first, last)); top.current?.scrollIntoView({ behavior: 'smooth' }) }}/>
+    <PairsCard kind={kind} setKind={setKind}
+      onPick={(a, b, season) => { set({ ...keep, a, b, a_season: String(season), b_season: String(season) }); top.current?.scrollIntoView({ behavior: 'smooth' }) }}/>
     <EraCard state={fastest} kind={kind} setKind={setKind}/>
+    <BestYearsCard kind={kind} setKind={setKind}/>
   </div>
 }
 

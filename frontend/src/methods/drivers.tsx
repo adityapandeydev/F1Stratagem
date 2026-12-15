@@ -123,6 +123,22 @@ export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far 
   ['Each year', 'From the teammates within five seasons of it, so the line moves smoothly.'],
   ['The shade', <>The <T k="range">80 % range</T>, from drawing the pairs of teammates again 400 times.</>]] })
 
+export const teammatePairs = method({ id: 'teammate-pairs', area: 'Drivers', card: 'Teammates, from level to one-sided', at: at('across-eras'), parts: () => [
+  ['The gap', <>The average gap between the two over every counted session together, in % of lap time. Qualifying: <T k="dry">dry</T> Grand Prix qualifying. Race: <T k="racePace">race pace</T>. A gap of 5 % or more is a car in trouble and left out.</>],
+  ['Counted', 'Pairs with 15 counted sessions together or more since 1996, over all their seasons and teams.'],
+  ['Luck', 'The largest of a hundred gaps is partly luck, so every gap is pulled towards level, the more the less certain it is.'],
+  ['The range', <>The <T k="range">80 % range</T>, from how much a gap swings from session to session and how many sessions there were.</>],
+  ['The closest', 'Ordered by the largest gap still possible, so two drivers are not called close only because they met too rarely.'],
+  ['The top of the page', 'Clicking compares the two in the season they met most. That figure uses every teammate each of them ever had and that one season, so it can differ a little from the average here.']] })
+
+export const bestYears = method({ id: 'best-years', area: 'Drivers', card: 'When drivers are at their best', at: at('across-eras'), parts: () => [
+  ['The drivers', 'Every driver with four measured seasons or more: qualifying from 1950, race pace from 1996.'],
+  ['The line', <>Each driver is compared only with themselves in other years, from gaps to teammates against the average driver of each season. Good drivers stay longer, and without this a long career would look like getting quicker.</>],
+  ['Nothing assumed', 'The speeds used here are measured without any curve for age or first seasons, so the line is what the gaps show.'],
+  ['Year in F1', 'Counted from the season of the first start, also through seasons away. Age is the age on 1 July.'],
+  ['The scale', 'Drivers were much further apart in 1950 than today, so every season counts in the usual gap between two drivers of its time. The line shows that in % of lap time for the latest season.'],
+  ['The shade', <>The <T k="range">80 % range</T>, from drawing the drivers again 400 times.</>]] })
+
 export const champField = method({ id: 'champ-field', area: 'Drivers', card: 'How close the field was', at: at('champions'), parts: () => [
   CAR_SEASON, CAR_SESSION, DRIVER_OUT,
   ['The lines', 'The gap from the quickest car to the 2nd, the 3rd, the middle one and the slowest, counting the cars that ran in at least half of the season\'s Grand Prix.'],

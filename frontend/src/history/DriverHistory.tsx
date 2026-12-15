@@ -6,6 +6,7 @@ import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
 import { HowHardOne } from '../analysis/HowHard'
 import { BasisPicker, Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, RaceFrom, SessionPicker, SideCard, SpanPicker, usePicked, type Basis, type Session, type SpanKey } from '../analysis/Champions'
+import { CareerCard } from './Career'
 import { HistoryNav } from './HistoryNav'
 
 /** /history/drivers/:id: one driver's seasons and cars, the field they raced in, their figures over a span of seasons. */
@@ -35,6 +36,7 @@ export function DriverHistory() {
           <p className="max-w-[64ch] text-muted text-[14px] leading-normal">Their cars on {session === 'race' ? 'race' : 'one-lap'} pace, {basis === 'car' ? 'with the drivers taken out' : 'as driven'}, the field they raced in, and what they did with it.</p>
           <div className="gap-3 flex flex-wrap"><SessionPicker value={session} change={setSession}/><BasisPicker value={basis} change={setBasis}/><SpanPicker value={span} change={setSpan}/></div></div><RaceFrom picks={picks} data={all.data}/></Card>
         <HowHardOne data={all.data} pick={picks[0]}/>
+        <CareerCard id={id} session={session}/>
         <FieldCard data={all.data} picks={picks} span={span}/>
         <SeasonsCard picks={picks} span={span} data={all.data}/>
         <SideCard picks={picks} span={span} title="Their figures"/>
