@@ -7,6 +7,7 @@ import type { SeasonCalendar } from '../api/types/season-calendar'
 import { sunsetUtc } from './geo'
 import { calendarApi } from './builderApi'
 import { Changes, DAY, RouteGlobe, RouteNumbers, Summary, WeekendList, WeekStrip, YourTurn, type Stop } from './CalendarViews'
+import { RouteShortest } from './RouteShortest'
 import './calendar.css'
 
 /** Every weekend (cancelled ones too), with its race start, sprint and night flags. */
@@ -65,6 +66,7 @@ export function CalendarPage() {
         <div className="gap-4.5 grid grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]"><RouteGlobe all={all} year={cal.data.season}/><WeekendList cal={cal.data} all={all}/></div>
         <WeekStrip all={all} venues={venues}/>
         <div className="gap-4.5 grid grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><Changes all={all}/><RouteNumbers all={all} year={cal.data.season}/></div>
+        <RouteShortest season={cal.data.season}/>
         <YourTurn all={all} year={cal.data.season}/>
       </Fragment>}
   </main>

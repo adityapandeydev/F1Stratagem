@@ -24,6 +24,13 @@ export const calendarTravel = method({ id: 'calendar-travel', area: 'Calendar', 
   ['Regions', 'Europe (with Baku, Istanbul and Sochi), the Middle East, Asia and Oceania, the Americas and Africa.'],
   ['Map', 'Land outline: Natural Earth (public domain).']] })
 
+export const calendarRoute = method({ id: 'calendar-route', area: 'Calendar', card: 'Could the season travel less?', at: '/calendar', parts: () => [
+  ['Raced', "The great-circle distance between consecutive races, cancelled weekends left out; races still to come as planned."],
+  ['Shortest order', "The same venues in the order that travels least, from the builder's route search: it tries every order, dropping one as soon as it cannot beat the best found. When it stops before the end (after 30 seconds), the shortest order shown is at most the gap given above the shortest possible."],
+  ['The rules', "The builder's: races from the first weekend of March to the second of December, no venue on a weekend its climate blocks (snow or freezing days), at most three races in a row, two free weekends after a triple, a summer break of four free weekends in July and August. Weekends are spread as evenly as the rules allow."],
+  ['Compared', 'Seasons of 16 to 24 races with every venue raced once, as the builder takes them. Since 1970; earlier seasons had fewer races.'],
+  ['What it leaves out', 'Contracts, hosting fees, freight by sea, the weather beyond the blocked weekends, and races outside the season the builder allows.']] })
+
 export const venueClimate = method({ id: 'calendar-climate', area: 'Calendar', card: 'Build your own: climate of a venue', at: '/calendar/build', parts: () => [
   ['The weather', 'Every day at the circuit from 1996 to 2025, from a weather model run over past observations. It describes an area of several kilometres, not the track itself, and by the sea it can read cooler than the land.'],
   ['The weekend', 'Friday to Sunday of that weekend in each of the 30 years.'],

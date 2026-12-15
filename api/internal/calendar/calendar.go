@@ -100,6 +100,8 @@ var Contracts = map[string]any{
 	"calendar-saved-ref":     SavedRef{},
 	"calendar-document":      Document{},
 	"circuit-rain":           Rain{},
+	"calendar-routes":        SeasonRoutes{},
+	"calendar-season-route":  SeasonRoute{},
 }
 
 // ---- reading -------------------------------------------------------------------------
@@ -196,6 +198,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 	c.buildRoute(mux)
 	c.savedRoutes(mux)
 	c.rainRoute(mux)
+	c.seasonRoutes(mux)
 	// the builder's venues with their climate by weekend and the rules
 	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
 		out, err := c.Venues(r.Context(), time.Now().UTC())
@@ -222,8 +225,8 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 // successful check (looked at hourly, so a laptop that sleeps catches up when it wakes).
 const checkEvery = 7 * 24 * time.Hour
 
-// Keep checks the calendar now and then weekly until ctx ends. A failed check is retried
-// at the next hourly look.
+// Keep checks the calendar now and then weekly until ctx ends, and keeps the season routes up to date hourly. A failed
+// check is retried at the next hourly look.
 func (c *Calendar) Keep(ctx context.Context) {
 	run := func() {
 		summary, err := c.Check(ctx, time.Now().UTC())
@@ -236,6 +239,7 @@ func (c *Calendar) Keep(ctx context.Context) {
 		slog.Info("calendar check", "summary", summary)
 	}
 	run()
+	c.keepRoutes(ctx)
 	t := time.NewTicker(time.Hour)
 	defer t.Stop()
 	for {
@@ -251,5 +255,7 @@ func (c *Calendar) Keep(ctx context.Context) {
 		if last == nil || time.Since(*last) >= checkEvery {
 			run()
 		}
+		// the climate behind the rules can change with any analysis run: seasons whose inputs did not change are skipped
+		c.keepRoutes(ctx)
 	}
 }

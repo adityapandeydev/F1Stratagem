@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "SeasonRouteSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "gap_km": {
+          "type": "number"
+        },
+        "proved": {
+          "type": "boolean"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "real_km": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "shortest_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "gap_km",
+        "proved",
+        "races",
+        "real_km",
+        "season",
+        "shortest_km",
+        "why"
+      ],
+      "type": "object"
+    },
+    "SeasonRoutes": {
+      "additionalProperties": false,
+      "properties": {
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/SeasonRouteSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seasons"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonRoutes",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-routes"
+}

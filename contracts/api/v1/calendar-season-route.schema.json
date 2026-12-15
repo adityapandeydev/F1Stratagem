@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "RouteStop": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "leg_km": {
+          "type": "number"
+        },
+        "locality": {
+          "type": "string"
+        },
+        "weekend": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit",
+        "country",
+        "date",
+        "leg_km",
+        "locality",
+        "weekend"
+      ],
+      "type": "object"
+    },
+    "SeasonRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "broken": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "gap_km": {
+          "type": "number"
+        },
+        "proved": {
+          "type": "boolean"
+        },
+        "raced": {
+          "items": {
+            "$ref": "#/$defs/RouteStop"
+          },
+          "type": "array"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "real_km": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "shortest": {
+          "items": {
+            "$ref": "#/$defs/RouteStop"
+          },
+          "type": "array"
+        },
+        "shortest_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "broken",
+        "gap_km",
+        "proved",
+        "raced",
+        "races",
+        "real_km",
+        "season",
+        "shortest",
+        "shortest_km",
+        "why"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonRoute",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-season-route"
+}
