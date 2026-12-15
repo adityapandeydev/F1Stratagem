@@ -4,7 +4,7 @@ import { Counter } from './Counter'
 import { Card } from '../ui/Card'
 import { Loading } from '../ui/States'
 import { Segments } from './Segments'
-import { curve } from './Progression'
+import { curve } from './curve'
 import { colour, fmt, type Division, type Entry } from './standings'
 import { tip } from '../ui/tip'
 

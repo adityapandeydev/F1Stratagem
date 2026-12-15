@@ -11,6 +11,8 @@ export interface Entry {
   id: string
   name: string
   label: string
+  /** The name on its own in a narrow place: a driver's family name. */
+  short: string
   /** The team as the results source names it (matches the colour palette). */
   team?: string
   /** The team's display name (drivers). */
@@ -25,7 +27,8 @@ export interface Entry {
   contributions?: { id: string; name: string; points: number }[]
   finishes: (string | null)[]
   average: number | null
-  series: ({ points: number; position: number | null; gap: number } | null)[]
+  /** after each round; `gross` counts every result, also those a season's dropped-scores rule leaves out (not known for engines) */
+  series: ({ points: number; gross?: number; position: number | null; gap: number } | null)[]
 }
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 export const fmt = (n: number) => numberFormat.format(n)
@@ -42,7 +45,7 @@ export function engineStandings(rounds: Round[]): Entry[] {
   return current.map(engine => {
     const position = current.findIndex(e => e.points === engine.points) + 1
     const members = [...engine.members].sort((a,b) => b.points-a.points)
-    return { id: engine.id, name: engine.name, label: teamCode(engine.name), team: members[0]?.name, points: engine.points,
+    return { id: engine.id, name: engine.name, short: engine.name, label: teamCode(engine.name), team: members[0]?.name, points: engine.points,
       position, positionText: String(position), wins: engine.wins, average: null, finishes: [],
       contributions: members.map(m => ({ id: m.id, name: teamDisplayName(m.name, rounds.at(-1)!.event.season), points: m.points })),
       series: history.map(rows => {
@@ -83,12 +86,13 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
   const histories = rounds.map(round => {
     for (const r of round.results) profiles.set(r.driver.id, r)
     if (division === 'Nations') {
-      const nations = new Map<string, { id: string; name: string; points: number; wins: number }>()
+      const nations = new Map<string, { id: string; name: string; points: number; gross_points: number; wins: number }>()
       for (const driver of round.drivers) {
         const nation = profiles.get(driver.id)?.driver.nationality
         if (!nation) continue
-        const entry = nations.get(nation) ?? { id: nation, name: nation, points: 0, wins: 0 }
+        const entry = nations.get(nation) ?? { id: nation, name: nation, points: 0, gross_points: 0, wins: 0 }
         entry.points += driver.points
+        entry.gross_points += driver.gross_points
         entry.wins += driver.wins
         nations.set(nation, entry)
       }
@@ -123,6 +127,7 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
     const classified = results.flat().flatMap(row => row.position !== null && /^\d+$/.test(finished(row)) ? [row.position] : [])
     return {
       id: r.id, name: division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : r.name,
+      short: driver?.driver.family_name ?? (division === 'Constructors' ? teamDisplayName(r.name, rounds.at(-1)!.event.season) : r.name),
       // chart label: the driver's code, the team's code
       label: driver?.driver.code || (division === 'Constructors' ? teamCode(teamDisplayName(r.name, rounds.at(-1)!.event.season)) : r.name),
       team: driver?.constructor.name ?? (division === 'Constructors' ? r.name : undefined),
@@ -135,7 +140,7 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
       average: classified.length ? classified.reduce((a, b) => a + b, 0) / classified.length : null,
       series: histories.map(rows => {
         const standing = rows.find(row => row.id === r.id)
-        return standing ? { points: standing.points, position: standing.position, gap: standing.points - rows[0].points } : null
+        return standing ? { points: standing.points, gross: standing.gross_points, position: standing.position, gap: standing.points - rows[0].points } : null
       }),
     }
   })

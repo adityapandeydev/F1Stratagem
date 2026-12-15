@@ -42,3 +42,8 @@ export function useChampionshipSeason(year: number, attempt: number) {
   }, [year, attempt])
   return state
 }
+
+/** A round's label: its circuit's three-letter code (SIL, MON, LVG); the full name shows on hover and in the round picker. */
+export function raceCode(event: { circuit_code?: string; name: string }): string {
+  return event.circuit_code || event.name.replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase()
+}

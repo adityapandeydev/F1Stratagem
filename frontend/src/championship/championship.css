@@ -14,10 +14,6 @@
 .champ-leader .card-head { margin-bottom: 18px; }
 .leader-score > span:last-child { color: var(--quiet); font-size: 24px; font-weight: 500; letter-spacing: normal; margin-left: 10px; }
 .chart-well .state { justify-self: center; }
-/* The chart draws each line in turn, then fills its area and pops its end marker and label. */
-@keyframes series-draw { to { stroke-dashoffset: 0; } }
-@keyframes series-fill { from { opacity: 0; transform: translateY(8px); } }
-@keyframes series-pop { from { opacity: 0; transform: scale(.4); } }
 .champ-full td { color: var(--muted); }
 .champ-full table { margin: 0; white-space: nowrap; font-size: 13.5px; border-collapse: collapse; }
 .champ-full thead th { border: 0; padding: 0 8px 12px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; }
