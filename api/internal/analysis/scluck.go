@@ -10,7 +10,8 @@ import (
 
 // Safety-car luck: who each safety car, virtual safety car and red flag of a Grand Prix moved. A car's place counts the
 // stops it still had to make, just before the neutralisation and at the end of the first green lap after it. Dry races
-// from 2018.
+// from 2018. Neutralisations with no green lap completed between them are one comparison, listed under the gravest of them; the
+// others carry that as their reason.
 
 const (
 	scLuckFrom = 2018

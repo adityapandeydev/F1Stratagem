@@ -21,9 +21,10 @@ export const storyPlans = method({ id: 'story-plans', area: 'Race', card: 'What 
 
 export const safetyCarLuck = method({ id: 'safety-car-luck', area: 'Race', card: 'Who the safety car moved', at: at('strategies'), parts: () => [
   ['Place', "Each car's place once every car has made the stops it still had to make: a car that has not stopped yet is not really ahead of one that has. Its gap to the first car, plus each stop it still made, at the race's usual cost of a stop under green (the median of its green stops)."],
-  ['Before and after', 'Before: when the safety car, virtual safety car or red flag started, from each car’s last completed lap. After: at the end of the first green lap after it, with only the stops still to come.'],
+  ['Before and after', 'Before: when the safety car, virtual safety car or red flag started, from each car’s last completed lap. After: at the end of the first green lap after it, with only the stops still to come. A car in the pit lane as that lap ends has lost only part of the time, so it still owes the rest, usually about four fifths of a stop.'],
+  ['One after another', 'When half of the cars had not completed a green lap between two of them (a safety car that becomes a red flag, another one on the restart lap), they are compared once, from the start of the first to the first green lap after the last.'],
   ['A stop under it', 'The median time lost by the stops made while it was out, against the race’s usual green stop. The places a car gains come mostly from that cheaper stop, and from the gaps the field lost while it was bunched up.'],
-  ['How they took it', 'Stopped under it; had just stopped (in the 8 laps before); stayed out while still owing a stop (the team’s choice, not luck); or had stopped earlier.'],
+  ['How they took it', 'By when the car entered the pit lane. Stopped under it; had just stopped (in the 8 laps before); stayed out while still owing a stop (the team’s choice, not luck); or had stopped earlier.'],
   ['Compared', 'Cars classified at the finish, at most 3 laps behind the first car, with a time at the end of the first green lap and at most two more stops afterwards. Places count from 1 among them.'],
   ['Not measured', 'Wet races, neutralisations in the first 15 % of a race (stops there are mostly for damage) or the last 5 %, one that lasted to the flag, and fewer than 8 cars to compare. Grands Prix from 2018.'],
   ['What it is not', 'Places and seconds at that moment, not at the flag: the race went on after it, and tyres fitted under it were fresher.']] })

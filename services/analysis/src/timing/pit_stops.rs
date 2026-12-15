@@ -32,8 +32,12 @@ pub struct Stop {
     pub compound_from: Option<String>,
     pub compound_to: Option<String>,
     pub fresh_tyre: Option<bool>,
+    /// session time at the pit entry
+    pub in_at: Option<f64>,
     pub pit_lane_s: Option<f64>,
     pub loss_s: Option<f64>,
+    /// the part of the loss that falls on the out-lap
+    pub out_loss_s: Option<f64>,
     pub condition: &'static str,
     pub note: String,
 }
@@ -111,14 +115,14 @@ pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f6
             (Some(a), Some(b)) if b > a && b - a < 600.0 => Some(b - a),
             _ => None,
         };
-        let (loss_s, note) = if cond == "red" {
-            (None, "a red flag: the cars waited in the pit lane".to_string())
+        let (loss_s, out_loss_s, note) = if cond == "red" {
+            (None, None, "a red flag: the cars waited in the pit lane".to_string())
         } else {
             match (time_of(l), time_of(next), field.get(&l.lap_number), field.get(&next.lap_number), offset.get(l.driver.as_str())) {
-                (Some(a), Some(b), Some(fa), Some(fb), Some(o)) => (Some(a + b - fa - fb - 2.0 * o), String::new()),
-                (None, _, _, _, _) | (_, None, _, _, _) => (None, "the in-lap or the out-lap has no time".to_string()),
-                (_, _, _, _, None) => (None, "no clean laps to set the driver's pace".to_string()),
-                _ => (None, "the whole field came through the pit lane on these laps, so there is nothing to compare with".to_string()),
+                (Some(a), Some(b), Some(fa), Some(fb), Some(o)) => (Some(a + b - fa - fb - 2.0 * o), Some(b - fb - o), String::new()),
+                (None, _, _, _, _) | (_, None, _, _, _) => (None, None, "the in-lap or the out-lap has no time".to_string()),
+                (_, _, _, _, None) => (None, None, "no clean laps to set the driver's pace".to_string()),
+                _ => (None, None, "the whole field came through the pit lane on these laps, so there is nothing to compare with".to_string()),
             }
         };
         out.push(Stop {
@@ -128,8 +132,10 @@ pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f6
             compound_from: l.compound.clone(),
             compound_to: next.compound.clone(),
             fresh_tyre: next.fresh_tyre,
+            in_at: pit_in_at[i],
             pit_lane_s,
             loss_s,
+            out_loss_s,
             condition: cond,
             note,
         });

@@ -3,14 +3,21 @@
 //! A car's place counts the stops it still had to make: a car that has not stopped yet is not really ahead of one that has.
 //! Before: at the moment the neutralisation started, each car's gap to the first car on its last completed lap plus every
 //! stop it still made afterwards, at the race's usual cost of a stop under green (the median of its green stops). After:
-//! the same at the end of the first green lap after it, with only the stops it still made from then on. A stop under the
-//! neutralisation that would have cost the usual green time shows as places gained.
+//! the same at the end of the first green lap after it, with only the stops it still made from then on. A car in the pit
+//! lane as either lap ended has paid only part of that stop: it still owes the part that falls on the out-lap (the median
+//! of the race's green stops). A stop under the neutralisation that cost less than the usual green time shows as places
+//! gained.
 //!
 //! A car is compared when it was classified at the finish, was at most 3 laps behind the first car when it started, has a
 //! time at the end of the first green lap, and made at most two more stops afterwards (more is damage, penalties or a
-//! problem, and its places cannot be read this way); the others are listed with the reason. How each car took it: it stopped under it ("under"),
-//! it had stopped in the 8 laps before ("just"), it stayed out while it still owed a stop ("owed": its team's choice, not
-//! luck), or it had stopped earlier ("earlier").
+//! problem, and its places cannot be read this way); the others are listed with the reason. How each car took it, by the
+//! time it entered the pit lane (a car's own lap is not the leader's, and a virtual safety car can turn into a safety car):
+//! it stopped under it ("under"), it stayed out while it still owed a stop ("owed": its team's choice, not luck), it had
+//! stopped in the 8 laps before ("just"), or it had stopped earlier ("earlier").
+//!
+//! A neutralisation that runs into another before half of the cars completed a green lap (a safety car that becomes a red flag, a second
+//! safety car on the restart lap) is one spell with it: compared once, from the start of the first to the first green lap after
+//! the last, as its gravest kind (red flag over safety car over virtual safety car). The others are listed with that reason.
 //!
 //! Not measured: wet races (stops there are for the weather), neutralisations in the first 15 % of the race (stops there are
 //! mostly for damage) or the last 5 %, one that lasted to the flag, a race without a green stop to price a stop with, and
@@ -100,6 +107,32 @@ fn median(mut v: Vec<f64>) -> Option<f64> {
     Some(if v.len() % 2 == 1 { v[m] } else { (v[m - 1] + v[m]) / 2.0 })
 }
 
+/// A neutralisation with the leader's laps it ran over, as [`race_neutrals`] gives them.
+pub type Period = (Neutral, Option<i32>, Option<i32>);
+
+/// The spells: neutralisations with no green lap completed between them, each with its members' places in `all`, the member it
+/// is listed under (the last of the gravest kind) and the whole of it as one neutralisation. `half_done`: when half of the cars
+/// had completed a lap (the leader's lap alone is not enough: a car that crashed on it has its end there).
+pub fn spells(all: &[Period], half_done: impl Fn(i32) -> Option<f64>) -> Vec<(Vec<usize>, usize, Period)> {
+    let grave = |kind: &str| ["vsc", "sc", "red"].iter().position(|k| *k == kind);
+    let mut out: Vec<(Vec<usize>, usize, Period)> = vec![];
+    for (i, (n, from, to)) in all.iter().enumerate() {
+        // it started on the lap after the last one ended, or before half of the cars had completed that lap: not a green one
+        let joins = |p: &Period| p.2.is_some_and(|b| from.is_some_and(|a| a <= b + 1) || half_done(b + 1).is_some_and(|t| n.start < t));
+        match out.last_mut().filter(|s| joins(&s.2)) {
+            Some((members, listed, whole)) => {
+                members.push(i);
+                if grave(n.kind) >= grave(whole.0.kind) {
+                    (*listed, whole.0.kind) = (i, n.kind);
+                }
+                (whole.0.end, whole.2) = (n.end, *to);
+            }
+            None => out.push((vec![i], i, (n.clone(), *from, *to))),
+        }
+    }
+    out
+}
+
 /// Places from 1 by value (ties: by driver code).
 fn places(v: &[(String, f64)]) -> BTreeMap<String, i32> {
     let mut o: Vec<&(String, f64)> = v.iter().collect();
@@ -110,7 +143,12 @@ fn places(v: &[(String, f64)]) -> BTreeMap<String, i32> {
 /// One neutralisation of a race. `classified`: the cars classified at the finish; `total_laps`: the winner's laps.
 pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, total_laps: u32, wet: bool, n: &Neutral, from: Option<i32>, to: Option<i32>) -> Luck {
     let green_loss_s = median(all_stops.iter().filter(|s| s.condition == "green").filter_map(|s| s.loss_s).collect());
-    let during = |s: &Stop| from.is_some_and(|a| s.lap as i32 >= a) && to.is_some_and(|b| s.lap as i32 <= b) && s.condition == n.kind;
+    let out_loss_s = median(all_stops.iter().filter(|s| s.condition == "green").filter_map(|s| s.out_loss_s).collect());
+    let end: BTreeMap<(&str, u32), f64> = session.iter().filter_map(|l| l.time.map(|t| ((l.driver.as_str(), l.lap_number), t))).collect();
+    // when the car entered the pit lane (no record: the end of its in-lap)
+    let entered = |s: &Stop| s.in_at.or_else(|| end.get(&(s.driver.as_str(), s.lap)).copied());
+    let later = |s: &Stop| n.end.is_some_and(|e| entered(s).is_some_and(|t| t > e));
+    let during = |s: &Stop| entered(s).is_some_and(|t| t >= n.start) && !later(s);
     let under: Vec<&Stop> = all_stops.iter().filter(|s| during(s)).collect();
     let mut out = Luck {
         kind: n.kind,
@@ -123,7 +161,6 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
         cars: vec![],
         left_out: vec![],
     };
-    let end: BTreeMap<(&str, u32), f64> = session.iter().filter_map(|l| l.time.map(|t| ((l.driver.as_str(), l.lap_number), t))).collect();
     let mut first: BTreeMap<u32, f64> = BTreeMap::new();
     for (&(_, k), &t) in &end {
         let e = first.entry(k).or_insert(t);
@@ -145,7 +182,7 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
         "in the first 15 % of the race: stops there are mostly for damage"
     } else if share >= LATE_SHARE {
         "in the last 5 % of the race"
-    } else if to.is_none() {
+    } else if to.is_none_or(|b| b as u32 >= total_laps) {
         "it lasted to the flag"
     } else if green_loss_s.is_none() {
         "no stop under green in this race to price a stop with"
@@ -156,9 +193,8 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
         out.reason = reason.to_string();
         return out;
     }
-    let g = green_loss_s.unwrap_or_default();
-    let (a, b) = (from.unwrap_or_default() as u32, to.unwrap_or_default() as u32);
-    let green_lap = b + 1;
+    let (g, rest) = (green_loss_s.unwrap_or_default(), out_loss_s.unwrap_or_default());
+    let green_lap = to.unwrap_or_default() as u32 + 1;
     let mut rows = vec![];
     for (&d, &k) in &done {
         let why = if !classified.contains(d) {
@@ -175,26 +211,27 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
             continue;
         }
         let mine: Vec<&Stop> = all_stops.iter().filter(|s| s.driver == d).collect();
-        let after = mine.iter().filter(|s| s.lap > k).count() as i32;
-        let took_it = mine.iter().any(|s| s.lap > k && s.lap >= a && s.lap <= b && s.condition == n.kind);
-        let left = after - took_it as i32;
-        if left >= MAX_STOPS_AFTER + 1 {
-            out.left_out.push((d.to_string(), format!("stopped {left} more times after it, more than any race plan needs (damage, penalties or a problem): its places cannot be read this way")));
+        let stopped_later = mine.iter().filter(|s| later(s)).count() as i32;
+        if stopped_later > MAX_STOPS_AFTER {
+            out.left_out.push((d.to_string(), format!("stopped {stopped_later} more times after it, more than any race plan needs (damage, penalties or a problem): its places cannot be read this way")));
             continue;
         }
-        let just = mine.iter().any(|s| s.lap <= k && s.lap + JUST_STOPPED_LAPS > k);
-        let took = if took_it {
+        let just = mine.iter().any(|s| !later(s) && s.lap + JUST_STOPPED_LAPS > k);
+        let took = if mine.iter().any(|s| during(s)) {
             Took::Under
-        } else if after > 0 {
+        } else if stopped_later > 0 {
             Took::Owed
         } else if just {
             Took::Just
         } else {
             Took::Earlier
         };
+        // the time still to lose in the pits at the end of a lap: whole stops after it, the out-lap's part of one on it
+        let owed = |lap: u32| mine.iter().map(|s| if s.lap > lap { g } else if s.lap == lap { rest } else { 0.0 }).sum::<f64>();
         let gap = end[&(d, k)] - first[&k];
         let gap1 = end[&(d, green_lap)] - first[&green_lap];
-        rows.push((d.to_string(), gap + after as f64 * g, gap1 + left as f64 * g, took, left));
+        let left = mine.iter().filter(|s| s.lap > green_lap).count() as i32;
+        rows.push((d.to_string(), gap + owed(k), gap1 + owed(green_lap), took, left));
     }
     if rows.len() < MIN_CARS {
         out.reason = format!("fewer than {MIN_CARS} cars to compare");
@@ -247,8 +284,10 @@ impl Product for SafetyCarLuck {
     }
 
     fn algorithm_version(&self) -> i32 {
-        // 2: a car is left out from three more stops after it (two are often a plan)
-        2
+        // 2: a car is left out from three more stops after it (two are often a plan); 3: a stop is under it by the time the car
+        // entered the pit lane, the stops still owed are counted from the lap measured, a stop on that lap in part; 4: neutralisations
+        // with no green lap between them are one comparison; 5: a lap is green once half of the cars completed it
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -298,8 +337,30 @@ impl Product for SafetyCarLuck {
             let e = entrants.get(num.as_str());
             (num, e.and_then(|e| e.driver_id.clone()), team_of.get(code).copied().unwrap_or("").to_string(), e.and_then(|e| e.team_id.clone()))
         };
-        for (seq, (n, from, to)) in race_neutrals(&session, &status).into_iter().enumerate() {
-            let l = luck(&session, &all_stops, &classified, total_laps, wet, &n, from, to);
+        let periods = race_neutrals(&session, &status);
+        let mut rows: Vec<(usize, Luck)> = vec![];
+        let half_done = |lap: i32| median(session.iter().filter(|l| l.lap_number as i32 == lap).filter_map(|l| l.time).collect());
+        for (members, listed, (n, from, to)) in spells(&periods, half_done) {
+            for &i in members.iter().filter(|i| **i != listed) {
+                let name = match n.kind {
+                    "red" => "red flag",
+                    "vsc" => "virtual safety car",
+                    _ => "safety car",
+                };
+                let laps = match (from, to) {
+                    (Some(a), Some(b)) if a != b => format!(" of laps {a}\u{2013}{b}"),
+                    (Some(a), Some(_)) => format!(" of lap {a}"),
+                    (Some(a), None) => format!(" from lap {a}"),
+                    _ => String::new(),
+                };
+                let reason = format!("no green lap was completed between it and the next one, so they are compared as one, the {name}{laps}");
+                let (p, a, b) = &periods[i];
+                rows.push((i, Luck { kind: p.kind, from_lap: *a, to_lap: *b, reason, green_loss_s: None, neutral_loss_s: None, neutral_stops: 0, cars: vec![], left_out: vec![] }));
+            }
+            rows.push((listed, luck(&session, &all_stops, &classified, total_laps, wet, &n, from, to)));
+        }
+        rows.sort_by_key(|r| r.0);
+        for (seq, l) in rows {
             let seq = seq as i32 + 1;
             tx.execute(
                 "insert into analysis.race_sc_luck (output_id, session_id, event_key, season, round, seq, kind, from_lap, to_lap, measured, reason,
@@ -365,8 +426,10 @@ mod tests {
             compound_from: Some("MEDIUM".into()),
             compound_to: Some("HARD".into()),
             fresh_tyre: Some(true),
+            in_at: None,
             pit_lane_s: Some(20.0),
             loss_s: Some(loss),
+            out_loss_s: Some(loss * 0.8),
             condition,
             note: String::new(),
         }
@@ -422,6 +485,46 @@ mod tests {
         assert_eq!((car("A").after, car("C").after, car("B").after, car("D").after), (1, 2, 3, 4));
         assert_eq!((car("A").took, car("B").took, car("C").took, car("D").took, car("J").took), (Took::Under, Took::Just, Took::Under, Took::Owed, Took::Owed));
         assert_eq!(l.cars.len(), 10);
+    }
+
+    #[test]
+    fn neutralisations_without_a_green_lap_between_are_one() {
+        let at = |kind: &'static str, a: i32, b: Option<i32>| (Neutral { kind, start: a as f64, end: b.map(f64::from) }, Some(a), b);
+        // a safety car that became a red flag, restarted behind the safety car; one on the restart lap; one after a green lap
+        let all = [at("sc", 10, Some(13)), at("red", 13, Some(14)), at("sc", 15, Some(15)), at("vsc", 17, Some(18)), at("sc", 19, None)];
+        let s = spells(&all, |_| None);
+        assert_eq!(s.iter().map(|x| (x.0.clone(), x.1)).collect::<Vec<_>>(), vec![(vec![0, 1, 2], 1), (vec![3, 4], 4)]);
+        assert_eq!(s[0].2, (Neutral { kind: "red", start: 10.0, end: Some(15.0) }, Some(10), Some(15)));
+        assert_eq!(s[1].2, (Neutral { kind: "sc", start: 17.0, end: None }, Some(17), None));
+        // the leader completed lap 15 but half of the cars only after the second red flag came out
+        let two = [at("red", 13, Some(14)), at("red", 16, Some(16))];
+        assert_eq!(spells(&two, |lap| Some(lap as f64 + 1.5)).len(), 1);
+        assert_eq!(spells(&two, |lap| Some(lap as f64 + 0.5)).len(), 2);
+    }
+
+    /// A stop on the lap measured is paid in part, one by a car a lap behind the leader is under it all the same, and so is
+    /// one the virtual safety car's status hides (it turned into a safety car on the out-lap).
+    #[test]
+    fn stops_around_the_edges() {
+        let (laps, mut stops) = race();
+        let gap = |l: &Luck, d: &str| l.cars.iter().find(|c| c.driver == d).unwrap().clone();
+        let usual = luck(&laps, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
+        // D stops on the first green lap (24): the end of that lap still lacks the out-lap's 16 s, not a whole stop of 20 s
+        let at = stops.iter().position(|s| s.driver == "D").unwrap();
+        stops[at].lap = 24;
+        let l = luck(&laps, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
+        assert_eq!((gap(&l, "D").took, gap(&l, "D").stops_after), (Took::Owed, 0));
+        assert!((gap(&usual, "D").gap_after_s - gap(&l, "D").gap_after_s - 4.0).abs() < 1e-9);
+        assert_eq!(gap(&l, "D").gap_before_s, gap(&usual, "D").gap_before_s);
+        // E entered the pit lane while it was out, on its own lap 19 (the leader was on 20), seen as another condition
+        let at = stops.iter().position(|s| s.driver == "E").unwrap();
+        (stops[at].lap, stops[at].condition, stops[at].in_at) = (19, "vsc", Some(19.0 * 90.0 + 31.0));
+        let mut behind = laps.clone();
+        for x in behind.iter_mut().filter(|x| x.driver == "E" && x.lap_number == 19) {
+            x.time = Some(19.0 * 90.0 + 35.0);
+        }
+        let l = luck(&behind, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
+        assert_eq!((gap(&l, "E").took, gap(&l, "E").stops_after, l.neutral_stops), (Took::Under, 0, 3));
     }
 
     #[test]
