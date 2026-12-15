@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"sort"
 
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
@@ -44,6 +45,7 @@ type EventTrafficResponse struct {
 type SeasonTraffic struct {
 	Team           TeamRef    `json:"team"`
 	Driver         *LapDriver `json:"driver,omitempty"`
+	FamilyName     string     `json:"family_name,omitempty"` // drivers only
 	Races          int        `json:"races"`
 	RacingLaps     int        `json:"racing_laps"`
 	ClearShare     float64    `json:"clear_share"`
@@ -54,12 +56,33 @@ type SeasonTraffic struct {
 	// drivers only: median of the races' consistency figures, over ConsistencyRaces races
 	ConsistencySdS   *float64 `json:"consistency_sd_s,omitempty"`
 	ConsistencyRaces int      `json:"consistency_races"`
+	// the driver's place by that median, the lowest first; null with fewer races than ConsistencyMinRaces
+	ConsistencyPlace *int `json:"consistency_place,omitempty"`
 }
 
 type SeasonTrafficResponse struct {
 	Season  int             `json:"season"`
 	Drivers []SeasonTraffic `json:"drivers"`
 	Teams   []SeasonTraffic `json:"teams"`
+	// the season's races with lap data so far, and how many of them a driver needs for a consistency place: half
+	SeasonRaces         int `json:"season_races"`
+	ConsistencyMinRaces int `json:"consistency_min_races"`
+}
+
+// placeConsistency places the drivers by the lap scatter of their typical race, the steadiest first; only those with
+// the figure in at least minRaces races, so that a few steady races do not beat a steady season.
+func placeConsistency(drivers []SeasonTraffic, minRaces int) {
+	var placed []*SeasonTraffic
+	for i := range drivers {
+		if d := &drivers[i]; d.ConsistencySdS != nil && d.ConsistencyRaces >= minRaces {
+			placed = append(placed, d)
+		}
+	}
+	sort.SliceStable(placed, func(a, b int) bool { return *placed[a].ConsistencySdS < *placed[b].ConsistencySdS })
+	for i, d := range placed {
+		place := i + 1
+		d.ConsistencyPlace = &place
+	}
 }
 
 func trafficNote(code string, traffic, measured int) string {
@@ -119,6 +142,25 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 	return out, nil
 }
 
+// familyNames: the season's race drivers' family names by their id.
+func (s *Store) familyNames(ctx context.Context, season int) (map[string]string, error) {
+	rows, err := s.pool.Query(ctx, `select driver_id, max(driver_family_name) from analysis.event_results_current
+		where season = $1 and driver_family_name is not null group by 1`, season)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		out[id] = name
+	}
+	return out, rows.Err()
+}
+
 func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficResponse, error) {
 	out := SeasonTrafficResponse{Season: season, Drivers: []SeasonTraffic{}, Teams: []SeasonTraffic{}}
 	agg := `count(distinct event_key)::int, sum(racing_laps)::int, sum(clear_laps)::float8 / sum(racing_laps),
@@ -153,6 +195,19 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	names, err := s.familyNames(ctx, season)
+	if err != nil {
+		return out, err
+	}
+	for i := range out.Drivers {
+		out.Drivers[i].FamilyName = names[out.Drivers[i].Driver.ID]
+	}
+	if err := s.pool.QueryRow(ctx, `select count(distinct event_key)::int from analysis.traffic_drivers_current
+		where season = $1 and session = 'race' and not (event_key = any($2))`, season, sealed.Events).Scan(&out.SeasonRaces); err != nil {
+		return out, err
+	}
+	out.ConsistencyMinRaces = (out.SeasonRaces + 1) / 2
+	placeConsistency(out.Drivers, out.ConsistencyMinRaces)
 	teams, err := s.pool.Query(ctx, `select coalesce(team_id, ''), (array_agg(team_name order by event_key desc))[1], `+agg+` `+fmt.Sprintf(from, "coalesce(team_id, '')")+`
 		group by 1 order by 8 desc nulls last`, season, sealed.Events)
 	if err != nil {

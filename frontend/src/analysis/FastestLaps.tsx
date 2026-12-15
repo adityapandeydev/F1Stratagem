@@ -14,7 +14,8 @@ import type { EventFastestLaps } from '../api/types/event-fastest-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { Tyre } from './Tyre'
 import { barRight } from './bar'
-import { PartColumns, PoleCard, SectorOwners, SectorPlace, TrapDots, useSectorMap, type Row, type SectorMap } from './FastestViews'
+import { useFamilyNames } from './names'
+import { PartColumns, PoleCard, SectorOwners, SectorPlace, useSectorMap, type Row, type SectorMap } from './FastestViews'
 import { tip } from '../ui/tip'
 
 const flTrack = 'rounded-sm relative block h-2.25 bg-[color-mix(in_srgb,var(--line)_40%,transparent)]'
@@ -120,15 +121,14 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
 
 /** Each sector in its own panel: its best time, whose it is and where on the circuit, then every driver's gap to it. */
 function SectorGaps({ data, rows, year, map }: { data: EventFastestLaps; rows: Row[]; year: number; map: SectorMap }) {
-  const results = useApi(signal => api.results(data.event.event_key, signal), [data.event.event_key])
-  const names = new Map(results.status === 'ok' ? results.data.results.map(r => [r.driver.id, r.driver.family_name]) : [])
+  const names = useFamilyNames(data.event.event_key)
   const sectors = (['s1', 's2', 's3'] as const).map((k, n) => {
     const top = data.best[k]
     const list = rows.filter(r => r[k] != null && top != null).map(r => ({ r, gap: r[k]! - top! })).sort((a, b) => a.gap - b.gap)
     return { k, n: n + 1, top, list, max: Math.max(...list.map(x => x.gap), .05), best: list.filter(x => x.gap < 1e-6).map(x => names.get(x.r.driver.id) ?? x.r.driver.code) }
   })
   return <Card className="champ-full" eyebrow="Sectors" title="Best sector gaps">
-    <div className="gap-4 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <section key={s.k} className="px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_20%_0,color-mix(in_srgb,var(--fastest)_13%,transparent),transparent),var(--surface-2)]">
+    <div className="gap-4 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <section key={s.k} className="px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_20%_0,color-mix(in_srgb,var(--fastest)_13%,transparent),transparent)] bg-surface-2">
       <header className="mb-2.5 gap-3 grid grid-cols-[minmax(0,1fr)_122px] items-center min-h-23">
         <div><h3 className="eyebrow">Sector {s.n}</h3>
           <b className="block text-[37px] font-light tracking-[-.035em] leading-[1.15] text-(color:--fastest) tabular-nums">{s.top != null ? <>{sec(s.top)}<small className="ml-1 text-[15px] tracking-normal">s</small></> : '–'}</b>
@@ -173,18 +173,48 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
   </Card>
 }
 
+const TRAPS = [['st', 'Speed trap'], ['fl', 'Finish line'], ['i1', 'Intermediate 1'], ['i2', 'Intermediate 2']] as const
+type Trap = typeof TRAPS[number][0]
+
+/** The four timing points with their highest reading, one of them pressed; under them every driver's highest there, quickest first. */
+function TrapBars({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
+  const names = useFamilyNames(data.event.event_key)
+  const [picked, setPicked] = useState<Trap>()
+  const at = picked ?? TRAPS.find(([k]) => data.best[k] != null)?.[0] ?? 'st'
+  const read = rows.filter(r => r[at] != null).sort((a, b) => b[at]! - a[at]!), none = rows.filter(r => r[at] == null)
+  const hi = read[0]?.[at] ?? 1, low = read.at(-1)?.[at] ?? 0, lo = low - Math.max(3, (hi - low) * .2)
+  return <>
+    <div className="mb-4 gap-2.5 grid grid-cols-4 upto-560:grid-cols-2" role="group" aria-label="Timing point">{TRAPS.map(([k, label]) => { const top = data.best[k], on = k === at
+      const who = rows.filter(r => top != null && r[k] === top).map(r => names.get(r.driver.id) ?? r.driver.code).join(', ')
+      return <button key={k} type="button" aria-pressed={on} disabled={top == null} onClick={() => setPicked(k)} {...tip(top == null && { who: label, why: 'No readings at this point in this session.' })}
+        className={'px-3.75 pt-3.25 pb-3 rounded-[18px] border text-left min-w-0 transition-[border-color,background-color] duration-200 disabled:opacity-55 ' + (on
+          ? 'border-[color-mix(in_srgb,var(--fastest)_55%,transparent)] bg-[radial-gradient(ellipse_90%_100px_at_20%_0,color-mix(in_srgb,var(--fastest)_18%,transparent),transparent)] bg-surface-2' : 'border-line bg-surface-2 enabled:cursor-pointer enabled:hover:bg-surface-hover')}>
+        <small className="block text-[11.5px] text-muted whitespace-nowrap">{label}</small>
+        <b className={'block text-[30px] font-light tracking-[-.035em] leading-[1.2] tabular-nums whitespace-nowrap ' + (on ? 'text-(color:--fastest)' : 'text-ink')}>{top ?? '–'}{top != null && <small className="ml-1 text-[12px] tracking-normal text-muted">km/h</small>}</b>
+        <span className="block text-[12px] font-[650] text-ink truncate">{who || 'no readings'}</span>
+      </button> })}</div>
+    <ol>{read.map(r => { const v = r[at]!, best = v === data.best[at]
+      return <li key={r.driver.id} className={'tint grid grid-cols-[18px_138px_minmax(0,1fr)_34px] gap-x-2.5 items-center h-7 text-[13px] upto-560:grid-cols-[18px_52px_minmax(0,1fr)_34px] ' + (best ? '-mx-2.5 px-2.5 rounded-[10px] bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : '')} style={colour(r.driver.team.name, year, r.step)}>
+        <small className="text-[11.5px] text-quiet text-right tabular-nums">{read.findIndex(x => x[at] === v) + 1}</small>
+        <span className="pace-team [&&]:font-bold"><i/>{r.driver.code}<small className="upto-560:hidden">{teamDisplayName(r.driver.team.name, year)}</small></span>
+        <span className="relative h-full"><span className="absolute inset-x-0 top-1/2 border-t border-dotted border-line"/><span className={`${barRight} left-0 h-2.5`} style={{ width: `${(v - lo) / (hi - lo) * 100}%` }}/></span>
+        <b className={'text-right tabular-nums ' + (best ? 'font-[750] text-(color:--fastest)' : 'font-[650]')}>{v}</b>
+      </li> })}</ol>
+    {none.length > 0 && <p className="mt-2.5 text-[12.5px] text-muted"><b className="font-[650] text-ink">No reading here:</b> {none.map(r => r.driver.code).join(', ')}.</p>}
+  </>
+}
+
 /** Highest speed at each timing point, any lap that stood. */
 function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
-  const traps = [['st', 'Speed trap'], ['fl', 'Finish line'], ['i1', 'Intermediate 1'], ['i2', 'Intermediate 2']] as const
   const sorted = [...rows].filter(r => r.st != null).sort((a, b) => b.st! - a.st!)
   const lo = Math.min(...sorted.map(r => r.st!)) - 4, hi = data.best.st ?? 1
   const [view, setView] = useState<'Chart' | 'Table'>('Chart')
-  return <Card eyebrow="Top speed" title="Speed traps" actions={sorted.length > 0 && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-    {view === 'Chart' ? <TrapDots data={data} rows={rows} year={year}/> : !sorted.length ? <Empty>No speed trap readings for this session.</Empty> : <div className="tg-table-wrap"><table className="tg-table">
-      <thead><tr><th>Driver</th>{traps.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+  return <Card eyebrow="Top speed" title="Speed traps" actions={TRAPS.some(([k]) => data.best[k] != null) && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
+    {TRAPS.every(([k]) => data.best[k] == null) ? <Empty>No speed trap readings for this session.</Empty> : view === 'Chart' ? <TrapBars data={data} rows={rows} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
+      <thead><tr><th>Driver</th>{TRAPS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
       <tbody>{sorted.map(r => <tr key={r.driver.id}>
         <td><Name r={r} year={year}/></td>
-        {traps.map(([k]) => <td key={k} className={'fl-num' + (r[k] != null && r[k] === data.best[k] ? ' fl-top' : '')}>
+        {TRAPS.map(([k]) => <td key={k} className={'fl-num' + (r[k] != null && r[k] === data.best[k] ? ' fl-top' : '')}>
           {k === 'st' ? <span className="fl-st tint" style={colour(r.driver.team.name, year, r.step)}>
             <span className={flTrack}><span className={flTrackSpan} style={{ width: `${Math.max(2, (r.st! - lo) / (hi - lo) * 100)}%` }}/></span>{r.st}</span>
             : r[k] ?? '–'}</td>)}

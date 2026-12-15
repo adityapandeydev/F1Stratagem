@@ -207,7 +207,6 @@
 .ts-swarm li > .fl-num, .ts-swarm-axis > .pit-n { text-align: right; }
 .ts-tow { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .ts-tow li > .fl-num:last-child { text-align: right; font-size: 13px; }
-.ts-gear li > .fl-num:last-child { font-size: 12px; }
 
 /* race story */ .rs-band.rs-red { fill: rgb(229 72 77 / 12%); }
 .rs-green { background: #2f9e57; } .rs-yellow { background: color-mix(in srgb, #ffd60a 60%, #2f9e57); }
@@ -223,9 +222,6 @@
 .ty-cell { display: block; padding: 7px 0; border-radius: 7px; text-align: center; font-size: 11px; font-weight: 650;
   font-variant-numeric: tabular-nums; background: color-mix(in srgb, #e8892b var(--a), color-mix(in srgb, var(--line) 40%, transparent)); }
 .ty-cell.none { background: color-mix(in srgb, var(--line) 25%, transparent); color: var(--muted); font-weight: 500; }
-
-/* fastest laps */
-.fx-traps li > .fl-num { text-align: right; }
 
 /* strategies */ .sx-seq .tyre { width: 34px; font-size: 9.5px; padding: 1px 0; } .sx-fam-seq .tyre { width: 36px; font-size: 9.5px; }
 
@@ -252,8 +248,6 @@
 /* consistency: the same rows as the traffic chart */
 .cs-chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .cs-chart li > .fl-num:last-child { text-align: right; font-size: 13px; }
-.cons-season .cs-chart { display: block; columns: 2 480px; column-gap: 36px; }
-.cons-season .cs-chart li { break-inside: avoid; margin-bottom: 2px; }
 
 /* the teammate graph's drivers */
 .tg-node.old .dot { background: #7c8cff; fill: #7c8cff; }

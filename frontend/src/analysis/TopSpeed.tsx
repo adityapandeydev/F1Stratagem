@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
 import { tsDrag, tsGear, tsLaps, tsSeason, tsTow, tsTrim } from '../methods/car'
 import { api, type LapSession } from '../api/client'
@@ -17,6 +17,9 @@ import type { SeasonTopSpeed } from '../api/types/season-top-speeds'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
 import type { EventCorners } from '../api/types/event-corners'
 import { tip } from '../ui/tip'
+import { barRight } from './bar'
+import { TwoSided } from './TwoSided'
+import { useFamilyNames } from './names'
 
 const tsTiles = 'gap-(--section-gap) grid grid-cols-4 [&&]:upto-900:grid-cols-2'
 const tsGrid = 'stroke-line stroke-1 opacity-45'
@@ -28,7 +31,7 @@ const tsTowTrack = 'overflow-hidden rounded-[5px] h-2.5 bg-surface'
 const tsTowTrackI = 'rounded-[5px] block h-full bg-(color:--series)'
 
 const SESSIONS: Record<string, LapSession> = { Qualifying: 'qualifying', 'Sprint qualifying': 'sprint_qualifying', Sprint: 'sprint', Race: 'race' }
-const signed = (v: number, digits = 1) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(digits)
+const signed = (v: number, digits = 1) => { const r = +v.toFixed(digits); return (r > 0 ? '+' : r < 0 ? '−' : '±') + Math.abs(r).toFixed(digits) }
 
 export function TopSpeed({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   if (year < 2018) return <Card className="champ-full" eyebrow="Top speed" title={`${year}`}><Empty>Speed-trap data starts in 2018.</Empty></Card>
@@ -44,8 +47,7 @@ function SeasonTopSpeeds({ year }: { year: number }) {
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Top speed" title={`${year} season`}><Empty>No qualifying top speeds for {year} yet.</Empty></Card>
   const rows = who === 'Teams' ? state.data.teams : state.data.drivers
-  const lo = Math.min(...rows.map(r => r.delta_kmh)), hi = Math.max(...rows.map(r => r.delta_kmh))
-  const span = Math.max(Math.abs(lo), Math.abs(hi), 1)
+  const highest = Math.round(Math.max(...rows.map(r => r.best))), steps = shades(state.data.drivers.flatMap(r => r.driver ? [{ driver: r.driver }] : []))
   const cornerRows = corners.status === 'ok' ? (who === 'Teams' ? corners.data.teams : corners.data.drivers) : []
   const teams = state.data.teams
   const quickest = teams.reduce((x, r) => r.delta_kmh > x.delta_kmh ? r : x, teams[0]), slowest = teams.reduce((x, r) => r.delta_kmh < x.delta_kmh ? r : x, teams[0])
@@ -57,18 +59,11 @@ function SeasonTopSpeeds({ year }: { year: number }) {
       <Tile label="Spread" value={`${(quickest.delta_kmh - slowest.delta_kmh).toFixed(1)} km/h`} detail="quickest team to slowest, typical session"/>
       <Tile label="Season's top speed" value={`${Math.round(record.best)} km/h`} detail={`${teamDisplayName(record.team.name, year)} · qualifying`}/>
     </div>}
-    <Card className="champ-full" eyebrow="Top speed" title={`${year} qualifying top speed`}>
-      <div className="story-bar"><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/></div>
-      <ol className="gap-1 grid">{rows.map(r => {
-        const name = r.driver ? r.driver.code : teamDisplayName(r.team.name, year)
-        return <li className="gap-2.5 grid grid-cols-[minmax(130px,1.2fr)_minmax(120px,2fr)_90px_150px] items-center" key={r.driver?.id ?? r.team.id + r.team.name}>
-          <span className="pace-team tint" style={colour(r.team.name, year)}><i/>{name}{r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span>
-          <span className="border-l-0 relative h-3.5 before:left-[50%] before:-inset-y-0.75 before:border-l before:border-l-line before:absolute before:content-['']"><i className={'tint inset-y-0 absolute bg-(color:--series) [&.up]:rounded-l-none [&.up]:rounded-r-sm [&&]:[&.down]:rounded-l-sm [&&]:[&.down]:rounded-r-none ' + (r.delta_kmh >= 0 ? 'up' : 'down')} style={{ ...colour(r.team.name, year),
-            width: `${Math.abs(r.delta_kmh) / span * 50}%`, left: r.delta_kmh >= 0 ? '50%' : `${50 - Math.abs(r.delta_kmh) / span * 50}%` }}/></span>
-          <span className="fl-num">{signed(r.delta_kmh)} km/h</span>
-          <span className="fl-num pit-n">best {Math.round(r.best)} · {r.sessions} sessions</span>
-        </li>
-      })}</ol>
+    <Card className="champ-full" eyebrow="Top speed" title={`${year} qualifying top speed`} actions={<Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>}>
+      <TwoSided year={year} thin={who === 'Drivers'} left="Slower than the median" right="Faster than the median" heads={['Highest', 'Sessions']} least={1} room={92}
+        rows={rows.map(r => { const team = teamDisplayName(r.team.name, year), best = Math.round(r.best)
+          return { key: r.driver?.id ?? r.team.id + r.team.name, team: r.team.name, step: r.driver ? steps.get(r.driver.id) : undefined, name: r.driver?.code ?? team, small: r.driver ? team : undefined,
+            value: r.delta_kmh, label: `${signed(r.delta_kmh)} km/h`, figures: [String(best), String(r.sessions)], best: best === highest } })}/>
       <Method m={tsSeason} c={{ who }}/>
     </Card>
     {cornerRows.length > 0 && <TradeCard year={year} rows={rows} corners={cornerRows} who={who}/>}
@@ -189,20 +184,16 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
         <span className="pit-n">strip: {Math.round(lo)}–{Math.round(hi)} km/h</span></p></>}
       <Method m={tsLaps} c={{ year, quali }}/>
     </Card>
-    {(() => {
-      const gears = quali && rows.some(r => r.top_rpm != null)
-      const cards = [scatter && <CornerTrade key="trade" d={scatter} rows={rows} year={year} steps={steps}/>,
-        tows.length > 0 && <TowCard key="tow" tows={tows} year={year} steps={steps}/>,
-        gears && (!scatter || !tows.length) && <GearCard key="gear" rows={rows} year={year} steps={steps}/>].filter(Boolean)
-      return cards.length ? <div className={`[&.ts-two]:gap-(--section-gap) [&.ts-two]:grid [&.ts-two]:grid-cols-2 [&.ts-one]:grid [&.ts-one]:empty:hidden [&.ts-two]:empty:hidden [&&]:upto-1100:[&.ts-two]:grid-cols-[minmax(0,1fr)] ${cards.length > 1 ? 'ts-two' : 'ts-one'}`}>{cards.slice(0, 2)}</div> : null
-    })()}
+    {quali ? corners.status !== 'loading' && <QualifyingCards rows={rows} tows={tows} corners={corners.status === 'ok' ? corners.data : null} event={state.data.event.event_key} year={year} steps={steps}/>
+      : tows.length > 0 ? <TowCard tows={tows} year={year} steps={steps}/>
+      : <Strip eyebrow="The tow" title="What the tow gave" method={<Method m={tsTow} c={{ year }}/>}><NotShown why="Not shown for this session.">No driver had at least 3 laps within 1 s of the car ahead and 3 in clear air to compare.</NotShown></Strip>}
   </>
 }
 
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null }
 
 /** Each driver's shade of the team colour: the team's faster driver here first. */
-function shades(rows: TopSpeedDriver[]) {
+function shades(rows: Pick<TopSpeedDriver, 'driver'>[]) {
   const seen = new Map<string, number>(), out = new Map<string, number>()
   for (const r of rows) { const n = seen.get(r.driver.team.id) ?? 0; out.set(r.driver.id, n); seen.set(r.driver.team.id, n + 1) }
   return out
@@ -212,9 +203,11 @@ function shades(rows: TopSpeedDriver[]) {
 function towGains(rows: TopSpeedDriver[]) {
   return rows.flatMap(r => {
     const t = r.speeds.filter(s => s.followed).map(s => s.speed), f = r.speeds.filter(s => !s.followed).map(s => s.speed)
-    return t.length >= 3 && f.length >= 3 ? [{ r, gain: median(t)! - median(f)!, n: t.length }] : []
+    return t.length >= 3 && f.length >= 3 ? [{ r, gain: median(t)! - median(f)!, n: t.length, free: f.length }] : []
   }).sort((a, b) => b.gain - a.gain)
 }
+
+type Tow = ReturnType<typeof towGains>[number]
 
 function Tile({ label, value, detail }: { label: string; value: string; detail: string }) {
   return <div className="card ts-tile"><p className="eyebrow">{label}</p><b className="text-[clamp(26px,2.6vw,36px)] font-light tracking-[-.04em] tabular-nums whitespace-nowrap">{value}</b><small className="text-muted text-[12.5px]">{detail}</small></div>
@@ -255,17 +248,55 @@ function LapSwarm({ rows, year, steps, quali, by, setBy, top }: { rows: TopSpeed
   </div>
 }
 
-/** Straight-line speed against corner speed in the session: each driver's best top speed without a tow against their average apex speed. */
-function CornerTrade({ d, rows, year, steps }: { d: EventCorners; rows: TopSpeedDriver[]; year: number; steps: Map<string, number> }) {
+/** What stands under the lap chart in qualifying: the car's trim beside its gearing; the gearing alone, with the reason, where corner
+ *  speeds are not compared; and a strip for the tow, which only a driver or two has enough laps for here. */
+function QualifyingCards({ rows, tows, corners, event, year, steps }: { rows: TopSpeedDriver[]; tows: Tow[]; corners: EventCorners | null; event: string; year: number; steps: Map<string, number> }) {
+  const pts = corners?.measured ? cornerPoints(corners, rows) : []
+  const trade = pts.length >= 4, gears = rows.some(r => r.top_rpm != null), wet = !!corners?.reason.startsWith('wet')
+  return <>
+    {(trade || gears) && <div className={trade && gears ? 'gap-(--section-gap) grid grid-cols-2 [&&]:upto-1100:grid-cols-[minmax(0,1fr)]' : 'grid'}>
+      {trade && <CornerTrade pts={pts} year={year} steps={steps}/>}
+      {gears && <GearCard rows={rows} leftOut={corners?.left_out ?? []} event={event} year={year} steps={steps} wide={!trade} wet={wet}/>}
+    </div>}
+    {tows.length > 0 && <TowStrip tows={tows} year={year} steps={steps}/>}
+    {!trade && <Strip eyebrow="Straights against corners" title="Low drag or high downforce" method={<Method m={tsDrag}/>}>
+      {wet ? <NotShown why="Not shown for this session: it was wet.">Corner speeds are only compared in the dry, because in the rain they say more about the water than about the car.</NotShown>
+        : <NotShown why="Not shown for this session.">Fewer than four drivers have both a top speed and measured corner speeds.</NotShown>}</Strip>}
+  </>
+}
+
+/** A card of one or two lines across the page. */
+function Strip({ eyebrow, title, method, children }: { eyebrow: string; title: string; method: ReactNode; children: ReactNode }) {
+  return <section className="card grid grid-cols-[230px_minmax(0,1fr)_auto] gap-x-7.5 gap-y-3 items-center [&&]:py-4.5 upto-800:grid-cols-[minmax(0,1fr)]">
+    <div><p className="eyebrow">{eyebrow}</p><h2 className="mt-0.5 text-[17px] font-[650] tracking-[-.01em]">{title}</h2></div>
+    <div className="min-w-0">{children}</div>
+    <div className="[&>div]:mt-0">{method}</div>
+  </section>
+}
+const NotShown = ({ why, children }: { why: string; children: ReactNode }) => <p className="text-[13.5px] text-muted leading-normal"><b className="block text-ink font-[650]">{why}</b>{children}</p>
+
+/** Each driver with a top speed and an apex speed in at least 70 % of the corners. */
+function cornerPoints(d: EventCorners, rows: TopSpeedDriver[]) {
   const turns = d.turns.filter(t => t.kind !== 'flat')
-  const pts = rows.flatMap(r => {
+  return rows.flatMap(r => {
     const k = d.drivers.findIndex(x => x.driver.code === r.driver.code)
     const v = k < 0 ? [] : turns.map(t => t.speeds[k]).filter((s): s is number => s != null)
-    const sp = r.best_free ?? r.best
-    return v.length >= turns.length * 0.7 ? [{ r, x: sp, y: v.reduce((a, b) => a + b, 0) / v.length }] : []
+    return v.length >= turns.length * 0.7 ? [{ r, x: r.best_free ?? r.best, y: v.reduce((a, b) => a + b, 0) / v.length }] : []
   })
-  if (pts.length < 4) return null
-  const [W, H, L, R, T, B] = [720, 470, 56, 24, 20, 46]
+}
+
+/** Straight-line speed against corner speed in the session: each driver's best top speed without a tow against their average apex speed.
+ *  The chart takes the height of the card beside it. */
+function CornerTrade({ pts, year, steps }: { pts: ReturnType<typeof cornerPoints>; year: number; steps: Map<string, number> }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [H, setH] = useState(890)
+  useLayoutEffect(() => {
+    const el = box.current!, read = () => { if (el.clientWidth) setH(Math.round(720 * el.clientHeight / el.clientWidth)) }
+    const watch = new ResizeObserver(read)
+    read(); watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  const [W, L, R, T, B] = [720, 56, 24, 20, 46]
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
   const x0 = Math.min(...xs) - 1.5, x1 = Math.max(...xs) + 1.5, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1
   const sx = (v: number) => L + (v - x0) / (x1 - x0) * (W - L - R), sy = (v: number) => H - B - (v - y0) / (y1 - y0) * (H - T - B)
@@ -279,8 +310,8 @@ function CornerTrade({ d, rows, year, steps }: { d: EventCorners; rows: TopSpeed
   }
   const xt: number[] = []; for (let v = Math.ceil(x0 / 2) * 2; v <= x1; v += 2) xt.push(v)
   const yt: number[] = []; for (let v = Math.ceil(y0 / 2) * 2; v <= y1; v += 2) yt.push(v)
-  return <Card eyebrow="Straights against corners" title="Low drag or high downforce">
-    <svg className="ts-trade w-full h-auto block" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top speed against average apex speed">
+  return <Card className="flex flex-col" eyebrow="Straights against corners" title="Low drag or high downforce">
+    <div ref={box} className="relative flex-1 min-h-100 upto-1100:flex-none upto-1100:aspect-[720/470] upto-1100:min-h-0"><svg className="absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top speed against average apex speed">
       {xt.map(v => <g key={'x' + v}><line x1={sx(v)} x2={sx(v)} y1={T} y2={H - B} className={`ts-grid ${tsGrid}`}/><text x={sx(v)} y={H - B + 18} textAnchor="middle" className="cp-axis">{v}</text></g>)}
       {yt.map(v => <g key={'y' + v}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className={`ts-grid ${tsGrid}`}/><text x={L - 8} y={sy(v) + 4} textAnchor="end" className="cp-axis">{v}</text></g>)}
       <line x1={sx(mx)} x2={sx(mx)} y1={T} y2={H - B} className={`ts-mid ${tsMid}`}/><line x1={L} x2={W - R} y1={sy(my)} y2={sy(my)} className={`ts-mid ${tsMid}`}/>
@@ -290,13 +321,13 @@ function CornerTrade({ d, rows, year, steps }: { d: EventCorners; rows: TopSpeed
       {placed.map(({ p, ly }) => <g key={p.r.driver.id} className="tint" style={colour(p.r.driver.team.name, year, steps.get(p.r.driver.id))}>
         <circle cx={sx(p.x)} cy={sy(p.y)} r={7} className={tsDot} {...tip({ who: p.r.driver.code, rows: [['Top speed', `${Math.round(p.x)} km/h`], ['Average apex', `${p.y.toFixed(1)} km/h`]] })}/>
         <text x={sx(p.x) + 11} y={ly} className="fill-ink text-[14px]">{p.r.driver.code}</text></g>)}
-    </svg>
+    </svg></div>
     <Method m={tsDrag}/>
   </Card>
 }
 
 /** What running within 1 s of another car added to each driver's top speed. */
-function TowCard({ tows, year, steps }: { tows: ReturnType<typeof towGains>; year: number; steps: Map<string, number> }) {
+function TowCard({ tows, year, steps }: { tows: Tow[]; year: number; steps: Map<string, number> }) {
   const max = Math.max(...tows.map(t => t.gain), 1)
   return <Card eyebrow="The tow" title="What the tow gave">
     <ol className="ts-tow">{tows.map((t, i) => <li key={t.r.driver.id} className="tint gap-2.5 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_100px] items-center min-h-9" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
@@ -309,18 +340,83 @@ function TowCard({ tows, year, steps }: { tows: ReturnType<typeof towGains>; yea
   </Card>
 }
 
-/** Gear and engine speed at each driver's top speed on their measured lap: how each car is geared for the straight. */
-function GearCard({ rows, year, steps }: { rows: TopSpeedDriver[]; year: number; steps: Map<string, number> }) {
-  const r = rows.filter(x => x.top_rpm != null).sort((a, b) => b.top_rpm! - a.top_rpm!)
-  const lo = Math.min(...r.map(x => x.top_rpm!)), hi = Math.max(...r.map(x => x.top_rpm!))
-  return <Card eyebrow="Gearing" title="Gear and rpm at top speed" actions={<span className="pit-n">rpm · gear</span>}>
-    <ol className="ts-tow ts-gear">{r.map((x, i) => <li key={x.driver.id} className="tint gap-2.5 grid grid-cols-[22px_minmax(110px,160px)_minmax(60px,1fr)_56px_50px] items-center min-h-6.5" style={colour(x.driver.team.name, year, steps.get(x.driver.id))}>
-      <span className="fl-num pit-n">{i + 1}</span>
-      <span className="pace-team"><i className="bg-(color:--series)"/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span>
-      <span className={tsTowTrack}><i className={tsTowTrackI} style={{ width: `${12 + (x.top_rpm! - lo) / Math.max(hi - lo, 1) * 88}%` }}/></span>
-      <span className="fl-num">{Math.round(x.top_rpm!).toLocaleString('en-GB')}</span>
-      <span className="fl-num pit-n" {...tip({ who: x.driver.code, big: `${Math.round(x.best)} km/h`, say: 'best speed' })}>gear {x.top_gear ?? '–'}</span>
+/** The same in qualifying, where only a driver or two has the laps: one line each. */
+function TowStrip({ tows, year, steps }: { tows: Tow[]; year: number; steps: Map<string, number> }) {
+  const max = Math.max(...tows.map(t => t.gain), 1)
+  return <Strip eyebrow="The tow" title="What the tow gave" method={<Method m={tsTow} c={{ year }}/>}>
+    <ol>{tows.map(t => <li key={t.r.driver.id} className="tint grid grid-cols-[150px_minmax(0,1fr)_220px] gap-x-4 items-center min-h-7.5 text-[13.5px] upto-800:grid-cols-[minmax(0,1fr)_auto] upto-800:py-1.5" style={colour(t.r.driver.team.name, year, steps.get(t.r.driver.id))}>
+      <span className="pace-team"><i/>{t.r.driver.code}<small>{teamDisplayName(t.r.driver.team.name, year)}</small></span>
+      <span className="relative h-7.5 upto-800:col-span-2 upto-800:row-[2]">
+        <span className={`${barRight} left-0 h-2.5`} style={{ width: `calc(${Math.max(0, t.gain) / max} * (100% - 96px))` }}/>
+        <b className="absolute top-1/2 -translate-y-1/2 text-[12.5px] font-bold tabular-nums whitespace-nowrap" style={{ left: `calc(${Math.max(0, t.gain) / max} * (100% - 96px) + 10px)` }}>{signed(t.gain)} km/h</b></span>
+      <span className="text-[12.5px] text-muted">{t.n} laps in a tow, {t.free} in clear air</span>
     </li>)}</ol>
+    <p className="mt-1 text-[12.5px] text-muted">{tows.length === 1 ? 'The only driver' : `The only ${tows.length} drivers`} with at least 3 laps of each kind in this session.</p>
+  </Strip>
+}
+
+const rpm = (v: number) => Math.round(v).toLocaleString('en-GB')
+const nth = (n: number) => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th')
+
+/** The field on a rev counter: each car a thin line where it runs at its top speed. */
+function RevCounter({ cars, year, steps }: { cars: TopSpeedDriver[]; year: number; steps: Map<string, number> }) {
+  const high = cars[0].top_rpm!, low = cars[cars.length - 1].top_rpm!
+  const from = Math.min(10000, Math.floor(low / 500) * 500), to = Math.max(12000, Math.ceil(high / 500) * 500)
+  const at = (v: number, r: number) => { const a = Math.PI * (1 - (v - from) / (to - from) * .999); return [120 + Math.cos(a) * r, 104 - Math.sin(a) * r] as const }
+  const arc = (a: number, b: number) => `M${at(a, 92)} A92,92 0 0 1 ${at(b, 92)}`
+  return <svg viewBox="0 0 240 116" className="w-full block overflow-visible" role="img" aria-label={`Engine speed at top speed, from ${rpm(low)} to ${rpm(high)} rpm`}>
+    <path d={arc(from, to)} className="fill-none stroke-line stroke-12"/>
+    <path d={arc(low, high)} className="fill-none stroke-ink stroke-12 [stroke-opacity:.16]"/>
+    {Array.from({ length: (to - from) / 500 + 1 }, (_, i) => from + i * 500).map(v => { const [x1, y1] = at(v, 80), [x2, y2] = at(v, 85), [x, y] = at(v, 68)
+      return <g key={v}><line x1={x1} y1={y1} x2={x2} y2={y2} className="stroke-quiet"/><text x={x} y={y + 4} textAnchor="middle" className="fill-muted text-[10.5px]">{v / 1000}</text></g> })}
+    {[...cars].reverse().map(c => { const [x1, y1] = at(c.top_rpm!, 86), [x2, y2] = at(c.top_rpm!, 104)
+      return <line key={c.driver.id} x1={x1} y1={y1} x2={x2} y2={y2} className="tint stroke-(color:--series) stroke-[2.2] [stroke-linecap:round]" style={colour(c.driver.team.name, year, steps.get(c.driver.id))}
+        {...tip({ who: c.driver.code, big: `${rpm(c.top_rpm!)} rpm`, say: c.top_gear != null ? `in ${nth(c.top_gear)} gear` : undefined })}/> })}
+    <text x="120" y="100" textAnchor="middle" className="fill-muted text-[10.5px]">thousand rpm</text>
+  </svg>
+}
+
+/** Gear and engine speed at each driver's top speed on their measured lap: how each car is geared for the straight. `wide`: alone on its row. */
+function GearCard({ rows, leftOut, event, year, steps, wide, wet }: { rows: TopSpeedDriver[]; leftOut: string[]; event: string; year: number; steps: Map<string, number>; wide: boolean; wet: boolean }) {
+  const names = useFamilyNames(event)
+  const cars = rows.filter(x => x.top_rpm != null).sort((a, b) => b.top_rpm! - a.top_rpm!)
+  const first = cars[0], last = cars[cars.length - 1], high = first.top_rpm!, low = last.top_rpm!
+  const step = [50, 100, 200, 500, 1000].find(s => (high - low) / s <= 4) ?? 2000
+  const from = low - Math.max(high - low, 100) * .16, share = (v: number) => (v - from) / (high - from)
+  const ticks = Array.from({ length: Math.floor(high / step) - Math.ceil(from / step) + 1 }, (_, i) => (Math.ceil(from / step) + i) * step)
+  const left = (v: number) => `calc(${share(v)} * (100% - 64px))`
+  // the gear most cars are in; any other stands out
+  const inGear = (g: number | null) => cars.filter(c => c.top_gear === g).length
+  const usual = cars.reduce((g, c) => inGear(c.top_gear) > inGear(g) ? c.top_gear : g, first.top_gear)
+  // drivers with no figure, by reason ("GAS: their best clean lap …"), also those with no counted lap at all
+  const why = new Map<string, string[]>(), measured = new Set(cars.map(c => c.driver.code))
+  const reasons = new Map(leftOut.map(t => { const k = t.indexOf(': '); return [t.slice(0, k), t.slice(k + 2)] as const }))
+  for (const code of new Set([...rows.map(r => r.driver.code), ...reasons.keys()])) if (!measured.has(code)) { const k = reasons.get(code) ?? 'no measured lap'; why.set(k, [...why.get(k) ?? [], code]) }
+  const row = 'grid grid-cols-[18px_138px_minmax(0,1fr)_30px] gap-x-2.5 items-center upto-700:grid-cols-[18px_52px_minmax(0,1fr)_30px]'
+  const name = (c: TopSpeedDriver) => names.get(c.driver.id) ?? c.driver.code
+  return <Card eyebrow="Gearing" title="Gear and rpm at top speed" actions={wet && <span className="inline-flex px-3.25 py-1.5 rounded-pill border border-[color-mix(in_srgb,#4aa8ff_45%,transparent)] bg-[color-mix(in_srgb,#4aa8ff_10%,transparent)] text-[12px] font-[650] text-[#4aa8ff] light:text-[#1769b5]">Wet session</span>}>
+    <div className={wide ? 'grid grid-cols-[minmax(0,372px)_minmax(0,1fr)] gap-6.5 upto-900:grid-cols-[minmax(0,1fr)]' : ''}>
+      <div className={'grid items-center rounded-[22px] border border-line bg-surface-2 ' + (wide ? 'gap-4 content-center text-center px-6.5 py-6' : 'mb-3.5 grid-cols-[minmax(0,250px)_minmax(0,1fr)] gap-6.5 px-5.5 pt-3.5 pb-3 upto-560:grid-cols-[minmax(0,1fr)] upto-560:text-center')}>
+        <div className="w-full max-w-80 mx-auto"><RevCounter cars={cars} year={year} steps={steps}/></div>
+        <div><p className="eyebrow">Highest revs</p>
+          <b className="block text-[40px] font-light tracking-[-.035em] leading-[1.1] tabular-nums">{rpm(high)}<small className="ml-1.25 text-[15px] tracking-normal text-muted">rpm</small></b>
+          <p className="text-[12.5px] text-muted"><b className="font-[650] text-ink">{name(first)}</b>{first.top_gear != null && `, ${nth(first.top_gear)} gear`}</p>
+          <p className="mt-2 text-[12.5px] text-muted">Lowest: <b className="font-[650] text-ink">{name(last)}</b>, {rpm(low)}{last.top_gear != null && ` in ${nth(last.top_gear)}`}</p></div>
+      </div>
+      <div><ol>
+        <li className={`${row} h-5.5 text-[11px] text-quiet`}><span/><span/><span className="relative h-full">{ticks.map(t => <span key={t} className="absolute top-0.75 -translate-x-1/2 tabular-nums upto-700:even:hidden" style={{ left: left(t) }}>{rpm(t)}</span>)}</span><span className="text-right">Gear</span></li>
+        {cars.map((c, i) => <li key={c.driver.id} className={`tint ${row} h-7 text-[13px]`} style={colour(c.driver.team.name, year, steps.get(c.driver.id))}>
+          <small className="text-[11.5px] text-quiet text-right tabular-nums">{i + 1}</small>
+          <span className="pace-team [&&]:font-bold"><i/>{c.driver.code}<small className="upto-700:hidden">{teamDisplayName(c.driver.team.name, year)}</small></span>
+          <span className="relative h-full">{ticks.map(t => <i key={t} className="absolute inset-y-0 w-px bg-line" style={{ left: left(t) }}/>)}
+            <span className={`${barRight} left-0 h-2.5`} style={{ width: left(c.top_rpm!) }}/>
+            <b className="absolute top-1/2 -translate-y-1/2 text-[12.5px] font-bold tabular-nums" style={{ left: `calc(${share(c.top_rpm!)} * (100% - 64px) + 9px)` }}>{rpm(c.top_rpm!)}</b></span>
+          <span className={'justify-self-end w-6 h-5.25 rounded-[7px] border bg-surface grid place-items-center text-[12px] font-bold tabular-nums ' + (c.top_gear !== usual ? 'border-[#d99a00] text-[#f2a900] light:text-[#a87400]' : 'border-line')}
+            {...tip({ who: c.driver.code, big: `${Math.round(c.best)} km/h`, say: 'best speed' })}>{c.top_gear ?? '–'}</span>
+        </li>)}</ol>
+        {why.size > 0 && <p className="mt-3 pt-2.75 border-t border-line text-[12.5px] text-muted"><b className="font-[650] text-ink">Not measured:</b> {[...why].map(([k, codes]) => `${codes.join(', ')} (${k})`).join('; ')}.</p>}
+      </div>
+    </div>
     <Method m={tsGear}/>
   </Card>
 }

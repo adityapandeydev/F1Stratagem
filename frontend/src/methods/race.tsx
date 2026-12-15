@@ -54,7 +54,7 @@ export const fastestParts = method<{ table: boolean }>({ id: 'fastest-parts', ar
 
 export const fastestTraps = method<{ chart: boolean }>({ id: 'fastest-traps', area: 'Race', card: 'Speed traps', at: at('fastest-laps'), parts: c => [
   ['The figure', 'km/h, the highest reading of the session at each point, from any lap that stood (a slipstream counts). Purple: the session\'s highest.'],
-  ...(c.chart !== false ? [['Chart', 'The speed trap only; the finish line and both intermediates are in the table.'] as const] : [])] })
+  ...(c.chart !== false ? [['Chart', 'One timing point at a time: press one of the four to see its list. The table has all four side by side.'] as const] : [])] })
 
 export const fastestOwners = method({ id: 'fastest-owners', area: 'Race', card: 'Who owned each sector', at: at('fastest-laps'), parts: () => [
   ['The map', "Each sector in the colour of the driver with the session's best time in it, from any flying lap."],
@@ -131,10 +131,10 @@ const STEADY: Part[] = [
   ['Taken out', "What the whole field felt on each lap (fuel, track, wind, a drying line: the median of everyone's time on it), then the driver's own drift through each run of laps between stops: a straight line through the run, his tyres wearing."],
   ['The figure', 'The spread of what is left. Lower is more consistent. Needs 10 such laps.']]
 export const steadyRace = method({ id: 'steady-race', area: 'Drivers', card: 'Who drove the steadiest laps', at: at('drivers'), parts: () => STEADY })
-export const steadySeason = method<{ rule: { season_races: number; average: number } }>({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('race-story'), parts: c => [
-  ['Each race', "80 at the field's middle lap scatter; steadier scores more: 80 + 35 × ln(the field's middle scatter / the driver's)."],
-  ['The season', c.rule ? `(races × the driver's mean + ${c.rule.season_races.toFixed(1)} × ${c.rule.average.toFixed(1)}) / (races + ${c.rule.season_races.toFixed(1)}). Everyone starts as the average driver and every race moves the score towards the driver's own, so three steady races do not beat a steady season.`
-    : 'Everyone starts as the average driver and every race moves the score towards what the driver does, so three steady races do not beat a steady season.'],
+export const steadySeason = method<{ need: number; races: number }>({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('race-story'), parts: c => [
+  ['The figure', "The middle one (median) of the driver's lap scatter over the season's Grands Prix, in seconds; lower is steadier. One wild race does not move it."],
+  ['The bar', "That scatter drawn to both sides of the driver's own pace: about two laps in three lie within it."],
+  ['Who is placed', `Drivers with the figure in at least half of the season's races so far${c.need ? ` (${c.need} of ${c.races})` : ''}, so a few steady races do not beat a steady season. The others are named below the list.`],
   ...STEADY] })
 
 export const startGains = method({ id: 'start-gains', area: 'Race', card: 'The start', at: at('race-story'), parts: () => [

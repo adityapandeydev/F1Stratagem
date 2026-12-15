@@ -33,6 +33,12 @@
         "close_share": {
           "type": "number"
         },
+        "consistency_place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "consistency_races": {
           "type": "integer"
         },
@@ -51,6 +57,9 @@
               "type": "null"
             }
           ]
+        },
+        "family_name": {
+          "type": "string"
         },
         "lost_median_race_s": {
           "type": "number"
@@ -90,6 +99,9 @@
     "SeasonTrafficResponse": {
       "additionalProperties": false,
       "properties": {
+        "consistency_min_races": {
+          "type": "integer"
+        },
         "drivers": {
           "items": {
             "$ref": "#/$defs/SeasonTraffic"
@@ -97,6 +109,9 @@
           "type": "array"
         },
         "season": {
+          "type": "integer"
+        },
+        "season_races": {
           "type": "integer"
         },
         "teams": {
@@ -107,8 +122,10 @@
         }
       },
       "required": [
+        "consistency_min_races",
         "drivers",
         "season",
+        "season_races",
         "teams"
       ],
       "type": "object"

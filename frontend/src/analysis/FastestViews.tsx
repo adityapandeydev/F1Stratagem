@@ -134,16 +134,3 @@ export function PartColumns({ data, rows, year }: { data: EventFastestLaps; rows
     </div>
   })}</div>
 }
-
-/** Every driver's highest speed-trap reading as a dot on one scale, quickest first. */
-export function TrapDots({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
-  const sorted = [...rows].filter(r => r.st != null).sort((a, b) => b.st! - a.st!)
-  if (!sorted.length) return <Empty>No speed trap readings for this session.</Empty>
-  const lo = Math.floor((sorted.at(-1)!.st! - 3) / 5) * 5, hi = data.best.st ?? sorted[0].st!
-  const x = (v: number) => (v - lo) / Math.max(1, hi - lo) * 100
-  return <ol className="fx-traps gap-px grid">{sorted.map(r => <li key={r.driver.id} className="tint gap-2.5 grid grid-cols-[62px_minmax(0,1fr)_40px] items-center min-h-5.5 text-[12.5px]" style={colour(r.driver.team.name, year, r.step)}>
-    <span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}</span>
-    <span className="relative h-3"><i className="left-0 top-[50%] absolute h-[1.5px] bg-[color-mix(in_srgb,var(--muted)_45%,transparent)]" style={{ width: `${x(r.st!)}%` }}/><i className="top-[50%] size-2.5 rounded-circle absolute transform-[translate(-50%,-50%)] bg-(color:--series) [box-shadow:0_0_0_2px_var(--canvas)]" style={{ left: `${x(r.st!)}%` }}/></span>
-    <span className={'fl-num' + (r.st === data.best.st ? ' fl-best' : '')}>{r.st}</span>
-  </li>)}</ol>
-}
