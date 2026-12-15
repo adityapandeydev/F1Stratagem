@@ -466,22 +466,22 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		return s.SwapPeople(r.Context())
 	})
 	route("GET /api/v1/champions", func(r *http.Request) (any, error) {
-		basis, err := championBasis(r)
+		view, err := championViewOf(r)
 		if err != nil {
 			return nil, err
 		}
-		return s.Champions(r.Context(), basis)
+		return s.Champions(r.Context(), view)
 	})
 	route("GET /api/v1/champions/drivers/{id}", func(r *http.Request) (any, error) {
 		id := r.PathValue("id")
 		if !idRe.MatchString(id) {
 			return nil, invalid("driver", "unknown driver id format")
 		}
-		basis, err := championBasis(r)
+		view, err := championViewOf(r)
 		if err != nil {
 			return nil, err
 		}
-		return s.ChampionDriver(r.Context(), id, basis)
+		return s.ChampionDriver(r.Context(), id, view)
 	})
 	route("GET /api/v1/rookies", func(r *http.Request) (any, error) {
 		from, session, against, err := rookiesQuery(r)

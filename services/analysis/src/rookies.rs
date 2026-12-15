@@ -24,7 +24,7 @@ use anyhow::{Context, Result};
 use postgres::Transaction;
 
 use crate::car_race::percentile;
-use crate::champions::EARLY;
+use crate::champion_pace::EARLY;
 use crate::pace::median;
 use crate::pipeline::fingerprint::{fingerprint, Inputs};
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};

@@ -171,10 +171,11 @@ export const api = {
   rookies: (from: 1996 | 1980, session: 'qualifying' | 'race', against: 'average' | 'teammate', signal?: AbortSignal) =>
     getJson<Rookies>(`/api/v1/rookies${q({ from: String(from), session, against })}`, signal),
   // every season's field, every title and its car, 1950 on
-  champions: (basis: 'car' | 'team', signal?: AbortSignal) => getJson<Champions>(`/api/v1/champions${q({ basis })}`, signal),
+  champions: (session: 'qualifying' | 'race', basis: 'car' | 'team', signal?: AbortSignal) =>
+    getJson<Champions>(`/api/v1/champions${q({ session, basis })}`, signal),
   // one driver's seasons, cars and figures over four spans
-  championDriver: (id: string, basis: 'car' | 'team', signal?: AbortSignal) =>
-    getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}${q({ basis })}`, signal),
+  championDriver: (id: string, session: 'qualifying' | 'race', basis: 'car' | 'team', signal?: AbortSignal) =>
+    getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}${q({ session, basis })}`, signal),
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }

@@ -123,6 +123,9 @@
           },
           "type": "array"
         },
+        "session": {
+          "type": "string"
+        },
         "spans": {
           "items": {
             "$ref": "#/$defs/ChampionSpan"
@@ -142,6 +145,7 @@
         "driver",
         "last_team",
         "seasons",
+        "session",
         "spans",
         "titles"
       ],
@@ -158,6 +162,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "car_why": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "champion": {
@@ -187,6 +197,7 @@
       },
       "required": [
         "car",
+        "car_why",
         "champion",
         "place",
         "points",
@@ -275,6 +286,9 @@
         "starts": {
           "type": "integer"
         },
+        "team_titles": {
+          "type": "integer"
+        },
         "titles": {
           "type": "integer"
         },
@@ -313,6 +327,7 @@
         "seasons",
         "span",
         "starts",
+        "team_titles",
         "titles",
         "vs_next_other_pct",
         "vs_next_titles_pct",
@@ -331,6 +346,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "car_why": {
+          "type": [
+            "string",
+            "null"
           ]
         },
         "diff": {
@@ -364,6 +385,7 @@
       },
       "required": [
         "car",
+        "car_why",
         "diff",
         "driver",
         "margin_points",

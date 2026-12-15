@@ -173,6 +173,12 @@
             }
           ]
         },
+        "car_why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "diff": {
           "anyOf": [
             {
@@ -204,6 +210,7 @@
       },
       "required": [
         "car",
+        "car_why",
         "diff",
         "driver",
         "margin_points",
@@ -211,6 +218,22 @@
         "runner",
         "runner_team",
         "season"
+      ],
+      "type": "object"
+    },
+    "ChampionUnmeasured": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "why": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "season",
+        "why"
       ],
       "type": "object"
     },
@@ -235,12 +258,24 @@
           },
           "type": "array"
         },
+        "first_season": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
         "title_cars": {
           "$ref": "#/$defs/TitleCarSummary"
         },
         "titles": {
           "items": {
             "$ref": "#/$defs/ChampionTitle"
+          },
+          "type": "array"
+        },
+        "unmeasured": {
+          "items": {
+            "$ref": "#/$defs/ChampionUnmeasured"
           },
           "type": "array"
         }
@@ -250,8 +285,11 @@
         "basis",
         "champions",
         "field",
+        "first_season",
+        "session",
         "title_cars",
-        "titles"
+        "titles",
+        "unmeasured"
       ],
       "type": "object"
     },

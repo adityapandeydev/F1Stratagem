@@ -273,8 +273,21 @@ pub fn teammate_gaps(laps: &[HistLap], stops: &BTreeMap<String, Vec<i64>>, thres
     res
 }
 
-/// Every race 1996-2017 with recorded stops: (event, race result).
-pub fn compute(archive: &Archive) -> Result<(BTreeMap<String, RaceResult>, Vec<HistGap>)> {
+/// One race 1996-2017 with recorded stops, as the times-only method reads it.
+pub struct Race {
+    pub event: String,
+    pub season: i64,
+    pub round: i64,
+    pub laps: Vec<HistLap>,
+    pub stops: BTreeMap<String, Vec<i64>>,
+    pub condition: String,
+}
+
+/// The condition label of a race run wholly or partly in the wet.
+pub const WET: &str = "wet or mixed";
+
+/// Every race 1996-2017 with recorded stops, in order.
+pub fn load(archive: &Archive) -> Result<Vec<Race>> {
     let root = archive.root();
     let laps = Table::read(&root.join("external/jolpica/tables/laps.parquet"))?;
     let (ls, lr, ll, ld, lt) = (laps.i64s("season")?, laps.i64s("round")?, laps.i64s("lap")?, laps.strings("driverId")?, laps.strings("time")?);
@@ -303,7 +316,7 @@ pub fn compute(archive: &Archive) -> Result<(BTreeMap<String, RaceResult>, Vec<H
         }
     }
     let conditions: HashMap<String, String> =
-        crate::teammates::qualifying::read_csv(&crate::teammates::qualifying::history_dir(archive).join("race-conditions-1996-2017.csv"))?
+        crate::teammates::qualifying::read_csv(&crate::teammates::qualifying::history_dir(archive).join(CONDITIONS))?
             .into_iter()
             .map(|r| (r["event"].clone(), r["condition"].clone()))
             .collect();
@@ -316,29 +329,39 @@ pub fn compute(archive: &Archive) -> Result<(BTreeMap<String, RaceResult>, Vec<H
         let team = teams.get(&(s, r)).and_then(|m| m.get(&d)).cloned();
         by_race.entry((s, r)).or_default().push(HistLap { driver: d, team, lap, lap_ms: lap_ms(lt[i].as_deref()) });
     }
-    let (mut results, mut gaps) = (BTreeMap::new(), Vec::new());
-    for ((s, r), race) in by_race {
-        let event = format!("{s}-{r:02}");
+    let mut out = Vec::new();
+    for ((season, round), laps) in by_race {
+        let event = format!("{season}-{round:02}");
         if crate::pipeline::is_sealed(&event) || coverage.get(&event).map_or("none", |c| c.as_str()) == "none" {
             continue;
         }
-        let st = stops.remove(&event).unwrap_or_default();
-        let out = teammate_gaps(&race, &st, THRESHOLD);
+        let stops = stops.remove(&event).unwrap_or_default();
+        let condition = conditions.get(&event).cloned().unwrap_or_else(|| "uncertain".into());
+        out.push(Race { event, season, round, laps, stops, condition });
+    }
+    Ok(out)
+}
+
+/// Every race 1996-2017 with recorded stops: (event, race result), and the teammate gaps.
+pub fn compute(archive: &Archive) -> Result<(BTreeMap<String, RaceResult>, Vec<HistGap>)> {
+    let (mut results, mut gaps) = (BTreeMap::new(), Vec::new());
+    for r in load(archive)? {
+        let out = teammate_gaps(&r.laps, &r.stops, THRESHOLD);
         for (team, a, b, g) in &out.gaps {
             gaps.push(HistGap {
-                event: event.clone(),
-                season: s,
-                round: r,
+                event: r.event.clone(),
+                season: r.season,
+                round: r.round,
                 team: team.clone(),
                 driver_a: a.clone(),
                 driver_b: b.clone(),
                 gap_s: *g,
                 gap_pct: g / out.base * 100.0,
                 base_lap_s: out.base,
-                condition: conditions.get(&event).cloned().unwrap_or_else(|| "uncertain".into()),
+                condition: r.condition.clone(),
             });
         }
-        results.insert(event, out);
+        results.insert(r.event, out);
     }
     Ok((results, gaps))
 }
@@ -441,7 +464,8 @@ use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
 use std::cell::OnceCell;
 
-const INPUT_TABLES: [&str; 4] = [
+pub const CONDITIONS: &str = "race-conditions-1996-2017.csv";
+pub const INPUT_TABLES: [&str; 4] = [
     "external/jolpica/tables/laps.parquet",
     "external/jolpica/tables/results.parquet",
     "external/f1db/tables/pit_stops.parquet",
@@ -480,7 +504,7 @@ impl Product for TeammatesRaceHistory {
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let archive = Archive::locate(Some(data.root()))?;
-        let config = crate::teammates::qualifying::history_dir(&archive).join("race-conditions-1996-2017.csv");
+        let config = crate::teammates::qualifying::history_dir(&archive).join(CONDITIONS);
         let config_version = sha256(&std::fs::read(&config)?);
         let mut inputs = Inputs::new();
         for t in INPUT_TABLES {

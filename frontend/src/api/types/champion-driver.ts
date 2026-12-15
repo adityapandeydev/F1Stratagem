@@ -6,6 +6,7 @@ export interface ChampionDriver {
   driver: DriverRef
   last_team: TeamRef
   seasons: ChampionSeason[]
+  session: string
   spans: ChampionSpan[]
   titles: ChampionTitle[]
 }
@@ -20,6 +21,7 @@ export interface TeamRef {
 }
 export interface ChampionSeason {
   car: ChampionCar | null
+  car_why: string | null
   champion: boolean
   place: number | null
   points: number | null
@@ -64,6 +66,7 @@ export interface ChampionSpan {
   seasons: number
   span: string
   starts: number
+  team_titles: number
   titles: number
   vs_next_other_pct: number | null
   vs_next_titles_pct: number | null
@@ -83,6 +86,7 @@ export interface Best50 {
 }
 export interface ChampionTitle {
   car: ChampionCar | null
+  car_why: string | null
   diff: Ranged | null
   driver: DriverRef
   margin_points: number

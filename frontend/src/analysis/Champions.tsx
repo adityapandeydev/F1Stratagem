@@ -12,7 +12,7 @@ import type { Champions as AllChampions, ChampionField, ChampionTitle } from '..
 import type { ChampionDriver, ChampionSeason, ChampionSpan, Count } from '../api/types/champion-driver'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
-/* Champions and their cars: every season's field since 1950, every title car, and up to three drivers side by side over a span
+/* Champions and their cars, in qualifying (since 1950) and in the race (since 1996): every season's field, every title car, and up to three drivers side by side over a span
    of their seasons. Every figure comes from the API; this file only lays them out. */
 
 export type SpanKey = 'career' | 'first12' | 'titles' | 'other'
@@ -27,7 +27,7 @@ export type Picked = { d: ChampionDriver; dark: string; light: string }
 const TONE = '[--c:var(--cd)] light:[--c:var(--cl)]'
 const tone = (p: Picked) => ({ '--cd': p.dark, '--cl': p.light }) as CSSProperties
 
-const pct = (v: number, d = 2) => (v > 0.00005 ? '+' : v < -0.00005 ? '−' : '') + Math.abs(v).toFixed(d) + ' %'
+const pct = (v: number, d = 2) => { const t = Math.abs(v).toFixed(d); return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t + ' %' }
 const share = (c: Count) => c.share == null ? '–' : (c.share * 100).toFixed(1) + ' %'
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 const raceLabel = (key: string) => `${key.slice(0, 4)} R${Number(key.slice(5))}`
@@ -55,10 +55,33 @@ export function SpanPicker({ value, change }: { value: SpanKey; change: (k: Span
 
 export type Basis = 'car' | 'team'
 const BASIS_LABEL = { car: 'Car only', team: 'Team pace' } as const
-/** Car only (the drivers taken out) or team pace (the team's quickest lap as driven). */
+/** Car only (the drivers taken out) or team pace (as driven). */
 export function BasisPicker({ value, change }: { value: Basis; change: (b: Basis) => void }) {
   return <Segments label="View" options={['Car only', 'Team pace'] as const} value={BASIS_LABEL[value]} change={l => change(l === 'Car only' ? 'car' : 'team')}/>
 }
+
+export type Session = 'qualifying' | 'race'
+const SESSION_LABEL = { qualifying: 'Qualifying', race: 'Race' } as const
+export function SessionPicker({ value, change }: { value: Session; change: (s: Session) => void }) {
+  return <Segments label="Pace" options={['Qualifying', 'Race'] as const} value={SESSION_LABEL[value]} change={l => change(l === 'Race' ? 'race' : 'qualifying')}/>
+}
+
+/** Says which of the drivers raced before the race figures begin. */
+export function RaceFrom({ picks, data }: { picks: Picked[]; data: AllChampions }) {
+  const early = data.session === 'race' ? picks.filter(p => (p.d.seasons[0]?.season ?? data.first_season) < data.first_season) : []
+  if (!early.length) return null
+  const some = early.filter(p => p.d.seasons.some(s => s.season >= data.first_season)), none = early.filter(p => !some.includes(p))
+  const names = (ps: Picked[]) => ps.map(p => p.d.driver.name).join(' and ')
+  return <p className="mt-3 text-muted text-[13px]">Race pace is measured from {data.first_season}, the first year with lap times.
+    {some.length > 0 && ` Earlier seasons of ${names(some)} have no race figure.`}{none.length > 0 && ` ${names(none)} raced before that: use Qualifying.`}</p>
+}
+
+/** "1950–1953, 1996 and 1997" from a list of seasons. */
+const runs = (ys: number[]) => ys.reduce<number[][]>((a, y) => { const l = a[a.length - 1]; if (l && l[1] === y - 1) l[1] = y; else a.push([y, y]); return a }, [])
+  .map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(', ')
+/** The note on the seasons without figures. */
+const leftOut = (d: AllChampions): (readonly [string, string])[] => d.unmeasured.length
+  ? [[runs(d.unmeasured.map(u => u.season)), 'Team pace only: too few cars had a driver linked to the other teams through earlier teammates, so the drivers could not be taken out.']] : []
 
 export const PAIR = 'gap-(--section-gap) grid grid-cols-2 items-start upto-1180:grid-cols-1'
 const label = 'block text-muted text-[11px] font-bold tracking-[.14em] uppercase'
@@ -67,13 +90,14 @@ const label = 'block text-muted text-[11px] font-bold tracking-[.14em] uppercase
 export function ChampionsView() {
   const [search, setSearch] = useSearchParams()
   const basis: Basis = search.get('basis') === 'team' ? 'team' : 'car'
-  const all = useApi(signal => api.champions(basis, signal), [basis])
+  const session: Session = search.get('session') === 'race' ? 'race' : 'qualifying'
+  const all = useApi(signal => api.champions(session, basis, signal), [session, basis])
   const ids = (search.get('drivers')?.split(',').filter(Boolean) ?? DEFAULT).slice(0, 3)
   const asked = search.get('span') as SpanKey | null
   const span: SpanKey = asked && asked in SPANS ? asked : 'first12'
-  const picks = useApi(signal => Promise.all(ids.map(id => api.championDriver(id, basis, signal))), [ids.join(','), basis])
-  const set = (next: string[], s: SpanKey = span, b: Basis = basis) => setSearch(q => {
-    const n = new URLSearchParams(q); n.set('drivers', next.join(',')); n.set('span', s); n.set('basis', b); return n }, { replace: true })
+  const picks = useApi(signal => Promise.all(ids.map(id => api.championDriver(id, session, basis, signal))), [ids.join(','), session, basis])
+  const set = (next: string[], s: SpanKey = span, b: Basis = basis, f: Session = session) => setSearch(q => {
+    const n = new URLSearchParams(q); n.set('drivers', next.join(',')); n.set('span', s); n.set('basis', b); n.set('session', f); return n }, { replace: true })
   const ds = useMemo(() => picks.status === 'ok' ? picks.data : [], [picks])
   const picked = usePicked(ds)
   if (all.status === 'loading' || picks.status === 'loading') return <Loading label="Loading the champions…"/>
@@ -97,42 +121,48 @@ export function ChampionsView() {
           </div>
         </div>
         <div className="gap-4 flex flex-wrap items-end">
+          <div className="gap-1.75 grid"><span className={label}>Pace</span><SessionPicker value={session} change={f => set(ids, span, basis, f)}/></div>
           <div className="gap-1.75 grid"><span className={label}>View</span><BasisPicker value={basis} change={b => set(ids, span, b)}/></div>
           <div className="gap-1.75 grid"><span className={label}>Seasons</span><SpanPicker value={span} change={s => set(ids, s)}/></div>
         </div>
       </div>
+      <RaceFrom picks={picked} data={data}/>
     </Card>
-    <FieldCard field={data.field} picks={picked} span={span}/>
+    <FieldCard data={data} picks={picked} span={span}/>
     <TitleCarCard data={data} picks={picked}/>
     <SideCard picks={picked} span={span}/>
-    <SeasonsCard picks={picked} span={span} basis={basis}/>
+    <SeasonsCard picks={picked} span={span} data={data}/>
     <div className={PAIR}><BeatCard picks={picked} span={span}/><Best50Card picks={picked} span={span}/></div>
   </div>
 }
 
 /** How close the field was: tiles per driver over the span, and every season's spread. */
-export function FieldCard({ field, picks, span }: { field: ChampionField[]; picks: Picked[]; span: SpanKey }) {
-  const W = 1200, H = 330, L = 44, R = 14, T = 14, B = 64, top = 8
-  const y0 = field[0]?.season ?? 1950, y1 = field[field.length - 1]?.season ?? 2026
+export function FieldCard({ data, picks, span }: { data: AllChampions; picks: Picked[]; span: SpanKey }) {
+  const field = data.field, race = data.session === 'race'
+  const W = 1200, H = 330, L = 44, R = 14, T = 14, B = 64, top = race ? 4 : 8
+  const y0 = data.first_season, y1 = field[field.length - 1]?.season ?? 2026
   const X = (y: number) => L + (y - y0) / Math.max(1, y1 - y0) * (W - L - R), Y = (v: number) => T + Math.min(Math.max(v, 0), top) / top * (H - T - B)
   const line = (get: (f: ChampionField) => number | undefined) => {
-    let d = '', on = false
-    for (const f of field) { const v = get(f); if (v == null) { on = false; continue } d += `${on ? 'L' : 'M'}${X(f.season).toFixed(1)},${Y(v).toFixed(1)}`; on = true }
+    let d = '', on = false, last = 0
+    for (const f of field) { const v = get(f); if (f.season !== last + 1) on = false; last = f.season; if (v == null) { on = false; continue } d += `${on ? 'L' : 'M'}${X(f.season).toFixed(1)},${Y(v).toFixed(1)}`; on = true }
     return d
   }
-  const band = 'M' + field.map(f => `${X(f.season).toFixed(1)},${Y(f.middle.hi).toFixed(1)}`).join('L') + 'L' + [...field].reverse().map(f => `${X(f.season).toFixed(1)},${Y(f.middle.lo).toFixed(1)}`).join('L') + 'Z'
+  // a break where a season has no figures
+  const pieces = field.reduce<ChampionField[][]>((a, f) => { const l = a[a.length - 1]; if (l && l[l.length - 1].season === f.season - 1) l.push(f); else a.push([f]); return a }, [])
+  const band = pieces.map(fs => 'M' + fs.map(f => `${X(f.season).toFixed(1)},${Y(f.middle.hi).toFixed(1)}`).join('L') + 'L' + [...fs].reverse().map(f => `${X(f.season).toFixed(1)},${Y(f.middle.lo).toFixed(1)}`).join('L') + 'Z').join('')
   const weak = field.filter(f => f.weak).map(f => f.season)
   const spans = picks.map((p, i) => {
-    const s = seasonsIn(p, span); if (!s.length) return null
+    const s = seasonsIn(p, span).filter(x => x.season >= y0); if (!s.length) return null
     const a = s[0].season, b = s[s.length - 1].season, yy = H - B + 36 + i * 14
+    const x0 = X(a - .4), x1 = Math.min(W - 3, X(b + .4)), left = x0 > 170 // the name goes after the bar when there is no room before it
     return <g key={p.d.driver.id} className={TONE} style={tone(p)}>
-      <line x1={X(a - .4)} x2={X(b + .4)} y1={yy} y2={yy} stroke="var(--c)" strokeWidth="5" strokeLinecap="round"/>
-      <text x={X(a - .4) - 8} y={yy + 4} textAnchor="end" className="fill-ink font-[650]">{surname(p.d.driver.name)} {a === b ? a : `${a}–${b}`}</text>
+      <line x1={x0} x2={x1} y1={yy} y2={yy} stroke="var(--c)" strokeWidth="5" strokeLinecap="round"/>
+      <text x={left ? x0 - 8 : x1 + 8} y={yy + 4} textAnchor={left ? 'end' : 'start'} className="fill-ink font-[650]">{surname(p.d.driver.name)} {a === b ? a : `${a}–${b}`}</text>
     </g>
   })
   const step = (W - L - R) / Math.max(1, y1 - y0)
   // on a phone the chart scrolls: open it at the earliest span shown
-  const from = Math.min(...picks.map(p => seasonsIn(p, span)[0]?.season ?? y1))
+  const from = Math.max(y0, Math.min(...picks.map(p => seasonsIn(p, span)[0]?.season ?? y1)))
   return <Card eyebrow={`Every season since ${y0}`} title="How close the field was">
     <div className="gap-2.5 grid mb-4.5 upto-640:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
       {picks.map(p => { const s = spanOf(p, span)
@@ -145,15 +175,16 @@ export function FieldCard({ field, picks, span }: { field: ChampionField[]; pick
     <div className="upto-640:overflow-x-auto" ref={el => { if (el) el.scrollLeft = Math.max(0, (X(from) - 150) / W * el.scrollWidth) }}>
       <svg viewBox={`0 0 ${W} ${H + picks.length * 14}`} width="100%" className="upto-640:min-w-190 [&_text]:fill-muted [&_text]:text-[11px]" role="img" aria-label="Gap from the quickest car to the 2nd, 3rd, middle and slowest car, every season">
         <defs><pattern id="champ-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="rgb(128 128 128 / 35%)" strokeWidth="2"/></pattern></defs>
-        {[0, 2, 4, 6, 8].map(v => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="stroke-line"/><text x={L - 8} y={Y(v) + 4} textAnchor="end">{v === 8 ? '8 %+' : v + ' %'}</text></g>)}
+        {[0, 1, 2, 3, 4].map(i => i * top / 4).map(v => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className="stroke-line"/><text x={L - 8} y={Y(v) + 4} textAnchor="end">{v === top ? v + ' %+' : v + ' %'}</text></g>)}
         {weak.length > 0 && <rect x={X(weak[0] - .5)} y={T} width={X(weak[weak.length - 1] + .5) - X(weak[0] - .5)} height={H - T - B} fill="url(#champ-hatch)"/>}
         <path d={band} className="fill-ink" opacity=".1"/>
         <path d={line(f => f.last.pct)} fill="none" className="stroke-muted" strokeWidth="1" strokeDasharray="3 3" opacity=".7"/>
         <path d={line(f => f.middle.pct)} fill="none" className="stroke-ink" strokeWidth="2"/>
         <path d={line(f => f.third?.pct)} fill="none" stroke="#3dbb9c" strokeWidth="2"/>
         <path d={line(f => f.second?.pct)} fill="none" stroke="#f2a900" strokeWidth="2"/>
-        {[1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020, y1].filter(y => y >= y0 && (y === y1 || y1 - y > 3)).map(y => <text key={y} x={X(y)} y={H - B + 18} textAnchor="middle">{y}</text>)}
+        {[y0, 1960, 1970, 1980, 1990, 2000, 2010, 2020, y1].filter((y, i) => y === y1 || i === 0 || (y - y0 > 3 && y1 - y > 3)).map(y => <text key={y} x={X(y)} y={H - B + 18} textAnchor="middle">{y}</text>)}
         {spans}
+        {data.unmeasured.map(u => <rect key={u.season} x={X(u.season) - step / 2} y={T} width={step} height={H - T - B} fill="transparent" className="hover:fill-ink-5"><title>{`${u.season}: ${u.why}`}</title></rect>)}
         {field.map(f => <rect key={f.season} x={X(f.season) - step / 2} y={T} width={step} height={H - T - B} fill="transparent" className="hover:fill-ink-5">
           <title>{`${f.season}: 2nd ${f.second ? pct(f.second.pct) : '–'} · 3rd ${f.third ? pct(f.third.pct) : '–'} · middle ${pct(f.middle.pct)} (80 %: ${f.middle.lo.toFixed(2)} to ${f.middle.hi.toFixed(2)}) · slowest ${pct(f.last.pct)} · ${f.teams} cars, ${f.events} Grand Prix`}</title></rect>)}
       </svg>
@@ -161,23 +192,23 @@ export function FieldCard({ field, picks, span }: { field: ChampionField[]; pick
     <p className="gap-x-5 gap-y-2 mt-1 flex flex-wrap text-muted text-[12.5px] [&_i]:inline-block [&_i]:w-4 [&_i]:h-0.75 [&_i]:rounded-xs [&_i]:mr-1.75 [&_i]:align-middle">
       <span><i className="bg-[#f2a900]"/>quickest car to the 2nd</span><span><i className="bg-[#3dbb9c]"/>to the 3rd</span><span><i className="bg-ink"/>to the middle car (shaded: its 80 % range)</span>
       <span><i className="bg-muted opacity-60"/>to the slowest regular car</span><span>lower is closer · each season the median over its Grand Prix</span></p>
-    <Method m={champField} notes={[
+    <Method m={champField} notes={[...leftOut(data), ...(race ? RACE_NOTES : [
       ['2003–2005', 'One-lap qualifying run in championship order: a weaker measure (hatched).'],
       ['1950–1995', 'There is no weather record: every Grand Prix counts, the median keeps a wet one from moving the season much. 1996–2017: dry sessions and sessions whose weather could not be decided.'],
-      ['Indianapolis 500', '1950–1960: run to other rules with other cars, left out.']]}/>
+      ['Indianapolis 500', '1950–1960: run to other rules with other cars, left out.']] as const)]}/>
   </Card>
 }
 
 /** Every title and its car against the quickest other car. */
 function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) {
-  const C = data.titles, W = 1200, H = 300, L = 44, R = 10, T = 16, B = 40, lim = 2
+  const C = data.titles, ranked = data.title_cars.titles - data.title_cars.unranked, W = 1200, H = 300, L = 44, R = 10, T = 16, B = 40, lim = 2
   const X = (i: number) => L + (i + .5) / C.length * (W - L - R), bw = (W - L - R) / C.length * .62, Y0 = T + (H - T - B) / 2, k = (H - T - B) / 2 / lim
   const clamp = (v: number) => Math.max(-lim, Math.min(lim, v))
   const s = data.title_cars, big = s.biggest
   const who = (id: string) => picks.find(p => p.d.driver.id === id)
   return <Card eyebrow={`Every champion, ${C[0]?.season ?? 1950} to ${C[C.length - 1]?.season ?? ''}`} title="The title car">
     <div className="gap-2.5 grid grid-cols-4 mb-4.5 upto-900:grid-cols-2 upto-640:grid-cols-1 [&>div]:px-4 [&>div]:py-3.5 [&>div]:rounded-2xl [&>div]:border [&>div]:border-line [&>div]:bg-surface-2 [&_b]:block [&_b]:text-[26px] [&_b]:font-[760] [&_b]:tracking-[-.02em] [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted [&_small]:text-[12.5px]">
-      <div><b>{s.fastest} of {s.titles}</b><small>titles won in the quickest car</small></div>
+      <div><b>{s.fastest} of {ranked}</b><small>titles won in the quickest car{s.unranked > 0 && ` · ${s.unranked} more not ranked`}</small></div>
       <div><b>{s.second}</b><small>won in the 2nd-quickest car</small></div>
       <div><b>{s.further}</b><small>won from the 3rd-quickest or slower</small></div>
       <div><b>{big?.car?.vs_next ? pct(big.car.vs_next.pct) : '–'}</b><small>{big ? `the biggest lead: ${big.driver.name}, ${big.season}` : 'no lead measured'}</small></div>
@@ -188,7 +219,7 @@ function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) 
           <text x={L - 8} y={Y0 - v * k + 4} textAnchor="end">{v ? (v > 0 ? '+' : '−') + Math.abs(v) + ' %' : '0'}</text></g>)}
         {C.map((c, i) => {
           const vn = c.car?.vs_next, p = who(c.driver.id)
-          if (!vn) return <text key={c.season} x={X(i)} y={Y0 + 4} textAnchor="middle">·<title>{`${c.season} ${c.driver.name}: the car ran in too few Grand Prix to be ranked`}</title></text>
+          if (!vn) return <text key={c.season} x={X(i)} y={Y0 + 4} textAnchor="middle">·<title>{`${c.season} ${c.driver.name}: ${c.car_why ?? 'not ranked'}`}</title></text>
           const v = clamp(-vn.pct), y = v > 0 ? Y0 - v * k : Y0, faint = c.car!.weak
           return <g key={c.season} className={p ? TONE : ''} style={p ? tone(p) : undefined} opacity={faint ? .35 : 1}>
             <line x1={X(i)} x2={X(i)} y1={Y0 - clamp(-vn.lo) * k} y2={Y0 - clamp(-vn.hi) * k} className="stroke-muted" strokeWidth="1" opacity=".55"/>
@@ -205,12 +236,14 @@ function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) 
       {picks.map(p => <span key={p.d.driver.id} className={`${TONE} gap-1.75 inline-flex items-center`} style={tone(p)}><i className="size-2.5 rounded-[3px] bg-(--c)"/>{p.d.driver.name}</span>)}
       <span className="gap-1.75 inline-flex items-center"><i className="size-2.5 rounded-[3px] bg-muted opacity-40"/>every other champion</span>
       <span>bar: the title car against the quickest other car over the season · thin line: its 80 % range</span></p>
-    <Method m={champTitleCar} notes={[
+    <Method m={champTitleCar} notes={[...leftOut(data), ...(data.session === 'race' ? RACE_NOTES : [
       ['1950–1957', "No constructors' title yet, but every car is measured."],
-      ['2003–2005', 'Drawn faint: one-lap qualifying in championship order, a weaker measure.'],
-      ['Not ranked', 'A dot: the champion\'s car ran in fewer than half of the season\'s Grand Prix.']]}/>
+      ['2003–2005', 'Drawn faint: one-lap qualifying in championship order, a weaker measure.']] as const),
+      ['Not ranked', 'A dot: hover it for why.']]}/>
   </Card>
 }
+
+const RACE_NOTES: (readonly [string, string])[] = [['1996–2017', 'Only lap times and pit stops were recorded, so tyres and fuel are taken out more roughly than from 2018. Races run wholly or partly in the wet are left out.']]
 
 type Row = { label: string; best?: 'max' | 'min'; cell: (s: ChampionSpan, p: Picked) => { main: ReactNode; sub?: ReactNode; v?: number } }
 const counted = (c: Count) => ({ main: c.n, sub: share(c), v: c.share ?? undefined })
@@ -219,6 +252,7 @@ const ROWS: (string | Row)[] = [
   'Results',
   { label: 'Grands Prix started', cell: s => ({ main: s.starts }) },
   { label: 'Titles', best: 'max', cell: s => ({ main: s.titles, v: s.titles }) },
+  { label: 'Constructors\' titles of their team', best: 'max', cell: s => ({ main: s.team_titles, v: s.team_titles }) },
   { label: 'Wins', best: 'max', cell: s => counted(s.wins) },
   { label: 'Podiums', best: 'max', cell: s => counted(s.podiums) },
   { label: 'Fastest laps', best: 'max', cell: s => counted(s.fastest_laps) },
@@ -266,13 +300,14 @@ export function SideCard({ picks, span, title = 'Side by side' }: { picks: Picke
 }
 
 /** Where each driver's car ranked, season by season. */
-export function SeasonsCard({ picks, span, basis }: { picks: Picked[]; span: SpanKey; basis: Basis }) {
+export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: SpanKey; data: AllChampions }) {
+  const race = data.session === 'race'
   const n = Math.max(1, ...picks.map(p => seasonsIn(p, span).length))
   const cell = (s: ChampionSeason | undefined, i: number) => {
     if (!s) return <span key={i}/>
     const k = s.car?.rank ?? null
     const bg = k === 1 ? 'bg-(--c) text-[#0b0d12]' : k === 2 ? 'bg-[color-mix(in_srgb,var(--c)_55%,transparent)]' : k === 3 ? 'bg-[color-mix(in_srgb,var(--c)_28%,transparent)]' : 'bg-surface-2'
-    const why = !s.car ? 'not measured: no qualifying time in the dry sessions counted' : k == null ? `not ranked: ${s.team.name} ran in ${s.car.events} of the season's Grand Prix, fewer than half`
+    const why = !s.car || k == null ? s.car_why ?? 'not ranked'
       : `${ordinal(k)} of ${s.car.of} (80 %: ${s.car.rank_lo === s.car.rank_hi ? ordinal(s.car.rank_lo!) : `${ordinal(s.car.rank_lo!)} to ${ordinal(s.car.rank_hi!)}`}), ${pct(s.car.gap.pct)} to the quickest car`
     return <span key={i} title={`${s.season} · ${s.team.name}: ${why}${s.champion ? ' · champion' : ''}`}
       className={`h-11.5 rounded-[7px] relative grid place-items-center text-[11px] font-bold tabular-nums ${bg} ${s.car?.weak ? 'bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(128_128_128/22%)_4px_6px)]' : ''}`}>
@@ -289,9 +324,9 @@ export function SeasonsCard({ picks, span, basis }: { picks: Picked[]; span: Spa
           <span><b>{s?.vs_next_titles_pct == null ? '–' : pct(s.vs_next_titles_pct)}</b>title years</span>
           <span><b>{s?.vs_next_other_pct == null ? '–' : pct(s.vs_next_other_pct)}</b>other years</span></div>
       </div> })}
-    <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on one-lap pace that season, {basis === 'team' ? 'as driven' : 'drivers taken out'}</span><span>★ champion</span>
+    <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on {race ? 'race' : 'one-lap'} pace that season, {data.basis === 'team' ? 'as driven' : 'drivers taken out'}</span><span>★ champion</span>
       <span>darker: quicker car</span><span>right: the car against the quickest other car on average, minus is ahead of it</span></p>
-    <Method m={champSeasons} notes={[['2003–2005', 'Hatched: a weaker measure, left out of the averages on the right.'], ['A dash', 'The car was not ranked: hover the cell for why.']]}/>
+    <Method m={champSeasons} notes={[...leftOut(data), ...(race ? RACE_NOTES : [['2003–2005', 'Hatched: a weaker measure, left out of the averages on the right.']] as const), ['A dash', 'The car was not ranked: hover the cell for why.']]}/>
   </Card>
 }
 

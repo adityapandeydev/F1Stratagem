@@ -5,8 +5,11 @@ export interface Champions {
   basis: string
   champions: ChampionPerson[]
   field: ChampionField[]
+  first_season: number
+  session: string
   title_cars: TitleCarSummary
   titles: ChampionTitle[]
+  unmeasured: ChampionUnmeasured[]
 }
 export interface ChampionPerson {
   driver: DriverRef
@@ -50,6 +53,7 @@ export interface TitleCarSummary {
 }
 export interface ChampionTitle {
   car: ChampionCar | null
+  car_why: string | null
   diff: Ranged | null
   driver: DriverRef
   margin_points: number
@@ -70,4 +74,8 @@ export interface ChampionCar {
   team: TeamRef
   vs_next: Ranged | null
   weak: boolean
+}
+export interface ChampionUnmeasured {
+  season: number
+  why: string
 }
