@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 
 const searchHeadSmall = 'text-[11px] tracking-normal'
 
@@ -11,8 +11,9 @@ const decade = (y: number) => Math.floor(y / 10) * 10
 const byLast = (name: string) => name.split(' ').slice(-1)[0] + ' ' + name
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-export function SearchPicker({ label, caption, value, choices, currentLabel, onChange }: {
-  label: string; caption: string; value?: string; choices: SearchChoice[]; currentLabel: string; onChange: (id: string) => void
+/** `show`: how the caption is drawn when it is more than plain text. */
+export function SearchPicker({ label, caption, show, value, choices, currentLabel, onChange }: {
+  label: string; caption: string; show?: ReactNode; value?: string; choices: SearchChoice[]; currentLabel: string; onChange: (id: string) => void
 }) {
   const id = useId()
   const root = useRef<HTMLDivElement>(null)
@@ -39,7 +40,7 @@ export function SearchPicker({ label, caption, value, choices, currentLabel, onC
   return <div className="round-picker search-picker" ref={root}
     onKeyDown={e => { if (e.key === 'Escape' && open) { e.preventDefault(); setOpen(false) } }}>
     <button className="round-trigger" type="button" aria-controls={id} aria-expanded={open} aria-label={label + ', ' + caption} onClick={() => setOpen(!open)}>
-      {caption}
+      {show ?? caption}
       <svg className="transition-[transform] duration-180 [&&]:motion-reduce:transition-none [.round-trigger[aria-expanded=true]_&]:transform-[rotate(180deg)]" aria-hidden="true" width="14" height="14" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.6"/></svg>
     </button>
     <div id={id} className="round-options search-options motion-reduce:transition-none data-[open=true]:opacity-100 data-[open=true]:transform-none data-[open=true]:visible data-[open=true]:[transition-delay:0s]" data-open={open} inert={!open} role="group" aria-label={label}>

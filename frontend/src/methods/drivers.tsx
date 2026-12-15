@@ -77,7 +77,43 @@ export const champHard = method<{ right: number; of: number }>({ id: 'champ-hard
   ['How good it is', c.of ? `The real champion was the favourite in ${c.right} of the ${c.of} titles measured.` : 'The note on the card says how often the real champion was the favourite.'],
   ['What it leaves out', 'Reliability, luck, strategy, team orders and points systems. It says how hard a title was on pace, not how well it was driven.']] })
 
-export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', card: 'The fastest drivers', at: at('all-time'), parts: () => [
+export const acrossGap = method({ id: 'across-gap', area: 'Drivers', card: 'Two drivers compared', at: at('across-eras'), parts: () => [
+  ['The question', 'Who would have been quicker as teammates, each driving as they did in the chosen season?'],
+  ['The answer', <>The difference between their <T k="skill">skills</T>, in % of lap time. A skill comes from a driver's gaps to every teammate, so the car is taken out.</>],
+  ['The bar', <>The dot is the gap, on the side of the quicker driver. The wide part is the <T k="range">80 % range</T>.</>],
+  ['Too close to call', 'The range reaches both sides of level, so the data cannot separate the two drivers.'],
+  ['Across eras', 'It compares speed against teammates. Cars, tyres and rules changed between the seasons, and how a driver would adapt to another era is not in the data.']] })
+
+export const acrossSkills = method({ id: 'across-skills', area: 'Drivers', card: 'What they were good at', at: at('across-eras'), parts: () => [
+  ['The place', 'Each driver\'s rank among the drivers of their own season, so the two are ranked against different drivers.'],
+  ['Against everyone', <>Qualifying, race pace and wet weather are <T k="skill">skills</T>: the car is taken out through the teammates. Wet weather is how much better or worse a driver is in a wet race than in a dry one, one figure over all their wet races.</>],
+  ['Against the teammate', 'The other three compare the two drivers of one team race by race, over at least 3 races. Tyres: time lost per lap of tyre age on the same compound. Starts: places gained on lap 1. Consistency: how much the lap times scatter.'],
+  ['Not shown', 'Overtaking. Against a teammate it counts against whoever starts at the front, with nobody to pass.']] })
+
+export const acrossResults = method({ id: 'across-results', area: 'Drivers', card: 'What they won', at: at('across-eras'), parts: () => [
+  ['Counted', 'Grand Prix starts only, no sprints. Each figure is a count, with its share of their starts below it. Pole: the car that started from grid position 1. Did not finish: retired from the race; disqualifications are not counted.'],
+  ['Career', 'Every Grand Prix up to the latest one measured, not only those up to the chosen season.'],
+  ['The car', 'Results come from driver and car together. For the driver alone, read the speed at the top.']] })
+
+export const acrossCareers = method({ id: 'across-careers', area: 'Drivers', card: 'How quick they were, year by year', at: at('across-eras'), parts: () => [
+  ['The line', <>The driver's <T k="skill">skill</T> in each season: how much quicker than the average driver since 1996, in % of lap time, with the car taken out.</>],
+  ['Season to season', 'A season with few comparisons leans on the seasons around it, so a single odd year does not jump.'],
+  ['The shade', <>The <T k="range">80 % range</T> of each season's distance to the average driver. It does not decide who of the two was quicker: the bars at the top do.</>],
+  ['Age', 'The age on 1 July of the season.']] })
+
+export const acrossRoute = method({ id: 'across-route', area: 'Drivers', card: 'From teammate to teammate', at: at('across-eras'), parts: () => [
+  ['The route', 'The fewest steps from one driver to the other, and of equally short ones the one with the most comparisons. The skills come from every teammate there was, not only from this route.'],
+  ['The steps', 'Solid: two teammates in one season. Dotted: one driver between two seasons. They add up to the gap exactly.'],
+  ['1996 to 2017', 'Times only. Qualifying: the teammates\' times in the furthest session both set a valid time in. Race: lap times without lap 1, stop laps, the lap after a stop, neutralised laps and laps within 2 s of another car, with the laps of the race and tyre age taken out. These gaps carry extra uncertainty, measured against the full method.'],
+  ['2018 on', 'The full method: clean laps with tyre compound and age, fuel and track evolution accounted for, the teammates compared in the same car on the same day.'],
+  ['Long routes', 'Every step adds uncertainty. For two drivers who were not teammates, a wide range is made a fifth wider still, as tested.']] })
+
+export const teammateGraph = method({ id: 'teammate-graph', area: 'Drivers', card: 'The teammate graph', at: at('across-eras'), parts: () => [
+  ['The dots', 'Each driver since 1996 at the middle of their career, larger for more starts. Up and down has no meaning: it keeps teammates close together.'],
+  ['The lines', 'Two teammates measured against each other, thicker for more comparisons.'],
+  ['Who is missing', 'Drivers who never had a measured teammate. Two teammates who never drove beside anyone else are linked only to each other and cannot be compared with the rest.']] })
+
+export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', card: 'The fastest drivers', at: at('across-eras'), parts: () => [
   ['Gaps', <>Only gaps between teammates in the same car, in % of lap time. Qualifying: each driver's best time of the weekend before 1996, <T k="dry">dry</T> sessions since. Race: <T k="racePace">race pace</T> in dry races. A gap of 5 % or more is a car in trouble and left out.</>],
   ['Linked', 'Teammates change teams, so the gaps link every driver to the others. A driver beside a champion is not marked down for it, and one beside a weak teammate gains nothing.'],
   ['Steps', 'Drivers were much further apart in 1950 than today. One step is how far apart drivers were at that time (the standard deviation), so 2 steps mean as much in 1955 as in 2023.'],
@@ -87,7 +123,7 @@ export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', c
   ['Place could be', <>The <T k="range">80 % range</T> of the place, from drawing all drivers' figures together 4,000 times.</>],
   ['How it was chosen', 'Each part was kept because it predicts teammates better that were left out of the calculation.']] })
 
-export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far apart the drivers were', at: at('all-time'), parts: () => [
+export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far apart the drivers were', at: at('across-eras'), parts: () => [
   ['The line', 'How far apart drivers were, in % of lap time: the standard deviation of their speed, from the gaps between teammates who met at least 5 times, with the part that is only scatter from weekend to weekend taken out.'],
   ['Each year', 'From the teammates within five seasons of it, so the line moves smoothly.'],
   ['The shade', <>The <T k="range">80 % range</T>, from drawing the pairs of teammates again 400 times.</>]] })

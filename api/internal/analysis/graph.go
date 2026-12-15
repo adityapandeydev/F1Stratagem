@@ -2,8 +2,10 @@ package analysis
 
 import (
 	"context"
+	"math"
 	"sort"
 	"strconv"
+	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
@@ -66,11 +68,17 @@ type GraphKind struct {
 
 // GraphSkill: a driver-season skill, % of lap time relative to the average driver of the fit (lower = quicker).
 type GraphSkill struct {
-	Driver      string  `json:"driver"`
-	Season      int     `json:"season"`
-	MeanPct     float64 `json:"mean_pct"`
-	SDPct       float64 `json:"sd_pct"`
-	Comparisons int     `json:"comparisons"`
+	Driver  string  `json:"driver"`
+	Season  int     `json:"season"`
+	MeanPct float64 `json:"mean_pct"`
+	// the 80 % range
+	LoPct float64 `json:"lo_pct"`
+	HiPct float64 `json:"hi_pct"`
+	// the driver's age in the middle of that season (1 July), years
+	Age         *float64 `json:"age"`
+	Comparisons int      `json:"comparisons"`
+	// teammates link this driver to the main group; without it the skill says nothing against other drivers
+	Linked bool `json:"linked"`
 }
 
 // GraphLink: two teammates compared in one season (A before B alphabetically), and the team they shared.
@@ -198,6 +206,36 @@ func (s *Store) SwapPeople(ctx context.Context) (SwapPeopleResponse, error) {
 	return out, nil
 }
 
+// births: the drivers' dates of birth, those who raced from the first season on.
+func (s *Store) births(ctx context.Context, first int) (map[string]time.Time, error) {
+	rows, err := s.pool.Query(ctx, `select driver_id, max(driver_date_of_birth)::timestamp from analysis.event_results_current
+		where season >= $1 and driver_id is not null and driver_date_of_birth is not null and not (event_key = any($2)) group by 1`, first, sealed.Events)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]time.Time{}
+	for rows.Next() {
+		var d string
+		var t time.Time
+		if err := rows.Scan(&d, &t); err != nil {
+			return nil, err
+		}
+		out[d] = t
+	}
+	return out, rows.Err()
+}
+
+// ageIn: a driver's age on 1 July of a season, years to one decimal.
+func ageIn(born map[string]time.Time, driver string, season int) *float64 {
+	b, ok := born[driver]
+	if !ok {
+		return nil
+	}
+	days := time.Date(season, time.July, 1, 0, 0, 0, 0, time.UTC).Sub(b).Hours() / 24
+	return some(math.Round(days/365.25*10) / 10)
+}
+
 // TeammateGraph: every driver-season skill and every teammate pairing of the full-data fit.
 func (s *Store) TeammateGraph(ctx context.Context) (TeammateGraphResponse, error) {
 	out := TeammateGraphResponse{Drivers: []GraphDriver{}, Race: GraphKind{Skills: []GraphSkill{}, Links: []GraphLink{}},
@@ -212,6 +250,10 @@ func (s *Store) TeammateGraph(ctx context.Context) (TeammateGraphResponse, error
 	}
 	out.AsOf = f.asOf
 	ys, names, _, teams, err := s.seats(ctx, first)
+	if err != nil {
+		return out, err
+	}
+	born, err := s.births(ctx, first)
 	if err != nil {
 		return out, err
 	}
@@ -246,8 +288,13 @@ func (s *Store) TeammateGraph(ctx context.Context) (TeammateGraphResponse, error
 		if kind == "qualifying" {
 			g = &out.Qualifying
 		}
+		apart, err := s.apart(ctx, f, kind)
+		if err != nil {
+			return out, err
+		}
 		for k, p := range f.skill[kind] {
-			g.Skills = append(g.Skills, GraphSkill{Driver: k.driver, Season: k.season, MeanPct: p.mean, SDPct: p.sd, Comparisons: p.n})
+			g.Skills = append(g.Skills, GraphSkill{Driver: k.driver, Season: k.season, MeanPct: p.mean, LoPct: p.mean - z80*p.sd, HiPct: p.mean + z80*p.sd,
+				Age: ageIn(born, k.driver, k.season), Comparisons: p.n, Linked: !apart[k.driver]})
 		}
 		sort.Slice(g.Skills, func(i, j int) bool {
 			a, b := g.Skills[i], g.Skills[j]

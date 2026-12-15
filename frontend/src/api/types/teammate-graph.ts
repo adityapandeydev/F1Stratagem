@@ -34,9 +34,12 @@ export interface TeamRef {
   name: string
 }
 export interface GraphSkill {
+  age: number | null
   comparisons: number
   driver: string
+  hi_pct: number
+  linked: boolean
+  lo_pct: number
   mean_pct: number
-  sd_pct: number
   season: number
 }

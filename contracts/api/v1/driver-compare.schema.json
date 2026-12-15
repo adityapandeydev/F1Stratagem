@@ -47,11 +47,20 @@
             "null"
           ]
         },
+        "gap_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "hi_pct": {
           "type": [
             "number",
             "null"
           ]
+        },
+        "lap_s": {
+          "type": "integer"
         },
         "lo_pct": {
           "type": [
@@ -72,10 +81,123 @@
       "required": [
         "available",
         "gap_pct",
+        "gap_s",
         "hi_pct",
+        "lap_s",
         "lo_pct",
         "reason",
         "teammates"
+      ],
+      "type": "object"
+    },
+    "CompareRecord": {
+      "additionalProperties": false,
+      "properties": {
+        "career": {
+          "$ref": "#/$defs/CompareWins"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "place_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "season": {
+          "$ref": "#/$defs/CompareWins"
+        }
+      },
+      "required": [
+        "career",
+        "place",
+        "place_text",
+        "season"
+      ],
+      "type": "object"
+    },
+    "CompareRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "legs": {
+          "items": {
+            "$ref": "#/$defs/RouteLeg"
+          },
+          "type": "array"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/RoutePoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "legs",
+        "points"
+      ],
+      "type": "object"
+    },
+    "CompareWins": {
+      "additionalProperties": false,
+      "properties": {
+        "fastest_laps": {
+          "$ref": "#/$defs/Count"
+        },
+        "podiums": {
+          "$ref": "#/$defs/Count"
+        },
+        "poles": {
+          "$ref": "#/$defs/Count"
+        },
+        "retirements": {
+          "$ref": "#/$defs/Count"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "wins": {
+          "$ref": "#/$defs/Count"
+        }
+      },
+      "required": [
+        "fastest_laps",
+        "podiums",
+        "poles",
+        "retirements",
+        "starts",
+        "titles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "Count": {
+      "additionalProperties": false,
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "share": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "n",
+        "of",
+        "share"
       ],
       "type": "object"
     },
@@ -84,6 +206,9 @@
       "properties": {
         "a": {
           "$ref": "#/$defs/SwapWho"
+        },
+        "a_record": {
+          "$ref": "#/$defs/CompareRecord"
         },
         "a_traits": {
           "items": {
@@ -96,6 +221,9 @@
         },
         "b": {
           "$ref": "#/$defs/SwapWho"
+        },
+        "b_record": {
+          "$ref": "#/$defs/CompareRecord"
         },
         "b_traits": {
           "items": {
@@ -112,19 +240,29 @@
         "qualifying": {
           "$ref": "#/$defs/CompareGap"
         },
+        "qualifying_route": {
+          "$ref": "#/$defs/CompareRoute"
+        },
         "race": {
           "$ref": "#/$defs/CompareGap"
+        },
+        "race_route": {
+          "$ref": "#/$defs/CompareRoute"
         }
       },
       "required": [
         "a",
+        "a_record",
         "a_traits",
         "as_of_event",
         "b",
+        "b_record",
         "b_traits",
         "chain",
         "qualifying",
-        "race"
+        "qualifying_route",
+        "race",
+        "race_route"
       ],
       "type": "object"
     },
@@ -144,6 +282,57 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "RouteLeg": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "gap_pct": {
+          "type": "number"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "teammates": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "comparisons",
+        "gap_pct",
+        "team",
+        "teammates"
+      ],
+      "type": "object"
+    },
+    "RoutePoint": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "skill_pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver",
+        "season",
+        "skill_pct"
       ],
       "type": "object"
     },

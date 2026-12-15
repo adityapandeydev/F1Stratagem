@@ -232,18 +232,26 @@ type CompareGap struct {
 	GapPct    *float64 `json:"gap_pct"`
 	LoPct     *float64 `json:"lo_pct"`
 	HiPct     *float64 `json:"hi_pct"`
+	// the gap in seconds on a lap of lap_s seconds
+	GapS      *float64 `json:"gap_s"`
+	LapS      int      `json:"lap_s"`
 	Teammates bool     `json:"teammates"`
 }
 
 type DriverCompareResponse struct {
-	AsOf       string      `json:"as_of_event"`
-	A          SwapWho     `json:"a"`
-	B          SwapWho     `json:"b"`
-	Race       CompareGap  `json:"race"`
-	Qualifying CompareGap  `json:"qualifying"`
-	ATraits    []Trait     `json:"a_traits"`
-	BTraits    []Trait     `json:"b_traits"`
-	Chain      []ChainStep `json:"chain"`
+	AsOf       string        `json:"as_of_event"`
+	A          SwapWho       `json:"a"`
+	B          SwapWho       `json:"b"`
+	Race       CompareGap    `json:"race"`
+	Qualifying CompareGap    `json:"qualifying"`
+	ATraits    []Trait       `json:"a_traits"`
+	BTraits    []Trait       `json:"b_traits"`
+	Chain      []ChainStep   `json:"chain"`
+	ARecord    CompareRecord `json:"a_record"`
+	BRecord    CompareRecord `json:"b_record"`
+	// the route between them by each kind's own comparisons
+	RaceRoute       CompareRoute `json:"race_route"`
+	QualifyingRoute CompareRoute `json:"qualifying_route"`
 }
 
 // ---- the full-data fit ------------------------------------------------------------------
@@ -815,7 +823,7 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 	if out.Replaced, err = s.traits(ctx, f, replacing, season); err != nil {
 		return out, err
 	}
-	if out.Chain, err = s.chain(ctx, f, dseason{x, xs}, dseason{replacing, season}); err != nil {
+	if out.Chain, err = s.chain(ctx, f, "race", false, dseason{x, xs}, dseason{replacing, season}); err != nil {
 		return out, err
 	}
 	return out, nil
@@ -1192,7 +1200,7 @@ func (s *Store) SwapMatrix(ctx context.Context, season int, round *int, visitor 
 
 func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, bs int) (DriverCompareResponse, error) {
 	out := DriverCompareResponse{ATraits: []Trait{}, BTraits: []Trait{}, Chain: []ChainStep{}}
-	f, err := s.loadFit(ctx, uniq(as, bs))
+	f, err := s.loadFit(ctx, nil) // every season: the route passes through others
 	if err != nil {
 		return out, err
 	}
@@ -1215,14 +1223,14 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 	}
 	out.A, out.B = pa.who(a, as), pb.who(b, bs)
 	for _, kind := range []string{"race", "qualifying"} {
-		g := CompareGap{}
+		g := CompareGap{LapS: gapLapS}
 		ka, oka := f.skill[kind][dseason{a, as}]
 		kb, okb := f.skill[kind][dseason{b, bs}]
 		switch {
 		case !oka || !okb:
-			who := a
+			who := out.A.Driver.Name
 			if oka {
-				who = b
+				who = out.B.Driver.Name
 			}
 			g.Reason = reason("No " + kindWord(kind) + " skill for " + who + ": no teammate comparison that season.")
 		default:
@@ -1243,12 +1251,20 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 			}
 			sd := stateSD(math.Sqrt(v), mates)
 			gap := ka.mean - kb.mean
-			g = CompareGap{Available: true, GapPct: &gap, LoPct: some(gap - z80*sd), HiPct: some(gap + z80*sd), Teammates: mates}
+			g = CompareGap{Available: true, GapPct: &gap, LoPct: some(gap - z80*sd), HiPct: some(gap + z80*sd), GapS: some(gap / 100 * gapLapS), LapS: gapLapS, Teammates: mates}
+		}
+		route, err := s.compareRoute(ctx, f, kind, dseason{a, as}, dseason{b, bs})
+		if err != nil {
+			return out, err
+		}
+		// without a link the gap would only be each driver's distance to an assumed average
+		if g.Available && len(route.Legs) == 0 && !(a == b && as == bs) {
+			g = CompareGap{LapS: gapLapS, Reason: reason("No teammates link " + out.A.Driver.Name + " to " + out.B.Driver.Name + ", so they cannot be compared.")}
 		}
 		if kind == "race" {
-			out.Race = g
+			out.Race, out.RaceRoute = g, route
 		} else {
-			out.Qualifying = g
+			out.Qualifying, out.QualifyingRoute = g, route
 		}
 	}
 	if out.ATraits, err = s.traits(ctx, f, a, as); err != nil {
@@ -1257,14 +1273,22 @@ func (s *Store) DriverCompare(ctx context.Context, a string, as int, b string, b
 	if out.BTraits, err = s.traits(ctx, f, b, bs); err != nil {
 		return out, err
 	}
-	if out.Chain, err = s.chain(ctx, f, dseason{a, as}, dseason{b, bs}); err != nil {
+	if out.Chain, err = s.chain(ctx, f, "race", false, dseason{a, as}, dseason{b, bs}); err != nil {
+		return out, err
+	}
+	if out.ARecord, err = s.compareRecord(ctx, a, as, f.asOf); err != nil {
+		return out, err
+	}
+	if out.BRecord, err = s.compareRecord(ctx, b, bs, f.asOf); err != nil {
 		return out, err
 	}
 	return out, nil
 }
 
-// chain: the shortest path of teammate pairings (race fit) and a driver's own seasons from one driver-season to another.
-func (s *Store) chain(ctx context.Context, f *fullFit, from, to dseason) ([]ChainStep, error) {
+// chain: the shortest path of one kind's teammate pairings and a driver's own seasons from one driver-season to another; of
+// equally short ones, the one with the most comparisons. A driver's own seasons are walked one by one, or (jump) in one step from
+// any to any.
+func (s *Store) chain(ctx context.Context, f *fullFit, kind string, jump bool, from, to dseason) ([]ChainStep, error) {
 	type edge struct {
 		to   dseason
 		link string
@@ -1272,7 +1296,7 @@ func (s *Store) chain(ctx context.Context, f *fullFit, from, to dseason) ([]Chai
 	}
 	adj := map[dseason][]edge{}
 	careers := map[string][]int{}
-	rows, err := s.pool.Query(ctx, `select season, driver_a, driver_b, comparisons from analysis.full_skill_links where output_id = $1 and kind = 'race'`, f.out)
+	rows, err := s.pool.Query(ctx, `select season, driver_a, driver_b, comparisons from analysis.full_skill_links where output_id = $1 and kind = $2 order by season, driver_a, driver_b`, f.out, kind)
 	if err != nil {
 		return nil, err
 	}
@@ -1296,10 +1320,12 @@ func (s *Store) chain(ctx context.Context, f *fullFit, from, to dseason) ([]Chai
 	for d, ys := range careers {
 		sort.Ints(ys)
 		ys = uniqSorted(ys)
-		for i := 1; i < len(ys); i++ {
-			x, z := dseason{d, ys[i-1]}, dseason{d, ys[i]}
-			adj[x] = append(adj[x], edge{z, "same driver", 0})
-			adj[z] = append(adj[z], edge{x, "same driver", 0})
+		for i := range ys {
+			for j := i + 1; j < len(ys) && (jump || j == i+1); j++ {
+				x, z := dseason{d, ys[i]}, dseason{d, ys[j]}
+				adj[x] = append(adj[x], edge{z, "same driver", 0})
+				adj[z] = append(adj[z], edge{x, "same driver", 0})
+			}
 		}
 	}
 	for k := range adj {
@@ -1315,20 +1341,23 @@ func (s *Store) chain(ctx context.Context, f *fullFit, from, to dseason) ([]Chai
 		return []ChainStep{}, nil
 	}
 	prev := map[dseason]edge{}
-	seen := map[dseason]bool{from: true}
+	steps, total := map[dseason]int{from: 0}, map[dseason]int{} // steps from the start, and the comparisons on the way
 	queue := []dseason{from}
-	for len(queue) > 0 && !seen[to] {
+	for len(queue) > 0 && queue[0] != to {
 		cur := queue[0]
 		queue = queue[1:]
 		for _, e := range adj[cur] {
-			if !seen[e.to] {
-				seen[e.to] = true
-				prev[e.to] = edge{cur, e.link, e.n}
+			known, seen := steps[e.to]
+			if !seen {
 				queue = append(queue, e.to)
+			}
+			// a step of the search is complete before the next begins, so the totals of cur's step are final here
+			if n := total[cur] + e.n; !seen || (known == steps[cur]+1 && n > total[e.to]) {
+				steps[e.to], total[e.to], prev[e.to] = steps[cur]+1, n, edge{cur, e.link, e.n}
 			}
 		}
 	}
-	if !seen[to] {
+	if _, ok := steps[to]; !ok {
 		return []ChainStep{}, nil
 	}
 	path := []ChainStep{}

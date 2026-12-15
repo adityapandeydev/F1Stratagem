@@ -18,7 +18,7 @@ import { TopSpeed } from './TopSpeed'
 import { Overtaking } from './RaceEvents'
 import { Reliability } from './Reliability'
 import { DriverSwapView } from './DriverSwap'
-import { TeammateGraphView } from './TeammateGraph'
+import { AcrossErasView } from './AcrossEras'
 import { ChampionsView } from './Champions'
 import { RookiesView } from './Rookies'
 import { BestDrivesView } from './BestDrives'
@@ -47,7 +47,7 @@ const views = ([
   { id: 'overtaking', group: 'Race', label: 'Overtaking', lead: 'Who made up places on track and at the start, how hard each circuit is to pass at, and where the passes happen.' },
   { id: 'teammates', group: 'Drivers', label: 'Teammates', lead: 'Every pair of teammates head to head: who was ahead in qualifying and in the race, race by race.' },
   { id: 'drivers', group: 'Drivers', label: 'Driver v Field', lead: 'Every driver against the whole field, each figure with its rank, and the measured driver skills.' },
-  { id: 'all-time', group: 'Drivers', label: 'All-time', allTime: true, lead: 'Teammates share a car, so their gap is the purest measure there is. Every pair since 1996 links into one graph: follow the links and any two drivers can be compared, each as he was in a chosen season.' },
+  { id: 'across-eras', group: 'Drivers', label: 'Across eras', allTime: true, lead: 'Any two drivers since 1996, each in a season you choose: who was quicker in the same car, what they were good at, what they won, and how we know. Then the fastest drivers of every era.' },
   { id: 'champions', group: 'Drivers', label: 'Champions', allTime: true, since: 1950, lead: "Every world champion's car against the field, how close the field was in each era, and any two or three champions side by side: what they won, and what they won it with." },
   { id: 'rookies', group: 'Drivers', label: 'Rookies', allTime: true, since: 1980, lead: 'How a driver learns: every first season, race by race, against an average driver or against the teammate in the same car.' },
   { id: 'best-drives', group: 'Drivers', label: 'Best drives', allTime: true, since: 2018, lead: 'The best single race anyone drove each season: what that car would normally have done from that place on the grid, and how far the driver went beyond it.' },
@@ -141,7 +141,7 @@ export function AnalysisPage() {
       : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>
       : view.id === 'driver-swap' ? <DriverSwapView year={year} round={round}/>
       : view.id === 'cornering-style' ? <CorneringStyle year={year} round={round} races={list}/>
-      : view.id === 'all-time' ? <TeammateGraphView/>
+      : view.id === 'across-eras' ? <AcrossErasView/>
       : view.id === 'champions' ? <ChampionsView/>
       : view.id === 'rookies' ? <RookiesView/>
       : view.id === 'best-drives' ? <BestDrivesView/>

@@ -107,16 +107,28 @@
     "GraphSkill": {
       "additionalProperties": false,
       "properties": {
+        "age": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "comparisons": {
           "type": "integer"
         },
         "driver": {
           "type": "string"
         },
-        "mean_pct": {
+        "hi_pct": {
           "type": "number"
         },
-        "sd_pct": {
+        "linked": {
+          "type": "boolean"
+        },
+        "lo_pct": {
+          "type": "number"
+        },
+        "mean_pct": {
           "type": "number"
         },
         "season": {
@@ -124,10 +136,13 @@
         }
       },
       "required": [
+        "age",
         "comparisons",
         "driver",
+        "hi_pct",
+        "linked",
+        "lo_pct",
         "mean_pct",
-        "sd_pct",
         "season"
       ],
       "type": "object"

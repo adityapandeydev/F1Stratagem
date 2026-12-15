@@ -45,8 +45,12 @@ func (s *Store) seasonTraits(ctx context.Context, f *fullFit, season int) (map[s
 	// skills: the season's driver-seasons in the full fit
 	drivers := map[string]bool{}
 	for _, kind := range []string{"race", "qualifying"} {
+		apart, err := s.apart(ctx, f, kind)
+		if err != nil {
+			return nil, err
+		}
 		for k, p := range f.skill[kind] {
-			if k.season == season {
+			if k.season == season && !apart[k.driver] {
 				sd := p.sd
 				put(kind, k.driver, traitValue{v: p.mean, sd: &sd, n: p.n})
 				if kind == "race" {
@@ -185,6 +189,11 @@ func (s *Store) seasonTraits(ctx context.Context, f *fullFit, season int) (map[s
 	return out, nil
 }
 
+func hasSkill(f *fullFit, kind, driver string, season int) bool {
+	_, ok := f.skill[kind][dseason{driver, season}]
+	return ok
+}
+
 // traits: one driver-season's figures with their ranks among the season's drivers.
 func (s *Store) traits(ctx context.Context, f *fullFit, d string, season int) ([]Trait, error) {
 	all, err := s.seasonTraits(ctx, f, season)
@@ -221,6 +230,8 @@ func (s *Store) traits(ctx context.Context, f *fullFit, d string, season int) ([
 				t.Reason = reason("No wet race against a teammate yet.")
 			case def.basis == "teammate":
 				t.Reason = reason("Fewer than " + strconv.Itoa(minTraitRaces) + " races against a teammate.")
+			case hasSkill(f, def.key, d, season):
+				t.Reason = reason("No teammates link this driver to the rest of the field.")
 			default:
 				t.Reason = reason("No teammate comparison that season.")
 			}
