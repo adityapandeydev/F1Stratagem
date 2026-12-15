@@ -4,7 +4,6 @@
 @keyframes acct-out { to { opacity: 0; transform: translateY(8px) scale(.98); } }
 @keyframes acct-fade { from { opacity: 0; } }
 .acct-head { display: grid; justify-items: center; text-align: center; gap: 4px; margin-bottom: 16px; }
-@keyframes acct-pop { from { transform: scale(.6); opacity: 0; } }
 .acct-tabs { max-width: 380px; margin-inline: auto; position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); margin-bottom: 14px; }
 .acct-fields[data-cols] > .acct-strength { grid-column: 1 / -1; }
 .acct-form:has(input[autocomplete=current-password]) .acct-fields[data-cols] > .acct-field:first-child { grid-column: 1 / -1; }

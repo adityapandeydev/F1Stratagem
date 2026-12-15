@@ -321,10 +321,10 @@ const traitWord: Record<string, (v: number) => string> = {
 }
 
 /** One trait's bar: its place among the season's drivers, the middle of the grid marked. */
-function TraitBar({ t, style }: { t: Trait; style?: CSSProperties }) {
-  if (t.rank == null || t.value == null) return <span className="off px-2.5 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" style={style} {...tip(t.reason ? { who: 'No figure', why: t.reason } : null)}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
+function TraitBar({ t }: { t: Trait }) {
+  if (t.rank == null || t.value == null) return <span className="off px-2.5 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" {...tip(t.reason ? { who: 'No figure', why: t.reason } : null)}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
   const share = t.of > 1 ? (t.of - t.rank) / (t.of - 1) : .5
-  return <span className="rounded-sm relative h-2 bg-surface-hover" style={style} {...tip({ big: `${ord(t.rank)} of ${t.of}`, say: traitWord[t.key]?.(t.value) ?? String(t.value), foot: `${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'}` })}>
+  return <span className="rounded-sm relative h-2 bg-surface-hover" {...tip({ big: `${ord(t.rank)} of ${t.of}`, say: traitWord[t.key]?.(t.value) ?? String(t.value), foot: `${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'}` })}>
     <i className="brings-fill" style={{ width: `${Math.max(share, .03) * 100}%` }}/><i className="left-[50%] -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink opacity-55"/>
   </span>
 }

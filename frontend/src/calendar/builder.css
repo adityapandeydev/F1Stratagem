@@ -6,7 +6,6 @@
 .b-btn.danger { color: #e5484d; }
 .b-btn:disabled { opacity: .5; cursor: not-allowed; }
 .muted { color: var(--muted); } .small { font-size: 12.5px; } .bad { color: #e5484d; }
-.tag { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: color-mix(in oklab, #8b7cf6 18%, transparent); color: #8b7cf6; }
 /* the chip's colour is its role, as on the globe: permanent violet, rotation orange (back-to-backs are labelled underneath) */
 .b-seg small { padding: 0 8px 0 10px; color: var(--muted); font-size: 12px; }
 .fan-status.published { color: var(--text); }

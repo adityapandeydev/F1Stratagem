@@ -59,16 +59,6 @@ export const distAt = (lap: Lap, t: number) => interp(t, lap.t, lap.d)
 /** When a lap reached a distance (s). */
 export const timeAt = (lap: Lap, d: number) => interp(d, lap.d, lap.t)
 
-/** The value of a channel at a distance: nearest sample for stepped channels (gear, brake), else linear. */
-export function valueAt(lap: Lap, key: 'speed' | 'throttle' | 'brake' | 'gear' | 'height', d: number): number | null {
-  if (key === 'gear' || key === 'brake') return lap[key][indexAt(lap, d)]
-  if (key === 'height') {
-    const v = lap.height[indexAt(lap, d)]
-    return v
-  }
-  return interp(d, lap.d, lap[key])
-}
-
 /** Who was quickest through each of MINI equal stretches of the lap (index into laps) and by how much over the next. */
 export function miniSectors(laps: Lap[], length: number): { who: number; margin: number }[] {
   return Array.from({ length: MINI }, (_, k) => {

@@ -8,15 +8,15 @@ export type RankedItem = { key: string; code: string; team: string; step?: numbe
  * A ranked dot column: every entry placed at its value on a vertical axis (best at the top), clusters visible,
  * codes beside the dots; optionally the exact figures as a numbered list beside it.
  */
-export function RankedColumn({ items, year, show, axis, higherIsBetter = false, list = true, best = 'Quickest', height = 460 }: {
-  items: RankedItem[]; year: number; show: (v: number) => string; axis: string; higherIsBetter?: boolean; list?: boolean; best?: string; height?: number
+export function RankedColumn({ items, year, show, axis, list = true, best = 'Quickest', height = 460 }: {
+  items: RankedItem[]; year: number; show: (v: number) => string; axis: string; list?: boolean; best?: string; height?: number
 }) {
   if (!items.length) return null
-  const sorted = [...items].sort((a, b) => higherIsBetter ? b.value - a.value : a.value - b.value)
+  const sorted = [...items].sort((a, b) => a.value - b.value)
   const top = sorted[0].value, bottom = sorted[sorted.length - 1].value
   const lo = Math.min(top, bottom), hi = Math.max(top, bottom), pad = Math.max((hi - lo) * .04, 1e-6)
   const T = 18, B = height - 18, W = 330, X0 = 64, SLOT = 52
-  const y = (v: number) => { const f = (v - lo + pad) / (hi - lo + 2 * pad); return higherIsBetter ? B - f * (B - T) : T + f * (B - T) }
+  const y = (v: number) => T + (v - lo + pad) / (hi - lo + 2 * pad) * (B - T)
   // place each entry in the first slot free of a neighbour within 13 px: centre, then right, left, ...
   const placed: { it: RankedItem; cy: number; slot: number }[] = []
   for (const it of sorted) {

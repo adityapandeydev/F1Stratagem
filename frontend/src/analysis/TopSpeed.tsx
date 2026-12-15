@@ -148,7 +148,6 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
   const fastest = rows.reduce((a, r) => r.best > a.best ? r : a, rows[0])
   const fastestFree = rows.filter(r => r.best_free != null).reduce<TopSpeedDriver | null>((a, r) => !a || r.best_free! > a.best_free! ? r : a, null)
   const towed = rows.reduce((a, r) => a + r.followed, 0), laps = rows.reduce((a, r) => a + r.laps, 0)
-  const scatter = corners.status === 'ok' && corners.data?.measured ? corners.data : null
   return <>{bar}
     <div className={tsTiles}>
       <Tile label="Top speed" value={`${Math.round(fastest.best)} km/h`} detail={`${fastest.driver.code} · ${teamDisplayName(fastest.driver.team.name, year)}${fastest.speeds.find(s => s.speed === fastest.best)?.followed ? ' · towed' : ''}`}/>
@@ -185,7 +184,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
       <Method m={tsLaps} c={{ year, quali }}/>
     </Card>
     {quali ? corners.status !== 'loading' && <QualifyingCards rows={rows} tows={tows} corners={corners.status === 'ok' ? corners.data : null} event={state.data.event.event_key} year={year} steps={steps}/>
-      : tows.length > 0 ? <TowCard tows={tows} year={year} steps={steps}/>
+      : tows.length > 0 ? <div className="ts-one grid"><TowCard tows={tows} year={year} steps={steps}/></div>
       : <Strip eyebrow="The tow" title="What the tow gave" method={<Method m={tsTow} c={{ year }}/>}><NotShown why="Not shown for this session.">No driver had at least 3 laps within 1 s of the car ahead and 3 in clear air to compare.</NotShown></Strip>}
   </>
 }

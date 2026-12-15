@@ -132,7 +132,7 @@ const STEADY: Part[] = [
   ['The figure', 'The spread of what is left. Lower is more consistent. Needs 10 such laps.']]
 export const steadyRace = method({ id: 'steady-race', area: 'Drivers', card: 'Who drove the steadiest laps', at: at('drivers'), parts: () => STEADY })
 export const steadySeason = method<{ need: number; races: number }>({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('race-story'), parts: c => [
-  ['The figure', "The middle one (median) of the driver's lap scatter over the season's Grands Prix, in seconds; lower is steadier. One wild race does not move it."],
+  ['The ranking', "The middle one (median) of the driver's lap scatter over the season's Grands Prix, in seconds; lower is steadier. One wild race does not move it."],
   ['The bar', "That scatter drawn to both sides of the driver's own pace: about two laps in three lie within it."],
   ['Who is placed', `Drivers with the figure in at least half of the season's races so far${c.need ? ` (${c.need} of ${c.races})` : ''}, so a few steady races do not beat a steady season. The others are named below the list.`],
   ...STEADY] })

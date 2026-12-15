@@ -8,7 +8,7 @@ import { RatingsPage } from './ratings/RatingsPage'
 import { ControlPage } from './control/ControlPage'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
-import { NotFound, Placeholder } from './pages/Placeholder'
+import { NotFound } from './pages/NotFound'
 import { WeekendPage } from './pages/WeekendPage'
 import { ChampionshipRoute } from './pages/ChampionshipPage'
 import { MethodsPage } from './pages/MethodsPage'
@@ -30,9 +30,6 @@ export const sections = [
   { path: '/community', label: 'Community' },
   { path: '/ratings', label: 'Ratings' },
 ] as const
-
-/** What an unbuilt section will hold. */
-const notes: Record<string, string> = {}
 
 export const router = createBrowserRouter([
   // the control panel: its own page, outside the site's navigation
@@ -72,7 +69,6 @@ export const router = createBrowserRouter([
       { path: '/methods', element: <MethodsPage /> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
-      ...sections.slice(2).filter(s => s.path !== '/history' && s.path !== '/analysis' && s.path !== '/calendar' && s.path !== '/laps' && s.path !== '/community' && s.path !== '/ratings').map(s => ({ path: s.path, element: <Placeholder title={s.label} note={notes[s.path]} /> })),
       { path: '*', element: <NotFound /> },
     ],
   },

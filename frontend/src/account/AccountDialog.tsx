@@ -74,9 +74,9 @@ export function AccountDialog() {
   </dialog>
 }
 
-function Field({ label, type = 'text', value, onChange, autoComplete, error, valid, hint, reveal, autoFocus, maxLength, force }: {
+function Field({ label, type = 'text', value, onChange, autoComplete, error, valid, reveal, autoFocus, maxLength, force }: {
   label: string; type?: string; value: string; onChange: (v: string) => void; autoComplete?: string; error?: string | null
-  valid?: boolean; hint?: ReactNode; reveal?: boolean; autoFocus?: boolean; maxLength?: number
+  valid?: boolean; reveal?: boolean; autoFocus?: boolean; maxLength?: number
   /** show the field's state without waiting for it to be left (after a submit) */
   force?: boolean
 }) {
@@ -87,7 +87,7 @@ function Field({ label, type = 'text', value, onChange, autoComplete, error, val
     <label className="text-[12.5px] font-semibold text-muted" htmlFor={id}>{label}</label>
     <div className="relative flex items-center">
       <input className="pr-18.5 pl-3.5 py-2.5 rounded-[13px] border border-line w-full box-border text-[15px] bg-surface text-ink [outline:none] transition-[border-color,box-shadow,background] hover:border-[color-mix(in_oklab,var(--text)_30%,var(--line))] focus:[box-shadow:0_0_0_4px_color-mix(in_oklab,var(--text)_12%,transparent)] [&&]:focus:border-ink [.acct-field[data-error]_&]:[box-shadow:0_0_0_4px_color-mix(in_oklab,var(--error,#ff5a5f)_14%,transparent)] [&&]:[.acct-field[data-error]_&]:border-[color:var(--error,#ff5a5f)]" id={id} type={reveal && shown ? 'text' : type} value={value} autoComplete={autoComplete} autoFocus={autoFocus} maxLength={maxLength}
-        spellCheck={false} aria-invalid={err ? true : undefined} aria-describedby={err || hint ? id + '-m' : undefined}
+        spellCheck={false} aria-invalid={err ? true : undefined} aria-describedby={err ? id + '-m' : undefined}
         onChange={e => onChange(e.target.value)} onBlur={() => setTouched(true)}
         onKeyUp={e => setCaps(e.getModifierState?.('CapsLock') ?? false)} onKeyDown={e => setCaps(e.getModifierState?.('CapsLock') ?? false)}/>
       <span className="right-11 size-4.5 absolute text-[#32d74b] opacity-0 transform-[scale(.5)] [transition:opacity_.2s,transform_.25s_cubic-bezier(.2,.9,.3,1.4)] pointer-events-none [.acct-field[data-valid]_&]:opacity-100 [.acct-field[data-valid]_&]:transform-none [.acct-field:not(:has(.acct-eye))_&]:right-3.5" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>
@@ -96,8 +96,8 @@ function Field({ label, type = 'text', value, onChange, autoComplete, error, val
           <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>{shown && <path d="M3 3l18 18"/>}</svg>
       </button>}
     </div>
-    {(err || (caps && reveal) || hint) && <div className="-mt-px text-[12.5px] text-muted transition-[color] [.acct-field[data-error]_&]:text-[color:var(--error,#ff5a5f)] [.acct-field[data-error]_&]:animate-[acct-slide_.2s_ease-out]" id={id + '-m'} role={err ? 'alert' : undefined}>
-      {err ? err : caps && reveal ? 'Caps Lock is on' : hint}
+    {(err || (caps && reveal)) && <div className="-mt-px text-[12.5px] text-muted transition-[color] [.acct-field[data-error]_&]:text-[color:var(--error,#ff5a5f)] [.acct-field[data-error]_&]:animate-[acct-slide_.2s_ease-out]" id={id + '-m'} role={err ? 'alert' : undefined}>
+      {err ? err : 'Caps Lock is on'}
     </div>}
   </div>
 }

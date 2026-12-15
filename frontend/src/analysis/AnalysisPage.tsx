@@ -2,7 +2,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } 
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
-import { NotFound } from '../pages/Placeholder'
+import { NotFound } from '../pages/NotFound'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { eventKey, seasonRaces, seasonsList, shortName } from '../seasons/shared'
 import { TeammatesView } from './Teammates'
