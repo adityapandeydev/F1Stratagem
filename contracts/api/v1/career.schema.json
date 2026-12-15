@@ -1,0 +1,213 @@
+{
+  "$defs": {
+    "CareerBest": {
+      "additionalProperties": false,
+      "properties": {
+        "first": {
+          "type": "integer"
+        },
+        "first_year": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "last_year": {
+          "type": "integer"
+        },
+        "year_hi": {
+          "type": "integer"
+        },
+        "year_lo": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "first",
+        "first_year",
+        "last",
+        "last_year",
+        "year_hi",
+        "year_lo"
+      ],
+      "type": "object"
+    },
+    "CareerPeak": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer"
+        },
+        "drivers": {
+          "type": "integer"
+        },
+        "hi": {
+          "type": "integer"
+        },
+        "lo": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "drivers",
+        "hi",
+        "lo"
+      ],
+      "type": "object"
+    },
+    "CareerResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CareerBest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/CareerSeason"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        },
+        "typical": {
+          "$ref": "#/$defs/CareerPeak"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "best",
+        "driver",
+        "seasons",
+        "session",
+        "typical"
+      ],
+      "type": "object"
+    },
+    "CareerSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "gap": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ranged"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "typical": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ranged"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "year": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "comparisons",
+        "gap",
+        "reason",
+        "season",
+        "team",
+        "typical",
+        "year"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CareerResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "career"
+}

@@ -497,6 +497,38 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.FastestDrivers(r.Context(), session)
 	})
+	route("GET /api/v1/careers/{id}", func(r *http.Request) (any, error) {
+		id := r.PathValue("id")
+		if !idRe.MatchString(id) {
+			return nil, invalid("driver", "unknown driver id format")
+		}
+		session, err := fastestSession(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.Career(r.Context(), id, session)
+	})
+	route("GET /api/v1/typical-career", func(r *http.Request) (any, error) {
+		session, err := fastestSession(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.TypicalCareer(r.Context(), session)
+	})
+	route("GET /api/v1/teammate-pairs", func(r *http.Request) (any, error) {
+		session, err := fastestSession(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.TeammatePairs(r.Context(), session)
+	})
+	route("GET /api/v1/closest-grids", func(r *http.Request) (any, error) {
+		session, err := fastestSession(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.ClosestGrids(r.Context(), session)
+	})
 	route("GET /api/v1/teammate-graph", func(r *http.Request) (any, error) {
 		return s.TeammateGraph(r.Context())
 	})

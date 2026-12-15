@@ -1,0 +1,144 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeammatePair": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "ahead": {
+          "type": "integer"
+        },
+        "b": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "closest_rank": {
+          "type": "integer"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "gap": {
+          "$ref": "#/$defs/Ranged"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "main_season": {
+          "type": "integer"
+        },
+        "one_sided_rank": {
+          "type": "integer"
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/TeamRef"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "a",
+        "ahead",
+        "b",
+        "closest_rank",
+        "first",
+        "gap",
+        "last",
+        "main_season",
+        "one_sided_rank",
+        "sessions",
+        "team",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeammatePairsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "pairs": {
+          "items": {
+            "$ref": "#/$defs/TeammatePair"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "pairs",
+        "session"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TeammatePairsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "teammate-pairs"
+}

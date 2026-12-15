@@ -1,0 +1,145 @@
+{
+  "$defs": {
+    "ClosestGridsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/GridSeason"
+          },
+          "type": "array"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "seasons",
+        "session"
+      ],
+      "type": "object"
+    },
+    "GridPlace": {
+      "additionalProperties": false,
+      "properties": {
+        "gap": {
+          "$ref": "#/$defs/Ranged"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "rank_hi": {
+          "type": "integer"
+        },
+        "rank_lo": {
+          "type": "integer"
+        },
+        "seconds": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "gap",
+        "rank",
+        "rank_hi",
+        "rank_lo",
+        "seconds"
+      ],
+      "type": "object"
+    },
+    "GridSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "integer"
+        },
+        "last": {
+          "$ref": "#/$defs/GridPlace"
+        },
+        "middle": {
+          "$ref": "#/$defs/GridPlace"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/GridTeam"
+          },
+          "type": "array"
+        },
+        "weak": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "events",
+        "last",
+        "middle",
+        "season",
+        "teams",
+        "weak"
+      ],
+      "type": "object"
+    },
+    "GridTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "pct": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "pct",
+        "team"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/ClosestGridsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "closest-grids"
+}

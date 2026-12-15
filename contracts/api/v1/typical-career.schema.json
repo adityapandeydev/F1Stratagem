@@ -1,0 +1,110 @@
+{
+  "$defs": {
+    "CareerPeak": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer"
+        },
+        "drivers": {
+          "type": "integer"
+        },
+        "hi": {
+          "type": "integer"
+        },
+        "lo": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "drivers",
+        "hi",
+        "lo"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "TypicalCareerResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "by_age": {
+          "$ref": "#/$defs/TypicalCurve"
+        },
+        "by_year": {
+          "$ref": "#/$defs/TypicalCurve"
+        },
+        "session": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "by_age",
+        "by_year",
+        "session"
+      ],
+      "type": "object"
+    },
+    "TypicalCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "peak": {
+          "$ref": "#/$defs/CareerPeak"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/TypicalPoint"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "peak",
+        "points"
+      ],
+      "type": "object"
+    },
+    "TypicalPoint": {
+      "additionalProperties": false,
+      "properties": {
+        "at": {
+          "type": "integer"
+        },
+        "behind": {
+          "$ref": "#/$defs/Ranged"
+        }
+      },
+      "required": [
+        "at",
+        "behind"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TypicalCareerResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "typical-career"
+}
