@@ -157,8 +157,23 @@ def corrected(frame, rule):
 
 
 def apply_reviewed(directory, manifest, config=CONFIG):
-    rules = json.loads(config.read_text(encoding="utf-8"))
+    from .race_reviews import reviews, session_results
+
     sid = manifest.get("session_id")
+    # A race can have both lap repairs and a classification correction.
+    cars = reviews().get(sid)
+    if cars:
+        name = "normalized/results.parquet"
+        path = directory / name
+        if checksum(path) != manifest["files"][name]["sha256"]:
+            raise ValueError("Unverified race results")
+        frame = pd.read_parquet(path)
+        result = session_results(frame, sid, cars)
+        if not result.equals(frame):
+            manifest["files"][name] = write_table(result, path, {})
+        manifest["race_review"] = {"file": name, "rule_sha256": hashlib.sha256(
+            json.dumps(cars, sort_keys=True).encode()).hexdigest()}
+    rules = json.loads(config.read_text(encoding="utf-8"))
     if sid not in rules:
         return
     rule = rules[sid]

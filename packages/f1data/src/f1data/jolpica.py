@@ -307,10 +307,13 @@ def build_tables(root):
             continue
         frame = pd.DataFrame(rows)
         frame = frame.astype({c: "string" for c in frame.columns if frame[c].dtype == object})
+        if name == "results":
+            from .race_reviews import jolpica_results
+            frame = jolpica_results(frame)
         written[name] = write_table(frame, root / "tables" / f"{name}.parquet", {})
     atomic_json(root / "tables" / "manifest.json", {
         "built_at_utc": utcnow(), "seasons": seasons, "files": written,
-        "note": "Rebuilt from raw/ pages; values are Jolpica's strings except season/round/lap.",
+        "note": "Rebuilt from raw/ pages; race classifications and statuses include f1data race-reviews.json.",
     })
     return written
 

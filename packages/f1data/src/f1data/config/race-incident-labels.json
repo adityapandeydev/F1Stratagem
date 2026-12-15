@@ -1,5 +1,75 @@
 {
   "retirements": {
+    "2018-13-5/7": {
+      "session_id": "2018-13-5",
+      "driver_number": "7",
+      "driver": "RAI",
+      "cause": "collision_racing_incident",
+      "other_driver": null,
+      "notes": "Ricciardo struck the Ferrari in the opening pileup. Wing and floor damage left the DRS malfunctioning.",
+      "source_url": "https://www.formula1.com/en/latest/article/winners-and-losers-belgian-grand-prix-edition.5Zy4i5mxLakGM4S8YWiCKu.5Zy4i5mxLakGM4S8YWiCKu",
+      "confidence": "high"
+    },
+    "2019-08-5/8": {
+      "session_id": "2019-08-5",
+      "driver_number": "8",
+      "driver": "GRO",
+      "cause": "withdrawn_by_team",
+      "other_driver": null,
+      "notes": "Team retired the car to save parts after 44 laps.",
+      "source_url": "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-france-2019.4KBS4b4uXoVaaiTVf3X0ii",
+      "confidence": "high"
+    },
+    "2019-16-5/88": {
+      "session_id": "2019-16-5",
+      "driver_number": "88",
+      "driver": "KUB",
+      "cause": "withdrawn_by_team",
+      "other_driver": null,
+      "notes": "Williams stopped the running car to conserve parts after Russell retired. Kubica started and remains in the scored population.",
+      "source_url": "https://www.formula1.com/en/latest/article/kubica-retired-in-russia-to-conserve-parts.2o0lN3ntj4Jp2DQGQgO7aU.2o0lN3ntj4Jp2DQGQgO7aU",
+      "confidence": "high"
+    },
+    "2019-17-5/33": {
+      "session_id": "2019-17-5",
+      "driver_number": "33",
+      "driver": "VER",
+      "cause": "collision_racing_incident",
+      "other_driver": null,
+      "notes": "First-lap contact with Leclerc left extensive damage and led to retirement. Broad cause only.",
+      "source_url": "https://www.formula1.com/en/latest/article/the-winners-and-losers-of-the-japanese-grand-prix.z0JqQ3wzJYFXkitGRkFd5.z0JqQ3wzJYFXkitGRkFd5",
+      "confidence": "high"
+    },
+    "2019-18-5/4": {
+      "session_id": "2019-18-5",
+      "driver_number": "4",
+      "driver": "NOR",
+      "cause": "withdrawn_by_team",
+      "other_driver": null,
+      "notes": "McLaren withdrew Norris after he started the race.",
+      "source_url": "https://www.formula1.com/en/latest/article/mexican-grand-prix-2019-report-and-highlights.2GCUEuCYRquG0pcZeGZuYz",
+      "confidence": "high"
+    },
+    "2020-13-5/20": {
+      "session_id": "2020-13-5",
+      "driver_number": "20",
+      "driver": "MAG",
+      "cause": "mechanical",
+      "other_driver": null,
+      "notes": "Repeated gearbox shocks led to the headache that forced him to stop. The driver symptom came downstream of a technical fault.",
+      "source_url": "https://www.formula1.com/en/latest/article/magnussen-explains-gearbox-issue-that-caused-imola-retirement-and-gave-him.3gk0azsqf863kbO76hzNGa",
+      "confidence": "medium"
+    },
+    "2022-18-5/23": {
+      "session_id": "2022-18-5",
+      "driver_number": "23",
+      "driver": "ALB",
+      "cause": "collision_racing_incident",
+      "other_driver": null,
+      "notes": "Contact with Magnussen damaged the car and caused fluid loss. Reports differ on the affected circuit.",
+      "source_url": "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-japan-2022.56tkYIB2iH2ZMj9VblYNlP.56tkYIB2iH2ZMj9VblYNlP",
+      "confidence": "high"
+    },
     "2023-01-5/31": {
       "session_id": "2023-01-5",
       "driver_number": "31",
@@ -134,10 +204,10 @@
       "session_id": "2023-08-5",
       "driver_number": "63",
       "driver": "RUS",
-      "cause": "driver_error",
+      "cause": "mechanical",
       "other_driver": null,
-      "notes": "Hit wall at turn 9 earlier in race, then retired with brake damage",
-      "source_url": "https://en.wikipedia.org/wiki/2023_Canadian_Grand_Prix",
+      "notes": "Mercedes attributed the stop to excessive brake wear in traffic. Keep the earlier wall strike as a separate incident.",
+      "source_url": "https://www.planetf1.com/news/mercedes-george-russell-crash-canada-dnf",
       "confidence": "medium"
     },
     "2023-08-5/2": {
@@ -488,6 +558,16 @@
       "other_driver": "LEC",
       "notes": "Turned into Leclerc at turn 1; stewards no penalty, racing incident",
       "source_url": "https://www.formula1.com/en/latest/article/i-paid-a-high-price-perez-admits-he-took-a-risk-in-race-ending-incident.4a40WXbkfF1LGKHa19dSgH",
+      "confidence": "high"
+    },
+    "2023-19-5/14": {
+      "session_id": "2023-19-5",
+      "driver_number": "14",
+      "driver": "ALO",
+      "cause": "damage",
+      "other_driver": null,
+      "notes": "Alonso stopped with damage after 47 laps.",
+      "source_url": "https://www.formula1.com/en/latest/article/what-the-teams-said-race-day-in-mexico-city-2023.19MNtx5WO8Ef39RNYfxo9W",
       "confidence": "high"
     },
     "2023-20-5/63": {
@@ -1761,6 +1841,6 @@
     }
   },
   "schema_version": 1,
-  "updated_at_utc": "2026-11-12T07:18:32.109886+00:00",
+  "updated_at_utc": "2026-12-15T10:53:33.952662+00:00",
   "note": "Hand-reviewed causes of race and sprint retirements and of poor finishes, from race reports. Target labels only; never a pre-race feature."
 }

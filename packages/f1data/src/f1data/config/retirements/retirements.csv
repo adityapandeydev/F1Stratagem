@@ -103,7 +103,7 @@ season,round,session,driver_number,f1db_driver,position_text,laps,reason
 2019,6,race,16,charles-leclerc,DNF,16,Puncture
 2019,7,race,4,lando-norris,DNF,8,Suspension
 2019,7,race,23,alexander-albon,DNF,59,Collision damage
-2019,8,race,8,romain-grosjean,DNF,44,Retirement
+2019,8,race,8,romain-grosjean,DNF,44,Withdrew
 2019,10,race,8,romain-grosjean,DNF,9,Collision damage
 2019,10,race,20,kevin-magnussen,DNF,6,Collision damage
 2019,10,race,99,antonio-giovinazzi,DNF,18,Spun off
@@ -403,7 +403,7 @@ season,round,session,driver_number,f1db_driver,position_text,laps,reason
 2023,18,sprint,18,lance-stroll,DNF,16,Brakes
 2023,19,race,2,logan-sargeant,16,70,Fuel pump
 2023,19,race,11,sergio-perez,DNF,1,Collision damage
-2023,19,race,14,fernando-alonso,DNF,47,Collision damage
+2023,19,race,14,fernando-alonso,DNF,47,Damage
 2023,19,race,18,lance-stroll,17,66,Collision damage
 2023,19,race,20,kevin-magnussen,DNF,31,Suspension
 2023,20,race,16,charles-leclerc,DNS,,Hydraulics
