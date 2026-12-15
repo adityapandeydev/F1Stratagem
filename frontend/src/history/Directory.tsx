@@ -39,7 +39,7 @@ const common: Record<string, Column> = {
   podiums: { key: 'podiums', label: 'Podiums', cell: e => e.podiums },
   poles: { key: 'poles', label: 'Poles', title: 'Started from grid position 1', cell: e => e.poles },
   fastest: { key: 'fastest_laps', label: 'Fastest laps', title: 'Tied fastest laps count for every driver who set them',
-    cell: e => e.fastest_laps ?? <span title="No fastest lap count published">–</span> },
+    cell: e => e.fastest_laps ?? <span className="relative z-1" title="No fastest lap count published">–</span> },
   points: { key: 'points', label: 'Points', title: 'As scored under each season\'s rules', cell: e => fmt(e.points) },
   titles: { key: 'titles', label: 'Titles', cell: e => titleCell(e.titles, e.title_years) },
 }
@@ -110,6 +110,7 @@ export function Directory({ kind }: { kind: Kind }) {
     <header className="-mt-1.5">
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">{title}</h1></div>
     </header>
+    {/* a driver's whole row is the link: the name's link is stretched over it */}
     {state.status === 'loading' ? <Loading label={`Loading ${kind}…`}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={L.lead}
@@ -125,9 +126,9 @@ export function Directory({ kind }: { kind: Kind }) {
               {current ? header('current', String(current), `Points in ${current} so far`) : null}</tr></thead>
             <tbody>{rows.slice(0, shown).map((e, i) => {
               const team = kind === 'drivers' ? e.last_team?.name : kind === 'nations' ? undefined : e.name
-              return <tr key={e.id} className="tint standing-row" style={{ ...colour(team, e.last_season), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
+              return <tr key={e.id} className={`tint standing-row ${kind === 'drivers' ? 'relative' : ''}`} style={{ ...colour(team, e.last_season), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
                 <td>{i + 1}</td>
-                <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : kind === 'drivers' ? <Link to={`/history/drivers/${e.id}`} className="hover:underline underline-offset-3">{e.name}</Link> : e.name}
+                <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : kind === 'drivers' ? <Link to={`/history/drivers/${e.id}`} className="after:absolute after:inset-0 hover:underline underline-offset-3">{e.name}</Link> : e.name}
                   {e.nationality && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{e.nationality}</span>}</div></th>
                 {columns.map(c => <td key={c.key + c.label} className={`[&.score]:text-ink [&.score]:font-bold [&.score]:text-[15px] ${c.key === 'wins' ? 'score' : c.key.includes('titles') ? 'titles' : undefined}`}>{c.cell(e)}</td>)}
                 {current ? <td>{e.current ? <>{fmt(e.current.points)}<small className="block text-muted text-[10.5px]">{e.current.position ? `P${e.current.position}` : ''}</small></> : '–'}</td> : null}
