@@ -58,7 +58,7 @@ export function FanCalendarPage() {
           <div>
             <p className="eyebrow"><Link to="/community">Community</Link> · fan calendar · {c.status === 'published' ? 'published' : 'draft'}</p>
             <h1>{doc.title}</h1>
-            <p className="mt-3 gap-x-1.5 gap-y-1 flex flex-wrap items-center text-muted text-[14px]"><span className="mr-1.5 size-7 rounded-circle grid items-center justify-items-center text-[11px] font-extrabold text-white bg-transparent bg-[linear-gradient(135deg,#8b7cf6,#ff5c8a)]" aria-hidden="true">{initials}</span>{c.author} · updated {day(c.updated)} · revision {c.revision} · {c.check.publishable
+            <p className="mt-3 gap-x-1.5 gap-y-1 flex flex-wrap items-center text-muted text-[14px]"><span className="mr-1.5 size-7 rounded-circle grid items-center justify-items-center text-[11px] font-extrabold text-white bg-transparent bg-[linear-gradient(135deg,#8b7cf6,#ff5c8a)]" aria-hidden="true">{initials}</span>{c.author} · updated {day(c.updated)} · {c.check.publishable
               ? <span className="text-[#4ade80] light:text-[#15803d]">passes every builder rule</span> : <span className="bad">breaks a builder rule</span>}</p>
           </div>
           <div className="gap-2 flex items-center flex-wrap justify-end">
