@@ -1,4 +1,4 @@
-import { Fragment, useMemo, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -10,6 +10,9 @@ import { driverColours } from '../theme/teamColours'
 import { champBeat, champBest50, champField, champSeasons, champSide, champTitleCar } from '../methods/drivers'
 import type { Champions as AllChampions, ChampionField, ChampionTitle } from '../api/types/champions'
 import type { ChampionDriver, ChampionSeason, ChampionSpan, Count } from '../api/types/champion-driver'
+import { CarChart } from './CarChart'
+import { HowHardCard } from './HowHard'
+import { runs, surname, TONE, tone, type Picked } from './picked'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
 /* Champions and their cars, in qualifying (since 1950) and in the race (since 1996): every season's field, every title car, and up to three drivers side by side over a span
@@ -20,18 +23,10 @@ const SPANS: Record<SpanKey, string> = { career: 'Whole career', first12: 'First
 const BY_LABEL = Object.fromEntries(Object.entries(SPANS).map(([k, v]) => [v, k as SpanKey])) as Record<string, SpanKey>
 const DEFAULT = ['michael_schumacher', 'hamilton', 'max_verstappen']
 
-/** A driver on screen: their data and their colour in both themes. */
-export type Picked = { d: ChampionDriver; dark: string; light: string }
-
-/** The colour of a picked driver, in the current theme (`var(--c)` inside). */
-const TONE = '[--c:var(--cd)] light:[--c:var(--cl)]'
-const tone = (p: Picked) => ({ '--cd': p.dark, '--cl': p.light }) as CSSProperties
-
 const pct = (v: number, d = 2) => { const t = Math.abs(v).toFixed(d); return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t + ' %' }
 const share = (c: Count) => c.share == null ? '–' : (c.share * 100).toFixed(1) + ' %'
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 const raceLabel = (key: string) => `${key.slice(0, 4)} R${Number(key.slice(5))}`
-const surname = (name: string) => name.split(' ').slice(-1)[0]
 const years = (s?: ChampionSpan) => !s || s.first == null ? 'no seasons' : s.first === s.last ? String(s.first) : `${s.first}–${s.last}`
 
 export const spanOf = (p: Picked, k: SpanKey) => p.d.spans.find(s => s.span === k)
@@ -76,9 +71,6 @@ export function RaceFrom({ picks, data }: { picks: Picked[]; data: AllChampions 
     {some.length > 0 && ` Earlier seasons of ${names(some)} have no race figure.`}{none.length > 0 && ` ${names(none)} raced before that: use Qualifying.`}</p>
 }
 
-/** "1950–1953, 1996 and 1997" from a list of seasons. */
-const runs = (ys: number[]) => ys.reduce<number[][]>((a, y) => { const l = a[a.length - 1]; if (l && l[1] === y - 1) l[1] = y; else a.push([y, y]); return a }, [])
-  .map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(', ')
 /** The note on the seasons without figures. */
 const leftOut = (d: AllChampions): (readonly [string, string])[] => d.unmeasured.length
   ? [[runs(d.unmeasured.map(u => u.season)), 'Team pace only: too few cars had a driver linked to the other teams through earlier teammates, so the drivers could not be taken out.']] : []
@@ -128,6 +120,7 @@ export function ChampionsView() {
       </div>
       <RaceFrom picks={picked} data={data}/>
     </Card>
+    <HowHardCard data={data} picks={picked}/>
     <FieldCard data={data} picks={picked} span={span}/>
     <TitleCarCard data={data} picks={picked}/>
     <SideCard picks={picked} span={span}/>
@@ -250,6 +243,7 @@ const counted = (c: Count) => ({ main: c.n, sub: share(c), v: c.share ?? undefin
 const outOf = (c: Count) => ({ main: `${c.n} of ${c.of}`, sub: share(c), v: c.share ?? undefined })
 const ROWS: (string | Row)[] = [
   'Results',
+  { label: 'Teams', cell: s => ({ main: s.teams.length ? s.teams.join(', ') : '–' }) },
   { label: 'Grands Prix started', cell: s => ({ main: s.starts }) },
   { label: 'Titles', best: 'max', cell: s => ({ main: s.titles, v: s.titles }) },
   { label: 'Constructors\' titles of their team', best: 'max', cell: s => ({ main: s.team_titles, v: s.team_titles }) },
@@ -262,6 +256,7 @@ const ROWS: (string | Row)[] = [
   { label: 'Pole to win', best: 'max', cell: s => outOf(s.pole_wins) },
   { label: 'Front-row starts', best: 'max', cell: s => counted(s.front_rows) },
   { label: 'Front row to win', best: 'max', cell: s => outOf(s.front_row_wins) },
+  { label: 'From 2nd on the grid to win', best: 'max', cell: s => outOf(s.second_wins) },
   { label: 'Won from 3rd or further back', best: 'max', cell: s => outOf(s.back_wins) },
   'What they had',
   { label: 'Seasons in the quickest car', cell: s => ({ main: `${s.fastest_car.n} of ${s.fastest_car.of}` }) },
@@ -299,9 +294,10 @@ export function SideCard({ picks, span, title = 'Side by side' }: { picks: Picke
   </Card>
 }
 
-/** Where each driver's car ranked, season by season. */
+/** Each driver's car, season by season: how far ahead or behind it was (chart), or where it ranked (strip). */
 export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: SpanKey; data: AllChampions }) {
   const race = data.session === 'race'
+  const [view, setView] = useState<'Chart' | 'Strip'>('Chart')
   const n = Math.max(1, ...picks.map(p => seasonsIn(p, span).length))
   const cell = (s: ChampionSeason | undefined, i: number) => {
     if (!s) return <span key={i}/>
@@ -315,7 +311,16 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
       {k ? ordinal(k) : '–'}{s.champion && <em className="absolute bottom-0.5 right-1.25 not-italic text-[11px]">★</em>}
     </span>
   }
-  return <Card eyebrow={`${SPANS[span]} · season 1 to ${n}`} title="Their cars, season by season">
+  return <Card eyebrow={`${SPANS[span]} · season 1 to ${n}`} title="Their cars, season by season"
+    actions={<Segments label="Show as" options={['Chart', 'Strip'] as const} value={view} change={setView}/>}>
+    {view === 'Chart' ? <>
+      {picks.map(p => <div key={p.d.driver.id} className={`${TONE} py-3.5 border-t border-line first-of-type:border-t-0`} style={tone(p)}>
+        <p className="mb-1 font-bold"><i className="size-2.5 mr-2.25 rounded-full inline-block bg-(--c)"/>{p.d.driver.name} <small className="ml-1 text-muted text-[12.5px] font-medium">{years(spanOf(p, span))}</small></p>
+        {seasonsIn(p, span).length ? <CarChart id={p.d.driver.id} name={p.d.driver.name} seasons={seasonsIn(p, span)} of={n}/> : <p className="text-muted text-[12.5px]">No seasons here.</p>}
+      </div>)}
+      <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>above the line: how far their car was ahead of every other · below: how far it was behind the quickest</span>
+        <span>★ and full colour: title season</span><span>under each year: the quickest other car</span></p>
+    </> : <>
     {picks.map(p => { const s = spanOf(p, span), list = seasonsIn(p, span)
       return <div key={p.d.driver.id} className={`${TONE} py-3 gap-4 grid grid-cols-[150px_minmax(0,1fr)_230px] items-center border-t border-line first-of-type:border-t-0 upto-900:grid-cols-1`} style={tone(p)}>
         <div className="font-bold">{p.d.driver.name}<small className="block text-muted text-[12.5px] font-medium">{years(s)}</small></div>
@@ -326,7 +331,8 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
       </div> })}
     <p className="gap-x-5 gap-y-2 mt-3 flex flex-wrap text-muted text-[12.5px]"><span>cell: where the car ranked on {race ? 'race' : 'one-lap'} pace that season, {data.basis === 'team' ? 'as driven' : 'drivers taken out'}</span><span>★ champion</span>
       <span>darker: quicker car</span><span>right: the car against the quickest other car on average, minus is ahead of it</span></p>
-    <Method m={champSeasons} notes={[...leftOut(data), ...(race ? RACE_NOTES : [['2003–2005', 'Hatched: a weaker measure, left out of the averages on the right.']] as const), ['A dash', 'The car was not ranked: hover the cell for why.']]}/>
+    </>}
+    <Method m={champSeasons} notes={[...leftOut(data), ...(race ? RACE_NOTES : [['2003–2005', 'Hatched: a weaker measure, left out of the strip\'s averages.']] as const), ['A dash', 'The car was not ranked: hover it for why.']]}/>
   </Card>
 }
 
@@ -342,7 +348,7 @@ export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
           title={t.diff ? `the runner-up's car minus the champion's: ${pct(t.diff.pct)} (80 %: ${pct(t.diff.lo)} to ${pct(t.diff.hi)})` : undefined}>
           <span className="font-[750]">{t.season}</span>
           <span className="text-muted">beat <b className="text-ink font-[650]">{t.runner.name}</b> · {t.runner_team.name}, {relation(t)}</span>
-          <span className="text-right text-muted tabular-nums">by {t.margin_points} pt{t.margin_points === 1 ? '' : 's'}</span></div>)
+          <span className="text-right text-muted tabular-nums">by {Number(t.margin_points.toFixed(2))} pt{t.margin_points === 1 ? '' : 's'}</span></div>)
           : <p className="text-muted text-[12.5px]">No title in these seasons.</p>}
       </Fragment> })}
     <Method m={champBeat} notes={[['Ranges', 'Hover a title for the 80 % range of the two cars\' difference.']]}/>

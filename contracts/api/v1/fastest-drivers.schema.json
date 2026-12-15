@@ -1,0 +1,182 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "EraStep": {
+      "additionalProperties": false,
+      "properties": {
+        "season": {
+          "type": "integer"
+        },
+        "step": {
+          "$ref": "#/$defs/Ranged"
+        }
+      },
+      "required": [
+        "season",
+        "step"
+      ],
+      "type": "object"
+    },
+    "FastestDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "comparisons": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "first": {
+          "type": "integer"
+        },
+        "last": {
+          "type": "integer"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "last_team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "mates": {
+          "items": {
+            "$ref": "#/$defs/DriverRef"
+          },
+          "type": "array"
+        },
+        "rank": {
+          "type": "integer"
+        },
+        "rank_hi": {
+          "type": "integer"
+        },
+        "rank_lo": {
+          "type": "integer"
+        },
+        "steps": {
+          "type": "number"
+        },
+        "steps_hi": {
+          "type": "number"
+        },
+        "steps_lo": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "comparisons",
+        "driver",
+        "first",
+        "last",
+        "last_season",
+        "last_team",
+        "mates",
+        "rank",
+        "rank_hi",
+        "rank_lo",
+        "steps",
+        "steps_hi",
+        "steps_lo"
+      ],
+      "type": "object"
+    },
+    "FastestDriversResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "best3": {
+          "items": {
+            "$ref": "#/$defs/FastestDriver"
+          },
+          "type": "array"
+        },
+        "career": {
+          "items": {
+            "$ref": "#/$defs/FastestDriver"
+          },
+          "type": "array"
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "spread": {
+          "items": {
+            "$ref": "#/$defs/EraStep"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "best3",
+        "career",
+        "first_season",
+        "session",
+        "spread"
+      ],
+      "type": "object"
+    },
+    "Ranged": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "pct": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "pct"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/FastestDriversResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "fastest-drivers"
+}

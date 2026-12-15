@@ -6,6 +6,7 @@ export interface Champions {
   champions: ChampionPerson[]
   field: ChampionField[]
   first_season: number
+  odds: TitleOddsAll
   session: string
   title_cars: TitleCarSummary
   titles: ChampionTitle[]
@@ -43,6 +44,20 @@ export interface Ranged {
   lo: number
   pct: number
 }
+export interface TitleOddsAll {
+  favourite_right: number
+  first_season: number
+  measured: number
+  titles: TitleOdds[]
+}
+export interface TitleOdds {
+  car: number | null
+  driver: DriverRef
+  season: number
+  seat: number | null
+  team: TeamRef
+  why: string | null
+}
 export interface TitleCarSummary {
   biggest: ChampionTitle | null
   fastest: number
@@ -65,6 +80,7 @@ export interface ChampionTitle {
 export interface ChampionCar {
   events: number
   gap: Ranged
+  next_team: string | null
   of: number | null
   p_fastest: number | null
   rank: number | null

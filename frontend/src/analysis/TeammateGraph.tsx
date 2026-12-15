@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -10,6 +10,8 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { TeammateGraph as Graph } from '../api/types/teammate-graph'
 import type { DriverCompare, CompareGap } from '../api/types/driver-compare'
+import { EraCard, FastestCard, useFastest } from './FastestDrivers'
+import { surname } from './picked'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 
 const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
@@ -19,17 +21,11 @@ const tgResultB = 'text-[26px] font-[650] tracking-[-.02em]'
 const gClass = 'grid justify-items-end text-[14.5px] font-[650] tabular-nums'
 
 /* The all-time teammate graph: every driver since 1996 linked by the teammates he was measured against, any two
-   driver-seasons compared through the chain of teammates, link by link, and each driver's best season. */
+   driver-seasons compared through the chain of teammates, link by link, the fastest drivers since 1950 and how far apart drivers were. */
 
 type Kind = 'qualifying' | 'race'
 type Skill = Graph['race']['skills'][number]
-const Z80 = 1.2816
 const signed = (v: number) => (v > 0.00005 ? '+' : v < -0.00005 ? '−' : '±') + Math.abs(v).toFixed(2) + ' %'
-/** The family name with its particles (de la Rosa, de Vries, van der Garde). */
-const surname = (name: string) => {
-  const w = name.split(' '), i = w.findIndex((x, k) => k > 0 && /^(de|la|van|von|der|di|da|del|du|le)$/.test(x))
-  return i > 0 ? w.slice(i).join(' ') : w[w.length - 1]
-}
 const span = (a: number, b: number) => a === b ? String(a) : `${a}–${b}`
 const FIRST_FULL = 2018
 const W = 1400, H = 600, PX = 40, PT = 34, PB = 34
@@ -77,13 +73,6 @@ function layout(g: Graph, kind: Kind) {
   return { nodes, edges, at, y0, y1, X: (y: number) => PX + (y - y0) / Math.max(1, y1 - y0) * (W - 2 * PX) }
 }
 
-/** Each driver's best season of a kind (at least 8 comparisons), the quickest first. */
-function peaks(skills: Skill[]) {
-  const best = new Map<string, Skill>()
-  for (const s of skills) if (s.comparisons >= 8 && (!best.has(s.driver) || s.mean_pct < best.get(s.driver)!.mean_pct)) best.set(s.driver, s)
-  return [...best.values()].sort((a, b) => a.mean_pct - b.mean_pct)
-}
-
 export function TeammateGraphView() {
   const [search, setSearch] = useSearchParams()
   const set = (changes: Record<string, string | undefined>) => {
@@ -103,8 +92,11 @@ export function TeammateGraphView() {
 function GraphBody({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearchParams; set: (c: Record<string, string | undefined>) => void }) {
   const skills = g[kind].skills
   const skill = useMemo(() => new Map(skills.map(s => [s.driver + '|' + s.season, s])), [skills])
-  const best = useMemo(() => peaks(skills), [skills])
-  const bestOf = (id: string) => peaks(skills.filter(s => s.driver === id))[0]?.season ?? skills.filter(s => s.driver === id).slice(-1)[0]?.season
+  /** A driver's quickest season with at least 8 comparisons, within the given ones when they have one there; else their last. */
+  const bestOf = (id: string, first = 0, last = 9999) => {
+    const mine = skills.filter(s => s.driver === id), known = mine.filter(s => s.comparisons >= 8), there = known.filter(s => s.season >= first && s.season <= last)
+    return [...(there.length ? there : known)].sort((x, y) => x.mean_pct - y.mean_pct)[0]?.season ?? mine[mine.length - 1]?.season
+  }
   const has = (id: string) => skills.some(s => s.driver === id)
   const a = has(search.get('a') ?? '') ? search.get('a')! : 'michael_schumacher'
   const b = has(search.get('b') ?? '') ? search.get('b')! : 'max_verstappen'
@@ -113,29 +105,26 @@ function GraphBody({ g, kind, search, set }: { g: Graph; kind: Kind; search: URL
   const cmp = useApi(signal => as && bs ? api.driverCompare(a, as, b, bs, signal) : Promise.resolve(null), [a, as, b, bs])
   const c = cmp.status === 'ok' ? cmp.data : null
   const keep = { a, b, a_season: String(as), b_season: String(bs), kind: kind === 'race' ? 'race' : undefined }
-  const names = useMemo(() => new Map(g.drivers.map(d => [d.driver.id, d.driver.name])), [g])
+  const fastest = useFastest(kind)
+  const versus = useRef<HTMLElement>(null)
   return <>
     <div className="gap-3 flex items-center flex-wrap">
       <Segments label="Skill" options={['Qualifying', 'Race pace'] as const} value={kind === 'race' ? 'Race pace' : 'Qualifying'}
         change={v => set({ ...keep, kind: v === 'Race pace' ? 'race' : undefined })}/>
       <span className={paceChip}>each driver-season its own skill</span>
     </div>
-    <section className="tg-vs gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1.1fr)] items-stretch [&&]:upto-1100:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] [&&&]:upto-700:grid-cols-[1fr]" aria-label="The two drivers compared">
+    <section ref={versus} className="tg-vs scroll-mt-24 gap-4.5 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_minmax(0,1.1fr)] items-stretch [&&]:upto-1100:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] [&&&]:upto-700:grid-cols-[1fr]" aria-label="The two drivers compared">
       <Who g={g} skills={skills} id={a} season={as} tone="a" onPick={(id, y) => set({ ...keep, a: id, a_season: String(y ?? bestOf(id)) })}/>
       <span className="swap-arrow size-15 rounded-circle border border-line self-center grid items-center justify-items-center bg-surface text-[22px] font-semibold [box-shadow:0_0_44px_-8px_#8a5cff90]" aria-hidden="true">vs</span>
       <Who g={g} skills={skills} id={b} season={bs} tone="b" onPick={(id, y) => set({ ...keep, b: id, b_season: String(y ?? bestOf(id)) })}/>
       <Result c={c} kind={kind} stale={cmp.status === 'ok' && !!cmp.stale}/>
     </section>
+    <FastestCard state={fastest} kind={kind} canCompare={has} onPick={(id, first, last) => {
+      set({ ...keep, b: id, b_season: String(bestOf(id, first, last)) }); versus.current?.scrollIntoView({ behavior: 'smooth' }) }}/>
     <GraphCard g={g} kind={kind} chain={c?.chain ?? []} onPick={id => set({ ...keep, b: id, b_season: String(bestOf(id)) })}/>
     <div className="gap-5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch [&&]:upto-1100:grid-cols-[1fr]">
       <ChainCard c={c} kind={kind} skill={skill}/>
-      <Card className="swap-card" eyebrow={`Best season of each driver · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title="Peak seasons"
-        actions={<span className={paceChip}>against the average driver</span>}>
-        <PeakList best={best.slice(0, 12)} names={names} onPick={(id, y) => set({ ...keep, b: id, b_season: String(y) })}/>
-        <p className="swap-note">Each driver's quickest season with at least 8 teammate comparisons, in % of lap time against the average
-          driver of the whole graph (lower is quicker). The line is the 80 % range: drivers far from the rest of the graph, or with
-          few comparisons, get wider ranges. Click a season to compare it.</p>
-      </Card>
+      <EraCard state={fastest} kind={kind}/>
     </div>
     <Card className="champ-full swap-card" eyebrow="What the comparison stands on" title="Two eras of data">
       <div className="gap-3.5 grid grid-cols-[1fr_1fr] [&&]:upto-1100:grid-cols-[1fr]">
@@ -280,21 +269,4 @@ function ChainCard({ c, kind, skill }: { c: DriverCompare | null; kind: Kind; sk
     <p className="swap-note">Each figure is the first driver's skill minus the second's (minus = the first quicker), in % of lap time. The links
       are the fit's figures; the total comes from all comparisons at once, so it can differ a little from their sum.</p>
   </Card>
-}
-
-function PeakList({ best, names, onPick }: { best: Skill[]; names: Map<string, string>; onPick: (id: string, season: number) => void }) {
-  if (!best.length) return <Empty>No driver has 8 comparisons in a season yet.</Empty>
-  const lo = Math.min(...best.map(s => s.mean_pct - Z80 * s.sd_pct)), hi = Math.max(...best.map(s => s.mean_pct + Z80 * s.sd_pct))
-  const x = (v: number) => (v - lo) / Math.max(1e-6, hi - lo) * 100
-  return <ol className="gap-0.5 grid">
-    {best.map((s, i) => <li key={s.driver}>
-      <button className="px-1.5 py-1.75 gap-3 rounded-[10px] w-full grid grid-cols-[22px_minmax(0,1fr)_minmax(0,1fr)_64px] items-center text-left text-[13.5px] hover:bg-surface-hover" type="button" onClick={() => onPick(s.driver, s.season)} title={`80 % range ${signed(s.mean_pct - Z80 * s.sd_pct)} to ${signed(s.mean_pct + Z80 * s.sd_pct)} · ${s.comparisons} comparisons`}>
-        <span className="r text-quiet font-bold text-right">{i + 1}</span>
-        <span className="truncate">{names.get(s.driver) ?? s.driver} <small className="text-quiet">{s.season}</small></span>
-        <span className="relative h-3.5"><i className="top-1.25 rounded-[2px] absolute h-1 bg-line" style={{ left: `${x(s.mean_pct - Z80 * s.sd_pct)}%`, width: `${x(s.mean_pct + Z80 * s.sd_pct) - x(s.mean_pct - Z80 * s.sd_pct)}%` }}/>
-          <em className="top-px size-3 rounded-circle absolute transform-[translateX(-50%)] bg-[#e0a21a]" style={{ left: `${x(s.mean_pct)}%` }}/></span>
-        <span className="text-right text-muted tabular-nums">{signed(s.mean_pct)}</span>
-      </button>
-    </li>)}
-  </ol>
 }

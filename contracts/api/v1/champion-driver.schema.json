@@ -37,6 +37,12 @@
         "gap": {
           "$ref": "#/$defs/Ranged"
         },
+        "next_team": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "of": {
           "type": [
             "integer",
@@ -90,6 +96,7 @@
       "required": [
         "events",
         "gap",
+        "next_team",
         "of",
         "p_fastest",
         "rank",
@@ -116,6 +123,16 @@
         },
         "last_team": {
           "$ref": "#/$defs/TeamRef"
+        },
+        "odds": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DriverTitleOdds"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "seasons": {
           "items": {
@@ -144,6 +161,7 @@
         "basis",
         "driver",
         "last_team",
+        "odds",
         "seasons",
         "session",
         "spans",
@@ -280,6 +298,9 @@
         "seasons": {
           "type": "integer"
         },
+        "second_wins": {
+          "$ref": "#/$defs/Count"
+        },
         "span": {
           "type": "string"
         },
@@ -288,6 +309,12 @@
         },
         "team_titles": {
           "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "titles": {
           "type": "integer"
@@ -325,9 +352,11 @@
         "poles",
         "retirements",
         "seasons",
+        "second_wins",
         "span",
         "starts",
         "team_titles",
+        "teams",
         "titles",
         "vs_next_other_pct",
         "vs_next_titles_pct",
@@ -438,6 +467,40 @@
       ],
       "type": "object"
     },
+    "DriverTitleOdds": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "type": "number"
+        },
+        "car_share": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "measured": {
+          "type": "integer"
+        },
+        "seat": {
+          "type": "number"
+        },
+        "titles": {
+          "items": {
+            "$ref": "#/$defs/TitleOdds"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "car",
+        "car_share",
+        "measured",
+        "seat",
+        "titles"
+      ],
+      "type": "object"
+    },
     "Ranged": {
       "additionalProperties": false,
       "properties": {
@@ -471,6 +534,47 @@
       "required": [
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "TitleOdds": {
+      "additionalProperties": false,
+      "properties": {
+        "car": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seat": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "car",
+        "driver",
+        "season",
+        "seat",
+        "team",
+        "why"
       ],
       "type": "object"
     }

@@ -1,0 +1,23 @@
+import type { CSSProperties } from 'react'
+import type { ChampionDriver } from '../api/types/champion-driver'
+
+/* What the champions' cards share: a driver on screen with their colour, and how names and lists of seasons are written. */
+
+/** A driver on screen: their data and their colour in both themes. */
+export type Picked = { d: ChampionDriver; dark: string; light: string }
+
+/** The colour of a picked driver, in the current theme (`var(--c)` inside). */
+export const TONE = '[--c:var(--cd)] light:[--c:var(--cl)]'
+export const tone = (p: Picked) => ({ '--cd': p.dark, '--cl': p.light }) as CSSProperties
+/** A team's colour from `colour()`, as `var(--c)`. */
+export const TEAM_TONE = '[--c:var(--team-dark)] light:[--c:var(--team-light)]'
+
+/** The family name with its particles (de la Rosa, van der Garde), without a Jr. */
+export const surname = (name: string) => {
+  const w = name.replace(/ Jr\.$/, '').split(' '), i = w.findIndex((x, k) => k > 0 && /^(de|la|van|von|der|di|da|del|du|le)$/.test(x))
+  return i > 0 ? w.slice(i).join(' ') : w[w.length - 1]
+}
+
+/** "1950–1953, 1996, 1997" from a list of seasons in order. */
+export const runs = (ys: number[]) => ys.reduce<number[][]>((a, y) => { const l = a[a.length - 1]; if (l && l[1] === y - 1) l[1] = y; else a.push([y, y]); return a }, [])
+  .map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(', ')

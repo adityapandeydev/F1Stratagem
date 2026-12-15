@@ -30,6 +30,7 @@ use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::{self, GapRow, STARTED};
 use crate::teammates::race_history;
+use crate::title_odds;
 
 pub const DRAWS: usize = 1000;
 /// Cars this close (%) share a rank.
@@ -157,6 +158,9 @@ pub struct Counts {
     pub pole_wins: i32,
     pub front: i32,
     pub front_wins: i32,
+    /// Started 2nd, and won from there.
+    pub second: i32,
+    pub second_wins: i32,
     pub back: i32,
     pub back_wins: i32,
     /// (first event, last event, wins, podiums, poles)
@@ -176,6 +180,8 @@ pub fn counts(starts: &[&Start]) -> Counts {
         c.pole_wins += (s.pole && s.win) as i32;
         c.front += front as i32;
         c.front_wins += (front && s.win) as i32;
+        c.second += (s.grid == Some(2)) as i32;
+        c.second_wins += (s.grid == Some(2) && s.win) as i32;
         c.back += !front as i32;
         c.back_wins += (!front && s.win) as i32;
     }
@@ -196,7 +202,7 @@ pub fn counts(starts: &[&Start]) -> Counts {
 }
 
 /// Event -> output id of the outputs with exactly these fingerprints.
-fn output_ids(tx: &mut Transaction, kind: &str, fps: &BTreeMap<String, String>) -> Result<HashMap<String, i64>> {
+pub fn output_ids(tx: &mut Transaction, kind: &str, fps: &BTreeMap<String, String>) -> Result<HashMap<String, i64>> {
     let (scopes, prints): (Vec<String>, Vec<String>) = fps.iter().map(|(s, f)| (s.clone(), f.clone())).unzip();
     let mut out = HashMap::new();
     for r in tx.query(
@@ -210,8 +216,8 @@ fn output_ids(tx: &mut Transaction, kind: &str, fps: &BTreeMap<String, String>) 
     Ok(out)
 }
 
-const UP: [&str; 8] = ["pace.team_qualifying", "teammates.unified", "results.race", "stats.event", "standings.event", "pace.car_qualifying", "pace.race",
-    "pace.car_race"];
+const UP: [&str; 9] = ["pace.team_qualifying", "teammates.unified", "results.race", "stats.event", "standings.event", "pace.car_qualifying", "pace.race",
+    "pace.car_race", "skills.full"];
 
 pub struct Champions {
     up: OnceCell<Vec<BTreeMap<String, String>>>,
@@ -240,6 +246,7 @@ impl Champions {
                 fp(&crate::car_quali::CarQualifyingPace::new())?,
                 fp(&crate::timing::race_pace::RacePaceRace::new())?,
                 fp(&crate::car_race::CarRacePace::new())?,
+                fp(&crate::full_skills::FullSkills::new())?,
             ];
             let _ = self.up.set(v);
         }
@@ -277,7 +284,8 @@ impl Product for Champions {
 
     fn algorithm_version(&self) -> i32 {
         // 3: qualifying 1950-1995 on skills known before each weekend (no hindsight); race pace from 1996; constructors' titles
-        3
+        // 4: the chance of each title with an average driver in the champion's place; the quickest other car; the teams
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -318,8 +326,8 @@ impl Product for Champions {
             }
         }
         let ids = |tx: &mut Transaction, k: &str| -> Result<HashMap<String, i64>> { output_ids(tx, k, &fps.get(k).cloned().unwrap_or_default()) };
-        let (tq, uni, results, stats, standings, car, race, car_race) = (ids(tx, UP[0])?, ids(tx, UP[1])?, ids(tx, UP[2])?, ids(tx, UP[3])?,
-            ids(tx, UP[4])?, ids(tx, UP[5])?, ids(tx, UP[6])?, ids(tx, UP[7])?);
+        let (tq, uni, results, stats, standings, car, race, car_race, full) = (ids(tx, UP[0])?, ids(tx, UP[1])?, ids(tx, UP[2])?, ids(tx, UP[3])?,
+            ids(tx, UP[4])?, ids(tx, UP[5])?, ids(tx, UP[6])?, ids(tx, UP[7])?, ids(tx, UP[8])?);
         let list = |m: &HashMap<String, i64>| -> Vec<i64> { m.values().copied().collect() };
 
         // every Grand Prix's pace, per session and season
@@ -486,14 +494,24 @@ impl Product for Champions {
                   &m_hi.unwrap_or(f64::NAN), &f[3].unwrap(), &l_lo.unwrap_or(f64::NAN), &l_hi.unwrap_or(f64::NAN), &weak(session, season), &conditions, &basis, &session],
             )?;
         }
+        let name_of = |season: i64, team: &str| team_names.get(&(season, team.to_string())).cloned().unwrap_or_else(|| team.trim_start_matches("f1db:").to_string());
         for (((session, basis), season, team), c) in &car_rows {
-            let name = team_names.get(&(*season, team.clone())).cloned().unwrap_or_else(|| team.trim_start_matches("f1db:").to_string());
+            let name = name_of(*season, team);
             let r = c.rank;
+            // the quickest other regular car
+            let next: Option<String> = r.and_then(|_| {
+                car_rows
+                    .range(((*session, *basis), *season, String::new())..)
+                    .take_while(|(k, _)| k.0 == (*session, *basis) && k.1 == *season)
+                    .filter(|(k, x)| x.regular && k.2 != *team)
+                    .min_by(|a, b| a.1.gap.total_cmp(&b.1.gap))
+                    .map(|(k, _)| name_of(*season, &k.2))
+            });
             tx.execute(
                 "insert into analysis.champion_cars (output_id, season, team_id, team_name, events, regular, gap_pct, gap_lo, gap_hi, rank, rank_lo, rank_hi,
-                     of_teams, p_fastest, vs_next_pct, vs_next_lo, vs_next_hi, basis, session) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
+                     of_teams, p_fastest, vs_next_pct, vs_next_lo, vs_next_hi, basis, session, next_team_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)",
                 &[&out_id, &(*season as i32), team, &name, &c.events, &c.regular, &c.gap, &c.glo, &c.ghi, &r.map(|x| x.0), &r.map(|x| x.1), &r.map(|x| x.2),
-                  &r.map(|x| x.3), &r.map(|x| x.4), &r.map(|x| x.5), &r.map(|x| x.6), &r.map(|x| x.7), basis, session],
+                  &r.map(|x| x.3), &r.map(|x| x.4), &r.map(|x| x.5), &r.map(|x| x.6), &r.map(|x| x.7), basis, session, &next],
             )?;
         }
 
@@ -536,6 +554,75 @@ impl Product for Champions {
                 &[&out_id, &(y as i32), d, &ct, r, &names.get(r).cloned().unwrap_or_else(|| r.clone()), &rt, &rt_name, &margin, &(ct == rt), &point, &lo, &hi, &view.1, &view.0],
             )?;
         }
+
+        // each title with an average driver in the champion's place
+        let mut skill: HashMap<(String, String, i64), f64> = HashMap::new();
+        for r in tx.query("select kind, driver_id, season, mean_pct from analysis.full_skills where output_id = any($1) and param = 'skill'", &[&list(&full)])? {
+            skill.insert((r.get(0), r.get(1), r.get::<_, i32>(2) as i64), r.get(3));
+        }
+        let mut contested: Vec<title_odds::Season> = Vec::new();
+        let mut without: BTreeMap<i64, String> = BTreeMap::new();
+        let race_from = field_point.keys().filter(|k| k.0 .0 == SESSIONS[1]).map(|k| k.1).min().unwrap_or(i64::MAX);
+        for (&y, d) in &champion {
+            if y < race_from {
+                without.insert(y, format!("Race pace is measured from {race_from}."));
+                continue;
+            }
+            if let Some((_, _, why)) = unmeasured.iter().find(|u| u.1 == y) {
+                without.insert(y, why.clone());
+                continue;
+            }
+            // the car's gap and the driver's skill in one session
+            let of = |k: usize, d: &str, team: &str| -> Option<(f64, f64)> {
+                let car = car_rows.get(&((SESSIONS[k], BASES[0]), y, team.to_string())).filter(|c| c.regular)?;
+                Some((car.gap, *skill.get(&(SESSIONS[k].to_string(), d.to_string(), y))?))
+            };
+            let mut drivers: Vec<title_odds::Entrant> = Vec::new();
+            let mut busiest = 0;
+            for (d, ss) in &starts {
+                let n = ss.iter().filter(|s| s.event.starts_with(&format!("{y}-"))).count() as i32;
+                busiest = busiest.max(n);
+                let Some(team) = main_team(d, y).filter(|_| n > 0) else { continue };
+                if let (Some(q), Some(r)) = (of(0, d, &team), of(1, d, &team)) {
+                    drivers.push(title_odds::Entrant { driver: d.clone(), team, starts: n, car: [q.0, r.0], skill: [q.1, r.1] });
+                }
+            }
+            drivers.retain(|x| x.starts * 2 >= busiest);
+            match drivers.iter().position(|x| x.driver == *d) {
+                Some(c) => contested.push(title_odds::Season { season: y, drivers, champion: c }),
+                None => {
+                    without.insert(y, "The champion's car or skill is not measured in both qualifying and the race.".into());
+                }
+            }
+        }
+        let odds: BTreeMap<i64, title_odds::Odds> = title_odds::odds(&contested).into_iter().map(|o| (o.season, o)).collect();
+        for (y, d) in &champion {
+            let Some(team) = main_team(d, *y) else { continue };
+            let o = odds.get(y);
+            tx.execute(
+                "insert into analysis.champion_odds (output_id, season, driver_id, team_id, team_name, car_chance, seat_chance, own_chance, favourite, reason)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+                &[&out_id, &(*y as i32), d, &team, &name_of(*y, &team), &o.map(|x| x.car), &o.map(|x| x.seat), &o.map(|x| x.own), &o.map(|x| x.favourite), &without.get(y)],
+            )?;
+        }
+
+        // the teams a driver started for in these seasons, in order, by the names they raced under
+        let raced_for = |d: &str, seasons: &BTreeSet<i64>| -> Vec<String> {
+            let mut v: Vec<(String, String)> = Vec::new();
+            for y in seasons {
+                for (team, (_, last)) in team_starts.get(&(d.to_string(), *y)).into_iter().flatten() {
+                    v.push((last.clone(), name_of(*y, team)));
+                }
+            }
+            v.sort();
+            let mut out: Vec<String> = Vec::new();
+            for (_, n) in v {
+                if !out.contains(&n) {
+                    out.push(n);
+                }
+            }
+            out
+        };
         for (d, ys) in &seasons_of {
             let titles: BTreeSet<i64> = ys.iter().map(|x| x.0).filter(|y| champion.get(y) == Some(d)).collect();
             for (span, view) in SPANS.iter().flat_map(|sp| VIEWS.map(|v| (*sp, v))) {
@@ -574,12 +661,13 @@ impl Product for Champions {
                     "insert into analysis.champion_driver_spans (output_id, driver_id, span, first_season, last_season, seasons, starts, titles, wins, podiums,
                          fastest_laps, retirements, poles, pole_wins, front_rows, front_row_wins, back_starts, back_wins, car_seasons, fastest_car_seasons,
                          avg_gap_pct, vs_next_titles_pct, vs_next_other_pct, field_middle_pct, field_third_pct, best50_from, best50_to, best50_wins,
-                         best50_podiums, best50_poles, basis, session, team_titles)
-                     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)",
+                         best50_podiums, best50_poles, basis, session, team_titles, teams, second_starts, second_wins)
+                     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)",
                     &[&out_id, d, &span, &chosen.first().map(|x| x.0 as i32), &chosen.last().map(|x| x.0 as i32), &(chosen.len() as i32), &c.starts,
                       &(chosen.iter().filter(|x| titles.contains(&x.0)).count() as i32), &c.wins, &c.podiums, &c.fastest, &c.retired, &c.poles, &c.pole_wins,
                       &c.front, &c.front_wins, &c.back, &c.back_wins, &car_n, &fast, &avg(&gaps), &avg(&vt), &avg(&vo), &avg(&mid), &avg(&thr),
-                      &b_from, &b_to, &b_w, &b_p, &b_q, &view.1, &view.0, &(chosen.iter().filter(|(y, t)| makers.get(y) == Some(t)).count() as i32)],
+                      &b_from, &b_to, &b_w, &b_p, &b_q, &view.1, &view.0, &(chosen.iter().filter(|(y, t)| makers.get(y) == Some(t)).count() as i32),
+                      &raced_for(d, &set), &c.second, &c.second_wins],
                 )?;
             }
         }
@@ -633,9 +721,11 @@ mod tests {
         v[10].grid = Some(1);
         v[10].pole = true;
         v[59].win = true;
+        v[58].grid = Some(2);
+        v[59].grid = Some(2);
         let refs: Vec<&Start> = v.iter().collect();
         let c = counts(&refs);
-        assert_eq!((c.starts, c.wins, c.poles, c.pole_wins, c.front, c.front_wins, c.back_wins), (60, 11, 1, 1, 1, 1, 10));
+        assert_eq!((c.starts, c.wins, c.poles, c.pole_wins, c.front, c.front_wins, c.second, c.second_wins, c.back_wins), (60, 11, 1, 1, 3, 2, 2, 1, 9));
         let b = c.best50.unwrap();
         assert_eq!((b.0.as_str(), b.2), ("2000-10", 11), "the earliest window with the most wins");
         assert!(counts(&refs[..49]).best50.is_none());

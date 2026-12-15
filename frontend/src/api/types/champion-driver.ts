@@ -5,6 +5,7 @@ export interface ChampionDriver {
   basis: string
   driver: DriverRef
   last_team: TeamRef
+  odds: DriverTitleOdds | null
   seasons: ChampionSeason[]
   session: string
   spans: ChampionSpan[]
@@ -19,6 +20,21 @@ export interface TeamRef {
   id: string
   name: string
 }
+export interface DriverTitleOdds {
+  car: number
+  car_share: number | null
+  measured: number
+  seat: number
+  titles: TitleOdds[]
+}
+export interface TitleOdds {
+  car: number | null
+  driver: DriverRef
+  season: number
+  seat: number | null
+  team: TeamRef
+  why: string | null
+}
 export interface ChampionSeason {
   car: ChampionCar | null
   car_why: string | null
@@ -32,6 +48,7 @@ export interface ChampionSeason {
 export interface ChampionCar {
   events: number
   gap: Ranged
+  next_team: string | null
   of: number | null
   p_fastest: number | null
   rank: number | null
@@ -64,9 +81,11 @@ export interface ChampionSpan {
   poles: Count
   retirements: Count
   seasons: number
+  second_wins: Count
   span: string
   starts: number
   team_titles: number
+  teams: string[]
   titles: number
   vs_next_other_pct: number | null
   vs_next_titles_pct: number | null

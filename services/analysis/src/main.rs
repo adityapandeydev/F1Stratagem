@@ -130,6 +130,8 @@ enum Command {
         #[arg(long)]
         history_identity: bool,
     },
+    /// Test: how well the fastest drivers' model and its alternatives predict teammates left out.
+    FastestDriversCheck,
 }
 
 
@@ -429,6 +431,10 @@ fn main() -> Result<()> {
                 println!("migration {name}");
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
+        }
+        Command::FastestDriversCheck => {
+            let mut client = analysis::store::connect()?;
+            analysis::fastest_drivers::check(&mut client, Archive::locate(cli.data_root.as_deref())?.root())?;
         }
         Command::TimesOnlyCheck { seasons, history_identity } => {
             let mut client = analysis::store::connect()?;

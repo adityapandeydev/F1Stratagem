@@ -69,6 +69,29 @@ const CAR_SESSION: Part = ['Qualifying and race', <>Qualifying, from 1950: the t
 const DRIVER_OUT: Part = ['Driver out', 'Each driver\'s skill as known before that weekend, from earlier gaps between teammates, linked into one chain. Later results never change an earlier season. The chain starts in 1950 for qualifying before 1996, and again in 1996 for everything after it. A season whose drivers are not yet linked across the teams shows team pace only.']
 const RANGES: Part = ['Ranges', <>The <T k="range">80 % range</T> comes from redrawing the races 1,000 times, and for car only the drivers' skills with them.</>]
 
+export const champHard = method<{ right: number; of: number }>({ id: 'champ-hard', area: 'Drivers', card: 'How hard was it to win?', at: at('champions'), parts: c => [
+  ['The question', 'How often would this title still have been won with an average driver in the champion\'s place? The rivals, their cars and the teammate stay as they were.'],
+  ['Pale and full', 'Pale: the car still wins the title, with either of its drivers. Full: the average driver wins it. Added up over a driver\'s titles they give the two figures of the tile. The lower the figure, the more the titles depended on the driver.'],
+  ['Pace', <>Each driver's pace in a season is their car's (<T k="carOnly">car only</T>) plus their own <T k="skill">skill</T>, qualifying and race counted equally. The average driver has that season's mean skill, weighted by starts.</>],
+  ['From pace to chance', 'The quicker a driver, the likelier the title. How much likelier comes from who really won. For each season that is learned from the other seasons only, so no title explains itself.'],
+  ['How good it is', c.of ? `The real champion was the favourite in ${c.right} of the ${c.of} titles measured.` : 'The note on the card says how often the real champion was the favourite.'],
+  ['What it leaves out', 'Reliability, luck, strategy, team orders and points systems. It says how hard a title was on pace, not how well it was driven.']] })
+
+export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', card: 'The fastest drivers', at: at('all-time'), parts: () => [
+  ['Gaps', <>Only gaps between teammates in the same car, in % of lap time. Qualifying: each driver's best time of the weekend before 1996, <T k="dry">dry</T> sessions since. Race: <T k="racePace">race pace</T> in dry races. A gap of 5 % or more is a car in trouble and left out.</>],
+  ['Linked', 'Teammates change teams, so the gaps link every driver to the others. A driver beside a champion is not marked down for it, and one beside a weak teammate gains nothing.'],
+  ['Steps', 'Drivers were much further apart in 1950 than today. One step is how far apart drivers were at that time (the standard deviation), so 2 steps mean as much in 1955 as in 2023.'],
+  ['Age and first seasons', 'A driver may change from season to season, follows the usual curve with age, and is expected to be slower in the first two seasons. This keeps someone who met an ageing champion from looking too good.'],
+  ['Their time', 'Every season is measured against the average driver of that season. Whether a whole generation was better than another cannot be known from gaps between teammates.'],
+  ['The figure', 'Best three seasons: three measured seasons in a row (one may be missing) with the highest average. Whole career: every measured season. Seasons with more comparisons count more.'],
+  ['Place could be', <>The <T k="range">80 % range</T> of the place, from drawing all drivers' figures together 4,000 times.</>],
+  ['How it was chosen', 'Each part was kept because it predicts teammates better that were left out of the calculation.']] })
+
+export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far apart the drivers were', at: at('all-time'), parts: () => [
+  ['The line', 'How far apart drivers were, in % of lap time: the standard deviation of their speed, from the gaps between teammates who met at least 5 times, with the part that is only scatter from weekend to weekend taken out.'],
+  ['Each year', 'From the teammates within five seasons of it, so the line moves smoothly.'],
+  ['The shade', <>The <T k="range">80 % range</T>, from drawing the pairs of teammates again 400 times.</>]] })
+
 export const champField = method({ id: 'champ-field', area: 'Drivers', card: 'How close the field was', at: at('champions'), parts: () => [
   CAR_SEASON, CAR_SESSION, DRIVER_OUT,
   ['The lines', 'The gap from the quickest car to the 2nd, the 3rd, the middle one and the slowest, counting the cars that ran in at least half of the season\'s Grand Prix.'],
@@ -81,15 +104,17 @@ export const champTitleCar = method({ id: 'champ-title-car', area: 'Drivers', ca
   ['Shared rank', 'Cars within 0.005 % of each other share a rank.'], RANGES] })
 
 export const champSide = method({ id: 'champ-side', area: 'Drivers', card: 'Side by side', at: at('champions'), parts: () => [
-  ['Counted', 'Grand Prix starts. Pole: the car that started from grid position 1. Front row: grid 1 or 2. Won from 3rd or further back counts pit-lane starts too.'],
+  ['Counted', 'Grand Prix starts. Pole: the car that started from grid position 1. Front row: grid 1 or 2. From 2nd to win: started 2nd and won. Won from 3rd or further back counts pit-lane starts too.'],
+  ['Teams', 'Every team they started a Grand Prix for in these seasons, in order, by the names used then.'],
   ['Spans', 'Whole career, the first 12 seasons with a start, the title seasons, or the other seasons.'],
   ['Constructors\' titles', 'Seasons in which the team the driver started most races for won the constructors\' championship. It exists from 1958.'],
   ['What they had', 'Seasons in the quickest car and the average gap to it, from the same measure as the title car, of the seasons with a ranked car. In qualifying 2003-2005 are left out of the average.'],
   ['Points', 'Not compared: the scoring changed many times.']] })
 
 export const champSeasons = method({ id: 'champ-seasons', area: 'Drivers', card: 'Their cars, season by season', at: at('champions'), parts: () => [
-  ['A cell', 'Where the driver\'s car ranked that season: the team they started most races for. Darker is quicker.'],
-  ['On the right', 'The car against the quickest other car, averaged over title seasons and over the other seasons. Minus: ahead of it.'],
+  ['Chart', 'The car against the quickest other car, which is named under the year. Above the line it was ahead of every other car, below it behind the quickest. Bars stop at 1.5 %; the figure beside them does not.'],
+  ['Strip', 'Where the driver\'s car ranked that season: the team they started most races for. Darker is quicker.'],
+  ['The strip\'s averages', 'The car against the quickest other car, averaged over title seasons and over the other seasons. Minus: ahead of it.'],
   CAR_SEASON, CAR_SESSION, RANGES] })
 
 export const champBeat = method({ id: 'champ-beat', area: 'Drivers', card: 'Who they beat', at: at('champions'), parts: () => [

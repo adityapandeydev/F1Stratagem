@@ -122,6 +122,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         // after teammates.unified and results.race: driver skills before every weekend
         Box::new(crate::weekend_skills::WeekendSkills::new()),
         Box::new(crate::full_skills::FullSkills::new()),
+        Box::new(crate::fastest_drivers::FastestDrivers::new()),
         // after teammates.unified and skills.full: reads their exact outputs by fingerprint
         Box::new(crate::rookies::Rookies::new()),
         // after teammates.qualifying, pace.team_qualifying and teammates.unified: reads their exact outputs by fingerprint

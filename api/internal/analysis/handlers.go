@@ -490,6 +490,13 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Rookies(r.Context(), from, session, against)
 	})
+	route("GET /api/v1/fastest-drivers", func(r *http.Request) (any, error) {
+		session, err := fastestSession(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.FastestDrivers(r.Context(), session)
+	})
 	route("GET /api/v1/teammate-graph", func(r *http.Request) (any, error) {
 		return s.TeammateGraph(r.Context())
 	})
