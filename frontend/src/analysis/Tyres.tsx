@@ -15,6 +15,7 @@ import { PickRace, SessionSwitch } from './RaceStory'
 import { Tyre, count } from './Tyre'
 import { Segments } from '../championship/Segments'
 import { CompoundCards, RaceGrid, StintDots } from './TyresViews'
+import { tip } from '../ui/tip'
 
 const tgBar = 'inset-y-px rounded-sm absolute bg-(color:--series)'
 const wearWhisker = 'top-[50%] border-t-[1.5px] border-t-ink absolute h-0 opacity-55'
@@ -72,7 +73,7 @@ function StintRow({ s, year, x, zero, i }: { s: StintWear; year: number; x: (v: 
     <span className="pace-team"><i/>{s.driver.code}<small>{teamDisplayName(s.driver.team.name, year)}</small></span>
     <Tyre compound={s.compound} used={s.fresh_tyre === false}/>
     <small className="wear-laps">laps {s.first_lap}–{s.last_lap} · age {s.age_from}–{s.age_to} · {s.laps} clean</small>
-    <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)]" title={`${rate(s.rate_s)} per lap, 80 % interval ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}`}>
+    <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)]" {...tip({ who: s.driver.code, side: `laps ${s.first_lap}–${s.last_lap}`, big: rate(s.rate_s), say: 'a lap', range: { at: s.rate_s, lo: s.rate_s - Z * s.se_s, hi: s.rate_s + Z * s.se_s }, foot: `80 % range: ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}` })}>
       <span className={tgBar} style={{ left: `${a}%`, width: `${b - a}%` }}/>
       <span className={wearWhisker} style={{ left: `${x(s.rate_s - Z * s.se_s)}%`, width: `${x(s.rate_s + Z * s.se_s) - x(s.rate_s - Z * s.se_s)}%` }}/>
       <span className="-inset-y-0.75 absolute w-[1.5px] bg-muted" style={{ left: `${zero}%` }}/>
@@ -106,7 +107,7 @@ function WearBars({ rows, year, span }: { rows: SeasonWear[]; year: number; span
   const x = (v: number) => 50 + v / span * 50
   return <ol className="pit-crews gap-1.5 grid">{rows.map(w => <li key={w.driver?.id ?? w.team.id} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] upto-700:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)_52px_54px] upto-700:gap-2 items-center text-[13px]" style={colour(w.team.name, year)}>
     <span className="pace-team [&>i]:flex-none"><i/>{w.driver ? w.driver.code : teamDisplayName(w.team.name, year)}{w.driver && <small className="upto-700:hidden">{teamDisplayName(w.team.name, year)}</small>}</span>
-    <span className="overflow-visible rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60" title={`80 % interval ${signed(w.vs_s - Z * w.se_s)} to ${signed(w.vs_s + Z * w.se_s)} per lap`}>
+    <span className="overflow-visible rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60" {...tip({ who: w.driver ? w.driver.code : teamDisplayName(w.team.name, year), big: signed(w.vs_s), say: 'a lap', range: { at: w.vs_s, lo: w.vs_s - Z * w.se_s, hi: w.vs_s + Z * w.se_s }, foot: `80 % range: ${signed(w.vs_s - Z * w.se_s)} to ${signed(w.vs_s + Z * w.se_s)}` })}>
       <span className={tgBar} style={{ [w.vs_s < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(w.vs_s) / span * 50}%` } as CSSProperties}/>
       <span className={wearWhisker} style={{ left: `${x(w.vs_s - Z * w.se_s)}%`, width: `${(2 * Z * w.se_s) / span * 50}%` }}/>
     </span>

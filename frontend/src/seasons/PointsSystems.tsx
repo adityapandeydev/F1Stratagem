@@ -9,6 +9,7 @@ import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import type { PointsSystems, TitleChange, TitleDriver } from '../api/types/points-systems'
 import type { PointsEntry, PointsSystem, PointsTable, SeasonPointsSystems } from '../api/types/season-points-systems'
+import { tip } from '../ui/tip'
 
 const LEAD = 'The same results with other points. Drivers would have raced differently for them.'
 const TODAY = '2010'
@@ -65,7 +66,7 @@ export function SeasonPoints({ year }: { year: number }) {
         return <button type="button" key={x.system.id} aria-pressed={x === t} onClick={() => setPicked(x.system.id)}
           className="px-3.5 pt-3.5 pb-3.25 gap-0.75 grid content-start min-w-0 rounded-2xl border border-line bg-surface text-left transition-[background,border-color] duration-200 hover:bg-surface-hover aria-pressed:bg-surface-hover aria-pressed:border-ink">
           <b className="text-[13px] font-[650]">{x.system.label}</b>
-          <small className={`${small} truncate`} title={scale(x.system)}>{scale(x.system)}</small>
+          <small className={`${small} truncate`} {...tip({ who: x.system.label, text: scale(x.system) })}>{scale(x.system)}</small>
           <small className={small}>{x.counting}</small>
           <strong className="tint mt-2.5 gap-2 flex items-center min-w-0 text-[17px] font-bold" style={tint(a)}><i className={bar}/><span className="truncate">{a.family}</span></strong>
           <small className={small}>{pts(a.points)} to {pts(x.entries[1].points)}</small>
@@ -91,7 +92,7 @@ function Drivers({ t, tint }: { t: PointsTable; tint: (e: PointsEntry) => CSSPro
     <h3 className={h3}>Drivers {t.own ? 'as it was' : `under ${under(t)}`}<small className={h3Small}>{t.counting === 'every race' ? 'every race counted' : `${t.counting} results counted`}</small></h3>
     <div className={`${row} min-h-6.5 text-muted text-[10.5px] font-bold tracking-[.08em] uppercase`}><span/><span>Driver</span><span className="upto-560:hidden"/><span className="text-right">Points</span><span className="text-right whitespace-nowrap">As it was</span></div>
     <ol>{shown.map(e => { const move = e.position != null && e.official != null ? e.official - e.position : 0
-      return <li key={e.driver.id} className={`tint ${row} min-h-9 border-t border-t-line text-[13.5px]`} style={tint(e)} title={e.gross - e.points > .005 ? `${pts(e.gross)} scored, ${pts(e.gross - e.points)} dropped` : undefined}>
+      return <li key={e.driver.id} className={`tint ${row} min-h-9 border-t border-t-line text-[13.5px]`} style={tint(e)} {...tip(e.gross - e.points > .005 && { who: e.driver.name, rows: [['Scored', pts(e.gross)], ['Dropped', pts(e.gross - e.points)]] })}>
         <span className="text-muted">{e.position ?? '–'}</span>
         <span className="gap-2.25 flex items-center min-w-0 font-[650]"><i className={bar}/><span className="truncate">{e.driver.name}</span></span>
         <span className="rounded-md h-2.25 bg-surface-2 upto-560:hidden"><i className="rounded-md block h-full bg-(color:--series) transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${e.points / top * 100}%` }}/></span>
@@ -139,7 +140,7 @@ function Duel({ d, t, tint }: { d: SeasonPointsSystems; t: PointsTable; tint: (e
       <g className="tint" style={tint(a)}><text x={L + 8} y={zero - 7} className={label}>{a.family} ahead</text></g>
       {low < 0 && <g className="tint" style={tint(b)}><text x={L + 8} y={zero + 17} className={label}>{b.family} ahead</text></g>}
       {t.gaps.map((v, i) => <g key={i} className="tint" style={tint(v < 0 ? b : a)}><circle cx={x(i)} cy={y(v)} r="3" fill="var(--series)"/>
-        <circle cx={x(i)} cy={y(v)} r="12" fill="transparent"><title>{d.rounds[i].name}: {v === 0 ? 'level' : `${(v < 0 ? b : a).family} ahead by ${pts(Math.abs(v))}`}</title></circle></g>)}
+        <circle cx={x(i)} cy={y(v)} r="12" fill="transparent" {...tip({ who: d.rounds[i].name, big: v === 0 ? 'Level' : pts(Math.abs(v)), say: v === 0 ? undefined : `${(v < 0 ? b : a).family} ahead` })}/></g>)}
       {d.rounds.map((r, i) => (!crowded || i % 2 === 0) && <text key={r.round} x={x(i)} y={H - 4} textAnchor="middle" className="fill-muted text-[9.5px]">{r.code}</text>)}
       <text x={x(n - 1)} y={y(last) - 10} textAnchor="end" className="fill-ink text-[12.5px] font-bold">{last === 0 ? 'level' : `+${pts(Math.abs(last))}`}</text>
     </svg>
@@ -165,7 +166,7 @@ export function TitlesCard() {
     actions={<Segments label="Points system" options={systems.map(x => x.system.label)} value={s.system.label} change={setLabel}/>}>
     <p className="mb-4 text-muted text-[14px]">With <b className="text-ink font-[650]">{scale(s.system)}</b> and {count} counted, <b className="text-ink font-[650]">{s.changes.length} of {n}</b> drivers' titles go to someone else. Click one to open its season.</p>
     <div className="mb-1.5 gap-0.75 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-700:gap-px" style={{ '--n': n } as CSSProperties} aria-hidden="true">
-      {seasons.map(y => <i key={y} title={`${y}${own(y) ? ': its own era, as it was' : changed.has(y) ? ': a new champion' : ': the same champion'}`}
+      {seasons.map(y => <i key={y} {...tip({ who: String(y), text: own(y) ? 'Its own era, as it was.' : changed.has(y) ? 'A new champion.' : 'The same champion.' })}
         className={`h-7.5 rounded-[3px] ${changed.has(y) ? 'bg-[#f2a900]' : own(y) ? 'bg-[color-mix(in_srgb,var(--muted)_52%,transparent)]' : 'bg-[color-mix(in_srgb,var(--muted)_22%,transparent)]'}`}/>)}</div>
     <div className="relative h-4 text-muted text-[11.5px]" aria-hidden="true">{seasons.filter(y => y % 10 === 0).map(y => <span key={y} className="absolute" style={{ left: `${(y - y0) / n * 100}%` }}>{y}</span>)}</div>
     <p className="mt-2 gap-x-5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">

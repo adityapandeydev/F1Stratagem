@@ -38,8 +38,11 @@
 @media (max-width: 1180px) { .pace-pair { grid-template-columns: 1fr; } }
 
 /* race story and strategies: per race, built from the lap table */
-.analysis .c-soft { --compound: var(--c-soft); } .analysis .c-medium { --compound: var(--c-medium); } .analysis .c-hard { --compound: var(--c-hard); }
-.analysis .c-intermediate { --compound: var(--c-intermediate); } .analysis .c-wet { --compound: var(--c-wet); } .analysis .c-unknown { --compound: var(--c-unknown); }
+/* the tooltip sits outside the page: the compound colours of AnalysisPage again */
+.tip-layer { --c-soft: #e8344a; --c-medium: #f2c230; --c-hard: #e9edf2; --c-intermediate: #3dbb5c; --c-wet: #3a7fe0; --c-unknown: #7b8494; }
+:root[data-theme=light] .tip-layer { --c-soft: #d4213a; --c-medium: #c99a00; --c-hard: #9aa3ad; --c-intermediate: #23964a; --c-wet: #1f63c6; --c-unknown: #8a93a3; }
+:is(.analysis, .tip-layer) .c-soft { --compound: var(--c-soft); } :is(.analysis, .tip-layer) .c-medium { --compound: var(--c-medium); } :is(.analysis, .tip-layer) .c-hard { --compound: var(--c-hard); }
+:is(.analysis, .tip-layer) .c-intermediate { --compound: var(--c-intermediate); } :is(.analysis, .tip-layer) .c-wet { --compound: var(--c-wet); } :is(.analysis, .tip-layer) .c-unknown { --compound: var(--c-unknown); }
 .story-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-bottom: var(--section-gap); }
 .story-chips button.on { border-color: var(--series); background: color-mix(in srgb, var(--series) 18%, transparent); }
 

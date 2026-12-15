@@ -4,6 +4,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { CompoundWear, StintWear } from '../api/types/event-tyre-wear'
 import type { SeasonWearRace } from '../api/types/season-tyre-wear'
 import { Tyre, TYRE_NAMES, count } from './Tyre'
+import { tip } from '../ui/tip'
 
 const Z = 1.2816
 const rate = (v: number) => v.toFixed(3) + ' s'
@@ -38,9 +39,9 @@ export function CompoundCards({ compounds, stints, year }: { compounds: Compound
         {xTicks.map(a => <text key={a} x={x(a)} y={H - 4} textAnchor="middle" className="axis">{a === 1 ? 'lap 1' : a}</text>)}
         <g clipPath={`url(#${clip})`}>
         {own.map(s => <line key={s.driver.id + s.stint} x1={x(s.age_from)} x2={x(s.age_to)} y1={y(0)} y2={y(s.rate_s * (s.age_to - s.age_from))}
-          className="tint stroke-(color:--series) stroke-[number:1.6] [stroke-linecap:round] opacity-75" style={colour(s.driver.team.name, year)}>
-          <title>{s.driver.code}, laps {s.first_lap}–{s.last_lap} (tyre age {s.age_from}–{s.age_to}): {rate(s.rate_s)} a lap</title></line>)}
-        <line x1={x(0)} x2={x(maxAge)} y1={y(0)} y2={y(c.rate_s * maxAge)} className="stroke-ink stroke-[number:2.6] [stroke-linecap:round]"><title>Race rate: {rate(c.rate_s)} a lap</title></line>
+          className="tint stroke-(color:--series) stroke-[number:1.6] [stroke-linecap:round] opacity-75" style={colour(s.driver.team.name, year)} {...tip({ who: s.driver.code, side: `laps ${s.first_lap}–${s.last_lap}`, big: rate(s.rate_s), say: 'a lap', tyre: { compound: s.compound, used: s.fresh_tyre === false, text: `${s.age_from} to ${s.age_to} laps old` } })}>
+          </line>)}
+        <line x1={x(0)} x2={x(maxAge)} y1={y(0)} y2={y(c.rate_s * maxAge)} className="stroke-ink stroke-[number:2.6] [stroke-linecap:round]" {...tip({ who: 'Race rate', big: rate(c.rate_s), say: 'a lap', tyre: { compound: c.compound, text: TYRE_NAMES[c.compound] } })}/>
         </g>
       </svg>
     </div>
@@ -68,7 +69,8 @@ export function StintDots({ stints, compounds, year }: { stints: StintWear[]; co
         {own.map(s => <i key={'w' + s.stint} className={'top-[50%] border-t-[1.5px] border-t-(color:--compound) absolute h-0 opacity-45 ' + cls(s.compound)} style={{ left: `${x(s.rate_s - Z * s.se_s)}%`, width: `${x(s.rate_s + Z * s.se_s) - x(s.rate_s - Z * s.se_s)}%` }}/>)}
         {own.map(s => <span key={s.stint} className={'top-[50%] size-(--d) rounded-circle absolute transform-[translate(-50%,-50%)] bg-(color:--compound) [box-shadow:0_0_0_1.5px_var(--canvas)] [&.used]:border-[1.5px] [&.used]:border-(color:--compound) [&.used]:bg-[color-mix(in_srgb,var(--compound)_50%,transparent)] ' + cls(s.compound) + (s.fresh_tyre === false ? ' used' : '')}
           style={{ left: `${x(s.rate_s)}%`, '--d': `${7 + 9 * s.laps / maxLaps}px` } as CSSProperties}
-          title={`${d.code} on ${TYRE_NAMES[s.compound]?.toLowerCase() ?? 'tyres'}${s.fresh_tyre === false ? ' (used set)' : ''}, laps ${s.first_lap}–${s.last_lap}, tyre age ${s.age_from}–${s.age_to}, ${s.laps} clean laps: ${rate(s.rate_s)} a lap (80 % ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}), ${signedRate(s.vs_compound_s)} s against the race rate`}/>)}
+          {...tip({ who: d.code, side: `laps ${s.first_lap}–${s.last_lap}`, big: rate(s.rate_s), say: `a lap, ${signedRate(s.vs_compound_s)} s against the race rate`, tyre: { compound: s.compound, used: s.fresh_tyre === false, text: `${s.age_from} to ${s.age_to} laps old, ${s.laps} clean laps` },
+            range: { at: s.rate_s, lo: s.rate_s - Z * s.se_s, hi: s.rate_s + Z * s.se_s }, foot: `80 % range: ${rate(s.rate_s - Z * s.se_s)} to ${rate(s.rate_s + Z * s.se_s)}` })}/>)}
       </span>
       <span className="fl-num pit-n">{signedRate(vs)} s</span>
     </li>)}</ol>
@@ -85,12 +87,12 @@ export function RaceGrid({ races }: { races: SeasonWearRace[] }) {
   const missing = races.filter(r => r.reason)
   return <>
     <div className="tg-table-wrap"><table className="ty-grid-table [border-spacing:3px] w-full table-fixed upto-900:min-w-[calc(46px_+_var(--n)_*_44px)]" style={{ '--n': races.length } as CSSProperties}>
-      <thead><tr><th className="text-muted font-bold whitespace-nowrap w-12.5"/>{races.map(r => <th className="text-muted font-bold whitespace-nowrap" key={r.event_key} title={r.reason ? `Not measured: ${r.reason}` : undefined}>R{r.round}</th>)}</tr></thead>
+      <thead><tr><th className="text-muted font-bold whitespace-nowrap w-12.5"/>{races.map(r => <th className="text-muted font-bold whitespace-nowrap" key={r.event_key} {...tip(r.reason && { who: `Round ${r.round}: not measured`, why: r.reason })}>R{r.round}</th>)}</tr></thead>
       <tbody>{comps.map(c => <tr key={c}><th className="h-12.5 text-muted text-[10.5px] font-bold tracking-[.04em] whitespace-nowrap"><Tyre compound={c}/></th>{races.map(r => {
         const v = r.compounds.find(x => x.compound === c)
         return <td key={r.event_key}>{v ? <span className="ty-cell" style={{ '--a': `${Math.min(1, Math.max(0, v.rate_s) / max) * 85}%` } as CSSProperties}
-          title={`R${r.round} ${TYRE_NAMES[c]}: ${rate(v.rate_s)} a lap of tyre age`}>{v.rate_s.toFixed(3)}</span>
-          : <span className="ty-cell none" title={r.reason ? `Not measured: ${r.reason}` : 'Not raced, or too few stints to measure'}>–</span>}</td>
+          {...tip({ who: `Round ${r.round}`, side: TYRE_NAMES[c], big: rate(v.rate_s), say: 'a lap of tyre age' })}>{v.rate_s.toFixed(3)}</span>
+          : <span className="ty-cell none" {...tip({ who: `Round ${r.round}: not measured`, why: r.reason ?? 'Not raced, or too few stints to measure.' })}>–</span>}</td>
       })}</tr>)}</tbody>
     </table></div>
     <p className="pace-legend"><span><i className="rounded-sm w-10 h-2.25 bg-transparent bg-[linear-gradient(90deg,color-mix(in_srgb,var(--line)_40%,transparent),#e8892b)]"/>darker: more lost per lap (darkest at {rate(max)} and above)</span><span>Dash: the compound was not raced, or too few stints to measure</span></p>

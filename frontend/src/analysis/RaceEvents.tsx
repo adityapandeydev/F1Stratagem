@@ -18,6 +18,7 @@ import { GridFlag, PassBars, PassLaps, PassesPerRace, SeasonPassBars } from './O
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
 import type { RacePenalty } from '../api/types/event-race-events'
+import { tip } from '../ui/tip'
 
 const reH = 'mb-2 text-[13px] tracking-[.06em] uppercase text-muted'
 const reListLi = 'gap-x-2.5 gap-y-1 flex flex-wrap items-baseline text-[13.5px]'
@@ -104,7 +105,7 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
             <td className="fl-num pit-n">{t.starts}</td>
             <td className={'fl-num' + (by === 'car' ? ' cp-sorted' : '')}>{t.car}</td><td className={'fl-num' + (by === 'incident' ? ' cp-sorted' : '')}>{t.incident}</td>
             <td className={'fl-num' + (by === 'all' ? ' cp-sorted' : '')}>{t.incident + t.car + t.other}</td>
-            <td className="w-[30%]"><span className={reBar}><i className="re-car block h-full bg-[#d9a91a]" style={{ width: `${t.car / most * 100}%` }}/><i className="re-incident block h-full bg-ink-45" style={{ width: `${t.incident / most * 100}%` }}/><i className="re-other block h-full bg-ink-20" style={{ width: `${t.other / most * 100}%` }}/></span></td>
+            <td className="w-[30%]"><span className={reBar} {...tip({ who: teamDisplayName(t.team.name, year), side: `${t.starts} starts`, rows: [['Car failure', t.car, '#d9a91a'], ['Accident or collision', t.incident, 'color-mix(in srgb, var(--text) 45%, transparent)'], ['Other', t.other, 'color-mix(in srgb, var(--text) 20%, transparent)']] })}><i className="re-car block h-full bg-[#d9a91a]" style={{ width: `${t.car / most * 100}%` }}/><i className="re-incident block h-full bg-ink-45" style={{ width: `${t.incident / most * 100}%` }}/><i className="re-other block h-full bg-ink-20" style={{ width: `${t.other / most * 100}%` }}/></span></td>
           </tr>)}</tbody></table></div>
         <p className="pace-legend"><span><i className="re-key re-car mr-1.5 bg-[#d9a91a] inline-block align-[-1px]"/>Car failure</span><span><i className="re-key re-incident mr-1.5 bg-ink-45 inline-block align-[-1px]"/>Accident or collision</span><span><i className="re-key re-other mr-1.5 bg-ink-20 inline-block align-[-1px]"/>Disqualified or withdrew</span></p>
         <Method m={reliability}/>
@@ -200,7 +201,7 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
           return <tr key={r.driver.number} className={focus === r.driver.code ? 'cp-marked' : ''}>
             <td><span className="pace-team tint" style={colour(r.driver.team.name, year)}><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span></td>
             <td className="fl-num">{r.pit_lane_start ? 'pit lane' : r.grid ?? '–'}</td><td className="fl-num">{r.lap1 ?? '–'}</td>
-            <td className="fl-num">{r.cause ? <span className="pit-n" title={r.cause}>{r.cause_group === 'dns' ? 'DNS' : r.cause_group === 'dsq' ? 'DSQ' : 'out'}</span> : r.finish ?? '–'}</td>
+            <td className="fl-num">{r.cause ? <span className="pit-n" {...tip({ who: r.driver.code, side: r.cause_group === 'dns' ? 'did not start' : r.cause_group === 'dsq' ? 'disqualified' : 'stopped', text: r.cause })}>{r.cause_group === 'dns' ? 'DNS' : r.cause_group === 'dsq' ? 'DSQ' : 'out'}</span> : r.finish ?? '–'}</td>
             <td className={'fl-num' + (g != null && g > 0 ? ' re-up' : g != null && g < 0 ? ' re-down' : '')}>{g == null ? '–' : signed(g)}</td>
             <td className="fl-num">{r.passes_made || '–'}</td><td className="fl-num">{r.passes_lost || '–'}</td>
             <td><button type="button" className="px-2.5 py-0.5 rounded-pill border border-line bg-transparent text-muted text-[12px] [font-weight:inherit] cursor-pointer enabled:cursor-pointer aria-pressed:text-ink aria-pressed:font-bold" aria-pressed={focus === r.driver.code} onClick={() => setFocus(focus === r.driver.code ? '' : r.driver.code)}>{focus === r.driver.code ? 'Hide' : 'Show'} passes</button></td>

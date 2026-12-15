@@ -14,6 +14,7 @@ import { currentAccount, openAccount, useAccount } from '../account/account'
 import { InfoDialog } from '../ui/InfoDialog'
 import { CalendarList } from './FansPage'
 import type { Rules } from '../api/types/calendar-venues'
+import { tip } from '../ui/tip'
 import './calendar.css'
 import './builder.css'
 
@@ -271,13 +272,13 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
       <div className="gap-2 flex items-center flex-wrap justify-end">
         <MyCalendars/>
         <button type="button" className="b-btn" onClick={startOver}>New</button>
-        <button type="button" className="b-btn" disabled={!savedId || status !== 'published'} title={status === 'published' ? 'Copy the link to this calendar' : 'Publish the calendar first'} onClick={share}>Share</button>
-        <button type="button" className="b-btn ghost border-dashed bg-transparent text-muted" disabled title={sim}>Simulate championship · coming</button>
+        <button type="button" className="b-btn" disabled={!savedId || status !== 'published'} {...tip(status === 'published' ? 'Copy the link to this calendar' : { who: 'Cannot share yet', why: 'Publish the calendar first.' })} onClick={share}>Share</button>
+        <button type="button" className="b-btn ghost border-dashed bg-transparent text-muted" disabled {...tip({ who: 'Coming later', why: sim })}>Simulate championship · coming</button>
         {savedId && (status === 'published'
           ? <button type="button" className="b-btn" disabled={busy} onClick={() => publish(false)}>Unpublish</button>
-          : <button type="button" className="b-btn" disabled={busy || dirty || !publishable} title={dirty ? 'Save first' : !publishable ? 'Every season line must keep every rule' : ''} onClick={() => publish(true)}>Publish</button>)}
+          : <button type="button" className="b-btn" disabled={busy || dirty || !publishable} {...tip(dirty ? { who: 'Cannot publish yet', why: 'Save first.' } : !publishable && { who: 'Cannot publish yet', why: 'Every season line must keep every rule.' })} onClick={() => publish(true)}>Publish</button>)}
         {savedId && <button type="button" className="b-btn danger" onClick={del}>Delete</button>}
-        <button type="button" className={`b-btn ${primaryClass}`} disabled={busy || (!!savedId && !dirty)} onClick={save}>Save calendar</button>
+        <button type="button" className={`b-btn ${primaryClass}`} disabled={busy || (!!savedId && !dirty)} {...tip(!!savedId && !dirty && { who: 'Nothing to save', why: 'No change since the last save.' })} onClick={save}>Save calendar</button>
       </div>
     </header>
     {notice && <p className="px-3.5 py-2.5 mb-3 rounded-xl border border-line bg-surface" role="status">{notice}</p>}
@@ -341,7 +342,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
             {editable && anySuggested && check && <button type="button" className={`b-btn ${primaryClass}`} onClick={useSuggested}>Use the suggested order</button>}
             {editable && !anySuggested && <button type="button" className="b-btn" onClick={useSuggested}>Reset to the suggested order</button>}
             {rot > 0 && <>
-              <button type="button" className="b-btn" disabled={offset === 0} onClick={() => { setOffset(o => Math.max(0, o - n)); setMoving(null) }}>◂ Earlier</button>
+              <button type="button" className="b-btn" disabled={offset === 0} {...tip(offset === 0 && 'These are the first years')} onClick={() => { setOffset(o => Math.max(0, o - n)); setMoving(null) }}>◂ Earlier</button>
               <button type="button" className="b-btn" onClick={() => { setOffset(o => o + n); setMoving(null) }}>Later ▸</button></>}
           </span>
         </div>
@@ -363,7 +364,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
             <p className="mb-2.5 gap-3 min-h-3.75 flex items-baseline"><b className="text-[14px]">Permanent</b><small className="text-quiet text-[12px]">{doc.permanent.filter(Boolean).length} of {doc.permanent.length} · every season</small></p>
             <div className="gap-2 grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))]">{doc.permanent.map((id, i) => { const v = venues.get(id), on = sameSlot(target, { kind: 'p', i })
               return <span key={i} className={'bd-cell relative block' + (on ? ' target' : '') + (id ? '' : ' empty')} style={{ '--c': vColour(v) } as CSSProperties}>
-                <button className="px-2.5 py-2.25 truncate rounded-[10px] border-r border-l-3 border-y border-r-line border-l-(color:--c) border-y-line w-full box-border text-left bg-ink-2 text-ink text-[13px] cursor-pointer enabled:cursor-pointer [.bd-cell.empty>&]:border-l-line [.bd-cell.empty>&]:border-dashed [.bd-cell.target>&]:[outline:2px_dashed_#ff5c8a] [.bd-cell.target>&]:outline-offset-1" type="button" onClick={() => { setActive({ kind: 'p', i }); if (id) pick(id) }} title={v ? v.name : 'Empty: click, then pick a venue'}>{v ? short(v) : <i className="text-quiet">{on ? 'pick a venue' : 'empty'}</i>}</button>
+                <button className="px-2.5 py-2.25 truncate rounded-[10px] border-r border-l-3 border-y border-r-line border-l-(color:--c) border-y-line w-full box-border text-left bg-ink-2 text-ink text-[13px] cursor-pointer enabled:cursor-pointer [.bd-cell.empty>&]:border-l-line [.bd-cell.empty>&]:border-dashed [.bd-cell.target>&]:[outline:2px_dashed_#ff5c8a] [.bd-cell.target>&]:outline-offset-1" type="button" onClick={() => { setActive({ kind: 'p', i }); if (id) pick(id) }} {...tip(v ? v.name : 'Empty: click, then pick a venue')}>{v ? short(v) : <i className="text-quiet">{on ? 'pick a venue' : 'empty'}</i>}</button>
                 {id && <span className="right-1.5 top-[50%] gap-px absolute transform-[translateY(-50%)] flex opacity-0 transition-[opacity] [.bd-cell:hover_&]:opacity-100 [.bd-cell:focus-within_&]:opacity-100"><button className="size-5.5 rounded-md bg-surface text-muted cursor-pointer text-[12px] enabled:cursor-pointer disabled:opacity-30 [&:not(:disabled)]:hover:text-ink" type="button" aria-label={`Empty this slot (${v?.name})`} onClick={() => clear({ kind: 'p', i })}>×</button></span>}
               </span> })}</div>
           </div>}/>
@@ -415,7 +416,7 @@ function SimulationCard({ reason, line }: { reason: string; line: number }) {
     <div className="gap-2.5 grid justify-items-start">
       <p>A simulation runs the whole season on this calendar, race by race, with each venue's weather, and shows the
         championship it produces: points, titles and how often each driver wins.</p>
-      <button type="button" className={`b-btn ${primaryClass}`} disabled aria-disabled="true" title={reason}>Run your own simulation</button>
+      <button type="button" className={`b-btn ${primaryClass}`} disabled aria-disabled="true" {...tip({ who: 'Coming later', why: reason })}>Run your own simulation</button>
       <p className="muted small">{reason}</p>
     </div>
     <div className="mt-3.5 gap-2.5 grid grid-cols-[1fr_1fr] opacity-55" aria-hidden="true">

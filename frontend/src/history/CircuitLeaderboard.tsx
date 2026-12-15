@@ -8,6 +8,7 @@ import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { CircuitLeaderboard as Board, CircuitRecord } from '../api/types/circuit-leaderboard'
+import { tip } from '../ui/tip'
 
 const yearRange = 'gap-1.5 inline-flex items-center text-muted text-[12.5px] font-semibold'
 
@@ -69,7 +70,7 @@ export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seas
       : <div className="overflow-auto [scrollbar-width:thin]"><table className="dir-table">
         <thead><tr><th>#</th><th>{entity === 'Drivers' ? 'Driver' : 'Constructor'}</th>
           {cols.map(c => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
-            <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === c.key ? ' on' : '')} title={c.title} onClick={() => by(c.key)}>
+            <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === c.key ? ' on' : '')} {...tip(c.title && { who: c.label, text: c.title })} onClick={() => by(c.key)}>
               {c.label}{sort.key === c.key && <i className="not-italic" aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>)}</tr></thead>
         <tbody>{(all ? rows : rows.slice(0, PAGE)).map((r, i) => <tr key={r.id} className={'standing-row' + (r.current ? '' : ' past') + (kind === 'constructor' ? ' tint' : '')}
           style={{ ...(kind === 'constructor' ? colour(r.name, r.last_season) : {}), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>

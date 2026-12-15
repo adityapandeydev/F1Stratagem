@@ -12,6 +12,7 @@ import { eventKey } from '../seasons/shared'
 import { SortHead } from './CarProfile'
 import type { EnvelopeColumn } from '../api/types/event-envelope'
 import { HeatLegend } from './HeatLegend'
+import { tip } from '../ui/tip'
 
 const cpSort = 'hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold'
 const envGroup = 'border-b border-b-line text-[12.5px] text-ink bg-transparent'
@@ -70,7 +71,7 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
   const counted = rows.some(r => (r.laps ?? r.sessions) != null)
   const cell = (r: Row, id: string) => {
     const v = value(r, id)
-    if (v == null) return <td key={id} className={'v-none' + (by === id ? ' cp-sorted' : '')} title="Not measured: this band is not on the circuit, or fewer than 3 drivers had it">–</td>
+    if (v == null) return <td key={id} className={'v-none' + (by === id ? ' cp-sorted' : '')} {...tip({ why: 'This band is not on the circuit, or fewer than 3 drivers had it.' })}>–</td>
     return <td key={id} className={'fl-num v-heat' + (v < 0 ? ' worse' : '') + (v === best(id) ? ' fl-best' : '') + (by === id ? ' cp-sorted' : '')}
       style={{ '--h': Math.min(1, Math.abs(v) / top(id)) } as CSSProperties}>{fmt(v)}</td>
   }

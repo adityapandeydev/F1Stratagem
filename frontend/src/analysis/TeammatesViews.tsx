@@ -5,6 +5,7 @@ import { mateTug } from '../methods/drivers'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { NoPair, PairGap, TeammatePair } from '../api/types/season-teammates'
+import { tip } from '../ui/tip'
 
 const twWhoI = 'size-2 rounded-[2px] flex-none bg-(color:--series)'
 const twWhoSmall = 'text-muted text-[11px] upto-760:hidden'
@@ -65,10 +66,10 @@ export function TugOfWar({ pairs, noPair, need, year, unit, how, keep }: { pairs
         <span className="relative h-6.5">
           <i className="left-[50%] -inset-y-1.5 absolute w-[1.5px] bg-muted opacity-60"/>
           {q != null && <span className="tint top-1.75 rounded-md absolute h-3 bg-transparent bg-[linear-gradient(90deg,var(--series),color-mix(in_srgb,var(--series)_70%,transparent))]" style={{ ...colour(p.constructor.name, year, q > 0 ? 0 : 1), left: `${Math.min(50, x(q))}%`, width: `${Math.abs(x(q) - 50)}%` } as CSSProperties}
-            title={`Qualifying: ${q > 0 ? a : b} quicker by ${fmt(q, unit)} (${how.toLowerCase()})`}>
+            {...tip({ who: 'Qualifying', duel: { a, b, to: (50 - x(q)) / 50, tones: [colour(p.constructor.name, year, 0), colour(p.constructor.name, year, 1)] }, say: `${q > 0 ? a : b} quicker by ${fmt(q, unit)}`, foot: how.toLowerCase() })}>
             <small className={`top-[50%] absolute transform-[translateY(-50%)] text-[11px] font-bold text-(color:--series) whitespace-nowrap [&.l]:right-[calc(100%_+_6px)] [&.r]:left-[calc(100%_+_6px)] ${q > 0 ? 'l' : 'r'}`}>{fmt(q, unit)}</small></span>}
           {r != null && <i className="tint -ml-1 top-5.25 size-2 absolute transform-[rotate(45deg)] bg-(color:--series) [box-shadow:0_0_0_1.5px_var(--canvas)]" style={{ ...colour(p.constructor.name, year, r > 0 ? 0 : 1), left: `${x(r)}%` } as CSSProperties}
-            title={`Race pace: ${r > 0 ? a : b} quicker by ${fmt(r, unit)} (${how.toLowerCase()})`}/>}
+            {...tip({ who: 'Race pace', duel: { a, b, to: (50 - x(r)) / 50, tones: [colour(p.constructor.name, year, 0), colour(p.constructor.name, year, 1)] }, say: `${r > 0 ? a : b} quicker by ${fmt(r, unit)}`, foot: how.toLowerCase() })}/>}
         </span>
         <span className="tw-who b tint justify-end" style={colour(p.constructor.name, year, 1)}><small className={twWhoSmall}>Q {p.quali.b} · R {p.race.b}</small><b>{b}</b><i className={twWhoI}/></span>
       </li> })}</ol>
@@ -93,7 +94,7 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
     return <div className="my-1.25 gap-2 grid grid-cols-[78px_24px_minmax(0,1fr)_24px] items-center"><span className="text-muted text-[10.5px] font-bold tracking-[.08em] uppercase">{label}</span>
       <b className={`tint ${duTallyB}`} style={colour(p.constructor.name, year, 0)}>{t.a}</b>
       <span className="gap-0.5 overflow-hidden rounded-[5px] flex h-2.5"><i className={`tint ${duBarI}`} style={{ ...colour(p.constructor.name, year, 0), width: `${t.a / n * 100}%` } as CSSProperties}/>
-        <i className="block h-full bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]" style={{ width: `${t.undecided / n * 100}%` }} title={`${t.undecided} undecided`}/>
+        <i className="block h-full bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--muted)_70%,transparent)_0_2px,transparent_2px_5px)]" style={{ width: `${t.undecided / n * 100}%` }} {...tip({ who: label, big: String(t.undecided), say: 'undecided' })}/>
         <i className={`tint ${duBarI}`} style={{ ...colour(p.constructor.name, year, 1), width: `${t.b / n * 100}%` } as CSSProperties}/></span>
       <b className={`tint ${duTallyB}`} style={colour(p.constructor.name, year, 1)}>{t.b}</b></div> }
   const streak = (s: TeammatePair['quali_streak'], what: string) => s && s.count > 1 ? <small className="px-2.25 py-0.75 rounded-pill border border-line text-muted text-[10.5px] whitespace-nowrap">{s.driver === p.a.id ? a : b} · {s.count} {what} in a row</small> : null
@@ -113,19 +114,20 @@ export function DuelCard({ p, year, rounds, unit, how, keep }: { p: TeammatePair
         const wet = race?.gaps.some(g => g.condition !== 'dry'), cx = x(round)
         return <g key={round}>
           {q?.v != null && <rect x={cx - bw / 2} width={bw} y={Math.min(mid, y(q.v))} height={Math.max(1.5, Math.abs(y(q.v) - mid))} rx="1.5"
-            className="tint fill-(color:--series)" style={colour(p.constructor.name, year, q.v > 0 ? 0 : 1)}>
-            <title>{`R${round} qualifying${q.g.segment ? ' (' + q.g.segment + ')' : ''}: ${q.v > 0 ? a : b} quicker by ${fmt(q.v, unit)}${q.g.condition !== 'dry' ? ' · ' + q.g.condition : ''}`}</title></rect>}
+            className="tint fill-(color:--series)" style={colour(p.constructor.name, year, q.v > 0 ? 0 : 1)} {...tip({ who: `Round ${round}`, side: `qualifying${q.g.segment ? ` (${q.g.segment})` : ''}`, duel: { a, b, to: q.v / span, tones: [colour(p.constructor.name, year, 0), colour(p.constructor.name, year, 1)] }, say: `${q.v > 0 ? a : b} quicker by ${fmt(q.v, unit)}`, foot: q.g.condition !== 'dry' ? q.g.condition : undefined })}>
+            </rect>}
           {q?.v != null && Math.abs(q.v) > span && <text x={cx} y={q.v > 0 ? mid - half - 3 : mid + half + 3} textAnchor="middle" className="fill-muted text-[7.5px] font-bold">{Math.abs(q.v).toFixed(1)}</text>}
-          {rc?.v != null && <circle cx={cx} cy={y(rc.v)} r="3.4" className="fill-canvas stroke-ink stroke-[number:1.6]">
-            <title>{`R${round} race pace: ${rc.v > 0 ? a : b} quicker by ${fmt(rc.v, unit)}${rc.g.condition !== 'dry' ? ' · ' + rc.g.condition : ''}`}</title></circle>}
-          {wet && <text x={cx} y={H - 14} textAnchor="middle" className="text-[7.5px]"><title>{`R${round}: a wet or mixed session`}</title>💧</text>}
+          {rc?.v != null && <circle cx={cx} cy={y(rc.v)} r="3.4" className="fill-canvas stroke-ink stroke-[number:1.6]" {...tip({ who: `Round ${round}`, side: 'race pace', duel: { a, b, to: rc.v / span, tones: [colour(p.constructor.name, year, 0), colour(p.constructor.name, year, 1)] }, say: `${rc.v > 0 ? a : b} quicker by ${fmt(rc.v, unit)}`, foot: rc.g.condition !== 'dry' ? rc.g.condition : undefined })}>
+            </circle>}
+          {wet && <text x={cx} y={H - 14} textAnchor="middle" className="text-[7.5px]" {...tip({ who: `Round ${round}`, text: 'A wet or mixed session.' })}>💧</text>}
           <text x={cx} y={H - 3} textAnchor="middle" className="fill-muted text-[7.5px]">{round}</text>
         </g> })}
     </svg>
     <div className="px-1.5 mt-1 gap-0.5 grid" style={{ '--n': rounds.length } as CSSProperties}>{(['quali', 'race'] as const).map(k => <span key={k} className="du-ahead-row gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))]">
       {rounds.map(round => { const r = by.get(round), w = r ? (k === 'quali' ? r.quali_winner : r.race_winner) : undefined, why = r ? (k === 'quali' ? r.quali_reason : r.race_reason) : ''
         return <i key={round} className={'tint rounded-[1.5px] h-1.25 bg-(color:--series) [&.none]:bg-transparent [&.gone]:bg-transparent ' + (!r ? 'gone' : w == null ? 'none' : w === p.a.id ? 'a' : 'b')} style={colour(p.constructor.name, year, w === p.b.id ? 1 : 0)}
-          title={`R${round} ${k === 'quali' ? 'qualifying' : 'race'}: ${!r ? 'not together' : w == null ? `undecided${why ? ` (${why})` : ''}` : (w === p.a.id ? a : b) + ' ahead'}`}/> })}
+          {...tip(!r || w == null ? { who: `Round ${round}`, side: k === 'quali' ? 'qualifying' : 'race', why: !r ? 'Not together at this race.' : `Undecided${why ? `: ${why}` : '.'}` }
+            : { who: `Round ${round}`, side: k === 'quali' ? 'qualifying' : 'race', big: w === p.a.id ? a : b, say: 'finished ahead' })}/> })}
     </span>)}</div>
     <p className="mt-2.5 gap-x-3 gap-y-1 flex justify-between flex-wrap text-muted text-[11.5px]"><span>{how} gap · qualifying {qAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, qAvg > 0 ? 0 : 1)}>{fmt(qAvg, unit)} {qAvg > 0 ? a : b}</b> : '–'}</span>
       <span>race {rAvg != null ? <b className="tint text-(color:--series)" style={colour(p.constructor.name, year, rAvg > 0 ? 0 : 1)}>{fmt(rAvg, unit)} {rAvg > 0 ? a : b}</b> : '–'}</span></p>

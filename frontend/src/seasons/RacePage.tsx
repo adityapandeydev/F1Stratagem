@@ -13,6 +13,7 @@ import type { EventResults, ResultRow } from '../api/types/event-results'
 import type { EventQualifying } from '../api/types/event-qualifying'
 import { eventKey, fullName, longDate, prefetch, qualifyingPath, resultsPath, seasonRaces, shortName, useCachedJson } from './shared'
 import type { RaceSummary } from '../api/types/season-races'
+import { tip } from '../ui/tip'
 import '../championship/championship.css'
 import './seasons.css'
 
@@ -93,8 +94,8 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
         <h1 id="race-title" className="font-[760] tracking-[-.045em] leading-[.95]">{e.name}</h1></div>
       <div className="champ-actions gap-2 flex items-center flex-wrap justify-end relative z-3 [&&]:upto-1080:justify-start">
         <nav className="gap-1.5 flex" aria-label="Other races">
-          {prev && <Link className={raceStepsA} to={`/history/seasons/${year}/${prev.event.round}`} title={prev.event.name}>← {raceCode(prev.event)}</Link>}
-          {next && <Link className={raceStepsA} to={`/history/seasons/${year}/${next.event.round}`} title={next.event.name}>{raceCode(next.event)} →</Link>}
+          {prev && <Link className={raceStepsA} to={`/history/seasons/${year}/${prev.event.round}`} {...tip(prev.event.name)}>← {raceCode(prev.event)}</Link>}
+          {next && <Link className={raceStepsA} to={`/history/seasons/${year}/${next.event.round}`} {...tip(next.event.name)}>{raceCode(next.event)} →</Link>}
         </nav>
         <Segments label="Session" options={sessions} value={shown} change={setSession}/>
       </div>

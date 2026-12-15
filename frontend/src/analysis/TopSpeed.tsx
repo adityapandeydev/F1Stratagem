@@ -16,6 +16,7 @@ import type { TopSpeedDriver } from '../api/types/event-top-speeds'
 import type { SeasonTopSpeed } from '../api/types/season-top-speeds'
 import type { SeasonCornerEntry } from '../api/types/season-corners'
 import type { EventCorners } from '../api/types/event-corners'
+import { tip } from '../ui/tip'
 
 const tsTiles = 'gap-(--section-gap) grid grid-cols-4 [&&]:upto-900:grid-cols-2'
 const tsGrid = 'stroke-line stroke-1 opacity-45'
@@ -121,7 +122,7 @@ function TradeCard({ year, rows, corners, who }: { year: number; rows: SeasonTop
       <text x={L + 6} y={H - B - 8} className="cp-axis italic opacity-80">slow on both</text>
       {placed.map(q => <g key={q.r.driver?.id ?? q.r.team.name} className="tint" style={colour(q.r.team.name, year)}>
         {Math.abs(q.ly - q.py) > 3 && <line x1={q.px} y1={q.py} x2={q.left ? q.x + q.w : q.x} y2={q.ly - 4} className="stroke-(color:--series) stroke-1 opacity-60"/>}
-        <circle cx={q.px} cy={q.py} r={7} className={tsDot}><title>{`${name(q.r)}: ${signed(q.r.delta_kmh)} km/h, corners ${pts.find(p => p.r === q.r)!.y.toFixed(2)} % off the quickest`}</title></circle>
+        <circle cx={q.px} cy={q.py} r={7} className={tsDot} {...tip({ who: name(q.r), rows: [['Top speed', `${signed(q.r.delta_kmh)} km/h`], ['In the corners', `${pts.find(p => p.r === q.r)!.y.toFixed(2)} %`]], foot: 'against the median, and off the quickest in the corners' })}/>
         <text x={q.left ? q.x + q.w : q.x} y={q.ly + 4} textAnchor={q.left ? 'end' : 'start'} className="fill-ink text-[14px]">{name(q.r)}</text>
       </g>)}
     </svg>
@@ -173,14 +174,14 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
           <td className="fl-num">{k + 1}</td>
           <td><span className="pace-team tint" style={colour(r.driver.team.name, year)}><i/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span></td>
           <td className={'fl-num' + (r.best_free != null && r.best_free === top(x => x.best_free) ? ' fl-best' : '') + (by === 'free' ? ' cp-sorted' : '')}>
-            {r.best_free != null ? Math.round(r.best_free) : <span className="pit-n" title="Every counted lap was within 1 s of the car ahead">all towed</span>}</td>
+            {r.best_free != null ? Math.round(r.best_free) : <span className="pit-n" {...tip({ who: 'Always in a tow', why: 'Every counted lap was within 1 s of the car ahead.' })}>all towed</span>}</td>
           <td className={'fl-num' + (r.best === top(x => x.best) ? ' fl-best' : '') + (by === 'best' ? ' cp-sorted' : '')}>{Math.round(r.best)}</td>
           <td className={'fl-num' + (by === 'median' ? ' cp-sorted' : '')}>{Math.round(r.median)}</td>
-          {quali && <td className={'fl-num' + (by === 'rpm' ? ' cp-sorted' : '')}>{r.top_gear != null ? `${r.top_gear} · ${Math.round(r.top_rpm ?? 0).toLocaleString()}` : <span className="pit-n" title="No measured lap for this driver (see Car profile)">—</span>}</td>}
+          {quali && <td className={'fl-num' + (by === 'rpm' ? ' cp-sorted' : '')}>{r.top_gear != null ? `${r.top_gear} · ${Math.round(r.top_rpm ?? 0).toLocaleString()}` : <span className="pit-n" {...tip({ why: 'No measured lap for this driver (see Car profile).' })}>—</span>}</td>}
           <td className="min-w-55"><svg className="w-full h-4.5 block" viewBox="0 0 300 18" preserveAspectRatio="none" role="img"
             aria-label={`${r.laps} laps, ${r.followed} behind another car`}>
             {r.speeds.map(s => <circle key={s.lap} cx={6 + (s.speed - lo) / Math.max(hi - lo, 1) * 288} cy={9} r={3.2}
-              className={`[&.ts-free]:fill-ink [&.ts-towed]:stroke-muted [&.ts-towed]:stroke-[number:1.3] [&&]:[&.ts-towed]:fill-none ${s.followed ? 'ts-towed' : 'ts-free'}`}><title>{`Lap ${s.lap}: ${Math.round(s.speed)} km/h${s.followed ? ', within 1 s of the car ahead' : ''}`}</title></circle>)}
+              className={`[&.ts-free]:fill-ink [&.ts-towed]:stroke-muted [&.ts-towed]:stroke-[number:1.3] [&&]:[&.ts-towed]:fill-none ${s.followed ? 'ts-towed' : 'ts-free'}`} {...tip({ who: `Lap ${s.lap}`, side: r.driver.code, big: `${Math.round(s.speed)} km/h`, flag: s.followed ? 'Within 1 s of the car ahead' : undefined })}/>)}
           </svg><small className="pit-n">{r.laps} laps{r.followed ? `, ${r.followed} towed` : ''}</small></td>
         </tr>)}</tbody>
       </table></div>
@@ -241,8 +242,8 @@ function LapSwarm({ rows, year, steps, quali, by, setBy, top }: { rows: TopSpeed
         <span className="relative h-6.5" role="img" aria-label={`${r.laps} laps, ${r.followed} behind another car`}>
           {ticks.map(t => <i key={t} className="inset-y-0 absolute w-px bg-line opacity-50" style={{ left: `${x(t)}%` }}/>)}
           {r.speeds.map((s, k) => <i key={s.lap} className={'ml-[-3.5px] mt-[-3.5px] size-1.75 rounded-circle absolute bg-(color:--series) opacity-75 [&.towed]:bg-transparent [&.towed]:opacity-95 [&.towed]:[box-shadow:inset_0_0_0_1.5px_var(--series)]' + (s.followed ? ' towed' : '')} style={{ left: `${x(s.speed)}%`, top: `${50 + ((k % 3) - 1) * 22}%` }}
-            title={`Lap ${s.lap}: ${Math.round(s.speed)} km/h${s.followed ? ', within 1 s of the car ahead' : ''}`}/>)}
-          {free != null && <i className="-ml-px inset-y-0.75 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: `${x(free)}%` }} title={`Median in clear air: ${Math.round(free)} km/h`}/>}
+            {...tip({ who: `Lap ${s.lap}`, side: r.driver.code, big: `${Math.round(s.speed)} km/h`, flag: s.followed ? 'Within 1 s of the car ahead' : undefined })}/>)}
+          {free != null && <i className="-ml-px inset-y-0.75 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: `${x(free)}%` }} {...tip({ who: r.driver.code, big: `${Math.round(free)} km/h`, say: 'median in clear air' })}/>}
         </span>
         <span className={'fl-num' + (r.best_free != null && r.best_free === bestFree ? ' fl-best' : '')}>{r.best_free != null ? Math.round(r.best_free) : <small className="pit-n">all towed</small>}</span>
         <span className={'fl-num' + (r.best === best ? ' fl-best' : '')}>{Math.round(r.best)}</span>
@@ -287,7 +288,7 @@ function CornerTrade({ d, rows, year, steps }: { d: EventCorners; rows: TopSpeed
       <text x={(L + W - R) / 2} y={H - 6} textAnchor="middle" className="cp-axis">best top speed without a tow, km/h →</text>
       <text transform={`translate(14 ${(T + H - B) / 2}) rotate(-90)`} textAnchor="middle" className="cp-axis">average apex speed, km/h →</text>
       {placed.map(({ p, ly }) => <g key={p.r.driver.id} className="tint" style={colour(p.r.driver.team.name, year, steps.get(p.r.driver.id))}>
-        <circle cx={sx(p.x)} cy={sy(p.y)} r={7} className={tsDot}><title>{`${p.r.driver.code}: ${Math.round(p.x)} km/h, apex ${p.y.toFixed(1)} km/h`}</title></circle>
+        <circle cx={sx(p.x)} cy={sy(p.y)} r={7} className={tsDot} {...tip({ who: p.r.driver.code, rows: [['Top speed', `${Math.round(p.x)} km/h`], ['Average apex', `${p.y.toFixed(1)} km/h`]] })}/>
         <text x={sx(p.x) + 11} y={ly} className="fill-ink text-[14px]">{p.r.driver.code}</text></g>)}
     </svg>
     <Method m={tsDrag}/>
@@ -318,7 +319,7 @@ function GearCard({ rows, year, steps }: { rows: TopSpeedDriver[]; year: number;
       <span className="pace-team"><i className="bg-(color:--series)"/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span>
       <span className={tsTowTrack}><i className={tsTowTrackI} style={{ width: `${12 + (x.top_rpm! - lo) / Math.max(hi - lo, 1) * 88}%` }}/></span>
       <span className="fl-num">{Math.round(x.top_rpm!).toLocaleString('en-GB')}</span>
-      <span className="fl-num pit-n" title={`best ${Math.round(x.best)} km/h`}>gear {x.top_gear ?? '–'}</span>
+      <span className="fl-num pit-n" {...tip({ who: x.driver.code, big: `${Math.round(x.best)} km/h`, say: 'best speed' })}>gear {x.top_gear ?? '–'}</span>
     </li>)}</ol>
     <Method m={tsGear}/>
   </Card>

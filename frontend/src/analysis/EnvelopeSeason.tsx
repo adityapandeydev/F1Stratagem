@@ -13,6 +13,7 @@ import { eventKey } from '../seasons/shared'
 import { HeatLegend } from './HeatLegend'
 import type { EnvelopeColumn, EnvelopeRound, LapDriver } from '../api/types/season-envelope-rounds'
 import type { EventCarUpdates } from '../api/types/event-car-updates'
+import { tip } from '../ui/tip'
 
 const envMiniRow = 'gap-1.5 grid grid-cols-[58px_1fr] items-center h-4.25 text-[10.5px] text-muted'
 
@@ -71,7 +72,7 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
       <thead>
         <tr><th className="p-0.5 text-[10.5px]"/>{qs.map(r => { const n = parts.get(r.round) ?? 0
           return <th key={r.round} className="p-0.5 text-[10.5px]"><button className="gap-0.75 flex flex-col items-center justify-end w-full h-13" type="button" onClick={() => setOpen(r.round)} aria-pressed={shown === r.round}
-            title={n ? `${n} performance part${n > 1 ? 's' : ''} declared: tap to list them` : 'No performance parts declared'}>
+            {...tip(n ? { who: `Round ${r.round}`, rows: [['Performance parts declared', n]], go: 'list them' } : { who: `Round ${r.round}`, why: 'No performance parts declared.' })}>
             {n > 0 && <small className="tracking-normal normal-case text-[10px] text-muted [button[aria-pressed=true]_&]:font-extrabold [button[aria-pressed=true]_&]:text-ink">{n}</small>}<b className="tint rounded-[3px] w-[70%] bg-[color-mix(in_srgb,var(--series)_55%,transparent)] [button[aria-pressed=true]_&]:bg-(color:--series)" style={{ ...colour(teams.get(chosen), year), height: n ? 6 + n / topParts * 30 : 2 } as CSSProperties}/></button></th> })}</tr>
         <tr><th className="p-0.5 text-[10.5px]">Parts</th>{qs.map(r => <th key={r.round} className={`p-0.5 text-[10.5px] [&.env-now]:text-ink ${r.round === round ? 'env-now' : ''}`}><button type="button" className="cp-sort hover:text-ink" onClick={() => setOpen(r.round)}>R{r.round}</button></th>)}</tr>
       </thead>
@@ -80,10 +81,10 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
         ...d.columns.map((c, k) => ({ c, k })).filter(({ c }) => c.group === g).map(({ c, k }) => <tr key={g + k}>
           <td>{bandName(c)}</td>
           {qs.map(r => { const v = r.measured ? value(r, k) : null, now = r.round === round ? ' env-now' : ''
-            if (!r.measured) return <td key={r.round} className={'v-none' + now} title={`Not measured: ${r.reason}`}>{k === 0 ? unmeasuredLabel(r.reason) : ''}</td>
-            if (v == null) return <td key={r.round} className={'v-none' + now} title="This band is not on the circuit, or fewer than 3 drivers had it"/>
+            if (!r.measured) return <td key={r.round} className={'v-none' + now} {...tip({ who: `Round ${r.round}: not measured`, why: r.reason ?? 'No figure for this race.' })}>{k === 0 ? unmeasuredLabel(r.reason) : ''}</td>
+            if (v == null) return <td key={r.round} className={'v-none' + now} {...tip({ why: 'This band is not on the circuit, or fewer than 3 drivers had it.' })}/>
             return <td key={r.round} className={'fl-num v-heat' + (v < 0 ? ' worse' : '') + now} style={{ '--h': Math.min(1, Math.abs(v) / FULL_AT) } as CSSProperties}
-              title={`R${r.round} · ${bandName(c)}: ${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)} % against the field`}>{Math.round(v)}</td> })}
+              {...tip({ who: bandName(c), side: `Round ${r.round}`, big: `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)} %`, say: 'against the field' })}>{Math.round(v)}</td> })}
         </tr>)])}</tbody>
     </table></div>
     {shown != null && <RoundParts year={year} round={shown} team={chosen}/>}
@@ -99,7 +100,7 @@ function RoundParts({ year, round, team }: { year: number; round: number; team: 
   return <div className="gap-2 grid">
     <p><span className="eyebrow">Round {round} · {parts.length ? `${parts.length} performance part${parts.length > 1 ? 's' : ''}` : 'no performance parts declared'}</span>
       {parts.length > 0 && <small className="ml-2 text-muted"> from the FIA's car presentation document</small>}</p>
-    {parts.length > 0 && <div className="gap-1.5 flex flex-wrap">{parts.map(u => <span className="px-2.5 py-1.25 rounded-[99px] border border-line text-[12px] bg-surface text-muted" key={u.item} title={u.description}>{u.component}</span>)}</div>}
+    {parts.length > 0 && <div className="gap-1.5 flex flex-wrap">{parts.map(u => <span className="px-2.5 py-1.25 rounded-[99px] border border-line text-[12px] bg-surface text-muted" key={u.item} {...tip(u.description ? { who: u.component, text: u.description } : null)}>{u.component}</span>)}</div>}
   </div>
 }
 

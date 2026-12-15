@@ -13,6 +13,7 @@ import { teamColourByName, teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import type { PaceRow } from '../api/types/analysis-pace-event'
 import type { PaceSeasonRow } from '../api/types/analysis-pace-season'
+import { tip } from '../ui/tip'
 
 const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-muted text-[12.5px] whitespace-nowrap'
 const paceWhat = 'max-w-[110ch] text-muted text-[13.5px] leading-[1.55]'
@@ -82,7 +83,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
         <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
         <label><span>Scale</span><Segments label="Scale" options={['As measured', 'Rebased to 0'] as const} value={scale} change={setScale}/></label>
         <label><span>Races</span><Segments label="Races" options={['All races', 'Common races'] as const} value={races} change={setRaces}/></label>
-        {season.status === 'ok' && season.data.publication && <span className={paceChip} title={season.data.publication.rule}>
+        {season.status === 'ok' && season.data.publication && <span className={paceChip} {...tip({ who: 'When a team is published', text: season.data.publication.rule })}>
           {season.data.publication.published_team_events} team {session === 'race' ? 'races' : 'sessions'} measured · {season.data.publication.teams_published} teams</span>}
       </div>
       <div className="gap-5 grid grid-cols-[minmax(0,5fr)_minmax(0,8fr)] [&&]:upto-1180:grid-cols-[1fr]">
@@ -129,8 +130,8 @@ function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit
     <ol className="gap-1 grid">{[...rows].sort((a, b) => val(a) - val(b)).map((r, i) => {
       const lo = r.lo80_pct != null ? conv(r.lo80_pct) : null, hi = r.hi80_pct != null ? conv(r.hi80_pct) : null
       return <li key={r.team.id} className={'tint px-1 py-2.25 gap-3 grid grid-cols-[130px_1fr_92px] items-center text-[13.5px] animate-[standing-enter_.45s_calc(var(--i)_*_35ms)_both] [&.uncounted]:opacity-55' + (r.counted ? '' : ' uncounted')} style={{ ...colour(r.team.name, year), '--i': i } as CSSProperties}
-        title={`${teamDisplayName(r.team.name, year)}: ${fmtGap(val(r), unit)}${lo != null && hi != null ? ` (80 % range ${lo.toFixed(2)} to ${hi.toFixed(2)})` : ''}` +
-          `${r.drivers.length ? ' · from ' + r.drivers.map(d => d.name).join(', ') : ''}${r.flags.length ? ' · ' + r.flags.join(', ') : ''}`}>
+        {...tip({ who: teamDisplayName(r.team.name, year), side: r.flags.join(', ') || undefined, big: val(r) === 0 ? 'Fastest' : fmtGap(val(r), unit), say: val(r) === 0 ? 'the quickest team' : 'to the quickest team',
+          range: lo != null && hi != null ? { at: val(r), lo, hi } : undefined, foot: [lo != null && hi != null && `80 % range: ${lo.toFixed(2)} to ${hi.toFixed(2)}`, r.drivers.length && `from ${r.drivers.map(d => d.name).join(', ')}`].filter(Boolean).join(' · ') })}>
         <span className="pace-team"><i/>{teamDisplayName(r.team.name, year)}</span>
         <span className="relative h-3">
           {val(r) > 0 ? <span className={paceBar} style={{ width: `${val(r) / max * 100}%` }}/> : <span className={paceDot}/>}
@@ -156,7 +157,7 @@ function SeasonBars({ rows, value, unit, year, title, note, loading, count }: { 
   return <>
     <div className={`pace-head ${paceHead}`}><h3 className="text-[17px] font-bold">{title}</h3><span className="text-muted text-[12px]">{note}</span></div>
     <ol className="gap-1 grid">{shown.map((r, i) => <li key={r.team.id} className="tint px-1 py-2.25 gap-3 grid grid-cols-[130px_1fr_92px] items-center text-[13.5px] animate-[standing-enter_.45s_calc(var(--i)_*_35ms)_both]" style={{ ...colour(r.team.name, year), '--i': i } as CSSProperties}
-      title={`${teamDisplayName(r.team.name, year)}: ${fmtGap(value(r)!, unit)} over ${n(r)} races`}>
+      {...tip({ who: teamDisplayName(r.team.name, year), side: `${n(r)} races`, big: value(r) === 0 ? 'Fastest' : fmtGap(value(r)!, unit), say: value(r) === 0 ? 'the quickest team' : 'to the quickest team' })}>
       <span className="pace-team"><i/>{teamDisplayName(r.team.name, year)}</span>
       <span className="relative h-3">{value(r)! > 0 ? <span className={paceBar} style={{ width: `${value(r)! / max * 100}%` }}/> : <span className={paceDot}/>}</span>
       <b className="text-right tabular-nums">{value(r) === 0 ? 'Fastest' : fmtGap(value(r)!, unit)}<small className="block text-muted text-[10.5px] font-medium">{n(r)} races</small></b>
@@ -185,15 +186,15 @@ function Matrix({ events, order, unit, year, codes, selected, mean, average }: {
   return <>
     <div className={`pace-head ${paceHead}`}><h3 className="text-[17px] font-bold">Season · every race at a glance</h3><HeatLegend better={false} worse="time lost"/></div>
     <div className="overflow-x-auto"><table className="pace-matrix [border-spacing:2px] tabular-nums" style={{ '--cols': events.length } as CSSProperties}>
-      <thead><tr><th/>{events.map(e => <th key={e.event.event_key} className={e.event.event_key === selected ? 'on' : undefined} title={e.event.name}>
+      <thead><tr><th/>{events.map(e => <th key={e.event.event_key} className={e.event.event_key === selected ? 'on' : undefined} {...tip(e.event.name)}>
         {codes.get(e.event.event_key) ?? 'R' + e.event.round}</th>)}<th>{average}</th></tr></thead>
       <tbody>{teams.map(t => <tr key={t.id} className="tint" style={colour(t.name, year)}>
         <th className="pl-2 py-0 border-t-0 h-12.5" scope="row"><span className="pace-team"><i/>{teamDisplayName(t.name, year)}</span></th>
         {events.map(e => {
           const r = e.rows.find(x => x.team.id === t.id), v = cellValue(r, unit)
           return <td key={e.event.event_key} className={`p-0 border-t-0 ${e.event.event_key === selected ? 'on' : undefined}`}>
-            {v == null ? <span className="cell none v-hatch m-px rounded-sm grid items-center justify-items-center min-w-5.75 h-6 font-semibold [.on_&]:[outline:1.5px_solid_var(--text)] [.on_&]:outline-offset-1" title={`${shortName(e.event.name)}: ${r ? 'not counted' + (r.flags.length ? ' (' + r.flags.join(', ') + ')' : '') : 'not measured'}`}>–</span>
-              : <span className={'cell v-tile m-px rounded-sm grid items-center justify-items-center min-w-5.75 h-6 font-semibold bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)_*_46%),var(--surface-2))] text-ink [.on_&]:[outline:1.5px_solid_var(--text)] [.on_&]:outline-offset-1 [&.best]:bg-surface-2 [&.best]:text-(color:--fastest) [&.best]:[box-shadow:inset_0_0_0_1.5px_var(--fastest)]' + (v <= lows.get(e.event.event_key)! ? ' best' : '')} style={shade(v, lows.get(e.event.event_key)!)} title={`${teamDisplayName(t.name, year)} · ${shortName(e.event.name)}: ${fmtGap(v, unit)}`}>
+            {v == null ? <span className="cell none v-hatch m-px rounded-sm grid items-center justify-items-center min-w-5.75 h-6 font-semibold [.on_&]:[outline:1.5px_solid_var(--text)] [.on_&]:outline-offset-1" {...tip({ who: r ? 'Not counted' : 'Not measured', side: shortName(e.event.name), why: r ? r.flags.join(', ') || 'This race is left out of the season figure.' : 'No figure for this team at this race.' })}>–</span>
+              : <span className={'cell v-tile m-px rounded-sm grid items-center justify-items-center min-w-5.75 h-6 font-semibold bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)_*_46%),var(--surface-2))] text-ink [.on_&]:[outline:1.5px_solid_var(--text)] [.on_&]:outline-offset-1 [&.best]:bg-surface-2 [&.best]:text-(color:--fastest) [&.best]:[box-shadow:inset_0_0_0_1.5px_var(--fastest)]' + (v <= lows.get(e.event.event_key)! ? ' best' : '')} style={shade(v, lows.get(e.event.event_key)!)} {...tip({ who: teamDisplayName(t.name, year), side: shortName(e.event.name), big: fmtGap(v, unit), say: 'to the quickest team' })}>
                 {unit === 'Percent' ? v.toFixed(1) : v.toFixed(2)}</span>}
           </td>
         })}
@@ -273,7 +274,7 @@ function OrderShift({ m, year, asOf, races }: { m: ReturnType<typeof measures>; 
         {lOrder.map((id, i) => {
           const j = rOrder.indexOf(id), name = both[i].team.name, c = teamColourByName(name, year, 'dark')
           const y1 = top + i * H + H / 2, y2 = top + j * H + H / 2, moved = i - j
-          return <g key={id}>
+          return <g key={id} {...tip({ who: teamDisplayName(name, year), side: moved ? `${Math.abs(moved)} ${Math.abs(moved) === 1 ? 'place' : 'places'} ${moved > 0 ? 'higher' : 'lower'} without the drivers` : 'the same place', steps: [[`P${i + 1}`, 'team pace'], [`P${j + 1}`, 'car only']], tone: c })}>
             <path d={`M170,${y1} C${Wd / 2},${y1} ${Wd / 2},${y2} ${Wd - 170},${y2}`} fill="none" stroke={c} strokeWidth={moved ? 2 : 1} opacity={moved ? .95 : .35}/>
             <circle cx={170} cy={y1} r="5" fill={c}/><circle cx={Wd - 170} cy={y2} r="5" fill={c}/>
             <text x={158} y={y1 + 4} textAnchor="end" className="bump-label">{i + 1} {teamDisplayName(name, year)}</text>
@@ -308,7 +309,7 @@ function CarOnly({ m, year, event, noun, catalogText }: { m: ReturnType<typeof m
     <h4 className="mt-1 mb-2 text-muted text-[11px] font-bold tracking-[.14em] uppercase">Biggest driver effects · {noun} · before {skills.status === 'ok' && skills.data ? shortName(skills.data.event.name) : year}</h4>
     {skills.status === 'loading' ? <Loading/> : !shown.length ? <Empty>No driver estimates for {year}.</Empty>
       : <ul className="gap-0.5 grid">{shown.map(r => <li key={r.driver.id} className="tint py-2 gap-3 grid grid-cols-[minmax(0,1.4fr)_1fr_70px] items-center text-[13.5px]" style={colour(r.team?.name, year)}
-        title={`${r.driver.name}: ${r.skill_pct! < 0 ? 'quicker' : 'slower'} than the average driver by ${Math.abs(r.skill_pct!).toFixed(2)} % of lap time (±${(r.skill_sd_pct ?? 0).toFixed(2)}) · ${r.comparisons} teammate comparisons`}>
+        {...tip({ who: r.driver.name, side: `${r.comparisons} comparisons`, big: `${Math.abs(r.skill_pct!).toFixed(2)} %`, say: `of lap time ${r.skill_pct! < 0 ? 'quicker' : 'slower'} than the average driver`, foot: `give or take ${(r.skill_sd_pct ?? 0).toFixed(2)} %` })}>
         <span className="pace-team"><i/>{r.driver.name}<small>{r.team ? teamDisplayName(r.team.name, year) : ""}</small></span>
         <span className="rounded-sm relative h-2 bg-line after:left-[50%] after:-inset-y-0.75 after:absolute after:bg-muted after:content-[''] after:w-px"><span className={'inset-y-0 rounded-sm absolute [&.good]:text-(color:--personal) [&.good]:bg-better [&&]:[&.bad]:text-error [&&]:[&.bad]:bg-worse ' + (r.skill_pct! < 0 ? 'good' : 'bad')}
           style={{ width: `${Math.abs(r.skill_pct!) / max * 50}%`, [r.skill_pct! < 0 ? 'left' : 'right']: '50%' } as CSSProperties}/></span>

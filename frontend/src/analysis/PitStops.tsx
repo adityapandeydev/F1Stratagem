@@ -12,6 +12,7 @@ import type { PitMedian } from '../api/types/event-pit-stops'
 import { Tyre, count } from './Tyre'
 import { RankedColumn } from './RankedColumn'
 import { seconds as s1 } from './Undercuts'
+import { tip } from '../ui/tip'
 
 const subHeadH3 = 'text-[18px] font-bold tracking-[-.01em]'
 const subHeadP = 'mt-0.75 text-muted text-[13px]'
@@ -43,7 +44,7 @@ export function RacePitStops({ year, round, session }: { year: number; round: nu
             value: p.pit_lane_s!, detail: `stop ${p.stop}, lap ${p.lap}${p.penalty ? ', with a penalty' : ''}` }))}/>
         <div className="mt-5.5 mb-2.5"><h3 className={subHeadH3}>Every stop in lap order</h3><p className={subHeadP}>Tyres fitted, time in the pit lane, time lost and the track conditions</p></div>
         <div className="tg-table-wrap"><table className="tg-table pit-table">
-          <thead><tr><th>Lap</th><th>Driver</th><th>Stop</th><th>Tyres</th><th>Pit lane</th><th>Time lost</th><th>Track</th></tr></thead>
+          <thead><tr><th>Lap</th><th>Driver</th><th>Stop</th><th>Tyres</th><th>Pit lane</th><th {...tip({ who: 'Time lost', text: 'The in-lap and the out-lap against the cars that did not stop on those two laps.' })}>Time lost</th><th {...tip({ who: 'Track', text: 'The state of the track when the car stopped: green, or behind a safety car.' })}>Track</th></tr></thead>
           <tbody>{state.data.stops.map((p, i) => <tr key={p.driver.id + p.stop} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
             <td className="fl-num">{p.lap}</td>
             <td><span className="pace-team tint" style={colour(p.driver.team.name, year)}><i/>{p.driver.code}<small>{teamDisplayName(p.driver.team.name, year)}</small></span></td>

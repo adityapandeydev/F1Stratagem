@@ -5,6 +5,7 @@ import { Empty, Loading } from '../ui/States'
 import { colour, fmt, teammateSteps, type Entry } from './standings'
 import type { Round } from './season'
 import { Segments } from './Segments'
+import { tip as named } from '../ui/tip'
 
 const seriesEnd = '[transform-box:fill-box] origin-[center] animate-[series-pop_360ms_cubic-bezier(.2,.9,.3,1.35)_calc(var(--i)_*_55ms_+_780ms)_both] [&&]:motion-reduce:animate-none'
 
@@ -109,10 +110,9 @@ function Plot({ entries, rounds, metric, year }: { entries: Entry[]; rounds: Rou
   return <svg className="progression-svg overflow-visible w-full block [touch-action:pan-y] upto-780:min-w-[570px]" viewBox={`0 0 ${width} 430`} tabIndex={0} role="group"
     aria-label={metric + ' by round. Use left and right arrow keys to inspect rounds.'}
     onPointerMove={onMove} onPointerLeave={() => setInspecting(false)} onPointerCancel={() => setInspecting(false)} onBlur={() => setInspecting(false)} onKeyDown={onKey}>
-    <title>{metric} by round</title>
     {ticks.map(v => <g key={v}><line x1={left} x2={right} y1={y(v)} y2={y(v)} className="stroke-line"/>
       <text x={left-10} y={y(v)+4} textAnchor="end" className="fill-quiet text-[12px]">{fmt(v)}</text></g>)}
-    {rounds.map(({event}, i) => <text key={event.event_key} x={x(i)} y={416} textAnchor="middle" className="fill-quiet text-[12px]"><title>{event.name}</title>{raceCode(event)}</text>)}
+    {rounds.map(({event}, i) => <text key={event.event_key} x={x(i)} y={416} textAnchor="middle" className="fill-quiet text-[12px]" {...named(event.name)}>{raceCode(event)}</text>)}
     <g>
       {lines.map(({entry, runs, last, style}, index) => <g className="tint series" key={entry.id} style={{...style, '--i': Math.min(index, 12)} as CSSProperties}>
         {index < 3 && <defs><linearGradient id={gradientId+'-'+index} x1="0" x2="0" y1="0" y2="1">

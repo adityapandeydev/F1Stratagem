@@ -14,6 +14,7 @@ import { CarChart } from './CarChart'
 import { HowHardCard } from './HowHard'
 import { runs, surname, TONE, tone, type Picked } from './picked'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
+import { tip } from '../ui/tip'
 
 /* Champions and their cars, in qualifying (since 1950) and in the race (since 1996): every season's field, every title car, and up to three drivers side by side over a span
    of their seasons. Every figure comes from the API; this file only lays them out. */
@@ -177,9 +178,9 @@ export function FieldCard({ data, picks, span }: { data: AllChampions; picks: Pi
         <path d={line(f => f.second?.pct)} fill="none" stroke="#f2a900" strokeWidth="2"/>
         {[y0, 1960, 1970, 1980, 1990, 2000, 2010, 2020, y1].filter((y, i) => y === y1 || i === 0 || (y - y0 > 3 && y1 - y > 3)).map(y => <text key={y} x={X(y)} y={H - B + 18} textAnchor="middle">{y}</text>)}
         {spans}
-        {data.unmeasured.map(u => <rect key={u.season} x={X(u.season) - step / 2} y={T} width={step} height={H - T - B} fill="transparent" className="hover:fill-ink-5"><title>{`${u.season}: ${u.why}`}</title></rect>)}
-        {field.map(f => <rect key={f.season} x={X(f.season) - step / 2} y={T} width={step} height={H - T - B} fill="transparent" className="hover:fill-ink-5">
-          <title>{`${f.season}: 2nd ${f.second ? pct(f.second.pct) : '–'} · 3rd ${f.third ? pct(f.third.pct) : '–'} · middle ${pct(f.middle.pct)} (80 %: ${f.middle.lo.toFixed(2)} to ${f.middle.hi.toFixed(2)}) · slowest ${pct(f.last.pct)} · ${f.teams} cars, ${f.events} Grand Prix`}</title></rect>)}
+        {data.unmeasured.map(u => <rect key={u.season} x={X(u.season) - step / 2} y={T} width={step} height={H - T - B} fill="transparent" className="hover:fill-ink-5" {...tip({ who: String(u.season), why: u.why })}/>)}
+        {field.map(f => <rect key={f.season} x={X(f.season) - step / 2} y={T} width={step} height={H - T - B} fill="transparent" className="hover:fill-ink-5" {...tip({ who: String(f.season), side: `${f.teams} cars · ${f.events} Grand Prix`, rows: [['Second car', f.second ? pct(f.second.pct) : '–', '#f2a900'], ['Third car', f.third ? pct(f.third.pct) : '–', '#3dbb9c'],
+            ['Middle of the field', pct(f.middle.pct), 'var(--text)'], ['Slowest car', pct(f.last.pct), 'var(--muted)']], foot: `Middle, 80 % range: ${f.middle.lo.toFixed(2)} to ${f.middle.hi.toFixed(2)} %` })}/>)}
       </svg>
     </div>
     <p className="gap-x-5 gap-y-2 mt-1 flex flex-wrap text-muted text-[12.5px] [&_i]:inline-block [&_i]:w-4 [&_i]:h-0.75 [&_i]:rounded-xs [&_i]:mr-1.75 [&_i]:align-middle">
@@ -212,12 +213,12 @@ function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) 
           <text x={L - 8} y={Y0 - v * k + 4} textAnchor="end">{v ? (v > 0 ? '+' : '−') + Math.abs(v) + ' %' : '0'}</text></g>)}
         {C.map((c, i) => {
           const vn = c.car?.vs_next, p = who(c.driver.id)
-          if (!vn) return <text key={c.season} x={X(i)} y={Y0 + 4} textAnchor="middle">·<title>{`${c.season} ${c.driver.name}: ${c.car_why ?? 'not ranked'}`}</title></text>
+          if (!vn) return <text key={c.season} x={X(i)} y={Y0 + 4} textAnchor="middle" {...tip({ who: `${c.season} ${c.driver.name}`, why: c.car_why ?? 'not ranked' })}>·</text>
           const v = clamp(-vn.pct), y = v > 0 ? Y0 - v * k : Y0, faint = c.car!.weak
-          return <g key={c.season} className={p ? TONE : ''} style={p ? tone(p) : undefined} opacity={faint ? .35 : 1}>
+          return <g key={c.season} className={p ? TONE : ''} style={p ? tone(p) : undefined} opacity={faint ? .35 : 1} {...tip({ who: c.driver.name, side: `${c.car!.team.name} · ${c.season}`, big: pct(vn.pct), say: 'against the quickest other car', range: { at: -vn.pct, lo: -vn.hi, hi: -vn.lo },
+              foot: `80 % range: ${pct(vn.lo)} to ${pct(vn.hi)} · ${ordinal(c.car!.rank!)} quickest of ${c.car!.of}` })}>
             <line x1={X(i)} x2={X(i)} y1={Y0 - clamp(-vn.lo) * k} y2={Y0 - clamp(-vn.hi) * k} className="stroke-muted" strokeWidth="1" opacity=".55"/>
             <rect x={X(i) - bw / 2} y={y} width={bw} height={Math.max(1.5, Math.abs(v) * k)} rx="2" fill={p ? 'var(--c)' : 'var(--muted)'} opacity={p ? 1 : .38}/>
-            <title>{`${c.season} ${c.driver.name} · ${c.car!.team.name}: ${pct(vn.pct)} against the quickest other car (80 %: ${pct(vn.lo)} to ${pct(vn.hi)}) · ${ordinal(c.car!.rank!)} of ${c.car!.of}`}</title>
           </g>
         })}
         {C.map((c, i) => c.season % 10 === 0 && <text key={'y' + c.season} x={X(i)} y={H - B + 18} textAnchor="middle">{c.season}</text>)}
@@ -303,9 +304,9 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
     if (!s) return <span key={i}/>
     const k = s.car?.rank ?? null
     const bg = k === 1 ? 'bg-(--c) text-[#0b0d12]' : k === 2 ? 'bg-[color-mix(in_srgb,var(--c)_55%,transparent)]' : k === 3 ? 'bg-[color-mix(in_srgb,var(--c)_28%,transparent)]' : 'bg-surface-2'
-    const why = !s.car || k == null ? s.car_why ?? 'not ranked'
-      : `${ordinal(k)} of ${s.car.of} (80 %: ${s.car.rank_lo === s.car.rank_hi ? ordinal(s.car.rank_lo!) : `${ordinal(s.car.rank_lo!)} to ${ordinal(s.car.rank_hi!)}`}), ${pct(s.car.gap.pct)} to the quickest car`
-    return <span key={i} title={`${s.season} · ${s.team.name}: ${why}${s.champion ? ' · champion' : ''}`}
+    return <span key={i} {...tip(!s.car || k == null ? { who: `${s.team.name} ${s.season}`, why: s.car_why ?? 'not ranked' }
+      : { who: s.team.name, side: `${s.season}${s.champion ? ' · champion' : ''}`, big: `${ordinal(k)} of ${s.car.of}`, say: `${pct(s.car.gap.pct)} to the quickest car`,
+        foot: `80 % range: ${s.car.rank_lo === s.car.rank_hi ? ordinal(s.car.rank_lo!) : `${ordinal(s.car.rank_lo!)} to ${ordinal(s.car.rank_hi!)}`}` })}
       className={`h-11.5 rounded-[7px] relative grid place-items-center text-[11px] font-bold tabular-nums ${bg} ${s.car?.weak ? 'bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(128_128_128/22%)_4px_6px)]' : ''}`}>
       <small className="absolute top-0.75 left-1.25 text-[9.5px] font-semibold opacity-70">{String(s.season).slice(2)}</small>
       {k ? ordinal(k) : '–'}{s.champion && <em className="absolute bottom-0.5 right-1.25 not-italic text-[11px]">★</em>}
@@ -345,7 +346,7 @@ export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
       return <Fragment key={p.d.driver.id}>
         <p className={`${TONE} mt-4.5 mb-2.5 first:mt-0 text-(--c) text-[11px] font-bold tracking-[.14em] uppercase`} style={tone(p)}>{p.d.driver.name}</p>
         {ts.length ? ts.map(t => <div key={t.season} className="py-2.5 gap-x-3 gap-y-1 grid grid-cols-[52px_minmax(0,1fr)_auto] items-baseline border-t border-line text-[13.5px]"
-          title={t.diff ? `the runner-up's car minus the champion's: ${pct(t.diff.pct)} (80 %: ${pct(t.diff.lo)} to ${pct(t.diff.hi)})` : undefined}>
+          {...tip(t.diff && { who: `${t.season}: the two cars`, big: pct(t.diff.pct), say: "the runner-up's car minus the champion's", range: { at: t.diff.pct, lo: t.diff.lo, hi: t.diff.hi }, foot: `80 % range: ${pct(t.diff.lo)} to ${pct(t.diff.hi)}`, tone: 'var(--muted)' })}>
           <span className="font-[750]">{t.season}</span>
           <span className="text-muted">beat <b className="text-ink font-[650]">{t.runner.name}</b> · {t.runner_team.name}, {relation(t)}</span>
           <span className="text-right text-muted tabular-nums">by {Number(t.margin_points.toFixed(2))} pt{t.margin_points === 1 ? '' : 's'}</span></div>)

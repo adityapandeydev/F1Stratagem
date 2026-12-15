@@ -9,6 +9,7 @@ import { seasonsList } from './shared'
 import { HistoryNav } from '../history/HistoryNav'
 import { ClosestGridsCard } from './ClosestGrids'
 import { TitlesCard } from './PointsSystems'
+import { tip } from '../ui/tip'
 import './seasons.css'
 
 const smallStyle = 'text-muted text-[11px] font-semibold tracking-[.06em] uppercase'
@@ -67,7 +68,7 @@ function SeasonTile({ s, index }: { s: SeasonSummary; index: number }) {
   const constructorText = constructor ? teamDisplayName(constructor.name, s.season)
     : s.season < 1958 ? 'Not held until 1958' : '–'
   return <Link to={'/history/seasons/' + s.season} className="pr-4.5 pl-5.5 pt-4.5 pb-4 gap-3 overflow-hidden rounded-[20px] border border-line relative grid bg-transparent bg-(image:--glass) shadow-(--card-shadow) [transition:transform_.25s_cubic-bezier(.2,.8,.2,1),border-color_.25s] animate-[tile-enter_520ms_cubic-bezier(.2,.8,.2,1)_calc(var(--i,0)_*_70ms_+_var(--j)_*_35ms)_backwards] hover:border-[color-mix(in_srgb,var(--text)_18%,var(--line))] hover:transform-[translateY(-3px)] [&&]:motion-reduce:animate-none" style={{ '--j': Math.min(index, 9) } as React.CSSProperties}>
-    <span className="text-[30px] font-[760] tracking-[-.03em] leading-none">{s.season}{s.has_notes && <sup className="ml-1 text-muted text-[13px]" title="This season has notes on its standings: see the season page">?</sup>}</span>
+    <span className="text-[30px] font-[760] tracking-[-.03em] leading-none">{s.season}{s.has_notes && <sup className="ml-1 text-muted text-[13px]" {...tip({ who: 'Notes on this season', text: 'About its standings: see the season page.' })}>?</sup>}</span>
     <span className="gap-1.5 grid">
       <span className="grid"><small className={smallStyle}>{decided ? 'Drivers' : 'Leading driver'}</small>
         <strong className={`tint ${champName}`} style={driverTeam ? colour(driverTeam, s.season) : undefined}><i className={champNameI}/><span className={champNameSpan}>{driver?.name ?? '–'}</span></strong></span>

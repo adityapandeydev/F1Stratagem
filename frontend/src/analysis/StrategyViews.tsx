@@ -9,6 +9,7 @@ import type { EventRaceEvents } from '../api/types/event-race-events'
 import type { PitStop } from '../api/types/event-pit-stops'
 import type { Driver, Lap } from './RaceStoryViews'
 import { Tyre, TYRE_CODES, TYRE_NAMES, count } from './Tyre'
+import { tip } from '../ui/tip'
 
 const sxBand = '-inset-y-0.5 absolute pointer-events-none [&.sx-sc]:bg-[rgb(255_214_10/16%)] [&&]:[&.sx-vsc]:bg-[rgb(255_159_10/14%)] [&&&]:[&.sx-red]:bg-[rgb(229_72_77/18%)]'
 const sxAxisSpan = 'upto-900:[&:nth-child(4)]:hidden'
@@ -40,9 +41,9 @@ export function StintChart({ drivers, ev, year }: { drivers: Driver[]; ev: Event
           {st.map(s => { const n = s.length, c = s[0].compound
             return <span key={s[0].lap} className={'stint inset-y-0 rounded-[5px] border-2 border-surface bg-none absolute box-border bg-[color-mix(in_srgb,var(--compound)_78%,transparent)] text-[#0b0d12] text-[10px] font-bold grid items-center justify-items-center tracking-[.03em] [&.used]:bg-[repeating-linear-gradient(135deg,rgba(11,13,18,.42)_0_2px,transparent_2px_6px)] ' + cls(c) + (s[0].fresh === false ? ' used' : '')}
               style={{ left: `${x(s[0].lap)}%`, width: `${(s.at(-1)!.lap - s[0].lap + 1) / laps * 100}%` }}
-              title={`${d.code}: ${TYRE_NAMES[c ?? ''] ?? 'unknown tyre'}${s[0].fresh === false ? ' (used set)' : s[0].fresh ? ' (new set)' : ''}, laps ${s[0].lap}–${s.at(-1)!.lap} (${count(n, 'lap')})`}>
+              {...tip({ who: d.code, side: count(n, 'lap'), big: n > 1 ? `Laps ${s[0].lap}–${s.at(-1)!.lap}` : `Lap ${s[0].lap}`, tyre: { compound: c, used: s[0].fresh === false, text: `${TYRE_NAMES[c ?? ''] ?? 'Unknown tyre'}${s[0].fresh === false ? ', a used set' : s[0].fresh ? ', a new set' : ''}` } })}>
               {n >= 4 && <em className="px-1 rounded-[3px] relative z-1 not-italic leading-[14px] [.stint.used_&]:bg-(color:--compound)">{n >= 9 ? `${TYRE_CODES[c ?? ''] ?? '?'} · ${n}` : n}</em>}</span> })}
-          {out && out.cause_group !== 'dns' && <span className="ml-1 top-[50%] absolute transform-[translateY(-50%)] text-[#e5484d] text-[11px] font-bold whitespace-nowrap" style={{ left: `${x(last + 1)}%` }} title={`${d.code} out on lap ${last + 1}: ${out.cause}`}>× {out.cause_group === 'dsq' ? 'disqualified' : 'retired'}</span>}
+          {out && out.cause_group !== 'dns' && <span className="ml-1 top-[50%] absolute transform-[translateY(-50%)] text-[#e5484d] text-[11px] font-bold whitespace-nowrap" style={{ left: `${x(last + 1)}%` }} {...tip({ who: d.code, side: out.cause_group === 'dsq' ? 'disqualified' : 'retired', big: `Lap ${last + 1}`, say: out.cause ?? undefined })}>× {out.cause_group === 'dsq' ? 'disqualified' : 'retired'}</span>}
         </span>
         <span className="sx-seq gap-0.75 flex flex-wrap justify-end max-w-47.5 [&&]:upto-900:hidden">{st.map(s => <Tyre key={s[0].lap} compound={s[0].compound} used={s[0].fresh === false}/>)}</span>
         <b className="text-muted text-[11.5px] font-semibold text-right whitespace-nowrap">{count(st.length - 1, 'stop')}</b>
@@ -73,7 +74,7 @@ export function StopTimeline({ stops, ev, laps, year }: { stops: PitStop[]; ev: 
         style={{ left: `${x(n.from_lap!)}%`, width: `${((n.to_lap ?? n.from_lap!) - n.from_lap! + 1) / laps * 100}%` }}/>)}
       {[...by].map(([lap, list]) => <span key={lap} className="bottom-0 gap-0.5 absolute flex flex-col-reverse items-center" style={{ left: `${x(lap)}%`, width: `${100 / laps}%` }}>
         {list.map(s => <i key={s.driver.id + s.stop} className={'rounded-[2px] block w-[min(12px,90%)] aspect-[1] bg-[color-mix(in_srgb,var(--muted)_75%,transparent)] relative [&.cheap]:bg-[#ffd60a]' + (s.condition !== 'green' ? ' cheap' : '')}
-          title={`Lap ${lap}: ${s.driver.code}, stop ${s.stop}${s.compound_to ? ` onto ${TYRE_NAMES[s.compound_to]?.toLowerCase() ?? s.compound_to}` : ''}${s.condition !== 'green' ? ` (${NEUTRAL[s.condition] ?? s.condition})` : ''}`}>
+          {...tip({ who: `Lap ${lap}`, side: `${s.driver.code} · stop ${s.stop}`, tyre: s.compound_to ? { compound: s.compound_to, text: `onto ${TYRE_NAMES[s.compound_to]?.toLowerCase() ?? s.compound_to}` } : undefined, flag: s.condition !== 'green' ? NEUTRAL[s.condition] ?? s.condition : undefined })}>
           <span className="tint inset-x-0 top-auto bottom-0 rounded-t-none rounded-b-[2px] absolute h-0.5 bg-(color:--series)" style={colour(s.driver.team.name, year)}/></i>)}</span>)}
     </div>
     <div className="mt-1 relative h-4">{Array.from({ length: Math.floor(laps / step) + 1 }, (_, k) => Math.max(1, k * step)).map(l =>
@@ -96,7 +97,7 @@ export function Families({ drivers, ev, year }: { drivers: Driver[]; ev: EventRa
   })
   const list = [...groups.values()].sort((a, b) => b.cars.length - a.cars.length || Math.min(...a.cars.map(c => c.pos)) - Math.min(...b.cars.map(c => c.pos)))
   return <ol className="gap-x-7 gap-y-0 grid grid-cols-[repeat(auto-fill,minmax(min(100%,420px),1fr))]">{list.map(g => { const best = [...g.cars].sort((a, b) => a.pos - b.pos)[0]
-    return <li className="py-1.5 gap-2.5 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(0,1fr)_54px_auto] items-center text-[12.5px]" key={g.seq.join('>')} title={g.cars.map(c => c.d.code + (Number.isFinite(c.pos) ? ` P${c.pos}` : ' DNF')).join(', ')}>
+    return <li className="py-1.5 gap-2.5 border-t border-t-[color-mix(in_srgb,var(--line)_50%,transparent)] grid grid-cols-[minmax(0,1fr)_54px_auto] items-center text-[12.5px]" key={g.seq.join('>')} {...tip({ who: count(g.cars.length, 'car'), side: 'on this plan', rows: g.cars.map(c => [c.d.code, Number.isFinite(c.pos) ? `P${c.pos}` : 'DNF'] as const) })}>
       <span className="sx-fam-seq gap-0.75 flex flex-wrap items-center">{g.seq.map((c, k) => <span className="gap-0.75 inline-flex items-center" key={k}>{k > 0 && <i className="text-muted not-italic text-[11px]">→</i>}<Tyre compound={c}/></span>)}</span>
       <small className="text-muted">{count(g.cars.length, 'car')}</small>
       <span className="tint text-muted whitespace-nowrap" style={colour(best.d.team, year, best.d.step)}>best <b className="text-ink">{Number.isFinite(best.pos) ? 'P' + best.pos : 'DNF'}</b> · {best.d.code}</span>

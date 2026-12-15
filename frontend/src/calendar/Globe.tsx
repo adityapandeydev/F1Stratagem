@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import world from './world-dots.json'
 import { greatCircle } from './geo'
+import { tip } from '../ui/tip'
 
 const globeZoomButton = 'size-8.5 rounded-circle border border-line bg-surface text-ink text-[17px] cursor-pointer grid items-center justify-items-center transition-[background] enabled:cursor-pointer disabled:opacity-35 [&&]:disabled:cursor-default [&:not(:disabled)]:hover:bg-surface-hover'
 const calTip = 'px-3.5 py-2.5 gap-0.5 rounded-xl border border-line absolute transform-[translate(14px,14px)] min-w-52.5 bg-[color:var(--canvas,var(--surface))] shadow-(--card-shadow) pointer-events-none grid text-[13px] z-2'
@@ -301,9 +302,9 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
   }, [])
   return <div className="globe relative grid items-center justify-items-center [touch-action:none] select-none" ref={wrap}>
     <div className="right-1 top-1 gap-1.5 absolute z-2 grid" role="group" aria-label="Zoom">
-      <button className={globeZoomButton} type="button" aria-label="Zoom in" disabled={zoom >= 8} onClick={() => zoomRef.current(zoom * 1.6)}>+</button>
-      <button className={globeZoomButton} type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => zoomRef.current(zoom / 1.6)}>−</button>
-      {zoom > 1 && <button className={globeZoomButton} type="button" aria-label="Whole globe" title="Whole globe" onClick={() => zoomRef.current(1)}>⤢</button>}
+      <button className={globeZoomButton} type="button" aria-label="Zoom in" disabled={zoom >= 8} {...tip(zoom >= 8 && { who: 'Zoom in', why: 'This is as close as it goes.' })} onClick={() => zoomRef.current(zoom * 1.6)}>+</button>
+      <button className={globeZoomButton} type="button" aria-label="Zoom out" disabled={zoom <= 1} {...tip(zoom <= 1 && { who: 'Zoom out', why: 'The whole globe is in view.' })} onClick={() => zoomRef.current(zoom / 1.6)}>−</button>
+      {zoom > 1 && <button className={globeZoomButton} type="button" aria-label="Whole globe" {...tip('Whole globe')} onClick={() => zoomRef.current(1)}>⤢</button>}
     </div>
     <canvas className="cursor-grab [touch-action:none]" ref={canvas} role="img" aria-label={label ?? 'Globe of every Formula One venue: drag to turn it, scroll or pinch to zoom, click a venue to pick it. Every venue is also in the list.'} />
     {hover && hover.v.mark ? <div className={calTip} style={{ left: hover.x, top: hover.y }}>

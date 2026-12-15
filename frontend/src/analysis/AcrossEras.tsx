@@ -19,6 +19,7 @@ import { FIRST_FULL, GraphCard, span, type Kind } from './TeammateGraph'
 import { surname, TEAM_TONE } from './picked'
 import { PairsCard } from './TeammatePairs'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
+import { tip } from '../ui/tip'
 
 /* Two drivers, each in a season of their own, side by side: who was quicker, what they were good at, what they won, both careers
    year by year; then how it is known (the teammates between them) and where they stand among every driver. Every figure comes
@@ -297,8 +298,8 @@ function CareersCard({ skills, kind, setKind, c, choose }: {
           <path d={`M${run.map(s => `${X(at(s)!)},${Y(-s.mean_pct)}`).join('L')}`} className="fill-none stroke-(--c)" strokeWidth={phone ? 2.2 : 3} strokeLinejoin="round"/></g>)}
         {l.list.filter(s => !one || l.side === 'a' || s.season === l.season).map(s => {
           const on = s.season === l.season, x = X(at(s)!), y = Y(-s.mean_pct)
-          return <g key={s.season} className="group cursor-pointer" onClick={() => choose(one && !on ? 'b' : l.side, l.id, s.season)}>
-            <title>{`${l.name} ${s.season}: ${pct(s.mean_pct)} ${s.mean_pct < 0 ? 'quicker' : 'slower'} than the average driver · ${s.comparisons} comparisons with teammates${on ? '' : ' · click to compare this season'}`}</title>
+          return <g key={s.season} className="group cursor-pointer" onClick={() => choose(one && !on ? 'b' : l.side, l.id, s.season)} {...tip({ who: l.name, side: String(s.season), big: pct(s.mean_pct), say: `${s.mean_pct < 0 ? 'quicker' : 'slower'} than the average driver`, range: { at: -s.mean_pct, lo: -s.hi_pct, hi: -s.lo_pct },
+              foot: `80 % range drawn, the line is the average driver · ${s.comparisons} comparisons with teammates`, go: on ? undefined : 'compare this season' })}>
             <circle cx={x} cy={y} r={14} className="fill-transparent"/>
             <circle cx={x} cy={y} r={on ? phone ? 7 : 9 : phone ? 3 : 4.5} strokeWidth={on ? 3 : 1.5} className="fill-(--c) stroke-canvas group-hover:stroke-ink"/>
             {!on && !phone && !(one && s.season === c.b.season) && <text x={x} y={y + 19} textAnchor="middle" className="[&&]:text-[10px]">{String(s.season).slice(2)}</text>}</g> })}
@@ -329,6 +330,10 @@ function RouteCard({ c, kind, setKind }: { c: DriverCompare; kind: Kind; setKind
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="upto-900:[&_text]:text-[17px]" role="img" aria-label={`The route of teammates from ${full.a} to ${full.b}`}>
         <line x1={X(0)} x2={X(N)} y1={Y(V[0])} y2={Y(V[0])} className="stroke-(--a) opacity-80" strokeDasharray="3 5"/>
         {r.legs.map((l, i) => <line key={i} x1={X(i)} y1={Y(V[i])} x2={X(i + 1)} y2={Y(V[i + 1])} className={l.teammates ? 'stroke-[#e0a21a]' : 'stroke-muted'} strokeWidth={l.teammates ? 4 : 2} strokeDasharray={l.teammates ? undefined : '2 6'} strokeLinecap="round"/>)}
+        {r.legs.map((l, i) => { const a = P[i], b = P[i + 1], who = (p: typeof a) => l.teammates ? surname(p.driver.name) : `${surname(p.driver.name)} ${p.season}`
+          return <line key={'over' + i} x1={X(i)} y1={Y(V[i])} x2={X(i + 1)} y2={Y(V[i + 1])} className="stroke-transparent" strokeWidth="26"
+            {...tip({ who: l.teammates ? `${b.season}${l.team ? ` · ${teamDisplayName(l.team.name, b.season)}` : ''}` : 'One driver, two seasons', duel: { a: who(a), b: who(b), to: l.gap_pct / Math.max(...r.legs.map(x => Math.abs(x.gap_pct)), .01) },
+              say: `${who(l.gap_pct < 0 ? b : a)} quicker by ${pct(l.gap_pct)}`, foot: l.teammates ? `${l.comparisons} ${kind === 'race' ? 'race' : 'session'}${l.comparisons === 1 ? '' : 's'} compared` : undefined })}/> })}
         <line x1={X(N)} x2={X(N)} y1={Y(V[0])} y2={Y(V[N])} className="stroke-ink" strokeWidth="2"/>
         <text x={X(N) + 18} y={(Y(V[0]) + Y(V[N])) / 2 + 5} className="fill-ink text-[14px] font-[680]">{pct(g.gap_pct!)}</text>
         {P.map((p, i) => { const end = i === 0 || i === N

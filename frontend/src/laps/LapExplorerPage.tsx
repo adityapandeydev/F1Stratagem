@@ -19,6 +19,7 @@ import { Empty, ErrorState, Loading } from '../ui/States'
 import { distAt, FLAG_NAMES, indexAt, lapClock, lapFlags, lapLabel, makeLap, MINI, miniSectors, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
 import { Telemetry } from './Telemetry'
 import { RAMP, Track3D, type TrackMode } from './Track3D'
+import { tip } from '../ui/tip'
 import './laps.css'
 
 const lxKey = 'mr-1.5 inline-block align-[-1px]'
@@ -379,7 +380,7 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
         <span className="lx-lapmeta gap-1.75 flex items-center min-h-4.5"><small className="eyebrow">Lap</small>
           {lap.info.compound && <Tyre compound={lap.info.compound}/>}
           {lap.info.kind === 'race' && lap.info.tyre_life != null && <span className="text-muted text-[12px] whitespace-nowrap">{lap.info.tyre_life} {lap.info.tyre_life === 1 ? 'lap' : 'laps'} old</span>}
-          {flags.map(f => <span key={f} className={'lx-flag f-' + f.toLowerCase()} title={FLAG_NAMES[f]}>{f}</span>)}</span>
+          {flags.map(f => <span key={f} className={'lx-flag f-' + f.toLowerCase()} {...tip(FLAG_NAMES[f])}>{f}</span>)}</span>
         <b>{lapLabel(lap.info)}</b></span>
       <span className="ml-auto text-[20px] font-semibold tracking-[-.03em]">{lapClock(lap.info.lap_time_s)}</span>
       <span className="text-quiet text-[12px]" aria-hidden="true">▾</span>
@@ -394,10 +395,10 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
           return <div key={x.session} className="lx-pop-group">
             <p className="eyebrow">{SESSION_NAMES[x.session]}{wet} · quickest lap and runs from the pits</p>
             <div className="py-0.75 gap-2 border-t border-t-line flex items-center">
-              {best && <button type="button" className={`lx-pop-best fl-num ${lxPopButtonClass}`} role="option" aria-selected={lap.id === best.id} disabled={taken(best.id)} onClick={() => pick(best.id)}>
+              {best && <button type="button" className={`lx-pop-best fl-num ${lxPopButtonClass}`} role="option" aria-selected={lap.id === best.id} disabled={taken(best.id)} {...tip(taken(best.id) && { who: 'Already on the graph', why: 'Pick another lap to compare it with.' })} onClick={() => pick(best.id)}>
                 <b>Quickest</b><span className="text-muted">{best.position ? `P${best.position}` : ''}</span><span className="text-muted">{lapClock(best.lap_time_s)}</span></button>}
               <span className="lx-pop-runs gap-1 flex flex-wrap">{runs.map(r => <button key={r.id} type="button" role="option" aria-selected={lap.id === r.id} disabled={taken(r.id)}
-                className={`fl-num ${lxPopButtonClass}`} title={`${r.segment ?? 'Run'} run ${r.run}${r.compound ? `, ${r.compound.toLowerCase()} tyres` : ''}${r.traffic ? ', another car within 2 s ahead' : ''}`}
+                className={`fl-num ${lxPopButtonClass}`} {...tip({ who: `${r.segment ?? 'Run'} run ${r.run}`, big: lapClock(r.lap_time_s), tyre: r.compound ? { compound: r.compound } : undefined, flag: r.traffic ? 'Another car within 2 s ahead' : undefined })}
                 onClick={() => pick(r.id)}>{r.segment ?? 'R'}·{r.run} {lapClock(r.lap_time_s).slice(2)}{r.traffic ? '*' : ''}</button>)}</span>
             </div>
           </div>
@@ -409,7 +410,7 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
             const f = lapFlags(l)
             return <button key={l.id} type="button" role="option" aria-selected={lap.id === l.id} disabled={taken(l.id)}
               className={`${lxPopButton} lx-race-lap fl-num` + (l.lap_time_s === fastest ? ' is-best' : '')} onClick={() => pick(l.id)}
-              title={[`Lap ${l.lap}`, l.lap_time_s === fastest ? 'the driver\'s quickest' : '', ...f.map(x => FLAG_NAMES[x])].filter(Boolean).join(', ')}>
+              {...tip({ who: `Lap ${l.lap}`, big: lapClock(l.lap_time_s), say: l.lap_time_s === fastest ? 'the driver\'s quickest' : undefined, tyre: { compound: l.compound }, flag: f.map(x => FLAG_NAMES[x]).join(', ') || undefined })}>
               <b>L{l.lap}</b><span className={isBestSpan}>{lapClock(l.lap_time_s)}</span><Tyre compound={l.compound}/><span className="text-muted text-[12px] whitespace-nowrap [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]">{l.tyre_life ?? ''}</span>
               <span className={isBestSpan}>{l.position ? `P${l.position}` : ''}</span><span className="lx-flags gap-0.75 overflow-hidden text-muted flex [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]">{f.map(x => <i key={x} className={'lx-flag f-' + x.toLowerCase()}>{x}</i>)}</span>
             </button>

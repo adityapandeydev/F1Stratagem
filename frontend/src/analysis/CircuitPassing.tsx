@@ -12,6 +12,7 @@ import { CircuitMapView } from '../history/CircuitMapView'
 import { eventKey } from '../seasons/shared'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { PassingCircuit, PassingRace, SeasonCircuitPassing } from '../api/types/season-circuit-passing'
+import { tip } from '../ui/tip'
 
 const ocChange = 'gap-12 grid grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] items-center [&&]:upto-700:grid-cols-[minmax(0,1fr)] [&&]:upto-1100:gap-8 [&&&]:upto-700:gap-6'
 const ocBig = 'gap-x-3.5 gap-y-1 flex flex-wrap items-baseline tabular-nums'
@@ -72,7 +73,7 @@ function Change({ d }: { d: SeasonCircuitPassing }) {
       <div>
         <h3 className={ocH}>Passes per race against the season before, same circuits only</h3>
         <div className="mt-5.5 mb-6.5 gap-2.5 relative grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-30 before:inset-x-0 before:top-(--zero) before:border-t before:border-t-muted before:absolute before:content-[''] before:opacity-50 [&&]:upto-700:gap-1.25" style={{ '--n': d.changes.length, '--zero': `${top / span * 100}%` } as CSSProperties}>{d.changes.map((c, k) => { const v = steps[k], h = Math.abs(v) / span * 100
-          return <span key={c.season} className={`relative ${c.season === d.season ? 'on' : ''}`} title={`${c.season}: ${whole(c.before)} to ${whole(c.now)} passes a race at ${plural(c.circuits, 'circuit')}`}>
+          return <span key={c.season} className={`relative ${c.season === d.season ? 'on' : ''}`} {...tip({ who: String(c.season), side: plural(c.circuits, 'circuit'), steps: [[whole(c.before), 'season before'], [whole(c.now), 'this season']], foot: 'passes a race, same circuits only' })}>
             <i className={`left-[50%] absolute w-[min(64px,76%)] transform-[translateX(-50%)] bg-[color-mix(in_srgb,var(--muted)_55%,transparent)] [&.up]:rounded-t-[5px] [&.up]:rounded-b-none [.on_&]:bg-[#f2a900] [&&]:[&.down]:rounded-t-none [&&]:[&.down]:rounded-b-[5px] ${v < 0 ? 'down' : 'up'}`} style={{ top: `${(v < 0 ? top : top - v) / span * 100}%`, height: `${h}%` }}/>
             <b className="inset-x-0 absolute text-center text-[12.5px] font-[650] tabular-nums" style={v < 0 ? { top: `calc(${(top - v) / span * 100}% + 3px)` } : { bottom: `calc(${(v - low) / span * 100}% + 3px)` }}>{signed(v)}</b></span> })}</div>
         <div className={`oc-axis ${ocAxis}`} style={{ '--n': d.changes.length } as CSSProperties}>{d.changes.map(c => <small key={c.season} className={c.season === d.season ? 'on' : ''}>{c.season}</small>)}</div>
@@ -109,8 +110,8 @@ function Circuits({ d, selected, open }: { d: SeasonCircuitPassing; selected: st
             <Drawing id={c.drawing}/><b className="font-[650]">{c.place}</b>
             <span className="oc-strip relative h-9.5 bg-transparent bg-[repeating-linear-gradient(90deg,color-mix(in_srgb,var(--muted)_16%,transparent)_0_1px,transparent_1px_var(--step))] after:inset-x-0 after:top-[50%] after:border-t after:border-t-line after:absolute after:content-[''] upto-700:col-span-full upto-700:row-[2] [&&]:upto-700:h-6.5" style={{ '--step': `${step / end * 100}%` } as CSSProperties}>
               {c.races.map(r => <i key={r.event_key} className={`top-[50%] absolute z-1 [translate:-50%_-50%] [&.on]:z-3 [&.on.wet]:[box-shadow:0_0_0_2px_var(--canvas),0_0_0_4px_#4b9cf5] ${(r.season === d.season ? 'on' : '') + (r.wet ? ' wet' : '')}`} style={{ left: `${r.passes / end * 100}%` }}
-                title={`${r.season}: ${plural(r.passes, 'pass', 'passes')}${r.wet ? ', rain tyres used' : ''}`}/>)}
-              {c.before != null && <em className="inset-y-2 rounded-[2px] absolute z-2 w-0.5 [translate:-50%_0] bg-ink" style={{ left: `${c.before / end * 100}%` }} title={`Usual: ${whole(c.before)}`}/>}
+                {...tip({ who: String(r.season), big: String(r.passes), say: r.passes === 1 ? 'pass' : 'passes', flag: r.wet ? 'Rain tyres used' : undefined })}/>)}
+              {c.before != null && <em className="inset-y-2 rounded-[2px] absolute z-2 w-0.5 [translate:-50%_0] bg-ink" style={{ left: `${c.before / end * 100}%` }} {...tip({ who: c.place, big: whole(c.before), say: 'passes in a usual race here' })}/>}
             </span>
             <span className="pit-n">{c.before == null ? 'none before' : whole(c.before)}</span><span className="now">{whole(c.passes)}</span><span className="pit-n">{v == null ? '–' : signed(v)}</span>
           </button> })}
@@ -128,7 +129,7 @@ function Years({ races, current, average }: { races: PassingRace[]; current: (r:
   const twice = (r: PassingRace) => races.filter(x => x.season === r.season).length > 1
   return <><div className="mt-9 gap-2.5 relative grid grid-cols-[repeat(var(--n),minmax(0,1fr))] items-end h-30 [&&]:upto-700:gap-1.25" style={n}>
       <div className="inset-0 absolute">{average != null && <em className="inset-x-0 border-t-[1.5px] border-t-ink border-dashed absolute opacity-60" style={{ bottom: `${average / top * 100}%` }}/>}</div>
-      {races.map(r => <span key={r.event_key} className={`flex justify-center items-end h-full ${(current(r) ? 'on' : '') + (r.wet ? ' wet' : '')}`} title={r.wet ? `${r.season}: rain tyres used` : undefined}>
+      {races.map(r => <span key={r.event_key} className={`flex justify-center items-end h-full ${(current(r) ? 'on' : '') + (r.wet ? ' wet' : '')}`} {...tip(r.wet && `${r.season}: rain tyres used`)}>
         <i className="rounded-t-[5px] rounded-b-none relative w-full max-w-16 bg-[color-mix(in_srgb,var(--muted)_50%,var(--canvas))] not-italic [.on_&]:bg-[#f2a900] [.wet_&]:border-t-3 [.wet_&]:border-t-[#4b9cf5]" style={{ height: `${r.passes / top * 100}%` }}><b className="inset-x-0 bottom-[calc(100%_+_3px)] absolute text-center text-muted text-[12px] font-[650] leading-[16px] tabular-nums [text-shadow:0_0_3px_var(--canvas),0_0_3px_var(--canvas),0_0_3px_var(--canvas),0_0_3px_var(--canvas)] [.on_&]:text-ink [.on_&]:font-extrabold">{r.passes}</b></i></span>)}
     </div>
     <div className={`oc-axis ${ocAxis}`} style={n}>{races.map(r => <small key={r.event_key} className={current(r) ? 'on' : ''}>{r.season}{twice(r) && <> R{r.round}</>}</small>)}</div></>

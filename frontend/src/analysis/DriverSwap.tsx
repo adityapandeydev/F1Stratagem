@@ -17,6 +17,7 @@ import type { DriverSwap, SwapPace, Trait, ChainStep } from '../api/types/driver
 import type { DriverSwapMatrix, SwapCell } from '../api/types/driver-swap-matrix'
 import type { DriverSwapPeople } from '../api/types/driver-swap-people'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
+import { tip, type TipParts } from '../ui/tip'
 
 const swapWho = 'gap-2.5 flex items-center flex-wrap'
 const swapPick = 'px-6 py-5 gap-4.5 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))]'
@@ -208,7 +209,7 @@ function Swap({ year, round, opts, people, search, set }: {
             : <b>{car.seats[0]?.driver.name}</b>}
           <small className="text-muted text-[12.5px]">his races, his car</small>
         </div>
-        <small className="text-quiet text-[12.5px]" title={s?.simulation.reason}>Simulated seasons: not available yet</small>
+        <small className="text-quiet text-[12.5px]" {...tip(s && { who: 'Not available yet', why: s.simulation.reason })}>Simulated seasons: not available yet</small>
       </div>
     </section>
     {swap.status === 'error' ? <Card className="champ-full"><ErrorState message={swap.error.message} retry={() => location.reload()}/></Card>
@@ -234,14 +235,14 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
     actions={<div className={swapKinds}>
       <Segments label="Pace" options={['Race pace', 'Qualifying'] as const} value={shown === 'race' ? 'Race pace' : 'Qualifying'}
         change={v => setKind(v === 'Race pace' ? 'race' : 'qualifying')}/>
-      <span className={swapSoon} title={s.simulation.reason}><button className={swapSoonButton} type="button" disabled>Finishing position</button></span>
+      <span className={swapSoon} {...tip({ who: 'Not available yet', why: s.simulation.reason })}><button className={swapSoonButton} type="button" disabled>Finishing position</button></span>
     </div>}>
     {!p.available ? <Empty>{s.race.reason ?? s.qualifying.reason}</Empty> : <PlaceChart p={p} car={car} season={s.season}/>}
     <div className="gap-3 grid grid-cols-2 [&&]:upto-640:grid-cols-[minmax(0,1fr)]">
       <PlaceTile label="Race pace place" p={s.race}/>
       <PlaceTile label="Qualifying place" p={s.qualifying}/>
     </div>
-    <div className="off gap-3 grid grid-cols-3 [&&]:upto-640:grid-cols-[minmax(0,1fr)]" title={s.simulation.reason}>
+    <div className="off gap-3 grid grid-cols-3 [&&]:upto-640:grid-cols-[minmax(0,1fr)]" {...tip({ who: 'Not available yet', why: s.simulation.reason })}>
       {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className={`swap-tile ${swapTile}`}>
         <p className="eyebrow">{t}</p><b className={swapTileB}>—</b><small className={swapTileSmall}>needs the races simulated</small></div>)}
     </div>
@@ -321,9 +322,9 @@ const traitWord: Record<string, (v: number) => string> = {
 
 /** One trait's bar: its place among the season's drivers, the middle of the grid marked. */
 function TraitBar({ t, style }: { t: Trait; style?: CSSProperties }) {
-  if (t.rank == null || t.value == null) return <span className="off px-2.5 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" style={style} title={t.reason ?? undefined}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
+  if (t.rank == null || t.value == null) return <span className="off px-2.5 rounded-sm border border-line border-dashed relative h-5.5 bg-transparent flex items-center first:text-quiet" style={style} {...tip(t.reason ? { who: 'No figure', why: t.reason } : null)}><small className="truncate text-quiet text-[11.5px]">{t.reason}</small></span>
   const share = t.of > 1 ? (t.of - t.rank) / (t.of - 1) : .5
-  return <span className="rounded-sm relative h-2 bg-surface-hover" style={style} title={`${traitWord[t.key]?.(t.value) ?? t.value} · ${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'} · ${ord(t.rank)} of ${t.of}`}>
+  return <span className="rounded-sm relative h-2 bg-surface-hover" style={style} {...tip({ big: `${ord(t.rank)} of ${t.of}`, say: traitWord[t.key]?.(t.value) ?? String(t.value), foot: `${t.sessions} ${t.key === 'wet' ? 'comparisons' : 'races'}` })}>
     <i className="brings-fill" style={{ width: `${Math.max(share, .03) * 100}%` }}/><i className="left-[50%] -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink opacity-55"/>
   </span>
 }
@@ -369,7 +370,8 @@ function BringsCard({ s }: { s: DriverSwap }) {
 function DeltaFigure({ p, label }: { p: SwapPace; label: string }) {
   if (!p.available || p.delta_pct == null) return <div className="gap-0.5 grid"><b className="muted text-[30px] font-[650] tabular-nums tracking-[-.01em]">—</b><small className="text-muted text-[12.5px]">{label}</small><small className="text-quiet text-[11.5px]">{p.reason}</small></div>
   const v = p.delta_pct, close = p.delta_lo_pct! < 0 && p.delta_hi_pct! > 0
-  return <div className="gap-0.5 grid" title={`80 % range ${pct(p.delta_lo_pct!)} to ${pct(p.delta_hi_pct!)}${p.teammates ? ' · teammates that season, compared directly' : ''}`}>
+  return <div className="gap-0.5 grid" {...tip({ who: label, big: pct(v), say: close ? 'too close to call' : v < 0 ? 'quicker' : 'slower', range: { at: v, lo: p.delta_lo_pct!, hi: p.delta_hi_pct! }, tone: 'var(--muted)',
+      foot: `80 % range: ${pct(p.delta_lo_pct!)} to ${pct(p.delta_hi_pct!)}${p.teammates ? ' · teammates that season, compared directly' : ''}` })}>
     <b className={`${swapVsB} ${close ? undefined : v < 0 ? 'good' : 'bad'}`}>{pct(v)}</b>
     <small className="text-muted text-[12.5px]">{label}</small>
     <small className="text-quiet text-[11.5px]">{close ? 'too close to call' : v < 0 ? 'quicker' : 'slower'} · {pct(p.delta_lo_pct!)} to {pct(p.delta_hi_pct!)}</small>
@@ -426,7 +428,7 @@ function MatrixCard({ state, year, round, selected, open }: {
   const title = m === 'Race pace' ? 'Race pace in every car' : m === 'Qualifying' ? 'Qualifying pace in every car' : 'Pace place in every car'
   return <Card className="champ-full swap-card" eyebrow="Every driver in every car" title={title} actions={<div className={swapKinds}>
     <Segments label="Figure" options={metricOptions.filter(o => o !== 'Race pace' || hasRace || !data)} value={m} change={setMetric}/>
-    <span className={swapSoon} title={data?.simulation.reason}>
+    <span className={swapSoon} {...tip(data && { who: 'Not available yet', why: data.simulation.reason })}>
       {['Season points', 'Average finish', 'Title chance'].map(t => <button className={swapSoonButton} key={t} type="button" disabled>{t}</button>)}</span>
     <span className={paceChip}>click a square to open it</span>
   </div>}>
@@ -441,19 +443,20 @@ function MatrixCard({ state, year, round, selected, open }: {
         <table className="swap-matrix w-full min-w-[900px] table-fixed [border-spacing:4px] tabular-nums"><colgroup><col className="w-47.5"/>{state.data.cars.map(c => <col key={c.team.id}/>)}</colgroup>
           <thead><tr><th scope="col"><span className="sr-only size-px overflow-hidden absolute [clip-path:inset(50%)] whitespace-nowrap">Driver</span></th>
             {state.data.cars.map(c => <th key={c.team.id} scope="col" className="tint" style={colour(c.team.name, year)}
-              title={`Replaces ${c.lead.name}${c.engine ? ' · ' + c.engine + ' power' : ''}`}><i className="mr-1.25 size-1.75 rounded-circle inline-block bg-(color:--series) align-[1px]"/>{teamName(c.team.name, year)}</th>)}</tr></thead>
+              {...tip(`Replaces ${c.lead.name}${c.engine ? ' · ' + c.engine + ' power' : ''}`)}><i className="mr-1.25 size-1.75 rounded-circle inline-block bg-(color:--series) align-[1px]"/>{teamName(c.team.name, year)}</th>)}</tr></thead>
           <tbody>{state.data.rows.map(r => <tr key={r.driver.id + r.season} className={r.visitor ? 'visitor' : undefined}>
             <th scope="row" className="tint pl-2 py-0 h-12.5 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" style={colour(r.team.name, r.season)}><i className="mr-2.5 rounded-[2px] inline-block w-0.75 h-3.75 bg-(color:--series) align-[-3px]"/>{r.visitor ? <>{r.driver.name.split(' ')[0][0]}. {surname(r.driver.name)} <small className="text-muted font-[550] text-[12px]">{r.season}</small></> : r.driver.name}</th>
             {r.cells.map((c, j) => {
               const car = state.data.cars[j], v = value(c)
               const on = selected && selected.driver === r.driver.id && selected.from === r.season && selected.car === car.team.id
               const show = v == null ? '—' : m === 'Pace place' ? 'P' + v : signed(v)
-              const tip = `${r.driver.name}${r.visitor ? ` as in ${r.season}` : ''} in the ${teamName(car.team.name, year)}${c.own ? ' (his own car, measured)'
-                : ` in place of ${car.lead.name}${r.visitor ? ', who sits out' : ''}`}: `
-                + [c.race_pct != null ? `race ${pct(c.race_pct)}, ${ord(c.race_rank!)}` : null, c.quali_pct != null ? `qualifying ${pct(c.quali_pct)}, ${ord(c.quali_rank!)}` : null]
-                  .filter(Boolean).join(' · ')
+              const rows: [string, string][] = []
+              if (c.race_pct != null) rows.push(['Race pace', `${pct(c.race_pct)} · ${ord(c.race_rank!)}`])
+              if (c.quali_pct != null) rows.push(['Qualifying', `${pct(c.quali_pct)} · ${ord(c.quali_rank!)}`])
+              const say: TipParts = { who: `${surname(r.driver.name)}${r.visitor ? ` as in ${r.season}` : ''}`, side: teamName(car.team.name, year), rows,
+                foot: c.own ? 'their own car, measured' : `in place of ${car.lead.name}${r.visitor ? ', who sits out' : ''}`, go: v == null ? undefined : 'open it above' }
               return <td className="p-0 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" key={car.team.id}>
-                <button type="button" className={`rounded-lg w-full h-9 text-[12.5px] font-[650] cursor-pointer transition-[transform,filter] [&.own]:[outline:1.5px_dashed_currentColor] [&.own]:-outline-offset-5 disabled:cursor-default disabled:text-quiet disabled:bg-surface [&&]:[&.sel]:[outline:2.5px_solid_var(--text)] [&&]:[&.sel]:outline-offset-1 [&&]:[&.v-tile]:text-ink [&&]:[&.v-tile]:bg-[color-mix(in_srgb,var(--worse)_calc(6%_+_var(--h)_*_48%),var(--surface-2))] [&.v-tile.best]:[box-shadow:inset_0_0_0_2px_var(--fastest)] [&&]:[&.v-tile.best]:text-(color:--fastest) [&:not(:disabled)]:hover:transform-[translateY(-1px)] [&:not(:disabled)]:hover:[filter:brightness(1.08)] [&&]:[.visitor_&]:[&:not(:disabled)]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--text)_35%,transparent)] ${(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))}`} style={v == null ? undefined : tone(v)} title={tip}
+                <button type="button" className={`rounded-lg w-full h-9 text-[12.5px] font-[650] cursor-pointer transition-[transform,filter] [&.own]:[outline:1.5px_dashed_currentColor] [&.own]:-outline-offset-5 disabled:cursor-default disabled:text-quiet disabled:bg-surface [&&]:[&.sel]:[outline:2.5px_solid_var(--text)] [&&]:[&.sel]:outline-offset-1 [&&]:[&.v-tile]:text-ink [&&]:[&.v-tile]:bg-[color-mix(in_srgb,var(--worse)_calc(6%_+_var(--h)_*_48%),var(--surface-2))] [&.v-tile.best]:[box-shadow:inset_0_0_0_2px_var(--fastest)] [&&]:[&.v-tile.best]:text-(color:--fastest) [&:not(:disabled)]:hover:transform-[translateY(-1px)] [&:not(:disabled)]:hover:[filter:brightness(1.08)] [&&]:[.visitor_&]:[&:not(:disabled)]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--text)_35%,transparent)] ${(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))}`} style={v == null ? undefined : tone(v)} {...tip(say)}
                   disabled={v == null} onClick={() => open(r.driver.id, r.season, car.team.id, car.lead.id)}>{show}</button>
               </td>
             })}

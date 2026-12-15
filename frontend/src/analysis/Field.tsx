@@ -14,6 +14,7 @@ import { HeatLegend } from './HeatLegend'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { SeasonTeammates } from '../api/types/season-teammates'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
+import { tip } from '../ui/tip'
 
 const fieldTableTd = 'last:rounded-l-none last:rounded-r-[11px]'
 const psColheadsSpan = 'upto-900:[&:nth-child(3)]:hidden upto-900:[&:nth-child(6)]:hidden'
@@ -86,10 +87,10 @@ function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pa
         : <ErrorState message="The figures could not be loaded." retry={() => location.reload()}/>)
       : !rows.length ? <Empty>No races of {year} have results yet.</Empty>
       : <><CompareTwo year={year} rows={rows} ranks={ranks} pace={pace}/><HeatLegend worse="worse than the field" none={false}/><div className="overflow-auto [scrollbar-width:thin]"><table className="dir-table field-table border-separate [border-spacing:3px_4px]">
-        <thead><tr><th>Driver</th><th title="Races started">Starts</th>
+        <thead><tr><th>Driver</th><th {...tip({ who: 'Starts', text: 'Races started.' })}>Starts</th>
           {metrics.map(m => <th key={m.key} aria-sort={sort === m.key ? 'descending' : undefined}>
-            <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort === m.key ? ' on' : '')} title={m.title + ' · sort by rank'} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
-          <th title="Best and worst classified finish">Best / worst</th></tr></thead>
+            <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort === m.key ? ' on' : '')} {...tip({ who: m.label, text: `${m.title}. Click to sort by rank.` })} onClick={() => setSort(m.key)}>{m.label}</button></th>)}
+          <th {...tip({ who: 'Best / worst', text: 'The best and the worst classified finish.' })}>Best / worst</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id} className="standing-row">
           <th className="px-2 py-0 rounded-l-[11px] rounded-r-none h-12.5 bg-surface-2 last:rounded-l-none last:rounded-r-[11px]" scope="row"><div className="gap-2.25 flex items-center font-[650]">{r.name}</div></th><td className={fieldTableTd}>{r.counts.starts}</td>
           {metrics.map(m => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id)
@@ -127,7 +128,7 @@ function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ra
       <small className="ml-auto text-muted text-[12px]">Dot: rank among the {n} drivers who started (right = better)</small>
     </div>
     <div className="gap-x-7 gap-y-1.5 grid grid-cols-[repeat(auto-fill,minmax(min(100%,360px),1fr))]">{metrics.map(m => <div key={m.key} className="py-1.5 border-t border-t-[color-mix(in_srgb,var(--line)_60%,transparent)]">
-      <p className="mb-1 text-[12.5px] font-semibold" title={m.title}>{m.title.replace(/ \(.*\)$/, '')}</p>
+      <p className="mb-1 text-[12.5px] font-semibold" {...tip({ who: m.label, text: m.title })}>{m.title.replace(/ \(.*\)$/, '')}</p>
       {pick.map((r, i) => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id) ?? 0, of = [...ranks.get(m.key)!.values()].filter(Boolean).length
         const other = pick[1 - i], ko = ranks.get(m.key)!.get(other.id) ?? 0
         return <div key={i} className={'c2-row tint gap-2.5 grid grid-cols-[92px_1fr_70px_72px] items-center text-[12.5px] text-muted [&.best]:text-ink' + (k && (!ko || k < ko) ? ' best' : '')} style={style(r, i)}>
@@ -189,10 +190,11 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
         return <li key={r.d.driver.id} className="tint px-1 py-1.25 gap-3.5 grid grid-cols-[28px_minmax(200px,1.3fr)_minmax(120px,2fr)_110px_110px_120px] items-center text-[13px] [&&]:upto-900:grid-cols-[24px_minmax(0,1fr)_90px_90px] [&&]:upto-560:grid-cols-[18px_minmax(0,1fr)_70px_74px] upto-560:gap-2" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
           <span className="text-muted tabular-nums text-right">{i + 1}</span>
           <span className="pace-team min-w-0 upto-560:flex-wrap upto-560:gap-y-0 upto-560:whitespace-normal"><i/>{r.d.driver.name}<small className="[&&]:upto-560:ml-0 upto-560:pl-3 upto-560:basis-full">{teamDisplayName(r.d.team.name, year)}</small></span>
-          <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] upto-900:hidden"><span className="left-0 inset-y-px rounded-sm absolute min-w-0.5 bg-(color:--series)" style={{ width: `${r.avg! / max * 100}%` }}/>{r.form != null && <b className="-ml-px -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: `${Math.min(100, r.form / max * 100)}%` }} title={`Form ${show(r.form)}`}/>}</span>
+          <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] upto-900:hidden"><span className="left-0 inset-y-px rounded-sm absolute min-w-0.5 bg-(color:--series)" style={{ width: `${r.avg! / max * 100}%` }}/>{r.form != null && <b className="-ml-px -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: `${Math.min(100, r.form / max * 100)}%` }} {...tip({ who: r.d.driver.name, big: show(r.form), say: 'their form: the last five sessions' })}/>}</span>
           <span className="grid tabular-nums font-semibold">{show(r.avg!)}<small className="text-muted font-medium text-[11px]">{r.n} {r.n === 1 ? 'session' : 'sessions'}</small></span>
           <span className={'text-muted text-[12px] tabular-nums [&.up]:text-better [&&]:[&.down]:text-worse' + (trend == null ? '' : trend < -0.02 ? ' up' : trend > 0.02 ? ' down' : '')}
-            title={r.form == null ? 'Form needs three of the last five sessions measured' : `Form ${show(r.form)}: ${trend! < 0 ? 'quicker' : 'slower'} than the season ${how.toLowerCase()}`}>
+            {...tip(r.form == null ? { who: 'No form yet', why: 'Form needs three of the last five sessions measured.' }
+              : { who: r.d.driver.name, side: 'form', big: show(r.form), say: `${trend! < 0 ? 'quicker' : 'slower'} than the season ${how.toLowerCase()}, ${show(r.avg!)}` })}>
             {r.form == null ? '–' : <>{trend! < -0.02 ? '▲' : trend! > 0.02 ? '▼' : '•'} {show(r.form)}</>}</span>
           <svg className="w-30 h-6 upto-900:hidden" viewBox={`0 0 120 24`} aria-hidden="true">
             <polyline fill="none" stroke="var(--series)" strokeWidth="1.6" strokeLinejoin="round"

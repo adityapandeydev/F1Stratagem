@@ -9,6 +9,7 @@ import { Method, type Note } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import { calendarRoute } from '../methods/other'
 import { ZONE_COLOUR, zone } from './CalendarViews'
+import { tip } from '../ui/tip'
 
 /** A leg this long or more is drawn as a long haul. */
 const LONG_KM = 5000
@@ -62,7 +63,7 @@ function Seasons({ list, season }: { list: SeasonRouteSummary[]; season: number 
     <div className="h-47.5 gap-0.75 grid items-end border-b border-line" style={cols} role="img"
       aria-label={`Kilometres raced and the shortest order of the same venues, ${hist[0].season} to ${hist[hist.length - 1].season}`}>
       {hist.map(h => { const now = h.season === season
-        return <span key={h.season} className="relative h-full" title={`${h.season}: raced ${kmText(h.real_km)}${compared(h) ? `, shortest order ${kmText(h.shortest_km)} (${(h.real_km / h.shortest_km).toFixed(1)} ×)` : ` (not compared: ${h.why})`}`}>
+        return <span key={h.season} className="relative h-full" {...tip({ who: String(h.season), rows: compared(h) ? [['Raced', kmText(h.real_km)], ['Shortest order', kmText(h.shortest_km)]] : [['Raced', kmText(h.real_km)]], foot: compared(h) ? `${(h.real_km / h.shortest_km).toFixed(1)} times the shortest` : `Not compared: ${h.why}` })}>
           <i className={`absolute bottom-0 inset-x-[8%] rounded-t-[3px] ${!compared(h) ? hatch : now ? 'bg-[color-mix(in_srgb,var(--text)_55%,transparent)]' : 'bg-[color-mix(in_srgb,var(--muted)_38%,transparent)]'}`}
             style={{ height: `${h.real_km / H * 100}%` }}/>
           {compared(h) && <i className="absolute bottom-0 inset-x-[22%] rounded-t-[3px] bg-better" style={{ height: `${h.shortest_km / H * 100}%` }}/>}

@@ -4,6 +4,7 @@ import { Loading } from '../ui/States'
 import { control, onControlEnded, trackControlUse, type Runner } from './controlApi'
 import { RatingsControl } from './RatingsControl'
 import { JobsControl } from './JobsControl'
+import { tip } from '../ui/tip'
 import './control.css'
 
 const ctlClass = 'px-(--gutter) pt-5.5 pb-16 mx-auto gap-5.5 [--gutter:clamp(16px,3vw,48px)] [--card-pad:clamp(18px,1.6vw,26px)] [--radius:18px] [--row:44px] max-w-[1640px] grid content-start min-h-[100vh] text-[14px] text-ink'
@@ -60,7 +61,7 @@ function RunnerChip() {
     return () => { alive = false; clearInterval(t) }
   }, [])
   const live = (runners ?? []).filter(r => Date.now() - new Date(r.last_seen_at).getTime() < 2 * 60_000)
-  return <span className="px-3 gap-1.75 rounded-pill border border-line inline-flex items-center h-7.5 text-muted text-[12.5px] font-semibold whitespace-nowrap" title={live.length ? live.map(r => r.name).join(', ') : 'Start it with make dev; jobs wait in the queue meanwhile'}>
+  return <span className="px-3 gap-1.75 rounded-pill border border-line inline-flex items-center h-7.5 text-muted text-[12.5px] font-semibold whitespace-nowrap" {...tip(live.length ? { who: 'Connected', rows: live.map(r => [r.name] as const) } : { who: 'No runner', why: 'Start it with make dev; jobs wait in the queue meanwhile.' })}>
     <i className={'ctl-dot ' + (runners == null ? '' : live.length ? 'on' : 'warn')}/>
     {runners == null ? 'Runner…' : live.length ? 'Runner connected' : 'No runner'}
   </span>

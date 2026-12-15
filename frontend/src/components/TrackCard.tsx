@@ -5,6 +5,7 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import { seasonCalendar } from '../weekend/calendar'
 import { teamColourByName } from '../theme/teamColours'
 import { PLAYBACK_DELAY, positionAt, isCurrent, isLive, lastLap, trackState, type LiveDriver, type LiveSnapshot, type TrailPoint } from '../weekend/live'
+import { tip } from '../ui/tip'
 
 const trackSplitsSpan = 'px-3 py-2.5 rounded-xl border border-line block bg-surface-2 text-[15px] font-bold tabular-nums text-ink [&.none]:border-line [&.none]:bg-surface-2 [&.overall]:bg-surface-2 [&.overall]:text-(color:--fastest) [&.personal]:bg-surface-2 [&&&]:[&.none]:text-muted [&&]:[&.overall]:border-[color-mix(in_srgb,var(--fastest)_45%,transparent)] [&&]:[&.personal]:text-(color:--personal) [&&&]:[&.personal]:border-line'
 const trackSplitsSmall = 'mb-1 block text-[10.5px] tracking-[.12em] uppercase text-quiet font-bold'
@@ -165,7 +166,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
                 {outline?.zones.map(z => {
                   const idx = zoneIndices(z, samples.length)
                   return <path key={z.kind + z.zone} className="zone-line" strokeWidth="30" strokeLinecap="round"
-                    d={'M' + idx.map(i => samples[i].x.toFixed(1) + ',' + samples[i].y.toFixed(1)).join(' L')}><title>{(z.kind === 'drs' ? 'DRS zone ' : 'Straight mode zone ') + z.zone}</title></path>
+                    d={'M' + idx.map(i => samples[i].x.toFixed(1) + ',' + samples[i].y.toFixed(1)).join(' L')} {...tip((z.kind === 'drs' ? 'DRS zone ' : 'Straight mode zone ') + z.zone)}/>
                 })}
                 {mode === 'Teams' || chosen.length || outline?.kind === 'outline' ? <path d={path} className="road-plain" strokeWidth="5" /> :
                   samples.map((p, i) => {
@@ -218,12 +219,12 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
           const t = focus ? focus.best_sectors?.[i] ?? null : sectors[i]?.time ?? null
           const overall = !!t && t === sectors[i]?.time && (!focus || sectors[i]?.driver === focus.code)
           const who = focus ? focus.code : sectors[i]?.driver
-          return <span key={i} className={`${trackSplitsSpan} ${!t ? 'none' : overall ? 'overall' : 'personal'}`} title={t ? `Sector ${i + 1}: ${who}` : undefined}><small className={trackSplitsSmall}>Sector {i + 1}</small>{t ?? '–'}</span>
+          return <span key={i} className={`${trackSplitsSpan} ${!t ? 'none' : overall ? 'overall' : 'personal'}`} {...tip(t && `Sector ${i + 1}: ${who}`)}><small className={trackSplitsSmall}>Sector {i + 1}</small>{t ?? '–'}</span>
         })}
         {(() => {
           const t = focus ? focus.best : lap?.time ?? null
           const overall = !!t && t === lap?.time && (!focus || lap?.driver === focus.code)
-          return <span className={`${trackSplitsSpan} ${!t ? 'none' : overall ? 'overall' : 'personal'}`} title={t ? `Best lap: ${focus ? focus.code : lap?.driver}` : undefined}><small className={trackSplitsSmall}>Lap</small>{t ?? '–'}</span>
+          return <span className={`${trackSplitsSpan} ${!t ? 'none' : overall ? 'overall' : 'personal'}`} {...tip(t && `Best lap: ${focus ? focus.code : lap?.driver}`)}><small className={trackSplitsSmall}>Lap</small>{t ?? '–'}</span>
         })()}
       </div>
     </section>
@@ -253,8 +254,7 @@ function Cars({ cars, trails, lag, project, selected, labelled, colourOf, dimOth
     return (
       <g key={d.number} className="car" transform={`translate(${x} ${y})`} opacity={dim ? .25 : d.in_pit ? .55 : 1}
         role="button" tabIndex={0} aria-pressed={sel >= 0} aria-label={`${d.code}, P${d.position}${d.in_pit ? ', in the pits' : ''}`}
-        onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }}>
-        <title>{`${d.code} · P${d.position}${d.in_pit ? ' · in the pits' : ''}`}</title>
+        onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }} {...tip({ who: d.code, big: `P${d.position}`, say: d.in_pit ? 'in the pits' : undefined, tone: c })}>
         <circle r="14" fill="transparent" />
         <circle r="11" fill={c} opacity=".25" /><circle r={sel >= 0 ? 8 : 6} fill={c} className="car-dot" strokeWidth="2.5" />
         {labelled.has(d.number) && <g transform={`translate(${dx} ${dy})`}><rect y="-11" width="42" height="22" rx="11" className="car-label" stroke={c} /><text x="21" y="4" className="car-code">{d.code}</text></g>}

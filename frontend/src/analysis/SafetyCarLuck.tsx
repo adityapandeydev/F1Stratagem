@@ -10,6 +10,7 @@ import { safetyCarLuck } from '../methods/race'
 import { eventKey } from '../seasons/shared'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
+import { tip } from '../ui/tip'
 
 const KIND: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
 const TOOK: Record<string, string> = { under: 'stopped under it', just: 'had just stopped', owed: 'stayed out, a stop still owed', earlier: 'stopped earlier' }
@@ -44,8 +45,7 @@ function Slopes({ p, year }: { p: SafetyCarPeriod; year: number }) {
       <text x={xl} y={12} textAnchor="middle" className={label}>BEFORE · LAP {p.from_lap}</text>
       <text x={xr} y={12} textAnchor="middle" className={label}>AFTER · FIRST GREEN LAP</text>
       {order.map(c => { const b = c.place_before!, a = c.place_after!, col = tone(c), m = moved(c)
-        return <g key={c.driver.code} className="tint" style={colour(c.driver.team.name, year)}>
-          <title>{`${c.driver.code}: P${b} → P${a} (${sgn(m)}), ${TOOK[c.took ?? ''] ?? ''}; ${secs(c.gap_before_s)} → ${secs(c.gap_after_s)} behind the first`}</title>
+        return <g key={c.driver.code} className="tint" style={colour(c.driver.team.name, year)} {...tip({ who: c.driver.code, side: m ? `${sgn(m)} ${Math.abs(m) === 1 ? 'place' : 'places'}` : 'no change', steps: [[`P${b}`, `before, ${secs(c.gap_before_s)} behind`], [`P${a}`, `after, ${secs(c.gap_after_s)} behind`]], foot: TOOK[c.took ?? ''] })}>
           <line x1={xl} y1={y(b)} x2={xr} y2={y(a)} stroke={col} strokeWidth={2} strokeDasharray={c.took === 'owed' ? '5 4' : undefined}/>
           <circle cx={xl} cy={y(b)} r={5} fill={col} stroke="var(--surface)" strokeWidth={2}/>
           <circle cx={xr} cy={y(a)} r={5} fill={col} stroke="var(--surface)" strokeWidth={2}/>
@@ -64,8 +64,8 @@ function Slopes({ p, year }: { p: SafetyCarPeriod; year: number }) {
 function Table({ p, year }: { p: SafetyCarPeriod; year: number }) {
   const th = 'pb-2 text-quiet text-[11px] font-bold tracking-[.12em] uppercase'
   return <div className="overflow-x-auto"><table className="w-full min-w-[620px] border-collapse text-[13.5px] tabular-nums">
-    <thead><tr className="border-b border-line text-left"><th className={th}>Driver</th><th className={`${th} text-right`}>Before</th><th className={`${th} text-right`}>Behind</th>
-      <th className={`${th} text-right`}>After</th><th className={`${th} text-right`}>Behind</th><th className={`${th} text-right`}>Moved</th><th className={`${th} pl-6`}>Stops</th></tr></thead>
+    <thead><tr className="border-b border-line text-left"><th className={th}>Driver</th><th className={`${th} text-right`}>Before</th><th className={`${th} text-right`} {...tip({ who: 'Behind', text: 'The gap to the first car, with the stops each car still had to make added.' })}>Behind</th>
+      <th className={`${th} text-right`}>After</th><th className={`${th} text-right`} {...tip({ who: 'Behind', text: 'The gap to the first car, with the stops each car still had to make added.' })}>Behind</th><th className={`${th} text-right`} {...tip({ who: 'Moved', text: 'Places gained (+) or lost (−) from before the safety car to the first green lap after it.' })}>Moved</th><th className={`${th} pl-6`}>Stops</th></tr></thead>
     <tbody>{p.cars.map(c => <tr key={c.driver.code} className="tint h-8.5 border-b border-[color-mix(in_srgb,var(--line)_55%,transparent)]" style={colour(c.driver.team.name, year)}>
       <td><span className="gap-2 inline-flex items-center"><i className="w-0.75 h-3.5 rounded-[2px] bg-(--series)"/><b>{c.driver.code}</b></span></td>
       <td className="text-right">P{c.place_before}</td><td className="text-right text-muted">{secs(c.gap_before_s)}</td>

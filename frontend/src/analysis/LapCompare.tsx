@@ -12,6 +12,7 @@ import { H, W, projector } from '../components/TrackCard'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
+import { tip } from '../ui/tip'
 
 const lcFigsSpan = 'gap-0.5 inline-flex items-start flex-col'
 const lcFigsSmall = 'text-muted text-[10px] tracking-[.14em] uppercase font-bold'
@@ -95,14 +96,14 @@ export function Compare({ a, b, d, year, map }: { a: LapTrace; b: LapTrace; d: E
         {sectors.map((s, k) => { const sx = x(s / (d.length_m ?? length) * length); return <g key={k}><line x1={sx} x2={sx} y1={0} y2={CH + DH + 10} className="stroke-line [stroke-dasharray:3_4]"/><text x={sx + 4} y={12} className="cp-axis">S{k + 2}</text></g> })}
         {turnMarks.map(t => <text key={t.name} x={x(t.at)} y={CH - 4} className="cp-axis cp-turn-tick" textAnchor="middle">{t.name}</text>)}
         {[a, b].map((t, k) => <g key={k} className="tint" style={styles[k]}><path d={line(t.speed, y)} className={'fill-none stroke-(color:--series) stroke-2 [stroke-linejoin:round] [&.dashed]:[stroke-dasharray:6_4]' + (k === 1 && same ? ' dashed' : '')}/></g>)}
-        {lows.map((l, k) => <g key={'lo' + k} transform={`translate(${x(l.at)} ${Math.min(y(Math.min(l.va, l.vb)) + 12, CH - 27)})`}>
+        {lows.map((l, k) => <g key={'lo' + k} transform={`translate(${x(l.at)} ${Math.min(y(Math.min(l.va, l.vb)) + 12, CH - 27)})`} {...tip({ who: 'Lowest speed', rows: [[a.driver.code, `${Math.round(l.va)} km/h`], [b.driver.code, `${Math.round(l.vb)} km/h`]], foot: l.va === l.vb ? 'level' : `${(l.va > l.vb ? a : b).driver.code} carries ${Math.abs(Math.round(l.va - l.vb))} km/h more` })}>
           <text textAnchor="middle" className={`tint ${cpSpeedLabelText}`} style={styles[0]}>{Math.round(l.va)}</text>
           <text textAnchor="middle" y="11" className={`tint ${cpSpeedLabelTextClass}`} style={styles[1]}>{signed(l.vb - l.va)}</text>
-          <title>{`Lowest speed: ${a.driver.code} ${Math.round(l.va)} km/h, ${b.driver.code} ${Math.round(l.vb)} km/h`}</title></g>)}
-        {highs.map((h, k) => <g key={'hi' + k} transform={`translate(${x(h.at)} ${y(Math.max(h.va, h.vb)) - 15})`}>
+          </g>)}
+        {highs.map((h, k) => <g key={'hi' + k} transform={`translate(${x(h.at)} ${y(Math.max(h.va, h.vb)) - 15})`} {...tip({ who: 'Highest speed on the straight', rows: [[a.driver.code, `${Math.round(h.va)} km/h`], [b.driver.code, `${Math.round(h.vb)} km/h`]], foot: h.va === h.vb ? 'level' : `${(h.va > h.vb ? a : b).driver.code} is ${Math.abs(Math.round(h.va - h.vb))} km/h quicker` })}>
           <text textAnchor="middle" className={`tint ${cpSpeedLabelText}`} style={styles[0]}>{Math.round(h.va)}</text>
           <text textAnchor="middle" y="10" className={`tint ${cpSpeedLabelTextClass}`} style={styles[1]}>{signed(h.vb - h.va)}</text>
-          <title>{`Highest speed on the straight: ${a.driver.code} ${Math.round(h.va)} km/h, ${b.driver.code} ${Math.round(h.vb)} km/h`}</title></g>)}
+          </g>)}
         <text x={2} y={y(hi) + 4} className="cp-axis">{Math.round(hi)}</text><text x={2} y={y(lo)} className="cp-axis">{Math.round(lo)}</text>
         <g transform={`translate(0 ${CH + 10})`}>
           <line x1={PAD} x2={CW - 8} y1={gy(0)} y2={gy(0)} className="stroke-line stroke-1"/>
@@ -144,8 +145,7 @@ function MiniMap({ map, a, b, styles, dist }: { map: CircuitMap; a: LapTrace; b:
     <svg className="circuit circuit-static h-auto" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Who was quicker in each mini-sector">
       <g fill="none" strokeLinejoin="round" strokeLinecap="round">
         <path d={'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L') + ' Z'} className="road-edge" strokeWidth="24"/>
-        {segs.map((s, k) => <g key={k} className="tint" style={styles[s.who]}><path d={s.d} className="stroke-(color:--series)" strokeWidth="12">
-          <title>{`Stretch ${k + 1}: ${[a, b][s.who].driver.code} quicker by ${s.gain.toFixed(3)} s`}</title></path></g>)}
+        {segs.map((s, k) => <g key={k} className="tint" style={styles[s.who]}><path d={s.d} className="stroke-(color:--series)" strokeWidth="12" {...tip({ who: `Stretch ${k + 1} of ${segs.length}`, duel: { a: a.driver.code, b: b.driver.code, to: (s.who ? -1 : 1) * s.gain / Math.max(...segs.map(z => z.gain), 1e-6), tones: [styles[0], styles[1]] }, say: `${[a, b][s.who].driver.code} quicker by ${s.gain.toFixed(3)} s` })}/></g>)}
       </g>
     </svg>
     <p className="pace-legend justify-center">{[a, b].map((t, k) => <span key={k} className="tint" style={styles[k]}><i className="cp-key"/>{t.driver.code} quicker in {wins[k]} of {MINI}</span>)}</p>

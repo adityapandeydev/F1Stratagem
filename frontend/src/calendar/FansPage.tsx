@@ -9,6 +9,7 @@ import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
 import { Segments } from '../championship/Segments'
 import { calendarApi, turn, weekendLabel, type Venue } from './builderApi'
 import type { CalendarListItem } from '../api/types/calendar-list'
+import { tip } from '../ui/tip'
 import './calendar.css'
 import './builder.css'
 
@@ -63,7 +64,7 @@ export function FanCalendarPage() {
           </div>
           <div className="gap-2 flex items-center flex-wrap justify-end">
             {c.mine && <Link className="b-btn" to={`/calendar/build/${c.id}`}>Edit</Link>}
-            <button type="button" className="b-btn ghost border-dashed bg-transparent text-muted" disabled title="Championship simulations of fan calendars are being built">Simulate · coming</button>
+            <button type="button" className="b-btn ghost border-dashed bg-transparent text-muted" disabled {...tip({ who: 'Coming later', why: 'Championship simulations of fan calendars are being built.' })}>Simulate · coming</button>
             <button type="button" className="b-btn border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:var(--tab-ink-shadow,none)] [&:not(:disabled)]:hover:border-muted" onClick={() => copy(doc)}>Copy to my builder</button>
           </div>
         </header>

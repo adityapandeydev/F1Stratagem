@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { DirectoryEntry, HistoryDirectory } from '../api/types/history-directory'
 import { EngineReliability } from './EngineReliability'
 import { HistoryNav } from './HistoryNav'
+import { tip } from '../ui/tip'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
@@ -39,7 +40,7 @@ const common: Record<string, Column> = {
   podiums: { key: 'podiums', label: 'Podiums', cell: e => e.podiums },
   poles: { key: 'poles', label: 'Poles', title: 'Started from grid position 1', cell: e => e.poles },
   fastest: { key: 'fastest_laps', label: 'Fastest laps', title: 'Tied fastest laps count for every driver who set them',
-    cell: e => e.fastest_laps ?? <span className="relative z-1" title="No fastest lap count published">–</span> },
+    cell: e => e.fastest_laps ?? <span className="relative z-1" {...tip({ who: 'No count', why: 'No fastest lap count published.' })}>–</span> },
   points: { key: 'points', label: 'Points', title: 'As scored under each season\'s rules', cell: e => fmt(e.points) },
   titles: { key: 'titles', label: 'Titles', cell: e => titleCell(e.titles, e.title_years) },
 }
@@ -102,7 +103,7 @@ export function Directory({ kind }: { kind: Kind }) {
   const by = (key: Key) => setSort(s => ({ key, desc: s.key === key ? !s.desc : key !== 'name' }))
   const header = (key: Key, label: string, hint?: string) =>
     <th key={key} aria-sort={sort.key === key ? (sort.desc ? 'descending' : 'ascending') : undefined}>
-      <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === key ? ' on' : '')} title={hint} onClick={() => by(key)}>
+      <button type="button" className={'sort hover:text-ink [&.on]:text-ink' + (sort.key === key ? ' on' : '')} {...tip(hint && { who: label, text: hint })} onClick={() => by(key)}>
         {label}{sort.key === key && <i className="not-italic" aria-hidden="true">{sort.desc ? '↓' : '↑'}</i>}</button></th>
   const current = data?.current_season
   return <main className="seasons gap-[clamp(22px,2vw,32px)] grid" aria-labelledby="dir-title">

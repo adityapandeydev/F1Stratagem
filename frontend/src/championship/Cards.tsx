@@ -6,6 +6,7 @@ import { Empty, Loading } from '../ui/States'
 import { colour, fmt, type Entry, type RoundExtras } from './standings'
 import type { GroupStanding } from '../api/types/season-progression'
 import { teamDisplayName } from '../theme/teamColours'
+import { tip } from '../ui/tip'
 
 const barLengthI = 'flex-1 bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none'
 
@@ -53,7 +54,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
           const split = members.length && members.reduce((sum,d)=>sum+d.points,0) === team.points
           return <RankedBar key={team.id} rank={i+1} name={team.name} points={team.points} max={constructors[0].points}>
             {split ? members.map((driver,j) => <i key={driver.id} className={`tint ${barLengthI}`} style={{...colour(team.team,year,j), flex:driver.points, minWidth:1}}
-              title={driver.name+' · '+fmt(driver.points)+' pts'}/>) : <i className={`tint ${barLengthI}`} style={colour(team.team,year)} title={team.name}/>}
+              {...tip({ who: driver.name, side: teamDisplayName(team.name, year), big: fmt(driver.points), say: 'points' })}/>) : <i className={`tint ${barLengthI}`} style={colour(team.team,year)} {...tip(teamDisplayName(team.name, year))}/>}
           </RankedBar>
         })}</ol>}
     </Card>
@@ -64,7 +65,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
           <div className="gap-2.25 flex items-center"><strong>{engine.name}</strong><small className="text-quiet text-[12px]">{teams.length} {teams.length === 1 ? 'team' : 'teams'}</small><b className="ml-auto"><Counter value={engine.points}/></b></div>
           <div className="my-1.5 gap-0.5 rounded-lg flex items-center h-2.5 transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none" style={{width:100*engine.points/(Math.max(...engines.map(e=>e.points)) || 1)+'%'}}>
             {teams.map(t=><i className="tint rounded-[inherit] h-full bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none" key={t.id} style={{...colour(t.name,year),flex:t.points,minWidth:t.points ? 1 : 0}}
-              title={teamDisplayName(t.name,year)+' · '+fmt(t.points)+' pts'}/>)}
+              {...tip({ who: teamDisplayName(t.name, year), side: engine.name, big: fmt(t.points), say: 'points' })}/>)}
           </div>
           <small className="text-quiet text-[12px]">{teams.map(t=>teamDisplayName(t.name,year)+' '+fmt(t.points)).join(' · ')}</small>
         </li>})}</ol> : <Empty>No power-unit standings for this round.</Empty>}

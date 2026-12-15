@@ -12,13 +12,14 @@ import { eventKey } from '../seasons/shared'
 import { count } from './Tyre'
 import type { TrafficDriver } from '../api/types/event-traffic'
 import type { SeasonTraffic1 as SeasonRow } from '../api/types/season-traffic'
+import { tip } from '../ui/tip'
 
 const s1 = (v: number) => v.toFixed(1) + ' s'
 const pct = (v: number) => Math.round(v * 100) + ' %'
 
 function LapBar({ clear, far, close, total }: { clear: number; far: number; close: number; total: number }) {
   const w = (n: number) => `${n / Math.max(total, 1) * 100}%`
-  return <span className="gap-0.5 overflow-hidden rounded-[5px] inline-flex w-full h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)]" title={`${count(clear, 'lap')} in clear air, ${far} within 1-2 s, ${close} within 1 s`}>
+  return <span className="gap-0.5 overflow-hidden rounded-[5px] inline-flex w-full h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)]" {...tip({ who: 'Laps', rows: [['In clear air', clear], ['Within 1 to 2 s', far], ['Within 1 s', close]] })}>
     <i className="block h-full bg-[color:var(--series,var(--text))]" style={{ width: w(clear) }}/><i className="block h-full bg-transparent bg-[repeating-linear-gradient(135deg,color-mix(in_srgb,var(--text)_55%,transparent)_0_2px,color-mix(in_srgb,var(--text)_14%,transparent)_2px_5px)]" style={{ width: w(far) }}/><i className="block h-full bg-ink" style={{ width: w(close) }}/>
   </span>
 }
@@ -91,7 +92,7 @@ export function SeasonTraffic({ year }: { year: number }) {
 
 function Table({ rows, year }: { rows: SeasonRow[]; year: number }) {
   return <div className="tg-table-wrap"><table className="tg-table">
-    <thead><tr><th>{rows[0]?.driver ? 'Driver' : 'Team'}</th><th>Clear air</th><th>Lost, typical race</th><th>Per traffic lap</th><th>Season</th></tr></thead>
+    <thead><tr><th>{rows[0]?.driver ? 'Driver' : 'Team'}</th><th>Clear air</th><th {...tip({ who: 'Lost, typical race', text: 'Time lost behind other cars, the median over the races of the season.' })}>Lost, typical race</th><th {...tip({ who: 'Per traffic lap', text: 'Time lost on each lap within 2 s of the car ahead.' })}>Per traffic lap</th><th>Season</th></tr></thead>
     <tbody>{rows.map(r => <tr key={r.driver?.id ?? r.team.id}>
       <td><span className="pace-team tint" style={colour(r.team.name, year)}><i/>{r.driver ? r.driver.code : teamDisplayName(r.team.name, year)}
         {r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span></td>

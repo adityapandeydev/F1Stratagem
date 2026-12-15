@@ -7,6 +7,7 @@ import { WEEKENDS, calendarApi, type Venue } from '../calendar/builderApi'
 import { vColour } from '../calendar/BuilderViews'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import type { CalendarSaved } from '../api/types/calendar-saved'
+import { tip } from '../ui/tip'
 
 type Sort = 'Newest' | 'Fewest km' | 'Most races' | 'Most rotation'
 const SORTS: Sort[] = ['Newest', 'Fewest km', 'Most races', 'Most rotation']
@@ -29,7 +30,7 @@ export function FanCalendars() {
   return <Card eyebrow="Browse" title="Fan calendars"
     actions={<div className="flex flex-wrap gap-1.5" role="group" aria-label="Sort">
       {SORTS.map(s => <button key={s} type="button" className={sortButton} aria-pressed={s === sort} onClick={() => setSort(s)}>{s}</button>)}
-      <button type="button" className={sortButton} disabled title="Likes are coming">Most liked · soon</button>
+      <button type="button" className={sortButton} disabled {...tip({ who: 'Coming later', why: 'Likes are coming.' })}>Most liked · soon</button>
     </div>}>
     <Loaded state={pub}>{p => {
       if (!p.calendars.length) return <Empty>No calendar published yet: build one in the Calendar tab and publish it.</Empty>

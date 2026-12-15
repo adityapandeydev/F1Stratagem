@@ -12,6 +12,7 @@ import { KindSwitch } from '../analysis/KindSwitch'
 import { TEAM_TONE } from '../analysis/picked'
 import { closestGrids } from '../methods/history'
 import type { GridSeason } from '../api/types/closest-grids'
+import { tip } from '../ui/tip'
 
 /* The closest grids: every season ranked by how far its middle team, or its last one, was behind the quickest. Every figure comes
    from the API. */
@@ -74,7 +75,7 @@ export function ClosestGridsCard() {
     <p className="eyebrow mt-7.5 mb-2.5">Every season · the taller, the closer its place · click one to open it</p>
     <div className="h-24 gap-0.75 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] items-end upto-700:gap-px" style={{ '--n': all.length } as React.CSSProperties}>
       {all.map(s => <Link key={s.season} to={`/history/seasons/${s.season}`} aria-label={`${s.season}: ${ord(at(s).rank)}`} className="group h-full flex items-end"
-        title={`${s.season}: ${ord(at(s).rank)}, could be ${could(at(s).rank_lo, at(s).rank_hi)} · ${team} ${at(s).gap.pct.toFixed(2)} % behind · ${s.teams.length} teams, ${s.events} Grand Prix`}>
+        {...tip({ who: String(s.season), side: `${s.teams.length} teams, ${s.events} Grand Prix`, big: ord(at(s).rank), say: `could be ${could(at(s).rank_lo, at(s).rank_hi)}`, foot: `${team} ${at(s).gap.pct.toFixed(2)} % behind`, go: 'open this season' })}>
         <i className={`w-full rounded-[3px] transition-[background] duration-150 group-hover:bg-ink ${s === now ? 'bg-ink' : top.includes(s) ? 'bg-[#f2a900]' : 'bg-[color-mix(in_srgb,var(--muted)_30%,transparent)]'}`}
           style={{ height: 100 - (at(s).rank - 1) / all.length * 92 + '%' }}/></Link>)}</div>
     <div className="relative h-4 mt-1.5 text-muted text-[11.5px]" aria-hidden="true">{decades.filter((_, i) => i % 2 === 0 || innerWidth > 640).map(s => <span key={s.season} className="absolute" style={{ left: all.indexOf(s) / all.length * 100 + '%' }}>{s.season}</span>)}</div>

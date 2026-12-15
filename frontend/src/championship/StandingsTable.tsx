@@ -6,12 +6,13 @@ import { Loading } from '../ui/States'
 import { Segments } from './Segments'
 import { curve } from './Progression'
 import { colour, fmt, type Division, type Entry } from './standings'
+import { tip } from '../ui/tip'
 
 const modes = ['Points', 'Average finish', 'Points per start'] as const
 const titles: Record<Division, string> = { Drivers: 'Drivers’ championship', Constructors: 'Constructors’ championship',
   Engines: 'Engine manufacturers', Nations: 'Points by nationality', Teammates: 'Teammate comparison' }
 
-function Sparkline({ series }: {series:Entry['series']}) {
+function Sparkline({ series, name }: { series: Entry['series']; name: string }) {
   const values = series.flatMap(s => s ? s.points : [])
   if (!values.length) return <>–</>
   const min = Math.min(0,...values), max = Math.max(...values)
@@ -23,7 +24,8 @@ function Sparkline({ series }: {series:Entry['series']}) {
     run.push([3+i*142/Math.max(1,series.length-1), 32-(point.points-min)*27/Math.max(1,max-min)])
   })
   const last = paths.at(-1)!.at(-1)!
-  return <svg className="inline-block w-[clamp(88px,9vw,150px)] h-8.5 text-(color:--series) align-middle" viewBox="0 0 150 38" role="img" aria-label={`Season trend from ${fmt(values[0])} to ${fmt(values.at(-1)!)} points`}>
+  return <svg className="inline-block w-[clamp(88px,9vw,150px)] h-8.5 text-(color:--series) align-middle" viewBox="0 0 150 38" role="img" aria-label={`Season trend from ${fmt(values[0])} to ${fmt(values.at(-1)!)} points`}
+    {...tip({ who: name, side: 'the season so far', big: fmt(values.at(-1)!), say: values.at(-1) === 1 ? 'point' : 'points' })}>
     {paths.map((points,i)=><path key={i} d={curve(points)} stroke="currentColor" strokeWidth="2" fill="none"/>)}
     <circle cx={last[0]} cy={last[1]} r="2.5" fill="currentColor"/>
   </svg>
@@ -63,9 +65,9 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
         <td className="score text-ink font-bold text-[15px]"><Counter value={score(r)}/></td>
         <td><Counter value={r.points-rows[0].points}/></td>
         <td><Counter value={r.wins}/></td>{individual && <><td><Counter value={r.stats?.podiums}/></td><td><Counter value={r.stats?.poles}/></td>
-          <td><div className="gap-1 flex items-center justify-end" title={driverView ? 'Race classifications' : 'Best car in each race'}>
+          <td><div className="gap-1 flex items-center justify-end" {...tip(driverView ? 'Race classifications' : 'Best car in each race')}>
             {r.finishes.map((f,j)=><span className="px-0.75 rounded-md grid items-center justify-items-center min-w-6 h-5.5 text-[11px] font-bold bg-surface data-[place=1]:bg-(color:--status-provisional) data-[place=1]:text-canvas [&:is([data-place='2'],[data-place='3'])]:text-canvas [&&]:[&:is([data-place=R],[data-place=DNF])]:text-error [&&]:[&:is([data-place='2'],[data-place='3'])]:bg-ink" key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
-        <td><Sparkline series={r.series}/></td>
+        <td><Sparkline series={r.series} name={r.name}/></td>
       </tr>)}</tbody></table>
     </div>
     {loading ? <Loading label="Loading standings…"/> : !rows.length && <p className="state empty">No standings available for this selection.</p>}

@@ -3,6 +3,7 @@ import { ApiError } from '../api/client'
 import { seasonCalendar } from '../weekend/calendar'
 import { Card } from '../ui/Card'
 import { control, type Job } from './controlApi'
+import { tip } from '../ui/tip'
 
 const ctlRow = 'gap-2 flex items-center flex-wrap'
 const primaryClass = 'border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text hover:enabled:border-muted'
@@ -87,7 +88,7 @@ export function JobsControl() {
         <p className="ctl-hint">Not connected yet: these run once the predictor is.</p>
         <div className={`ctl-row ${ctlRow}`}>
           {['Next qualifying', 'Next race', 'Score the last race'].map(t =>
-            <button key={t} type="button" className="ctl-btn" disabled title="The predictor is not connected yet">{t}</button>)}
+            <button key={t} type="button" className="ctl-btn" disabled {...tip({ who: 'Not available yet', why: 'The predictor is not connected yet.' })}>{t}</button>)}
         </div>
       </Card>
     </div>

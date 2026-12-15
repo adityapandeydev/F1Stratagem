@@ -13,6 +13,7 @@ import { eventKey } from '../seasons/shared'
 import type { RaceSummary } from '../api/types/season-races'
 import type { EventCorneringStyle, LapDriver, StyleFigure, StyleSection } from '../api/types/event-cornering-style'
 import type { SeasonCorneringStyle } from '../api/types/season-cornering-style'
+import { tip } from '../ui/tip'
 
 const cstCard = 'gap-3.5 grid content-start'
 const cstGridLine = '[&.cst-grid-line]:stroke-line [&&]:[&.cst-zero]:stroke-ink-26'
@@ -127,10 +128,9 @@ function StyleScatter({ year, season, event, who }: { year: number; season: Seas
       <text x={W - m.r - 12} y={H - m.b - 12} textAnchor="end" className={cstQuad}>Carries speed · gains less</text>
       {[...teams.values()].filter(l => l.length === 2).map(([a, b]) => <g key={a.driver.team.id} className="tint" style={colour(a.driver.team.name, year)}>
         <line x1={X(a.f.min)} y1={Y(a.f.gain)} x2={X(b.f.min)} y2={Y(b.f.gain)} className="stroke-(color:--series) stroke-2 [stroke-opacity:.55]"/></g>)}
-      {points.map(p => <g key={p.driver.id} className="tint cst-dot" style={colour(p.driver.team.name, year, shade.get(p.driver.id))}>
+      {points.map(p => <g key={p.driver.id} className="tint cst-dot" style={colour(p.driver.team.name, year, shade.get(p.driver.id))} {...tip({ who: p.driver.code, side: teamDisplayName(p.driver.team.name, year), rows: [['Slowest point', `${signed(p.f.min)} km/h`], ['Gained to the exit', `${signed(p.f.gain)} km/h`]], foot: `against the field · ${p.sessions ? `${p.sessions} sessions` : `${p.f.sections} corners`}` })}>
         <circle className="fill-(color:--series) stroke-canvas stroke-2 [.cst-dot:hover_&]:stroke-ink" cx={X(p.f.min)} cy={Y(p.f.gain)} r={7}/>
         {(l => <text className="text-[12.5px] font-[650] fill-ink" x={l.x} y={l.y} textAnchor={l.end ? 'end' : 'start'}>{p.driver.code}</text>)(label.get(p.driver.id)!)}
-        <title>{`${p.driver.code} · ${teamDisplayName(p.driver.team.name, year)}: slowest point ${signed(p.f.min)} km/h, gained to the exit ${signed(p.f.gain)} km/h${p.sessions ? `, ${p.sessions} sessions` : `, ${p.f.sections} corners`}`}</title>
       </g>)}
     </svg>}
     <Method lead={show === 'Season' ? `Each dot is a driver: the median over the season's dry qualifying sessions (at least ${MIN_SESSIONS}) of his difference from the field. Teammates are joined: the car moves both dots together, the line between them is the drivers' own difference.`
@@ -159,7 +159,7 @@ function PairsCard({ pairs, year, eyebrow, title, note, backTol }: { pairs: Pair
   const shade = steps(pairs.flatMap(p => [p.a, p.b]))
   return <Card className={cstCard} eyebrow={eyebrow} title={title}>
     {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="grid">
-      <div className="cst-pair pt-0 pb-2.5 gap-3 border-t-0 border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center text-[10.5px] tracking-[.14em] uppercase text-muted font-bold [&&]:upto-700:grid-cols-[1fr_1fr_1fr]"><span/><span>Slowest point</span><span>Gained to the exit</span><span>Full throttle</span></div>
+      <div className="cst-pair pt-0 pb-2.5 gap-3 border-t-0 border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center text-[10.5px] tracking-[.14em] uppercase text-muted font-bold [&&]:upto-700:grid-cols-[1fr_1fr_1fr]"><span/><span>Slowest point</span><span {...tip({ who: 'Gained to the exit', text: 'The speed where the section ends minus the lowest speed in it.' })}>Gained to the exit</span><span {...tip({ who: 'Full throttle', text: 'Who was back on full throttle sooner.' })}>Full throttle</span></div>
       {pairs.map(p => { const sh: [number, number] = [shade.get(p.a.id) ?? 0, shade.get(p.b.id) ?? 1]
         return <div key={p.a.team.id} className="cst-pair py-2.5 gap-3 border-t border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center [&&]:upto-700:grid-cols-[1fr_1fr_1fr]">
           <span className="pace-team tint" style={colour(p.a.team.name, year)}><i/>{teamDisplayName(p.a.team.name, year)}<small>{p.a.code} · {p.b.code}</small></span>
@@ -214,7 +214,7 @@ function RaceTable({ d, year }: { d: EventCorneringStyle; year: number }) {
   return <Card className={cstCard} eyebrow="This race · every slow and medium corner" title="Each driver against the field">
     <StyleLegend/>
     <div className="tg-table-wrap"><table className="tg-table cst-table">
-      <thead><tr><th>Driver</th><th>Corners</th><th>Slowest point</th><th>Exit</th><th>Gained to exit</th><th>Full throttle</th></tr></thead>
+      <thead><tr><th>Driver</th><th>Corners</th><th>Slowest point</th><th>Exit</th><th {...tip({ who: 'Gained to exit', text: 'The speed where the section ends minus the lowest speed in it.' })}>Gained to exit</th><th {...tip({ who: 'Full throttle', text: 'Who was back on full throttle sooner, and by how many metres.' })}>Full throttle</th></tr></thead>
       <tbody>{shown.map(x => { const f = x.vs_field!
         return <tr key={x.driver.id}><td><span className="pace-team tint" style={colour(x.driver.team.name, year)}><i/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span></td>
           <td className="fl-num">{f.sections} of {d.sections.length}</td>
@@ -233,7 +233,7 @@ function SeasonTable({ d, year }: { d: SeasonCorneringStyle; year: number }) {
   return <Card className="champ-full" eyebrow={`${year} season · every slow and medium corner`} title="Each driver against the field">
     <StyleLegend/>
     <div className="tg-table-wrap"><table className="tg-table cst-table">
-      <thead><tr><th>Driver</th><th>Sessions</th><th>Slowest point</th><th>Exit</th><th>Gained to exit</th><th>Full throttle</th></tr></thead>
+      <thead><tr><th>Driver</th><th>Sessions</th><th>Slowest point</th><th>Exit</th><th {...tip({ who: 'Gained to exit', text: 'The speed where the section ends minus the lowest speed in it.' })}>Gained to exit</th><th {...tip({ who: 'Full throttle', text: 'Who was back on full throttle sooner, and by how many metres.' })}>Full throttle</th></tr></thead>
       <tbody>{shown.map(x => { const f = x.vs_field
         return <tr key={x.driver.id}><td><span className="pace-team tint" style={colour(x.driver.team.name, year)}><i/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span></td>
           <td className="fl-num">{x.sessions}</td>

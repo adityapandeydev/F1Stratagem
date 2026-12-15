@@ -7,6 +7,7 @@ import { Segments } from '../championship/Segments'
 import { h3, h3Small, Legend, percent, share, Stack } from '../analysis/breakdowns'
 import { engineReliability } from '../methods/history'
 import type { EngineRun, EventRef, Reliability, ReliabilityCount, ReliabilitySeason } from '../api/types/reliability'
+import { tip } from '../ui/tip'
 
 const FEW = 20
 
@@ -48,7 +49,7 @@ function Years({ seasons, of, max, marked = false }: { seasons: ReliabilitySeaso
       <span key={v} className="inset-x-0 absolute border-t border-t-line" style={{ bottom: `${v / max * 100}%` }}><small className="-left-9.5 -top-2 absolute w-7.5 text-right text-muted text-[11px]">{v}%</small></span>)}</div>
     <div className="gap-0.75 relative grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-44 upto-700:gap-px" style={{ '--n': seasons.length } as CSSProperties}>
       {seasons.map(s => { const c = of(s)
-        return <div key={s.season} className="gap-px relative flex flex-col justify-end" title={c ? `${s.season}: ${percent(c)}, ${c.broke} in ${c.starts} starts${marked ? `; all cars ${percent(s.count)}` : ''}` : `${s.season}: did not race`}>
+        return <div key={s.season} className="gap-px relative flex flex-col justify-end" {...tip(c ? { who: String(s.season), big: percent(c), say: 'of starts ended in a breakdown', foot: `${c.broke} in ${c.starts} starts${marked ? ` · all cars ${percent(s.count)}` : ''}` } : { who: String(s.season), why: 'Did not race.' })}>
           {c && <Stack count={c} of={c.starts} max={max / 100} tight/>}
           {c && marked && <span className="-inset-x-0.5 absolute border-t-2 border-t-ink upto-700:inset-x-0" style={{ bottom: `${share(s.count) / max * 100}%` }}/>}
         </div> })}
@@ -61,7 +62,7 @@ const race = (e: EventRef) => `${e.season} race ${e.round}`
 function Runs({ runs }: { runs: EngineRun[] }) {
   return <section>
     <h3 className={h3}>Longest runs without an engine failure<small className={h3Small}>starts in a row, all its cars together</small></h3>
-    <ol>{runs.map(r => <li key={r.engine.id} title={`${r.from.name} ${r.from.season} to ${r.to.name} ${r.to.season}`}
+    <ol>{runs.map(r => <li key={r.engine.id} {...tip({ who: r.engine.name, text: `${r.from.name} ${r.from.season} to ${r.to.name} ${r.to.season}` })}
       className="gap-x-3 gap-y-1 grid grid-cols-[minmax(0,112px)_minmax(0,1fr)_186px] items-center min-h-9 border-t border-t-line text-[13.5px] upto-700:grid-cols-[84px_minmax(0,1fr)] upto-700:py-1.75">
       <span className="font-[650] truncate">{r.engine.name}</span>
       <span className="gap-2.25 flex items-center font-bold tabular-nums"><i className="h-2.5 rounded-r-sm bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]" style={{ width: `${r.starts / runs[0].starts * 82}%` }}/>{r.starts}</span>

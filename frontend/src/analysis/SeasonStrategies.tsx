@@ -12,6 +12,7 @@ import { count } from './Tyre'
 import { of, seconds, signed } from './Undercuts'
 import type { PitCrew, PitMedian, SeasonPitStops } from '../api/types/season-pit-stops'
 import type { SeasonUndercuts, Share, UndercutBand } from '../api/types/season-undercuts'
+import { tip } from '../ui/tip'
 
 const h3 = 'mb-3 text-[14.5px] font-[650]'
 const h3Small = 'ml-2 text-muted text-[12.5px] font-[450]'
@@ -55,12 +56,12 @@ function Crews({ d }: { d: SeasonPitStops }) {
     <div className={`${crewRow} min-h-6.5 text-muted text-[11.5px]`}>
       <span className="upto-760:hidden"/><span className="relative h-4 upto-760:col-span-3">{[-2, 0, 2, 4, 6, 8, 10].map(v =>
         <span key={v} className="absolute transform-[translateX(-50%)] whitespace-nowrap" style={{ left: `${x(v)}%` }}>{v ? `${v > 0 ? '+' : '−'}${Math.abs(v)} s` : 'typical'}</span>)}</span>
-      <span className="text-right upto-760:hidden">Typical stop</span><span className="text-right upto-760:hidden">Slow stops</span><span className="text-right upto-760:hidden">Time lost</span></div>
+      <span className="text-right upto-760:hidden">Typical stop</span><span className="text-right upto-760:hidden">Slow stops</span><span className="text-right upto-760:hidden" {...tip({ who: 'Time lost', text: 'What the slow stops took over the typical stop, added up.' })}>Time lost</span></div>
     {c.crews.map(t => <div key={t.team.id} className={`tint ${crewRow} min-h-10 border-t border-t-line text-[14px] upto-760:py-2.25`} style={colour(t.team.name, d.season)}>
       <span className="gap-2.25 flex items-center min-w-0 font-[650]"><i className="flex-none w-1 h-5 rounded-[3px] bg-(color:--series)"/><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span></span>
       <span className="relative h-6.5 upto-760:row-[2] upto-760:col-span-3">
         <span className="inset-y-0 absolute border-l border-l-[color-mix(in_srgb,var(--muted)_45%,transparent)]" style={{ left: `${x(0)}%` }}/>
-        {[...t.stops].sort((a, b) => a.vs_s - b.vs_s).map(s => <i key={s.round + s.driver + s.lap} title={`${s.driver}, ${s.race}, lap ${s.lap}: ${vs(s.vs_s)} s`}
+        {[...t.stops].sort((a, b) => a.vs_s - b.vs_s).map(s => <i key={s.round + s.driver + s.lap} {...tip({ who: `Lap ${s.lap}`, side: `${s.driver} · ${s.race}`, big: `${vs(s.vs_s)} s`, say: 'against a typical stop', flag: s.slow ? 'Slow stop' : undefined })}
           className={`top-[50%] absolute size-2.25 rounded-circle [translate:-50%_-50%] ${s.slow ? `${AMBER} [box-shadow:0_0_0_2px_var(--canvas)]` : 'bg-(color:--series) opacity-50'}`} style={{ left: `${x(s.vs_s)}%` }}/>)}
         <span className="inset-y-px absolute w-0.75 rounded-[2px] bg-ink [translate:-50%_0] [box-shadow:0_0_0_1.5px_var(--canvas)]" style={{ left: `${x(t.typical_s)}%` }}/></span>
       <b className="text-right font-bold">{vs(t.typical_s)} s</b>
@@ -90,8 +91,8 @@ function CrewYears({ crews, year }: { crews: PitCrew[]; year: number }) {
         <td className="[&&]:px-0 [&&&]:h-9 [&&&]:w-31 [&&]:bg-transparent font-[650] text-[12.5px] truncate upto-760:[&&&]:w-19 upto-760:text-[11px]">{teamDisplayName(c.team.name, year)}</td>
         {years.map(y => { const s = c.seasons.find(s => s.season === y)
           return s ? <td key={y} className={'fl-num v-heat' + (s.typical_s > 0 ? ' worse' : '') + (s.typical_s === best.get(y) ? ' fl-best' : '') + ' [&&&]:h-9 upto-760:[&&&]:text-[10px]'} style={{ '--h': Math.min(1, Math.abs(s.typical_s) / .7) } as CSSProperties}
-            title={`${teamDisplayName(s.team.name, y)} ${y}: ${vs(s.typical_s)} s over ${count(s.stops, 'stop')}`}>{vs(s.typical_s).replace('0.', '.')}</td>
-            : <td key={y} className="[&&&]:h-9 [&&]:p-0 [&&]:bg-transparent [&&]:text-center text-muted" title={`Did not race in ${y}`}>–</td> })}
+            {...tip({ who: teamDisplayName(s.team.name, y), side: String(y), big: `${vs(s.typical_s)} s`, say: 'their usual stop against all crews', foot: count(s.stops, 'stop') })}>{vs(s.typical_s).replace('0.', '.')}</td>
+            : <td key={y} className="[&&&]:h-9 [&&]:p-0 [&&]:bg-transparent [&&]:text-center text-muted" {...tip({ who: String(y), why: 'The team did not race that season.' })}>–</td> })}
       </tr>)}</tbody>
     </table>
   </section>
@@ -118,7 +119,7 @@ function SlowShare({ d }: { d: SeasonPitStops }) {
     <h3 className={h3}>Slow stops since 2018<small className={h3Small}>share of all its stops; the bar is the range it could really be</small></h3>
     {placed.length > 0 && <div className={listHead}><span/><span className="relative h-4"><span className={scaleText}>0%</span>
       <span className={`${scaleText} transform-[translateX(-50%)]`} style={{ left: `${at(all.k / all.n)}%` }}>all crews {rate(all).toFixed(0)}%</span><span className={`${scaleText} right-0`}>{Math.round(top * 100)}%</span></span><span className="text-right">Slow stops</span></div>}
-    {placed.map(t => <div key={t.team.id} className={listRow} title={`${t.slow_share.k} of ${t.slow_share.n} stops`}><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span>
+    {placed.map(t => <div key={t.team.id} className={listRow} {...tip({ who: teamDisplayName(t.team.name, d.season), big: `${rate(t.slow_share).toFixed(1)} %`, say: `slow stops: ${t.slow_share.k} of ${t.slow_share.n}`, range: { at: t.slow_share.k / t.slow_share.n, lo: t.slow_share.low, hi: t.slow_share.high }, foot: `could really be ${(t.slow_share.low * 100).toFixed(1)} to ${(t.slow_share.high * 100).toFixed(1)} %`, tone: '#f2a900' })}><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span>
       <Range s={t.slow_share} at={at} mark={all.k / all.n} fill={AMBER}/><span className="text-right">{rate(t.slow_share).toFixed(1)}% <small className="text-muted text-[12px]">{t.slow_share.k}</small></span></div>)}
     {few.map(t => <div key={t.team.id} className={listRow}><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span><small className="col-span-2 text-muted text-[12px]">too few stops to place: {t.slow_share.k} slow of {t.slow_share.n}</small></div>)}
   </section>
@@ -138,14 +139,14 @@ function Undercuts({ d }: { d: SeasonUndercuts }) {
       <section>
         <h3 className={h3}>Circuit by circuit<small className={h3Small}>since 2018; the bar is the range it could really be</small></h3>
         {o.circuits.length ? <><div className={listHead}><span/><span className="relative h-4"><span className={scaleText}>0%</span><span className={`${scaleText} left-[50%] transform-[translateX(-50%)]`}>half</span><span className={`${scaleText} right-0`}>100%</span></span><span className="text-right">Worked</span></div>
-          {o.circuits.map(c => <div key={c.code} className={listRow} title={`${rate(c.worked).toFixed(0)}% worked`}><span className="truncate">{c.place || c.code}</span><Range s={c.worked} at={at} mark={.5} fill={BLUE}/>
+          {o.circuits.map(c => <div key={c.code} className={listRow} {...tip({ who: c.place || c.code, big: `${rate(c.worked).toFixed(0)} %`, say: `of undercuts worked: ${c.worked.k} of ${c.worked.n}`, foot: `could really be ${(c.worked.low * 100).toFixed(0)} to ${(c.worked.high * 100).toFixed(0)} %` })}><span className="truncate">{c.place || c.code}</span><Range s={c.worked} at={at} mark={.5} fill={BLUE}/>
             <span className="text-right">{c.worked.k} <small className="text-muted text-[12px]">of {c.worked.n}</small></span></div>)}</>
           : <Empty>No circuit has had {o.min_tried} undercuts yet.</Empty>}
       </section>
       <section>
         <h3 className={h3}>By team in {d.season}<small className={h3Small}>gain: seconds made up by stopping first</small></h3>
         <div className="tg-table-wrap"><table className="tg-table">
-          <thead><tr><th>Team</th><th>Undercuts worked</th><th>Overcuts worked</th><th>Gain when first</th></tr></thead>
+          <thead><tr><th>Team</th><th {...tip({ who: 'Undercuts worked', text: 'The car behind stopped first, and was ahead once both had stopped.' })}>Undercuts worked</th><th {...tip({ who: 'Overcuts worked', text: 'The car behind stopped later, and was ahead once both had stopped.' })}>Overcuts worked</th><th {...tip({ who: 'Gain when first', text: 'The median seconds made up in the pairs where this team\'s car stopped first.' })}>Gain when first</th></tr></thead>
           <tbody>{d.teams.map(t => <tr key={t.team.id}>
             <td><span className="pace-team tint" style={colour(t.team.name, d.season)}><i/>{teamDisplayName(t.team.name, d.season)}</span></td>
             <td className="fl-num">{of(t.undercuts_worked, t.undercuts)}</td>
@@ -190,7 +191,7 @@ function StopCost({ d }: { d: SeasonPitStops }) {
 function FirstStop({ d }: { d: SeasonUndercuts }) {
   return <Card eyebrow="Tracks" title="What stopping first gained, race by race">
     <div className="tg-table-wrap"><table className="tg-table">
-      <thead><tr><th>Round</th><th>Pairs</th><th>Undercuts worked</th><th>Overcuts worked</th><th>Gain</th></tr></thead>
+      <thead><tr><th>Round</th><th>Pairs</th><th {...tip({ who: 'Undercuts worked', text: 'The car behind stopped first, and was ahead once both had stopped.' })}>Undercuts worked</th><th {...tip({ who: 'Overcuts worked', text: 'The car behind stopped later, and was ahead once both had stopped.' })}>Overcuts worked</th><th {...tip({ who: 'Gain', text: 'The median seconds the first stop made up at this race.' })}>Gain</th></tr></thead>
       <tbody>{d.races.map(r => <tr key={r.event_key}>
         <td className="fl-num">R{r.round}</td>
         <td className="fl-num">{r.summary.pairs || '–'}</td>

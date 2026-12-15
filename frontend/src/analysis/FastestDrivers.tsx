@@ -11,6 +11,7 @@ import type { FastestDrivers } from '../api/types/fastest-drivers'
 import { KindSwitch } from './KindSwitch'
 import { surname, TEAM_TONE } from './picked'
 import type { Kind } from './TeammateGraph'
+import { tip, type TipParts } from '../ui/tip'
 
 /* Every driver ranked by their speed against teammates, and how far apart drivers were in each era. Every figure comes from the API. */
 
@@ -62,10 +63,11 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
         <span className="text-right text-muted tabular-nums upto-900:hidden">{r.rank_lo === r.rank_hi ? r.rank_lo : `${r.rank_lo} to ${r.rank_hi}`}</span>
         <small className="text-muted text-[12.5px] upto-900:hidden">{r.mates.map(m => short(m.name)).join(', ')}</small></>
       const row = `${TEAM_TONE} ${cols} w-full rounded-[10px] text-left text-[14px] hover:bg-surface-hover upto-640:text-[13px] ${r.driver.id === picked[0] ? MARK.a : r.driver.id === picked[1] ? MARK.b : ''}`
-      const say = `80 % range ${steps(r.steps_lo)} to ${steps(r.steps_hi)} steps · place ${r.rank_lo === r.rank_hi ? r.rank_lo : `${r.rank_lo} to ${r.rank_hi}`} · ${r.comparisons} comparisons · ${can ? 'click to compare them above' : 'raced before the teammate graph begins in 1996'}`
+      const say: TipParts = { who: r.driver.name, side: years(r.first, r.last), big: `${steps(r.steps)} steps`, say: 'ahead of the average driver of their time', range: { at: r.steps, lo: r.steps_lo, hi: r.steps_hi },
+        foot: `80 % range: ${steps(r.steps_lo)} to ${steps(r.steps_hi)} steps · place ${r.rank_lo === r.rank_hi ? r.rank_lo : `${r.rank_lo} to ${r.rank_hi}`} · ${r.comparisons} comparisons` }
       return <li key={r.driver.id} className={`border-t border-line first:border-t-0 ${all ? '' : 'upto-640:nth-[n+13]:hidden'}`}>
-        {can ? <button type="button" className={`${row} cursor-pointer`} style={colour(r.last_team.name, r.last_season)} title={say} onClick={() => onPick(r.driver.id, r.first, r.last)}>{cells}</button>
-          : <div className={row} style={colour(r.last_team.name, r.last_season)} title={say}>{cells}</div>}</li>
+        {can ? <button type="button" className={`${row} cursor-pointer`} style={colour(r.last_team.name, r.last_season)} {...tip({ ...say, go: 'compare them above' })} onClick={() => onPick(r.driver.id, r.first, r.last)}>{cells}</button>
+          : <div className={row} style={colour(r.last_team.name, r.last_season)} {...tip({ ...say, foot: `${say.foot} · raced before the teammate graph begins in 1996` })}>{cells}</div>}</li>
     })}</ol>
     {list.length > ROWS && <button type="button" onClick={() => setAll(!all)}
       className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed">{all ? 'Show fewer' : `Show all ${list.length}`}</button>}
@@ -96,7 +98,7 @@ export function EraCard({ state, kind, setKind }: { state: State; kind: Kind; se
       <path d={`M${path(e => e.step.hi)}L${path(e => e.step.lo, [...s].reverse())}Z`} fill="#e0a21a" opacity=".18"/>
       <path d={`M${path(e => e.step.pct)}`} fill="none" stroke="#e0a21a" strokeWidth="2.5"/>
       {marks.map(y => <text key={y} x={X(y)} y={H - 10} textAnchor={y === b.season ? 'end' : 'middle'}>{y}</text>)}
-      {s.map(e => <rect key={e.season} x={X(e.season) - w / 2} y={14} width={w} height={H - 14 - B} fill="transparent" className="hover:fill-ink-5"><title>{`${e.season}: ${e.step.pct.toFixed(2)} % (80 %: ${e.step.lo.toFixed(2)} to ${e.step.hi.toFixed(2)})`}</title></rect>)}
+      {s.map(e => <rect key={e.season} x={X(e.season) - w / 2} y={14} width={w} height={H - 14 - B} fill="transparent" className="hover:fill-ink-5" {...tip({ who: String(e.season), big: `${e.step.pct.toFixed(2)} %`, say: 'the usual gap between two drivers in the same car', range: { at: e.step.pct, lo: e.step.lo, hi: e.step.hi }, foot: `80 % range: ${e.step.lo.toFixed(2)} to ${e.step.hi.toFixed(2)} %`, tone: '#e0a21a' })}/>)}
     </svg>
     <p className="text-muted text-[12.5px]">the usual gap between two drivers in the same car · shaded: its 80 % range</p>
     <Method m={eraStep}/>

@@ -6,6 +6,7 @@ import type { EventCarUpdates } from '../api/types/event-car-updates'
 import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { teamColourByName, teamDisplayName } from '../theme/teamColours'
+import { tip } from '../ui/tip'
 
 /** The seasons the updates section covers: 2025, and every season from 2027 (live after every weekend). */
 export function updateSeasons(now = new Date().getUTCFullYear()): number[] {
@@ -64,30 +65,31 @@ export function CarUpdates() {
         actions={<div className="flex flex-wrap items-center gap-3">{seasonSwitch}<small className="text-[12.5px] text-quiet">as declared to the FIA · number = parts</small></div>}>
         <div className="overflow-x-auto"><table className="w-full min-w-[640px] table-fixed border-separate border-spacing-x-0 border-spacing-y-1.5 tabular-nums">
           <thead><tr><th scope="col" className={`${roundHead} w-32 text-left`}>Team</th>{rounds.map((w, i) => <th key={w.round} scope="col" className={roundHead}>
-            <button type="button" className="w-full rounded-md px-0 py-1 text-[11.5px] font-bold tracking-normal text-quiet aria-pressed:bg-ink-10 aria-pressed:text-ink" aria-pressed={i === index} onClick={() => go(i)} title={`Show round ${w.round}`}>{w.round}</button></th>)}<th scope="col" className={`${roundHead} w-[50px] text-right`}>Total</th></tr></thead>
+            <button type="button" className="w-full rounded-md px-0 py-1 text-[11.5px] font-bold tracking-normal text-quiet aria-pressed:bg-ink-10 aria-pressed:text-ink" aria-pressed={i === index} onClick={() => go(i)} {...tip(`Show round ${w.round}`)}>{w.round}</button></th>)}<th scope="col" className={`${roundHead} w-[50px] text-right`}>Total</th></tr></thead>
           <tbody>{teams.map(t => <tr key={t.team.id} style={{ '--team': t.colour } as CSSProperties}>
             <th scope="row" className="w-32 py-0 pr-2.5 pl-0 text-left text-[13.5px] font-[650] whitespace-nowrap"><i className="mr-2.5 inline-block h-4.5 w-[3px] rounded-[2px] bg-team align-[-4px]"/>{teamDisplayName(t.team.name, season)}</th>
             {rounds.map((w, i) => { const r = t.rounds.find(x => x.round === w.round), n = parts(r)
               return <td key={w.round} className="px-[1.5px] py-0 text-center">
                 <button type="button" onClick={() => go(i)} style={n ? { '--a': `${Math.round(28 + 72 * n / max)}%` } as CSSProperties : undefined}
                   className={`${cellButton} ${n ? hasParts : 'bg-ink-4'} ${i === index ? 'shadow-[inset_0_0_0_2px_var(--text)]' : ''}`}
-                  title={`${teamDisplayName(t.team.name, season)} · round ${w.round}: ${r && !r.declared ? 'no declaration' : `${n} part${n === 1 ? '' : 's'}`}${n ? ` (${groups.filter(g => r![g]).map(g => `${r![g]} ${groupWord[g].toLowerCase()}`).join(', ')})` : ''}`}>{n || ''}</button></td> })}
+                  {...tip(r && !r.declared ? { who: teamDisplayName(t.team.name, season), side: `round ${w.round}`, why: 'No declaration.' }
+                    : { who: teamDisplayName(t.team.name, season), side: `round ${w.round}`, big: String(n), say: n === 1 ? 'part' : 'parts', rows: n ? groups.filter(g => r![g]).map(g => [groupWord[g], r![g], GROUP_COLOUR[g]] as const) : undefined })}>{n || ''}</button></td> })}
             <td className="py-0 pr-[1.5px] pl-2.5 text-right text-[14px] font-bold">{t.total}</td>
           </tr>)}</tbody>
         </table></div>
         <p className={note}>Outlined: round {shown.round}. Click a round to see its parts. From 2027 a new weekend arrives after every Grand Prix.</p>
       </Card>
       <Card className="flex flex-col" eyebrow={`Round ${shown.round}${ev ? ` · ${ev.event.name.replace(/ Grand Prix$/, '')}` : ''}`} title="This weekend's parts"
-        actions={<span className="inline-flex gap-1.5"><button type="button" className={stepButton} aria-label="Earlier weekend" disabled={index <= 0} onClick={() => go(index - 1)}>‹</button>
-          <button type="button" className={stepButton} aria-label="Later weekend" disabled={index >= rounds.length - 1} onClick={() => go(index + 1)}>›</button></span>}>
+        actions={<span className="inline-flex gap-1.5"><button type="button" className={stepButton} aria-label="Earlier weekend" disabled={index <= 0} {...tip(index <= 0 && { who: 'Earlier weekend', why: 'This is the first one.' })} onClick={() => go(index - 1)}>‹</button>
+          <button type="button" className={stepButton} aria-label="Later weekend" disabled={index >= rounds.length - 1} {...tip(index >= rounds.length - 1 && { who: 'Later weekend', why: 'This is the latest one.' })} onClick={() => go(index + 1)}>›</button></span>}>
         {week.length ? <ul key={shown.round} className={`grid animate-updates-in gap-3 [animation-duration:240ms] ${slideShort[dir]}`}>{week.map(({ t, r }) => <li key={t.team.id} className="grid grid-cols-[130px_1fr_auto] items-center gap-3" style={{ '--team': t.colour } as CSSProperties}>
           <b className="border-l-3 border-team pl-2.5 text-[15px]">{teamDisplayName(t.team.name, season)}</b>
-          <span className="flex flex-wrap gap-1">{groups.flatMap(g => Array.from({ length: r![g] }, (_, k) => <i key={g + k} className="size-4.5 rounded-[5px]" style={{ background: GROUP_COLOUR[g] }} title={groupWord[g]}/>))}</span>
+          <span className="flex flex-wrap gap-1">{groups.flatMap(g => Array.from({ length: r![g] }, (_, k) => <i key={g + k} className="size-4.5 rounded-[5px]" style={{ background: GROUP_COLOUR[g] }} {...tip(groupWord[g])}/>))}</span>
           <em className="font-bold tabular-nums not-italic">{parts(r)}</em></li>)}</ul>
           : <p className="muted">No team declared an update for round {shown.round}.</p>}
         <p className="mt-4.5 flex flex-wrap gap-x-4 gap-y-1.5 text-[12.5px] text-muted">{groups.map(g => <span key={g} className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-[3px]" style={{ background: GROUP_COLOUR[g] }}/>{groupWord[g]}</span>)}</p>
         <h4 className="mt-6 mb-2.5 text-[11px] font-bold tracking-[.16em] text-quiet uppercase">Season · what kind of parts</h4>
-        <ul className="grid gap-2">{teams.map(t => <li key={t.team.id} className="grid grid-cols-[110px_1fr] items-center gap-3 text-[13px]" title={groups.map((g, k) => `${groupWord[g]} ${t.mix[k]}`).join(' · ')}>
+        <ul className="grid gap-2">{teams.map(t => <li key={t.team.id} className="grid grid-cols-[110px_1fr] items-center gap-3 text-[13px]" {...tip({ who: teamDisplayName(t.team.name, season), rows: groups.map((g, k) => [groupWord[g], t.mix[k], GROUP_COLOUR[g]] as const) })}>
           <span>{teamDisplayName(t.team.name, season)}</span>
           <span className="flex h-[9px] gap-0.5" style={{ width: `${100 * t.total / maxTotal}%` }}>{groups.map((g, k) => t.mix[k] ? <i key={g} className="min-w-[3px] rounded-[3px]" style={{ flex: t.mix[k], background: GROUP_COLOUR[g] }}/> : null)}</span>
         </li>)}</ul>

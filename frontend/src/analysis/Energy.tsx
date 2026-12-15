@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
 import { HeatLegend } from './HeatLegend'
+import { tip } from '../ui/tip'
 
 /** Straights at least this long are shown (m). */
 const MIN_STRAIGHT = 400
@@ -57,12 +58,12 @@ export function EnergyCard({ d, year, session }: { d: EventCorners; year: number
     <p className="card-sub">On each straight of {MIN_STRAIGHT} m or more: how far the speed fell from its highest point while the throttle stayed fully open (km/h). The last column: speed crossing the line at the end of the lap minus at its start.</p>
     {!rows.length ? <Empty>No measured laps.</Empty> : <div className="tg-table-wrap"><table className="tg-table vt border-separate w-full [border-spacing:4px]">
       <thead><tr><th>Team</th>{straights.map(s => <th key={s.index}>{s.label} <small>{Math.round(s.end_m - s.start_m)} m</small></th>)}
-        <th>All straights <small>sum</small></th><th title="Speed crossing the line at the end of the lap minus at its start">Line to line <small>end − start</small></th></tr></thead>
+        <th>All straights <small>sum</small></th><th {...tip({ who: 'Line to line', text: 'Speed crossing the line at the end of the lap minus the speed at its start.' })}>Line to line <small>end − start</small></th></tr></thead>
       <tbody>{rows.map(({ t, losses, total, line }) => <tr key={t.driver.code}>
         <td><span className="pace-team tint" style={colour(t.driver.team.name, year)}><i/>{teamDisplayName(t.driver.team.name, year)}<small className="ml-1.5">{t.driver.code}</small></span></td>
         {losses.map((l, k) => l == null || l === 'lift'
-          ? <td key={k} className="v-none" title={l === 'lift' ? 'The driver came off the throttle after the highest speed' : 'Not at full throttle here'}>{l === 'lift' ? 'lift' : '–'}</td>
-          : <td key={k} className="fl-num v-heat worse" style={lost(l.kmh, top)} title={`${Math.round(l.from)} → ${Math.round(l.to)} km/h over the last ${Math.round(l.over)} m at full throttle`}>
+          ? <td key={k} className="v-none" {...tip(l === 'lift' ? { who: 'Lifted', why: 'The driver came off the throttle after the highest speed.' } : { why: 'Not at full throttle here.' })}>{l === 'lift' ? 'lift' : '–'}</td>
+          : <td key={k} className="fl-num v-heat worse" style={lost(l.kmh, top)} {...tip({ who: t.driver.code, side: straights[k].label, steps: [[String(Math.round(l.from)), 'km/h, highest'], [String(Math.round(l.to)), 'km/h, at the end']], foot: `over the last ${Math.round(l.over)} m at full throttle` })}>
             {l.kmh < 1 ? '0' : '−' + Math.round(l.kmh)}</td>)}
         <td className={'fl-num v-heat worse' + (total === leastTotal ? ' fl-best' : '')} style={lost(total, topTotal)}>{total < 1 ? '0' : '−' + Math.round(total)}</td>
         <td className={'fl-num v-heat' + (line < 0 ? ' worse' : '') + (line === bestLine ? ' fl-best' : '')} style={lost(Math.abs(line), topLine)}>{Math.abs(line) < 0.5 ? '±0' : (line > 0 ? '+' : '−') + Math.abs(Math.round(line))}</td>

@@ -7,6 +7,7 @@ import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
 import { teamColourByName } from '../theme/teamColours'
 import { control } from './controlApi'
+import { tip } from '../ui/tip'
 
 const ctlError = 'text-[color:var(--error,#f87171)] text-[13px]'
 const ctlEmpty = 'py-7 text-center text-muted'
@@ -69,7 +70,7 @@ export function RatingsControl() {
           : !races.length ? <p className={ctlEmpty}>No race of {y} is rated yet.</p>
           : <ul className="mt-1 overflow-y-auto max-h-[calc(100vh_-_230px)] [scrollbar-width:thin] [scrollbar-color:var(--line)_transparent] upto-1400:gap-x-1.5 upto-1400:gap-y-0.5 upto-1400:grid upto-1400:grid-cols-[repeat(auto-fill,minmax(170px,1fr))]">{races.map(x => { const st = raceState(x)
             return <li key={x.round}><button className="px-2.5 gap-2 rounded-[10px] w-full h-(--row) grid grid-cols-[34px_minmax(0,1fr)_auto] items-center text-ink text-left relative hover:bg-[color:var(--surface-hover,var(--surface))] [&&]:aria-current:bg-[color:var(--surface-2,var(--surface))] aria-current:before:left-0 aria-current:before:inset-y-2.5 aria-current:before:rounded-[2px] aria-current:before:w-0.75 aria-current:before:absolute aria-current:before:bg-ink aria-current:before:content-['']" type="button" aria-current={view === 'race' && x.round === r} onClick={() => { setRound(x.round); setView('race') }}
-              title={`${x.name}: ${st.text}${x.reviews ? `, ${x.reviews} review${x.reviews > 1 ? 's' : ''}` : ''}${x.to_review ? `, ${x.to_review} to explain` : ''}`}>
+              {...tip({ who: x.name, side: st.text, rows: [x.reviews > 0 && ['Reviews', x.reviews] as const, x.to_review > 0 && ['To explain', x.to_review] as const].filter(r => !!r) })}>
               <span className="text-muted text-[12px] font-bold tabular-nums">R{x.round}</span><span className="truncate text-[13.5px]">{x.name.replace(' Grand Prix', '')}</span>
               <span className="gap-2 inline-flex items-center text-muted text-[12px] tabular-nums">{x.to_review > 0 && <span className="px-1.5 py-px rounded-pill border border-[#f5a524] text-[11px] font-bold text-[#f5a524]">{x.to_review}?</span>}{x.reviews > 0 && <span className="px-1.5 py-px rounded-pill border border-line text-[11px] font-bold text-ink">{x.reviews}</span>}{day(x.date)}<i className={'ctl-dot ' + st.dot}/></span>
             </button></li> })}</ul>}
@@ -156,7 +157,7 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
     </div>
     {error && <p className={`ctl-error ${ctlError}`} role="alert" style={{ marginBottom: 12 }}>{error}</p>}
     <div className={ctlTableWrap}><table className={`ctl-table ${ctlTable}`}>
-      <thead><tr><th>Driver</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num" title={longName[k]}>{l}</th>)}<th/></tr></thead>
+      <thead><tr><th>Driver</th><th className="num">Rating</th>{cats.map(([k, l]) => <th key={k} className="num" {...tip(longName[k])}>{l}</th>)}<th/></tr></thead>
       <tbody>{data.drivers.map(x => <DriveRow key={x.driver.id} x={x} season={season} rules={data.rules} open={open === x.driver.id} busy={busy}
         toggle={() => setOpen(open === x.driver.id ? null : x.driver.id)}
         save={(category, reason, score, n) => act(() => control.review(season, round, x.driver.id, category, reason, score, n))}/>)}</tbody>
@@ -200,7 +201,7 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
       <td className="num"><b className="text-[15px]">{x.rated ? fmt(x.overall, 2) : '–'}</b>{of('overall') && <i className={ctlFix}/>}
         {x.reviews.length > 0 && <small className="block text-muted text-[11px] leading-[1.2]">computed {fmt(x.computed.overall, 2)}</small>}</td>
       {cats.map(([k]) => { const c = shown(k)
-        return <td key={k} className="num" title={c?.review ? `${reasonName(c.review.reason)}. ${c.review.note}` : c?.detail}>{fmt(c?.score)}{c?.review && <i className={ctlFix}/>}</td> })}
+        return <td key={k} className="num" {...tip(c?.review ? { who: reasonName(c.review.reason), text: c.review.note } : c?.detail)}>{fmt(c?.score)}{c?.review && <i className={ctlFix}/>}</td> })}
       <td className="w-[1%] text-right"><button type="button" className={'ctl-btn small px-2.75 py-0 rounded-lg text-[12.5px] h-7.5 [&.ghost]:bg-transparent' + (open ? '' : ' ghost')} onClick={toggle}>{open ? 'Close' : 'Review'}</button></td>
     </tr>
     {open && <tr className="ctl-editor"><td colSpan={3 + cats.length}>
@@ -216,7 +217,7 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
           {custom && <label className="gap-1.25 grid text-ink text-[11.5px] font-semibold w-32">{overall ? 'Race rating (0-9.9)' : 'Score (0-150)'}<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={draft.score} placeholder={overall ? fmt(x.computed.overall, 2) : fmt(x.computed.categories?.[draft.category])} onChange={e => set({ score: e.target.value })}/></label>}
           <label className={`gap-1.25 grid text-[11.5px] font-semibold ${custom ? 'text-[#f5a524]' : 'text-muted col-span-2 upto-700:col-span-1'}`}>{custom ? 'Why (required, highlighted under the ! of this race)' : 'Note (shown under the ! of this race)'}<input className={`ctl-input ${ctlInput}`} value={draft.note} maxLength={500} onChange={e => set({ note: e.target.value })}/></label>
           {of(draft.category) && <button type="button" className="ctl-btn" disabled={busy} onClick={async () => { if (await save(draft.category, '', null, '')) setDraft({ category: draft.category, reason: '', score: '', note: '' }) }}>Take back</button>}
-          <button type="button" className={`ctl-btn ${primaryClass}`} disabled={busy || !!problem} onClick={() => save(draft.category, draft.reason, custom ? value : null, draft.note)}>Save</button>
+          <button type="button" className={`ctl-btn ${primaryClass}`} disabled={busy || !!problem} {...tip(!!problem && { who: 'Cannot save yet', why: problem })} onClick={() => save(draft.category, draft.reason, custom ? value : null, draft.note)}>Save</button>
         </div>
         {problem && draft.reason && <p className={`ctl-error ${ctlError}`}>{problem}</p>}
         {effect === 'neutral' && <p className="ctl-hint">The {longName[draft.category].toLowerCase()} then says nothing about the driver, neither for nor against.</p>}

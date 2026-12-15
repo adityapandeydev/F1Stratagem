@@ -1,5 +1,6 @@
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
+import { tip } from '../ui/tip'
 
 export type RankedItem = { key: string; code: string; team: string; step?: number; value: number; detail?: string }
 
@@ -37,9 +38,8 @@ export function RankedColumn({ items, year, show, axis, higherIsBetter = false, 
         <text x={X0 - 8} y={y(t) + 3.5} textAnchor="end" className="axis">{show(t)}</text></g>)}
       <line x1={X0} x2={X0} y1={T} y2={B} className="stroke-muted stroke-[number:1.5] opacity-50"/>
       {placed.map(({ it, cy, slot }) => <g key={it.key} className="tint" style={colour(it.team, year, it.step ?? 0)}
-        transform={`translate(${cx0 + slot * SLOT} ${cy})`}>
+        transform={`translate(${cx0 + slot * SLOT} ${cy})`} {...tip({ who: it.code, side: it.detail, big: show(it.value) })}>
         <circle r="5.5" className="fill-(color:--series) stroke-surface stroke-2"/><text x="9" y="3.8" className="fill-ink text-[11px] font-semibold">{it.code}</text>
-        <title>{`${it.code}${it.detail ? ' · ' + it.detail : ''}: ${show(it.value)}`}</title>
       </g>)}
     </svg></figure>
     {list && <ol className="gap-px grid text-[13px]">{sorted.map((it, k) => <li className="px-2 py-1.25 gap-2 rounded-lg grid grid-cols-[26px_1fr_auto] items-center [&:nth-child(odd)]:bg-[color-mix(in_srgb,var(--line)_22%,transparent)]" key={it.key}>

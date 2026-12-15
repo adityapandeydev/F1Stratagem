@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { UndercutSummary, UndercutPair } from '../api/types/event-undercuts'
 import { Tyre, count } from './Tyre'
+import { tip } from '../ui/tip'
 
 const pitMedians = 'mb-3.5 gap-x-7 gap-y-3 flex flex-wrap'
 
@@ -39,7 +40,7 @@ export function RaceUndercuts({ year, round, session }: { year: number; round: n
         </div>
         {!state.data.pairs.length ? <Empty>No two cars within 3 s stopped a few laps apart under green in this {session}.</Empty>
           : <div className="tg-table-wrap"><table className="tg-table pit-table">
-            <thead><tr><th>First · later</th><th>Laps</th><th>Gap before → after</th><th>Gain</th><th>Result</th></tr></thead>
+            <thead><tr><th>First · later</th><th>Laps</th><th {...tip({ who: 'Gap before → after', text: 'How far the first to stop was behind (+) or ahead (−) of the other car.' })}>Gap before → after</th><th {...tip({ who: 'Gain', text: 'The seconds the first stop made up.' })}>Gain</th><th>Result</th></tr></thead>
             <tbody>{state.data.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</tbody>
           </table></div>}
       </>}

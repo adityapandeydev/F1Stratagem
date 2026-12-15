@@ -12,6 +12,7 @@ import { rookieGrid, rookieLists, rookieTypical } from '../methods/drivers'
 import { HeatLegend } from './HeatLegend'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import type { Rookie, RookieGap, RookieStages, Rookies } from '../api/types/rookies'
+import { tip, type TipParts } from '../ui/tip'
 
 /* Every driver's first season, race by race, against an average driver or the teammate. Every figure comes from the API; this
    file only lays them out. */
@@ -32,8 +33,8 @@ const sg = (v: number, d = 2) => (Math.abs(v) < .5 * 10 ** -d ? '' : v < 0 ? '�
 const off = (v: number) => `${Math.abs(v).toFixed(1)}\u00a0% ${v < -.05 ? 'quicker than' : 'off'}`
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-const said = (g: RookieGap, name: string) => `${name}, ${g.race} ${g.event_key.slice(0, 4)}: ${sg(g.teammate_pct)} % against ${list(g.teammates)}`
-  + (g.pct !== g.teammate_pct ? `, ${sg(g.pct)} % against an average driver` : '') + (g.left_out ? ` (${WHY[g.left_out]}, not counted)` : '')
+const gapTip = (g: RookieGap, name: string): TipParts => ({ who: name, side: `${g.race} ${g.event_key.slice(0, 4)}`, big: `${sg(g.teammate_pct)} %`, say: `against ${list(g.teammates)}`,
+  foot: [g.pct !== g.teammate_pct && `${sg(g.pct)} % against an average driver`, g.left_out && `${WHY[g.left_out]}, not counted`].filter(Boolean).join(' · ') })
 const WHY: Record<string, string> = { wet: 'wet', unclear: 'weather unclear', apart: 'more than 5 % apart' }
 
 const h3 = 'mb-3 text-[14.5px] font-[650]'
@@ -174,13 +175,12 @@ function Plot({ d, picked, phone = false }: { d: Rookies; picked: Rookie[]; phon
     
     {d.typical.length > 0 && <path d={path(d.typical.map(p => [p.number, p.lo])) + path([...d.typical].reverse().map(p => [p.number, p.hi])).replace('M', 'L') + 'Z'} className="fill-ink" opacity=".1"/>}
     {people.map(({ r, style }) => <g key={r.driver.id} className="tint" style={style}>{r.gaps.map(g =>
-      <circle key={g.number} cx={X(g.number)} cy={Y(g.pct)} r={phone ? 2.6 : 4} className={g.left_out ? 'fill-transparent stroke-(color:--series)' : 'fill-(color:--series)'} strokeWidth={g.left_out ? 1.4 : 0} opacity={g.left_out ? .6 : .5}>
-        <title>{said(g, r.driver.name)}</title></circle>)}</g>)}
+      <circle key={g.number} cx={X(g.number)} cy={Y(g.pct)} r={phone ? 2.6 : 4} className={g.left_out ? 'fill-transparent stroke-(color:--series)' : 'fill-(color:--series)'} strokeWidth={g.left_out ? 1.4 : 0} opacity={g.left_out ? .6 : .5} {...tip(gapTip(g, r.driver.name))}/>)}</g>)}
     <path d={path(d.typical.map(p => [p.number, p.pct]))} className="fill-none stroke-ink" strokeWidth="3"/>
     {people.map(({ r, style }) => { const f = r.figure; return f && <g key={r.driver.id} className="tint" style={style}>
       <path d={path(f.line.map((v, k) => [f.line_from + k, v]))} className="fill-none stroke-(color:--series)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
       {changes(r).slice(1).map(g => { const x = X(g.number), y = Y(f.line[g.number - f.line_from])
-        return <rect key={g.number} x={x - 4} y={y - 4} width="8" height="8" transform={`rotate(45 ${x} ${y})`} className="fill-canvas stroke-(color:--series)" strokeWidth="2"><title>{`${r.surname}: against ${list(g.teammates)} from here`}</title></rect> })}
+        return <rect key={g.number} x={x - 4} y={y - 4} width="8" height="8" transform={`rotate(45 ${x} ${y})`} className="fill-canvas stroke-(color:--series)" strokeWidth="2" {...tip(`${r.surname}: against ${list(g.teammates)} from here`)}/> })}
     </g> })}
     {!phone && names.map(e => <g key={e.r.driver.id} className="tint" style={e.style}>
       <line x1={e.x + 5} x2={W - R + 8} y1={e.y} y2={e.at} className="stroke-(color:--series)" opacity=".35"/>
@@ -223,8 +223,8 @@ function Grid({ d, era }: { d: Rookies; era: From }) {
         return <tr key={r.driver.id}>
           <td className="tint [&&]:p-0 [&&&]:h-8 [&&&]:w-40 upto-1100:[&&&]:w-28 [&&]:bg-transparent" style={colour(r.team.name, r.season)}><Name r={r}/></td>
           {races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
-            return x && !x.left_out ? <td key={i} className={`fl-num v-heat${x.pct > 0 ? ' worse' : ''} [&&&]:h-8 [&&&]:text-[11px] upto-1100:[&&&]:text-[9px]`} style={heat(x.pct, full)} title={said(x, r.driver.name)}>{sg(x.pct, 1).replace('0.', '.')}</td>
-              : here ? <td key={i} className="v-none [&&&]:h-8 [&&]:p-0" title={x ? said(x, r.driver.name) : `${r.driver.name}, race ${i}: no gap measured`}/> : <td key={i} className="[&&&]:h-8 [&&]:p-0 [&&]:bg-transparent"/> })}
+            return x && !x.left_out ? <td key={i} className={`fl-num v-heat${x.pct > 0 ? ' worse' : ''} [&&&]:h-8 [&&&]:text-[11px] upto-1100:[&&&]:text-[9px]`} style={heat(x.pct, full)} {...tip(gapTip(x, r.driver.name))}>{sg(x.pct, 1).replace('0.', '.')}</td>
+              : here ? <td key={i} className="v-none [&&&]:h-8 [&&]:p-0" {...tip(x ? gapTip(x, r.driver.name) : { who: r.driver.name, side: `race ${i}`, why: 'No gap to the teammate was measured.' })}/> : <td key={i} className="[&&&]:h-8 [&&]:p-0 [&&]:bg-transparent"/> })}
           {figure(r, 'first')}{figure(r, 'rest')}{figure(r, 'pct')}
         </tr> })}</tbody>
     </table>
@@ -232,7 +232,7 @@ function Grid({ d, era }: { d: Rookies; era: From }) {
       return <li key={r.driver.id} className="tint py-2.25 border-t border-t-line" style={colour(r.team.name, r.season)}>
         <div className="flex items-center justify-between"><Name r={r}/><b className="text-[13px] tabular-nums">{r.figure ? `${sg(r.figure.pct)} %` : '–'}</b></div>
         <div className="mt-1.75 gap-0.5 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
-          return x && !x.left_out ? <i key={i} title={said(x, r.driver.name)} style={heat(x.pct, full)} className={`h-3.5 rounded-[3px] ${x.pct > 0 ? 'bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)*46%),var(--surface-2))]' : 'bg-[color-mix(in_srgb,var(--better)_calc(8%_+_var(--h)*46%),var(--surface-2))]'}`}/>
+          return x && !x.left_out ? <i key={i} {...tip(gapTip(x, r.driver.name))} style={heat(x.pct, full)} className={`h-3.5 rounded-[3px] ${x.pct > 0 ? 'bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)*46%),var(--surface-2))]' : 'bg-[color-mix(in_srgb,var(--better)_calc(8%_+_var(--h)*46%),var(--surface-2))]'}`}/>
             : <i key={i} className={`h-3.5 rounded-[3px] ${here ? 'bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]' : ''}`}/> })}</div>
       </li> })}</ul>
     <Method m={rookieGrid} notes={notes} lead="One square per Grand Prix of the career, in % of lap time. A rookie with earlier races starts further along."/>
@@ -240,7 +240,7 @@ function Grid({ d, era }: { d: Rookies; era: From }) {
 }
 
 function Name({ r }: { r: Rookie }) {
-  return <span className="gap-2.25 flex items-center min-w-0 text-[13.5px] font-[650] upto-1100:text-[12.5px]" title={`${r.driver.name}, ${teamDisplayName(r.team.name, r.season)} ${r.season}`}>
+  return <span className="gap-2.25 flex items-center min-w-0 text-[13.5px] font-[650] upto-1100:text-[12.5px]" {...tip(`${r.driver.name}, ${teamDisplayName(r.team.name, r.season)} ${r.season}`)}>
     <i className={stripe}/><span className="truncate">{r.surname}</span><small className="text-muted text-[12px] font-medium">{r.season}</small></span>
 }
 
@@ -267,7 +267,7 @@ function Lists({ d }: { d: Rookies }) {
         <h3 className={h3}>Quickest over the season<small className={h3Small}>the bar is the range it could really be</small></h3>
         {axis(a, '%')}
         {quick.map(r => { const f = r.figure
-          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} title={`${r.driver.name}: ${sg(f.pct)} %, 80 % range ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)}, over ${f.counted} sessions`}><Name r={r}/>
+          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: `${r.season} · ${f.counted} sessions`, big: `${sg(f.pct)} %`, say: 'against an average driver', range: { at: f.pct, lo: f.pct - f.range, hi: f.pct + f.range }, foot: `80 % range: ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)} %` })}><Name r={r}/>
             <span className="relative h-5">{zero(a)}<i className="top-2 absolute h-1 rounded-[2px] bg-(color:--series) opacity-40" style={{ left: `${a(f.pct - f.range)}%`, width: `${a(f.pct + f.range) - a(f.pct - f.range)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${a(f.pct)}%` }}/></span><b className="text-right">{sg(f.pct)}</b></div> })}
         {placed.length > shown && <button type="button" className={button} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Only the first ${shown} ↑` : `The other ${placed.length - shown} rookies ↓`}</button>}
@@ -276,7 +276,7 @@ function Lists({ d }: { d: Rookies }) {
         <h3 className={h3}>Most gained after five races<small className={h3Small}>○ first five races, ● the rest of the season</small></h3>
         {gained.length ? axis(b, 'Gain, %') : <Empty>No rookie's gain is larger than its range.</Empty>}
         {gained.map(r => { const f = r.figure
-          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} title={`${r.driver.name}: ${sg(f.first)} % in the first five races, ${sg(f.rest)} % after`}><Name r={r}/>
+          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: String(r.season), steps: [[`${sg(f.first)} %`, 'first five races'], [`${sg(f.rest)} %`, 'after']] })}><Name r={r}/>
             <span className="relative h-5">{zero(b)}<i className="top-2 absolute h-1 rounded-[2px] bg-better opacity-40" style={{ left: `${b(f.rest)}%`, width: `${b(f.first) - b(f.rest)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle border-2 border-muted bg-canvas [translate:-50%_-50%]" style={{ left: `${b(f.first)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${b(f.rest)}%` }}/></span><b className="text-right">{(f.first - f.rest).toFixed(2)}</b></div> })}

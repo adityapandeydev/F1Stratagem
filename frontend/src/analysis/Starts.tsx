@@ -12,6 +12,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { Empty } from '../ui/States'
+import { tip } from '../ui/tip'
 
 const grid = 'gap-4 grid grid-cols-[24px_170px_minmax(0,1fr)_78px_104px] items-center [&&]:upto-760:grid-cols-[18px_44px_minmax(0,1fr)_58px_74px] upto-760:gap-2'
 const sign = (v: number, text: string) => (Number(text) === 0 ? '' : v > 0 ? '+' : '−') + text
@@ -72,7 +73,8 @@ export function SeasonStartsCard({ year, races }: { year: number; races: RaceSum
         last={r.gained == null ? '–' : <span className={tone(r.gained)}>{sign(r.gained, Math.abs(r.gained).toFixed(1))}</span>}>
         {r.lo80_s != null && r.hi80_s != null && <i className="top-[50%] rounded-[2px] absolute h-0.75 -mt-0.5 bg-(color:--series) opacity-45" style={{ left: `${s.x(r.lo80_s)}%`, width: `${s.x(r.hi80_s) - s.x(r.lo80_s)}%` }}/>}
         <i className="top-[50%] size-3.25 -mt-1.75 -ml-1.75 rounded-circle absolute bg-(color:--series) [box-shadow:0_0_0_2px_var(--canvas)]" style={{ left: `${s.x(r.launch_s)}%` }}
-          title={`${seconds(r.launch_s)} s over ${r.starts} starts${r.lo80_s != null && r.hi80_s != null ? `, range ${seconds(r.lo80_s)} to ${seconds(r.hi80_s)} s` : ''}`}/>
+          {...tip({ who: r.driver?.code ?? teamDisplayName(r.team.name, year), side: `${r.starts} starts`, big: `${seconds(r.launch_s)} s`, say: 'over the first 50 m, against the middle of the grid', range: r.lo80_s != null && r.hi80_s != null ? { at: r.launch_s, lo: r.lo80_s, hi: r.hi80_s } : undefined,
+            foot: r.lo80_s != null && r.hi80_s != null ? `80 % range: ${seconds(r.lo80_s)} to ${seconds(r.hi80_s)} s` : undefined })}/>
       </Row>)}</ol></>}
     <Method lead="Dot: the usual start; line: its 80 % range. Where two lines overlap, the order could be the other way round." m={startsSeason} c={{ needed: d.needed }} notes={notes}/>
   </Card>

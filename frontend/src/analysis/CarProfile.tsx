@@ -26,6 +26,7 @@ import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
+import { tip } from '../ui/tip'
 
 const cpSectionsTh = 'text-[9.5px] tracking-[.06em]'
 const cpArrow = 'size-8.5 rounded-circle border border-line grid items-center justify-items-center bg-surface text-ink cursor-pointer transition-[background] duration-200 hover:bg-surface-hover enabled:cursor-pointer'
@@ -98,7 +99,7 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
     actions={<HeatLegend better={false} none={false} worse="time lost"/>}>
     <p className="card-sub">Time lost to the quickest driver in each section, in seconds. Read across for a driver's lap; read down for who owned a section.</p>
     <div className="mt-1 mb-2.5 gap-0.5 flex h-3.5" aria-hidden="true">{d.sections.map(s =>
-      <i key={s.index} className={'rounded-[3px] block min-w-0.5 cp-k-' + s.kind} style={{ flexGrow: s.end_m - s.start_m }} title={`${sectionName(s)}: ${Math.round(s.start_m)}–${Math.round(s.end_m)} m`}/>)}</div>
+      <i key={s.index} className={'rounded-[3px] block min-w-0.5 cp-k-' + s.kind} style={{ flexGrow: s.end_m - s.start_m }} {...tip({ who: sectionName(s), big: `${Math.round(s.end_m - s.start_m)} m`, say: `from ${Math.round(s.start_m)} to ${Math.round(s.end_m)} m of the lap` })}/>)}</div>
     <p className="pace-legend">{KINDS.filter(k => d.sections.some(s => s.kind === k)).map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}
       <span className="ml-auto text-muted">{(length / 1000).toFixed(3)} km</span></p>
     <div className="tg-table-wrap"><table className="tg-table vt cp-sections border-separate w-full [border-spacing:3px]">
@@ -183,7 +184,7 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
         <small>{t.record.season}{t.record.session === 'sprint_qualifying' ? ' sprint qualifying' : ' qualifying'}</small></p>
       {t.seasons.length > 1 && <ol className="gap-1.5 flex" aria-label="Fastest each season">{t.seasons.map(b => {
         const lo = Math.min(...t.seasons.map(x => x.speed)), hi = Math.max(...t.seasons.map(x => x.speed))
-        return <li className="gap-0.5 flex-1 grid justify-items-center text-[11px] min-w-0" key={b.season} title={`${b.season}: ${Math.round(b.speed)} km/h, ${b.code}`}>
+        return <li className="gap-0.5 flex-1 grid justify-items-center text-[11px] min-w-0" key={b.season} {...tip({ who: String(b.season), side: b.code, big: `${Math.round(b.speed)} km/h`, say: 'the fastest here that season' })}>
           <span className="cp-season-bar flex items-end h-11 w-full max-w-7.5"><i style={{ height: `${25 + (b.speed - lo) / Math.max(hi - lo, 1) * 75}%` }}
             className={b.speed === t.record!.speed ? 'on' : ''}/></span>
           <b className="fl-num">{Math.round(b.speed)}</b><small className="text-muted text-[10.5px]">{b.code}</small><small className="text-muted text-[10.5px]">{String(b.season).slice(2)}</small>
@@ -207,7 +208,7 @@ function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCor
         <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small>{teamDisplayName(o.driver.team.name, year)}</small></span>
         <span className="block h-1.5"><i className={cpSpeedbarI} style={{ width: `${8 + (earliest - m) / Math.max(earliest - latest, 1) * 92}%` }}/></span>
         <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(m)} m</span>
-        <span className="fl-num text-muted" title="Speed when braking began, and the lowest speed in the turn">{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
+        <span className="fl-num text-muted" {...tip({ who: 'Speed in and lowest speed', text: 'The speed when braking began, then the lowest speed in the turn.' })}>{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''} km/h</span>
         <span className="fl-num cp-delta">{k === 0 ? '' : '+' + Math.round(m - latest)}</span>
       </li>)}</ol>}
     {ranked.length > 0 && ranked.length < d.drivers.length && <Method notes={[['No braking point', `${count(d.drivers.length - ranked.length, 'driver')} took under 30 km/h off here, so they have none.`]]}/>}
@@ -263,7 +264,7 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
         <span><small className="text-muted">R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n text-muted"> · sprint qualifying</small>}</span>
         {c.measured ? <>
           <span className="cp-share m-0 gap-0.5 flex h-6">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'px-1.75 overflow-hidden rounded-[3px] flex min-w-0.5 items-center not-italic text-[11px] font-[650] whitespace-nowrap text-[#0b0c0f] [&.cp-k-straight]:text-ink cp-k-' + k} style={{ flexGrow: c.share[k] }}
-            title={`${KIND_NAMES[k]}: ${Math.round(c.share[k] * 100)} % of the lap, ${count(c.sections[k] ?? 0, 'section')}`}>
+            {...tip({ who: KIND_NAMES[k], big: `${Math.round(c.share[k] * 100)} %`, say: `of the lap, in ${count(c.sections[k] ?? 0, 'section')}` })}>
             {c.share[k] >= 0.07 ? `${KIND_SHORT[k]} ${Math.round(c.share[k] * 100)} %` : ''}</i>)}</span>
           <span className="fl-num">{Math.round((c.share.straight ?? 0) * 100)} % flat out</span>
         </> : <span className="pit-note">Not measured: {c.reason}.</span>}

@@ -11,6 +11,7 @@ import { projector, W, H } from '../components/TrackCard'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventFastestLaps, FastLapDriver } from '../api/types/event-fastest-laps'
 import { Tyre } from './Tyre'
+import { tip } from '../ui/tip'
 
 const fxTilesDiv = 'px-3.5 py-3 gap-0.75 rounded-[14px] border border-line grid bg-surface'
 const fxTilesB = 'text-[24px] font-light tracking-[-.02em] tabular-nums'
@@ -28,7 +29,7 @@ export function SectorOwners({ data, rows, year }: { data: EventFastestLaps; row
   const b = data.best
   const owner = (k: 's1' | 's2' | 's3') => b[k] == null ? undefined : rows.find(r => r[k] != null && Math.abs(r[k]! - b[k]!) < 1e-6)
   const owners = (['s1', 's2', 's3'] as const).map(k => ({ k, r: owner(k), t: b[k] }))
-  return <Card eyebrow="Sectors" title="Who owned each sector" actions={<span className="px-2.5 py-1 rounded-pill border border-[color-mix(in_srgb,#ffd60a_50%,transparent)] text-[#d9a91a] text-[11px] font-[650] whitespace-nowrap" title="The map has no sector lines: they are placed by each sector's share of the lap time">sector bounds approximate</span>}>
+  return <Card eyebrow="Sectors" title="Who owned each sector" actions={<span className="px-2.5 py-1 rounded-pill border border-[color-mix(in_srgb,#ffd60a_50%,transparent)] text-[#d9a91a] text-[11px] font-[650] whitespace-nowrap" {...tip({ who: 'Approximate', text: "The map has no sector lines: they are placed by each sector's share of the lap time." })}>sector bounds approximate</span>}>
     {map.status === 'loading' ? <div className="aspect-[878/475]"/> : map.status === 'error' ? <OwnerList owners={owners} year={year}/> : (() => {
       const m = map.data, pts = m.points
       const project = projector(m.rotation, pts.map(p => p[0]), pts.map(p => p[1]))
@@ -51,7 +52,7 @@ export function SectorOwners({ data, rows, year }: { data: EventFastestLaps; row
           return <g key={i} className="tint" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
             <path d={path(a, z)} className="fill-none stroke-(color:--series) stroke-14 [stroke-linecap:round] [stroke-linejoin:round] opacity-22 [filter:blur(4px)]"/><path d={path(a, z)} className="fill-none stroke-(color:--series) stroke-5 [stroke-linecap:round] [stroke-linejoin:round]"/>
           </g> })}
-        <circle cx={xy[0][0]} cy={xy[0][1]} r="5" className="fill-ink stroke-canvas stroke-2"><title>Start and finish line</title></circle>
+        <circle cx={xy[0][0]} cy={xy[0][1]} r="5" className="fill-ink stroke-canvas stroke-2" {...tip('Start and finish line')}/>
         {parts.map(([a, z], i) => { const o = owners[i], [cx, cy] = mid(a, z), label = `S${i + 1} · ${o.r?.driver.code ?? '–'}${o.t != null ? ' ' + sec(o.t) : ''}`
           return <g key={'l' + i} className="tint" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
             <rect x={cx - label.length * 3.6 - 10} y={cy - 13} width={label.length * 7.2 + 20} height="26" rx="13" className="fill-[color-mix(in_srgb,var(--canvas)_88%,transparent)] stroke-(color:--series) stroke-[number:1.5]"/>

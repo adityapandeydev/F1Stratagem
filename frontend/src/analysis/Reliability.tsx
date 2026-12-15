@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { reliabilityRace, reliabilitySeason } from '../methods/car'
 import { CRASH, GROUPS, h3, h3Small, Legend, percent, RAN, share, Stack, type Group } from './breakdowns'
 import type { ReliabilityCar, ReliabilityCount, ReliabilityMaker, ReliabilityTeam, SeasonReliability } from '../api/types/season-reliability'
+import { tip } from '../ui/tip'
 
 const small = 'text-muted text-[12px] leading-[1.4]'
 const stripe = 'flex-none w-1 h-5 rounded-[3px] bg-(color:--series)'
@@ -51,7 +52,7 @@ function Maker({ m, year }: { m: ReliabilityMaker; year: number }) {
   const teams = m.teams.map(t => teamDisplayName(t.team.name, year)).sort().join(', '), n = m.count.engine
   return <div className="px-4 pt-3.75 pb-3.5 gap-0.75 grid content-start min-w-0 rounded-2xl border border-line bg-surface">
     <b className="text-[14.5px] font-[650]">{m.engine.name}</b>
-    <small className={`${small} truncate`} title={teams}>{teams}</small>
+    <small className={`${small} truncate`} {...tip({ who: m.engine.name, text: teams })}>{teams}</small>
     <strong className="mt-3 text-[30px] font-light tracking-[-.035em] leading-[1.05] upto-700:text-[24px] [&>small]:text-muted [&>small]:text-[14px] [&>small]:font-[450] [&>small]:tracking-normal">
       {n ? <><small>1 in</small> {Math.round(m.count.starts / n)} <small>starts</small></> : 'None'}</strong>
     <small className={small}>{n ? plural(n, 'engine failure') : 'No engine failure'} in {m.count.starts} starts</small>
@@ -73,7 +74,7 @@ function Wall({ d }: { d: SeasonReliability }) {
     <div style={{ '--r': d.rounds.length } as CSSProperties}>
       <div className={`${line} min-h-6 text-muted text-[10.5px] font-semibold text-center upto-760:pb-0`}>
         <span className="text-left upto-760:hidden">Engine</span><span className="text-left upto-760:hidden">Team</span>
-        {d.rounds.map(r => <Link key={r.round} to={`/analysis/${d.season}/reliability?race=${r.round}`} title={r.name} aria-label={r.name} className="hover:text-ink">
+        {d.rounds.map(r => <Link key={r.round} to={`/analysis/${d.season}/reliability?race=${r.round}`} {...tip(r.name)} aria-label={r.name} className="hover:text-ink">
           <span className="upto-760:hidden">{r.code}</span><span className="hidden upto-760:inline text-[9.5px]">{r.round}</span></Link>)}
         <span className="text-right upto-760:hidden">Breakdowns</span>
       </div>
@@ -93,9 +94,9 @@ function TeamLine({ d, t, maker, pick, choose }: { d: SeasonReliability; t: Reli
     {t.rounds.map((cars, i) => <span key={d.rounds[i].round} className="gap-0.75 grid">{cars.map((c, k) => {
       if (!c) return <i key={k} className={square}/>
       const text = `${c.driver.name}, ${d.rounds[i].name}: ${c.outcome === 'ran' ? 'kept running' : `${c.cause} ${when(c)}`}`
-      if (!broke(c)) return <i key={k} title={text} className={`${square} ${c.outcome === 'crash' ? CRASH : RAN}`}/>
+      if (!broke(c)) return <i key={k} {...tip({ who: c.driver.name, side: d.rounds[i].name, text: c.outcome === 'ran' ? 'Kept running.' : `${c.cause}, ${when(c)}.` })} className={`${square} ${c.outcome === 'crash' ? CRASH : RAN}`}/>
       const on = pick?.car === c
-      return <button key={k} type="button" title={text} aria-label={text} aria-pressed={on} onClick={() => choose(on ? null : { car: c, team: name, round: d.rounds[i].round })}
+      return <button key={k} type="button" {...tip({ who: c.driver.name, side: d.rounds[i].name, big: c.cause ?? 'Breakdown', say: when(c), go: on ? undefined : 'read more' })} aria-label={text} aria-pressed={on} onClick={() => choose(on ? null : { car: c, team: name, round: d.rounds[i].round })}
         className={`${square} p-0 border-0 cursor-pointer transition-[filter] duration-150 hover:brightness-125 ${GROUPS[c.group as Group].fill} aria-pressed:[box-shadow:0_0_0_2px_var(--canvas),0_0_0_3.5px_var(--text)]`}/>
     })}</span>)}
     <span className="text-right text-[15px] font-bold tabular-nums upto-760:row-[1] upto-760:col-[13/-1] upto-760:whitespace-nowrap">{t.count.broke}<small className="block text-muted text-[11px] font-medium upto-760:inline upto-760:ml-1">in {t.count.starts} starts</small></span>
@@ -113,7 +114,7 @@ function WhatBroke({ d }: { d: SeasonReliability }) {
       <section>
         <h3 className={h3}>What broke in {d.season}<small className={h3Small}>number of cars stopped by it</small></h3>
         {parts.length > 0 && <div className={`${partRow} text-muted text-[11.5px]`}><span/><span/><span className="text-right">in {d.season - 1}</span></div>}
-        <ul>{parts.map(p => <li key={p.part} className={partRow} title={GROUPS[p.group as Group].label}>
+        <ul>{parts.map(p => <li key={p.part} className={partRow} {...tip(GROUPS[p.group as Group].label)}>
           <span>{p.part}</span>
           <span className="gap-2 flex items-center font-bold tabular-nums"><i className={`h-3 rounded-r-sm ${GROUPS[p.group as Group].fill}`} style={{ width: `${p.cars / top * 84}%` }}/>{p.cars}</span>
           <span className="text-right text-muted text-[12.5px] tabular-nums">{p.before}</span></li>)}
@@ -124,7 +125,7 @@ function WhatBroke({ d }: { d: SeasonReliability }) {
       <section>
         <h3 className={h3}>Season by season<small className={h3Small}>share of starts that ended in a breakdown</small></h3>
         <div className="gap-4 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-70 upto-700:gap-1.25" style={{ '--n': d.seasons.length } as CSSProperties}>
-          {d.seasons.map(s => <Link key={s.season} to={`/analysis/${s.season}/reliability`} aria-label={`${s.season}: ${percent(s.count)}`} title={`${s.season}: ${s.count.broke} in ${s.count.starts} starts`}
+          {d.seasons.map(s => <Link key={s.season} to={`/analysis/${s.season}/reliability`} aria-label={`${s.season}: ${percent(s.count)}`} {...tip({ who: String(s.season), big: percent(s.count), say: 'of starts ended in a breakdown', foot: `${s.count.broke} in ${s.count.starts} starts` })}
             aria-current={s.season === d.season ? 'true' : undefined} className="group grid grid-rows-[minmax(0,1fr)_auto] text-muted text-center hover:text-ink aria-[current]:text-ink">
             <Column label={percent(s.count)} count={s.count} of={s.count.starts} max={max}/>
             <span className="mt-2 text-[12px] upto-700:text-[10.5px] group-aria-[current]:font-bold">{s.season}</span>
@@ -162,7 +163,7 @@ function Race({ d, round }: { d: SeasonReliability; round: number }) {
         <h3 className={h3}>What stopped them</h3>
         {out.length ? <ul>{out.map(({ c, team, engine }) => <li key={c.driver.id} className="gap-x-3.5 gap-y-0.5 grid grid-cols-[minmax(0,1.15fr)_minmax(0,.8fr)_minmax(0,.9fr)_104px] items-center min-h-11.5 border-t border-t-line text-[14px] upto-700:grid-cols-[minmax(0,1fr)_auto] upto-700:py-2.25">
           <span className="tint gap-2.25 flex items-center min-w-0 font-[650]" style={colour(team, d.season)}><i className={stripe}/><span className="truncate">{c.driver.name}</span></span>
-          <span className="text-muted text-[13px] truncate upto-700:row-[2]" title={`${engine} engine`}>{teamDisplayName(team, d.season)}</span>
+          <span className="text-muted text-[13px] truncate upto-700:row-[2]" {...tip(`${engine} engine`)}>{teamDisplayName(team, d.season)}</span>
           <span className="gap-2.25 flex items-center font-[650] upto-700:justify-end"><i className={`size-3 flex-none rounded-[3px] ${GROUPS[c.group as Group].fill}`}/>{c.cause}</span>
           <span className="text-right text-muted text-[13px]">{when(c)}</span></li>)}</ul>
           : <p className="text-muted text-[14px]">Every car that stopped did so for another reason.</p>}
@@ -170,7 +171,7 @@ function Race({ d, round }: { d: SeasonReliability; round: number }) {
       <section>
         <h3 className={h3}>Race by race in {d.season}<small className={h3Small}>breakdowns, this race in full colour</small></h3>
         <div className="gap-1.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-60 upto-700:gap-0.75" style={{ '--n': d.rounds.length } as CSSProperties}>
-          {d.rounds.map((r, i) => <Link key={r.round} to={`/analysis/${d.season}/reliability?race=${r.round}`} title={`${r.name}: ${plural(counts[i].broke, 'breakdown')}`} aria-label={`${r.name}: ${plural(counts[i].broke, 'breakdown')}`}
+          {d.rounds.map((r, i) => <Link key={r.round} to={`/analysis/${d.season}/reliability?race=${r.round}`} {...tip({ who: r.name, big: String(counts[i].broke), say: counts[i].broke === 1 ? 'breakdown' : 'breakdowns' })} aria-label={`${r.name}: ${plural(counts[i].broke, 'breakdown')}`}
             aria-current={i === at ? 'true' : undefined} className="group grid grid-rows-[minmax(0,1fr)_auto] text-muted text-center">
             <Column label={counts[i].broke ? String(counts[i].broke) : ''} count={counts[i]} of={1} max={top} className="opacity-45 transition-opacity duration-200 group-hover:opacity-80 group-aria-[current]:opacity-100"/>
             <span className="mt-2 text-[10.5px] group-aria-[current]:text-ink group-aria-[current]:font-bold"><span className="upto-700:hidden">{r.code}</span><span className="hidden upto-700:inline text-[9.5px]">{r.round}</span></span>

@@ -7,14 +7,15 @@ import { teamDisplayName } from '../theme/teamColours'
 import { champHard } from '../methods/drivers'
 import type { Champions } from '../api/types/champions'
 import { runs, surname, TEAM_TONE, TONE, tone, type Picked } from './picked'
+import { tip, type TipParts } from '../ui/tip'
 
 /* How hard was it to win: each title with an average driver in the champion's place. Every figure comes from the API. */
 
 type Title = Champions['odds']['titles'][number]
 const FIRST_ROWS = 14
 const chance = (v: number) => v < .005 ? '<1 %' : v >= .995 ? '>99 %' : Math.round(v * 100) + ' %'
-const says = (t: Title) => t.car == null || t.seat == null ? t.why ?? 'not measured'
-  : `with an average driver in their place the car wins this title ${chance(t.car)} of the time, that driver ${chance(t.seat)}`
+const told = (t: Title, who: string, side: string): TipParts => t.car == null || t.seat == null ? { who, side, why: t.why ?? 'not measured' }
+  : { who, side, rows: [['The car wins this title', chance(t.car), 'color-mix(in srgb, var(--c) 45%, transparent)'], ['That average driver wins it', chance(t.seat), 'var(--c)']], foot: 'with an average driver in their place' }
 /** The seasons without a figure, by reason: "1994, 1995" and why. */
 const missing = (ts: Title[]) => {
   const by = new Map<string, number[]>()
@@ -67,7 +68,7 @@ function Tile({ p, wide, hardest }: { p: Picked; wide?: boolean; hardest?: boole
         <p className="text-muted text-[12.5px] leading-[1.45]">title{o.measured > 1 ? 's' : ''} their car would still have won with an average driver in their place</p>
         <p className="mt-3 pt-2.5 border-t border-line text-muted text-[12.5px] leading-[1.45]"><b className="text-ink text-[15px]">{o.seat.toFixed(1)} of {o.measured}</b> won by that average driver, not by the teammate</p>
       </div>
-      <div className="mt-4 gap-1.5 h-33 flex items-end">{ts.map(t => <div key={t.season} className="gap-1.25 flex-1 min-w-0 grid justify-items-center text-muted text-[11px]" title={`${t.season} · ${t.team.name}: ${says(t)}`}>
+      <div className="mt-4 gap-1.5 h-33 flex items-end">{ts.map(t => <div key={t.season} className="gap-1.25 flex-1 min-w-0 grid justify-items-center text-muted text-[11px]" {...tip(told(t, String(t.season), teamDisplayName(t.team.name, t.season)))}>
         <b className="text-ink text-[12px] tabular-nums">{chance(t.car!)}</b>
         <span className="w-full max-w-11.5 h-23 rounded-[7px] relative overflow-hidden bg-[color-mix(in_srgb,var(--muted)_14%,transparent)]">
           <i className="absolute inset-x-0 bottom-0 bg-[color-mix(in_srgb,var(--c)_45%,transparent)]" style={{ height: t.car! * 100 + '%' }}/><em className="absolute inset-x-0 bottom-0 bg-(--c)" style={{ height: t.seat! * 100 + '%' }}/></span>
@@ -81,7 +82,7 @@ function EveryTitle({ titles }: { titles: Title[] }) {
   const [all, setAll] = useState(false)
   const list = titles.filter(t => t.car != null).sort((a, b) => a.car! - b.car! || a.season - b.season)
   return <div>
-    {list.slice(0, all ? undefined : FIRST_ROWS).map((t, i) => <div key={t.season} title={`${t.season} · ${t.driver.name}: ${says(t)}`} style={colour(t.team.name, t.season)}
+    {list.slice(0, all ? undefined : FIRST_ROWS).map((t, i) => <div key={t.season} {...tip(told(t, t.driver.name, `${teamDisplayName(t.team.name, t.season)} · ${t.season}`))} style={colour(t.team.name, t.season)}
       className={`${TEAM_TONE} p-2 gap-3.5 rounded-[10px] grid grid-cols-[28px_230px_minmax(0,1fr)_70px_150px] items-center border-t border-line first:border-t-0 text-[14px] hover:bg-surface-hover upto-640:gap-2.5 upto-640:grid-cols-[24px_minmax(0,1.2fr)_minmax(0,1fr)_46px] upto-640:text-[13px]`}>
       <span className="text-right text-muted font-bold">{i + 1}</span>
       <span className="min-w-0"><b>{t.season}</b> <span className="upto-640:hidden">{t.driver.name}</span><span className="hidden upto-640:inline">{surname(t.driver.name)}</span>

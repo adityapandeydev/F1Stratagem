@@ -1,5 +1,6 @@
 import type { CircuitMap } from '../api/types/circuit-map'
 import { H, W, projector, speedColor, zoneIndices } from '../components/TrackCard'
+import { tip } from '../ui/tip'
 
 /** A layout's map, drawn like the Weekend track (without cars): the road coloured by speed along the quickest laps,
  *  the pit lane, the numbered turns and the chosen overtaking zones. A placeholder outline is drawn plain. `marks` puts a
@@ -23,8 +24,8 @@ export function CircuitMapView({ map, zones, marks, className = 'circuit circuit
       {shown.map(z => {
         const idx = zoneIndices(z, samples.length)
         return <path key={z.kind + z.zone} className="zone-line" strokeWidth="30" strokeLinecap="round"
-          d={'M' + idx.map(i => samples[i].x.toFixed(1) + ',' + samples[i].y.toFixed(1)).join(' L')}>
-          <title>{(z.kind === 'drs' ? 'DRS zone ' : 'Straight mode zone ') + z.zone + ' · ' + z.source}</title></path>
+          d={'M' + idx.map(i => samples[i].x.toFixed(1) + ',' + samples[i].y.toFixed(1)).join(' L')} {...tip({ who: (z.kind === 'drs' ? 'DRS zone ' : 'Straight mode zone ') + z.zone, text: z.source })}>
+          </path>
       })}
       {map.kind === 'outline' ? <path d={path} className="road-plain" strokeWidth="5" />
         : samples.map((p, i) => {
@@ -39,8 +40,8 @@ export function CircuitMapView({ map, zones, marks, className = 'circuit circuit
     </g>}
     {marks && map.corners.filter(c => marks[c.number + c.letter]).map(c => {
       const [x0, y0] = project(c.x, c.y), n = marks[c.number + c.letter]
-      return <circle key={'m' + c.number + c.letter} cx={x0} cy={y0} r={6 + 26 * Math.sqrt(n / most)} className="fill-[#f2a900] [fill-opacity:.4] stroke-[#f2a900] stroke-[number:2.5]">
-        <title>Turn {c.number}{c.letter}: {n} {n === 1 ? 'pass' : 'passes'}</title></circle>
+      return <circle key={'m' + c.number + c.letter} cx={x0} cy={y0} r={6 + 26 * Math.sqrt(n / most)} className="fill-[#f2a900] [fill-opacity:.4] stroke-[#f2a900] stroke-[number:2.5]" {...tip({ who: `Turn ${c.number}${c.letter}`, big: String(n), say: n === 1 ? 'pass' : 'passes', tone: '#f2a900' })}>
+        </circle>
     })}
     {map.corners.map(c => {
       const [x0, y0] = project(c.x, c.y)

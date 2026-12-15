@@ -9,6 +9,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { H, W, projector } from '../components/TrackCard'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
+import { tip } from '../ui/tip'
 
 const tintClass = 'transition-[opacity] duration-250 [&.dim]:opacity-14'
 
@@ -72,7 +73,7 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
         <li key={x.driver.number} className={`px-2 gap-2.5 rounded-[10px] grid grid-cols-[minmax(130px,170px)_1fr_28px] items-center min-h-8 [transition:opacity_.25s,background_.2s] [outline:none] hover:bg-surface-hover [&.dim]:opacity-35 [&&]:upto-600:grid-cols-[minmax(96px,120px)_1fr_24px] focus-visible:bg-surface-hover ${focus && focus !== x.driver.number ? 'dim' : ''}`} onMouseEnter={() => setFocus(x.driver.number)}
           onFocus={() => setFocus(x.driver.number)} onBlur={() => setFocus('')} tabIndex={0}>
           <span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span>
-          <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} title={`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}`}/>)}</span>
+          <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} {...tip(`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}`)}/>)}</span>
           <b className="fl-num">{idx.length}</b>
         </li>)}</ol>
       <Method m={cpWon}/>
@@ -99,10 +100,9 @@ function SectionMap({ d, year, map, own, steps, focus, byKind }: { d: EventCorne
         const p = stretch(s.start_m, s.end_m), x = own[i]
         if (p.length < 2) return null
         const dim = focus && x?.driver.number !== focus
-        return <g key={s.index} className={`${tintClass} tint` + (dim ? ' dim' : '')} style={x ? colour(x.driver.team.name, year, steps.get(x.driver.number)) : undefined}>
+        return <g key={s.index} className={`${tintClass} tint` + (dim ? ' dim' : '')} style={x ? colour(x.driver.team.name, year, steps.get(x.driver.number)) : undefined} {...tip({ who: sectionName(s), side: KIND_SHORT[s.kind], big: x?.driver.code ?? '–', say: x ? `quickest here, ${teamDisplayName(x.driver.team.name, year)}` : 'nobody measured here' })}>
           <path d={line(p)} className={`[&.cpx-own]:stroke-(color:--series) [&.cpx-own]:[filter:drop-shadow(0_0_6px_var(--series))] ${byKind ? 'cpx-kind-' + s.kind : 'cpx-own'}`} strokeWidth="8"/>
           {!byKind && <path d={line(p)} className={'opacity-90 cpx-kind-' + s.kind} strokeWidth="2" strokeDasharray="2 6"/>}
-          <title>{`${sectionName(s)} · ${KIND_SHORT[s.kind]} · quickest ${x?.driver.code ?? '–'}`}</title>
         </g>
       })}
     </g>
@@ -171,7 +171,7 @@ export function CornerMatrix({ d, year, open }: { d: EventCorners; year: number;
   const rows = d.drivers.map((x, k) => ({ x, k })).sort((a, b) => a.x.lap_time_s - b.x.lap_time_s)
   return <div className="tg-table-wrap"><table className="tg-table cpx-matrix">
     <thead><tr><th>Driver</th>{turns.map(t => <th key={t.turn}>
-      <button type="button" className="cp-sort hover:text-ink" onClick={() => open(t.turn)} title={`Open turn ${t.turn}`}>T{t.turn}</button>
+      <button type="button" className="cp-sort hover:text-ink" onClick={() => open(t.turn)} {...tip(`Open turn ${t.turn}`)}>T{t.turn}</button>
       <small className={'tracking-normal normal-case font-[650] block text-[9.5px] cpx-kind-' + t.kind}>{KIND_SHORT[t.kind]}</small></th>)}</tr></thead>
     <tbody>{rows.map(({ x, k }) => <tr key={x.driver.number}>
       <td><span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}</span></td>
@@ -180,7 +180,7 @@ export function CornerMatrix({ d, year, open }: { d: EventCorners; year: number;
         if (v == null) return <td key={t.turn}><span className="cpx-cell none">–</span></td>
         const g = t.best - v, top = g < 0.5
         return <td key={t.turn}><span className={'cpx-cell fl-num' + (top ? ' top' : '')} style={{ '--g': Math.min(1, g / 12) } as CSSProperties}
-          title={`${x.driver.code} · turn ${t.turn}: ${Math.round(v)} km/h`}>{top ? Math.round(t.best) : '−' + g.toFixed(1)}</span></td>
+          {...tip({ who: x.driver.code, side: `Turn ${t.turn}`, big: `${Math.round(v)} km/h`, say: top ? 'the quickest here' : `${g.toFixed(1)} km/h below the quickest` })}>{top ? Math.round(t.best) : '−' + g.toFixed(1)}</span></td>
       })}
     </tr>)}
     <tr className="cpx-best"><td>Quickest</td>{turns.map(t => <td key={t.turn} className="fl-num">{Math.round(t.best)}</td>)}</tr></tbody>

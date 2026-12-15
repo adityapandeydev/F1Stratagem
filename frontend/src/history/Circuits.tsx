@@ -16,6 +16,7 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import { HistoryNav } from './HistoryNav'
 import { CircuitMapView } from './CircuitMapView'
 import { CircuitLeaderboard } from './CircuitLeaderboard'
+import { tip } from '../ui/tip'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
@@ -139,7 +140,7 @@ export function CircuitPage() {
             <tbody>{[...d.layouts].reverse().map(l => <tr key={l.layout_id}>
               <td className="layout-thumb w-16"><Drawing id={l.drawing}/></td><td>{layoutName(l.layout_id)}</td><td>{span(l.first_season, l.last_season)}</td><td>{l.races}</td>
               <td>{l.length_km ? l.length_km.toFixed(3) + ' km' : '–'}</td><td>{l.turns ?? '–'}</td><td>{l.direction.replace('-', ' ')}</td>
-              <td>{l.map === 'telemetry' ? 'Drawn' : <span title="Maps are drawn from timing data, which starts in 2018">–</span>}</td>
+              <td>{l.map === 'telemetry' ? 'Drawn' : <span {...tip({ who: 'No map', why: 'Maps are drawn from timing data, which starts in 2018.' })}>–</span>}</td>
             </tr>)}</tbody>
           </table></div>
           <p className="dir-foot">Before 2018 the layouts are F1DB's; from 2018 they are our own, checked against F1's official maps. Drawings from F1DB (CC BY 4.0).</p>

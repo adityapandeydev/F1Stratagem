@@ -7,6 +7,7 @@ import { bestYears } from '../methods/drivers'
 import type { TypicalCareer } from '../api/types/typical-career'
 import { KindSwitch } from './KindSwitch'
 import type { Kind } from './TeammateGraph'
+import { tip } from '../ui/tip'
 
 /* When drivers are at their best: a typical driver by year in F1 and by age. Every figure comes from the API. */
 
@@ -46,6 +47,7 @@ function Side({ c, top, title, unit, say, text }: { c: Curve; top: number; title
       <text x={X(c.peak.at)} y={Y(0) - 15} textAnchor="middle" className="[&&]:fill-ink font-[650]">{say}</text>
       {P.filter(p => (p.at - c.peak.at) % every === 0).map(p => <text key={p.at} x={X(p.at)} y={H - B + 20} textAnchor="middle" className={p.at === c.peak.at ? '[&&]:fill-ink font-bold' : ''}>{p.at}</text>)}
       <text x={(L + W - R) / 2} y={H - 5} textAnchor="middle">{unit}</text>
-      {P.map(p => <rect key={p.at} x={X(p.at) - w / 2} y={T - 6} width={w} height={H - T - B + 6} className="fill-transparent hover:fill-ink-5"><title>{`${unit === 'age' ? `age ${p.at}` : `${ord(p.at)} year`}: ${p.behind.pct.toFixed(2)} % behind their best (80 %: ${p.behind.lo.toFixed(2)} to ${p.behind.hi.toFixed(2)})`}</title></rect>)}
+      {P.map(p => <rect key={p.at} x={X(p.at) - w / 2} y={T - 6} width={w} height={H - T - B + 6} className="fill-transparent hover:fill-ink-5" {...tip({ who: unit === 'age' ? `Age ${p.at}` : `${ord(p.at)} year in F1`, big: `${p.behind.pct.toFixed(2)} %`, say: 'behind their best', range: { at: p.behind.pct, lo: p.behind.lo, hi: p.behind.hi },
+        foot: `80 % range: ${p.behind.lo.toFixed(2)} to ${p.behind.hi.toFixed(2)} %`, tone: 'var(--better)' })}/>)}
     </svg></div>
 }

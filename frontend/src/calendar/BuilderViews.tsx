@@ -6,6 +6,7 @@ import type { Rules } from '../api/types/calendar-venues'
 import { WEEKENDS, inSummer, turn, weekendClimate, weekendLabel, weekendMonth, weekendOrdinal, type CalendarDocument, type Venue } from './builderApi'
 import { distanceKm } from './geo'
 import { ZONE_COLOUR, tileSize, zone } from './CalendarViews'
+import { tip, type TipParts } from '../ui/tip'
 
 const bStepperButton = 'size-9.5 bg-transparent text-ink text-[18px] cursor-pointer first:rounded-l-pill first:rounded-r-none enabled:cursor-pointer disabled:opacity-30 [&&]:disabled:cursor-default [&:nth-of-type(2)]:rounded-r-none [&&]:[&:nth-of-type(2)]:rounded-l-none [.b-stepper:not(:has(>_small))>&]:[&:nth-of-type(2)]:rounded-l-none [.b-stepper:not(:has(>_small))>&]:[&:nth-of-type(2)]:rounded-r-pill'
 const bdAct = 'pr-1.5 pl-2.75 py-1 gap-1 rounded-pill border border-line inline-flex items-center text-muted text-[12px] whitespace-nowrap'
@@ -139,12 +140,12 @@ export function Stepper({ value, min, max, onChange, label, hint }: { value: num
   }
   const n = Number(text), out = text !== '' && Number.isFinite(n) && (n < min || n > max)
   return <span className="b-stepper rounded-pill border border-line inline-flex items-center w-max relative data-out:border-[color:var(--error,#ff5a5f)]" data-out={out ? '' : undefined}>
-    <button className={bStepperButton} type="button" aria-label={`Fewer ${label}`} disabled={value <= min} onClick={() => onChange(value - 1)}>−</button>
+    <button className={bStepperButton} type="button" aria-label={`Fewer ${label}`} disabled={value <= min} {...tip(value <= min && { who: `Fewer ${label}`, why: `${min} is the fewest here.` })} onClick={() => onChange(value - 1)}>−</button>
     <input className="py-1 border-x border-x-line w-11.5 bg-transparent text-ink text-center text-[20px] font-light tabular-nums [outline:none] focus:bg-[color-mix(in_oklab,var(--text)_8%,transparent)]" type="text" inputMode="numeric" maxLength={2} aria-label={label} value={text}
       onFocus={e => { const el = e.target; requestAnimationFrame(() => el.select()) }}
       onChange={e => { const t = e.target.value.replace(/[^0-9]/g, ''); setText(t); const v = Number(t); if (t && v >= min && v <= max) onChange(v) }}
       onBlur={e => commit(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') commit((e.target as HTMLInputElement).value); if (e.key === 'ArrowUp' && value < max) { e.preventDefault(); onChange(value + 1) } if (e.key === 'ArrowDown' && value > min) { e.preventDefault(); onChange(value - 1) } }}/>
-    <button className={bStepperButton} type="button" aria-label={`More ${label}`} disabled={value >= max} onClick={() => onChange(value + 1)}>+</button>
+    <button className={bStepperButton} type="button" aria-label={`More ${label}`} disabled={value >= max} {...tip(value >= max && { who: `More ${label}`, why: `${max} is the most here.` })} onClick={() => onChange(value + 1)}>+</button>
     {hint && <small className="pr-3.5 pl-1 text-quiet text-[12px] whitespace-nowrap">{hint}</small>}
   </span>
 }
@@ -182,7 +183,7 @@ export function VenueList({ list, picked, placing, rules, role, target, onPick, 
         {x.id === placing ? <span className="px-2.75 py-1 gap-1 rounded-pill border border-[color-mix(in_srgb,#ff5c8a_60%,transparent)] inline-flex items-center text-ink text-[12px] whitespace-nowrap">Placing ↓</span>
           : r.role === 'rotation' ? <span className={bdAct}>slot {letter(r.slot!)}<button className={bdActButton} type="button" aria-label={`Take ${x.name} out`} onClick={() => onRemove(x.id)}>×</button></span>
           : r.role === 'permanent' ? <span className={bdAct}>permanent<button className={bdActButton} type="button" aria-label={`Take ${x.name} out`} onClick={() => onRemove(x.id)}>×</button></span>
-          : <button type="button" className="size-7 rounded-lg border border-line bg-transparent text-ink text-[16px] cursor-pointer enabled:cursor-pointer disabled:opacity-35 [&&]:disabled:cursor-not-allowed [&:not(:disabled)]:hover:border-muted" disabled={!target} aria-label={`Add ${x.name}`} title={target ? `Add to ${target}` : 'Every slot is filled'} onClick={() => onAdd(x.id)}>+</button>}
+          : <button type="button" className="size-7 rounded-lg border border-line bg-transparent text-ink text-[16px] cursor-pointer enabled:cursor-pointer disabled:opacity-35 [&&]:disabled:cursor-not-allowed [&:not(:disabled)]:hover:border-muted" disabled={!target} aria-label={`Add ${x.name}`} {...tip(target ? `Add to ${target}` : { who: 'Cannot add', why: 'Every slot is filled.' })} onClick={() => onAdd(x.id)}>+</button>}
       </li> })}
       {shown.length === 0 && <li className="pr-2.5 gap-2.5 rounded-xl border border-transparent text-quiet text-[13px] leading-[40px] grid grid-cols-[1fr_auto] items-center list-none">No venue matches.</li>}
     </ul>
@@ -194,7 +195,7 @@ export function ClimateStrip({ v }: { v: Venue }) {
   if (!v.climate.length) return null
   return <div className="gap-0.75 grid">
     <div className="gap-px grid grid-cols-[repeat(42,1fr)] h-3.5">{v.climate.map(w => <i className="rounded-[2px] bg-[color-mix(in_oklab,#4ade80_45%,var(--line))] data-[s=warn]:bg-[#f5a524] [&&]:data-[s=blocked]:bg-[#60a5fa]" key={w.weekend} data-s={w.status}
-      title={`${weekendLabel(w.weekend)}: typical top ${w.tmax_median.toFixed(0)} °C, rain on ${Math.round(w.rain_day_share * 100)} % of days${w.why.length ? '\n' + w.why.join('\n') : ''}`}/>)}</div>
+      {...tip({ who: weekendLabel(w.weekend), rows: [['Typical top', `${w.tmax_median.toFixed(0)} °C`], ['Days with rain', `${Math.round(w.rain_day_share * 100)} %`]], foot: w.why.join(' · ') || undefined })}/>)}</div>
     <p className={`muted small ${vClimateP}`}><span>Mar</span><span>Jun</span><span>Sep</span><span>Dec</span></p>
     <p className={`muted small ${vClimateP}`}>Climate of 30 years (1996-2025).{' '}
       <i className="size-2.25 rounded-[2px] inline-block align-[-1px] bg-[#60a5fa]"/> snow or freezing: blocked · <i className="warn size-2.25 rounded-[2px] inline-block align-[-1px] bg-[#f5a524]"/> heat warning</p>
@@ -269,14 +270,15 @@ export function LineStrip({ races, venues, built, editable, slotOf, view, moving
         if (!id) { const f = fits?.[w - 1]
           const open = f && !f.taken && !f.why.includes('C')
           return <span key={w} className={'pt-1.5 pb-1.75 rounded-[9px] row-[2] relative h-32 grid grid-rows-[auto_1fr_auto] justify-items-center bg-ink-4 content-end [&.no]:opacity-55 [&.fit]:cursor-pointer [&.fit]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,#4ade80_55%,transparent)] [&.risky]:cursor-pointer' + (moving && f ? (f.add != null ? ' fit' : open ? ' risky' : ' no') : '')} style={{ gridColumn: w }}
-            title={`${weekendLabel(w)}${f ? f.add != null ? ` · fits, adds ${km(f.add)}` : f.why.length ? ` · ${f.why.map(x => x === '4x' ? 'four in a row' : x === 'R' ? 'takes a rest weekend after a triple' : x === 'S' ? 'summer break too short' : 'climate blocks this week').join(', ')}` : '' : ''}`}
+            {...tip(!f ? weekendLabel(w) : f.add != null ? { who: weekendLabel(w), big: `+${km(f.add)}`, say: 'it fits here' } : !f.why.length ? weekendLabel(w)
+              : { who: weekendLabel(w), why: f.why.map(x => x === '4x' ? 'four in a row' : x === 'R' ? 'takes a rest weekend after a triple' : x === 'S' ? 'summer break too short' : 'climate blocks this week').join(', ') })}
             onDragOver={e => { if (editable && open) e.preventDefault() }} onDrop={e => { e.preventDefault(); place(e.dataTransfer.getData('text/plain'), w) }}
             onClick={() => { if (moving && open) place(moving, w) }}><small className="row-[3] text-quiet text-[10px]">{weekendOrdinal(w)}</small></span> }
         const v = venues.get(id), slot = slotOf(id), r = info.get(id)
-        const tip = [`R${order.indexOf(id) + 1} ${v?.name ?? id} · ${slot != null ? `rotation slot ${letter(slot)}` : 'permanent'}`, weekendLabel(w),
-          r?.leg_km ? `${km(r.leg_km)} from the previous race` : '', ...(r?.warnings ?? [])].filter(Boolean).join('\n')
+        const about: TipParts = { who: `R${order.indexOf(id) + 1} ${v?.name ?? id}`, side: slot != null ? `rotation slot ${letter(slot)}` : 'permanent', text: weekendLabel(w),
+          foot: r?.leg_km ? `${km(r.leg_km)} from the previous race` : undefined, flag: r?.warnings?.join(' · ') || undefined }
         return <button key={w} type="button" className={`cs-tile pt-1.5 pb-1.75 rounded-[9px] row-[2] relative h-32 grid grid-rows-[auto_1fr_auto] justify-items-center bg-transparent bg-[linear-gradient(180deg,var(--c),color-mix(in_srgb,var(--c)_62%,#000))] text-white cursor-pointer enabled:cursor-pointer [&.rot]:[box-shadow:inset_0_0_0_1.5px_transparent] [&.rot]:[outline:1.5px_dashed_color-mix(in_srgb,#fff_70%,transparent)] [&.rot]:-outline-offset-3 [&.moving]:opacity-55 data-warn:after:right-1 data-warn:after:bottom-1 data-warn:after:size-1.5 data-warn:after:rounded-circle data-warn:after:absolute data-warn:after:bg-[#ffd60a] data-warn:after:bg-none data-warn:after:content-[''] [&&]:[&.moving]:[outline:2px_dashed_#ff5c8a] [&&]:[&.moving]:outline-offset-2` + (slot != null ? ' rot' : '') + (moving === id ? ' moving' : '')} draggable={editable}
-          style={{ gridColumn: w, '--c': colourOf(id, w) } as CSSProperties} title={tip} data-warn={r?.warnings?.length ? '' : undefined}
+          style={{ gridColumn: w, '--c': colourOf(id, w) } as CSSProperties} {...tip(about)} data-warn={r?.warnings?.length ? '' : undefined}
           onDragStart={e => { e.dataTransfer.setData('text/plain', id); setMoving(id) }} onDragEnd={() => setMoving(null)}
           onClick={() => { if (editable) setMoving(moving === id ? null : id) }}>
           {slot != null && <i className="left-[50%] -top-2 size-4 rounded-circle absolute transform-[translateX(-50%)] bg-white text-[#111] not-italic text-[9px] font-extrabold grid items-center justify-items-center [box-shadow:0_0_0_2px_var(--canvas,#000)]">{letter(slot)}</i>}
@@ -331,10 +333,10 @@ export function RotationTable({ doc, years, shown, venues, active, raceOf, onCel
         ...years.map(y => { const k = turn(y, r.length), id = r[k], v = venues.get(id)
           const on = active?.s === s && active.k === k
           return <span key={s + '-' + y} className={'bd-cell relative block' + (y === shown ? ' now' : '') + (on ? ' target' : '') + (id ? '' : ' empty')} style={{ '--c': vColour(v) } as CSSProperties}>
-            <button className="px-3 py-2.75 truncate rounded-[10px] border-r border-l-3 border-y border-r-line border-l-(color:--c) border-y-line w-full box-border text-left bg-ink-2 text-muted text-[13.5px] [font-weight:inherit] cursor-pointer enabled:cursor-pointer [.bd-cell.now>&]:bg-ink-6 [.bd-cell.now>&]:text-ink [.bd-cell.now>&]:font-[650] [.bd-cell.empty>&]:border-l-line [.bd-cell.empty>&]:border-dashed [.bd-cell.target>&]:[outline:2px_dashed_#ff5c8a] [.bd-cell.target>&]:outline-offset-1" type="button" onClick={() => onCell(s, k)} title={id ? `${v?.name} · slot ${letter(s)}, place ${k + 1}: races in Year ${k + 1}, then every ${r.length} years` : 'Empty: click, then pick a venue'}>{v ? short(v) : <i className="[.bd-cell.empty_&]:text-quiet">{on ? 'pick a venue' : 'empty'}</i>}</button>
+            <button className="px-3 py-2.75 truncate rounded-[10px] border-r border-l-3 border-y border-r-line border-l-(color:--c) border-y-line w-full box-border text-left bg-ink-2 text-muted text-[13.5px] [font-weight:inherit] cursor-pointer enabled:cursor-pointer [.bd-cell.now>&]:bg-ink-6 [.bd-cell.now>&]:text-ink [.bd-cell.now>&]:font-[650] [.bd-cell.empty>&]:border-l-line [.bd-cell.empty>&]:border-dashed [.bd-cell.target>&]:[outline:2px_dashed_#ff5c8a] [.bd-cell.target>&]:outline-offset-1" type="button" onClick={() => onCell(s, k)} {...tip(id ? { who: v?.name, side: `slot ${letter(s)}, place ${k + 1}`, text: `Races in Year ${k + 1}, then every ${r.length} years.` } : 'Empty: click, then pick a venue')}>{v ? short(v) : <i className="[.bd-cell.empty_&]:text-quiet">{on ? 'pick a venue' : 'empty'}</i>}</button>
             {id && years.find(x => turn(x, r.length) === k) === y && <span className="right-1.5 top-[50%] gap-px absolute transform-[translateY(-50%)] flex opacity-0 transition-[opacity] [.bd-cell:hover_&]:opacity-100 [.bd-cell:focus-within_&]:opacity-100">
-              <button className={bdCellToolsButton} type="button" disabled={k === 0} aria-label="Race a year earlier in the cycle" onClick={() => onMove(s, k, -1)}>←</button>
-              <button className={bdCellToolsButton} type="button" disabled={k === r.length - 1} aria-label="Race a year later in the cycle" onClick={() => onMove(s, k, 1)}>→</button>
+              <button className={bdCellToolsButton} type="button" disabled={k === 0} aria-label="Race a year earlier in the cycle" {...tip(k === 0 && { who: 'A year earlier', why: 'It already races first in the cycle.' })} onClick={() => onMove(s, k, -1)}>←</button>
+              <button className={bdCellToolsButton} type="button" disabled={k === r.length - 1} aria-label="Race a year later in the cycle" {...tip(k === r.length - 1 && { who: 'A year later', why: 'It already races last in the cycle.' })} onClick={() => onMove(s, k, 1)}>→</button>
               <button className={bdCellToolsButton} type="button" aria-label={`Empty this place (${v?.name})`} onClick={() => onClear(s, k)}>×</button></span>}
           </span> })]
       })}

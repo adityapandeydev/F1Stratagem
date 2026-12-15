@@ -12,6 +12,7 @@ import type { RaceSummary } from '../api/types/season-races'
 import { shortName } from '../seasons/shared'
 import type { NoPair, PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
 import { DuelCard, noPairNote, racesNeeded, ShortPairs, TugOfWar, type Unit } from './TeammatesViews'
+import { tip } from '../ui/tip'
 
 const tgCell = 'gap-1 text-center grid min-w-29.5 text-muted'
 const tgAheadSmall = 'text-muted text-[10px] font-bold'
@@ -103,10 +104,10 @@ function DriverCell({ p, year, side, name }: { p: TeammatePair; year: number; si
 
 /** A bar from the middle towards the quicker driver, in that driver's shade. */
 function GapBar({ v, scale, p, year, label, title }: { v: number | null; scale: number; p: TeammatePair; year: number; label?: string; title?: string }) {
-  if (v == null) return <span className={`tg-cell tg-none ${tgCell}`} title={title}>–</span>
+  if (v == null) return <span className={`tg-cell tg-none ${tgCell}`} {...tip(title && { why: title })}>–</span>
   const [a, b] = surnames(p), aQuicker = v > 0
   const w = Math.min(50, Math.abs(v) / scale * 50)
-  return <span className={'tg-cell gap-1 grid min-w-29.5 ' + (aQuicker ? 'to-a' : 'to-b')} title={`${aQuicker ? a : b} quicker${title ? ' · ' + title : ''}`}>
+  return <span className={'tg-cell gap-1 grid min-w-29.5 ' + (aQuicker ? 'to-a' : 'to-b')} {...tip({ duel: { a, b, to: v / scale, tones: [colour(p.constructor.name, year, 0), colour(p.constructor.name, year, 1)] }, say: `${aQuicker ? a : b} quicker by ${label}`, foot: title || undefined })}>
     <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60"><span className="tint inset-y-px rounded-sm absolute bg-(color:--series)" style={{ ...colour(p.constructor.name, year, aQuicker ? 0 : 1),
       [aQuicker ? 'right' : 'left']: '50%', width: `${w}%` } as CSSProperties}/></span>
     <span className="tg-value text-[12px] text-muted [.tg-cell.to-a_&]:text-left [&&]:[.tg-cell.to-b_&]:text-right">{label}</span>
@@ -136,13 +137,13 @@ function SeasonGaps({ year, pairs, unit, how, keep, selected, select }: { year: 
     <thead><tr><th>Team</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th></tr></thead>
     <tbody>{rows.map(({ p, cells }) => { const [a, b] = surnames(p), k = pairKey(p)
       return <tr key={k} className={'tg-pick cursor-pointer transition-[background]' + (k === selected ? ' on' : '')} onClick={() => select(k)} tabIndex={0}
-        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k) } }} aria-selected={k === selected} title={`${a} against ${b}: show race by race below`}>
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(k) } }} aria-selected={k === selected} {...tip('Show race by race below')}>
         <td><span className="pace-team tint" style={colour(p.constructor.name, year)}><i/>{teamDisplayName(p.constructor.name, year)}</span></td>
         <DriverCell p={p} year={year} side="a" name={a}/>
         {sessions.map(s => { const c = cells.get(s.id)!
           return <td key={s.id}>{c.avg != null ? <GapBar v={c.avg} scale={scale} p={p} year={year} label={`${fmt(c.avg, unit)} (${c.n})`}
             title={`${how} of ${c.n} ${c.n === 1 ? 'session' : 'sessions'}${c.wet ? ', some wet or mixed' : ''}`}/>
-            : <span className={`tg-cell tg-none ${tgCell}`} title="No measured session of this kind">–</span>}</td> })}
+            : <span className={`tg-cell tg-none ${tgCell}`} {...tip({ why: 'No measured session of this kind.' })}>–</span>}</td> })}
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table></div>
@@ -156,7 +157,7 @@ function PairRounds({ year, p, races, unit, keep }: { year: number; p: TeammateP
   const name = (round: number) => { const e = races.find(x => x.event.round === round); return e ? shortName(e.event.name) : '' }
   const ahead = (w: string | null | undefined) => w == null ? '·' : w === p.a.id ? a : b
   return <div className="tg-table-wrap"><table className="tg-table">
-    <thead><tr><th>Round</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th><th title="Who finished ahead: qualifying · race">Ahead</th></tr></thead>
+    <thead><tr><th>Round</th><th className="tg-driver-a">Driver</th>{sessions.map(s => <th key={s.id} className="tg-session">{s.label}</th>)}<th>Teammate</th><th {...tip({ who: 'Ahead', text: 'Who finished ahead: qualifying, then race.' })}>Ahead</th></tr></thead>
     <tbody>{p.races.map(r => <tr key={r.round}>
       <td><span className="gap-1.75 inline-flex items-baseline whitespace-nowrap"><small className="text-muted text-[10.5px] font-bold">R{r.round}</small>{name(r.round)}</span></td>
       <DriverCell p={p} year={year} side="a" name={a}/>
@@ -165,10 +166,11 @@ function PairRounds({ year, p, races, unit, keep }: { year: number; p: TeammateP
         return <td key={s.id}>{g && v != null
           ? <GapBar v={v} scale={scale} p={p} year={year} label={fmt(v, unit) + (g.segment ? ` · ${g.segment}` : '') + (g.condition !== 'dry' ? ' · wet' : '')}
             title={[g.condition !== 'dry' ? g.condition : '', g.laps_a != null ? `${g.laps_a} and ${g.laps_b} laps` : '', g.note].filter(Boolean).join(' · ')}/>
-          : <span className={`tg-cell tg-none ${tgCell}`} title={g ? 'A wet or mixed session: hidden by Dry only' : (s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint ? 'No sprint at this round' : reason(r, s.id)}>
+          : <span className={`tg-cell tg-none ${tgCell}`} {...tip({ who: g ? 'Hidden' : undefined, why: g ? 'A wet or mixed session: hidden by Dry only.' : (s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint ? 'No sprint at this round.' : reason(r, s.id) })}>
             {g ? 'wet' : (s.id === 'sprint' || s.id === 'sprint_qualifying') && !hasSprint ? '' : '–'}</span>}</td> })}
       <DriverCell p={p} year={year} side="b" name={b}/>
-      <td className="whitespace-nowrap text-[12px]" title={`Qualifying: ${r.quali_winner == null ? 'undecided' + (r.quali_reason ? ` (${r.quali_reason})` : '') : ahead(r.quali_winner) + ' ahead'} · race: ${r.race_winner == null ? 'undecided' + (r.race_reason ? ` (${r.race_reason})` : '') : ahead(r.race_winner) + ' ahead'}`}>
+      <td className="whitespace-nowrap text-[12px]" {...tip({ who: `Round ${r.round}`, side: 'who finished ahead', rows: [['Qualifying', r.quali_winner == null ? 'undecided' : ahead(r.quali_winner)], ['Race', r.race_winner == null ? 'undecided' : ahead(r.race_winner)]],
+        foot: [r.quali_winner == null && r.quali_reason && `Qualifying: ${r.quali_reason}`, r.race_winner == null && r.race_reason && `Race: ${r.race_reason}`].filter(Boolean).join(' · ') || undefined })}>
         <small className={tgAheadSmall}>Q</small> {ahead(r.quali_winner)} <small className={tgAheadSmall}>R</small> {ahead(r.race_winner)}</td>
     </tr>)}</tbody>
   </table>
@@ -192,7 +194,7 @@ function RaceGaps({ year, pairs, round, unit, keep }: { year: number; pairs: Tea
           return <td key={s.id}>{g && v != null
             ? <GapBar v={v} scale={scale} p={p} year={year} label={fmt(v, unit) + (g.segment ? ` · ${g.segment}` : '') + (g.condition !== 'dry' ? ' · wet' : '')}
               title={[g.condition !== 'dry' ? g.condition : '', g.laps_a != null ? `${g.laps_a} and ${g.laps_b} laps` : '', g.note].filter(Boolean).join(' · ')}/>
-            : <span className={`tg-cell tg-none ${tgCell}`} title={g ? 'A wet or mixed session: hidden by Dry only' : reason(r, s.id)}>{g ? 'wet' : '–'}</span>}</td> })}
+            : <span className={`tg-cell tg-none ${tgCell}`} {...tip({ who: g ? 'Hidden' : undefined, why: g ? 'A wet or mixed session: hidden by Dry only.' : reason(r, s.id) })}>{g ? 'wet' : '–'}</span>}</td> })}
         <DriverCell p={p} year={year} side="b" name={b}/>
       </tr> })}</tbody>
   </table>

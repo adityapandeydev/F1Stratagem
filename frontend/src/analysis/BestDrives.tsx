@@ -12,6 +12,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { bestDrives } from '../methods/ratings'
 import { catName, CATS, place, said, two, whole } from '../ratings/RatingsViews'
 import type { RatingDrive, RatingDriveSeason, RatingRule, RatingsDrives } from '../api/types/ratings-drives'
+import { tip } from '../ui/tip'
 
 /* The best drives of every season: the race ratings of the Ratings page, ranked. Every figure comes from the API. */
 
@@ -51,7 +52,7 @@ export function BestDrivesView() {
 /** A score against the neutral one of its category, in the site's matrix colours. */
 function Tile({ d, k, rule, best }: { d: RatingDrive; k: string; rule?: RatingRule; best: boolean }) {
   const c = score(d, k), v = c?.score, t = v == null ? 0 : (v - (rule?.neutral ?? 90)) / 30
-  return <span title={c ? `${catName(k)}: ${said(c)}` : undefined} className={`grid place-items-center h-9.5 rounded-lg text-[13px] font-semibold tabular-nums upto-700:h-7.5 upto-700:text-[11.5px] ${v == null ? 'text-muted bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]' : 'bg-[color-mix(in_srgb,var(--tone)_var(--h),var(--surface-2))]'} ${best ? '[box-shadow:inset_0_0_0_2px_color-mix(in_srgb,var(--fastest)_70%,transparent)]' : ''}`}
+  return <span {...tip(c && { who: catName(k), big: c.score == null ? undefined : whole(c.score), say: said(c) })} className={`grid place-items-center h-9.5 rounded-lg text-[13px] font-semibold tabular-nums upto-700:h-7.5 upto-700:text-[11.5px] ${v == null ? 'text-muted bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]' : 'bg-[color-mix(in_srgb,var(--tone)_var(--h),var(--surface-2))]'} ${best ? '[box-shadow:inset_0_0_0_2px_color-mix(in_srgb,var(--fastest)_70%,transparent)]' : ''}`}
     style={{ '--tone': t < 0 ? 'var(--worse)' : 'var(--better)', '--h': `${Math.round(8 + Math.min(1, Math.abs(t)) * 46)}%` } as CSSProperties}>{v == null ? '' : whole(v)}</span>
 }
 

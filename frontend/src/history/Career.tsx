@@ -10,6 +10,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { runs, TEAM_TONE } from '../analysis/picked'
 import { careerYears } from '../methods/history'
 import type { Career, CareerSeason } from '../api/types/career'
+import { tip } from '../ui/tip'
 
 /* A driver's career, year by year: their speed against the other drivers of each season, beside a typical career. Every figure
    comes from the API. */
@@ -100,7 +101,8 @@ function Chart({ d, known }: { d: Career; known: Measured[] }) {
         <text x={L - 9} y={H - B + 26} textAnchor="end">year in F1</text>
         {all.map(s => <g key={s.season}><text x={X(s.season)} y={H - B + 26} textAnchor="middle" className={s.gap ? '[&&]:fill-ink font-[650]' : 'opacity-60'}>{s.year}</text>
           <text x={X(s.season)} y={H - B + 43} textAnchor="middle" className="[&&]:text-[10.5px]">{step < 38 ? String(s.season).slice(2) : s.season}</text>
-          <rect x={X(s.season) - step / 2} y={T - 10} width={step} height={H - T + 8} className="fill-transparent hover:fill-ink-5"><title>{`${s.season}, year ${s.year} · ${name(s)}: ${s.gap ? `${signed(s.gap.pct)} against the average driver (80 %: ${signed(s.gap.lo)} to ${signed(s.gap.hi)}) · ${s.comparisons} comparisons with teammates` : s.reason}${s.typical ? ` · a typical driver: ${signed(s.typical.pct)}` : ''}`}</title></rect></g>)}
+          <rect x={X(s.season) - step / 2} y={T - 10} width={step} height={H - T + 8} className="fill-transparent hover:fill-ink-5" {...tip({ who: String(s.season), side: `year ${s.year} · ${name(s)}`, ...s.gap ? { big: signed(s.gap.pct), say: 'against the average driver', range: { at: s.gap.pct, lo: s.gap.lo, hi: s.gap.hi } } : { why: s.reason ?? 'No figure for this season.' },
+            foot: [s.gap && `80 % range: ${signed(s.gap.lo)} to ${signed(s.gap.hi)} · ${s.comparisons} comparisons with teammates`, s.typical && `A typical driver: ${signed(s.typical.pct)}`].filter(Boolean).join(' · ') || undefined })}/></g>)}
         {teams.map(run => { const a = X(run[0].season) - half * .7, b = X(run[run.length - 1].season) + half * .7, text = name(run[0])
           return <g key={run[0].season} style={colour(run[0].team.name, run[0].season)} className={`${TEAM_TONE} pointer-events-none`}><rect x={a} y={H - 40} width={b - a} height="8" rx="4" className="fill-(--c)"/>
             {text.length * 6.2 < b - a + step * .45 && <text x={(a + b) / 2} y={H - 15} textAnchor="middle" className="font-[650]">{text}</text>}</g> })}

@@ -5,6 +5,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { RatingRace } from '../api/types/ratings-season'
 import type { RatingCategory, RatingRaceDriver } from '../api/types/ratings-race'
+import { tip } from '../ui/tip'
 
 const rtScoreSmall = 'mt-0.75 text-muted text-[10px] tracking-[.12em] uppercase'
 const spanStyle = 'gap-1.5 inline-flex items-center'
@@ -44,7 +45,7 @@ export function ScoreBar({ v, m, tone = 'bg-ink-62', className = '' }: { v: numb
     {v != null && <i className={`absolute left-0 inset-y-0 rounded-[3px] ${tone}`} style={{ width: `${at(Math.min(v, HUNDRED))}%` }}/>}
     {v != null && v > HUNDRED && <i className={`absolute inset-y-0 rounded-r-[3px] brightness-150 saturate-150 ${tone}`} style={{ left: `calc(${at(HUNDRED)}% + 1px)`, width: `calc(${at(v) - at(HUNDRED)}% - 1px)` }}/>}
     <i className="absolute -inset-y-0.5 w-px bg-muted" style={{ left: `${at(HUNDRED)}%` }}/>
-    {m != null && <i className="absolute -inset-y-0.75 -ml-px w-0.5 rounded-[1px] bg-ink" style={{ left: `${at(m)}%` }} title={`Field median ${whole(m)}`}/>}
+    {m != null && <i className="absolute -inset-y-0.75 -ml-px w-0.5 rounded-[1px] bg-ink" style={{ left: `${at(m)}%` }} {...tip({ who: 'Field median', big: whole(m) })}/>}
   </i>
 }
 
@@ -68,7 +69,7 @@ export function DriverCard({ name, team, year, overall, rank, of, stats, scores,
     <header className="gap-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start">
       <span className="px-2.25 py-2 rounded-[14px] relative grid [align-content:space-between] w-18.5 h-21.5 bg-transparent bg-[linear-gradient(150deg,var(--series),color-mix(in_srgb,var(--series)_55%,#000))] text-white"><small className="text-[10.5px] font-extrabold tracking-[.1em]">{code(name)}</small><b className="justify-self-end text-[40px] leading-[.9] font-extrabold tracking-[-.04em]">{rank}</b></span>
       <div className="rt-who"><p className="eyebrow">{eyebrow}</p><h3 className="text-[21px] leading-[1.08] font-[750] tracking-[-.02em] [.rt-card.featured_&]:text-[25px]">{first && <>{first} </>}<span className="whitespace-nowrap">{last}</span></h3><p>{teamDisplayName(team, year)}</p></div>
-      <div className="grid justify-items-end text-right"><b className="text-[44px] font-light tracking-[-.04em] leading-none tabular-nums [.rt-card.featured_&]:text-[54px]">{overall == null ? '–' : two(overall)}</b><small className={rtScoreSmall}>overall / 10</small><small className={rtScoreSmall}>No. {rank} of {of}</small></div>
+      <div className="grid justify-items-end text-right"><b className="text-[44px] font-light tracking-[-.04em] leading-none tabular-nums [.rt-card.featured_&]:text-[54px]">{overall == null ? '–' : two(overall)}</b><small className={rtScoreSmall} {...tip({ who: 'Overall', text: 'How all seven categories, each with its weight, add up, out of 10.' })}>overall / 10</small><small className={rtScoreSmall}>No. {rank} of {of}</small></div>
     </header>
     <div className="mt-4 mb-3.5 gap-2 grid grid-cols-3">{stats.map(s => <p className="px-2.5 py-2 gap-0.5 rounded-[10px] border border-line bg-surface grid min-w-0" key={s.label}><b className="text-[16px] font-[650] tabular-nums">{s.value}</b><small className="truncate text-muted text-[9.5px] tracking-[.1em] uppercase">{s.label}</small></p>)}</div>
     <ul className="gap-2.25 grid">{CATS.map(([k, label]) => { const v = scores[k], m = medians[k]
@@ -103,7 +104,7 @@ export function FieldTable({ rows, year, sort, selected, select, note, rounds }:
   const key = sort === 'Overall' ? null : CATS.find(c => c[1] === sort)![0]
   return <>
     <div className="overflow-x-auto"><table className="rt-field w-full border-separate [border-spacing:0_4px] text-[13px]" style={{ '--n': rounds ?? 0 } as CSSProperties}>
-      <thead><tr><th>#</th><th>Driver</th>{rows.some(r => r.races != null) && <th className="num">GPs</th>}<th className="num">Overall</th>
+      <thead><tr><th>#</th><th>Driver</th>{rows.some(r => r.races != null) && <th className="num">GPs</th>}<th className="num" {...tip({ who: 'Overall', text: 'How all seven categories, each with its weight, add up, out of 10.' })}>Overall</th>
         {CATS.map(([k, , s]) => <th key={k} className={'text-center w-17.5 upto-760:hidden' + (k === key ? ' on' : '')}>{s}</th>)}{rounds ? <th className="min-w-55">Form, round by round</th> : null}</tr></thead>
       <tbody>{order.map((r, i) => <tr key={r.id} className={'rt-pick cursor-pointer focus-visible:[outline:2px_solid_var(--text)] focus-visible:-outline-offset-2' + (r.id === selected ? ' on' : '')} tabIndex={0} aria-selected={r.id === selected}
         onClick={() => select(r.id)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(r.id) } }}>
@@ -112,10 +113,10 @@ export function FieldTable({ rows, year, sort, selected, select, note, rounds }:
         {r.races != null && <td className={`num ${rtFieldTd}`}>{r.races}</td>}
         <td className="num text-[17px] font-light tracking-[-.02em] first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px]">{r.overall == null ? <span className="text-muted text-[12px] font-medium whitespace-nowrap">{r.status ? `DNF · ${r.status.toLowerCase()}` : 'not rated'}</span> : two(r.overall)}</td>
         {CATS.map(([k]) => { const v = r.scores[k], soft = r.soft?.has(k)
-          return <td key={k} className="text-center w-17.5 first:rounded-l-[10px] first:rounded-r-none upto-760:hidden [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px]" title={r.tips?.[k]}>{v == null ? <span className="rt-chip none">–</span>
+          return <td key={k} className="text-center w-17.5 first:rounded-l-[10px] first:rounded-r-none upto-760:hidden [&&]:last:rounded-l-none [&&]:last:rounded-r-[10px]" {...tip(r.tips?.[k] && { who: catName(k), side: r.name, text: r.tips[k] })}>{v == null ? <span className="rt-chip none">–</span>
             : <span className={'rt-chip [&.deep]:text-white' + (soft ? ' outline-1 outline-dashed outline-muted -outline-offset-1' : '') + (step(v, lo, hi) > .55 ? ' deep' : '')} style={chipStyle(step(v, lo, hi))}>{whole(v)}</span>}</td> })}
         {rounds ? <td className={rtFieldTd}><span className="gap-0.75 grid grid-cols-[repeat(var(--n),minmax(6px,1fr))] min-w-50">{(r.form ?? []).map(f => <i key={f.round} className={`rounded-[3px] h-4 bg-[color-mix(in_srgb,var(--chip)_var(--t),transparent)] bg-none [&.dnf]:bg-transparent [&.dnf]:bg-[repeating-linear-gradient(135deg,transparent_0_3px,color-mix(in_srgb,var(--muted)_35%,transparent)_3px_4px)] [&.dnf]:[box-shadow:inset_0_0_0_1px_var(--muted)] [&.out]:bg-transparent [&&]:[&.out]:bg-none [&&]:[&.out]:[box-shadow:inset_0_0_0_1px_color-mix(in_srgb,var(--muted)_35%,transparent)] ${f.v == null ? (f.why ? 'dnf' : 'out') : ''}`}
-          style={f.v == null ? undefined : chipStyle(step(f.v, flo, fhi))} title={`R${f.round} ${f.name}: ${f.v == null ? f.why || 'not entered' : two(f.v)}`}/>)}</span></td> : null}
+          style={f.v == null ? undefined : chipStyle(step(f.v, flo, fhi))} {...tip(f.v == null ? { who: f.name, side: `round ${f.round}`, why: f.why || 'Not entered.' } : { who: f.name, side: `round ${f.round}`, big: two(f.v) })}/>)}</span></td> : null}
       </tr>)}</tbody>
     </table></div>
     <div className="mt-2 gap-x-4 gap-y-1.5 flex justify-between flex-wrap text-muted text-[11.5px]">
@@ -156,9 +157,9 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
         {drives.map((d, i) => { const v = d.d?.overall, best = v != null && d.field.length > 0 && v >= Math.max(...d.field) - 1e-9
           return <g key={d.round} className="rt-pt cursor-pointer" onClick={() => v != null && pick(d.round)}>
             <rect x={x(i) - (W - l - r) / drives.length / 2} width={(W - l - r) / drives.length} y={t} height={H - t - b} className="fill-transparent [.rt-pt:hover_&]:fill-ink-4"/>
-            {v != null ? <circle cx={x(i)} cy={y(v)} r={best ? 6 : round === d.round ? 5 : 3.6} className={`fill-(color:--chip) stroke-canvas stroke-[number:1.5] [&.on]:stroke-2 [&.best]:fill-canvas [&.best]:stroke-(color:--chip) [&.best]:stroke-2 [&&]:[&.on]:stroke-ink ${(best ? 'best' : '') + (round === d.round ? ' on' : '')}`}>
-              <title>{`R${d.round} ${place(d.name)}: ${two(v)}${best ? ' · best drive of the race' : ''}${d.field.length >= 4 ? ` · middle half of the field ${quantile(d.field, .25).toFixed(2)}–${quantile(d.field, .75).toFixed(2)}` : ''}`}</title></circle>
-              : <text x={x(i)} y={H - b - 6} textAnchor="middle" className="fill-muted text-[8.5px] font-bold"><title>{`R${d.round} ${place(d.name)}: ${d.d ? (d.d.status || 'not rated') : 'not entered'}`}</title>{d.d ? 'DNF' : '·'}</text>}
+            {v != null ? <circle cx={x(i)} cy={y(v)} r={best ? 6 : round === d.round ? 5 : 3.6} className={`fill-(color:--chip) stroke-canvas stroke-[number:1.5] [&.on]:stroke-2 [&.best]:fill-canvas [&.best]:stroke-(color:--chip) [&.best]:stroke-2 [&&]:[&.on]:stroke-ink ${(best ? 'best' : '') + (round === d.round ? ' on' : '')}`} {...tip({ who: place(d.name), side: `round ${d.round}`, big: two(v), say: best ? 'best drive of the race' : undefined, foot: d.field.length >= 4 ? `middle half of the field: ${quantile(d.field, .25).toFixed(2)} to ${quantile(d.field, .75).toFixed(2)}` : undefined, go: 'see this drive' })}>
+              </circle>
+              : <text x={x(i)} y={H - b - 6} textAnchor="middle" className="fill-muted text-[8.5px] font-bold" {...tip({ who: place(d.name), side: `round ${d.round}`, why: d.d ? (d.d.status || 'not rated') : 'not entered' })}>{d.d ? 'DNF' : '·'}</text>}
             <text x={x(i)} y={H - b + 14} textAnchor="middle" className={rtAxis}>{d.round}</text>
           </g> })}
         {round != null && (() => { const i = drives.findIndex(d => d.round === round), v = drives[i]?.d?.overall
@@ -169,9 +170,10 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
       <p className="mt-1.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[11.5px]"><span className={spanStyle}><i className="w-3.5 h-0.5 bg-(color:--chip)"/>{name.split(' ').slice(-1)[0]}</span><span className={spanStyle}><i className="rounded-[2px] w-3.5 h-2.25 bg-ink-12"/>middle half of the field</span>
         <span className={spanStyle}><i className="size-2.25 rounded-circle border-2 border-(color:--chip)"/>best drive of the race</span><span className={spanStyle}>DNF: not rated · click a drive for its anatomy</span></p>
     </> : <div className="overflow-x-auto"><table className="rt-heat">
-      <thead><tr><th/>{drives.map(d => <th key={d.round} title={d.name}>{d.round}</th>)}</tr></thead>
+      <thead><tr><th/>{drives.map(d => <th key={d.round} {...tip(d.name)}>{d.round}</th>)}</tr></thead>
       <tbody>{CATS.map(([k, label]) => <tr key={k}><th>{label}</th>{drives.map(d => { const c = d.d?.categories.find(c => c.key === k)
-        return <td key={d.round} onClick={() => d.d?.rated && pick(d.round)} title={`R${d.round} ${place(d.name)} · ${label}: ${!d.d ? 'not entered' : !d.d.rated ? d.d.status || 'not rated' : c?.score == null ? `not rated (${c?.detail ?? ''})` : `${whole(c.score)} · ${said(c)}`}`}>
+        return <td key={d.round} onClick={() => d.d?.rated && pick(d.round)} {...tip(d.d?.rated && c?.score != null ? { who: place(d.name), side: label, big: whole(c.score), foot: said(c), go: 'see this drive' }
+          : { who: place(d.name), side: label, why: !d.d ? 'not entered' : !d.d.rated ? d.d.status || 'not rated' : `not rated (${c?.detail ?? ''})` })}>
           {c?.score != null ? <span className={'rt-chip px-0 py-1 rounded-[5px] min-w-0 text-[10px] w-full [&.deep]:text-white' + (step(c.score, clo, chi) > .55 ? ' deep' : '')} style={chipStyle(step(c.score, clo, chi))}>{whole(c.score)}</span>
             : <span className="rt-chip none px-0 py-1 rounded-[5px] min-w-0 text-[10px] w-full">{d.d && !d.d.rated ? '' : '–'}</span>}</td> })}</tr>)}</tbody>
     </table></div>}
@@ -191,12 +193,12 @@ export function Anatomy({ d, race, eyebrow }: { d: RatingRaceDriver; race: Ratin
   const missing = d.categories.filter(c => c.score == null).map(c => catName(c.key).toLowerCase())
   const sum = parts.reduce((a, p) => a + p.part, 0)
   return <Card className="rt-anatomy" eyebrow={eyebrow} title={race.name}
-    actions={<p className="grid justify-items-end"><b className="text-[40px] font-light tracking-[-.04em] leading-none">{d.overall == null ? '–' : two(d.overall)}</b><small className="text-muted text-[10px] tracking-[.12em] uppercase">overall</small></p>}>
+    actions={<p className="grid justify-items-end"><b className="text-[40px] font-light tracking-[-.04em] leading-none">{d.overall == null ? '–' : two(d.overall)}</b><small className="text-muted text-[10px] tracking-[.12em] uppercase" {...tip({ who: 'Overall', text: 'How all seven categories, each with its weight, add up, out of 10.' })}>overall</small></p>}>
     <p className="card-sub">{d.driver.name} · how the seven categories add up to the rating (score × weight{missing.length ? `; ${missing.join(', ')} unmeasured, the other weights rescaled` : ''}){d.rated && sum > 9 ? `. They sum to ${two(sum)}, which is ${two(d.overall ?? 0)} on the scale that never reaches 10` : ''}</p>
     {d.rated ? <>
       <div className="rt-stack mt-3.5 mb-1.5 overflow-hidden rounded-[10px] [container-type:inline-size]" style={{ '--chars': parts.reduce((n, p) => n + p.text.length, 0) } as CSSProperties}><div className="gap-0.5 flex [@container_(max-width:480px)]:flex-wrap">{parts.map(({ c, part, text }) =>
         <span key={c.key} className={`px-0 py-2.25 flex-auto leading-[16px] text-center whitespace-nowrap text-[min(10.5px,calc((100cqi_-_66px)/(var(--chars)_*_.49)))] font-bold text-white bg-[color-mix(in_srgb,var(--chip)_85%,transparent)] [&:nth-child(even)]:bg-[color-mix(in_srgb,var(--chip)_65%,transparent)] [&&]:[@container_(max-width:480px)]:px-2 [&&]:[@container_(max-width:480px)]:py-1.75 [&&]:[@container_(max-width:480px)]:text-[10.5px]`}
-          title={`${catName(c.key)}: ${whole(c.score)} × ${(c.weight / wsum * 100).toFixed(1)} % = ${part.toFixed(2)}`}>{text}</span>)}</div></div>
+          {...tip({ who: catName(c.key), rows: [['Score', whole(c.score)], ['Weight', `${(c.weight / wsum * 100).toFixed(1)} %`], ['Adds', part.toFixed(2)]] })}>{text}</span>)}</div></div>
       <dl className="rt-why mt-1.5 grid">{d.categories.map(c => <div className="py-2.5 gap-3 border-t border-t-line grid grid-cols-[110px_40px_minmax(0,1fr)] items-baseline [&&]:upto-760:grid-cols-[90px_34px_minmax(0,1fr)]" key={c.key}><dt className="text-[13px] font-[650]">{catName(c.key)}</dt><dd className={'text-ink text-[15px] leading-[1.45] font-bold text-right tabular-nums'}>{whole(c.score)}</dd>
         <dd className="text-muted text-[12.5px] leading-[1.45]">{c.basis === 'none' ? `not rated (${c.detail}): its weight went to the other categories` : c.basis === 'neutral' ? `${c.detail}: counts as the average drive` : said(c)}</dd></div>)}</dl>
     </> : <p className={rtNote}>Not rated: {d.status ? `did not finish (${d.status.toLowerCase()})` : 'no rating this race'}. A driver who did not finish is not rated and the race does not count in his season.</p>}

@@ -9,6 +9,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { RatingRace } from '../api/types/ratings-season'
 import type { RatingRaceDriver } from '../api/types/ratings-race'
 import { CATS, code, place, said, two, whole, type Cat, type Scores } from './RatingsViews'
+import { tip } from '../ui/tip'
 
 const hhRecordB = 'text-[54px] font-light leading-none tracking-[-.04em] tabular-nums'
 const hhStatsLi = 'px-4 py-2.75 gap-2.5 rounded-xl border border-line grid grid-cols-[1fr_auto_1fr] items-center bg-surface text-[15px] tabular-nums'
@@ -120,13 +121,13 @@ function Races({ rows, a, b, ca, cb, shared, open, pick }: { rows: Row[]; a: Sid
     <svg viewBox={`0 0 ${W} ${H}`} className="hh-chart block w-full h-auto" role="img" aria-label={`${a.name} and ${b.name}: the overall of every drive`}>
       {ticks.map(v => <g key={v}><line x1={l} x2={W} y1={y(v)} y2={y(v)} className="stroke-line"/><text className="fill-muted text-[10px] tabular-nums" x={l - 8} y={y(v) + 3.5} textAnchor="end">{v}</text></g>)}
       {rows.map((d, i) => { const both = d.va != null && d.vb != null, w = ahead(d.va, d.vb, 2)
-        const say = (s: Side, v: number | null, e?: RatingRaceDriver) => `${last(s.name)} ${v != null ? two(v) : !e ? 'not entered' : `not rated${e.status ? ` (${e.status.toLowerCase()})` : ''}`}`
+        const say = (v: number | null, e?: RatingRaceDriver) => v != null ? two(v) : !e ? 'not entered' : `not rated${e.status ? ` (${e.status.toLowerCase()})` : ''}`
         // a drive without a rating: a tag under the chart, the second driver's above the first's when both have one
         const tag = (c: CSSProperties, e: RatingRaceDriver | undefined, up: boolean) => <g className="tint" style={c} transform={`translate(${x(i)} ${H - foot + (up ? -9 : 8)})`}>
           <rect className="fill-canvas stroke-(color:--series)" x="-13" y="-8" width="26" height="14" rx="4"/><text className="fill-muted text-[7.5px] tabular-nums font-extrabold" y="2.5" textAnchor="middle">{e ? 'DNF' : 'OUT'}</text></g>
         const at = (v: number, c: CSSProperties) => <circle className="tint fill-(color:--series) transition-[cy] duration-450" style={c} cx={x(i)} cy={y(v)} r="6"/>
-        return <g key={d.round} className={`[&.hh-dim]:opacity-22 [&.hh-race]:cursor-pointer ${(both ? 'hh-race' : '') + (shared && !both ? ' hh-dim' : '')}`} onClick={both ? () => pick(d.round) : undefined}>
-          <title>{`Round ${d.round} · ${place(d.name)}: ${say(a, d.va, d.x)}, ${say(b, d.vb, d.y)}`}</title>
+        return <g key={d.round} className={`[&.hh-dim]:opacity-22 [&.hh-race]:cursor-pointer ${(both ? 'hh-race' : '') + (shared && !both ? ' hh-dim' : '')}`} onClick={both ? () => pick(d.round) : undefined} {...tip({ who: `Round ${d.round}`, side: place(d.name), duel: both ? { a: last(a.name), b: last(b.name), to: (d.va! - d.vb!) / (ticks[0] - ticks[ticks.length - 1]), tones: [ca, cb] } : undefined,
+            rows: [[last(a.name), say(d.va, d.x)], [last(b.name), say(d.vb, d.y)]], go: both ? 'compare this race' : undefined })}>
           <rect x={x(i) - Math.min(step, 30) / 2} y={t - 10} width={Math.min(step, 30)} height={H - t} rx="8" className={'fill-transparent [&&&]:[&.on]:fill-ink-9 [.hh-race:hover_&]:fill-ink-5' + (open === d.round ? ' on' : '')}/>
           {both && w !== 0 && <line className="tint stroke-(color:--series) stroke-3 opacity-55" style={w > 0 ? ca : cb} x1={x(i)} x2={x(i)} y1={y(d.va!)} y2={y(d.vb!)}/>}
           {d.vb != null ? at(d.vb, cb) : tag(cb, d.y, d.va == null)}{d.va != null ? at(d.va, ca) : tag(ca, d.x, false)}
