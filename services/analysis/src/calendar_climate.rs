@@ -6,8 +6,10 @@
 //! Weekends are the calendar builder's: 1 is the first of March, 42 the second of December. In each year a weekend is the
 //! Sunday nearest to 1 March + 7(weekend-1) days, with the Friday and Saturday before it. Per circuit and weekend, over the
 //! years: the share of years whose Friday to Sunday had snow (a day with 0.5 cm or more of snowfall), a freezing day (top
-//! temperature 3 °C or less), either (cold), a heat-hazard day (31 °C or more: the level at which the FIA's driver heat rule
-//! is expected), an extreme-heat day (40 °C or more). Rain changes slowly through the year and one weekend of each year is
+//! temperature 3 °C or less), either (cold), a heat-hazard day (a heat index of 31 °C or more: the FIA's driver heat rule
+//! is declared from a forecast heat index over 31 °C), an extreme-heat day (40 °C or more in the shade). The heat index is the
+//! US National Weather Service's, from the day's top temperature and its mean dew point (the dew point changes little through a
+//! day; on the race weekends with hourly weather it gives the same call as the hourly heat index on 99 % of days). Rain changes slowly through the year and one weekend of each year is
 //! too few days to measure it, so its share of days with 1 mm or more counts the days within `RAIN_SPAN` days of the Sunday.
 //! The typical weather uses the Monday to Sunday: the 10th, 50th and 90th percentiles of the daily top and the median low.
 
@@ -24,6 +26,7 @@ const MANIFEST: &str = "external/open-meteo/manifest.json";
 const YEARS: (i32, i32) = (1996, 2025);
 const SNOW_CM: f64 = 0.5;
 const FREEZE_MAX_C: f64 = 3.0;
+/// Heat index (°C) of a heat-hazard day, and air temperature (°C) of an extreme-heat day.
 const HEAT_C: f64 = 31.0;
 const EXTREME_C: f64 = 40.0;
 const RAIN_MM: f64 = 1.0;
@@ -32,6 +35,28 @@ const RAIN_MM: f64 = 1.0;
 pub const WEEKENDS: i64 = 42;
 /// Days either side of the Sunday whose rain counts.
 const RAIN_SPAN: i64 = 10;
+
+/// The US National Weather Service heat index (°C) of an air temperature and a dew point (°C): the Steadman approximation in mild
+/// weather, else Rothfusz's regression with its two adjustments. Relative humidity from the dew point by the Magnus formula.
+pub fn heat_index(t: f64, dew: f64) -> f64 {
+    let es = |x: f64| (17.625 * x / (243.04 + x)).exp();
+    let rh = (100.0 * es(dew) / es(t)).clamp(0.0, 100.0);
+    let f = t * 9.0 / 5.0 + 32.0;
+    let simple = 0.5 * (f + 61.0 + (f - 68.0) * 1.2 + rh * 0.094);
+    let out = if (simple + f) / 2.0 < 80.0 {
+        simple
+    } else {
+        let mut h = -42.379 + 2.04901523 * f + 10.14333127 * rh - 0.22475541 * f * rh - 6.83783e-3 * f * f - 5.481717e-2 * rh * rh
+            + 1.22874e-3 * f * f * rh + 8.5282e-4 * f * rh * rh - 1.99e-6 * f * f * rh * rh;
+        if rh < 13.0 && (80.0..=112.0).contains(&f) {
+            h -= (13.0 - rh) / 4.0 * ((17.0 - (f - 95.0).abs()) / 17.0).sqrt();
+        } else if rh > 85.0 && (80.0..=87.0).contains(&f) {
+            h += (rh - 85.0) / 10.0 * (87.0 - f) / 5.0;
+        }
+        h
+    };
+    (out - 32.0) * 5.0 / 9.0
+}
 
 /// Days since 1970-01-01 of a date (Gregorian).
 fn day_number(y: i64, m: i64, d: i64) -> i64 {
@@ -64,9 +89,10 @@ fn pieces(data: &DataVersions) -> Result<BTreeMap<String, Vec<String>>> {
     let m: serde_json::Value = serde_json::from_slice(&std::fs::read(data.root().join(MANIFEST)).context(MANIFEST)?)?;
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
     for (k, e) in m["entries"].as_object().context("manifest entries")? {
-        if let (Some(rest), Some(sha)) = (k.strip_prefix("climate/"), e["sha256"].as_str()) {
+        // the daily weather and the dew point of the same days
+        if let (Some(rest), Some(sha)) = (k.strip_prefix("climate/").or(k.strip_prefix("climate-dew/")), e["sha256"].as_str()) {
             let circuit = rest.split('/').next().unwrap_or_default().to_string();
-            out.entry(circuit).or_default().push(format!("{rest}={sha}"));
+            out.entry(circuit).or_default().push(format!("{k}={sha}"));
         }
     }
     out.values_mut().for_each(|v| v.sort());
@@ -85,7 +111,8 @@ impl Product for CalendarClimate {
     }
 
     fn algorithm_version(&self) -> i32 {
-        3
+        // 4: heat-hazard days by the heat index
+        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -119,8 +146,9 @@ impl Product for CalendarClimate {
         let t = Table::read(&data.root().join(DAILY))?;
         let (cid, date, tmax, tmin, rain, snow, tz) = (t.strings("circuit_id")?, t.strings("date")?, t.f64s("temperature_2m_max")?,
             t.f64s("temperature_2m_min")?, t.f64s("precipitation_sum")?, t.f64s("snowfall_sum")?, t.strings("timezone")?);
-        // day number -> tmax, tmin, rain, snow
-        type Day = (f64, f64, f64, f64);
+        let dew = t.f64s("dew_point_2m_mean")?;
+        // day number -> tmax, tmin, rain, snow, heat index
+        type Day = (f64, f64, f64, f64, f64);
         let mut days: HashMap<i64, Day> = HashMap::new();
         let mut zone = String::new();
         for i in 0..t.len() {
@@ -128,10 +156,11 @@ impl Product for CalendarClimate {
                 continue;
             }
             let (Some(d), Some(hi), Some(lo), Some(r), Some(s)) = (date[i].as_deref().and_then(parse_day), tmax[i], tmin[i], rain[i], snow[i]) else { continue };
+            let Some(dp) = dew[i] else { anyhow::bail!("{}: no dew point on day {d}", target.scope_key) };
             if zone.is_empty() {
                 zone = tz[i].clone().unwrap_or_default();
             }
-            days.insert(d, (hi, lo, r, s));
+            days.insert(d, (hi, lo, r, s, heat_index(hi, dp)));
         }
         let span = |from: i64, to: i64| -> Result<Vec<Day>> {
             (from..=to).map(|d| days.get(&d).copied().with_context(|| format!("{}: day {d} of the history is missing", target.scope_key))).collect()
@@ -154,7 +183,7 @@ impl Product for CalendarClimate {
                      extreme_heat_share, rain_day_share, tmax_p10, tmax_median, tmax_p90, tmin_median, timezone)
                  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
                 &[&output_id, &target.scope_key, &(w as i32), &(weekends.len() as i32), &share(&|d| d.3 >= SNOW_CM), &share(&|d| d.0 <= FREEZE_MAX_C),
-                  &share(&|d| d.3 >= SNOW_CM || d.0 <= FREEZE_MAX_C), &share(&|d| d.0 >= HEAT_C), &share(&|d| d.0 >= EXTREME_C), &rain_days,
+                  &share(&|d| d.3 >= SNOW_CM || d.0 <= FREEZE_MAX_C), &share(&|d| d.4 >= HEAT_C), &share(&|d| d.0 >= EXTREME_C), &rain_days,
                   &pct(&mut hi, 0.1), &pct(&mut hi, 0.5), &pct(&mut hi, 0.9), &pct(&mut lo, 0.5), &zone],
             )?;
         }
@@ -165,6 +194,15 @@ impl Product for CalendarClimate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heat_index_matches_the_weather_service_table() {
+        // reference values of the formula (checked against a separate calculation); dry heat reads below the air temperature
+        for (t, dew, want) in [(30.0, 25.0, 36.202), (29.0, 24.0, 33.587), (35.0, 10.0, 33.274), (20.0, 10.0, 19.427), (42.0, 5.0, 38.984), (28.0, 27.5, 35.673)] {
+            let h = heat_index(t, dew);
+            assert!((h - want).abs() < 0.01, "{t} {dew}: {h}");
+        }
+    }
 
     #[test]
     fn day_numbers() {

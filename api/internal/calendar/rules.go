@@ -22,7 +22,7 @@ const (
 	RecentYears = 20
 	// climate limits: share of years with the event on the race weekend (Friday to Sunday)
 	BlockedColdShare     = 0.30 // snow (0.5 cm or more) or a freezing day (top 3 C or less): the venue is blocked that weekend
-	WarnHeatShare        = 0.50 // a day of 31 C or more (the FIA's driver heat rule is likely)
+	WarnHeatShare        = 0.50 // a day with a heat index of 31 C or more (the FIA's driver heat rule is likely)
 	WarnExtremeHeatShare = 0.30 // a day of 40 C or more
 )
 
