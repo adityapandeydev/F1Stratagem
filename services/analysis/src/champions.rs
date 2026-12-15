@@ -100,6 +100,27 @@ pub fn field(cars: &BTreeMap<String, f64>, regular: &BTreeSet<String>) -> Option
     Some([second, third, Some(middle), Some(last)])
 }
 
+/// A season's 2nd, 3rd, middle and last car: the gaps and their draws.
+type FieldRow<'a> = ((View, i64), [Option<f64>; 4], &'a [Vec<f64>; 4]);
+
+/// Per view, every season's place by the middle and by the last car's gap (1 = the closest), each with its 80 % range over the
+/// draws (the seasons' draws are independent, so the i-th draws of all seasons are one joint draw).
+fn season_places(rows: &[FieldRow]) -> BTreeMap<(View, i64), [[Option<i32>; 3]; 2]> {
+    let mut out: BTreeMap<(View, i64), [[Option<i32>; 3]; 2]> = BTreeMap::new();
+    for view in VIEWS {
+        for (k, f) in [2usize, 3].into_iter().enumerate() {
+            let of: Vec<&FieldRow> = rows.iter().filter(|r| r.0 .0 == view && r.1[f].is_some() && r.2[f].len() == DRAWS).collect();
+            for x in &of {
+                let place = |v: &dyn Fn(&FieldRow) -> f64| 1 + of.iter().filter(|o| v(o) < v(x)).count() as i32;
+                let mut d: Vec<f64> = (0..DRAWS).map(|i| place(&|o| o.2[f][i]) as f64).collect();
+                out.entry(x.0).or_default()[k] =
+                    [Some(place(&|o| o.1[f].unwrap())), Some(percentile(&mut d, 10.0).round() as i32), Some(percentile(&mut d, 90.0).round() as i32)];
+            }
+        }
+    }
+    out
+}
+
 /// A season's cars measured on one basis.
 pub struct Measured {
     pub cars: BTreeMap<String, f64>,
@@ -285,7 +306,8 @@ impl Product for Champions {
     fn algorithm_version(&self) -> i32 {
         // 3: qualifying 1950-1995 on skills known before each weekend (no hindsight); race pace from 1996; constructors' titles
         // 4: the chance of each title with an average driver in the champion's place; the quickest other car; the teams
-        4
+        // 5: each season's place among all seasons by the middle and the last car
+        5
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -475,8 +497,10 @@ impl Product for Champions {
         }
 
         let field_point: BTreeMap<(View, i64), [Option<f64>; 4]> = field_rows.iter().map(|(k, f)| (*k, f.0)).collect();
+        let mut places = season_places(&field_rows.iter().map(|(k, f)| (*k, f.0, &f.1)).collect::<Vec<_>>());
         // write: field and cars
         for (((session, basis), season), (f, mut dv, n, teams)) in field_rows {
+            let [m, l] = places.remove(&((session, basis), season)).unwrap_or_default();
             let lh = |v: &mut Vec<f64>| if v.is_empty() { (None, None) } else { (Some(percentile(v, 10.0)), Some(percentile(v, 90.0))) };
             let [(s_lo, s_hi), (t_lo, t_hi), (m_lo, m_hi), (l_lo, l_hi)] = [lh(&mut dv[0]), lh(&mut dv[1]), lh(&mut dv[2]), lh(&mut dv[3])];
             let conditions = match (session, season) {
@@ -488,10 +512,12 @@ impl Product for Champions {
             };
             tx.execute(
                 "insert into analysis.champion_field (output_id, season, events, teams, second_pct, second_lo, second_hi, third_pct, third_lo, third_hi,
-                     middle_pct, middle_lo, middle_hi, last_pct, last_lo, last_hi, weak, conditions, basis, session)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)",
+                     middle_pct, middle_lo, middle_hi, last_pct, last_lo, last_hi, weak, conditions, basis, session, middle_rank, middle_rank_lo,
+                     middle_rank_hi, last_rank, last_rank_lo, last_rank_hi)
+                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)",
                 &[&out_id, &(season as i32), &(n as i32), &(teams as i32), &f[0], &s_lo, &s_hi, &f[1], &t_lo, &t_hi, &f[2].unwrap(), &m_lo.unwrap_or(f64::NAN),
-                  &m_hi.unwrap_or(f64::NAN), &f[3].unwrap(), &l_lo.unwrap_or(f64::NAN), &l_hi.unwrap_or(f64::NAN), &weak(session, season), &conditions, &basis, &session],
+                  &m_hi.unwrap_or(f64::NAN), &f[3].unwrap(), &l_lo.unwrap_or(f64::NAN), &l_hi.unwrap_or(f64::NAN), &weak(session, season), &conditions, &basis, &session,
+                  &m[0], &m[1], &m[2], &l[0], &l[1], &l[2]],
             )?;
         }
         let name_of = |season: i64, team: &str| team_names.get(&(season, team.to_string())).cloned().unwrap_or_else(|| team.trim_start_matches("f1db:").to_string());
@@ -688,6 +714,19 @@ struct CarRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn seasons_are_placed_from_the_closest_with_the_range_of_the_draws() {
+        let flat = |m: f64, l: f64| [vec![], vec![], vec![m; DRAWS], vec![l; DRAWS]];
+        // 2001 swaps places with 2002 in half of its draws
+        let mut swing = flat(0.5, 3.0);
+        swing[2] = (0..DRAWS).map(|i| if i % 2 == 0 { 0.5 } else { 1.5 }).collect();
+        let (b, c) = (flat(1.0, 2.0), flat(2.0, 1.0));
+        let of = |m: f64, l: f64| [None, None, Some(m), Some(l)];
+        let p = season_places(&[((VIEWS[1], 2001), of(0.5, 3.0), &swing), ((VIEWS[1], 2002), of(1.0, 2.0), &b), ((VIEWS[1], 2003), of(2.0, 1.0), &c)]);
+        assert_eq!(p[&(VIEWS[1], 2001)], [[Some(1), Some(1), Some(2)], [Some(3), Some(3), Some(3)]]);
+        assert_eq!(p[&(VIEWS[1], 2003)], [[Some(3), Some(3), Some(3)], [Some(1), Some(1), Some(1)]]);
+    }
 
     #[test]
     fn cars_level_within_the_tolerance_share_a_rank_and_only_regular_cars_count() {

@@ -156,8 +156,8 @@ type Terms = Vec<(usize, f64)>;
 pub struct Fit {
     /// Driver-seasons in a fixed order; their place in `beta`.
     at: BTreeMap<(String, i64), usize>,
-    beta: DVector<f64>,
-    chol: Cholesky<f64, Dyn>,
+    pub(crate) beta: DVector<f64>,
+    pub(crate) chol: Cholesky<f64, Dyn>,
     model: Model,
 }
 
@@ -300,9 +300,16 @@ pub struct Line {
     pub mates: Vec<String>,
 }
 
-/// The ranking over each driver's best three seasons (`best`) or their whole career.
-pub fn board(session: &str, pairs: &[Pair], who: &People, fit: &Fit, best: bool) -> Result<Vec<Line>> {
-    type Years = [(i64, DVector<f64>)];
+/// One measured season of a driver against its field: the weights of the model's parameters in "steps ahead of the average driver
+/// of the season", and the driver's comparisons with teammates that season.
+pub(crate) struct Year {
+    pub season: i64,
+    pub w: DVector<f64>,
+    pub n: i64,
+}
+
+/// Every driver's measured seasons ([`MIN_PAIR`] comparisons or more), in order.
+pub(crate) fn years(pairs: &[Pair], who: &People, fit: &Fit) -> BTreeMap<String, Vec<Year>> {
     let mut seen: BTreeMap<(&str, i64), i64> = BTreeMap::new();
     for p in pairs {
         *seen.entry((&p.a, p.season)).or_default() += p.n;
@@ -319,38 +326,62 @@ pub fn board(session: &str, pairs: &[Pair], who: &People, fit: &Fit, best: bool)
             rows.entry(*s).or_default().push((d, v));
         }
     }
-    // per driver: their measured seasons, each against its field (the field minus the driver: a lower time is quicker)
-    let mut of: BTreeMap<&str, Vec<(i64, DVector<f64>)>> = BTreeMap::new();
+    // each season against its field (the field minus the driver: a lower time is quicker)
+    let mut of: BTreeMap<String, Vec<Year>> = BTreeMap::new();
     for (s, v) in rows {
         let mean = v.iter().fold(DVector::<f64>::zeros(p), |m, x| m + &x.1) / v.len() as f64;
         for (d, x) in v {
-            of.entry(d).or_default().push((s, &mean - x));
+            of.entry(d.to_string()).or_default().push(Year { season: s, w: &mean - x, n: seen[&(d, s)] });
         }
     }
+    of
+}
+
+/// Seasons enough to rank a driver.
+pub(crate) fn enough(v: &[Year]) -> bool {
+    v.len() >= MIN_SEASONS && v.iter().map(|y| y.n).sum::<i64>() >= MIN_COMPARISONS
+}
+
+/// Three measured seasons in a row (one missing season allowed) with the highest mean, weighted by comparisons. `value`: the
+/// figure of the i-th season. The place of the first.
+pub(crate) fn best_three(v: &[Year], value: &dyn Fn(usize) -> f64) -> Option<usize> {
+    let mut best: Option<(f64, usize)> = None;
+    for i in 0..v.len().saturating_sub(2) {
+        if v[i + 2].season - v[i].season > 3 {
+            continue;
+        }
+        let n: i64 = v[i..i + 3].iter().map(|y| y.n).sum();
+        let x = (i..i + 3).map(|j| value(j) * (v[j].n as f64 / n as f64)).sum::<f64>();
+        if best.is_none_or(|b| x > b.0) {
+            best = Some((x, i));
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// The ranking over each driver's best three seasons (`best`) or their whole career.
+pub fn board(session: &str, pairs: &[Pair], who: &People, fit: &Fit, best: bool) -> Result<Vec<Line>> {
+    let of = years(pairs, who, fit);
+    let p = fit.beta.len();
     // the seasons' mean weighted by comparisons, and the comparisons
-    let combine = |d: &str, v: &Years| -> (DVector<f64>, i64) {
-        let n: i64 = v.iter().map(|x| seen[&(d, x.0)]).sum();
-        (v.iter().fold(DVector::zeros(p), |m, x| m + &x.1 * (seen[&(d, x.0)] as f64 / n as f64)), n)
+    let combine = |v: &[Year]| -> (DVector<f64>, i64) {
+        let n: i64 = v.iter().map(|y| y.n).sum();
+        (v.iter().fold(DVector::zeros(p), |m, y| m + &y.w * (y.n as f64 / n as f64)), n)
     };
     let mut lines: Vec<Line> = Vec::new();
     let mut cols: Vec<DVector<f64>> = Vec::new();
     for (d, v) in &of {
-        if v.len() < MIN_SEASONS || combine(d, v).1 < MIN_COMPARISONS {
+        if !enough(v) {
             continue;
         }
-        let mut chosen: Option<&Years> = (!best).then_some(&v[..]);
-        if best {
-            let mut top = f64::NEG_INFINITY;
-            for w in v.windows(3).filter(|w| w[2].0 - w[0].0 <= 3) {
-                let x = combine(d, w).0.dot(&fit.beta);
-                if x > top {
-                    (top, chosen) = (x, Some(w));
-                }
-            }
-        }
-        let Some(v) = chosen else { continue };
-        let (w, n) = combine(d, v);
-        let years: BTreeSet<i64> = v.iter().map(|x| x.0).collect();
+        let v: &[Year] = if best {
+            let Some(i) = best_three(v, &|j| v[j].w.dot(&fit.beta)) else { continue };
+            &v[i..i + 3]
+        } else {
+            v
+        };
+        let (w, n) = combine(v);
+        let years: BTreeSet<i64> = v.iter().map(|y| y.season).collect();
         let mut mates: BTreeMap<&str, i64> = BTreeMap::new();
         for x in pairs.iter().filter(|x| years.contains(&x.season) && (x.a == *d || x.b == *d)) {
             *mates.entry(if x.a == *d { &x.b } else { &x.a }).or_default() += x.n;
@@ -358,7 +389,7 @@ pub fn board(session: &str, pairs: &[Pair], who: &People, fit: &Fit, best: bool)
         let mut mates: Vec<(&str, i64)> = mates.into_iter().collect();
         mates.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
         lines.push(Line {
-            driver: d.to_string(), rank: 0, first: v[0].0, last: v[v.len() - 1].0, steps: w.dot(&fit.beta), lo: 0.0, hi: 0.0, rank_lo: 0, rank_hi: 0,
+            driver: d.to_string(), rank: 0, first: v[0].season, last: v[v.len() - 1].season, steps: w.dot(&fit.beta), lo: 0.0, hi: 0.0, rank_lo: 0, rank_hi: 0,
             comparisons: n, mates: mates.into_iter().take(3).map(|x| x.0.to_string()).collect(),
         });
         cols.push(w);
@@ -392,8 +423,18 @@ pub fn board(session: &str, pairs: &[Pair], who: &People, fit: &Fit, best: bool)
     Ok(lines)
 }
 
+/// The exact teammates.unified and results.race outputs a target names.
+pub(crate) fn upstream_ids(tx: &mut Transaction, target: &Target) -> Result<(Vec<i64>, Vec<i64>)> {
+    let mut ids = |kind: &str| -> Result<Vec<i64>> {
+        let fps: BTreeMap<String, String> =
+            target.inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(kind)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
+        Ok(crate::champions::output_ids(tx, kind, &fps)?.into_values().collect())
+    };
+    Ok((ids(UP[0])?, ids(UP[1])?))
+}
+
 /// The pairs of both sessions and the drivers' ages and first seasons, from exactly these outputs.
-fn load(tx: &mut Transaction, root: &std::path::Path, unified: &[i64], results: &[i64]) -> Result<([Vec<Pair>; 2], People)> {
+pub(crate) fn load(tx: &mut Transaction, root: &std::path::Path, unified: &[i64], results: &[i64]) -> Result<([Vec<Pair>; 2], People)> {
     let mut who = People::default();
     for r in tx.query(&format!("select driver_id, min(season), min(to_char(driver_date_of_birth, 'YYYY-MM')) from analysis.event_results
                                 where output_id = any($1) and session = 'race' and {STARTED} group by 1"), &[&results])? {
@@ -510,12 +551,7 @@ impl Product for FastestDrivers {
     }
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, out_id: i64) -> Result<()> {
-        let mut ids = |kind: &str| -> Result<Vec<i64>> {
-            let fps: BTreeMap<String, String> =
-                target.inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(kind)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
-            Ok(crate::champions::output_ids(tx, kind, &fps)?.into_values().collect())
-        };
-        let (uni, results) = (ids(UP[0])?, ids(UP[1])?);
+        let (uni, results) = upstream_ids(tx, target)?;
         let (all, who) = load(tx, data.root(), &uni, &results)?;
         for (session, pairs) in SESSIONS.iter().zip(&all) {
             for season in pairs.iter().map(|p| p.season).collect::<BTreeSet<i64>>() {
