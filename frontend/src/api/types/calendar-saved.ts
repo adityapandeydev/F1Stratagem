@@ -24,6 +24,7 @@ export interface BuiltSeason {
   infeasible: string | null
   more_km: number | null
   proved: boolean
+  timed_out: boolean
   user: BuiltRoute | null
   venues: string[]
   year: number

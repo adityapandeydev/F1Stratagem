@@ -76,8 +76,10 @@ type BuiltSeason struct {
 	Proved     bool        `json:"proved"`
 	GapKm      float64     `json:"gap_km"`
 	Infeasible *string     `json:"infeasible"`
-	User       *BuiltRoute `json:"user"`
-	Broken     []string    `json:"broken"`
+	// the search ran out of time before it found any order: there may be one, and checking again searches again
+	TimedOut bool        `json:"timed_out"`
+	User     *BuiltRoute `json:"user"`
+	Broken   []string    `json:"broken"`
 	// the user's order is this much longer than the best (km), when they gave one
 	MoreKm *float64 `json:"more_km"`
 }
@@ -310,7 +312,7 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 			r := c.cachedSearch(ids, &p)
 			if r.Feasible {
 				s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Weekends), r.Proved, math.Round(r.Bound)
-			} else {
+			} else if s.TimedOut = r.timedOut(); !s.TimedOut {
 				why := "no order of these venues keeps every rule: the weeks the climate leaves open to them leave no room"
 				s.Infeasible = &why
 			}
@@ -353,7 +355,8 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 }
 
 // cachedSearch: the route search of a set of venues (sorted by id: the route holds their places in that order), kept so
-// that checking again is instant; every year has the same weekends, so the venues alone decide it. The cache holds at most searchCacheSize entries and is emptied when full.
+// that checking again is instant; every year has the same weekends, so the venues alone decide it. A search that ran out
+// of time with no order is not kept. The cache holds at most searchCacheSize entries and is emptied when full.
 func (c *Calendar) cachedSearch(ids []string, p *problem) route {
 	key := strings.Join(ids, " ")
 	c.smu.Lock()
@@ -362,7 +365,9 @@ func (c *Calendar) cachedSearch(ids []string, p *problem) route {
 	if ok {
 		return r
 	}
-	r = p.search(searchLimit)
+	if r = p.search(searchLimit); r.timedOut() {
+		return r
+	}
 	c.smu.Lock()
 	if c.searches == nil || len(c.searches) >= searchCacheSize {
 		c.searches = map[string]route{}

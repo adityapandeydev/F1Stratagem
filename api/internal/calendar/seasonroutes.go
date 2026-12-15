@@ -142,8 +142,9 @@ func seasonRouteKey(stops []Weekend, venues map[string]*Venue) string {
 }
 
 // seasonRoute works out a season: its route as raced and, when it can be compared, the shortest order of its venues and the
-// rules the real calendar breaks.
-func seasonRoute(season int, stops []Weekend, venues map[string]*Venue, limit time.Duration) SeasonRoute {
+// rules the real calendar breaks. False when the search ran out of time before it found any order: the route as raced stands,
+// the comparison is still to be worked out.
+func seasonRoute(season int, stops []Weekend, venues map[string]*Venue, limit time.Duration) (SeasonRoute, bool) {
 	out := SeasonRoute{SeasonRouteSummary: SeasonRouteSummary{Season: season, Races: len(stops)}, Raced: []RouteStop{}, Shortest: []RouteStop{}, Broken: []string{}}
 	for i, w := range stops {
 		d := w.Date
@@ -159,7 +160,7 @@ func seasonRoute(season int, stops []Weekend, venues map[string]*Venue, limit ti
 	}
 	if why := whyNot(stops, venues); why != "" {
 		out.Why = &why
-		return out
+		return out, true
 	}
 	ids := make([]string, len(stops))
 	for i, w := range stops {
@@ -173,10 +174,15 @@ func seasonRoute(season int, stops []Weekend, venues map[string]*Venue, limit ti
 	}
 	p := newProblem(coords, blockedFn(ids, venues))
 	r := p.search(limit)
+	if r.timedOut() {
+		why := "no order that keeps every rule was found in the time the search may take; it is tried again"
+		out.Why = &why
+		return out, false
+	}
 	if !r.Feasible {
 		why := "no order of these venues keeps every rule: the weeks the climate leaves open to them leave no room"
 		out.Why = &why
-		return out
+		return out, true
 	}
 	best := p.routeOut(ids, venues, r.Order, r.Weekends)
 	total := best.TotalKm
@@ -200,11 +206,11 @@ func seasonRoute(season int, stops []Weekend, venues map[string]*Venue, limit ti
 	if out.Broken == nil {
 		out.Broken = []string{}
 	}
-	return out
+	return out, true
 }
 
-// RefreshRoutes works out again every season whose venues, dates, climate or rules changed since it was stored. Returns the
-// seasons worked out.
+// RefreshRoutes works out again every season whose venues, dates, climate or rules changed since it was stored, or whose search
+// ran out of time with no order. Returns the seasons worked out.
 func (c *Calendar) RefreshRoutes(ctx context.Context, now time.Time) (int, error) {
 	vs, err := c.Venues(ctx, now)
 	if err != nil {
@@ -247,9 +253,13 @@ func (c *Calendar) RefreshRoutes(ctx context.Context, now time.Time) (int, error
 		if stored[season] == key {
 			continue
 		}
-		res, err := json.Marshal(seasonRoute(season, stops, venues, seasonRouteLimit))
+		route, finished := seasonRoute(season, stops, venues, seasonRouteLimit)
+		res, err := json.Marshal(route)
 		if err != nil {
 			return done, err
+		}
+		if !finished {
+			key = "" // matches no inputs, so the next refresh searches again
 		}
 		if _, err := c.pool.Exec(ctx, `
 			insert into ref.season_routes (season, input_key, result) values ($1, $2, $3)

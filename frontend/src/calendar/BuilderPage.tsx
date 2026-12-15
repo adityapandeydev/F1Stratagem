@@ -333,6 +333,7 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
         <StripKey view={view} venues={routeVenues}/>
         <div className="mt-4.5 mb-2 gap-2.5 flex flex-wrap items-center justify-between">
           <p className="gap-2.5 flex items-center">{b == null ? (checking ? 'checking…' : '') : b.infeasible ? <span className="bad gap-2 flex flex-wrap">{b.infeasible}</span>
+            : shown.suggested && b.timed_out ? 'No order that keeps every rule was found in the time the search may take. There may be one: change a venue, or place the races yourself.'
             : shown.suggested ? b.best && <>{km(b.best.total_km)} · {b.proved ? 'the shortest order that keeps every rule' : `the best order found, at most ${km(b.gap_km)} above the shortest possible`}</>
             : b.user && <>{km(b.user.total_km)}{b.more_km != null && (b.more_km > 0.5 ? ` · ${km(b.more_km)} more than the best order` : ' · as short as the best order')}</>}
             {shown.suggested && editable && <em className="not-italic text-[11px] font-[750] text-[#8b7cf6] tracking-[.05em] uppercase">Suggested</em>}</p>

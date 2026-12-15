@@ -249,6 +249,9 @@ type route struct {
 	Feasible bool
 }
 
+// timedOut: the time ran out before any order was found, which says nothing about whether one exists.
+func (r route) timedOut() bool { return !r.Feasible && !r.Proved }
+
 // search: the shortest feasible order of all venues by branch and bound (depth first, nearest venues first; a partial
 // route is dropped when its travel plus a minimum spanning tree of the rest and the cheapest link to it cannot beat the
 // best found, or when no valid week is left for it).
@@ -270,7 +273,7 @@ func (p *problem) search(limit time.Duration) route {
 			return
 		}
 		nodes++
-		if nodes&1023 == 0 && time.Now().After(deadline) {
+		if nodes&1023 == 1 && time.Now().After(deadline) {
 			stopped = true
 			return
 		}

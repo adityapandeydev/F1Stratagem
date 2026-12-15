@@ -3,6 +3,7 @@ package calendar
 import (
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,8 +28,8 @@ func TestSeasonRoute(t *testing.T) {
 		venues[id] = &Venue{Circuit: Circuit{ID: id, Name: id, Locality: "L" + id, Latitude: &lat, Longitude: &lon}, Climate: ok}
 		stops = append(stops, Weekend{Circuit: venues[id].Circuit, Date: time.Date(2026, 3, 1+7*k, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)})
 	}
-	r := seasonRoute(2026, stops, venues, 5*time.Second)
-	if r.Why != nil || r.ShortestKm == nil || !r.Proved {
+	r, finished := seasonRoute(2026, stops, venues, 5*time.Second)
+	if !finished || r.Why != nil || r.ShortestKm == nil || !r.Proved {
 		t.Fatalf("%+v", r.SeasonRouteSummary)
 	}
 	leg := km(0, 0, 0, 5)
@@ -46,17 +47,32 @@ func TestSeasonRoute(t *testing.T) {
 		t.Error("the zig-zag calendar breaks the rules")
 	}
 
+	// out of time before any order was found: not "no order exists", and not finished
+	if r, finished := seasonRoute(2026, stops, venues, -time.Second); finished || r.ShortestKm != nil || r.Why == nil || !strings.Contains(*r.Why, "tried again") || r.RealKm != want {
+		t.Errorf("out of time: finished %v, %+v", finished, r.SeasonRouteSummary)
+	}
+	// every weekend blocked by the climate: proved that no order exists
+	shut := make([]ClimateWeekend, Weekends)
+	for w := range shut {
+		shut[w] = ClimateWeekend{Weekend: w + 1, Status: "blocked", Why: []string{}}
+	}
+	venues["v03"].Climate = shut
+	if r, finished := seasonRoute(2026, stops, venues, 5*time.Second); !finished || r.Why == nil || !strings.HasPrefix(*r.Why, "no order of these venues") {
+		t.Errorf("no order: finished %v, %+v", finished, r.SeasonRouteSummary)
+	}
+	venues["v03"].Climate = ok
+
 	// a venue raced twice, too few races, and a venue without climate cannot be compared
 	twice := append(append([]Weekend{}, stops[:15]...), stops[0])
-	if r := seasonRoute(2026, twice, venues, time.Second); r.Why == nil || r.ShortestKm != nil || len(r.Raced) != 16 {
+	if r, _ := seasonRoute(2026, twice, venues, time.Second); r.Why == nil || r.ShortestKm != nil || len(r.Raced) != 16 {
 		t.Errorf("twice: %+v", r.SeasonRouteSummary)
 	}
-	if r := seasonRoute(2026, stops[:15], venues, time.Second); r.Why == nil || *r.Why != "15 races: the builder takes 16 to 24" {
+	if r, _ := seasonRoute(2026, stops[:15], venues, time.Second); r.Why == nil || *r.Why != "15 races: the builder takes 16 to 24" {
 		t.Errorf("15 races: %v", r.Why)
 	}
 	why := "its climate is not computed yet"
 	venues["v03"].Unavailable = &why
-	if r := seasonRoute(2026, stops, venues, time.Second); r.Why == nil || *r.Why != "Lv03: "+why {
+	if r, _ := seasonRoute(2026, stops, venues, time.Second); r.Why == nil || *r.Why != "Lv03: "+why {
 		t.Errorf("no climate: %v", r.Why)
 	}
 	// the key changes with the venues' climate and the dates, and only with them
