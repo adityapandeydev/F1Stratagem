@@ -13,7 +13,8 @@ import { PickRace } from './RaceStory'
 import type { EventFastestLaps } from '../api/types/event-fastest-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { Tyre } from './Tyre'
-import { PartColumns, PoleCard, SectorOwners, TrapDots, type Row } from './FastestViews'
+import { barRight } from './bar'
+import { PartColumns, PoleCard, SectorOwners, SectorPlace, TrapDots, useSectorMap, type Row, type SectorMap } from './FastestViews'
 import { tip } from '../ui/tip'
 
 const flTrack = 'rounded-sm relative block h-2.25 bg-[color-mix(in_srgb,var(--line)_40%,transparent)]'
@@ -57,6 +58,7 @@ function FastestFor({ year, round, session }: { year: number; round: number; ses
     }))
     return state.data.drivers.map(d => ({ ...d, step: steps.get(d.driver.id) ?? 0 }))
   }, [state])
+  const map = useSectorMap(state.status === 'ok' ? state.data.event : undefined, state.status === 'ok' ? state.data.best : undefined)
   if (state.status === 'loading') return <Loading label="Loading the laps…"/>
   if (state.status === 'error') return <Card className="champ-full" title="No laps"><Empty>{year < 2018 ? 'Lap data starts in 2018.'
     : state.error.status === 404 ? 'No laps published for this session.' : 'The laps could not be loaded.'}</Empty></Card>
@@ -64,11 +66,11 @@ function FastestFor({ year, round, session }: { year: number; round: number; ses
   const qualifying = session === 'qualifying' || session === 'sprint_qualifying'
   return <>
     <div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
-      <SectorOwners data={d} rows={rows} year={year}/>
+      <SectorOwners data={d} rows={rows} year={year} map={map}/>
       <PoleCard data={d} rows={rows} year={year} qualifying={qualifying}/>
     </div>
     <Leaderboard data={d} rows={rows} year={year} qualifying={qualifying}/>
-    <SectorGaps data={d} rows={rows} year={year}/>
+    <SectorGaps data={d} rows={rows} year={year} map={map}/>
     <div className="pace-pair">
       {qualifying && d.parts.length > 1 && <Parts data={d} rows={rows} year={year}/>}
       <SpeedTraps data={d} rows={rows} year={year}/>
@@ -116,23 +118,32 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
   </Card>
 }
 
-/** Gap to the session's best time in each sector, driver by driver. */
-function SectorGaps({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
+/** Each sector in its own panel: its best time, whose it is and where on the circuit, then every driver's gap to it. */
+function SectorGaps({ data, rows, year, map }: { data: EventFastestLaps; rows: Row[]; year: number; map: SectorMap }) {
+  const results = useApi(signal => api.results(data.event.event_key, signal), [data.event.event_key])
+  const names = new Map(results.status === 'ok' ? results.data.results.map(r => [r.driver.id, r.driver.family_name]) : [])
   const sectors = (['s1', 's2', 's3'] as const).map((k, n) => {
     const top = data.best[k]
     const list = rows.filter(r => r[k] != null && top != null).map(r => ({ r, gap: r[k]! - top! })).sort((a, b) => a.gap - b.gap)
-    return { k, n: n + 1, top, list, max: Math.max(...list.map(x => x.gap), .05) }
+    return { k, n: n + 1, top, list, max: Math.max(...list.map(x => x.gap), .05), best: list.filter(x => x.gap < 1e-6).map(x => names.get(x.r.driver.id) ?? x.r.driver.code) }
   })
   return <Card className="champ-full" eyebrow="Sectors" title="Best sector gaps">
-    <div className="gap-5.5 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <div key={s.k}>
-      <h3 className="mb-2 text-[14px]">Sector {s.n} <small className="ml-1.5 text-muted font-medium text-[12px]">{s.top != null ? `best ${sec(s.top)} s` : ''}</small></h3>
-      <ol className="gap-0.75 grid">{s.list.map(({ r, gap }) => <li key={r.driver.id} className="tint gap-2 grid grid-cols-[38px_minmax(0,1fr)_64px] items-center text-[12px]" style={colour(r.driver.team.name, year, r.step)}
-        {...tip({ who: r.driver.code, side: `Sector ${s.n}`, big: `${sec(r[s.k]!)} s`, say: gap < 1e-6 ? 'the best of all' : `${sec(gap)} s off the best` })}>
-        <span className="font-semibold">{r.driver.code}</span>
-        <span className={flTrack}><span className={flTrackSpan} style={{ width: `${Math.max(1.5, gap / s.max * 100)}%` }}/></span>
-        <span className={'text-muted text-right tabular-nums [&.fl-best]:text-(color:--fastest)' + (gap < 1e-6 ? ' fl-best' : '')}>{gap < 1e-6 ? sec(r[s.k]!) : '+' + sec(gap)}</span>
-      </li>)}</ol>
-    </div>)}</div>
+    <div className="gap-4 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <section key={s.k} className="px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_20%_0,color-mix(in_srgb,var(--fastest)_13%,transparent),transparent),var(--surface-2)]">
+      <header className="mb-2.5 gap-3 grid grid-cols-[minmax(0,1fr)_122px] items-center min-h-23">
+        <div><h3 className="eyebrow">Sector {s.n}</h3>
+          <b className="block text-[37px] font-light tracking-[-.035em] leading-[1.15] text-(color:--fastest) tabular-nums">{s.top != null ? <>{sec(s.top)}<small className="ml-1 text-[15px] tracking-normal">s</small></> : '–'}</b>
+          <p className="text-[12.5px] text-muted">{s.best.length ? <>best: <b className="font-[650] text-ink">{s.best.join(' and ')}</b></> : 'no time in this session'}</p></div>
+        <SectorPlace map={map} n={s.n - 1}/>
+      </header>
+      <ol>{s.list.map(({ r, gap }, i) => { const best = gap < 1e-6
+        return <li key={r.driver.id} className={'tint gap-2 grid grid-cols-[20px_48px_minmax(0,1fr)_56px] items-center text-[12.5px] ' + (best ? 'h-7.5 -mx-2 px-2 mb-0.75 rounded-[9px] bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : 'h-6.5')} style={colour(r.driver.team.name, year, r.step)}
+          {...tip({ who: r.driver.code, side: `Sector ${s.n}`, big: `${sec(r[s.k]!)} s`, say: best ? 'the best of all' : `${sec(gap)} s off the best` })}>
+          <small className="text-quiet text-[11.5px] text-right tabular-nums">{i + 1}</small>
+          <b className="gap-1.75 flex items-center font-bold"><i className="w-0.75 h-3 rounded-xs bg-(color:--series)"/>{r.driver.code}</b>
+          <span className="relative h-full">{!best && <><span className="absolute inset-x-0 top-1/2 border-t border-dotted border-line"/><span className={`${barRight} left-0 h-2.25`} style={{ width: `${gap / s.max * 100}%` }}/></>}</span>
+          <span className={'text-right tabular-nums ' + (best ? 'font-[750] text-(color:--fastest)' : 'text-muted')}>{best ? 'Best' : '+' + sec(gap)}</span>
+        </li> })}</ol>
+    </section>)}</div>
     <Method m={fastestSectors}/>
   </Card>
 }

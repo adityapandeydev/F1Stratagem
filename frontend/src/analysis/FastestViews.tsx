@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { useMemo, type CSSProperties } from 'react'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -21,47 +21,64 @@ export type Row = FastLapDriver & { step: number }
 const lapTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
 const sec = (s: number) => s.toFixed(3)
 
-/** The circuit drawn in three parts, each in the colour of the driver with the session's best time in that sector. Sector lines are not
- *  in the map data: they are placed where the share of lap time along the map's measured speed trace matches each sector's share. */
-export function SectorOwners({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year: number }) {
-  const map = useApi(signal => getJson<CircuitMap>(`/api/v1/circuits/${data.event.circuit_id}/map?event=${data.event.event_key}`, signal),
-    [data.event.circuit_id, data.event.event_key])
+/** The circuit cut into its three sectors. Sector lines are not in the map data: they are placed where the share of lap time along the map's
+ *  measured speed trace matches each sector's share. Null where there is no map. */
+export function useSectorMap(event?: EventFastestLaps['event'], best?: EventFastestLaps['best']) {
+  const map = useApi(signal => event ? getJson<CircuitMap>(`/api/v1/circuits/${event.circuit_id}/map?event=${event.event_key}`, signal) : Promise.resolve(null),
+    [event?.circuit_id, event?.event_key])
+  return useMemo(() => {
+    if (map.status === 'loading' || (map.status === 'ok' && !map.data)) return 'loading' as const
+    if (map.status === 'error' || !map.data) return null
+    const m = map.data, pts = m.points
+    const project = projector(m.rotation, pts.map(p => p[0]), pts.map(p => p[1]))
+    const xy = pts.map(([x, y]) => project(x, y))
+    // time along the lap from the measured speed trace
+    const cum = [0]
+    for (let i = 1; i < pts.length; i++) {
+      const ds = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), v = Math.max(30, ((pts[i][2] ?? 200) + (pts[i - 1][2] ?? 200)) / 2)
+      cum.push(cum[i - 1] + ds / v)
+    }
+    const total = cum.at(-1) || 1
+    const s1 = best?.s1 ?? 1, s2 = best?.s2 ?? 1, s3 = best?.s3 ?? 1, sum = s1 + s2 + s3
+    const cut1 = cum.findIndex(c => c / total >= s1 / sum), cut2 = cum.findIndex(c => c / total >= (s1 + s2) / sum)
+    const path = (a: number, z: number) => xy.slice(a, z + 1).map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')
+    const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]), left = Math.min(...xs), top = Math.min(...ys)
+    return { box: `${left} ${top} ${Math.max(...xs) - left} ${Math.max(...ys) - top}`, whole: path(0, xy.length - 1), start: xy[0], parts: [[0, cut1], [cut1, cut2], [cut2, xy.length - 1]].map(([a, z]) => ({ path: path(a, z), middle: xy[Math.floor((a + z) / 2)] })) }
+  }, [map, best])
+}
+export type SectorMap = ReturnType<typeof useSectorMap>
+
+/** The circuit drawn in three parts, each in the colour of the driver with the session's best time in that sector. */
+export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps; rows: Row[]; year: number; map: SectorMap }) {
   const b = data.best
   const owner = (k: 's1' | 's2' | 's3') => b[k] == null ? undefined : rows.find(r => r[k] != null && Math.abs(r[k]! - b[k]!) < 1e-6)
   const owners = (['s1', 's2', 's3'] as const).map(k => ({ k, r: owner(k), t: b[k] }))
   return <Card eyebrow="Sectors" title="Who owned each sector" actions={<span className="px-2.5 py-1 rounded-pill border border-[color-mix(in_srgb,#ffd60a_50%,transparent)] text-[#d9a91a] text-[11px] font-[650] whitespace-nowrap" {...tip({ who: 'Approximate', text: "The map has no sector lines: they are placed by each sector's share of the lap time." })}>sector bounds approximate</span>}>
-    {map.status === 'loading' ? <div className="aspect-[878/475]"/> : map.status === 'error' ? <OwnerList owners={owners} year={year}/> : (() => {
-      const m = map.data, pts = m.points
-      const project = projector(m.rotation, pts.map(p => p[0]), pts.map(p => p[1]))
-      const xy = pts.map(([x, y]) => project(x, y))
-      // time along the lap from the measured speed trace
-      const cum = [0]
-      for (let i = 1; i < pts.length; i++) {
-        const ds = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]), v = Math.max(30, ((pts[i][2] ?? 200) + (pts[i - 1][2] ?? 200)) / 2)
-        cum.push(cum[i - 1] + ds / v)
-      }
-      const total = cum.at(-1) || 1
-      const s1 = b.s1 ?? 1, s2 = b.s2 ?? 1, s3 = b.s3 ?? 1, sum = s1 + s2 + s3
-      const cut1 = cum.findIndex(c => c / total >= s1 / sum), cut2 = cum.findIndex(c => c / total >= (s1 + s2) / sum)
-      const parts = [[0, cut1], [cut1, cut2], [cut2, xy.length - 1]]
-      const path = (a: number, z: number) => xy.slice(a, z + 1).map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')
-      const mid = (a: number, z: number) => xy[Math.floor((a + z) / 2)]
-      return <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label="The circuit coloured by who set each sector's best time">
-        <path d={path(0, xy.length - 1)} className="fill-none stroke-line stroke-14 [stroke-linecap:round] [stroke-linejoin:round]"/>
-        {parts.map(([a, z], i) => { const o = owners[i]
+    {map === 'loading' ? <div className="aspect-[878/475]"/> : !map ? <OwnerList owners={owners} year={year}/> :
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label="The circuit coloured by who set each sector's best time">
+        <path d={map.whole} className="fill-none stroke-line stroke-14 [stroke-linecap:round] [stroke-linejoin:round]"/>
+        {map.parts.map(({ path }, i) => { const o = owners[i]
           return <g key={i} className="tint" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
-            <path d={path(a, z)} className="fill-none stroke-(color:--series) stroke-14 [stroke-linecap:round] [stroke-linejoin:round] opacity-22 [filter:blur(4px)]"/><path d={path(a, z)} className="fill-none stroke-(color:--series) stroke-5 [stroke-linecap:round] [stroke-linejoin:round]"/>
+            <path d={path} className="fill-none stroke-(color:--series) stroke-14 [stroke-linecap:round] [stroke-linejoin:round] opacity-22 [filter:blur(4px)]"/><path d={path} className="fill-none stroke-(color:--series) stroke-5 [stroke-linecap:round] [stroke-linejoin:round]"/>
           </g> })}
-        <circle cx={xy[0][0]} cy={xy[0][1]} r="5" className="fill-ink stroke-canvas stroke-2" {...tip('Start and finish line')}/>
-        {parts.map(([a, z], i) => { const o = owners[i], [cx, cy] = mid(a, z), label = `S${i + 1} · ${o.r?.driver.code ?? '–'}${o.t != null ? ' ' + sec(o.t) : ''}`
+        <circle cx={map.start[0]} cy={map.start[1]} r="5" className="fill-ink stroke-canvas stroke-2" {...tip('Start and finish line')}/>
+        {map.parts.map(({ middle: [cx, cy] }, i) => { const o = owners[i], label = `S${i + 1} · ${o.r?.driver.code ?? '–'}${o.t != null ? ' ' + sec(o.t) : ''}`
           return <g key={'l' + i} className="tint" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
             <rect x={cx - label.length * 3.6 - 10} y={cy - 13} width={label.length * 7.2 + 20} height="26" rx="13" className="fill-[color-mix(in_srgb,var(--canvas)_88%,transparent)] stroke-(color:--series) stroke-[number:1.5]"/>
             <text x={cx} y={cy + 4.5} textAnchor="middle" className="fill-ink text-[12.5px] font-[750]">{label}</text>
           </g> })}
-      </svg>
-    })()}
+      </svg>}
     <Method m={fastestOwners}/>
   </Card>
+}
+
+/** One sector lit on the small circuit. */
+export function SectorPlace({ map, n }: { map: SectorMap; n: number }) {
+  if (!map || map === 'loading') return <span/>
+  return <svg viewBox={map.box} className="w-full h-20 block overflow-visible" aria-hidden="true">
+    <path d={map.whole} className="fill-none stroke-quiet opacity-40 stroke-[3.5px] [vector-effect:non-scaling-stroke] [stroke-linejoin:round]"/>
+    <path d={map.parts[n].path} className="fill-none stroke-(color:--fastest) stroke-5 [vector-effect:non-scaling-stroke] [stroke-linecap:round] [stroke-linejoin:round] [filter:drop-shadow(0_0_16px_var(--fastest))]"/>
+  </svg>
 }
 
 function OwnerList({ owners, year }: { owners: { k: string; r?: Row; t: number | null }[]; year: number }) {

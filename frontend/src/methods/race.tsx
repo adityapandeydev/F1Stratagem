@@ -43,7 +43,8 @@ export const fastestLaps = method<{ quali: boolean; weather: React.ReactNode }>(
   ...(c.weather ? [['This session', c.weather] as const] : [])] })
 
 export const fastestSectors = method({ id: 'fastest-sectors', area: 'Race', card: 'Sectors', at: at('fastest-laps'), parts: () => [
-  ['The figure', "Each driver's best time in the sector from any flying lap, against the session's best (purple)."]] })
+  ['The figure', "Each driver's best time in the sector from any flying lap, against the session's best (purple)."],
+  ['The small map', "Where the sector lies on the circuit. The map has no sector lines: they are placed by each sector's share of the lap time."]] })
 
 export const fastestParts = method<{ table: boolean }>({ id: 'fastest-parts', area: 'Race', card: 'Qualifying part by part', at: at('fastest-laps'), parts: c => [
   ['The figure', "Each driver's quickest lap in each part of qualifying."],
