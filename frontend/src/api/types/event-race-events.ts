@@ -6,10 +6,11 @@ export interface EventRaceEvents {
   laps: number | null
   neutral: Neutralisation[]
   passes: RacePass[]
-  penalties: RacePenalty[]
   places: PassPlaces | null
+  plans: RacePlans
   session: string
   starters: number
+  tally: PassTally
 }
 export interface RaceEventDriver {
   cause: string | null
@@ -54,15 +55,6 @@ export interface RacePass {
   position: number
   turn: string | null
 }
-export interface RacePenalty {
-  code: string
-  kind: string
-  lap: number | null
-  message: string | null
-  places: number | null
-  reason: string
-  seconds: number | null
-}
 export interface PassPlaces {
   layout: PassPlacesLayout
   layout_id: string
@@ -81,4 +73,43 @@ export interface PassPlacesLayout {
 export interface PassPlaceTurn {
   passes: number
   turn: string
+}
+export interface RacePlans {
+  cars: number
+  enough: number
+  gained: number | null
+  plans: RacePlan[]
+  winner: number | null
+}
+export interface RacePlan {
+  best: number | null
+  cars: PlanCar[]
+  finished: number
+  gained: number | null
+  stints: PlanStint[]
+  stops: number
+}
+export interface PlanCar {
+  driver: LapDriver
+  gained: number | null
+  laps: number[]
+  out: boolean
+  place: number | null
+}
+export interface PlanStint {
+  compound: string | null
+  laps: number
+}
+export interface PassTally {
+  busiest: PassSpan | null
+  lead: number[]
+  points: number
+  points_places: number
+  quiet: PassSpan | null
+  window: number
+}
+export interface PassSpan {
+  from_lap: number
+  passes: number
+  to_lap: number
 }

@@ -16,6 +16,7 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import { HistoryNav } from './HistoryNav'
 import { CircuitMapView } from './CircuitMapView'
 import { CircuitLeaderboard } from './CircuitLeaderboard'
+import { CircuitWins } from './CircuitWins'
 import { tip } from '../ui/tip'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
@@ -25,7 +26,6 @@ const seasonsClass = 'gap-[clamp(22px,2vw,32px)] grid'
 const circuitFactsDt = 'text-muted text-[11px] font-[650] tracking-[.08em] uppercase'
 const circuitFactsDd = 'mt-1 text-[18px] font-bold'
 const circuitFactsDdClass = 'mt-1 text-[18px] font-bold [&::first-letter]:uppercase'
-const circuitWinsLi = 'gap-2.5 flex justify-between text-[13.5px]'
 const standingsScroll = 'overflow-auto [scrollbar-width:thin]'
 
 type Order = 'Races' | 'A–Z' | 'Latest'
@@ -124,14 +124,7 @@ export function CircuitPage() {
             <div><dt className={circuitFactsDt}>Layouts</dt><dd className={circuitFactsDd}>{d.circuit.layouts}</dd></div>
           </dl>
         </Card>
-        <Card eyebrow="Most wins" title="Drivers and constructors">
-          {d.driver_wins.length ? <div className="gap-4.5 grid grid-cols-[1fr_1fr]">
-            {/* a driver may have won here for several teams: drivers carry no team colour */}
-            <ol className="gap-2 grid content-start">{d.driver_wins.map(t => <li className={circuitWinsLi} key={t.id}><span>{t.name}</span><strong className="tabular-nums">{t.count}</strong></li>)}</ol>
-            <ol className="gap-2 grid content-start">{d.constructor_wins.map(t => <li key={t.id} className={`tint ${circuitWinsLi}`} style={colour(t.name, t.season)}>
-              <span className="gap-2 flex items-center min-w-0"><i className="rounded-[3px] flex-none w-1 h-4.25 bg-(color:--series)"/><span className="overflow-hidden text-ellipsis">{teamDisplayName(t.name, t.season)}</span></span><strong className="tabular-nums">{t.count}</strong></li>)}</ol>
-          </div> : <Empty>No race has been run here yet.</Empty>}
-        </Card>
+        <CircuitWins d={d}/>
         </div>
         {d.races.length > 0 && <CircuitLeaderboard key={`board-${d.circuit.id}`} circuit={d.circuit.id} seasons={[...new Set(d.races.map(r => r.season))].sort((a, b) => a - b)}/>}
         <Card className="champ-full" eyebrow="Layouts" title="How the circuit changed">

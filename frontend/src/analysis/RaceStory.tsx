@@ -1,7 +1,8 @@
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
-import { storyGaps, storyPace, storyPlans, storyStints } from '../methods/race'
-import { RaceSummaryCard, SeasonEventsCards } from './RaceEvents'
+import { storyGaps, storyPace, storyStints } from '../methods/race'
+import { SeasonEventsCards } from './RaceEvents'
+import { RaceSummaryCard } from './RaceSummary'
 import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -22,7 +23,9 @@ import { RaceTraffic, SeasonTraffic } from './Traffic'
 import { RaceConsistency, SeasonConsistency } from './Consistency'
 import { Bands, LapRows, WhatHappened, fmtLap, type Driver, type Lap } from './RaceStoryViews'
 import { CrewLoss } from './CrewLoss'
-import { Families, StintChart, StintLegend, StopTimeline } from './StrategyViews'
+import { StintChart, StintLegend } from './StrategyViews'
+import { Plans } from './Plans'
+import { StopLanes } from './StopLanes'
 import type { Neutralisation } from '../api/types/event-race-events'
 import { tip } from '../ui/tip'
 
@@ -345,13 +348,10 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
     <Card className="champ-full" eyebrow="Strategies" title="Every stint" actions={<StintLegend ev={events}/>}>
       <StintChart drivers={drivers} ev={events} year={year}/>
     </Card>
-    <Card className="champ-full" eyebrow="Pit stops" title="When they stopped">
-        {pits.status === 'loading' ? <Loading/> : pits.status === 'error' ? <Empty>No pit stops measured for this session.</Empty>
-          : <StopTimeline stops={pits.data.stops} ev={events} laps={laps} year={year}/>}
-    </Card>
+    {pits.status === 'ok' ? <StopLanes d={pits.data} neutral={events?.neutral ?? []} laps={laps} year={year}/>
+      : <Card className="champ-full" eyebrow="Pit stops" title="When they stopped">{pits.status === 'loading' ? <Loading/> : <Empty>No pit stops in this session.</Empty>}</Card>}
     {id === 'race' && <SafetyCarLuck year={year} round={round}/>}
-    <Card className="champ-full" eyebrow="Strategy families" title="What each plan was worth"><Families drivers={drivers} ev={events} year={year}/>
-      <Method m={storyPlans}/></Card>
+    {events && <Plans d={events} year={year}/>}
     <RacePitStops year={year} round={round} session={id}/>
     <div className="my-(--section-gap) gap-(--section-gap) grid items-start grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
       {pits.status === 'ok' ? <CrewLoss crews={pits.data.crews} year={year}/> : <span/>}

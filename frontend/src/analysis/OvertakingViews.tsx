@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventRaceEvents, RaceEventDriver } from '../api/types/event-race-events'
@@ -15,7 +14,6 @@ const ovMade = 'gap-1.25 flex items-center h-full'
 const ovMadeI = 'rounded-l-none rounded-r-sm h-2.25 bg-(color:--series)'
 
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
-const NEUTRAL: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
 
 /** Three columns: the grid, the end of lap 1 and the flag, a line per driver. The biggest movers (or the picked driver) in colour. */
 export function GridFlag({ d, year, focus, pick }: { d: EventRaceEvents; year: number; focus: string; pick: (code: string) => void }) {
@@ -62,26 +60,4 @@ export function PassBars({ d, year, focus, pick }: { d: EventRaceEvents; year: n
       <b className="fl-num">{signed(net)}</b>
     </li>)}</ol>
   </div>
-}
-
-/** Every pass as a square on its lap; the picked driver's passes highlighted and labelled. */
-export function PassLaps({ d, focus, year }: { d: EventRaceEvents; focus: string; year: number }) {
-  const laps = d.laps ?? Math.max(1, ...d.passes.map(p => p.lap))
-  const by = Array.from({ length: laps }, (_, k) => d.passes.filter(p => p.lap === k + 1))
-  const tall = Math.max(4, ...by.map(p => p.length))
-  const x = (l: number) => (l - 1) / laps * 100
-  const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
-  const step = laps > 40 ? 10 : 5
-  return <>
-    <div className="relative h-[calc(var(--rows)_*_14px_+_22px)]" style={{ '--rows': tall } as CSSProperties}>
-      {d.neutral.filter(n => n.from_lap != null).map((n, k) => <i key={k} className={'-inset-y-0.5 absolute [&.sx-sc]:bg-[rgb(255_214_10/16%)] [&&]:[&.sx-vsc]:bg-[rgb(255_159_10/14%)] [&&&]:[&.sx-red]:bg-[rgb(229_72_77/18%)] sx-' + n.kind} {...tip({ who: NEUTRAL[n.kind], why: 'Passes on these laps are not counted.' })}
-        style={{ left: `${x(n.from_lap!)}%`, width: `${((n.to_lap ?? n.from_lap!) - n.from_lap! + 1) / laps * 100}%` }}/>)}
-      {by.map((list, k) => list.length > 0 && <span key={k} className="bottom-0 gap-0.5 absolute flex flex-col-reverse items-center" style={{ left: `${x(k + 1)}%`, width: `${100 / laps}%` }}>
-        {[...list].sort((a, b) => Number(a.passer === focus) - Number(b.passer === focus)).map((p, j) => { const mine = focus && p.passer === focus
-          return <i key={j} className={'ov-sq' + (mine ? ' on tint' : focus && p.passed === focus ? ' lost' : '')} style={mine ? colour(team(p.passer), year) : undefined}
-            {...tip({ who: `Lap ${p.lap}`, big: `P${p.position}`, say: `${p.passer} passed ${p.passed}` })}>
-            {mine && <b className="ov-tag left-[50%] bottom-[calc(100%_+_3px)] absolute transform-[translateX(-50%)] whitespace-nowrap text-[10px] font-[750] text-ink">on {p.passed} for P{p.position}</b>}</i> })}</span>)}
-    </div>
-    <div className="mt-1 relative h-4">{Array.from({ length: Math.floor(laps / step) + 1 }, (_, k) => Math.max(1, k * step)).map(l => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px]" key={l} style={{ left: `${x(l)}%` }}>{l}</small>)}</div>
-  </>
 }

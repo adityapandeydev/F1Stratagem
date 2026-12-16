@@ -138,7 +138,6 @@
 .env-table .cp-sort { flex-direction: column; align-items: center; text-align: center; }
 
 .re-up { color: var(--text); font-weight: 700; }
-.re-cause.re-dns, .re-cause.re-dsq { color: var(--muted); }
 
 /* method notes, folded */
 
@@ -218,17 +217,11 @@
   font-variant-numeric: tabular-nums; background: color-mix(in srgb, #e8892b var(--a), color-mix(in srgb, var(--line) 40%, transparent)); }
 .ty-cell.none { background: color-mix(in srgb, var(--line) 25%, transparent); color: var(--muted); font-weight: 500; }
 
-/* strategies */ .sx-seq .tyre { width: 34px; font-size: 9.5px; padding: 1px 0; } .sx-fam-seq .tyre { width: 36px; font-size: 9.5px; }
+/* strategies */ .sx-seq .tyre { width: 34px; font-size: 9.5px; padding: 1px 0; }
 
 /* overtaking */
 .ov-bars li.on { background: color-mix(in srgb, var(--series) 14%, transparent); }
 .ov-bars li > .fl-num, .ov-bars li > b { text-align: right; }
-.ov-sq { display: block; width: min(12px, 90%); aspect-ratio: 1; border-radius: 2px; background: color-mix(in srgb, var(--muted) 70%, transparent); position: relative; }
-.ov-sq.on { background: var(--series); box-shadow: 0 0 0 1.5px var(--text); }
-.ov-sq.lost { background: #e5484d; }
-.ov-sq + .ov-sq.on .ov-tag { display: none; }
-.ov-sq-key { width: 10px !important; height: 10px !important; border-radius: 2px !important; background: color-mix(in srgb, var(--muted) 70%, transparent) !important; }
-.ov-sq-key.on { background: var(--text) !important; } .ov-sq-key.lost { background: #e5484d !important; }
 
 /* teammates */
 .tw-team { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
@@ -335,9 +328,6 @@
 
 /* Overtaking by circuit (CircuitPassing.tsx): this season in amber, as the passing places on the map */
 .oc .card { margin: 0; }
-.oc-big span { font-size: 58px; font-weight: 300; line-height: 1; letter-spacing: -.04em; }
-.oc-big .now { color: #f2a900; }
-[data-theme=light] .oc-big .now { color: #a86f00; }
 .oc-axis small { text-align: center; color: var(--muted); font-size: 11.5px; line-height: 1.3; }
 .oc-axis small.on { color: var(--text); font-weight: 700; }
 .oc-row > span:nth-child(n+4) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }

@@ -2,8 +2,8 @@
 
 export interface HistoryCircuit {
   circuit: CircuitEntry
-  constructor_wins: Tally[]
-  driver_wins: Tally[]
+  constructor_wins: CircuitWinner[]
+  driver_wins: CircuitWinner[]
   layouts: LayoutSpan[]
   races: CircuitRace[]
 }
@@ -36,6 +36,17 @@ export interface Tally {
 export interface Ref {
   id: string
   name: string
+}
+export interface CircuitWinner {
+  id: string
+  name: string
+  wins: CircuitWin[]
+}
+export interface CircuitWin {
+  event_key: string
+  race: string
+  season: number
+  team: Ref
 }
 export interface LayoutSpan {
   circuit_type: string

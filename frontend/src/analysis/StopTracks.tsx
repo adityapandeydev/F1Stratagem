@@ -9,11 +9,11 @@ import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
 import { tip } from '../ui/tip'
 import { barLeft, barRight } from './bar'
+import { TONES } from './LapTape'
 import { RaceName, Tile } from './Tile'
 import { count } from './Tyre'
 import { seconds, signed } from './Undercuts'
 
-const TONES = '[--blue:#6f7dff] light:[--blue:#4453e0] [--sc:#f2c200] light:[--sc:#d9a400] [--vsc:#ff8f1f] light:[--vsc:#e2720a]'
 const NEUTRAL = [['sc', 'safety car', 'var(--sc)'], ['vsc', 'virtual safety car', 'var(--vsc)']] as const
 const tiles = 'mb-3.5 gap-2.5 grid grid-cols-3 upto-560:grid-cols-2 upto-560:*:first:col-span-2'
 // the two cards stand side by side: their lists start from the bottom, so a race is on the same line in both

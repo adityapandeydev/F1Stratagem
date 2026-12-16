@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { passesDrivers, passesEvery, passesRace, penalties, retirements, startGains } from '../methods/race'
+import { passesDrivers, passesEvery, passesRace } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -10,80 +10,23 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
-import { RaceHighlights } from './RaceHighlights'
 import { NotFinished } from './NotFinished'
 import { SafetyCars } from './SafetyCars'
 import { PassPlacesCard } from './PassPlaces'
 import { RacePassing, SeasonPassing } from './CircuitPassing'
 import { RaceStartCard, SeasonStartsCard } from './Starts'
-import { GridFlag, PassBars, PassLaps } from './OvertakingViews'
+import { GridFlag, PassBars } from './OvertakingViews'
+import { PassLapsCard } from './PassLaps'
 import { PassesPerRace } from './PassesPerRace'
 import { PASS_ORDERS, SeasonPasses, type PassOrder } from './SeasonPasses'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
-import type { RacePenalty } from '../api/types/event-race-events'
 import { tip } from '../ui/tip'
 
 const reH = 'mb-2 text-[13px] tracking-[.06em] uppercase text-muted'
 const reListLi = 'gap-x-2.5 gap-y-1 flex flex-wrap items-baseline text-[13.5px]'
 
-const sentence = (s: string) => s ? s.charAt(0) + s.slice(1).toLowerCase() : ''
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
-
-export function penaltyName(p: RacePenalty): string {
-  switch (p.kind) {
-    case 'time': return `${p.seconds ?? ''} s time penalty`
-    case 'drive_through': return 'Drive-through'
-    case 'stop_go': return `${p.seconds ? p.seconds + ' s ' : ''}stop-and-go`
-    case 'black_flag': return 'Black flag (disqualified)'
-    case 'damage_flag': return 'Black and orange flag (damaged car)'
-    case 'warning': return 'Black and white flag (warning)'
-    case 'reprimand': return 'Reprimand'
-    case 'grid': return `${p.places ?? ''}-place grid penalty`
-    case 'back_of_grid': return 'Start from the back of the grid'
-    case 'pit_lane_start': return 'Pit lane start'
-  }
-  return p.kind
-}
-
-/** One race: neutralisations, the start, retirements and penalties. */
-export function RaceSummaryCard({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
-  const state = useApi(signal => api.raceEvents(eventKey(year, round), session, signal), [year, round, session])
-  if (state.status === 'loading') return <Loading/>
-  if (state.status === 'error') return <Card className="champ-full" eyebrow="Race summary" title="The details"><Empty>Not measured for this {session}.</Empty></Card>
-  const d = state.data
-  const starters = d.drivers.filter(r => r.cause_group !== 'dns')
-  const gain = (r: (typeof d.drivers)[number]) => r.lap1 == null ? null : (r.grid ?? d.starters) - r.lap1
-  const start = starters.filter(r => gain(r) != null).sort((a, b) => gain(b)! - gain(a)!)
-  const out = d.drivers.filter(r => r.cause).sort((a, b) => (a.laps ?? -1) - (b.laps ?? -1))
-  const pens = d.penalties.filter(p => p.kind !== 'warning')
-  const warnings = d.penalties.filter(p => p.kind === 'warning').length
-  const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name
-  const who = (code: string) => <span className="pace-team tint" style={colour(team(code), year)}><i/>{code}</span>
-  return <Card className="champ-full" eyebrow="Race summary" title="The details">
-    <RaceHighlights d={d} year={year} session={session}/>
-    <p className="mt-1 mb-3.5 text-muted"><b className="text-ink">{d.starters}</b> starters · <b className="text-ink">{d.drivers.filter(r => !r.cause).length}</b> finished · <b className="text-ink">{d.passes.length}</b> passes on track ·{' '}
-      <b className="text-ink">{d.neutral.filter(n => n.kind === 'sc').length}</b> safety car{d.neutral.filter(n => n.kind === 'sc').length === 1 ? '' : 's'} ·{' '}
-      <b className="text-ink">{d.neutral.filter(n => n.kind === 'vsc').length}</b> virtual · <b className="text-ink">{d.neutral.filter(n => n.kind === 'red').length}</b> red flag{d.neutral.filter(n => n.kind === 'red').length === 1 ? '' : 's'}</p>
-    <div className="gap-5.5 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">
-      <section><h3 className={reH}>The start</h3>
-        {start.length === 0 ? <Empty>No lap 1 positions.</Empty> : <ol className="gap-1.5 grid">{[...start.slice(0, 3), ...start.slice(-3).filter(r => !start.slice(0, 3).includes(r))].map(r =>
-          <li className={reListLi} key={r.driver.number}>{who(r.driver.code)}<span className="pit-n">{r.pit_lane_start ? 'pit lane' : `P${r.grid}`} → P{r.lap1}</span>
-            <b className={'fl-num [&.re-down]:text-muted' + (gain(r)! > 0 ? ' re-up' : gain(r)! < 0 ? ' re-down' : '')}>{signed(gain(r)!)}</b></li>)}</ol>}
-        <Method m={startGains}/></section>
-      <section><h3 className={reH}>Out of the race</h3>
-        {out.length === 0 ? <Empty>Every starter finished.</Empty> : <ol className="gap-1.5 grid">{out.map(r =>
-          <li className={reListLi} key={r.driver.number}>{who(r.driver.code)}<span className="pit-n">{r.cause_group === 'dns' ? 'did not start' : r.cause_group === 'dsq' ? 'disqualified' : `lap ${(r.laps ?? 0) + 1}`}</span>
-            <span className={'re-cause text-[13px] [&.re-car]:text-[#d9a91a] [&&]:[&.re-other]:text-muted [&&]:[&.re-incident]:text-muted re-' + r.cause_group}>{r.cause}</span></li>)}</ol>}
-        <Method m={retirements}/></section>
-      <section><h3 className={reH}>Penalties</h3>
-        {pens.length === 0 ? <Empty>No penalties.</Empty> : <ol className="gap-1.5 grid">{pens.map((p, k) =>
-          <li className={reListLi} key={k}>{who(p.code)}<span className="pit-n">{p.lap != null ? `lap ${p.lap}` : 'grid'}</span>
-            <span>{penaltyName(p)}{p.reason && <small className="text-muted"> · {sentence(p.reason)}</small>}</span></li>)}</ol>}
-        <Method m={penalties} c={{ session, warnings }}/></section>
-    </div>
-  </Card>
-}
 
 /** The season: every race's passes and neutralisations, reliability by team, safety cars by circuit. */
 export function SeasonEventsCards({ year, races }: { year: number; races: RaceSummary[] }) {
@@ -186,12 +129,7 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
       <Method m={passesRace}/>
     </Card>
     <RaceStartCard year={year} round={round} session={session}/>
-    <Card className="champ-full" eyebrow="Overtaking" title="Passes lap by lap"
-      actions={<p className="pace-legend">{d.neutral.length > 0 && <span><i className="sx-sc rounded-[3px] w-3.5 h-2.5 bg-[rgb(255_214_10/16%)]"/>neutralised (not counted)</span>}<span><i className="ov-sq-key"/>a pass</span>
-        {focus && <span><i className="ov-sq-key on"/>{focus}'s passes</span>}{focus && <span><i className="ov-sq-key lost"/>{focus} passed</span>}</p>}>
-      <PassLaps d={d} focus={focus} year={year}/>
-      <p className="pace-legend"><span className="pit-n">{d.passes.length} passes in all · pick a driver above to label their passes</span></p>
-    </Card>
+    <PassLapsCard d={d} focus={focus} year={year}/>
     {session === 'race' && <RacePassing year={year} round={round}/>}
     <PassPlacesCard d={d} session={session}/>
   </>

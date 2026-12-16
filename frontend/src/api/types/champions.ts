@@ -72,6 +72,7 @@ export interface ChampionTitle {
   diff: Ranged | null
   driver: DriverRef
   margin_points: number
+  margin_share: number | null
   relation: string
   runner: DriverRef
   runner_team: TeamRef

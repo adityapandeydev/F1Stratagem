@@ -6,6 +6,7 @@ export interface EventPitStops {
   medians: PitMedian[]
   session: string
   stops: PitStop[]
+  timing: StopTiming
 }
 export interface CrewLosses {
   long: number
@@ -63,4 +64,32 @@ export interface LapDriver {
   id: string
   number: string
   team: TeamRef
+}
+export interface StopTiming {
+  cars: number
+  first: FirstStop
+  least: number
+  longest: FirstStop
+  most: number
+  neutral: StopsMade[]
+  rounds: StopRound[]
+}
+export interface FirstStop {
+  also: number
+  driver: LapDriver
+  from: string | null
+  lap: number
+  to: string | null
+}
+export interface StopsMade {
+  from_lap: number
+  kind: string
+  stops: number
+  to_lap: number
+}
+export interface StopRound {
+  cars: number
+  from_lap: number | null
+  stop: number
+  to_lap: number | null
 }

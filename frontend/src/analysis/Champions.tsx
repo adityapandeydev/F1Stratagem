@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -7,12 +7,15 @@ import { ErrorState, Loading } from '../ui/States'
 import { Method } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import { shortName } from '../seasons/shared'
-import { driverColours } from '../theme/teamColours'
+import { colour } from '../championship/standings'
+import { driverColours, teamDisplayName } from '../theme/teamColours'
 import { champBeat, champBest50, champField, champSeasons, champSide, champTitleCar } from '../methods/drivers'
 import type { Champions as AllChampions, ChampionField, ChampionTitle } from '../api/types/champions'
 import type { ChampionDriver, ChampionSeason, ChampionSpan, Count, RunStart } from '../api/types/champion-driver'
+import { barLeft, barRight } from './bar'
 import { CarChart } from './CarChart'
 import { HowHardCard } from './HowHard'
+import { CUP, Tile } from './Tile'
 import { ordinal } from './Tyre'
 import { runs, surname, TONE, tone, type Picked } from './picked'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
@@ -338,22 +341,43 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
   </Card>
 }
 
-const relation = (t: ChampionTitle) => t.relation === 'same car' ? 'the same car' : t.relation === 'level' ? 'a car just as quick'
-  : t.relation === 'not measured' || !t.diff ? 'car not measured' : `${Math.abs(t.diff.pct).toFixed(2)} % ${t.relation} car`
+const points = (t: ChampionTitle) => Number(t.margin_points.toFixed(2))
+/** What stands in the place of the bar when the two cars cannot be set apart. */
+const level = (t: ChampionTitle) => t.relation === 'same car' ? 'the same car' : t.relation === 'level' ? 'as quick' : t.diff ? null : 'not measured'
+const titleRow = 'grid grid-cols-[42px_138px_minmax(0,1fr)_52px_130px] gap-x-3 items-center upto-640:grid-cols-[38px_minmax(0,1fr)_52px_44px] upto-640:gap-x-2.5'
 
+/** Every title with its runner-up: which of the two had the quicker car, and how many points were between them. */
 export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
+  const won = picks.map(p => { const ys = new Set(seasonsIn(p, span).map(s => s.season)); return { p, ts: p.d.titles.filter(t => ys.has(t.season)) } })
+  const all = won.flatMap(({ p, ts }) => ts.map(t => ({ p, t }))), by = [...all].sort((a, b) => (a.t.margin_share ?? 0) - (b.t.margin_share ?? 0))
+  const measured = all.filter(x => x.t.relation !== 'not measured'), slower = measured.filter(x => x.t.relation === 'quicker').length
+  const most = Math.max(.5, ...all.map(x => Math.abs(x.t.diff?.pct ?? 0))), widest = Math.max(.01, ...all.map(x => x.t.margin_share ?? 0))
+  const tile = (label: string, { p, t }: (typeof all)[number]) => <Tile label={label} big={points(t)} unit={points(t) === 1 ? 'pt' : 'pts'} say={`${surname(p.d.driver.name)}, ${t.season}`} className={TONE} style={tone(p)} tone="var(--c)" icon={CUP}/>
   return <Card eyebrow="Who they beat" title="Each title and the runner-up">
-    {picks.map(p => { const ys = new Set(seasonsIn(p, span).map(s => s.season)), ts = p.d.titles.filter(t => ys.has(t.season))
-      return <Fragment key={p.d.driver.id}>
-        <p className={`${TONE} mt-4.5 mb-2.5 first:mt-0 text-(--c) text-[11px] font-bold tracking-[.14em] uppercase`} style={tone(p)}>{p.d.driver.name}</p>
-        {ts.length ? ts.map(t => <div key={t.season} className="py-2.5 gap-x-3 gap-y-1 grid grid-cols-[52px_minmax(0,1fr)_auto] items-baseline border-t border-line text-[13.5px]"
-          {...tip(t.diff && { who: `${t.season}: the two cars`, big: pct(t.diff.pct), say: "the runner-up's car minus the champion's", range: { at: t.diff.pct, lo: t.diff.lo, hi: t.diff.hi }, foot: `80 % range: ${pct(t.diff.lo)} to ${pct(t.diff.hi)}`, tone: 'var(--muted)' })}>
-          <span className="font-[750]">{t.season}</span>
-          <span className="text-muted">beat <b className="text-ink font-[650]">{t.runner.name}</b> · {t.runner_team.name}, {relation(t)}</span>
-          <span className="text-right text-muted tabular-nums">by {Number(t.margin_points.toFixed(2))} pt{t.margin_points === 1 ? '' : 's'}</span></div>)
-          : <p className="text-muted text-[12.5px]">No title in these seasons.</p>}
-      </Fragment> })}
-    <Method m={champBeat} notes={[['Ranges', 'Hover a title for the 80 % range of the two cars\' difference.']]}/>
+    {all.length > 0 && <div className={`mb-4.5 gap-2.5 grid ${all.length > 1 ? 'grid-cols-3 upto-560:grid-cols-2' : 'grid-cols-2'}`}>
+      {all.length > 1 ? <>{tile('Closest', by[0])}{tile('Clearest', by[by.length - 1])}</> : tile('Won by', all[0])}
+      <Tile label="In the slower car" big={measured.length ? slower : '–'} unit={measured.length ? `of ${measured.length}` : undefined} say={!measured.length ? 'cars not measured' : measured.length < all.length ? 'titles with both cars measured' : measured.length === 1 ? 'title' : 'titles'} tone="var(--worse)" className={all.length > 1 ? 'upto-560:col-span-2' : ''}/>
+    </div>}
+    {all.length > 0 && <div className={`${titleRow} h-6 text-[12px] text-muted upto-640:h-auto upto-640:pb-1.5`} aria-hidden="true"><span/><span>beat</span>
+      <span className="relative h-4.5 upto-640:col-[2/4] upto-640:row-[2]"><span className="absolute right-1/2 pr-2.25 whitespace-nowrap">← slower car</span><span className="absolute left-1/2 pl-2.25 whitespace-nowrap">quicker car →</span></span><span className="upto-640:hidden"/><span className="text-right whitespace-nowrap upto-640:col-span-2">points ahead</span></div>}
+    {won.map(({ p, ts }) => <section key={p.d.driver.id} className={`${TONE} mt-5 first:mt-0`} style={tone(p)}>
+      <p className="mb-1 flex items-baseline text-[15px] font-bold"><i className="w-0.75 h-3.75 mr-2.25 self-center rounded-[2px] bg-(--c)"/>{p.d.driver.name}<small className="ml-auto text-[12.5px] font-medium text-muted">{ts.length ? `${ts.length} title${ts.length > 1 ? 's' : ''}` : 'no title in these seasons'}</small></p>
+      {ts.map(t => { const d = t.diff, same = level(t), left = (d?.pct ?? 0) < 0
+        return <div key={t.season} className={`${titleRow} h-9.5 text-[13px] upto-640:h-auto upto-640:py-1.5 upto-640:border-t upto-640:border-line`}
+          {...tip(d ? { who: `${t.season}: the two cars`, big: pct(d.pct), say: "the runner-up's car minus the champion's", range: { at: d.pct, lo: d.lo, hi: d.hi }, foot: `80 % range: ${pct(d.lo)} to ${pct(d.hi)}`, tone: 'var(--muted)' }
+            : t.relation === 'not measured' ? { who: `${t.season}: the two cars`, why: t.car_why ?? `${t.runner_team.name}'s car was not measured that season.` } : null)}>
+          <b className="text-[14.5px] tabular-nums">{t.season}</b>
+          <span className="min-w-0 leading-[1.25]"><b className="block font-[650] truncate">{t.runner.name}</b><small className="tint flex items-center text-[11.5px] text-muted" style={colour(t.runner_team.name, t.season)}><i className="flex-none w-0.75 h-2.5 mr-1.5 rounded-[2px] bg-[var(--team-dark)] light:bg-[var(--team-light)]"/><span className="truncate">{teamDisplayName(t.runner_team.name, t.season)}</span></small></span>
+          <span className="relative self-stretch upto-640:col-[2/4] upto-640:row-[2] upto-640:h-5" style={{ '--series': `var(--${left ? 'worse' : 'better'})` } as CSSProperties}><i className="absolute inset-y-0 left-1/2 border-l-[1.5px] border-quiet opacity-75"/>
+            {same ? <span className="absolute left-1/2 top-1/2 -translate-1/2 px-2.75 py-0.75 rounded-pill text-[11.5px] font-semibold whitespace-nowrap text-muted bg-[color-mix(in_srgb,var(--canvas)_88%,var(--text))]">{same}</span>
+              : <span className={`${left ? barLeft : barRight} h-2.5`} style={{ [left ? 'right' : 'left']: '50%', width: `${Math.abs(d!.pct) / most * 50}%` }}/>}</span>
+          <b className="text-right text-[12.5px] font-[650] whitespace-nowrap tabular-nums upto-640:col-[4] upto-640:row-[2] upto-640:text-[11.5px]">{same ? '' : `${Math.abs(d!.pct).toFixed(2)} %`}</b>
+          <span className="grid grid-cols-[minmax(0,1fr)_38px] gap-2 items-center self-stretch upto-640:col-[3/5] upto-640:row-[1]" style={{ '--series': 'var(--c)' } as CSSProperties}><span className="relative self-stretch"><span className={`${barRight} left-0 h-2.5`} style={{ width: `${(t.margin_share ?? 0) / widest * 100}%` }}/></span>
+            <b className="text-right text-[13.5px] tabular-nums">{points(t)}</b></span>
+        </div> })}
+    </section>)}
+    <Method m={champBeat} notes={[['Ranges', 'Hover a title for the 80 % range of the two cars\' difference.'],
+      all.some(x => level(x.t) === 'not measured') && ['Not measured', 'One of the two cars has no figure for that season in this view. Hover the title for why.']]}/>
   </Card>
 }
 

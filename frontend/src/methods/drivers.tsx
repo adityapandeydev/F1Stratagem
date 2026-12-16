@@ -166,7 +166,8 @@ export const champSeasons = method({ id: 'champ-seasons', area: 'Drivers', card:
 
 export const champBeat = method({ id: 'champ-beat', area: 'Drivers', card: 'Who they beat', at: at('champions'), parts: () => [
   ['The runner-up', 'Second in the drivers\' championship, and the points between them in the final standings.'],
-  ['Their car', 'The runner-up\'s car against the champion\'s from the same measure: the same car when they were teammates, level within 0.01 %.']] })
+  ['The two cars', 'The runner-up\'s car against the champion\'s from the same measure: the same car when they were teammates, as quick within 0.01 %. A bar to the left: the champion had the slower car.'],
+  ['Points ahead', 'The figure is the points. The bar is their share of the champion\'s own points that season, so titles won under different scoring can stand side by side. The closest and the clearest title go by that share.']] })
 
 export const champBest50 = method({ id: 'champ-best50', area: 'Drivers', card: 'Best run of 50 races', at: at('champions'), parts: () => [
   ['The run', 'The 50 Grand Prix starts in a row, within the chosen seasons, with the most wins; ties go to the most podiums, then the earlier run.']] })
