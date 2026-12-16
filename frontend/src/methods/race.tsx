@@ -102,7 +102,7 @@ export const pitTracks = method({ id: 'pit-tracks', area: 'Race', card: 'What a 
 
 export const pitRace = method({ id: 'pit-race', area: 'Race', card: 'Time lost per stop', at: at('strategies'), parts: () => [
   ['The figure', "Each team's median time lost per green-flag stop at this race: the in-lap and out-lap against the cars that did not stop, long stops and stops with a penalty left out."],
-  ['Rows', 'First row: the time lost; the rest: seconds more than the quickest crew.']] })
+  ['Reading it', 'The stopwatch: what a stop cost the quickest crew. The bars: the seconds more each other crew took. Point at a team for its stops.']] })
 
 const PAIR: Part[] = [
   ['A pair', 'Two cars within 3 s of each other on the lap before the first one stops, the other stopping 1 to 5 laps later; every lap green, no long stops, no penalty served at either stop, neither stopping again.'],
@@ -130,7 +130,9 @@ const STEADY: Part[] = [
   ['Which laps', 'Every lap at racing speed, in clear air or behind another car: not the start, not an in-lap or out-lap, not a lap under yellow flags, the safety car, VSC or red flag, not the restart lap after one, and not a lap the whole field ran slowly.'],
   ['Taken out', "What the whole field felt on each lap (fuel, track, wind, a drying line: the median of everyone's time on it), then the driver's own drift through each run of laps between stops: a straight line through the run, his tyres wearing."],
   ['The figure', 'The spread of what is left. Lower is more consistent. Needs 10 such laps.']]
-export const steadyRace = method({ id: 'steady-race', area: 'Drivers', card: 'Who drove the steadiest laps', at: at('drivers'), parts: () => STEADY })
+export const steadyRace = method({ id: 'steady-race', area: 'Drivers', card: 'Who drove the steadiest laps', at: at('race-story'), parts: () => [
+  ['The line', "Each counted lap against the driver's own pace: slower above the middle, quicker below. A flat line is a steady driver. It breaks where a lap does not count."],
+  ['The band', 'The lap scatter, to the same scale for every driver of the race; a lap far off leaves its row.'], ...STEADY] })
 export const steadySeason = method<{ need: number; races: number }>({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('race-story'), parts: c => [
   ['The ranking', "The middle one (median) of the driver's lap scatter over the season's Grands Prix, in seconds; lower is steadier. One wild race does not move it."],
   ['The bar', "That scatter drawn to both sides of the driver's own pace: about two laps in three lie within it."],
@@ -145,9 +147,12 @@ export const penalties = method<{ session: string; warnings: number }>({ id: 'pe
   ['Listed', `From race control during the ${c.session ?? 'race'}, and grid penalties served here.${c.warnings ? ` Also ${c.warnings} black and white flag${c.warnings === 1 ? '' : 's'}: warnings, mostly track limits.` : ''}`],
   ['Not listed', `Penalties given after the ${c.session ?? 'race'} are in the final result.`]] })
 export const reliability = method({ id: 'reliability', area: 'Race', card: 'Cars that did not finish', at: at('race-story'), parts: () => [
-  ['Which races', 'Grands prix only (sprints left out).'], ['Not counted', 'A car that did not start.']] })
+  ['Which races', 'Grands prix only (sprints left out).'], ['Accident', 'A crash, a collision or the damage from one, a spin, a puncture.'],
+  ['Car failure', 'Any other fault of the car; what broke is as recorded for the race.'], ['Finished', 'The share of the starts that ended with a finish. A car that did not start is not counted.']] })
 export const neutralised = method<{ year: number }>({ id: 'neutralised', area: 'Race', card: 'Safety cars by circuit', at: at('race-story'), parts: c => [
-  ['The figure', `For the circuits of ${c.year ?? 'the season'}: the share of their grands prix from 2018 with a safety car, a virtual safety car or a red flag, each counted once per race. The numbers after: races with each kind.`],
+  ['The figure', `For the circuits of ${c.year ?? 'the season'}: the share of their grands prix from 2018 with a safety car, a virtual safety car or a red flag, each counted once per race.`],
+  ['The squares', 'One for each race: its colours are the kinds it had. Point at one for the laps. Two narrow squares: two races there in one season.'],
+  ['The totals', 'The same share over every race at these circuits together.'],
   ['How sure', 'Few races per circuit, so these are rough.']] })
 
 const PASS: Part = ['A pass', <>A <T k="pass">position change on track</T> between the ends of two laps: both cars running, neither stopping, the lap green (no

@@ -21,7 +21,8 @@ import { RaceUndercuts } from './Undercuts'
 import { RaceTraffic, SeasonTraffic } from './Traffic'
 import { RaceConsistency, SeasonConsistency } from './Consistency'
 import { Bands, LapRows, WhatHappened, fmtLap, type Driver, type Lap } from './RaceStoryViews'
-import { CrewLoss, Families, StintChart, StintLegend, StopTimeline } from './StrategyViews'
+import { CrewLoss } from './CrewLoss'
+import { Families, StintChart, StintLegend, StopTimeline } from './StrategyViews'
 import type { Neutralisation } from '../api/types/event-race-events'
 import { tip } from '../ui/tip'
 
@@ -113,7 +114,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
     <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
     <StintCompare drivers={drivers} year={year}/>
     <div className={`[&.rs-stack]:gap-(--section-gap) [&.rs-stack]:grid ${traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}`}>
-      <RaceConsistency year={year} round={round} session={id}/>
+      <RaceConsistency year={year} round={round} session={id} laps={ev.status === 'ok' ? ev.data.laps : null} steps={new Map(drivers.map(d => [d.code, d.step]))}/>
       <RaceTraffic year={year} round={round} session={id} view={traffic} setView={setTraffic}/>
     </div>
     <RaceSummaryCard year={year} round={round} session={id}/>
@@ -352,8 +353,8 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
     <Card className="champ-full" eyebrow="Strategy families" title="What each plan was worth"><Families drivers={drivers} ev={events} year={year}/>
       <Method m={storyPlans}/></Card>
     <RacePitStops year={year} round={round} session={id}/>
-    <div className="my-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
-      {pits.status === 'ok' ? <CrewLoss stops={pits.data.stops} year={year}/> : <span/>}
+    <div className="my-(--section-gap) gap-(--section-gap) grid items-start grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
+      {pits.status === 'ok' ? <CrewLoss crews={pits.data.crews} year={year}/> : <span/>}
       <RaceUndercuts year={year} round={round} session={id}/>
     </div>
   </Gate>

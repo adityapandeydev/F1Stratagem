@@ -241,8 +241,6 @@
 .tg-pick.on td:first-child { box-shadow: inset 3px 0 0 var(--text); }
 
 /* consistency: the same rows as the traffic chart */
-.cs-chart { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.cs-chart li > .fl-num:last-child { text-align: right; font-size: 13px; }
 
 /* the teammate graph's drivers */
 .tg-node.old .dot { background: #7c8cff; fill: #7c8cff; }

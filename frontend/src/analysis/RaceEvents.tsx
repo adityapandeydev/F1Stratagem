@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { neutralised, passesDrivers, passesEvery, passesRace, passesRaces, penalties, reliability, retirements, startGains } from '../methods/race'
+import { passesDrivers, passesEvery, passesRace, passesRaces, penalties, retirements, startGains } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -11,6 +11,8 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
 import { RaceHighlights } from './RaceHighlights'
+import { NotFinished } from './NotFinished'
+import { SafetyCars } from './SafetyCars'
 import { PassPlacesCard } from './PassPlaces'
 import { RacePassing, SeasonPassing } from './CircuitPassing'
 import { RaceStartCard, SeasonStartsCard } from './Starts'
@@ -22,7 +24,6 @@ import { tip } from '../ui/tip'
 
 const reH = 'mb-2 text-[13px] tracking-[.06em] uppercase text-muted'
 const reListLi = 'gap-x-2.5 gap-y-1 flex flex-wrap items-baseline text-[13.5px]'
-const reBar = 'gap-0.5 overflow-hidden rounded-sm flex h-2.5 bg-ink-7 min-w-20'
 
 const sentence = (s: string) => s ? s.charAt(0) + s.slice(1).toLowerCase() : ''
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
@@ -85,41 +86,14 @@ export function RaceSummaryCard({ year, round, session }: { year: number; round:
 /** The season: every race's passes and neutralisations, reliability by team, safety cars by circuit. */
 export function SeasonEventsCards({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonRaceEvents(year, signal), [year])
-  const [by, setBy] = useState('car')
   if (year < 2018) return null
   if (state.status === 'loading') return <Loading/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Race events" title={`${year} races`}><Empty>Nothing measured for {year} yet.</Empty></Card>
   const d = state.data
   const name = (key: string) => { const r = races.find(x => eventKey(year, x.event.round) === key); return r ? shortName(r.event.name) : key }
-  const rel = [...d.reliability].sort((a, b) => by === 'name' ? teamDisplayName(a.team.name, year).localeCompare(teamDisplayName(b.team.name, year))
-    : by === 'incident' ? b.incident - a.incident : by === 'all' ? (b.incident + b.car + b.other) - (a.incident + a.car + a.other) : b.car - a.car)
-  const most = Math.max(...d.reliability.map(t => t.incident + t.car + t.other), 1)
   return <>
-    <div className="pace-pair">
-      <Card eyebrow="Reliability" title="Cars that did not finish">
-        <div className="tg-table-wrap"><table className="tg-table re-rel">
-          <thead><tr><SortHead id="name" by={by} set={setBy}>Team</SortHead><th>Starts</th><SortHead id="car" by={by} set={setBy}>Car failures</SortHead>
-            <SortHead id="incident" by={by} set={setBy}>Accidents</SortHead><SortHead id="all" by={by} set={setBy}>All</SortHead><th/></tr></thead>
-          <tbody>{rel.map(t => <tr key={t.team.name}>
-            <td><span className="pace-team tint" style={colour(t.team.name, year)}><i/>{teamDisplayName(t.team.name, year)}</span></td>
-            <td className="fl-num pit-n">{t.starts}</td>
-            <td className={'fl-num' + (by === 'car' ? ' cp-sorted' : '')}>{t.car}</td><td className={'fl-num' + (by === 'incident' ? ' cp-sorted' : '')}>{t.incident}</td>
-            <td className={'fl-num' + (by === 'all' ? ' cp-sorted' : '')}>{t.incident + t.car + t.other}</td>
-            <td className="w-[30%]"><span className={reBar} {...tip({ who: teamDisplayName(t.team.name, year), side: `${t.starts} starts`, rows: [['Car failure', t.car, '#d9a91a'], ['Accident or collision', t.incident, 'color-mix(in srgb, var(--text) 45%, transparent)'], ['Other', t.other, 'color-mix(in srgb, var(--text) 20%, transparent)']] })}><i className="re-car block h-full bg-[#d9a91a]" style={{ width: `${t.car / most * 100}%` }}/><i className="re-incident block h-full bg-ink-45" style={{ width: `${t.incident / most * 100}%` }}/><i className="re-other block h-full bg-ink-20" style={{ width: `${t.other / most * 100}%` }}/></span></td>
-          </tr>)}</tbody></table></div>
-        <p className="pace-legend"><span><i className="re-key re-car mr-1.5 bg-[#d9a91a] inline-block align-[-1px]"/>Car failure</span><span><i className="re-key re-incident mr-1.5 bg-ink-45 inline-block align-[-1px]"/>Accident or collision</span><span><i className="re-key re-other mr-1.5 bg-ink-20 inline-block align-[-1px]"/>Disqualified or withdrew</span></p>
-        <Method m={reliability}/>
-      </Card>
-      <Card eyebrow="Neutralisations" title="Safety cars by circuit">
-        <ol className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-2.5 grid grid-cols-[minmax(120px,1.3fr)_minmax(80px,1.4fr)_48px_minmax(110px,1fr)] upto-560:grid-cols-[minmax(0,1.5fr)_minmax(24px,.6fr)_44px_minmax(0,1.2fr)] items-center text-[13.5px]" key={c.circuit_id}>
-          <span className="truncate">{c.name}</span>
-          <span className={reBar}><i className="re-sc bg-[#d9a91a] block h-full" style={{ width: `${c.any / c.races * 100}%` }}/></span>
-          <b className="fl-num">{Math.round(c.any / c.races * 100)} %</b>
-          <small className="pit-n">{c.any} of {c.races} · {[c.sc && `${c.sc} SC`, c.vsc && `${c.vsc} VSC`, c.red && `${c.red} red`].filter(Boolean).join(', ') || 'none'}</small>
-        </li>)}</ol>
-        <Method m={neutralised} c={{ year }}/>
-      </Card>
-    </div>
+    <NotFinished d={d} year={year} races={races}/>
+    <SafetyCars d={d} year={year} races={races}/>
     <Card className="champ-full" eyebrow="Race events" title="Every race">
       <div className="tg-table-wrap"><table className="tg-table">
         <thead><tr><th>Race</th><th>Passes on track</th><th>Safety cars</th><th>Virtual</th><th>Red flags</th><th>Did not finish</th></tr></thead>

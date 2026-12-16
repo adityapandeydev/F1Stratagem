@@ -2,52 +2,68 @@ import type { CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { steadyRace, steadySeason } from '../methods/race'
 import { api } from '../api/client'
+import type { TrafficDriver } from '../api/types/event-traffic'
 import type { SeasonTraffic1 as SeasonRow } from '../api/types/season-traffic'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
+import { tip } from '../ui/tip'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { barLeft, barRight } from './bar'
 import { count } from './Tyre'
 
-const csChartLi = 'gap-2.5 grid grid-cols-[22px_minmax(110px,170px)_minmax(60px,1fr)_96px] items-center min-h-8.5'
-
 const s3 = (v: number) => v.toFixed(3) + ' s'
 
-type Row = { key: string; code: string; team: string; sd?: number | null; detail: string; note?: string }
+const steadyRow = 'grid grid-cols-[18px_96px_minmax(0,1fr)_66px] gap-x-3 items-center px-2.5 -mx-2.5 rounded-[12px] upto-560:grid-cols-[16px_78px_minmax(0,1fr)_56px] upto-560:gap-x-2'
 
-/** Every measured driver as a bar of lap scatter, steadiest first (as the traffic card beside it); unmeasured drivers below with why. */
-function Bars({ rows, year }: { rows: Row[]; year: number }) {
-  const measured = rows.filter(r => r.sd != null).sort((a, b) => a.sd! - b.sd!)
-  const rest = rows.filter(r => r.sd == null)
-  const max = Math.max(...measured.map(r => r.sd!), .1) * 1.05
-  return <ol className="cs-chart">
-    {measured.map((r, i) => <li key={r.key} className={`tint ${csChartLi}`} style={{ ...colour(r.team, year), '--i': Math.min(i, 24) } as CSSProperties}>
-      <span className="fl-num pit-n">{i + 1}</span>
-      <span className="pace-team"><i className="bg-(color:--series)"/>{r.code}<small>{teamDisplayName(r.team, year)}</small></span>
-      <span className="rounded-[5px] relative h-2.5 bg-ink-6"><b className="right-auto left-0 inset-y-0 rounded-[5px] absolute bg-(color:--series)" style={{ width: `${r.sd! / max * 100}%` }}/></span>
-      <span className={'fl-num' + (i === 0 ? ' fl-best' : '')}>{s3(r.sd!)}<small className="pit-n text-[10.5px] block">{r.detail}</small></span>
-    </li>)}
-    {rest.map(r => <li key={r.key} className={`tint ${csChartLi}`} style={colour(r.team, year)}>
-      <span className="fl-num pit-n">–</span>
-      <span className="pace-team"><i className="bg-(color:--series)"/>{r.code}<small>{teamDisplayName(r.team, year)}</small></span>
-      <small className="pit-n col-[3/-1]">{r.note || 'Not measured.'}</small>
-    </li>)}
-  </ol>
+/** A driver's counted laps as a line around their own pace (slower above, quicker below) over the band of their lap scatter. A lap that
+ *  did not count breaks the line. `pxS` is the height of one second, the same for every driver of the race. */
+function LapLine({ d, laps, height, pxS }: { d: TrafficDriver; laps: number; height: number; pxS: number }) {
+  const mid = height / 2, sd = d.consistency_sd_s!, band = Math.min(sd * pxS, mid), fade = `steady-${d.driver.number}`, first = d.steady_laps[0].lap
+  const path = d.steady_laps.map((l, i) => `${i && d.steady_laps[i - 1].lap === l.lap - 1 ? 'L' : 'M'}${l.lap},${(mid - l.off_s * pxS).toFixed(1)}`).join('')
+  return <svg viewBox={`1 0 ${Math.max(1, laps - 1)} ${height}`} preserveAspectRatio="none" className="block w-full" style={{ height }} aria-hidden="true">
+    <defs><linearGradient id={fade}><stop stopColor="var(--series)" stopOpacity=".12"/><stop offset="1" stopColor="var(--series)" stopOpacity=".5"/></linearGradient></defs>
+    <rect x={first} width={Math.max(.5, d.steady_laps.at(-1)!.lap - first)} y={mid - band} height={band * 2} fill={`url(#${fade})`}/>
+    <path d={path} fill="none" className="stroke-[color-mix(in_srgb,var(--series)_82%,var(--text))]" strokeWidth={height > 40 ? 1.9 : 1.5} strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke"/>
+  </svg>
 }
 
-/** One race: each driver's spread of racing laps around their own expected pace, most consistent first. */
-export function RaceConsistency({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
+/** One race: every driver's laps around their own pace, the steadiest first. */
+export function RaceConsistency({ year, round, session, laps, steps }: { year: number; round: number; session: 'race' | 'sprint'; laps: number | null; steps: Map<string, number> }) {
   const state = useApi(signal => api.traffic(eventKey(year, round), session, signal), [year, round, session])
-  return <Card className="champ-full" eyebrow="Consistency" title="Who drove the steadiest laps" actions={<span className="chip">lap scatter, seconds · lower is steadier</span>}>
+  return <Card className="champ-full" eyebrow="Consistency" title="Who drove the steadiest laps">
     {state.status === 'loading' ? <Loading/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Consistency is measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
-      : <Bars year={year} rows={state.data.drivers.map(d => ({ key: d.driver.id, code: d.driver.code, team: d.driver.team.name,
-        sd: d.consistency_sd_s, detail: count(d.consistency_laps, 'lap'), note: d.consistency_note }))}/>}
+      : <LapLines drivers={state.data.drivers} year={year} laps={laps} steps={steps}/>}
     <Method m={steadyRace}/>
   </Card>
+}
+
+/** `steps`: which shade of the team's colour each driver has on this page, by code. */
+function LapLines({ drivers, year, laps: distance, steps }: { drivers: TrafficDriver[]; year: number; laps: number | null; steps: Map<string, number> }) {
+  const placed = drivers.filter(d => d.consistency_sd_s != null).sort((a, b) => a.consistency_sd_s! - b.consistency_sd_s!)
+  const none = drivers.filter(d => d.consistency_sd_s == null)
+  if (!placed.length) return <Empty>No driver has enough laps at racing speed in this session.</Empty>
+  const laps = Math.max(distance ?? 0, ...placed.map(d => d.steady_laps.at(-1)?.lap ?? 0), 2)
+  // one scale for the race, set by the wildest driver but by no more than twice the middle one, so one wild race does not flatten the rest
+  const sds = placed.map(d => d.consistency_sd_s!), pxS = 19 / (1.9 * Math.min(sds.at(-1)!, 2 * sds[Math.floor(sds.length / 2)]))
+  const step = laps > 40 ? 10 : 5, marks = [1, ...Array.from({ length: Math.floor(laps / step) }, (_, i) => (i + 1) * step)].filter(l => l === 1 || l > 2)
+  return <>
+    <ol>
+      <li className={`${steadyRow} h-6 text-[11.5px] text-quiet`} aria-hidden="true"><span/><span/><span className="relative h-4 tabular-nums">{marks.map(l => <span key={l} className={`absolute whitespace-nowrap ${l === 1 ? '' : '-translate-x-1/2'} ${l % (step * 2) ? 'upto-560:hidden' : ''}`} style={{ left: `${(l - 1) / (laps - 1) * 100}%` }}>{l === 1 ? 'Lap 1' : l}</span>)}</span><span className="text-right">Scatter</span></li>
+      {placed.map((d, i) => { const top = i < 3, slow = d.steady_laps.reduce((a, b) => b.off_s > a.off_s ? b : a), quick = d.steady_laps.reduce((a, b) => b.off_s < a.off_s ? b : a)
+        return <li key={d.driver.id} className={`tint ${steadyRow} transition-colors hover:bg-surface ${i === 3 ? 'mt-4 relative before:absolute before:inset-x-2.5 before:-top-2 before:border-t before:border-line' : ''}`} style={{ ...colour(d.driver.team.name, year, steps.get(d.driver.code)), '--i': Math.min(i, 24) } as CSSProperties}>
+          <small className="text-[12px] text-quiet text-right tabular-nums">{i + 1}</small>
+          <span className="grid grid-cols-[3px_minmax(0,1fr)] gap-x-2.25 leading-[1.2]"><i className={`row-span-2 self-center w-0.75 rounded-[2px] bg-(color:--series) ${top ? 'h-8' : 'h-6.5'}`}/><b className={top ? 'text-[16px]' : 'text-[14px]'}>{d.driver.code}</b><small className="truncate text-[11px] text-muted">{teamDisplayName(d.driver.team.name, year)}</small></span>
+          <span className="min-w-0" {...tip({ who: d.driver.code, side: count(d.consistency_laps, 'lap'), big: s3(d.consistency_sd_s!), say: 'lap scatter', rows: [[`Slowest, lap ${slow.lap}`, `+${slow.off_s.toFixed(2)} s`], [`Quickest, lap ${quick.lap}`, `−${Math.abs(quick.off_s).toFixed(2)} s`]], foot: 'against their own pace' })}><LapLine d={d} laps={laps} height={top ? 50 : 38} pxS={pxS}/></span>
+          <b className={`text-right tabular-nums whitespace-nowrap ${top ? 'text-[18px] font-medium tracking-[-.02em] upto-560:text-[14px]' : 'text-[13.5px]'} ${i ? '' : 'text-(color:--fastest)'}`}>{s3(d.consistency_sd_s!)}</b>
+        </li> })}
+    </ol>
+    {none.length > 0 && <p className="mt-3.5 px-4 py-2.75 rounded-[14px] border border-dashed border-line text-[12.5px] leading-normal text-muted"><b className="font-[650] text-ink">{none.map(d => d.driver.code).join(', ')}</b> {none[0].consistency_note}</p>}
+    <p className="mt-3.5 flex flex-wrap items-center gap-x-5.5 gap-y-1.5 text-[12.5px] text-muted [&>span]:inline-flex [&>span]:items-center [&>span]:gap-2"><span><i className="w-6.5 h-2.5 rounded-[3px] bg-[linear-gradient(90deg,var(--color-ink-12),var(--color-ink-45))]"/>the driver's lap scatter</span><span><i className="w-6.5 border-t-2 border-muted"/>each lap</span><span>gap: a lap that does not count</span></p>
+  </>
 }
 
 /** A driver's lap scatter drawn to scale on both sides of their own pace. */
