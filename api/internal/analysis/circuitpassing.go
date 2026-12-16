@@ -56,7 +56,8 @@ type PassingRace struct {
 
 // PassingCircuit is a circuit of the season with every race measured there since 2018, oldest first. Event: its (latest)
 // race of the season. Group: "hard", "mid", "easy", or "few" when it has too few races to say. Passes, LastSeason and
-// Before: passes per race there this season, the season before and over every season before this one (null: no race).
+// Before: passes per race there this season, the season before and over every season before this one (null: no race). Change:
+// this season less the season before.
 type PassingCircuit struct {
 	Event       history.Event `json:"event"`
 	Code        string        `json:"code"`
@@ -65,25 +66,67 @@ type PassingCircuit struct {
 	Group       string        `json:"group"`
 	Passes      float64       `json:"passes"`
 	LastSeason  *float64      `json:"last_season"`
+	Change      *float64      `json:"change"`
 	Before      *float64      `json:"before"`
 	BeforeRaces int           `json:"before_races"`
 	Races       []PassingRace `json:"races"`
 }
 
 // PassingChange compares a season with the one before it at the circuits raced in both: passes per race, and at how many
-// of them there were more or fewer.
+// of them there were more, the same or fewer. Step: now less before. Record: "rise" or "fall" when no two seasons since 2018 differ by
+// more in that direction (once there are two to compare).
 type PassingChange struct {
 	Season   int     `json:"season"`
 	Circuits int     `json:"circuits"`
 	Before   float64 `json:"before"`
 	Now      float64 `json:"now"`
 	More     int     `json:"more"`
+	Same     int     `json:"same"`
 	Fewer    int     `json:"fewer"`
+	Step     float64 `json:"step"`
+	Record   string  `json:"record"`
+}
+
+// PassingAgainst sets one race (the as-of one) against those held at its circuit before it: their Average, how far it is Above that, and how many of them had
+// More or Fewer passes. Place: its place among all Races there, the most passes first; Tied: others have as many.
+type PassingAgainst struct {
+	EventKey string  `json:"event_key"`
+	Passes   int     `json:"passes"`
+	Average  float64 `json:"average"`
+	Above    float64 `json:"above"`
+	More     int     `json:"more"`
+	Fewer    int     `json:"fewer"`
+	Place    int     `json:"place"`
+	Tied     bool    `json:"tied"`
+	Races    int     `json:"races"`
+}
+
+// passAgainst: nil without an earlier race.
+func passAgainst(races []PassingRace) *PassingAgainst {
+	n := len(races)
+	if n < 2 {
+		return nil
+	}
+	r := races[n-1]
+	a, total := PassingAgainst{EventKey: r.EventKey, Passes: r.Passes, Races: n}, 0
+	for _, o := range races[:n-1] {
+		total += o.Passes
+		if o.Passes > r.Passes {
+			a.More++
+		} else if o.Passes < r.Passes {
+			a.Fewer++
+		}
+	}
+	a.Average = float64(total) / float64(n-1)
+	a.Above = float64(r.Passes) - a.Average
+	a.Place, a.Tied = a.More+1, a.More+a.Fewer < n-1
+	return &a
 }
 
 // CircuitPassingResponse is a season, or the season up to AsOf: then only the races up to that one exist. Circuits are in
 // order from the hardest to pass at to the easiest. CircuitShare: how much of the difference between races (each against
-// its season) comes from the circuit, 0 to 1; null while no circuit has had two races.
+// its season) comes from the circuit, 0 to 1; null while no circuit has had two races. Race: the as-of race against the others at
+// its circuit. Rise, Fall: the circuits with the biggest change on the season before (null: nowhere more, or fewer).
 type CircuitPassingResponse struct {
 	Season       int              `json:"season"`
 	AsOf         *string          `json:"as_of"`
@@ -91,6 +134,9 @@ type CircuitPassingResponse struct {
 	CircuitShare *float64         `json:"circuit_share"`
 	Circuits     []PassingCircuit `json:"circuits"`
 	Changes      []PassingChange  `json:"changes"`
+	Rise         *PassingCircuit  `json:"rise"`
+	Fall         *PassingCircuit  `json:"fall"`
+	Race         *PassingAgainst  `json:"race"`
 }
 
 // passCount is one race for the arithmetic.
@@ -217,7 +263,22 @@ func passChanges(races []passCount) []PassingChange {
 		if c.Circuits > 0 {
 			c.Before /= float64(c.Circuits)
 			c.Now /= float64(c.Circuits)
+			c.Step, c.Same = c.Now-c.Before, c.Circuits-c.More-c.Fewer
 			out = append(out, c)
+		}
+	}
+	for i := range out {
+		c := &out[i]
+		top, low := true, true
+		for _, o := range out {
+			top, low = top && c.Step >= o.Step, low && c.Step <= o.Step
+		}
+		switch {
+		case len(out) < 2:
+		case c.Step > 0 && top:
+			c.Record = "rise"
+		case c.Step < 0 && low:
+			c.Record = "fall"
 		}
 	}
 	return out
@@ -342,7 +403,8 @@ func (s *Store) CircuitPassing(ctx context.Context, season int, asOf *string) (C
 		}
 		if len(last) > 0 {
 			m := meanOf(last)
-			c.LastSeason = &m
+			v := c.Passes - m
+			c.LastSeason, c.Change = &m, &v
 		}
 		out.Circuits = append(out.Circuits, c)
 	}
@@ -356,5 +418,20 @@ func (s *Store) CircuitPassing(ctx context.Context, season int, asOf *string) (C
 		}
 		return a.Event.EventKey < b.Event.EventKey
 	})
+	for i := range out.Circuits {
+		c := &out.Circuits[i]
+		if asOf != nil && c.Races[len(c.Races)-1].EventKey == *asOf {
+			out.Race = passAgainst(c.Races)
+		}
+		if c.Change == nil {
+			continue
+		}
+		if *c.Change > 0 && (out.Rise == nil || *c.Change > *out.Rise.Change) {
+			out.Rise = c
+		}
+		if *c.Change < 0 && (out.Fall == nil || *c.Change < *out.Fall.Change) {
+			out.Fall = c
+		}
+	}
 	return out, nil
 }

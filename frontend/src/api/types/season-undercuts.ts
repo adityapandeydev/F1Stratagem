@@ -2,6 +2,7 @@
 
 export interface SeasonUndercuts {
   all: UndercutSummary
+  best: UndercutRace | null
   odds: UndercutOdds
   races: UndercutRace[]
   season: number
@@ -15,6 +16,11 @@ export interface UndercutSummary {
   races: number
   undercuts: number
   undercuts_worked: number
+}
+export interface UndercutRace {
+  event_key: string
+  round: number
+  summary: UndercutSummary
 }
 export interface UndercutOdds {
   circuits: UndercutCircuit[]
@@ -41,11 +47,6 @@ export interface UndercutBand {
   from: number
   to: number
   worked: Share
-}
-export interface UndercutRace {
-  event_key: string
-  round: number
-  summary: UndercutSummary
 }
 export interface UndercutTeam {
   first_stops: number

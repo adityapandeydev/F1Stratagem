@@ -79,6 +79,9 @@
         "racing_laps": {
           "type": "integer"
         },
+        "regular": {
+          "type": "boolean"
+        },
         "team": {
           "$ref": "#/$defs/TeamRef"
         }
@@ -92,6 +95,7 @@
         "lost_s",
         "races",
         "racing_laps",
+        "regular",
         "team"
       ],
       "type": "object"

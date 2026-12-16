@@ -255,6 +255,8 @@ type SeasonRace struct {
 	VSC      int    `json:"vsc"`
 	Red      int    `json:"red"`
 	DNF      int    `json:"dnf"`
+	// the layout raced on
+	Drawing string `json:"drawing"`
 }
 
 // SeasonEventsDriver: a driver's season in races (sprints left out): places gained at the start, passes on track,
@@ -431,9 +433,43 @@ func passLeaders(drivers []SeasonEventsDriver, races int) *PassLeaders {
 	return &l
 }
 
+// RacePasses: a season's Grands Prix by their passes on track: the average race, and those with the most and the fewest (the earlier
+// one of a tie).
+type RacePasses struct {
+	Average float64    `json:"average"`
+	Most    SeasonRace `json:"most"`
+	Fewest  SeasonRace `json:"fewest"`
+}
+
+// racePasses: sprints left out; nil without a Grand Prix.
+func racePasses(races []SeasonRace) *RacePasses {
+	var p *RacePasses
+	n, total := 0, 0
+	for _, r := range races {
+		if r.Session != "race" {
+			continue
+		}
+		n, total = n+1, total+r.Passes
+		if p == nil {
+			p = &RacePasses{Most: r, Fewest: r}
+		}
+		if r.Passes > p.Most.Passes {
+			p.Most = r
+		}
+		if r.Passes < p.Fewest.Passes {
+			p.Fewest = r
+		}
+	}
+	if p != nil {
+		p.Average = float64(total) / float64(n)
+	}
+	return p
+}
+
 type SeasonRaceEventsResponse struct {
 	Season      int                  `json:"season"`
 	Races       []SeasonRace         `json:"races"`
+	RacePasses  *RacePasses          `json:"race_passes"`
 	Drivers     []SeasonEventsDriver `json:"drivers"`
 	Leaders     *PassLeaders         `json:"pass_leaders"`
 	Reliability []SeasonReliability  `json:"reliability"`
@@ -450,14 +486,15 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 			(select count(*) from analysis.race_neutral_current n where n.session_id = s.session_id and n.kind = 'sc')::int,
 			(select count(*) from analysis.race_neutral_current n where n.session_id = s.session_id and n.kind = 'vsc')::int,
 			(select count(*) from analysis.race_neutral_current n where n.session_id = s.session_id and n.kind = 'red')::int,
-			(select count(*) from analysis.race_event_drivers_current d where d.session_id = s.session_id and d.cause is not null)::int
-		from analysis.race_event_sessions_current s where s.season = $1 and not (s.event_key = any($2)) order by s.round, s.session desc`, season, sealed.Events)
+			(select count(*) from analysis.race_event_drivers_current d where d.session_id = s.session_id and d.cause is not null)::int,
+			coalesce(e.f1db_layout, '')
+		from analysis.race_event_sessions_current s left join analysis.event_circuits_current e using (event_key) where s.season = $1 and not (s.event_key = any($2)) order by s.round, s.session desc`, season, sealed.Events)
 	if err != nil {
 		return out, err
 	}
 	for rows.Next() {
 		var r SeasonRace
-		if err := rows.Scan(&r.EventKey, &r.Round, &r.Session, &r.Passes, &r.SC, &r.VSC, &r.Red, &r.DNF); err != nil {
+		if err := rows.Scan(&r.EventKey, &r.Round, &r.Session, &r.Passes, &r.SC, &r.VSC, &r.Red, &r.DNF, &r.Drawing); err != nil {
 			rows.Close()
 			return out, err
 		}
@@ -494,7 +531,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 			measured++
 		}
 	}
-	out.Leaders = passLeaders(out.Drivers, measured)
+	out.Leaders, out.RacePasses = passLeaders(out.Drivers, measured), racePasses(out.Races)
 	rows, err = s.pool.Query(ctx, `select d.team_name, coalesce(d.team_id, ''), d.cause
 		from analysis.race_event_drivers_current d join analysis.race_event_sessions_current s using (session_id)
 		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.status <> 'Did not start' order by s.round`, season, sealed.Events)

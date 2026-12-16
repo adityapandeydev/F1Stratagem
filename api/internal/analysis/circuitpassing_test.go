@@ -50,7 +50,32 @@ func TestPassLevelsFirstSeason(t *testing.T) {
 func TestPassChanges(t *testing.T) {
 	got := passChanges([]passCount{{2019, "a", 10}, {2019, "b", 40}, {2019, "gone", 99}, // no season before: no change
 		{2020, "a", 20}, {2020, "a", 30}, {2020, "b", 30}, {2020, "new", 99}}) // two races at a: their mean
-	if len(got) != 1 || got[0] != (PassingChange{Season: 2020, Circuits: 2, Before: 25, Now: 27.5, More: 1, Fewer: 1}) {
+	if len(got) != 1 || got[0] != (PassingChange{Season: 2020, Circuits: 2, Before: 25, Now: 27.5, More: 1, Fewer: 1, Step: 2.5}) {
 		t.Fatalf("%+v", got)
+	}
+}
+
+func TestPassChangesRecord(t *testing.T) {
+	got := passChanges([]passCount{{2019, "a", 10}, {2020, "a", 20}, {2021, "a", 20}, {2022, "a", 50}, {2023, "a", 40}})
+	want := []string{"", "", "rise", "fall"}
+	for i, c := range got {
+		if c.Record != want[i] {
+			t.Errorf("%d: record %q, want %q", c.Season, c.Record, want[i])
+		}
+	}
+	if got[1].Same != 1 || got[1].Step != 0 {
+		t.Errorf("a season with as many passes: %+v", got[1])
+	}
+}
+
+func TestPassAgainst(t *testing.T) {
+	r := func(key string, n int) PassingRace { return PassingRace{EventKey: key, Passes: n} }
+	if passAgainst([]PassingRace{r("a", 5)}) != nil {
+		t.Error("the first race here has nothing to stand against")
+	}
+	average := float64(70) / 3
+	got := passAgainst([]PassingRace{r("a", 10), r("b", 40), r("c", 20), r("d", 20)})
+	if *got != (PassingAgainst{EventKey: "d", Passes: 20, Average: average, Above: 20 - average, More: 1, Fewer: 1, Place: 2, Tied: true, Races: 4}) {
+		t.Errorf("%+v", *got)
 	}
 }

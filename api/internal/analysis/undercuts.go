@@ -43,12 +43,12 @@ type UndercutSummary struct {
 }
 
 type EventUndercutsResponse struct {
-	Event   history.Event   `json:"event"`
-	Session string          `json:"session"`
-	Pairs   []UndercutPair  `json:"pairs"`
+	Event   history.Event  `json:"event"`
+	Session string         `json:"session"`
+	Pairs   []UndercutPair `json:"pairs"`
 	// pairs left out because one of the cars served a penalty at its stop
-	WithPenalty int `json:"with_penalty"`
-	Race    UndercutSummary `json:"race"`
+	WithPenalty int             `json:"with_penalty"`
+	Race        UndercutSummary `json:"race"`
 	// every race at this circuit from 2018 (sealed rounds left out)
 	Circuit UndercutSummary `json:"circuit"`
 }
@@ -71,12 +71,29 @@ type UndercutRace struct {
 	Summary  UndercutSummary `json:"summary"`
 }
 
+// undercutBest: the pairs a race needs to be named the one where stopping first gained most.
+const undercutBest = 3
+
+// bestGain: the race where the first stop gained most, of those with enough pairs; nil when none gained.
+func bestGain(races []UndercutRace) *UndercutRace {
+	var best *UndercutRace
+	for i := range races {
+		u := races[i].Summary
+		if u.Pairs >= undercutBest && u.GainS != nil && *u.GainS > 0 && (best == nil || *u.GainS > *best.Summary.GainS) {
+			best = &races[i]
+		}
+	}
+	return best
+}
+
 type SeasonUndercutsResponse struct {
 	Season int             `json:"season"`
 	Teams  []UndercutTeam  `json:"teams"`
 	Races  []UndercutRace  `json:"races"`
 	All    UndercutSummary `json:"all"`
-	Odds   UndercutOdds    `json:"odds"`
+	// where stopping first gained most
+	Best *UndercutRace `json:"best"`
+	Odds UndercutOdds  `json:"odds"`
 }
 
 // fairPairs is pit_undercuts_current without the pairs in which a car served a penalty at its stop.
@@ -208,6 +225,7 @@ func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercut
 	if err != nil {
 		return out, err
 	}
+	out.Best = bestGain(out.Races)
 	out.Odds, err = s.undercutOdds(ctx, season)
 	return out, err
 }

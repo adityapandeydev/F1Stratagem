@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"sort"
+	"strconv"
 
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
@@ -35,18 +36,26 @@ const penaltyStops = `(select distinct session_id, driver_number, lap from (
 	join analysis.pit_stops_current q on q.session_id = pe.session_id and q.driver_number = pe.driver_number and q.lap >= pe.lap
 	where pe.kind in ('time', 'drive_through', 'stop_go') group by pe.session_id, pe.driver_number, pe.lap) x)`
 
-// stopsWithLong is pit_stops_current with each stop's race median pit lane time, its long flag and its penalty flag.
-const stopsWithLong = `(select p.*, m.lane_median, coalesce(p.pit_lane_s > m.lane_median + 10, false) long, sv.lap is not null penalty
+// stopsWithLong is pit_stops_current with each stop's race median pit lane time, its long flag and its penalty flag. Unpriced: why its
+// time lost, under a safety car or a virtual safety car, is not what the stop cost; priced_s: the time lost of the others.
+const stopsWithLong = `(select p.*, m.lane_median, coalesce(p.pit_lane_s > m.lane_median + 10, false) long, sv.lap is not null penalty,
+		up.reason unpriced, case when up.reason is null then p.loss_s end priced_s
 	from analysis.pit_stops_current p
 	left join ` + penaltyStops + ` sv using (session_id, driver_number, lap)
+	left join (select session_id, driver_number, lap, reason from analysis.unpriced_stops_current) up using (session_id, driver_number, lap)
 	left join (select session_id, percentile_cont(0.5) within group (order by pit_lane_s) lane_median
 	           from analysis.pit_stops_current where condition <> 'red' group by session_id) m using (session_id)) p`
 
+// neutralNeeded: the priced stops a median time lost under a safety car or a virtual safety car rests on at least; one or two are
+// those cars' own story (damage, a car held).
+const neutralNeeded = 3
+
 // PitMedian is the median time lost and pit lane time of the stops made under one condition, long stops and stops with a
-// penalty left out.
+// penalty left out. Priced: the stops the time lost rests on; LossS is null when too few of them could be priced.
 type PitMedian struct {
 	Condition string   `json:"condition"`
 	Stops     int      `json:"stops"`
+	Priced    int      `json:"priced"`
 	LossS     *float64 `json:"loss_s"`
 	PitLaneS  *float64 `json:"pit_lane_s"`
 }
@@ -125,17 +134,81 @@ func crewLosses(stops []PitStop) CrewLosses {
 	return out
 }
 
-// SeasonPitRace is one race's median time lost per condition: the cost of a stop at that track.
+// SeasonPitRace is one race's median time lost per condition: the cost of a stop at that track. Drawing: its layout.
 type SeasonPitRace struct {
 	EventKey string      `json:"event_key"`
 	Round    int         `json:"round"`
+	Drawing  string      `json:"drawing"`
 	Medians  []PitMedian `json:"medians"`
+}
+
+// loss: what a stop cost here under one condition; nil when it was not measured.
+func (r SeasonPitRace) loss(condition string) *float64 {
+	for _, m := range r.Medians {
+		if m.Condition == condition && (condition != "green" || m.Priced >= neutralNeeded) {
+			return m.LossS
+		}
+	}
+	return nil
+}
+
+// StopCostAt is a race and the time a stop under green lost there.
+type StopCostAt struct {
+	EventKey string  `json:"event_key"`
+	LossS    float64 `json:"loss_s"`
+}
+
+// StopSaving: how much less than under green a stop usually cost under a safety car or a virtual safety car: the median over the
+// Races where both were measured. Null SavedS: none.
+type StopSaving struct {
+	SavedS *float64 `json:"saved_s"`
+	Races  int      `json:"races"`
+}
+
+// StopCosts sets a season's races side by side. Needed: the stops a race's figure takes to count here, and to exist at all under a
+// safety car or a virtual safety car.
+type StopCosts struct {
+	Cheapest *StopCostAt `json:"cheapest"`
+	Dearest  *StopCostAt `json:"dearest"`
+	SC       StopSaving  `json:"sc"`
+	VSC      StopSaving  `json:"vsc"`
+	Needed   int         `json:"needed"`
+}
+
+func stopCosts(races []SeasonPitRace) StopCosts {
+	out := StopCosts{Needed: neutralNeeded}
+	saved := map[string][]float64{}
+	for _, r := range races {
+		green := r.loss("green")
+		if green == nil {
+			continue
+		}
+		if out.Cheapest == nil || *green < out.Cheapest.LossS {
+			out.Cheapest = &StopCostAt{r.EventKey, *green}
+		}
+		if out.Dearest == nil || *green > out.Dearest.LossS {
+			out.Dearest = &StopCostAt{r.EventKey, *green}
+		}
+		for _, c := range []string{"sc", "vsc"} {
+			if l := r.loss(c); l != nil {
+				saved[c] = append(saved[c], *green-*l)
+			}
+		}
+	}
+	for c, to := range map[string]*StopSaving{"sc": &out.SC, "vsc": &out.VSC} {
+		if v := saved[c]; len(v) > 0 {
+			m := median(v)
+			to.SavedS, to.Races = &m, len(v)
+		}
+	}
+	return out
 }
 
 type SeasonPitStopsResponse struct {
 	Season int             `json:"season"`
 	Crews  PitCrews        `json:"crews"`
 	Races  []SeasonPitRace `json:"races"`
+	Costs  StopCosts       `json:"costs"`
 }
 
 func (s *Store) EventPitStops(ctx context.Context, event, session string) (EventPitStopsResponse, error) {
@@ -146,7 +219,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	out := EventPitStopsResponse{Event: ev, Session: session, Stops: []PitStop{}, Medians: []PitMedian{}, Crews: CrewLosses{Teams: []CrewLoss{}}}
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name, stop, lap,
-		       compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition, note, long, penalty
+		       compound_from, compound_to, fresh_tyre, pit_lane_s, priced_s, condition, coalesce(unpriced, note), long, penalty
 		from `+stopsWithLong+` where event_key = $1 and session = $2 order by lap, pit_lane_s`, event, session)
 	if err != nil {
 		return out, err
@@ -173,7 +246,8 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 
 func (s *Store) pitMedians(ctx context.Context, where string, args ...any) ([]PitMedian, error) {
 	rows, err := s.pool.Query(ctx, `
-		select condition, count(*)::int, percentile_cont(0.5) within group (order by loss_s),
+		select condition, count(*)::int, count(priced_s)::int,
+		       case when condition = 'green' or count(priced_s) >= `+strconv.Itoa(neutralNeeded)+` then percentile_cont(0.5) within group (order by priced_s) end,
 		       percentile_cont(0.5) within group (order by pit_lane_s)
 		from `+stopsWithLong+` where `+where+` and condition <> 'red' and not long and not penalty
 		group by condition order by array_position(array['green', 'vsc', 'sc'], condition)`, args...)
@@ -184,7 +258,7 @@ func (s *Store) pitMedians(ctx context.Context, where string, args ...any) ([]Pi
 	out := []PitMedian{}
 	for rows.Next() {
 		var m PitMedian
-		if err := rows.Scan(&m.Condition, &m.Stops, &m.LossS, &m.PitLaneS); err != nil {
+		if err := rows.Scan(&m.Condition, &m.Stops, &m.Priced, &m.LossS, &m.PitLaneS); err != nil {
 			return out, err
 		}
 		out = append(out, m)
@@ -199,14 +273,15 @@ func (s *Store) SeasonPitStops(ctx context.Context, season int) (SeasonPitStopsR
 		return out, err
 	}
 	out.Crews = pitCrews(stops, season)
-	ev, err := s.pool.Query(ctx, `select distinct event_key, round from analysis.pit_stops_current
-		where season = $1 and session = 'race' and not (event_key = any($2)) order by 1`, season, sealed.Events)
+	ev, err := s.pool.Query(ctx, `select distinct p.event_key, p.round, coalesce(e.f1db_layout, '') from analysis.pit_stops_current p
+		left join analysis.event_circuits_current e using (event_key)
+		where p.season = $1 and p.session = 'race' and not (p.event_key = any($2)) order by 1`, season, sealed.Events)
 	if err != nil {
 		return out, err
 	}
 	for ev.Next() {
 		var r SeasonPitRace
-		if err := ev.Scan(&r.EventKey, &r.Round); err != nil {
+		if err := ev.Scan(&r.EventKey, &r.Round, &r.Drawing); err != nil {
 			ev.Close()
 			return out, err
 		}
@@ -221,5 +296,6 @@ func (s *Store) SeasonPitStops(ctx context.Context, season int) (SeasonPitStopsR
 	if len(out.Races) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no pit stops for %d", season)
 	}
+	out.Costs = stopCosts(out.Races)
 	return out, nil
 }

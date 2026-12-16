@@ -6,6 +6,7 @@ export interface SeasonRaceEvents {
   neutral: NeutralTotals
   not_finished: SeasonNotFinished
   pass_leaders: PassLeaders | null
+  race_passes: RacePasses | null
   races: SeasonRace[]
   reliability: SeasonReliability[]
   season: number
@@ -83,8 +84,14 @@ export interface PassLeaders {
   made_per_race: number
   net: SeasonEventsDriver
 }
+export interface RacePasses {
+  average: number
+  fewest: SeasonRace
+  most: SeasonRace
+}
 export interface SeasonRace {
   dnf: number
+  drawing: string
   event_key: string
   passes: number
   red: number

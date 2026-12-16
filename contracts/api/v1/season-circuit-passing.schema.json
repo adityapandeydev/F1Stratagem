@@ -27,8 +27,38 @@
           },
           "type": "array"
         },
+        "fall": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassingCircuit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "min_races": {
           "type": "integer"
+        },
+        "race": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassingAgainst"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rise": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassingCircuit"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "season": {
           "type": "integer"
@@ -39,7 +69,10 @@
         "changes",
         "circuit_share",
         "circuits",
+        "fall",
         "min_races",
+        "race",
+        "rise",
         "season"
       ],
       "type": "object"
@@ -92,6 +125,50 @@
       ],
       "type": "object"
     },
+    "PassingAgainst": {
+      "additionalProperties": false,
+      "properties": {
+        "above": {
+          "type": "number"
+        },
+        "average": {
+          "type": "number"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "fewer": {
+          "type": "integer"
+        },
+        "more": {
+          "type": "integer"
+        },
+        "passes": {
+          "type": "integer"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "tied": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "above",
+        "average",
+        "event_key",
+        "fewer",
+        "more",
+        "passes",
+        "place",
+        "races",
+        "tied"
+      ],
+      "type": "object"
+    },
     "PassingChange": {
       "additionalProperties": false,
       "properties": {
@@ -110,8 +187,17 @@
         "now": {
           "type": "number"
         },
+        "record": {
+          "type": "string"
+        },
+        "same": {
+          "type": "integer"
+        },
         "season": {
           "type": "integer"
+        },
+        "step": {
+          "type": "number"
         }
       },
       "required": [
@@ -120,7 +206,10 @@
         "fewer",
         "more",
         "now",
-        "season"
+        "record",
+        "same",
+        "season",
+        "step"
       ],
       "type": "object"
     },
@@ -135,6 +224,12 @@
         },
         "before_races": {
           "type": "integer"
+        },
+        "change": {
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "code": {
           "type": "string"
@@ -170,6 +265,7 @@
       "required": [
         "before",
         "before_races",
+        "change",
         "code",
         "drawing",
         "event",

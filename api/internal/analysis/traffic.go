@@ -53,16 +53,18 @@ type EventTrafficResponse struct {
 // the season, in a typical race (the median over its measured races: one race behind a train cannot set the season),
 // and per traffic lap. A team's race: its two cars together.
 type SeasonTraffic struct {
-	Team           TeamRef    `json:"team"`
-	Driver         *LapDriver `json:"driver,omitempty"`
-	FamilyName     string     `json:"family_name,omitempty"` // drivers only
-	Races          int        `json:"races"`
-	RacingLaps     int        `json:"racing_laps"`
-	ClearShare     float64    `json:"clear_share"`
-	CloseShare     float64    `json:"close_share"`
-	LostS          float64    `json:"lost_s"`
-	LostMedianRace float64    `json:"lost_median_race_s"`
-	LostPerLap     *float64   `json:"lost_per_lap_s"`
+	Team       TeamRef    `json:"team"`
+	Driver     *LapDriver `json:"driver,omitempty"`
+	FamilyName string     `json:"family_name,omitempty"` // drivers only
+	Races      int        `json:"races"`
+	// measured in at least half of the races, so it can be named for the most clear air or traffic
+	Regular        bool     `json:"regular"`
+	RacingLaps     int      `json:"racing_laps"`
+	ClearShare     float64  `json:"clear_share"`
+	CloseShare     float64  `json:"close_share"`
+	LostS          float64  `json:"lost_s"`
+	LostMedianRace float64  `json:"lost_median_race_s"`
+	LostPerLap     *float64 `json:"lost_per_lap_s"`
 	// drivers only: median of the races' consistency figures, over ConsistencyRaces races
 	ConsistencySdS   *float64 `json:"consistency_sd_s,omitempty"`
 	ConsistencyRaces int      `json:"consistency_races"`
@@ -226,6 +228,9 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 	}
 	out.ConsistencyMinRaces = (out.SeasonRaces + 1) / 2
 	placeConsistency(out.Drivers, out.ConsistencyMinRaces)
+	for i := range out.Drivers {
+		out.Drivers[i].Regular = out.Drivers[i].Races >= out.ConsistencyMinRaces
+	}
 	teams, err := s.pool.Query(ctx, `select coalesce(team_id, ''), (array_agg(team_name order by event_key desc))[1], `+agg+` `+fmt.Sprintf(from, "coalesce(team_id, '')")+`
 		group by 1 order by 8 desc nulls last`, season, sealed.Events)
 	if err != nil {
@@ -241,6 +246,7 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		if perRace != nil {
 			t.LostMedianRace = *perRace
 		}
+		t.Regular = t.Races >= out.ConsistencyMinRaces
 		out.Teams = append(out.Teams, t)
 	}
 	if err := teams.Err(); err != nil {

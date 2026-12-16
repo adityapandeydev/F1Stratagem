@@ -5,7 +5,10 @@ export interface SeasonCircuitPassing {
   changes: PassingChange[]
   circuit_share: number | null
   circuits: PassingCircuit[]
+  fall: PassingCircuit | null
   min_races: number
+  race: PassingAgainst | null
+  rise: PassingCircuit | null
   season: number
 }
 export interface PassingChange {
@@ -14,11 +17,15 @@ export interface PassingChange {
   fewer: number
   more: number
   now: number
+  record: string
+  same: number
   season: number
+  step: number
 }
 export interface PassingCircuit {
   before: number | null
   before_races: number
+  change: number | null
   code: string
   drawing: string
   event: Event
@@ -58,4 +65,15 @@ export interface PassingDrop {
 export interface PassPlaceTurn {
   passes: number
   turn: string
+}
+export interface PassingAgainst {
+  above: number
+  average: number
+  event_key: string
+  fewer: number
+  more: number
+  passes: number
+  place: number
+  races: number
+  tied: boolean
 }

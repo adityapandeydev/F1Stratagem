@@ -6,6 +6,16 @@
         "all": {
           "$ref": "#/$defs/UndercutSummary"
         },
+        "best": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UndercutRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "odds": {
           "$ref": "#/$defs/UndercutOdds"
         },
@@ -27,6 +37,7 @@
       },
       "required": [
         "all",
+        "best",
         "odds",
         "races",
         "season",

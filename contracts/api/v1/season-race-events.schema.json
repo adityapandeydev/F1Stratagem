@@ -233,6 +233,26 @@
       ],
       "type": "object"
     },
+    "RacePasses": {
+      "additionalProperties": false,
+      "properties": {
+        "average": {
+          "type": "number"
+        },
+        "fewest": {
+          "$ref": "#/$defs/SeasonRace"
+        },
+        "most": {
+          "$ref": "#/$defs/SeasonRace"
+        }
+      },
+      "required": [
+        "average",
+        "fewest",
+        "most"
+      ],
+      "type": "object"
+    },
     "SeasonEventsDriver": {
       "additionalProperties": false,
       "properties": {
@@ -306,6 +326,9 @@
         "dnf": {
           "type": "integer"
         },
+        "drawing": {
+          "type": "string"
+        },
         "event_key": {
           "type": "string"
         },
@@ -330,6 +353,7 @@
       },
       "required": [
         "dnf",
+        "drawing",
         "event_key",
         "passes",
         "red",
@@ -371,6 +395,16 @@
             }
           ]
         },
+        "race_passes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RacePasses"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "races": {
           "items": {
             "$ref": "#/$defs/SeasonRace"
@@ -396,6 +430,7 @@
         "neutral",
         "not_finished",
         "pass_leaders",
+        "race_passes",
         "races",
         "reliability",
         "season",

@@ -186,6 +186,9 @@
             "null"
           ]
         },
+        "priced": {
+          "type": "integer"
+        },
         "stops": {
           "type": "integer"
         }
@@ -194,6 +197,7 @@
         "condition",
         "loss_s",
         "pit_lane_s",
+        "priced",
         "stops"
       ],
       "type": "object"

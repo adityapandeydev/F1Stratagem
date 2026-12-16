@@ -1,9 +1,25 @@
 /* Generated from contracts/api/v1/season-pit-stops.schema.json by scripts/gen-api-types.mjs. Do not edit. */
 
 export interface SeasonPitStops {
+  costs: StopCosts
   crews: PitCrews
   races: SeasonPitRace[]
   season: number
+}
+export interface StopCosts {
+  cheapest: StopCostAt | null
+  dearest: StopCostAt | null
+  needed: number
+  sc: StopSaving
+  vsc: StopSaving
+}
+export interface StopCostAt {
+  event_key: string
+  loss_s: number
+}
+export interface StopSaving {
+  races: number
+  saved_s: number | null
 }
 export interface PitCrews {
   crews: PitCrew[]
@@ -50,6 +66,7 @@ export interface CrewStop {
   vs_s: number
 }
 export interface SeasonPitRace {
+  drawing: string
   event_key: string
   medians: PitMedian[]
   round: number
@@ -58,5 +75,6 @@ export interface PitMedian {
   condition: string
   loss_s: number | null
   pit_lane_s: number | null
+  priced: number
   stops: number
 }

@@ -65,3 +65,47 @@ func TestPassLeaders(t *testing.T) {
 		t.Error("no drivers, no leaders")
 	}
 }
+
+func TestRacePasses(t *testing.T) {
+	got := racePasses([]SeasonRace{{Round: 1, Session: "race", Passes: 30}, {Round: 2, Session: "sprint", Passes: 99}, {Round: 2, Session: "race", Passes: 10}, {Round: 3, Session: "race", Passes: 30}, {Round: 4, Session: "race", Passes: 10}})
+	if got.Average != 20 || got.Most.Round != 1 || got.Fewest.Round != 2 {
+		t.Errorf("%+v", got)
+	}
+	if racePasses([]SeasonRace{{Session: "sprint"}}) != nil {
+		t.Error("no Grand Prix, no figures")
+	}
+}
+
+func TestStopCosts(t *testing.T) {
+	m := func(condition string, priced int, loss float64) PitMedian {
+		p := PitMedian{Condition: condition, Stops: priced, Priced: priced}
+		if condition == "green" || priced >= neutralNeeded {
+			p.LossS = &loss
+		}
+		return p
+	}
+	got := stopCosts([]SeasonPitRace{
+		{EventKey: "a", Medians: []PitMedian{m("green", 20, 22), m("sc", 5, 12)}},
+		{EventKey: "b", Medians: []PitMedian{m("green", 20, 20), m("sc", 4, 14), m("vsc", 2, 1)}}, // two under the VSC: not counted
+		{EventKey: "c", Medians: []PitMedian{m("green", 2, 5), m("sc", 9, 1)}},                    // two green stops: no usual cost to set against
+		{EventKey: "d", Medians: []PitMedian{m("green", 20, 28)}},
+	})
+	if got.Cheapest.EventKey != "b" || got.Dearest.EventKey != "d" {
+		t.Errorf("ends: %+v %+v", got.Cheapest, got.Dearest)
+	}
+	if got.SC.Races != 2 || *got.SC.SavedS != 8 || got.VSC.SavedS != nil {
+		t.Errorf("saved: %+v %+v", got.SC, got.VSC)
+	}
+}
+
+func TestBestGain(t *testing.T) {
+	r := func(key string, pairs int, gain float64) UndercutRace {
+		return UndercutRace{EventKey: key, Summary: UndercutSummary{Pairs: pairs, GainS: &gain}}
+	}
+	if b := bestGain([]UndercutRace{r("a", 2, 9), r("b", 5, 3), r("c", 8, 2)}); b == nil || b.EventKey != "b" {
+		t.Errorf("best: %+v, two pairs are too few", b)
+	}
+	if bestGain([]UndercutRace{r("a", 5, -1)}) != nil {
+		t.Error("nothing gained, no best race")
+	}
+}

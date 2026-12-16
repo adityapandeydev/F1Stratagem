@@ -41,6 +41,7 @@ export interface PitMedian {
   condition: string
   loss_s: number | null
   pit_lane_s: number | null
+  priced: number
   stops: number
 }
 export interface PitStop {

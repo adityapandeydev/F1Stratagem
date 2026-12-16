@@ -20,6 +20,7 @@ export interface SeasonTraffic1 {
   lost_s: number
   races: number
   racing_laps: number
+  regular: boolean
   team: TeamRef
 }
 export interface LapDriver {
