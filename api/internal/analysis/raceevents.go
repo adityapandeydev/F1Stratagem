@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
@@ -399,10 +400,42 @@ func countNeutral(circuits []CircuitNeutral) NeutralTotals {
 	return t
 }
 
+// PassLeaders: the drivers at the head of a season's passing. Net: passes made minus times passed. Hardest: passed the fewest
+// times, among the drivers of at least half of the races; nil when nobody is.
+type PassLeaders struct {
+	Net     SeasonEventsDriver  `json:"net"`
+	Made    SeasonEventsDriver  `json:"made"`
+	PerRace float64             `json:"made_per_race"`
+	Hardest *SeasonEventsDriver `json:"hardest"`
+}
+
+// passLeaders: level drivers are split by the other figure (net by more passes made, made by fewer times passed, hardest by
+// more races and then more passes made).
+func passLeaders(drivers []SeasonEventsDriver, races int) *PassLeaders {
+	if len(drivers) == 0 {
+		return nil
+	}
+	l := PassLeaders{Net: drivers[0], Made: drivers[0]}
+	for i, d := range drivers {
+		if net, best := d.PassesMade-d.PassesLost, l.Net.PassesMade-l.Net.PassesLost; net > best || net == best && d.PassesMade > l.Net.PassesMade {
+			l.Net = d
+		}
+		if d.PassesMade > l.Made.PassesMade || d.PassesMade == l.Made.PassesMade && d.PassesLost < l.Made.PassesLost {
+			l.Made = d
+		}
+		if h := l.Hardest; 2*d.Races >= races && (h == nil || cmp.Or(cmp.Compare(d.PassesLost, h.PassesLost), cmp.Compare(h.Races, d.Races), cmp.Compare(h.PassesMade, d.PassesMade)) < 0) {
+			l.Hardest = &drivers[i]
+		}
+	}
+	l.PerRace = float64(l.Made.PassesMade) / float64(max(l.Made.Races, 1))
+	return &l
+}
+
 type SeasonRaceEventsResponse struct {
 	Season      int                  `json:"season"`
 	Races       []SeasonRace         `json:"races"`
 	Drivers     []SeasonEventsDriver `json:"drivers"`
+	Leaders     *PassLeaders         `json:"pass_leaders"`
 	Reliability []SeasonReliability  `json:"reliability"`
 	NotFinished SeasonNotFinished    `json:"not_finished"`
 	Circuits    []CircuitNeutral     `json:"circuits"`
@@ -455,6 +488,13 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 		out.Drivers = append(out.Drivers, d)
 	}
 	rows.Close()
+	measured := 0
+	for _, r := range out.Races {
+		if r.Session == "race" {
+			measured++
+		}
+	}
+	out.Leaders = passLeaders(out.Drivers, measured)
 	rows, err = s.pool.Query(ctx, `select d.team_name, coalesce(d.team_id, ''), d.cause
 		from analysis.race_event_drivers_current d join analysis.race_event_sessions_current s using (session_id)
 		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.status <> 'Did not start' order by s.round`, season, sealed.Events)

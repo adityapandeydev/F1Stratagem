@@ -12,6 +12,7 @@ export interface StartCar {
   grid: number | null
   lap1: number | null
   launch_s: number | null
+  pit_lane: boolean
   reason: string
 }
 export interface LapDriver {

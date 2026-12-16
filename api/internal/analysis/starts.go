@@ -30,6 +30,7 @@ type StartCar struct {
 	LaunchS *float64  `json:"launch_s"`
 	Reason  string    `json:"reason"`
 	Grid    *int      `json:"grid"`
+	PitLane bool      `json:"pit_lane"`
 	Lap1    *int      `json:"lap1"`
 }
 
@@ -105,7 +106,7 @@ func (s *Store) EventStarts(ctx context.Context, event, session string) (EventSt
 	}
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(d.driver_id, d.driver_code), d.driver_code, d.driver_number, coalesce(d.team_id, ''), d.team_name,
-		       case when e.pit_lane_start then null else d.launch_s end, case when e.pit_lane_start then $2 else d.reason end, e.grid, e.lap1
+		       case when e.pit_lane_start then null else d.launch_s end, case when e.pit_lane_start then $2 else d.reason end, e.grid, coalesce(e.pit_lane_start, false), e.lap1
 		from analysis.race_start_drivers_current d
 		left join analysis.race_event_drivers_current e on e.session_id = d.session_id and e.driver_number = d.driver_number
 		where d.session_id = $1 order by 6 nulls last, e.grid nulls last, d.driver_code`, id, pitLaneStart)
@@ -115,7 +116,7 @@ func (s *Store) EventStarts(ctx context.Context, event, session string) (EventSt
 	defer rows.Close()
 	for rows.Next() {
 		var c StartCar
-		if err := rows.Scan(&c.Driver.ID, &c.Driver.Code, &c.Driver.Number, &c.Driver.Team.ID, &c.Driver.Team.Name, &c.LaunchS, &c.Reason, &c.Grid, &c.Lap1); err != nil {
+		if err := rows.Scan(&c.Driver.ID, &c.Driver.Code, &c.Driver.Number, &c.Driver.Team.ID, &c.Driver.Team.Name, &c.LaunchS, &c.Reason, &c.Grid, &c.PitLane, &c.Lap1); err != nil {
 			return out, err
 		}
 		out.Cars = append(out.Cars, c)

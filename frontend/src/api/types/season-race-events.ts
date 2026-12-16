@@ -5,6 +5,7 @@ export interface SeasonRaceEvents {
   drivers: SeasonEventsDriver[]
   neutral: NeutralTotals
   not_finished: SeasonNotFinished
+  pass_leaders: PassLeaders | null
   races: SeasonRace[]
   reliability: SeasonReliability[]
   season: number
@@ -75,6 +76,12 @@ export interface BrokenPart {
   cars: number
   name: string
   parts: BrokenPart[]
+}
+export interface PassLeaders {
+  hardest: SeasonEventsDriver | null
+  made: SeasonEventsDriver
+  made_per_race: number
+  net: SeasonEventsDriver
 }
 export interface SeasonRace {
   dnf: number

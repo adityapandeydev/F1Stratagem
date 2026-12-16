@@ -49,3 +49,19 @@ func TestCrewLosses(t *testing.T) {
 		t.Errorf("crews: %+v", got.Teams)
 	}
 }
+
+func TestPassLeaders(t *testing.T) {
+	d := func(code string, races, made, lost int) SeasonEventsDriver {
+		return SeasonEventsDriver{Driver: LapDriver{Code: code}, Races: races, PassesMade: made, PassesLost: lost}
+	}
+	l := passLeaders([]SeasonEventsDriver{d("AAA", 20, 60, 50), d("BBB", 20, 40, 10), d("CCC", 18, 41, 10), d("DDD", 3, 1, 0), d("EEE", 19, 5, 10)}, 20)
+	if l.Net.Driver.Code != "CCC" || l.Made.Driver.Code != "AAA" || l.PerRace != 3 {
+		t.Errorf("net %s, made %s, %v a race", l.Net.Driver.Code, l.Made.Driver.Code, l.PerRace)
+	}
+	if l.Hardest == nil || l.Hardest.Driver.Code != "BBB" {
+		t.Errorf("hardest to pass: %+v, the driver of three races is left out and a tie goes to more races", l.Hardest)
+	}
+	if passLeaders(nil, 5) != nil {
+		t.Error("no drivers, no leaders")
+	}
+}

@@ -97,11 +97,17 @@ export interface Count {
   share: number | null
 }
 export interface Best50 {
-  from: string
   podiums: number
   poles: number
-  to: string
+  starts: RunStart[]
   wins: number
+}
+export interface RunStart {
+  event_key: string
+  finish: string
+  on_pole: boolean
+  race: string
+  result: string
 }
 export interface ChampionTitle {
   car: ChampionCar | null

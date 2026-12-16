@@ -207,12 +207,21 @@ type ChampionSpan struct {
 	Best50       *Best50  `json:"best50"`
 }
 
+// Best50: the 50 starts in a row with the most wins, and each of them in order.
 type Best50 struct {
-	From    string `json:"from"`
-	To      string `json:"to"`
-	Wins    int    `json:"wins"`
-	Podiums int    `json:"podiums"`
-	Poles   int    `json:"poles"`
+	Wins    int        `json:"wins"`
+	Podiums int        `json:"podiums"`
+	Poles   int        `json:"poles"`
+	Starts  []RunStart `json:"starts"`
+}
+
+// RunStart: one start of a run. Result: won, podium or neither. Finish: the classification as recorded ("1", "R"), empty when unknown.
+type RunStart struct {
+	EventKey string `json:"event_key"`
+	Race     string `json:"race"`
+	Result   string `json:"result"`
+	OnPole   bool   `json:"on_pole"`
+	Finish   string `json:"finish"`
 }
 
 // championView: what a car's pace is measured on: the session (qualifying or race) and the basis (car: the drivers taken out;
@@ -511,9 +520,13 @@ func (s *Store) ChampionDriver(ctx context.Context, id string, v championView) (
 	}
 	out.Driver.ID = id
 	out.LastTeam = out.Seasons[len(out.Seasons)-1].Team
+	races, err := s.finishes(ctx, id)
+	if err != nil {
+		return out, err
+	}
 	sp, err := s.pool.Query(ctx, `select span, first_season, last_season, seasons, starts, titles, wins, podiums, fastest_laps, retirements, poles, pole_wins,
 			front_rows, front_row_wins, back_starts, back_wins, car_seasons, fastest_car_seasons, avg_gap_pct, vs_next_titles_pct, vs_next_other_pct,
-			field_middle_pct, field_third_pct, best50_from, best50_to, best50_wins, best50_podiums, best50_poles, team_titles, teams,
+			field_middle_pct, field_third_pct, best50_wins, best50_podiums, best50_poles, best50_events, best50_results, best50_on_pole, team_titles, teams,
 			second_starts, second_wins
 		from analysis.champion_driver_spans_current where driver_id = $1 and session = $2 and basis = $3
 		order by array_position(array['career', 'first12', 'titles', 'other'], span)`, id, v.session, v.basis)
@@ -523,18 +536,22 @@ func (s *Store) ChampionDriver(ctx context.Context, id string, v championView) (
 	for sp.Next() {
 		var x ChampionSpan
 		var wins, pod, fl, ret, poles, pw, fr, frw, bs, bw, cs, fcs, second, secondWins int
-		var bFrom, bTo *string
 		var bW, bP, bQ *int
+		var events, results []string
+		var onPole []bool
 		if err := sp.Scan(&x.Span, &x.First, &x.Last, &x.Seasons, &x.Starts, &x.Titles, &wins, &pod, &fl, &ret, &poles, &pw, &fr, &frw, &bs, &bw, &cs, &fcs,
-			&x.AvgGapPct, &x.VsNextTitles, &x.VsNextOther, &x.FieldMiddle, &x.FieldThird, &bFrom, &bTo, &bW, &bP, &bQ, &x.TeamTitles, &x.Teams, &second, &secondWins); err != nil {
+			&x.AvgGapPct, &x.VsNextTitles, &x.VsNextOther, &x.FieldMiddle, &x.FieldThird, &bW, &bP, &bQ, &events, &results, &onPole, &x.TeamTitles, &x.Teams, &second, &secondWins); err != nil {
 			sp.Close()
 			return out, err
 		}
 		x.Wins, x.Podiums, x.FastestLaps, x.Retirements, x.Poles = count(wins, x.Starts), count(pod, x.Starts), count(fl, x.Starts), count(ret, x.Starts), count(poles, x.Starts)
 		x.PoleWins, x.FrontRows, x.FrontRowWins, x.BackWins = count(pw, poles), count(fr, x.Starts), count(frw, fr), count(bw, bs)
 		x.SecondWins, x.FastestCar = count(secondWins, second), count(fcs, cs)
-		if bFrom != nil && bTo != nil && bW != nil && bP != nil && bQ != nil {
-			x.Best50 = &Best50{*bFrom, *bTo, *bW, *bP, *bQ}
+		if bW != nil && bP != nil && bQ != nil {
+			x.Best50 = &Best50{*bW, *bP, *bQ, make([]RunStart, len(events))}
+			for i, e := range events {
+				x.Best50.Starts[i] = RunStart{EventKey: e, Race: races[e].name, Result: results[i], OnPole: onPole[i], Finish: races[e].finish}
+			}
 		}
 		out.Spans = append(out.Spans, x)
 	}
@@ -563,6 +580,28 @@ func (s *Store) ChampionDriver(ctx context.Context, id string, v championView) (
 	}
 	out.Odds = &o
 	return out, nil
+}
+
+type finish struct{ name, finish string }
+
+// finishes: the name of every Grand Prix a driver took part in and where they were classified (their best car, where they shared one).
+func (s *Store) finishes(ctx context.Context, driver string) (map[string]finish, error) {
+	rows, err := s.pool.Query(ctx, `select distinct on (event_key) event_key, coalesce(race_name, ''), coalesce(position_text, '')
+		from analysis.event_results_current where driver_id = $1 and session = 'race' order by event_key, position nulls last`, driver)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]finish{}
+	for rows.Next() {
+		var key string
+		var f finish
+		if err := rows.Scan(&key, &f.name, &f.finish); err != nil {
+			return nil, err
+		}
+		out[key] = f
+	}
+	return out, rows.Err()
 }
 
 // titleOdds: every title (optionally one driver's) with an average driver in the champion's place, and how many of them the model's

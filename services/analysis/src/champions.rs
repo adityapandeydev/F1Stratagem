@@ -184,8 +184,18 @@ pub struct Counts {
     pub second_wins: i32,
     pub back: i32,
     pub back_wins: i32,
-    /// (first event, last event, wins, podiums, poles)
-    pub best50: Option<(String, String, i32, i32, i32)>,
+    pub best50: Option<Run>,
+}
+
+/// Consecutive starts: their events in order, how each ended (`won`, `podium` or `neither`) and whether it was from pole.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Run {
+    pub wins: i32,
+    pub podiums: i32,
+    pub poles: i32,
+    pub events: Vec<String>,
+    pub results: Vec<&'static str>,
+    pub on_pole: Vec<bool>,
 }
 
 pub fn counts(starts: &[&Start]) -> Counts {
@@ -217,7 +227,14 @@ pub fn counts(starts: &[&Start]) -> Counts {
         }
         let (wins, podiums, i) = best.unwrap();
         let w = &starts[i..i + 50];
-        c.best50 = Some((w[0].event.clone(), w[49].event.clone(), wins, podiums, w.iter().filter(|s| s.pole).count() as i32));
+        c.best50 = Some(Run {
+            wins,
+            podiums,
+            poles: w.iter().filter(|s| s.pole).count() as i32,
+            events: w.iter().map(|s| s.event.clone()).collect(),
+            results: w.iter().map(|s| if s.win { "won" } else if s.podium { "podium" } else { "neither" }).collect(),
+            on_pole: w.iter().map(|s| s.pole).collect(),
+        });
     }
     c
 }
@@ -307,7 +324,8 @@ impl Product for Champions {
         // 3: qualifying 1950-1995 on skills known before each weekend (no hindsight); race pace from 1996; constructors' titles
         // 4: the chance of each title with an average driver in the champion's place; the quickest other car; the teams
         // 5: each season's place among all seasons by the middle and the last car
-        5
+        // 6: the best run of 50 starts race by race
+        6
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -679,21 +697,20 @@ impl Product for Champions {
                     }
                 }
                 let avg = |v: &[f64]| if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) };
-                let (b_from, b_to, b_w, b_p, b_q) = match &c.best50 {
-                    Some((a, b, w, p, q)) => (Some(a.clone()), Some(b.clone()), Some(*w), Some(*p), Some(*q)),
-                    None => (None, None, None, None, None),
-                };
+                let run = c.best50.as_ref();
                 tx.execute(
                     "insert into analysis.champion_driver_spans (output_id, driver_id, span, first_season, last_season, seasons, starts, titles, wins, podiums,
                          fastest_laps, retirements, poles, pole_wins, front_rows, front_row_wins, back_starts, back_wins, car_seasons, fastest_car_seasons,
-                         avg_gap_pct, vs_next_titles_pct, vs_next_other_pct, field_middle_pct, field_third_pct, best50_from, best50_to, best50_wins,
-                         best50_podiums, best50_poles, basis, session, team_titles, teams, second_starts, second_wins)
-                     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36)",
+                         avg_gap_pct, vs_next_titles_pct, vs_next_other_pct, field_middle_pct, field_third_pct, best50_wins,
+                         best50_podiums, best50_poles, basis, session, team_titles, teams, second_starts, second_wins, best50_events, best50_results,
+                         best50_on_pole)
+                     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)",
                     &[&out_id, d, &span, &chosen.first().map(|x| x.0 as i32), &chosen.last().map(|x| x.0 as i32), &(chosen.len() as i32), &c.starts,
                       &(chosen.iter().filter(|x| titles.contains(&x.0)).count() as i32), &c.wins, &c.podiums, &c.fastest, &c.retired, &c.poles, &c.pole_wins,
                       &c.front, &c.front_wins, &c.back, &c.back_wins, &car_n, &fast, &avg(&gaps), &avg(&vt), &avg(&vo), &avg(&mid), &avg(&thr),
-                      &b_from, &b_to, &b_w, &b_p, &b_q, &view.1, &view.0, &(chosen.iter().filter(|(y, t)| makers.get(y) == Some(t)).count() as i32),
-                      &raced_for(d, &set), &c.second, &c.second_wins],
+                      &run.map(|r| r.wins), &run.map(|r| r.podiums), &run.map(|r| r.poles),
+                      &view.1, &view.0, &(chosen.iter().filter(|(y, t)| makers.get(y) == Some(t)).count() as i32),
+                      &raced_for(d, &set), &c.second, &c.second_wins, &run.map(|r| &r.events), &run.map(|r| &r.results), &run.map(|r| &r.on_pole)],
                 )?;
             }
         }
@@ -766,7 +783,9 @@ mod tests {
         let c = counts(&refs);
         assert_eq!((c.starts, c.wins, c.poles, c.pole_wins, c.front, c.front_wins, c.second, c.second_wins, c.back_wins), (60, 11, 1, 1, 3, 2, 2, 1, 9));
         let b = c.best50.unwrap();
-        assert_eq!((b.0.as_str(), b.2), ("2000-10", 11), "the earliest window with the most wins");
+        assert_eq!((b.events[0].as_str(), b.wins), ("2000-10", 11), "the earliest window with the most wins");
+        assert_eq!((b.events.len(), b.results[0], b.results[9], b.results[10], b.on_pole[0], b.poles), (50, "won", "won", "neither", true, 1));
+        assert_eq!(b.results.iter().filter(|r| **r == "won").count() as i32, b.wins);
         assert!(counts(&refs[..49]).best50.is_none());
     }
 }

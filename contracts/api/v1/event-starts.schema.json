@@ -111,6 +111,9 @@
             "null"
           ]
         },
+        "pit_lane": {
+          "type": "boolean"
+        },
         "reason": {
           "type": "string"
         }
@@ -120,6 +123,7 @@
         "grid",
         "lap1",
         "launch_s",
+        "pit_lane",
         "reason"
       ],
       "type": "object"

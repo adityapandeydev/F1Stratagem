@@ -202,6 +202,37 @@
       ],
       "type": "object"
     },
+    "PassLeaders": {
+      "additionalProperties": false,
+      "properties": {
+        "hardest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeasonEventsDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "made": {
+          "$ref": "#/$defs/SeasonEventsDriver"
+        },
+        "made_per_race": {
+          "type": "number"
+        },
+        "net": {
+          "$ref": "#/$defs/SeasonEventsDriver"
+        }
+      },
+      "required": [
+        "hardest",
+        "made",
+        "made_per_race",
+        "net"
+      ],
+      "type": "object"
+    },
     "SeasonEventsDriver": {
       "additionalProperties": false,
       "properties": {
@@ -330,6 +361,16 @@
         "not_finished": {
           "$ref": "#/$defs/SeasonNotFinished"
         },
+        "pass_leaders": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassLeaders"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "races": {
           "items": {
             "$ref": "#/$defs/SeasonRace"
@@ -354,6 +395,7 @@
         "drivers",
         "neutral",
         "not_finished",
+        "pass_leaders",
         "races",
         "reliability",
         "season",

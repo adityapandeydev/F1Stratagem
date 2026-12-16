@@ -9,6 +9,7 @@ export interface SeasonTyreWear {
 export interface SeasonWear {
   driver?: LapDriver | null
   races: number
+  regular: boolean
   se_s: number
   stints: number
   team: TeamRef

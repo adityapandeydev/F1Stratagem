@@ -51,6 +51,18 @@ type SeasonWear struct {
 	SeS    float64    `json:"se_s"`
 	Stints int        `json:"stints"`
 	Races  int        `json:"races"`
+	// measured in at least half as many races as the one measured most: only these are named the easiest or the hardest
+	Regular bool `json:"regular"`
+}
+
+func markRegular(rows []SeasonWear) {
+	most := 0
+	for _, w := range rows {
+		most = max(most, w.Races)
+	}
+	for i := range rows {
+		rows[i].Regular = 2*rows[i].Races >= most
+	}
 }
 
 // SeasonWearRace is one race's wear per compound, or why it was not measured.
@@ -164,6 +176,8 @@ func (s *Store) SeasonTyreWear(ctx context.Context, season int) (SeasonTyreWearR
 		out.Drivers = append(out.Drivers, w)
 	}
 	drivers.Close()
+	markRegular(out.Teams)
+	markRegular(out.Drivers)
 	races, err := s.pool.Query(ctx, `select event_key, round, max(reason), coalesce(array_agg(compound order by rate_s) filter (where compound is not null), '{}'),
 		coalesce(array_agg(rate_s order by rate_s) filter (where compound is not null), '{}'), coalesce(array_agg(stints order by rate_s) filter (where compound is not null), '{}')
 		from analysis.tyre_wear_races_current where season = $1 and session = 'race' and not (event_key = any($2))

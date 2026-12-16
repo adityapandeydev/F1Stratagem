@@ -3,27 +3,26 @@
     "Best50": {
       "additionalProperties": false,
       "properties": {
-        "from": {
-          "type": "string"
-        },
         "podiums": {
           "type": "integer"
         },
         "poles": {
           "type": "integer"
         },
-        "to": {
-          "type": "string"
+        "starts": {
+          "items": {
+            "$ref": "#/$defs/RunStart"
+          },
+          "type": "array"
         },
         "wins": {
           "type": "integer"
         }
       },
       "required": [
-        "from",
         "podiums",
         "poles",
-        "to",
+        "starts",
         "wins"
       ],
       "type": "object"
@@ -518,6 +517,34 @@
         "hi",
         "lo",
         "pct"
+      ],
+      "type": "object"
+    },
+    "RunStart": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "finish": {
+          "type": "string"
+        },
+        "on_pole": {
+          "type": "boolean"
+        },
+        "race": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event_key",
+        "finish",
+        "on_pole",
+        "race",
+        "result"
       ],
       "type": "object"
     },
