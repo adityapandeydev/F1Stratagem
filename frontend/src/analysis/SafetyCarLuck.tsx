@@ -10,6 +10,7 @@ import { safetyCarLuck } from '../methods/race'
 import { eventKey } from '../seasons/shared'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
+import { count } from './Tyre'
 import { tip } from '../ui/tip'
 
 const KIND: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
@@ -94,7 +95,9 @@ export function SafetyCarLuck({ year, round }: { year: number; round: number }) 
   if (owed.length) notes.push([`${owed.map(name).join(', ')} stayed out`, `${owed.length === 1 ? 'Still owed a stop' : 'Each still owed a stop'} and did not take the cheap one: the team's choice, not luck. Drawn dashed.`])
   for (const c of p?.left_out ?? []) notes.push([`${name(c)} not shown`, c.reason.charAt(0).toUpperCase() + c.reason.slice(1) + '.'])
   for (const x of d.periods.filter(x => !x.measured)) notes.push([`${tab(x)}: not measured`, x.reason.charAt(0).toUpperCase() + x.reason.slice(1) + '.'])
-  if (p && p.neutral_loss_s == null) notes.push(['No stop under it', 'Nobody stopped while it was out, so there is no time for a stop under it.'])
+  if (p && p.neutral_loss_s == null) notes.push(p.neutral_stops
+    ? ['No time for a stop under it', `${count(p.neutral_stops, 'stop')} while it was out, but fewer than three can be compared with cars that stayed out: the others joined the queue behind the safety car, or nearly everyone stopped on the same lap.`]
+    : ['No stop under it', 'Nobody stopped while it was out, so there is no time for a stop under it.'])
   if (!p) return <Card className="champ-full" eyebrow="Safety-car luck" title="Who the safety car moved">
     <p className="card-sub">No neutralisation of this race could be measured.</p>
     <Method m={safetyCarLuck} notes={notes}/>

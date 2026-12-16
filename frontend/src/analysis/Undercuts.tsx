@@ -14,7 +14,7 @@ import { tip } from '../ui/tip'
 const pitMedians = 'mb-3.5 gap-x-7 gap-y-3 flex flex-wrap'
 
 export const seconds = (v: number) => v.toFixed(1) + ' s'
-export const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
+export const signed = (v: number) => (Math.abs(v) < .05 ? '' : v > 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
 export const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
 
 function Summary({ u, label }: { u: UndercutSummary; label: string }) {

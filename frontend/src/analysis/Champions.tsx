@@ -13,6 +13,7 @@ import type { Champions as AllChampions, ChampionField, ChampionTitle } from '..
 import type { ChampionDriver, ChampionSeason, ChampionSpan, Count, RunStart } from '../api/types/champion-driver'
 import { CarChart } from './CarChart'
 import { HowHardCard } from './HowHard'
+import { ordinal } from './Tyre'
 import { runs, surname, TONE, tone, type Picked } from './picked'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip } from '../ui/tip'
@@ -27,7 +28,6 @@ const DEFAULT = ['michael_schumacher', 'hamilton', 'max_verstappen']
 
 const pct = (v: number, d = 2) => { const t = Math.abs(v).toFixed(d); return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t + ' %' }
 const share = (c: Count) => c.share == null ? '–' : (c.share * 100).toFixed(1) + ' %'
-const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 const raceLabel = (key: string) => `${key.slice(0, 4)} R${Number(key.slice(5))}`
 const years = (s?: ChampionSpan) => !s || s.first == null ? 'no seasons' : s.first === s.last ? String(s.first) : `${s.first}–${s.last}`
 

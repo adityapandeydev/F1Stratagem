@@ -10,5 +10,7 @@ export function Tyre({ compound, used }: { compound?: string | null; used?: bool
     {...tip(`${known ? TYRE_NAMES[c] : 'Unknown tyre'}${used ? ', a used set' : used === false ? ', a new set' : ''}`)}>{known ? TYRE_CODES[c] : '?'}</b>
 }
 
+/** "1st", "2nd", "11th". */
+export const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 /** "1 race", "3 races". */
 export const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`

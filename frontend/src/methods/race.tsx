@@ -23,7 +23,7 @@ export const safetyCarLuck = method({ id: 'safety-car-luck', area: 'Race', card:
   ['Place', "Each car's place once every car has made the stops it still had to make: a car that has not stopped yet is not really ahead of one that has. Its gap to the first car, plus each stop it still made, at the race's usual cost of a stop under green (the median of its green stops)."],
   ['Before and after', 'Before: when the safety car, virtual safety car or red flag started, from each car’s last completed lap. After: at the end of the first green lap after it, with only the stops still to come. A car in the pit lane as that lap ends has lost only part of the time, so it still owes the rest, usually about four fifths of a stop.'],
   ['One after another', 'When half of the cars had not completed a green lap between two of them (a safety car that becomes a red flag, another one on the restart lap), they are compared once, from the start of the first to the first green lap after the last.'],
-  ['A stop under it', 'The median time lost by the stops made while it was out, against the race’s usual green stop. The places a car gains come mostly from that cheaper stop, and from the gaps the field lost while it was bunched up.'],
+  ['A stop under it', 'The median time lost by the stops made while it was out, against the race’s usual green stop; only stops that can be compared with cars that stayed out, and at least three of them. The places a car gains come mostly from that cheaper stop, and from the gaps the field lost while it was bunched up.'],
   ['How they took it', 'By when the car entered the pit lane. Stopped under it; had just stopped (in the 8 laps before); stayed out while still owing a stop (the team’s choice, not luck); or had stopped earlier.'],
   ['Compared', 'Cars classified at the finish, at most 3 laps behind the first car, with a time at the end of the first green lap and at most two more stops afterwards. Places count from 1 among them.'],
   ['Not measured', 'Wet races, neutralisations in the first 15 % of a race (stops there are mostly for damage) or the last 5 %, one that lasted to the flag, and fewer than 8 cars to compare. Grands Prix from 2018.'],
@@ -83,8 +83,10 @@ export const tyresRaces = method({ id: 'tyres-races', area: 'Race', card: 'Tyre 
 
 const LOST: Part = ['Time lost', "The in-lap and the out-lap against what the cars that did not stop ran on those two laps, with the driver's usual pace against the field taken out. Under a safety car the field is slow too, so a stop costs less."]
 
+const UNDER_SC = (needed = 3): Part => ['Under a safety car', `A stop only counts while its time says what the stop cost: until the cars queue behind the safety car (then a stopping car simply catches the queue), and with at least five cars staying out to compare with. A race needs ${needed} such stops.`]
+
 export const pitStops = method({ id: 'pit-stops', area: 'Race', card: 'Every stop', at: at('strategies'), parts: () => [
-  ['Pit lane', 'From the pit entry line to the exit line.'], LOST, ['Hatched tyre', 'A used set.'],
+  ['Pit lane', 'From the pit entry line to the exit line.'], LOST, UNDER_SC(), ['Hatched tyre', 'A used set.'],
   ['Long stops', "More than 10 s over the race's median pit lane time: left out of the race's typical cost."],
   ['Penalties', "A time penalty is served at the driver's first stop after it was given. Such a stop is named, and left out of the typical cost."],
   ['Not a stop', 'When the whole field came through the pit lane together.']] })
@@ -97,8 +99,10 @@ export const pitCrews = method({ id: 'pit-crews', area: 'Race', card: 'Pit crews
   ['Since 2018', 'A crew keeps its record when its team changes name: Sauber, Alfa Romeo and Audi are one. Only seasons up to the one shown are used.'],
   ['The range', 'One season has too few slow stops to judge a crew by, so the share runs over every season. The bar is the 80 % range: where the true share lies eight times in ten.']] })
 
-export const pitTracks = method({ id: 'pit-tracks', area: 'Race', card: 'What a stop cost, race by race', at: at('strategies'), parts: () => [
-  ['The figure', 'Median time lost per stop at each race, and the number of stops behind it. Long stops and stops with a penalty served are left out.'], ['More', 'Pick a race above for every stop.']] })
+export const pitTracks = method<{ needed: number }>({ id: 'pit-tracks', area: 'Race', card: 'What a stop cost', at: at('strategies'), parts: c => [
+  ['The figure', 'The median time lost per stop at each race: the in-lap and the out-lap against the cars that stayed out. Long stops and stops with a penalty served are left out.'],
+  UNDER_SC(c.needed), ['Usually saved', 'A safety car stop against a green flag stop of the same race, the middle of the races with both.'],
+  ['Cheapest and dearest', 'Among green flag figures, from races with at least three such stops.'], ['More', 'Pick a race above for every stop.']] })
 
 export const pitRace = method({ id: 'pit-race', area: 'Race', card: 'Time lost per stop', at: at('strategies'), parts: () => [
   ['The figure', "Each team's median time lost per green-flag stop at this race: the in-lap and out-lap against the cars that did not stop, long stops and stops with a penalty left out."],
@@ -117,8 +121,10 @@ export const undercutOdds = method({ id: 'undercut-odds', area: 'Race', card: 'W
   ['What it is not', 'A count of what happened, not a forecast: teams try an undercut when they expect it to work, and the quicker car is often the one behind.'],
   ['Circuits', 'Those with at least 10 undercuts. The bar is the 80 % range: where the true share lies eight times in ten.'],
   ['Gain when first', "The team's median seconds made up over the pairs where its car stopped first, and how many."]] })
-export const undercutTracks = method({ id: 'undercut-tracks', area: 'Race', card: 'What stopping first gained, race by race', at: at('strategies'), parts: () => [
-  ['The figure', 'Median seconds the first stop made up at each race.'], ['A dash', 'No two cars within 3 s stopped a few laps apart under green.']] })
+export const undercutTracks = method({ id: 'undercut-tracks', area: 'Race', card: 'What stopping first gained', at: at('strategies'), parts: () => [
+  ['The bar', 'The median seconds the first stop made up at each race: right of the line gained, left of it lost.'],
+  ['The boxes', 'Every undercut (the car behind stopped first) and overcut (it stayed out longer); filled when the car behind came out ahead once both had stopped.'],
+  ['Best race', 'The biggest gain among the races with at least three pairs.'], PAIR[0], ['A dash', 'No two cars within 3 s stopped a few laps apart under green.']] })
 
 export const traffic = method({ id: 'traffic', area: 'Race', card: 'Clear air and traffic', at: at('race-story'), parts: () => [
   ['Racing laps', 'Green flag, after lap 1, no pit laps.'], ['Clear air', 'More than 2 s behind the car ahead at all three timing lines.'],
@@ -165,8 +171,8 @@ export const passesDrivers = method<{ chart: boolean }>({ id: 'passes-drivers', 
   ['Passes made', 'Times the driver moved ahead of another car on track between the ends of two laps, both cars running, neither on an in-lap or out-lap, and the lap green. Passed: the other way round. A car slowing with a problem counts as passed.'],
   ['Places at the start', 'Grid slot (after penalties; the back of the field for a pit lane start) to the end of lap 1, added over the season. A driver starting further back has more cars to pass, so compare with the grid in mind.'],
   ['Ranking', 'Click a column to rank by it.']] })
-export const passesRaces = method<{ year: number }>({ id: 'passes-races', area: 'Race', card: 'Passes per race', at: at('overtaking'), parts: c => [
-  ['The figure', `Passes on track at each grand prix of ${c.year ?? 'the season'} (round numbers below).`], PASS] })
+export const passesRaces = method({ id: 'passes-races', area: 'Race', card: 'Passes per race', at: at('overtaking'), parts: () => [
+  ['The figure', 'Passes on track at each Grand Prix of the season; sprints are left out. The dashed line is the average race, and the bars below it are paler.'], PASS] })
 export const passesRace = method({ id: 'passes-race', area: 'Race', card: "Each driver's race", at: at('overtaking'), parts: () => [
   ['Left', "Each driver's grid slot (after penalties; PL a pit lane start), place at the end of lap 1 and at the flag. The four who moved most are in colour, or the driver picked."],
   ['Right', 'Passes made on track and times passed, the places gained at the start and the net from passes. Click a driver to light them up and list every pass.'], PASS] })
@@ -184,6 +190,7 @@ const REACTION: Part = ['Reaction', 'The moment the lights go out is not in the 
 export const startsSeason = method<{ needed: number }>({ id: 'starts-season', area: 'Race', card: 'Who gets away best, the season', at: at('overtaking'), parts: c => [
   LAUNCH, ['A usual start', 'The middle of a driver\'s (or both cars\') Grand Prix starts of the season, so one bad launch does not set the figure. Sprints are left out.'],
   ['The range', 'The 80 % range of that middle value, from the starts themselves. With fewer than 4 starts there is none.'],
+  ['Side by side', 'Each team\'s drivers, the quicker one at the left, the team with the quickest first. A slot takes the colour of its launch, stronger the further from the middle of the grid.'],
   ['Who is ranked', `A driver needs 5 starts; early in the season, half of those measured so far${c.needed ? ` (here: ${c.needed})` : ''}.`],
   ['Places, lap 1', 'Places gained by the end of lap 1, the average of the same starts. The first corners decide part of it, not only the launch.'],
   ['The driver and the car', 'Both are in the figure: the clutch and the software are the car\'s. Teammates are the fair comparison.'], LAUNCH_READ, REACTION] })
@@ -195,6 +202,7 @@ export const startsRace = method({ id: 'starts-race', area: 'Race', card: 'Who g
 export const ocMore = method({ id: 'oc-more', area: 'Race', card: 'Is there more overtaking?', at: at('overtaking'), parts: () => [COUNTED,
   ['Which races', 'Grands prix only.'],
   ['The comparison', 'Each season against the one before it at the circuits raced in both, so a change of calendar does not count as a change in the racing.'],
+  ['Circuit by circuit', 'Passes a race there this season less the season before.'],
   ['What it says', 'That there was more or less passing, not why: rules, tyres, weather and a closer field all play a part.']] })
 export const ocHarder = method<{ share: number | null }>({ id: 'oc-harder', area: 'Race', card: 'Harder or easier to pass', at: at('overtaking'), parts: c => [COUNTED,
   ['Which races', 'Grands prix only; a race stopped within ten laps is left out. A race is marked for rain when a tenth of its laps or more were on intermediates or wets.'],
@@ -205,7 +213,7 @@ export const ocWhere = method({ id: 'oc-where', area: 'Race', card: 'Where they 
   ['The map', 'A bubble per numbered turn the passes led into; its area follows their number.'],
   ['The shares', 'They let one race be set against several. Only races on the same layout are added up.']] })
 export const ocNormal = method({ id: 'oc-normal', area: 'Race', card: 'A normal race here?', at: at('overtaking'), parts: () => [COUNTED,
-  ['Which races', 'Grands prix only, every one measured at this circuit from 2018 up to this race.']] })
+  ['Which races', 'Grands prix only, every one measured at this circuit from 2018 up to this race.'], ['The average', 'Of the races before this one.'], ['Rain', 'A drop marks a race with a tenth of its laps or more on intermediates or wets.']] })
 
 export const tyresWho = method({ id: 'tyres-who', area: 'Race', card: 'Easier or harder on the tyres', at: at('tyres'), parts: () => [
   ['The figure', "Each stint's time lost per lap of tyre age against the race's rate on the same compound, stints pooled over the season; longer stints count more."],
@@ -215,4 +223,5 @@ export const tyresWho = method({ id: 'tyres-who', area: 'Race', card: 'Easier or
 
 export const trafficSeason = method({ id: 'traffic-season', area: 'Race', card: 'Clear air and traffic over the season', at: at('race-story'), parts: () => [
   ['Typical race', "The median over the season's races, so one race stuck in a train does not set the season. A team's race: both cars together."],
+  ['Named at the top', 'Only those measured in at least half of the season\'s races; everyone is in the list.'],
   ...traffic.parts({})] })

@@ -22,7 +22,7 @@ const CONDITIONS: Record<string, string> = { green: 'Green flag', vsc: 'Virtual 
 /** What a stop cost at this race, by condition (long stops and stops with a penalty left out). */
 function Medians({ medians }: { medians: PitMedian[] }) {
   if (!medians.length) return null
-  return <div className="mb-3.5 gap-x-7 gap-y-3 flex flex-wrap">{medians.map(m => <div className="gap-0.5 grid" key={m.condition}>
+  return <div className="mb-3.5 gap-x-7 gap-y-3 flex flex-wrap">{medians.map(m => <div className="gap-0.5 grid" key={m.condition} {...tip(m.loss_s == null && { who: CONDITIONS[m.condition] ?? m.condition, why: `${m.priced || 'None'} of the ${count(m.stops, 'stop')} can be compared with cars that stayed out: too few for a figure. The list below says why, stop by stop.` })}>
     <span className="text-muted text-[10.5px] font-bold tracking-[.12em] uppercase">{CONDITIONS[m.condition] ?? m.condition}</span>
     <strong className="text-[22px] tabular-nums">{m.loss_s != null ? s1(m.loss_s) : '–'}</strong>
     <small className="text-muted text-[12px]">lost · {m.pit_lane_s != null ? s1(m.pit_lane_s) : '–'} in the pit lane · {count(m.stops, 'stop')}</small>

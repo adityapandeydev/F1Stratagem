@@ -328,7 +328,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
 /** Strategies: every driver's stints across the race, in finishing order. */
 export function Strategies({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
-  if (!round) return <><SeasonStrategies year={year}/><PickRace year={year} view="strategies" races={races}/></>
+  if (!round) return <><SeasonStrategies year={year} races={races}/><PickRace year={year} view="strategies" races={races}/></>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
   return <StrategiesFor key={`${year}-${round}-${shown}`} year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>
 }

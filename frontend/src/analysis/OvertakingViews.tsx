@@ -85,17 +85,3 @@ export function PassLaps({ d, focus, year }: { d: EventRaceEvents; focus: string
     <div className="mt-1 relative h-4">{Array.from({ length: Math.floor(laps / step) + 1 }, (_, k) => Math.max(1, k * step)).map(l => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px]" key={l} style={{ left: `${x(l)}%` }}>{l}</small>)}</div>
   </>
 }
-
-/** Passes on track at every race of the season, one bar each. */
-export function PassesPerRace({ races, name }: { races: { event_key: string; session: string; passes: number }[]; name: (key: string) => string }) {
-  const gp = races.filter(r => r.session !== 'sprint')
-  const max = Math.max(1, ...gp.map(r => r.passes)), avg = gp.reduce((a, r) => a + r.passes, 0) / Math.max(1, gp.length)
-  return <>
-    <div className="mt-3.5 gap-1 relative grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-45 items-end" style={{ '--n': gp.length } as CSSProperties}>
-      <i className="inset-x-0 border-t-[1.5px] border-t-ink border-dashed absolute h-0 opacity-60 z-1" style={{ bottom: `${avg / max * 100}%` }} {...tip({ who: 'Season average', big: avg.toFixed(0), say: 'passes a race' })}/>
-      {gp.map(r => <span className="gap-0.75 flex flex-col justify-end items-center h-full" key={r.event_key} {...tip({ who: name(r.event_key), big: String(r.passes), say: r.passes === 1 ? 'pass' : 'passes' })}><b className="text-[9.5px] text-muted font-[650]">{r.passes}</b><i className="rounded-t-sm rounded-b-none block w-full bg-[color-mix(in_srgb,#5b6cf0_75%,transparent)]" style={{ height: `${r.passes / max * 100}%` }}/></span>)}
-    </div>
-    <div className="mt-1 gap-1 grid grid-cols-[repeat(var(--n),minmax(0,1fr))]" style={{ '--n': gp.length } as CSSProperties}>{gp.map((r, k) => <small className="text-center text-muted text-[10px]" key={r.event_key}>{k + 1}</small>)}</div>
-    <p className="pace-legend"><span><i className="rounded-none border-t-[1.5px] border-t-ink border-dashed w-4 h-0 bg-transparent"/>season average, {avg.toFixed(0)} a race</span><span className="pit-n">grands prix only</span></p>
-  </>
-}

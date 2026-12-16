@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { passesDrivers, passesEvery, passesRace, passesRaces, penalties, retirements, startGains } from '../methods/race'
+import { passesDrivers, passesEvery, passesRace, penalties, retirements, startGains } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -16,7 +16,8 @@ import { SafetyCars } from './SafetyCars'
 import { PassPlacesCard } from './PassPlaces'
 import { RacePassing, SeasonPassing } from './CircuitPassing'
 import { RaceStartCard, SeasonStartsCard } from './Starts'
-import { GridFlag, PassBars, PassLaps, PassesPerRace } from './OvertakingViews'
+import { GridFlag, PassBars, PassLaps } from './OvertakingViews'
+import { PassesPerRace } from './PassesPerRace'
 import { PASS_ORDERS, SeasonPasses, type PassOrder } from './SeasonPasses'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
@@ -130,7 +131,7 @@ function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] 
     : by === 'start' ? r.start_gained : by === 'per' ? r.passes_made / Math.max(r.races, 1) : r.passes_made
   const rows = [...state.data.drivers].sort((a, b) => key(b) - key(a))
   const best = (f: (r: (typeof rows)[number]) => number) => Math.max(...rows.map(f))
-  return <><div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><Card eyebrow="Overtaking" title={`${year}: places made on track`}
+  return <><div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]"><Card eyebrow="Overtaking" title={`${year}: places made on track`}
     actions={<>{view === 'Chart' && <Segments label="Order" options={PASS_ORDERS} value={order} change={setOrder}/>}<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
     {view === 'Chart' ? <SeasonPasses d={state.data} year={year} order={order}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>#</th><th>Driver</th><th>Races</th><SortHead id="made" by={by} set={setBy}>Passes made</SortHead><SortHead id="per" by={by} set={setBy}>Per race</SortHead>
@@ -147,8 +148,7 @@ function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] 
       </tr>)}</tbody></table></div>}
     <Method m={passesDrivers} c={{ chart: view === 'Chart' }}/>
   </Card>
-  <Card eyebrow="Races" title="Passes per race"><PassesPerRace races={state.data.races} name={name}/>
-    <Method m={passesRaces} c={{ year }}/></Card></div></>
+  <PassesPerRace d={state.data} name={name}/></div></>
 }
 
 function RaceOvertaking({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {

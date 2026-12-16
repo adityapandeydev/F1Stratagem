@@ -6,11 +6,13 @@ import { Method, type Note } from '../ui/Method'
 import { Empty, Loading } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
-import { pitCrews, pitTracks, undercutOdds, undercutTracks } from '../methods/race'
+import { pitCrews, undercutOdds } from '../methods/race'
 import { HeatLegend } from './HeatLegend'
 import { count } from './Tyre'
-import { of, seconds, signed } from './Undercuts'
-import type { PitCrew, PitMedian, SeasonPitStops } from '../api/types/season-pit-stops'
+import { FirstStop, StopCost } from './StopTracks'
+import { of, signed } from './Undercuts'
+import type { RaceSummary } from '../api/types/season-races'
+import type { PitCrew, SeasonPitStops } from '../api/types/season-pit-stops'
 import type { SeasonUndercuts, Share, UndercutBand } from '../api/types/season-undercuts'
 import { tip } from '../ui/tip'
 
@@ -22,7 +24,7 @@ const vs = (v: number) => (Math.abs(v) < .005 ? '' : v < 0 ? '−' : '+') + Math
 const rate = (s: Share) => s.n ? s.k / s.n * 100 : 0
 
 /** A season's pit stops and undercuts: the crews, when an undercut works, and both race by race. */
-export function SeasonStrategies({ year }: { year: number }) {
+export function SeasonStrategies({ year, races }: { year: number; races: RaceSummary[] }) {
   const pits = useApi(signal => api.seasonPitStops(year, signal), [year])
   const cuts = useApi(signal => api.seasonUndercuts(year, signal), [year])
   if (pits.status === 'loading' || cuts.status === 'loading') return <Loading/>
@@ -31,7 +33,7 @@ export function SeasonStrategies({ year }: { year: number }) {
   return <>
     {pits.data.crews.crews.length > 0 && <Crews d={pits.data}/>}
     {cuts.status === 'ok' && <Undercuts d={cuts.data}/>}
-    <div className="pace-pair"><StopCost d={pits.data}/>{cuts.status === 'ok' && <FirstStop d={cuts.data}/>}</div>
+    <div className="pace-pair"><StopCost d={pits.data} races={races}/>{cuts.status === 'ok' && <FirstStop d={cuts.data} pits={pits.data} races={races}/>}</div>
   </>
 }
 
@@ -169,37 +171,4 @@ function Bands({ title, small, bands, label }: { title: string; small: string; b
       <i className={`block flex-none rounded-t-[5px] ${BLUE}`} style={{ height: `${rate(b.worked) * .84}%`, opacity: .45 + rate(b.worked) / 182 }}/></div>)}</div>
     <div className={`${grid} mt-2 text-center text-[12.5px] upto-700:text-[11px]`} style={n}>{bands.map(b => <span key={b.from}>{label(b)}<small className="block text-muted text-[11.5px] upto-700:text-[10.5px]">{of(b.worked.k, b.worked.n)}</small></span>)}</div>
   </section>
-}
-
-/** What a stop cost at every race, by condition. */
-function StopCost({ d }: { d: SeasonPitStops }) {
-  const loss = (ms: PitMedian[], c: string) => ms.find(m => m.condition === c)
-  return <Card eyebrow="Tracks" title="What a stop cost, race by race">
-    <div className="tg-table-wrap"><table className="tg-table">
-      <thead><tr><th>Round</th><th>Green flag</th><th>Virtual safety car</th><th>Safety car</th></tr></thead>
-      <tbody>{d.races.map(r => <tr key={r.event_key}>
-        <td className="fl-num">R{r.round}</td>
-        {['green', 'vsc', 'sc'].map(c => { const m = loss(r.medians, c)
-          return <td key={c} className="fl-num">{m?.loss_s != null ? seconds(m.loss_s) : '–'}{m && <small className="pit-n"> · {m.stops}</small>}</td> })}
-      </tr>)}</tbody>
-    </table></div>
-    <Method m={pitTracks}/>
-  </Card>
-}
-
-/** What stopping first gained at every race. */
-function FirstStop({ d }: { d: SeasonUndercuts }) {
-  return <Card eyebrow="Tracks" title="What stopping first gained, race by race">
-    <div className="tg-table-wrap"><table className="tg-table">
-      <thead><tr><th>Round</th><th>Pairs</th><th {...tip({ who: 'Undercuts worked', text: 'The car behind stopped first, and was ahead once both had stopped.' })}>Undercuts worked</th><th {...tip({ who: 'Overcuts worked', text: 'The car behind stopped later, and was ahead once both had stopped.' })}>Overcuts worked</th><th {...tip({ who: 'Gain', text: 'The median seconds the first stop made up at this race.' })}>Gain</th></tr></thead>
-      <tbody>{d.races.map(r => <tr key={r.event_key}>
-        <td className="fl-num">R{r.round}</td>
-        <td className="fl-num">{r.summary.pairs || '–'}</td>
-        <td className="fl-num">{of(r.summary.undercuts_worked, r.summary.undercuts)}</td>
-        <td className="fl-num">{of(r.summary.overcuts_worked, r.summary.overcuts)}</td>
-        <td className="fl-num">{r.summary.gain_s != null ? signed(r.summary.gain_s) : '–'}</td>
-      </tr>)}</tbody>
-    </table></div>
-    <Method m={undercutTracks}/>
-  </Card>
 }
