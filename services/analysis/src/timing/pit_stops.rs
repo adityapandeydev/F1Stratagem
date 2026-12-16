@@ -10,6 +10,11 @@
 //! the driver's lap ends instead. When the whole field went through the pit lane on a lap (the safety car led it through,
 //! or a red flag), a driver who kept the same tyres did not stop and is not listed; one who changed tyres is, without a
 //! time lost (there is no field to compare with).
+//!
+//! Under a safety car the time lost says what the stop cost only while the field still drives freely. Once the cars have
+//! queued up behind it, a car that stops catches the queue again and seems to have gained; and when nearly everyone stops
+//! on the same lap, the few cars left out are no field to compare with. Such a stop keeps its time lost here and is
+//! listed as unpriced (`pits.unpriced`), with the reason; [`neutral_cost`] leaves it out.
 
 use std::cell::OnceCell;
 use std::collections::BTreeMap;
@@ -19,10 +24,14 @@ use anyhow::{Context, Result};
 use super::entrants::Entrants;
 use super::session_laps::judge;
 use crate::laps::{self, Lap};
-use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
+use crate::pipeline::{versions::SessionInfo, DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 
 const FIRST_SEASON: i64 = 2018;
+/// Under a safety car or a virtual safety car, the cars that must stay out on both laps of a stop to price it against.
+pub const MIN_FIELD: usize = 5;
+/// The priced stops a race's cost under a safety car needs: one or two are those cars' own story (damage, a held car).
+pub const MIN_PRICED: usize = 3;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stop {
@@ -40,6 +49,14 @@ pub struct Stop {
     pub out_loss_s: Option<f64>,
     pub condition: &'static str,
     pub note: String,
+    /// why a time lost under a safety car or a virtual safety car is not what the stop cost
+    pub unpriced: Option<String>,
+}
+
+/// What a stop cost under a neutralisation: the median time lost of its priced stops; none with fewer than [`MIN_PRICED`].
+pub fn neutral_cost(stops: &[&Stop]) -> Option<f64> {
+    let v: Vec<f64> = stops.iter().filter(|s| s.unpriced.is_none()).filter_map(|s| s.loss_s).collect();
+    if v.len() < MIN_PRICED { None } else { median(v) }
 }
 
 fn median(mut v: Vec<f64>) -> Option<f64> {
@@ -82,6 +99,7 @@ pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f6
             by_lap.entry(l.lap_number).or_default().push(t);
         }
     }
+    let stayed_out: BTreeMap<u32, usize> = by_lap.iter().map(|(n, v)| (*n, v.len())).collect();
     let field: BTreeMap<u32, f64> = by_lap.into_iter().filter_map(|(n, v)| median(v).map(|m| (n, m))).collect();
     // each driver's usual pace against the field, over their clean laps
     let mut offsets: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
@@ -125,6 +143,20 @@ pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f6
                 _ => (None, None, "the whole field came through the pit lane on these laps, so there is nothing to compare with".to_string()),
             }
         };
+        // a safety car (or the red flag before it) already out on the lap before the in-lap: the queue has formed
+        let queued = cond == "sc"
+            && session.iter().any(|x| {
+                x.driver == l.driver && x.lap_number + 1 == l.lap_number && x.track_status.as_deref().is_some_and(|s| s.contains(['4', '5']))
+            });
+        let cars = [l.lap_number, next.lap_number].iter().map(|n| stayed_out.get(n).copied().unwrap_or(0)).min().unwrap_or(0);
+        let unpriced = match cond {
+            "sc" | "vsc" if loss_s.is_none() => None,
+            "sc" if queued => Some("the cars were already queued behind the safety car, and catching the queue again hides what the stop cost".to_string()),
+            "sc" | "vsc" if cars < MIN_FIELD => {
+                Some(format!("only {cars} {} stayed out on these laps, too few to compare with", if cars == 1 { "car" } else { "cars" }))
+            }
+            _ => None,
+        };
         out.push(Stop {
             driver: l.driver.clone(),
             stop: *n,
@@ -138,9 +170,36 @@ pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f6
             out_loss_s,
             condition: cond,
             note,
+            unpriced,
         });
     }
     out
+}
+
+/// A session's laps with each lap's pit entry and exit times, whether it is clean, and the drivers' numbers.
+struct Race {
+    session: Vec<Lap>,
+    pin: Vec<Option<f64>>,
+    pout: Vec<Option<f64>>,
+    clean: Vec<bool>,
+    num_of: BTreeMap<String, String>,
+}
+
+fn read(data: &DataVersions, info: &SessionInfo) -> Result<Race> {
+    let path = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized/laps.parquet");
+    let t = Table::read(&path).with_context(|| path.display().to_string())?;
+    let rows = laps::from_table(&t)?;
+    let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
+    let secs = |name: &str| -> Result<Vec<Option<f64>>> { Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / 1e9)).collect()) };
+    let (pin, pout, number) = (secs("PitInTime")?, secs("PitOutTime")?, t.strings("DriverNumber")?);
+    let clean = judge(&session, &laps::gaps_at_timing_lines(&session)).iter().map(|v| v.is_none()).collect();
+    Ok(Race {
+        pin: rows.iter().map(|(i, _)| pin[*i]).collect(),
+        pout: rows.iter().map(|(i, _)| pout[*i]).collect(),
+        num_of: rows.iter().map(|(i, l)| (l.driver.clone(), number[*i].clone().unwrap_or_default())).collect(),
+        clean,
+        session,
+    })
 }
 
 pub struct PitStops {
@@ -196,18 +255,8 @@ impl Product for PitStops {
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
-        let path = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized/laps.parquet");
-        let t = Table::read(&path).with_context(|| path.display().to_string())?;
-        let rows = laps::from_table(&t)?;
-        let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
-        let secs = |name: &str| -> Result<Vec<Option<f64>>> { Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / 1e9)).collect()) };
-        let (pin, pout, number) = (secs("PitInTime")?, secs("PitOutTime")?, t.strings("DriverNumber")?);
-        let pin: Vec<Option<f64>> = rows.iter().map(|(i, _)| pin[*i]).collect();
-        let pout: Vec<Option<f64>> = rows.iter().map(|(i, _)| pout[*i]).collect();
-        let num_of: BTreeMap<&str, String> =
-            rows.iter().map(|(i, l)| (l.driver.as_str(), number[*i].clone().unwrap_or_default())).collect();
+        let Race { session, pin, pout, clean, num_of } = read(data, info)?;
         let team_of: BTreeMap<&str, &str> = session.iter().map(|l| (l.driver.as_str(), l.team.as_str())).collect();
-        let clean: Vec<bool> = judge(&session, &laps::gaps_at_timing_lines(&session)).iter().map(|v| v.is_none()).collect();
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let session_name = if info.session_type == "S" { "sprint" } else { "race" };
@@ -222,6 +271,51 @@ impl Product for PitStops {
                   &e.and_then(|e| e.driver_id.clone()), &team_of.get(s.driver.as_str()).copied().unwrap_or(""),
                   &e.and_then(|e| e.team_id.clone()), &s.stop, &(s.lap as i32), &s.compound_from, &s.compound_to, &s.fresh_tyre,
                   &s.pit_lane_s, &s.loss_s, &s.condition, &s.note],
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// The stops under a safety car or a virtual safety car that cannot be priced (`pits.unpriced`). A job of its own: the stops
+/// themselves, and all that rests on them, stay as they were measured.
+pub struct UnpricedStops;
+
+impl Product for UnpricedStops {
+    fn kind(&self) -> &'static str {
+        "pits.unpriced"
+    }
+
+    fn stage(&self) -> Stage {
+        Stage::Measurement
+    }
+
+    fn algorithm_version(&self) -> i32 {
+        1
+    }
+
+    fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
+        let mut out = vec![];
+        for s in data.sessions.values().filter(|s| s.season >= FIRST_SEASON && matches!(s.session_type.as_str(), "R" | "S")) {
+            let Some(v) = data.session_versions.get(&s.session_id) else { continue };
+            let mut inputs = Inputs::new();
+            inputs.insert(format!("session/{}", s.session_id), v.clone());
+            out.push(Target { scope_key: s.session_id.clone(), as_of_event: String::new(), inputs });
+        }
+        Ok(out)
+    }
+
+    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
+        let info = data.sessions.get(&target.scope_key).context("unknown session")?;
+        let r = read(data, info)?;
+        let session = if info.session_type == "S" { "sprint" } else { "race" };
+        for s in stops(&r.session, &r.pin, &r.pout, &r.clean) {
+            let Some(reason) = &s.unpriced else { continue };
+            tx.execute(
+                "insert into analysis.unpriced_stops (output_id, session_id, event_key, season, session, driver_number, driver_code, lap, reason)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
+                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &session,
+                  &r.num_of.get(&s.driver).cloned().unwrap_or_default(), &s.driver, &(s.lap as i32), reason],
             )?;
         }
         Ok(())
@@ -348,5 +442,43 @@ mod tests {
         let a = stops(&laps, &pin, &pout, &clean).into_iter().find(|x| x.driver == "A").unwrap();
         assert_eq!((a.condition, a.loss_s), ("red", None));
         assert!(!a.note.is_empty());
+    }
+
+    /// Nine cars; `out` of them stop on laps 3-4 while the safety car's status shows on `sc`.
+    fn many(out: usize, sc: &[u32]) -> Vec<Stop> {
+        let mut laps = Vec::new();
+        for n in 1..=6 {
+            for (k, d) in ["A", "B", "C", "D", "E", "F", "G", "H", "I"].into_iter().enumerate() {
+                let mut l = lap(d, n, 90.0, if sc.contains(&n) { "4" } else { "1" });
+                if k < out {
+                    (l.pit_in, l.pit_out) = (n == 3, n == 4);
+                    if n == 4 {
+                        (l.lap_time, l.compound) = (Some(102.0 + k as f64), Some("HARD".into()));
+                    }
+                }
+                laps.push(l);
+            }
+        }
+        let none = vec![None; laps.len()];
+        let clean: Vec<bool> = laps.iter().map(|l| !l.is_pit_lap() && l.lap_number > 1).collect();
+        stops(&laps, &none, &none, &clean)
+    }
+
+    #[test]
+    fn a_stop_is_priced_before_the_queue_forms_and_against_enough_cars() {
+        let cost = |s: &[Stop]| neutral_cost(&s.iter().collect::<Vec<_>>());
+        // the safety car came out on the in-lap, five and more stayed out
+        let fair = many(4, &[3, 4, 5]);
+        assert!(fair.iter().all(|s| s.condition == "sc" && s.unpriced.is_none()), "{fair:?}");
+        assert!((cost(&fair).unwrap() - 13.5).abs() < 1e-9);
+        // it was out the lap before: the queue has formed
+        let queued = many(4, &[2, 3, 4]);
+        assert!(queued.iter().all(|s| s.loss_s.is_some() && s.unpriced.as_ref().is_some_and(|r| r.contains("queued"))));
+        assert_eq!(cost(&queued), None);
+        // only four stayed out
+        assert!(many(5, &[3, 4]).iter().all(|s| s.unpriced.as_ref().is_some_and(|r| r.starts_with("only 4 cars"))));
+        // two stops are too few for the race's cost; a green stop is never unpriced
+        assert_eq!(cost(&many(2, &[3, 4])), None);
+        assert!(many(6, &[]).iter().all(|s| s.condition == "green" && s.unpriced.is_none()));
     }
 }

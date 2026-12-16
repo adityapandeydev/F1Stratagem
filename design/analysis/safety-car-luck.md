@@ -36,7 +36,8 @@ How each car took it: stopped under it; had just stopped (in the 8 laps before);
 | No price | no stop under green in the race |
 | Too few cars | fewer than 8 cars compared |
 
-The card also gives the time lost by the stops made under it against the green cost, and the share of cars that moved two
+The card also gives the time lost by the stops made under it against the green cost, from at least three stops that can be
+compared: made before the cars queued up behind the safety car, with at least five cars staying out on the same laps. It also gives the share of cars that moved two
 places or more at the neutralisations of earlier races (from 20 of them), so a race's card never changes as later races are
 added.
 

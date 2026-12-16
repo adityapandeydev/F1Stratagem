@@ -29,7 +29,7 @@ use std::collections::{BTreeMap, HashSet};
 use anyhow::{Context, Result};
 
 use super::entrants::Entrants;
-use super::pit_stops::{stops, Stop};
+use super::pit_stops::{neutral_cost, stops, Stop};
 use super::race_events::{race_neutrals, Neutral};
 use super::session_laps::judge;
 use crate::laps::{self, Lap};
@@ -156,7 +156,7 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
         to_lap: to,
         reason: String::new(),
         green_loss_s,
-        neutral_loss_s: median(under.iter().filter_map(|s| s.loss_s).collect()),
+        neutral_loss_s: neutral_cost(&under),
         neutral_stops: under.len() as i32,
         cars: vec![],
         left_out: vec![],
@@ -286,8 +286,9 @@ impl Product for SafetyCarLuck {
     fn algorithm_version(&self) -> i32 {
         // 2: a car is left out from three more stops after it (two are often a plan); 3: a stop is under it by the time the car
         // entered the pit lane, the stops still owed are counted from the lap measured, a stop on that lap in part; 4: neutralisations
-        // with no green lap between them are one comparison; 5: a lap is green once half of the cars completed it
-        5
+        // with no green lap between them are one comparison; 5: a lap is green once half of the cars completed it; 6: what a stop
+        // under it cost rests on the stops that can be priced
+        6
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -432,6 +433,7 @@ mod tests {
             out_loss_s: Some(loss * 0.8),
             condition,
             note: String::new(),
+            unpriced: None,
         }
     }
 
@@ -475,7 +477,8 @@ mod tests {
         let (laps, stops) = race();
         let l = luck(&laps, &stops, &all(&laps), 50, false, &sc(), Some(20), Some(23));
         assert_eq!(l.reason, "");
-        assert_eq!((l.green_loss_s, l.neutral_loss_s, l.neutral_stops), (Some(20.0), Some(10.0), 2));
+        // two stops under it: too few to say what one cost
+        assert_eq!((l.green_loss_s, l.neutral_loss_s, l.neutral_stops), (Some(20.0), None, 2));
         let car = |d: &str| l.cars.iter().find(|c| c.driver == d).unwrap().clone();
         // before, counting the stops still owed: A 20, B 22 (stopped), C 24, D 26 ...
         assert_eq!((car("A").before, car("B").before, car("C").before, car("D").before), (1, 2, 3, 4));

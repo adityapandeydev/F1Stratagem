@@ -94,6 +94,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(SessionLaps::new()),
         Box::new(crate::timing::session_weather::SessionWeather),
         Box::new(crate::timing::pit_stops::PitStops::new()),
+        Box::new(crate::timing::pit_stops::UnpricedStops),
         Box::new(crate::timing::race_events::RaceEvents::new()),
         Box::new(crate::timing::starts::RaceStarts::new()),
         Box::new(crate::timing::sc_luck::SafetyCarLuck::new()),

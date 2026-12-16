@@ -229,6 +229,7 @@ mod tests {
             in_at: None,
             pit_lane_s: Some(lane),
             out_loss_s: None,
+            unpriced: None,
             loss_s: Some(20.0),
             condition: "green",
             note: String::new(),
