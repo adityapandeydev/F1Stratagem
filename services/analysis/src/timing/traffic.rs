@@ -18,10 +18,10 @@ use super::entrants::Entrants;
 use super::session_laps::{judge, Excluded};
 use crate::laps::{self, Gap, Lap};
 use crate::pace::{self, Recipe};
-use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
+use crate::pipeline::{versions::SessionInfo, DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 
-const FIRST_SEASON: i64 = 2018;
+pub const FIRST_SEASON: i64 = 2018;
 /// Within this many seconds of the car ahead at any timing line: close (the DRS gap).
 pub const CLOSE_S: f64 = 1.0;
 /// Counted laps (in runs of 3 or more) a driver needs for a consistency figure.
@@ -46,6 +46,11 @@ pub const FIELD_MIN_DRIVERS: usize = 5;
 ///    (least squares, against lap number): his own tyre wear and drift are gone.
 /// 4. Lap scatter = sqrt(sum of squared residuals / (laps - 2 x runs)); fewer than [`MIN_CONSISTENCY_LAPS`]: none.
 pub fn consistency(session: &[Lap], start: u32) -> BTreeMap<String, (usize, f64)> {
+    consistency_laps(session, start).into_iter().filter_map(|(d, offs)| scatter(&offs).map(|x| (d, x))).collect()
+}
+
+/// The counted laps of [`consistency`], each with its residual (steps 1 to 3).
+pub fn consistency_laps(session: &[Lap], start: u32) -> BTreeMap<String, Offsets> {
     let start = start.max(1);
     let neutral = |l: &Lap| l.track_status.as_deref().is_some_and(|t| t.contains(['4', '5', '6', '7']));
     let clear = |l: &Lap| l.track_status.as_deref().is_some_and(|t| !t.is_empty() && !t.contains(['2', '4', '5', '6', '7']));
@@ -93,7 +98,7 @@ pub fn consistency(session: &[Lap], start: u32) -> BTreeMap<String, (usize, f64)
             runs.entry(d).or_default().push((n, t - e));
         }
     }
-    runs.into_iter().filter_map(|(d, v)| lap_scatter(&v).map(|x| (d.to_string(), x))).collect()
+    runs.into_iter().map(|(d, v)| (d.to_string(), offsets(&v))).collect()
 }
 
 fn median(v: &mut [f64]) -> Option<f64> {
@@ -105,13 +110,20 @@ fn median(v: &mut [f64]) -> Option<f64> {
     Some(if v.len() % 2 == 1 { v[m] } else { 0.5 * (v[m - 1] + v[m]) })
 }
 
-/// Lap scatter (s): the SD of the laps around a straight line fitted to each run of consecutive lap numbers (runs of fewer
-/// than 3 laps do not count). `laps` = (lap number, time). Returns (laps used, scatter), or None with fewer than
-/// [`MIN_CONSISTENCY_LAPS`] laps in counted runs.
-pub fn lap_scatter(laps: &[(u32, f64)]) -> Option<(usize, f64)> {
+/// A driver's laps in runs of 3 or more consecutive lap numbers, each with how far it lies from the straight line fitted to its
+/// run (s, above nought slower), the number of runs and the sum of the squares.
+#[derive(Debug, Default, Clone)]
+pub struct Offsets {
+    pub laps: Vec<(u32, f64)>,
+    pub runs: usize,
+    ss: f64,
+}
+
+/// `laps` = (lap number, time); laps in runs of fewer than 3 are left out.
+pub fn offsets(laps: &[(u32, f64)]) -> Offsets {
     let mut laps = laps.to_vec();
     laps.sort_by_key(|l| l.0);
-    let (mut ss, mut n, mut runs) = (0.0, 0usize, 0usize);
+    let mut out = Offsets::default();
     let mut i = 0;
     while i < laps.len() {
         let mut j = i + 1;
@@ -126,13 +138,48 @@ pub fn lap_scatter(laps: &[(u32, f64)]) -> Option<(usize, f64)> {
             let sxx: f64 = run.iter().map(|l| (l.0 as f64 - mx).powi(2)).sum();
             let sxy: f64 = run.iter().map(|l| (l.0 as f64 - mx) * (l.1 - my)).sum();
             let b = sxy / sxx;
-            ss += run.iter().map(|l| (l.1 - my - b * (l.0 as f64 - mx)).powi(2)).sum::<f64>();
-            n += run.len();
-            runs += 1;
+            let off = |l: &(u32, f64)| l.1 - my - b * (l.0 as f64 - mx);
+            out.ss += run.iter().map(|l| off(l).powi(2)).sum::<f64>();
+            out.laps.extend(run.iter().map(|l| (l.0, off(l))));
+            out.runs += 1;
         }
         i = j;
     }
-    (n >= MIN_CONSISTENCY_LAPS).then(|| (n, (ss / (n - 2 * runs) as f64).sqrt()))
+    out
+}
+
+/// Lap scatter (s): the SD of the laps around their runs' lines. Returns (laps used, scatter), or None with fewer than
+/// [`MIN_CONSISTENCY_LAPS`] laps.
+pub fn scatter(offs: &Offsets) -> Option<(usize, f64)> {
+    let n = offs.laps.len();
+    (n >= MIN_CONSISTENCY_LAPS).then(|| (n, (offs.ss / (n - 2 * offs.runs) as f64).sqrt()))
+}
+
+/// A race or sprint as the archive has it: its laps, each driver's number, and the lap at whose end it is first run at racing
+/// speed (a start behind the safety car counts from the standing start), from race control.
+pub struct RaceSession {
+    pub laps: Vec<Lap>,
+    pub number_of: BTreeMap<String, String>,
+    pub start: u32,
+}
+
+impl RaceSession {
+    pub fn read(data: &DataVersions, info: &SessionInfo) -> Result<Self> {
+        let path = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized/laps.parquet");
+        let t = Table::read(&path).with_context(|| path.display().to_string())?;
+        let rows = laps::from_table(&t)?;
+        let number = t.strings("DriverNumber")?;
+        let number_of = rows.iter().map(|(i, l)| (l.driver.clone(), number[*i].clone().unwrap_or_default())).collect();
+        let rc = Table::read(&path.with_file_name("race_control.parquet"))?;
+        let (msg, lap) = (rc.strings("Message")?, rc.f64s("Lap")?);
+        let mut order: Vec<usize> = (0..rc.len()).collect();
+        if rc.has("Time") {
+            let t = rc.i64s("Time")?;
+            order.sort_by_key(|&i| (t[i].unwrap_or(i64::MAX), i));
+        }
+        let start = super::race_events::start_lap(&order.iter().filter_map(|&i| Some((lap[i], msg[i].as_deref()?))).collect::<Vec<_>>());
+        Ok(RaceSession { laps: rows.into_iter().map(|(_, l)| l).collect(), number_of, start })
+    }
 }
 
 #[derive(Debug, Default, Clone, PartialEq)]
@@ -253,26 +300,11 @@ impl Product for Traffic {
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
-        let path = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized/laps.parquet");
-        let t = Table::read(&path).with_context(|| path.display().to_string())?;
-        let rows = laps::from_table(&t)?;
-        let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
-        let number = t.strings("DriverNumber")?;
-        let num_of: BTreeMap<&str, String> =
-            rows.iter().map(|(i, l)| (l.driver.as_str(), number[*i].clone().unwrap_or_default())).collect();
+        let RaceSession { laps: session, number_of: num_of, start } = RaceSession::read(data, info)?;
         let team_of: BTreeMap<&str, &str> = session.iter().map(|l| (l.driver.as_str(), l.team.as_str())).collect();
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let session_name = if info.session_type == "S" { "sprint" } else { "race" };
-        // the real start (a start behind the safety car counts from the standing start), from race control
-        let rc = Table::read(&path.with_file_name("race_control.parquet"))?;
-        let (msg, lap) = (rc.strings("Message")?, rc.f64s("Lap")?);
-        let mut order: Vec<usize> = (0..rc.len()).collect();
-        if rc.has("Time") {
-            let t = rc.i64s("Time")?;
-            order.sort_by_key(|&i| (t[i].unwrap_or(i64::MAX), i));
-        }
-        let start = super::race_events::start_lap(&order.iter().filter_map(|&i| Some((lap[i], msg[i].as_deref()?))).collect::<Vec<_>>());
         let steady = consistency(&session, start);
         for (code, mut d) in traffic(&session, &Recipe::standard()) {
             if let Some(&(n, sd)) = steady.get(&code) {
@@ -298,6 +330,10 @@ impl Product for Traffic {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn lap_scatter(laps: &[(u32, f64)]) -> Option<(usize, f64)> {
+        scatter(&offsets(laps))
+    }
 
     /// Ten cars of equal pace on one tyre, 8 s apart: B follows A within 0.5 s from lap 10 to 15 and loses 0.6 s a lap
     /// there. Small fixed noise so the trim has a scale.
@@ -395,6 +431,10 @@ mod tests {
         let laps: Vec<(u32, f64)> = (2..22).map(|l| (l, 100.0 - 0.05 * l as f64 + if l % 2 == 0 { 0.2 } else { -0.2 })).collect();
         let (n, sd) = lap_scatter(&laps).unwrap();
         assert_eq!(n, 20);
+        // the laps it rests on: one a lap, slower laps above nought, adding up to nought in each run
+        let offs = offsets(&laps).laps;
+        assert_eq!((offs.len(), offs[0].0), (20, 2));
+        assert!(offs[0].1 > 0.1 && offs[1].1 < -0.1 && offs.iter().map(|l| l.1).sum::<f64>().abs() < 1e-9);
         assert!((sd - 0.2).abs() < 0.02, "{sd}");
         assert!(lap_scatter(&[(2, 100.0), (3, 100.1), (5, 99.0), (6, 99.2), (7, 99.1)]).is_none());
     }

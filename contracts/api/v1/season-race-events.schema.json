@@ -1,5 +1,28 @@
 {
   "$defs": {
+    "BrokenPart": {
+      "additionalProperties": false,
+      "properties": {
+        "cars": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/BrokenPart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cars",
+        "name",
+        "parts"
+      ],
+      "type": "object"
+    },
     "CircuitNeutral": {
       "additionalProperties": false,
       "properties": {
@@ -8,6 +31,15 @@
         },
         "circuit_id": {
           "type": "string"
+        },
+        "drawing": {
+          "type": "string"
+        },
+        "history": {
+          "items": {
+            "$ref": "#/$defs/CircuitRace"
+          },
+          "type": "array"
         },
         "name": {
           "type": "string"
@@ -18,8 +50,17 @@
         "red": {
           "type": "integer"
         },
+        "rounds": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
         "sc": {
           "type": "integer"
+        },
+        "share": {
+          "type": "number"
         },
         "vsc": {
           "type": "integer"
@@ -28,11 +69,42 @@
       "required": [
         "any",
         "circuit_id",
+        "drawing",
+        "history",
         "name",
         "races",
         "red",
+        "rounds",
         "sc",
+        "share",
         "vsc"
+      ],
+      "type": "object"
+    },
+    "CircuitRace": {
+      "additionalProperties": false,
+      "properties": {
+        "measured": {
+          "type": "boolean"
+        },
+        "neutral": {
+          "items": {
+            "$ref": "#/$defs/Neutralisation"
+          },
+          "type": "array"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "measured",
+        "neutral",
+        "round",
+        "season"
       ],
       "type": "object"
     },
@@ -57,6 +129,76 @@
         "id",
         "number",
         "team"
+      ],
+      "type": "object"
+    },
+    "NeutralShare": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "type": "integer"
+        },
+        "share": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "races",
+        "share"
+      ],
+      "type": "object"
+    },
+    "NeutralTotals": {
+      "additionalProperties": false,
+      "properties": {
+        "any": {
+          "$ref": "#/$defs/NeutralShare"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "red": {
+          "$ref": "#/$defs/NeutralShare"
+        },
+        "sc": {
+          "$ref": "#/$defs/NeutralShare"
+        },
+        "vsc": {
+          "$ref": "#/$defs/NeutralShare"
+        }
+      },
+      "required": [
+        "any",
+        "races",
+        "red",
+        "sc",
+        "vsc"
+      ],
+      "type": "object"
+    },
+    "Neutralisation": {
+      "additionalProperties": false,
+      "properties": {
+        "from_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "kind": {
+          "type": "string"
+        },
+        "to_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from_lap",
+        "kind",
+        "to_lap"
       ],
       "type": "object"
     },
@@ -89,6 +231,41 @@
         "passes_made",
         "races",
         "start_gained"
+      ],
+      "type": "object"
+    },
+    "SeasonNotFinished": {
+      "additionalProperties": false,
+      "properties": {
+        "all": {
+          "type": "integer"
+        },
+        "broke": {
+          "items": {
+            "$ref": "#/$defs/BrokenPart"
+          },
+          "type": "array"
+        },
+        "car": {
+          "type": "integer"
+        },
+        "incident": {
+          "type": "integer"
+        },
+        "other": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "all",
+        "broke",
+        "car",
+        "incident",
+        "other",
+        "starts"
       ],
       "type": "object"
     },
@@ -147,6 +324,12 @@
           },
           "type": "array"
         },
+        "neutral": {
+          "$ref": "#/$defs/NeutralTotals"
+        },
+        "not_finished": {
+          "$ref": "#/$defs/SeasonNotFinished"
+        },
         "races": {
           "items": {
             "$ref": "#/$defs/SeasonRace"
@@ -161,22 +344,34 @@
         },
         "season": {
           "type": "integer"
+        },
+        "since": {
+          "type": "integer"
         }
       },
       "required": [
         "circuits",
         "drivers",
+        "neutral",
+        "not_finished",
         "races",
         "reliability",
-        "season"
+        "season",
+        "since"
       ],
       "type": "object"
     },
     "SeasonReliability": {
       "additionalProperties": false,
       "properties": {
+        "all": {
+          "type": "integer"
+        },
         "car": {
           "type": "integer"
+        },
+        "finished": {
+          "type": "number"
         },
         "incident": {
           "type": "integer"
@@ -192,7 +387,9 @@
         }
       },
       "required": [
+        "all",
         "car",
+        "finished",
         "incident",
         "other",
         "starts",

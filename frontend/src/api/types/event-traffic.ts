@@ -18,6 +18,7 @@ export interface TrafficDriver {
   measured_laps: number
   note: string
   racing_laps: number
+  steady_laps: SteadyLap[]
   traffic_laps: number
 }
 export interface LapDriver {
@@ -29,6 +30,10 @@ export interface LapDriver {
 export interface TeamRef {
   id: string
   name: string
+}
+export interface SteadyLap {
+  lap: number
+  off_s: number
 }
 export interface Event {
   circuit_id: string

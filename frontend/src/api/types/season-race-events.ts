@@ -3,18 +3,36 @@
 export interface SeasonRaceEvents {
   circuits: CircuitNeutral[]
   drivers: SeasonEventsDriver[]
+  neutral: NeutralTotals
+  not_finished: SeasonNotFinished
   races: SeasonRace[]
   reliability: SeasonReliability[]
   season: number
+  since: number
 }
 export interface CircuitNeutral {
   any: number
   circuit_id: string
+  drawing: string
+  history: CircuitRace[]
   name: string
   races: number
   red: number
+  rounds: number[]
   sc: number
+  share: number
   vsc: number
+}
+export interface CircuitRace {
+  measured: boolean
+  neutral: Neutralisation[]
+  round: number
+  season: number
+}
+export interface Neutralisation {
+  from_lap: number | null
+  kind: string
+  to_lap: number | null
 }
 export interface SeasonEventsDriver {
   dnf: number
@@ -34,6 +52,30 @@ export interface TeamRef {
   id: string
   name: string
 }
+export interface NeutralTotals {
+  any: NeutralShare
+  races: number
+  red: NeutralShare
+  sc: NeutralShare
+  vsc: NeutralShare
+}
+export interface NeutralShare {
+  races: number
+  share: number
+}
+export interface SeasonNotFinished {
+  all: number
+  broke: BrokenPart[]
+  car: number
+  incident: number
+  other: number
+  starts: number
+}
+export interface BrokenPart {
+  cars: number
+  name: string
+  parts: BrokenPart[]
+}
 export interface SeasonRace {
   dnf: number
   event_key: string
@@ -45,7 +87,9 @@ export interface SeasonRace {
   vsc: number
 }
 export interface SeasonReliability {
+  all: number
   car: number
+  finished: number
   incident: number
   other: number
   starts: number

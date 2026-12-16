@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"net/http"
+	"sort"
 
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
@@ -55,6 +56,73 @@ type EventPitStopsResponse struct {
 	Session string        `json:"session"`
 	Stops   []PitStop     `json:"stops"`
 	Medians []PitMedian   `json:"medians"`
+	Crews   CrewLosses    `json:"crews"`
+}
+
+// CrewLoss is a team's typical (median) time lost per stop at one race, and how much more that is than the quickest crew's. Stops:
+// the ones it rests on, the quickest first.
+type CrewLoss struct {
+	Team  TeamRef    `json:"team"`
+	LossS float64    `json:"loss_s"`
+	MoreS float64    `json:"more_s"`
+	Stops []LossStop `json:"stops"`
+}
+
+type LossStop struct {
+	Driver string  `json:"driver"`
+	Lap    int     `json:"lap"`
+	LossS  float64 `json:"loss_s"`
+}
+
+// CrewLosses: the crews from the quickest to the slowest. The rest counts the stops left out: under a safety car, a virtual safety
+// car or a red flag; with a penalty served; long ones; and those without a measured loss.
+type CrewLosses struct {
+	Teams      []CrewLoss `json:"teams"`
+	Neutral    int        `json:"neutral"`
+	Penalties  int        `json:"penalties"`
+	Long       int        `json:"long"`
+	Unmeasured int        `json:"unmeasured"`
+}
+
+func crewLosses(stops []PitStop) CrewLosses {
+	out := CrewLosses{Teams: []CrewLoss{}}
+	at := map[string]int{}
+	for _, p := range stops {
+		switch {
+		case p.Condition != "green":
+			out.Neutral++
+			continue
+		case p.Penalty:
+			out.Penalties++
+			continue
+		case p.Long:
+			out.Long++
+			continue
+		case p.LossS == nil:
+			out.Unmeasured++
+			continue
+		}
+		i, ok := at[p.Driver.Team.Name]
+		if !ok {
+			i = len(out.Teams)
+			at[p.Driver.Team.Name], out.Teams = i, append(out.Teams, CrewLoss{Team: p.Driver.Team})
+		}
+		out.Teams[i].Stops = append(out.Teams[i].Stops, LossStop{Driver: p.Driver.Code, Lap: p.Lap, LossS: *p.LossS})
+	}
+	for i := range out.Teams {
+		t := &out.Teams[i]
+		sort.SliceStable(t.Stops, func(a, b int) bool { return t.Stops[a].LossS < t.Stops[b].LossS })
+		v := make([]float64, len(t.Stops))
+		for k, x := range t.Stops {
+			v[k] = x.LossS
+		}
+		t.LossS = middle(v)
+	}
+	sort.SliceStable(out.Teams, func(a, b int) bool { return out.Teams[a].LossS < out.Teams[b].LossS })
+	for i := range out.Teams {
+		out.Teams[i].MoreS = out.Teams[i].LossS - out.Teams[0].LossS
+	}
+	return out
 }
 
 // SeasonPitRace is one race's median time lost per condition: the cost of a stop at that track.
@@ -75,7 +143,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	if err != nil {
 		return EventPitStopsResponse{}, err
 	}
-	out := EventPitStopsResponse{Event: ev, Session: session, Stops: []PitStop{}, Medians: []PitMedian{}}
+	out := EventPitStopsResponse{Event: ev, Session: session, Stops: []PitStop{}, Medians: []PitMedian{}, Crews: CrewLosses{Teams: []CrewLoss{}}}
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name, stop, lap,
 		       compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition, note, long, penalty
@@ -98,6 +166,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	if len(out.Stops) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s pit stops for %s", session, event)
 	}
+	out.Crews = crewLosses(out.Stops)
 	out.Medians, err = s.pitMedians(ctx, `event_key = $1 and session = $2`, event, session)
 	return out, err
 }

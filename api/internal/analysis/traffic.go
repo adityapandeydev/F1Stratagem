@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
 
@@ -26,11 +27,20 @@ type TrafficDriver struct {
 	LostCloseS   *float64  `json:"lost_close_s"`
 	LostFarS     *float64  `json:"lost_far_s"`
 	Note         string    `json:"note"`
-	// Consistency: the standard deviation over racing laps (clear air and traffic alike, ConsistencyLaps of them) of
-	// each lap's time minus the race pace fit's clear-air time for that driver, lap and tyres; why when there is none.
+	// Consistency: the spread (standard deviation) of the driver's laps at racing speed (ConsistencyLaps of them) around their own
+	// pace, what the whole field felt on each lap and the drift of each run taken out; why when there is none.
 	ConsistencyLaps int      `json:"consistency_laps"`
 	ConsistencySdS  *float64 `json:"consistency_sd_s"`
 	ConsistencyNote string   `json:"consistency_note"`
+	// the laps that figure rests on, in order
+	SteadyLaps []SteadyLap `json:"steady_laps"`
+}
+
+// SteadyLap is one counted lap: seconds slower (above nought) or quicker than the driver's own pace, the field's effect on the
+// lap and the run's drift taken out.
+type SteadyLap struct {
+	Lap  int     `json:"lap"`
+	OffS float64 `json:"off_s"`
 }
 
 type EventTrafficResponse struct {
@@ -105,8 +115,10 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name,
 		       racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s, measured_close_laps, lost_close_s,
-		       consistency_laps, consistency_sd_s
-		from analysis.traffic_drivers_current where event_key = $1 and session = $2
+		       consistency_laps, consistency_sd_s, l.laps, l.off_s
+		from analysis.traffic_drivers_current t
+		left join (select session_id, driver_number, laps, off_s from analysis.steady_laps_current) l using (session_id, driver_number)
+		where event_key = $1 and session = $2
 		order by case when measured_laps > 0 then lost_s end desc nulls last, traffic_laps desc`, event, session)
 	if err != nil {
 		return out, err
@@ -116,10 +128,16 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 		var d TrafficDriver
 		var lost, lostClose float64
 		var measuredClose int
+		var laps []int
+		var off []float64
 		if err := rows.Scan(&d.Driver.ID, &d.Driver.Code, &d.Driver.Number, &d.Driver.Team.ID, &d.Driver.Team.Name,
 			&d.RacingLaps, &d.ClearLaps, &d.TrafficLaps, &d.CloseLaps, &d.MeasuredLaps, &lost, &measuredClose, &lostClose,
-			&d.ConsistencyLaps, &d.ConsistencySdS); err != nil {
+			&d.ConsistencyLaps, &d.ConsistencySdS, &laps, &off); err != nil {
 			return out, err
+		}
+		d.SteadyLaps = make([]SteadyLap, len(laps))
+		for i := range laps {
+			d.SteadyLaps[i] = SteadyLap{Lap: laps[i], OffS: math.Round(off[i]*1000) / 1000}
 		}
 		if d.MeasuredLaps > 0 {
 			far := lost - lostClose

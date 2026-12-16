@@ -79,6 +79,22 @@
       ],
       "type": "object"
     },
+    "SteadyLap": {
+      "additionalProperties": false,
+      "properties": {
+        "lap": {
+          "type": "integer"
+        },
+        "off_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "lap",
+        "off_s"
+      ],
+      "type": "object"
+    },
     "TeamRef": {
       "additionalProperties": false,
       "properties": {
@@ -146,6 +162,12 @@
         "racing_laps": {
           "type": "integer"
         },
+        "steady_laps": {
+          "items": {
+            "$ref": "#/$defs/SteadyLap"
+          },
+          "type": "array"
+        },
         "traffic_laps": {
           "type": "integer"
         }
@@ -163,6 +185,7 @@
         "measured_laps",
         "note",
         "racing_laps",
+        "steady_laps",
         "traffic_laps"
       ],
       "type": "object"

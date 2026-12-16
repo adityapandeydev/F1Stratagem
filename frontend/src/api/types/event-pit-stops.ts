@@ -1,10 +1,33 @@
 /* Generated from contracts/api/v1/event-pit-stops.schema.json by scripts/gen-api-types.mjs. Do not edit. */
 
 export interface EventPitStops {
+  crews: CrewLosses
   event: Event
   medians: PitMedian[]
   session: string
   stops: PitStop[]
+}
+export interface CrewLosses {
+  long: number
+  neutral: number
+  penalties: number
+  teams: CrewLoss[]
+  unmeasured: number
+}
+export interface CrewLoss {
+  loss_s: number
+  more_s: number
+  stops: LossStop[]
+  team: TeamRef
+}
+export interface LossStop {
+  driver: string
+  lap: number
+  loss_s: number
+}
+export interface TeamRef {
+  id: string
+  name: string
 }
 export interface Event {
   circuit_id: string
@@ -39,8 +62,4 @@ export interface LapDriver {
   id: string
   number: string
   team: TeamRef
-}
-export interface TeamRef {
-  id: string
-  name: string
 }

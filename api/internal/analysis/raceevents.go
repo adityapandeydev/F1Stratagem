@@ -267,17 +267,71 @@ type SeasonEventsDriver struct {
 	DNF         int       `json:"dnf"`
 }
 
-// SeasonReliability: a team's race starts in the season and its cars that did not finish, by cause group.
+// SeasonReliability: a team's race starts in the season and its cars that did not finish, by cause group (All of them together).
 type SeasonReliability struct {
 	Team     TeamRef `json:"team"`
 	Starts   int     `json:"starts"`
 	Incident int     `json:"incident"`
 	Car      int     `json:"car"`
 	Other    int     `json:"other"`
+	All      int     `json:"all"`
+	// share of the starts that finished
+	Finished float64 `json:"finished"`
+}
+
+// BrokenPart: what stopped a car in how many cars, as recorded. Parts: what the last line, "Others", is made of.
+type BrokenPart struct {
+	Name  string       `json:"name"`
+	Cars  int          `json:"cars"`
+	Parts []BrokenPart `json:"parts"`
+}
+
+// SeasonNotFinished: every team together, and what broke on the cars that failed, the most frequent first.
+type SeasonNotFinished struct {
+	Starts   int          `json:"starts"`
+	Incident int          `json:"incident"`
+	Car      int          `json:"car"`
+	Other    int          `json:"other"`
+	All      int          `json:"all"`
+	Broke    []BrokenPart `json:"broke"`
+}
+
+// brokeListed: the parts listed by name; the rest go together as "Others".
+const brokeListed = 5
+
+func brokenParts(cars map[string]int) []BrokenPart {
+	out := []BrokenPart{}
+	for name, n := range cars {
+		out = append(out, BrokenPart{Name: name, Cars: n, Parts: []BrokenPart{}})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Cars != out[j].Cars {
+			return out[i].Cars > out[j].Cars
+		}
+		return out[i].Name < out[j].Name
+	})
+	if len(out) <= brokeListed+1 {
+		return out
+	}
+	others := BrokenPart{Name: "Others", Parts: append([]BrokenPart{}, out[brokeListed:]...)}
+	for _, p := range others.Parts {
+		others.Cars += p.Cars
+	}
+	return append(out[:brokeListed:brokeListed], others)
+}
+
+// CircuitRace: one past race at a circuit and its safety cars, virtual safety cars and red flags in time order. Measured: false for
+// a race without timing data, which counts nowhere.
+type CircuitRace struct {
+	Season   int              `json:"season"`
+	Round    int              `json:"round"`
+	Measured bool             `json:"measured"`
+	Neutral  []Neutralisation `json:"neutral"`
 }
 
 // CircuitNeutral: the races (not sprints) at a circuit from 2018 up to this season, and in how many there was a safety
-// car, a virtual safety car, a red flag, or any of them.
+// car, a virtual safety car, a red flag, or any of them (Share: of its races). Rounds: this season's races there. History: every
+// race counted, the oldest first.
 type CircuitNeutral struct {
 	CircuitID string `json:"circuit_id"`
 	Name      string `json:"name"`
@@ -286,6 +340,63 @@ type CircuitNeutral struct {
 	VSC       int    `json:"vsc"`
 	Red       int    `json:"red"`
 	Any       int    `json:"any"`
+
+	Share   float64       `json:"share"`
+	Drawing string        `json:"drawing"`
+	Rounds  []int         `json:"rounds"`
+	History []CircuitRace `json:"history"`
+}
+
+// NeutralShare: in how many races, and what share of them.
+type NeutralShare struct {
+	Races int     `json:"races"`
+	Share float64 `json:"share"`
+}
+
+// NeutralTotals: the races of every circuit listed, taken together.
+type NeutralTotals struct {
+	Races int          `json:"races"`
+	Any   NeutralShare `json:"any"`
+	SC    NeutralShare `json:"sc"`
+	VSC   NeutralShare `json:"vsc"`
+	Red   NeutralShare `json:"red"`
+}
+
+// countNeutral fills a circuit's counts from its history and adds them to the totals.
+func countNeutral(circuits []CircuitNeutral) NeutralTotals {
+	var t NeutralTotals
+	for i := range circuits {
+		c := &circuits[i]
+		for _, r := range c.History {
+			if !r.Measured {
+				continue
+			}
+			had := map[string]bool{}
+			for _, n := range r.Neutral {
+				had[n.Kind] = true
+			}
+			c.Races++
+			for kind, count := range map[string]*int{"sc": &c.SC, "vsc": &c.VSC, "red": &c.Red} {
+				if had[kind] {
+					*count++
+				}
+			}
+			if len(r.Neutral) > 0 {
+				c.Any++
+			}
+		}
+		if c.Races > 0 {
+			c.Share = float64(c.Any) / float64(c.Races)
+		}
+		t.Races, t.Any.Races = t.Races+c.Races, t.Any.Races+c.Any
+		t.SC.Races, t.VSC.Races, t.Red.Races = t.SC.Races+c.SC, t.VSC.Races+c.VSC, t.Red.Races+c.Red
+	}
+	for _, x := range []*NeutralShare{&t.Any, &t.SC, &t.VSC, &t.Red} {
+		if t.Races > 0 {
+			x.Share = float64(x.Races) / float64(t.Races)
+		}
+	}
+	return t
 }
 
 type SeasonRaceEventsResponse struct {
@@ -293,11 +404,15 @@ type SeasonRaceEventsResponse struct {
 	Races       []SeasonRace         `json:"races"`
 	Drivers     []SeasonEventsDriver `json:"drivers"`
 	Reliability []SeasonReliability  `json:"reliability"`
+	NotFinished SeasonNotFinished    `json:"not_finished"`
 	Circuits    []CircuitNeutral     `json:"circuits"`
+	// the first season counted at the circuits
+	Since   int           `json:"since"`
+	Neutral NeutralTotals `json:"neutral"`
 }
 
 func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEventsResponse, error) {
-	out := SeasonRaceEventsResponse{Season: season, Races: []SeasonRace{}, Drivers: []SeasonEventsDriver{}, Reliability: []SeasonReliability{}, Circuits: []CircuitNeutral{}}
+	out := SeasonRaceEventsResponse{Season: season, Since: crewsFrom, Races: []SeasonRace{}, Drivers: []SeasonEventsDriver{}, Reliability: []SeasonReliability{}, Circuits: []CircuitNeutral{}}
 	rows, err := s.pool.Query(ctx, `select s.event_key, s.round, s.session, s.passes,
 			(select count(*) from analysis.race_neutral_current n where n.session_id = s.session_id and n.kind = 'sc')::int,
 			(select count(*) from analysis.race_neutral_current n where n.session_id = s.session_id and n.kind = 'vsc')::int,
@@ -346,7 +461,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 	if err != nil {
 		return out, err
 	}
-	teams := map[string]*SeasonReliability{}
+	teams, broke := map[string]*SeasonReliability{}, map[string]int{}
 	var order []string
 	for rows.Next() {
 		var name, id string
@@ -368,6 +483,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 				t.Incident++
 			case "car":
 				t.Car++
+				broke[*cause]++
 			case "dns":
 			default:
 				t.Other++
@@ -376,31 +492,57 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 	}
 	rows.Close()
 	for _, n := range order {
-		out.Reliability = append(out.Reliability, *teams[n])
+		t, all := teams[n], &out.NotFinished
+		t.All = t.Incident + t.Car + t.Other
+		t.Finished = float64(t.Starts-t.All) / float64(t.Starts)
+		all.Starts, all.Incident, all.Car, all.Other, all.All = all.Starts+t.Starts, all.Incident+t.Incident, all.Car+t.Car, all.Other+t.Other, all.All+t.All
+		out.Reliability = append(out.Reliability, *t)
 	}
+	out.NotFinished.Broke = brokenParts(broke)
+	// every race at this season's circuits, one row for each time it was neutralised (or one without)
 	rows, err = s.pool.Query(ctx, `with r as (
-			select s.session_id, c.circuit_id from analysis.race_event_sessions_current s
-			join analysis.event_circuits_current c on c.event_key = s.event_key
-			where s.session = 'race' and s.season <= $1 and not (s.event_key = any($2))),
-		here as (select distinct c.circuit_id from analysis.race_event_sessions_current s join analysis.event_circuits_current c on c.event_key = s.event_key
-			where s.season = $1 and not (s.event_key = any($2)))
-		select r.circuit_id, coalesce((select name from ref.circuits c where c.id = r.circuit_id), r.circuit_id), count(*)::int,
-			count(*) filter (where exists (select 1 from analysis.race_neutral_current n where n.session_id = r.session_id and n.kind = 'sc'))::int,
-			count(*) filter (where exists (select 1 from analysis.race_neutral_current n where n.session_id = r.session_id and n.kind = 'vsc'))::int,
-			count(*) filter (where exists (select 1 from analysis.race_neutral_current n where n.session_id = r.session_id and n.kind = 'red'))::int,
-			count(*) filter (where exists (select 1 from analysis.race_neutral_current n where n.session_id = r.session_id))::int
-		from r where r.circuit_id in (select circuit_id from here) group by 1, 2 order by 1`, season, sealed.Events)
+			select s.session_id, e.season, e.round, c.circuit_id, coalesce(c.f1db_layout, '') as drawing
+			from (select distinct event_key, season, round from analysis.event_results_current where session = 'race' and season between $3 and $1) e
+			join analysis.event_circuits_current c on c.event_key = e.event_key
+			left join analysis.race_event_sessions_current s on s.event_key = e.event_key and s.session = 'race'
+			where not (e.event_key = any($2)))
+		select r.circuit_id, coalesce((select name from ref.circuits c where c.id = r.circuit_id), r.circuit_id), r.drawing, r.season, r.round, r.session_id is not null,
+			n.kind, n.from_lap, n.to_lap
+		from r left join analysis.race_neutral_current n on n.session_id = r.session_id
+		where r.circuit_id in (select circuit_id from r where season = $1) order by r.circuit_id, r.season, r.round, n.start_s`, season, sealed.Events, out.Since)
 	if err != nil {
 		return out, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var c CircuitNeutral
-		if err := rows.Scan(&c.CircuitID, &c.Name, &c.Races, &c.SC, &c.VSC, &c.Red, &c.Any); err != nil {
+		var id, name, drawing string
+		var race CircuitRace
+		var kind *string
+		var n Neutralisation
+		if err := rows.Scan(&id, &name, &drawing, &race.Season, &race.Round, &race.Measured, &kind, &n.FromLap, &n.ToLap); err != nil {
 			return out, err
 		}
-		out.Circuits = append(out.Circuits, c)
+		if k := len(out.Circuits); k == 0 || out.Circuits[k-1].CircuitID != id {
+			out.Circuits = append(out.Circuits, CircuitNeutral{CircuitID: id, Name: name, Rounds: []int{}, History: []CircuitRace{}})
+		}
+		c := &out.Circuits[len(out.Circuits)-1]
+		if k := len(c.History); k == 0 || c.History[k-1].Season != race.Season || c.History[k-1].Round != race.Round {
+			race.Neutral = []Neutralisation{}
+			c.History = append(c.History, race)
+			if race.Season == season {
+				c.Rounds, c.Drawing = append(c.Rounds, race.Round), drawing
+			}
+		}
+		if kind != nil {
+			n.Kind = *kind
+			h := &c.History[len(c.History)-1]
+			h.Neutral = append(h.Neutral, n)
+		}
 	}
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Neutral = countNeutral(out.Circuits)
 	// most often neutralised first (share of races), then the most races
 	sort.SliceStable(out.Circuits, func(i, j int) bool {
 		a, b := out.Circuits[i], out.Circuits[j]
@@ -409,5 +551,5 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 		}
 		return a.Races > b.Races
 	})
-	return out, rows.Err()
+	return out, nil
 }

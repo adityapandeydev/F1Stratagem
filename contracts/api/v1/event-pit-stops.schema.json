@@ -1,5 +1,63 @@
 {
   "$defs": {
+    "CrewLoss": {
+      "additionalProperties": false,
+      "properties": {
+        "loss_s": {
+          "type": "number"
+        },
+        "more_s": {
+          "type": "number"
+        },
+        "stops": {
+          "items": {
+            "$ref": "#/$defs/LossStop"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "loss_s",
+        "more_s",
+        "stops",
+        "team"
+      ],
+      "type": "object"
+    },
+    "CrewLosses": {
+      "additionalProperties": false,
+      "properties": {
+        "long": {
+          "type": "integer"
+        },
+        "neutral": {
+          "type": "integer"
+        },
+        "penalties": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/CrewLoss"
+          },
+          "type": "array"
+        },
+        "unmeasured": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "long",
+        "neutral",
+        "penalties",
+        "teams",
+        "unmeasured"
+      ],
+      "type": "object"
+    },
     "Event": {
       "additionalProperties": false,
       "properties": {
@@ -35,6 +93,9 @@
     "EventPitStopsResponse": {
       "additionalProperties": false,
       "properties": {
+        "crews": {
+          "$ref": "#/$defs/CrewLosses"
+        },
         "event": {
           "$ref": "#/$defs/Event"
         },
@@ -55,6 +116,7 @@
         }
       },
       "required": [
+        "crews",
         "event",
         "medians",
         "session",
@@ -83,6 +145,26 @@
         "id",
         "number",
         "team"
+      ],
+      "type": "object"
+    },
+    "LossStop": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "loss_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver",
+        "lap",
+        "loss_s"
       ],
       "type": "object"
     },
