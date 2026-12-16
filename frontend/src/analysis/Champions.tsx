@@ -6,10 +6,11 @@ import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
 import { Method } from '../ui/Method'
 import { Segments } from '../championship/Segments'
+import { shortName } from '../seasons/shared'
 import { driverColours } from '../theme/teamColours'
 import { champBeat, champBest50, champField, champSeasons, champSide, champTitleCar } from '../methods/drivers'
 import type { Champions as AllChampions, ChampionField, ChampionTitle } from '../api/types/champions'
-import type { ChampionDriver, ChampionSeason, ChampionSpan, Count } from '../api/types/champion-driver'
+import type { ChampionDriver, ChampionSeason, ChampionSpan, Count, RunStart } from '../api/types/champion-driver'
 import { CarChart } from './CarChart'
 import { HowHardCard } from './HowHard'
 import { runs, surname, TONE, tone, type Picked } from './picked'
@@ -356,17 +357,29 @@ export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
   </Card>
 }
 
+const SQUARE = { won: 'bg-[linear-gradient(160deg,var(--c),color-mix(in_srgb,var(--c)_78%,#000))]', podium: 'bg-[color-mix(in_srgb,var(--c)_36%,transparent)]', neither: 'bg-surface' } as const
+const square = (result: string) => SQUARE[result as keyof typeof SQUARE] ?? SQUARE.neither
+const race = (s: RunStart) => `${s.event_key.slice(0, 4)} ${shortName(s.race)}`
+const finish = (s: RunStart) => /^\d+$/.test(s.finish) ? `P${s.finish}` : s.finish === 'D' ? 'Disqualified' : s.finish === 'R' ? 'Retired' : 'Not classified'
+
+/** The best 50 starts in a row, a square per start: won in full colour, a podium paler, a line under those from pole. */
 export function Best50Card({ picks, span }: { picks: Picked[]; span: SpanKey }) {
+  const some = picks.some(p => spanOf(p, span)?.best50), swatch = 'size-4 rounded-[5px]'
   return <Card eyebrow="Best run of 50 races" title="Fifty starts in a row, most wins">
     {picks.map(p => { const b = spanOf(p, span)?.best50
-      const bar = (l: string, v: number) => <div className="gap-3 grid grid-cols-[130px_minmax(0,1fr)_92px] items-center text-[13.5px]">
-        <span>{l}</span><span className="h-3 rounded-md relative bg-surface-2"><i className="absolute inset-y-0 left-0 rounded-md bg-(--c)" style={{ width: v * 2 + '%' }}/></span>
-        <b className="text-right tabular-nums">{v} of 50</b></div>
-      return <Fragment key={p.d.driver.id}>
-        <p className={`${TONE} mt-4.5 mb-2.5 first:mt-0 text-(--c) text-[11px] font-bold tracking-[.14em] uppercase`} style={tone(p)}>{p.d.driver.name}{b && ` · ${raceLabel(b.from)} to ${raceLabel(b.to)}`}</p>
-        {b ? <div className={`${TONE} gap-3.5 grid`} style={tone(p)}>{bar('Wins', b.wins)}{bar('Podiums', b.podiums)}{bar('Poles', b.poles)}</div>
-          : <p className="text-muted text-[12.5px]">Fewer than 50 starts in these seasons.</p>}
-      </Fragment> })}
+      return <section key={p.d.driver.id} className={`${TONE} py-4 border-t border-line first-of-type:pt-0 first-of-type:border-t-0`} style={tone(p)}>
+        <p className="gap-x-4 flex flex-wrap items-baseline justify-between"><span className="gap-2.5 inline-flex items-center text-[15.5px] font-bold"><i className="w-0.75 h-3.75 rounded-[2px] bg-(--c)"/>{p.d.driver.name}</span>
+          {b && <span className="text-[12px] text-muted">{race(b.starts[0])} to {race(b.starts[b.starts.length - 1])}</span>}</p>
+        {b ? <>
+          <ol className="mt-3 mb-1 gap-1 grid grid-cols-[repeat(25,minmax(0,1fr))] upto-560:grid-cols-[repeat(10,minmax(0,1fr))]">{b.starts.map(s => <li key={s.event_key} className={`relative h-5 mb-1.5 rounded-[5px] ${square(s.result)} ${s.on_pole ? "after:absolute after:inset-x-0.75 after:-bottom-1.25 after:h-0.5 after:rounded-[2px] after:bg-ink after:opacity-75 after:content-['']" : ''}`}
+            {...tip({ who: race(s), big: finish(s), say: s.on_pole ? 'from pole' : undefined, tone: 'var(--muted)' })}/>)}</ol>
+          <p className="gap-6.5 flex items-baseline text-[12.5px] text-muted">{([['wins', b.wins], ['podiums', b.podiums], ['poles', b.poles]] as const).map(([what, n]) => <span key={what}><b className="mr-1.5 text-[34px] font-extralight tracking-[-.045em] text-ink tabular-nums">{n}</b>{what}</span>)}
+            <span className="ml-auto upto-560:hidden">of {b.starts.length} starts</span></p></>
+          : <p className="mt-2 text-muted text-[12.5px]">Fewer than 50 starts in these seasons.</p>}
+      </section> })}
+    {some && <p className="mt-1 gap-x-5 gap-y-1.5 flex flex-wrap items-center text-[12.5px] text-muted [--c:var(--quiet)] *:inline-flex *:items-center *:gap-2">
+      <span><i className={`${swatch} ${SQUARE.won}`}/>won</span><span><i className={`${swatch} ${SQUARE.podium}`}/>podium</span><span><i className={`${swatch} ${SQUARE.neither} border border-line`}/>neither</span>
+      <span><i className="w-3.5 h-0.5 bg-ink opacity-75"/>from pole</span></p>}
     <Method m={champBest50}/>
   </Card>
 }

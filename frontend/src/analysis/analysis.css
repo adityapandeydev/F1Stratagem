@@ -67,7 +67,7 @@
 /* pit stops */
 .pit-table td { white-space: nowrap; }
 .pit-note { display: block; color: var(--muted); font-size: 11px; white-space: normal; max-width: 240px; }
-.pit-crews small, .pit-n { color: var(--muted); font-size: 11.5px; }
+.pit-n { color: var(--muted); font-size: 11.5px; }
 
 /* tyre degradation */
 .wear-group + .wear-group { margin-top: 18px; }

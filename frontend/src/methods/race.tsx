@@ -159,7 +159,8 @@ const PASS: Part = ['A pass', <>A <T k="pass">position change on track</T> betwe
   safety car, virtual safety car or red flag). Lap 1 is the start and is not counted.</>]
 export const passesEvery = method({ id: 'passes-every', area: 'Race', card: 'Every race', at: at('overtaking'), parts: () => [PASS, ['A dash', 'None.']] })
 export const passesDrivers = method<{ chart: boolean }>({ id: 'passes-drivers', area: 'Race', card: 'Places made on track', at: at('overtaking'), parts: c => [
-  ...(c.chart !== false ? [['Chart', 'Ranked by the net: passes made minus times passed. The table has passes per race and the places made at the start.'] as const] : []),
+  ...(c.chart !== false ? [['Chart', 'Passes made to the right, times passed to the left, on one scale; net is the first minus the second. The buttons put the highest figure first. The table has passes per race and the places made at the start.'],
+    ['Hardest to pass', 'Passed the fewest times, among the drivers of at least half of the races. A car with clear air around it is also passed less.']] as const : []),
   ['Which races', 'Grands prix only.'],
   ['Passes made', 'Times the driver moved ahead of another car on track between the ends of two laps, both cars running, neither on an in-lap or out-lap, and the lap green. Passed: the other way round. A car slowing with a problem counts as passed.'],
   ['Places at the start', 'Grid slot (after penalties; the back of the field for a pit lane start) to the end of lap 1, added over the season. A driver starting further back has more cars to pass, so compare with the grid in mind.'],
@@ -188,7 +189,8 @@ export const startsSeason = method<{ needed: number }>({ id: 'starts-season', ar
   ['The driver and the car', 'Both are in the figure: the clutch and the software are the car\'s. Teammates are the fair comparison.'], LAUNCH_READ, REACTION] })
 
 export const startsRace = method({ id: 'starts-race', area: 'Race', card: 'Who got away best, one race', at: at('overtaking'), parts: () => [
-  LAUNCH, ['Grid and lap 1', 'The grid slot after penalties and the place at the end of the first racing lap.'], LAUNCH_READ, REACTION] })
+  LAUNCH, ['Grid and lap 1', 'The grid slot after penalties and the place at the end of the first racing lap.'],
+  ['On the grid', 'Each slot takes the colour of its car\'s launch, stronger the further from the middle of the grid. Cars without a colour could not be read; a dashed box is a pit lane start.'], LAUNCH_READ, REACTION] })
 
 export const ocMore = method({ id: 'oc-more', area: 'Race', card: 'Is there more overtaking?', at: at('overtaking'), parts: () => [COUNTED,
   ['Which races', 'Grands prix only.'],
@@ -207,7 +209,8 @@ export const ocNormal = method({ id: 'oc-normal', area: 'Race', card: 'A normal 
 
 export const tyresWho = method({ id: 'tyres-who', area: 'Race', card: 'Easier or harder on the tyres', at: at('tyres'), parts: () => [
   ['The figure', "Each stint's time lost per lap of tyre age against the race's rate on the same compound, stints pooled over the season; longer stints count more."],
-  ['Reading it', <>Left of the line: easier on the tyres. Whisker: the <T k="range">80 % range</T>, from how much the stints scatter.</>],
+  ['Reading it', <>Left of the line: easier on the tyres. The soft band behind a bar: the <T k="range">80 % range</T>, from how much the stints scatter; two cars whose bands overlap could be the other way round.</>],
+  ['Easiest and hardest', 'Named among those measured in at least half as many races as the one measured most; everyone is in the list.'],
   ['Which races', 'Dry tyres only; races that could not separate tyre wear from fuel are left out.'], ...WEAR] })
 
 export const trafficSeason = method({ id: 'traffic-season', area: 'Race', card: 'Clear air and traffic over the season', at: at('race-story'), parts: () => [

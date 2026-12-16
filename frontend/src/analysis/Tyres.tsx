@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { tyresRace, tyresRaces, tyresSeason, tyresStints, tyresWho } from '../methods/race'
+import { tyresRace, tyresRaces, tyresSeason, tyresStints } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -10,16 +10,15 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { RaceSummary } from '../api/types/season-races'
 import type { StintWear } from '../api/types/event-tyre-wear'
-import type { SeasonWear } from '../api/types/season-tyre-wear'
 import { PickRace, SessionSwitch } from './RaceStory'
-import { Tyre, count } from './Tyre'
+import { Tyre } from './Tyre'
 import { Segments } from '../championship/Segments'
 import { CompoundCards, RaceGrid, StintDots } from './TyresViews'
+import { TyreWho } from './TyreWho'
 import { tip } from '../ui/tip'
 
 const tgBar = 'inset-y-px rounded-sm absolute bg-(color:--series)'
 const wearWhisker = 'top-[50%] border-t-[1.5px] border-t-ink absolute h-0 opacity-55'
-const tyEndsSpan = 'first:text-[#2f9e57] [&&]:last:text-[#d9822b]'
 
 /** 80 % interval: 1.28 standard errors either side. */
 const Z = 1.2816
@@ -91,11 +90,10 @@ function SeasonTyres({ year }: { year: number }) {
   const d = state.data
   const span = Math.max(.005, ...[...d.teams, ...d.drivers].map(w => Math.abs(w.vs_s) + Z * w.se_s))
   return <>
-    <div className="pace-pair">
-      <Card eyebrow="Teams" title="Easier or harder on the tyres"><WearBars rows={d.teams} year={year} span={span}/><EasierHarder/></Card>
-      <Card eyebrow="Drivers" title="Easiest and hardest"><WearBars rows={d.drivers} year={year} span={span}/><EasierHarder/></Card>
+    <div className="pace-pair mb-(--section-gap)">
+      <TyreWho eyebrow="Teams" title="Easier or harder on the tyres" rows={d.teams} year={year} span={span}/>
+      <TyreWho eyebrow="Drivers" title="Easiest and hardest" rows={d.drivers} year={year} span={span}/>
     </div>
-    <div className="mb-(--section-gap)"><Method m={tyresWho}/></div>
     <Card className="champ-full" eyebrow="Races" title="Tyre wear race by race">
       <RaceGrid races={d.races}/>
       <Method m={tyresRaces}/>
@@ -103,17 +101,3 @@ function SeasonTyres({ year }: { year: number }) {
   </>
 }
 
-function WearBars({ rows, year, span }: { rows: SeasonWear[]; year: number; span: number }) {
-  const x = (v: number) => 50 + v / span * 50
-  return <ol className="pit-crews gap-1.5 grid">{rows.map(w => <li key={w.driver?.id ?? w.team.id} className="tint gap-3 grid grid-cols-[minmax(150px,1fr)_minmax(120px,1.4fr)_70px_90px] upto-700:grid-cols-[minmax(0,1.35fr)_minmax(0,.65fr)_52px_54px] upto-700:gap-2 items-center text-[13px]" style={colour(w.team.name, year)}>
-    <span className="pace-team [&>i]:flex-none"><i/>{w.driver ? w.driver.code : teamDisplayName(w.team.name, year)}{w.driver && <small className="upto-700:hidden">{teamDisplayName(w.team.name, year)}</small>}</span>
-    <span className="overflow-visible rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] after:left-[50%] after:-inset-y-0.5 after:absolute after:bg-muted after:content-[''] after:w-px after:opacity-60" {...tip({ who: w.driver ? w.driver.code : teamDisplayName(w.team.name, year), big: signed(w.vs_s), say: 'a lap', range: { at: w.vs_s, lo: w.vs_s - Z * w.se_s, hi: w.vs_s + Z * w.se_s }, foot: `80 % range: ${signed(w.vs_s - Z * w.se_s)} to ${signed(w.vs_s + Z * w.se_s)}` })}>
-      <span className={tgBar} style={{ [w.vs_s < 0 ? 'right' : 'left']: '50%', width: `${Math.abs(w.vs_s) / span * 50}%` } as CSSProperties}/>
-      <span className={wearWhisker} style={{ left: `${x(w.vs_s - Z * w.se_s)}%`, width: `${(2 * Z * w.se_s) / span * 50}%` }}/>
-    </span>
-    <span className="fl-num">{signed(w.vs_s)}</span>
-    <small>{count(w.stints, 'stint')} · {count(w.races, 'race')}</small>
-  </li>)}</ol>
-}
-
-const EasierHarder = () => <p className="mt-2.5 flex justify-between text-[11.5px] font-semibold"><span className={tyEndsSpan}>← easier on the tyres</span><span className={tyEndsSpan}>harder →</span></p>

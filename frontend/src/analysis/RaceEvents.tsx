@@ -16,7 +16,8 @@ import { SafetyCars } from './SafetyCars'
 import { PassPlacesCard } from './PassPlaces'
 import { RacePassing, SeasonPassing } from './CircuitPassing'
 import { RaceStartCard, SeasonStartsCard } from './Starts'
-import { GridFlag, PassBars, PassLaps, PassesPerRace, SeasonPassBars } from './OvertakingViews'
+import { GridFlag, PassBars, PassLaps, PassesPerRace } from './OvertakingViews'
+import { PASS_ORDERS, SeasonPasses, type PassOrder } from './SeasonPasses'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
 import type { RaceSummary } from '../api/types/season-races'
 import type { RacePenalty } from '../api/types/event-race-events'
@@ -120,6 +121,7 @@ export function Overtaking({ year, round, races }: { year: number; round?: numbe
 function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonRaceEvents(year, signal), [year])
   const name = (key: string) => { const r = races.find(x => eventKey(year, x.event.round) === key); return r ? shortName(r.event.name) : key }
+  const [order, setOrder] = useState<PassOrder>('Net')
   const [by, setBy] = useState('made')
   const [view, setView] = useState<'Chart' | 'Table'>('Chart')
   if (state.status === 'loading') return <Loading/>
@@ -129,8 +131,8 @@ function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] 
   const rows = [...state.data.drivers].sort((a, b) => key(b) - key(a))
   const best = (f: (r: (typeof rows)[number]) => number) => Math.max(...rows.map(f))
   return <><div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><Card eyebrow="Overtaking" title={`${year}: places made on track`}
-    actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-    {view === 'Chart' ? <SeasonPassBars rows={state.data.drivers} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
+    actions={<>{view === 'Chart' && <Segments label="Order" options={PASS_ORDERS} value={order} change={setOrder}/>}<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
+    {view === 'Chart' ? <SeasonPasses d={state.data} year={year} order={order}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>#</th><th>Driver</th><th>Races</th><SortHead id="made" by={by} set={setBy}>Passes made</SortHead><SortHead id="per" by={by} set={setBy}>Per race</SortHead>
         <SortHead id="lost" by={by} set={setBy}>Passed</SortHead><SortHead id="net" by={by} set={setBy}>Net</SortHead><SortHead id="start" by={by} set={setBy}>Places at the start</SortHead></tr></thead>
       <tbody>{rows.map((r, k) => <tr key={r.driver.id}>

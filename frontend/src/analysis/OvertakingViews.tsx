@@ -2,7 +2,6 @@ import type { CSSProperties } from 'react'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventRaceEvents, RaceEventDriver } from '../api/types/event-race-events'
-import { count } from './Tyre'
 import { tip } from '../ui/tip'
 
 const ovLab = 'fill-muted text-[10.5px] font-semibold [.on_&]:fill-ink [.on_&]:font-extrabold'
@@ -14,7 +13,6 @@ const ovDualSmall = 'text-muted text-[10.5px] tabular-nums'
 const ovLostI = 'rounded-l-sm rounded-r-none h-2.25 bg-[#e5484d] opacity-85'
 const ovMade = 'gap-1.25 flex items-center h-full'
 const ovMadeI = 'rounded-l-none rounded-r-sm h-2.25 bg-(color:--series)'
-const ovBarsHeadSpanClass = '[&:nth-last-child(-n+2)]:text-right [&&]:[&:nth-last-child(2)]:text-left'
 
 const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
 const NEUTRAL: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
@@ -86,26 +84,6 @@ export function PassLaps({ d, focus, year }: { d: EventRaceEvents; focus: string
     </div>
     <div className="mt-1 relative h-4">{Array.from({ length: Math.floor(laps / step) + 1 }, (_, k) => Math.max(1, k * step)).map(l => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px]" key={l} style={{ left: `${x(l)}%` }}>{l}</small>)}</div>
   </>
-}
-
-type SeasonDriver = { driver: { id: string; code: string; team: { name: string } }; races: number; passes_made: number; passes_lost: number; start_gained: number }
-
-/** A season: each driver's passes made (right, team colour) against times passed (left), ranked by the net. */
-export function SeasonPassBars({ rows, year }: { rows: SeasonDriver[]; year: number }) {
-  const sorted = [...rows].sort((a, b) => (b.passes_made - b.passes_lost) - (a.passes_made - a.passes_lost))
-  const max = Math.max(1, ...rows.flatMap(r => [r.passes_made, r.passes_lost]))
-  return <div className="ov-bars">
-    <div className="pb-1.5 gap-2.5 grid grid-cols-[minmax(90px,140px)_minmax(0,1fr)_44px] items-center text-muted text-[10.5px] font-bold tracking-[.08em] uppercase"><span className={ovBarsHeadSpanClass}>Driver</span><span className="grid grid-cols-[1fr_1fr] [&:nth-last-child(-n+2)]:text-right [&&]:[&:nth-last-child(2)]:text-left"><b className={ovDualHB}>← passed by others</b><b className={ovDualHB}>passes made →</b></span><span className={ovBarsHeadSpanClass}>Net</span></div>
-    <ol>{sorted.map(r => <li key={r.driver.id} className="tint gap-2.5 rounded-md grid grid-cols-[minmax(90px,140px)_minmax(0,1fr)_44px] items-center min-h-6.25 text-[12.5px] cursor-default" style={colour(r.driver.team.name, year)}
-      {...tip({ who: r.driver.code, side: count(r.races, 'race'), rows: [['Passes made', r.passes_made], ['Passed by others', r.passes_lost]] })}>
-      <span className="pace-team"><i className="bg-(color:--series)"/>{r.driver.code}<small>{teamDisplayName(r.driver.team.name, year)}</small></span>
-      <span className={ovDual}>
-        <span className={ovLost}><small className={ovDualSmall}>{r.passes_lost}</small><i className={ovLostI} style={{ width: `${r.passes_lost / max * 100}%` }}/></span>
-        <span className={ovMade}><i className={ovMadeI} style={{ width: `${r.passes_made / max * 100}%` }}/><small className={ovDualSmall}>{r.passes_made}</small></span>
-      </span>
-      <b className="fl-num">{signed(r.passes_made - r.passes_lost)}</b>
-    </li>)}</ol>
-  </div>
 }
 
 /** Passes on track at every race of the season, one bar each. */

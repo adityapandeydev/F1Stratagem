@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { ApiError, getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import type { EventStarts } from '../api/types/event-starts'
@@ -12,9 +12,12 @@ import { teamDisplayName } from '../theme/teamColours'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { Empty } from '../ui/States'
-import { tip } from '../ui/tip'
+import { tip, type Tip } from '../ui/tip'
+import { barLeft, barRight } from './bar'
+import { Places } from './Places'
+import { StartGrid } from './StartGrid'
 
-const grid = 'gap-4 grid grid-cols-[24px_170px_minmax(0,1fr)_78px_104px] items-center [&&]:upto-760:grid-cols-[18px_44px_minmax(0,1fr)_58px_74px] upto-760:gap-2'
+const grid = 'gap-4 grid grid-cols-[24px_170px_minmax(0,1fr)_78px_104px] items-center [&&]:upto-760:grid-cols-[18px_44px_minmax(0,1fr)_58px_74px] upto-760:gap-2 [&&]:data-[tall=true]:upto-760:grid-cols-[18px_44px_minmax(0,1fr)_52px_44px]'
 const sign = (v: number, text: string) => (Number(text) === 0 ? '' : v > 0 ? '+' : '−') + text
 const seconds = (v: number) => sign(v, Math.abs(v).toFixed(2))
 const tone = (v: number) => Math.abs(v) < .05 ? '' : v > 0 ? 'text-(color:--better)' : 'text-(color:--worse)'
@@ -28,18 +31,19 @@ function scale(values: number[], floor: number, ceiling: number) {
 }
 type Scale = ReturnType<typeof scale>
 
-function Head({ s, last }: { s: Scale; last: string }) {
-  return <div className={`${grid} h-6.5 text-muted text-[11px]`} aria-hidden="true"><span/><span/>
-    <span className="relative h-4">{s.ticks.map(t => <small key={t} className={`absolute transform-[translateX(-50%)] whitespace-nowrap ${t ? 'upto-760:hidden' : ''}`} style={{ left: `${s.x(t)}%` }}>{t ? `${seconds(t)} s` : <>middle<span className="upto-760:hidden"> of the grid</span></>}</small>)}</span>
+function Head({ s, last, tall }: { s: Scale; last: ReactNode; tall?: boolean }) {
+  const step = Math.min(...s.ticks.filter(t => t > 0)), crowded = tall && s.ticks.length > 4
+  return <div data-tall={tall} className={`${grid} h-6.5 text-muted text-[11px]`} aria-hidden="true"><span/><span/>
+    <span className="relative h-4">{s.ticks.map(t => <small key={t} className={`absolute transform-[translateX(-50%)] whitespace-nowrap ${t ? `upto-760:hidden ${crowded && Math.round(t / step) % 2 ? 'upto-1280:hidden' : ''}` : ''}`} style={{ left: `${s.x(t)}%` }}>{t ? `${seconds(t)} s` : <>middle<span className={crowded ? 'upto-1280:hidden' : 'upto-760:hidden'}> of the grid</span></>}</small>)}</span>
     <span className="text-right">Launch</span><span className="text-right">{last}</span></div>
 }
 
-function Row({ n, code, team, year, launch, s, last, children }: { n: number; code?: string; team: string; year: number; launch: number; s: Scale; last: ReactNode; children: ReactNode }) {
-  return <li className={`tint ${grid} min-h-8.25 text-[13.5px] tabular-nums`} style={colour(team, year)}>
+function Row({ n, code, team, year, launch, s, last, tall, say, children }: { tall?: boolean; say?: Tip; n: number; code?: string; team: string; year: number; launch: number; s: Scale; last: ReactNode; children: ReactNode }) {
+  return <li data-tall={tall} className={`tint ${grid} ${tall ? 'flex-1 min-h-9.5 [&&]:items-stretch *:self-center' : 'min-h-8.25'} text-[13.5px] tabular-nums`} style={colour(team, year)} {...tip(say)}>
     <small className="text-muted text-[12px]">{n}</small>
     <span className="gap-2 flex items-center min-w-0 font-[650] whitespace-nowrap"><i className="rounded-[2px] flex-none w-0.75 h-3.75 bg-(color:--series)"/>{code
       ? <>{code}<small className="truncate text-muted text-[12px] font-medium upto-760:hidden">{teamDisplayName(team, year)}</small></> : <span className="truncate">{teamDisplayName(team, year)}</span>}</span>
-    <span className="relative h-5.5">{s.ticks.map(t => <i key={t} className={`-inset-y-1.5 absolute ${t === 0 ? 'w-0.5 -ml-px bg-muted opacity-70' : 'w-px bg-line'}`} style={{ left: `${s.x(t)}%` }}/>)}{children}</span>
+    <span className={`relative ${tall ? '[&&]:self-stretch' : 'h-5.5'}`}>{s.ticks.map(t => <i key={t} className={`${tall ? 'inset-y-0' : '-inset-y-1.5'} absolute ${t === 0 ? 'w-0.5 -ml-px bg-muted opacity-70' : 'w-px bg-line'}`} style={{ left: `${s.x(t)}%` }}/>)}{children}</span>
     <b className={`text-right font-bold whitespace-nowrap ${n === 1 ? 'text-(color:--fastest)' : ''}`}>{seconds(launch)} s</b>
     <span className="text-right whitespace-nowrap">{last}</span>
   </li>
@@ -94,13 +98,16 @@ export function RaceStartCard({ year, round, session }: { year: number; round: n
   const s = scale(read.map(c => c.launch_s!), -.6, 1)
   const notes = [...new Set(out.map(c => c.reason))].map((r): Note => [r.charAt(0).toUpperCase() + r.slice(1), `${out.filter(c => c.reason === r).map(c => c.driver.code).join(', ')}.`])
   return <Card className="champ-full mb-(--section-gap)" eyebrow={eyebrow} title={title}>
-    <p className="card-sub">Time over the first 50 metres against the middle of the grid, and the places gained or lost by the end of lap 1.</p>
-    <Head s={s} last="Grid → lap 1"/>
-    <ol>{read.map((c, i) => { const v = c.launch_s!, a = s.x(Math.min(0, v)), b = s.x(Math.max(0, v)), g = c.grid != null && c.lap1 != null ? c.grid - c.lap1 : null
-      return <Row key={c.driver.number} n={i + 1} code={c.driver.code} team={c.driver.team.name} year={year} launch={v} s={s}
-        last={<><span className="text-muted upto-760:hidden">{c.grid ?? '–'} → {c.lap1 ?? 'out'}</span> <b className={`inline-block min-w-6.5 font-[650] ${g == null ? '' : tone(g)}`}>{g == null ? '–' : sign(g, String(Math.abs(g)))}</b></>}>
-        <i className="top-[50%] h-3 -mt-1.5 rounded-[5px] absolute bg-(color:--series)" style={{ left: `${a}%`, width: `max(3px, ${b - a}%)` } as CSSProperties}/>
-      </Row> })}</ol>
+    <div className="grid grid-cols-[290px_minmax(0,1fr)] gap-x-8.5 gap-y-6 upto-1000:grid-cols-[minmax(0,1fr)]">
+      <StartGrid cars={d.cars} year={year}/>
+      <div className="flex flex-col"><Head s={s} tall last={<><span className="upto-760:hidden">Grid → lap</span><span className="hidden upto-760:inline">Lap</span> 1</>}/>
+        <ol className="flex flex-1 flex-col">{read.map((c, i) => { const v = c.launch_s!, zero = s.x(0), g = c.grid != null && c.lap1 != null ? c.grid - c.lap1 : null
+          return <Row key={c.driver.number} tall n={i + 1} code={c.driver.code} team={c.driver.team.name} year={year} launch={v} s={s}
+            say={{ who: c.driver.code, side: teamDisplayName(c.driver.team.name, year), big: `${seconds(v)} s`, say: 'over the first 50 m, against the middle of the grid', steps: [[c.grid == null ? '–' : `P${c.grid}`, 'grid'], [c.lap1 == null ? 'Out' : `P${c.lap1}`, 'after lap 1']] }}
+            last={<span className="gap-2.5 flex items-center justify-end"><span className="text-muted upto-760:hidden">{c.grid ?? '–'} → {c.lap1 ?? 'out'}</span><Places n={g} className="min-w-10.5"/></span>}>
+            <i className={`${v < 0 ? barLeft : barRight} h-3.25`} style={{ [v < 0 ? 'right' : 'left']: `${v < 0 ? 100 - zero : zero}%`, width: `${Math.abs(s.x(v) - zero)}%` }}/>
+          </Row> })}</ol></div>
+    </div>
     <Method m={startsRace} notes={notes}/>
   </Card>
 }
