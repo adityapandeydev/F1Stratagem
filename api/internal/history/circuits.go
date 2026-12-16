@@ -55,11 +55,26 @@ type Tally struct {
 // CircuitDetail is one circuit: its layouts over the years, every race with its winner and
 // pole, and the most wins by driver and constructor.
 type CircuitDetail struct {
-	Circuit         CircuitEntry  `json:"circuit"`
-	Layouts         []LayoutSpan  `json:"layouts"`
-	Races           []CircuitRace `json:"races"`
-	DriverWins      []Tally       `json:"driver_wins"`
-	ConstructorWins []Tally       `json:"constructor_wins"`
+	Circuit CircuitEntry  `json:"circuit"`
+	Layouts []LayoutSpan  `json:"layouts"`
+	Races   []CircuitRace `json:"races"`
+	// the ten with the most wins here, on a tie the latest to win first
+	DriverWins      []CircuitWinner `json:"driver_wins"`
+	ConstructorWins []CircuitWinner `json:"constructor_wins"`
+}
+
+// CircuitWinner is a driver or a constructor and their wins at a circuit, the first one first.
+type CircuitWinner struct {
+	ID   string       `json:"id"`
+	Name string       `json:"name"`
+	Wins []CircuitWin `json:"wins"`
+}
+
+type CircuitWin struct {
+	EventKey string `json:"event_key"`
+	Season   int    `json:"season"`
+	Race     string `json:"race"`
+	Team     Ref    `json:"team"`
 }
 
 // LayoutSpan is a layout the circuit raced on: from 2018 the signed-off layout versions,
@@ -157,7 +172,7 @@ func (s *Store) Circuits(ctx context.Context) (CircuitsResponse, error) {
 
 // Circuit is one circuit's page.
 func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
-	out := CircuitDetail{Layouts: []LayoutSpan{}, Races: []CircuitRace{}, DriverWins: []Tally{}, ConstructorWins: []Tally{}}
+	out := CircuitDetail{Layouts: []LayoutSpan{}, Races: []CircuitRace{}, DriverWins: []CircuitWinner{}, ConstructorWins: []CircuitWinner{}}
 	list, err := s.circuitEntries(ctx, " and c.id = $2", id)
 	if err != nil {
 		return out, err
@@ -238,48 +253,37 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	// most wins: drivers and constructors (the latest to reach the count first on a tie)
-	tally := map[string]map[string]*Tally{"driver": {}, "constructor": {}}
-	order := map[string][]string{}
-	credit := func(kind string, t Tally) {
-		if tally[kind][t.ID] == nil {
-			c := t
-			tally[kind][t.ID] = &c
-			order[kind] = append(order[kind], t.ID)
-		}
-		tally[kind][t.ID].Count++
-	}
-	for _, r := range out.Races {
-		// every driver who shared the win; the constructor once per race
-		teams := map[string]bool{}
-		for _, w := range r.Winners {
-			credit("driver", Tally{ID: w.Driver.ID, Name: w.Driver.GivenName + " " + w.Driver.FamilyName, Team: w.Constructor, Season: r.Season})
-			if !teams[w.Constructor.ID] {
-				teams[w.Constructor.ID] = true
-				credit("constructor", Tally{ID: w.Constructor.ID, Name: w.Constructor.Name, Team: w.Constructor, Season: r.Season})
-			}
-		}
-	}
-	top := func(kind string) []Tally {
-		list := []Tally{}
-		for _, id := range order[kind] { // races are newest first: the latest win sets team and season
-			list = append(list, *tally[kind][id])
-		}
-		sortTallies(list)
-		if len(list) > 10 {
-			list = list[:10]
-		}
-		return list
-	}
-	out.DriverWins, out.ConstructorWins = top("driver"), top("constructor")
+	out.DriverWins, out.ConstructorWins = circuitWinners(out.Races)
 	return out, nil
 }
 
-// sortTallies orders by count, then by the latest win (newest first), stable.
-func sortTallies(list []Tally) {
-	for i := 1; i < len(list); i++ {
-		for j := i; j > 0 && (list[j].Count > list[j-1].Count || list[j].Count == list[j-1].Count && list[j].Season > list[j-1].Season); j-- {
-			list[j], list[j-1] = list[j-1], list[j]
+// circuitWinners reads the races, the newest first: every driver who shared a win is credited with it, the constructor once per race.
+func circuitWinners(races []CircuitRace) (drivers, constructors []CircuitWinner) {
+	credit := func(list []CircuitWinner, id, name string, win CircuitWin) []CircuitWinner {
+		i := slices.IndexFunc(list, func(w CircuitWinner) bool { return w.ID == id })
+		if i < 0 {
+			return append(list, CircuitWinner{ID: id, Name: name, Wins: []CircuitWin{win}})
+		}
+		if last := list[i].Wins[len(list[i].Wins)-1]; last.EventKey != win.EventKey {
+			list[i].Wins = append(list[i].Wins, win)
+		}
+		return list
+	}
+	drivers, constructors = []CircuitWinner{}, []CircuitWinner{}
+	for _, r := range races {
+		for _, w := range r.Winners {
+			win := CircuitWin{EventKey: r.EventKey, Season: r.Season, Race: r.Name, Team: w.Constructor}
+			drivers = credit(drivers, w.Driver.ID, w.Driver.GivenName+" "+w.Driver.FamilyName, win)
+			constructors = credit(constructors, w.Constructor.ID, w.Constructor.Name, win)
 		}
 	}
+	top := func(list []CircuitWinner) []CircuitWinner {
+		slices.SortStableFunc(list, func(a, b CircuitWinner) int { return len(b.Wins) - len(a.Wins) }) // the latest to win stays first
+		list = list[:min(10, len(list))]
+		for _, w := range list {
+			slices.Reverse(w.Wins)
+		}
+		return list
+	}
+	return top(drivers), top(constructors)
 }

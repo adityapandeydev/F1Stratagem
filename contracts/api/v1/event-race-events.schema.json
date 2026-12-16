@@ -62,12 +62,6 @@
           },
           "type": "array"
         },
-        "penalties": {
-          "items": {
-            "$ref": "#/$defs/RacePenalty"
-          },
-          "type": "array"
-        },
         "places": {
           "anyOf": [
             {
@@ -78,11 +72,17 @@
             }
           ]
         },
+        "plans": {
+          "$ref": "#/$defs/RacePlans"
+        },
         "session": {
           "type": "string"
         },
         "starters": {
           "type": "integer"
+        },
+        "tally": {
+          "$ref": "#/$defs/PassTally"
         }
       },
       "required": [
@@ -91,10 +91,11 @@
         "laps",
         "neutral",
         "passes",
-        "penalties",
         "places",
+        "plans",
         "session",
-        "starters"
+        "starters",
+        "tally"
       ],
       "type": "object"
     },
@@ -233,6 +234,131 @@
       ],
       "type": "object"
     },
+    "PassSpan": {
+      "additionalProperties": false,
+      "properties": {
+        "from_lap": {
+          "type": "integer"
+        },
+        "passes": {
+          "type": "integer"
+        },
+        "to_lap": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from_lap",
+        "passes",
+        "to_lap"
+      ],
+      "type": "object"
+    },
+    "PassTally": {
+      "additionalProperties": false,
+      "properties": {
+        "busiest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassSpan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lead": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "points": {
+          "type": "integer"
+        },
+        "points_places": {
+          "type": "integer"
+        },
+        "quiet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PassSpan"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "window": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "busiest",
+        "lead",
+        "points",
+        "points_places",
+        "quiet",
+        "window"
+      ],
+      "type": "object"
+    },
+    "PlanCar": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "gained": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laps": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "out": {
+          "type": "boolean"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "gained",
+        "laps",
+        "out",
+        "place"
+      ],
+      "type": "object"
+    },
+    "PlanStint": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "compound",
+        "laps"
+      ],
+      "type": "object"
+    },
     "RaceEventDriver": {
       "additionalProperties": false,
       "properties": {
@@ -337,37 +463,72 @@
       ],
       "type": "object"
     },
-    "RacePenalty": {
+    "RacePlan": {
       "additionalProperties": false,
       "properties": {
-        "code": {
-          "type": "string"
-        },
-        "kind": {
-          "type": "string"
-        },
-        "lap": {
+        "best": {
           "type": [
             "integer",
             "null"
           ]
         },
-        "message": {
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/PlanCar"
+          },
+          "type": "array"
+        },
+        "finished": {
+          "type": "integer"
+        },
+        "gained": {
           "type": [
-            "string",
+            "number",
             "null"
           ]
         },
-        "places": {
+        "stints": {
+          "items": {
+            "$ref": "#/$defs/PlanStint"
+          },
+          "type": "array"
+        },
+        "stops": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "best",
+        "cars",
+        "finished",
+        "gained",
+        "stints",
+        "stops"
+      ],
+      "type": "object"
+    },
+    "RacePlans": {
+      "additionalProperties": false,
+      "properties": {
+        "cars": {
+          "type": "integer"
+        },
+        "enough": {
+          "type": "integer"
+        },
+        "gained": {
           "type": [
             "integer",
             "null"
           ]
         },
-        "reason": {
-          "type": "string"
+        "plans": {
+          "items": {
+            "$ref": "#/$defs/RacePlan"
+          },
+          "type": "array"
         },
-        "seconds": {
+        "winner": {
           "type": [
             "integer",
             "null"
@@ -375,13 +536,11 @@
         }
       },
       "required": [
-        "code",
-        "kind",
-        "lap",
-        "message",
-        "places",
-        "reason",
-        "seconds"
+        "cars",
+        "enough",
+        "gained",
+        "plans",
+        "winner"
       ],
       "type": "object"
     },

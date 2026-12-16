@@ -102,7 +102,8 @@ type ChampionCar struct {
 }
 
 // ChampionTitle: a title, the champion's car, the runner-up and their car against the champion's (Relation: same car, level,
-// slower or quicker; CarWhy: why the champion's car has no rank; Diff: the runner-up's car minus the champion's, minus = the runner-up's car was quicker).
+// slower or quicker; CarWhy: why the champion's car has no rank; Diff: the runner-up's car minus the champion's, minus = the runner-up's car was quicker). MarginShare: the points
+// between them as a share of the champion's, so titles under different scoring can stand side by side.
 type ChampionTitle struct {
 	Season       int          `json:"season"`
 	Driver       DriverRef    `json:"driver"`
@@ -111,6 +112,7 @@ type ChampionTitle struct {
 	Runner       DriverRef    `json:"runner"`
 	RunnerTeam   TeamRef      `json:"runner_team"`
 	MarginPoints float64      `json:"margin_points"`
+	MarginShare  *float64     `json:"margin_share"`
 	Relation     string       `json:"relation"`
 	Diff         *Ranged      `json:"diff"`
 }
@@ -344,7 +346,7 @@ func (s *Store) championMeasure(ctx context.Context, v championView) (*championM
 // titles: every title (optionally one driver's), with the cars.
 func (s *Store) championTitles(ctx context.Context, m *championMeasure, driver string) ([]ChampionTitle, error) {
 	rows, err := s.pool.Query(ctx, `select t.season, t.driver_id, coalesce(d.driver_name, t.driver_id), t.team_id, coalesce(k.team_name, t.team_id), t.runner_id, t.runner_name, t.runner_team_id,
-			t.runner_team_name, t.margin_points, t.same_team, t.car_diff_pct, t.car_diff_lo, t.car_diff_hi
+			t.runner_team_name, t.margin_points, t.margin_points / nullif(d.points, 0), t.same_team, t.car_diff_pct, t.car_diff_lo, t.car_diff_hi
 		from analysis.champion_titles_current t
 		left join analysis.champion_driver_seasons_current d on d.driver_id = t.driver_id and d.season = t.season
 		left join analysis.champion_cars_current k on k.season = t.season and k.team_id = t.team_id and k.session = 'qualifying' and k.basis = 'team'
@@ -360,7 +362,7 @@ func (s *Store) championTitles(ctx context.Context, m *championMeasure, driver s
 		var same bool
 		var diff, lo, hi *float64
 		if err := rows.Scan(&t.Season, &t.Driver.ID, &t.Driver.Name, &team.ID, &team.Name, &t.Runner.ID, &t.Runner.Name, &t.RunnerTeam.ID, &t.RunnerTeam.Name,
-			&t.MarginPoints, &same, &diff, &lo, &hi); err != nil {
+			&t.MarginPoints, &t.MarginShare, &same, &diff, &lo, &hi); err != nil {
 			return nil, err
 		}
 		t.Car, t.CarWhy = m.car(t.Season, team)

@@ -628,6 +628,20 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.SeasonCarUpdates(r.Context(), season)
 	})
+	route("GET /api/v1/events/{event}/race-summary", func(r *http.Request) (any, error) {
+		event, err := eventParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "race"
+		}
+		if session != "race" && session != "sprint" {
+			return nil, invalid("session", "session must be race or sprint")
+		}
+		return s.EventRaceSummary(r.Context(), event, session)
+	})
 	route("GET /api/v1/events/{event}/race-events", func(r *http.Request) (any, error) {
 		event, err := eventParam(r)
 		if err != nil {

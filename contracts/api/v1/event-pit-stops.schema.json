@@ -113,6 +113,9 @@
             "$ref": "#/$defs/PitStop"
           },
           "type": "array"
+        },
+        "timing": {
+          "$ref": "#/$defs/StopTiming"
         }
       },
       "required": [
@@ -120,7 +123,42 @@
         "event",
         "medians",
         "session",
-        "stops"
+        "stops",
+        "timing"
+      ],
+      "type": "object"
+    },
+    "FirstStop": {
+      "additionalProperties": false,
+      "properties": {
+        "also": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "from": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "also",
+        "driver",
+        "from",
+        "lap",
+        "to"
       ],
       "type": "object"
     },
@@ -270,6 +308,102 @@
         "penalty",
         "pit_lane_s",
         "stop"
+      ],
+      "type": "object"
+    },
+    "StopRound": {
+      "additionalProperties": false,
+      "properties": {
+        "cars": {
+          "type": "integer"
+        },
+        "from_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "stop": {
+          "type": "integer"
+        },
+        "to_lap": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "cars",
+        "from_lap",
+        "stop",
+        "to_lap"
+      ],
+      "type": "object"
+    },
+    "StopTiming": {
+      "additionalProperties": false,
+      "properties": {
+        "cars": {
+          "type": "integer"
+        },
+        "first": {
+          "$ref": "#/$defs/FirstStop"
+        },
+        "least": {
+          "type": "integer"
+        },
+        "longest": {
+          "$ref": "#/$defs/FirstStop"
+        },
+        "most": {
+          "type": "integer"
+        },
+        "neutral": {
+          "items": {
+            "$ref": "#/$defs/StopsMade"
+          },
+          "type": "array"
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/StopRound"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "cars",
+        "first",
+        "least",
+        "longest",
+        "most",
+        "neutral",
+        "rounds"
+      ],
+      "type": "object"
+    },
+    "StopsMade": {
+      "additionalProperties": false,
+      "properties": {
+        "from_lap": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "stops": {
+          "type": "integer"
+        },
+        "to_lap": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from_lap",
+        "kind",
+        "stops",
+        "to_lap"
       ],
       "type": "object"
     },

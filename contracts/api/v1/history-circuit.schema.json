@@ -31,13 +31,13 @@
         },
         "constructor_wins": {
           "items": {
-            "$ref": "#/$defs/Tally"
+            "$ref": "#/$defs/CircuitWinner"
           },
           "type": "array"
         },
         "driver_wins": {
           "items": {
-            "$ref": "#/$defs/Tally"
+            "$ref": "#/$defs/CircuitWinner"
           },
           "type": "array"
         },
@@ -214,6 +214,53 @@
         "round",
         "season",
         "winners"
+      ],
+      "type": "object"
+    },
+    "CircuitWin": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "race": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "event_key",
+        "race",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "CircuitWinner": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "wins": {
+          "items": {
+            "$ref": "#/$defs/CircuitWin"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "wins"
       ],
       "type": "object"
     },

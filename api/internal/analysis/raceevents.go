@@ -31,6 +31,11 @@ func causeGroup(cause string) string {
 	return "car"
 }
 
+// withdrew: the car never started, whatever stopped it (it broke on the way to the grid, or after qualifying).
+func withdrew(d RaceEventDriver) bool {
+	return d.PositionText != nil && *d.PositionText == "W" && (d.Laps == nil || *d.Laps == 0)
+}
+
 type Neutralisation struct {
 	Kind    string `json:"kind"`
 	FromLap *int   `json:"from_lap"`
@@ -50,16 +55,6 @@ type RaceEventDriver struct {
 	CauseGroup *string `json:"cause_group"`
 	PassesMade int     `json:"passes_made"`
 	PassesLost int     `json:"passes_lost"`
-}
-
-type RacePenalty struct {
-	Code    string  `json:"code"`
-	Lap     *int    `json:"lap"`
-	Kind    string  `json:"kind"`
-	Seconds *int    `json:"seconds"`
-	Places  *int    `json:"places"`
-	Reason  string  `json:"reason"`
-	Message *string `json:"message"`
 }
 
 type RacePass struct {
@@ -98,14 +93,15 @@ type PassPlacesLayout struct {
 }
 
 type EventRaceEventsResponse struct {
-	Event     history.Event     `json:"event"`
-	Session   string            `json:"session"`
-	Laps      *int              `json:"laps"`
-	Starters  int               `json:"starters"`
-	Neutral   []Neutralisation  `json:"neutral"`
-	Drivers   []RaceEventDriver `json:"drivers"`
-	Penalties []RacePenalty     `json:"penalties"`
-	Passes    []RacePass        `json:"passes"`
+	Event    history.Event     `json:"event"`
+	Session  string            `json:"session"`
+	Laps     *int              `json:"laps"`
+	Starters int               `json:"starters"`
+	Neutral  []Neutralisation  `json:"neutral"`
+	Drivers  []RaceEventDriver `json:"drivers"`
+	Passes   []RacePass        `json:"passes"`
+	Tally    PassTally         `json:"tally"`
+	Plans    RacePlans         `json:"plans"`
 	// null when not measured for this session
 	Places *PassPlaces `json:"places"`
 }
@@ -115,7 +111,7 @@ func (s *Store) EventRaceEvents(ctx context.Context, event, session string) (Eve
 	if err != nil {
 		return EventRaceEventsResponse{}, err
 	}
-	out := EventRaceEventsResponse{Event: ev, Session: session, Neutral: []Neutralisation{}, Drivers: []RaceEventDriver{}, Penalties: []RacePenalty{}, Passes: []RacePass{}}
+	out := EventRaceEventsResponse{Event: ev, Session: session, Neutral: []Neutralisation{}, Drivers: []RaceEventDriver{}, Passes: []RacePass{}}
 	var id string
 	err = s.pool.QueryRow(ctx, `select session_id, laps, starters from analysis.race_event_sessions_current where event_key = $1 and session = $2`,
 		event, session).Scan(&id, &out.Laps, &out.Starters)
@@ -153,23 +149,12 @@ func (s *Store) EventRaceEvents(ctx context.Context, event, session string) (Eve
 		}
 		if d.Cause != nil {
 			g := causeGroup(*d.Cause)
+			if withdrew(d) {
+				g = "dns"
+			}
 			d.CauseGroup = &g
 		}
 		out.Drivers = append(out.Drivers, d)
-	}
-	rows.Close()
-	rows, err = s.pool.Query(ctx, `select driver_code, lap, kind, seconds, places, reason, message from analysis.race_penalties_current
-		where session_id = $1 order by lap nulls first, kind`, id)
-	if err != nil {
-		return out, err
-	}
-	for rows.Next() {
-		var p RacePenalty
-		if err := rows.Scan(&p.Code, &p.Lap, &p.Kind, &p.Seconds, &p.Places, &p.Reason, &p.Message); err != nil {
-			rows.Close()
-			return out, err
-		}
-		out.Penalties = append(out.Penalties, p)
 	}
 	rows.Close()
 	rows, err = s.pool.Query(ctx, `select p.lap, p.passer, p.passed, p.position, pl.turn from analysis.race_passes_current p
@@ -190,6 +175,16 @@ func (s *Store) EventRaceEvents(ctx context.Context, event, session string) (Eve
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	laps := 0
+	if out.Laps != nil {
+		laps = *out.Laps
+	}
+	out.Tally = passTally(out.Passes, out.Neutral, laps, pointsPlaces(ev.Season, session))
+	runs, err := s.stintRuns(ctx, event, session)
+	if err != nil {
+		return out, err
+	}
+	out.Plans = racePlans(runs, out.Drivers, out.Starters)
 	out.Places, err = s.passPlaces(ctx, id, event, session)
 	return out, err
 }

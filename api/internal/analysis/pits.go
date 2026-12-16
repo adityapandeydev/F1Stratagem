@@ -66,6 +66,7 @@ type EventPitStopsResponse struct {
 	Stops   []PitStop     `json:"stops"`
 	Medians []PitMedian   `json:"medians"`
 	Crews   CrewLosses    `json:"crews"`
+	Timing  StopTiming    `json:"timing"`
 }
 
 // CrewLoss is a team's typical (median) time lost per stop at one race, and how much more that is than the quickest crew's. Stops:
@@ -239,7 +240,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	if len(out.Stops) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s pit stops for %s", session, event)
 	}
-	out.Crews = crewLosses(out.Stops)
+	out.Crews, out.Timing = crewLosses(out.Stops), stopTiming(out.Stops)
 	out.Medians, err = s.pitMedians(ctx, `event_key = $1 and session = $2`, event, session)
 	return out, err
 }
