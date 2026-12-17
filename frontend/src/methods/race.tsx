@@ -227,6 +227,15 @@ export const ocHarder = method<{ share: number | null }>({ id: 'oc-harder', area
 export const ocWhere = method({ id: 'oc-where', area: 'Race', card: 'Where they pass', at: at('overtaking'), parts: () => [COUNTED,
   ['The map', 'A bubble per numbered turn the passes led into; its area follows their number.'],
   ['The shares', 'They let one race be set against several. Only races on the same layout are added up.']] })
+export const ocFollow = method({ id: 'oc-follow', area: 'Race', card: 'How closely can they follow?', at: at('overtaking'), parts: () => [
+  ['Which laps', 'Grands prix from 2018 on dry tyres: green flag, after lap 1, no pit lap, and not the two laps after a safety car, virtual safety car or red flag. A race with no such laps (rain) is left out.'],
+  ['Time lost', "A lap's time against what the race pace fit gives for that driver, on that lap and those tyres, in clear air (his pace from his laps more than 2 s behind). As a share of the race's usual lap, and in seconds."],
+  ['Close behind', 'Within 1 s of the car ahead: the smallest gap at the three timing lines. The tow and DRS (from 2026 the overtake mode) are part of it: the figure is what following costs once they are counted.'],
+  ['Laps left out', 'A lap behind a car slower than the driver could go alone (he was held up), or behind one pulling away by more than 1.5 % of a lap, and a lap where his place changed either side: a pass makes the loss look two to three times larger.'],
+  ['The range', <><T k="range">80 % range</T>, from the season's races drawn again at random 2,000 times. A season needs 3 races and 40 laps.</>],
+  ['No loss from', 'The gap from which every band further back has a range that reaches nought.'],
+  ['Where it goes', "The laps within 1 s laid on the car traces, against the same driver's clear laps in the same race with his tyres' age and the lap number taken out: the lowest speed in each corner as a share of the race's usual clear lap there (slow under 120 km/h, medium 120 to 200, fast over 200), and the lap's top speed. A kind of corner needs 8 races."],
+  ['What it says', "How the cars of a season cope as a whole. Not each team: a team's figure mostly follows how quick its car is."]] })
 export const ocNormal = method({ id: 'oc-normal', area: 'Race', card: 'A normal race here?', at: at('overtaking'), parts: () => [COUNTED,
   ['Which races', 'Grands prix only, every one measured at this circuit from 2018 up to this race.'], ['The average', 'Of the races before this one.'], ['Rain', 'A drop marks a race with a tenth of its laps or more on intermediates or wets.']] })
 

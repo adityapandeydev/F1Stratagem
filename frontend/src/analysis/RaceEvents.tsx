@@ -14,6 +14,7 @@ import { NotFinished } from './NotFinished'
 import { SafetyCars } from './SafetyCars'
 import { PassPlacesCard } from './PassPlaces'
 import { RacePassing, SeasonPassing } from './CircuitPassing'
+import { Following } from './Following'
 import { RaceStartCard, SeasonStartsCard } from './Starts'
 import { GridFlag, PassBars } from './OvertakingViews'
 import { PassLapsCard } from './PassLaps'
@@ -56,7 +57,7 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
 export function Overtaking({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   if (year < 2018) return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Lap data starts in 2018.</Empty></Card>
-  if (round == null) return <><SeasonOvertaking year={year} races={races}/><SeasonStartsCard key={`starts-${year}`} year={year} races={races}/><SeasonPassing key={year} year={year}/><PickRace year={year} view="overtaking" races={races}/></>
+  if (round == null) return <><SeasonOvertaking year={year} races={races}/><SeasonStartsCard key={`starts-${year}`} year={year} races={races}/><SeasonPassing key={year} year={year}/><Following key={`follow-${year}`} year={year} races={races}/><PickRace year={year} view="overtaking" races={races}/></>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
   return <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div>
     <RaceOvertaking key={`${year}-${round}-${shown}`} year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>
