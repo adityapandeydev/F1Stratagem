@@ -1,0 +1,353 @@
+{
+  "$defs": {
+    "FollowingBand": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "number"
+        },
+        "hi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "lo": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "to": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "from",
+        "hi",
+        "laps",
+        "lo",
+        "pct",
+        "races",
+        "reason",
+        "s",
+        "to"
+      ],
+      "type": "object"
+    },
+    "FollowingCurve": {
+      "additionalProperties": false,
+      "properties": {
+        "bands": {
+          "items": {
+            "$ref": "#/$defs/FollowingBand"
+          },
+          "type": "array"
+        },
+        "from": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "picked": {
+          "type": "boolean"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bands",
+        "from",
+        "label",
+        "picked",
+        "to"
+      ],
+      "type": "object"
+    },
+    "FollowingPart": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FollowingPartValue"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "part": {
+          "type": "string"
+        },
+        "this": {
+          "$ref": "#/$defs/FollowingPartValue"
+        },
+        "unit": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "before",
+        "part",
+        "this",
+        "unit"
+      ],
+      "type": "object"
+    },
+    "FollowingPartValue": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "lo": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "hi",
+        "laps",
+        "lo",
+        "races",
+        "reason",
+        "season",
+        "value"
+      ],
+      "type": "object"
+    },
+    "FollowingRules": {
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "type": "integer"
+        },
+        "label": {
+          "type": "string"
+        },
+        "to": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "from",
+        "label",
+        "to"
+      ],
+      "type": "object"
+    },
+    "FollowingSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "held": {
+          "type": "integer"
+        },
+        "hi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "lo": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "held",
+        "hi",
+        "laps",
+        "lo",
+        "pct",
+        "races",
+        "reason",
+        "s",
+        "season"
+      ],
+      "type": "object"
+    },
+    "FollowingUnmeasured": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "reason",
+        "round"
+      ],
+      "type": "object"
+    },
+    "SeasonFollowingResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "close_from": {
+          "type": "number"
+        },
+        "close_to": {
+          "type": "number"
+        },
+        "curves": {
+          "items": {
+            "$ref": "#/$defs/FollowingCurve"
+          },
+          "type": "array"
+        },
+        "no_loss_from": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/FollowingPart"
+          },
+          "type": "array"
+        },
+        "rounds": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "rules": {
+          "items": {
+            "$ref": "#/$defs/FollowingRules"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/FollowingSeason"
+          },
+          "type": "array"
+        },
+        "unmeasured": {
+          "items": {
+            "$ref": "#/$defs/FollowingUnmeasured"
+          },
+          "type": "array"
+        },
+        "untraced": {
+          "items": {
+            "$ref": "#/$defs/FollowingUnmeasured"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "change",
+        "clear",
+        "close_from",
+        "close_to",
+        "curves",
+        "no_loss_from",
+        "parts",
+        "rounds",
+        "rules",
+        "season",
+        "seasons",
+        "unmeasured",
+        "untraced"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonFollowingResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-following"
+}
