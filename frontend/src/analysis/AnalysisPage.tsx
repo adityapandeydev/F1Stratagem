@@ -11,6 +11,7 @@ import { PaceView } from './PaceView'
 import { RaceStory, Strategies } from './RaceStory'
 import { FastestLaps } from './FastestLaps'
 import { Tyres } from './Tyres'
+import { Development } from './Development'
 import { SaturdaySunday } from './SaturdaySunday'
 import { CarProfile } from './CarProfile'
 import { CircuitFit } from './CircuitFit'
@@ -127,6 +128,7 @@ export function AnalysisPage() {
     {view.id === 'race-pace' || view.id === 'qualifying-pace'
       ? <><PaceView key={view.id + year} session={view.id === 'race-pace' ? 'race' : 'qualifying'} year={year} round={round}
         codes={new Map(list.map(r => [r.event.event_key, raceCode(r.event)]))}/>
+        {view.id === 'race-pace' && !round && <Development key={`develop-${year}`} year={year} races={list}/>}
         {view.id === 'race-pace' && <SaturdaySunday year={year} round={round}/>}</>
       : view.id === 'car-profile' ? <CarProfile year={year} round={round} races={list}/>
       : view.id === 'circuit-fit' ? <CircuitFit year={year} round={round}/>

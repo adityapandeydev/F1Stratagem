@@ -174,6 +174,15 @@ export const paceSplit = method<{ all: boolean }>({ id: 'pace-split', area: 'Car
   ['Reading it', 'Rising lines: the car is better than its drivers made it look. Falling: the drivers lifted it.'],
   ['Season', `Means over ${c.all === true ? 'every race measured' : c.all === false ? 'the races every team was measured at' : 'every race measured, or the races every team was measured at'}.`]] })
 
+export const paceDevelopment = method<{ min: number }>({ id: 'pace-development', area: 'Car', card: 'Who developed their car?', at: at('race-pace'), parts: c => [
+  ['The figure', <>Each car's <T k="racePace">race pace</T> as its gap to the quickest car of each race, in % of a lap, averaged over the first and over the last third of the season. Minus: it closed in.</>],
+  ['Car only or team pace', <>With the drivers' estimated contributions taken out (<T k="carOnly">car-only pace</T>), or as the team's quicker driver drove it.</>],
+  ['Against the quickest car', 'What every car gains cancels out. When the quickest car stops gaining, all the others close in; the quickest car itself can only stay at nought or fall back.'],
+  ['The thirds', `The races measured, in order: the first and the last third are equally long, the middle takes the rest. A team needs ${c.min ?? 'a few'} races with a figure in each of the two.`],
+  ['80 % range', 'From how much the car\'s gap moves from race to race within each third. Clear of nought: closer or further back. With no real change at all, about one team in five would still come out clear.'],
+  ['The circuits', 'The two thirds are driven on different circuits, so a car suited to those of the last third can look improved.'],
+  ['Parts', 'Performance parts each team declared to the FIA before the races, from 2024. Bringing more parts goes only weakly with gaining pace, and no single package can be judged on its own.']] })
+
 export const paceSkill = method({ id: 'pace-skill', area: 'Car', card: 'Car only: the drivers', at: at('race-pace'), parts: () => [
   ['The figure', <>Lap time against the average driver (<T k="skill">skill</T>); minus is quicker.</>], ['Who is shown', 'The three quickest and the three slowest drivers measured.']] })
 
