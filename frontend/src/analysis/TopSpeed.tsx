@@ -1,10 +1,12 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
 import { tsDrag, tsGear, tsLaps, tsSeason, tsTow, tsTrim } from '../methods/car'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
@@ -35,8 +37,9 @@ const signed = (v: number, digits = 1) => { const r = +v.toFixed(digits); return
 
 export function TopSpeed({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   if (year < 2018) return <Card className="champ-full" eyebrow="Top speed" title={`${year}`}><Empty>Speed-trap data starts in 2018.</Empty></Card>
-  if (round == null) return <><SeasonTopSpeeds year={year}/><PickRace year={year} view="top-speed" races={races}/></>
-  return <RaceTopSpeeds year={year} round={round} race={races.find(r => r.event.round === round)}/>
+  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null
+    ? <><SeasonTopSpeeds year={year}/><PickRace year={year} view="top-speed" races={races}/></>
+    : <RaceTopSpeeds year={year} round={round} race={races.find(r => r.event.round === round)}/>}</Hold>
 }
 
 /** The season: each team's qualifying top speed against the median team, and the trade against corner speed. */
@@ -44,7 +47,7 @@ function SeasonTopSpeeds({ year }: { year: number }) {
   const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams')
   const state = useApi(signal => api.seasonTopSpeeds(year, signal), [year])
   const corners = useApi(signal => api.seasonCorners(year, signal), [year])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="top-speed" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Top speed" title={`${year} season`}><Empty>No qualifying top speeds for {year} yet.</Empty></Card>
   const rows = who === 'Teams' ? state.data.teams : state.data.drivers
   const highest = Math.round(Math.max(...rows.map(r => r.best))), steps = shades(state.data.drivers.flatMap(r => r.driver ? [{ driver: r.driver }] : []))
@@ -136,7 +139,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
   const state = useApi(signal => api.topSpeeds(eventKey(year, round), id, signal), [year, round, id])
   const corners = useApi(signal => quali ? api.corners(eventKey(year, round), id as 'qualifying', signal) : Promise.resolve(null), [year, round, id])
   const bar = <div className="story-bar"><Segments label="Session" options={names} value={session} change={setSession}/></div>
-  if (state.status === 'loading') return <>{bar}<Loading/></>
+  if (state.status === 'loading') return <>{bar}<Frames of="top-speed-race" year={year}/></>
   if (state.status === 'error') return <>{bar}<Card className="champ-full" eyebrow="Top speed" title={session}><Empty>No speed-trap data for this session.</Empty></Card></>
   const key = (r: TopSpeedDriver) => by === 'best' ? r.best : by === 'median' ? r.median : by === 'rpm' ? r.top_rpm ?? -1 : r.best_free ?? -1
   const rows = [...state.data.drivers].sort((a, b) => key(b) - key(a))

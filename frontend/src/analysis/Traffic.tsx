@@ -1,3 +1,4 @@
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { traffic, trafficSeason } from '../methods/race'
@@ -36,7 +37,7 @@ export function RaceTraffic({ year, round, session, view = 'Table', setView }: {
   const state = useApi(signal => api.traffic(eventKey(year, round), session, signal), [year, round, session])
   return <Card className="champ-full" eyebrow="Clear air and traffic" title={view === 'Chart' ? 'Who raced in traffic' : 'Who was held up, and how much it cost'}
     actions={setView && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="bars" rows={20}/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Traffic is measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
       : view === 'Chart' ? <TrafficChart rows={state.data.drivers} year={year}/>
       : <>
@@ -79,7 +80,7 @@ function Row({ d, year, i }: { d: TrafficDriver; year: number; i: number }) {
 /** A season: who drove in clear air and who lost time behind other cars, for the drivers and for the teams. */
 export function SeasonTraffic({ year }: { year: number }) {
   const state = useApi(signal => api.seasonTraffic(year, signal), [year])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="traffic" year={year}/>
   if (state.status === 'error') return null
   return <div className="pace-pair"><SeasonList title="Drivers" rows={state.data.drivers} year={year}/><SeasonList title="Teams" rows={state.data.teams} year={year}/></div>
 }

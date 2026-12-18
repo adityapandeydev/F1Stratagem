@@ -14,7 +14,7 @@ export function Progression({ entries, rounds, year, loading }: { entries: Entry
     <Segments label="Chart field" options={['Top 6','All'] as const} value={limit} change={setLimit}/>
   </>}>
     <div className="chart-well overflow-visible rounded-[20px] border border-(color:--map-line) flex-1 grid items-center min-h-57.5 bg-[radial-gradient(ellipse_60%_70%_at_50%_62%,#5c6eff1c,transparent_72%)] bg-(color:--map-bg) [&&]:upto-780:min-h-43.75">
-      {loading ? <Loading label="Loading round history…"/> : rounds.at(-1)?.event.round === 1 ?
+      {loading ? <Loading shape="lines"/> : rounds.at(-1)?.event.round === 1 ?
         <div className="p-6 justify-self-center max-w-[42ch] text-center"><strong className="block text-[18px] font-[650] tracking-[-.01em]">One round in.</strong><p className="mt-1.5 text-muted text-[14px] leading-[1.5]">The championship race takes shape from round 2. After one round, the standings are the whole story.</p></div>
         : entries.length && rounds.length ?
         <TimingTower key={metric+limit+rounds.at(-1)?.event.event_key} {...{ entries, rounds, metric, limit, year }}/> :

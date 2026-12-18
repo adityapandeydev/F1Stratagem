@@ -112,7 +112,7 @@ export function Directory({ kind }: { kind: Kind }) {
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">{title}</h1></div>
     </header>
     {/* a driver's whole row is the link: the name's link is stretched over it */}
-    {state.status === 'loading' ? <Loading label={`Loading ${kind}…`}/>
+    {state.status === 'loading' ? <Loading shape="table" rows={20}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={L.lead}
         title={`${rows.length} ${rows.length === 1 ? L.one : kind}`} actions={<>

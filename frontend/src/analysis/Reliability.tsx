@@ -1,10 +1,12 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { Empty, ErrorState } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { reliabilityRace, reliabilitySeason } from '../methods/car'
@@ -22,10 +24,10 @@ const when = (c: ReliabilityCar) => !c.started ? 'before the start' : c.laps ? `
 /** How often each car broke down: a season by engine maker, team and part, or one race and the cars it stopped. */
 export function Reliability({ year, round }: { year: number; round?: number }) {
   const state = useApi(signal => getJson<SeasonReliability>(`/api/v1/seasons/${year}/reliability`, signal), [year])
-  if (state.status === 'loading') return <Loading label="Loading reliability…"/>
+  if (state.status === 'loading') return <Frames of="reliability" year={year}/>
   if (state.status === 'error') return <ErrorState message="The breakdowns could not be loaded." retry={() => location.reload()}/>
   const d = state.data
-  return round ? <Race d={d} round={round}/> : <><Season key={d.season} d={d}/><WhatBroke d={d}/></>
+  return <Hold id={`${d.season}-${round ?? 'season'}`}>{round ? <Race d={d} round={round}/> : <><Season d={d}/><WhatBroke d={d}/></>}</Hold>
 }
 
 function notesOf(d: SeasonReliability): (Note | false)[] {

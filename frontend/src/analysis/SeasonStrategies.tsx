@@ -1,9 +1,10 @@
+import { Frames } from '../ui/Frames'
 import type { CSSProperties, ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { pitCrews, undercutOdds } from '../methods/race'
@@ -27,7 +28,7 @@ const rate = (s: Share) => s.n ? s.k / s.n * 100 : 0
 export function SeasonStrategies({ year, races }: { year: number; races: RaceSummary[] }) {
   const pits = useApi(signal => api.seasonPitStops(year, signal), [year])
   const cuts = useApi(signal => api.seasonUndercuts(year, signal), [year])
-  if (pits.status === 'loading' || cuts.status === 'loading') return <Loading/>
+  if (pits.status === 'loading' || cuts.status === 'loading') return <Frames of="strategies" year={year}/>
   if (pits.status === 'error') return <Card className="champ-full" title="Pit stops"><Empty>{year < 2018
     ? 'Pit stops are measured from 2018, when full lap data starts.' : 'No pit stops of this season measured yet.'}</Empty></Card>
   return <>

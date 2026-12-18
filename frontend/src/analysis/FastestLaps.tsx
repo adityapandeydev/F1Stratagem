@@ -1,10 +1,12 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { fastestLaps, fastestParts, fastestSectors, fastestTraps } from '../methods/race'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
@@ -41,7 +43,7 @@ export function FastestLaps({ year, round, races }: { year: number; round?: numb
   return <>
     <div className="story-bar"><Segments label="Session" options={offered.map(s => s.label)} value={SESSIONS.find(s => s.id === current)!.label}
       change={l => setSession(SESSIONS.find(s => s.label === l)!.id)}/></div>
-    <FastestFor key={round + current} year={year} round={round} session={current}/>
+    <Hold id={`${year}-${round}-${current}`}><FastestFor year={year} round={round} session={current}/></Hold>
   </>
 }
 
@@ -60,7 +62,7 @@ function FastestFor({ year, round, session }: { year: number; round: number; ses
     return state.data.drivers.map(d => ({ ...d, step: steps.get(d.driver.id) ?? 0 }))
   }, [state])
   const map = useSectorMap(state.status === 'ok' ? state.data.event : undefined, state.status === 'ok' ? state.data.best : undefined)
-  if (state.status === 'loading') return <Loading label="Loading the laps…"/>
+  if (state.status === 'loading') return <Frames of="fastest-laps" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" title="No laps"><Empty>{year < 2018 ? 'Lap data starts in 2018.'
     : state.error.status === 404 ? 'No laps published for this session.' : 'The laps could not be loaded.'}</Empty></Card>
   const d = state.data

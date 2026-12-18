@@ -41,7 +41,7 @@ export function EnergyCard({ d, year, session }: { d: EventCorners; year: number
   const length = d.length_m ?? 0
   const straights = d.sections.map((s, k) => ({ s, next: d.sections[k + 1] })).filter(({ s }) => s.kind === 'straight' && s.end_m - s.start_m >= MIN_STRAIGHT)
     .map(({ s, next }) => ({ ...s, label: next?.turns[0] ? `Into T${next.turns[0]}` : length && s.end_m >= length - 20 ? 'To the line' : `Straight ${s.index + 1}` }))
-  if (traces.status === 'loading') return <Card className="champ-full" eyebrow="Car profile" title="Speed lost at full throttle"><Loading/></Card>
+  if (traces.status === 'loading') return <Card className="champ-full" eyebrow="Car profile" title="Speed lost at full throttle"><Loading shape="table" rows={10}/></Card>
   if (traces.status === 'error' || !straights.length) return null
   const rows = traces.data.traces.map(t => {
     const losses = straights.map(s => lossOn(t, s.start_m, s.end_m))

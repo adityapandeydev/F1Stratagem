@@ -30,7 +30,7 @@ export function PairsCard({ kind, setKind, onPick }: { kind: Kind; setKind: (k: 
     for (const d of pairs?.flatMap(p => [p.a, p.b]) ?? []) same.set(surname(d.name), (same.get(surname(d.name)) ?? new Set()).add(d.id))
     return (name: string) => (same.get(surname(name))?.size ?? 0) > 1 ? `${name[0]}. ${surname(name)}` : surname(name)
   }, [pairs])
-  if (state.status === 'loading') return <Card title={title}><Loading/></Card>
+  if (state.status === 'loading') return <Card title={title}><Loading shape="dots"/></Card>
   if (state.status === 'error') return <Card title={title}>{state.error.status === 404 ? <Empty>The teammate pairs are not measured yet.</Empty> : <ErrorState message="The teammates could not be loaded." retry={() => location.reload()}/>}</Card>
   if (!pairs?.length) return <Card title={title}><Empty>No two teammates have 15 counted sessions together yet.</Empty></Card>
   const far = pairs.slice(0, ROWS), near = [...pairs].sort((a, b) => a.closest_rank - b.closest_rank).slice(0, ROWS)

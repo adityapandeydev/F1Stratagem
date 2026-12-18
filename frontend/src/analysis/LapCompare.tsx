@@ -41,7 +41,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
     <div className="story-bar gap-2.5 flex flex-wrap">{([0, 1] as const).map(k =>
       <div key={k} className="analysis-pickers cp-compare-pick"><ChampionshipPicker docked={false} label={k === 0 ? 'First driver' : 'Second driver'}
         caption={pick[k] || 'Pick a driver'} value={pick[k]} options={options.filter(o => o.id !== pick[1 - k])} onChange={set(k)}/></div>)}</div>
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="lines"/>
       : traces.length < 2 ? <Empty>Both laps are needed: pick two measured drivers.</Empty>
       : <Compare a={traces[0]} b={traces[1]} d={d} year={year} map={map}/>}
     <Method m={lapCompare} c={{ mini: MINI }}/>

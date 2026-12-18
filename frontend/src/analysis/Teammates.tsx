@@ -1,10 +1,11 @@
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method, type Note } from '../ui/Method'
 import { mateGaps, mates } from '../methods/drivers'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { Empty, ErrorState } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { Segments } from '../championship/Segments'
@@ -26,7 +27,7 @@ export function TeammatesView({ year, asOf, round, races }: { year: number; asOf
   const [how, setHow] = useState<'Median' | 'Mean'>('Median')
   const [cond, setCond] = useState<'All sessions' | 'Dry only'>('All sessions')
   const keep = (g: PairGap) => cond === 'All sessions' || g.condition === 'dry'
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="teammates" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Teammates" title="Head to head">{state.error.status === 404
     ? <Empty>No races of {year} have results yet.</Empty> : <ErrorState message="The head-to-heads could not be loaded." retry={() => location.reload()}/>}</Card>
   const pairs = state.data.pairs

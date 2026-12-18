@@ -14,7 +14,7 @@ export function Leader({ entries, year, loading, odds }: { entries: Entry[]; yea
   odds?: NonNullable<RoundExtras['titleProbability']>['Drivers'] }) {
   const leader = entries[0]
   return <Card className="champ-leader p-[clamp(22px,2.125vw,34px)] [&.card]:p-(--card-pad) upto-780:min-h-0" eyebrow="Leader">
-    {loading ? <Loading label="Loading leader…"/> : !leader ? <Empty>No leader published.</Empty> : <>
+    {loading ? <Loading shape="figure"/> : !leader ? <Empty>No leader published.</Empty> : <>
       <div key={leader.id} className="tint pl-3.5 border-l-5 border-l-(color:--series) animate-[leader-enter_520ms_cubic-bezier(.2,.8,.2,1)_both] [&&]:motion-reduce:animate-none" style={colour(leader.team, year)}>
         <strong className="text-[clamp(23px,1.75vw,28px)] font-[680] leading-[1.12] tracking-[-.025em] block">{leader.name}</strong><small className="text-muted text-[14px]">{[leader.teamName !== leader.name && leader.teamName, leader.number && '#'+leader.number, leader.country].filter(Boolean).join(' · ')}</small>
       </div>
@@ -48,7 +48,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
   const NATIONS = 10
   return <div className="champ-three gap-(--section-gap) grid grid-cols-[repeat(3,minmax(0,1fr))] animate-none motion-reduce:animate-none [&&]:upto-1080:grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] [&:nth-child(2)]:[animation-delay:60ms]">
     <Card eyebrow="Constructors" title="Points by team, split by driver">
-      {loading ? <Loading/> : !constructors.length ? <Empty>No constructor points published.</Empty> :
+      {loading ? <Loading shape="bars"/> : !constructors.length ? <Empty>No constructor points published.</Empty> :
         <ol ref={teamsList}>{constructors.map((team,i) => {
           const members = team.contributions ?? []
           const split = members.length && members.reduce((sum,d)=>sum+d.points,0) === team.points
@@ -59,7 +59,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
         })}</ol>}
     </Card>
     <Card eyebrow="Engine manufacturers" title="Points by power unit, split by team">
-      {loading ? <Loading/> : engines?.length ? <ol>{engines.map(engine => {
+      {loading ? <Loading shape="bars" rows={5}/> : engines?.length ? <ol>{engines.map(engine => {
         const teams = [...engine.members].sort((a,b) => b.points-a.points)
         return <li className="py-3 border-t border-t-line first:border-t-0" key={engine.id}>
           <div className="gap-2.25 flex items-center"><strong>{engine.name}</strong><small className="text-quiet text-[12px]">{teams.length} {teams.length === 1 ? 'team' : 'teams'}</small><b className="ml-auto"><Counter value={engine.points}/></b></div>
@@ -71,7 +71,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
         </li>})}</ol> : <Empty>No power-unit standings for this round.</Empty>}
     </Card>
     <Card eyebrow="Nations" title="Points by driver nationality">
-      {loading ? <Loading/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :
+      {loading ? <Loading shape="bars"/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :
         <><ol ref={nationsList} className="nation-list" aria-label="Points by driver nationality">{(allNations ? nations : nations.slice(0,NATIONS)).map((n,i) => {
           const count = drivers.filter(d => d.country === n.name).length
           return <RankedBar key={n.id} rank={n.position ?? i+1} name={<span className="gap-1.5 flex items-center flex-wrap">

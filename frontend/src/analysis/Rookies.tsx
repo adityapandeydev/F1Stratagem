@@ -1,9 +1,10 @@
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { Empty, ErrorState } from '../ui/States'
 import { Method, type Note } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
@@ -54,7 +55,7 @@ export function RookiesView() {
     for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k)
     return next
   }, { replace: true, preventScrollReset: true })
-  if (state.status === 'loading') return <Loading label="Loading the rookies…"/>
+  if (state.status === 'loading') return <Frames of="rookies"/>
   if (state.status === 'error') return state.error.status === 404 ? <Card className="champ-full"><Empty>The rookies are not measured yet.</Empty></Card>
     : <ErrorState message="The rookies could not be loaded." retry={() => location.reload()}/>
   const d = state.data, era: From = d.from === 1980 ? 1980 : 1996

@@ -1,3 +1,4 @@
+import { Frames } from '../ui/Frames'
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
@@ -44,7 +45,7 @@ export function AcrossErasView() {
     for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k)
     setSearch(next, { replace: true, preventScrollReset: true })
   }
-  if (graph.status === 'loading') return <Card><Loading/></Card>
+  if (graph.status === 'loading') return <Frames of="across-eras"/>
   if (graph.status === 'error') return <Card>{graph.error.status === 404 ? <Empty>Driver skills from every teammate comparison are not measured yet.</Empty>
     : <ErrorState message="The comparison could not be loaded." retry={() => location.reload()}/>}</Card>
   return <Eras g={graph.data} kind={search.get('kind') === 'race' ? 'race' : 'qualifying'} search={search} set={set}/>
@@ -83,7 +84,7 @@ function Eras({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearc
   }, [c])
   const route = c ? kind === 'race' ? c.race_route : c.qualifying_route : undefined
   return <div className={PAIR} style={tones}>
-    {cmp.status === 'error' ? <Card><ErrorState message={cmp.error.message} retry={() => location.reload()}/></Card> : !c ? <Card><Loading/></Card> : <>
+    {cmp.status === 'error' ? <Card><ErrorState message={cmp.error.message} retry={() => location.reload()}/></Card> : !c ? <Card><Loading shape="figure"/></Card> : <>
       <section ref={top} aria-label="The two drivers compared" className="card scroll-mt-24 relative z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] [&&]:p-0 [&&]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--a)_22%,transparent),transparent_34%_66%,color-mix(in_srgb,var(--b)_22%,transparent)),linear-gradient(var(--surface),var(--surface))] [&&]:upto-900:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Who side="a" g={g} seasons={seasons} c={c} stale={stale} onPick={(id, y) => choose('a', id, y)}/>
         <div className={`px-5 pt-7.5 pb-5 gap-5.5 grid content-center border-x border-line bg-[color-mix(in_srgb,var(--canvas)_34%,transparent)] upto-900:order-3 upto-900:col-span-2 upto-900:border-x-0 upto-900:border-t ${stale ? 'opacity-55' : ''}`}>

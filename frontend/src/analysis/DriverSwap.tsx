@@ -1,3 +1,5 @@
+import { arm, flash, toTop } from '../motion/engine'
+import { Frames } from '../ui/Frames'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
@@ -80,7 +82,7 @@ export function DriverSwapView({ year, round }: { year: number; round?: number }
   const people = useApi(signal => api.swapPeople(signal), [])
   const all = people.status === 'ok' ? people.data : null
   return <>
-    {opts.status === 'loading' ? <Loading/>
+    {opts.status === 'loading' ? <Frames of="driver-swap" year={year}/>
       : opts.status === 'error' ? (opts.error.status === 404
         ? <Card className="champ-full"><Empty>{opts.error.message.startsWith('no Grand Prix')
           ? `No races of ${year} yet.` : 'Driver skills are not measured yet.'}</Empty></Card>
@@ -213,13 +215,13 @@ function Swap({ year, round, opts, people, search, set }: {
       </div>
     </section>
     {swap.status === 'error' ? <Card className="champ-full"><ErrorState message={swap.error.message} retry={() => location.reload()}/></Card>
-      : !s ? <Card className="champ-full"><Loading/></Card>
+      : !s ? <Card className="champ-full"><Loading shape="lanes" rows={12}/></Card>
       : <div className={`${swapMain}` + (swap.status === 'ok' && swap.stale ? ' stale' : '')}>
         <PlaceCard s={s} round={round}/>
         <BringsCard s={s}/>
       </div>}
     <MatrixCard state={matrix} year={year} round={round} selected={s ? { driver: s.driver.driver.id, from: s.driver.season, car: s.car.id } : undefined}
-      open={(d, y, c, lead) => { set({ driver: d, from: y === year ? undefined : String(y), car: c, replacing: lead }); window.scrollTo({ top: 0, behavior: 'smooth' }) }}/>
+      open={(d, y, c, lead) => { void toTop().then(() => { arm(); set({ driver: d, from: y === year ? undefined : String(y), car: c, replacing: lead }) }) }}/>
   </>
 }
 
@@ -436,7 +438,7 @@ function MatrixCard({ state, year, round, selected, open }: {
       ? <>Pace rank against the recorded field ({hasRace ? 'race' : 'qualifying'} pace): <b className="text-ink">P1</b> = the quickest of the grid.</>
       : <>Estimated pace in the same conditions, as the gap to the quickest driver, % of lap time: <b className="text-ink">0</b> = as quick as the quickest driver of the race, <b className="text-ink">+0.50</b> = half a
         percent slower, <b className="text-ink">minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="matrix" rows={20}/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>
         : <ErrorState message="The grid could not be loaded." retry={() => location.reload()}/>)
       : <><HeatLegend better={false} worse="time lost" none={false}/><div className={'overflow-x-auto [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200' + (state.stale ? ' stale' : '')}>
@@ -457,7 +459,7 @@ function MatrixCard({ state, year, round, selected, open }: {
                 foot: c.own ? 'their own car, measured' : `in place of ${car.lead.name}${r.visitor ? ', who sits out' : ''}`, go: v == null ? undefined : 'open it above' }
               return <td className="p-0 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" key={car.team.id}>
                 <button type="button" className={`rounded-lg w-full h-9 text-[12.5px] font-[650] cursor-pointer transition-[transform,filter] [&.own]:[outline:1.5px_dashed_currentColor] [&.own]:-outline-offset-5 disabled:cursor-default disabled:text-quiet disabled:bg-surface [&&]:[&.sel]:[outline:2.5px_solid_var(--text)] [&&]:[&.sel]:outline-offset-1 [&&]:[&.v-tile]:text-ink [&&]:[&.v-tile]:bg-[color-mix(in_srgb,var(--worse)_calc(6%_+_var(--h)_*_48%),var(--surface-2))] [&.v-tile.best]:[box-shadow:inset_0_0_0_2px_var(--fastest)] [&&]:[&.v-tile.best]:text-(color:--fastest) [&:not(:disabled)]:hover:transform-[translateY(-1px)] [&:not(:disabled)]:hover:[filter:brightness(1.08)] [&&]:[.visitor_&]:[&:not(:disabled)]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--text)_35%,transparent)] ${(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))}`} style={v == null ? undefined : tone(v)} {...tip(say)}
-                  disabled={v == null} onClick={() => open(r.driver.id, r.season, car.team.id, car.lead.id)}>{show}</button>
+                  disabled={v == null} onClick={e => { flash(e.currentTarget); open(r.driver.id, r.season, car.team.id, car.lead.id) }}>{show}</button>
               </td>
             })}
           </tr>)}</tbody>

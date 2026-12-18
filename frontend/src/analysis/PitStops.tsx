@@ -33,7 +33,7 @@ function Medians({ medians }: { medians: PitMedian[] }) {
 export function RacePitStops({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
   const state = useApi(signal => api.pitStops(eventKey(year, round), session, signal), [year, round, session])
   return <Card className="champ-full" eyebrow="Pit stops" title="Every stop">
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="table" rows={20}/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Pit stops are measured from 2018, when full lap data starts.'
         : state.error.status === 404 ? 'No pit stops in this session.' : 'The pit stops could not be loaded.'}</Empty>
       : <>

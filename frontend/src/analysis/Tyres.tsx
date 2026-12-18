@@ -1,10 +1,12 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { tyresRace, tyresRaces, tyresSeason, tyresStints } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
@@ -28,15 +30,16 @@ const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3) + 
 /** Tyre degradation: a season's teams and drivers against each race's rate, or one race's every stint. */
 export function Tyres({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
-  if (!round) return <><SeasonTyres year={year}/><PickRace year={year} view="tyres" races={races}/></>
-  return <RaceTyres key={round + session} year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}
-    switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>
+  return <Hold id={!round ? 'season' : `${year}-${round}-${session}`}>{!round
+    ? <><SeasonTyres year={year}/><PickRace year={year} view="tyres" races={races}/></>
+    : <RaceTyres year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}
+    switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>}</Hold>
 }
 
 function RaceTyres({ year, round, session, switcher }: { year: number; round: number; session: 'race' | 'sprint'; switcher: React.ReactNode }) {
   const [view, setView] = useState<'Chart' | 'List'>('Chart')
   const state = useApi(signal => api.tyreWear(eventKey(year, round), session, signal), [year, round, session])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="tyres-race" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" title="Tyre degradation" actions={switcher}><Empty>{year < 2018
     ? 'Tyre degradation is measured from 2018, when full lap data starts.' : 'No tyre degradation for this session.'}</Empty></Card>
   const d = state.data
@@ -84,7 +87,7 @@ function StintRow({ s, year, x, zero, i }: { s: StintWear; year: number; x: (v: 
 
 function SeasonTyres({ year }: { year: number }) {
   const state = useApi(signal => api.seasonTyreWear(year, signal), [year])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="tyres" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" title="Tyre degradation"><Empty>{year < 2018
     ? 'Tyre degradation is measured from 2018, when full lap data starts.' : 'No tyre degradation of this season measured yet.'}</Empty></Card>
   const d = state.data

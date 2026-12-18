@@ -1,3 +1,4 @@
+import { arm } from '../motion/engine'
 import { useEffect, useState } from 'react'
 import { ApiError, getJson } from '../api/client'
 import type { ApiState } from '../api/useApi'
@@ -51,7 +52,7 @@ export function useCachedJson<T>(path: string): ApiState<T> {
     else {
       setState({ path, s: { status: 'loading' } })
       fetchOnce<T>(path).then(
-        data => { if (live) setState({ path, s: { status: 'ok', data } }) },
+        data => { if (live) { arm(); setState({ path, s: { status: 'ok', data } }) } },
         e => { if (live) setState({ path, s: { status: 'error', error: e instanceof ApiError ? e : new ApiError(0, 'unknown', String(e)) } }) })
     }
     return () => { live = false }

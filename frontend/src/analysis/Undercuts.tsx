@@ -30,7 +30,7 @@ function Summary({ u, label }: { u: UndercutSummary; label: string }) {
 export function RaceUndercuts({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
   const state = useApi(signal => api.undercuts(eventKey(year, round), session, signal), [year, round, session])
   return <Card className="champ-full" eyebrow="Undercuts and overcuts" title="Who gained by stopping first">
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="table" rows={8}/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Undercuts are measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
       : <>
         <div className={pitMedians}>

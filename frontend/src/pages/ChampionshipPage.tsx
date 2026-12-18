@@ -1,3 +1,5 @@
+import { Frames } from '../ui/Frames'
+import { Hold, useWaiting } from '../motion/Hold'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -8,15 +10,14 @@ import { Progression } from '../championship/Progression'
 import { Segments } from '../championship/Segments'
 import { StandingsTable } from '../championship/StandingsTable'
 import { divisions, engineStandings, makeStandings, type Division, type RoundExtras } from '../championship/standings'
-import { raceCode, useChampionshipSeason } from '../championship/season'
+import { raceCode, useChampionshipSeason, type Round, type SeasonState } from '../championship/season'
 import { useDefaultSeason } from '../championship/defaultSeason'
-import { Loading } from '../ui/States'
 import '../championship/championship.css'
 
 /** The Championship page on its default season (the previous season until two weeks before the next one starts). */
 export function ChampionshipRoute() {
   const year = useDefaultSeason()
-  return year === null ? <main className="championship"><Loading label="Loading the championship…"/></main> : <ChampionshipPage year={year}/>
+  return year === null ? <main className="championship"><Frames of="championship"/></main> : <ChampionshipPage year={year}/>
 }
 
 /** The championship of a season, as of any round. The Seasons pages reuse it with their own title and add sections after
@@ -33,23 +34,6 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
   const rounds = useMemo(() => index < 0 ? season.rounds : season.rounds.slice(0,index+1), [index,season.rounds])
   const current = rounds.at(-1)
   const selectedTeam = current?.constructors.find(c => c.id === team)?.id ?? current?.constructors[0]?.id
-  const eventKey = current?.event.event_key
-  const extra = eventKey ? extras?.[eventKey] : undefined
-  const entity = division === 'Constructors' ? 'constructor' : 'driver'
-  const stats = useApi(signal => eventKey ? api.stats(year,entity,eventKey,signal) : Promise.resolve(null),
-    [year,entity,eventKey,attempt])
-  const drivers = useMemo(() => makeStandings(rounds,'Drivers'),[rounds])
-  const constructors = useMemo(() => makeStandings(rounds,'Constructors'),[rounds])
-  const nations = useMemo(() => makeStandings(rounds,'Nations'),[rounds])
-  const entries = useMemo(() => {
-    if (division === 'Engines') return engineStandings(rounds)
-    const standings = division === 'Drivers' ? drivers : division === 'Constructors' ? constructors : division === 'Nations' ? nations :
-      makeStandings(rounds, division, selectedTeam)
-    if (stats.status !== 'ok' || stats.data?.as_of.event_key !== eventKey || stats.data?.entity !== entity || division === 'Nations') return standings
-    const counts = new Map(stats.data?.rows.map(r => [r.id, r.counts]))
-    return standings.map(r => ({...r,stats:counts.get(r.id)}))
-  },[drivers,constructors,nations,division,rounds,selectedTeam,stats,eventKey,entity,extras])
-  const loading = season.status === 'loading'
   const heading = useRef<HTMLElement>(null)
   const [desktop, setDesktop] = useState(() => matchMedia('(min-width: 781px)').matches)
   useEffect(() => {
@@ -77,7 +61,7 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
         {division === 'Teammates' && <ChampionshipPicker docked={docked && !desktop} label="Team to compare" value={selectedTeam}
           caption={current?.constructors.find(c => c.id === selectedTeam)?.name ?? 'Select team'}
           options={current?.constructors.map(c => ({ id: c.id, label: c.name })) ?? []} onChange={setTeam}/>}
-        <ChampionshipPicker docked={docked && !desktop} label="Standings as of round" value={eventKey}
+        <ChampionshipPicker docked={docked && !desktop} label="Standings as of round" value={current?.event.event_key}
           caption={'As of · ' + (current?.event.name.replace(/Grand Prix$/, 'GP') ?? 'Latest round')}
           options={[...season.rounds].reverse().map(({ event }) => ({
             id: event.event_key, label: event.name.replace(/Grand Prix$/, 'GP'), detail: 'R' + event.round, short: raceCode(event),
@@ -85,6 +69,37 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
         </div>
       </div>
     </header>
+    <Hold id={String(year)}>
+      <SeasonCards year={year} season={season} rounds={rounds} division={division} selectedTeam={selectedTeam} extras={extras} attempt={attempt} retry={retry}/>
+      {children}
+    </Hold>
+  </main>
+}
+
+/** The cards of a season as of a round. */
+function SeasonCards({ year, season, rounds, division, selectedTeam, extras, attempt, retry }: {
+  year: number; season: SeasonState; rounds: Round[]; division: Division; selectedTeam?: string
+  extras?: Readonly<Record<string, RoundExtras>>; attempt: number; retry: () => void
+}) {
+  const current = rounds.at(-1), eventKey = current?.event.event_key
+  const extra = eventKey ? extras?.[eventKey] : undefined
+  const entity = division === 'Constructors' ? 'constructor' : 'driver'
+  const stats = useApi(signal => eventKey ? api.stats(year,entity,eventKey,signal) : Promise.resolve(null),
+    [year,entity,eventKey,attempt])
+  const drivers = useMemo(() => makeStandings(rounds,'Drivers'),[rounds])
+  const constructors = useMemo(() => makeStandings(rounds,'Constructors'),[rounds])
+  const nations = useMemo(() => makeStandings(rounds,'Nations'),[rounds])
+  const entries = useMemo(() => {
+    if (division === 'Engines') return engineStandings(rounds)
+    const standings = division === 'Drivers' ? drivers : division === 'Constructors' ? constructors : division === 'Nations' ? nations :
+      makeStandings(rounds, division, selectedTeam)
+    if (stats.status !== 'ok' || stats.data?.as_of.event_key !== eventKey || stats.data?.entity !== entity || division === 'Nations') return standings
+    const counts = new Map(stats.data?.rows.map(r => [r.id, r.counts]))
+    return standings.map(r => ({...r,stats:counts.get(r.id)}))
+  },[drivers,constructors,nations,division,rounds,selectedTeam,stats,eventKey,entity,extras])
+  const loading = season.status === 'loading'
+  useWaiting(loading)
+  return <>
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
     {season.status === 'empty' && <p className="state empty">No standings published for the {year} season yet.</p>}
     <div className="champ-lead gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
@@ -95,6 +110,5 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
     <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={current?.engines}/>
     {stats.status === 'error' && current && <ErrorState message="Season statistics could not be loaded." retry={retry}/>}
     <StandingsTable key={division} rows={entries} year={year} division={division} loading={loading}/>
-    {children}
-  </main>
+  </>
 }

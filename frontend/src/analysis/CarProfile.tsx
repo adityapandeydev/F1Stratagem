@@ -1,3 +1,5 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Method } from '../ui/Method'
@@ -8,7 +10,7 @@ import { H, W, projector } from '../components/TrackCard'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
@@ -41,9 +43,9 @@ const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
 export function CarProfile({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
-  if (round == null) return <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><WhoGetsWhat year={year}/>
+  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null ? <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><WhoGetsWhat year={year}/>
     <PickRace year={year} view="car-profile" races={races}/></>
-  return <RaceProfile year={year} round={round} race={races.find(r => r.event.round === round)}/>
+    : <RaceProfile year={year} round={round} race={races.find(r => r.event.round === round)}/>}</Hold>
 }
 
 function RaceProfile({ year, round, race }: { year: number; round: number; race?: RaceSummary }) {
@@ -54,7 +56,7 @@ function RaceProfile({ year, round, race }: { year: number; round: number; race?
   const state = useApi(signal => api.corners(eventKey(year, round), id, signal), [year, round, id])
   const switcher = race?.event.has_sprint
     ? <div className="story-bar"><Segments label="Session" options={['Qualifying', 'Sprint qualifying'] as const} value={session} change={setSession}/></div> : null
-  if (state.status === 'loading') return <>{switcher}<Loading/></>
+  if (state.status === 'loading') return <>{switcher}<Frames of="car-profile-race" year={year}/></>
   if (state.status === 'error' || !state.data.measured) {
     const why = year < 2018 ? 'Car telemetry starts in 2018.'
       : state.status === 'ok' ? `Not measured: ${state.data.reason}.` : 'Not measured for this session.'
@@ -249,7 +251,7 @@ function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: stri
 /** The season: who is best in each type of corner, and each circuit's mix of straights and corners (the cars it suits: the Circuit fit view). */
 function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonCorners(year, signal), [year])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="season-corners" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Car profile" title={`${year} season`}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'Nothing measured for this season yet.'}</Empty></Card>
   const d = state.data

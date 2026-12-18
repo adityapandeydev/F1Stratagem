@@ -1,3 +1,5 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api, getJson } from '../api/client'
@@ -61,7 +63,7 @@ const load = (year: number, asOf: string | undefined, signal: AbortSignal) =>
 
 /** Circuit fit: what each car is good at, which circuits that suits on paper, and what happened there. */
 export function CircuitFit({ year, round }: { year: number; round?: number }) {
-  return round == null ? <SeasonFit year={year}/> : <RaceFit key={`${year}-${round}`} year={year} round={round}/>
+  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null ? <SeasonFit year={year}/> : <RaceFit year={year} round={round}/>}</Hold>
 }
 
 const NotMeasured = ({ year }: { year: number }) => <Card className="champ-full" eyebrow="Circuit fit" title={`${year} season`}>
@@ -71,7 +73,7 @@ const NotMeasured = ({ year }: { year: number }) => <Card className="champ-full"
 
 function SeasonFit({ year }: { year: number }) {
   const state = useApi(signal => load(year, undefined, signal), [year])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="circuit-fit" year={year}/>
   if (state.status === 'error' || !state.data.cars.length) return <NotMeasured year={year}/>
   return <><Strengths d={state.data}/><Suits d={state.data}/><OneCar key={year} d={state.data}/></>
 }
@@ -223,7 +225,7 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
 function RaceFit({ year, round }: { year: number; round: number }) {
   const key = eventKey(year, round)
   const state = useApi(signal => load(year, key, signal), [year, key])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="circuit-fit-race" year={year}/>
   const c = state.status === 'ok' ? state.data.circuits.find(x => x.event.event_key === key) : undefined
   if (state.status === 'error' || !c) return <Card className="champ-full" eyebrow="Circuit fit" title="This race">
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'Not measured for this race.'}</Empty></Card>
@@ -239,7 +241,7 @@ function Asks({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
   const like = d.circuits.filter(x => x.measured && x.event.circuit_id !== c.event.circuit_id).sort((a, b) => distance(a) - distance(b)).slice(0, 4)
   return <Card className="champ-full" eyebrow={`Round ${c.event.round} · ${shortName(c.event.name)}`} title={`What ${c.place} asks of a car`}>
     {!c.measured ? <Empty>Not measured: {c.reason}.</Empty> : <div className="cf-asks gap-11 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-center [&&]:upto-1080:gap-7 [&&]:upto-1080:grid-cols-[minmax(0,1fr)]">
-      <div>{map.status === 'loading' || lap.status === 'loading' ? <Loading/>
+      <div>{map.status === 'loading' || lap.status === 'loading' ? <Loading shape="map"/>
         : map.status === 'ok' && lap.status === 'ok' && lap.data ? <KindMap map={map.data} lap={lap.data}/> : <Drawing id={c.drawing} className="large"/>}</div>
       <div>
         <h3 className={h3Style}>{TYPES[c.type][0]}: {TYPES[c.type][1]}</h3>

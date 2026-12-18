@@ -1,6 +1,7 @@
 // Lap explorer: ride along two or three laps of a weekend metre by metre - qualifying laps, runs, sprint and race laps - the
 // track (flat or in 3D with its height), the cars moving on it, a live readout, where the time went, and the telemetry.
 // Everything follows one playback time.
+import { Frames } from '../ui/Frames'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { getJson } from '../api/client'
@@ -15,7 +16,7 @@ import { Segments } from '../championship/Segments'
 import { currentMode, explorerColours, teamDisplayName } from '../theme/teamColours'
 import { Method, type Note } from '../ui/Method'
 import { laps as lapsMethod } from '../methods/other'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { Empty, ErrorState } from '../ui/States'
 import { distAt, FLAG_NAMES, indexAt, lapClock, lapFlags, lapLabel, makeLap, MINI, miniSectors, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
 import { Telemetry } from './Telemetry'
 import { RAMP, Track3D, type TrackMode } from './Track3D'
@@ -173,7 +174,7 @@ export function LapExplorerPage() {
     {seasonState.status === 'error' ? <Empty>{seasonState.error.message}</Empty>
       : seasonState.status === 'ok' && !event ? <Empty>No weekend of {season} has measured laps yet.</Empty>
       : data.error && !d ? <ErrorState message={data.error}/>
-      : !d ? <Loading/>
+      : !d ? <Frames of="laps"/>
       : <Explorer d={d} laps={laps} map={map} length={length} sector1={ref?.sector1_m ?? null} sector2={ref?.sector2_m ?? null}
           t={Math.min(t, tMax)} tMax={tMax} setT={v => { setT(v); }}
           playing={playing} setPlaying={setPlaying} rate={rate} setRate={setRate} follow={follow} setFollow={setFollow}

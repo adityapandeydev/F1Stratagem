@@ -1,10 +1,12 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { passesDrivers, passesEvery, passesRace } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
@@ -33,7 +35,7 @@ const signed = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v)
 export function SeasonEventsCards({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonRaceEvents(year, signal), [year])
   if (year < 2018) return null
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="race-events" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Race events" title={`${year} races`}><Empty>Nothing measured for {year} yet.</Empty></Card>
   const d = state.data
   const name = (key: string) => { const r = races.find(x => eventKey(year, x.event.round) === key); return r ? shortName(r.event.name) : key }
@@ -57,10 +59,10 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
 export function Overtaking({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   if (year < 2018) return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Lap data starts in 2018.</Empty></Card>
-  if (round == null) return <><SeasonOvertaking year={year} races={races}/><SeasonStartsCard key={`starts-${year}`} year={year} races={races}/><SeasonPassing key={year} year={year}/><Following key={`follow-${year}`} year={year} races={races}/><PickRace year={year} view="overtaking" races={races}/></>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
-  return <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div>
-    <RaceOvertaking key={`${year}-${round}-${shown}`} year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>
+  return <Hold id={round == null ? 'season' : `${year}-${round}-${shown}`}>{round == null
+    ? <><SeasonOvertaking year={year} races={races}/><Hold id={String(year)}><SeasonStartsCard year={year} races={races}/></Hold><Hold id={String(year)}><SeasonPassing year={year}/></Hold><Hold id={String(year)}><Following year={year} races={races}/></Hold><PickRace year={year} view="overtaking" races={races}/></>
+    : <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div><RaceOvertaking year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>}</Hold>
 }
 
 function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] }) {
@@ -69,7 +71,7 @@ function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] 
   const [order, setOrder] = useState<PassOrder>('Net')
   const [by, setBy] = useState('made')
   const [view, setView] = useState<'Chart' | 'Table'>('Chart')
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="overtaking" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Nothing measured for {year} yet.</Empty></Card>
   const key = (r: (typeof state.data.drivers)[number]) => by === 'lost' ? -r.passes_lost : by === 'net' ? r.passes_made - r.passes_lost
     : by === 'start' ? r.start_gained : by === 'per' ? r.passes_made / Math.max(r.races, 1) : r.passes_made
@@ -99,7 +101,7 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
   const state = useApi(signal => api.raceEvents(eventKey(year, round), session, signal), [year, round, session])
   const [focus, setFocus] = useState('')
   const [view, setView] = useState<'Chart' | 'Table'>('Chart')
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="overtaking-race" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Overtaking" title="Passes"><Empty>Not measured for this {session}.</Empty></Card>
   const d = state.data
   const team = (code: string) => d.drivers.find(r => r.driver.code === code)?.driver.team.name

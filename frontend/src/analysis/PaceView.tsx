@@ -95,7 +95,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
               note={average === 'Last 5' ? 'teams with 3 or more of the last 5 measured' : races === 'Common races' ? 'common races' : 'all races measured'}/>}
         </div>
         <div className={pacePanel}>
-          {events.status === 'loading' ? <Loading/> : events.status === 'error' ? <Empty>No {noun} pace measured for {year}.</Empty>
+          {events.status === 'loading' ? <Loading shape="matrix"/> : events.status === 'error' ? <Empty>No {noun} pace measured for {year}.</Empty>
             : <Matrix events={events.data.events} order={order} unit={unit} year={year} codes={codes} selected={key}
               mean={new Map(seasonRows.map(r => [r.team.id, seasonValue(r)]))} average={average}/>}
           {events.status === 'ok' && <RaceByRace events={events.data.events} order={order} unit={unit} year={year} codes={codes}/>}
@@ -114,7 +114,7 @@ type EventState = ReturnType<typeof useApi<Awaited<ReturnType<typeof api.paceEve
 
 /** One race: each team's gap to the race's fastest team with its 80 % range. */
 function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit; year: number; title: string }) {
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Loading shape="bars"/>
   if (state.status === 'error' || !state.data) return <><h3 className="text-[17px] font-bold">{title}</h3>
     <Empty>{state.status === 'error' && state.error.status === 404 ? 'Not measured at this race.' : 'The figures could not be loaded.'}</Empty></>
   const rows = state.data.rows.filter(r => r.gap_pct != null)
@@ -150,7 +150,7 @@ function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit
 function SeasonBars({ rows, value, unit, year, title, note, loading, count }: { rows: PaceSeasonRow[]; value: (r: PaceSeasonRow) => number | null; unit: Unit
   year: number; title: string; note: string; loading: boolean; count?: (r: PaceSeasonRow) => number }) {
   const n = (r: PaceSeasonRow) => count ? count(r) : r.events_in_view
-  if (loading) return <Loading/>
+  if (loading) return <Loading shape="bars"/>
   const shown = rows.filter(r => value(r) != null).sort((a, b) => value(a)! - value(b)!)
   if (!shown.length) return <><h3 className="text-[17px] font-bold">{title}</h3><Empty>Not measured in {year}.</Empty></>
   const max = Math.max(...shown.map(r => value(r)!), .5)
@@ -267,7 +267,7 @@ function OrderShift({ m, year, asOf, races }: { m: ReturnType<typeof measures>; 
   const lOrder = both.map(r => r.team.id), rOrder = right.filter(r => lOrder.includes(r.team.id)).map(r => r.team.id)
   const H = 44, Wd = 560, top = 30
   return <Card className="pace-shift" eyebrow="Team pace vs car only" title="How much the drivers moved the order" actions={<span className={paceChip}>{year}{asOf ? ' · to this race' : ''}</span>}>
-    {team.status === 'loading' || car.status === 'loading' ? <Loading/>
+    {team.status === 'loading' || car.status === 'loading' ? <Loading shape="lines"/>
       : !both.length ? <Empty>{car.status === 'error' || !right.length ? `No car-only figures for ${year}: the driver-removed view is published from 2021 (2020 in part).` : `No figures for ${year}.`}</Empty>
       : <svg viewBox={`0 0 ${Wd} ${top + lOrder.length * H}`} className="bump w-full h-auto" role="img" aria-label="Team order against car-only order">
         <text x={150} y={14} textAnchor="end" className="axis">TEAM PACE</text><text x={Wd - 150} y={14} className="axis">CAR ONLY</text>
@@ -307,7 +307,7 @@ function CarOnly({ m, year, event, noun, catalogText }: { m: ReturnType<typeof m
       <li className={methodStepsLi}><b className={methodStepsB}>*</b><span><strong className="text-ink">Rookies are marked.</strong> With few teammate races their split is less certain.</span></li>
     </ol>
     <h4 className="mt-1 mb-2 text-muted text-[11px] font-bold tracking-[.14em] uppercase">Biggest driver effects · {noun} · before {skills.status === 'ok' && skills.data ? shortName(skills.data.event.name) : year}</h4>
-    {skills.status === 'loading' ? <Loading/> : !shown.length ? <Empty>No driver estimates for {year}.</Empty>
+    {skills.status === 'loading' ? <Loading shape="bars" rows={6}/> : !shown.length ? <Empty>No driver estimates for {year}.</Empty>
       : <ul className="gap-0.5 grid">{shown.map(r => <li key={r.driver.id} className="tint py-2 gap-3 grid grid-cols-[minmax(0,1.4fr)_1fr_70px] items-center text-[13.5px]" style={colour(r.team?.name, year)}
         {...tip({ who: r.driver.name, side: `${r.comparisons} comparisons`, big: `${Math.abs(r.skill_pct!).toFixed(2)} %`, say: `of lap time ${r.skill_pct! < 0 ? 'quicker' : 'slower'} than the average driver`, foot: `give or take ${(r.skill_sd_pct ?? 0).toFixed(2)} %` })}>
         <span className="pace-team"><i/>{r.driver.name}<small>{r.team ? teamDisplayName(r.team.name, year) : ""}</small></span>

@@ -66,7 +66,7 @@ export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seas
     <Segments label="Who" options={['Drivers', 'Constructors'] as const} value={entity} change={setEntity}/>
     <Segments label="Show" options={['All', 'Current'] as const} value={currentOnly ? 'Current' : 'All'} change={v => setCurrentOnly(v === 'Current')}/>
   </>}>
-    {state.status === 'loading' ? <Loading/> : state.status === 'error' ? <ErrorState message="The leaderboard could not be loaded." retry={() => location.reload()}/>
+    {state.status === 'loading' ? <Loading shape="table" rows={20}/> : state.status === 'error' ? <ErrorState message="The leaderboard could not be loaded." retry={() => location.reload()}/>
       : <div className="overflow-auto [scrollbar-width:thin]"><table className="dir-table">
         <thead><tr><th>#</th><th>{entity === 'Drivers' ? 'Driver' : 'Constructor'}</th>
           {cols.map(c => <th key={c.key} aria-sort={sort.key === c.key ? (sort.desc ? 'descending' : 'ascending') : undefined}>

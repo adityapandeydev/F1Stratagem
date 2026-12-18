@@ -29,7 +29,7 @@ const raceFirstsDd = 'text-[color:var(--series,var(--text))] text-[12.5px] font-
 export function SeasonPage() {
   const year = Number(useParams().season)
   if (!Number.isInteger(year) || year < 1950 || year > 2100) return <NotFound />
-  return <ChampionshipPage key={year} year={year} title={String(year)} links={<SeasonLinks year={year}/>}>
+  return <ChampionshipPage year={year} title={String(year)} links={<SeasonLinks year={year}/>}>
     <SeasonNotes year={year}/>
     <SeasonPoints year={year}/>
     <RaceGrid year={year}/>
@@ -54,7 +54,7 @@ function RaceGrid({ year }: { year: number }) {
   const upcoming: Weekend[] = calendar.status === 'ok' && calendar.data ?
     calendar.data.weekends.filter(w => w.status !== 'cancelled' && w.round && !ran.some(r => r.event.round === w.round)) : []
   return <Card className="champ-full race-section" eyebrow="Races" title={`${year} Grand Prix results`}>
-    {races.status === 'loading' ? <Loading label="Loading races…"/>
+    {races.status === 'loading' ? <Loading shape="cards" rows={24}/>
       : races.status === 'error' && races.error.status !== 404 ? <ErrorState message="The races could not be loaded." retry={() => location.reload()}/>
       : !ran.length && !upcoming.length ? <Empty>No races of {year} have results yet.</Empty>
       : <ol className="gap-2.5 grid grid-cols-[repeat(auto-fill,minmax(212px,1fr))]">

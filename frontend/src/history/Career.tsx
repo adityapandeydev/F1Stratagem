@@ -25,7 +25,7 @@ export function CareerCard({ id, session }: { id: string; session: 'qualifying' 
   const state = useApi(signal => api.career(id, session, signal), [id, session])
   const [view, setView] = useState<typeof VIEWS[number]>(VIEWS[0])
   const title = 'Their career, year by year'
-  if (state.status === 'loading') return <Card title={title}><Loading/></Card>
+  if (state.status === 'loading') return <Card title={title}><Loading shape="lines"/></Card>
   if (state.status === 'error') return <Card title={title}>{state.error.status === 404 ? <Empty>This career is not measured yet.</Empty> : <ErrorState message="The career could not be loaded." retry={() => location.reload()}/>}</Card>
   const d = state.data, known = d.seasons.filter(measured)
   const head = { eyebrow: `Every season against the drivers of that season · ${session === 'race' ? 'race pace' : 'qualifying'}`, title, className: 'upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap' }
@@ -53,7 +53,7 @@ export function CareerCard({ id, session }: { id: string; session: 'qualifying' 
 
 const Tile = ({ label, big, children }: { label: string; big: string; children: ReactNode }) => <div className="px-5 py-4.25 gap-0.75 grid content-start rounded-[18px] border border-line bg-surface-2">
   <small className="text-muted text-[10.5px] font-bold tracking-[.12em] uppercase">{label}</small>
-  <b className="text-[34px] font-light tracking-[-.03em] leading-[1.15]">{big}</b><span className="text-muted text-[12.5px] leading-[1.45]">{children}</span></div>
+  <b data-figure="" className="text-[34px] font-light tracking-[-.03em] leading-[1.15]">{big}</b><span className="text-muted text-[12.5px] leading-[1.45]">{children}</span></div>
 
 /** Seasons in a row, split where `cut` says a new run starts. */
 const split = <S extends CareerSeason>(list: S[], cut: (a: S, b: S) => boolean) => list.reduce<S[][]>((r, s) => {

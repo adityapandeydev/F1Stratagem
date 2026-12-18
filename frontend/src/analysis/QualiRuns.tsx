@@ -39,7 +39,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
   const runsOf = useApi(signal => shownCode ? api.qualiRuns(d.event.event_key, session, shownCode.toLowerCase(), signal) : Promise.resolve(null),
     [d.event.event_key, session, shownCode])
   const title = 'Run to run'
-  if (state.status === 'loading') return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Loading/></Card>
+  if (state.status === 'loading') return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · one driver, every run`} title={title}><Loading shape="table"/></Card>
   if (state.status === 'error') return null
   const drivers = listed
   const traces = runsOf.status === 'ok' && runsOf.data ? runsOf.data.traces : []
@@ -89,7 +89,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
         </tr> })}</tbody>
     </table></div>
     {runs.length < 2 ? <Empty>{me.driver.code} set one timed run in this session: nothing to compare.</Empty>
-      : runsOf.status === 'loading' ? <Loading/>
+      : runsOf.status === 'loading' ? <Loading shape="lines"/>
       : !a || !b ? <Empty>Pick two runs.</Empty>
       : <Compare a={a} b={b} d={d} year={year} map={map}/>}
     <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them." m={qualiRuns}

@@ -1,3 +1,5 @@
+import { Hold } from '../motion/Hold'
+import { Frames, type FrameSet } from '../ui/Frames'
 import { Fragment, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
 import { storyGaps, storyPace, storyStints } from '../methods/race'
@@ -79,8 +81,8 @@ export function SessionSwitch({ race, session, set }: { race?: RaceSummary; sess
   return race?.event.has_sprint ? <Segments label="Session" options={['Race', 'Sprint'] as const} value={session} change={set}/> : null
 }
 
-function Gate({ state, year, children }: { state: ReturnType<typeof useRaceLaps>['state']; year: number; children: ReactNode }) {
-  if (state.status === 'loading') return <Loading label="Loading the laps…"/>
+function Gate({ state, year, of, children }: { state: ReturnType<typeof useRaceLaps>['state']; year: number; of: FrameSet; children: ReactNode }) {
+  if (state.status === 'loading') return <Frames of={of} label="Loading the laps…"/>
   if (state.status === 'error') return <Card className="champ-full" title="No laps"><Empty>{state.error.status === 404
     ? (year < 2018 ? 'Lap data starts in 2018.' : 'No laps published for this session yet.') : 'The laps could not be loaded.'}</Empty></Card>
   return <>{children}</>
@@ -90,9 +92,10 @@ function Gate({ state, year, children }: { state: ReturnType<typeof useRaceLaps>
 export function RaceStory({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   const race = races.find(r => r.event.round === round)
-  if (!round) return <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/><PickRace year={year} view="race-story" races={races}/></>
   const shown = shownSession(race, session)
-  return <RaceStoryFor key={`${year}-${round}-${shown}`} year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>
+  return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{!round
+    ? <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/><PickRace year={year} view="race-story" races={races}/></>
+    : <RaceStoryFor year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
 
 function RaceStoryFor({ year, round, session, switcher }: { year: number; round: number; session: 'Race' | 'Sprint'; switcher: ReactNode }) {
@@ -105,7 +108,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
   const neutral = ev.status === 'ok' ? ev.data.neutral : []
   // Top 10: the first ten finishers in colour, the rest of the field in grey behind them
   const hi = new Set((scope === 'Top 10' ? drivers.slice(0, 10) : drivers).map(d => d.id))
-  return <Gate state={state} year={year}>
+  return <Gate state={state} year={year} of="race-story">
     <div className="story-bar">{switcher}<Segments label="Drivers" options={['Top 10', 'All'] as const} value={scope} change={setScope}/>
       <p className="story-chips gap-1.5 flex flex-wrap">{drivers.map(d => <button key={d.id} type="button" className={'tint px-2.25 py-1 gap-1.5 rounded-pill border border-line inline-flex items-center bg-transparent text-ink text-[12px] font-semibold cursor-pointer [&.on]:border-(color:--series) [&.on]:bg-[color-mix(in_srgb,var(--series)_18%,transparent)] enabled:cursor-pointer' + (focus === d.id ? ' on' : '')}
         style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} {...tip(focus === d.id ? 'Show everyone again' : 'Highlight this driver')}><i className="rounded-[2px] w-0.75 h-3 bg-(color:--series)"/>{d.code}</button>)}</p>
@@ -126,7 +129,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
 
 // ---- charts ---------------------------------------------------------------------------
 
-const Wd = 1200, Hd = 420, L = 44, R = 56, T = 14, B = 26
+const Wd = 1200, Hd = 420, L = 58, R = 56, T = 14, B = 26
 
 function Axes({ laps, y, ticks, label }: { laps: number; y: (v: number) => number; ticks: number[]; label: (v: number) => string }) {
   const x = (l: number) => L + (l - 1) / Math.max(1, laps - 1) * (Wd - L - R)
@@ -229,7 +232,7 @@ function Smoothed({ drivers, hi, year, focus, neutral }: ChartProps) {
 function PairLaps({ da, db, common, tint }: { da: Driver; db: Driver; common: number[]; tint: (d: Driver) => CSSProperties }) {
   const n = common.length
   if (!n) return null
-  const W4 = 1200, H4 = 230, l0 = 44, r0 = 10, t0 = 10, b0 = 22
+  const W4 = 1200, H4 = 230, l0 = 58, r0 = 10, t0 = 10, b0 = 22
   const x = (i: number) => l0 + i * (W4 - l0 - r0) / Math.max(1, n - 1)
   const t = [da, db].flatMap(d => common.map(c => d.byLap.get(c)!).filter(l => l.clean && l.time != null).map(l => l.time!)).sort((p, q) => p - q)
   if (!t.length) return null
@@ -331,9 +334,10 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
 /** Strategies: every driver's stints across the race, in finishing order. */
 export function Strategies({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
-  if (!round) return <><SeasonStrategies year={year} races={races}/><PickRace year={year} view="strategies" races={races}/></>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
-  return <StrategiesFor key={`${year}-${round}-${shown}`} year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>
+  return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{!round
+    ? <><SeasonStrategies year={year} races={races}/><PickRace year={year} view="strategies" races={races}/></>
+    : <StrategiesFor year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
 
 function StrategiesFor({ year, round, session, switcher }: { year: number; round: number; session: 'Race' | 'Sprint'; switcher: ReactNode }) {
@@ -343,13 +347,13 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
   const pits = useApi(signal => api.pitStops(eventKey(year, round), id, signal), [year, round, id])
   const events = ev.status === 'ok' ? ev.data : null
   const laps = Math.max(1, events?.laps ?? 0, ...drivers.map(d => d.laps.at(-1)?.lap ?? 0))
-  return <Gate state={state} year={year}>
+  return <Gate state={state} year={year} of="strategies-race">
     <div className="story-bar">{switcher}</div>
     <Card className="champ-full" eyebrow="Strategies" title="Every stint" actions={<StintLegend ev={events}/>}>
       <StintChart drivers={drivers} ev={events} year={year}/>
     </Card>
     {pits.status === 'ok' ? <StopLanes d={pits.data} neutral={events?.neutral ?? []} laps={laps} year={year}/>
-      : <Card className="champ-full" eyebrow="Pit stops" title="When they stopped">{pits.status === 'loading' ? <Loading/> : <Empty>No pit stops in this session.</Empty>}</Card>}
+      : <Card className="champ-full" eyebrow="Pit stops" title="When they stopped">{pits.status === 'loading' ? <Loading shape="lanes" rows={8}/> : <Empty>No pit stops in this session.</Empty>}</Card>}
     {id === 'race' && <SafetyCarLuck year={year} round={round}/>}
     {events && <Plans d={events} year={year}/>}
     <RacePitStops year={year} round={round} session={id}/>

@@ -1,9 +1,10 @@
+import { Frames } from '../ui/Frames'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { ErrorState, Loading } from '../ui/States'
+import { ErrorState } from '../ui/States'
 import { Method } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import { shortName } from '../seasons/shared'
@@ -97,7 +98,7 @@ export function ChampionsView() {
     const n = new URLSearchParams(q); n.set('drivers', next.join(',')); n.set('span', s); n.set('basis', b); n.set('session', f); return n }, { replace: true })
   const ds = useMemo(() => picks.status === 'ok' ? picks.data : [], [picks])
   const picked = usePicked(ds)
-  if (all.status === 'loading' || picks.status === 'loading') return <Loading label="Loading the champions…"/>
+  if (all.status === 'loading' || picks.status === 'loading') return <Frames of="champions"/>
   if (all.status === 'error') return <ErrorState message="The champions could not be loaded." retry={() => location.reload()}/>
   if (picks.status === 'error') return <ErrorState message="These drivers could not be loaded." retry={() => set(DEFAULT)}/>
   const data = all.data

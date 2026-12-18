@@ -1,20 +1,13 @@
 import type { ReactNode } from 'react'
 import type { ApiState } from '../api/useApi'
+import { useWaiting } from '../motion/Hold'
+import { Shape, type ShapeName } from './Shape'
 
-// the bar lengths of a skeleton's rows: a gentle descent like a ranked table, fixed so it never jumps between renders
-const ROWS = [94, 88, 83, 79, 72, 68, 63, 58, 53, 47, 42, 38]
-const NAMES = [112, 98, 120, 90, 106, 86, 116, 94, 102, 88, 110, 92]
-
-/** Data on its way: the shape of what is coming (rows, team stripes, bars) with one light sweeping across every skeleton on
- *  the page in step. It fades in after a moment, so quick loads never flash it; the label is for screen readers. */
-export function Loading({ label = 'Loading…', rows = 6 }: { label?: string; rows?: number }) {
-  return <div className="skeleton" role="status" aria-live="polite">
-    <span className="sr-only">{label}</span>
-    {ROWS.slice(0, Math.max(1, Math.min(rows, ROWS.length))).map((w, i) => <div key={i} className="sk-row" aria-hidden="true">
-      <span className="sk-dot"/><span className="sk-stripe"/><span className="sk-name" style={{ width: NAMES[i] }}/>
-      <span className="sk-bar" style={{ width: w + '%' }}/><span className="sk-val"/>
-    </div>)}
-  </div>
+/** One card's data on its way: the empty chart of the kind that is coming (`shape`), with its axes and places but no figures. A
+ *  view that loads several cards at once shows them all with Frames. */
+export function Loading({ label = 'Loading…', shape = 'bars', rows }: { label?: string; shape?: ShapeName; rows?: number }) {
+  useWaiting(true)
+  return <Shape name={shape} rows={rows} label={label}/>
 }
 
 export function Empty({ children }: { children: ReactNode }) {

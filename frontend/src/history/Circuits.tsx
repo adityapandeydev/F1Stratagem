@@ -1,3 +1,4 @@
+import { Frames } from '../ui/Frames'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router'
 import { getJson } from '../api/client'
@@ -57,7 +58,7 @@ export function CircuitsIndex() {
     <header className="-mt-1.5">
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">Circuits</h1></div>
     </header>
-    {state.status === 'loading' ? <Loading label="Loading circuits…"/>
+    {state.status === 'loading' ? <Loading shape="cards" rows={16}/>
       : state.status === 'error' ? <ErrorState message="The circuits could not be loaded." retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow="Every circuit that held a championship race"
         title={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} actions={<>
@@ -109,7 +110,7 @@ export function CircuitPage() {
         <p className="eyebrow">{c ? [c.code, c.locality, c.country].filter(Boolean).join(' · ') : 'Circuit'}</p>
         <h1 id="circuit-title" className="bg-transparent bg-none text-ink font-[760] tracking-[-.045em] leading-[.95]">{c?.name ?? '…'}</h1></div>
     </header>
-    {state.status === 'loading' ? <Loading label="Loading the circuit…"/>
+    {state.status === 'loading' ? <Frames of="circuit"/>
       : state.status === 'error' ? <ErrorState message="The circuit could not be loaded." retry={() => location.reload()}/>
       : d && <>
         <MapCard key={`map-${d.circuit.id}`} circuit={d.circuit} layouts={d.layouts}/>
@@ -175,7 +176,7 @@ function MapCard({ circuit, layouts }: { circuit: CircuitEntry; layouts: LayoutS
   </>}>
     {circuit.map === 'none' ? <div className="track-well circuit-well"><Drawing id={circuit.drawing} className="large"/>
         <p className="track-source">F1DB's drawing of the latest layout (CC BY 4.0): no timing data exists for this circuit (it starts in 2018), so no speed, turns or pit lane</p></div>
-      : state.status === 'loading' ? <Loading label="Loading the map…"/>
+      : state.status === 'loading' ? <Loading shape="map"/>
       : state.status === 'error' ? <ErrorState message="The map could not be loaded." retry={() => location.reload()}/>
       : map && <div className="track-well circuit-well"><CircuitMapView map={map} zones={zoneKind}/>
         <p className="track-source">{map.kind === 'outline' ? 'Outline only, from bacinger/f1-circuits (MIT): there is no timing data of this circuit, so no speed, turns or pit lane' : mapNote(map)}{map.pit ? '' : ` · ${map.pit_source}`}</p></div>}

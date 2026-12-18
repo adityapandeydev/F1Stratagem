@@ -1,10 +1,11 @@
+import { Frames } from '../ui/Frames'
 import { Fragment, useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { envelope } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
@@ -36,7 +37,7 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
   const se = useApi(signal => round == null ? api.seasonEnvelope(year, signal) : Promise.resolve(null), [year, round])
   const state = round != null ? ev : se
   const title = 'Acceleration, braking and cornering'
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="envelope" year={year}/>
   if (state.status === 'error' || !state.data) return <Card className="champ-full" eyebrow="Car envelope" title={title}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'Not measured for this ' + (round != null ? 'session.' : 'season yet.')}</Empty></Card>
   let columns: EnvelopeColumn[], rows: Row[], demand: (number | null)[] = []

@@ -1,7 +1,9 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { NotFound } from '../pages/NotFound'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { eventKey, seasonRaces, seasonsList, shortName } from '../seasons/shared'
@@ -62,7 +64,7 @@ export function AnalysisIndex() {
   const seasons = useApi(seasonsList, [])
   const [search] = useSearchParams(), asked = search.get('view'), view = views.some(v => v.id === asked) ? asked : 'race-pace'
   const here = useLocation().pathname === '/analysis'  // while the page transition plays this panel is still mounted: redirect once only
-  if (seasons.status === 'loading') return <main className={`championship analysis ${championshipClass}`}><Loading/></main>
+  if (seasons.status === 'loading') return <main className={`championship analysis ${championshipClass}`}><Frames of="pace"/></main>
   if (!here) return null
   const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
   return <Navigate replace to={`/analysis/${latest}/${view}`}/>
@@ -126,9 +128,9 @@ export function AnalysisPage() {
       </div>)}
     </nav>
     {view.id === 'race-pace' || view.id === 'qualifying-pace'
-      ? <><PaceView key={view.id + year} session={view.id === 'race-pace' ? 'race' : 'qualifying'} year={year} round={round}
-        codes={new Map(list.map(r => [r.event.event_key, raceCode(r.event)]))}/>
-        {view.id === 'race-pace' && !round && <Development key={`develop-${year}`} year={year} races={list}/>}
+      ? <><Hold key={view.id} id={String(year)}><PaceView session={view.id === 'race-pace' ? 'race' : 'qualifying'} year={year} round={round}
+        codes={new Map(list.map(r => [r.event.event_key, raceCode(r.event)]))}/></Hold>
+        {view.id === 'race-pace' && !round && <Hold id={String(year)}><Development year={year} races={list}/></Hold>}
         {view.id === 'race-pace' && <SaturdaySunday year={year} round={round}/>}</>
       : view.id === 'car-profile' ? <CarProfile year={year} round={round} races={list}/>
       : view.id === 'circuit-fit' ? <CircuitFit year={year} round={round}/>
@@ -139,8 +141,8 @@ export function AnalysisPage() {
       : view.id === 'fastest-laps' ? <FastestLaps year={year} round={round} races={list}/>
       : view.id === 'tyres' ? <Tyres year={year} round={round} races={list}/>
       : view.id === 'strategies' ? <Strategies year={year} round={round} races={list}/>
-      : view.id === 'teammates' ? <TeammatesView key={year + (asOf ?? '')} year={year} asOf={asOf} round={round} races={list}/>
-      : view.id === 'drivers' ? <FieldView key={year + (asOf ?? '')} year={year} asOf={asOf}/>
+      : view.id === 'teammates' ? <Hold id={year + (asOf ?? '')}><TeammatesView year={year} asOf={asOf} round={round} races={list}/></Hold>
+      : view.id === 'drivers' ? <Hold id={year + (asOf ?? '')}><FieldView year={year} asOf={asOf}/></Hold>
       : view.id === 'driver-swap' ? <DriverSwapView year={year} round={round}/>
       : view.id === 'cornering-style' ? <CorneringStyle year={year} round={round} races={list}/>
       : view.id === 'across-eras' ? <AcrossErasView/>

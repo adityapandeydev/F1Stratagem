@@ -33,4 +33,24 @@ html { scrollbar-gutter: stable; }
 .page { min-height: 100dvh; display: flex; flex-direction: column; }
 .page > .route-stage { margin-bottom: 32px; }
 .page > footer { margin-top: auto; }
+
+/* the cards (motion/engine.ts). A card waits unseen until it is scrolled to, then rises and its data comes in */
+[data-wait] { opacity: 0; }
+[data-wait] *, [data-layer=waiting] * { animation-play-state: paused !important; }
+/* a mark or row that is picked or put back changes its colour softly */
+.card svg :is(path, polyline, line, circle, rect, text, g) { transition: opacity .28s ease, stroke .28s ease, stroke-width .28s ease, stroke-opacity .28s ease, fill .28s ease, fill-opacity .28s ease; }
+.card :is(td, th, tr, li) { transition: background-color .28s ease, color .28s ease, opacity .28s ease; }
+[data-easing] { overflow: clip; }
+/* what a card showed before, on its way out */
+[data-haunted] { position: relative; }
+[data-ghost] { position: absolute; overflow: hidden; pointer-events: none; }
+[data-ghost] *, [data-layer=leaving] * { animation: none !important; transition: none !important; }
+/* two sets of cards, the old one on the page until the new one has its data (motion/Hold.tsx) */
+.route-panel { position: relative; }
+[data-layer=shown] { display: contents; }
+[data-layer=waiting], [data-layer=leaving] { position: absolute; left: 0; right: 0; display: grid; gap: var(--section-gap, 20px); pointer-events: none; }
+[data-layer=waiting] { top: 0; height: 0; overflow: hidden; visibility: hidden; }
+/* the cards on the page while the next ones load */
+[data-stale] > * { opacity: .55; transition: opacity .25s ease .25s; }
+@media print { [data-wait] { opacity: 1; } }
 }

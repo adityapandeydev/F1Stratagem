@@ -28,7 +28,7 @@ export const useFastest = (kind: Kind) => useApi(signal => api.fastestDrivers(ki
 type State = ReturnType<typeof useFastest>
 
 /** The state of the data when there is no card to draw yet. */
-const waiting = (s: State) => s.status === 'loading' ? <Loading/> : s.status === 'error'
+const waiting = (s: State) => s.status === 'loading' ? <Loading shape="bars" rows={20}/> : s.status === 'error'
   ? s.error.status === 404 ? <Empty>The fastest drivers are not measured yet.</Empty> : <ErrorState message="The fastest drivers could not be loaded." retry={() => location.reload()}/> : null
 
 /** The ranking. `canCompare`: whether the teammate graph has the driver (from 1996); `onPick` compares them in their best of those seasons.

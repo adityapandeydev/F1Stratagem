@@ -71,7 +71,7 @@ export function RacePage() {
     <AnimatePresence mode="popLayout" initial={false} custom={step.dir}>
       <motion.main key={`${year}-${round}`} className="championship race-page w-full" aria-labelledby="race-title"
         custom={step.dir} variants={slide} initial="enter" animate="center" exit="exit">
-        {races.status === 'loading' ? <Loading label="Loading the race…"/>
+        {races.status === 'loading' ? <Loading shape="table" rows={20}/>
           : races.status === 'error' ? <ErrorState message="The race could not be loaded." retry={() => location.reload()}/>
           : <Race year={year} race={list[i]} prev={prev} next={next} session={session} setSession={setSession}/>}
       </motion.main>
@@ -122,7 +122,7 @@ function Race({ year, race, prev, next, session, setSession }: { year: number; r
 
 function ResultsTable({ season, keyed, session }: { season: number; keyed: string; session: 'race' | 'sprint' }) {
   const state = useCachedJson<EventResults>(resultsPath(keyed, session))
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Loading shape="table" rows={20}/>
   if (state.status === 'error') return state.error.status === 404 ? <Empty>No {session} classification published.</Empty>
     : <ErrorState message="The classification could not be loaded." retry={() => location.reload()}/>
   const rows = state.data.results
@@ -174,7 +174,7 @@ function status(r: ResultRow) {
 
 function QualifyingTable({ season, keyed }: { season: number; keyed: string }) {
   const state = useCachedJson<EventQualifying>(qualifyingPath(keyed))
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Loading shape="table" rows={20}/>
   if (state.status === 'error') return state.error.status === 404 ? <Empty>No qualifying classification published for this race.</Empty>
     : <ErrorState message="Qualifying could not be loaded." retry={() => location.reload()}/>
   const rows = state.data.results

@@ -34,7 +34,7 @@ function LapLine({ d, laps, height, pxS }: { d: TrafficDriver; laps: number; hei
 export function RaceConsistency({ year, round, session, laps, steps }: { year: number; round: number; session: 'race' | 'sprint'; laps: number | null; steps: Map<string, number> }) {
   const state = useApi(signal => api.traffic(eventKey(year, round), session, signal), [year, round, session])
   return <Card className="champ-full" eyebrow="Consistency" title="Who drove the steadiest laps">
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="ranges" rows={20}/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Consistency is measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
       : <LapLines drivers={state.data.drivers} year={year} laps={laps} steps={steps}/>}
     <Method m={steadyRace}/>

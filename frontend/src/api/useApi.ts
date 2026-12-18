@@ -1,4 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { arm } from '../motion/engine'
+import { useWaiting } from '../motion/Hold'
 import { ApiError } from './client'
 
 /** `stale`: the data of the previous request, kept on screen while the next one loads (the page stays; only new data moves
@@ -25,11 +27,12 @@ export function useApi<T>(load: (signal: AbortSignal) => Promise<T>, deps: unkno
     bump(1)
     setState(s => s.status === 'ok' ? { ...s, stale: true } : { status: 'loading' })
     load(ctl.signal).then(
-      data => { if (!ctl.signal.aborted) setState({ status: 'ok', data }) },
+      data => { if (!ctl.signal.aborted) { arm(); setState({ status: 'ok', data }) } },
       e => { if (!ctl.signal.aborted) setState({ status: 'error', error: e instanceof ApiError ? e : new ApiError(0, 'unknown', String(e)) }) },
     ).finally(finish)
     return () => { ctl.abort(); finish() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
+  useWaiting(state.status === 'loading')
   return state
 }

@@ -17,7 +17,7 @@ const ord = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st
 export function BestYearsCard({ kind, setKind }: { kind: Kind; setKind: (k: Kind) => void }) {
   const state = useApi(signal => api.typicalCareer(kind, signal), [kind])
   const title = 'When drivers are at their best'
-  if (state.status === 'loading') return <Card title={title}><Loading/></Card>
+  if (state.status === 'loading') return <Card title={title}><Loading shape="lines"/></Card>
   if (state.status === 'error') return <Card title={title}>{state.error.status === 404 ? <Empty>Careers are not measured yet.</Empty> : <ErrorState message="The typical career could not be loaded." retry={() => location.reload()}/>}</Card>
   const { by_year: year, by_age: age } = state.data, top = Math.max(...[...year.points, ...age.points].map(p => p.behind.hi))
   return <Card eyebrow={`A typical driver, from ${year.peak.drivers} careers of four seasons or more · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} actions={<KindSwitch kind={kind} set={setKind}/>}>

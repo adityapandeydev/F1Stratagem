@@ -28,7 +28,7 @@ export function ClosestGridsCard() {
   const [by, setBy] = useState<typeof BY[number]>(BY[0])
   const state = useApi(signal => api.closestGrids(kind, signal), [kind])
   const head = { title: 'The closest grids', className: 'upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap' }
-  if (state.status === 'loading') return <Card {...head}><Loading/></Card>
+  if (state.status === 'loading') return <Card {...head}><Loading shape="bars" rows={9}/></Card>
   if (state.status === 'error') return <Card {...head}><ErrorState message="The seasons could not be compared." retry={() => location.reload()}/></Card>
   const all = state.data.seasons, last = by === BY[1], at = (s: GridSeason) => last ? s.last : s.middle
   const order = [...all].sort((a, b) => at(a).rank - at(b).rank || a.season - b.season), top = order.slice(0, ROWS), now = all[all.length - 1]
@@ -90,4 +90,4 @@ export function ClosestGridsCard() {
 
 const Tile = ({ label, big, children }: { label: string; big: string; children: React.ReactNode }) => <div className="px-5 py-4.25 gap-0.75 grid content-start rounded-[18px] border border-line bg-surface-2">
   <small className="text-muted text-[10.5px] font-bold tracking-[.12em] uppercase">{label}</small>
-  <b className="text-[34px] font-light tracking-[-.03em] leading-[1.15]">{big}</b><span className="text-muted text-[12.5px] leading-[1.45]">{children}</span></div>
+  <b data-figure="" className="text-[34px] font-light tracking-[-.03em] leading-[1.15]">{big}</b><span className="text-muted text-[12.5px] leading-[1.45]">{children}</span></div>

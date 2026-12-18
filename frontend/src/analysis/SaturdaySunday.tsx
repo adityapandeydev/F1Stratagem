@@ -1,9 +1,10 @@
+import { Frames } from '../ui/Frames'
 import { Method } from '../ui/Method'
 import { satSunRace, satSunSeason } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { TwoSided } from './TwoSided'
@@ -26,7 +27,7 @@ function Shifts({ rows, year, pair }: { rows: Row[]; year: number; pair?: boolea
 export function SaturdaySunday({ year, round }: { year: number; round?: number }) {
   const asOf = round ? eventKey(year, round) : undefined
   const state = useApi(signal => api.saturdaySunday(year, asOf, signal), [year, asOf])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="saturday-sunday" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Saturday vs Sunday" title="Qualifying pace against race pace">
     <Empty>{year < 2018 ? 'Race pace is measured from 2018, when full lap data starts, so there is no Sunday to compare with.'
       : state.error.status === 404 ? 'No race of this season has both a dry qualifying and a measured race yet.' : 'Could not be loaded.'}</Empty></Card>

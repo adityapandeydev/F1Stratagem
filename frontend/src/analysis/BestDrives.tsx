@@ -1,9 +1,10 @@
+import { Frames } from '../ui/Frames'
 import { type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { Empty, ErrorState } from '../ui/States'
 import { Method, type Note } from '../ui/Method'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
@@ -36,7 +37,7 @@ function line(d: RatingDrive) {
 export function BestDrivesView() {
   const [search, setSearch] = useSearchParams()
   const state = useApi(signal => getJson<RatingsDrives>('/api/v1/ratings/drives', signal), [])
-  if (state.status === 'loading') return <Loading label="Loading the drives…"/>
+  if (state.status === 'loading') return <Frames of="best-drives"/>
   if (state.status === 'error') return <ErrorState message="The drives could not be loaded." retry={() => location.reload()}/>
   const all = state.data.seasons.filter(s => s.drives.length > 0)
   if (!all.length) return <Card className="champ-full"><Empty>No season is rated yet.</Empty></Card>

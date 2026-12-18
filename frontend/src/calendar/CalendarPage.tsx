@@ -1,7 +1,8 @@
+import { Frames } from '../ui/Frames'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { useApi } from '../api/useApi'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { seasonCalendar } from '../weekend/calendar'
 import type { SeasonCalendar } from '../api/types/season-calendar'
 import { sunsetUtc } from './geo'
@@ -59,7 +60,7 @@ export function CalendarPage() {
         <Link className="px-4.5 py-2.75 rounded-[14px] border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build">Build your own</Link>
       </div>
     </header>
-    {cal.status === 'loading' || year == null ? <Loading/>
+    {cal.status === 'loading' || year == null ? <Frames of="calendar"/>
       : cal.status === 'error' || !cal.data ? <Empty>No calendar published for {year} yet.</Empty>
       : <Fragment key={cal.data.season}>
         <Summary cal={cal.data} all={all}/>

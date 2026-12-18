@@ -4,6 +4,7 @@ import { Link, useLocation, useOutlet } from 'react-router'
 import { BootIntro, shouldShowIntro } from './components/BootIntro'
 import { Header } from './components/Header'
 import { RequestLine } from './components/RequestLine'
+import { headed, startMotion } from './motion/engine'
 import './motion.css'
 
 const RoutePanel = forwardRef<HTMLDivElement, { children: ReactNode; covered: boolean }>(
@@ -64,18 +65,25 @@ function useRouteHeight(pathname: string) {
  *  next) keeps the page and animates only the new data; changing section or level is a page transition. */
 // one panel per page kind: History pages are a level deeper (/history/seasons/*)
 const pageKey = (pathname: string) => {
+  if (pathname.startsWith('/ratings')) return 'ratings' // the season and its races are one page with two pickers
   const depth = pathname.startsWith('/history/') ? 3 : 2
   return pathname.split('/').map((part, i) => i >= depth && part ? '*' : part).join('/')
 }
 
 export function Layout() {
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const stage = useRouteHeight(pathname)
   const outlet = useOutlet()
   // the boot covers the page until it reveals it, and stays on top until it finishes
   const [intro, setIntro] = useState(shouldShowIntro)
   const [covered, setCovered] = useState(intro)
   const revealPage = useCallback(() => setCovered(false), [])
+  const from = useRef(pathname + search)
+  useLayoutEffect(() => {
+    if (from.current !== pathname + search) headed(from.current, pathname + search)
+    from.current = pathname + search
+  }, [pathname, search])
+  useLayoutEffect(() => covered ? undefined : startMotion(stage.current!), [covered, stage])
   const finishIntro = useCallback(() => setIntro(false), [])
   return (
     <MotionConfig reducedMotion="user">

@@ -89,8 +89,6 @@
 .cpx-kind-straight { stroke: #338ced; color: #338ced; } .cpx-kind-flat { stroke: #8fc1f5; color: #8fc1f5; }
 
 /* car profile: the lap's leaders beside its make-up */
-.cpx-lead > .card { animation: section-enter 640ms cubic-bezier(.18,.82,.22,1) backwards; }
-.cpx-lead > .card + .card { animation-delay: 80ms; }
 .cpx-sub { margin: 26px 0 8px; }
 .cpx-won b { text-align: right; }
 
@@ -194,7 +192,7 @@
 }
 
 /* top speed */
-.ts-tile { display: grid; gap: 4px; align-content: start; animation: section-enter 640ms cubic-bezier(.18,.82,.22,1) backwards; }
+.ts-tile { display: grid; gap: 4px; align-content: start; }
 .ts-one .ts-tow { display: block; columns: 2; column-gap: 40px; }
 .ts-one .ts-tow li { break-inside: avoid; margin-bottom: 2px; }
 @media (max-width: 900px) { .ts-one .ts-tow { columns: 1; } }

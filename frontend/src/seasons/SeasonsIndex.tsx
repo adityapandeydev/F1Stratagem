@@ -37,8 +37,7 @@ export function SeasonsIndex() {
         <nav className="gap-1.5 flex flex-wrap" aria-label="Jump to a decade">
           {[...decades.keys()].map(d => <a className="px-3 py-1.5 rounded-[99px] border border-line bg-surface text-muted text-[13px] font-semibold transition-[color,background] duration-200 hover:bg-pressed hover:text-ink" key={d} href={'#decade-' + d} onClick={glide}>{d}s</a>)}
         </nav>
-        {[...decades].map(([decade, list], i) => <section key={decade} id={'decade-' + decade} className="scroll-mt-22.5 animate-[section-enter_640ms_cubic-bezier(.18,.82,.22,1)_calc(var(--i)_*_70ms)_backwards] [&&]:motion-reduce:animate-none"
-          style={{ '--i': Math.min(i, 4) } as React.CSSProperties}>
+        {[...decades].map(([decade, list]) => <section key={decade} id={'decade-' + decade} className="scroll-mt-22.5">
           <h2 className="mb-3 text-muted text-[13px] font-bold tracking-[.14em] uppercase">{decade}s</h2>
           <div className="gap-3 grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))]">{list.map((s, j) => <SeasonTile key={s.season} s={s} index={j}/>)}</div>
         </section>)}

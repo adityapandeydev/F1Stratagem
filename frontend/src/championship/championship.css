@@ -39,21 +39,13 @@
 .round-options small { min-width: 3ch; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .leader-margins .chip { animation: standing-enter 300ms ease-out 120ms both; }
 @keyframes leader-enter { from { opacity: 0; transform: translateX(-12px); filter: blur(5px); } }
-/* Page reveal: the heading, then each card in reading order, rises into place. */
-.championship > *, .champ-lead > *, .champ-three > * { animation: section-enter 640ms cubic-bezier(.18,.82,.22,1) backwards; }
-.championship > :nth-child(2) { animation-delay: 60ms; }
-.champ-lead > :nth-child(1) { animation-delay: 110ms; } .champ-lead > :nth-child(2) { animation-delay: 170ms; }
-.champ-three > :nth-child(1) { animation-delay: 230ms; } .champ-three > :nth-child(2) { animation-delay: 280ms; }
-.champ-three > :nth-child(3) { animation-delay: 330ms; }
-.championship > .champ-full { animation-delay: 390ms; }
-@keyframes section-enter { from { opacity: 0; transform: translateY(18px) scale(.988); filter: blur(6px); } }
 /* Phones: pickers of a page scrolled past its heading dock in a bar at the bottom; each opens its choices as a sheet. */
 #picker-dock { position: fixed; z-index: 12; left: 12px; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 8px; pointer-events: none; }
 #picker-dock:empty { display: none; }
 @keyframes dock-pill-in { from { opacity: 0; transform: translateY(16px); } }
 @keyframes dock-sheet-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) {
-  .leader-margins .chip, .championship > *, .champ-lead > *, .champ-three > * { animation: none; }
+  .leader-margins .chip { animation: none; }
 }
 /* Scrolled past the heading (desktop): the controls ride in a full-width bar along the top of the window, so a new pick's
    data can be watched animating in anywhere on the page. */

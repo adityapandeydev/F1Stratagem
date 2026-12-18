@@ -1,3 +1,4 @@
+import { Frames } from '../ui/Frames'
 import type { CSSProperties, ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -7,7 +8,7 @@ import type { EventRaceSummary, LapDriver, RaceEventDriver, SummaryLine, Summary
 import { eventKey } from '../seasons/shared'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { tip } from '../ui/tip'
 import { barLeft, barRight } from './bar'
 import { NEUTRAL, TONES } from './LapTape'
@@ -61,7 +62,7 @@ const penalty = (p: SummaryPenalty): [badge: string, words: string] => {
 /** One race or sprint in figures: the podium, who was first at what, the start, who did not finish and the penalties. */
 export function RaceSummaryCard({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
   const state = useApi(signal => api.raceSummary(eventKey(year, round), session, signal), [year, round, session])
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="race-details" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Race summary" title="The details"><Empty>Not measured for this {session}.</Empty></Card>
   const d = state.data, laps = Math.max(1, d.laps ?? 0)
   const counts: [number, string][] = [[d.starters, 'started'], [d.finished, 'finished'], [d.passes, d.passes === 1 ? 'pass on track' : 'passes on track'], [d.stops, d.stops === 1 ? 'pit stop' : 'pit stops'], [d.penalties.length, d.penalties.length === 1 ? 'penalty' : 'penalties']]

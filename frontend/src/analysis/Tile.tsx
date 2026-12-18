@@ -7,7 +7,7 @@ export function Tile({ label, big, unit, say, tone, drawing, icon, about, classN
   return <div style={{ ...style, '--tone': tone } as CSSProperties} {...tip(about)}
     className={`relative min-w-0 px-4 py-3 rounded-[18px] border border-line bg-[radial-gradient(ellipse_120%_120%_at_100%_0,color-mix(in_srgb,var(--tone)_20%,transparent),transparent_65%)] bg-surface-2 ${className}`}>
     <small className="block text-[10.5px] font-bold tracking-[.12em] uppercase text-muted">{label}</small>
-    <p className="mt-0.5 text-[36px] font-extralight tracking-[-.045em] leading-[1.15] tabular-nums whitespace-nowrap">{big}{unit && <small className="ml-1 text-[14px] font-normal tracking-normal text-muted">{unit}</small>}</p>
+    <p data-figure="" className="mt-0.5 text-[36px] font-extralight tracking-[-.045em] leading-[1.15] tabular-nums whitespace-nowrap">{big}{unit && <small className="ml-1 text-[14px] font-normal tracking-normal text-muted">{unit}</small>}</p>
     <p className={`text-[12.5px] leading-[1.35] text-muted ${drawing || icon ? 'pr-11' : ''}`}>{say}</p>
     {drawing && <Drawing id={drawing} className="[&&]:absolute [&&]:right-3.5 [&&]:bottom-3.5 [&&]:m-0 [&&]:w-10.5 [&&]:aspect-square [&&]:bg-(--tone)"/>}
     {icon && <svg viewBox="0 0 48 48" aria-hidden="true" className="absolute right-3.5 bottom-3.5 size-11 fill-none stroke-[color-mix(in_srgb,var(--tone)_85%,var(--text))] text-[color-mix(in_srgb,var(--tone)_85%,var(--text))] [stroke-width:2.6] [stroke-linecap:round] [stroke-linejoin:round] upto-560:hidden">{icon}</svg>}

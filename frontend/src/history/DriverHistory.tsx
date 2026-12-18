@@ -1,9 +1,10 @@
+import { Frames } from '../ui/Frames'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { ErrorState, Loading } from '../ui/States'
+import { ErrorState } from '../ui/States'
 import { HowHardOne } from '../analysis/HowHard'
 import { BasisPicker, Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, RaceFrom, SessionPicker, SideCard, SpanPicker, usePicked, type Basis, type Session, type SpanKey } from '../analysis/Champions'
 import { CareerCard } from './Career'
@@ -28,7 +29,7 @@ export function DriverHistory() {
       <h1 className="text-[clamp(40px,5vw,78px)] font-[760] tracking-[-.045em] leading-[.95] text-ink" id="driver-title">{d?.driver.name ?? (one.status === 'loading' ? '…' : 'Driver')}</h1>
       {d && <p className="mt-2.5 text-muted text-[15px]">{first === last ? first : `${first}–${last}`} · {d.seasons.length} season{d.seasons.length > 1 ? 's' : ''} · last with {d.last_team.name}</p>}
     </header>
-    {one.status === 'loading' || all.status === 'loading' ? <Loading label="Loading the driver…"/>
+    {one.status === 'loading' || all.status === 'loading' ? <Frames of="driver"/>
       : one.status === 'error' ? <ErrorState message="This driver could not be found." retry={() => location.reload()}/>
       : all.status === 'error' ? <ErrorState message="The field could not be loaded." retry={() => location.reload()}/>
       : <>

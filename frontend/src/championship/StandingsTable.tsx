@@ -70,6 +70,6 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
         <td><Sparkline series={r.series} name={r.name}/></td>
       </tr>)}</tbody></table>
     </div>
-    {loading ? <Loading label="Loading standings…"/> : !rows.length && <p className="state empty">No standings available for this selection.</p>}
+    {loading ? <Loading shape="table" rows={20}/> : !rows.length && <p className="state empty">No standings available for this selection.</p>}
   </Card>
 }

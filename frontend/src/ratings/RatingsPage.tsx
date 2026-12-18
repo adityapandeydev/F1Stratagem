@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
+import { useRef, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -8,7 +10,7 @@ import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { ratingsDrive } from '../methods/ratings'
 import { seasonsList } from '../seasons/shared'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { Empty, ErrorState } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
 import { Anatomy, CardKey, catName, CATS, DriverCard, FieldTable, median, place, said, scoresOf, SeasonChart, two, whole, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
@@ -23,24 +25,28 @@ const FIRST = 2018
 export function RatingsPage() {
   const { season: asked, round } = useParams()
   const seasons = useApi(seasonsList, [])
-  if (seasons.status === 'loading') return <main className="championship ratings"><Loading/></main>
+  if (seasons.status === 'loading') return <main className="championship ratings"><Frames of="ratings"/></main>
   const latest = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : new Date().getFullYear()
   const n = Number(asked)
   // an address from before the seasons: /ratings/7 was round 7 of 2026
   if (asked && n > 0 && n < 100) return <Navigate replace to={`/ratings/2026/${n}`}/>
   const year = asked ? n : latest
-  return <SeasonPage key={year} year={year} round={round ? Number(round) : null} years={Array.from({ length: latest - FIRST + 1 }, (_, i) => latest - i)}/>
+  return <SeasonPage year={year} round={round ? Number(round) : null} years={Array.from({ length: latest - FIRST + 1 }, (_, i) => latest - i)}/>
 }
 
 function SeasonPage({ year, round: r, years }: { year: number; round: number | null; years: number[] }) {
   const navigate = useNavigate()
   const season = useApi(signal => getJson<RatingsSeasonResponse>(`/api/v1/ratings/${year}`, signal), [year])
-  const races = season.status === 'ok' ? season.data.races : []
+  const here = season.status === 'ok' && season.data.season === year
+  const races = here ? season.data.races : []
+  // the season or race on the page stays until the season asked for has arrived
+  const view = useRef<{ data: RatingsSeasonResponse; round: number | null } | null>(null)
+  if (here) view.current = { data: season.data, round: r }
   const options = [{ id: 'season', label: `Season ${year}` }, ...[...races].reverse().map(x => ({ id: String(x.round), label: x.name, short: `R${x.round}` }))]
   const shown = r ? races.find(x => x.round === r) : null
   return <main className="championship ratings [--chip:#6f78ff] [--weak:#ff9f0a] light:[--chip:#4f58e6] light:[--weak:#d97706]" aria-labelledby="ratings-title">
     <header className="champ-heading">
-      <div><p className="eyebrow">{year} · {shown ? `round ${shown.round} · ${shown.name}` : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</p>
+      <div><p className="eyebrow">{year} · {shown ? `round ${shown.round} · ${shown.name}` : !here && season.status !== 'error' ? 'season' : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</p>
         <h1 id="ratings-title">Ratings</h1>
         <p className="mt-2 max-w-[640px] text-muted text-[15px] leading-[1.5]">What each driver did with the car he had, in seven categories and a rating out of 10. 90 is what that car was good for; more is beyond it.</p></div>
       <div className="champ-actions analysis-pickers gap-2 flex items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
@@ -50,9 +56,10 @@ function SeasonPage({ year, round: r, years }: { year: number; round: number | n
           options={options} onChange={k => navigate(k === 'season' ? `/ratings/${year}` : `/ratings/${year}/${k}`)}/>
       </div>
     </header>
-    {season.status === 'loading' ? <Loading/>
+    {season.status === 'loading' ? <Frames of="ratings"/>
       : season.status === 'error' ? season.error.status === 404 ? <Card><Empty>{season.error.message}</Empty></Card> : <ErrorState message="The ratings could not be loaded." retry={() => location.reload()}/>
-      : r ? <RaceRatings round={r} season={season.data}/> : <SeasonRatings data={season.data}/>}
+      : view.current && <Hold id={`${view.current.data.season}/${view.current.round ?? 'season'}`}>
+        {view.current.round ? <RaceRatings round={view.current.round} season={view.current.data}/> : <SeasonRatings data={view.current.data}/>}</Hold>}
   </main>
 }
 
@@ -131,7 +138,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
       <SeasonChart name={sel.driver.name} drives={mine} round={round} pick={r => setPicked({ id: sel.driver.id, round: r })} ranks={ranks}/>
       {anat && round != null ? <Anatomy d={anat} race={data.races.find(x => x.round === round)!} eyebrow={`Anatomy of a drive · round ${round}`}/>
         : <Card eyebrow="Anatomy of a drive" title={sel.driver.name}><Empty>No rated drive yet.</Empty></Card>}
-    </div> : detail.status === 'loading' ? <Loading/> : null}
+    </div> : detail.status === 'loading' ? <Frames of="drive"/> : null}
   </>
 }
 
@@ -140,7 +147,7 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
   const state = useApi(signal => getJson<RatingsRaceResponse>(`/api/v1/ratings/${season.season}/${round}`, signal), [season.season, round])
   const [sort, setSort] = useState<string>('Overall')
   const [open, setOpen] = useState<string | null>(null)
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="ratings-race"/>
   if (state.status === 'error') return state.error.status === 404 ? <Empty>{state.error.message}</Empty> : <ErrorState message="This Grand Prix's ratings could not be loaded." retry={() => location.reload()}/>
   const d = state.data
   const rated = d.drivers.filter(x => x.rated && x.overall != null)

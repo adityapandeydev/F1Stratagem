@@ -1,3 +1,5 @@
+import { Hold } from '../motion/Hold'
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { cornerPairs, cornerRace, cornerSeason, cornerStyle } from '../methods/drivers'
@@ -48,14 +50,19 @@ const sectionLabel = (s: StyleSection) => s.turns.length ? 'T' + s.turns[0] + (s
 
 type Point = { driver: LapDriver; f: StyleFigure; sessions?: number }
 
+type SessionLabel = 'Qualifying' | 'Sprint qualifying'
 export function CorneringStyle({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
+  const [chosen, setSession] = useState<SessionLabel>('Qualifying')
+  return <Hold id={`${year}-${round ?? 'season'}`}><Cards year={year} round={round} races={races} chosen={chosen} setSession={setSession}/></Hold>
+}
+
+function Cards({ year, round, races, chosen, setSession }: { year: number; round?: number; races: RaceSummary[]; chosen: SessionLabel; setSession: (s: SessionLabel) => void }) {
   const season = useApi(signal => api.seasonCorneringStyle(year, signal), [year])
   const race = races.find(r => r.event.round === round)
-  const [chosen, setSession] = useState<'Qualifying' | 'Sprint qualifying'>('Qualifying')
   const sessionLabel = race?.event.has_sprint ? chosen : 'Qualifying'
   const session: Session = sessionLabel === 'Qualifying' ? 'qualifying' : 'sprint_qualifying'
   const event = useApi(signal => round != null ? api.corneringStyle(eventKey(year, round), session, signal) : Promise.resolve(null), [year, round, session])
-  if (season.status === 'loading' || event.status === 'loading') return <Loading/>
+  if (season.status === 'loading' || event.status === 'loading') return <Frames of="cornering-style" year={year}/>
   if (season.status === 'error') return <Card className="champ-full" eyebrow="Cornering style" title={`${year} season`}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'No dry qualifying telemetry measured for this season yet.'}</Empty></Card>
   const s = season.data
@@ -268,7 +275,7 @@ function CloseUp({ d, year, session }: { d: EventCorneringStyle; year: number; s
   </div>
   const title = 'One corner, two drivers'
   const eyebrow = `This race · ${pair[0].driver.code} and ${pair[1].driver.code}`
-  if (traces.status !== 'ok' || !traces.data) return <Card className={cstCard} eyebrow={eyebrow} title={title}>{head}{traces.status === 'loading' ? <Loading/> : <Empty>No lap traces for these drivers.</Empty>}</Card>
+  if (traces.status !== 'ok' || !traces.data) return <Card className={cstCard} eyebrow={eyebrow} title={title}>{head}{traces.status === 'loading' ? <Loading shape="lines"/> : <Empty>No lap traces for these drivers.</Empty>}</Card>
   const tr = pair.map(p => traces.data!.traces.find(t => t.driver.code === p.driver.code)).filter(t => t != null)
   if (tr.length < 2) return <Card className={cstCard} eyebrow={eyebrow} title={title}>{head}<Empty>No lap traces for these drivers.</Empty></Card>
   const step = tr[0].step_m, n = Math.min(tr[0].speed.length, tr[1].speed.length)

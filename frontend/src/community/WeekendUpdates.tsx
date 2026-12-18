@@ -47,7 +47,7 @@ export function CarUpdates() {
   const event = useApi(signal => shown ? getJson<EventCarUpdates>(`/api/v1/events/${shown.key}/car-updates`, signal) : Promise.resolve(null), [shown?.key])
   const ev = event.status === 'ok' ? event.data : null
 
-  if (data.status === 'loading') return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"><Loading/></Card>
+  if (data.status === 'loading') return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"><Loading shape="matrix" rows={11}/></Card>
   if (data.status === 'error') return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"><ErrorState message="The car updates could not be loaded." retry={() => location.reload()}/></Card>
   const teams = data.data.teams.map(t => ({ ...t, total: t.rounds.reduce((a, r) => a + parts(r), 0),
     mix: groups.map(g => t.rounds.reduce((a, r) => a + r[g], 0)), colour: teamColourByName(t.team.name, season, 'dark') }))
@@ -98,7 +98,7 @@ export function CarUpdates() {
 
     <Card eyebrow={`Round ${shown.round} · what each team declared`} title={ev ? ev.event.name : 'Car updates'}>
       {event.status === 'error' ? <ErrorState message="This weekend's updates could not be loaded." retry={() => location.reload()}/>
-        : !ev ? <Loading/>
+        : !ev ? <Loading shape="list" rows={4}/>
         : <div key={ev.event.event_key} className={`animate-updates-in motion-reduce:animate-none ${slide[dir]}`}>
           <p className="mb-3.5 text-[13px] text-muted">{week.length ? `${(n => `${n} part${n === 1 ? '' : 's'}`)(week.reduce((a, x) => a + parts(x.r), 0))} from ${week.length} team${week.length === 1 ? '' : 's'}` : 'No team declared an update'}
             {' · '}{new Date(ev.event.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}

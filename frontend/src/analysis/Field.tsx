@@ -82,7 +82,7 @@ function FieldCard({ year, asOf, pace, runs }: { year: number; asOf?: string; pa
   }, [data, sort, pace, runs])
   const mid = (rows.length + 1) / 2
   return <Card className="champ-full" eyebrow="Against the field" title={`Every driver of ${year}`}>
-    {state.status === 'loading' ? <Loading/>
+    {state.status === 'loading' ? <Loading shape="table" rows={20}/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No races of {year} have results yet.</Empty>
         : <ErrorState message="The figures could not be loaded." retry={() => location.reload()}/>)
       : !rows.length ? <Empty>No races of {year} have results yet.</Empty>
@@ -178,7 +178,7 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
       <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
       <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
     </div>
-    {loading ? <Loading/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
+    {loading ? <Loading shape="ranges" rows={20}/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
       : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
       : <div className="gap-4.5 grid grid-cols-[minmax(240px,1fr)_minmax(0,2fr)] items-start [&&]:upto-860:grid-cols-[1fr]"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
           items={rows.map(r => ({ key: r.d.driver.id, code: code(r.d.driver.name), team: r.d.team.name, step: r.step, value: r.avg!, detail: r.d.driver.name }))}/>

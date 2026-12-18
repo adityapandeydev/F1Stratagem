@@ -1,3 +1,4 @@
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -8,7 +9,7 @@ import { cornerRanks } from '../methods/car'
 import { teamDisplayName } from '../theme/teamColours'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { KIND_NAMES } from './CarProfileViews'
 
 const KINDS = [['slow', 'Slow', 'under 120 km/h'], ['medium', 'Medium', '120 to 200 km/h'], ['fast', 'Fast', '200 km/h and over']] as const
@@ -22,7 +23,7 @@ export function CornerRanks({ year }: { year: number }) {
   const state = useApi(signal => getJson<SeasonCircuitFit>(`/api/v1/seasons/${year}/circuit-fit`, signal), [year])
   const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams')
   const [kind, setKind] = useState<'Slow' | 'Medium' | 'Fast'>('Slow')  // the column a phone shows
-  if (state.status === 'loading') return <Loading/>
+  if (state.status === 'loading') return <Frames of="corner-ranks" year={year}/>
   if (state.status === 'error' || !state.data.cars.length) return <Card className="champ-full" eyebrow={`${year} season · qualifying`} title={TITLE}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'No dry qualifying session of this season is measured yet.'}</Empty></Card>
   const d = state.data, rows = who === 'Teams' ? d.cars : d.drivers

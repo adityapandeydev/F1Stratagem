@@ -1,10 +1,11 @@
+import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
 import { envPair, envSeason } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty, Loading } from '../ui/States'
+import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
@@ -48,7 +49,7 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
   const [team, setTeam] = useState('')
   const [open, setOpen] = useState<number | null>(null)
   const title = 'How the car changed through the season'
-  if (rounds.status === 'loading' || updates.status === 'loading') return <Loading/>
+  if (rounds.status === 'loading' || updates.status === 'loading') return <Frames of="car-season" year={year}/>
   if (rounds.status === 'error' || !rounds.data.rounds.length) return null
   const d = rounds.data
   const qs = d.rounds.filter(r => r.session === 'qualifying')
@@ -110,7 +111,7 @@ type Band = { diff: number | null; wins: number; n: number }
 export function WhoGetsWhat({ year, round, session }: { year: number; round?: number; session?: 'qualifying' | 'sprint_qualifying' }) {
   const rounds = useRounds(year)
   const [view, setView] = useState<'Season' | 'This race'>('This race')
-  if (rounds.status === 'loading') return <Loading/>
+  if (rounds.status === 'loading') return <Frames of="who-gets-what" year={year}/>
   if (rounds.status === 'error') return null
   const d = rounds.data
   const here = round != null ? d.rounds.find(r => r.round === round && r.session === (session ?? 'qualifying') && r.measured) : undefined
