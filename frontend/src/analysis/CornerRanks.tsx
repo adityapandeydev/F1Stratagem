@@ -11,6 +11,7 @@ import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { Empty } from '../ui/States'
 import { KIND_NAMES } from './CarProfileViews'
+import { cornerRankTable } from './tables'
 
 const KINDS = [['slow', 'Slow', 'under 120 km/h'], ['medium', 'Medium', '120 to 200 km/h'], ['fast', 'Fast', '200 km/h and over']] as const
 const TITLE = 'Who is best in each type of corner'
@@ -38,7 +39,7 @@ export function CornerRanks({ year }: { year: number }) {
     few.length > 0 && ['Few sessions', `${few.map(c => `${KIND_NAMES[c.id]}: ${c.sessions} ${c.sessions === 1 ? 'session' : 'sessions'}`).join('; ')}. Not every circuit has such corners, so one unusual session can move several places.`],
     ...columns.flatMap((c): Note[] => { const out = rows.filter(r => !r.strengths[c.id])
       return c.sessions > 0 && out.length ? [[`${KIND_NAMES[c.id]}: not ranked`, `${out.map(name).join(', ')}: no measured session with such corners.`]] : [] })]
-  return <Card className="champ-full" eyebrow={`${year} season · qualifying`} title={TITLE}
+  return <Card className="champ-full" eyebrow={`${year} season · qualifying`} title={TITLE} table={cornerRankTable(rows, year)}
     actions={<Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>}>
     <p className="card-sub">Time lost to the best {who === 'Teams' ? 'car' : 'driver'} in that type of corner over the season. The shorter the bar, the better.</p>
     <div className="hidden upto-760:block mb-4"><Segments label="Corners" options={['Slow', 'Medium', 'Fast'] as const} value={kind} change={setKind}/></div>

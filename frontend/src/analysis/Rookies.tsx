@@ -12,6 +12,7 @@ import { driverColours, teamDisplayName } from '../theme/teamColours'
 import { rookieGrid, rookieLists, rookieTypical } from '../methods/drivers'
 import { HeatLegend } from './HeatLegend'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
+import { rookiesTable, typicalRookieTable } from './tables'
 import type { Rookie, RookieGap, RookieStages, Rookies } from '../api/types/rookies'
 import { tip, type TipParts } from '../ui/tip'
 
@@ -66,7 +67,7 @@ export function RookiesView() {
   const choices: SearchChoice[] = d.rookies.filter(r => !ids.includes(r.driver.id) && r.gaps.length > 0)
     .map(r => ({ id: r.driver.id, label: r.driver.name, detail: `${teamDisplayName(r.team.name, r.season)} ${r.season}`, last: r.season, current: r.season >= d.to - 1 }))
   return <div className={`gap-(--section-gap) grid grid-cols-[minmax(0,1fr)] mt-7 transition-opacity duration-200 ${state.stale ? 'opacity-60' : ''}`}>
-    <Card>
+    <Card share={false}>
       <div className="gap-4 flex flex-wrap items-end justify-between">
         <div className="gap-1.75 grid"><span className={label}>Compare up to three rookies</span>
           <div className="gap-2.5 flex flex-wrap items-center">
@@ -122,7 +123,7 @@ function Typical({ d, picked }: { d: Rookies; picked: Rookie[] }) {
     d.typical.length > 0 && ['Fewer rookies late in the season', `${d.typical[0].rookies} rookies are measured at the first race and ${d.typical[d.typical.length - 1].rookies} at the ${d.typical[d.typical.length - 1].number}th: seasons used to be shorter, and some drivers lost the seat.`],
   ]
   const stages = s && ([['Races 1 to 3', 'first'], ['Races 4 to 12', 'middle'], ['From race 13', 'last']] as const)
-  return <Card eyebrow={`Rookies ${d.from === 1980 ? '1980–1995' : 'since 1996'} · ${words(d.session)}`} title={headline(d, s)}>
+  return <Card eyebrow={`Rookies ${d.from === 1980 ? '1980–1995' : 'since 1996'} · ${words(d.session)}`} title={headline(d, s)} table={typicalRookieTable(d)}>
     {s && stages && <>
       <h3 className={h3}>The typical rookie<small className={h3Small}>the same {s.rookies} rookies all the way through, against {whom(d.against)}</small></h3>
       <div className="mb-5 gap-2.5 grid grid-cols-3 upto-700:gap-1.5">{stages.map(([name, k]) => <div key={k} className="px-4 py-3.5 rounded-2xl border border-line bg-surface upto-700:p-2.5">
@@ -262,7 +263,7 @@ function Lists({ d }: { d: Rookies }) {
   const zero = (at: (v: number) => number) => <span className="inset-y-0 absolute border-l border-l-line" style={{ left: `${at(0)}%` }}/>
   const button = 'mt-3 text-[13px] font-[650] cursor-pointer hover:underline'
   const line = `tint ${row} min-h-9.5 border-t border-t-line text-[13.5px]`
-  return <Card eyebrow={`First seasons · ${words(d.session)}`} title="Who was quickest, and who learned fastest">
+  return <Card eyebrow={`First seasons · ${words(d.session)}`} title="Who was quickest, and who learned fastest" table={rookiesTable(d)}>
     <div className={two}>
       <section>
         <h3 className={h3}>Quickest over the season<small className={h3Small}>the bar is the range it could really be</small></h3>

@@ -9,6 +9,7 @@ import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
 import { tip } from '../ui/tip'
 import { barLeft, barRight } from './bar'
+import { notFinishedTable } from './tables'
 
 const SORTS = ['All', 'Car failures', 'Accidents', 'Team'] as const
 const percent = (v: number) => `${Math.round(v * 100)} %`
@@ -32,7 +33,7 @@ export function NotFinished({ d, year, races }: { d: SeasonRaceEvents; year: num
     return <>{v > 0 && <span className={`${left ? barLeft : barRight} h-3`} style={{ [from]: '50%', width: `calc(${length})` }}/>}
       <b className={`absolute top-1/2 -translate-y-1/2 text-[13.5px] tabular-nums ${v ? 'font-bold' : 'font-medium text-muted'}`} style={{ [from]: `calc(50% + ${length} + 10px)` }}>{v}</b></> }
   const kinds = [['Car failure', all.car, CAR], ['Accident or collision', all.incident, CRASH], ['Disqualified or withdrew', all.other, OTHER]] as const
-  return <Card className="champ-full mb-(--section-gap) [--car:#f2a900] light:[--car:#dd9700]" eyebrow="Reliability" title="Cars that did not finish"
+  return <Card className="champ-full mb-(--section-gap) [--car:#f2a900] light:[--car:#dd9700]" eyebrow="Reliability" title="Cars that did not finish" table={notFinishedTable(d)}
     actions={<Segments label="Sort" options={SORTS} value={by} change={setBy}/>}>
     <div className="grid grid-cols-[320px_minmax(0,1fr)] gap-x-9.5 gap-y-6 upto-1000:grid-cols-[minmax(0,1fr)]">
       <section className="p-5.5 rounded-[22px] border border-line flex flex-col bg-[radial-gradient(ellipse_90%_170px_at_10%_0,color-mix(in_srgb,var(--car)_15%,transparent),transparent)] bg-surface-2">

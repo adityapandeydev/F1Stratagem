@@ -44,11 +44,11 @@ function smooth(values: (number | null)[]) {
   }
 }
 
-type Frame = { t: number; rows: Map<string, { y: number; o: number }> }
+type Frame = { t: number; moving: boolean; rows: Map<string, { y: number; o: number }> }
 /** Runs the lines and the rows to where they belong: the whole season when the graph opens, a short glide after that. */
 function useGlide(t: number, rows: Map<string, number>): Frame {
   const placed = () => new Map([...rows].map(([id, y]) => [id, { y, o: 1 }]))
-  const [frame, setFrame] = useState<Frame>(() => ({ t: still() ? t : 0, rows: placed() }))
+  const [frame, setFrame] = useState<Frame>(() => ({ t: still() ? t : 0, moving: !still(), rows: placed() }))
   const now = useRef(frame), opened = useRef(still())
   const goal = t + '|' + [...rows].join()
   useEffect(() => {
@@ -56,7 +56,7 @@ function useGlide(t: number, rows: Map<string, number>): Frame {
     let id = 0
     const step = (at: number) => {
       const p = ms ? Math.min(1, Math.max(0, at - start) / ms) : 1, e = opened.current ? 1 - (1 - p) ** 3 : p * p * (3 - 2 * p)
-      now.current = { t: from.t + (t - from.t) * e, rows: new Map([...rows].map(([key, y]) => {
+      now.current = { t: from.t + (t - from.t) * e, moving: p < 1, rows: new Map([...rows].map(([key, y]) => {
         const was = from.rows.get(key)
         return [key, was ? { y: was.y + (y - was.y) * e, o: was.o + (1 - was.o) * e } : { y, o: e }]
       })) }
@@ -224,7 +224,7 @@ function Plot({ entries, rounds, metric, limit, year, width }: Parameters<typeof
     return { i, d, y, x, base, words, beside, tall }
   }).filter(m => m !== null)
 
-  return <svg data-own-motion="" className="overflow-visible w-full block [touch-action:pan-y] outline-offset-4" viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="group"
+  return <svg data-own-motion="" data-moving={frame.moving ? '' : undefined} className="overflow-visible w-full block [touch-action:pan-y] outline-offset-4" viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="group"
     aria-label={metric + ' by round, with the standings of the race pointed at. Use left and right arrow keys to move through the races.'}
     onPointerMove={point} onPointerDown={point} onPointerLeave={away} onPointerCancel={away} onBlur={() => setCursor(null)} onKeyDown={key}>
     <defs><clipPath id={uid + 'past'}><rect x={0} y={-40} width={Math.max(0, x0)} height={B + 46}/></clipPath></defs>

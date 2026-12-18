@@ -28,8 +28,11 @@ import { CrewLoss } from './CrewLoss'
 import { StintChart, StintLegend } from './StrategyViews'
 import { Plans } from './Plans'
 import { StopLanes } from './StopLanes'
+import { useFamilyNames } from './names'
+import { storyPicture } from './StoryPicture'
 import type { Neutralisation } from '../api/types/event-race-events'
 import { tip } from '../ui/tip'
+import { stintsTable } from './tables'
 
 const paceLines = 'overflow-visible w-full h-auto upto-760:min-w-[760px]'
 
@@ -60,7 +63,7 @@ function build(data: EventLaps): Driver[] {
 /** Pick a race first: the laps views are per race. */
 export function PickRace({ year, view, races }: { year: number; view: string; races: RaceSummary[] }) {
   const ran = races.filter(r => r.event.season >= 2018)
-  return <Card className="champ-full" eyebrow="Pick a race" title={`${year} races`}>
+  return <Card share={false} className="champ-full" eyebrow="Pick a race" title={`${year} races`}>
     {!ran.length ? <Empty>Lap data starts in 2018: there are no laps for {year}.</Empty>
       : <div className="gap-2 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">{ran.map(r => <Link className="px-3 py-2.5 gap-2.5 rounded-xl border border-line flex items-center text-ink no-underline font-semibold text-[13px] hover:border-muted" key={r.event.round} to={`/analysis/${year}/${view}?race=${r.event.round}`}>
         <small className="text-muted min-w-[3.4ch]">R{r.event.round}</small>{shortName(r.event.name)}</Link>)}</div>}
@@ -95,10 +98,10 @@ export function RaceStory({ year, round, races }: { year: number; round?: number
   const shown = shownSession(race, session)
   return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{!round
     ? <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/><PickRace year={year} view="race-story" races={races}/></>
-    : <RaceStoryFor year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
+    : <RaceStoryFor year={year} round={round} session={shown} race={race} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
 
-function RaceStoryFor({ year, round, session, switcher }: { year: number; round: number; session: 'Race' | 'Sprint'; switcher: ReactNode }) {
+function RaceStoryFor({ year, round, session, race, switcher }: { year: number; round: number; race?: RaceSummary; session: 'Race' | 'Sprint'; switcher: ReactNode }) {
   const { state, drivers } = useRaceLaps(year, round, session === 'Race' ? 'race' : 'sprint')
   const [focus, setFocus] = useState<string | null>(null)
   const [scope, setScope] = useState<'Top 10' | 'All'>('Top 10')
@@ -106,6 +109,7 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
   const id = session === 'Race' ? 'race' : 'sprint'
   const ev = useApi(signal => api.raceEvents(eventKey(year, round), id, signal), [year, round, id])
   const neutral = ev.status === 'ok' ? ev.data.neutral : []
+  const summary = useApi(signal => api.raceSummary(eventKey(year, round), id, signal), [year, round, id]), names = useFamilyNames(eventKey(year, round), true)
   // Top 10: the first ten finishers in colour, the rest of the field in grey behind them
   const hi = new Set((scope === 'Top 10' ? drivers.slice(0, 10) : drivers).map(d => d.id))
   return <Gate state={state} year={year} of="race-story">
@@ -114,10 +118,11 @@ function RaceStoryFor({ year, round, session, switcher }: { year: number; round:
         style={colour(d.team, year, d.step)} onClick={() => setFocus(focus === d.id ? null : d.id)} {...tip(focus === d.id ? 'Show everyone again' : 'Highlight this driver')}><i className="rounded-[2px] w-0.75 h-3 bg-(color:--series)"/>{d.code}</button>)}</p>
     </div>
     <WhatHappened drivers={drivers} ev={ev.status === 'ok' ? ev.data : null} year={year}/>
-    <Card className="champ-full" eyebrow="Positions" title="Lap by lap"><PositionChart drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
-    <Card className="champ-full" eyebrow="Race trace" title="Gap to the leader"><RaceTrace drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
-    <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver"><LapRows drivers={drivers} year={year} focus={focus}/></Card>
-    <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times"><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
+    <Card className="champ-full" eyebrow="Positions" title="Lap by lap" table={false}
+      share={storyPicture({ drivers, names, summary: summary.status === 'ok' ? summary.data : null, when: [`${year} · Round ${round}`, race?.event.name ?? ''], year, session: id })}><PositionChart drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
+    <Card className="champ-full" eyebrow="Race trace" title="Gap to the leader" table={false}><RaceTrace drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
+    <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver" table={false}><LapRows drivers={drivers} year={year} focus={focus}/></Card>
+    <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times" table={false}><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
     <StintCompare drivers={drivers} year={year}/>
     <div className={`[&.rs-stack]:gap-(--section-gap) [&.rs-stack]:grid ${traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}`}>
       <RaceConsistency year={year} round={round} session={id} laps={ev.status === 'ok' ? ev.data.laps : null} steps={new Map(drivers.map(d => [d.code, d.step]))}/>
@@ -292,7 +297,7 @@ function StintCompare({ drivers, year }: { drivers: Driver[]; year: number }) {
   const options = drivers.map(d => ({ id: d.id, label: d.code }))
   const pick = (value: string, set: (v: string) => void, label: string) => <span className="year-range gap-1.5 inline-flex items-center text-muted text-[12.5px] font-semibold">
     <ChampionshipPicker docked={false} label={label} caption={drivers.find(d => d.id === value)?.code ?? '–'} value={value} options={options} onChange={set}/></span>
-  return <Card className="champ-full" eyebrow="Two drivers" title="Stint by stint" actions={<span className="gap-2 inline-flex items-center">{pick(a, setA, 'First driver')}<small className="text-muted">vs</small>{pick(b, setB, 'Second driver')}</span>}>
+  return <Card className="champ-full" eyebrow="Two drivers" title="Stint by stint" actions={<span className="gap-2 inline-flex items-center">{pick(a, setA, 'First driver')}<small data-screen="" className="text-muted">vs</small>{pick(b, setB, 'Second driver')}</span>}>
     {!da || !db || !common.length ? <Empty>Pick two drivers who ran laps together.</Empty> : <>
       <div className="sc-head mb-2.5 gap-7 flex flex-wrap">{[da, db].map(d => { const c = cleanAvg(d)
         return <p key={d.id} className="tint gap-2 flex items-baseline" style={tint(d)}><span className="pace-team"><i/>{d.code}</span>
@@ -349,7 +354,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
   const laps = Math.max(1, events?.laps ?? 0, ...drivers.map(d => d.laps.at(-1)?.lap ?? 0))
   return <Gate state={state} year={year} of="strategies-race">
     <div className="story-bar">{switcher}</div>
-    <Card className="champ-full" eyebrow="Strategies" title="Every stint" actions={<StintLegend ev={events}/>}>
+    <Card className="champ-full" eyebrow="Strategies" title="Every stint" table={events ? stintsTable(events) : undefined} actions={<StintLegend ev={events}/>}>
       <StintChart drivers={drivers} ev={events} year={year}/>
     </Card>
     {pits.status === 'ok' ? <StopLanes d={pits.data} neutral={events?.neutral ?? []} laps={laps} year={year}/>

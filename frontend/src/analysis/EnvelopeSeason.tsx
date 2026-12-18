@@ -12,6 +12,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { HeatLegend } from './HeatLegend'
+import { bandsTable } from './tables'
 import type { EnvelopeColumn, EnvelopeRound, LapDriver } from '../api/types/season-envelope-rounds'
 import type { EventCarUpdates } from '../api/types/event-car-updates'
 import { tip } from '../ui/tip'
@@ -72,7 +73,7 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
     <div className="tg-table-wrap"><table className="tg-table vt env-evo border-separate w-full [border-spacing:3px]">
       <thead>
         <tr><th className="p-0.5 text-[10.5px]"/>{qs.map(r => { const n = parts.get(r.round) ?? 0
-          return <th key={r.round} className="p-0.5 text-[10.5px]"><button className="gap-0.75 flex flex-col items-center justify-end w-full h-13" type="button" onClick={() => setOpen(r.round)} aria-pressed={shown === r.round}
+          return <th key={r.round} data-cell="" className="p-0.5 text-[10.5px]"><button className="gap-0.75 flex flex-col items-center justify-end w-full h-13" type="button" onClick={() => setOpen(r.round)} aria-pressed={shown === r.round}
             {...tip(n ? { who: `Round ${r.round}`, rows: [['Performance parts declared', n]], go: 'list them' } : { who: `Round ${r.round}`, why: 'No performance parts declared.' })}>
             {n > 0 && <small className="tracking-normal normal-case text-[10px] text-muted [button[aria-pressed=true]_&]:font-extrabold [button[aria-pressed=true]_&]:text-ink">{n}</small>}<b className="tint rounded-[3px] w-[70%] bg-[color-mix(in_srgb,var(--series)_55%,transparent)] [button[aria-pressed=true]_&]:bg-(color:--series)" style={{ ...colour(teams.get(chosen), year), height: n ? 6 + n / topParts * 30 : 2 } as CSSProperties}/></button></th> })}</tr>
         <tr><th className="p-0.5 text-[10.5px]">Parts</th>{qs.map(r => <th key={r.round} className={`p-0.5 text-[10.5px] [&.env-now]:text-ink ${r.round === round ? 'env-now' : ''}`}><button type="button" className="cp-sort hover:text-ink" onClick={() => setOpen(r.round)}>R{r.round}</button></th>)}</tr>
@@ -141,7 +142,7 @@ export function WhoGetsWhat({ year, round, session }: { year: number; round?: nu
   }
   const groups = [...new Set(d.columns.map(c => c.group))]
   const eyebrow = show === 'Season' ? `${year} season · qualifying · teammates in one car` : `This race · ${session === 'sprint_qualifying' ? 'sprint qualifying' : 'qualifying'} · teammates in one car`
-  return <Card className="champ-full" eyebrow={eyebrow} title="Who gets what from the car"
+  return <Card className="champ-full" eyebrow={eyebrow} title="Who gets what from the car" table={bandsTable(pairs.map(([a, b]) => ({ a, b, ...bands(a, b) })), d.columns, { team: p => teamDisplayName(p.a.team.name, year), a: p => p.a.code, b: p => p.b.code, value: (p, i) => p.out[i].diff })}
     actions={here ? <Segments label="Show" options={['Season', 'This race'] as const} value={view} change={setView}/> : undefined}>
     {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="gap-3.5 grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">{pairs.map(([a, b]) => {
       const { out, both } = bands(a, b)

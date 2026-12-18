@@ -10,6 +10,7 @@ import { Segments } from '../championship/Segments'
 import { calendarRoute } from '../methods/other'
 import { ZONE_COLOUR, zone } from './CalendarViews'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /** A leg this long or more is drawn as a long haul. */
 const LONG_KM = 5000
@@ -104,7 +105,8 @@ export function RouteShortest({ season }: { season: number }) {
   if (skipped.length) notes.push([`${skipped.length === 1 ? 'One season' : `${skipped.length} seasons`} not compared`,
     <ul className="m-0 pl-4.5 list-disc">{skipped.map(s => <li key={s.season}>{s.season}: {s.why}</li>)}</ul>])
   const lead = <>The shortest order knows only distance and these rules, not contracts, hosting fees or freight.{here && r.broken.length > 0 && ` The real ${season} calendar itself breaks ${r.broken.length === 1 ? 'one of them' : `${r.broken.length} of them`}.`}</>
-  return <Card eyebrow="The route against the shortest" title="Could the season travel less?"
+  return <Card eyebrow="The route against the shortest" title="Could the season travel less?" table={view === 'This season' && r ? sheet(r.raced, { Stop: (_, i) => i + 1, 'The real order': s => s.locality, 'Distance to it (km)': s => s.leg_km, 'The shortest order': (_, i) => r.shortest[i]?.locality, 'Distance (km)': (_, i) => r.shortest[i]?.leg_km })
+      : sheet(cmp, { Season: s => s.season, Races: s => s.races, 'Travelled (km)': s => s.real_km, 'The shortest order (km)': s => s.shortest_km, 'Longer than the shortest (%)': s => (s.real_km / s.shortest_km - 1) * 100 })}
     actions={here ? <Segments label="Season shown" options={VIEWS} value={view} change={setPick}/> : undefined}>
     <p className="card-sub">{view === 'This season' && here ? `The same ${r.races} venues` : 'Each season’s venues'} in the order that travels least while keeping the builder’s rules: no snow or freezing weekends, at most three races in a row, rest after a triple, a summer break.</p>
     {view === 'This season' && here ? <>

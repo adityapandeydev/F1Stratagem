@@ -23,6 +23,7 @@ import { PassLapsCard } from './PassLaps'
 import { PassesPerRace } from './PassesPerRace'
 import { PASS_ORDERS, SeasonPasses, type PassOrder } from './SeasonPasses'
 import { PickRace, SessionSwitch, shownSession } from './RaceStory'
+import { gridFlagTable, passesTable } from './tables'
 import type { RaceSummary } from '../api/types/season-races'
 import { tip } from '../ui/tip'
 
@@ -77,7 +78,7 @@ function SeasonOvertaking({ year, races }: { year: number; races: RaceSummary[] 
     : by === 'start' ? r.start_gained : by === 'per' ? r.passes_made / Math.max(r.races, 1) : r.passes_made
   const rows = [...state.data.drivers].sort((a, b) => key(b) - key(a))
   const best = (f: (r: (typeof rows)[number]) => number) => Math.max(...rows.map(f))
-  return <><div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]"><Card eyebrow="Overtaking" title={`${year}: places made on track`}
+  return <><div className="mb-(--section-gap) gap-(--section-gap) grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]"><Card eyebrow="Overtaking" title={`${year}: places made on track`} table={view === 'Chart' ? passesTable(state.data) : undefined}
     actions={<>{view === 'Chart' && <Segments label="Order" options={PASS_ORDERS} value={order} change={setOrder}/>}<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
     {view === 'Chart' ? <SeasonPasses d={state.data} year={year} order={order}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>#</th><th>Driver</th><th>Races</th><SortHead id="made" by={by} set={setBy}>Passes made</SortHead><SortHead id="per" by={by} set={setBy}>Per race</SortHead>
@@ -114,9 +115,9 @@ function RaceOvertaking({ year, round, session }: { year: number; round: number;
         : <span>passed by <span className="pace-team tint" style={colour(team(p.passer), year) as CSSProperties}><i/>{p.passer}</span>, down to P{p.position + 1}</span>}
     </li>)}</ol>}</div>
   return <>
-    <Card className="champ-full" eyebrow="Each driver's race" title="Grid, lap one, flag"
+    <Card className="champ-full" eyebrow="Each driver's race" title="Grid, lap one, flag" table={view === 'Chart' ? gridFlagTable(d) : undefined}
       actions={<><span className="pit-n mr-1.5 text-[11.5px]">{d.passes.length} passes on track · × did not finish</span><Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
-      {view === 'Chart' ? <div className="gap-7 grid grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><GridFlag d={d} year={year} focus={focus} pick={pick}/><PassBars d={d} year={year} focus={focus} pick={pick}/></div>
+      {view === 'Chart' ? <div data-least="1100" className="gap-7 grid grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]"><GridFlag d={d} year={year} focus={focus} pick={pick}/><PassBars d={d} year={year} focus={focus} pick={pick}/></div>
         : <div className="tg-table-wrap"><table className="tg-table">
         <thead><tr><th>Driver</th><th>Grid</th><th>Lap 1</th><th>Finish</th><th>At the start</th><th>Passes made</th><th>Passed</th><th/></tr></thead>
         <tbody>{d.drivers.map(r => { const g = r.lap1 == null ? null : (r.grid ?? d.starters) - r.lap1

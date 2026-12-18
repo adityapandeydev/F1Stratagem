@@ -26,7 +26,7 @@ export function CommunityPage() {
     </header>
     <section id="co-updates" className={section}><CarUpdates/></section>
     <section id="co-news" className={section}>
-      <Card>
+      <Card share={false}>
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-6 upto-760:grid-cols-1">
           <span className="grid size-16 place-items-center rounded-2xl border border-line bg-ink-4 text-muted upto-760:hidden" aria-hidden="true"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.6">
             <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h4M7 16h4M14 12h3v4h-3z"/></svg></span>

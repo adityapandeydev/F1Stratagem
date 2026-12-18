@@ -1,4 +1,5 @@
 import { arm, flash, toTop } from '../motion/engine'
+import { swapPicture } from './SwapPicture'
 import { Frames } from '../ui/Frames'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
@@ -20,6 +21,8 @@ import type { DriverSwapMatrix, SwapCell } from '../api/types/driver-swap-matrix
 import type { DriverSwapPeople } from '../api/types/driver-swap-people'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip, type TipParts } from '../ui/tip'
+import { sheet } from '../share/sheet'
+import { traitTable } from './tables'
 
 const swapWho = 'gap-2.5 flex items-center flex-wrap'
 const swapPick = 'px-6 py-5 gap-4.5 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))]'
@@ -233,7 +236,10 @@ function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
   const shown: Kind = p === s.race ? 'race' : 'qualifying'
   const car = teamName(s.car.name, s.season)
   const who = surname(s.driver.driver.name)
-  return <Card className="swap-card" eyebrow={`Pace rank against the recorded field · ${round ? 'Round ' + round : 'whole season'}`} title={`${who} in the ${car}`}
+  const own = p.own && { team: p.own.team.name, season: p.own.season, name: teamName(p.own.team.name, p.own.season) + (p.own.season === s.season ? '' : ` of ${p.own.season}`), chances: placeChances(p.own.pace_pct, p.own.se_pct, p.own.grid_pct), rank: p.own.rank }
+  const picture = p.available && p.rank != null ? swapPicture({ who, own: own ?? undefined, pace: shown, when: [round ? `${s.season} · Round ${round}` : `${s.season} season`, 'Driver swap'], over: round ? 'in this race' : 'over the season',
+    car: { team: s.car.name, season: s.season, name: car, chances: placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct), rank: p.rank } }) : undefined
+  return <Card className="swap-card" share={picture} table={p.available && p.rank != null ? sheet(p.grid_pct, { Place: (_, i) => i + 1, 'Pace of the field there (%)': v => v, [`${who} in the ${car}, chance of this place (%)`]: (_, i) => placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct)[i] * 100 }) : undefined} eyebrow={`Pace rank against the recorded field · ${round ? 'Round ' + round : 'whole season'}`} title={`${who} in the ${car}`}
     actions={<div className={swapKinds}>
       <Segments label="Pace" options={['Race pace', 'Qualifying'] as const} value={shown === 'race' ? 'Race pace' : 'Qualifying'}
         change={v => setKind(v === 'Race pace' ? 'race' : 'qualifying')}/>
@@ -337,7 +343,7 @@ function BringsCard({ s }: { s: DriverSwap }) {
   const starts = (ts: Trait[]) => ts.find(t => t.key === 'starts')?.value ?? null
   const sx = starts(s.brings), sd = starts(s.replaced)
   const same = s.driver.driver.id === s.replacing.id && s.driver.season === s.season
-  return <Card className="swap-card" eyebrow="Why" title="What he brings" actions={<span className={paceChip}>vs the {s.driver.season} grid</span>}>
+  return <Card className="swap-card" eyebrow="Why" title="What he brings" table={traitTable([...s.brings.map(t => ({ label: t.label, driver: s.driver.driver.name, season: s.driver.season, t })), ...s.replaced.map(t => ({ label: t.label, driver: s.replacing.name, season: s.season, t }))])} actions={<span className={paceChip}>vs the {s.driver.season} grid</span>}>
     <ul className="gap-0.5 grid">
       {s.brings.map(t => <li key={t.key} className={`py-2.25 gap-3.5 grid grid-cols-[132px_minmax(0,1fr)_72px] items-center text-[14px] [&&]:upto-640:grid-cols-[110px_minmax(0,1fr)_60px] ${t.value == null ? 'off' : undefined}`}>
         <span className="[.off>&]:first:text-quiet">{t.label}</span>
@@ -441,7 +447,7 @@ function MatrixCard({ state, year, round, selected, open }: {
     {state.status === 'loading' ? <Loading shape="matrix" rows={20}/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>
         : <ErrorState message="The grid could not be loaded." retry={() => location.reload()}/>)
-      : <><HeatLegend better={false} worse="time lost" none={false}/><div className={'overflow-x-auto [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200' + (state.stale ? ' stale' : '')}>
+      : <><HeatLegend better={false} worse="time lost" none={false}/><div data-least="1100" className={'overflow-x-auto [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200' + (state.stale ? ' stale' : '')}>
         <table className="swap-matrix w-full min-w-[900px] table-fixed [border-spacing:4px] tabular-nums"><colgroup><col className="w-47.5"/>{state.data.cars.map(c => <col key={c.team.id}/>)}</colgroup>
           <thead><tr><th scope="col"><span className="sr-only size-px overflow-hidden absolute [clip-path:inset(50%)] whitespace-nowrap">Driver</span></th>
             {state.data.cars.map(c => <th key={c.team.id} scope="col" className="tint" style={colour(c.team.name, year)}

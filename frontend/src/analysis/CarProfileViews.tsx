@@ -10,6 +10,7 @@ import { H, W, projector } from '../components/TrackCard'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const tintClass = 'transition-[opacity] duration-250 [&.dim]:opacity-14'
 
@@ -55,7 +56,7 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
   own.forEach((x, i) => { if (!x) return; const w = won.get(x.driver.number) ?? { x, idx: [] }; w.idx.push(i); won.set(x.driver.number, w) })
   const winners = [...won.values()].sort((a, b) => b.idx.length - a.idx.length || a.x.lap_time_s - b.x.lap_time_s)
   return <div className="cpx-lead gap-(--section-gap) grid grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)] [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
-    <Card eyebrow="The lap" title="Who was quickest in each section"
+    <Card eyebrow="The lap" title="Who was quickest in each section" table={sheet(d.sections.map((s, i) => ({ s, x: own[i] })), { Section: r => sectionName(r.s), Kind: r => KIND_NAMES[r.s.kind], 'From (m)': r => r.s.start_m, 'To (m)': r => r.s.end_m, Quickest: r => r.x?.driver.code, Team: r => r.x && teamDisplayName(r.x.driver.team.name, year) })}
       actions={<Segments label="Colour by" options={['Drivers', 'Kind of section'] as const} value={colourBy} change={setColourBy}/>}>
       {map && map.kind !== 'outline' && map.points.length > 2
         ? <SectionMap d={d} year={year} map={map} own={own} steps={steps} focus={focus} byKind={colourBy !== 'Drivers'}/>
@@ -137,7 +138,7 @@ export function KindTable({ d, year }: { d: EventCorners; year: number }) {
   const quickest = Math.min(...base.map(x => x.lap_time_s))
   const head = (id: string, label: ReactNode, cls = '') => <th key={id} aria-sort={id === by ? 'ascending' : 'none'} className={cls}>
     <button type="button" className="cp-sort hover:text-ink aria-pressed:text-ink aria-pressed:font-extrabold" aria-pressed={id === by} onClick={() => setBy(id)}>{label}</button></th>
-  return <Card className="champ-full" eyebrow={who === 'Teams' ? 'Cars' : 'Drivers'} title="Time lost to the best in each kind of section"
+  return <Card className="champ-full" eyebrow={who === 'Teams' ? 'Cars' : 'Drivers'} title="Time lost to the best in each kind of section" table={sheet(rows, { Team: x => teamDisplayName(x.driver.team.name, year), Driver: x => x.driver.code, 'Lap (s)': x => x.lap_time_s, ...Object.fromEntries(kinds.map(k => [`${KIND_NAMES[k]}, time lost (s)`, (x: CornerDriver) => x.by_kind[k]])), 'Total lost (s)': total })}
     actions={<Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>}>
     <div className="tg-table-wrap"><table className="tg-table cpx-kinds">
       <thead><tr><th>#</th><th>{who === 'Teams' ? 'Team' : 'Driver'}</th>{head('lap', 'Lap')}

@@ -140,6 +140,8 @@ function count(now: number) {
   }
   if (counting.size) requestAnimationFrame(count)
 }
+/** Figures of this part of the page that are still counting, or a chart in it that still draws itself. */
+export const onTheWay = (el: Element) => !!el.querySelector('[data-moving]') || [...counting.keys()].some(n => el.contains(n))
 
 // ---- the data of a chart comes in
 

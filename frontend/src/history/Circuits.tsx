@@ -22,6 +22,7 @@ import { tip } from '../ui/tip'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
+import { sheet } from '../share/sheet'
 
 const seasonsClass = 'gap-[clamp(22px,2vw,32px)] grid'
 const circuitFactsDt = 'text-muted text-[11px] font-[650] tracking-[.08em] uppercase'
@@ -61,7 +62,7 @@ export function CircuitsIndex() {
     {state.status === 'loading' ? <Loading shape="cards" rows={16}/>
       : state.status === 'error' ? <ErrorState message="The circuits could not be loaded." retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow="Every circuit that held a championship race"
-        title={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} actions={<>
+        title={`${rows.length} circuit${rows.length === 1 ? '' : 's'}`} table={sheet(rows, { Circuit: e => e.name, Place: e => e.locality, Country: e => e.country, Races: e => e.races, 'First season': e => e.first_season, 'Last season': e => e.last_season, 'Length (km)': e => e.length_km, Turns: e => e.turns, Layouts: e => e.layouts, 'Most wins': e => e.top_winner?.name, Wins: e => e.top_winner?.count })} actions={<>
           <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder="Search circuit, place or code" aria-label="Search"
             value={query} onChange={e => setQuery(e.target.value)}/>
           <Segments label="Order" options={['Races', 'A–Z', 'Latest'] as const} value={order} change={setOrder}/>
@@ -77,7 +78,7 @@ export function CircuitsIndex() {
             <span className="text-muted text-[12px]">{e.top_winner ? <>Most wins: {e.top_winner.name} ×{e.top_winner.count}</> : '\u00a0'}</span>
           </Link>)}</div>
         {!rows.length && <p className="state empty">No circuits match this search.</p>}
-        <p className="dir-foot">Drawings of each circuit's latest layout from F1DB (CC BY 4.0). Most wins: the latest driver to reach the count on a tie.</p>
+        <p data-screen="" className="dir-foot">Drawings of each circuit's latest layout from F1DB (CC BY 4.0). Most wins: the latest driver to reach the count on a tie.</p>
       </Card>}
   </main>
 }
@@ -137,7 +138,7 @@ export function CircuitPage() {
               <td>{l.map === 'telemetry' ? 'Drawn' : <span {...tip({ who: 'No map', why: 'Maps are drawn from timing data, which starts in 2018.' })}>–</span>}</td>
             </tr>)}</tbody>
           </table></div>
-          <p className="dir-foot">Before 2018 the layouts are F1DB's; from 2018 they are our own, checked against F1's official maps. Drawings from F1DB (CC BY 4.0).</p>
+          <p data-screen="" className="dir-foot">Before 2018 the layouts are F1DB's; from 2018 they are our own, checked against F1's official maps. Drawings from F1DB (CC BY 4.0).</p>
         </Card>
         <Card className="champ-full" eyebrow="Races" title="Every race here">
           {d.races.length ? <div className={standingsScroll}><table className="standings-table race-table">
@@ -175,7 +176,7 @@ function MapCard({ circuit, layouts }: { circuit: CircuitEntry; layouts: LayoutS
     {map && kinds.length > 0 && <Segments label="Zones" options={options} value={shownZone} change={setZone}/>}
   </>}>
     {circuit.map === 'none' ? <div className="track-well circuit-well"><Drawing id={circuit.drawing} className="large"/>
-        <p className="track-source">F1DB's drawing of the latest layout (CC BY 4.0): no timing data exists for this circuit (it starts in 2018), so no speed, turns or pit lane</p></div>
+        <p data-screen="" className="track-source">F1DB's drawing of the latest layout (CC BY 4.0): no timing data exists for this circuit (it starts in 2018), so no speed, turns or pit lane</p></div>
       : state.status === 'loading' ? <Loading shape="map"/>
       : state.status === 'error' ? <ErrorState message="The map could not be loaded." retry={() => location.reload()}/>
       : map && <div className="track-well circuit-well"><CircuitMapView map={map} zones={zoneKind}/>

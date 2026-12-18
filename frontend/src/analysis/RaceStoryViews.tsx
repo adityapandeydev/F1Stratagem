@@ -45,7 +45,7 @@ export function WhatHappened({ drivers, ev, year }: { drivers: Driver[]; ev: Eve
   const st = lapsN.map(status)
   const running = lapsN.map(n => drivers.filter(d => d.byLap.has(n)))
   const rain = lapsN.map((n, i) => running[i].length ? running[i].filter(d => WET.has(d.byLap.get(n)!.compound ?? '')).length / running[i].length : 0)
-  const stops = lapsN.map(n => drivers.filter(d => d.byLap.get(n)?.pitIn).length)
+  const stops = lapsN.map(n => drivers.filter(d => d.byLap.get(n)?.pitIn && d.byLap.has(n + 1)).length) // in to retire is no stop
   const leader = lapsN.map(n => drivers.find(d => d.byLap.get(n)?.position === 1)?.id)
   const changes = leader.filter((id, i) => i > 0 && id && leader[i - 1] && id !== leader[i - 1]).length
   const winner = drivers[0], second = drivers[1]

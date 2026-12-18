@@ -8,6 +8,7 @@ import { RatingsPage } from './ratings/RatingsPage'
 import { ControlPage } from './control/ControlPage'
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
 import { Layout } from './Layout'
+import { NoShare } from './share/Tools'
 import { NotFound } from './pages/NotFound'
 import { WeekendPage } from './pages/WeekendPage'
 import { ChampionshipRoute } from './pages/ChampionshipPage'
@@ -33,7 +34,7 @@ export const sections = [
 
 export const router = createBrowserRouter([
   // the control panel: its own page, outside the site's navigation
-  { path: '/control', element: <ControlPage /> },
+  { path: '/control', element: <NoShare><ControlPage /></NoShare> },
   {
     element: <Layout />,
     children: [
@@ -56,15 +57,15 @@ export const router = createBrowserRouter([
       { path: '/history/circuits', element: <CircuitsIndex /> },
       { path: '/history/circuits/:circuit', element: <CircuitPage /> },
       { path: '/calendar', element: <CalendarPage /> },
-      { path: '/calendar/build', element: <BuilderPage /> },
-      { path: '/calendar/build/:id', element: <BuilderPage /> },
+      { path: '/calendar/build', element: <NoShare><BuilderPage /></NoShare> },
+      { path: '/calendar/build/:id', element: <NoShare><BuilderPage /></NoShare> },
       { path: '/calendar/fans', element: <Navigate replace to="/community" /> },
       { path: '/calendar/fans/:id', element: <FanCalendarMoved /> },
       { path: '/community', element: <CommunityPage /> },
       { path: '/ratings/:season?/:round?', element: <RatingsPage /> },
       { path: '/community/calendars/:id', element: <FanCalendarPage /> },
       { path: '/laps', element: <LapExplorerPage /> },
-      { path: '/methods', element: <MethodsPage /> },
+      { path: '/methods', element: <NoShare><MethodsPage /></NoShare> },
       { path: '/seasons', element: <MovedToHistory /> },
       { path: '/seasons/*', element: <MovedToHistory /> },
       { path: '*', element: <NotFound /> },

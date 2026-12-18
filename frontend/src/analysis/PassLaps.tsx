@@ -8,6 +8,7 @@ import { tip } from '../ui/tip'
 import { BandNames, bandFill, bandsOf, LapAxis, lapAt, NEUTRAL, NeutralBands, TONES } from './LapTape'
 import { Tile } from './Tile'
 import { count, ordinal } from './Tyre'
+import { passLapsTable } from './tables'
 
 const laps2 = (a: number, b: number) => a === b ? `lap ${a}` : `laps ${a} to ${b}`
 const list = (ns: number[]) => ns.length < 2 ? String(ns[0]) : `${ns.slice(0, -1).join(', ')} and ${ns[ns.length - 1]}`
@@ -26,7 +27,7 @@ export function PassLapsCard({ d, focus, year }: { d: EventRaceEvents; focus: st
   const team = new Map(d.drivers.map(r => [r.driver.code, r.driver.team.name]))
   const window = t.window === 10 ? 'ten' : 'five'
   const busy = t.busiest && t.busiest.passes > 1 ? t.busiest : null
-  return <Card className={`champ-full ${TONES}`} eyebrow="Overtaking" title="Passes lap by lap">
+  return <Card className={`champ-full ${TONES}`} eyebrow="Overtaking" title="Passes lap by lap" table={passLapsTable(d)}>
     <div className="mb-5 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
       <Tile label="Passes" big={d.passes.length} say={t.lead.length === 0 ? 'none of them for the lead' : t.lead.length === 1 ? `one for the lead, on lap ${t.lead[0]}` : `${WORDS[t.lead.length] ?? t.lead.length} for the lead`} tone="var(--blue)"
         about={t.lead.length > 1 ? { who: 'For the lead', text: `On laps ${list(t.lead)}.` } : undefined}/>

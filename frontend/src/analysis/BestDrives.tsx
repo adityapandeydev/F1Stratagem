@@ -14,6 +14,7 @@ import { bestDrives } from '../methods/ratings'
 import { catName, CATS, place, said, two, whole } from '../ratings/RatingsViews'
 import type { RatingDrive, RatingDriveSeason, RatingRule, RatingsDrives } from '../api/types/ratings-drives'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* The best drives of every season: the race ratings of the Ratings page, ranked. Every figure comes from the API. */
 
@@ -71,7 +72,7 @@ function Every({ seasons, open, pick, rules }: { seasons: RatingDriveSeason[]; o
     ['Clever, not quick', 'A win by tactics, such as keeping a rival close behind on purpose, cannot be seen in the lap times. Luck with a safety car is not taken out either.'],
     ...seasons.flatMap(s => s.drives[0].categories.filter(c => c.basis !== 'measured' && c.score != null).map((c): Note => [`${s.drives[0].driver.name}, ${gp(s.drives[0])} ${s.season}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`, `${cap(said(c))}. It counts as ${c.review?.reason === 'own_mistake' ? 'last place' : 'the average drive'}.`])),
   ]
-  return <Card eyebrow={`Every season since ${seasons[seasons.length - 1].season}`} title={`${top.driver.name} at the ${best.season} ${gp(top)} is the best drive of them all`}
+  return <Card eyebrow={`Every season since ${seasons[seasons.length - 1].season}`} title={`${top.driver.name} at the ${best.season} ${gp(top)} is the best drive of them all`} table={sheet(seasons, { Season: s => s.season, 'Grand Prix': s => gp(s.drives[0]), Driver: s => s.drives[0].driver.name, Team: s => teamDisplayName(s.drives[0].team.name, s.season), ...Object.fromEntries(CATS.map(([k, name]) => [name, (s: RatingDriveSeason) => score(s.drives[0], k)?.score])), Rating: s => s.drives[0].overall, 'Clearly the best': s => s.clear })}
     actions={<p className="gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">
       <span className="gap-1.75 inline-flex items-center"><i className={`${sign} bg-[color-mix(in_srgb,var(--better)_55%,transparent)]`}/>above the average drive</span>
       <span className="gap-1.75 inline-flex items-center"><i className={`${sign} bg-[color-mix(in_srgb,var(--worse)_55%,transparent)]`}/>below</span>
@@ -103,7 +104,7 @@ function Season({ s, years, at, pick, rules }: { s: RatingDriveSeason; years: nu
   // how far each score took the drive above or below the average drive
   const part = (k: string) => { const c = score(d, k); return c?.score == null ? null : (c.score - (rules.find(r => r.key === k)?.neutral ?? 90)) * c.weight / ws / 10 }
   const parts = CATS.map(([k, name]) => ({ k, name, c: score(d, k), v: part(k) })), hi = Math.max(.3, ...parts.map(p => p.v ?? 0)), lo = Math.min(0, ...parts.map(p => p.v ?? 0)), x = (v: number) => (v - lo) / (hi - lo) * 74
-  return <Card eyebrow={`Season ${s.season}${s.running ? ' so far' : ''}`} title={`The best drives of ${s.season}`}
+  return <Card eyebrow={`Season ${s.season}${s.running ? ' so far' : ''}`} title={`The best drives of ${s.season}`} table={sheet(s.drives, { Place: (_, i) => i + 1, 'Grand Prix': x => gp(x), Driver: x => x.driver.name, Team: x => teamDisplayName(x.team.name, s.season), ...Object.fromEntries(CATS.map(([k, name]) => [name, (x: RatingDrive) => score(x, k)?.score])), Rating: x => x.overall })}
     actions={<><span className="upto-960:hidden"><Segments label="Season" options={years.map(String)} value={String(s.season)} change={y => pick(Number(y))}/></span>
       <span className="hidden upto-960:inline-flex"><ChampionshipPicker docked={false} label="Season" caption={String(s.season)} value={String(s.season)} options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={y => pick(Number(y))}/></span></>}>
     <div className="gap-11 grid grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] upto-1200:grid-cols-[minmax(0,1fr)] upto-1200:gap-8">

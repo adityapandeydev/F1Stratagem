@@ -1,10 +1,11 @@
-import { forwardRef, useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { forwardRef, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, MotionConfig, motion, useIsPresent, useReducedMotion } from 'motion/react'
 import { Link, useLocation, useOutlet } from 'react-router'
 import { BootIntro, shouldShowIntro } from './components/BootIntro'
 import { Header } from './components/Header'
 import { RequestLine } from './components/RequestLine'
 import { headed, startMotion } from './motion/engine'
+import { openLinked } from './share/link'
 import './motion.css'
 
 const RoutePanel = forwardRef<HTMLDivElement, { children: ReactNode; covered: boolean }>(
@@ -84,6 +85,13 @@ export function Layout() {
     from.current = pathname + search
   }, [pathname, search])
   useLayoutEffect(() => covered ? undefined : startMotion(stage.current!), [covered, stage])
+  // a shared link names a card: open it as it was shared
+  useEffect(() => {
+    if (covered) return
+    openLinked()
+    addEventListener('hashchange', openLinked)
+    return () => removeEventListener('hashchange', openLinked)
+  }, [covered])
   const finishIntro = useCallback(() => setIntro(false), [])
   return (
     <MotionConfig reducedMotion="user">

@@ -13,6 +13,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { barLeft, barRight } from './bar'
 import { count } from './Tyre'
+import { consistencyTable, raceConsistencyTable } from './tables'
 
 const s3 = (v: number) => v.toFixed(3) + ' s'
 
@@ -33,7 +34,7 @@ function LapLine({ d, laps, height, pxS }: { d: TrafficDriver; laps: number; hei
 /** One race: every driver's laps around their own pace, the steadiest first. */
 export function RaceConsistency({ year, round, session, laps, steps }: { year: number; round: number; session: 'race' | 'sprint'; laps: number | null; steps: Map<string, number> }) {
   const state = useApi(signal => api.traffic(eventKey(year, round), session, signal), [year, round, session])
-  return <Card className="champ-full" eyebrow="Consistency" title="Who drove the steadiest laps">
+  return <Card className="champ-full" eyebrow="Consistency" title="Who drove the steadiest laps" table={state.status === 'ok' ? raceConsistencyTable(state.data) : undefined}>
     {state.status === 'loading' ? <Loading shape="ranges" rows={20}/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Consistency is measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
       : <LapLines drivers={state.data.drivers} year={year} laps={laps} steps={steps}/>}
@@ -99,7 +100,7 @@ export function SeasonConsistency({ year }: { year: number }) {
   const best = placed[0].consistency_sd_s!, top = placed[Math.min(2, placed.length - 1)].consistency_sd_s! * 1.6, max = placed[placed.length - 1].consistency_sd_s! * 1.12
   const mark = (to: number) => [1, .75, .5, .25, .1].find(m => m <= to * .95) ?? .05
   const rest = placed.slice(3), half = Math.ceil(rest.length / 2)
-  return <Card className="champ-full mb-(--section-gap)" eyebrow="Consistency" title="Most consistent drivers" actions={<span className="chip">lap scatter in a typical race · narrower is steadier</span>}>
+  return <Card className="champ-full mb-(--section-gap)" eyebrow="Consistency" title="Most consistent drivers" table={consistencyTable(placed, year)} actions={<span className="chip">lap scatter in a typical race · narrower is steadier</span>}>
     <ol className="mb-5.5 gap-4 grid grid-cols-3 upto-900:grid-cols-[minmax(0,1fr)]">{placed.slice(0, 3).map((d, i) => <li key={d.driver!.id} style={tint(d)}
       className="tint relative px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_15%_0,color-mix(in_srgb,var(--series)_20%,transparent),transparent)] bg-surface-2">
       <span className="absolute right-5 top-2.5 text-[54px] font-extralight tracking-[-.05em] leading-[1.1] text-quiet opacity-55">{i + 1}</span>

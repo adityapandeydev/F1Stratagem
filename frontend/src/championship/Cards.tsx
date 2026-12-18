@@ -7,6 +7,7 @@ import { colour, fmt, type Entry, type RoundExtras } from './standings'
 import type { GroupStanding } from '../api/types/season-progression'
 import { teamDisplayName } from '../theme/teamColours'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const barLengthI = 'flex-1 bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none'
 
@@ -23,7 +24,7 @@ export function Leader({ entries, year, loading, odds }: { entries: Entry[]; yea
         +<Counter value={leader.points-r.points}/> over {r.number ? r.name.split(' ').at(-1) : r.name}</span>)}</div>
       <dl className="mt-5.5 mb-4.5 gap-2 grid grid-cols-[repeat(4,minmax(0,1fr))]">{Object.entries({Wins:leader.wins,Podiums:leader.stats?.podiums,Poles:leader.stats?.poles,Fastest:leader.stats?.fastest_laps}).map(([label,value]) =>
         <div className="px-3.5 py-3 rounded-[14px] border border-line bg-surface-2 min-w-0" key={label}><dt className="text-quiet text-[10px] leading-[1.5] uppercase tracking-[.08em] font-[650]">{label}</dt><dd className="text-[clamp(22px,1.88vw,30px)] font-[620]"><Counter value={value}/></dd></div>)}</dl>
-      <div><p className="eyebrow">Title probability</p>
+      <div data-screen={odds?.length ? undefined : ""}><p className="eyebrow">Title probability</p>
         <div className="mt-3 mb-1.5 gap-0.75 overflow-hidden rounded-lg bg-(color:--progress) flex h-3" aria-hidden="true">{odds?.map(o =>
           <i key={o.label} className="tint rounded-[inherit] h-full bg-(color:--series) transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none" style={{...colour(o.team,year), width:o.percent+'%'}}/>)}</div>
         {odds?.length ? <div className="gap-2.25 flex items-center justify-between flex-wrap">{odds.map(o=><small className="text-muted text-[12px]" key={o.label}>{o.label} <b><Counter value={o.percent}/>%</b></small>)}</div>
@@ -47,7 +48,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
   const [allNations, setAllNations] = useState(false)
   const NATIONS = 10
   return <div className="champ-three gap-(--section-gap) grid grid-cols-[repeat(3,minmax(0,1fr))] animate-none motion-reduce:animate-none [&&]:upto-1080:grid-cols-[repeat(auto-fit,minmax(min(260px,100%),1fr))] [&:nth-child(2)]:[animation-delay:60ms]">
-    <Card eyebrow="Constructors" title="Points by team, split by driver">
+    <Card eyebrow="Constructors" title="Points by team, split by driver" table={sheet(constructors.flatMap((t): { t: Entry; d: string | null; points: number }[] => t.contributions?.length ? t.contributions.map(d => ({ t, d: d.name, points: d.points })) : [{ t, d: null, points: t.points }]), { Team: r => r.t.name, 'Points of the team': r => r.t.points, Driver: r => r.d, 'Points of the driver': r => r.d ? r.points : null })}>
       {loading ? <Loading shape="bars"/> : !constructors.length ? <Empty>No constructor points published.</Empty> :
         <ol ref={teamsList}>{constructors.map((team,i) => {
           const members = team.contributions ?? []
@@ -58,7 +59,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
           </RankedBar>
         })}</ol>}
     </Card>
-    <Card eyebrow="Engine manufacturers" title="Points by power unit, split by team">
+    <Card eyebrow="Engine manufacturers" title="Points by power unit, split by team" table={engines?.length ? sheet(engines.flatMap(e => e.members.map(t => ({ e, t }))), { Engine: r => r.e.name, 'Points of the engine': r => r.e.points, Team: r => teamDisplayName(r.t.name, year), 'Points of the team': r => r.t.points }) : undefined}>
       {loading ? <Loading shape="bars" rows={5}/> : engines?.length ? <ol>{engines.map(engine => {
         const teams = [...engine.members].sort((a,b) => b.points-a.points)
         return <li className="py-3 border-t border-t-line first:border-t-0" key={engine.id}>
@@ -70,7 +71,7 @@ export function Breakdowns({ constructors, drivers, nations, year, loading, engi
           <small className="text-quiet text-[12px]">{teams.map(t=>teamDisplayName(t.name,year)+' '+fmt(t.points)).join(' · ')}</small>
         </li>})}</ol> : <Empty>No power-unit standings for this round.</Empty>}
     </Card>
-    <Card eyebrow="Nations" title="Points by driver nationality">
+    <Card eyebrow="Nations" title="Points by driver nationality" table={sheet(nations, { Place: (_, i) => i + 1, Nation: n => n.name, Points: n => n.points })}>
       {loading ? <Loading shape="bars"/> : !nations.length ? <Empty>No nationality breakdown available.</Empty> :
         <><ol ref={nationsList} className="nation-list" aria-label="Points by driver nationality">{(allNations ? nations : nations.slice(0,NATIONS)).map((n,i) => {
           const count = drivers.filter(d => d.country === n.name).length

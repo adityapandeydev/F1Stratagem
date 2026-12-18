@@ -9,6 +9,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { TwoSided } from './TwoSided'
 import { count } from './Tyre'
+import { shiftTable } from './tables'
 
 const pct = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2) + ' %'
 
@@ -33,14 +34,14 @@ export function SaturdaySunday({ year, round }: { year: number; round?: number }
       : state.error.status === 404 ? 'No race of this season has both a dry qualifying and a measured race yet.' : 'Could not be loaded.'}</Empty></Card>
   const d = state.data
   const race = round ? d.races.find(r => r.round === round) : undefined
-  const season = <Card className={round ? undefined : 'champ-full'} eyebrow="Saturday vs Sunday" title={round ? 'The season to this race' : `${year}: qualifying pace against race pace`}>
+  const season = <Card className={round ? undefined : 'champ-full'} eyebrow="Saturday vs Sunday" title={round ? 'The season to this race' : `${year}: qualifying pace against race pace`} table={shiftTable(d.teams, year)}>
     <Shifts year={year} pair={!!round} rows={d.teams.map(t => ({ key: t.team.id, team: t.team.name, quali: t.quali_pct, race: t.race_pct, shift: t.shift_pct,
       detail: count(t.races, 'race') }))}/>
     <Method m={satSunSeason}/>
   </Card>
   if (!round) return season
   return <div className="pace-pair mt-(--section-gap)">
-    <Card eyebrow="Saturday vs Sunday" title="This race">
+    <Card eyebrow="Saturday vs Sunday" title="This race" table={race && shiftTable(race.teams, year)}>
       {race ? <Shifts year={year} pair rows={race.teams.map(t => ({ key: t.team.id, team: t.team.name, quali: t.quali_pct, race: t.race_pct, shift: t.shift_pct }))}/>
         : <Empty>Not compared here: this race needs a dry qualifying and a measured race.</Empty>}
       <Method m={satSunRace}/>

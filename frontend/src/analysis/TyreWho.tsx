@@ -9,6 +9,7 @@ import { Empty } from '../ui/States'
 import { tip } from '../ui/tip'
 import { barLeft, barRight } from './bar'
 import { count } from './Tyre'
+import { wearTable } from './tables'
 
 /** 80 % interval: 1.28 standard errors either side. */
 const Z = 1.2816
@@ -34,7 +35,7 @@ export function TyreWho({ eyebrow, title, rows, year, span }: { eyebrow: string;
   const x = (v: number) => 50 + v / span * 50, drivers = rows.some(w => w.driver)
   const name = (w: SeasonWear) => w.driver ? w.driver.code : teamDisplayName(w.team.name, year)
   const regular = rows.filter(w => w.regular), ends = regular.length > 1 ? [['Easiest', regular[0], 15], ['Hardest', regular[regular.length - 1], 7]] as const : []
-  return <Card className="flex flex-col" eyebrow={eyebrow} title={title}>
+  return <Card className="flex flex-col" eyebrow={eyebrow} title={title} table={wearTable(rows, year)}>
     {!rows.length ? <Empty>No stints to compare yet.</Empty> : <>
       {ends.length > 0 && <div className="mb-4 grid grid-cols-2 gap-3">{ends.map(([label, w, rubber]) => <div key={label} style={colour(w.team.name, year)}
         className="tint min-w-0 px-4 py-3.5 gap-4 flex items-center rounded-[20px] border border-line bg-[radial-gradient(ellipse_130%_110%_at_0_0,color-mix(in_srgb,var(--series)_20%,transparent),transparent_68%)] bg-surface-2 upto-560:flex-col upto-560:items-start upto-560:gap-2">

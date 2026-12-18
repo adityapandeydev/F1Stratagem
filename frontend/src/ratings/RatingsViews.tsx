@@ -6,6 +6,9 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { RatingRace } from '../api/types/ratings-season'
 import type { RatingCategory, RatingRaceDriver } from '../api/types/ratings-race'
 import { tip } from '../ui/tip'
+import { CardKit } from '../share/Tools'
+import { sheet } from '../share/sheet'
+import { ratingPicture } from './pictures'
 
 const rtScoreSmall = 'mt-0.75 text-muted text-[10px] tracking-[.12em] uppercase'
 const spanStyle = 'gap-1.5 inline-flex items-center'
@@ -58,14 +61,15 @@ export const chipStyle = (t: number) => ({ '--t': `${Math.round(18 + t * 77)}%` 
 export type CardStats = { value: string; label: string }[]
 
 /** A driver card: code badge, name and team, the overall with its place, three figures, the seven categories as bars against the field. */
-export function DriverCard({ name, team, year, overall, rank, of, stats, scores, medians, featured, eyebrow }: {
+export function DriverCard({ name, team, year, overall, rank, of, stats, scores, medians, featured, eyebrow, when }: {
   name: string; team: string; year: number; overall: number | null; rank: number; of: number; stats: CardStats; scores: Scores
-  medians: Scores; featured?: boolean; eyebrow: string }) {
+  medians: Scores; featured?: boolean; eyebrow: string; when: string[] }) {
   const rated = CATS.filter(([k]) => scores[k] != null)
   const lo = rated.length > 1 ? rated.reduce((a, b) => (scores[b[0]]! < scores[a[0]]! ? b : a))[0] : null
   const hi = rated.length > 1 ? rated.reduce((a, b) => (scores[b[0]]! > scores[a[0]]! ? b : a))[0] : null
   const parts = name.split(' '), last = parts.pop(), first = parts.join(' ')
-  return <article className={'rt-card tint px-5.5 pt-5 pb-4.5 overflow-hidden rounded-[24px] border border-line relative [background:linear-gradient(160deg,color-mix(in_srgb,var(--series)_16%,transparent),transparent_55%),var(--glass)] shadow-(--card-shadow) [&.featured]:px-6 [&.featured]:pt-6 [&.featured]:pb-5.5 [&.featured]:border-[color-mix(in_srgb,var(--series)_55%,transparent)] [&.featured]:[box-shadow:0_0_60px_-18px_color-mix(in_srgb,var(--series)_70%,transparent),var(--card-shadow)] upto-1000:[&.featured]:[order:-1]' + (featured ? ' featured' : '')} style={colour(team, year)}>
+  return <CardKit share={ratingPicture({ name, team, year, overall, rank, of, scores, stats, strong: hi, weak: lo, when })}
+    table={sheet(CATS, { Category: ([, label]) => label, Score: ([k]) => scores[k], 'Field median': ([k]) => medians[k] })}>{tools => <article data-share="" className={'rt-card tint px-5.5 pt-5 pb-4.5 overflow-hidden rounded-[24px] border border-line relative [background:linear-gradient(160deg,color-mix(in_srgb,var(--series)_16%,transparent),transparent_55%),var(--glass)] shadow-(--card-shadow) [&.featured]:px-6 [&.featured]:pt-6 [&.featured]:pb-5.5 [&.featured]:border-[color-mix(in_srgb,var(--series)_55%,transparent)] [&.featured]:[box-shadow:0_0_60px_-18px_color-mix(in_srgb,var(--series)_70%,transparent),var(--card-shadow)] upto-1000:[&.featured]:[order:-1]' + (featured ? ' featured' : '')} style={colour(team, year)}>
     <header className="gap-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start">
       <span className="px-2.25 py-2 rounded-[14px] relative grid [align-content:space-between] w-18.5 h-21.5 bg-transparent bg-[linear-gradient(150deg,var(--series),color-mix(in_srgb,var(--series)_55%,#000))] text-white"><small className="text-[10.5px] font-extrabold tracking-[.1em]">{code(name)}</small><b className="justify-self-end text-[40px] leading-[.9] font-extrabold tracking-[-.04em]">{rank}</b></span>
       <div className="rt-who"><p className="eyebrow">{eyebrow}</p><h3 className="text-[21px] leading-[1.08] font-[750] tracking-[-.02em] [.rt-card.featured_&]:text-[25px]">{first && <>{first} </>}<span className="whitespace-nowrap">{last}</span></h3><p>{teamDisplayName(team, year)}</p></div>
@@ -77,7 +81,8 @@ export function DriverCard({ name, team, year, overall, rank, of, stats, scores,
         <span className="text-muted text-[10.5px] tracking-[.12em] uppercase">{label}</span><b className="text-[16px] font-semibold tabular-nums [.strong>&]:text-(color:--series) [&&]:[.weak>&]:text-(color:--weak)">{whole(v)}</b>
         <ScoreBar v={v} m={m} className="col-span-full h-1.25" tone="bg-ink-62 [.strong_&]:bg-(color:--series) [&&]:[.weak_&]:bg-(color:--weak)"/>
       </li> })}</ul>
-  </article>
+    {tools}
+  </article>}</CardKit>
 }
 
 export function CardKey() {
@@ -90,13 +95,17 @@ export function CardKey() {
 export type FieldRow = { id: string; name: string; team: string; overall: number | null; races?: number; scores: Scores
   status?: string; soft?: Set<string>; tips?: Partial<Record<string, string>>; form?: { round: number; name: string; v: number | null; why: string }[] }
 
+/** The lowest and the highest score a chip is shaded between: up to 115, one score far beyond it would leave the others pale. */
+export const shades = (rows: FieldRow[]): [number, number] => {
+  const all = rows.flatMap(r => CATS.map(([k]) => r.scores[k]).filter((v): v is number => v != null))
+  return all.length ? [Math.min(...all), Math.min(115, Math.max(...all))] : [0, 100]
+}
+
 /** Every driver in one table: the overall, the seven categories as shaded chips, and (season) the form round by round. */
 export function FieldTable({ rows, year, sort, selected, select, note, rounds }: {
   rows: FieldRow[]; year: number; sort: string; selected: string | null; select: (id: string) => void
   note?: ReactNode; rounds?: number }) {
-  const all = rows.flatMap(r => CATS.map(([k]) => r.scores[k]).filter((v): v is number => v != null))
-  // shaded up to 115: one score far beyond it would leave the others pale
-  const lo = all.length ? Math.min(...all) : 0, hi = all.length ? Math.min(115, Math.max(...all)) : 100
+  const [lo, hi] = shades(rows)
   const forms = rows.flatMap(r => (r.form ?? []).map(f => f.v).filter((v): v is number => v != null))
   const flo = forms.length ? Math.min(...forms) : 0, fhi = forms.length ? Math.max(...forms) : 10
   const order = sort === 'Overall' ? rows : [...rows].sort((a, b) => {
@@ -147,7 +156,8 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
   const ticks: number[] = []; for (let v = ylo; v <= yhi + 1e-9; v += .5) ticks.push(v)
   const all = drives.flatMap(d => (d.d?.categories ?? []).map(c => c.score).filter((v): v is number => v != null))
   const clo = all.length ? Math.min(...all) : 30, chi = all.length ? Math.min(115, Math.max(...all)) : 100
-  return <Card className="rt-season" eyebrow={`${name} · the season, race by race`} title="Every drive against the field"
+  return <Card className="rt-season" eyebrow={`${name} · the season, race by race`} title="Every drive against the field" table={sheet(drives, { Round: d => d.round, 'Grand Prix': d => d.name, Rating: d => d.d?.overall, 'Middle half of the field from': d => d.field.length >= 4 ? quantile(d.field, .25) : null, to: d => d.field.length >= 4 ? quantile(d.field, .75) : null,
+      ...Object.fromEntries((drives.find(d => d.d)?.d?.categories ?? []).map(c => [catName(c.key), (d: Drive) => d.d?.categories.find(x => x.key === c.key)?.score])) })}
     actions={<Segments label="View" options={['Overall', 'By category'] as const} value={view} change={setView}/>}>
     {view === 'Overall' ? <>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label={`${name}: every rated drive against the field`}>
@@ -192,7 +202,7 @@ export function Anatomy({ d, race, eyebrow }: { d: RatingRaceDriver; race: Ratin
   const parts = used.map(c => { const part = (c.score! / 100) * (c.weight / wsum) * 10; return { c, part, text: `${catName(c.key)} ${part.toFixed(2)}` } })
   const missing = d.categories.filter(c => c.score == null).map(c => catName(c.key).toLowerCase())
   const sum = parts.reduce((a, p) => a + p.part, 0)
-  return <Card className="rt-anatomy" eyebrow={eyebrow} title={race.name}
+  return <Card className="rt-anatomy" eyebrow={eyebrow} title={race.name} table={sheet(d.categories, { Category: c => catName(c.key), Score: c => c.score, 'Weight (%)': c => c.score == null ? null : c.weight / wsum * 100, Adds: c => c.score == null ? null : c.score / 100 * c.weight / wsum * 10, Why: c => c.detail })}
     actions={<p className="grid justify-items-end"><b className="text-[40px] font-light tracking-[-.04em] leading-none">{d.overall == null ? '–' : two(d.overall)}</b><small className="text-muted text-[10px] tracking-[.12em] uppercase" {...tip({ who: 'Overall', text: 'How all seven categories, each with its weight, add up, out of 10.' })}>overall</small></p>}>
     <p className="card-sub">{d.driver.name} · how the seven categories add up to the rating (score × weight{missing.length ? `; ${missing.join(', ')} unmeasured, the other weights rescaled` : ''}){d.rated && sum > 9 ? `. They sum to ${two(sum)}, which is ${two(d.overall ?? 0)} on the scale that never reaches 10` : ''}</p>
     {d.rated ? <>

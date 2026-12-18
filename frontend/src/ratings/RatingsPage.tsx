@@ -13,8 +13,9 @@ import { seasonsList } from '../seasons/shared'
 import { Empty, ErrorState } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
-import { Anatomy, CardKey, catName, CATS, DriverCard, FieldTable, median, place, said, scoresOf, SeasonChart, two, whole, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
+import { Anatomy, CardKey, catName, CATS, DriverCard, FieldTable, median, place, said, scoresOf, shades, SeasonChart, two, whole, type CardStats, type Drive, type FieldRow, type Scores } from './RatingsViews'
 import { HeadToHead, RaceHeadToHead, type Side } from './HeadToHead'
+import { fieldPicture } from './pictures'
 import './ratings.css'
 
 const rtPodium = 'mt-1.5 gap-4.5 grid grid-cols-3 items-end [&&]:upto-1000:grid-cols-[1fr]'
@@ -121,9 +122,10 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
   return <>
     <div className={rtPodium}>{[top[1], top[0], top[2]].filter(Boolean).map(d => <DriverCard key={d.driver.id} name={d.driver.name} team={d.team.name} year={data.season}
       overall={d.scores.overall} rank={shown.indexOf(d) + 1} of={shown.length} stats={stats(d.driver.id, d.races)} scores={d.scores} medians={medians}
-      featured={d === top[0]} eyebrow={`Driver card · ${data.season}`}/>)}</div>
+      featured={d === top[0]} eyebrow={`Driver card · ${data.season}`} when={[`${data.season} season`, 'Driver ratings']}/>)}</div>
     <CardKey/>
     <Card eyebrow="The whole field" title={`Seven categories, ${data.races.length} Grands Prix`}
+      share={fieldPicture({ rows, year: data.season, when: [`${data.season} season`, `After ${data.races.length} Grands Prix`], range: shades(rows) })}
       actions={<div className="gap-x-4 gap-y-2.5 flex flex-wrap items-center justify-end"><Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>
         <label className="gap-2 inline-flex items-center text-muted text-[13px] whitespace-nowrap"><input type="checkbox" checked={min} onChange={e => setMin(e.target.checked)}/> Half the races or more</label></div>}>
       <FieldTable rows={rows} year={data.season} sort={sort} selected={sel.driver.id} select={id => setPicked({ id, round: null })}
@@ -157,16 +159,16 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
     scores: scoresOf(x.categories), soft: new Set(x.categories.filter(c => c.basis === 'neutral' || c.basis === 'reviewed').map(c => c.key)),
     tips: Object.fromEntries(x.categories.map(c => [c.key, said(c)])) }))
   const sel = d.drivers.find(x => x.driver.id === open) ?? rated[0] ?? d.drivers[0]
-  const top = rated.slice(0, 3)
+  const top = rated.slice(0, 3), when = [`${d.season} · Round ${d.race.round}`, d.race.name]
   const date = new Date(d.race.date + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })
   return <>
     {top.length > 0 && <><div className={rtPodium}>{[top[1], top[0], top[2]].filter(Boolean).map(x => { const s = seasonOf(x.driver.id), measured = x.categories.filter(c => c.basis === 'measured').length
       return <DriverCard key={x.driver.id} name={x.driver.name} team={x.team.name} year={d.season} overall={x.overall} rank={rated.indexOf(x) + 1} of={rated.length}
-        scores={scoresOf(x.categories)} medians={medians} featured={x === top[0]} eyebrow={`Round ${d.race.round} · ${place(d.race.name)}`}
+        scores={scoresOf(x.categories)} medians={medians} featured={x === top[0]} when={when} eyebrow={`Round ${d.race.round} · ${place(d.race.name)}`}
         stats={[{ value: `${measured}/7`, label: 'measured' }, { value: s == null ? '–' : two(s), label: 'season' },
-          { value: s == null || x.overall == null ? '–' : `${x.overall >= s ? '+' : '−'}${Math.abs(x.overall - s).toFixed(2)}`, label: 'on his season' }]}/> })}</div>
+          { value: s == null || x.overall == null ? '–' : `${x.overall >= s ? '+' : '−'}${Math.abs(x.overall - s).toFixed(2)}`, label: 'on the season' }]}/> })}</div>
       <CardKey/></>}
-    <Card eyebrow={`Round ${d.race.round} · ${date}`} title={d.race.name}
+    <Card eyebrow={`Round ${d.race.round} · ${date}`} title={d.race.name} share={fieldPicture({ rows, year: d.season, when, range: shades(rows) })}
       actions={<Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>}>
       <FieldTable rows={rows} year={d.season} sort={sort} selected={sel.driver.id} select={setOpen}
         note="Click a driver for what each score rests on. A dash: nothing to measure, its weight shared by the other categories; dashed edge: not from the drive itself, the reason is under the !. A driver who did not finish is not rated."/>

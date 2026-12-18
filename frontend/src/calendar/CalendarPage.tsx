@@ -9,6 +9,7 @@ import { sunsetUtc } from './geo'
 import { calendarApi } from './builderApi'
 import { Changes, DAY, RouteGlobe, RouteNumbers, Summary, WeekendList, WeekStrip, YourTurn, type Stop } from './CalendarViews'
 import { RouteShortest } from './RouteShortest'
+import { AddToCalendar } from './AddToCalendar'
 import './calendar.css'
 
 /** Every weekend (cancelled ones too), with its race start, sprint and night flags. */
@@ -56,6 +57,7 @@ export function CalendarPage() {
         <p className="mt-2.5 max-w-[640px] text-muted text-[16px] leading-[1.5]">Every round of the season on the globe and weekend by weekend, with what changed from the calendar first published.</p>
       </div>
       <div className="champ-actions gap-2 flex flex-wrap items-center justify-end relative z-3 [&&]:upto-1080:justify-start">
+        {year != null && cal.status === 'ok' && cal.data && <AddToCalendar year={cal.data.season} buttonClass="px-4.5 py-2.75 rounded-[14px] border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted gap-2.5 cursor-pointer"/>}
         <Link className="px-4.5 py-2.75 rounded-[14px] border border-line inline-flex items-center bg-surface text-ink no-underline text-[14.5px] font-semibold hover:border-muted" to="/community">Fan calendars</Link>
         <Link className="px-4.5 py-2.75 rounded-[14px] border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build">Build your own</Link>
       </div>

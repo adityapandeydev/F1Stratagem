@@ -5,11 +5,12 @@ import { Segments } from './Segments'
 import type { Round } from './season'
 import type { Entry } from './standings'
 import { TimingTower, type Metric } from './TimingTower'
+import { sheet } from '../share/sheet'
 
 export function Progression({ entries, rounds, year, loading }: { entries: Entry[]; rounds: Round[]; year: number; loading: boolean }) {
   const [metric, setMetric] = useState<Metric>('Points')
   const [limit, setLimit] = useState<'Top 6'|'All'>('Top 6')
-  return <Card className="flex flex-col" eyebrow="Points progression" title="The championship race" actions={<>
+  return <Card className="flex flex-col" eyebrow="Points progression" title="The championship race" table={sheet(rounds, { Round: r => r.event.round, 'Grand Prix': r => r.event.name, ...Object.fromEntries((limit === 'All' ? entries : entries.slice(0, 6)).map(e => [e.name, (_: Round, i: number) => { const s = e.series[i]; return metric === 'Points' ? s?.points : metric === 'Position' ? s?.position : s?.gap }])) })} actions={<>
     <Segments label="Chart metric" options={['Points','Gap to leader','Position'] as const} value={metric} change={setMetric}/>
     <Segments label="Chart field" options={['Top 6','All'] as const} value={limit} change={setLimit}/>
   </>}>

@@ -13,6 +13,7 @@ import { TONES } from './LapTape'
 import { RaceName, Tile } from './Tile'
 import { count } from './Tyre'
 import { seconds, signed } from './Undercuts'
+import { firstStopTable, stopCostTable } from './tables'
 
 const NEUTRAL = [['sc', 'safety car', 'var(--sc)'], ['vsc', 'virtual safety car', 'var(--vsc)']] as const
 const tiles = 'mb-3.5 gap-2.5 grid grid-cols-3 upto-560:grid-cols-2 upto-560:*:first:col-span-2'
@@ -39,7 +40,7 @@ export function StopCost({ d, races }: { d: SeasonPitStops; races: RaceSummary[]
   const dear = d.races.filter(r => NEUTRAL.some(([k]) => (of(r.medians, k)?.loss_s ?? 0) > (green(r) ?? Infinity)))
   const kind = c.sc.saved_s != null ? 'sc' : 'vsc', saving = c[kind].saved_s
   const grid = `grid grid-cols-[158px_minmax(0,1fr)_56px_60px] gap-x-3 items-center upto-560:grid-cols-[122px_minmax(0,1fr)_46px_48px] upto-560:gap-x-2 upto-560:[&_.circuit-drawing]:hidden`
-  return <Card className={`flex flex-col ${TONES}`} eyebrow="Tracks" title="What a stop cost" actions={<Segments label="Order" options={['Calendar', 'Cost'] as const} value={order} change={setOrder}/>}>
+  return <Card className={`flex flex-col ${TONES}`} eyebrow="Tracks" title="What a stop cost" table={stopCostTable(d, name)} actions={<Segments label="Order" options={['Calendar', 'Cost'] as const} value={order} change={setOrder}/>}>
     <div className={tiles}>
       <Tile label="Safety car" tone={`var(--${kind})`} big={saving == null ? '–' : split(-saving)} unit={saving == null ? undefined : 's'} say={saving == null ? 'too few stops so far' : saving > 0 ? 'usually saved' : 'usually dearer'} className="order-last upto-560:order-first"
         about={{ who: 'Against a green flag stop', rows: NEUTRAL.map(([k, words]) => [words.charAt(0).toUpperCase() + words.slice(1), c[k].saved_s == null ? '–' : `${split(-c[k].saved_s!)} s`] as const), foot: `the middle of ${NEUTRAL.map(([k, words]) => `${count(c[k].races, 'race')} (${words})`).join(' and ')}` }}/>
@@ -78,7 +79,7 @@ export function FirstStop({ d, pits, races }: { d: SeasonUndercuts; pits: Season
   const pips = (worked: number, n: number, tone: string) => n ? <span className={`flex min-w-0 ${tight ? 'gap-0.5' : 'gap-0.75 upto-560:gap-0.5'}`}>{Array.from({ length: n }, (_, i) =>
     <i key={i} className={`h-3.5 min-w-0 flex-[0_1_8px] rounded-[3px] ${i < worked ? '' : 'bg-surface border border-line'}`} style={i < worked ? { background: tone } : undefined}/>)}</span> : <span className="text-quiet">–</span>
   const long = d.races.filter(r => Math.abs(r.summary.gain_s ?? 0) > CUT)
-  return <Card className={`flex flex-col ${TONES}`} eyebrow="Tracks" title="What stopping first gained" actions={<Segments label="Order" options={['Calendar', 'Gain'] as const} value={order} change={setOrder}/>}>
+  return <Card className={`flex flex-col ${TONES}`} eyebrow="Tracks" title="What stopping first gained" table={firstStopTable(d, name)} actions={<Segments label="Order" options={['Calendar', 'Gain'] as const} value={order} change={setOrder}/>}>
     <div className={tiles}>
       {d.best ? <Tile label="Best race" big={split(d.best.summary.gain_s!)} unit="s" say={name(d.best.event_key)} tone="var(--better)" drawing={at.get(d.best.event_key)} className="order-last upto-560:order-first"/>
         : <Tile label="Best race" big="–" say="nothing gained yet" tone="var(--better)" className="order-last upto-560:order-first"/>}

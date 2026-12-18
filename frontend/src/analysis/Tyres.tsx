@@ -17,6 +17,7 @@ import { Tyre } from './Tyre'
 import { Segments } from '../championship/Segments'
 import { CompoundCards, RaceGrid, StintDots } from './TyresViews'
 import { TyreWho } from './TyreWho'
+import { compoundTable, stintWearTable } from './tables'
 import { tip } from '../ui/tip'
 
 const tgBar = 'inset-y-px rounded-sm absolute bg-(color:--series)'
@@ -50,11 +51,11 @@ function RaceTyres({ year, round, session, switcher }: { year: number; round: nu
   const x = (v: number) => (v - lo) / (hi - lo) * 100
   const by = d.compounds.map(c => ({ c, stints: d.stints.filter(s => s.compound === c.compound) })).filter(g => g.stints.length)
   return <>
-    <Card className="champ-full" eyebrow="Tyre degradation" title="Time lost per lap of tyre age" actions={switcher}>
+    <Card className="champ-full" eyebrow="Tyre degradation" title="Time lost per lap of tyre age" table={compoundTable(d)} actions={switcher}>
       <CompoundCards compounds={d.compounds} stints={d.stints} year={year}/>
       <Method m={tyresRace}/>
     </Card>
-    <Card className="champ-full" eyebrow="Stints" title="Every stint on its own" actions={by.length > 0 && <Segments label="View" options={['Chart', 'List'] as const} value={view} change={setView}/>}>
+    <Card className="champ-full" eyebrow="Stints" title="Every stint on its own" table={view === 'Chart' ? stintWearTable(d) : undefined} actions={by.length > 0 && <Segments label="View" options={['Chart', 'List'] as const} value={view} change={setView}/>}>
       {by.length > 0 && view === 'Chart' ? <>
         <p className="pace-legend">{d.compounds.map(c => <span key={c.compound}><Tyre compound={c.compound}/> race rate {rate(c.rate_s)}</span>)}
           <span className="pit-n">dot size: clean laps in the stint · paler dot: a used set · whisker: 80 % interval · dashed line: the race rate · drivers easiest on the tyres first, figure on the right: against the race rate, laps weighted</span></p>

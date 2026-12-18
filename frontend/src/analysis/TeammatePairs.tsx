@@ -12,6 +12,7 @@ import { KindSwitch } from './KindSwitch'
 import { surname, TEAM_TONE } from './picked'
 import type { Kind } from './TeammateGraph'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* Teammates with 15 sessions together or more, from level to one-sided. Every figure comes from the API. */
 
@@ -47,7 +48,7 @@ export function PairsCard({ kind, setKind, onPick }: { kind: Kind; setKind: (k: 
       <b className="text-right text-[17px] tabular-nums upto-640:text-[15px]">{p.gap.pct.toFixed(2)} %</b>
     </button></li>
   const list = (name: string, text: string, rows: TeammatePair[], even: boolean) => <div className="min-w-0"><h3 className="text-[16px] font-bold">{name}</h3><p className="mb-2.5 text-muted text-[12.5px]">{text}</p><ol>{rows.map((p, i) => row(p, i, even))}</ol></div>
-  return <Card eyebrow={`${pairs.length} pairs with 15 ${session}s together or more, since 1996 · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} actions={<KindSwitch kind={kind} set={setKind}/>}>
+  return <Card eyebrow={`${pairs.length} pairs with 15 ${session}s together or more, since 1996 · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} table={sheet(pairs, { Driver: p => p.a.name, Teammate: p => p.b.name, 'From season': p => p.first, 'To season': p => p.last, Teams: teams, 'Gap between them (%)': p => p.gap.pct, '80 % range from (%)': p => p.gap.lo, 'to (%)': p => p.gap.hi, 'First driver ahead': p => p.ahead, [kind === 'race' ? 'Races' : 'Sessions']: p => p.sessions })} actions={<KindSwitch kind={kind} set={setKind}/>}>
     <Dots pairs={pairs} closest={near[0]} label={p => `${short(p.a.name)} and ${short(p.b.name)}, ${years(p)}`} onPick={onPick}/>
     <div className="mt-6 gap-x-8.5 gap-y-7 grid grid-cols-2 upto-900:grid-cols-1">
       {list('The most one-sided', 'the quicker driver first', far, false)}

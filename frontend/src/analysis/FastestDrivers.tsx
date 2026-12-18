@@ -12,6 +12,7 @@ import { KindSwitch } from './KindSwitch'
 import { surname, TEAM_TONE } from './picked'
 import type { Kind } from './TeammateGraph'
 import { tip, type TipParts } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* Every driver ranked by their speed against teammates, and how far apart drivers were in each era. Every figure comes from the API. */
 
@@ -48,11 +49,11 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
   const lo = Math.min(...rows.map(r => r.steps_lo)) - .15, hi = Math.max(...rows.map(r => r.steps_hi)), X = (v: number) => (v - lo) / (hi - lo) * 100
   const cols = 'p-2 gap-3.5 grid grid-cols-[28px_220px_minmax(0,1fr)_60px_110px_210px] items-center upto-900:gap-2.5 upto-900:grid-cols-[22px_minmax(0,1.25fr)_minmax(0,1fr)_42px]'
   const head = 'text-muted text-[10.5px] font-bold tracking-[.14em] uppercase'
-  return <Card eyebrow={`${kind === 'race' ? 'Race pace' : 'Qualifying'} · every driver since ${state.data.first_season} with four seasons or more`} title="The fastest drivers"
+  return <Card eyebrow={`${kind === 'race' ? 'Race pace' : 'Qualifying'} · every driver since ${state.data.first_season} with four seasons or more`} title="The fastest drivers" table={sheet(list, { Place: r => r.rank, 'Place could be from': r => r.rank_lo, to: r => r.rank_hi, Driver: r => r.driver.name, 'From season': r => r.first, 'To season': r => r.last, 'Steps ahead of the average driver': r => r.steps, '80 % range from (steps)': r => r.steps_lo, 'to (steps)': r => r.steps_hi, 'Comparisons with teammates': r => r.comparisons })}
     actions={<><Segments label="Seasons" options={SPANS} value={span} change={setSpan}/><KindSwitch kind={kind} set={setKind}/></>}>
     <p className="mb-3 max-w-[100ch] text-muted text-[14px] leading-normal">From gaps between teammates only, so a quick car does not help. One step is the usual gap between two drivers of that time, so every era counts the same.</p>
     <div className={`${cols} ${head} upto-900:hidden`}><span/><span>Driver, {span.toLowerCase()}</span><span>Ahead of the average driver of their time</span><span className="text-right">Steps</span><span className="text-right">Place could be</span><span>Measured against</span></div>
-    <ol>{rows.map(r => {
+    <ol data-least="900">{rows.map(r => {
       const can = canCompare(r.driver.id)
       const cells = <>
         <span className="text-right text-muted font-bold">{r.rank}</span>
@@ -91,7 +92,7 @@ export function EraCard({ state, kind, setKind }: { state: State; kind: Kind; se
   const path = (get: (e: typeof a) => number, of = s) => of.map(e => `${X(e.season).toFixed(1)},${Y(get(e)).toFixed(1)}`).join('L')
   const every = b.season - a.season > 40 ? 20 : 10, marks = s.map(e => e.season).filter(y => y === a.season || y === b.season || (y % every === (a.season % every) && b.season - y > every / 3))
   const big = (e: typeof a, text: string) => <span><b className="block text-[28px] font-[760] tracking-[-.02em] leading-tight">{e.step.pct.toFixed(2)} %</b><small className="text-muted text-[12.5px]">{text} {e.season}</small></span>
-  return <Card className="swap-card" eyebrow={`One step in each era · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title="How far apart the drivers were" actions={<KindSwitch kind={kind} set={setKind}/>}>
+  return <Card className="swap-card" eyebrow={`One step in each era · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title="How far apart the drivers were" table={sheet(s, { Season: e => e.season, 'One step (%)': e => e.step.pct, '80 % range from (%)': e => e.step.lo, 'to (%)': e => e.step.hi })} actions={<KindSwitch kind={kind} set={setKind}/>}>
     <div className="gap-7 flex">{big(a, 'of lap time in')}{big(b, 'in')}</div>
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="[&_text]:fill-muted [&_text]:text-[11.5px]" role="img" aria-label={`How far apart drivers were, ${a.season} to ${b.season}`}>
       {Array.from({ length: Math.floor(top / tick) + 1 }, (_, i) => i * tick).map(v => <g key={v}><line x1={L} x2={W - 10} y1={Y(v)} y2={Y(v)} className="stroke-line"/><text x={L - 8} y={Y(v) + 4} textAnchor="end">{Number(v.toFixed(2))} %</text></g>)}

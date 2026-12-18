@@ -16,6 +16,7 @@ import type { RaceSummary } from '../api/types/season-races'
 import type { EventCorneringStyle, LapDriver, StyleFigure, StyleSection } from '../api/types/event-cornering-style'
 import type { SeasonCorneringStyle } from '../api/types/season-cornering-style'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const cstCard = 'gap-3.5 grid content-start'
 const cstGridLine = '[&.cst-grid-line]:stroke-line [&&]:[&.cst-zero]:stroke-ink-26'
@@ -120,7 +121,7 @@ function StyleScatter({ year, season, event, who }: { year: number; season: Seas
     label.set(p.driver.id, t)
   }
   const eyebrow = show === 'Season' ? `${year} season · qualifying and sprint qualifying` : `This race · ${who}`
-  return <Card className={cstCard} eyebrow={eyebrow + ' · slow and medium corners'} title="Speed kept to the slowest point, speed gained to the exit"
+  return <Card className={cstCard} eyebrow={eyebrow + ' · slow and medium corners'} title="Speed kept to the slowest point, speed gained to the exit" table={sheet(points, { Driver: p => p.driver.code, Team: p => teamDisplayName(p.driver.team.name, year), 'Slowest point, against the field (km/h)': p => p.f.min, 'Gained to the exit, against the field (km/h)': p => p.f.gain, 'Back on full throttle, against the field (m)': p => p.f.back_m, 'Corners counted': p => p.f.sections })}
     actions={race ? <Segments label="Show" options={['Season', 'This race'] as const} value={view} change={setView}/> : undefined}>
     {points.length < 2 ? <Empty>Too few drivers measured.</Empty> : <svg className="w-full h-auto block" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Drivers by speed at the slowest point and speed gained to the exit">
       {every(x0, x1).map(v => <g key={'x' + v}><line x1={X(v)} x2={X(v)} y1={m.t} y2={H - m.b} className={`${cstGridLine} ${v === 0 ? 'cst-zero' : 'cst-grid-line'}`}/>
@@ -163,9 +164,10 @@ function Strip({ diffs, tol, unit, a, b, year, shades }: { diffs: number[]; tol:
 type Pair = { a: LapDriver; b: LapDriver; min: number[]; gain: number[]; back: number[]; unit: string }
 
 function PairsCard({ pairs, year, eyebrow, title, note, backTol }: { pairs: Pair[]; year: number; eyebrow: string; title: string; note: string; backTol: number }) {
-  const shade = steps(pairs.flatMap(p => [p.a, p.b]))
-  return <Card className={cstCard} eyebrow={eyebrow} title={title}>
-    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="grid">
+  const shade = steps(pairs.flatMap(p => [p.a, p.b])), middle = (v: number[]) => [...v].sort((a, b) => a - b)[Math.floor(v.length / 2)]
+  return <Card className={cstCard} eyebrow={eyebrow} title={title} table={sheet(pairs, { Team: p => teamDisplayName(p.a.team.name, year), Driver: p => p.a.code, Teammate: p => p.b.code,
+    'Slowest point, first driver minus teammate (km/h)': p => middle(p.min), 'Gained to the exit (km/h)': p => middle(p.gain), 'Back on full throttle (m)': p => middle(p.back), 'Counted together': p => p.min.length })}>
+    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div data-least="680" className="grid">
       <div className="cst-pair pt-0 pb-2.5 gap-3 border-t-0 border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center text-[10.5px] tracking-[.14em] uppercase text-muted font-bold [&&]:upto-700:grid-cols-[1fr_1fr_1fr]"><span/><span>Slowest point</span><span {...tip({ who: 'Gained to the exit', text: 'The speed where the section ends minus the lowest speed in it.' })}>Gained to the exit</span><span {...tip({ who: 'Full throttle', text: 'Who was back on full throttle sooner.' })}>Full throttle</span></div>
       {pairs.map(p => { const sh: [number, number] = [shade.get(p.a.id) ?? 0, shade.get(p.b.id) ?? 1]
         return <div key={p.a.team.id} className="cst-pair py-2.5 gap-3 border-t border-t-line grid grid-cols-[150px_repeat(3,minmax(0,1fr))] items-center [&&]:upto-700:grid-cols-[1fr_1fr_1fr]">
@@ -218,7 +220,7 @@ function RaceTable({ d, year }: { d: EventCorneringStyle; year: number }) {
   const [all, setAll] = useState(false)
   const rows = d.drivers.filter(x => x.vs_field).sort((p, q) => q.vs_field!.min - p.vs_field!.min)
   const shown = all ? rows : rows.slice(0, 12)
-  return <Card className={cstCard} eyebrow="This race · every slow and medium corner" title="Each driver against the field">
+  return <Card className={cstCard} eyebrow="This race · every slow and medium corner" title="Each driver against the field" table={sheet(rows, { Driver: x => x.driver.code, Team: x => teamDisplayName(x.driver.team.name, year), 'Corners counted': x => x.vs_field!.sections, 'Slowest point, against the field (km/h)': x => x.vs_field!.min, 'Exit (km/h)': x => x.vs_field!.exit, 'Gained to the exit (km/h)': x => x.vs_field!.gain, 'Back on full throttle (m)': x => x.vs_field!.back_m })}>
     <StyleLegend/>
     <div className="tg-table-wrap"><table className="tg-table cst-table">
       <thead><tr><th>Driver</th><th>Corners</th><th>Slowest point</th><th>Exit</th><th {...tip({ who: 'Gained to exit', text: 'The speed where the section ends minus the lowest speed in it.' })}>Gained to exit</th><th {...tip({ who: 'Full throttle', text: 'Who was back on full throttle sooner, and by how many metres.' })}>Full throttle</th></tr></thead>
@@ -237,7 +239,7 @@ function SeasonTable({ d, year }: { d: SeasonCorneringStyle; year: number }) {
   const [all, setAll] = useState(false)
   const rows = d.drivers
   const shown = all ? rows : rows.slice(0, 12)
-  return <Card className="champ-full" eyebrow={`${year} season · every slow and medium corner`} title="Each driver against the field">
+  return <Card className="champ-full" eyebrow={`${year} season · every slow and medium corner`} title="Each driver against the field" table={sheet(rows, { Driver: x => x.driver.code, Team: x => teamDisplayName(x.driver.team.name, year), Sessions: x => x.sessions, 'Slowest point, against the field (km/h)': x => x.vs_field.min, 'Exit (km/h)': x => x.vs_field.exit, 'Gained to the exit (km/h)': x => x.vs_field.gain, 'Back on full throttle (m)': x => x.vs_field.back_m })}>
     <StyleLegend/>
     <div className="tg-table-wrap"><table className="tg-table cst-table">
       <thead><tr><th>Driver</th><th>Sessions</th><th>Slowest point</th><th>Exit</th><th {...tip({ who: 'Gained to exit', text: 'The speed where the section ends minus the lowest speed in it.' })}>Gained to exit</th><th {...tip({ who: 'Full throttle', text: 'Who was back on full throttle sooner, and by how many metres.' })}>Full throttle</th></tr></thead>

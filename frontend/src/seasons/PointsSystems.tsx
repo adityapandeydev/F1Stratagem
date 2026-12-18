@@ -10,6 +10,8 @@ import { colour } from '../championship/standings'
 import type { PointsSystems, TitleChange, TitleDriver } from '../api/types/points-systems'
 import type { PointsEntry, PointsSystem, PointsTable, SeasonPointsSystems } from '../api/types/season-points-systems'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
+import { teamDisplayName } from '../theme/teamColours'
 
 const LEAD = 'The same results with other points. Drivers would have raced differently for them.'
 const TODAY = '2010'
@@ -60,7 +62,7 @@ export function SeasonPoints({ year }: { year: number }) {
     d.shared_cars && ['Shared cars', "Drivers shared cars this season. From 1958 a shared car scored for nobody, so under the later systems those results are worth nothing, which can decide the title."],
     d.half_points && ['A race at half points', "It stays at half; today's system uses its own points for a shortened race instead."],
   ]
-  return <div ref={box} id="points" className="scroll-mt-20"><Card className="champ-full" eyebrow="Other points systems" title={title}>
+  return <div ref={box} id="points" className="scroll-mt-20"><Card className="champ-full" eyebrow="Other points systems" title={title} table={sheet(t.entries, { Place: e => e.position, Driver: e => e.driver.name, Team: e => teamDisplayName(e.team.name, year), [`Points, ${t.system.label}`]: e => e.points, Wins: e => e.wins, 'Place as it was': e => e.official })}>
     <div className="gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-900:grid-cols-2 upto-900:[&>:last-child:nth-child(odd)]:col-span-2" role="group" aria-label="Points system" style={{ '--n': d.systems.length } as CSSProperties}>
       {d.systems.map(x => { const a = x.entries[0], other = a.driver.id !== real.driver.id
         return <button type="button" key={x.system.id} aria-pressed={x === t} onClick={() => setPicked(x.system.id)}
@@ -162,7 +164,7 @@ export function TitlesCard() {
   const count = s.system.of ? `the best ${s.system.best} of ${s.system.of} results` : 'every race'
   const eraSeasons = { 2010: [2010, 9999], 2003: [2003, 2009], 1991: [1991, 2002], 1961: [1961, 1990], 1950: [1950, 1959] }[Number(s.system.id)] ?? [0, 0]
   const own = (y: number) => y >= eraSeasons[0] && y <= eraSeasons[1]
-  return <Card className="champ-full upto-700:[&>.card-head]:flex-wrap" eyebrow="Other points systems" title="Titles that would change hands"
+  return <Card className="champ-full upto-700:[&>.card-head]:flex-wrap" eyebrow="Other points systems" title="Titles that would change hands" table={sheet(systems.flatMap(x => x.changes.map(c => ({ x, c }))), { System: r => r.x.system.label, Season: r => r.c.season, 'Champion under it': r => r.c.champion.driver.name, 'Their points': r => r.c.champion.points, 'The real champion': r => r.c.real.driver.name, 'The real champion\'s points': r => r.c.real.points, 'Decided on wins': r => r.c.on_wins })}
     actions={<Segments label="Points system" options={systems.map(x => x.system.label)} value={s.system.label} change={setLabel}/>}>
     <p className="mb-4 text-muted text-[14px]">With <b className="text-ink font-[650]">{scale(s.system)}</b> and {count} counted, <b className="text-ink font-[650]">{s.changes.length} of {n}</b> drivers' titles go to someone else. Click one to open its season.</p>
     <div className="mb-1.5 gap-0.75 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-700:gap-px" style={{ '--n': n } as CSSProperties} aria-hidden="true">

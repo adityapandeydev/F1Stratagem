@@ -10,6 +10,7 @@ import type { FollowingPart, FollowingPartValue, SeasonFollowing } from '../api/
 import type { RaceSummary } from '../api/types/season-races'
 import { tip } from '../ui/tip'
 import { Tile } from './Tile'
+import { followingTable } from './tables'
 
 /** the picked season's colour, both themes */
 const accent = '[--follow:#8b9bff] light:[--follow:#5868ee]'
@@ -34,10 +35,10 @@ export function Following({ year, races }: { year: number; races: RaceSummary[] 
     ...d.untraced.map(u => [`${name(u.round)}: no corner figures`, u.reason] as Note),
     ...races.filter(r => r.podium.length && !d.rounds.includes(r.event.round)).map(r => [`${shortName(r.event.name)}: not measured`, 'No lap timing was recorded for this race.'] as Note)]
   const sofar = races.some(r => !r.podium.length)
-  return <Card className={`champ-full ${accent}`} eyebrow={`Following · 2018 to ${d.season}`} title="How closely can they follow?"
+  return <Card className={`champ-full ${accent}`} eyebrow={`Following · 2018 to ${d.season}`} title="How closely can they follow?" table={view === 'Chart' ? followingTable(d) : undefined}
     actions={<Segments label="View" options={VIEWS} value={view} change={setView}/>}>
     {view === 'Chart' ? <>
-      <div className="mb-5.5 gap-3.5 grid grid-cols-3 upto-700:grid-cols-[minmax(0,1fr)]">
+      <div data-least="860" className="mb-5.5 gap-3.5 grid grid-cols-3 upto-700:grid-cols-[minmax(0,1fr)]">
         <Tile label={`${d.season}, within 1 s`} tone="var(--follow)" big={now.pct == null ? '–' : `${two(now.pct)} %`}
           say={now.pct == null ? now.reason : `of a lap ${now.pct < 0 ? 'gained' : 'lost'}, about ${Math.abs(now.s!).toFixed(2)} s`}/>
         <Tile label={`Against ${d.season - 1}`} tone="var(--follow)" big={d.change == null ? '–' : `${signed(d.change)} %`}

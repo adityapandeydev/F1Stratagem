@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { MethodDef } from '../methods/method'
+import { NotesTools } from '../share/Tools'
 import { tip } from './tip'
 
 /** A special case on screen, or why a figure is missing: a short title and a line. */
@@ -21,12 +22,13 @@ export function Method<C extends object>({ m, c = {}, lead, notes = [] }: { m?: 
   const toggle = (k: '?' | '!') => { if (open !== k) dispatchEvent(new CustomEvent(OPEN, { detail: id })); setOpen(open === k ? null : k) }
   if (!m && !shown.length && !lead) return null
   const btn = 'size-7.5 flex-none rounded-circle border grid place-items-center text-[14px] font-bold leading-none cursor-pointer transition-[background,color,border-color] duration-150'
-  return <div className="mt-4 gap-2 flex items-center">
+  return <div className="mt-4 gap-2 flex items-center" data-notes="" data-method={m?.id}>
     {m && <button ref={q} type="button" aria-expanded={open === '?'} aria-label="How this is measured" {...tip('How this is measured')} onClick={() => toggle('?')}
       className={`${btn} ${open === '?' ? 'bg-ink text-dialog border-ink' : 'bg-surface text-muted border-line hover:text-ink hover:bg-surface-hover'}`}>?</button>}
     {shown.length > 0 && <button ref={x} type="button" aria-expanded={open === '!'} aria-label="Special cases here" {...tip('Special cases here')} onClick={() => toggle('!')}
       className={`${btn} ${open === '!' ? 'bg-[#f2a900] text-[#16120a] border-[#f2a900]' : 'bg-[rgb(242_169_0/12%)] border-[rgb(242_169_0/55%)] text-[#b87900] [:root:not([data-theme=light])_&]:text-[#f7bd3a] hover:bg-[rgb(242_169_0/22%)]'}`}>!</button>}
     {lead && <p className="ml-1.5 text-muted text-[12.5px] leading-normal">{lead}</p>}
+    <NotesTools/>
     {open && <Pop at={open === '?' ? q : x} close={() => setOpen(null)} title={open === '?' ? 'How this is measured' : 'Special cases here'} eyebrow={m?.card}
       link={open === '?' && m ? `/methods#${m.id}` : undefined}>
       {open === '?' ? m!.parts(c).map(([label, text]) => <p key={label} className="mb-2.25 last:mb-0"><b className="text-ink font-[650]">{label}.</b> {text}</p>)

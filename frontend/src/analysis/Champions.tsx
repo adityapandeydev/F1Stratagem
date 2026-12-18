@@ -21,6 +21,7 @@ import { ordinal } from './Tyre'
 import { runs, surname, TONE, tone, type Picked } from './picked'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* Champions and their cars, in qualifying (since 1950) and in the race (since 1996): every season's field, every title car, and up to three drivers side by side over a span
    of their seasons. Every figure comes from the API; this file only lays them out. */
@@ -106,7 +107,7 @@ export function ChampionsView() {
   const choices: SearchChoice[] = data.champions.filter(c => !ids.includes(c.driver.id)).map(c => ({
     id: c.driver.id, label: c.driver.name, detail: `${c.titles} title${c.titles > 1 ? 's' : ''} · ${c.first}–${c.last}`, last: c.last, current: c.last >= latest }))
   return <div className="gap-(--section-gap) grid mt-7">
-    <Card>
+    <Card share={false}>
       <div className="gap-4 flex flex-wrap items-end justify-between">
         <div className="gap-1.75 grid"><span className={label}>Compare up to three champions</span>
           <div className="gap-2.5 flex flex-wrap items-center">
@@ -162,7 +163,7 @@ export function FieldCard({ data, picks, span }: { data: AllChampions; picks: Pi
   const step = (W - L - R) / Math.max(1, y1 - y0)
   // on a phone the chart scrolls: open it at the earliest span shown
   const from = Math.max(y0, Math.min(...picks.map(p => seasonsIn(p, span)[0]?.season ?? y1)))
-  return <Card eyebrow={`Every season since ${y0}`} title="How close the field was">
+  return <Card eyebrow={`Every season since ${y0}`} title="How close the field was" table={sheet(field, { Season: f => f.season, 'Second team (%)': f => f.second?.pct, 'Third team (%)': f => f.third?.pct, 'Middle team (%)': f => f.middle.pct, 'Last team (%)': f => f.last.pct, Teams: f => f.teams, 'Events counted': f => f.events })}>
     <div className="gap-2.5 grid mb-4.5 upto-640:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
       {picks.map(p => { const s = spanOf(p, span)
         return <div key={p.d.driver.id} className={`${TONE} px-4 py-3.5 rounded-2xl border border-line border-l-4 border-l-(--c) bg-surface-2`} style={tone(p)}>
@@ -205,7 +206,7 @@ function TitleCarCard({ data, picks }: { data: AllChampions; picks: Picked[] }) 
   const clamp = (v: number) => Math.max(-lim, Math.min(lim, v))
   const s = data.title_cars, big = s.biggest
   const who = (id: string) => picks.find(p => p.d.driver.id === id)
-  return <Card eyebrow={`Every champion, ${C[0]?.season ?? 1950} to ${C[C.length - 1]?.season ?? ''}`} title="The title car">
+  return <Card eyebrow={`Every champion, ${C[0]?.season ?? 1950} to ${C[C.length - 1]?.season ?? ''}`} title="The title car" table={sheet(C, { Season: t => t.season, Champion: t => t.driver.name, Team: t => t.car?.team.name, 'Place of the car': t => t.car?.rank, 'Gap to the quickest other car (%)': t => t.car?.vs_next?.pct, '80 % range from (%)': t => t.car?.vs_next?.lo, 'to (%)': t => t.car?.vs_next?.hi, 'Why it is not measured': t => t.car ? null : t.car_why })}>
     <div className="gap-2.5 grid grid-cols-4 mb-4.5 upto-900:grid-cols-2 upto-640:grid-cols-1 [&>div]:px-4 [&>div]:py-3.5 [&>div]:rounded-2xl [&>div]:border [&>div]:border-line [&>div]:bg-surface-2 [&_b]:block [&_b]:text-[26px] [&_b]:font-[760] [&_b]:tracking-[-.02em] [&_small]:block [&_small]:mt-0.5 [&_small]:text-muted [&_small]:text-[12.5px]">
       <div><b>{s.fastest} of {ranked}</b><small>titles won in the quickest car{s.unranked > 0 && ` · ${s.unranked} more not ranked`}</small></div>
       <div><b>{s.second}</b><small>won in the 2nd-quickest car</small></div>
@@ -317,7 +318,7 @@ export function SeasonsCard({ picks, span, data }: { picks: Picked[]; span: Span
       {k ? ordinal(k) : '–'}{s.champion && <em className="absolute bottom-0.5 right-1.25 not-italic text-[11px]">★</em>}
     </span>
   }
-  return <Card eyebrow={`${SPANS[span]} · season 1 to ${n}`} title="Their cars, season by season"
+  return <Card eyebrow={`${SPANS[span]} · season 1 to ${n}`} title="Their cars, season by season" table={sheet(picks.flatMap(p => seasonsIn(p, span).map((s, i) => ({ p, s, i }))), { Driver: r => r.p.d.driver.name, 'Season of the career': r => r.i + 1, Season: r => r.s.season, Team: r => r.s.team.name, Champion: r => r.s.champion, 'Place of the car': r => r.s.car?.rank, 'Gap to the quickest car (%)': r => r.s.car?.gap.pct, 'Why it is not measured': r => r.s.car ? null : r.s.car_why })}
     actions={<Segments label="Show as" options={['Chart', 'Strip'] as const} value={view} change={setView}/>}>
     {view === 'Chart' ? <>
       {picks.map(p => <div key={p.d.driver.id} className={`${TONE} py-3.5 border-t border-line first-of-type:border-t-0`} style={tone(p)}>
@@ -354,7 +355,7 @@ export function BeatCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
   const measured = all.filter(x => x.t.relation !== 'not measured'), slower = measured.filter(x => x.t.relation === 'quicker').length
   const most = Math.max(.5, ...all.map(x => Math.abs(x.t.diff?.pct ?? 0))), widest = Math.max(.01, ...all.map(x => x.t.margin_share ?? 0))
   const tile = (label: string, { p, t }: (typeof all)[number]) => <Tile label={label} big={points(t)} unit={points(t) === 1 ? 'pt' : 'pts'} say={`${surname(p.d.driver.name)}, ${t.season}`} className={TONE} style={tone(p)} tone="var(--c)" icon={CUP}/>
-  return <Card eyebrow="Who they beat" title="Each title and the runner-up">
+  return <Card eyebrow="Who they beat" title="Each title and the runner-up" table={sheet(all, { Season: x => x.t.season, Champion: x => x.p.d.driver.name, 'Runner-up': x => x.t.runner.name, 'Team of the runner-up': x => x.t.runner_team.name, 'Won by (points)': x => x.t.margin_points, "The runner-up's car minus the champion's (%)": x => x.t.diff?.pct, 'The two cars': x => x.t.relation })}>
     {all.length > 0 && <div className={`mb-4.5 gap-2.5 grid ${all.length > 1 ? 'grid-cols-3 upto-560:grid-cols-2' : 'grid-cols-2'}`}>
       {all.length > 1 ? <>{tile('Closest', by[0])}{tile('Clearest', by[by.length - 1])}</> : tile('Won by', all[0])}
       <Tile label="In the slower car" big={measured.length ? slower : '–'} unit={measured.length ? `of ${measured.length}` : undefined} say={!measured.length ? 'cars not measured' : measured.length < all.length ? 'titles with both cars measured' : measured.length === 1 ? 'title' : 'titles'} tone="var(--worse)" className={all.length > 1 ? 'upto-560:col-span-2' : ''}/>
@@ -390,7 +391,7 @@ const finish = (s: RunStart) => /^\d+$/.test(s.finish) ? `P${s.finish}` : s.fini
 /** The best 50 starts in a row, a square per start: won in full colour, a podium paler, a line under those from pole. */
 export function Best50Card({ picks, span }: { picks: Picked[]; span: SpanKey }) {
   const some = picks.some(p => spanOf(p, span)?.best50), swatch = 'size-4 rounded-[5px]'
-  return <Card eyebrow="Best run of 50 races" title="Fifty starts in a row, most wins">
+  return <Card eyebrow="Best run of 50 races" title="Fifty starts in a row, most wins" table={sheet(picks.flatMap(p => (spanOf(p, span)?.best50?.starts ?? []).map((s, i) => ({ p, s, i }))), { Driver: r => r.p.d.driver.name, Start: r => r.i + 1, 'Grand Prix': r => race(r.s), Finish: r => finish(r.s) })}>
     {picks.map(p => { const b = spanOf(p, span)?.best50
       return <section key={p.d.driver.id} className={`${TONE} py-4 border-t border-line first-of-type:pt-0 first-of-type:border-t-0`} style={tone(p)}>
         <p className="gap-x-4 flex flex-wrap items-baseline justify-between"><span className="gap-2.5 inline-flex items-center text-[15.5px] font-bold"><i className="w-0.75 h-3.75 rounded-[2px] bg-(--c)"/>{p.d.driver.name}</span>

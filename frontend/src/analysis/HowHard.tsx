@@ -8,6 +8,7 @@ import { champHard } from '../methods/drivers'
 import type { Champions } from '../api/types/champions'
 import { runs, surname, TEAM_TONE, TONE, tone, type Picked } from './picked'
 import { tip, type TipParts } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* How hard was it to win: each title with an average driver in the champion's place. Every figure comes from the API. */
 
@@ -23,13 +24,16 @@ const missing = (ts: Title[]) => {
   return [...by].map(([why, ys]) => [runs(ys), why] as const)
 }
 
+const oddsTable = (ts: Title[]) => sheet([...ts].sort((a, b) => a.season - b.season), { Season: t => t.season, Champion: t => t.driver.name, Team: t => t.team.name, 'The car wins this title (%)': t => t.car == null ? null : t.car * 100,
+  'An average driver in it wins the title (%)': t => t.seat == null ? null : t.seat * 100, 'Why it is not measured': t => t.car == null ? t.why : null })
+
 export function HowHardCard({ data, picks }: { data: Champions; picks: Picked[] }) {
   const [view, setView] = useState<'These drivers' | 'Every title'>('These drivers')
   const one = picks.length === 1 && view === 'These drivers'
   const shares = picks.map(p => p.d.odds?.car_share).filter((v): v is number => v != null)
   const hardest = shares.length > 1 ? Math.min(...shares) : null
   const every = view === 'Every title', first = data.odds.first_season
-  return <Card eyebrow={every ? `Every title since ${first}, hardest first` : 'Their titles, with an average driver in their place'} title="How hard was it to win?"
+  return <Card eyebrow={every ? `Every title since ${first}, hardest first` : 'Their titles, with an average driver in their place'} title="How hard was it to win?" table={oddsTable(every ? data.odds.titles : picks.flatMap(p => p.d.odds?.titles ?? []))}
     actions={<Segments label="Titles" options={['These drivers', 'Every title'] as const} value={view} change={setView}/>}>
     {every ? <EveryTitle titles={data.odds.titles}/>
       : <div className="gap-2.5 grid upto-900:grid-cols-1!" style={{ gridTemplateColumns: `repeat(${picks.length}, minmax(0, 1fr))` }}>
@@ -42,7 +46,7 @@ export function HowHardCard({ data, picks }: { data: Champions; picks: Picked[] 
 /** The same card for one driver's own page: no switch. */
 export function HowHardOne({ data, pick }: { data: Champions; pick: Picked }) {
   if (!pick.d.odds) return null
-  return <Card eyebrow="Their titles, with an average driver in their place" title="How hard was it to win?">
+  return <Card eyebrow="Their titles, with an average driver in their place" title="How hard was it to win?" table={oddsTable(pick.d.odds.titles)}>
     <Tile p={pick} wide/><Key/><Notes data={data} titles={pick.d.odds.titles}/>
   </Card>
 }

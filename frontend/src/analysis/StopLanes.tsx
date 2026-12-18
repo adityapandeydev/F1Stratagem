@@ -10,6 +10,7 @@ import { tip } from '../ui/tip'
 import { BandNames, bandFill, bandsOf, LapAxis, lapAt, NEUTRAL, NeutralBands, TONES } from './LapTape'
 import { Tile } from './Tile'
 import { count, TYRE_CODES, TYRE_NAMES } from './Tyre'
+import { stopsTable } from './tables'
 
 const ORDER = ['First', 'Second', 'Third', 'Fourth', 'Fifth', 'Sixth', 'Seventh', 'Eighth']
 const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight']
@@ -25,7 +26,7 @@ export function StopLanes({ d, neutral, laps, year }: { d: EventPitStops; neutra
   const also = (n: number) => n ? ` and ${count(n, 'other')}` : ''
   const fitted = Object.keys(TYRE_NAMES).filter(c => d.stops.some(s => s.compound_to === c))
   const halted = bands.length ? [...new Set(bands.map(b => b.kind))] : []
-  return <Card className={`champ-full ${TONES}`} eyebrow="Pit stops" title="When they stopped">
+  return <Card className={`champ-full ${TONES}`} eyebrow="Pit stops" title="When they stopped" table={stopsTable(d)}>
     <div className="mb-5 gap-3 grid grid-cols-4 upto-900:grid-cols-2">
       <Tile label="Stops" big={all} tone="var(--blue)" say={`${count(t.cars, 'car')}, ${t.least === t.most ? `${WORDS[t.least] ?? t.least} each` : `${WORDS[t.least] ?? t.least} ${t.most - t.least === 1 ? 'or' : 'to'} ${WORDS[t.most] ?? t.most} each`}`}/>
       <Tile label="First in" className="tint" style={colour(t.first.driver.team.name, year)} tone="var(--series)" big={<><small className="mr-1.5 text-[14px] font-normal tracking-normal text-muted">lap</small>{t.first.lap}</>}

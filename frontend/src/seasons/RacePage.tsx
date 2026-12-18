@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { Link, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
+import { CardKit } from '../share/Tools'
 import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { NotFound } from '../pages/NotFound'
@@ -154,7 +155,7 @@ function RaceTiles({ season, keyed }: { season: number; keyed: string }) {
   const poleFinish = pole ? rows.find(r => r.driver.id === pole.driver.id) : undefined
   const fl = rows.find(r => r.fastest_lap?.rank === 1)
   const team = (name: string) => teamDisplayName(name, season)
-  return <section className="card champ-full race-tiles-card" aria-label="What happened">
+  return <CardKit>{tools => <section className="card champ-full race-tiles-card" aria-label="What happened">
     <header className="card-head"><div><p className="eyebrow">The race</p><h2>What happened</h2></div></header>
     <div className="gap-3 grid grid-cols-4 [&&]:upto-800:grid-cols-[1fr_1fr]">
       <div className={raceTilesDiv}><small className={raceTilesSmall}>Winner</small><b className={raceTilesB}>{fullName(win.driver)}</b><span className={raceTilesSpan}>{team(win.constructor.name)}{win.time ? ' · ' + win.time : ''}</span></div>
@@ -164,7 +165,8 @@ function RaceTiles({ season, keyed }: { season: number; keyed: string }) {
         <span className={raceTilesSpan}>{poleFinish ? `finished ${poleFinish.position != null ? 'P' + poleFinish.position : poleFinish.position_text}` : pole ? team(pole.constructor.name) : 'no qualifying published'}</span></div>
       <div className={raceTilesDiv}><small className={raceTilesSmall}>Fastest lap</small><b className="fastest-lap mt-1.5 truncate block text-[24px] font-light tracking-[-.02em] text-(color:--fastest)">{fl?.fastest_lap?.time ?? '–'}</b><span className={raceTilesSpan}>{fl ? fullName(fl.driver) : 'not in the classification'}</span></div>
     </div>
-  </section>
+    {tools}
+  </section>}</CardKit>
 }
 
 /** The winner's time, others' gap or laps down, else the reason they stopped. */

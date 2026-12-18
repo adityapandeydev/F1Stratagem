@@ -11,8 +11,10 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { reliabilityRace, reliabilitySeason } from '../methods/car'
 import { CRASH, GROUPS, h3, h3Small, Legend, percent, RAN, share, Stack, type Group } from './breakdowns'
+import { breakdownSeasonsTable, makersTable } from './tables'
 import type { ReliabilityCar, ReliabilityCount, ReliabilityMaker, ReliabilityTeam, SeasonReliability } from '../api/types/season-reliability'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const small = 'text-muted text-[12px] leading-[1.4]'
 const stripe = 'flex-none w-1 h-5 rounded-[3px] bg-(color:--series)'
@@ -41,7 +43,7 @@ function notesOf(d: SeasonReliability): (Note | false)[] {
 
 function Season({ d }: { d: SeasonReliability }) {
   const rank = !d.rank ? '' : d.rank_since ? `, the ${d.rank} since ${d.rank_since}` : `, ${d.rank === 'most' ? 'more' : 'fewer'} than in any season before`
-  return <Card className="champ-full" eyebrow="Reliability" title={`${percent(d.count)} of starts ended in a breakdown${rank}`}>
+  return <Card className="champ-full" eyebrow="Reliability" title={`${percent(d.count)} of starts ended in a breakdown${rank}`} table={makersTable(d)}>
     <div className="gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-1000:grid-cols-2 upto-1000:[&>:last-child:nth-child(odd)]:col-span-2" style={{ '--n': d.makers.length } as CSSProperties}>
       {d.makers.map(m => <Maker key={m.engine.id} m={m} year={d.season}/>)}
     </div>
@@ -111,7 +113,7 @@ const partRow = 'gap-3 grid grid-cols-[112px_minmax(0,1fr)_64px] items-center mi
 function WhatBroke({ d }: { d: SeasonReliability }) {
   const parts = d.parts.filter(p => p.cars > 1), once = d.parts.filter(p => p.cars === 1), top = Math.max(1, ...d.parts.map(p => p.cars))
   const max = Math.max(...d.seasons.map(s => share(s.count))) / 100 || 1
-  return <Card className="champ-full" eyebrow="Reliability" title="What broke, and how often">
+  return <Card className="champ-full" eyebrow="Reliability" title="What broke, and how often" table={breakdownSeasonsTable(d)}>
     <div className={two}>
       <section>
         <h3 className={h3}>What broke in {d.season}<small className={h3Small}>number of cars stopped by it</small></h3>
@@ -159,7 +161,7 @@ function Race({ d, round }: { d: SeasonReliability; round: number }) {
   const out = cars.filter(x => broke(x.c)).sort((a, b) => Number(a.c.started) - Number(b.c.started) || a.c.laps - b.c.laps || a.c.driver.name.localeCompare(b.c.driver.name))
   const counts = d.rounds.map((_, i) => teams.flatMap(x => x.t.rounds[i]).reduce<ReliabilityCount>((n, c) => c && broke(c) ? { ...n, broke: n.broke + 1, [c.group]: n[c.group as Group] + 1 } : n, none))
   const top = Math.max(1, ...counts.map(c => c.broke)), early = out.filter(x => !x.c.started).length, unknown = cars.filter(x => x.c.outcome === 'no_cause')
-  return <Card className="champ-full" eyebrow="Reliability" title={out.length ? `${out.length} of ${cars.length} cars broke down` : `None of the ${cars.length} cars broke down`}>
+  return <Card className="champ-full" eyebrow="Reliability" title={out.length ? `${out.length} of ${cars.length} cars broke down` : `None of the ${cars.length} cars broke down`} table={out.length > 0 && sheet(out, { Driver: x => x.c.driver.name, Team: x => teamDisplayName(x.team, d.season), Engine: x => x.engine, Cause: x => x.c.cause, Laps: x => x.c.laps, 'Started': x => x.c.started })}>
     <div className={two}>
       <section>
         <h3 className={h3}>What stopped them</h3>

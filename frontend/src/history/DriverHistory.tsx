@@ -33,7 +33,7 @@ export function DriverHistory() {
       : one.status === 'error' ? <ErrorState message="This driver could not be found." retry={() => location.reload()}/>
       : all.status === 'error' ? <ErrorState message="The field could not be loaded." retry={() => location.reload()}/>
       : <>
-        <Card><div className="gap-4 flex flex-wrap items-center justify-between">
+        <Card share={false}><div className="gap-4 flex flex-wrap items-center justify-between">
           <p className="max-w-[64ch] text-muted text-[14px] leading-normal">Their cars on {session === 'race' ? 'race' : 'one-lap'} pace, {basis === 'car' ? 'with the drivers taken out' : 'as driven'}, the field they raced in, and what they did with it.</p>
           <div className="gap-3 flex flex-wrap"><SessionPicker value={session} change={setSession}/><BasisPicker value={basis} change={setBasis}/><SpanPicker value={span} change={setSpan}/></div></div><RaceFrom picks={picks} data={all.data}/></Card>
         <HowHardOne data={all.data} pick={picks[0]}/>

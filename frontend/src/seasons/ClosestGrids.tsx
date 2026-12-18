@@ -13,6 +13,7 @@ import { TEAM_TONE } from '../analysis/picked'
 import { closestGrids } from '../methods/history'
 import type { GridSeason } from '../api/types/closest-grids'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* The closest grids: every season ranked by how far its middle team, or its last one, was behind the quickest. Every figure comes
    from the API. */
@@ -55,7 +56,7 @@ export function ClosestGridsCard() {
       </div>
       <b className="text-right text-[17px] tabular-nums upto-640:text-[14.5px]">{p.gap.pct.toFixed(2)} %</b>
     </li> }
-  return <Card {...head} eyebrow={`Every season since ${all[0].season} · team pace in ${kind === 'race' ? 'the race' : 'qualifying'}`}
+  return <Card {...head} eyebrow={`Every season since ${all[0].season} · team pace in ${kind === 'race' ? 'the race' : 'qualifying'}`} table={sheet(order, { Place: s => at(s).rank, 'Place could be from': s => at(s).rank_lo, to: s => at(s).rank_hi, Season: s => s.season, 'Middle team (%)': s => s.middle.gap.pct, 'Last team (%)': s => s.last.gap.pct, 'Quickest to last (s a lap)': s => s.last.seconds, Teams: s => s.teams.length, 'Events counted': s => s.events })}
     actions={<><Segments label="Ranked by" options={BY} value={by} change={setBy}/><KindSwitch kind={kind} set={setKind}/></>}>
     <div className="gap-3.5 grid grid-cols-3 mb-5.5 upto-900:grid-cols-1">
       <Tile label="Closest ever" big={String(order[0].season)}>{team} was {at(order[0]).gap.pct.toFixed(2)} % behind the quickest, {at(order[0]).seconds.toFixed(1)} s on an 80-second lap</Tile>

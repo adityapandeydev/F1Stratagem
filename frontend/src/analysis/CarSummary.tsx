@@ -8,6 +8,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { EventCorners } from '../api/types/event-corners'
 import { HeatLegend } from './HeatLegend'
+import { sheet } from '../share/sheet'
 
 type Col = { key: string; label: string; unit: string; high: boolean; digits: number }
 const COLS: Col[] = [
@@ -46,7 +47,7 @@ export function CarSummary({ d, year, session }: { d: EventCorners; year: number
     ? v - lap0 < 0.0005 ? `${Math.floor(v / 60)}:${(v % 60).toFixed(3).padStart(6, '0')}` : '+' + (v - lap0).toFixed(3)
     : v.toFixed(c.digits)
   const sessionName = session === 'qualifying' ? 'qualifying' : 'sprint qualifying'
-  return <Card className="champ-full" eyebrow={`This race · ${sessionName} · each team's quicker driver`} title="The cars at a glance" actions={<HeatLegend worse="weaker" none={false}/>}>
+  return <Card className="champ-full" eyebrow={`This race · ${sessionName} · each team's quicker driver`} title="The cars at a glance" table={sheet(rows, { Team: r => teamDisplayName(r.x.driver.team.name, year), Driver: r => r.x.driver.code, ...Object.fromEntries(cols.map(c => [`${c.label} (${c.key === 'full' ? '% of the lap' : c.unit})`, (r: typeof rows[number]) => r.v[c.key]])) })} actions={<HeatLegend worse="weaker" none={false}/>}>
     <div className="tg-table-wrap"><table className="tg-table vt border-separate w-full [border-spacing:4px]">
       <thead><tr><th>Team</th>{cols.map(c => <th key={c.key}>{c.label} <small>{c.key === 'lap' ? 'gap, s' : c.key === 'full' ? '% of the lap' : c.unit}</small></th>)}</tr></thead>
       <tbody>{rows.map(({ x, v }) => <tr key={x.driver.team.id}>

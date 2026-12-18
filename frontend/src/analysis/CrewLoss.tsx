@@ -8,6 +8,7 @@ import { Method } from '../ui/Method'
 import { Empty } from '../ui/States'
 import { tip } from '../ui/tip'
 import { barRight } from './bar'
+import { crewLossTable } from './tables'
 
 const s1 = (v: number) => v.toFixed(1) + ' s'
 const at = (r: number, turn: number) => { const a = turn * 2 * Math.PI; return `${(100 + r * Math.sin(a)).toFixed(2)},${(100 - r * Math.cos(a)).toFixed(2)}` }
@@ -37,7 +38,7 @@ export function CrewLoss({ crews, year }: { crews: EventPitStops['crews']; year:
   const name = (c: Crew) => teamDisplayName(c.team.name, year)
   const max = Math.max(rest.at(-1)?.more_s ?? 0, .5), step = [.2, .5, 1, 2, 5, 10, 20].find(s => max / s <= 4) ?? 50
   const x = (v: number) => `calc(${v / max} * (100% - 62px))`
-  return <Card eyebrow="Pit crews" title="Time lost per stop">
+  return <Card eyebrow="Pit crews" title="Time lost per stop" table={crewLossTable(crews, year)}>
     {!first ? <Empty>No green-flag stops with a measured loss.</Empty> : <div className="grid grid-cols-[226px_minmax(0,1fr)] gap-7.5 upto-700:grid-cols-[minmax(0,1fr)]">
       <section className="tint p-4.5 rounded-[22px] border border-line flex flex-col items-center justify-center text-center [--dial:#1b1714] light:[--dial:#fbf3ec] bg-[radial-gradient(ellipse_100%_190px_at_50%_0,color-mix(in_srgb,var(--series)_24%,transparent),transparent)] bg-surface-2" style={colour(first.team.name, year)}>
         <Stopwatch seconds={first.loss_s}/>

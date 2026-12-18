@@ -8,6 +8,7 @@ import type { TypicalCareer } from '../api/types/typical-career'
 import { KindSwitch } from './KindSwitch'
 import type { Kind } from './TeammateGraph'
 import { tip } from '../ui/tip'
+import { sheet, stack } from '../share/sheet'
 
 /* When drivers are at their best: a typical driver by year in F1 and by age. Every figure comes from the API. */
 
@@ -20,7 +21,7 @@ export function BestYearsCard({ kind, setKind }: { kind: Kind; setKind: (k: Kind
   if (state.status === 'loading') return <Card title={title}><Loading shape="lines"/></Card>
   if (state.status === 'error') return <Card title={title}>{state.error.status === 404 ? <Empty>Careers are not measured yet.</Empty> : <ErrorState message="The typical career could not be loaded." retry={() => location.reload()}/>}</Card>
   const { by_year: year, by_age: age } = state.data, top = Math.max(...[...year.points, ...age.points].map(p => p.behind.hi))
-  return <Card eyebrow={`A typical driver, from ${year.peak.drivers} careers of four seasons or more · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} actions={<KindSwitch kind={kind} set={setKind}/>}>
+  return <Card eyebrow={`A typical driver, from ${year.peak.drivers} careers of four seasons or more · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} table={stack(...([['Year in F1', year], ['Age', age]] as const).map(([by, c]) => sheet(c.points, { By: () => by, 'Year or age': p => p.at, 'Behind their best (%)': p => p.behind.pct, '80 % range from (%)': p => p.behind.lo, 'to (%)': p => p.behind.hi })))} actions={<KindSwitch kind={kind} set={setKind}/>}>
     <div className="gap-x-8.5 gap-y-7 grid grid-cols-2 upto-900:grid-cols-1">
       <Side c={year} top={top} title="By year in F1" unit="year in F1" say={ord(year.peak.at) + ' year'} text={`best in their ${ord(year.peak.at)} year · could be the ${ord(year.peak.lo)} to the ${ord(year.peak.hi)}`}/>
       <Side c={age} top={top} title="By age" unit="age" say={String(age.peak.at)} text={`best at about ${age.peak.at} · could be ${age.peak.lo} to ${age.peak.hi}`}/>

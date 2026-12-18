@@ -10,6 +10,7 @@ import { Method } from '../ui/Method'
 import { tip } from '../ui/tip'
 import { barRight } from './bar'
 import { count } from './Tyre'
+import { safetyCarTable } from './tables'
 
 const ORDERS = ['Most likely', 'Calendar order'] as const
 const KINDS = { sc: ['Safety car', 'bg-(--sc)'], vsc: ['Virtual safety car', 'bg-[linear-gradient(135deg,var(--sc)_25%,color-mix(in_srgb,var(--sc)_22%,transparent)_25%_50%,var(--sc)_50%_75%,color-mix(in_srgb,var(--sc)_22%,transparent)_75%)] bg-size-[7px_7px]'], red: ['Red flag', 'bg-(--red)'] } as const
@@ -39,7 +40,7 @@ export function SafetyCars({ d, year, races }: { d: SeasonRaceEvents; year: numb
   const half = Math.ceil(list.length / 2), t = d.neutral
   const name = (c: CircuitNeutral) => c.rounds.map(r => races.find(x => x.event.round === r)).map(r => r ? shortName(r.event.name) : c.name).join(', ')
   const tiles = [['Any of the three', t.any, null], ...ORDER.map(k => [KINDS[k][0], t[k], k] as const)] as const
-  return <Card className="champ-full mb-(--section-gap) [--sc:#f2a900] light:[--sc:#dd9700] [--red:#ff4a5c] light:[--red:#dc2f45]" eyebrow="Neutralisations" title="Safety cars by circuit"
+  return <Card className="champ-full mb-(--section-gap) [--sc:#f2a900] light:[--sc:#dd9700] [--red:#ff4a5c] light:[--red:#dc2f45]" eyebrow="Neutralisations" title="Safety cars by circuit" table={safetyCarTable(d)}
     actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
     <div className="mb-6 gap-3.5 grid grid-cols-4 upto-1000:grid-cols-2 upto-560:gap-2.5">{tiles.map(([label, n, k]) => <div key={label} className="px-5 py-4.5 rounded-[20px] border border-line bg-surface-2 upto-560:px-3.5" {...tip({ who: label, big: percent(n.share), say: 'of the races', foot: `${n.races} of ${t.races} at these circuits since ${d.since}` })}>
       <p className="flex items-center gap-2.25 text-[13px] font-[650]">{k && <Square kinds={[k]} className="w-3.75 h-4.25 flex-none [&&]:rounded-[4px]"/>}{label}</p>

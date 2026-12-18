@@ -10,6 +10,7 @@ import type { Venue } from '../api/types/calendar-venues'
 import { distanceKm, region } from './geo'
 import { Globe, type GlobeVenue } from './Globe'
 import { tip, type TipParts } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const smallStyle = 'text-quiet text-[11px] font-bold tracking-[.16em] uppercase'
 const csFigsB = 'text-[42px] font-light tracking-[-.03em] leading-[1.05] tabular-nums [&&]:upto-600:text-[32px]'
@@ -123,7 +124,7 @@ export function WeekendList({ cal, all }: { cal: SeasonCalendar; all: Stop[] }) 
   const days = (x: Stop) => Math.ceil((Date.parse(x.w.date + 'T00:00:00Z') - Date.now()) / DAY)
   const changed = (x: Stop) => x.w.status === 'cancelled' || x.w.origin === 'added' || (x.w.planned_round != null && x.w.round != null && x.w.round !== x.w.planned_round)
   const rows = dated.filter(x => show === 'All' || (show === 'Sprints' ? x.sprint : changed(x)))
-  return <Card className="flex flex-col" eyebrow={`${cal.planned} weekends planned`} title={`${cal.rounds} on the calendar`}
+  return <Card className="flex flex-col" eyebrow={`${cal.planned} weekends planned`} title={`${cal.rounds} on the calendar`} table={sheet(rows, { Round: x => x.w.round, Weekend: x => x.w.name, Circuit: x => x.w.circuit.name, Country: x => x.w.circuit.country, 'Race day': x => x.w.date, Sprint: x => x.sprint, Status: x => x.w.status })}
     actions={<Segments label="Show" options={['All', 'Sprints', 'Changes'] as const} value={show} change={setShow}/>}>
     <ol className="cs-list overflow-y-auto flex-[1_1_0] min-h-0 [overscroll-behavior-y:contain] [scrollbar-width:none] [mask-image:linear-gradient(180deg,#000_calc(100%_-_36px),transparent)] upto-1100:max-h-[560px] [&&]:upto-1100:flex-none [&::-webkit-scrollbar]:hidden">{rows.map(x => <li key={x.w.date + x.w.circuit.id} className={`py-2.5 gap-2.5 border-t border-t-[color-mix(in_srgb,var(--line)_60%,transparent)] grid grid-cols-[34px_12px_minmax(0,1fr)_auto] items-center first:border-t-0 ${x.w.status + (x === next ? ' next' : '')}`}>
       <span className="text-quiet text-[12.5px] tabular-nums">{x.w.round ? 'R' + x.w.round : '–'}</span>
@@ -167,7 +168,7 @@ export function WeekStrip({ all, venues }: { all: Stop[]; venues: Map<string, Ve
   }
   return <Card className="champ-full cs-strip-card" eyebrow="The season, weekend by weekend" title={`${day(dated[0].w.date, { day: 'numeric', month: 'long' })} – ${day(dated[dated.length - 1].w.date, { day: 'numeric', month: 'long', year: 'numeric' })}`}
     actions={<Segments label="Colour by" options={['Region', 'Travel', 'Climate'] as const} value={view} change={setView}/>}>
-    <div className="pb-1 overflow-x-auto"><div className="gap-x-1.25 gap-y-1.5 grid grid-cols-[repeat(var(--n),minmax(22px,1fr))] min-w-[760px]" style={{ '--n': n } as CSSProperties}>
+    <div data-least="860" className="pb-1 overflow-x-auto"><div className="gap-x-1.25 gap-y-1.5 grid grid-cols-[repeat(var(--n),minmax(22px,1fr))] min-w-[760px]" style={{ '--n': n } as CSSProperties}>
       {Array.from({ length: n }, (_, k) => { const d = sunday(k), prev = k ? sunday(k - 1) : ''
         return d.slice(5, 7) !== prev.slice(5, 7) ? <span key={'m' + k} className="row-[1] text-quiet text-[11px] font-bold tracking-[.12em] uppercase whitespace-nowrap" style={{ gridColumn: k + 1 }}>{day(d, { month: 'short' })}</span> : null })}
       {Array.from({ length: n }, (_, k) => { const xs = at.get(k) ?? [], x = xs.find(y => y.w.status !== 'cancelled') ?? xs[0]
@@ -200,7 +201,7 @@ export function Changes({ all }: { all: Stop[] }) {
     for (let j = k - 1; j >= 0; j--) if (!change(dated[j])) { keep.add(j); break }
     for (let j = k + 1; j < dated.length; j++) if (!change(dated[j])) { keep.add(j); break } })
   const rows = dated.filter((_, k) => keep.has(k))
-  return <Card className="cs-changes" eyebrow="Changes" title="Planned against raced"
+  return <Card className="cs-changes" eyebrow="Changes" title="Planned against raced" table={sheet(rows, { 'Planned round': x => x.w.planned_round, Round: x => x.w.round, Weekend: x => x.w.name, Circuit: x => x.w.circuit.name, Country: x => x.w.circuit.country, 'Race day': x => x.w.date, Change: x => x.w.status === 'cancelled' ? 'cancelled' : x.w.origin === 'added' ? 'added' : null })}
     actions={renumbered ? <span className="chip">{plural(renumbered, 'round')} renumbered</span> : undefined}>
     {rows.length ? <>
       <div className="pt-1 pb-2 border-b border-b-line grid grid-cols-[1fr_40px_1fr]"><small className={smallStyle}>First published</small><span/><small className={smallStyle}>Raced</small></div>

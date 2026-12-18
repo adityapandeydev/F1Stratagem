@@ -17,6 +17,7 @@ export function Counter({ value }: { value?: number | null }) {
     const from = current.current
     const el = node.current!
     if (target == null || from == null || target === from || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      delete el.dataset.moving
       el.textContent = target == null ? '–' : fmt(target)
       if (target != null) current.current = target
       return
@@ -29,9 +30,11 @@ export function Counter({ value }: { value?: number | null }) {
       const next = t === 1 ? target! : Math.round((from! + (target! - from!) * (1 - (1-t)**2)) * precision) / precision
       if (next !== current.current || t === 1) el.textContent = fmt(next)
       current.current = next
+      if (t === 1) delete el.dataset.moving
       return t < 1
     }
     el.textContent = fmt(from)
+    el.dataset.moving = ''
     updates.add(update)
     if (!frame) frame = requestAnimationFrame(tick)
     return () => { updates.delete(update) }

@@ -1,4 +1,7 @@
 import { UpdatedLine } from '../ui/Status'
+import { CardKit } from '../share/Tools'
+import { pacePicture } from '../share/PacePicture'
+import { sheet } from '../share/sheet'
 import { Method } from '../ui/Method'
 import { paceCarQuali, paceCarRace, paceSkill, paceSplit, paceTeamQuali, paceTeamRace } from '../methods/car'
 import { useMemo, useState, type CSSProperties } from 'react'
@@ -73,8 +76,19 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const order = [...seasonRows].sort((a, b) => (seasonValue(a) ?? 99) - (seasonValue(b) ?? 99)).map(r => r.team.id)
   const noun = session === 'race' ? 'race' : 'qualifying'
 
+  // the picture: the race's gaps, or the season's average, as bars
+  const raceRows = event.status === 'ok' ? event.data?.rows.filter(r => r.gap_pct != null && (unit === 'Percent' || r.gap_s != null)).map(r => ({ team: r.team.name, value: unit === 'Percent' ? r.gap_pct! : r.gap_s! })) : undefined
+  const bars = round ? raceRows ?? [] : seasonRows.flatMap(r => { const v = seasonValue(r); return v == null ? [] : [{ team: r.team.name, value: v }] })
+  const picture = pacePicture({ title: `${session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team`, year, rows: bars, show: v => fmtGap(v, unit),
+    when: [round ? `${year} · Round ${round}` : `${year} season`, round && event.status === 'ok' && event.data ? event.data.event.name : session === 'race' ? 'Race pace' : 'Qualifying pace'],
+    sub: [round ? 'Gap to the fastest car' : average === 'Last 5' ? 'Average gap over the last five races' : `${average} gap to the fastest car`, round ? view : `${view} · ${races.toLowerCase()}`],
+    line: view === 'Car only' ? "An estimate, with the drivers' part taken out." : session === 'race' ? 'From clean laps, the quicker driver of each team.' : "Each team's quickest lap." })
+  const table = round ? event.status === 'ok' && event.data ? sheet(event.data.rows, { Team: r => teamDisplayName(r.team.name, year), 'Gap (%)': r => r.gap_pct, 'Gap (s)': r => r.gap_s, '80 % range from (%)': r => r.lo80_pct, 'to (%)': r => r.hi80_pct }) : false
+    : sheet(order.flatMap(id => seasonRows.find(r => r.team.id === id) ?? []), { Team: r => teamDisplayName(r.team.name, year), 'Races measured': r => r.events_in_view, 'Mean gap (%)': r => r.mean_pct, 'Median gap (%)': r => r.median_pct,
+      'Mean gap (s)': r => r.mean_s, 'Median gap (s)': r => r.median_s, 'Mean gap, rebased to 0 (%)': r => r.rebased_mean_pct, [`Average of the last 5 races (${unit === 'Percent' ? '%' : 's'})`]: r => last5.get(r.team.id) ?? null })
+
   return <>
-    <section className="card champ-full pace-board gap-4.5 grid">
+    <CardKit share={picture} table={table}>{tools => <section className="card champ-full pace-board gap-4.5 grid">
       <header className="card-head pace-board-head"><div><p className="eyebrow">{round ? 'This race' : `${year} season`} · {noun} · each team against the fastest</p>
         <h2>{session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team</h2></div></header>
       <div className="pace-controls gap-x-4.5 gap-y-3 flex flex-wrap items-end">
@@ -102,7 +116,8 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
         </div>
       </div>
       <Method m={session === 'race' ? (view === 'Car only' ? paceCarRace : paceTeamRace) : (view === 'Car only' ? paceCarQuali : paceTeamQuali)}/>
-    </section>
+      {tools}
+    </section>}</CardKit>
     <div className="pace-pair mt-(--section-gap)">
       <OrderShift m={m} year={year} asOf={key} races={races} />
       <CarOnly m={m} year={year} event={key} noun={noun} catalogText={catalog.status === 'ok' ? catalog.data.measures.find(x => x.key === m.car)?.text?.what : undefined}/>
@@ -266,7 +281,7 @@ function OrderShift({ m, year, asOf, races }: { m: ReturnType<typeof measures>; 
   const both = left.filter(r => right.some(x => x.team.id === r.team.id))
   const lOrder = both.map(r => r.team.id), rOrder = right.filter(r => lOrder.includes(r.team.id)).map(r => r.team.id)
   const H = 44, Wd = 560, top = 30
-  return <Card className="pace-shift" eyebrow="Team pace vs car only" title="How much the drivers moved the order" actions={<span className={paceChip}>{year}{asOf ? ' · to this race' : ''}</span>}>
+  return <Card className="pace-shift" eyebrow="Team pace vs car only" title="How much the drivers moved the order" table={sheet(both, { Team: r => teamDisplayName(r.team.name, year), 'Place, team pace': r => lOrder.indexOf(r.team.id) + 1, 'Place, car only': r => rOrder.indexOf(r.team.id) + 1, 'Team pace (%)': r => r.mean_pct, 'Car only (%)': r => right.find(x => x.team.id === r.team.id)?.mean_pct })} actions={<span className={paceChip}>{year}{asOf ? ' · to this race' : ''}</span>}>
     {team.status === 'loading' || car.status === 'loading' ? <Loading shape="lines"/>
       : !both.length ? <Empty>{car.status === 'error' || !right.length ? `No car-only figures for ${year}: the driver-removed view is published from 2021 (2020 in part).` : `No figures for ${year}.`}</Empty>
       : <svg viewBox={`0 0 ${Wd} ${top + lOrder.length * H}`} className="bump w-full h-auto" role="img" aria-label="Team order against car-only order">
@@ -298,7 +313,7 @@ function CarOnly({ m, year, event, noun, catalogText }: { m: ReturnType<typeof m
   const sorted = [...rows].sort((a, b) => a.skill_pct! - b.skill_pct!)
   const shown = sorted.length > 6 ? [...sorted.slice(0, 3), ...sorted.slice(-3)] : sorted
   const max = Math.max(...shown.map(r => Math.abs(r.skill_pct!)), .1)
-  return <Card className="pace-car" eyebrow="Car only" title="The car with the driver taken out">
+  return <Card className="pace-car" eyebrow="Car only" title="The car with the driver taken out" table={sheet(sorted, { Driver: r => r.driver.name, Team: r => r.team && teamDisplayName(r.team.name, year), 'Against the average driver (%)': r => r.skill_pct, 'Give or take, one standard error (%)': r => r.skill_sd_pct, 'Comparisons with teammates': r => r.comparisons })}>
     <p className={paceWhat}>{catalogText ?? 'Every driver is measured against every teammate they have had, across seasons. That network separates what the driver adds from what the car gives, so cars can be compared as if the same driver sat in each.'}</p>
     <ol className="mt-1.5 mb-4 gap-0 grid">
       <li className={methodStepsLi}><b className={methodStepsB}>1</b><span><strong className="text-ink">Teammate network.</strong> Every driver pairing links every team to every other.</span></li>

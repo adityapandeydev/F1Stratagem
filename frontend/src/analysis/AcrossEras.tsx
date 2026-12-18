@@ -1,4 +1,5 @@
 import { Frames } from '../ui/Frames'
+import { CardKit } from '../share/Tools'
 import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { api } from '../api/client'
@@ -20,7 +21,9 @@ import { FIRST_FULL, GraphCard, span, type Kind } from './TeammateGraph'
 import { surname, TEAM_TONE } from './picked'
 import { PairsCard } from './TeammatePairs'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
+import { traitTable } from './tables'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* Two drivers, each in a season of their own, side by side: who was quicker, what they were good at, what they won, both careers
    year by year; then how it is known (the teammates between them) and where they stand among every driver. Every figure comes
@@ -85,7 +88,7 @@ function Eras({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearc
   const route = c ? kind === 'race' ? c.race_route : c.qualifying_route : undefined
   return <div className={PAIR} style={tones}>
     {cmp.status === 'error' ? <Card><ErrorState message={cmp.error.message} retry={() => location.reload()}/></Card> : !c ? <Card><Loading shape="figure"/></Card> : <>
-      <section ref={top} aria-label="The two drivers compared" className="card scroll-mt-24 relative z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] [&&]:p-0 [&&]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--a)_22%,transparent),transparent_34%_66%,color-mix(in_srgb,var(--b)_22%,transparent)),linear-gradient(var(--surface),var(--surface))] [&&]:upto-900:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <CardKit>{() => <section ref={top} aria-label={`${surname(c.a.driver.name)} ${c.a.season} against ${surname(c.b.driver.name)} ${c.b.season}`} className="card scroll-mt-24 relative z-10 grid grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)_minmax(0,1fr)] [&&]:p-0 [&&]:bg-[linear-gradient(90deg,color-mix(in_srgb,var(--a)_22%,transparent),transparent_34%_66%,color-mix(in_srgb,var(--b)_22%,transparent)),linear-gradient(var(--surface),var(--surface))] [&&]:upto-900:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Who side="a" g={g} seasons={seasons} c={c} stale={stale} onPick={(id, y) => choose('a', id, y)}/>
         <div className={`px-5 pt-7.5 pb-5 gap-5.5 grid content-center border-x border-line bg-[color-mix(in_srgb,var(--canvas)_34%,transparent)] upto-900:order-3 upto-900:col-span-2 upto-900:border-x-0 upto-900:border-t ${stale ? 'opacity-55' : ''}`}>
           <Verdict label="Qualifying" g={c.qualifying} c={c}/>
@@ -93,7 +96,7 @@ function Eras({ g, kind, search, set }: { g: Graph; kind: Kind; search: URLSearc
           <div className="-mt-2 justify-self-center"><Method m={acrossGap} notes={timesOnly(c)}/></div>
         </div>
         <Who side="b" g={g} seasons={seasons} c={c} stale={stale} onPick={(id, y) => choose('b', id, y)}/>
-      </section>
+      </section>}</CardKit>
       <div className="gap-(--section-gap) grid grid-cols-2 [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
         <SkillsCard c={c}/>
         <ResultsCard c={c}/>
@@ -226,7 +229,7 @@ function SkillsCard({ c }: { c: DriverCompare }) {
     return [...(early.length ? [[who, `${early.map(x => x.label).join(', ')}: not measured before ${FIRST_FULL}.`] as const] : []),
       ...list.filter(x => !early.includes(x)).map(x => [`${who}: ${x.label.toLowerCase()}`, x.t.reason] as const)]
   })
-  return <Card eyebrow="Each against the drivers of their own season" title="What they were good at">
+  return <Card eyebrow="Each against the drivers of their own season" title="What they were good at" table={traitTable(rows.flatMap(r => [{ who: c.a, t: r.a }, { who: c.b, t: r.b }]).map(x => ({ label: x.t.label, driver: x.who.driver.name, season: x.who.season, t: x.t })))}>
     <Heads c={c}/>
     <ul>{rows.map(r => <Row key={r.label} label={r.label} sub={r.a.basis === 'skill' ? 'against everyone' : 'against the teammate'} a={half(r.a, r.b, c.a.season)} b={half(r.b, r.a, c.b.season)}/>)}</ul>
     <p className={KEY}><span>a full bar: the best of that season</span><span>pale: the lower place of the two</span>{missing.length > 0 && <span>hatched: not measured</span>}</p>
@@ -245,7 +248,7 @@ function ResultsCard({ c }: { c: DriverCompare }) {
     return { main: x[k].n, sub: Math.round(v * 100) + ' %', bar: v, weak: k === 'retirements' ? v > w : v < w }
   }
   const now = Number(c.as_of_event.slice(0, 4)), running = [c.a, c.b].filter(p => p.season === now).map(p => surname(p.driver.name))
-  return <Card eyebrow="Their results, with the car they had" title="What they won" actions={<Segments label="Span" options={SPANS} value={over} change={setOver}/>}>
+  return <Card eyebrow="Their results, with the car they had" title="What they won" table={sheet([[c.a, a], [c.b, b]] as const, { Driver: ([p]) => p.driver.name, Season: ([p]) => over === 'Career' ? 'career' : p.season, 'Grands Prix': ([, x]) => x.starts, ...(over === 'Career' && { Championships: ([, x]: readonly [typeof c.a, CompareWins]) => x.titles }), Wins: ([, x]) => x.wins.n, Podiums: ([, x]) => x.podiums.n, Poles: ([, x]) => x.poles.n, 'Fastest laps': ([, x]) => x.fastest_laps.n, Retirements: ([, x]) => x.retirements.n })} actions={<Segments label="Span" options={SPANS} value={over} change={setOver}/>}>
     <Heads c={c}/>
     <ul><Row label="Grands Prix" a={{ main: a.starts }} b={{ main: b.starts }}/>
       {over === 'Career' && <Row label="Championships" a={{ main: a.titles }} b={{ main: b.titles }}/>}
@@ -286,7 +289,7 @@ function CareersCard({ skills, kind, setKind, c, choose }: {
   const ticks: number[] = [], marks: number[] = []
   for (let v = Math.ceil(low / tick) * tick; v <= top; v += tick) ticks.push(v)
   for (let v = Math.ceil(x0 / step) * step; v <= x1; v += step) marks.push(v)
-  return <Card {...head}>
+  return <Card {...head} table={sheet(lines.flatMap(l => l.list.map(s => ({ l, s }))), { Driver: r => r.l.name, Season: r => r.s.season, Age: r => r.s.age, 'Quicker than the average driver (%)': r => -r.s.mean_pct, '80 % range from (%)': r => -r.s.hi_pct, 'to (%)': r => -r.s.lo_pct })}>
     <Heads c={c}/>
     <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="[&_text]:fill-muted [&_text]:text-[11.5px]" role="img" aria-label={`Speed of ${n.a} and ${n.b} in every season of their careers, against the average driver`}>
       {ticks.map(v => { const zero = Math.abs(v) < .01
@@ -325,7 +328,7 @@ function RouteCard({ c, kind, setKind }: { c: DriverCompare; kind: Kind; setKind
   const above = (i: number) => i === N ? V[N] > V[0] : i === 0 ? V[0] >= V[N] || V[0] > V[1] : 2 * V[i] >= V[i - 1] + V[i + 1]
   const line = g.teammates ? 'They shared a car that season, so they are compared directly.' : c.a.driver.id === c.b.driver.id ? 'One driver in two seasons.'
     : 'From each driver to a teammate in the same car, and on to the next: the steps add up to the answer.'
-  return <Card {...head}>
+  return <Card {...head} table={sheet(P, { Step: (_, i) => i, Driver: p => p.driver.name, Season: p => p.season, 'Against the average driver (%)': p => p.skill_pct, 'Shared a car with the one before': (_, i) => i ? r.legs[i - 1].teammates : null, 'Comparisons with the one before': (_, i) => i ? r.legs[i - 1].comparisons : null })}>
     <p className="mb-2 max-w-[100ch] text-muted text-[14px] leading-normal">{line} Higher is quicker.</p>
     <div className="overflow-x-auto [overscroll-behavior-x:contain]"><div className="min-w-(--w)" style={{ '--w': (N > 2 ? Math.max(700, N * 100) : 0) + 'px' } as CSSProperties}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="upto-900:[&_text]:text-[17px]" role="img" aria-label={`The route of teammates from ${full.a} to ${full.b}`}>

@@ -15,6 +15,7 @@ import type { TrafficDriver } from '../api/types/event-traffic'
 import type { SeasonTraffic1 as SeasonRow } from '../api/types/season-traffic'
 import { tip } from '../ui/tip'
 import { barRight } from './bar'
+import { raceTrafficTable, trafficTable } from './tables'
 
 const s1 = (v: number) => v.toFixed(1) + ' s'
 const pct = (v: number) => Math.round(v * 100) + ' %'
@@ -35,7 +36,7 @@ const Legend = () => <p className="pace-legend">
 export function RaceTraffic({ year, round, session, view = 'Table', setView }: { year: number; round: number; session: 'race' | 'sprint';
   view?: 'Chart' | 'Table'; setView?: (v: 'Chart' | 'Table') => void }) {
   const state = useApi(signal => api.traffic(eventKey(year, round), session, signal), [year, round, session])
-  return <Card className="champ-full" eyebrow="Clear air and traffic" title={view === 'Chart' ? 'Who raced in traffic' : 'Who was held up, and how much it cost'}
+  return <Card className="champ-full" eyebrow="Clear air and traffic" title={view === 'Chart' ? 'Who raced in traffic' : 'Who was held up, and how much it cost'} table={view === 'Chart' && state.status === 'ok' ? raceTrafficTable(state.data) : undefined}
     actions={setView && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
     {state.status === 'loading' ? <Loading shape="bars" rows={20}/>
       : state.status === 'error' ? <Empty>{year < 2018 ? 'Traffic is measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
@@ -116,7 +117,7 @@ function SeasonList({ title, rows, year }: { title: string; rows: SeasonRow[]; y
   const clear = regular.reduce<SeasonRow | undefined>((a, b) => a && a.clear_share >= b.clear_share ? a : b, undefined)
   const held = regular.reduce<SeasonRow | undefined>((a, b) => a && a.lost_median_race_s >= b.lost_median_race_s ? a : b, undefined)
   const long = !rows[0]?.driver, bar = long ? 'h-3.75' : 'h-2.25'
-  return <Card className="flex flex-col" eyebrow="Clear air and traffic" title={title} actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
+  return <Card className="flex flex-col" eyebrow="Clear air and traffic" title={title} table={trafficTable(sorted, year)} actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
     {clear && held && <div className="mb-3.5 gap-2.5 grid grid-cols-2 upto-560:grid-cols-[minmax(0,1fr)]">
       <Road label="Most clear air" r={clear} year={year} figure={pct(clear.clear_share)} say="of the laps"/>
       <Road label="Most time in traffic" r={held} year={year} figure={s1(held.lost_median_race_s)} say="lost a race" queue/></div>}

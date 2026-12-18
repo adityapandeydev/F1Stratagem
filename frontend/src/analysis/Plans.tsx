@@ -10,6 +10,7 @@ import { tip } from '../ui/tip'
 import { TONES } from './LapTape'
 import { Places } from './Places'
 import { count, TYRE_CODES, TYRE_NAMES } from './Tyre'
+import { plansTable } from './tables'
 
 const ORDERS = ['Most used', 'Best finish', 'Places gained'] as const
 const grid = 'gap-x-4.5 grid grid-cols-[104px_minmax(0,280px)_50px_minmax(0,1fr)_74px] items-center upto-1100:grid-cols-[minmax(0,1fr)_auto_auto] upto-1100:gap-y-2.5 upto-1100:*:nth-2:col-span-full upto-1100:*:nth-2:row-[2] upto-1100:*:nth-4:col-span-full upto-1100:*:nth-4:row-[3]'
@@ -45,7 +46,7 @@ export function Plans({ d, year }: { d: EventRaceEvents; year: number }) {
     : <i key={i} className={`tint h-6.75 grid place-items-center rounded-md not-italic text-[9.5px] font-[750] upto-560:h-5 upto-560:rounded-[4px] ${c.out ? 'border border-dashed border-(color:--series) text-muted' : 'text-white bg-[linear-gradient(160deg,var(--series),color-mix(in_srgb,var(--series)_72%,#000))]'}`} style={colour(c.driver.team.name, year)}
       {...tip({ who: c.driver.code, side: stops(p.stops), big: c.out ? 'Out' : `P${c.place}`, say: c.out || c.gained == null ? undefined : c.gained ? `${count(Math.abs(c.gained), 'place')} ${c.gained > 0 ? 'gained' : 'lost'}` : 'where it started',
         rows: c.laps.map((n, k) => [p.stints[k].compound ? TYRE_NAMES[p.stints[k].compound!] ?? 'Unknown' : 'Unknown', count(n, 'lap')] as const) })}><span className="upto-700:hidden">{c.driver.code}</span></i>
-  return <Card className={`champ-full ${TONES}`} eyebrow="Strategy families" title="What each plan was worth" actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
+  return <Card className={`champ-full ${TONES}`} eyebrow="Strategy families" title="What each plan was worth" table={plansTable(d)} actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
     <div className="mb-5.5 gap-3.5 grid grid-cols-3 upto-900:grid-cols-1">
       <Named label="The winning plan" plan={won} big={won?.cars.find(c => c.place === 1)?.driver.code ?? '–'} say={won ? stops(won.stops) : 'no winner yet'} tone="#f2c200"/>
       <Named label="The most used" plan={most} big={`${most.cars.length} of ${cars} cars`} say={stops(most.stops)} tone="var(--blue)"/>

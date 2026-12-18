@@ -7,6 +7,7 @@ import type { CircuitWin, CircuitWinner, HistoryCircuit } from '../api/types/his
 import { Card } from '../ui/Card'
 import { Empty } from '../ui/States'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const FEW = 5
 const YEAR = 'size-6.25 grid place-items-center rounded-[7px] not-italic text-[10.5px] font-[750] text-white tabular-nums bg-[linear-gradient(160deg,var(--series),color-mix(in_srgb,var(--series)_72%,#000))]'
@@ -27,7 +28,7 @@ export function CircuitWins({ d }: { d: HistoryCircuit }) {
       <span className="tint flex items-center font-[650]" style={stick ? colour(last(w).team.name, last(w).season) : undefined}>{stick && <i className="flex-none w-0.75 h-3.75 mr-2.25 rounded-[2px] bg-(color:--series)"/>}{stick ? named(w) : w.name}</span>
       <span className="py-1 gap-1 flex flex-wrap upto-560:col-span-full upto-560:row-[2] upto-560:p-0">{w.wins.map(x => <i key={x.event_key} className={`tint ${YEAR}`} style={colour(x.team.name, x.season)} {...tip({ who: `${x.season} ${shortName(x.race)}`, side: stick ? undefined : team(x) })}>{String(x.season).slice(2)}</i>)}</span>
       <b className={`text-right text-[17px] tabular-nums ${w.wins.length === list[0].wins.length ? 'text-(color:--fastest)' : ''}`}>{w.wins.length}</b></li>)}</ol>
-  return <Card eyebrow="Most wins" title="Drivers and constructors">
+  return <Card eyebrow="Most wins" title="Drivers and constructors" table={sheet([...drivers.map(w => ({ w, kind: 'Driver' })), ...teams.map(w => ({ w, kind: 'Constructor' }))], { Kind: r => r.kind, Name: r => r.kind === 'Driver' ? r.w.name : named(r.w), Wins: r => r.w.wins.length, Seasons: r => r.w.wins.map(x => x.season).join(' ') })}>
     <div className="mb-5.5 gap-2.5 grid grid-cols-3 upto-560:grid-cols-2">
       <Tile label="Driver" big={drivers[0].wins.length} unit={wins(drivers[0].wins.length)} say={best(drivers, w => w.name)} className="tint" style={colour(top.team.name, top.season)} tone="var(--series)" icon={CUP}/>
       <Tile label="Team" big={teams[0].wins.length} unit={wins(teams[0].wins.length)} say={best(teams, named)} className="tint" style={colour(last(teams[0]).team.name, last(teams[0]).season)} tone="var(--series)" icon={CUP}/>

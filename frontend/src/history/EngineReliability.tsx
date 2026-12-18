@@ -8,6 +8,7 @@ import { h3, h3Small, Legend, percent, share, Stack } from '../analysis/breakdow
 import { engineReliability } from '../methods/history'
 import type { EngineRun, EventRef, Reliability, ReliabilityCount, ReliabilitySeason } from '../api/types/reliability'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const FEW = 20
 
@@ -25,7 +26,7 @@ export function EngineReliability() {
     few.length > 0 && ['Seasons with few starts', `${m.engine.name} powered fewer than ${FEW} starts in ${few.map(s => s.season).join(', ')}, so one breakdown moves those bars a lot.`],
     unknown > 0 && ['No cause given', `${unknown} retirements since 1950 have no cause in the results and are not counted as breakdowns.`],
   ]
-  return <Card className="champ-full" eyebrow="Reliability since 1950" title="How often cars broke down"
+  return <Card className="champ-full" eyebrow="Reliability since 1950" title="How often cars broke down" table={sheet(d.seasons, { Season: s => s.season, 'Starts, all cars': s => s.count.starts, 'Breakdowns, all cars': s => s.count.broke, 'All cars (%)': s => share(s.count), [`Starts, ${m.engine.name}`]: s => own.get(s.season)?.starts, [`Breakdowns, ${m.engine.name}`]: s => own.get(s.season)?.broke, [`${m.engine.name} (%)`]: s => { const c = own.get(s.season); return c && share(c) } })}
     actions={<Segments label="Engine maker" options={d.makers.map(x => x.engine.name)} value={m.engine.name} change={setPicked}/>}>
     <Legend className="mb-4.5"/>
     <h3 className={h3}>All cars<small className={h3Small}>share of starts that ended in a breakdown</small></h3>

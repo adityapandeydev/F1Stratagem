@@ -69,7 +69,7 @@ export function CarUpdates() {
           <tbody>{teams.map(t => <tr key={t.team.id} style={{ '--team': t.colour } as CSSProperties}>
             <th scope="row" className="w-32 py-0 pr-2.5 pl-0 text-left text-[13.5px] font-[650] whitespace-nowrap"><i className="mr-2.5 inline-block h-4.5 w-[3px] rounded-[2px] bg-team align-[-4px]"/>{teamDisplayName(t.team.name, season)}</th>
             {rounds.map((w, i) => { const r = t.rounds.find(x => x.round === w.round), n = parts(r)
-              return <td key={w.round} className="px-[1.5px] py-0 text-center">
+              return <td key={w.round} data-cell={r && !r.declared ? '' : n} className="px-[1.5px] py-0 text-center">
                 <button type="button" onClick={() => go(i)} style={n ? { '--a': `${Math.round(28 + 72 * n / max)}%` } as CSSProperties : undefined}
                   className={`${cellButton} ${n ? hasParts : 'bg-ink-4'} ${i === index ? 'shadow-[inset_0_0_0_2px_var(--text)]' : ''}`}
                   {...tip(r && !r.declared ? { who: teamDisplayName(t.team.name, season), side: `round ${w.round}`, why: 'No declaration.' }

@@ -16,6 +16,7 @@ import { tip } from '../ui/tip'
 import { Places } from './Places'
 import { Tile } from './Tile'
 import { ordinal } from './Tyre'
+import { hardToPassTable, moreOvertakingTable, passesHereTable } from './tables'
 
 const ocH = 'mb-3.5 gap-x-3.5 gap-y-1 flex flex-wrap items-center text-[14px] font-[650]'
 const ocAxis = 'mt-1.5 gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] [&&]:upto-700:gap-1.25'
@@ -70,7 +71,7 @@ function Change({ d }: { d: SeasonCircuitPassing }) {
   const both = d.circuits.filter(c => c.change != null).sort((a, b) => b.change! - a.change!), most = Math.max(1, ...both.map(c => Math.abs(c.change!)))
   const counts = [['More passes', now.more, 'var(--better)'], ['The same', now.same, 'var(--quiet)'], ['Fewer passes', now.fewer, 'var(--worse)']] as const
   const n = { '--n': d.changes.length } as CSSProperties, seasons = 'grid grid-cols-[repeat(var(--n),minmax(0,1fr))] gap-2.5 upto-700:gap-1.25'
-  return <Card className={`champ-full ${amber}`} eyebrow={`${d.season} against ${d.season - 1}`} title="Is there more overtaking?">
+  return <Card className={`champ-full ${amber}`} eyebrow={`${d.season} against ${d.season - 1}`} title="Is there more overtaking?" table={moreOvertakingTable(d)}>
     <div className="grid grid-cols-[330px_minmax(0,1fr)] gap-x-8.5 gap-y-6 upto-1100:grid-cols-[minmax(0,1fr)]">
       <section className={panel}>
         <p className="eyebrow">Passes a race</p>
@@ -119,7 +120,7 @@ function Circuits({ d, selected, open }: { d: SeasonCircuitPassing; selected: st
     : [['', [...d.circuits].sort((a, b) => order === 'Passes' ? b.passes - a.passes : (b.change ?? -1e9) - (a.change ?? -1e9))]]
   const why: Record<string, string> = { hard: 'fewer passes than at the typical circuit, over its races', easy: 'more passes than at the typical circuit, over its races',
     mid: 'the day decides more than the circuit: weather, restarts, who starts out of place', few: `fewer than ${d.min_races} races measured here since 2018` }
-  return <Card className="champ-full" eyebrow={`${d.season} circuits · every race since 2018`} title="Where is it hard to pass?"
+  return <Card className="champ-full" eyebrow={`${d.season} circuits · every race since 2018`} title="Where is it hard to pass?" table={hardToPassTable(d)}
     actions={<Segments label="Order" options={ORDERS} value={order} change={setOrder}/>}>
     <p className="card-sub">Passes on track at every race since 2018, at the circuits of {d.season}. Click a circuit to open it below.</p>
     <div className="oc-list">
@@ -193,7 +194,7 @@ function OneCircuit({ d, c, pick }: { d: SeasonCircuitPassing; c: PassingCircuit
   return <Card className="champ-full" eyebrow={c.event.name} title={`${c.place}: where they pass`}
     actions={<div className="analysis-pickers"><ChampionshipPicker docked={false} label="Circuit" caption={c.place} value={c.event.circuit_id}
       options={d.circuits.map(x => ({ id: x.event.circuit_id, label: x.place })).sort((x, y) => x.label.localeCompare(y.label))} onChange={pick}/></div>}>
-    <div className="gap-10 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-center [&&]:upto-1100:gap-6 [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
+    <div data-whole="" className="gap-10 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-center [&&]:upto-1100:gap-6 [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
       <div className="h-[470px] [&&]:upto-700:h-[72vw]">{map.status === 'loading' ? null : map.status === 'error' ? <Empty>No map of this layout.</Empty>
         : <CircuitMapView map={map.data} zones={d.season >= 2026 ? 'straight_mode' : 'drs'} marks={nb ? Object.fromEntries(b) : undefined} className="circuit h-[470px] min-h-0 [&&]:upto-700:h-[72vw] [&&]:upto-620:min-h-42.5"/>}</div>
       <div>
@@ -229,7 +230,7 @@ export function RacePassing({ year, round }: { year: number; round: number }) {
   const place = `${a.tied ? 'Joint ' : at === 1 ? 'The ' : ''}${at > 1 ? ordinal(at) + ' ' : ''}${most} of the ${a.races} races`
   const n = { '--n': c.races.length } as CSSProperties, years = 'grid grid-cols-[repeat(var(--n),minmax(0,1fr))] gap-3 upto-700:gap-1.25'
   const twice = (r: PassingRace) => c.races.filter(x => x.season === r.season).length > 1
-  return <Card className={`champ-full ${amber}`} eyebrow={eyebrow} title={title}>
+  return <Card className={`champ-full ${amber}`} eyebrow={eyebrow} title={title} table={passesHereTable(c.races)}>
     <div className="grid grid-cols-[400px_minmax(0,1fr)] gap-x-10 gap-y-6 upto-1100:grid-cols-[minmax(0,1fr)]">
       <section className={`relative ${panel}`}>
         <Drawing id={c.drawing} className="[&&]:absolute [&&]:right-4.5 [&&]:top-4 [&&]:m-0 [&&]:w-37.5 [&&]:aspect-square [&&]:bg-[color-mix(in_srgb,var(--now)_75%,var(--text))] upto-560:[&&]:w-27"/>

@@ -16,6 +16,7 @@ import { tip, type Tip } from '../ui/tip'
 import { barLeft, barRight } from './bar'
 import { Places } from './Places'
 import { StartGrid, StartMates } from './StartGrid'
+import { raceStartTable, startsTable } from './tables'
 
 const grid = 'gap-4 grid grid-cols-[24px_170px_minmax(0,1fr)_78px_104px] items-center [&&]:upto-760:grid-cols-[18px_44px_minmax(0,1fr)_52px_44px] upto-760:gap-2'
 const sides = 'grid grid-cols-[290px_minmax(0,1fr)] gap-x-8.5 gap-y-6 upto-1000:grid-cols-[minmax(0,1fr)]'
@@ -70,7 +71,7 @@ export function SeasonStartsCard({ year, races }: { year: number; races: RaceSum
     d.unmeasured.length > 0 && ['Races not measured', reasons.map(r => `${d.unmeasured.filter(u => u.reason === r).map(u => name(u.round)).join(', ')}: ${r}`).join('. ') + '.'],
     who === 'Drivers' && d.left_out.length > 0 && ['Drivers not ranked', `${d.left_out.map(x => `${x.driver.code} (${x.starts})`).join(', ')}: too few starts read. At this point of the season a driver needs ${d.needed}.`]]
   const s = scale(rows.flatMap(r => [r.launch_s, r.lo80_s ?? r.launch_s, r.hi80_s ?? r.launch_s]), -.6, .8)
-  return <Card className="champ-full mb-(--section-gap)" eyebrow={`${year} season · ${d.races} ${d.races === 1 ? 'race' : 'races'}`} title={title}
+  return <Card className="champ-full mb-(--section-gap)" eyebrow={`${year} season · ${d.races} ${d.races === 1 ? 'race' : 'races'}`} title={title} table={startsTable(rows, d)}
     actions={<Segments label="Show" options={['Drivers', 'Teams'] as const} value={who} change={setWho}/>}>
     {!rows.length ? <Empty>No start of this season could be measured yet.</Empty> : <div className={sides}>
       <StartMates drivers={d.drivers} best={rows[0]} year={year}/>
@@ -103,7 +104,7 @@ export function RaceStartCard({ year, round, session }: { year: number; round: n
   const read = d.cars.filter(c => c.launch_s != null), out = d.cars.filter(c => c.launch_s == null)
   const s = scale(read.map(c => c.launch_s!), -.6, 1)
   const notes = [...new Set(out.map(c => c.reason))].map((r): Note => [r.charAt(0).toUpperCase() + r.slice(1), `${out.filter(c => c.reason === r).map(c => c.driver.code).join(', ')}.`])
-  return <Card className="champ-full mb-(--section-gap)" eyebrow={eyebrow} title={title}>
+  return <Card className="champ-full mb-(--section-gap)" eyebrow={eyebrow} title={title} table={raceStartTable(d)}>
     <div className={sides}>
       <StartGrid cars={d.cars} year={year}/>
       <div className="flex flex-col"><Head s={s} last={<><span className="upto-760:hidden">Grid → lap</span><span className="hidden upto-760:inline">Lap</span> 1</>}/>

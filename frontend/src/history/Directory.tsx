@@ -14,6 +14,7 @@ import { tip } from '../ui/tip'
 import '../championship/championship.css'
 import '../seasons/seasons.css'
 import './history.css'
+import { sheet } from '../share/sheet'
 
 type Kind = 'drivers' | 'constructors' | 'engines' | 'nations'
 type Filter = 'All' | 'Active' | 'Champions'
@@ -78,6 +79,11 @@ function years(list: number[]): string {
   return runs.map(([a, b]) => a === b ? String(a) : `${a}–${String(b).slice(2)}`).join(', ')
 }
 
+/** Every row of the list, also those further down than the page shows. */
+const directoryTable = (rows: DirectoryEntry[], kind: Kind, current?: number) => sheet(rows, { Name: e => e.name, ...(kind !== 'nations' && kind !== 'engines' && { Nationality: (e: DirectoryEntry) => e.nationality }), 'First season': e => e.first_season, 'Last season': e => e.last_season,
+  [kind === 'nations' || kind === 'engines' ? 'Races' : 'Starts']: e => e.starts, ...(kind === 'nations' && { Drivers: (e: DirectoryEntry) => e.drivers, Winners: (e: DirectoryEntry) => e.winners, Champions: (e: DirectoryEntry) => e.champions }), Wins: e => e.wins, Podiums: e => e.podiums, Poles: e => e.poles, 'Fastest laps': e => e.fastest_laps, Points: e => e.points,
+  [kind === 'constructors' ? "Constructors' titles" : "Drivers' titles"]: e => e.titles, 'Title seasons': e => e.title_years.join(' ') || null, ...(kind === 'engines' && { "Constructors' titles": (e: DirectoryEntry) => e.constructor_title_years.length, 'Seasons of the constructors\' titles': (e: DirectoryEntry) => e.constructor_title_years.join(' ') || null }), [`Points in ${current}`]: e => e.current?.points })
+
 /** Every driver or constructor that started a championship race: career figures, titles, and the current season. */
 export function Directory({ kind }: { kind: Kind }) {
   const state = useApi(signal => getJson<HistoryDirectory>(`/api/v1/history/${kind}`, signal), [kind])
@@ -115,7 +121,7 @@ export function Directory({ kind }: { kind: Kind }) {
     {state.status === 'loading' ? <Loading shape="table" rows={20}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
       : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={L.lead}
-        title={`${rows.length} ${rows.length === 1 ? L.one : kind}`} actions={<>
+        title={`${rows.length} ${rows.length === 1 ? L.one : kind}`} table={directoryTable(rows, kind, current)} actions={<>
           <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder={L.search}
             aria-label="Search" value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE) }}/>
           <Segments label="Show" options={['All', 'Active', 'Champions'] as const} value={filter} change={f => { setFilter(f); setShown(PAGE) }}/>

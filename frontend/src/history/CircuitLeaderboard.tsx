@@ -9,6 +9,7 @@ import { colour, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { CircuitLeaderboard as Board, CircuitRecord } from '../api/types/circuit-leaderboard'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const yearRange = 'gap-1.5 inline-flex items-center text-muted text-[12.5px] font-semibold'
 
@@ -56,11 +57,11 @@ export function CircuitLeaderboard({ circuit, seasons }: { circuit: string; seas
     })
   }, [state, sort, currentOnly])
   const by = (key: string) => setSort(s => ({ key, desc: s.key === key ? !s.desc : !lowerIsBetter.has(key) }))
-  return <Card className="champ-full" eyebrow="Leaderboard" title={`Records here · ${from === to ? from : `${from}–${to}`}`} actions={<>
-    <span className={`year-range ${yearRange}`}>From
+  return <Card className="champ-full" eyebrow="Leaderboard" title={`Records here · ${from === to ? from : `${from}–${to}`}`} table={sheet(rows, { [entity === 'Drivers' ? 'Driver' : 'Constructor']: r => r.name, ...Object.fromEntries(cols.map(c => [c.label, (r: typeof rows[number]) => c.value(r.counts)])) })} actions={<>
+    <span data-screen="" className={`year-range ${yearRange}`}>From
       <ChampionshipPicker docked={false} label="First season" caption={String(from)} value={String(from)} options={yearOptions}
         onChange={k => { const v = +k; setFrom(v); if (v > to) setTo(v) }}/></span>
-    <span className={`year-range ${yearRange}`}>to
+    <span data-screen="" className={`year-range ${yearRange}`}>to
       <ChampionshipPicker docked={false} label="Last season" caption={String(to)} value={String(to)} options={yearOptions}
         onChange={k => { const v = +k; setTo(v); if (v < from) setFrom(v) }}/></span>
     <Segments label="Who" options={['Drivers', 'Constructors'] as const} value={entity} change={setEntity}/>

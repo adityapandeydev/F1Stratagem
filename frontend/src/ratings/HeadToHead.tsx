@@ -10,6 +10,7 @@ import type { RatingRace } from '../api/types/ratings-season'
 import type { RatingRaceDriver } from '../api/types/ratings-race'
 import { CATS, code, place, said, two, whole, type Cat, type Scores } from './RatingsViews'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const hhRecordB = 'text-[54px] font-light leading-none tracking-[-.04em] tabular-nums'
 const hhStatsLi = 'px-4 py-2.75 gap-2.5 rounded-xl border border-line grid grid-cols-[1fr_auto_1fr] items-center bg-surface text-[15px] tabular-nums'
@@ -80,7 +81,7 @@ export function HeadToHead({ sides, races, year }: { sides: Side[]; races: Ratin
     <div className="upto-760:min-w-0 upto-760:max-w-full [.hh-who.r>&]:order-2"><Pick side={s} label={k ? 'Second driver' : 'First driver'} others={sides.filter(o => o !== (k ? a : b))} pick={choose(k)}/>
       <p className="mx-0.5 mt-2 text-muted text-[12.5px]">{teamDisplayName(s.team, year)} · {s.races} race{s.races === 1 ? '' : 's'} rated</p></div>
     <strong className="text-[44px] font-light leading-none tracking-[-.04em] text-center tabular-nums [.hh-who.r>&]:order-1 [&&]:upto-760:text-[34px]">{num(overall(s, k ? 'vb' : 'va'))}<small className="mt-1.25 block text-muted text-[9.5px] font-medium tracking-[.1em] uppercase">{shared ? 'both finished' : 'overall / 10'}</small></strong></div>
-  return <Card eyebrow={`Head to head · ${year}`} title={`${last(a.name)} against ${last(b.name)}`}
+  return <Card eyebrow={`Head to head · ${year}`} title={`${last(a.name)} against ${last(b.name)}`} table={sheet(shared ? both : rows, { Round: r => r.round, 'Grand Prix': r => r.name, [a.name]: r => r.va, [b.name]: r => r.vb })}
     actions={<Segments label="Races" options={['Every rated race', 'Both finished'] as const} value={view} change={setView}/>}>
     <div className="gap-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center [&&]:upto-1200:gap-3.5 [&&]:upto-1200:grid-cols-2 [&&&]:upto-760:grid-cols-[minmax(0,1fr)]">{panel(a, 0)}
       <div className="hh-record max-w-42.5 text-center upto-1200:col-span-full upto-1200:row-[1] [&&]:upto-1200:max-w-none"><p className="gap-3 flex items-baseline justify-center"><b className={`${hhRecordB} ${won(1) > won(-1) ? 'tint on' : ''}`} style={ca}>{won(1)}</b><i className="text-muted not-italic text-[26px]">–</i><b className={`${hhRecordB} ${won(-1) > won(1) ? 'tint on' : ''}`} style={cb}>{won(-1)}</b></p>
@@ -167,8 +168,8 @@ export function RaceHeadToHead({ drivers, race, year }: { drivers: RatingRaceDri
   const choose = (k: 0 | 1) => (id: string) => { const next: [string, string] = [a.driver.id, b.driver.id]; next[k] = id; setIds(next) }
   const pick = (d: RatingRaceDriver, k: 0 | 1) => <Pick side={d.driver} label={k ? 'Second driver' : 'First driver'} pick={choose(k)}
     others={drivers.filter(o => o !== (k ? a : b)).map(o => ({ id: o.driver.id, name: o.driver.name, team: o.team.name }))}/>
-  return <Card eyebrow={`Head to head · round ${race.round} · ${place(race.name)}`} title={`${last(a.driver.name)} against ${last(b.driver.name)}`}
-    actions={<div className="hh-picks gap-2.5 flex flex-wrap items-center text-muted text-[13px]">{pick(a, 0)}<span>against</span>{pick(b, 1)}</div>}>
+  return <Card eyebrow={`Head to head · round ${race.round} · ${place(race.name)}`} title={`${last(a.driver.name)} against ${last(b.driver.name)}`} table={sheet(CATS, { Category: ([, label]) => label, ...Object.fromEntries([a, b].flatMap(d => [[d.driver.name, ([k]: typeof CATS[number]) => d.categories.find(c => c.key === k)?.score], [`${d.driver.name}, why`, ([k]: typeof CATS[number]) => d.categories.find(c => c.key === k)?.detail]])) })}
+    actions={<div className="hh-picks gap-2.5 flex flex-wrap items-center text-muted text-[13px]">{pick(a, 0)}<span data-screen="">against</span>{pick(b, 1)}</div>}>
     <Why x={a} y={b} ca={ca} cb={cb}/>
   </Card>
 }

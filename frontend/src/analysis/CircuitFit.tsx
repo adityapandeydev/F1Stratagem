@@ -16,6 +16,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { KIND_NAMES } from './CarProfileViews'
+import { asksTable, oneCarTable } from './tables'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
 import type { FitCircuit, FitEntry, FitRound, SeasonCircuitFit } from '../api/types/season-circuit-fit'
@@ -161,7 +162,7 @@ function Suits({ d }: { d: SeasonCircuitFit }) {
     <div className="tg-table-wrap"><table className="tg-table vt cf-matrix border-separate w-full [border-spacing:4px] min-w-[1080px] table-fixed [&&]:upto-1280:min-w-[930px]">
       <thead>
         {order === 'By circuit type' && <tr className="cf-groups"><th className={cfMatrixTh}/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className={cfGap}/>,
-          <th className={cfMatrixTh} key={g.type} colSpan={g.circuits.length}><b className="block text-ink text-[13.5px]">{TYPES[g.type][0]}</b>{g.circuits.length > 2 && <small className="mt-0.75 block text-quiet text-[11px] whitespace-nowrap">{TYPES[g.type][1]}</small>}</th>])}</tr>}
+          <th className={cfMatrixTh} key={g.type} colSpan={g.circuits.length}><b className="block text-ink text-[13.5px]">{TYPES[g.type][0]}</b>{g.circuits.length > 2 && <small className="mt-0.75 block text-quiet text-[11px] whitespace-nowrap [.sp-slot_&]:whitespace-normal">{TYPES[g.type][1]}</small>}</th>])}</tr>}
         <tr><th className={cfMatrixTh}/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className={cfGap}/>, ...g.circuits.map(c => <th key={c.event.event_key} className={`cf-circuit ${cfMatrixTh}`}>
           <Link className="p-0.5 rounded-[9px] block hover:bg-surface-hover" to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`} {...tip(`${c.event.name} · round ${c.event.round} · ${c.place}`)}>
             <Drawing id={c.drawing}/><b className="mb-1.5 block text-ink text-[11.5px] tracking-[.03em]">{c.code}{twice(c) && <small className="text-[9.5px]"> R{c.event.round}</small>}</b><Mix share={c.share}/></Link></th>)])}</tr>
@@ -195,7 +196,7 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
       <dl className="mt-2 gap-1.25 col-span-full grid text-[13px]"><div className={cfTileDiv}><dt className="text-muted">On paper</dt><dd className={`${cfTileDd} ${r.fit_s! < 0 ? 'v-better' : 'v-worse'}`}>{signed(r.fit_s)} s</dd></div>
         <div className={cfTileDiv}><dt className="text-muted">Qualifying was</dt><dd className={cfTileDd}>{signed(r.qualifying_s)}{r.qualifying_s != null && ' s'}</dd></div>
         <div className={cfTileDiv}><dt className="text-muted">Race pace was</dt><dd className={cfTileDd}>{signed(r.race_s)}{r.race_s != null && ' s'}</dd></div></dl></Link> }
-  return <Card className="champ-full" eyebrow={`${d.season} season · one car`} title={`${name}: ${car.verdict.charAt(0).toLowerCase() + car.verdict.slice(1)}`}
+  return <Card className="champ-full" eyebrow={`${d.season} season · one car`} title={`${name}: ${car.verdict.charAt(0).toLowerCase() + car.verdict.slice(1)}`} table={oneCarTable(car, d)}
     actions={<div className="analysis-pickers"><ChampionshipPicker docked={false} label="Car" caption={name} value={car.team.id}
       options={d.cars.map(c => ({ id: c.team.id, label: teamDisplayName(c.team.name, d.season) })).sort((a, b) => a.label.localeCompare(b.label))} onChange={setTeam}/></div>}>
     {!n ? <Empty>The circuits that suit it need {d.min_sessions + 1} dry qualifying sessions.</Empty> : <div className="gap-12 grid grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] [&&]:upto-1080:gap-7 [&&]:upto-1080:grid-cols-[minmax(0,1fr)]">
@@ -239,7 +240,7 @@ function Asks({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
   const map = useApi(signal => getJson<CircuitMap>(`/api/v1/circuits/${c.event.circuit_id}/map?event=${key}`, signal), [c.event.circuit_id, key])
   const distance = (x: FitCircuit) => Math.hypot(...KINDS.map(k => (x.share[k] ?? 0) - (c.share[k] ?? 0)))
   const like = d.circuits.filter(x => x.measured && x.event.circuit_id !== c.event.circuit_id).sort((a, b) => distance(a) - distance(b)).slice(0, 4)
-  return <Card className="champ-full" eyebrow={`Round ${c.event.round} · ${shortName(c.event.name)}`} title={`What ${c.place} asks of a car`}>
+  return <Card className="champ-full" eyebrow={`Round ${c.event.round} · ${shortName(c.event.name)}`} title={`What ${c.place} asks of a car`} table={asksTable(c.share, d.mean_share)}>
     {!c.measured ? <Empty>Not measured: {c.reason}.</Empty> : <div className="cf-asks gap-11 grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-center [&&]:upto-1080:gap-7 [&&]:upto-1080:grid-cols-[minmax(0,1fr)]">
       <div>{map.status === 'loading' || lap.status === 'loading' ? <Loading shape="map"/>
         : map.status === 'ok' && lap.status === 'ok' && lap.data ? <KindMap map={map.data} lap={lap.data}/> : <Drawing id={c.drawing} className="large"/>}</div>

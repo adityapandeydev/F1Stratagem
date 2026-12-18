@@ -11,6 +11,7 @@ import { runs, TEAM_TONE } from '../analysis/picked'
 import { careerYears } from '../methods/history'
 import type { Career, CareerSeason } from '../api/types/career'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 /* A driver's career, year by year: their speed against the other drivers of each season, beside a typical career. Every figure
    comes from the API. */
@@ -38,7 +39,7 @@ export function CareerCard({ id, session }: { id: string; session: 'qualifying' 
     ...why.map(([text, ys]) => [runs(ys), text + (text.startsWith('There') ? '' : ' A season needs five.')] as const)]
   if (!known.length) return <Card {...head}><Empty>{why.length === 1 ? why[0][0] : 'No season has five counted comparisons with a teammate.'}</Empty><Method m={careerYears} notes={notes.slice(1)}/></Card>
   const tenth = known.find(s => s.year === 10), s = tenth ?? known[known.length - 1], best = d.best
-  return <Card {...head} actions={<Segments label="View" options={VIEWS} value={view} change={setView}/>}>
+  return <Card {...head} table={sheet(d.seasons, { Season: s => s.season, 'Year in F1': s => s.year, Team: s => teamDisplayName(s.team.name, s.season), 'Against the drivers of that season (%)': s => s.gap?.pct, '80 % range from (%)': s => s.gap?.lo, 'to (%)': s => s.gap?.hi, 'A typical driver that year (%)': s => s.typical?.pct, 'Comparisons with teammates': s => s.comparisons, 'Why it is not measured': s => s.gap ? null : s.reason })} actions={<Segments label="View" options={VIEWS} value={view} change={setView}/>}>
     <div className="gap-3.5 grid grid-cols-3 mb-4 upto-900:grid-cols-1">
       <Tile label="At their best" big={best ? `Years ${best.first_year}–${best.last_year}` : '–'}>{best ? <>{best.first} to {best.last} · could be anywhere from year {best.year_lo} to {best.year_hi}</>
         : 'Too little to say: it takes four measured seasons, three of them close together, and 40 comparisons with teammates.'}</Tile>

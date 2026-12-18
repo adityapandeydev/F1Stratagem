@@ -13,6 +13,7 @@ import type { RaceSummary } from '../api/types/season-races'
 import { tip } from '../ui/tip'
 import { Tile } from './Tile'
 import { count } from './Tyre'
+import { developmentTable } from './tables'
 
 const sub = 'mb-2 text-[13.5px] font-[650] [&>small]:block [&>small]:mt-0.5 [&>small]:text-muted [&>small]:text-[12px] [&>small]:font-normal'
 const signed = (v: number) => { const n = Math.abs(v).toFixed(2); return Number(n) === 0 ? n : (v > 0 ? '+' : '−') + n }
@@ -45,7 +46,7 @@ export function Development({ year, races }: { year: number; races: RaceSummary[
     d.parts_reason ? ['Parts: none shown', d.parts_reason] : year === 2024 && ['Parts', 'The documents start at the second race of 2024, so parts brought to the first are not counted.'],
   ].filter((n): n is Note => !!n)
   const say = (t: DevelopmentTeam) => `${name(t)}, ${t.clear ? 'first third to last' : 'no clear change'}`
-  return <Card className="champ-full" eyebrow={`${year} season · race · ${measure.toLowerCase()}`} title="Who developed their car?"
+  return <Card className="champ-full" eyebrow={`${year} season · race · ${measure.toLowerCase()}`} title="Who developed their car?" table={view === 'Chart' ? developmentTable(v, year) : undefined}
     actions={<><Segments label="Measure" options={d.views.map(x => MEASURES[x.view as keyof typeof MEASURES])} value={MEASURES[v.view as keyof typeof MEASURES]} change={setMeasure}/>
       <Segments label="View" options={VIEWS} value={view} change={setView}/></>}>
     {view === 'Chart' ? <>

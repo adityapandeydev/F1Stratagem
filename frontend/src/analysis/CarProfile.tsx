@@ -28,6 +28,7 @@ import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
+import { circuitsAskTable, cornerSpeedTable } from './tables'
 import { tip } from '../ui/tip'
 
 const cpSectionsTh = 'text-[9.5px] tracking-[.06em]'
@@ -133,13 +134,13 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
   const marked = d.drivers.find(o => o.driver.number === mark)
   const open = (turn: string) => { go(turns.findIndex(t => t.turn === turn)); setShow('One corner') }
   const switcher = <Segments label="Show" options={['All corners', 'One corner'] as const} value={show} change={setShow}/>
-  if (show === 'All corners') return <Card className="champ-full" eyebrow="Corners" title="Every corner, apex speed" actions={switcher}>
+  if (show === 'All corners') return <Card className="champ-full" eyebrow="Corners" title="Every corner, apex speed" table={cornerSpeedTable(d, year)} actions={switcher}>
     <p className="pace-legend text-muted"><span className="fl-best">Purple</span>: quickest through the turn, in km/h. Other cells: km/h slower than
       the quickest. Click a turn to open it on the map with braking points and the fastest each season.</p>
     <CornerMatrix d={d} year={year} open={open}/>
     <Method m={cpApex}/>
   </Card>
-  return <Card className="champ-full" eyebrow="Corners" title="Every corner" actions={switcher}>
+  return <Card className="champ-full" eyebrow="Corners" title="Every corner" table={cornerSpeedTable(d, year)} actions={switcher}>
     <div className="story-bar gap-3 flex flex-wrap items-center justify-between">
       <div className="gap-2.5 flex items-center" role="group" aria-label="Turn">
         <button type="button" className={cpArrow} aria-label="Previous turn" onClick={() => go(i - 1)}><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><path d="m10 3.5-4.5 4.5 4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg></button>
@@ -259,7 +260,7 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
     const r = races.find(x => eventKey(year, x.event.round) === key)
     return r ? shortName(r.event.name) : key
   }
-  return <><CornerRanks year={year}/><Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for"
+  return <><CornerRanks year={year}/><Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for" table={circuitsAskTable(d.circuits, name)}
       actions={<Link className="px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>}>
       <p className="pace-legend mb-3">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
       <ul className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-3 grid grid-cols-[minmax(160px,1fr)_minmax(160px,3fr)_90px] items-center" key={c.event_key + c.session}>

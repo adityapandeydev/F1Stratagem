@@ -22,6 +22,7 @@ import { tip } from '../ui/tip'
 import { barRight } from './bar'
 import { TwoSided } from './TwoSided'
 import { useFamilyNames } from './names'
+import { raceTopSpeedTable, topSpeedTable, tradeTable } from './tables'
 
 const tsTiles = 'gap-(--section-gap) grid grid-cols-4 [&&]:upto-900:grid-cols-2'
 const tsGrid = 'stroke-line stroke-1 opacity-45'
@@ -62,7 +63,7 @@ function SeasonTopSpeeds({ year }: { year: number }) {
       <Tile label="Spread" value={`${(quickest.delta_kmh - slowest.delta_kmh).toFixed(1)} km/h`} detail="quickest team to slowest, typical session"/>
       <Tile label="Season's top speed" value={`${Math.round(record.best)} km/h`} detail={`${teamDisplayName(record.team.name, year)} · qualifying`}/>
     </div>}
-    <Card className="champ-full" eyebrow="Top speed" title={`${year} qualifying top speed`} actions={<Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>}>
+    <Card className="champ-full" eyebrow="Top speed" title={`${year} qualifying top speed`} table={topSpeedTable(rows, year)} actions={<Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>}>
       <TwoSided year={year} thin={who === 'Drivers'} left="Slower than the median" right="Faster than the median" heads={['Highest', 'Sessions']} least={1} room={92}
         rows={rows.map(r => { const team = teamDisplayName(r.team.name, year), best = Math.round(r.best)
           return { key: r.driver?.id ?? r.team.id + r.team.name, team: r.team.name, step: r.driver ? steps.get(r.driver.id) : undefined, name: r.driver?.code ?? team, small: r.driver ? team : undefined,
@@ -108,7 +109,7 @@ function TradeCard({ year, rows, corners, who }: { year: number; rows: SeasonTop
     for (let k = 1; hits(ly) && k < 40; k++) ly = py + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 9
     placed.push({ x, y: py, w, left, ly, r: p.r, px, py })
   }
-  return <Card className="champ-full" eyebrow="Top speed" title="Straights against corners">
+  return <Card className="champ-full" eyebrow="Top speed" title="Straights against corners" table={tradeTable(pts, p => name(p.r), p => [p.x, p.y], ['Top speed against the median (km/h)', 'Lost in corners (%)'], who === 'Teams' ? 'Team' : 'Driver')}>
     <svg className="ts-trade w-full h-auto block" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Qualifying top speed against the gap in corners">
       {xt.map(v => <g key={'x' + v}><line x1={sx(v)} x2={sx(v)} y1={T} y2={H - B} className={`[&.ts-mid]:stroke-1 [&.ts-mid]:[stroke-dasharray:4_4] [&.ts-grid]:stroke-line [&.ts-grid]:stroke-1 [&.ts-grid]:opacity-45 [&&]:[&.ts-mid]:stroke-muted ${v === 0 ? 'ts-mid' : 'ts-grid'}`}/>
         <text x={sx(v)} y={H - B + 22} textAnchor="middle" className="cp-axis">{v === 0 ? '0 (median)' : signed(v, Number.isInteger(v) ? 0 : 1)}</text></g>)}
@@ -158,7 +159,7 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
       <Tile label="Biggest tow" value={tows.length ? `${signed(tows[0].gain)} km/h` : '–'} detail={tows.length ? `${tows[0].r.driver.code} · ${tows[0].n} towed laps` : 'too few towed laps to compare'}/>
       <Tile label="Laps counted" value={String(laps)} detail={`${towed} within 1 s of the car ahead (${laps ? Math.round(towed / laps * 100) : 0} %)`}/>
     </div>
-    <Card className="champ-full" eyebrow="Top speed" title={view === 'Chart' ? 'Every lap at the speed trap' : `${session} top speeds`}
+    <Card className="champ-full" eyebrow="Top speed" title={view === 'Chart' ? 'Every lap at the speed trap' : `${session} top speeds`} table={view === 'Chart' ? false : undefined}
       actions={<Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
       {view === 'Chart' ? <LapSwarm rows={rows} year={year} steps={steps} quali={quali} by={by} setBy={setBy} top={top}/> : <>
       <div className="tg-table-wrap"><table className="tg-table ts-table">
@@ -287,17 +288,8 @@ function cornerPoints(d: EventCorners, rows: TopSpeedDriver[]) {
   })
 }
 
-/** Straight-line speed against corner speed in the session: each driver's best top speed without a tow against their average apex speed.
- *  The chart takes the height of the card beside it. */
-function CornerTrade({ pts, year, steps }: { pts: ReturnType<typeof cornerPoints>; year: number; steps: Map<string, number> }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [H, setH] = useState(890)
-  useLayoutEffect(() => {
-    const el = box.current!, read = () => { if (el.clientWidth) setH(Math.round(720 * el.clientHeight / el.clientWidth)) }
-    const watch = new ResizeObserver(read)
-    read(); watch.observe(el)
-    return () => watch.disconnect()
-  }, [])
+/** The drivers of a session by their best top speed and their average speed in corners, in a chart 720 wide and as high as asked. */
+function TradeChart({ pts, year, steps, H, className }: { pts: ReturnType<typeof cornerPoints>; year: number; steps: Map<string, number>; H: number; className: string }) {
   const [W, L, R, T, B] = [720, 56, 24, 20, 46]
   const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
   const x0 = Math.min(...xs) - 1.5, x1 = Math.max(...xs) + 1.5, y0 = Math.min(...ys) - 1, y1 = Math.max(...ys) + 1
@@ -312,8 +304,7 @@ function CornerTrade({ pts, year, steps }: { pts: ReturnType<typeof cornerPoints
   }
   const xt: number[] = []; for (let v = Math.ceil(x0 / 2) * 2; v <= x1; v += 2) xt.push(v)
   const yt: number[] = []; for (let v = Math.ceil(y0 / 2) * 2; v <= y1; v += 2) yt.push(v)
-  return <Card className="flex flex-col" eyebrow="Straights against corners" title="Low drag or high downforce">
-    <div ref={box} className="relative flex-1 min-h-100 upto-1100:flex-none upto-1100:aspect-[720/470] upto-1100:min-h-0"><svg className="absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top speed against average apex speed">
+  return <svg className={className} viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Top speed against average apex speed">
       {xt.map(v => <g key={'x' + v}><line x1={sx(v)} x2={sx(v)} y1={T} y2={H - B} className={`ts-grid ${tsGrid}`}/><text x={sx(v)} y={H - B + 18} textAnchor="middle" className="cp-axis">{v}</text></g>)}
       {yt.map(v => <g key={'y' + v}><line x1={L} x2={W - R} y1={sy(v)} y2={sy(v)} className={`ts-grid ${tsGrid}`}/><text x={L - 8} y={sy(v) + 4} textAnchor="end" className="cp-axis">{v}</text></g>)}
       <line x1={sx(mx)} x2={sx(mx)} y1={T} y2={H - B} className={`ts-mid ${tsMid}`}/><line x1={L} x2={W - R} y1={sy(my)} y2={sy(my)} className={`ts-mid ${tsMid}`}/>
@@ -323,7 +314,24 @@ function CornerTrade({ pts, year, steps }: { pts: ReturnType<typeof cornerPoints
       {placed.map(({ p, ly }) => <g key={p.r.driver.id} className="tint" style={colour(p.r.driver.team.name, year, steps.get(p.r.driver.id))}>
         <circle cx={sx(p.x)} cy={sy(p.y)} r={7} className={tsDot} {...tip({ who: p.r.driver.code, rows: [['Top speed', `${Math.round(p.x)} km/h`], ['Average apex', `${p.y.toFixed(1)} km/h`]] })}/>
         <text x={sx(p.x) + 11} y={ly} className="fill-ink text-[14px]">{p.r.driver.code}</text></g>)}
-    </svg></div>
+    </svg>
+}
+
+/** Straight-line speed against corner speed in the session: each driver's best top speed without a tow against their average apex speed.
+ *  The chart takes the height of the card beside it. */
+function CornerTrade({ pts, year, steps }: { pts: ReturnType<typeof cornerPoints>; year: number; steps: Map<string, number> }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [H, setH] = useState(890)
+  useLayoutEffect(() => {
+    const el = box.current!, read = () => { if (el.clientWidth) setH(Math.round(720 * el.clientHeight / el.clientWidth)) }
+    const watch = new ResizeObserver(read)
+    read(); watch.observe(el)
+    return () => watch.disconnect()
+  }, [])
+  return <Card className="flex flex-col" eyebrow="Straights against corners" title="Low drag or high downforce" table={tradeTable(pts, p => p.r.driver.code, p => [p.x, p.y], ['Best top speed without a tow (km/h)', 'Average speed in corners (km/h)'])}>
+    <div ref={box} data-screen="" className="relative flex-1 min-h-100 upto-1100:flex-none upto-1100:aspect-[720/470] upto-1100:min-h-0"><TradeChart pts={pts} year={year} steps={steps} H={H} className="absolute inset-0 size-full"/></div>
+    {/* a picture has its own room: the chart lies flat in it */}
+    <div className="hidden [.sp-slot_&]:block"><TradeChart pts={pts} year={year} steps={steps} H={470} className="w-full block"/></div>
     <Method m={tsDrag}/>
   </Card>
 }
@@ -396,7 +404,7 @@ function GearCard({ rows, leftOut, event, year, steps, wide, wet }: { rows: TopS
   for (const code of new Set([...rows.map(r => r.driver.code), ...reasons.keys()])) if (!measured.has(code)) { const k = reasons.get(code) ?? 'no measured lap'; why.set(k, [...why.get(k) ?? [], code]) }
   const row = 'grid grid-cols-[18px_138px_minmax(0,1fr)_30px] gap-x-2.5 items-center upto-700:grid-cols-[18px_52px_minmax(0,1fr)_30px]'
   const name = (c: TopSpeedDriver) => names.get(c.driver.id) ?? c.driver.code
-  return <Card eyebrow="Gearing" title="Gear and rpm at top speed" actions={wet && <span className="inline-flex px-3.25 py-1.5 rounded-pill border border-[color-mix(in_srgb,#4aa8ff_45%,transparent)] bg-[color-mix(in_srgb,#4aa8ff_10%,transparent)] text-[12px] font-[650] text-[#4aa8ff] light:text-[#1769b5]">Wet session</span>}>
+  return <Card eyebrow="Gearing" title="Gear and rpm at top speed" table={raceTopSpeedTable(cars, year)} actions={wet && <span className="inline-flex px-3.25 py-1.5 rounded-pill border border-[color-mix(in_srgb,#4aa8ff_45%,transparent)] bg-[color-mix(in_srgb,#4aa8ff_10%,transparent)] text-[12px] font-[650] text-[#4aa8ff] light:text-[#1769b5]">Wet session</span>}>
     <div className={wide ? 'grid grid-cols-[minmax(0,372px)_minmax(0,1fr)] gap-6.5 upto-900:grid-cols-[minmax(0,1fr)]' : ''}>
       <div className={'grid items-center rounded-[22px] border border-line bg-surface-2 ' + (wide ? 'gap-4 content-center text-center px-6.5 py-6' : 'mb-3.5 grid-cols-[minmax(0,250px)_minmax(0,1fr)] gap-6.5 px-5.5 pt-3.5 pb-3 upto-560:grid-cols-[minmax(0,1fr)] upto-560:text-center')}>
         <div className="w-full max-w-80 mx-auto"><RevCounter cars={cars} year={year} steps={steps}/></div>

@@ -6,6 +6,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { NoPair, PairGap, TeammatePair } from '../api/types/season-teammates'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const twWhoI = 'size-2 rounded-[2px] flex-none bg-(color:--series)'
 const twWhoSmall = 'text-muted text-[11px] upto-760:hidden'
@@ -56,7 +57,7 @@ export function TugOfWar({ pairs, noPair, need, year, unit, how, keep }: { pairs
   const span = Math.max(unit === 'Percent' ? .3 : .25, ...rows.flatMap(x => [Math.abs(x.q ?? 0), Math.abs(x.r ?? 0)])) * 1.08
   const x = (v: number) => 50 - Math.max(-1, Math.min(1, v / span)) * 50
   const ticks = [-1, -.5, 0, .5, 1].map(k => k * span)
-  return <Card className="champ-full" eyebrow="Tug of war" title="Every pair on one line"
+  return <Card className="champ-full" eyebrow="Tug of war" title="Every pair on one line" table={sheet(rows, { Team: x => teamDisplayName(x.p.constructor.name, year), Driver: x => x.p.a.name, Teammate: x => x.p.b.name, [`Qualifying gap, minus = the first driver quicker (${unit === 'Percent' ? '%' : 's'})`]: x => x.q, [`Race pace gap (${unit === 'Percent' ? '%' : 's'})`]: x => x.r, 'Races together': x => x.p.races.length })}
     actions={<p className="pace-legend"><span><i className="rounded-sm w-4.5 h-1.75 bg-[#8a8fff]"/>{how.toLowerCase()} qualifying gap, toward the quicker driver</span>
       <span><i className="size-2 rounded-[1px] bg-[#8a8fff] transform-[rotate(45deg)]"/>{how.toLowerCase()} race-pace gap</span><span className="pit-n">Q · R: sessions ahead</span></p>}>
     <ol>{rows.map(({ p, q, r }) => { const a = surname(p.a.name), b = surname(p.b.name)

@@ -11,6 +11,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { RankedColumn } from './RankedColumn'
 import { HeatLegend } from './HeatLegend'
+import { driverPaceTable } from './tables'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { SeasonTeammates } from '../api/types/season-teammates'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
@@ -122,7 +123,7 @@ function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ra
   return <div className="c2 px-4 py-3.5 mt-1 mb-4.5 rounded-2xl border border-line">
     <div className="mb-2.5 gap-x-4.5 gap-y-2.5 flex flex-wrap items-center">
       {pick.map((r, i) => <div key={i} className={'tint gap-2 inline-flex items-center c2-' + i} style={style(r, i)}>
-        <i className="rounded-[2px] w-1 h-4.5 bg-(color:--series)"/><span className="analysis-pickers"><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
+        <i className="rounded-[2px] w-1 h-4.5 bg-(color:--series)"/><b className="hidden text-[14px] [.sp-slot_&]:inline">{r.name}</b><span className="analysis-pickers"><ChampionshipPicker docked={false} label={i ? 'Second driver' : 'First driver'} caption={r.name} value={r.id} options={options}
           onChange={id => setIds(i ? [ids[0], id] : [id, ids[1]])}/></span>
       </div>)}
       <small className="ml-auto text-muted text-[12px]">Dot: rank among the {n} drivers who started (right = better)</small>
@@ -171,7 +172,7 @@ function PaceStandings({ year, drivers, loading }: { year: number; drivers: Driv
   const show = (v: number) => unit === 'Percent' ? '+' + v.toFixed(2) + ' %' : '+' + v.toFixed(3) + ' s'
   const max = Math.max(...rows.map(r => r.avg!), ...rows.map(r => r.form ?? 0), unit === 'Percent' ? .5 : .4)
   const spark = Math.max(...rows.flatMap(r => r.pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0)), .1)
-  return <Card className="champ-full pace-board gap-4.5 grid" eyebrow="Pace standings" title={`${session} pace standings`}>
+  return <Card className="champ-full pace-board gap-4.5 grid" eyebrow="Pace standings" title={`${session} pace standings`} table={driverPaceTable(rows.map(r => ({ name: r.d.driver.name, team: teamDisplayName(r.d.team.name, year), average: r.avg!, form: r.form, n: r.n })), how, unit === 'Percent' ? '%' : 's')}>
     <p className="card-sub">Every driver's gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}, with the recent form beside it</p>
     <div className="pace-controls gap-x-4.5 gap-y-3 flex flex-wrap items-end">
       <label><span>Session</span><Segments label="Session" options={['Race', 'Qualifying'] as const} value={session} change={setSession}/></label>

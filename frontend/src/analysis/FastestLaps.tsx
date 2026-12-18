@@ -19,6 +19,7 @@ import { barRight } from './bar'
 import { useFamilyNames } from './names'
 import { PartColumns, PoleCard, SectorOwners, SectorPlace, useSectorMap, type Row, type SectorMap } from './FastestViews'
 import { tip } from '../ui/tip'
+import { sheet } from '../share/sheet'
 
 const flTrack = 'rounded-sm relative block h-2.25 bg-[color-mix(in_srgb,var(--line)_40%,transparent)]'
 const flTrackSpan = 'left-0 inset-y-0 rounded-sm absolute bg-(color:--series)'
@@ -129,8 +130,8 @@ function SectorGaps({ data, rows, year, map }: { data: EventFastestLaps; rows: R
     const list = rows.filter(r => r[k] != null && top != null).map(r => ({ r, gap: r[k]! - top! })).sort((a, b) => a.gap - b.gap)
     return { k, n: n + 1, top, list, max: Math.max(...list.map(x => x.gap), .05), best: list.filter(x => x.gap < 1e-6).map(x => names.get(x.r.driver.id) ?? x.r.driver.code) }
   })
-  return <Card className="champ-full" eyebrow="Sectors" title="Best sector gaps">
-    <div className="gap-4 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <section key={s.k} className="px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_20%_0,color-mix(in_srgb,var(--fastest)_13%,transparent),transparent)] bg-surface-2">
+  return <Card className="champ-full" eyebrow="Sectors" title="Best sector gaps" table={sheet(sectors.flatMap(s => s.list.map(x => ({ s, x }))), { Sector: r => r.s.n, Driver: r => r.x.r.driver.code, Team: r => teamDisplayName(r.x.r.driver.team.name, year), 'Best time (s)': r => r.x.r[r.s.k], 'Gap to the best (s)': r => r.x.gap })}>
+    <div data-least="980" className="gap-4 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <section key={s.k} className="px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_20%_0,color-mix(in_srgb,var(--fastest)_13%,transparent),transparent)] bg-surface-2">
       <header className="mb-2.5 gap-3 grid grid-cols-[minmax(0,1fr)_122px] items-center min-h-23">
         <div><h3 className="eyebrow">Sector {s.n}</h3>
           <b className="block text-[37px] font-light tracking-[-.035em] leading-[1.15] text-(color:--fastest) tabular-nums">{s.top != null ? <>{sec(s.top)}<small className="ml-1 text-[15px] tracking-normal">s</small></> : '–'}</b>
@@ -161,7 +162,7 @@ function Parts({ data, rows, year }: { data: EventFastestLaps; rows: Row[]; year
     return fb - fa || (time(a, parts[fa]) ?? 1e9) - (time(b, parts[fb]) ?? 1e9)
   })
   const [view, setView] = useState<'Columns' | 'Table'>('Columns')
-  return <Card eyebrow="Qualifying" title="Part by part" actions={<Segments label="View" options={['Columns', 'Table'] as const} value={view} change={setView}/>}>
+  return <Card eyebrow="Qualifying" title="Part by part" table={view === 'Columns' ? sheet(order, { Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, year), ...Object.fromEntries(parts.map(p => [`${p} (s)`, (r: Row) => time(r, p)])) }) : undefined} actions={<Segments label="View" options={['Columns', 'Table'] as const} value={view} change={setView}/>}>
     {view === 'Columns' ? <PartColumns data={data} rows={rows} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th>{parts.map((p, i) => <th key={p}>{p}{i > 0 && <small> change</small>}</th>)}</tr></thead>
       <tbody>{order.map(r => <tr key={r.driver.id}>
@@ -211,7 +212,7 @@ function SpeedTraps({ data, rows, year }: { data: EventFastestLaps; rows: Row[];
   const sorted = [...rows].filter(r => r.st != null).sort((a, b) => b.st! - a.st!)
   const lo = Math.min(...sorted.map(r => r.st!)) - 4, hi = data.best.st ?? 1
   const [view, setView] = useState<'Chart' | 'Table'>('Chart')
-  return <Card eyebrow="Top speed" title="Speed traps" actions={TRAPS.some(([k]) => data.best[k] != null) && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
+  return <Card eyebrow="Top speed" title="Speed traps" table={view === 'Chart' ? sheet(rows, { Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, year), ...Object.fromEntries(TRAPS.map(([k, l]) => [`${l} (km/h)`, (r: Row) => r[k]])) }) : undefined} actions={TRAPS.some(([k]) => data.best[k] != null) && <Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/>}>
     {TRAPS.every(([k]) => data.best[k] == null) ? <Empty>No speed trap readings for this session.</Empty> : view === 'Chart' ? <TrapBars data={data} rows={rows} year={year}/> : <div className="tg-table-wrap"><table className="tg-table">
       <thead><tr><th>Driver</th>{TRAPS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
       <tbody>{sorted.map(r => <tr key={r.driver.id}>
