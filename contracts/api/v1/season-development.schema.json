@@ -1,0 +1,231 @@
+{
+  "$defs": {
+    "DevelopmentRace": {
+      "additionalProperties": false,
+      "properties": {
+        "gap": {
+          "type": "number"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "gap",
+        "round"
+      ],
+      "type": "object"
+    },
+    "DevelopmentRound": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "quickest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TeamRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "round": {
+          "type": "integer"
+        },
+        "third": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "quickest",
+        "round",
+        "third"
+      ],
+      "type": "object"
+    },
+    "DevelopmentTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "change": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "clear": {
+          "type": "boolean"
+        },
+        "first": {
+          "$ref": "#/$defs/DevelopmentThird"
+        },
+        "hi": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "last": {
+          "$ref": "#/$defs/DevelopmentThird"
+        },
+        "lo": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "middle": {
+          "$ref": "#/$defs/DevelopmentThird"
+        },
+        "parts": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/DevelopmentRace"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "change",
+        "clear",
+        "first",
+        "hi",
+        "last",
+        "lo",
+        "middle",
+        "parts",
+        "races",
+        "reason",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DevelopmentThird": {
+      "additionalProperties": false,
+      "properties": {
+        "gap": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "gap",
+        "races"
+      ],
+      "type": "object"
+    },
+    "DevelopmentView": {
+      "additionalProperties": false,
+      "properties": {
+        "clear": {
+          "type": "integer"
+        },
+        "gained": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "lost": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rounds": {
+          "items": {
+            "$ref": "#/$defs/DevelopmentRound"
+          },
+          "type": "array"
+        },
+        "shown": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/DevelopmentTeam"
+          },
+          "type": "array"
+        },
+        "view": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "clear",
+        "gained",
+        "lost",
+        "rounds",
+        "shown",
+        "teams",
+        "view"
+      ],
+      "type": "object"
+    },
+    "SeasonDevelopmentResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "min_races": {
+          "type": "integer"
+        },
+        "parts_reason": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "views": {
+          "items": {
+            "$ref": "#/$defs/DevelopmentView"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "min_races",
+        "parts_reason",
+        "season",
+        "views"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonDevelopmentResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-development"
+}

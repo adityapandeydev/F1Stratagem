@@ -684,6 +684,13 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.EventSafetyCarLuck(r.Context(), event)
 	})
+	route("GET /api/v1/seasons/{season}/development", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.SeasonDevelopment(r.Context(), season)
+	})
 	route("GET /api/v1/seasons/{season}/following", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {
