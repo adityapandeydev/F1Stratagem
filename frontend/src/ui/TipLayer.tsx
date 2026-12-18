@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
+import { useLeave } from '../motion/leave'
 import { Tyre } from '../analysis/Tyre'
 import { passClick, tipStore, type Open, type Tip, type TipParts } from './tip'
 
@@ -78,7 +79,8 @@ function Box({ o }: { o: Open }) {
   const css = getComputedStyle(o.el), dark = css.getPropertyValue('--team-dark'), light = css.getPropertyValue('--team-light')
   const tone = typeof o.tip === 'object' ? o.tip.tone : undefined
   // the top layer: above an open dialog too
-  useLayoutEffect(() => { layer.current?.showPopover() }, [])
+  useLayoutEffect(() => { document.querySelectorAll('.tip-layer[data-leaving]').forEach(x => x.remove()); layer.current?.showPopover() }, [])
+  useLeave(layer, o.sheet ? 'sheet' : 'tip')
   useLayoutEffect(() => {
     if (o.sheet) return
     const place = (px: number, py: number) => {

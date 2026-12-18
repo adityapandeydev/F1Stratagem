@@ -1,6 +1,7 @@
 // Lap explorer: ride along two or three laps of a weekend metre by metre - qualifying laps, runs, sprint and race laps - the
 // track (flat or in 3D with its height), the cars moving on it, a live readout, where the time went, and the telemetry.
 // Everything follows one playback time.
+import { useLeave } from '../motion/leave'
 import { Frames } from '../ui/Frames'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
@@ -217,7 +218,7 @@ function Explorer(p: ExplorerProps) {
     </div>
     {laps.length < 2 ? <Empty>Pick a second lap to compare.</Empty> : <>
       <div className="gap-6 grid grid-cols-[minmax(0,1fr)_400px] [&&]:upto-1100:grid-cols-[1fr]">
-        <section className="card relative flex flex-col min-h-[690px]">
+        <section data-own-motion="" className="card relative flex flex-col min-h-[690px]">
           <header className="card-head">
             <div><p className="eyebrow">Track · {p.mode === 'faster' ? 'coloured by who was faster' : p.mode === 'speed' ? `coloured by ${laps[0].who.driver.code}'s speed` : p.mode === 'gear' ? `coloured by ${laps[0].who.driver.code}'s gear` : 'where the brakes were on'}</p>
               <h2>{d.event.name.replace(' Grand Prix', '')}, {MINI} mini-sectors</h2></div>
@@ -243,7 +244,7 @@ function Explorer(p: ExplorerProps) {
             <button type="button" className="lx-chip" aria-pressed={p.follow} onClick={() => p.setFollow(!p.follow)}>Follow car</button>
           </div>
         </section>
-        <section className="card gap-3.5 flex flex-col min-h-[690px]">
+        <section data-own-motion="" className="card gap-3.5 flex flex-col min-h-[690px]">
           <header className="lx-read-head gap-2.5 flex justify-between items-start">
             <div><p className="eyebrow">At {t.toFixed(1)} s into the lap</p><h3 className="mt-1.5 text-[20px]">Live readout</h3></div>
             {t > 0.05 && behind.k >= 0 && Number.isFinite(behind.v) && <span className="lx-chip tabular-nums" style={{ color: laps[ahead].colour, borderColor: laps[ahead].colour + '55' }}>
@@ -261,7 +262,7 @@ function Explorer(p: ExplorerProps) {
             : <Empty>No sector lines for this session.</Empty>}
         </section>
       </div>
-      <section className="card">
+      <section data-own-motion="" className="card">
         <header className="card-head">
           <div><p className="eyebrow">Telemetry</p><h2>Speed, pedals, gear and the gap</h2></div>
           <div className="card-actions lx-actions">
@@ -329,6 +330,14 @@ function usePop() {
   return { open, setOpen, root }
 }
 
+/** The list itself: it opens on what is chosen now. */
+function Menu({ size, label, children }: { size: string; label: string; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  useLeave(box, 'menu')
+  useEffect(() => { box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'center' }) }, [])
+  return <div ref={box} className={`lx-pop p-3 left-0 top-[calc(100%_+_8px)] overflow-y-auto rounded-[18px] border border-dialog-line absolute z-30 bg-dialog [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out] ${size}`} role="listbox" aria-label={label}>{children}</div>
+}
+
 /** A lap in the comparison, or the slot for one: the driver above (any driver of the weekend), the driver's lap below
  *  (every qualifying, sprint and race lap of theirs). */
 function Slot({ lap, k, d, chosen, onPick, onRemove }: { lap?: Lap; k: number; d: EventLapExplorer; chosen: string[]; onPick: (id: string) => void; onRemove?: () => void }) {
@@ -356,13 +365,13 @@ function DriverBox({ lap, k, d, onPick }: { lap?: Lap; k: number; d: EventLapExp
       <span className="ml-auto text-quiet text-[12px]" aria-hidden="true">▾</span>
     </button>
       : <button type="button" className="lx-lapcard pr-5 pl-4.5 py-3.5 border-line border-dashed w-full h-auto min-h-18 min-w-57.5 text-quiet shadow-none justify-center text-[15px] hover:border-[color:var(--c,var(--text))] hover:transform-[translateY(-1px)]" aria-expanded={open} onClick={() => setOpen(o => !o)}>＋ Add a {k === 1 ? 'second' : 'third'} driver</button>}
-    {open && <div className="lx-pop p-3 left-0 top-[calc(100%_+_8px)] overflow-y-auto rounded-[18px] border border-dialog-line absolute z-30 w-[min(560px,92vw)] max-h-[420px] bg-dialog [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out]" role="listbox" aria-label="Drivers of the weekend">
+    {open && <Menu size="w-[min(560px,92vw)] max-h-[420px]" label="Drivers of the weekend">
       <p className="eyebrow">Drivers · qualifying and race result</p>
       {d.drivers.map(x => <button key={x.driver.number} type="button" role="option" aria-selected={lap?.who.driver.number === x.driver.number}
         className={`lx-pop-driver fl-num ${lxPopButton}`} onClick={() => { onPick(x.driver.number); setOpen(false) }}>
         <i className="mr-1.5 size-2.5 rounded-circle inline-block align-[-1px]" style={{ background: colour(x) }}/><b>{x.driver.code}</b><span className="lx-pop-name truncate text-muted">{x.name}</span>
         <span className="truncate text-muted">{x.quali_position ? `Q P${x.quali_position}` : ''}</span><span className="truncate text-muted">{x.race_position ? `Race P${x.race_position}` : ''}</span></button>)}
-    </div>}
+    </Menu>}
   </div>
 }
 
@@ -372,9 +381,6 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
   const flags = lapFlags(lap.info)
   const pick = (id: string) => { onPick(id); setOpen(false) }
   const taken = (id: string) => chosen.includes(id) && lap.id !== id
-  const list = useRef<HTMLDivElement>(null)
-  // the list opens on the shown lap
-  useEffect(() => { if (open) list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'center' }) }, [open])
   return <div className="relative" ref={root}>
     <button type="button" className="lx-lapbox fl-num hover:border-[color-mix(in_srgb,var(--c,var(--text))_70%,transparent)] hover:transform-[translateY(-1px)]" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
       <span className="lx-lapname gap-0.5 grid min-w-0">
@@ -386,7 +392,7 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
       <span className="ml-auto text-[20px] font-semibold tracking-[-.03em]">{lapClock(lap.info.lap_time_s)}</span>
       <span className="text-quiet text-[12px]" aria-hidden="true">▾</span>
     </button>
-    {open && <div className="lx-pop p-3 left-0 top-[calc(100%_+_8px)] overflow-y-auto rounded-[18px] border border-dialog-line absolute z-30 w-[min(620px,92vw)] max-h-[460px] bg-dialog [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out]" role="listbox" aria-label={`${lap.who.driver.code}'s laps`} ref={list}>
+    {open && <Menu size="w-[min(620px,92vw)] max-h-[460px]" label={`${lap.who.driver.code}'s laps`}>
       {d.sessions.map(x => {
         const here = mine.filter(l => l.session === x.session)
         if (!here.length) return null
@@ -419,6 +425,6 @@ function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; cho
         </div>
       })}
       {mine.some(l => l.traffic) && <p className="mx-1.5 mt-2 mb-0.5 text-quiet text-[11.5px]">* another car within 2 s ahead on that lap</p>}
-    </div>}
+    </Menu>}
   </div>
 }

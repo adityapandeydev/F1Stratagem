@@ -199,8 +199,8 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
               const v = trailSpeeds(pts)
               return <g key={d.number}>{xy.slice(1).map((p, j) => <line key={j} x1={xy[j][0]} y1={xy[j][1]} x2={p[0]} y2={p[1]} stroke={speedColor(v[j + 1])} strokeWidth="7" strokeLinecap="round" />)}</g>
             })}
-            <Cars cars={cars} trails={trails} lag={lag} project={project} selected={selected} labelled={labelled}
-              colourOf={(d, sel) => sel >= 0 ? selColour(d, sel) : colour(d)} dimOthers={chosen.length > 0} toggle={toggle} />
+            <g data-own-motion=""><Cars cars={cars} trails={trails} lag={lag} project={project} selected={selected} labelled={labelled}
+              colourOf={(d, sel) => sel >= 0 ? selColour(d, sel) : colour(d)} dimOthers={chosen.length > 0} toggle={toggle} /></g>
           </svg>
         ) : <p className="track-empty">The circuit map appears when the session's data arrives.</p>}
         {outline && <p className="track-source">{outline.note}{outline.zones.length ? ` · highlighted: ${season >= 2026 ? 'straight mode' : 'DRS'} zones` : ''}</p>}

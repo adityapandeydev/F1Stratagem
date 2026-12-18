@@ -44,7 +44,7 @@ html { scrollbar-gutter: stable; }
 /* what a card showed before, on its way out */
 [data-haunted] { position: relative; }
 [data-ghost] { position: absolute; overflow: hidden; pointer-events: none; }
-[data-ghost] *, [data-layer=leaving] * { animation: none !important; transition: none !important; }
+[data-leaving], [data-leaving] *, [data-ghost] *, [data-layer=leaving] * { animation: none !important; transition: none !important; }
 /* two sets of cards, the old one on the page until the new one has its data (motion/Hold.tsx) */
 .route-panel { position: relative; }
 [data-layer=shown] { display: contents; }

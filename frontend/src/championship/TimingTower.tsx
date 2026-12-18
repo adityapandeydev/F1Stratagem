@@ -224,7 +224,7 @@ function Plot({ entries, rounds, metric, limit, year, width }: Parameters<typeof
     return { i, d, y, x, base, words, beside, tall }
   }).filter(m => m !== null)
 
-  return <svg className="overflow-visible w-full block [touch-action:pan-y] outline-offset-4" viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="group"
+  return <svg data-own-motion="" className="overflow-visible w-full block [touch-action:pan-y] outline-offset-4" viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="group"
     aria-label={metric + ' by round, with the standings of the race pointed at. Use left and right arrow keys to move through the races.'}
     onPointerMove={point} onPointerDown={point} onPointerLeave={away} onPointerCancel={away} onBlur={() => setCursor(null)} onKeyDown={key}>
     <defs><clipPath id={uid + 'past'}><rect x={0} y={-40} width={Math.max(0, x0)} height={B + 46}/></clipPath></defs>

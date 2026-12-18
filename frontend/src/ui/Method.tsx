@@ -1,3 +1,4 @@
+import { useLeave } from '../motion/leave'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
@@ -38,7 +39,9 @@ export function Method<C extends object>({ m, c = {}, lead, notes = [] }: { m?: 
 function Pop({ at, close, title, eyebrow, link, children }: { at: React.RefObject<HTMLButtonElement | null>; close: () => void; title: string; eyebrow?: string; link?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<{ left: number; top: number; arrow: number; below: boolean } | null>(null)
-  const phone = matchMedia('(max-width: 640px)').matches
+  const [phone] = useState(() => matchMedia('(max-width: 640px)').matches)
+  const all = useRef<HTMLDivElement>(null)
+  useLeave(phone ? all : box, phone ? 'sheet' : 'pop')
   useLayoutEffect(() => {
     if (phone) return
     const set = () => { const b = at.current?.getBoundingClientRect(), p = box.current; if (!b || !p) return
@@ -58,7 +61,7 @@ function Pop({ at, close, title, eyebrow, link, children }: { at: React.RefObjec
     <div className="text-[13.5px] leading-[1.58] text-muted">{children}</div>
     {link && <Link to={link} onClick={close} className="inline-block mt-3 text-[13px] font-[650] text-ink hover:underline">All methods and the glossary →</Link>}
   </>
-  if (phone) return createPortal(<div className="fixed inset-0 z-50 bg-[rgb(0_0_0/.45)] animate-[info-fade_.18s_ease-out]">
+  if (phone) return createPortal(<div ref={all} className="fixed inset-0 z-50 bg-[rgb(0_0_0/.45)] animate-[info-fade_.18s_ease-out]">
     <div ref={box} role="dialog" aria-label={title} className="absolute inset-x-2 bottom-2 max-h-[80vh] overflow-y-auto px-5.5 pt-3 pb-5.5 rounded-[24px] border border-dialog-line bg-dialog shadow-[0_30px_70px_rgb(0_0_0/.38)] animate-[acct-in_.24s_cubic-bezier(.2,.9,.25,1.05)]
       before:content-[''] before:block before:w-9.5 before:h-1 before:rounded-[9px] before:bg-line before:mx-auto before:mb-4">{body}</div></div>, document.body)
   return createPortal(<div ref={box} role="dialog" aria-label={title} style={{ left: place?.left ?? -9999, top: place?.top ?? 0, visibility: place ? 'visible' : 'hidden' }}

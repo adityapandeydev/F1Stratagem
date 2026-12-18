@@ -10,10 +10,11 @@
 
 type Dir = 'left' | 'right' | 'up' | 'down'
 type Box = { x: number; y: number; w: number; h: number }
-type Snap = { units: Map<Element, { h: number; parts: Map<Element, Box> }>; at: number }
+/** `done`: the lists already sent to their new order since this snapshot. */
+type Snap = { units: Map<Element, { h: number; parts: Map<Element, Box> }>; done: Set<Element>; at: number }
 
 const EASE = 'cubic-bezier(.2,.8,.2,1)', MOVE = 460
-const OWN = '[data-own-motion], .seg, .skeleton, dialog, [data-ghost], [data-layer=waiting], [data-layer=leaving]'
+const OWN = '[data-own-motion], .seg, .skeleton, dialog, [data-leaving], [data-ghost], [data-layer=waiting], [data-layer=leaving]'
 const LISTED = 'li, tr, .grid > a, .grid > button'
 /** A row of a list, or one of the cards of a grid. */
 const listed = (el: Element) => el.matches(LISTED)
@@ -57,7 +58,7 @@ export function arm() {
     for (const r of u.querySelectorAll(LISTED)) if (!parts.has(r)) note(r)
     units.set(u, { h: b.height, parts })
   }
-  snap = { units, at: performance.now() }
+  snap = { units, done: new Set(), at: performance.now() }
   wandered = false
 }
 
@@ -113,6 +114,8 @@ function slideIn(el: Element, d: Dir, by: number, delay = 0, duration = MOVE) {
 
 const NUMBER = /^([+−-]?)(\d[\d,]*)(\.\d+)?$/
 const counting = new Map<Text, { from: number; to: number; plus: boolean; places: number; comma: boolean; end: string; start: number; last: string; ms: number }>()
+/** What the counting itself wrote last: not a change of the page. */
+const written = new WeakMap<Text, string>()
 const numberOf = (s: string) => { const m = s.trim().match(NUMBER); return m ? (m[1] && m[1] !== '+' ? -1 : 1) * Number(m[2].replaceAll(',', '') + (m[3] ?? '')) : null }
 function countTo(node: Text, from: number, end: string, ms = 520) {
   const to = numberOf(end)
@@ -132,6 +135,7 @@ function count(now: number) {
     const none = Number(abs.replaceAll(',', '')) === 0
     c.last = t === 1 ? c.end : (v < 0 && !none ? '−' : c.plus && !none ? '+' : '') + abs
     node.data = c.last
+    written.set(node, c.last)
     if (t === 1) counting.delete(node)
   }
   if (counting.size) requestAnimationFrame(count)
@@ -226,6 +230,7 @@ type Change = { attrs: Map<Element, Map<string, string | null>>; texts: Map<Text
 function sort(records: MutationRecord[]): Change {
   const c: Change = { attrs: new Map(), texts: new Map(), added: new Set(), removed: new Set() }
   for (const r of records) {
+    if (r.type === 'characterData' && written.get(r.target as Text) === (r.target as Text).data) continue
     const host = r.target instanceof Element ? r.target : r.target.parentElement
     if (!host || host.closest(OWN)) continue
     if (r.type === 'attributes') {
@@ -280,6 +285,8 @@ function play(records: MutationRecord[]) {
     if (mine.length) enter(u as HTMLElement, mine, [...c.removed].filter(r => !r.isConnected && was.parts.has(r)), was.parts, [...c.removed].some(r => r.matches('.skeleton') || r.querySelector('.skeleton')), quiet)
   }
   if (!quiet) [...touched].forEach((u, i) => { if (u.matches('.card') && u.hasAttribute('data-seen')) ease(u as HTMLElement, s.units.get(u)?.h, heights[i]) })
+  // the next change starts from the height this one ends at
+  ;[...touched].forEach((u, i) => { const was = s.units.get(u); if (was && !u.hasAttribute('data-easing')) was.h = heights[i] })
   start()
   hold()
   watch!.takeRecords()
@@ -395,15 +402,18 @@ function glide(s: Snap) {
     const o = u.getBoundingClientRect(), lists = new Map<Element, Element[]>()
     for (const el of was.parts.keys()) if (el.isConnected && listed(el) && u.contains(el) && !el.closest(OWN)) lists.set(el.parentElement!, [...(lists.get(el.parentElement!) ?? []), el])
     for (const [list, rows] of lists) {
+      if (s.done.has(list)) continue
       const now = new Map(rows.map(r => [r, boxIn(r.getBoundingClientRect(), o)]))
       const order = (m: Map<Element, Box>) => [...rows].sort((a, b) => m.get(a)!.y - m.get(b)!.y || m.get(a)!.x - m.get(b)!.x)
       const a = order(was.parts), b = order(now)
       // only a new order is a movement: a list that moved as a whole follows its card
+      if (rows.some(r => moving.has(r))) { s.done.add(list); continue }
       if (a.every((r, i) => r === b[i])) continue
+      s.done.add(list)
       const first = Math.min(...a.map(r => was.parts.get(r)!.y)), top = boxIn(list.getBoundingClientRect(), o).y, start = Math.min(...b.map(r => now.get(r)!.y))
       for (const r of rows) {
         const p = was.parts.get(r)!, q = now.get(r)!, dy = (p.y - first) - (q.y - start), dx = p.x - q.x
-        if ((Math.abs(dy) < 1 && Math.abs(dx) < 1) || moving.has(r) || !Number.isFinite(top)) continue
+        if ((Math.abs(dy) < 1 && Math.abs(dx) < 1) || !Number.isFinite(top)) continue
         go(r, [{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: MOVE + 60, easing: EASE })
       }
     }
@@ -490,7 +500,7 @@ export function startMotion(stage: HTMLElement) {
     list.filter(e => e.isIntersecting && e.intersectionRect.height > 0 && !e.target.closest('[data-layer=waiting]')).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top || a.boundingClientRect.left - b.boundingClientRect.left)
       .forEach((e, i) => { seen!.unobserve(e.target); firstSeen(e.target as HTMLElement, Math.min(i, 5)) })
     start()
-  }, { rootMargin: '0px 0px -7% 0px' })
+  }, { rootMargin: '0px 0px -7% 0px', threshold: [0, .01] }) // a card that only touches the edge is asked again
   watch = new MutationObserver(play)
   watch.observe(stage, { subtree: true, childList: true, characterData: true, characterDataOldValue: true, attributes: true, attributeOldValue: true, attributeFilter: ['style', 'd', 'points', 'transform', ...GEOMETRY] })
   follow(stage)
