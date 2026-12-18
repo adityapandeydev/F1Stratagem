@@ -199,6 +199,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 	c.savedRoutes(mux)
 	c.rainRoute(mux)
 	c.seasonRoutes(mux)
+	c.icsRoutes(mux)
 	// the builder's venues with their climate by weekend and the rules
 	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
 		out, err := c.Venues(r.Context(), time.Now().UTC())
