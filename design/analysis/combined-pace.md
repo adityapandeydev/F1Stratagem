@@ -25,5 +25,3 @@ combined leader, and never enters the ranking. When no team has both inputs, eac
 
 Combined car-only pace is published for a team when both of its car-only inputs are; a single-input team follows its input's
 rule.
-
-To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.

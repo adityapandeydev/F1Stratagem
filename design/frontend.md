@@ -1,0 +1,207 @@
+# Website
+
+The website in `frontend/` shows what the API serves: pages made of cards, each with its method, its picture and its table. It
+computes no measurement; it lays out, draws and explains figures.
+
+React 19, TypeScript, Vite and Tailwind CSS 4, with `react-router` for pages and `motion` for springs. Every chart, track, 3D view
+and globe is drawn by the site's own SVG and canvas code.
+
+| Section | |
+|---|---|
+| [Pages](#pages) | What each address shows |
+| [Structure](#structure) | Modules and how data reaches a card |
+| [The card](#the-card) | Parts every card has |
+| [How we measure](#how-we-measure) | Methods and glossary |
+| [Motion](#motion) | How changes move |
+| [Sharing and downloading](#sharing-and-downloading) | Pictures, links, tables, calendar files |
+| [Charts and colour](#charts-and-colour) | Marks, tooltips, team colours |
+| [Weekend and live timing](#weekend-and-live-timing) | The live page |
+| [Lap explorer](#lap-explorer) | Laps side by side |
+
+## Pages
+
+| Address | Shows |
+|---|---|
+| `/` | **Weekend:** the current or next race weekend |
+| `/championship` | Standings by driver, constructor, engine and nation after any round, the championship race, points by team, engine and nationality |
+| `/analysis/:season/:view` | One of 19 analysis views; `?race=` shows one race, otherwise the season |
+| `/history/seasons` | Every season since 1950, titles under other points systems, the closest grids |
+| `/history/seasons/:season` | One season: races, standings, statistics |
+| `/history/seasons/:season/:round` | One race: results, qualifying, head-to-heads, circuit |
+| `/history/{drivers, constructors, engines, nations, circuits}` | Directories with career figures |
+| `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career; one circuit with its map, layouts and races |
+| `/calendar` | The season's calendar and its route |
+| `/calendar/build` | The calendar builder |
+| `/laps` | The lap explorer |
+| `/community`, `/community/calendars/:id` | Car updates of every weekend and published fan calendars; one fan calendar |
+| `/ratings/:season?/:round?` | Driver ratings of a season, a race, or two drivers side by side |
+| `/methods` | How we measure, and the glossary |
+
+### Analysis views
+
+| View | Season | One race |
+|---|---|---|
+| **Race pace** | Every car against the quickest, team and car only; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
+| **Qualifying pace** | The same for one lap | Every car; each driver's runs |
+| **Car profile** | Straights against corners; acceleration, braking and cornering by speed; the car through the season | The lap section by section, every corner, two laps compared |
+| **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
+| **Top speed** | Speed traps, low drag or high downforce, the tow | Every lap's top speed, the tow, gear and engine speed |
+| **Reliability** | What broke, and how often | The cars that did not finish |
+| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race's events | Positions lap by lap, gaps, lap times, stints, consistency, traffic, penalties |
+| **Fastest laps** | | Each driver's quickest lap, sectors, qualifying part by part, speed traps |
+| **Tyre degradation** | Who is easier on the tyres, wear race by race | Time lost per lap of tyre age, every stint |
+| **Strategies** | Pit crews, what a stop costs, when an undercut works | Every stint and stop, what each plan was worth, who the safety car moved |
+| **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Passes lap by lap and where on the track |
+| **Teammates** | Head to head and pace gap of every pair | The same up to that race |
+| **Driver v Field** | Every driver's results and pace against the field | The same up to that race |
+| **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career | |
+| **Champions** | Every title car since 1950, its rivals, how close the field was, how hard the title was to win | |
+| **Rookies** | Every first season since 1980 | |
+| **Best drives** | The best rated drives of every season since 2018 | |
+| **Cornering style** | Speed kept to the slowest point and gained to the exit | The same for one session |
+| **Driver swap** | A driver of any season since 1996 in any car since 2018 (experimental) | The same for one race |
+
+## Structure
+
+```mermaid
+flowchart LR
+    contracts["contracts/api/v1<br/>JSON Schemas"] -->|"bun run gen:api"| types["api/types<br/>TypeScript types"]
+    api["API"] --> client["api/client, useApi"]
+    types --> client
+    client --> page["Page<br/>season, race and view pickers"]
+    page --> card["Cards"]
+    methods["methods/<br/>definitions and glossary"] --> card
+    theme["theme/<br/>team colours"] --> card
+    ui["ui/<br/>card, tooltips, states, time"] --> card
+    motion["motion/<br/>engine"] -.->|"watches the page"| card
+    share["share/<br/>pictures, links, tables"] --> card
+```
+
+| Module | Holds |
+|---|---|
+| `api/` | The client, the loading hook and the types generated from the API's contracts |
+| `analysis/`, `championship/`, `seasons/`, `history/`, `ratings/`, `calendar/`, `community/`, `laps/`, `weekend/` | One folder per section: its pages, cards, charts and pictures |
+| `account/` | Sign-in and registration, in a dialog |
+| `methods/` | The method of every card and the glossary |
+| `ui/` | Card, notes, tooltips, empty and error states, buttons, dialogs, times |
+| `motion/` | The motion engine, held pages, closing pop-ups |
+| `share/` | Pictures, links to a card, tables as files |
+| `theme/` | Team colours and team codes |
+| `brand/`, `components/` | The logo, the opening, the header, the theme switch |
+
+**Loading.** `useApi` cancels an older request when a newer one starts and keeps the previous data on screen, marked stale, until the
+new data is in. A thin line under the header shows requests in flight. Responses are revalidated by ETag, so a page seen before
+opens from the browser's copy when nothing changed.
+
+**Addresses.** Season, race, view and most choices are part of the address, so a page can be linked, reloaded and stepped back to.
+
+**Times** are shown in the reader's own time zone with its short name.
+
+## The card
+
+```mermaid
+flowchart TB
+    subgraph c["Card"]
+        head["Eyebrow, title, switches"]
+        body["Chart, table or figures"]
+        foot["? how it is measured · ! special cases · share · download"]
+    end
+```
+
+- **? and !** open the card's notes. `?` gives the method in short labelled parts. `!` appears only when there is something to say:
+  special cases and the reason behind every missing figure.
+- **States.** Loading draws the card's outline. Empty says why there is nothing: the first season with data, a wet session, a
+  measurement that was not possible. An error offers to try again.
+- **Ranges.** Where a figure is uncertain, its 80 % range is drawn with it, and orders that the ranges do not settle are said to be
+  open.
+
+## How we measure
+
+Each card's method is defined once in `methods/` and used twice: in the card's `?`, with the figures of the season on screen, and on
+the `/methods` page, in general terms, grouped by area (Car, Race, Drivers, History, Ratings, Lap explorer, Calendar, Weekend).
+The glossary on the same page explains the terms; a term in a card's text opens its entry.
+
+## Motion
+
+One engine (`motion/engine.ts`) moves the page. Cards hold no motion code.
+
+1. Just before a change (a click, or new data about to be drawn) it notes where every bar, dot, line, row and figure is.
+2. When React has drawn the change, it moves each of them from its old place to its new one. Rows glide, figures count, and a
+   card's height eases.
+
+| Change | Motion |
+|---|---|
+| A switch, or new data in a card | Marks, rows and figures move to their new values |
+| A new part of a card | Slides in from the side of the choice while the old part leaves on the other |
+| Another season or race | The page keeps the old one until the new one has its data, then changes over once |
+| A card scrolled to | Rises, then its data comes in |
+| A pop-up, menu or tooltip | Opens, and closes the way it came |
+| Another page | The page transition |
+
+The reader's reduced-motion setting turns all of it off.
+
+## Sharing and downloading
+
+**Pictures.** Each card can be drawn as a picture in three shapes (wide 1200 × 630, square 1080 × 1080, story 1080 × 1920), dark or
+light, at twice the size for sharpness. The picture is the site's own markup, laid out in a hidden frame of the picture's size with
+the site's styles, then painted on a canvas and saved as PNG. It carries the title, the season or race, the filters that were on and the
+site's name. It is made in the browser and never uploaded.
+
+**Links.** A card's link is the page's address, then the card and the position of its switches. Opening it sets the switches and
+scrolls to the card, and stops as soon as the reader does something.
+
+**Tables.** Each card gives the table behind it, as filtered on screen, as a CSV file. Individual lap times are not part of the
+downloads.
+
+**Calendar.** The season's calendar can be added to a personal calendar ([calendar.md](calendar.md#the-calendar-file)).
+
+## Charts and colour
+
+- **Team colours.** One colour per team and season, the same in light and dark mode. A colour with a contrast under 3 against the
+  dark card is lifted in lightness, hue kept, until it reaches 3. Teammates wear shades of the team's colour.
+- **Matrices** use one teal-to-rose scale, with the best value in purple.
+- **Tooltips** are drawn by one layer (`ui/TipLayer`). A mark describes itself with `tip(...)`: who, the figure, its range, a
+  comparison of two sides, or why there is no figure. They work with a pointer, a finger and the keyboard.
+- **Light and dark** are chosen by the reader. Both use the same tokens, defined in `index.css`.
+- **Layout.** Cards reflow from wide screens to phones; tables scroll inside their card.
+
+## Weekend and live timing
+
+The page follows the state of the weekend:
+
+| State | Page |
+|---|---|
+| Before a weekend | Countdown, sessions in the reader's time, chance of rain, circuit |
+| A session is running | Track map with the cars, timing, clock, weather, flags and race control |
+| Between sessions | The countdown to the next session |
+| Before the season | The countdown to its opening |
+
+Live data arrives as server-sent events, about one snapshot a second. The track map moves the cars between snapshots with a
+short delay, and keeps each car's trail of its current and previous lap in the page only.
+
+## Lap explorer
+
+Two or three laps of one weekend side by side: qualifying laps and runs from 2018, race and sprint laps from 2025. Everything follows
+one playback time.
+
+- The track, flat or in 3D with its height, with the cars moving on it and coloured by who is faster,
+  speed, gear or braking.
+- Speed, throttle, brake and gear against distance, and the time between the laps.
+- Sectors and mini sectors, and a live readout of each car.
+
+All laps of a session lie on the same 10 m grid ([telemetry](analysis/telemetry.md#lap-traces)), so a point of the track is the same
+point for every lap.
+
+## Waiting for the prediction engine
+
+These are in place on their pages, disabled, with the reason: the Weekend forecast, the title probability on Championship, the
+finishing position and season of a swapped driver, and the championship on a fan's calendar.
+
+## Running
+
+```
+bun install
+bun run dev          development server, http://localhost:5173
+bun run build        type check and production build
+bun run gen:api      TypeScript types from contracts/api/v1
+```

@@ -98,8 +98,6 @@ uncertainty of each, and the number of teammate comparisons behind them. A drive
 estimate: the model starts them at the average plus the effect of their experience level (a newcomer: what newcomers have
 typically lost to experienced teammates), and that starting point is not presented as a measured skill.
 
-To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.
-
 ## Drivers who never shared a team
 
 Two drivers who never were teammates are compared through the chain of teammates linking them: the difference of their

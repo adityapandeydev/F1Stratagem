@@ -52,5 +52,3 @@ generalised least squares; the uncertainty includes the skills' joint uncertaint
 
 Publication follows the same strong-link rule as [car-only race pace](car-only-race-pace.md). Dry sessions count in the
 season tables.
-
-To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.

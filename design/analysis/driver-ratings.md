@@ -107,10 +107,17 @@ weight moved at random by up to a quarter (always the same draws), otherwise clo
 
 ## Review
 
-In the control panel (`/control`) the owner says why a score does not tell about the driver: the car failed, stopped by someone else, nothing to gain (all neutral), or for
-qualifying his own mistake (last place, 30). The effect is fixed, so the same reason always gives the same rating. A custom score (0 to 150, or the race rating itself, 0 to 9.9, which counts as
-that score in every category and is the only way to rate a driver who did not finish) needs its reason in words. Every review shows under the ! of its race. A race is published at once through 2026;
-from 2027 when approved, or by itself five days after the race.
+A score that says nothing about the driver can carry a review with its reason. The effect of a reason is fixed, so the same reason always
+gives the same rating:
+
+| Reason | Effect |
+|---|---|
+| The car failed, stopped by someone else, nothing to gain | The category counts as neutral |
+| Own mistake (qualifying only) | Last place, 30 |
+| Custom, with the reason in words | A score from 0 to 150, or the race rating itself from 0 to 9.9, which then counts in every category. The only way to rate a driver who did not finish |
+
+Every review is shown under the ! of its race. The ratings of a race are published with the race through 2026; from 2027 once they are
+reviewed, or five days after the race.
 
 ## Storage
 

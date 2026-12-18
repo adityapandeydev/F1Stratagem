@@ -11,11 +11,7 @@ archive is the long-term source of record for historical data.
 | Store | Holds | Why |
 |---|---|---|
 | Parquet | Laps, results, weather, track status, race control, telemetry, documents, derived features | Columnar, compressed, scanned by column and partition; no server. Read in Rust (arrow-rs, by the analysis service) and Python (PyArrow and pandas, by the prediction engine) |
-| PostgreSQL | Users, calendars, community content; small reference tables (drivers, teams, circuits, events); the `analysis` schema: everything the website shows, including the processed telemetry traces | The API reads only Postgres; the analysis service writes the `analysis` schema from the archive |
-| Object storage (later) | Same Parquet layout for deployment and backups | The same readers read it; the API never does |
-
-SQLite was rejected for telemetry: row storage, weak compression and slow column
-scans at hundreds of millions of rows.
+| PostgreSQL | Accounts, calendars, circuits and the official calendar; the `analysis` schema: everything the website shows, including the processed telemetry traces | The API reads only Postgres; the analysis service writes the `analysis` schema from the archive |
 
 ## Sources
 
@@ -25,7 +21,10 @@ scans at hundreds of millions of rows.
 | Jolpica (Ergast successor) | 1950–2026 | Races, results, qualifying (1994+), sprints, standings, pit stops (2011+), lap times (1996–2018) | CC BY-NC-SA 4.0 |
 | Open-Meteo | 1950–2026 race weekends | Observed hourly weather (reanalysis); forecasts as issued 0–7 days ahead (2024+, temperature 2021+) | CC BY 4.0 data; free API non-commercial |
 | FIA documents | 2019–2026 | PU and gearbox usage, car presentation (upgrade) sheets, Pirelli previews, decisions, grids, entry lists, technical reports | All rights reserved; private copies, link to fia.com |
-| OpenF1 (planned) | 2023+, live | Live timing and position | Terms to verify |
+| OpenF1 | 2023+ | Laps missing from FastF1 | Data subject to Formula 1's terms |
+| F1DB | 1950–2026, a pinned release | Circuit facts and drawings, engines, retirement causes, early qualifying times and fastest laps | CC BY 4.0 |
+| bacinger/f1-circuits | All circuits | Locations and outlines | MIT |
+| Natural Earth | – | Land outlines | Public domain |
 
 Sessions that F1's archive lost in its 2024 server migration (most of 2022) are
 served by the FastF1 mirror (`livetiming-mirror.fastf1.dev`); the access check
@@ -88,7 +87,7 @@ data/
   reference/                            canonical events, sessions, entrants, drivers, teams, circuits
   labels/                               labelling workbooks (filled by hand; imported into config)
   forecasts/                            forecast ledger, append-only (written by the prediction engine)
-  legacy/                               feasibility-pilot outputs, kept for reference
+  track-layouts/                        layout versions, official maps, turn markers
   external/
     jolpica/raw/<season>/...            API pages unchanged; manifest per season
     jolpica/tables/*.parquet            rebuilt from raw
@@ -96,6 +95,7 @@ data/
     open-meteo/tables/*.parquet         observed_hourly, forecast_runs_hourly (long)
     fia/index/<season>.json             every listed document: event, number, title, category, time
     fia/pdf/<season>/<event>/doc-NNN-<title>.pdf
+    f1db/, openf1/, bacinger/, naturalearth/   source files unchanged, with the tables built from them
     fia/tables/*.parquet                pu_usage, rnc_usage, car_updates, tyre_nominations, entry_lists
 ```
 
@@ -281,7 +281,7 @@ checks what it reads.
 | `pu_usage` (elements introduced per driver) | 2019–2026 | full driver list per sheet; element names stable within a season |
 | `rnc_usage` (gearbox case, driveline) | 2022–2024 | as above; sheets not published outside these years |
 | `car_updates` (component, reason, geometry, description) | 2024–2026 | every team covered at every event |
-| `tyre_nominations` (C1–C6, minimum pressures, camber) | 2022–2026 | three compounds per event; pressures 2022–2025 (2026 sheets use a new layout, not yet parsed); no preview published for 2022 Bahrain and 2025 São Paulo |
+| `tyre_nominations` (C1–C6, minimum pressures, camber) | 2022–2026 | three compounds per event; pressures 2022–2025; no preview published for 2022 Bahrain and 2025 São Paulo |
 | `entry_lists` (race drivers per car, extra first-practice drivers, publication time) | 2019–2026 | at least ten race drivers per list; car numbers carry footnote markers in the text layer, so drivers are identified by name. The reference build resolves each list to its event (the weekend containing the publication) and each name to a driver ID; every race driver of 2018–2024 resolves |
 
 - Car presentation tables are read from the drawn row dividers and column borders,
@@ -297,6 +297,7 @@ checks what it reads.
 |---|---:|---|
 | FastF1 sessions + HTTP cache | 22 GB + 11.5 GB | 958 of 981 sessions complete. Permanent: 6 sessions without laps (2018 Italian GP race, five sessions cancelled for weather), 17 with some telemetry streams missing upstream |
 | Jolpica | 69 MB | No qualifying before 1994; 2018 Italian GP race laps come from here |
+| F1DB, OpenF1 | 21 MB | |
 | Open-Meteo | 47 MB | Final weekends of the current season until reanalysis settles |
 | FIA | 2 GB | Upgrade sheets only from 2024; Pirelli previews from 2022 |
 
@@ -310,18 +311,7 @@ in `archive_proxy` mode and are labelled retrospective. Data captured live from
 go-live onward supports strict backtests. FIA documents and forecast-run weather
 carry publication or issue times and are usable as of their cutoff.
 
-## Live capture and reconciliation (planned)
+## Live data
 
-During a session, OpenF1 data is stored as provisional with its receipt time.
-After the session the FastF1 version is loaded as authoritative. Both are kept; a
-reconciliation step diffs them and flags mismatches instead of overwriting.
-
-## Open items
-
-- Circuit layout versions (a reprofiled track as a new layout). FIA event and
-  driver names are mapped when the penalty model needs them.
-- Parsers for stewards' decisions, starting grids and the per-event "new PU
-  elements" / "new gearboxes" notices (downloaded, not yet parsed), and for the
-  2026 Pirelli pressure table.
-- Data rights before a commercial launch: Jolpica (non-commercial licence),
-  Open-Meteo (paid plan or self-hosting), FIA (written consent), FOM timing data.
+Live timing is relayed to the open pages and not stored ([services/live](../services/live/README.md)). After the weekend the
+session is downloaded from FastF1 like every other.

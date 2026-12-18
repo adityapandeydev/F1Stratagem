@@ -44,5 +44,3 @@ Other team-races stay visible with the reason. A race counts in the season table
 
 It does not separate a driver's race-day form from the car beyond the race-day variation the uncertainty allows. A driver
 whose level changed sharply within a season is estimated from their season so far.
-
-To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.

@@ -56,5 +56,3 @@ card gets a new version only when that hash changes; equal inputs must give equa
 - Status comes from the recorded sweeps of the source data: provisional after the weekend, swept once the mid-season
   re-download covered it, final after the season-end re-download. A card that no longer has a publishable figure after a
   correction is shown as withdrawn, with its reasons.
-
-To my knowledge, this is the best way I've found to estimate it. Suggestions are welcome.

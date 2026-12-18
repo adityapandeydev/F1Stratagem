@@ -13,7 +13,7 @@ Grands prix only.
 
 1. **Laps.** The racing laps of the clear-air and traffic measure: green flag, after lap 1, no pit lap, not deleted, accurate, a
    known tyre age, and not the two laps after a safety car, virtual safety car or red flag. Slick tyres only.
-2. **Time lost.** The lap's time less what the adopted race fit gives for that driver, on that lap and those tyres, in clear air. In
+2. **Time lost.** The lap's time less what the race pace fit gives for that driver, on that lap and those tyres, in clear air. In
    seconds and as % of the race's median racing lap.
 3. **Gap.** The smallest gap to the car physically ahead at the three timing lines.
 4. **Laps left out.** The car ahead (the last other car over the finish line before him, in-laps aside) lapped slower than the
