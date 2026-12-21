@@ -31,6 +31,11 @@ flowchart LR
 - `generate` computes the targets whose fingerprint is new, in dependency order, and publishes them together: each takes the
   place of the one before it, so there is one copy of every figure. If one fails, nothing changes.
 - One `generate` runs at a time, held by a Postgres advisory lock.
+- Within a run, several targets are computed at once, each worker with its own database connection. At most 10 threads work, and
+  never more than half of the computer's (`src/threads.rs`). A target starts when every output it reads is finished
+  (`src/pipeline/queue.rs`). The figures do not depend on the number of threads.
+- The rows of a table are saved in one copy per target (`src/rows.rs`). A worker keeps the files of its session open, so the kinds
+  that read the same session share them (`src/table.rs`).
 - Figures that could not be measured are published with a reason code and text.
 
 ## Jobs

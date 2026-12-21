@@ -164,6 +164,8 @@ flowchart LR
 - **One copy.** A new figure takes the place of the one before it in the publishing transaction.
 - **Readers never see a half-finished run.** They read the `*_current` views, which switch over in the publishing transaction.
 - **One run at a time.** A Postgres advisory lock is held from the plan to the publication.
+- **Several figures at once.** Within a run at most 10 threads work, and never more than half of the computer's. A figure starts when
+  everything it is built on is finished.
 
 How the measurements build on each other:
 

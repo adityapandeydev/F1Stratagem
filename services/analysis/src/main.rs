@@ -1,5 +1,9 @@
 use std::path::PathBuf;
 
+/// The system's allocator makes threads wait for each other when several of them ask for memory; this one does not.
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
