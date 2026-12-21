@@ -1,11 +1,11 @@
 @layer components {
-/* The Analysis tab: heading with the view's explanation, season and race pickers, the grouped views */
+/* The Analysis tab: heading with the season picker, the menu of views and the races */
 .analysis-pickers { flex-wrap: nowrap; }
 .analysis-pickers .round-picker { position: relative; }
 .season-pick .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 300px; overflow-y: auto;
   overscroll-behavior: contain; scrollbar-width: thin; }
 .season-pick .round-options button { justify-content: center; padding: 8px 0; text-align: center; font-variant-numeric: tabular-nums; }
-/* the race list: one race per line, round number in front, a quiet scrollbar */
+/* a card's own picker: one choice per line, a quiet scrollbar */
 .analysis-pickers .round-options { z-index: 20; width: min(300px, calc(100vw - 88px)); max-height: 420px; overflow-y: auto; overflow-x: hidden;
   scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .analysis-pickers > .round-picker .round-options { grid-template-columns: 1fr; }
@@ -142,11 +142,6 @@
 /* ranked dot column */
 .rc-col .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }
 .rc-col .axis { fill: var(--muted); font-size: 10.5px; }
-
-/* two drivers: stint summaries */
-.sc-head b { font-size: 18px; } .sc-who .fl-num { font-size: 18px; font-weight: 700; }
-.sc-table th { text-align: right; color: var(--muted); font-weight: 500; font-size: 10.5px; padding: 2px 4px; }
-.sc-table td { padding: 2px 4px; text-align: right; } .sc-table td:first-child { text-align: left; font-weight: 600; }
 
 /* lap compare: figures strip and speed labels */
 .lc-figs b { font-size: 14px; }

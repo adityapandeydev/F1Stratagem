@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"context"
+	"math"
 	"net/http"
 
 	"github.com/aditya/f1stratagem/api/internal/history"
@@ -14,6 +15,15 @@ type CompoundWear struct {
 	Compound string  `json:"compound"`
 	RateS    float64 `json:"rate_s"`
 	Stints   int     `json:"stints"`
+}
+
+// RaceCompound is a race's wear on one compound with half the width of its 80 % range (seconds per lap of tyre age),
+// from the scatter of the stints around the rate; null under three stints measured on their own.
+type RaceCompound struct {
+	Compound string   `json:"compound"`
+	RateS    float64  `json:"rate_s"`
+	Stints   int      `json:"stints"`
+	RangeS   *float64 `json:"range_s"`
 }
 
 // StintWear is one stint's own wear: the slope of its clean laps against tyre age, the race's lap-by-lap effect (fuel
@@ -37,8 +47,34 @@ type EventTyreWearResponse struct {
 	Event     history.Event  `json:"event"`
 	Session   string         `json:"session"`
 	Reason    string         `json:"reason"`
-	Compounds []CompoundWear `json:"compounds"`
+	Compounds []RaceCompound `json:"compounds"`
 	Stints    []StintWear    `json:"stints"`
+}
+
+// t90 is Student's t at 90 % (an 80 % range either side) for the given degrees of freedom.
+func t90(df int) float64 {
+	table := []float64{3.078, 1.886, 1.638, 1.533, 1.476, 1.440, 1.415, 1.397, 1.383, 1.372}
+	if df <= len(table) {
+		return table[df-1]
+	}
+	const z = 1.2816
+	return z * (1 + (z*z+1)/(4*float64(df)))
+}
+
+// wearRange is half the 80 % range of a rate pooled from stints: each stint's distance from the rate, weighted by its
+// tyre-age spread. Laps within a stint are not independent, so the scatter between stints decides, not the laps.
+func wearRange(vs, sxx []float64) *float64 {
+	n := len(vs)
+	if n < 3 {
+		return nil
+	}
+	var sum, weight float64
+	for i := range vs {
+		sum += sxx[i] * sxx[i] * vs[i] * vs[i]
+		weight += sxx[i]
+	}
+	r := t90(n-1) * math.Sqrt(sum*float64(n)/float64(n-1)) / weight
+	return &r
 }
 
 // SeasonWear is a team's or driver's tyre wear over a season against each race's rate on the same compound (dry
@@ -85,7 +121,7 @@ func (s *Store) EventTyreWear(ctx context.Context, event, session string) (Event
 	if err != nil {
 		return EventTyreWearResponse{}, err
 	}
-	out := EventTyreWearResponse{Event: ev, Session: session, Compounds: []CompoundWear{}, Stints: []StintWear{}}
+	out := EventTyreWearResponse{Event: ev, Session: session, Compounds: []RaceCompound{}, Stints: []StintWear{}}
 	rows, err := s.pool.Query(ctx, `select compound, rate_s, stints, reason from analysis.tyre_wear_races_current
 		where event_key = $1 and session = $2 order by rate_s`, event, session)
 	if err != nil {
@@ -94,7 +130,7 @@ func (s *Store) EventTyreWear(ctx context.Context, event, session string) (Event
 	found := false
 	for rows.Next() {
 		found = true
-		var c CompoundWear
+		var c RaceCompound
 		var comp *string
 		var rate *float64
 		if err := rows.Scan(&comp, &rate, &c.Stints, &out.Reason); err != nil {
@@ -115,7 +151,7 @@ func (s *Store) EventTyreWear(ctx context.Context, event, session string) (Event
 	}
 	st, err := s.pool.Query(ctx, `
 		select coalesce(s.driver_id, s.driver_code), s.driver_code, s.driver_number, coalesce(s.team_id, ''), s.team_name, s.stint,
-		       s.compound, s.fresh_tyre, s.laps, s.first_lap, s.last_lap, s.age_from, s.age_to, s.rate_s, s.se_s, s.rate_s - r.rate_s
+		       s.compound, s.fresh_tyre, s.laps, s.first_lap, s.last_lap, s.age_from, s.age_to, s.rate_s, s.se_s, s.rate_s - r.rate_s, s.sxx
 		from analysis.tyre_wear_stints_current s
 		join analysis.tyre_wear_races_current r using (session_id, compound)
 		where s.event_key = $1 and s.session = $2 order by s.compound, s.rate_s`, event, session)
@@ -123,13 +159,19 @@ func (s *Store) EventTyreWear(ctx context.Context, event, session string) (Event
 		return out, err
 	}
 	defer st.Close()
+	vs, spread := map[string][]float64{}, map[string][]float64{}
 	for st.Next() {
 		var w StintWear
+		var sxx float64
 		if err := st.Scan(&w.Driver.ID, &w.Driver.Code, &w.Driver.Number, &w.Driver.Team.ID, &w.Driver.Team.Name, &w.Stint,
-			&w.Compound, &w.FreshTyre, &w.Laps, &w.FirstLap, &w.LastLap, &w.AgeFrom, &w.AgeTo, &w.RateS, &w.SeS, &w.VsCompoundS); err != nil {
+			&w.Compound, &w.FreshTyre, &w.Laps, &w.FirstLap, &w.LastLap, &w.AgeFrom, &w.AgeTo, &w.RateS, &w.SeS, &w.VsCompoundS, &sxx); err != nil {
 			return out, err
 		}
 		out.Stints = append(out.Stints, w)
+		vs[w.Compound], spread[w.Compound] = append(vs[w.Compound], w.VsCompoundS), append(spread[w.Compound], sxx)
+	}
+	for i, c := range out.Compounds {
+		out.Compounds[i].RangeS = wearRange(vs[c.Compound], spread[c.Compound])
 	}
 	return out, st.Err()
 }

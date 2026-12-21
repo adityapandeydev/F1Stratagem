@@ -16,8 +16,6 @@ import { InfoDialog } from '../ui/InfoDialog'
 import { CalendarList } from './FansPage'
 import type { Rules } from '../api/types/calendar-venues'
 import { tip } from '../ui/tip'
-import './calendar.css'
-import './builder.css'
 
 const primaryClass = 'border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:var(--tab-ink-shadow,none)] [&:not(:disabled)]:hover:border-muted'
 const bdFieldSmall = 'text-quiet text-[11px] font-bold tracking-[.16em] uppercase'

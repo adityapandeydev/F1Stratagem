@@ -89,7 +89,7 @@ export const makersTable = (d: SeasonReliability) => breakdownTable(d.makers.fla
 export const breakdownSeasonsTable = (d: { seasons: SeasonReliability['seasons'] }) => breakdownTable(d.seasons, { Season: r => r.season })
 
 export const wearTable = (rows: SeasonWear[], year: number) => sheet(rows, { ...who(year, rows[0]), 'Against the average (s a lap)': r => r.vs_s, 'Give or take, one standard error (s)': r => r.se_s, Stints: r => r.stints, Races: r => r.races })
-export const compoundTable = (d: EventTyreWear) => sheet(d.compounds, { Tyre: r => tyre(r.compound), 'Lost per lap of tyre age (s)': r => r.rate_s, Stints: r => r.stints })
+export const compoundTable = (d: EventTyreWear) => sheet(d.compounds, { Tyre: r => tyre(r.compound), 'Lost per lap of tyre age (s)': r => r.rate_s, '80 % range, ± (s)': r => r.range_s, Stints: r => r.stints })
 export const stintWearTable = (d: EventTyreWear) => sheet(d.stints, { Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, d.event.season), Stint: r => r.stint, Tyre: r => tyre(r.compound), New: r => r.fresh_tyre, 'From lap': r => r.first_lap, 'To lap': r => r.last_lap, 'Clean laps': r => r.laps,
   'Lost per lap of tyre age (s)': r => r.rate_s, 'Standard error (s)': r => r.se_s, 'Against this tyre in the race (s)': r => r.vs_compound_s })
 
@@ -111,7 +111,7 @@ export const cornerRankTable = (rows: FitEntry[], year: number) => sheet(rows, {
   [`${KIND[k]}, against the median (%)`, (r: FitEntry) => r.strengths[k]?.vs_field_pct], [`${KIND[k]}, place`, (r: FitEntry) => r.strengths[k]?.rank]])) })
 export const oneCarTable = (car: FitEntry, d: SeasonCircuitFit) => sheet(car.rounds, { Circuit: r => d.circuits.find(c => c.event.event_key === r.event_key)?.place, 'On paper (s a lap)': r => r.fit_s, 'Qualifying was (s)': r => r.qualifying_s, 'Race pace was (s)': r => r.race_s })
 export const asksTable = (share: Record<string, number>, mean: Record<string, number>) => sheet(Object.entries(KIND), { Part: ([, label]) => label, 'Share of the lap (%)': ([k]) => share[k] == null ? null : per(share[k]), 'Average circuit (%)': ([k]) => mean[k] == null ? null : per(mean[k]) })
-export const circuitsAskTable = (rows: CircuitProfile[], name: (key: string) => string) => sheet(rows.filter(r => r.measured), { Round: r => r.round, Race: r => name(r.event_key), Session: r => r.session.replaceAll('_', ' '), ...Object.fromEntries(Object.entries(KIND).map(([k, label]) => [`${label} (%)`, (r: CircuitProfile) => per(r.share[k] ?? 0)])) })
+export const circuitsAskTable = (rows: CircuitProfile[], name: (key: string) => string) => sheet(rows.filter(r => r.measured), { Round: r => r.round, Race: r => name(r.event_key), Session: r => r.session.replaceAll('_', ' '), ...Object.fromEntries(Object.entries(KIND).map(([k, label]) => [`${label} (%)`, (r: CircuitProfile) => per(r.share[k] ?? 0)])), 'Average corner speed (km/h)': r => r.corner_kmh })
 export const cornerSpeedTable = (d: EventCorners, year: number) => sheet(d.drivers.map((x, k) => ({ x, k })).sort((a, b) => a.x.lap_time_s - b.x.lap_time_s), { Driver: r => r.x.driver.code, Team: r => teamDisplayName(r.x.driver.team.name, year),
   ...Object.fromEntries(d.turns.filter(t => t.speeds.some(v => v != null)).map(t => [`Turn ${t.turn} (km/h)`, (r: { k: number }) => t.speeds[r.k]])) })
 /** Two teammates band by band: how much better the first of them is, and in how many sessions where it is counted. */

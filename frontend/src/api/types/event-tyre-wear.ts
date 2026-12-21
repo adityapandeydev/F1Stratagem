@@ -1,14 +1,15 @@
 /* Generated from contracts/api/v1/event-tyre-wear.schema.json by scripts/gen-api-types.mjs. Do not edit. */
 
 export interface EventTyreWear {
-  compounds: CompoundWear[]
+  compounds: RaceCompound[]
   event: Event
   reason: string
   session: string
   stints: StintWear[]
 }
-export interface CompoundWear {
+export interface RaceCompound {
   compound: string
+  range_s: number | null
   rate_s: number
   stints: number
 }

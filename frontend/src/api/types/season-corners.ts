@@ -7,9 +7,12 @@ export interface SeasonCorners {
   teams: SeasonCornerEntry[]
 }
 export interface CircuitProfile {
+  corner_kmh: number | null
   event_key: string
   layout: string
+  like: string[]
   measured: boolean
+  outline: OutlinePart[]
   reason: string
   round: number
   sections: {
@@ -19,6 +22,10 @@ export interface CircuitProfile {
   share: {
     [k: string]: number
   }
+}
+export interface OutlinePart {
+  kind: string
+  points: number[][]
 }
 export interface SeasonCornerEntry {
   counts: {

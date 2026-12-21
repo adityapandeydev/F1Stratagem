@@ -32,6 +32,14 @@ export const cpShare = method({ id: 'car-share', area: 'Car', card: 'Straights a
   ['The bar', "Share of the session's quickest lap spent on straights and in each kind of corner section. A part under 7 % of the lap is left unlabelled: hover it for its share."],
   ['The kinds', 'Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.']] })
 
+export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What each circuit asks for', at: at('car-profile'), parts: () => [
+  ['Flat out', "The share of the session's quickest lap spent on straights."],
+  ['The kinds', 'A corner section runs from the end of one straight to the start of the next. Slow: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over. A corner taken without lifting belongs to the straight.'],
+  ['Average through the corners', 'The length of all corner sections over the time spent in them, on the same lap.'],
+  ['The map', 'Further right, more of the lap is flat out; higher up, the corners are faster. Drawings that would lie on each other are moved apart: a thin line leads back to the place the figures give.'],
+  ['Most like it', 'The three circuits of the season whose shares of straights, slow, medium and fast corners differ least.'],
+  ['Which session', 'Qualifying. Sprint qualifying stands in where qualifying was not measured, and the list shows both. A layout raced twice in a season is drawn once.']] })
+
 export const cpLeaders = method({ id: 'car-leaders', area: 'Car', card: 'Who was quickest in each section', at: at('car-profile'), parts: () => [
   ['The map', <>Each section is drawn in the team colour of the driver with the quickest time through it on their <T k="measured">measured lap</T>; the
     dotted line shows the kind of section.</>], ['A section', <>A straight, or a corner section from the end of one straight to the start of the next.</>]] })

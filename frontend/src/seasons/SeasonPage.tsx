@@ -16,7 +16,6 @@ import { seasonRaces, shortDate, shortName } from './shared'
 import { SeasonNotes } from './SeasonNotes'
 import { SeasonPoints } from './PointsSystems'
 import { tip } from '../ui/tip'
-import './seasons.css'
 import { sheet } from '../share/sheet'
 
 const raceCardTop = 'gap-2 flex items-center text-muted text-[11.5px] font-[650]'

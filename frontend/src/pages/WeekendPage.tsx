@@ -5,7 +5,6 @@ import { useNextWeekend } from '../weekend/calendar'
 import { SEASON_OPENING } from '../weekend/seasonOpening'
 import { useRain } from '../weekend/rain'
 import { BetweenCards, BigCountdown, ScheduleCards, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
-import '../weekend/weekend.css'
 
 /** Weekend: the event as the page head, the clock and weather, the live track and the top ten, from the live timing feed;
  *  the next weekend from the official calendar when no session is on the feed. The forecast cards follow once the

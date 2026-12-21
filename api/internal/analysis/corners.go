@@ -348,6 +348,13 @@ type CircuitProfile struct {
 	Reason   string             `json:"reason"`
 	Share    map[string]float64 `json:"share"`
 	Sections map[string]int     `json:"sections"`
+	// CornerKmh: the quickest lap's average speed through all its corner sections; null when not measured
+	CornerKmh *float64 `json:"corner_kmh"`
+	// Outline: the layout in a box from -100 to 100, turned like the official map, each stretch by its kind of section;
+	// empty when not measured or without a map
+	Outline []OutlinePart `json:"outline"`
+	// Like: the season's three other layouts whose laps are made up most alike (their events)
+	Like []string `json:"like"`
 }
 
 type SeasonCornersResponse struct {
@@ -388,7 +395,7 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 			rows.Close()
 			return out, err
 		}
-		c.Share, c.Sections = map[string]float64{}, map[string]int{}
+		c.Share, c.Sections, c.Outline, c.Like = map[string]float64{}, map[string]int{}, []OutlinePart{}, []string{}
 		out.Circuits = append(out.Circuits, c)
 		ids = append(ids, id)
 	}
@@ -404,6 +411,10 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 		return out, err
 	}
 	laps, err := cornerLaps(ctx, s, ids)
+	if err != nil {
+		return out, err
+	}
+	maps, err := s.outlines(ctx, out.Circuits)
 	if err != nil {
 		return out, err
 	}
@@ -437,6 +448,10 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 		}
 		for _, c := range sec {
 			out.Circuits[i].Sections[c.Kind]++
+		}
+		out.Circuits[i].CornerKmh = cornerSpeed(sec, ls[0].times)
+		if m, ok := maps[out.Circuits[i].Layout]; ok {
+			out.Circuits[i].Outline = m.parts(sec)
 		}
 		pct := func(subset []cornerLap) []map[string]float64 {
 			best := map[string]float64{}
@@ -473,6 +488,7 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 			add(drivers, &driverOrder, d.ID, d.Team, &d, id, g)
 		}
 	}
+	mostAlike(out.Circuits)
 	entry := func(a *acc) SeasonCornerEntry {
 		e := SeasonCornerEntry{Team: a.team, Driver: a.driver, Sessions: len(a.seen), GapPct: map[string]*float64{}, Counts: map[string]int{}}
 		for _, k := range sectionKinds {

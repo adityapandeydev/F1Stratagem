@@ -1,75 +1,84 @@
-import { DriverHistory } from './history/DriverHistory'
-import { LapExplorerPage } from './laps/LapExplorerPage'
-import { CalendarPage } from './calendar/CalendarPage'
-import { BuilderPage } from './calendar/BuilderPage'
-import { FanCalendarPage } from './calendar/FansPage'
-import { CommunityPage } from './community/CommunityPage'
-import { RatingsPage } from './ratings/RatingsPage'
-import { ControlPage } from './control/ControlPage'
-import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router'
+import type { ComponentType, ReactNode } from 'react'
+import { createBrowserRouter, Navigate, useLocation, useParams, type LoaderFunctionArgs, type RouteObject } from 'react-router'
 import { Layout } from './Layout'
 import { NoShare } from './share/Tools'
 import { NotFound } from './pages/NotFound'
-import { WeekendPage } from './pages/WeekendPage'
-import { ChampionshipRoute } from './pages/ChampionshipPage'
-import { MethodsPage } from './pages/MethodsPage'
-import { SeasonsIndex } from './seasons/SeasonsIndex'
-import { SeasonPage } from './seasons/SeasonPage'
-import { AnalysisIndex, AnalysisPage } from './analysis/AnalysisPage'
-import { RacePage } from './seasons/RacePage'
-import { Directory } from './history/Directory'
-import { CircuitPage, CircuitsIndex } from './history/Circuits'
+import { PageFailed } from './pages/PageFailed'
 
-/** The site's sections, in navigation order. */
-export const sections = [
-  { path: '/', label: 'Weekend' },
-  { path: '/championship', label: 'Championship' },
-  { path: '/analysis', label: 'Analysis' },
-  { path: '/history', label: 'History' },
-  { path: '/calendar', label: 'Calendar' },
-  { path: '/laps', label: 'Lap explorer' },
-  { path: '/community', label: 'Community' },
-  { path: '/ratings', label: 'Ratings' },
-] as const
+// each page's code, fetched when the page is first opened
+const weekend = () => import('./pages/WeekendPage')
+const championship = () => import('./pages/ChampionshipPage')
+const analysis = () => import('./analysis/AnalysisPage')
+const seasons = () => import('./seasons/SeasonsIndex')
+const directory = () => import('./history/Directory')
+const circuits = () => import('./history/Circuits')
+const calendar = () => import('./calendar/CalendarPage')
+const laps = () => import('./laps/LapExplorerPage')
+const community = () => import('./community/CommunityPage')
+const ratings = () => import('./ratings/RatingsPage')
+
+/** The site's sections, in navigation order. `load`: fetches the section's page ahead, when its tab is pointed at. */
+export const sections: { path: string; label: string; load: () => Promise<unknown> }[] = [
+  { path: '/', label: 'Weekend', load: weekend },
+  { path: '/championship', label: 'Championship', load: championship },
+  { path: '/analysis', label: 'Analysis', load: analysis },
+  { path: '/history', label: 'History', load: seasons },
+  { path: '/calendar', label: 'Calendar', load: calendar },
+  { path: '/laps', label: 'Lap explorer', load: laps },
+  { path: '/community', label: 'Community', load: community },
+  { path: '/ratings', label: 'Ratings', load: ratings },
+]
+
+/** A page fetched when it is opened; the page before it stays until then. */
+function page<M>(path: string, load: () => Promise<M>, show: (m: M) => ReactNode): RouteObject {
+  return { path, lazy: () => load().then(m => ({ Component: (() => show(m)) as ComponentType })), hydrateFallbackElement: <main className="stack min-h-[80vh]" aria-busy="true"/> }
+}
+
+/** The analysis page, opened once the code of the view it is asked for is in too. */
+const analysisView = (path: string): RouteObject => ({ ...page(path, analysis, m => <m.AnalysisPage/>),
+  lazy: () => analysis().then(m => ({ Component: m.AnalysisPage, loader: ({ params }: LoaderFunctionArgs) => m.readyView(params.view) })) })
 
 export const router = createBrowserRouter([
   // the control panel: its own page, outside the site's navigation
-  { path: '/control', element: <NoShare><ControlPage /></NoShare> },
+  { ...page('/control', () => import('./control/ControlPage'), m => <NoShare><m.ControlPage/></NoShare>), errorElement: <PageFailed/> },
   {
-    element: <Layout />,
-    children: [
-      { index: true, element: <WeekendPage /> },
-      { path: '/championship', element: <ChampionshipRoute /> },
-      { path: '/championships', element: <Navigate replace to="/championship" /> },
-      { path: '/history', element: <Navigate replace to="/history/seasons" /> },
-      { path: '/history/seasons', element: <SeasonsIndex /> },
-      { path: '/history/seasons/:season', element: <SeasonPage /> },
-      { path: '/history/seasons/:season/analysis', element: <SeasonAnalysisMoved /> },
-      { path: '/analysis', element: <AnalysisIndex /> },
-      { path: '/analysis/:season', element: <AnalysisPage /> },
-      { path: '/analysis/:season/:view', element: <AnalysisPage /> },
-      { path: '/history/seasons/:season/:round', element: <RacePage /> },
-      { path: '/history/drivers', element: <Directory key="drivers" kind="drivers" /> },
-      { path: '/history/drivers/:id', element: <DriverHistory /> },
-      { path: '/history/constructors', element: <Directory key="constructors" kind="constructors" /> },
-      { path: '/history/engines', element: <Directory key="engines" kind="engines" /> },
-      { path: '/history/nations', element: <Directory key="nations" kind="nations" /> },
-      { path: '/history/circuits', element: <CircuitsIndex /> },
-      { path: '/history/circuits/:circuit', element: <CircuitPage /> },
-      { path: '/calendar', element: <CalendarPage /> },
-      { path: '/calendar/build', element: <NoShare><BuilderPage /></NoShare> },
-      { path: '/calendar/build/:id', element: <NoShare><BuilderPage /></NoShare> },
-      { path: '/calendar/fans', element: <Navigate replace to="/community" /> },
-      { path: '/calendar/fans/:id', element: <FanCalendarMoved /> },
-      { path: '/community', element: <CommunityPage /> },
-      { path: '/ratings/:season?/:round?', element: <RatingsPage /> },
-      { path: '/community/calendars/:id', element: <FanCalendarPage /> },
-      { path: '/laps', element: <LapExplorerPage /> },
-      { path: '/methods', element: <NoShare><MethodsPage /></NoShare> },
-      { path: '/seasons', element: <MovedToHistory /> },
-      { path: '/seasons/*', element: <MovedToHistory /> },
-      { path: '*', element: <NotFound /> },
-    ],
+    element: <Layout/>,
+    children: [{
+      // a page that cannot be fetched says so inside the site
+      errorElement: <PageFailed/>,
+      children: [
+        page('/', weekend, m => <m.WeekendPage/>),
+        page('/championship', championship, m => <m.ChampionshipRoute/>),
+        { path: '/championships', element: <Navigate replace to="/championship"/> },
+        page('/analysis', analysis, m => <m.AnalysisIndex/>),
+        analysisView('/analysis/:season'),
+        analysisView('/analysis/:season/:view'),
+        { path: '/history', element: <Navigate replace to="/history/seasons"/> },
+        page('/history/seasons', seasons, m => <m.SeasonsIndex/>),
+        page('/history/seasons/:season', () => import('./seasons/SeasonPage'), m => <m.SeasonPage/>),
+        { path: '/history/seasons/:season/analysis', element: <SeasonAnalysisMoved/> },
+        page('/history/seasons/:season/:round', () => import('./seasons/RacePage'), m => <m.RacePage/>),
+        page('/history/drivers', directory, m => <m.Directory key="drivers" kind="drivers"/>),
+        page('/history/drivers/:id', () => import('./history/DriverHistory'), m => <m.DriverHistory/>),
+        page('/history/constructors', directory, m => <m.Directory key="constructors" kind="constructors"/>),
+        page('/history/engines', directory, m => <m.Directory key="engines" kind="engines"/>),
+        page('/history/nations', directory, m => <m.Directory key="nations" kind="nations"/>),
+        page('/history/circuits', circuits, m => <m.CircuitsIndex/>),
+        page('/history/circuits/:circuit', circuits, m => <m.CircuitPage/>),
+        page('/calendar', calendar, m => <m.CalendarPage/>),
+        page('/calendar/build/:id?', () => import('./calendar/BuilderPage'), m => <NoShare><m.BuilderPage/></NoShare>),
+        { path: '/calendar/fans', element: <Navigate replace to="/community"/> },
+        { path: '/calendar/fans/:id', element: <FanCalendarMoved/> },
+        page('/laps', laps, m => <m.LapExplorerPage/>),
+        page('/community', community, m => <m.CommunityPage/>),
+        page('/community/calendars/:id', () => import('./calendar/FansPage'), m => <m.FanCalendarPage/>),
+        page('/ratings/:season?/:round?', ratings, m => <m.RatingsPage/>),
+        page('/methods', () => import('./pages/MethodsPage'), m => <NoShare><m.MethodsPage/></NoShare>),
+        { path: '/seasons', element: <MovedToHistory/> },
+        { path: '/seasons/*', element: <MovedToHistory/> },
+        { path: '*', element: <NotFound/> },
+      ],
+    }],
   },
 ])
 

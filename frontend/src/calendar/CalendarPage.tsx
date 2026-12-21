@@ -11,7 +11,6 @@ import { calendarApi } from './builderApi'
 import { Changes, DAY, RouteGlobe, RouteNumbers, Summary, WeekendList, WeekStrip, YourTurn, type Stop } from './CalendarViews'
 import { RouteShortest } from './RouteShortest'
 import { AddToCalendar } from './AddToCalendar'
-import './calendar.css'
 
 /** Every weekend (cancelled ones too), with its race start, sprint and night flags. */
 function stops(cal: SeasonCalendar): Stop[] {

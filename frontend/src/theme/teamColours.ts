@@ -84,6 +84,11 @@ const cands0 = (season: number) => (seasons[String(season)]?.teams ?? []).map(id
 function match(name: string, season: number): Team | undefined {
   // the results call the team RB F1 Team in every season; it became Racing Bulls in 2025
   if (name === 'RB F1 Team') name = season >= 2025 ? 'Racing Bulls' : 'RB'
+  // and the Hinwil team Sauber, also in its seasons as BMW Sauber and Kick Sauber
+  if (name === 'Sauber' && (season === 2024 || season === 2025)) name = 'Kick Sauber'
+  if (name === 'Sauber' && season === 2010) name = 'BMW Sauber'
+  if (name === 'Force India' && season === 2018) name = 'Racing Point Force India'
+  if (name === 'Euro Brun') name = 'EuroBrun'
   const ids = seasons[String(season)]?.teams ?? []
   const short = cands0(season).find(t => shortName(t, season) === name)
   if (short) return short

@@ -22,13 +22,14 @@ import { EnvelopeCard } from './Envelope'
 import { CarSummary } from './CarSummary'
 import { EnergyCard } from './Energy'
 import { QualiRunsCard } from './QualiRuns'
+import { CircuitsAsk } from './CircuitsAsk'
 import { CornerRanks } from './CornerRanks'
 import { HeatLegend } from './HeatLegend'
 import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
-import { circuitsAskTable, cornerSpeedTable } from './tables'
+import { cornerSpeedTable } from './tables'
 import { tip } from '../ui/tip'
 
 const cpSectionsTh = 'text-[9.5px] tracking-[.06em]'
@@ -36,8 +37,6 @@ const cpArrow = 'size-8.5 rounded-circle border border-line grid items-center ju
 const cpSlideHead = 'mb-2.5 gap-1 flex items-center text-muted'
 const cpPos = 'text-muted tabular-nums text-right'
 const cpSpeedbarI = 'rounded-[3px] block h-full bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]'
-
-const KIND_SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow', medium: 'Medium', fast: 'Fast', flat: 'Flat' }
 
 const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
 
@@ -255,23 +254,5 @@ function SeasonProfile({ year, races }: { year: number; races: RaceSummary[] }) 
   if (state.status === 'loading') return <Frames of="season-corners" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Car profile" title={`${year} season`}>
     <Empty>{year < 2018 ? 'Car telemetry starts in 2018.' : 'Nothing measured for this season yet.'}</Empty></Card>
-  const d = state.data
-  const name = (key: string) => {
-    const r = races.find(x => eventKey(year, x.event.round) === key)
-    return r ? shortName(r.event.name) : key
-  }
-  return <><CornerRanks year={year}/><Card className="champ-full" eyebrow="Car profile" title="What each circuit asks for" table={circuitsAskTable(d.circuits, name)}
-      actions={<Link className="px-3.5 py-1.5 rounded-[99px] border border-line bg-surface text-ink text-[13px] font-bold transition-[border-color,background] duration-200 hover:border-muted" to={`/analysis/${year}/circuit-fit`}>Which cars it suits →</Link>}>
-      <p className="pace-legend mb-3">{KINDS.map(k => <span key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</span>)}</p>
-      <ul className="gap-1.5 grid">{d.circuits.map(c => <li className="gap-3 grid grid-cols-[minmax(160px,1fr)_minmax(160px,3fr)_90px] items-center" key={c.event_key + c.session}>
-        <span><small className="text-muted">R{c.round}</small> {name(c.event_key)}{c.session === 'sprint_qualifying' && <small className="pit-n text-muted"> · sprint qualifying</small>}</span>
-        {c.measured ? <>
-          <span className="cp-share m-0 gap-0.5 flex h-6">{KINDS.filter(k => c.share[k]).map(k => <i key={k} className={'px-1.75 overflow-hidden rounded-[3px] flex min-w-0.5 items-center not-italic text-[11px] font-[650] whitespace-nowrap text-[#0b0c0f] [&.cp-k-straight]:text-ink cp-k-' + k} style={{ flexGrow: c.share[k] }}
-            {...tip({ who: KIND_NAMES[k], big: `${Math.round(c.share[k] * 100)} %`, say: `of the lap, in ${count(c.sections[k] ?? 0, 'section')}` })}>
-            {c.share[k] >= 0.07 ? `${KIND_SHORT[k]} ${Math.round(c.share[k] * 100)} %` : ''}</i>)}</span>
-          <span className="fl-num">{Math.round((c.share.straight ?? 0) * 100)} % flat out</span>
-        </> : <span className="pit-note">Not measured: {c.reason}.</span>}
-      </li>)}</ul>
-      <Method m={cpShare}/>
-    </Card></>
+  return <><CornerRanks year={year}/><CircuitsAsk year={year} circuits={state.data.circuits} races={races}/></>
 }

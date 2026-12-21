@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import './info.css'
 
 /** A window above the page (the page blurred behind it): the close button, Escape or a click outside closes it, and it goes the
  *  way it came. The page's own layout never changes. */

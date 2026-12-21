@@ -25,7 +25,6 @@ import { Telemetry } from './Telemetry'
 import { RAMP, Track3D, type TrackMode } from './Track3D'
 import { tip } from '../ui/tip'
 import { surname } from '../analysis/picked'
-import './laps.css'
 
 const lxKey = 'mr-1.5 inline-block align-[-1px]'
 const lxBig = 'text-[34px] font-[250] tracking-[-.04em]'

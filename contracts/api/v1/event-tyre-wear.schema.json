@@ -1,25 +1,5 @@
 {
   "$defs": {
-    "CompoundWear": {
-      "additionalProperties": false,
-      "properties": {
-        "compound": {
-          "type": "string"
-        },
-        "rate_s": {
-          "type": "number"
-        },
-        "stints": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "compound",
-        "rate_s",
-        "stints"
-      ],
-      "type": "object"
-    },
     "Event": {
       "additionalProperties": false,
       "properties": {
@@ -57,7 +37,7 @@
       "properties": {
         "compounds": {
           "items": {
-            "$ref": "#/$defs/CompoundWear"
+            "$ref": "#/$defs/RaceCompound"
           },
           "type": "array"
         },
@@ -107,6 +87,33 @@
         "id",
         "number",
         "team"
+      ],
+      "type": "object"
+    },
+    "RaceCompound": {
+      "additionalProperties": false,
+      "properties": {
+        "compound": {
+          "type": "string"
+        },
+        "range_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "rate_s": {
+          "type": "number"
+        },
+        "stints": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "compound",
+        "range_s",
+        "rate_s",
+        "stints"
       ],
       "type": "object"
     },

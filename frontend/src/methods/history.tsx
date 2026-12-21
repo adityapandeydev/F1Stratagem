@@ -1,6 +1,13 @@
 import { T } from '../ui/Term'
 import { method } from './method'
 
+export const raceResult = method({ id: 'race-result', area: 'History', card: 'From the grid to the flag', at: '/history/seasons', parts: () => [
+  ['The lines', 'From the place on the grid to the place in the classification, in the colour of the car. Dotted: a car that is not in the classification.'],
+  ['Behind the winner', 'The time behind the winner at the flag, drawn to scale. A car one lap or more down has a full bar, because its time belongs to another lap.'],
+  ['Places', 'The place on the grid against the place at the flag. A car from the pit lane counts as starting last.'],
+  ['Did not finish', 'A car that stopped after nine tenths of the race can still be classified: its reason stands beside the laps it was down.'],
+  ['Shared cars', 'Until 1957 drivers could take over a teammate\'s car. They share one row, with the points of each.']] })
+
 export const otherPoints = method({ id: 'points-systems', area: 'History', card: 'Titles under other points systems', at: '/history/seasons', parts: () => [
   ['The idea', "The same race results, scored with another era's rules. The era a season belongs to is never re-scored: it is the championship as it was."],
   ['Points', '2010 to today 25-18-15-12-10-8-6-4-2-1; 2003 to 2009 10-8-6-5-4-3-2-1; 1991 to 2002 10-6-4-3-2-1; 1961 to 1990 9-6-4-3-2-1; 1950 to 1959 8-6-4-3-2 and one for the fastest lap (split when shared). 1960 had its own: 8-6-4-3-2-1.'],

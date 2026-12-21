@@ -5,7 +5,6 @@ import { control, onControlEnded, trackControlUse, type Runner } from './control
 import { RatingsControl } from './RatingsControl'
 import { JobsControl } from './JobsControl'
 import { tip } from '../ui/tip'
-import './control.css'
 
 const ctlClass = 'px-(--gutter) pt-5.5 pb-16 mx-auto gap-5.5 [--gutter:clamp(16px,3vw,48px)] [--card-pad:clamp(18px,1.6vw,26px)] [--radius:18px] [--row:44px] max-w-[1640px] grid content-start min-h-[100vh] text-[14px] text-ink'
 const ctlError = 'text-[color:var(--error,#f87171)] text-[13px]'

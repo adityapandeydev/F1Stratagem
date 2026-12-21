@@ -2,7 +2,6 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import { ApiError } from '../api/client'
 import { auth, closeAccount, passwordChecks, passwordStrength, useAccount, useAccountDialog, type Account } from './account'
 import { SignatureMark } from '../brand/SignatureMark'
-import './account.css'
 
 const acctHeadH2 = 'text-[25px] font-bold tracking-[-.03em]'
 const acctHeadP = 'text-muted text-[13.5px] leading-[1.45] max-w-[420px]'

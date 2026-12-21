@@ -12,9 +12,11 @@ export const storyPace = method({ id: 'story-pace', area: 'Race', card: 'Smoothe
   ['Edge', 'The slowest 5 % of the smoothed values are drawn at the bottom edge.']] })
 
 export const storyStints = method({ id: 'story-stints', area: 'Race', card: 'Stint by stint', at: at('race-story'), parts: () => [
-  ['Stints compared', <>The stretches where each driver stayed on one set of tyres, from the laps both drivers ran clean (the same <T k="clean">clean
-    laps</T> as the lap charts). Stretches with under three such laps are left out.</>],
-  ['Line', 'The gap on the road at the end of each lap.'], ['Bars', "Each clean lap's difference, drawn four times larger than the gap line's scale."]] })
+  ['The gap', "The time between the two cars at the end of each lap. Above the level line the first driver is ahead, under it the second."],
+  ['Passes', 'A ring stands where the one behind came out ahead without either of them stopping.'],
+  ['The strips', "Each driver's sets of tyres on the same laps; a used set is paler."],
+  ['Who was quicker', <>Each lap both drove <T k="clean">clean</T>, in the colour of the quicker one: the longer the bar, the bigger the difference. The biggest few are cut off at the top.</>],
+  ['The brackets', 'The average difference while neither changed tyres, from at least three laps both drove clean. Under 0.05 s a lap they are level.']] })
 
 export const storyPlans = method<{ enough: number }>({ id: 'story-plans', area: 'Race', card: 'What each plan was worth', at: at('strategies'), parts: c => [
   ['A plan', 'The order of compounds a car ran, from its first set to its last. A used set counts as its compound, and a change under a red flag counts as a stop.'],
@@ -78,10 +80,13 @@ const WEAR: Part[] = [
 
 export const tyresSeason = method({ id: 'tyres-season', area: 'Race', card: 'Tyre degradation', at: at('tyres'), parts: () => WEAR })
 
-export const tyresRace = method({ id: 'tyres-race', area: 'Race', card: 'Time lost per lap of tyre age', at: at('tyres'), parts: () => [...WEAR,
-  ['Each compound', 'Its figure comes from all its laps together. Number: the rate for the race; white line: that rate.'],
-  ['Thin lines', "Each stint measured on its own, from its first lap of tyre age (seconds slower than at that point), in the team's colour."],
-  ['Scales', 'Each card has its own vertical scale: a wet race can move one compound by tens of seconds and another by a fraction. Compare the numbers.']] })
+export const tyresRace = method({ id: 'tyres-race', area: 'Race', card: 'What the tyres cost as they age', at: at('tyres'), parts: () => [...WEAR,
+  ['Each compound', 'One rate for the race, from all its laps together, times the age you pick. The line runs to the oldest set measured.'],
+  ['The ring', "What is left of the race's longest stint on that compound at the age you pick."],
+  ['Shaded and ±', <>The <T k="range">80 % range</T>, from how much the stints on the compound differ from each other. It needs three of them.</>],
+  ['Dots', <>A stint measured on its own, at its last lap: its own rate times the age of the set. Ring: the compound; centre: the car. It needs 6 clean laps over at least 5 laps of tyre age.</>],
+  ['Below zero', 'The car got quicker as the tyre aged: a drying track, or tyres that needed time to work.'],
+  ['Dry and wet tyres', 'Never on one scale: a wet race can move a compound by tens of seconds, a dry one by a fraction.']] })
 
 export const tyresStints = method({ id: 'tyres-stints', area: 'Race', card: 'Every stint on its own', at: at('tyres'), parts: () => [
   ['Bar', <>Seconds lost per lap of <T k="tyreAge">tyre age</T>; whisker: the <T k="range">80 % range</T>; line: the race's rate on that compound.</>],

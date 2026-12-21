@@ -10,6 +10,7 @@ var Contracts = map[string]any{
 	"season-races":          RacesResponse{},
 	"history-directory":     DirectoryResponse{},
 	"circuit-map":           CircuitMap{},
+	"search-index":          SearchIndex{},
 	"history-circuits":      CircuitsResponse{},
 	"history-circuit":       CircuitDetail{},
 	"circuit-leaderboard":   CircuitLeaderboard{},

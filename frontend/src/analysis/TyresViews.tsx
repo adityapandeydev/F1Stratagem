@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
-import type { CompoundWear, StintWear } from '../api/types/event-tyre-wear'
+import type { RaceCompound, StintWear } from '../api/types/event-tyre-wear'
 import type { SeasonWearRace } from '../api/types/season-tyre-wear'
-import { Tyre, TYRE_NAMES, count } from './Tyre'
+import { Tyre, TYRE_NAMES } from './Tyre'
 import { tip } from '../ui/tip'
 
 const Z = 1.2816
@@ -12,45 +12,9 @@ const signedRate = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3
 const ORDER = ['SOFT', 'MEDIUM', 'HARD', 'INTERMEDIATE', 'WET']
 const cls = (c: string) => 'c-' + (ORDER.includes(c) ? c.toLowerCase() : 'unknown')
 
-/** One card per compound: the race's rate, and every stint measured on its own drawn as its own line from its first lap of tyre age. */
-export function CompoundCards({ compounds, stints, year }: { compounds: CompoundWear[]; stints: StintWear[]; year: number }) {
-  const sorted = [...compounds].sort((a, b) => ORDER.indexOf(a.compound) - ORDER.indexOf(b.compound))
-  const maxAge = Math.max(10, ...stints.map(s => s.age_to)) + 1
-  const W = 300, H = 150, l = 30, r = 6, t = 8, b = 18
-  const x = (a: number) => l + a / maxAge * (W - l - r)
-  const xTicks = [1, Math.round(maxAge / 3), Math.round(2 * maxAge / 3), maxAge - 1]
-  return <div className="mb-1 gap-3 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] [&&]:upto-600:gap-2 [&&]:upto-600:grid-cols-2">{sorted.map(c => {
-    const own = stints.filter(s => s.compound === c.compound)
-    // each card fits its own lines (a wet race can lose or gain tens of seconds on one compound and a fraction on another)
-    const ends = [0, c.rate_s * maxAge, ...own.map(s => s.rate_s * (s.age_to - s.age_from))]
-    const hiE = Math.max(0, ...ends), loE = Math.min(0, ...ends), pad = Math.max(.5, (hiE - loE) * .04)
-    const top = hiE + pad, bottom = loE - (loE < 0 ? pad : 0)
-    const y = (v: number) => t + (top - v) / (top - bottom) * (H - t - b)
-    // ticks rounded toward zero so they stay inside the box; one closer than 15 % of the height to zero is dropped so labels never collide
-    const nice = (v: number) => Math.abs(v) >= 10 ? Math.trunc(v / 5) * 5 : Math.abs(v) >= 2 ? Math.trunc(v) : Math.trunc(v * 10) / 10
-    const yTicks = [0, nice(hiE), nice(loE)].filter((v, i, a) => a.indexOf(v) === i && (v === 0 || Math.abs(v) >= (top - bottom) * .15))
-    const clip = 'ty-clip-' + c.compound
-    return <div key={c.compound} className={'px-4 pt-3.5 pb-2.5 rounded-[18px] border border-[color-mix(in_srgb,var(--compound)_40%,var(--line))] bg-transparent bg-[linear-gradient(160deg,color-mix(in_srgb,var(--compound)_16%,transparent),color-mix(in_srgb,var(--compound)_3%,transparent)_70%)] [&&]:upto-600:px-2.5 [&&]:upto-600:pt-2.5 [&&]:upto-600:pb-1.5 ' + cls(c.compound)}>
-      <p className="flex justify-between items-center"><Tyre compound={c.compound}/><small className="text-muted text-[11.5px] upto-600:hidden">{count(c.stints, 'stint')} measured on their own</small></p>
-      <p className="mt-2 mb-1 gap-1.5 flex items-baseline"><b className="text-[clamp(30px,3vw,42px)] font-light tracking-[-.03em] tabular-nums">{signedRate(c.rate_s)}</b><small className="text-muted text-[12px]">s a lap of tyre age</small></p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="pace-lines overflow-visible w-full h-auto" role="img" aria-label={`${TYRE_NAMES[c.compound] ?? c.compound}: each stint's time lost against tyre age`}>
-        <defs><clipPath id={clip}><rect x={l} y={t} width={W - l - r} height={H - t - b}/></clipPath></defs>
-        {yTicks.map(v => <g key={v}><line x1={l} x2={W - r} y1={y(v)} y2={y(v)} className="grid"/><text x={l - 4} y={y(v) + 3} textAnchor="end" className="axis">{v > 0 ? `+${v}s` : v < 0 ? `−${-v}s` : '0'}</text></g>)}
-        {xTicks.map(a => <text key={a} x={x(a)} y={H - 4} textAnchor="middle" className="axis">{a === 1 ? 'lap 1' : a}</text>)}
-        <g clipPath={`url(#${clip})`}>
-        {own.map(s => <line key={s.driver.id + s.stint} x1={x(s.age_from)} x2={x(s.age_to)} y1={y(0)} y2={y(s.rate_s * (s.age_to - s.age_from))}
-          className="tint stroke-(color:--series) stroke-[number:1.6] [stroke-linecap:round] opacity-75" style={colour(s.driver.team.name, year)} {...tip({ who: s.driver.code, side: `laps ${s.first_lap}–${s.last_lap}`, big: rate(s.rate_s), say: 'a lap', tyre: { compound: s.compound, used: s.fresh_tyre === false, text: `${s.age_from} to ${s.age_to} laps old` } })}>
-          </line>)}
-        <line x1={x(0)} x2={x(maxAge)} y1={y(0)} y2={y(c.rate_s * maxAge)} className="stroke-ink stroke-[number:2.6] [stroke-linecap:round]" {...tip({ who: 'Race rate', big: rate(c.rate_s), say: 'a lap', tyre: { compound: c.compound, text: TYRE_NAMES[c.compound] } })}/>
-        </g>
-      </svg>
-    </div>
-  })}</div>
-}
-
 /** Every stint as a dot on one scale of time lost per lap: a row per driver, the dot in the tyre's colour and sized by its clean laps,
  *  the whisker its 80 % interval, dashed lines at each compound's race rate. Drivers easiest on the tyres first. */
-export function StintDots({ stints, compounds, year }: { stints: StintWear[]; compounds: CompoundWear[]; year: number }) {
+export function StintDots({ stints, compounds, year }: { stints: StintWear[]; compounds: RaceCompound[]; year: number }) {
   const lo = Math.min(0, ...stints.map(s => s.rate_s - Z * s.se_s)), hi = Math.max(.05, ...stints.map(s => s.rate_s + Z * s.se_s))
   const x = (v: number) => (v - lo) / (hi - lo) * 100
   const drivers = [...new Map(stints.map(s => [s.driver.id, s.driver])).values()].map(d => {

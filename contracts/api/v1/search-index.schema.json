@@ -1,0 +1,326 @@
+{
+  "$defs": {
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SearchCircuit": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "country": {
+          "type": "string"
+        },
+        "drawing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "first_season": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "locality": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "races": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "country",
+        "drawing",
+        "first_season",
+        "id",
+        "last_season",
+        "locality",
+        "name",
+        "races"
+      ],
+      "type": "object"
+    },
+    "SearchDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "nationality": {
+          "type": "string"
+        },
+        "number": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "code",
+        "first_season",
+        "id",
+        "last_season",
+        "name",
+        "nationality",
+        "number",
+        "poles",
+        "position",
+        "starts",
+        "team",
+        "titles",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "SearchIndex": {
+      "additionalProperties": false,
+      "properties": {
+        "circuits": {
+          "items": {
+            "$ref": "#/$defs/SearchCircuit"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SearchDriver"
+          },
+          "type": "array"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/SearchRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/SearchSeason"
+          },
+          "type": "array"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SearchTeam"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuits",
+        "drivers",
+        "races",
+        "season",
+        "seasons",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "SearchRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "margin": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "second": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "winners": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "margin",
+        "name",
+        "round",
+        "season",
+        "second",
+        "winners"
+      ],
+      "type": "object"
+    },
+    "SearchSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "champion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "leader": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rounds": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "champion",
+        "leader",
+        "rounds",
+        "season"
+      ],
+      "type": "object"
+    },
+    "SearchTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "first_season": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "poles": {
+          "type": "integer"
+        },
+        "starts": {
+          "type": "integer"
+        },
+        "titles": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "first_season",
+        "id",
+        "last_season",
+        "name",
+        "poles",
+        "starts",
+        "titles",
+        "wins"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SearchIndex",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "search-index"
+}

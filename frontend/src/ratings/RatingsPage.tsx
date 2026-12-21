@@ -18,7 +18,6 @@ import { Anatomy, CardKey, catName, CATS, DriverCard, FieldTable, median, place,
 import { HeadToHead, RaceHeadToHead, type Side } from './HeadToHead'
 import { AllTime, useAllTime } from './AllTime'
 import { fieldPicture } from './pictures'
-import './ratings.css'
 
 const rtPodium = 'mt-1.5 gap-4.5 grid grid-cols-3 items-end [&&]:upto-1000:grid-cols-[1fr]'
 

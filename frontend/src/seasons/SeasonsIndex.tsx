@@ -11,7 +11,6 @@ import { HistoryNav } from '../history/HistoryNav'
 import { ClosestGridsCard } from './ClosestGrids'
 import { TitlesCard } from './PointsSystems'
 import { tip } from '../ui/tip'
-import './seasons.css'
 
 const smallStyle = 'text-muted text-[11px] font-semibold tracking-[.06em] uppercase'
 const champName = 'gap-2 text-[14px] font-[650] whitespace-nowrap flex items-center min-w-0'

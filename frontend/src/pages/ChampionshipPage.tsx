@@ -13,7 +13,6 @@ import { StandingsTable } from '../championship/StandingsTable'
 import { divisions, engineStandings, makeStandings, type Division, type RoundExtras } from '../championship/standings'
 import { raceCode, useChampionshipSeason, type Round, type SeasonState } from '../championship/season'
 import { useDefaultSeason } from '../championship/defaultSeason'
-import '../championship/championship.css'
 
 /** The Championship page on its default season (the previous season until two weeks before the next one starts). */
 export function ChampionshipRoute() {

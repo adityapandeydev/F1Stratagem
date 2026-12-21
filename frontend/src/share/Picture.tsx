@@ -1,6 +1,5 @@
 import type { CSSProperties, ReactElement, ReactNode } from 'react'
 import { SignatureMark, Wordmark } from '../brand/SignatureMark'
-import './picture.css'
 
 /** The three shapes a picture comes in, in px. */
 export const SHAPES = { Wide: [1200, 630], Square: [1080, 1080], Story: [1080, 1920] } as const

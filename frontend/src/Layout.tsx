@@ -6,7 +6,6 @@ import { Header } from './components/Header'
 import { RequestLine } from './components/RequestLine'
 import { headed, startMotion } from './motion/engine'
 import { openLinked } from './share/link'
-import './motion.css'
 
 const RoutePanel = forwardRef<HTMLDivElement, { children: ReactNode; covered: boolean }>(
   function RoutePanel({ children, covered }, ref) {

@@ -14,7 +14,4 @@
 
 /* season notes: what the "?" on a season marks */
 .notes-grid p { color: var(--muted); font-size: 13.5px; line-height: 1.55; }
-
-/* A race opens on four tiles */
-.race-table tr:has(td.on-podium) td { color: var(--text); font-weight: 700; }
 }

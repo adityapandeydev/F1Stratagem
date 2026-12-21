@@ -8,6 +8,9 @@ import { closeAccount, initials, openAccount, useAccount, useAccountDialog } fro
 import { AccountMenu } from '../account/AccountMenu'
 import { tip } from '../ui/tip'
 
+/** A section pointed at is about to be opened. A failed fetch is told by the page itself, once it is opened. */
+const ahead = (load: () => Promise<unknown>) => { load().catch(() => {}) }
+
 export function Header() {
   const { pathname } = useLocation()
   const { group, pill } = useSelectionPill<HTMLElement>(pathname)
@@ -24,7 +27,7 @@ export function Header() {
       <nav ref={group} className="tabs" aria-label="Main navigation">
         <span aria-hidden="true" ref={pill} className="navigation-pill" />
         {sections.map(s => (
-          <NavLink key={s.path} to={s.path} end={s.path === '/'}>
+          <NavLink key={s.path} to={s.path} end={s.path === '/'} onPointerEnter={() => ahead(s.load)} onFocus={() => ahead(s.load)}>
             <span className="tab-label">{s.label}</span>
           </NavLink>
         ))}

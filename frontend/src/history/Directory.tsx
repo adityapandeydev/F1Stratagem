@@ -12,9 +12,6 @@ import type { DirectoryEntry, HistoryDirectory } from '../api/types/history-dire
 import { EngineReliability } from './EngineReliability'
 import { HistoryNav } from './HistoryNav'
 import { tip } from '../ui/tip'
-import '../championship/championship.css'
-import '../seasons/seasons.css'
-import './history.css'
 import { sheet } from '../share/sheet'
 
 type Kind = 'drivers' | 'constructors' | 'engines' | 'nations'

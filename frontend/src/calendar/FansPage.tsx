@@ -11,8 +11,6 @@ import { Segments } from '../championship/Segments'
 import { calendarApi, turn, weekendLabel, type Venue } from './builderApi'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import { tip } from '../ui/tip'
-import './calendar.css'
-import './builder.css'
 
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 

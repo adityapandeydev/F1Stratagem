@@ -3,14 +3,32 @@
     "CircuitProfile": {
       "additionalProperties": false,
       "properties": {
+        "corner_kmh": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "event_key": {
           "type": "string"
         },
         "layout": {
           "type": "string"
         },
+        "like": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "measured": {
           "type": "boolean"
+        },
+        "outline": {
+          "items": {
+            "$ref": "#/$defs/OutlinePart"
+          },
+          "type": "array"
         },
         "reason": {
           "type": "string"
@@ -35,9 +53,12 @@
         }
       },
       "required": [
+        "corner_kmh",
         "event_key",
         "layout",
+        "like",
         "measured",
+        "outline",
         "reason",
         "round",
         "sections",
@@ -67,6 +88,28 @@
         "id",
         "number",
         "team"
+      ],
+      "type": "object"
+    },
+    "OutlinePart": {
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "items": {
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "points"
       ],
       "type": "object"
     },
