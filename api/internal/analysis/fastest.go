@@ -25,6 +25,41 @@ type FastestLapsResponse struct {
 	Parts   []string        `json:"parts"`
 	// the weather the timing feed reported during the session; nil when it reported none
 	Weather *SessionWeather `json:"weather"`
+	// set when the quickest lap is a disqualified driver's: the official list leaves it out
+	Disqualified *DisqualifiedBest `json:"disqualified"`
+}
+
+// DisqualifiedBest is the quickest lap of a race whose driver was disqualified, and the quickest of the others, which is the
+// official fastest lap.
+type DisqualifiedBest struct {
+	Driver    LapDriver `json:"driver"`
+	TimeS     float64   `json:"time_s"`
+	Official  LapDriver `json:"official"`
+	OfficialS float64   `json:"official_s"`
+}
+
+func disqualifiedBest(drivers []FastLapDriver, results []history.ResultRow) *DisqualifiedBest {
+	out := map[string]bool{}
+	for _, r := range results {
+		out[r.Driver.ID] = r.PositionText == "D"
+	}
+	var first, official *FastLapDriver
+	for i := range drivers {
+		d := &drivers[i]
+		if d.Best == nil {
+			continue
+		}
+		if first == nil || d.Best.TimeS < first.Best.TimeS {
+			first = d
+		}
+		if !out[d.Driver.ID] && (official == nil || d.Best.TimeS < official.Best.TimeS) {
+			official = d
+		}
+	}
+	if official == nil || first == official {
+		return nil
+	}
+	return &DisqualifiedBest{Driver: first.Driver, TimeS: first.Best.TimeS, Official: official.Driver, OfficialS: official.Best.TimeS}
 }
 
 // SessionWeather is the range of the session's weather readings (about one a minute): track and air temperature in °C,
@@ -185,6 +220,17 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	defer rows.Close()
 	out := FastestLapsResponse{Event: ev, Session: session, Drivers: []FastLapDriver{}, Parts: []string{}}
 	qualifying := session == "qualifying" || session == "sprint_qualifying"
+	var results []history.ResultRow
+	if session == "race" || session == "sprint" {
+		if results, err = s.officialResults(ctx, event, session); err != nil {
+			return FastestLapsResponse{}, err
+		}
+	}
+	// the race ends with the last lap of the result: laps driven after it (a flag waved too early) are not part of it
+	lastLap := math.MaxInt
+	if w := winnerOf(results); w != nil && w.Laps != nil && *w.Laps > 0 {
+		lastLap = *w.Laps
+	}
 	type timed struct {
 		driver int
 		lap    int
@@ -221,6 +267,9 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 				Team: TeamRef{ID: teamID, Name: teamName}}, Parts: []PartBest{}})
 		}
 		d := &out.Drivers[i]
+		if lap > lastLap {
+			continue
+		}
 		if del {
 			d.Deleted++
 			continue
@@ -295,6 +344,7 @@ func (s *Store) FastestLaps(ctx context.Context, event, session string) (Fastest
 	if len(out.Drivers) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s laps for %s", session, event)
 	}
+	out.Disqualified = disqualifiedBest(out.Drivers, results)
 	b := &out.Best
 	for i := range out.Drivers {
 		d := &out.Drivers[i]

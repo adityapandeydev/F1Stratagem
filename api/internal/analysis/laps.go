@@ -2,8 +2,11 @@ package analysis
 
 import (
 	"context"
+	"errors"
 	"net/http"
+	"sort"
 
+	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -49,7 +52,7 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		return LapsResponse{}, err
 	}
 	defer rows.Close()
-	out := LapsResponse{Event: ev, Session: session, Drivers: []LapDriver{}}
+	out := LapsResponse{Event: ev, Session: session, Drivers: []LapsDriver{}}
 	c := &out.Columns
 	seen := map[string]bool{}
 	for rows.Next() {
@@ -67,7 +70,7 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		}
 		if !seen[id] {
 			seen[id] = true
-			out.Drivers = append(out.Drivers, LapDriver{ID: id, Code: code, Number: number, Team: TeamRef{ID: teamID, Name: teamName}})
+			out.Drivers = append(out.Drivers, LapsDriver{ID: id, Code: code, Number: number, Team: TeamRef{ID: teamID, Name: teamName}})
 		}
 		c.Driver, c.Lap, c.LapTimeS = append(c.Driver, id), append(c.Lap, lap), append(c.LapTimeS, lt)
 		c.Sector1S, c.Sector2S, c.Sector3S = append(c.Sector1S, s1), append(c.Sector2S, s2), append(c.Sector3S, s3)
@@ -83,5 +86,76 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 	if out.Count == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s laps for %s", session, event)
 	}
+	results, err := s.officialResults(ctx, event, session)
+	if err != nil {
+		return out, err
+	}
+	finishingOrder(&out, results)
 	return out, nil
+}
+
+// officialResults: the classification of a race or sprint, empty while it is not published.
+func (s *Store) officialResults(ctx context.Context, event, session string) ([]history.ResultRow, error) {
+	r, err := s.history.Results(ctx, event, session)
+	var none *web.Error
+	if errors.As(err, &none) && none.Status == http.StatusNotFound {
+		return nil, nil
+	}
+	return r.Results, err
+}
+
+// winnerOf: the winner's row; nil while there is no result.
+func winnerOf(results []history.ResultRow) *history.ResultRow {
+	for i, r := range results {
+		if r.Position != nil && *r.Position == 1 {
+			return &results[i]
+		}
+	}
+	return nil
+}
+
+// finishingOrder gives the drivers their official place and time behind the winner and puts them in that order. Drivers
+// without a place come after the others, by laps completed and then their place on the road at the end of the last one.
+func finishingOrder(out *LapsResponse, results []history.ResultRow) {
+	type road struct{ laps, last, position int }
+	onRoad := map[string]road{}
+	for i, id := range out.Columns.Driver {
+		r := onRoad[id]
+		r.laps++
+		if lap := out.Columns.Lap[i]; lap >= r.last {
+			r.last, r.position = lap, 99
+			if p := out.Columns.Position[i]; p != nil {
+				r.position = *p
+			}
+		}
+		onRoad[id] = r
+	}
+	official := map[string]history.ResultRow{}
+	for _, r := range results {
+		official[r.Driver.ID] = r
+	}
+	winner := winnerOf(results)
+	for i := range out.Drivers {
+		d := &out.Drivers[i]
+		r := official[d.ID]
+		d.Place = r.Position
+		if winner != nil && winner.TimeMS != nil && r.TimeMS != nil && r.Laps != nil && winner.Laps != nil && *r.Laps == *winner.Laps {
+			behind := float64(*r.TimeMS-*winner.TimeMS) / 1000
+			d.BehindS = &behind
+		}
+	}
+	sort.SliceStable(out.Drivers, func(a, b int) bool {
+		x, y := out.Drivers[a], out.Drivers[b]
+		if x.Place != nil && y.Place != nil {
+			return *x.Place < *y.Place
+		}
+		if x.Place != nil || y.Place != nil {
+			return x.Place != nil
+		}
+		p, q := onRoad[x.ID], onRoad[y.ID]
+		if p.laps != q.laps {
+			return p.laps > q.laps
+		}
+		return p.position < q.position
+	})
 }

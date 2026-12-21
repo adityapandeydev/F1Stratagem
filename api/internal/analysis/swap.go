@@ -853,9 +853,13 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	sx, okx := f.skill[kind][dseason{x, xs}]
 	sd, okd := f.skill[kind][dseason{d, season}]
 	if !okx || !okd {
-		who := x
+		who := px.ref(x).Name
 		if okx {
-			who = d
+			p, err := s.people(ctx, season)
+			if err != nil {
+				return out, err
+			}
+			who = p.ref(d).Name
 		}
 		out.Reason = reason("No " + kindWord(kind) + " skill for " + who + ": no teammate comparison that season.")
 		return out, nil

@@ -2,6 +2,7 @@
 
 export interface EventFastestLaps {
   best: FastBest
+  disqualified: DisqualifiedBest | null
   drivers: FastLapDriver[]
   event: Event
   parts: string[]
@@ -18,6 +19,22 @@ export interface FastBest {
   s2: number | null
   s3: number | null
   st: number | null
+}
+export interface DisqualifiedBest {
+  driver: LapDriver
+  official: LapDriver
+  official_s: number
+  time_s: number
+}
+export interface LapDriver {
+  code: string
+  id: string
+  number: string
+  team: TeamRef
+}
+export interface TeamRef {
+  id: string
+  name: string
 }
 export interface FastLapDriver {
   best: FastLap | null
@@ -47,16 +64,6 @@ export interface FastLap {
   time_s: number
   track_c: number | null
   tyre_age: number | null
-}
-export interface LapDriver {
-  code: string
-  id: string
-  number: string
-  team: TeamRef
-}
-export interface TeamRef {
-  id: string
-  name: string
 }
 export interface PartBest {
   lap: number

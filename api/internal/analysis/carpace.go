@@ -4,7 +4,6 @@ import (
 	"context"
 	"math"
 	"slices"
-	"sort"
 
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
@@ -192,11 +191,4 @@ func carPace(cars map[int]carRace, rounds []int, round *int, f *fullFit, kind, x
 	}
 	se := 1.2533 * math.Sqrt(ss/float64(n-1)) / math.Sqrt(float64(n))
 	return carPaceResult{value: median(vs), spread: se * se, coef: sum, races: n}, true
-}
-
-// sortedRounds: a copy, ascending.
-func sortedRounds(r []int) []int {
-	out := append([]int(nil), r...)
-	sort.Ints(out)
-	return out
 }

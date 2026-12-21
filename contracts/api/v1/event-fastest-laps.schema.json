@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "DisqualifiedBest": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "official": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "official_s": {
+          "type": "number"
+        },
+        "time_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver",
+        "official",
+        "official_s",
+        "time_s"
+      ],
+      "type": "object"
+    },
     "Event": {
       "additionalProperties": false,
       "properties": {
@@ -286,6 +310,16 @@
         "best": {
           "$ref": "#/$defs/FastBest"
         },
+        "disqualified": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DisqualifiedBest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "drivers": {
           "items": {
             "$ref": "#/$defs/FastLapDriver"
@@ -317,6 +351,7 @@
       },
       "required": [
         "best",
+        "disqualified",
         "drivers",
         "event",
         "parts",

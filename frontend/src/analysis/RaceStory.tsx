@@ -48,16 +48,17 @@ function build(data: EventLaps): Driver[] {
     by.set(c.driver[i], list)
   }
   const seen = new Map<string, number>()
-  const drivers = [...data.drivers].sort((a, b) => Number(a.number) - Number(b.number)).map(d => {
+  // the shades of teammates by car number, the drivers in the official finishing order the API sends
+  const step = new Map([...data.drivers].sort((a, b) => Number(a.number) - Number(b.number)).map(d => {
+    const n = seen.get(d.team.id) ?? 0
+    seen.set(d.team.id, n + 1)
+    return [d.id, n]
+  }))
+  return data.drivers.map(d => {
     const laps = (by.get(d.id) ?? []).sort((a, b) => a.lap - b.lap)
-    const step = seen.get(d.team.id) ?? 0
-    seen.set(d.team.id, step + 1)
-    const last = laps.at(-1)
-    // classified order: laps completed first, then the place on the last lap
-    return { id: d.id, code: d.code || d.id.slice(0, 3).toUpperCase(), team: d.team.name, step, laps, byLap: new Map(laps.map(l => [l.lap, l])),
-      finish: (1000 - laps.length) * 100 + (last?.position ?? 99) }
+    return { id: d.id, code: d.code || d.id.slice(0, 3).toUpperCase(), team: d.team.name, step: step.get(d.id) ?? 0, laps, byLap: new Map(laps.map(l => [l.lap, l])),
+      place: d.place, behind: d.behind_s }
   })
-  return drivers.sort((a, b) => a.finish - b.finish)
 }
 
 /** Pick a race first: the laps views are per race. */

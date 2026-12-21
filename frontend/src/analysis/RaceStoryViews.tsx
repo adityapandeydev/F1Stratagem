@@ -15,8 +15,16 @@ const rsRow = 'gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[ca
 /** One lap of one driver. */
 export type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
   age: number | null; pitIn: boolean; pitOut: boolean; clean: boolean; track: string | null; fresh: boolean | null }
-/** One driver's race: laps by lap number, final place, team and shade among teammates. */
-export type Driver = { id: string; code: string; team: string; step: number; laps: Lap[]; byLap: Map<number, Lap>; finish: number }
+/** One driver's race: laps by lap number, team and shade among teammates, the official place and time behind the winner (both after
+ *  penalties; null when there is none). */
+export type Driver = { id: string; code: string; team: string; step: number; laps: Lap[]; byLap: Map<number, Lap>; place: number | null; behind: number | null }
+
+/** The driver first across the line when the official winner is another one: a penalty or a disqualification decided the race. */
+export function firstOnRoad(drivers: Driver[]): Driver | undefined {
+  const winner = drivers[0], last = winner?.laps.at(-1)?.lap
+  const first = drivers.find(d => d.laps.at(-1)?.lap === last && d.laps.at(-1)?.position === 1)
+  return first && first !== winner ? first : undefined
+}
 
 export const fmtLap = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
 const WET = new Set(['INTERMEDIATE', 'WET'])
@@ -49,8 +57,7 @@ export function WhatHappened({ drivers, ev, year }: { drivers: Driver[]; ev: Eve
   const leader = lapsN.map(n => drivers.find(d => d.byLap.get(n)?.position === 1)?.id)
   const changes = leader.filter((id, i) => i > 0 && id && leader[i - 1] && id !== leader[i - 1]).length
   const winner = drivers[0], second = drivers[1]
-  const wl = winner?.laps.at(-1), sl = wl ? second?.byLap.get(wl.lap) : undefined
-  const margin = wl?.end != null && sl?.end != null ? sl.end - wl.end : null
+  const margin = second?.behind ?? null, road = firstOnRoad(drivers)
   const nLaps = (k: string) => neutral.filter(p => p.kind === k && p.from_lap != null).reduce((a, p) => a + (p.to_lap ?? p.from_lap!) - p.from_lap! + 1, 0)
   const out = (ev?.drivers ?? []).filter(r => r.cause && r.cause_group !== 'dns' && r.laps != null).sort((a, b) => a.laps! - b.laps!)
   const maxRain = Math.max(...rain), wetLaps = rain.filter(r => r > 0).length
@@ -87,7 +94,7 @@ export function WhatHappened({ drivers, ev, year }: { drivers: Driver[]; ev: Eve
       <span/>
       <span className="gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[calc(var(--n)_*_9px)]">{lapsN.map(n => <small className="text-muted text-[10px] text-center" key={n}>{n === 1 || n % tick === 0 ? n : ''}</small>)}</span>
     </div>
-    <Method m={storySummary}/>
+    <Method m={storySummary} notes={[road && [`${road.code} crossed the line first`, `${ev?.drivers.find(r => r.driver.code === road.code)?.cause_group === 'dsq' ? `${road.code} was disqualified after the race` : 'A time penalty changed the order'}: the official result has ${winner.code} first. The charts below show the order on the road.`]]}/>
   </Card>
 }
 

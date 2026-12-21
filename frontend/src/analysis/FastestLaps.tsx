@@ -118,7 +118,8 @@ function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps;
           <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
         </tr> })}</tbody>
     </table></div>
-    <Method m={fastestLaps} c={{ quali: qualifying, weather: w ? <>The track was {range(w.track_min, w.track_max)} and the air {range(w.air_min, w.air_max)}{w.rain ? ', with rain reported' : ''}. Best sectors, session best: {b.ideal != null ? lapTime(b.ideal) : '–'}.</> : 'No temperature readings for this session.' }}/>
+    <Method m={fastestLaps} c={{ quali: qualifying, weather: w ? <>The track was {range(w.track_min, w.track_max)} and the air {range(w.air_min, w.air_max)}{w.rain ? ', with rain reported' : ''}. Best sectors, session best: {b.ideal != null ? lapTime(b.ideal) : '–'}.</> : 'No temperature readings for this session.' }}
+      notes={[data.disqualified && [`${data.disqualified.driver.code} was disqualified`, `The official fastest lap is ${data.disqualified.official.code}'s ${lapTime(data.disqualified.official_s)}: the result leaves out ${data.disqualified.driver.code}'s ${lapTime(data.disqualified.time_s)}.`]]}/>
   </Card>
 }
 

@@ -3,7 +3,7 @@
 export interface EventLaps {
   columns: LapColumns
   count: number
-  drivers: LapDriver[]
+  drivers: LapsDriver[]
   event: Event
   session: string
 }
@@ -28,10 +28,12 @@ export interface LapColumns {
   track_status: (string | null)[]
   tyre_age: (number | null)[]
 }
-export interface LapDriver {
+export interface LapsDriver {
+  behind_s: number | null
   code: string
   id: string
   number: string
+  place: number | null
   team: TeamRef
 }
 export interface TeamRef {

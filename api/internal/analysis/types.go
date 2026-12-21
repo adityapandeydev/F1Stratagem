@@ -211,11 +211,12 @@ type LapSessionsResponse struct {
 	Sessions []LapSession  `json:"sessions"`
 }
 
-// LapsResponse holds a session's laps column by column: entry i of every column is lap i. Times in seconds.
+// LapsResponse holds a session's laps column by column: entry i of every column is lap i. Times in seconds. Drivers are in
+// the official finishing order.
 type LapsResponse struct {
 	Event   history.Event `json:"event"`
 	Session string        `json:"session"`
-	Drivers []LapDriver   `json:"drivers"`
+	Drivers []LapsDriver  `json:"drivers"`
 	Count   int           `json:"count"`
 	Columns LapColumns    `json:"columns"`
 }
@@ -225,6 +226,18 @@ type LapDriver struct {
 	Code   string  `json:"code"`
 	Number string  `json:"number"`
 	Team   TeamRef `json:"team"`
+}
+
+// LapsDriver is one driver of the session with the official result: Place in the classification and BehindS, the time to
+// the winner, both after penalties and disqualifications. BehindS is null for a car a lap or more down or out of the race,
+// Place until the result is published (the order is then the one on the road).
+type LapsDriver struct {
+	ID      string   `json:"id"`
+	Code    string   `json:"code"`
+	Number  string   `json:"number"`
+	Team    TeamRef  `json:"team"`
+	Place   *int     `json:"place"`
+	BehindS *float64 `json:"behind_s"`
 }
 
 type LapColumns struct {

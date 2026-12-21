@@ -42,7 +42,7 @@ export const safetyCarLuck = method({ id: 'safety-car-luck', area: 'Race', card:
 export const storySummary = method({ id: 'story-summary', area: 'Race', card: 'Race summary, lap by lap', at: at('race-story'), parts: () => [
   ['Track', "Each lap's status: the safety car, virtual safety car and red flag periods from race control; yellow where any car's lap had a yellow flag."],
   ['Rain', 'The share of the cars running that lap on intermediates or wets.'], ['Stops', 'Cars entering the pit lane on that lap.'],
-  ["Winner's margin", 'The gap to second at the line.'], ['×', 'A car out of the race on that lap.']] })
+  ["Winner and margin", 'From the official result, after penalties and disqualifications.'], ['×', 'A car out of the race on that lap.']] })
 
 export const fastestLaps = method<{ quali: boolean; weather: React.ReactNode }>({ id: 'fastest-laps', area: 'Race', card: 'Fastest laps', at: at('fastest-laps'), parts: c => [
   ['The lap', `Each driver's quickest lap of the session${c.quali ? ', from any part of qualifying (not the qualifying order)' : ''}. Deleted laps never count, nor do out-laps and in-laps.`],

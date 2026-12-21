@@ -16,8 +16,8 @@ export function storyPicture({ drivers, names, summary, when, year, session }: {
   const name = (d: Driver) => names.get(d.id) ?? d.code
   const leads = Array.from({ length: laps }, (_, i) => drivers.find(d => d.byLap.get(i + 1)?.position === 1)?.id)
   const changes = leads.filter((id, i) => i > 0 && id && leads[i - 1] && id !== leads[i - 1]).length
-  const end = winner.laps.at(-1)?.end, grid = summary?.podium.find(p => p.driver.id === winner.id)
-  const behind = (d: Driver) => { const e = d.byLap.get(laps)?.end; return d === winner ? `${laps} laps` : e != null && end != null ? `+${(e - end).toFixed(1)} s` : '' }
+  const grid = summary?.podium.find(p => p.driver.id === winner.id)
+  const behind = (d: Driver) => d === winner ? `${laps} laps` : d.behind != null ? `+${d.behind.toFixed(1)} s` : ''
   const from = grid?.pit_lane_start ? ', from the pit lane' : grid?.grid ? `, from ${onGrid(grid.grid)}` : ''
   const facts = [plural(changes, 'lead change'), ...(summary ? [plural(summary.stops, 'pit stop'), plural(summary.sc, 'safety car')] : [])]
   // in colour: those who finished in the first ten, as far as their names fit at the end of the lines
@@ -28,7 +28,8 @@ export function storyPicture({ drivers, names, summary, when, year, session }: {
     const path = (d: Driver) => d.laps.reduce((s, l, i) => l.position == null ? s : s + `${!s || d.laps[i - 1]?.position == null ? 'M' : 'L'}${x(l.lap).toFixed(1)},${y(l.position).toFixed(1)}`, '')
     // the names stand at the end of their lines, pushed apart where they would touch
     const ends: { d: Driver; at: number }[] = []
-    for (const d of shown) { const p = d.laps.findLast(l => l.position != null)?.position; if (p) ends.push({ d, at: Math.max(y(p) + fs * .36, (ends.at(-1)?.at ?? -99) + fs * .98) }) }
+    const onRoad = (d: Driver) => d.laps.findLast(l => l.position != null)?.position
+    for (const d of [...shown].sort((a, b) => (onRoad(a) ?? 99) - (onRoad(b) ?? 99))) { const p = onRoad(d); if (p) ends.push({ d, at: Math.max(y(p) + fs * .36, (ends.at(-1)?.at ?? -99) + fs * .98) }) }
     const chart = <svg viewBox={`0 0 ${W} ${H}`} style={{ width: W, height: H }} className="self-end">
       {[1, 5, 10, 15, 20].filter(p => p <= n).map(p => <line key={p} x1="0" x2={W - R} y1={y(p)} y2={y(p)} stroke="var(--line)"/>)}
       {drivers.slice(10).map(d => <path key={d.id} d={path(d)} fill="none" stroke="var(--quiet)" strokeOpacity=".3" strokeWidth={fs / 10}/>)}

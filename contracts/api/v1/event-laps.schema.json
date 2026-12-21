@@ -212,9 +212,15 @@
       ],
       "type": "object"
     },
-    "LapDriver": {
+    "LapsDriver": {
       "additionalProperties": false,
       "properties": {
+        "behind_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "code": {
           "type": "string"
         },
@@ -224,14 +230,22 @@
         "number": {
           "type": "string"
         },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "team": {
           "$ref": "#/$defs/TeamRef"
         }
       },
       "required": [
+        "behind_s",
         "code",
         "id",
         "number",
+        "place",
         "team"
       ],
       "type": "object"
@@ -247,7 +261,7 @@
         },
         "drivers": {
           "items": {
-            "$ref": "#/$defs/LapDriver"
+            "$ref": "#/$defs/LapsDriver"
           },
           "type": "array"
         },

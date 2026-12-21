@@ -76,7 +76,6 @@ func (s *Store) QualiRuns(ctx context.Context, event, session, driver string) (Q
 	}
 	defer rows.Close()
 	idx := map[string]int{}
-	order := []string{}
 	for rows.Next() {
 		var (
 			d                      LapDriver
@@ -92,7 +91,6 @@ func (s *Store) QualiRuns(ctx context.Context, event, session, driver string) (Q
 		if !ok {
 			k = len(out.Drivers)
 			idx[d.Number] = k
-			order = append(order, d.Number)
 			out.Drivers = append(out.Drivers, QualiRunDriver{Driver: d, Runs: []QualiRun{}})
 		}
 		out.Drivers[k].Runs = append(out.Drivers[k].Runs, q)
