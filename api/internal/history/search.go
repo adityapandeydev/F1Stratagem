@@ -21,6 +21,7 @@ type SearchIndex struct {
 type SearchDriver struct {
 	ID          string  `json:"id"`
 	Name        string  `json:"name"`
+	Family      string  `json:"family"`
 	Code        *string `json:"code"`
 	Number      *string `json:"number"`
 	Nationality string  `json:"nationality"`
@@ -97,20 +98,20 @@ func (s *Store) SearchIndex(ctx context.Context) (SearchIndex, error) {
 		idx[d.ID] = len(out.Drivers)
 		out.Drivers = append(out.Drivers, e)
 	}
-	rows, err := s.pool.Query(ctx, `select distinct on (driver_id) driver_id, driver_code, car_number from analysis.event_results_current
+	rows, err := s.pool.Query(ctx, `select distinct on (driver_id) driver_id, driver_code, car_number, coalesce(driver_family_name, '') from analysis.event_results_current
 		where `+notSealed+` and session = 'race' and driver_id is not null order by driver_id, event_key desc`, sealed)
 	if err != nil {
 		return out, err
 	}
 	for rows.Next() {
-		var id string
+		var id, family string
 		var code, number *string
-		if err := rows.Scan(&id, &code, &number); err != nil {
+		if err := rows.Scan(&id, &code, &number, &family); err != nil {
 			rows.Close()
 			return out, err
 		}
 		if i, ok := idx[id]; ok {
-			out.Drivers[i].Code, out.Drivers[i].Number = code, number
+			out.Drivers[i].Code, out.Drivers[i].Number, out.Drivers[i].Family = code, number, family
 		}
 	}
 	rows.Close()

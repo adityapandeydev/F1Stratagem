@@ -78,6 +78,9 @@
             "null"
           ]
         },
+        "family": {
+          "type": "string"
+        },
         "first_season": {
           "type": "integer"
         },
@@ -130,6 +133,7 @@
       },
       "required": [
         "code",
+        "family",
         "first_season",
         "id",
         "last_season",

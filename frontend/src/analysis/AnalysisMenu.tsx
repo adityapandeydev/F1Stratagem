@@ -6,9 +6,7 @@ import { raceCode } from '../championship/season'
 import { useSelectionPill } from '../components/useSelectionPill'
 import { shortName } from '../seasons/shared'
 import { tip } from '../ui/tip'
-import { groups, readyView, views, type View } from './views'
-
-const ICONS = { line: 'M2 14 8 8l5 4 6-8 7 3', columns: 'M3 16V9m6 7V4m6 12V7m6 9v-4', bars: 'M3 4h20M3 10h13M3 16h8', dots: 'M4 15h.1M10 9h.1M16 12h.1M22 4h.1', cross: 'M3 4c10 0 10 12 20 12M3 16C13 16 13 4 23 4' }
+import { ICONS, groups, readyView, views, type View } from './views'
 
 /** The view each group opens on: the one last read there. */
 const last: Record<View['group'], string> = { Car: 'race-pace', Race: 'race-story', Drivers: 'teammates' }

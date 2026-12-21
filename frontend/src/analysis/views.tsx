@@ -7,8 +7,11 @@ import { Hold } from '../motion/Hold'
 type Shown = { year: number; round?: number; asOf?: string; races: SeasonRaces['races'] }
 type Draw = (p: Shown) => ReactNode
 
+/** The small drawings of the views, in a 26 by 18 box. */
+export const ICONS = { line: 'M2 14 8 8l5 4 6-8 7 3', columns: 'M3 16V9m6 7V4m6 12V7m6 9v-4', bars: 'M3 4h20M3 10h13M3 16h8', dots: 'M4 15h.1M10 9h.1M16 12h.1M22 4h.1', cross: 'M3 4c10 0 10 12 20 12M3 16C13 16 13 4 23 4' }
+
 /** `line`: what the view holds, in a few words, in the menu. `load`: fetches the view's code, when it is opened or pointed at. */
-export type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; line: string; icon: 'line' | 'columns' | 'bars' | 'dots' | 'cross'
+export type View = { id: string; group: 'Car' | 'Race' | 'Drivers'; label: string; line: string; icon: keyof typeof ICONS
   tag?: string; allTime?: boolean; since?: number; load: () => Promise<Draw> }
 
 const pace = (session: 'race' | 'qualifying') => async (): Promise<Draw> => {

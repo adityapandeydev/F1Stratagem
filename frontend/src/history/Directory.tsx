@@ -1,6 +1,6 @@
 import { useTitle } from '../ui/title'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -86,7 +86,9 @@ const directoryTable = (rows: DirectoryEntry[], kind: Kind, current?: number) =>
 export function Directory({ kind }: { kind: Kind }) {
   const state = useApi(signal => getJson<HistoryDirectory>(`/api/v1/history/${kind}`, signal), [kind])
   const [filter, setFilter] = useState<Filter>('All')
-  const [query, setQuery] = useState('')
+  // search opens the list on one name (?q=)
+  const asked = useSearchParams()[0].get('q') ?? '', [query, setQuery] = useState(asked)
+  useEffect(() => { setQuery(asked) }, [asked])
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: 'wins', desc: true })
   const [shown, setShown] = useState(PAGE)
   const L = labels[kind], columns = columnsOf[kind]

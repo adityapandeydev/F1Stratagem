@@ -21,6 +21,7 @@ export interface SearchCircuit {
 }
 export interface SearchDriver {
   code: string | null
+  family: string
   first_season: number
   id: string
   last_season: number

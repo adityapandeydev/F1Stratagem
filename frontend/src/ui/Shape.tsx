@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 
 /** The kinds of chart on the site, each with its own empty form. */
-export type ShapeName = 'bars' | 'sides' | 'lines' | 'dots' | 'ranges' | 'matrix' | 'table' | 'map' | 'lanes' | 'network' | 'figure' | 'globe' | 'list'
+export type ShapeName = 'bars' | 'sides' | 'lines' | 'dots' | 'ranges' | 'matrix' | 'table' | 'map' | 'lanes' | 'network' | 'figure' | 'globe' | 'list' | 'cards'
 
 const NAMES = [92, 78, 104, 70, 88, 66, 98, 74, 84, 72, 94, 80]
 const times = (n: number, f: (i: number) => ReactNode) => Array.from({ length: n }, (_, i) => f(i))
@@ -29,6 +29,7 @@ export function Shape({ name: kind, rows, fill, label }: { name: ShapeName; rows
       : kind === 'network' ? plot(<g className="sk-points">{POINTS}</g>, '0 0 600 260')
       : kind === 'globe' ? plot(<><circle cx="130" cy="130" r="122"/>{[40, 86].map(r => <ellipse key={r} cx="130" cy="130" rx={r} ry="122"/>)}{[70, 130, 190].map(y => { const h = Math.sqrt(122 ** 2 - (y - 130) ** 2); return <line key={y} x1={130 - h} x2={130 + h} y1={y} y2={y}/> })}</>, '0 0 260 260')
       : kind === 'figure' ? <div className="sk-figure"><span className="sk-text"/><span className="sk-text"/></div>
+      : kind === 'cards' ? <div className="sk-tiles">{times(rows ?? 12, i => <div key={i}>{name(i)}<i/></div>)}</div>
       : times(n, i => <div key={i} className="sk-item"><i/>{name(i)}</div>)
     }</div>
   </div>
