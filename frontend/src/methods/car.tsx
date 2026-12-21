@@ -28,10 +28,6 @@ export const cpCorner = method({ id: 'car-corner', area: 'Car', card: 'Every cor
   ['Braking point', "How far before their lowest speed in the turn each driver's speed began to fall (the highest speed before it, back to the previous turn and at most 600 m), with the speed there. Only turns taking 30 km/h or more off have one."],
   ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.']] })
 
-export const cpShare = method({ id: 'car-share', area: 'Car', card: 'Straights and corners', at: at('car-profile'), parts: () => [
-  ['The bar', "Share of the session's quickest lap spent on straights and in each kind of corner section. A part under 7 % of the lap is left unlabelled: hover it for its share."],
-  ['The kinds', 'Slow corners: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over.']] })
-
 export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What each circuit asks for', at: at('car-profile'), parts: () => [
   ['Flat out', "The share of the session's quickest lap spent on straights."],
   ['The kinds', 'A corner section runs from the end of one straight to the start of the next. Slow: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over. A corner taken without lifting belongs to the straight.'],

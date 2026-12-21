@@ -27,7 +27,7 @@ import { CrewLoss } from './CrewLoss'
 import { StintChart, StintLegend } from './StrategyViews'
 import { Plans } from './Plans'
 import { StopLanes } from './StopLanes'
-import { useFamilyNames } from './names'
+import { useResults } from './names'
 import { storyPicture } from './StoryPicture'
 import type { Neutralisation } from '../api/types/event-race-events'
 import { tip } from '../ui/tip'
@@ -109,7 +109,7 @@ function RaceStoryFor({ year, round, session, race, switcher }: { year: number; 
   const id = session === 'Race' ? 'race' : 'sprint'
   const ev = useApi(signal => api.raceEvents(eventKey(year, round), id, signal), [year, round, id])
   const neutral = ev.status === 'ok' ? ev.data.neutral : []
-  const summary = useApi(signal => api.raceSummary(eventKey(year, round), id, signal), [year, round, id]), names = useFamilyNames(eventKey(year, round), true)
+  const summary = useApi(signal => api.raceSummary(eventKey(year, round), id, signal), [year, round, id]), results = useResults(eventKey(year, round)), names = new Map(results.map(r => [r.driver.id, `${r.driver.given_name} ${r.driver.family_name}`] as const))
   // Top 10: the first ten finishers in colour, the rest of the field in grey behind them
   const hi = new Set((scope === 'Top 10' ? drivers.slice(0, 10) : drivers).map(d => d.id))
   return <Gate state={state} year={year} of="race-story">
@@ -123,7 +123,7 @@ function RaceStoryFor({ year, round, session, race, switcher }: { year: number; 
     <Card className="champ-full" eyebrow="Race trace" title="Gap to the leader" table={false}><RaceTrace drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
     <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver" table={false}><LapRows drivers={drivers} year={year} focus={focus}/></Card>
     <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times" table={false}><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
-    <Duel drivers={drivers} year={year} neutral={neutral} names={names} race={race ? shortName(race.event.name) : `round ${round}`}/>
+    <Duel drivers={drivers} ends={new Map(results.map(r => [r.driver.id, r.position_text] as const))} year={year} neutral={neutral} names={names} race={race ? shortName(race.event.name) : `round ${round}`}/>
     <div className={`[&.rs-stack]:gap-(--section-gap) [&.rs-stack]:grid ${traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}`}>
       <RaceConsistency year={year} round={round} session={id} laps={ev.status === 'ok' ? ev.data.laps : null} steps={new Map(drivers.map(d => [d.code, d.step]))}/>
       <RaceTraffic year={year} round={round} session={id} view={traffic} setView={setTraffic}/>

@@ -52,7 +52,7 @@ export const cards = (main: Element) => [...main.querySelectorAll<HTMLElement>(C
 /** What the page is about: its season or race, then its name. */
 function pageWords(main: Element): string[] {
   const h1 = main.querySelector('h1'), own = [...(h1?.childNodes ?? [])].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.nodeValue).join('').trim()
-  const eyebrow = words(main.querySelector('header .eyebrow, .eyebrow')).replace(/^(Analysis|History|Calendar|Championship)\s*·\s*/i, '')
+  const eyebrow = words(main.querySelector('header .eyebrow, .eyebrow')).replace(/^(Analysis|History|Calendar|Championship)\s*·\s*|^←\s*/i, '')
   const name = own || words(h1)
   return [eyebrow.toLowerCase() === name.toLowerCase() ? '' : eyebrow, name].filter(Boolean)
 }
@@ -123,8 +123,8 @@ function lineOf(card: HTMLElement): string {
 export function see(card: HTMLElement): Seen {
   const eyebrow = words(card.querySelector('.card-head .eyebrow, .eyebrow')), { own, page } = switches(card), when = pageWords(mainOf(card))
   const title = nameOf(card) || eyebrow || when[1]
-  const told = [title, eyebrow, ...when].join(' ').toLowerCase()
-  const filters = [...new Set([...own, ...page].map(s => s.words).filter(w => w && !told.includes(w.toLowerCase())))]
+  const plain = (s: string) => ` ${s.toLowerCase().replace(/[^\p{L}\p{N}+]+/gu, ' ').trim()} `, told = plain([title, eyebrow, ...when].join(' '))
+  const filters = [...new Set([...own, ...page].map(s => s.words).filter(w => w && !told.includes(plain(w))))]
   const body = bodyOf(card), trimmed = trim(body), rows = !body.querySelector('img') && [...body.querySelectorAll('*')].some(e => { // the same kind of thing again and again
     const first = e.children[1]
     return e.children.length > 6 && !e.closest('svg') && [...e.children].filter(c => c.tagName === first.tagName && c.className === first.className).length > 5 })

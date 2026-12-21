@@ -59,7 +59,7 @@ export function prepare(d: SearchIndex) {
   return { d, now, people, places, drivers, teams, circuits, races, latest, methods, pages, site, known }
 }
 export type Prepared = ReturnType<typeof prepare>
-export type Found = { hits: Hit[]; typed: string[]; meant?: string }
+type Found = { hits: Hit[]; typed: string[]; meant?: string }
 
 export function find(p: Prepared, text: string): Found {
   const all = wordsOf(text), useful = all.filter(w => !EMPTY.has(w)), typed = useful.length ? useful : all

@@ -238,7 +238,7 @@ function Explorer(p: ExplorerProps) {
             ? <Track3D map={p.map} laps={laps} length={length} t={t} mode={p.mode} view={p.view} follow={p.follow} onScrub={scrubD}/>
             : <div className="flex-1 relative min-h-[470px]"><Empty>No measured map of this layout yet.</Empty></div>}
           <TrackKey mode={p.mode} laps={laps}/>
-          <div className="lx-player px-4.5 py-3.5 gap-4.5 rounded-[20px] border border-dialog-line flex items-center bg-[color-mix(in_srgb,var(--map-bg)_75%,transparent)] [backdrop-filter:blur(16px)]">
+          <div className="lx-player px-4.5 py-3.5 gap-4.5 upto-560:flex-wrap upto-560:gap-y-3 rounded-[20px] border border-dialog-line flex items-center bg-[color-mix(in_srgb,var(--map-bg)_75%,transparent)] [backdrop-filter:blur(16px)]">
             <button type="button" className="size-11.5 rounded-circle flex-none bg-transparent bg-(image:--tab-ink) text-tab-ink-text grid items-center justify-items-center cursor-pointer shadow-(--tab-ink-shadow) transition-[transform] active:transform-[scale(.94)] enabled:cursor-pointer" aria-label={p.playing ? 'Pause' : 'Play'} onClick={() => { if (!p.playing && t >= p.tMax) p.setT(0); p.setPlaying(x => !x) }}>
               {p.playing ? <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5"/><rect x="10" y="1" width="5" height="16" rx="1.5"/></svg>
                 : <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15l13-7.5z"/></svg>}

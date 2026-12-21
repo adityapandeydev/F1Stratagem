@@ -1,8 +1,13 @@
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 
-/** The family names of an event's drivers by their id, or given and family name; empty until they are in. */
-export function useFamilyNames(event: string, full = false) {
+/** An event's official result; empty until it is in. */
+export function useResults(event: string) {
   const results = useApi(signal => api.results(event, signal), [event])
-  return new Map(results.status === 'ok' ? results.data.results.map(r => [r.driver.id, full ? `${r.driver.given_name} ${r.driver.family_name}` : r.driver.family_name] as const) : [])
+  return results.status === 'ok' ? results.data.results : []
+}
+
+/** The family names of an event's drivers by their id; empty until they are in. */
+export function useFamilyNames(event: string) {
+  return new Map(useResults(event).map(r => [r.driver.id, r.driver.family_name] as const))
 }

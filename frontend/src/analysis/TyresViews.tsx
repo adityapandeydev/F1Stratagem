@@ -29,7 +29,8 @@ export function StintDots({ stints, compounds, year }: { stints: StintWear[]; co
       <span className="pace-team"><i className="bg-(color:--series)"/>{d.code}<small className="upto-700:hidden">{teamDisplayName(d.team.name, year)}</small></span>
       <span className="relative h-6.5">
         {ticks.map(t => <i key={t} className={'inset-y-0 absolute w-px bg-line opacity-50 [&.zero]:bg-muted [&.zero]:opacity-80' + (Math.abs(t) < 1e-9 ? ' zero' : '')} style={{ left: `${x(t)}%` }}/>)}
-        {compounds.map(c => <i key={c.compound} className={'inset-y-0 border-l-[1.5px] border-l-(color:--compound) border-dashed absolute w-0 opacity-70 ' + cls(c.compound)} style={{ left: `${x(c.rate_s)}%` }}/>)}
+        {/* a rate no single stint comes near (a compound without measured stints) is off this scale; it stands in the key above */}
+        {compounds.filter(c => c.rate_s >= lo && c.rate_s <= hi).map(c => <i key={c.compound} className={'inset-y-0 border-l-[1.5px] border-l-(color:--compound) border-dashed absolute w-0 opacity-70 ' + cls(c.compound)} style={{ left: `${x(c.rate_s)}%` }}/>)}
         {own.map(s => <i key={'w' + s.stint} className={'top-[50%] border-t-[1.5px] border-t-(color:--compound) absolute h-0 opacity-45 ' + cls(s.compound)} style={{ left: `${x(s.rate_s - Z * s.se_s)}%`, width: `${x(s.rate_s + Z * s.se_s) - x(s.rate_s - Z * s.se_s)}%` }}/>)}
         {own.map(s => <span key={s.stint} className={'top-[50%] size-(--d) rounded-circle absolute transform-[translate(-50%,-50%)] bg-(color:--compound) [box-shadow:0_0_0_1.5px_var(--canvas)] [&.used]:border-[1.5px] [&.used]:border-(color:--compound) [&.used]:bg-[color-mix(in_srgb,var(--compound)_50%,transparent)] ' + cls(s.compound) + (s.fresh_tyre === false ? ' used' : '')}
           style={{ left: `${x(s.rate_s)}%`, '--d': `${7 + 9 * s.laps / maxLaps}px` } as CSSProperties}

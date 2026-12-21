@@ -43,7 +43,7 @@ function phasesOf(a: Driver, b: Driver, common: number[]) {
 }
 
 /** Two drivers through the race: the gap between them on the road, the tyres each was on, and who was quicker, all on the same laps. */
-export function Duel({ drivers, year, neutral, names, race }: { drivers: Driver[]; year: number; neutral: Neutralisation[]; names: Map<string, string>; race: string }) {
+export function Duel({ drivers, ends, year, neutral, names, race }: { drivers: Driver[]; ends: Map<string, string>; year: number; neutral: Neutralisation[]; names: Map<string, string>; race: string }) {
   const [first, setFirst] = useState(drivers[0]?.id ?? ''), [second, setSecond] = useState(drivers[1]?.id ?? '')
   const a = drivers.find(d => d.id === first), b = drivers.find(d => d.id === second)
   const common = a && b && a !== b ? a.laps.filter(l => b.byLap.has(l.lap)).map(l => l.lap) : [], phases = a && b ? phasesOf(a, b, common) : []
@@ -52,11 +52,11 @@ export function Duel({ drivers, year, neutral, names, race }: { drivers: Driver[
   return <Card className="champ-full" eyebrow={`Two drivers · ${race}`} title="Stint by stint" table={a && b ? sheet(phases, { 'From lap': p => p.from, 'To lap': p => p.to, [`${a.code}'s tyre`]: p => tyre(p.tyreA), [`${b.code}'s tyre`]: p => tyre(p.tyreB), 'Laps both clean': p => p.n,
       Quicker: p => p.by > 0 ? a.code : b.code, 'By (s a lap)': p => Math.abs(p.by), [`${a.code}'s average (s)`]: p => p.ta.length ? mean(p.ta) : null, [`${b.code}'s average (s)`]: p => p.tb.length ? mean(p.tb) : null, [`Laps won by ${a.code}`]: p => p.wonA, [`Laps won by ${b.code}`]: p => p.wonB }) : false}
     actions={<span className="gap-2.5 inline-flex items-center text-muted text-[13px]">{pick(first, second, setFirst, 'First driver')}<span data-screen="">against</span>{pick(second, first, setSecond, 'Second driver')}</span>}>
-    {!a || !b || !common.length ? <Empty>These two drove no lap of this race together.</Empty> : <Both a={a} b={b} common={common} phases={phases} year={year} neutral={neutral} names={names}/>}
+    {!a || !b || !common.length ? <Empty>These two drove no lap of this race together.</Empty> : <Both a={a} b={b} ends={ends} common={common} phases={phases} year={year} neutral={neutral} names={names}/>}
   </Card>
 }
 
-function Both({ a, b, common, phases, year, neutral, names }: { a: Driver; b: Driver; common: number[]; phases: ReturnType<typeof phasesOf>; year: number; neutral: Neutralisation[]; names: Map<string, string> }) {
+function Both({ a, b, ends, common, phases, year, neutral, names }: { a: Driver; b: Driver; ends: Map<string, string>; common: number[]; phases: ReturnType<typeof phasesOf>; year: number; neutral: Neutralisation[]; names: Map<string, string> }) {
   const g = usePhone() ? NARROW : WIDE, id = useId()
   // teammates are told apart by shade; drivers of different teams each wear their team's main colour
   const tint = (d: Driver): CSSProperties => colour(d.team, year, a.team === b.team ? d.step : 0)
@@ -79,7 +79,7 @@ function Both({ a, b, common, phases, year, neutral, names }: { a: Driver; b: Dr
     for (const yy of ys) { const box = [left - 5, yy - font, left + w + 5, yy + 4]; if (taken.every(t => box[2] < t[0] || box[0] > t[2] || box[3] < t[1] || box[1] > t[3])) { taken.push(box); return { s, x: left, y: yy } } }
     return null
   }
-  const ends = last && text(`${last.v < 0 ? '−' : '+'}${Math.abs(last.v).toFixed(1)} s`, x(last.n) + cell / 2, last.v > 0 ? [Math.max(top + 13, y(last.v) - 9)] : [Math.min(bottom - 5, y(last.v) + 18)], 'end', g.font + 2)
+  const final = last && text(`${last.v < 0 ? '−' : '+'}${Math.abs(last.v).toFixed(1)} s`, x(last.n) + cell / 2, last.v > 0 ? [Math.max(top + 13, y(last.v) - 9)] : [Math.min(bottom - 5, y(last.v) + 18)], 'end', g.font + 2)
   const pitted = (d: Driver, n: number) => [n - 1, n].some(k => d.byLap.get(k)?.pitIn) || !!d.byLap.get(n)?.pitOut || d.byLap.get(n)?.stint !== d.byLap.get(n - 1)?.stint
   const passes = line.flatMap((p, i) => { const was = line[i - 1]
     if (!was || was.n !== p.n - 1 || Math.sign(was.v) === Math.sign(p.v) || pitted(a, p.n) || pitted(b, p.n)) return []
@@ -93,10 +93,12 @@ function Both({ a, b, common, phases, year, neutral, names }: { a: Driver; b: Dr
   const sizes = quick.map(q => Math.abs(q.v)).sort((p, q) => p - q), far = Math.max(.3, sizes[Math.floor((sizes.length - 1) * .96)] ?? 0), mid = below + g.side + 48, high = (v: number) => Math.min(1, Math.abs(v) / far) * g.side
   const H = mid + g.side + 34, axis = [1, ...Array.from({ length: Math.floor(N / 10) }, (_, i) => (i + 1) * 10)]
   const average = (d: Driver) => { const t = cleanTimes(d.laps); return t.length ? `average clean lap ${fmtLap(mean(t))}` : 'no clean laps' }
-  const reached = a.place != null && b.place != null, behind = Math.abs(lapsA - lapsB)
+  // a retired car has a place in the result too, but did not reach the flag
+  const out = (d: Driver) => /^[RWNEF]/.test(ends.get(d.id) ?? ''), end = (d: Driver) => out(d) ? `Out on lap ${d.laps.at(-1)!.lap + (d.laps.at(-1)!.lap < N ? 1 : 0)}` : ends.get(d.id) === 'D' ? 'Disqualified' : d.place ? `P${d.place}` : 'Not classified'
+  const reached = !out(a) && !out(b) && a.place != null && b.place != null, behind = Math.abs(lapsA - lapsB)
   const road = last && reached && !behind && Math.sign(last.v) !== Math.sign(b.place! - a.place!)
   const head = (d: Driver, right?: boolean) => <div className={`tint gap-4 flex items-center min-w-0 upto-700:gap-2 ${right ? 'flex-row-reverse text-right' : ''}`} style={tint(d)}><i className="flex-none w-1.25 h-13.5 rounded-[3px] bg-(--series)"/>
-    <span className="min-w-0"><b className="block text-[clamp(16px,2.05vw,29px)] font-[720] tracking-[-.03em] leading-[1.1]">{names.get(d.id) ?? d.code}</b><small className="text-muted text-[13.5px] upto-700:text-[12px]">{d.place ? `P${d.place}` : 'Not classified'} · {average(d)}</small></span></div>
+    <span className="min-w-0"><b className="block text-[clamp(16px,2.05vw,29px)] font-[720] tracking-[-.03em] leading-[1.1]">{names.get(d.id) ?? d.code}</b><small className="text-muted text-[13.5px] upto-700:text-[12px]">{end(d)} · {average(d)}</small></span></div>
   const label = (l: { s: string; x: number; y: number } | null, cls = 'fill-ink font-semibold') => l && <text x={l.x} y={l.y} className={`${cls} stroke-canvas [paint-order:stroke]`} strokeWidth="3.5" strokeLinejoin="round">{l.s}</text>
 
   return <>
@@ -121,7 +123,7 @@ function Both({ a, b, common, phases, year, neutral, names }: { a: Driver; b: Dr
       {stops.map(s => { const at = line.find(p => p.n === s.n); return at && <circle key={s.d.id + s.n} cx={x(s.n)} cy={y(at.v)} r="4" className="tint fill-(--series) stroke-ink" style={tint(s.d)} strokeWidth="1.5" {...tip({ who: s.d.code, big: `Lap ${s.n}`, say: 'pits at the end of it', tyre: { compound: s.d.byLap.get(s.n + 1)?.compound, used: s.d.byLap.get(s.n + 1)?.fresh === false, text: 'fitted' } })}/> })}
       {passes.map(p => <circle key={p.n} cx={p.at} cy={zero} r="6" className="fill-canvas stroke-ink" strokeWidth="2.5" {...tip({ who: `${p.who.code} passes ${p.who === a ? b.code : a.code}`, big: `Lap ${p.n}`, say: 'ahead at the end of it' })}/>)}
       <g className="pointer-events-none">{ahead.map((l, i) => <g key={i}>{label(l, 'fill-muted font-semibold')}</g>)}{stops.map(s => <g key={s.d.id + s.n}>{label(s.label)}</g>)}{passes.map(p => <g key={p.n}>{label(p.label)}</g>)}
-        {ends && <text x={ends.x + wide(ends.s, g.font + 2)} y={ends.y} textAnchor="end" fontSize={g.font + 2} className="fill-ink font-bold stroke-canvas tabular-nums [paint-order:stroke]" strokeWidth="3.5">{ends.s}</text>}</g>
+        {final && <text x={final.x + wide(final.s, g.font + 2)} y={final.y} textAnchor="end" fontSize={g.font + 2} className="fill-ink font-bold stroke-canvas tabular-nums [paint-order:stroke]" strokeWidth="3.5">{final.s}</text>}</g>
       {line.map(p => <rect key={p.n} x={x(p.n) - cell / 2} y={top} width={cell} height={g.plot} fill="transparent" style={{ pointerEvents: stops.some(s => s.n === p.n) || passes.some(q => q.n === p.n) ? 'none' : undefined }} {...tip({ who: `Lap ${p.n}`, big: `${Math.abs(p.v).toFixed(1)} s`, say: `${p.v > 0 ? a.code : b.code} ahead` })}/>)}
 
       <text x="0" y={below} className="fill-ink font-[650]" fontSize="13.5">Who was quicker, lap by lap</text>
@@ -134,6 +136,7 @@ function Both({ a, b, common, phases, year, neutral, names }: { a: Driver; b: Dr
       <path d={`M${g.left} ${mid}H${g.W - g.right}`} stroke="var(--line)"/>
       {quick.map(({ n, v }) => <rect key={n} className="tint fill-(--series)" style={tint(v > 0 ? a : b)} x={x(n) - cell * .32} width={cell * .64} y={v > 0 ? mid - Math.max(1.5, high(v)) : mid} height={Math.max(1.5, high(v))} rx={Math.min(3, cell * .2)}
         {...tip({ who: `Lap ${n}`, duel: { a: a.code, b: b.code, to: Math.max(-1, Math.min(1, v / far)), tones: [tint(a), tint(b)] }, say: `${v > 0 ? a.code : b.code} quicker by ${Math.abs(v).toFixed(3)} s`, rows: [[a.code, fmtLap(a.byLap.get(n)!.time!)], [b.code, fmtLap(b.byLap.get(n)!.time!)]] })}/>)}
+      {!quick.length && <text x={(g.left + g.W - g.right) / 2} y={mid - 12} textAnchor="middle" className="fill-muted">No lap that both drove clean</text>}
       {axis.map(n => <text key={n} x={x(n)} y={H - 6} textAnchor={n === 1 ? 'start' : 'middle'} fontSize="12" className="fill-muted tabular-nums">{n === 1 ? 'lap 1' : n}</text>)}
     </svg>
     <Method m={storyStints} lead="The gap on the road, both cars’ tyres and every lap both drove clean, all on the same laps." notes={[
