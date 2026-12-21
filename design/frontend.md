@@ -40,19 +40,26 @@ and globe is drawn by the site's own SVG and canvas code.
 
 The browser tab names what the page shows, the closest thing first: "Belgian GP 2024 · Race story · F1 Stratagem".
 
+**Search** opens from every page with the magnifier in the header or the `/` key. It finds drivers, teams, circuits, races, seasons and
+pages, understands small typing mistakes and pairs such as "monza 2019", and is worked by keyboard alone. Before anything is typed it
+offers the pages opened last, which are remembered on the device only.
+
 ### Analysis views
+
+A menu above every view holds the group (car, race, drivers), its views, a list of all 19 with one line on each, and the season's
+races.
 
 | View | Season | One race |
 |---|---|---|
 | **Race pace** | Every car against the quickest, team and car only; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
 | **Qualifying pace** | The same for one lap | Every car; each driver's runs |
-| **Car profile** | Straights against corners; acceleration, braking and cornering by speed; the car through the season | The lap section by section, every corner, two laps compared |
+| **Car profile** | Straights and slow, medium and fast corners; what each circuit asks for; acceleration, braking and cornering by speed; the car through the season | The lap section by section, every corner, two laps compared |
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
 | **Top speed** | Speed traps, low drag or high downforce, the tow | Every lap's top speed, the tow, gear and engine speed |
 | **Reliability** | What broke, and how often | The cars that did not finish |
-| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race's events | Positions lap by lap, gaps, lap times, stints, consistency, traffic, penalties |
+| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race's events | Positions lap by lap, gaps, lap times, two drivers stint by stint, consistency, traffic, penalties |
 | **Fastest laps** | | Each driver's quickest lap, sectors, qualifying part by part, speed traps |
-| **Tyre degradation** | Who is easier on the tyres, wear race by race | Time lost per lap of tyre age, every stint |
+| **Tyre degradation** | Who is easier on the tyres, wear race by race | Time lost as the tyres age, by compound; every stint |
 | **Strategies** | Pit crews, what a stop costs, when an undercut works | Every stint and stop, what each plan was worth, who the safety car moved |
 | **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Passes lap by lap and where on the track |
 | **Teammates** | Head to head and pace gap of every pair | The same up to that race |
@@ -84,6 +91,7 @@ flowchart LR
 |---|---|
 | `api/` | The client, the loading hook and the types generated from the API's contracts |
 | `analysis/`, `championship/`, `seasons/`, `history/`, `ratings/`, `calendar/`, `community/`, `laps/`, `weekend/` | One folder per section: its pages, cards, charts and pictures |
+| `search/` | The search window, its matching and the pages opened last |
 | `account/` | Sign-in and registration, in a dialog |
 | `methods/` | The method of every card and the glossary |
 | `ui/` | Card, notes, tooltips, empty and error states, buttons, dialogs, times |
@@ -95,6 +103,9 @@ flowchart LR
 **Loading.** `useApi` cancels an older request when a newer one starts and keeps the previous data on screen, marked stale, until the
 new data is in. A thin line under the header shows requests in flight. Responses are revalidated by ETag, so a page seen before
 opens from the browser's copy when nothing changed.
+
+**Code.** The first visit loads the shell and the page that was asked for. The code of every other page, and of each analysis view, is
+fetched when it is first opened.
 
 **Addresses.** Season, race, view and most choices are part of the address, so a page can be linked, reloaded and stepped back to.
 

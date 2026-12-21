@@ -145,9 +145,12 @@ GET /ratings/all-time
 
 ```
 GET /history/{drivers | constructors | engines | nations | circuits | points-systems | reliability}
+GET /search/index
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
 ```
+
+`/search/index` is the list of every driver, team, circuit, race and season; the site searches it in the browser.
 
 The calendar routes are in [calendar.md](calendar.md).
 
