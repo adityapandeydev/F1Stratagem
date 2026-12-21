@@ -12,7 +12,6 @@
 //!   car, virtual safety car and red flag (a local yellow does not stop it; a lap with no status does). Lap 1 is the start and is counted there, not as passes. A position change on track is counted whatever
 //!   its cause, so a car slowing with a problem counts as passed.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{Context, Result};
@@ -201,20 +200,16 @@ pub fn passes(laps: &[Lap], start: u32) -> Vec<(u32, String, String, u32)> {
 }
 
 pub struct RaceEvents {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl RaceEvents {
     pub fn new() -> Self {
-        RaceEvents { entrants: OnceCell::new() }
+        RaceEvents { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -337,6 +332,12 @@ impl Product for RaceEvents {
         let entrants = self.entrants(data)?.of(&info.session_id);
         let grid_pens = grid_penalties(data.root(), &info.event_key, if name == "sprint" { "S" } else { "R" })?;
         let mut starters = 0;
+        let mut race_event_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_event_drivers",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, grid,
+             pit_lane_start, lap1, finish, position_text, status, laps, cause, passes_made, passes_lost",
+        )?;
         for i in 0..res.len() {
             let Some(num) = rnum[i].clone() else { continue };
             let code = rcode[i].clone().or_else(|| code_of.get(&num).cloned()).unwrap_or_default();
@@ -352,31 +353,33 @@ impl Product for RaceEvents {
             let lost = pass.iter().filter(|p| p.2 == code).count() as i32;
             let finished = status == "Finished" || status == "Lapped" || status.starts_with('+');
             let why = (!finished).then(|| cause.get(&num).cloned().unwrap_or_else(|| status.clone()));
-            tx.execute(
-                "insert into analysis.race_event_drivers (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id,
-                     grid, pit_lane_start, lap1, finish, position_text, status, laps, cause, passes_made, passes_lost)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
-                &[&output_id, &info.session_id, &num, &code, &e.and_then(|e| e.driver_id.clone()), &rteam[i].clone().unwrap_or_default(),
+            race_event_drivers_rows.add(&[&output_id, &info.session_id, &num, &code, &e.and_then(|e| e.driver_id.clone()), &rteam[i].clone().unwrap_or_default(),
                   &e.and_then(|e| e.team_id.clone()), &grid.filter(|g| *g > 0), &pit_lane, &lap1.get(code.as_str()).map(|p| *p as i32),
-                  &rpos[i].map(|p| p as i32), &rclass[i], &status, &rlaps[i].map(|l| l as i32), &why, &made, &lost],
-            )?;
+                  &rpos[i].map(|p| p as i32), &rclass[i], &status, &rlaps[i].map(|l| l as i32), &why, &made, &lost])?;
         }
+        race_event_drivers_rows.save(tx)?;
+        let mut race_passes_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_passes",
+            "output_id, session_id, lap, passer, passed, position",
+        )?;
         for (lap, a, b, at) in &pass {
-            tx.execute(
-                "insert into analysis.race_passes (output_id, session_id, lap, passer, passed, position) values ($1, $2, $3, $4, $5, $6)",
-                &[&output_id, &info.session_id, &(*lap as i32), a, b, &(*at as i32)],
-            )?;
+            race_passes_rows.add(&[&output_id, &info.session_id, &(*lap as i32), a, b, &(*at as i32)])?;
         }
+        race_passes_rows.save(tx)?;
         // neutralisations
         let ts = Table::read(&dir.join("track_status.parquet"))?;
         let (tt, st) = (ts.i64s("Time")?, ts.strings("Status")?);
         let status: Vec<(f64, String)> = (0..ts.len()).filter_map(|i| Some((tt[i]? as f64 / 1e9, st[i].clone()?))).collect();
+        let mut race_neutral_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_neutral",
+            "output_id, session_id, kind, from_lap, to_lap, start_s, end_s",
+        )?;
         for (n, from, to) in race_neutrals(&session, &status) {
-            tx.execute(
-                "insert into analysis.race_neutral (output_id, session_id, kind, from_lap, to_lap, start_s, end_s) values ($1, $2, $3, $4, $5, $6, $7)",
-                &[&output_id, &info.session_id, &n.kind, &from, &to, &n.start, &n.end],
-            )?;
+            race_neutral_rows.add(&[&output_id, &info.session_id, &n.kind, &from, &to, &n.start, &n.end])?;
         }
+        race_neutral_rows.save(tx)?;
         // penalties: race control, then grid penalties served here
         let mut seen = std::collections::HashSet::new();
         for i in 0..rc.len() {

@@ -107,15 +107,14 @@ impl Product for SessionWeather {
             .join("normalized/weather.parquet");
         let t = Table::read(&path).with_context(|| path.display().to_string())?;
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
-        let insert = tx.prepare(
-            "insert into analysis.weather (output_id, session_id, event_key, season, round, session, t_s, air_c, track_c,
-                 humidity, pressure, rain, wind_speed, wind_dir)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+        let mut weather_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.weather",
+            "output_id, session_id, event_key, season, round, session, t_s, air_c, track_c, humidity, pressure,
+             rain, wind_speed, wind_dir",
         )?;
         for r in readings(&t)? {
-            tx.execute(
-                &insert,
-                &[
+            weather_rows.add(&[
                     &output_id,
                     &info.session_id,
                     &info.event_key,
@@ -130,9 +129,9 @@ impl Product for SessionWeather {
                     &r.rain,
                     &r.wind_speed,
                     &r.wind_dir,
-                ],
-            )?;
+                ])?;
         }
+        weather_rows.save(tx)?;
         Ok(())
     }
 }

@@ -30,7 +30,6 @@
 //! Every event's version chains in the previous event's, so a corrected result
 //! recomputes that event and every later one (their career figures changed).
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{bail, Context, Result};
@@ -567,20 +566,16 @@ impl History {
 }
 
 pub struct Stats {
-    history: OnceCell<History>,
+    history: crate::threads::Once<History>,
 }
 
 impl Stats {
     pub fn new() -> Self {
-        Stats { history: OnceCell::new() }
+        Stats { history: crate::threads::Once::new() }
     }
 
     fn history(&self, data: &DataVersions) -> Result<&History> {
-        if let Some(h) = self.history.get() {
-            return Ok(h);
-        }
-        let h = History::build(data)?;
-        Ok(self.history.get_or_init(|| h))
+        self.history.get_or_make(|| History::build(data))
     }
 }
 
@@ -617,20 +612,18 @@ impl Product for Stats {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let h = self.history(data)?;
         let (season, round) = split(&target.scope_key)?;
-        let insert = tx.prepare(
-            "insert into analysis.stats (output_id, event_key, season, round, entity_type, entity_id, entity_name, scope,
-                 entries, starts, wins, podiums, poles, fastest_laps, points, points_finishes, classified, retirements,
-                 disqualifications, laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups,
-                 best_finish, best_grid, top10s, finish_sum, finish_n, grid_sum, grid_n, quali_sum, quali_n, gained_sum,
-                 gained_n, worst_finish, car_starts)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39)",
+        let mut stats_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.stats",
+            "output_id, event_key, season, round, entity_type, entity_id, entity_name, scope, entries, starts,
+             wins, podiums, poles, fastest_laps, points, points_finishes, classified, retirements,
+             disqualifications, laps, sprint_starts, sprint_wins, sprint_podiums, one_twos, titles, runner_ups,
+             best_finish, best_grid, top10s, finish_sum, finish_n, grid_sum, grid_n, quali_sum, quali_n,
+             gained_sum, gained_n, worst_finish, car_starts",
         )?;
         for r in &h.events[&target.scope_key] {
             let c = &r.counts;
-            tx.execute(
-                &insert,
-                &[
+            stats_rows.add(&[
                     &output_id,
                     &target.scope_key,
                     &(season as i32),
@@ -670,9 +663,9 @@ impl Product for Stats {
                     &c.gained_n,
                     &c.worst_finish,
                     &c.car_starts,
-                ],
-            )?;
+                ])?;
         }
+        stats_rows.save(tx)?;
         Ok(())
     }
 }

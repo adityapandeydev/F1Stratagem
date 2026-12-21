@@ -462,7 +462,6 @@ pub fn write_check(results: &BTreeMap<String, RaceResult>, gaps: &[HistGap], dir
 use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
-use std::cell::OnceCell;
 
 pub const CONDITIONS: &str = "race-conditions-1996-2017.csv";
 pub const INPUT_TABLES: [&str; 4] = [
@@ -473,12 +472,12 @@ pub const INPUT_TABLES: [&str; 4] = [
 ];
 
 pub struct TeammatesRaceHistory {
-    out: OnceCell<Vec<HistGap>>,
+    out: crate::threads::Once<Vec<HistGap>>,
 }
 
 impl TeammatesRaceHistory {
     pub fn new() -> Self {
-        TeammatesRaceHistory { out: OnceCell::new() }
+        TeammatesRaceHistory { out: crate::threads::Once::new() }
     }
 }
 
@@ -510,19 +509,22 @@ impl Product for TeammatesRaceHistory {
     }
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
-        if self.out.get().is_none() {
+        self.out.get_or_make(|| {
             let archive = Archive::locate(Some(data.root()))?;
-            let _ = self.out.set(compute(&archive)?.1);
-        }
+            Ok(compute(&archive)?.1)
+        })?;
         let season: i64 = target.scope_key.parse()?;
+        let mut teammate_race_history_gaps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.teammate_race_history_gaps",
+            "output_id, event_key, season, round, team_id, driver_a, driver_b, gap_s, gap_pct, base_lap_s,
+             condition",
+        )?;
         for g in self.out.get().unwrap().iter().filter(|g| g.season == season) {
-            tx.execute(
-                "insert into analysis.teammate_race_history_gaps (output_id, event_key, season, round, team_id, driver_a, driver_b,
-                     gap_s, gap_pct, base_lap_s, condition) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-                &[&output_id, &g.event, &(g.season as i32), &(g.round as i32), &g.team, &g.driver_a, &g.driver_b, &g.gap_s, &g.gap_pct,
-                  &g.base_lap_s, &g.condition],
-            )?;
+            teammate_race_history_gaps_rows.add(&[&output_id, &g.event, &(g.season as i32), &(g.round as i32), &g.team, &g.driver_a, &g.driver_b, &g.gap_s, &g.gap_pct,
+                  &g.base_lap_s, &g.condition])?;
         }
+        teammate_race_history_gaps_rows.save(tx)?;
         Ok(())
     }
 }

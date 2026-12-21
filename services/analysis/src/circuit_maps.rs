@@ -429,6 +429,19 @@ fn file_version(root: &Path, relative: &str) -> Result<String> {
     Ok(if p.exists() { sha256(&std::fs::read(&p)?) } else { "absent".into() })
 }
 
+/// The layout map a target names in its inputs, the output with exactly that fingerprint; none when the layout has no map.
+pub fn map_output(c: &mut impl postgres::GenericClient, target: &Target, layout: &str) -> Result<Option<i64>> {
+    let fp = target.inputs.get(&format!("circuits.maps/{layout}")).with_context(|| format!("no map of {layout} in the inputs"))?;
+    if fp == NO_MAP {
+        return Ok(None);
+    }
+    Ok(c.query_opt("select id from analysis.outputs where kind = 'circuits.maps' and scope_key = $1 and fingerprint = $2 order by id desc limit 1",
+                   &[&layout, fp])?.map(|r| Some(r.get(0))).with_context(|| format!("no circuits.maps output for {layout} with the fingerprint this target declares"))?)
+}
+
+/// What a target names in place of a map's fingerprint when the layout has none.
+pub const NO_MAP: &str = "none";
+
 impl Product for LayoutMaps {
     fn kind(&self) -> &'static str {
         "circuits.maps"

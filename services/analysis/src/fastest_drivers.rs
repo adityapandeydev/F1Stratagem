@@ -22,7 +22,6 @@
 //! comparisons. Drivers with four measured seasons and 40 comparisons or more. 80 % ranges of the figure and of the place from
 //! 4,000 joint draws.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
@@ -493,18 +492,18 @@ pub fn check(client: &mut postgres::Client, root: &std::path::Path) -> Result<()
 
 pub struct FastestDrivers {
     /// teammates.unified (season), results.race (event)
-    up: OnceCell<[BTreeMap<String, String>; 2]>,
+    up: crate::threads::Once<[BTreeMap<String, String>; 2]>,
 }
 
 const UP: [&str; 2] = ["teammates.unified", "results.race"];
 
 impl FastestDrivers {
     pub fn new() -> Self {
-        FastestDrivers { up: OnceCell::new() }
+        FastestDrivers { up: crate::threads::Once::new() }
     }
 
     fn upstream(&self, data: &DataVersions) -> Result<&[BTreeMap<String, String>; 2]> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<BTreeMap<String, String>> {
                 Ok(p.targets(data)?
                     .into_iter()
@@ -512,8 +511,8 @@ impl FastestDrivers {
                     .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
                     .collect())
             };
-            let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?]);
-        }
+            Ok([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?])
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -549,25 +548,33 @@ impl Product for FastestDrivers {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, out_id: i64) -> Result<()> {
         let (uni, results) = upstream_ids(tx, target)?;
         let (all, who) = load(tx, data.root(), &uni, &results)?;
+        let mut driver_spread_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.driver_spread",
+            "output_id, session, season, step_pct, step_lo, step_hi",
+        )?;
+        let mut fastest_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.fastest_drivers",
+            "output_id, session, span, rank, driver_id, first_season, last_season, steps, steps_lo, steps_hi,
+             rank_lo, rank_hi, comparisons, mates",
+        )?;
         for (session, pairs) in SESSIONS.iter().zip(&all) {
             for season in pairs.iter().map(|p| p.season).collect::<BTreeSet<i64>>() {
                 if let (Some(step), Some((lo, hi))) = (spread(pairs, season), spread_range(session, pairs, season)) {
-                    tx.execute("insert into analysis.driver_spread (output_id, session, season, step_pct, step_lo, step_hi) values ($1,$2,$3,$4,$5,$6)",
-                               &[&out_id, session, &(season as i32), &step, &lo, &hi])?;
+                    driver_spread_rows.add(&[&out_id, session, &(season as i32), &step, &lo, &hi])?;
                 }
             }
             let fit = fit(pairs, &who, Model::site())?;
             for (span, best) in [("best3", true), ("career", false)] {
                 for x in board(session, pairs, &who, &fit, best)? {
-                    tx.execute(
-                        "insert into analysis.fastest_drivers (output_id, session, span, rank, driver_id, first_season, last_season, steps, steps_lo, steps_hi,
-                             rank_lo, rank_hi, comparisons, mates) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
-                        &[&out_id, session, &span, &x.rank, &x.driver, &(x.first as i32), &(x.last as i32), &x.steps, &x.lo, &x.hi, &x.rank_lo, &x.rank_hi,
-                          &(x.comparisons as i32), &x.mates],
-                    )?;
+                    fastest_drivers_rows.add(&[&out_id, session, &span, &x.rank, &x.driver, &(x.first as i32), &(x.last as i32), &x.steps, &x.lo, &x.hi, &x.rank_lo, &x.rank_hi,
+                          &(x.comparisons as i32), &x.mates])?;
                 }
             }
         }
+        driver_spread_rows.save(tx)?;
+        fastest_drivers_rows.save(tx)?;
         Ok(())
     }
 }

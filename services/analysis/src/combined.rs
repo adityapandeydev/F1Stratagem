@@ -590,7 +590,7 @@ pub const CSV_HEADER: &str = "event,measure,team,input,gap_pct,w_qualifying,q_re
 // ---------- pipeline output: `pace.combined`, one target per season from 2018 ----------
 pub struct CombinedPace {
     /// pace.race (session id), pace.team_qualifying (season), pace.car_race (event), pace.car_qualifying (season) fingerprints.
-    up: std::cell::OnceCell<[HashMap<String, String>; 4]>,
+    up: crate::threads::Once<[HashMap<String, String>; 4]>,
 }
 
 impl CombinedPace {
@@ -600,17 +600,17 @@ impl CombinedPace {
 
     fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 4]> {
         use crate::pipeline::Product;
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
-            let _ = self.up.set([
+            Ok([
                 fp(&crate::timing::race_pace::RacePaceRace::new())?,
                 fp(&crate::team_quali::TeamQualifyingPace::new())?,
                 fp(&crate::car_race::CarRacePace::new())?,
                 fp(&crate::car_quali::CarQualifyingPace::new())?,
-            ]);
-        }
+            ])
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -698,17 +698,20 @@ impl crate::pipeline::Product for CombinedPace {
         for ev in inp.events().into_iter().filter(|e| e.starts_with(&season)) {
             rows.extend(inp.weekend(&ev)?);
         }
+        let mut combined_pace_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.combined_pace",
+            "output_id, event_key, season, measure, team_id, input, gap_pct, w_qualifying, q_ref, r_ref,
+             contrib_qualifying, contrib_race, lo80, hi80, p_quickest, rank_lo80, rank_hi80, gap_equal_weight,
+             gap_common_weight, vs_combined_leader_lo80, vs_combined_leader_hi80, both_rules_pass, source_gap_pct,
+             source_lo80, source_hi80, source",
+        )?;
         for r in &rows {
-            tx.execute(
-                "insert into analysis.combined_pace (output_id, event_key, season, measure, team_id, input, gap_pct, w_qualifying, q_ref, r_ref,
-                     contrib_qualifying, contrib_race, lo80, hi80, p_quickest, rank_lo80, rank_hi80, gap_equal_weight, gap_common_weight,
-                     vs_combined_leader_lo80, vs_combined_leader_hi80, both_rules_pass, source_gap_pct, source_lo80, source_hi80, source)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26)",
-                &[&out_id, &r.event, &y, &r.measure, &r.team, &r.input, &r.gap_pct, &r.w_qualifying, &r.q_ref, &r.r_ref, &r.contrib_qualifying,
+            combined_pace_rows.add(&[&out_id, &r.event, &y, &r.measure, &r.team, &r.input, &r.gap_pct, &r.w_qualifying, &r.q_ref, &r.r_ref, &r.contrib_qualifying,
                   &r.contrib_race, &r.lo80, &r.hi80, &r.p_quickest, &r.rank_lo80, &r.rank_hi80, &r.gap_equal_weight, &r.gap_common_weight,
-                  &r.vs_leader_lo80, &r.vs_leader_hi80, &r.both_rules_pass, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.source],
-            )?;
+                  &r.vs_leader_lo80, &r.vs_leader_hi80, &r.both_rules_pass, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.source])?;
         }
+        combined_pace_rows.save(tx)?;
         Ok(())
     }
 }

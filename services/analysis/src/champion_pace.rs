@@ -41,8 +41,6 @@ pub const EARLY: &str = "external/f1db/tables/qualifying_times_early.parquet";
 pub const MAX_LAP_PCT: f64 = 15.0;
 /// Pre-1996 teammate gaps this large (%) or larger are a car in trouble.
 pub const MAX_PAIR_PCT: f64 = 5.0;
-/// Skill fits run side by side.
-const THREADS: usize = 8;
 
 /// One driver's quickest lap at a Grand Prix.
 #[derive(Debug, Clone)]
@@ -251,25 +249,6 @@ impl Seasons {
     }
 }
 
-/// Runs `f` over the items on [`THREADS`] threads, results in the items' order.
-fn in_parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R> + Sync) -> Result<Vec<R>> {
-    let next = std::sync::atomic::AtomicUsize::new(0);
-    let done: std::sync::Mutex<Vec<(usize, Result<R>)>> = std::sync::Mutex::new(Vec::with_capacity(items.len()));
-    std::thread::scope(|s| {
-        for _ in 0..THREADS {
-            s.spawn(|| loop {
-                let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                let Some(x) = items.get(i) else { break };
-                let r = f(x);
-                done.lock().unwrap().push((i, r));
-            });
-        }
-    });
-    let mut v = done.into_inner().unwrap();
-    v.sort_by_key(|x| x.0);
-    v.into_iter().map(|x| x.1).collect()
-}
-
 /// Qualifying 1950-1995. `laps`: every lap of the early table up to 1995; `exp`: starts since 1950.
 pub fn early_qualifying(laps: &[Lap], exp: &Experience) -> Result<BTreeMap<i64, Pace>> {
     let (mut rows, var) = early_pairs(laps);
@@ -282,7 +261,7 @@ pub fn early_qualifying(laps: &[Lap], exp: &Experience) -> Result<BTreeMap<i64, 
     }).collect();
     let seasons = seasons(laps);
     let events: Vec<(i64, &String, &Vec<EventLap>)> = seasons.iter().flat_map(|(y, s)| s.events.iter().map(move |(e, l)| (*y, e, l))).collect();
-    let cars = in_parallel(&events, |(season, event, ls)| {
+    let cars = crate::threads::in_parallel(&events, |(season, event, ls)| {
         early_event(*season, event, ls, &obs, order[event.as_str()], var.get(&(season / 10)).copied().unwrap_or(0.0) / 2.0, &|d| exp.bin(d, event))
     })?;
     let mut out = Seasons::default();
@@ -395,7 +374,7 @@ pub fn history_race(archive: &Archive, rows: &[GapRow], starts: &HashMap<String,
     let races: Vec<race_history::Race> = race_history::load(archive)?.into_iter().filter(|r| r.condition != race_history::WET).collect();
     // a driver's measurement variance on the model's scale: half of a times-only pair's
     let m2 = pair / 2.0 + set.value.history_extra_var / (2.0 * set.value.c);
-    let done = in_parallel(&races, |r| {
+    let done = crate::threads::in_parallel(&races, |r| {
         let Some((terms, base)) = race_history::driver_terms(&r.laps, &r.stops, race_history::THRESHOLD) else { return Ok(None) };
         let best = terms.values().filter(|x| x.0.is_some()).map(|x| x.1).fold(f64::INFINITY, f64::min);
         let mut team: BTreeMap<String, f64> = BTreeMap::new();

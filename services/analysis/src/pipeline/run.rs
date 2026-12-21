@@ -4,6 +4,11 @@
 //! deletes the outputs whose targets are gone, so there is one copy of everything. If any
 //! target fails, this run's outputs are deleted and nothing published changes.
 //!
+//! Several targets are computed at the same time, each worker with its own connection
+//! and never more than [`crate::threads::count`] of them working (see [`super::queue`]
+//! for which target comes next). Every output gets its number from the plan's order,
+//! whichever is finished first, so the rows read back are in the same order on every run.
+//!
 //! One generate job at a time: the job holds a Postgres advisory lock on its connection
 //! from before the plan is made until it has published, so a slower job can never
 //! publish an older plan over a newer one. The lock goes when the connection does, so a
@@ -16,7 +21,9 @@ use anyhow::{Context, Result};
 use postgres::Client;
 use serde_json::json;
 
+use super::queue::Queue;
 use super::{DataVersions, PlanItem, Product, Status};
+use crate::threads;
 
 pub struct RunReport {
     pub job_id: i64,
@@ -66,6 +73,54 @@ fn fail(client: &mut Client, job_id: i64, error: &anyhow::Error) {
     );
 }
 
+/// Computes one target as an unpublished output with the number `output_id`.
+fn compute(client: &mut Client, product: &dyn Product, item: &PlanItem, data: &DataVersions, output_id: i64, job_id: i64) -> Result<()> {
+    let mut tx = client.transaction()?;
+    tx.execute(
+        "insert into analysis.outputs (id, stage, kind, scope_key, as_of_event, fingerprint, inputs, job_id)
+         values ($1, $2, $3, $4, $5, $6, $7, $8)",
+        &[
+            &output_id,
+            &item.stage,
+            &item.kind,
+            &item.target.scope_key,
+            &item.target.as_of_event,
+            &item.fingerprint,
+            &serde_json::to_value(&item.target.inputs)?,
+            &job_id,
+        ],
+    )?;
+    product.compute(&item.target, data, &mut tx, output_id)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// One worker: takes the next target until there is none left or one has failed.
+fn work(queue: &Queue, by_kind: &HashMap<&str, &dyn Product>, todo: &[&PlanItem], ids: &[i64], data: &DataVersions, job_id: i64) -> Result<()> {
+    let mut client = crate::store::connect()?;
+    // Nothing is published before the job's last transaction, whose commit writes everything before it to disk:
+    // the outputs' own commits need not wait for the disk. A worker is one thread, and so is its connection.
+    client.batch_execute("set synchronous_commit = off; set max_parallel_workers_per_gather = 0")?;
+    let mut last = None;
+    while let Some(n) = queue.next(last) {
+        let item = todo[n];
+        let result = {
+            let _permit = threads::permit();
+            // a panic fails the job like any other error, instead of leaving the others waiting for this target
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| compute(&mut client, by_kind[item.kind], item, data, ids[n], job_id)))
+                .unwrap_or_else(|_| Err(anyhow::anyhow!("stopped by a panic")))
+                .with_context(|| format!("{} {}", item.kind, item.target.scope_key))
+        };
+        match result {
+            Ok(()) => queue.finished(n),
+            Err(e) => return Err(e),
+        }
+        last = Some(n);
+    }
+    crate::table::forget_session();
+    Ok(())
+}
+
 pub fn run(
     client: &mut Client,
     products: &[Box<dyn Product>],
@@ -96,34 +151,26 @@ pub fn run(
             &[&args, &plan],
         )?
         .get(0);
-    let by_kind: HashMap<&str, &Box<dyn Product>> = products.iter().map(|p| (p.kind(), p)).collect();
-    let mut made: Vec<i64> = Vec::with_capacity(todo.len());
+    let by_kind: HashMap<&str, &dyn Product> = products.iter().map(|p| (p.kind(), p.as_ref())).collect();
+    let mut made: Vec<i64> = Vec::new();
     let result = (|| -> Result<()> {
-        for (n, item) in todo.iter().enumerate() {
-            let product = by_kind[item.kind];
-            let mut tx = client.transaction()?;
-            let output_id: i64 = tx
-                .query_one(
-                    "insert into analysis.outputs (stage, kind, scope_key, as_of_event, fingerprint, inputs, job_id)
-                     values ($1, $2, $3, $4, $5, $6, $7) returning id",
-                    &[
-                        &item.stage,
-                        &item.kind,
-                        &item.target.scope_key,
-                        &item.target.as_of_event,
-                        &item.fingerprint,
-                        &serde_json::to_value(&item.target.inputs)?,
-                        &job_id,
-                    ],
-                )?
-                .get(0);
-            product
-                .compute(&item.target, data, &mut tx, output_id)
-                .with_context(|| format!("{} {}", item.kind, item.target.scope_key))?;
-            tx.commit()?;
-            made.push(output_id);
-            progress(n + 1, todo.len());
-        }
+        made = client
+            .query("select nextval('analysis.outputs_id_seq') from generate_series(1, $1)", &[&i32::try_from(todo.len())?])?
+            .iter()
+            .map(|r| r.get(0))
+            .collect();
+        made.sort_unstable();
+        let queue = Queue::new(&todo);
+        std::thread::scope(|s| {
+            for _ in 0..threads::count().min(todo.len()) {
+                s.spawn(|| {
+                    if let Err(e) = work(&queue, &by_kind, &todo, &made, data, job_id) {
+                        queue.failed(e);
+                    }
+                });
+            }
+            queue.watch(|done| progress(done, todo.len()))
+        })?;
         // publish: every new output takes the place of the current one of its key, all at once
         let mut tx = client.transaction()?;
         tx.execute(

@@ -13,7 +13,6 @@
 //! with round ranges where a team changed engine and driver rows where its cars differed.
 //! `config/engines/engine-builders.csv` lists engines entered under another company's name.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{bail, Context, Result};
@@ -332,24 +331,24 @@ pub fn nation_table(
 }
 
 pub struct GroupStandings {
-    seasons: OnceCell<Seasons>,
-    engines: OnceCell<Engines>,
+    seasons: crate::threads::Once<Seasons>,
+    engines: crate::threads::Once<Engines>,
 }
 
 impl GroupStandings {
     pub fn new() -> Self {
-        GroupStandings { seasons: OnceCell::new(), engines: OnceCell::new() }
+        GroupStandings { seasons: crate::threads::Once::new(), engines: crate::threads::Once::new() }
     }
 
     fn load(&self, data: &DataVersions) -> Result<(&Seasons, &Engines)> {
-        if self.seasons.get().is_none() {
+        self.seasons.get_or_make(|| {
             let s = Seasons::load(data)?;
-            let _ = self.seasons.set(s);
-        }
-        if self.engines.get().is_none() {
+            Ok(s)
+        })?;
+        self.engines.get_or_make(|| {
             let e = Engines::load()?;
-            let _ = self.engines.set(e);
-        }
+            Ok(e)
+        })?;
         Ok((self.seasons.get().expect("seasons"), self.engines.get().expect("engines")))
     }
 
@@ -433,16 +432,14 @@ impl Product for GroupStandings {
             .map(|(_, t)| t)
             .unwrap_or_default();
         tables.push((Grouping::Nation, nation_table(round, &races, &sprints, &drivers)));
-        let insert = tx.prepare(
-            "insert into analysis.group_standings (output_id, event_key, season, round, grouping, group_id, group_name,
-                 position, points, wins, members)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+        let mut group_standings_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.group_standings",
+            "output_id, event_key, season, round, grouping, group_id, group_name, position, points, wins, members",
         )?;
         for (grouping, groups) in tables {
             for g in groups {
-                tx.execute(
-                    &insert,
-                    &[
+                group_standings_rows.add(&[
                         &output_id,
                         &target.scope_key,
                         &(season as i32),
@@ -454,10 +451,10 @@ impl Product for GroupStandings {
                         &g.points,
                         &g.wins,
                         &serde_json::to_value(&g.members)?,
-                    ],
-                )?;
+                    ])?;
             }
         }
+        group_standings_rows.save(tx)?;
         Ok(())
     }
 }

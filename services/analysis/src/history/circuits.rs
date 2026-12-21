@@ -190,18 +190,20 @@ impl Product for CircuitFacts {
         let races = table.events(data)?;
         let text = std::fs::read_to_string(data.root().join(LAYOUT_EVENTS)).context("track-layouts/events.csv")?;
         let rows = event_circuits(races, &facts()?, &registry(&text)?)?;
-        let insert = tx.prepare(
-            "insert into analysis.event_circuits (output_id, event_key, season, round, circuit_id, layout_id, facts_source,
-                 circuit_type, direction, length_km, turns, laps, distance_km, f1db_layout)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
+        let mut event_circuits_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.event_circuits",
+            "output_id, event_key, season, round, circuit_id, layout_id, facts_source, circuit_type, direction,
+             length_km, turns, laps, distance_km, f1db_layout",
         )?;
         for e in rows {
             let (season, round) = e.event_key.split_once('-').context("event key")?;
             let (season, round): (i32, i32) = (season.parse()?, round.parse()?);
             let f = &e.facts;
-            tx.execute(&insert, &[&output_id, &e.event_key, &season, &round, &e.circuit_id, &e.layout_id, &e.source,
+            event_circuits_rows.add(&[&output_id, &e.event_key, &season, &round, &e.circuit_id, &e.layout_id, &e.source,
                 &f.circuit_type, &f.direction, &f.length_km, &f.turns, &f.laps, &f.distance_km, &f.f1db_layout])?;
         }
+        event_circuits_rows.save(tx)?;
         Ok(())
     }
 }

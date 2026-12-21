@@ -21,7 +21,6 @@ use crate::teammates::unified::{Aliases, ALIASES};
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
 use postgres::{GenericClient, Transaction};
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 pub const MIN_LINK: usize = 4;
@@ -295,20 +294,20 @@ pub fn season(v: &[ValidTime], cond: &Conditions) -> Vec<(SessionInfo, Vec<TeamR
 
 // ---------- pipeline output: `pace.team_qualifying`, one target per season ----------
 pub struct TeamQualifyingPace {
-    up: OnceCell<HashMap<String, String>>,
+    up: crate::threads::Once<HashMap<String, String>>,
 }
 
 impl TeamQualifyingPace {
     pub fn new() -> Self {
-        TeamQualifyingPace { up: OnceCell::new() }
+        TeamQualifyingPace { up: crate::threads::Once::new() }
     }
 
     fn upstream(&self, data: &DataVersions) -> Result<&HashMap<String, String>> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let p = TeammatesQualifying::new();
             let m = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
-            let _ = self.up.set(m);
-        }
+            Ok(m)
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -359,29 +358,34 @@ impl Product for TeamQualifyingPace {
 }
 
 fn write(tx: &mut Transaction, output_id: i64, sessions: &[(SessionInfo, Vec<TeamRow>)]) -> Result<()> {
+    let mut team_quali_sessions_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.team_quali_sessions",
+        "output_id, event_key, season, round, session, segments, entered_teams, class, comparison_window,
+         unmeasured, segment_links, s_status",
+    )?;
+    let mut team_quali_pace_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.team_quali_pace",
+        "output_id, event_key, season, round, session, team_id, class, comparison_window, era, counted,
+         unmeasured, p_gap_pct, p_gap_s, p_time_ms, p_driver_id, p_segment, s_gap_pct",
+    )?;
     for (i, rows) in sessions {
         let season: i32 = i.event[..4].parse()?;
         let round: i32 = i.event[5..].parse()?;
         let links = i.links.iter().map(|(k, n)| format!("{k}:{n}")).collect::<Vec<_>>().join(",");
         let window = i.window.as_ref().map(|w| w.join(","));
-        tx.execute(
-            "insert into analysis.team_quali_sessions (output_id, event_key, season, round, session, segments, entered_teams, class, comparison_window,
-                 unmeasured, segment_links, s_status) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)",
-            &[&output_id, &i.event, &season, &round, &i.session, &i.segments.join(","), &(i.entered_teams as i32), &i.class, &window,
-              &i.unmeasured, &(!links.is_empty()).then_some(links), &i.s_status],
-        )?;
+        team_quali_sessions_rows.add(&[&output_id, &i.event, &season, &round, &i.session, &i.segments.join(","), &(i.entered_teams as i32), &i.class, &window,
+              &i.unmeasured, &(!links.is_empty()).then_some(links), &i.s_status])?;
         let era = if season >= 2018 { MODERN } else { HISTORICAL };
         for r in rows {
             let counted = i.class == "dry" && r.p_gap_pct.is_some();
-            tx.execute(
-                "insert into analysis.team_quali_pace (output_id, event_key, season, round, session, team_id, class, comparison_window, era, counted,
-                     unmeasured, p_gap_pct, p_gap_s, p_time_ms, p_driver_id, p_segment, s_gap_pct)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)",
-                &[&output_id, &i.event, &season, &round, &i.session, &r.team, &i.class, &window, &era, &counted, &r.unmeasured, &r.p_gap_pct,
-                  &r.p_gap_s, &r.p_time_ms, &r.p_driver, &r.p_segment, &r.s_gap_pct],
-            )?;
+            team_quali_pace_rows.add(&[&output_id, &i.event, &season, &round, &i.session, &r.team, &i.class, &window, &era, &counted, &r.unmeasured, &r.p_gap_pct,
+                  &r.p_gap_s, &r.p_time_ms, &r.p_driver, &r.p_segment, &r.s_gap_pct])?;
         }
     }
+    team_quali_sessions_rows.save(tx)?;
+    team_quali_pace_rows.save(tx)?;
     Ok(())
 }
 

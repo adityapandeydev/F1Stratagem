@@ -37,7 +37,7 @@ use std::collections::{BTreeMap, HashMap};
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use crate::circuit_maps::{event_layouts, LayoutMaps};
+use crate::circuit_maps::{event_layouts, map_output, LayoutMaps, NO_MAP};
 use crate::envelope::extract::{clean_all, clean_any_tyre, free_laps, read_laps, wet_running, Telemetry};
 use crate::envelope::numeric::interp;
 use crate::envelope::track::{reference_lap, Trace, FULL_THROTTLE};
@@ -445,30 +445,26 @@ impl Placer {
 }
 
 pub struct Corners {
-    entrants: std::cell::OnceCell<Entrants>,
-    maps: std::cell::OnceCell<(BTreeMap<String, String>, HashMap<String, String>)>,
+    entrants: crate::threads::Once<Entrants>,
+    maps: crate::threads::Once<(BTreeMap<String, String>, HashMap<String, String>)>,
 }
 
 impl Corners {
     pub fn new() -> Self {
-        Corners { entrants: std::cell::OnceCell::new(), maps: std::cell::OnceCell::new() }
+        Corners { entrants: crate::threads::Once::new(), maps: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 
     /// Event -> layout version, and each layout map's fingerprint.
     fn maps(&self, data: &DataVersions) -> Result<&(BTreeMap<String, String>, HashMap<String, String>)> {
-        if self.maps.get().is_none() {
+        self.maps.get_or_make(|| {
             let p = LayoutMaps::new();
             let fps = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
-            let _ = self.maps.set((event_layouts(data.root())?, fps));
-        }
+            Ok((event_layouts(data.root())?, fps))
+        })?;
         Ok(self.maps.get().unwrap())
     }
 }
@@ -497,7 +493,7 @@ impl Product for Corners {
             let mut inputs = Inputs::new();
             inputs.insert(format!("session/{}", s.session_id), v.clone());
             inputs.insert(format!("entrants/{}", s.session_id), entrants.version(&s.session_id));
-            inputs.insert(format!("circuits.maps/{layout}"), fps.get(layout).cloned().unwrap_or_else(|| "none".into()));
+            inputs.insert(format!("circuits.maps/{layout}"), fps.get(layout).cloned().unwrap_or_else(|| NO_MAP.into()));
             if let Some(o) = turn_offset(&s.event_key, &s.session_type) {
                 inputs.insert(format!("corner-offset/{}", s.session_id), o.to_string());
             }
@@ -583,7 +579,8 @@ impl Product for Corners {
         if traces.len() < REFERENCE {
             return reason(if wet { WET_REASON } else { "fewer than 5 drivers with a clean lap in free air and its telemetry" }, tx);
         }
-        let row = tx.query_opt("select corners, length_m from analysis.layout_maps_current where layout_id = $1 and kind = 'telemetry'", &[&layout])?;
+        let map = map_output(tx, target, &layout)?;
+        let row = tx.query_opt("select corners, length_m from analysis.layout_maps where output_id = $1 and kind = 'telemetry'", &[&map])?;
         let Some(row) = row else { return reason("no map of this layout with its numbered turns", tx) };
         let (turns, map_length): (Value, f64) = (row.get(0), row.get(1));
         let placer = Placer::new(&traces.iter().map(|t| &t.2).collect::<Vec<_>>());
@@ -629,16 +626,36 @@ impl Product for Corners {
             &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &layout, &length,
               &(REFERENCE as i32), &!wet, &left_out, &sector1, &sector2, &(if wet { WET_REASON } else { "" })],
         )?;
+        let mut corner_sections_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.corner_sections",
+            "output_id, session_id, section, straight, start_m, end_m, turns, min_speed, max_speed",
+        )?;
         for (k, s) in secs.iter().enumerate().filter(|_| !wet) {
             let (lo, hi) = speeds_between(&reference.distance, &reference, s.start_m, s.end_m);
-            tx.execute(
-                "insert into analysis.corner_sections (output_id, session_id, section, straight, start_m, end_m, turns, min_speed, max_speed)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                &[&output_id, &info.session_id, &(k as i32), &s.straight, &s.start_m, &s.end_m, &s.turns, &lo, &hi],
-            )?;
+            corner_sections_rows.add(&[&output_id, &info.session_id, &(k as i32), &s.straight, &s.start_m, &s.end_m, &s.turns, &lo, &hi])?;
         }
+        corner_sections_rows.save(tx)?;
         let entrants = self.entrants(data)?.of(&info.session_id);
         let mut gears = Gears::new(&dir);
+        let mut corner_driver_sections_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.corner_driver_sections",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, lap_time_s,
+             section, time_s, min_speed, max_speed",
+        )?;
+        let mut corner_driver_traces_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.corner_driver_traces",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, lap_time_s, step_m,
+             speed, throttle, time_s, top_speed, top_gear, top_rpm, gear, brake, height_m",
+        )?;
+        let mut corner_driver_turns_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.corner_driver_turns",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, turn, turn_order,
+             distance_m, apex_speed, apex_at_m, brake_at_m, entry_speed",
+        )?;
         for (number, lap_ns, lap, at_ref) in &placed {
             let e = entrants.get(number.as_str());
             let (code, team) = names.get(number).cloned().unwrap_or_default();
@@ -649,12 +666,7 @@ impl Product for Corners {
                 let end = if k + 1 == secs.len() { lap_s } else { time_at(&at_ref, lap, s.end_m) };
                 let t = end - if k == 0 { 0.0 } else { time_at(&at_ref, lap, s.start_m) };
                 let (lo, hi) = speeds_between(&at_ref, lap, s.start_m, s.end_m);
-                tx.execute(
-                    "insert into analysis.corner_driver_sections (output_id, session_id, driver_number, driver_code, driver_id, team_name,
-                         team_id, lap_time_s, section, time_s, min_speed, max_speed)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                    &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &(k as i32), &t, &lo, &hi],
-                )?;
+                corner_driver_sections_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &(k as i32), &t, &lo, &hi])?;
             }
             // the lap every TRACE_STEP_M of the reference, and its top speed with the gear and engine speed there
             let grid: Vec<f64> = (0..=(length / TRACE_STEP_M) as usize).map(|k| k as f64 * TRACE_STEP_M).collect();
@@ -669,13 +681,8 @@ impl Product for Corners {
                 Some(start) => gears.channels(number, start, &times)?,
                 None => Channels { gear: vec![None; times.len()], brake: vec![None; times.len()], height: vec![None; times.len()] },
             };
-            tx.execute(
-                "insert into analysis.corner_driver_traces (output_id, session_id, driver_number, driver_code, driver_id, team_name,
-                     team_id, lap_time_s, step_m, speed, throttle, time_s, top_speed, top_gear, top_rpm, gear, brake, height_m)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
-                &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &TRACE_STEP_M,
-                  &on(&lap.speed), &on(&lap.throttle), &times, &lap.speed[top], &gear, &rpm, &ch.gear, &ch.brake, &ch.height],
-            )?;
+            corner_driver_traces_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &TRACE_STEP_M,
+                  &on(&lap.speed), &on(&lap.throttle), &times, &lap.speed[top], &gear, &rpm, &ch.gear, &ch.brake, &ch.height])?;
             for (j, (name, at)) in turn_at.iter().enumerate().filter(|_| !wet) {
                 let before = if j > 0 { (at - turn_at[j - 1].1) / 2.0 } else { APEX_WINDOW_M };
                 let after = if j + 1 < turn_at.len() { (turn_at[j + 1].1 - at) / 2.0 } else { APEX_WINDOW_M };
@@ -683,16 +690,14 @@ impl Product for Corners {
                 if lo.is_finite() {
                     let since = if j > 0 { turn_at[j - 1].1 } else { 0.0 };
                     let b = braking(at_ref, lap, at - before.min(APEX_WINDOW_M), at + after.min(APEX_WINDOW_M), since);
-                    tx.execute(
-                        "insert into analysis.corner_driver_turns (output_id, session_id, driver_number, driver_code, driver_id, team_name,
-                             team_id, turn, turn_order, distance_m, apex_speed, apex_at_m, brake_at_m, entry_speed)
-                         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
-                        &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, name, &(j as i32), at, &lo,
-                          &b.apex_at, &b.brake_at, &b.entry_speed],
-                    )?;
+                    corner_driver_turns_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, name, &(j as i32), at, &lo,
+                          &b.apex_at, &b.brake_at, &b.entry_speed])?;
                 }
             }
         }
+        corner_driver_sections_rows.save(tx)?;
+        corner_driver_traces_rows.save(tx)?;
+        corner_driver_turns_rows.save(tx)?;
         // each run's quickest lap, on the same reference
         let segments = crate::teammates::qualifying::lap_segments(&dir.join("normalized"))?;
         let prefix = if info.session_type == "SQ" { "S" } else { "" };
@@ -706,6 +711,13 @@ impl Product for Corners {
             by_driver.entry(l.driver.as_str()).or_default().push(i);
         }
         let mut run_left_out: Vec<String> = vec![];
+        let mut corner_run_laps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.corner_run_laps",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, segment, run,
+             started_s, lap_time_s, s1_s, s2_s, s3_s, compound, free, step_m, speed, throttle, time_s, gear,
+             brake, height_m",
+        )?;
         for (number, rows) in &by_driver {
             let Some(best) = rows.iter().filter(|&&i| push(&laps[i])).filter_map(|&i| laps[i].lap_time).min() else { continue };
             // a new run at every lap out of the pits; each run's quickest lap within 107 % of the driver's best
@@ -757,15 +769,11 @@ impl Product for Corners {
                     Some(sd) => gears.channels(number, sd, &times.iter().map(|&t| t as f64).collect::<Vec<_>>())?,
                     None => Channels { gear: vec![None; times.len()], brake: vec![None; times.len()], height: vec![None; times.len()] },
                 };
-                tx.execute(
-                    "insert into analysis.corner_run_laps (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id,
-                         segment, run, started_s, lap_time_s, s1_s, s2_s, s3_s, compound, free, step_m, speed, throttle, time_s, gear, brake, height_m)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)",
-                    &[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &segment, &*n, &secs(start), &secs(lt),
-                      &s1, &s2, &s3, &l.compound, &free[i], &TRACE_STEP_M, &on(&lap.speed), &on(&lap.throttle), &times, &ch.gear, &ch.brake, &ch.height],
-                )?;
+                corner_run_laps_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &segment, &*n, &secs(start), &secs(lt),
+                      &s1, &s2, &s3, &l.compound, &free[i], &TRACE_STEP_M, &on(&lap.speed), &on(&lap.throttle), &times, &ch.gear, &ch.brake, &ch.height])?;
             }
         }
+        corner_run_laps_rows.save(tx)?;
         tx.execute("update analysis.corner_sessions set run_left_out = $3 where output_id = $1 and session_id = $2",
                    &[&output_id, &info.session_id, &run_left_out])?;
         Ok(())

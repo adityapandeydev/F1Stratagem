@@ -13,7 +13,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use serde_json::Value;
 
-use crate::circuit_maps::{event_layouts, LayoutMaps};
+use crate::circuit_maps::{event_layouts, map_output, LayoutMaps, NO_MAP};
 use crate::envelope::numeric::interp;
 use crate::laps::{self, Lap};
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
@@ -36,7 +36,7 @@ const SAME_FRAME_M: f64 = 20.0;
 const EXIT_SHARE: f64 = 0.02;
 
 pub struct PassPlaces {
-    maps: std::cell::OnceCell<(BTreeMap<String, String>, HashMap<String, String>)>,
+    maps: crate::threads::Once<(BTreeMap<String, String>, HashMap<String, String>)>,
 }
 
 impl Default for PassPlaces {
@@ -47,16 +47,16 @@ impl Default for PassPlaces {
 
 impl PassPlaces {
     pub fn new() -> Self {
-        PassPlaces { maps: std::cell::OnceCell::new() }
+        PassPlaces { maps: crate::threads::Once::new() }
     }
 
     /// Event -> layout version, and each layout map's fingerprint.
     fn maps(&self, data: &DataVersions) -> Result<&(BTreeMap<String, String>, HashMap<String, String>)> {
-        if self.maps.get().is_none() {
+        self.maps.get_or_make(|| {
             let p = LayoutMaps::new();
             let fps = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
-            let _ = self.maps.set((event_layouts(data.root())?, fps));
-        }
+            Ok((event_layouts(data.root())?, fps))
+        })?;
         Ok(self.maps.get().unwrap())
     }
 }
@@ -240,7 +240,7 @@ impl Product for PassPlaces {
             let (Some(v), Some(layout)) = (data.session_versions.get(&s.session_id), layouts.get(&s.event_key)) else { continue };
             let mut inputs = Inputs::new();
             inputs.insert(format!("session/{}", s.session_id), v.clone());
-            inputs.insert(format!("circuits.maps/{layout}"), fps.get(layout).cloned().unwrap_or_else(|| "none".into()));
+            inputs.insert(format!("circuits.maps/{layout}"), fps.get(layout).cloned().unwrap_or_else(|| NO_MAP.into()));
             out.push(Target { scope_key: s.session_id.clone(), as_of_event: String::new(), inputs });
         }
         Ok(out)
@@ -310,7 +310,8 @@ impl Product for PassPlaces {
         let Some(mut line) = line else { return session_row(tx, "no car positions for this session", pass.len(), 0) };
         // the layout's numbered turns as lap shares. When the map's points lie on the race line (the same frame), the line
         // starts at the map's start (the timing line) and each turn is placed at its own point; otherwise by its lap share
-        let map = tx.query_opt("select points, corners, length_m from analysis.layout_maps_current where layout_id = $1 and kind = 'telemetry'", &[&layout])?;
+        let map = map_output(tx, target, &layout)?;
+        let map = tx.query_opt("select points, corners, length_m from analysis.layout_maps where output_id = $1 and kind = 'telemetry'", &[&map])?;
         let mut turns: Vec<(f64, String)> = vec![];
         if let Some(row) = map {
             let (points, corners, length): (Value, Value, f64) = (row.get(0), row.get(1), row.get(2));
@@ -351,6 +352,11 @@ impl Product for PassPlaces {
             progress.insert(code, p.map(|p| line.progress(&p, lapped)).unwrap_or_default());
         }
         let mut placed = 0;
+        let mut pass_places_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.pass_places",
+            "output_id, session_id, lap, passer, passed, position, lap_share, turn",
+        )?;
         for (lap, a, b, position) in &pass {
             let window = |c: &str| timed.get(c).and_then(|v| v.iter().find(|t| t.0 == *lap)).map(|t| (t.1, t.2));
             let at = match (window(a), window(b)) {
@@ -360,12 +366,9 @@ impl Product for PassPlaces {
             let share = at.map(|u| u.rem_euclid(1.0));
             let turn = share.and_then(|f| turn_for(f, &turns));
             placed += share.is_some() as usize;
-            tx.execute(
-                "insert into analysis.pass_places (output_id, session_id, lap, passer, passed, position, lap_share, turn)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8)",
-                &[&output_id, &info.session_id, &(*lap as i32), a, b, &(*position as i32), &share, &turn],
-            )?;
+            pass_places_rows.add(&[&output_id, &info.session_id, &(*lap as i32), a, b, &(*position as i32), &share, &turn])?;
         }
+        pass_places_rows.save(tx)?;
         session_row(tx, "", pass.len(), placed)
     }
 }

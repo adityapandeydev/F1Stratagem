@@ -24,26 +24,26 @@ const REFERENCE_TRIES: usize = 10;
 const STEP_M: f64 = 10.0;
 
 pub struct RaceLaps {
-    entrants: std::cell::OnceCell<Entrants>,
-    layouts: std::cell::OnceCell<BTreeMap<String, String>>,
+    entrants: crate::threads::Once<Entrants>,
+    layouts: crate::threads::Once<BTreeMap<String, String>>,
 }
 
 impl RaceLaps {
     pub fn new() -> Self {
-        RaceLaps { entrants: std::cell::OnceCell::new(), layouts: std::cell::OnceCell::new() }
+        RaceLaps { entrants: crate::threads::Once::new(), layouts: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if self.entrants.get().is_none() {
-            let _ = self.entrants.set(Entrants::load(data.root())?);
-        }
+        self.entrants.get_or_make(|| {
+            Ok(Entrants::load(data.root())?)
+        })?;
         Ok(self.entrants.get().unwrap())
     }
 
     fn layouts(&self, data: &DataVersions) -> Result<&BTreeMap<String, String>> {
-        if self.layouts.get().is_none() {
-            let _ = self.layouts.set(event_layouts(data.root())?);
-        }
+        self.layouts.get_or_make(|| {
+            Ok(event_layouts(data.root())?)
+        })?;
         Ok(self.layouts.get().unwrap())
     }
 }
@@ -160,6 +160,13 @@ impl Product for RaceLaps {
         let mut gears = Gears::new(&dir);
         let mut missing: BTreeMap<String, (Vec<i32>, Vec<i32>)> = BTreeMap::new(); // driver -> laps (no telemetry, frozen)
         let mut stored = 0;
+        let mut race_lap_traces_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_lap_traces",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, lap, position,
+             lap_time_s, compound, tyre_life, stint, pit_in, pit_out, track_status, step_m, speed, throttle, gear,
+             brake, height_dm, time_s",
+        )?;
         for (i, l) in laps.iter().enumerate() {
             let (Some(lt), Some(sd), Some(lap)) = (l.lap_time, l.start_date, lap_no[i]) else { continue };
             let tr = match telemetry.trace(l)? {
@@ -182,17 +189,12 @@ impl Product for RaceLaps {
             let (code, team) = names.get(&l.driver).cloned().unwrap_or_default();
             let (driver_id, team_id) = (e.and_then(|e| e.driver_id.clone()), e.and_then(|e| e.team_id.clone()));
             let as_int = |v: Option<f64>| v.filter(|x| x.is_finite()).map(|x| x.round() as i32);
-            tx.execute(
-                "insert into analysis.race_lap_traces (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id,
-                     lap, position, lap_time_s, compound, tyre_life, stint, pit_in, pit_out, track_status, step_m,
-                     speed, throttle, gear, brake, height_dm, time_s)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)",
-                &[&output_id, &info.session_id, &l.driver, &code, &driver_id, &team, &team_id, &(lap.round() as i32), &as_int(position[i]),
+            race_lap_traces_rows.add(&[&output_id, &info.session_id, &l.driver, &code, &driver_id, &team, &team_id, &(lap.round() as i32), &as_int(position[i]),
                   &(lt as f64 / 1e9), &l.compound, &as_int(tyre_life[i]), &as_int(stint[i]), &l.pit_in, &l.pit_out, &l.track_status, &STEP_M,
-                  &speed, &throttle, &gear, &brake, &height, &time],
-            )?;
+                  &speed, &throttle, &gear, &brake, &height, &time])?;
             stored += 1;
         }
+        race_lap_traces_rows.save(tx)?;
         let left_out: Vec<String> = missing.into_iter().map(|(d, (none, frozen))| {
             let list = |v: &[i32]| format!("lap{} {}", if v.len() == 1 { "" } else { "s" }, v.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(", "));
             let mut parts = vec![];

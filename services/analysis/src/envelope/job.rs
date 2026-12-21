@@ -11,20 +11,16 @@ use crate::timing::entrants::Entrants;
 const FIRST_SEASON: i64 = 2018;
 
 pub struct Envelope {
-    entrants: std::cell::OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl Envelope {
     pub fn new() -> Self {
-        Envelope { entrants: std::cell::OnceCell::new() }
+        Envelope { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -88,19 +84,21 @@ impl Product for Envelope {
             (0..t.len()).filter_map(|i| Some((num[i].clone()?, (code[i].clone().unwrap_or_default(), team[i].clone().unwrap_or_default())))).collect()
         };
         let entrants = self.entrants(data)?.of(&info.session_id);
+        let mut envelope_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.envelope_drivers",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, laps_used, accel,
+             braking, cornering, fade",
+        )?;
         for d in &m.drivers {
             let e = entrants.get(d.number.as_str());
             let (code, team) = names.get(&d.number).cloned().unwrap_or_default();
             let (driver_id, team_id) = (e.and_then(|e| e.driver_id.clone()), e.and_then(|e| e.team_id.clone()));
             let fade = (info.season >= 2026 && d.fade.is_finite()).then_some(d.fade);
-            tx.execute(
-                "insert into analysis.envelope_drivers (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id,
-                     laps_used, accel, braking, cornering, fade)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                &[&output_id, &info.session_id, &d.number, &code, &driver_id, &team, &team_id, &(d.laps_used as i32),
-                  &opt(&d.values[0..5]), &opt(&d.values[5..8]), &opt(&d.values[8..11]), &fade],
-            )?;
+            envelope_drivers_rows.add(&[&output_id, &info.session_id, &d.number, &code, &driver_id, &team, &team_id, &(d.laps_used as i32),
+                  &opt(&d.values[0..5]), &opt(&d.values[5..8]), &opt(&d.values[8..11]), &fade])?;
         }
+        envelope_drivers_rows.save(tx)?;
         Ok(())
     }
 }

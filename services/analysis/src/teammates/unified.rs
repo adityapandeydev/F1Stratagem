@@ -17,7 +17,6 @@ use crate::teammates::race_history::TeammatesRaceHistory;
 use crate::teammates::race_modern::{utc_iso, TeammatesRaceModern};
 use anyhow::{bail, Context, Result};
 use postgres::Transaction;
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const SESSIONS: &str = "reference/sessions.parquet";
@@ -128,23 +127,23 @@ fn upstream_id(tx: &mut Transaction, kind: &str, scope: &str, fp: &str) -> Resul
 }
 
 pub struct TeammatesUnified {
-    up: OnceCell<[HashMap<String, String>; 3]>,
+    up: crate::threads::Once<[HashMap<String, String>; 3]>,
 }
 
 impl TeammatesUnified {
     pub fn new() -> Self {
-        TeammatesUnified { up: OnceCell::new() }
+        TeammatesUnified { up: crate::threads::Once::new() }
     }
 
     /// scope -> fingerprint for qualifying, race_modern and race_history in this run.
     fn upstream(&self, data: &DataVersions) -> Result<&[HashMap<String, String>; 3]> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let map = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
             let v = [map(&TeammatesQualifying::new())?, map(&TeammatesRaceModern::new())?, map(&TeammatesRaceHistory::new())?];
-            let _ = self.up.set(v);
-        }
+            Ok(v)
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -195,20 +194,23 @@ impl Product for TeammatesUnified {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, output_id: i64) -> Result<()> {
         let season: i32 = target.scope_key.parse()?;
         let rows = self.rows(season, data, tx)?;
+        let mut teammate_gaps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.teammate_gaps",
+            "output_id, event_key, season, round, session, segment, team_id, driver_a, driver_b, gap_pct, gap_s,
+             method, source, era, session_condition, fit_condition, laps_a, laps_b, range_a_pct, range_b_pct,
+             precision, season_table_eligible, skill_training_eligible, eligibility_note, available_utc,
+             available_source, run, tyre_corrected, historical_wear, session_id, team_source_id, time_a_ms,
+             time_b_ms",
+        )?;
         for r in &rows {
-            tx.execute(
-                "insert into analysis.teammate_gaps (output_id, event_key, season, round, session, segment, team_id, driver_a, driver_b,
-                     gap_pct, gap_s, method, source, era, session_condition, fit_condition, laps_a, laps_b, range_a_pct, range_b_pct,
-                     precision, season_table_eligible, skill_training_eligible, eligibility_note, available_utc, available_source, run,
-                     tyre_corrected, historical_wear, session_id, team_source_id, time_a_ms, time_b_ms)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33)",
-                &[&output_id, &r.event, &r.season, &r.round, &r.session, &r.segment, &r.team, &r.driver_a, &r.driver_b, &r.gap_pct, &r.gap_s,
+            teammate_gaps_rows.add(&[&output_id, &r.event, &r.season, &r.round, &r.session, &r.segment, &r.team, &r.driver_a, &r.driver_b, &r.gap_pct, &r.gap_s,
                   &r.method, &r.source, &r.era, &r.session_condition, &r.fit_condition, &r.laps_a, &r.laps_b, &r.range_a_pct, &r.range_b_pct,
                   &r.precision, &r.season_table_eligible, &r.skill_training_eligible, &r.eligibility_note, &r.available_utc,
                   &r.available_source, &r.run, &r.tyre_corrected, &r.historical_wear, &r.session_id, &r.team_source_id, &r.time_a_ms,
-                  &r.time_b_ms],
-            )?;
+                  &r.time_b_ms])?;
         }
+        teammate_gaps_rows.save(tx)?;
         Ok(())
     }
 }

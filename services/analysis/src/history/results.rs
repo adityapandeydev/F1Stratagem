@@ -6,7 +6,6 @@
 //! the results source does not have at all (2025-06) takes them from F1DB
 //! (`external/f1db/tables/qualifying_times`), matched by driver.
 
-use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
@@ -66,20 +65,20 @@ pub fn event_key(season: i64, round: i64) -> String {
 pub struct EventTable {
     session: Session,
     /// Event key -> its rows, in source order.
-    events: OnceCell<BTreeMap<String, Vec<Row>>>,
+    events: crate::threads::Once<BTreeMap<String, Vec<Row>>>,
 }
 
 impl EventTable {
     pub fn race() -> Self {
-        Self { session: Session::Race, events: OnceCell::new() }
+        Self { session: Session::Race, events: crate::threads::Once::new() }
     }
 
     pub fn sprint() -> Self {
-        Self { session: Session::Sprint, events: OnceCell::new() }
+        Self { session: Session::Sprint, events: crate::threads::Once::new() }
     }
 
     pub fn qualifying() -> Self {
-        Self { session: Session::Qualifying, events: OnceCell::new() }
+        Self { session: Session::Qualifying, events: crate::threads::Once::new() }
     }
 
     pub(crate) fn file(&self) -> &'static str {
@@ -99,34 +98,33 @@ impl EventTable {
     }
 
     pub(crate) fn events(&self, data: &DataVersions) -> Result<&BTreeMap<String, Vec<Row>>> {
-        if let Some(e) = self.events.get() {
-            return Ok(e);
-        }
-        let path = format!("external/jolpica/tables/{}.parquet", self.file());
-        let t = Table::read(&data.root().join(&path))?;
-        let season = t.i64s("season")?;
-        let round = t.i64s("round")?;
-        let cols: Vec<Vec<Option<String>>> = self
-            .columns()
-            .iter()
-            .map(|c| if t.has(c) { t.strings(c).with_context(|| format!("{path}: {c}")) } else { Ok(vec![None; t.len()]) })
-            .collect::<Result<_>>()?;
-        let mut events: BTreeMap<String, Vec<Row>> = BTreeMap::new();
-        for i in 0..t.len() {
-            let (Some(s), Some(r)) = (season[i], round[i]) else { continue };
-            let key = event_key(s, r);
-            if is_sealed(&key) {
-                continue;
+        self.events.get_or_make(|| {
+            let path = format!("external/jolpica/tables/{}.parquet", self.file());
+            let t = Table::read(&data.root().join(&path))?;
+            let season = t.i64s("season")?;
+            let round = t.i64s("round")?;
+            let cols: Vec<Vec<Option<String>>> = self
+                .columns()
+                .iter()
+                .map(|c| if t.has(c) { t.strings(c).with_context(|| format!("{path}: {c}")) } else { Ok(vec![None; t.len()]) })
+                .collect::<Result<_>>()?;
+            let mut events: BTreeMap<String, Vec<Row>> = BTreeMap::new();
+            for i in 0..t.len() {
+                let (Some(s), Some(r)) = (season[i], round[i]) else { continue };
+                let key = event_key(s, r);
+                if is_sealed(&key) {
+                    continue;
+                }
+                events.entry(key).or_default().push(cols.iter().map(|c| c[i].clone()).collect());
             }
-            events.entry(key).or_default().push(cols.iter().map(|c| c[i].clone()).collect());
-        }
-        if self.session == Session::Qualifying {
-            let path = data.root().join(F1DB_TIMES);
-            if path.exists() {
-                fill_times(&mut events, &f1db_times(&Table::read(&path)?)?);
+            if self.session == Session::Qualifying {
+                let path = data.root().join(F1DB_TIMES);
+                if path.exists() {
+                    fill_times(&mut events, &f1db_times(&Table::read(&path)?)?);
+                }
             }
-        }
-        Ok(self.events.get_or_init(|| events))
+            Ok(events)
+        })
     }
 }
 

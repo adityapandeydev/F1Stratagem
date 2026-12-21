@@ -7,7 +7,6 @@
 use crate::pipeline::fingerprint::Inputs;
 use crate::skills::{self, GapRow, Obs};
 use anyhow::{Context, Result};
-use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const RACES_TABLE: &str = "external/jolpica/tables/races.parquet";
@@ -61,8 +60,8 @@ pub fn weekend(event: &str, race_drivers: &[String], quali_drivers: &[String], r
 
 pub struct WeekendSkills {
     /// teammates.unified (season), results.race (event), teammates.qualifying (season), results.qualifying (event)
-    up: OnceCell<[HashMap<String, String>; 4]>,
-    rows: RefCell<HashMap<i64, Vec<GapRow>>>,
+    up: crate::threads::Once<[HashMap<String, String>; 4]>,
+    rows: crate::threads::Kept<i64, Vec<GapRow>>,
 }
 
 impl WeekendSkills {
@@ -72,14 +71,14 @@ impl WeekendSkills {
 
     fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 4]> {
         use crate::pipeline::Product;
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
-            let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?,
+            Ok([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?,
                                  fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
-                                 fp(&crate::history::results::EventTable::qualifying())?]);
-        }
+                                 fp(&crate::history::results::EventTable::qualifying())?])
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -151,12 +150,12 @@ impl crate::pipeline::Product for WeekendSkills {
             match kind {
                 "teammates.unified" => {
                     let id = exact(tx, kind, scope, fp)?;
-                    if !self.rows.borrow().contains_key(&id) {
+                    let kept = self.rows.get_or_make(&id, || {
                         let r = tx.query(&format!("select {} from analysis.teammate_gaps where output_id = $1 and {} order by {}", skills::GAP_COLUMNS,
                                                   skills::GAP_FILTER, skills::GAP_ORDER), &[&id])?;
-                        self.rows.borrow_mut().insert(id, r.iter().map(GapRow::from_row).collect());
-                    }
-                    rows.extend(self.rows.borrow()[&id].iter().cloned());
+                        Ok(r.iter().map(GapRow::from_row).collect())
+                    })?;
+                    rows.extend(kept.iter().cloned());
                 }
                 "results.race" => results.push(exact(tx, kind, scope, fp)?),
                 "results.qualifying" => classification.push(exact(tx, kind, scope, fp)?),
@@ -178,6 +177,12 @@ impl crate::pipeline::Product for WeekendSkills {
         exp.apply(&mut rows);
         let mut race_by_cal: HashMap<(&str, &str), Vec<Obs>> = HashMap::new();
         let mut quali_by_cal: HashMap<&str, Vec<Obs>> = HashMap::new();
+        let mut driver_skills_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.driver_skills",
+            "output_id, event_key, season, driver_id, kind, seen, comparisons, skill_pct, skill_sd_pct,
+             wet_adjustment_pct, wet_adjustment_sd_pct",
+        )?;
         for (ev, drivers) in &entrants {
             let &cutoff = starts.get(ev).with_context(|| format!("no weekend start for {ev}"))?;
             let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, ev);
@@ -188,13 +193,10 @@ impl crate::pipeline::Product for WeekendSkills {
             let (race_drivers, quali_drivers) = drivers.clone();
             let season: i32 = ev[..4].parse()?;
             for r in weekend(ev, &race_drivers, &quali_drivers, &race_obs, &quali_obs, cutoff, &exp)? {
-                tx.execute(
-                    "insert into analysis.driver_skills (output_id, event_key, season, driver_id, kind, seen, comparisons, skill_pct, skill_sd_pct,
-                         wet_adjustment_pct, wet_adjustment_sd_pct) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
-                    &[&out_id, &r.event, &season, &r.driver, &r.kind, &r.seen, &r.comparisons, &r.skill, &r.skill_sd, &r.wet, &r.wet_sd],
-                )?;
+                driver_skills_rows.add(&[&out_id, &r.event, &season, &r.driver, &r.kind, &r.seen, &r.comparisons, &r.skill, &r.skill_sd, &r.wet, &r.wet_sd])?;
             }
         }
+        driver_skills_rows.save(tx)?;
         Ok(())
     }
 }

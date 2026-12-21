@@ -10,7 +10,6 @@
 //! Sprint laps are judged by the same rules. Qualifying laps are not race laps (`excluded` = not_a_race) and carry
 //! their part of qualifying (Q1-Q3, SQ1-SQ3) when the session's parts can be established.
 
-use std::cell::OnceCell;
 use std::collections::BTreeSet;
 
 use anyhow::{Context, Result};
@@ -120,20 +119,16 @@ pub fn judge(session: &[Lap], gaps: &[[Gap; 3]]) -> Vec<Option<Excluded>> {
 }
 
 pub struct SessionLaps {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl SessionLaps {
     pub fn new() -> Self {
-        SessionLaps { entrants: OnceCell::new() }
+        SessionLaps { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 
     fn sessions<'a>(&self, data: &'a DataVersions) -> impl Iterator<Item = &'a crate::pipeline::versions::SessionInfo> {
@@ -214,23 +209,21 @@ impl Product for SessionLaps {
             Gap::Behind(s) => Some(s),
             _ => None,
         };
-        let insert = tx.prepare(
-            "insert into analysis.laps (output_id, session_id, event_key, season, round, session, driver_number,
-                 driver_code, driver_id, team_name, team_id, lap_number, lap_time_s, sector1_s, sector2_s, sector3_s,
-                 lap_end_s, position, pit_in, pit_out, stint, compound, tyre_age, fresh_tyre, track_status, deleted,
-                 deleted_reason, accurate, generated, speed_i1, speed_i2, speed_fl, speed_st, gap_s1, gap_s2,
-                 gap_finish, clean, excluded, segment)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-                 $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $39)",
+        let mut laps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.laps",
+            "output_id, session_id, event_key, season, round, session, driver_number, driver_code, driver_id,
+             team_name, team_id, lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, lap_end_s, position,
+             pit_in, pit_out, stint, compound, tyre_age, fresh_tyre, track_status, deleted, deleted_reason,
+             accurate, generated, speed_i1, speed_i2, speed_fl, speed_st, gap_s1, gap_s2, gap_finish, clean,
+             excluded, segment",
         )?;
         for (k, (i, lap)) in rows.iter().enumerate() {
             let i = *i;
             let num = number[i].clone().unwrap_or_default();
             let e = entrants.get(num.as_str());
             let segment = segments.as_ref().and_then(|s| s.get(i).cloned().flatten()).map(|q| format!("{prefix}{q}"));
-            tx.execute(
-                &insert,
-                &[
+            laps_rows.add(&[
                     &output_id,
                     &info.session_id,
                     &info.event_key,
@@ -270,9 +263,9 @@ impl Product for SessionLaps {
                     &verdicts[k].is_none(),
                     &verdicts[k].map(Excluded::as_str),
                     &segment,
-                ],
-            )?;
+                ])?;
         }
+        laps_rows.save(tx)?;
         Ok(())
     }
 }

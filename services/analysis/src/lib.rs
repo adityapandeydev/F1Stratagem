@@ -37,6 +37,8 @@ pub mod sprint_runs;
 pub mod team_quali;
 pub mod weekend_skills;
 pub mod store;
+pub mod rows;
+pub mod threads;
 pub mod table;
 pub mod tables;
 pub mod teammates;

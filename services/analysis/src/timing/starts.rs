@@ -14,7 +14,6 @@
 //! jump (10 m to 50 m in under a second), or when the two feeds disagree. A start is not measured when it was behind the safety car, or when fewer than
 //! ten cars or half the cars can be read. Before 2020 the positions run seconds out of step with timing.
 
-use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -141,7 +140,7 @@ fn borne_out(launch: f64, speed: Option<f64>) -> bool {
 }
 
 pub struct RaceStarts {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl Default for RaceStarts {
@@ -152,15 +151,11 @@ impl Default for RaceStarts {
 
 impl RaceStarts {
     pub fn new() -> Self {
-        RaceStarts { entrants: OnceCell::new() }
+        RaceStarts { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -248,17 +243,19 @@ impl Product for RaceStarts {
             }
         }
         let by_speed = (!speeds.is_empty()).then(|| median(&mut speeds.values().copied().collect::<Vec<_>>()));
+        let mut race_start_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_start_drivers",
+            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, launch_s, reason",
+        )?;
         for (n, code, team, read) in &cars {
             let e = entrants.get(n.as_str());
             let speed = speeds.get(n.as_str()).zip(by_speed).map(|(t, m)| t - m);
             let read = read.map(|t| t - middle).and_then(|l| if borne_out(l, speed) { Ok(l) } else { Err(DISAGREE) });
-            tx.execute(
-                "insert into analysis.race_start_drivers (output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, launch_s, reason)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                &[&output_id, &info.session_id, n, code, &e.and_then(|e| e.driver_id.clone()), team, &e.and_then(|e| e.team_id.clone()),
-                  &read.ok(), &read.err().unwrap_or("")],
-            )?;
+            race_start_drivers_rows.add(&[&output_id, &info.session_id, n, code, &e.and_then(|e| e.driver_id.clone()), team, &e.and_then(|e| e.team_id.clone()),
+                  &read.ok(), &read.err().unwrap_or("")])?;
         }
+        race_start_drivers_rows.save(tx)?;
         Ok(())
     }
 }

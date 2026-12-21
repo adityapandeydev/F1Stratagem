@@ -16,7 +16,6 @@
 //! other seasons; front row = grid 1 or 2; the best 50 consecutive starts in the span (most wins, then most podiums, then the
 //! earliest).
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::Result;
@@ -258,16 +257,16 @@ const UP: [&str; 9] = ["pace.team_qualifying", "teammates.unified", "results.rac
     "pace.car_race", "skills.full"];
 
 pub struct Champions {
-    up: OnceCell<Vec<BTreeMap<String, String>>>,
+    up: crate::threads::Once<Vec<BTreeMap<String, String>>>,
 }
 
 impl Champions {
     pub fn new() -> Self {
-        Champions { up: OnceCell::new() }
+        Champions { up: crate::threads::Once::new() }
     }
 
     fn upstream(&self, data: &DataVersions) -> Result<&Vec<BTreeMap<String, String>>> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<BTreeMap<String, String>> {
                 Ok(p.targets(data)?
                     .into_iter()
@@ -286,8 +285,8 @@ impl Champions {
                 fp(&crate::car_race::CarRacePace::new())?,
                 fp(&crate::full_skills::FullSkills::new())?,
             ];
-            let _ = self.up.set(v);
-        }
+            Ok(v)
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -531,6 +530,12 @@ impl Product for Champions {
             )?;
         }
         let name_of = |season: i64, team: &str| team_names.get(&(season, team.to_string())).cloned().unwrap_or_else(|| team.trim_start_matches("f1db:").to_string());
+        let mut champion_cars_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.champion_cars",
+            "output_id, season, team_id, team_name, events, regular, gap_pct, gap_lo, gap_hi, rank, rank_lo,
+             rank_hi, of_teams, p_fastest, vs_next_pct, vs_next_lo, vs_next_hi, basis, session, next_team_name",
+        )?;
         for (((session, basis), season, team), c) in &car_rows {
             let name = name_of(*season, team);
             let r = c.rank;
@@ -543,21 +548,28 @@ impl Product for Champions {
                     .min_by(|a, b| a.1.gap.total_cmp(&b.1.gap))
                     .map(|(k, _)| name_of(*season, &k.2))
             });
-            tx.execute(
-                "insert into analysis.champion_cars (output_id, season, team_id, team_name, events, regular, gap_pct, gap_lo, gap_hi, rank, rank_lo, rank_hi,
-                     of_teams, p_fastest, vs_next_pct, vs_next_lo, vs_next_hi, basis, session, next_team_name) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)",
-                &[&out_id, &(*season as i32), team, &name, &c.events, &c.regular, &c.gap, &c.glo, &c.ghi, &r.map(|x| x.0), &r.map(|x| x.1), &r.map(|x| x.2),
-                  &r.map(|x| x.3), &r.map(|x| x.4), &r.map(|x| x.5), &r.map(|x| x.6), &r.map(|x| x.7), basis, session, &next],
-            )?;
+            champion_cars_rows.add(&[&out_id, &(*season as i32), team, &name, &c.events, &c.regular, &c.gap, &c.glo, &c.ghi, &r.map(|x| x.0), &r.map(|x| x.1), &r.map(|x| x.2),
+                  &r.map(|x| x.3), &r.map(|x| x.4), &r.map(|x| x.5), &r.map(|x| x.6), &r.map(|x| x.7), basis, session, &next])?;
         }
+        champion_cars_rows.save(tx)?;
 
+        let mut champion_unmeasured_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.champion_unmeasured",
+            "output_id, season, session, basis, reason",
+        )?;
         for ((session, basis), season, reason) in &unmeasured {
-            tx.execute("insert into analysis.champion_unmeasured (output_id, season, session, basis, reason) values ($1,$2,$3,$4,$5)",
-                       &[&out_id, &(*season as i32), session, basis, reason])?;
+            champion_unmeasured_rows.add(&[&out_id, &(*season as i32), session, basis, reason])?;
         }
+        champion_unmeasured_rows.save(tx)?;
 
         // drivers' seasons, titles and spans
         let mut seasons_of: BTreeMap<String, Vec<(i64, String)>> = BTreeMap::new();
+        let mut champion_driver_seasons_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.champion_driver_seasons",
+            "output_id, driver_id, driver_name, season, team_id, starts, place, points, champion",
+        )?;
         for (d, ss) in &starts {
             let ys: BTreeSet<i64> = ss.iter().map(|s| s.event[..4].parse().unwrap_or(0)).collect();
             for y in ys {
@@ -565,14 +577,17 @@ impl Product for Champions {
                 let n = ss.iter().filter(|s| s.event.starts_with(&format!("{y}-"))).count() as i32;
                 let (place, points) = table.get(&(y, d.clone())).map_or((None, None), |(p, pts)| (*p, Some(*pts)));
                 let won = champion.get(&y) == Some(d);
-                tx.execute(
-                    "insert into analysis.champion_driver_seasons (output_id, driver_id, driver_name, season, team_id, starts, place, points, champion)
-                     values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-                    &[&out_id, d, &names.get(d).cloned().unwrap_or_else(|| d.clone()), &(y as i32), &team, &n, &place, &points, &won],
-                )?;
+                champion_driver_seasons_rows.add(&[&out_id, d, &names.get(d).cloned().unwrap_or_else(|| d.clone()), &(y as i32), &team, &n, &place, &points, &won])?;
                 seasons_of.entry(d.clone()).or_default().push((y, team));
             }
         }
+        champion_driver_seasons_rows.save(tx)?;
+        let mut champion_titles_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.champion_titles",
+            "output_id, season, driver_id, team_id, runner_id, runner_name, runner_team_id, runner_team_name,
+             margin_points, same_team, car_diff_pct, car_diff_lo, car_diff_hi, basis, session",
+        )?;
         for ((&y, d), view) in champion.iter().flat_map(|x| VIEWS.map(|v| (x, v))) {
             let Some(r) = runner.get(&y) else { continue };
             let (Some(ct), Some(rt)) = (main_team(d, y), main_team(r, y)) else { continue };
@@ -584,12 +599,9 @@ impl Product for Champions {
             let mut diffs: Vec<f64> = draws_by.get(&(view, y)).map(|ds| ds.iter().filter_map(|d| Some(d.get(&rt)? - d.get(&ct)?)).collect()).unwrap_or_default();
             let (lo, hi) = if point.is_some() && !diffs.is_empty() && ct != rt { (Some(percentile(&mut diffs, 10.0)), Some(percentile(&mut diffs, 90.0))) } else { (None, None) };
             let rt_name = team_names.get(&(y, rt.clone())).cloned().unwrap_or_else(|| rt.clone());
-            tx.execute(
-                "insert into analysis.champion_titles (output_id, season, driver_id, team_id, runner_id, runner_name, runner_team_id, runner_team_name, margin_points,
-                     same_team, car_diff_pct, car_diff_lo, car_diff_hi, basis, session) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
-                &[&out_id, &(y as i32), d, &ct, r, &names.get(r).cloned().unwrap_or_else(|| r.clone()), &rt, &rt_name, &margin, &(ct == rt), &point, &lo, &hi, &view.1, &view.0],
-            )?;
+            champion_titles_rows.add(&[&out_id, &(y as i32), d, &ct, r, &names.get(r).cloned().unwrap_or_else(|| r.clone()), &rt, &rt_name, &margin, &(ct == rt), &point, &lo, &hi, &view.1, &view.0])?;
         }
+        champion_titles_rows.save(tx)?;
 
         // each title with an average driver in the champion's place
         let mut skill: HashMap<(String, String, i64), f64> = HashMap::new();
@@ -632,15 +644,18 @@ impl Product for Champions {
             }
         }
         let odds: BTreeMap<i64, title_odds::Odds> = title_odds::odds(&contested).into_iter().map(|o| (o.season, o)).collect();
+        let mut champion_odds_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.champion_odds",
+            "output_id, season, driver_id, team_id, team_name, car_chance, seat_chance, own_chance, favourite,
+             reason",
+        )?;
         for (y, d) in &champion {
             let Some(team) = main_team(d, *y) else { continue };
             let o = odds.get(y);
-            tx.execute(
-                "insert into analysis.champion_odds (output_id, season, driver_id, team_id, team_name, car_chance, seat_chance, own_chance, favourite, reason)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-                &[&out_id, &(*y as i32), d, &team, &name_of(*y, &team), &o.map(|x| x.car), &o.map(|x| x.seat), &o.map(|x| x.own), &o.map(|x| x.favourite), &without.get(y)],
-            )?;
+            champion_odds_rows.add(&[&out_id, &(*y as i32), d, &team, &name_of(*y, &team), &o.map(|x| x.car), &o.map(|x| x.seat), &o.map(|x| x.own), &o.map(|x| x.favourite), &without.get(y)])?;
         }
+        champion_odds_rows.save(tx)?;
 
         // the teams a driver started for in these seasons, in order, by the names they raced under
         let raced_for = |d: &str, seasons: &BTreeSet<i64>| -> Vec<String> {
@@ -659,6 +674,15 @@ impl Product for Champions {
             }
             out
         };
+        let mut champion_driver_spans_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.champion_driver_spans",
+            "output_id, driver_id, span, first_season, last_season, seasons, starts, titles, wins, podiums,
+             fastest_laps, retirements, poles, pole_wins, front_rows, front_row_wins, back_starts, back_wins,
+             car_seasons, fastest_car_seasons, avg_gap_pct, vs_next_titles_pct, vs_next_other_pct,
+             field_middle_pct, field_third_pct, best50_wins, best50_podiums, best50_poles, basis, session,
+             team_titles, teams, second_starts, second_wins, best50_events, best50_results, best50_on_pole",
+        )?;
         for (d, ys) in &seasons_of {
             let titles: BTreeSet<i64> = ys.iter().map(|x| x.0).filter(|y| champion.get(y) == Some(d)).collect();
             for (span, view) in SPANS.iter().flat_map(|sp| VIEWS.map(|v| (*sp, v))) {
@@ -690,22 +714,15 @@ impl Product for Champions {
                 }
                 let avg = |v: &[f64]| if v.is_empty() { None } else { Some(v.iter().sum::<f64>() / v.len() as f64) };
                 let run = c.best50.as_ref();
-                tx.execute(
-                    "insert into analysis.champion_driver_spans (output_id, driver_id, span, first_season, last_season, seasons, starts, titles, wins, podiums,
-                         fastest_laps, retirements, poles, pole_wins, front_rows, front_row_wins, back_starts, back_wins, car_seasons, fastest_car_seasons,
-                         avg_gap_pct, vs_next_titles_pct, vs_next_other_pct, field_middle_pct, field_third_pct, best50_wins,
-                         best50_podiums, best50_poles, basis, session, team_titles, teams, second_starts, second_wins, best50_events, best50_results,
-                         best50_on_pole)
-                     values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35,$36,$37)",
-                    &[&out_id, d, &span, &chosen.first().map(|x| x.0 as i32), &chosen.last().map(|x| x.0 as i32), &(chosen.len() as i32), &c.starts,
+                champion_driver_spans_rows.add(&[&out_id, d, &span, &chosen.first().map(|x| x.0 as i32), &chosen.last().map(|x| x.0 as i32), &(chosen.len() as i32), &c.starts,
                       &(chosen.iter().filter(|x| titles.contains(&x.0)).count() as i32), &c.wins, &c.podiums, &c.fastest, &c.retired, &c.poles, &c.pole_wins,
                       &c.front, &c.front_wins, &c.back, &c.back_wins, &car_n, &fast, &avg(&gaps), &avg(&vt), &avg(&vo), &avg(&mid), &avg(&thr),
                       &run.map(|r| r.wins), &run.map(|r| r.podiums), &run.map(|r| r.poles),
                       &view.1, &view.0, &(chosen.iter().filter(|(y, t)| makers.get(y) == Some(t)).count() as i32),
-                      &raced_for(d, &set), &c.second, &c.second_wins, &run.map(|r| &r.events), &run.map(|r| &r.results), &run.map(|r| &r.on_pole)],
-                )?;
+                      &raced_for(d, &set), &c.second, &c.second_wins, &run.map(|r| &r.events), &run.map(|r| &r.results), &run.map(|r| &r.on_pole)])?;
             }
         }
+        champion_driver_spans_rows.save(tx)?;
         Ok(())
     }
 }

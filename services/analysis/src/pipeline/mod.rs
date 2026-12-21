@@ -9,6 +9,7 @@
 
 pub mod fingerprint;
 pub mod plan;
+mod queue;
 pub mod run;
 pub mod versions;
 
@@ -56,8 +57,8 @@ pub struct Target {
     pub inputs: Inputs,
 }
 
-/// One kind of output.
-pub trait Product {
+/// One kind of output. Several targets of a kind are computed at the same time.
+pub trait Product: Send + Sync {
     /// Stable name, e.g. `results.event`.
     fn kind(&self) -> &'static str;
     fn stage(&self) -> Stage;
@@ -67,7 +68,8 @@ pub trait Product {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()>;
 }
 
-/// Every registered output kind, in computation order (measurements before cards).
+/// Every registered output kind, each after the kinds whose outputs it reads. A target names those outputs in its
+/// inputs (`pace.race/2024-15-5`), and the run computes it only when they are finished.
 pub fn products() -> Vec<Box<dyn Product>> {
     use crate::history::results::EventTable;
     use crate::history::standings::{Standings, StandingsNotes};

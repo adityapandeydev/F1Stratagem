@@ -670,9 +670,9 @@ pub fn era_start(season: i64) -> i64 {
 
 pub struct CarQualifyingPace {
     /// B6, E15 and unified fingerprints per season in this run.
-    up: std::cell::OnceCell<[HashMap<String, String>; 3]>,
-    rows: std::cell::RefCell<HashMap<i64, Vec<skills::GapRow>>>,
-    starts: std::cell::OnceCell<HashMap<String, i64>>,
+    up: crate::threads::Once<[HashMap<String, String>; 3]>,
+    rows: crate::threads::Kept<i64, Vec<skills::GapRow>>,
+    starts: crate::threads::Once<HashMap<String, i64>>,
 }
 
 impl CarQualifyingPace {
@@ -682,16 +682,16 @@ impl CarQualifyingPace {
 
     fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 3]> {
         use crate::pipeline::Product;
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
-            let _ = self.up.set([
+            Ok([
                 fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
                 fp(&crate::team_quali::TeamQualifyingPace::new())?,
                 fp(&crate::teammates::unified::TeammatesUnified::new())?,
-            ]);
-        }
+            ])
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -824,20 +824,20 @@ impl crate::pipeline::Product for CarQualifyingPace {
         for (key, fp) in &target.inputs {
             let Some(z) = key.strip_prefix("teammates.unified/") else { continue };
             let id = output_id(tx, "teammates.unified", z, fp)?;
-            if !self.rows.borrow().contains_key(&id) {
+            let kept = self.rows.get_or_make(&id, || {
                 let r = tx.query(&format!("select {} from analysis.teammate_gaps where output_id = $1 and {} order by {}", skills::GAP_COLUMNS,
                                           skills::GAP_FILTER, skills::GAP_ORDER), &[&id])?;
-                self.rows.borrow_mut().insert(id, r.iter().map(skills::GapRow::from_row).collect());
-            }
-            rows.extend(self.rows.borrow()[&id].iter().cloned());
+                Ok(r.iter().map(skills::GapRow::from_row).collect())
+            })?;
+            rows.extend(kept.iter().cloned());
         }
         let (race_results, _, _) = crate::car_race::entry_sources(data)?;
         let exp = skills::experience_through(tx, &race_results, season)?;
         exp.apply(&mut rows);
         let mut obs_by_cal: HashMap<&str, Vec<Obs>> = HashMap::new();
-        if self.starts.get().is_none() {
-            let _ = self.starts.set(skills::weekend_starts(&archive)?);
-        }
+        self.starts.get_or_make(|| {
+            Ok(skills::weekend_starts(&archive)?)
+        })?;
         let starts = self.starts.get().unwrap();
         let mut result_ids = Vec::new();
         for (key, fp) in &target.inputs {
@@ -863,39 +863,51 @@ impl crate::pipeline::Product for CarQualifyingPace {
 
 fn write_season(tx: &mut postgres::Transaction, out_id: i64, season: i64, results: &[SessionResult]) -> Result<()> {
     let y = season as i32;
+    let mut car_quali_pace_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.car_quali_pace",
+        "output_id, event_key, season, round, session, team_id, class, basis, unmeasured, car_gap_pct,
+         car_gap_s, lo80, hi80, p_quickest, rank_lo80, rank_hi80, drivers, flags, strongly_linked_c",
+    )?;
+    let mut car_quali_adjustments_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.car_quali_adjustments",
+        "output_id, event_key, session, transition, improvement_pct, se_pct, source, own_drivers,
+         calibration_sessions, calibration_building",
+    )?;
+    let mut car_quali_ingredients_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.car_quali_ingredients",
+        "output_id, event_key, session, ingredients",
+    )?;
+    let mut car_quali_drivers_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.car_quali_drivers",
+        "output_id, event_key, session, team_id, driver_id, segment, actual_ms, projected_ms, gap_pct,
+         skill_term, car_estimate, projected, strongly_linked_c, in_main, bridge_side, skill_sd, rel_sd",
+    )?;
     for r in results {
         let round: i32 = r.event[5..].parse()?;
         for c in &r.cars {
-            tx.execute(
-                "insert into analysis.car_quali_pace (output_id, event_key, season, round, session, team_id, class, basis, unmeasured, car_gap_pct,
-                     car_gap_s, lo80, hi80, p_quickest, rank_lo80, rank_hi80, drivers, flags, strongly_linked_c)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)",
-                &[&out_id, &r.event, &y, &round, &r.session, &c.team, &r.class, &r.basis, &c.unmeasured, &c.car_gap_pct, &c.car_gap_s, &c.lo80,
-                  &c.hi80, &c.p_quickest, &c.rank_lo80, &c.rank_hi80, &c.drivers, &c.flags, &(c.strong && c.car_raw.is_some())],
-            )?;
+            car_quali_pace_rows.add(&[&out_id, &r.event, &y, &round, &r.session, &c.team, &r.class, &r.basis, &c.unmeasured, &c.car_gap_pct, &c.car_gap_s, &c.lo80,
+                  &c.hi80, &c.p_quickest, &c.rank_lo80, &c.rank_hi80, &c.drivers, &c.flags, &(c.strong && c.car_raw.is_some())])?;
         }
         for a in &r.adjustments {
-            tx.execute(
-                "insert into analysis.car_quali_adjustments (output_id, event_key, session, transition, improvement_pct, se_pct, source, own_drivers,
-                     calibration_sessions, calibration_building) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-                &[&out_id, &r.event, &r.session, &format!("{}-{}", a.tr.0, a.tr.1), &a.improvement, &a.se, &a.source, &(a.own_drivers as i32),
-                  &(a.calibration_sessions as i32), &a.building],
-            )?;
+            car_quali_adjustments_rows.add(&[&out_id, &r.event, &r.session, &format!("{}-{}", a.tr.0, a.tr.1), &a.improvement, &a.se, &a.source, &(a.own_drivers as i32),
+                  &(a.calibration_sessions as i32), &a.building])?;
         }
         if let Some(ing) = &r.ingredients {
-            tx.execute("insert into analysis.car_quali_ingredients (output_id, event_key, session, ingredients) values ($1,$2,$3,$4)",
-                       &[&out_id, &r.event, &r.session, &serde_json::to_string(ing)?])?;
+            car_quali_ingredients_rows.add(&[&out_id, &r.event, &r.session, &serde_json::to_string(ing)?])?;
         }
         for d in &r.drivers {
-            tx.execute(
-                "insert into analysis.car_quali_drivers (output_id, event_key, session, team_id, driver_id, segment, actual_ms, projected_ms, gap_pct,
-                     skill_term, car_estimate, projected, strongly_linked_c, in_main, bridge_side, skill_sd, rel_sd)
-                 values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)",
-                &[&out_id, &r.event, &r.session, &d.team, &d.driver, &d.segment, &d.actual_ms, &d.projected_ms, &d.gap, &d.skill, &d.est,
-                  &d.projected, &d.strong, &d.in_main, &d.bridge_side, &d.skill_sd, &d.rel_sd],
-            )?;
+            car_quali_drivers_rows.add(&[&out_id, &r.event, &r.session, &d.team, &d.driver, &d.segment, &d.actual_ms, &d.projected_ms, &d.gap, &d.skill, &d.est,
+                  &d.projected, &d.strong, &d.in_main, &d.bridge_side, &d.skill_sd, &d.rel_sd])?;
         }
     }
+    car_quali_pace_rows.save(tx)?;
+    car_quali_adjustments_rows.save(tx)?;
+    car_quali_ingredients_rows.save(tx)?;
+    car_quali_drivers_rows.save(tx)?;
     let (n, strong) = publication(results);
     let share = (n > 0).then(|| strong as f64 / n as f64);
     tx.execute(

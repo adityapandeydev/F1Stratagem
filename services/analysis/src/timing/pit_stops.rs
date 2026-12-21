@@ -16,7 +16,6 @@
 //! on the same lap, the few cars left out are no field to compare with. Such a stop keeps its time lost here and is
 //! listed as unpriced (`pits.unpriced`), with the reason; [`neutral_cost`] leaves it out.
 
-use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
@@ -203,20 +202,16 @@ fn read(data: &DataVersions, info: &SessionInfo) -> Result<Race> {
 }
 
 pub struct PitStops {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl PitStops {
     pub fn new() -> Self {
-        PitStops { entrants: OnceCell::new() }
+        PitStops { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -255,19 +250,22 @@ impl Product for PitStops {
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let session_name = if info.session_type == "S" { "sprint" } else { "race" };
+        let mut pit_stops_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.pit_stops",
+            "output_id, session_id, event_key, season, round, session, driver_number, driver_code, driver_id,
+             team_name, team_id, stop, lap, compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition,
+             note",
+        )?;
         for s in stops(&session, &pin, &pout, &clean) {
             let num = num_of.get(s.driver.as_str()).cloned().unwrap_or_default();
             let e = entrants.get(num.as_str());
-            tx.execute(
-                "insert into analysis.pit_stops (output_id, session_id, event_key, season, round, session, driver_number, driver_code,
-                     driver_id, team_name, team_id, stop, lap, compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition, note)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
-                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &num, &s.driver,
+            pit_stops_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &num, &s.driver,
                   &e.and_then(|e| e.driver_id.clone()), &team_of.get(s.driver.as_str()).copied().unwrap_or(""),
                   &e.and_then(|e| e.team_id.clone()), &s.stop, &(s.lap as i32), &s.compound_from, &s.compound_to, &s.fresh_tyre,
-                  &s.pit_lane_s, &s.loss_s, &s.condition, &s.note],
-            )?;
+                  &s.pit_lane_s, &s.loss_s, &s.condition, &s.note])?;
         }
+        pit_stops_rows.save(tx)?;
         Ok(())
     }
 }
@@ -300,15 +298,17 @@ impl Product for UnpricedStops {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
         let r = read(data, info)?;
         let session = if info.session_type == "S" { "sprint" } else { "race" };
+        let mut unpriced_stops_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.unpriced_stops",
+            "output_id, session_id, event_key, season, session, driver_number, driver_code, lap, reason",
+        )?;
         for s in stops(&r.session, &r.pin, &r.pout, &r.clean) {
             let Some(reason) = &s.unpriced else { continue };
-            tx.execute(
-                "insert into analysis.unpriced_stops (output_id, session_id, event_key, season, session, driver_number, driver_code, lap, reason)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &session,
-                  &r.num_of.get(&s.driver).cloned().unwrap_or_default(), &s.driver, &(s.lap as i32), reason],
-            )?;
+            unpriced_stops_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &session,
+                  &r.num_of.get(&s.driver).cloned().unwrap_or_default(), &s.driver, &(s.lap as i32), reason])?;
         }
+        unpriced_stops_rows.save(tx)?;
         Ok(())
     }
 }

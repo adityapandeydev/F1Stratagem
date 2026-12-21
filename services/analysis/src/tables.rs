@@ -632,7 +632,7 @@ const RACES_TABLE: &str = "external/jolpica/tables/races.parquet";
 pub struct MeasurementTables {
     /// pace.race (session id), pace.team_qualifying (season), pace.car_race (event), pace.car_qualifying (season), pace.combined (season),
     /// results.race (event)
-    up: std::cell::OnceCell<[HashMap<String, String>; 6]>,
+    up: crate::threads::Once<[HashMap<String, String>; 6]>,
 }
 
 impl MeasurementTables {
@@ -642,19 +642,19 @@ impl MeasurementTables {
 
     fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 6]> {
         use crate::pipeline::Product;
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
-            let _ = self.up.set([
+            Ok([
                 fp(&crate::timing::race_pace::RacePaceRace::new())?,
                 fp(&crate::team_quali::TeamQualifyingPace::new())?,
                 fp(&crate::car_race::CarRacePace::new())?,
                 fp(&crate::car_quali::CarQualifyingPace::new())?,
                 fp(&crate::combined::CombinedPace::new())?,
                 fp(&crate::history::results::EventTable::race())?,
-            ]);
-        }
+            ])
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -743,9 +743,15 @@ fn cards(d: &SeasonData, season: i64) -> BTreeSet<(String, String, String)> {
 }
 
 fn write_cards(tx: &mut postgres::Transaction, out_id: i64, d: &SeasonData, season: i64) -> Result<()> {
+    let mut measure_cards_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.measure_cards",
+        "output_id, measure, card_key, event_key",
+    )?;
     for (measure, key, event) in cards(d, season) {
-        tx.execute("insert into analysis.measure_cards (output_id, measure, card_key, event_key) values ($1,$2,$3,$4)", &[&out_id, &measure, &key, &event])?;
+        measure_cards_rows.add(&[&out_id, &measure, &key, &event])?;
     }
+    measure_cards_rows.save(tx)?;
     Ok(())
 }
 
@@ -755,42 +761,52 @@ pub fn all_season_tables(d: &SeasonData) -> Vec<SeasonRow> {
 
 fn write(tx: &mut postgres::Transaction, out_id: i64, season: i64, d: &SeasonData) -> Result<()> {
     let y = season as i32;
+    let mut measure_events_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.measure_events",
+        "output_id, measure, event_key, season, round, team_id, input, counted, gap_pct, gap_s, lo80_pct,
+         hi80_pct, interval_reference, p_quickest, rank_lo80, rank_hi80, strongly_linked, flags, drivers,
+         segment_or_basis, w_qualifying, source, source_session, source_gap_pct, source_lo80_pct,
+         source_hi80_pct, diagnostic_s_gap_pct, published",
+    )?;
     for r in &d.rows {
         let round: i32 = r.event[5..].parse()?;
-        tx.execute(
-            "insert into analysis.measure_events (output_id, measure, event_key, season, round, team_id, input, counted, gap_pct, gap_s, lo80_pct,
-                 hi80_pct, interval_reference, p_quickest, rank_lo80, rank_hi80, strongly_linked, flags, drivers, segment_or_basis, w_qualifying,
-                 source, source_session, source_gap_pct, source_lo80_pct, source_hi80_pct, diagnostic_s_gap_pct, published)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28)",
-            &[&out_id, &r.measure, &r.event, &y, &round, &r.team, &r.input, &r.counted, &r.gap_pct, &r.gap_s, &r.lo80, &r.hi80, &r.interval_reference,
+        measure_events_rows.add(&[&out_id, &r.measure, &r.event, &y, &round, &r.team, &r.input, &r.counted, &r.gap_pct, &r.gap_s, &r.lo80, &r.hi80, &r.interval_reference,
               &r.p_quickest, &r.rank_lo80, &r.rank_hi80, &r.strongly_linked, &r.flags, &r.drivers, &r.segment_or_basis, &r.w_qualifying, &r.source,
-              &r.source_session, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.diagnostic_s_gap_pct, &r.published],
-        )?;
+              &r.source_session, &r.source_gap_pct, &r.source_lo80, &r.source_hi80, &r.diagnostic_s_gap_pct, &r.published])?;
     }
+    measure_events_rows.save(tx)?;
+    let mut measure_reasons_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.measure_reasons",
+        "output_id, measure, event_key, session, team_id, input, state, code, detail",
+    )?;
     for r in &d.reasons {
-        tx.execute(
-            "insert into analysis.measure_reasons (output_id, measure, event_key, session, team_id, input, state, code, detail)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-            &[&out_id, &r.measure, &r.event, &r.session, &r.team, &r.input, &r.state, &r.code, &r.detail],
-        )?;
+        measure_reasons_rows.add(&[&out_id, &r.measure, &r.event, &r.session, &r.team, &r.input, &r.state, &r.code, &r.detail])?;
     }
+    measure_reasons_rows.save(tx)?;
+    let mut measure_season_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.measure_season",
+        "output_id, measure, season, as_of_event, view, team_id, events, events_in_view, mean_pct, median_pct,
+         mean_s, median_s, rebased_mean_pct, rebased_median_pct, rebased_mean_s, rebased_median_s",
+    )?;
     for t in all_season_tables(d) {
-        tx.execute(
-            "insert into analysis.measure_season (output_id, measure, season, as_of_event, view, team_id, events, events_in_view, mean_pct, median_pct,
-                 mean_s, median_s, rebased_mean_pct, rebased_median_pct, rebased_mean_s, rebased_median_s)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
-            &[&out_id, &t.measure, &y, &t.as_of, &t.view, &t.team, &(t.events as i32), &(t.events_in_view as i32), &t.mean_pct, &t.median_pct,
-              &t.mean_s, &t.median_s, &t.rebased_mean_pct, &t.rebased_median_pct, &t.rebased_mean_s, &t.rebased_median_s],
-        )?;
+        measure_season_rows.add(&[&out_id, &t.measure, &y, &t.as_of, &t.view, &t.team, &(t.events as i32), &(t.events_in_view as i32), &t.mean_pct, &t.median_pct,
+              &t.mean_s, &t.median_s, &t.rebased_mean_pct, &t.rebased_median_pct, &t.rebased_mean_s, &t.rebased_median_s])?;
     }
+    measure_season_rows.save(tx)?;
+    let mut measure_publication_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.measure_publication",
+        "output_id, measure, season, publishable, rule, share, team_events, published_team_events, teams,
+         teams_published",
+    )?;
     for p in publication(d, season) {
-        tx.execute(
-            "insert into analysis.measure_publication (output_id, measure, season, publishable, rule, share, team_events, published_team_events, teams,
-                 teams_published) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-            &[&out_id, &p.measure, &y, &p.publishable, &p.rule, &p.share, &(p.team_events as i32), &(p.published_team_events as i32), &(p.teams as i32),
-              &(p.teams_published as i32)],
-        )?;
+        measure_publication_rows.add(&[&out_id, &p.measure, &y, &p.publishable, &p.rule, &p.share, &(p.team_events as i32), &(p.published_team_events as i32), &(p.teams as i32),
+              &(p.teams_published as i32)])?;
     }
+    measure_publication_rows.save(tx)?;
     Ok(())
 }
 

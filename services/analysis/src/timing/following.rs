@@ -370,23 +370,27 @@ impl Product for Following {
         if m.reason.is_some() {
             return Ok(());
         }
+        let mut following_gaps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.following_gaps",
+            "output_id, session_id, event_key, season, round, gap_from, gap_to, laps, sum_pct, sum_s",
+        )?;
         for (k, &(a, b)) in BANDS.iter().enumerate() {
             let (n, pct, s) = m.bands[k];
-            tx.execute(
-                "insert into analysis.following_gaps (output_id, session_id, event_key, season, round, gap_from, gap_to, laps, sum_pct, sum_s)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-                &[&output_id, &info.session_id, &info.event_key, &season, &round, &a, &b, &n, &pct, &s],
-            )?;
+            following_gaps_rows.add(&[&output_id, &info.session_id, &info.event_key, &season, &round, &a, &b, &n, &pct, &s])?;
         }
+        following_gaps_rows.save(tx)?;
         if let Traced::Yes(parts) = &m.traced {
+            let mut following_speeds_rows = crate::rows::Rows::of(
+                tx,
+                "analysis.following_speeds",
+                "output_id, session_id, event_key, season, round, part, corners, laps, sum_value",
+            )?;
             for (k, part) in PARTS.iter().enumerate() {
                 let (corners, n, sum) = parts[k];
-                tx.execute(
-                    "insert into analysis.following_speeds (output_id, session_id, event_key, season, round, part, corners, laps, sum_value)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                    &[&output_id, &info.session_id, &info.event_key, &season, &round, part, &corners, &n, &sum],
-                )?;
+                following_speeds_rows.add(&[&output_id, &info.session_id, &info.event_key, &season, &round, part, &corners, &n, &sum])?;
             }
+            following_speeds_rows.save(tx)?;
         }
         Ok(())
     }

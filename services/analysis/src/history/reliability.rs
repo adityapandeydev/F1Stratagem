@@ -11,7 +11,6 @@
 //!   cause not listed there is stored as "no cause" with its words, and named when generating.
 //! - The engine: as in the engine tables (`groups`).
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap};
 
 use anyhow::{bail, Context, Result};
@@ -110,19 +109,19 @@ pub fn cars(rows: &[Row], known: &HashMap<String, String>, groups: &Parts) -> Ve
 
 pub struct Reliability {
     races: EventTable,
-    engines: OnceCell<Engines>,
+    engines: crate::threads::Once<Engines>,
 }
 
 impl Reliability {
     pub fn new() -> Self {
-        Reliability { races: EventTable::race(), engines: OnceCell::new() }
+        Reliability { races: EventTable::race(), engines: crate::threads::Once::new() }
     }
 
     fn engines(&self) -> Result<&Engines> {
-        if self.engines.get().is_none() {
+        self.engines.get_or_make(|| {
             let e = Engines::load()?;
-            let _ = self.engines.set(e);
-        }
+            Ok(e)
+        })?;
         Ok(self.engines.get().expect("engines"))
     }
 }
@@ -184,22 +183,21 @@ impl Product for Reliability {
         let key = &target.scope_key;
         let (season, round) = season_round(key)?;
         let engines = self.engines()?;
-        let insert = tx.prepare(
-            "insert into analysis.reliability (output_id, event_key, season, round, driver_id, constructor_id, car_number, engine,
-                 engine_id, engine_builder, started, outcome, part_group, part, cause)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+        let mut reliability_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.reliability",
+            "output_id, event_key, season, round, driver_id, constructor_id, car_number, engine, engine_id,
+             engine_builder, started, outcome, part_group, part, cause",
         )?;
         for c in cars(&self.races.events(data)?[key], &known(season, round), &part_groups()?) {
             let engine = engines
                 .resolve(season, round, &c.constructor, &c.driver)
                 .with_context(|| format!("no engine for {} / {} in {key}", c.constructor, c.driver))?;
             let builder = engines.builder(engine);
-            tx.execute(
-                &insert,
-                &[&output_id, key, &(season as i32), &(round as i32), &c.driver, &c.constructor, &c.number, &engine, &slug(builder),
-                  &builder, &c.started, &c.outcome, &c.part_group, &c.part, &c.cause],
-            )?;
+            reliability_rows.add(&[&output_id, key, &(season as i32), &(round as i32), &c.driver, &c.constructor, &c.number, &engine, &slug(builder),
+                  &builder, &c.started, &c.outcome, &c.part_group, &c.part, &c.cause])?;
         }
+        reliability_rows.save(tx)?;
         Ok(())
     }
 }

@@ -8,7 +8,6 @@ mod fights;
 mod math;
 mod red_flags;
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Context, Result};
@@ -196,7 +195,7 @@ struct Race {
 }
 
 pub struct DriverRatings {
-    up: OnceCell<Vec<(&'static str, HashMap<String, String>)>>,
+    up: crate::threads::Once<Vec<(&'static str, HashMap<String, String>)>>,
 }
 
 /// The circuits are one output for every event.
@@ -206,12 +205,12 @@ const SESSIONS: &str = "reference/sessions.parquet";
 
 impl DriverRatings {
     pub fn new() -> Self {
-        DriverRatings { up: OnceCell::new() }
+        DriverRatings { up: crate::threads::Once::new() }
     }
 
     /// Upstream fingerprints by kind and scope.
     fn upstream(&self, data: &DataVersions) -> Result<&Vec<(&'static str, HashMap<String, String>)>> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let products: Vec<Box<dyn Product>> = vec![
                 Box::new(crate::timing::session_laps::SessionLaps::new()),
                 Box::new(crate::timing::race_events::RaceEvents::new()),
@@ -228,8 +227,8 @@ impl DriverRatings {
                 let m = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
                 out.push((p.kind(), m));
             }
-            let _ = self.up.set(out);
-        }
+            Ok(out)
+        })?;
         Ok(self.up.get().unwrap())
     }
 
@@ -817,18 +816,27 @@ fn overall(cats: &BTreeMap<&'static str, Score>) -> Option<f64> {
 }
 
 fn store(tx: &mut postgres::Transaction, out_id: i64, races: &[RatedRace]) -> Result<()> {
-    let ins = tx.prepare("insert into analysis.driver_ratings (output_id, event_key, season, round, driver_id, driver_code, team_id, rated, status,
-        overall, qualifying, race_pace, racecraft, consistency, result, overtaking, defending)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)")?;
-    let evi = tx.prepare("insert into analysis.driver_rating_evidence (output_id, event_key, driver_id, category, score, basis, detail)
-        values ($1, $2, $3, $4, $5, $6, $7)")?;
-    let fac = tx.prepare("insert into analysis.driver_rating_facts (output_id, event_key, driver_id, wet, grid, finish, finishers, expected_finish, pace_pct,
-        clear_laps, passes, passes_likely, lost, lost_likely, pressed_laps, scatter_s, field_scatter_s)
-        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)")?;
+    let mut driver_ratings_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.driver_ratings",
+        "output_id, event_key, season, round, driver_id, driver_code, team_id, rated, status, overall,
+         qualifying, race_pace, racecraft, consistency, result, overtaking, defending",
+    )?;
+    let mut driver_rating_evidence_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.driver_rating_evidence",
+        "output_id, event_key, driver_id, category, score, basis, detail",
+    )?;
+    let mut driver_rating_facts_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.driver_rating_facts",
+        "output_id, event_key, driver_id, wet, grid, finish, finishers, expected_finish, pace_pct, clear_laps,
+         passes, passes_likely, lost, lost_likely, pressed_laps, scatter_s, field_scatter_s",
+    )?;
     for r in races {
         for d in &r.drivers {
             let s = |c: &str| d.cats.get(c).and_then(|x| x.score);
-            tx.execute(&ins, &[&out_id, &r.event, &(r.season as i32), &r.round, &d.driver, &d.code, &d.team, &d.status.is_none(),
+            driver_ratings_rows.add(&[&out_id, &r.event, &(r.season as i32), &r.round, &d.driver, &d.code, &d.team, &d.status.is_none(),
                 &d.status.clone().unwrap_or_default(), &overall(&d.cats), &s("qualifying"), &s("race_pace"), &s("racecraft"), &s("consistency"), &s("result"),
                 &s("overtaking"), &s("defending")])?;
             if d.status.is_some() {
@@ -837,13 +845,16 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, races: &[RatedRace]) -> Re
             for (cat, _, _) in CATEGORIES {
                 let x = &d.cats[cat];
                 let basis = if x.neutral { "neutral" } else if x.score.is_some() { "measured" } else { "none" };
-                tx.execute(&evi, &[&out_id, &r.event, &d.driver, &cat, &x.score, &basis, &x.detail])?;
+                driver_rating_evidence_rows.add(&[&out_id, &r.event, &d.driver, &cat, &x.score, &basis, &x.detail])?;
             }
             let (f, g) = (&d.facts, &d.facts.fights);
-            tx.execute(&fac, &[&out_id, &r.event, &d.driver, &f.wet, &f.grid, &f.finish, &f.finishers, &f.expected_finish, &f.pace_pct, &f.clear_laps,
+            driver_rating_facts_rows.add(&[&out_id, &r.event, &d.driver, &f.wet, &f.grid, &f.finish, &f.finishers, &f.expected_finish, &f.pace_pct, &f.clear_laps,
                 &(g.made as i32), &g.made_likely, &(g.lost as i32), &g.lost_likely, &(g.pressed as i32), &f.scatter.map(|s| s.0), &f.scatter.map(|s| s.1)])?;
         }
     }
+    driver_ratings_rows.save(tx)?;
+    driver_rating_evidence_rows.save(tx)?;
+    driver_rating_facts_rows.save(tx)?;
     let rules = season_rules(races);
     for ((cat, w, neutral), (_, rule)) in CATEGORIES.into_iter().zip(rules) {
         for (name, v) in [("weight", w), ("neutral", neutral), ("season_races", rule.races), ("average", rule.average)] {

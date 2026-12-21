@@ -21,7 +21,6 @@ use crate::timing::race_pace::RacePaceRace;
 use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
 use postgres::{GenericClient, Transaction};
-use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 
 pub const DRAWS: usize = 4000;
@@ -425,22 +424,22 @@ pub fn target_entries(tx: &mut Transaction, target: &Target, event: &str) -> Res
 }
 
 pub struct CarRacePace {
-    up: OnceCell<(HashMap<String, String>, BTreeMap<String, String>)>,
-    rows: RefCell<HashMap<i64, Vec<skills::GapRow>>>,
-    starts: OnceCell<HashMap<String, i64>>,
-    entries: OnceCell<EntrySources>,
-    experience: RefCell<HashMap<i64, std::rc::Rc<skills::Experience>>>,
+    up: crate::threads::Once<(HashMap<String, String>, BTreeMap<String, String>)>,
+    rows: crate::threads::Kept<i64, Vec<skills::GapRow>>,
+    starts: crate::threads::Once<HashMap<String, i64>>,
+    entries: crate::threads::Once<EntrySources>,
+    experience: crate::threads::Kept<i64, skills::Experience>,
 }
 
 impl CarRacePace {
     pub fn new() -> Self {
-        CarRacePace { up: OnceCell::new(), rows: RefCell::new(HashMap::new()), starts: OnceCell::new(), entries: OnceCell::new(),
-                      experience: RefCell::new(HashMap::new()) }
+        CarRacePace { up: crate::threads::Once::new(), rows: Default::default(), starts: crate::threads::Once::new(), entries: crate::threads::Once::new(),
+                      experience: Default::default() }
     }
 
     /// (race session id -> pace.race fingerprint, season -> teammates.unified fingerprint) in this run.
     fn upstream(&self, data: &DataVersions) -> Result<&(HashMap<String, String>, BTreeMap<String, String>)> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let race: HashMap<String, String> = {
                 let p = RacePaceRace::new();
                 p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect()
@@ -449,8 +448,8 @@ impl CarRacePace {
                 let p = TeammatesUnified::new();
                 p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect()
             };
-            let _ = self.up.set((race, uni));
-        }
+            Ok((race, uni))
+        })?;
         Ok(self.up.get().unwrap())
     }
 
@@ -478,11 +477,7 @@ impl CarRacePace {
                             order by id desc limit 1", &[&season, fp])?
                 .with_context(|| format!("no teammates.unified output for {season} with the fingerprint this target declares"))?
                 .get(0);
-            if !self.rows.borrow().contains_key(&id) {
-                let r = unified_rows(tx, id)?;
-                self.rows.borrow_mut().insert(id, r);
-            }
-            rows.extend(self.rows.borrow()[&id].iter().cloned());
+            rows.extend(self.rows.get_or_make(&id, || unified_rows(tx, id))?.iter().cloned());
         }
         exp.apply(&mut rows);
         let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &target.scope_key);
@@ -519,9 +514,9 @@ impl Product for CarRacePace {
             }
             inputs.insert("calibration/race-history-m2".into(), crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, &s.event_key).id.into());
             inputs.insert("calibration/race-skill".into(), crate::calibration::race_skill(&s.event_key).id.into());
-            if self.entries.get().is_none() {
-                let _ = self.entries.set(entry_sources(data)?);
-            }
+            self.entries.get_or_make(|| {
+                Ok(entry_sources(data)?)
+            })?;
             let (results, b6, classification) = self.entries.get().unwrap();
             if let Some(fp) = results.get(&s.event_key) {
                 inputs.insert(format!("results.race/{}", s.event_key), fp.clone());
@@ -549,19 +544,15 @@ impl Product for CarRacePace {
             .context("no pace.race output with the fingerprint this target uses")?
             .get(0);
         let (drivers, counted, base) = race_drivers(tx, up_id)?;
-        if self.starts.get().is_none() {
-            let _ = self.starts.set(skills::weekend_starts(&archive)?);
-        }
+        self.starts.get_or_make(|| {
+            Ok(skills::weekend_starts(&archive)?)
+        })?;
         let cutoff = *self.starts.get().unwrap().get(event.as_str()).with_context(|| format!("no weekend start for {event}"))?;
         let season: i64 = event[..4].parse()?;
-        if self.entries.get().is_none() {
-            let _ = self.entries.set(entry_sources(data)?);
-        }
-        if !self.experience.borrow().contains_key(&season) {
-            let e = skills::experience_through(tx, &self.entries.get().unwrap().0, season)?;
-            self.experience.borrow_mut().insert(season, std::rc::Rc::new(e));
-        }
-        let exp = self.experience.borrow()[&season].clone();
+        self.entries.get_or_make(|| {
+            Ok(entry_sources(data)?)
+        })?;
+        let exp = self.experience.get_or_make(&season, || skills::experience_through(tx, &self.entries.get().unwrap().0, season))?;
         let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx, &exp)? };
         let entries = target_entries(tx, target, event)?;
         let (cars, dr, ing) = if drivers.is_empty() {
@@ -580,24 +571,28 @@ impl Product for CarRacePace {
 
 fn write(tx: &mut Transaction, output_id: i64, event: &str, counted: bool, cars: &[CarRow], dr: &[DriverRow]) -> Result<()> {
     let season: i32 = event[..4].parse()?;
+    let mut car_race_pace_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.car_race_pace",
+        "output_id, event_key, season, team_id, counted_race, unmeasured, car_gap_pct, car_gap_s, lo80, hi80,
+         p_quickest, drivers, flags, strongly_linked, strongly_linked_c",
+    )?;
     for c in cars {
-        tx.execute(
-            "insert into analysis.car_race_pace (output_id, event_key, season, team_id, counted_race, unmeasured, car_gap_pct, car_gap_s,
-                 lo80, hi80, p_quickest, drivers, flags, strongly_linked, strongly_linked_c)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
-            &[&output_id, &event, &season, &c.team, &counted, &c.unmeasured, &c.car_gap_pct, &c.car_gap_s, &c.lo80, &c.hi80, &c.p_quickest,
-              &c.drivers, &c.flags, &c.strong, &c.strong_c],
-        )?;
+        car_race_pace_rows.add(&[&output_id, &event, &season, &c.team, &counted, &c.unmeasured, &c.car_gap_pct, &c.car_gap_s, &c.lo80, &c.hi80, &c.p_quickest,
+              &c.drivers, &c.flags, &c.strong, &c.strong_c])?;
     }
+    car_race_pace_rows.save(tx)?;
+    let mut car_race_pace_drivers_rows = crate::rows::Rows::of(
+        tx,
+        "analysis.car_race_pace_drivers",
+        "output_id, event_key, team_id, driver_id, seen, wet_share, skill_term, dry_skill_sd, in_main,
+         bridge_side, rel_sd, strongly_linked, strongly_linked_c",
+    )?;
     for d in dr {
-        tx.execute(
-            "insert into analysis.car_race_pace_drivers (output_id, event_key, team_id, driver_id, seen, wet_share, skill_term, dry_skill_sd,
-                 in_main, bridge_side, rel_sd, strongly_linked, strongly_linked_c)
-             values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
-            &[&output_id, &event, &d.team, &d.driver, &d.seen, &d.share, &d.term, &d.dry_sd, &d.in_main, &d.bridge_side, &d.rel_sd,
-              &d.strong, &d.strong_c],
-        )?;
+        car_race_pace_drivers_rows.add(&[&output_id, &event, &d.team, &d.driver, &d.seen, &d.share, &d.term, &d.dry_sd, &d.in_main, &d.bridge_side, &d.rel_sd,
+              &d.strong, &d.strong_c])?;
     }
+    car_race_pace_drivers_rows.save(tx)?;
     Ok(())
 }
 

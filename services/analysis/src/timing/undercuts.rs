@@ -8,7 +8,6 @@
 //! undercut, which worked when it came out ahead; the first car was ahead: an overcut by the other car, which worked
 //! when that car came out ahead. Gain: seconds the first car's stop gained (gap before minus gap after).
 
-use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
@@ -102,20 +101,16 @@ pub fn pairs(session: &[Lap], all_stops: &[Stop]) -> Vec<Pair> {
 }
 
 pub struct Undercuts {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl Undercuts {
     pub fn new() -> Self {
-        Undercuts { entrants: OnceCell::new() }
+        Undercuts { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -169,21 +164,23 @@ impl Product for Undercuts {
             let e = entrants.get(num.as_str());
             (num, e.and_then(|e| e.driver_id.clone()), team_of.get(code).copied().unwrap_or("").to_string(), e.and_then(|e| e.team_id.clone()))
         };
+        let mut pit_undercuts_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.pit_undercuts",
+            "output_id, session_id, event_key, season, round, session, first_number, first_code, first_id,
+             first_team_name, first_team_id, first_lap, first_compound, first_fresh, first_pit_lane_s,
+             second_number, second_code, second_id, second_team_name, second_team_id, second_lap, second_compound,
+             second_fresh, second_pit_lane_s, gap_before_s, gap_after_s",
+        )?;
         for p in pairs(&session, &stops(&session, &pin, &pout, &clean)) {
             let (an, ad, at, ati) = who(&p.first);
             let (bn, bd, bt, bti) = who(&p.second);
-            tx.execute(
-                "insert into analysis.pit_undercuts (output_id, session_id, event_key, season, round, session,
-                     first_number, first_code, first_id, first_team_name, first_team_id, first_lap, first_compound, first_fresh, first_pit_lane_s,
-                     second_number, second_code, second_id, second_team_name, second_team_id, second_lap, second_compound, second_fresh, second_pit_lane_s,
-                     gap_before_s, gap_after_s)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26)",
-                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name,
+            pit_undercuts_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name,
                   &an, &p.first, &ad, &at, &ati, &(p.first_lap as i32), &p.first_stop.compound_to, &p.first_stop.fresh_tyre, &p.first_stop.pit_lane_s,
                   &bn, &p.second, &bd, &bt, &bti, &(p.second_lap as i32), &p.second_stop.compound_to, &p.second_stop.fresh_tyre, &p.second_stop.pit_lane_s,
-                  &p.gap_before_s, &p.gap_after_s],
-            )?;
+                  &p.gap_before_s, &p.gap_after_s])?;
         }
+        pit_undercuts_rows.save(tx)?;
         Ok(())
     }
 }

@@ -3,7 +3,6 @@
 //! slope of its clean laps against tyre age once the lap-by-lap effect is taken off. A race whose cars all stopped at
 //! about the same time cannot separate wear from fuel and gets its reason instead.
 
-use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
@@ -17,20 +16,16 @@ use crate::table::Table;
 const FIRST_SEASON: i64 = 2018;
 
 pub struct TyreWear {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl TyreWear {
     pub fn new() -> Self {
-        TyreWear { entrants: OnceCell::new() }
+        TyreWear { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -89,28 +84,32 @@ impl Product for TyreWear {
                 return Ok(());
             }
         };
+        let mut tyre_wear_races_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.tyre_wear_races",
+            "output_id, session_id, event_key, season, round, session, compound, rate_s, stints",
+        )?;
         for (compound, rate) in &wear.compounds {
             let n = wear.stints.iter().filter(|s| s.compound == *compound).count() as i32;
-            tx.execute(
-                "insert into analysis.tyre_wear_races (output_id, session_id, event_key, season, round, session, compound, rate_s, stints)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                &[base[0], base[1], base[2], base[3], base[4], base[5], compound, rate, &n],
-            )?;
+            tyre_wear_races_rows.add(&[base[0], base[1], base[2], base[3], base[4], base[5], compound, rate, &n])?;
         }
+        tyre_wear_races_rows.save(tx)?;
+        let mut tyre_wear_stints_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.tyre_wear_stints",
+            "output_id, session_id, event_key, season, round, session, driver_number, driver_code, driver_id,
+             team_name, team_id, stint, compound, fresh_tyre, laps, first_lap, last_lap, age_from, age_to, rate_s,
+             se_s, sxx",
+        )?;
         for s in &wear.stints {
             let num = num_of.get(s.driver.as_str()).cloned().unwrap_or_default();
             let e = entrants.get(num.as_str());
             let fresh = fresh_of.get(&(s.driver.as_str(), s.stint)).copied().flatten();
-            tx.execute(
-                "insert into analysis.tyre_wear_stints (output_id, session_id, event_key, season, round, session, driver_number,
-                     driver_code, driver_id, team_name, team_id, stint, compound, fresh_tyre, laps, first_lap, last_lap, age_from,
-                     age_to, rate_s, se_s, sxx)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)",
-                &[base[0], base[1], base[2], base[3], base[4], base[5], &num, &s.driver, &e.and_then(|e| e.driver_id.clone()),
+            tyre_wear_stints_rows.add(&[base[0], base[1], base[2], base[3], base[4], base[5], &num, &s.driver, &e.and_then(|e| e.driver_id.clone()),
                   &s.team, &e.and_then(|e| e.team_id.clone()), &(s.stint as i32), &s.compound, &fresh, &(s.laps as i32),
-                  &(s.first_lap as i32), &(s.last_lap as i32), &s.age_from, &s.age_to, &s.rate, &s.se, &s.sxx],
-            )?;
+                  &(s.first_lap as i32), &(s.last_lap as i32), &s.age_from, &s.age_to, &s.rate, &s.se, &s.sxx])?;
         }
+        tyre_wear_stints_rows.save(tx)?;
         Ok(())
     }
 }

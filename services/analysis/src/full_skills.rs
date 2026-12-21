@@ -7,7 +7,6 @@
 //! any two driver-seasons has a proper range. The teammate pairs behind the fit are stored too (the chain that links any two
 //! drivers). A weekend card keeps its own pre-weekend skills (the as-of rule); this fit is labelled with its latest race.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
@@ -80,21 +79,21 @@ pub fn links(obs: &[Obs]) -> BTreeMap<(i64, String, String), (i32, i32)> {
 
 pub struct FullSkills {
     /// teammates.unified (season), results.race (event)
-    up: OnceCell<[HashMap<String, String>; 2]>,
+    up: crate::threads::Once<[HashMap<String, String>; 2]>,
 }
 
 impl FullSkills {
     pub fn new() -> Self {
-        FullSkills { up: OnceCell::new() }
+        FullSkills { up: crate::threads::Once::new() }
     }
 
     fn upstream(&self, data: &DataVersions) -> Result<&[HashMap<String, String>; 2]> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
-            let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?]);
-        }
+            Ok([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?])
+        })?;
         Ok(self.up.get().unwrap())
     }
 }
@@ -159,42 +158,55 @@ impl Product for FullSkills {
         let (rs, qs) = (crate::calibration::race_skill(&latest), crate::calibration::quali_skill(&latest));
         // each season's race-day spreads (the car-only pace's weights for that season's races)
         let seasons: std::collections::BTreeSet<i64> = rows.iter().map(|r| r.season).collect();
+        let mut full_skill_noise_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.full_skill_noise",
+            "output_id, season, c, tau, tau_q_dry, tau_q_wet",
+        )?;
         for y in &seasons {
             let first = format!("{y}-01");
             let (r, q) = (crate::calibration::race_skill(&first).value, crate::calibration::quali_skill(&first).value);
-            tx.execute(
-                "insert into analysis.full_skill_noise (output_id, season, c, tau, tau_q_dry, tau_q_wet) values ($1, $2, $3, $4, $5, $6)",
-                &[&out_id, &(*y as i32), &r.c, &r.tau, &q.tau_q_dry, &q.tau_q_wet],
-            )?;
+            full_skill_noise_rows.add(&[&out_id, &(*y as i32), &r.c, &r.tau, &q.tau_q_dry, &q.tau_q_wet])?;
         }
+        full_skill_noise_rows.save(tx)?;
         let race_obs = skills::race_observations_with(&rows, cal.value, &rs.value);
         let quali_obs = skills::quali_observations(&rows, &qs.value);
+        let mut full_skill_fits_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.full_skill_fits",
+            "output_id, kind, as_of_event, settings, observations, params",
+        )?;
+        let mut full_skills_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.full_skills",
+            "output_id, kind, idx, param, driver_id, season, exp_bin, comparisons, mean_pct, sd_pct",
+        )?;
+        let mut full_skill_cov_rows = crate::rows::Rows::of(tx, "analysis.full_skill_cov", "output_id, kind, idx, cov")?;
+        let mut full_skill_links_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.full_skill_links",
+            "output_id, kind, season, driver_a, driver_b, comparisons, wet",
+        )?;
         for (kind, obs, settings, id) in [("race", &race_obs, &rs.value, rs.id), ("qualifying", &quali_obs, &qs.value, qs.id)] {
             let fit = full_fit(obs, &|d, y| exp.season_bin(d, y), settings)?;
             let settings_id = if kind == "race" { format!("{id};{}", cal.id) } else { id.to_string() };
-            tx.execute(
-                "insert into analysis.full_skill_fits (output_id, kind, as_of_event, settings, observations, params) values ($1, $2, $3, $4, $5, $6)",
-                &[&out_id, &kind, &latest, &settings_id, &(obs.len() as i32), &(fit.params.len() as i32)],
-            )?;
+            full_skill_fits_rows.add(&[&out_id, &kind, &latest, &settings_id, &(obs.len() as i32), &(fit.params.len() as i32)])?;
             for (i, p) in fit.params.iter().enumerate() {
                 let sd = fit.cov[(i, i)].max(0.0).sqrt();
                 let season = p.season.map(|y| y as i32);
                 let bin = p.exp_bin.map(|b| b as i16);
-                tx.execute(
-                    "insert into analysis.full_skills (output_id, kind, idx, param, driver_id, season, exp_bin, comparisons, mean_pct, sd_pct)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-                    &[&out_id, &kind, &(i as i32), &(if p.season.is_some() { "skill" } else { "wet" }), &p.driver, &season, &bin, &p.comparisons, &p.mean, &sd],
-                )?;
+                full_skills_rows.add(&[&out_id, &kind, &(i as i32), &(if p.season.is_some() { "skill" } else { "wet" }), &p.driver, &season, &bin, &p.comparisons, &p.mean, &sd])?;
                 let row: Vec<f64> = (0..fit.params.len()).map(|j| fit.cov[(i, j)]).collect();
-                tx.execute("insert into analysis.full_skill_cov (output_id, kind, idx, cov) values ($1, $2, $3, $4)", &[&out_id, &kind, &(i as i32), &row])?;
+                full_skill_cov_rows.add(&[&out_id, &kind, &(i as i32), &row])?;
             }
             for ((season, a, b), (n, wet)) in links(obs) {
-                tx.execute(
-                    "insert into analysis.full_skill_links (output_id, kind, season, driver_a, driver_b, comparisons, wet) values ($1, $2, $3, $4, $5, $6, $7)",
-                    &[&out_id, &kind, &(season as i32), &a, &b, &n, &wet],
-                )?;
+                full_skill_links_rows.add(&[&out_id, &kind, &(season as i32), &a, &b, &n, &wet])?;
             }
         }
+        full_skill_fits_rows.save(tx)?;
+        full_skills_rows.save(tx)?;
+        full_skill_cov_rows.save(tx)?;
+        full_skill_links_rows.save(tx)?;
         Ok(())
     }
 }

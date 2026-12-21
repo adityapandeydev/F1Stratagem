@@ -6,7 +6,6 @@
 //! pairs), because the largest of many gaps is partly luck; 80 % range from the same figures. Most one-sided: the largest gap.
 //! Closest: the smallest gap still possible (the gap plus its range), so a pair is not called close for lack of data.
 
-use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use anyhow::Result;
@@ -132,14 +131,14 @@ pub fn pairs(gaps: &[Gap]) -> Vec<Pair> {
 }
 
 pub struct TeammatePairs {
-    up: OnceCell<BTreeMap<String, String>>,
+    up: crate::threads::Once<BTreeMap<String, String>>,
 }
 
 const UP: &str = "teammates.unified";
 
 impl TeammatePairs {
     pub fn new() -> Self {
-        TeammatePairs { up: OnceCell::new() }
+        TeammatePairs { up: crate::threads::Once::new() }
     }
 }
 
@@ -159,10 +158,10 @@ impl Product for TeammatePairs {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let p = crate::teammates::unified::TeammatesUnified::new();
-            let _ = self.up.set(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect());
-        }
+            Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
+        })?;
         let up = self.up.get().unwrap();
         let Some(latest) = data.sessions.values().filter(|s| s.session_type == "R" && !is_sealed(&s.event_key)).map(|s| s.event_key.clone()).max() else {
             return Ok(vec![]);
@@ -175,6 +174,12 @@ impl Product for TeammatePairs {
         let fps: BTreeMap<String, String> =
             target.inputs.iter().filter_map(|(k, f)| Some((k.strip_prefix(UP)?.strip_prefix('/')?.to_string(), f.clone()))).collect();
         let ids: Vec<i64> = crate::champions::output_ids(tx, UP, &fps)?.into_values().collect();
+        let mut teammate_pairs_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.teammate_pairs",
+            "output_id, session, driver_a, driver_b, first_season, last_season, main_season, team_id, teams,
+             sessions, ahead, gap_pct, gap_lo, gap_hi, one_sided_rank, closest_rank",
+        )?;
         for (session, which) in SESSIONS.iter().zip(["session in ('qualifying', 'qualifying_1') and fit_condition = 'dry'",
                                                      "session = 'race' and fit_condition in ('dry', 'uncertain')"]) {
             let gaps: Vec<Gap> = tx
@@ -185,14 +190,11 @@ impl Product for TeammatePairs {
                 .map(|r| Gap { season: r.get::<_, i32>(1) as i64, team: r.get(2), a: r.get(3), b: r.get(4), pct: r.get(5) })
                 .collect();
             for p in pairs(&gaps) {
-                tx.execute(
-                    "insert into analysis.teammate_pairs (output_id, session, driver_a, driver_b, first_season, last_season, main_season, team_id, teams, sessions,
-                         ahead, gap_pct, gap_lo, gap_hi, one_sided_rank, closest_rank) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
-                    &[&out_id, session, &p.a, &p.b, &(p.first as i32), &(p.last as i32), &(p.main_season as i32), &p.team, &p.teams, &p.sessions, &p.ahead,
-                      &p.gap, &p.lo, &p.hi, &p.one_sided, &p.closest],
-                )?;
+                teammate_pairs_rows.add(&[&out_id, session, &p.a, &p.b, &(p.first as i32), &(p.last as i32), &(p.main_season as i32), &p.team, &p.teams, &p.sessions, &p.ahead,
+                      &p.gap, &p.lo, &p.hi, &p.one_sided, &p.closest])?;
             }
         }
+        teammate_pairs_rows.save(tx)?;
         Ok(())
     }
 }

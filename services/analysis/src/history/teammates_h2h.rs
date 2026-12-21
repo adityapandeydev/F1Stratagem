@@ -177,15 +177,17 @@ impl Product for TeammateH2H {
         let key = &target.scope_key;
         let (season, round) = key.split_once('-').context("event key")?;
         let (season, round): (i32, i32) = (season.parse()?, round.parse()?);
-        let insert = tx.prepare(
-            "insert into analysis.teammate_h2h (output_id, event_key, season, round, constructor_id, constructor_name, driver_a,
-                 driver_b, quali_basis, quali_winner, quali_reason, race_winner, race_reason)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+        let mut teammate_h2h_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.teammate_h2h",
+            "output_id, event_key, season, round, constructor_id, constructor_name, driver_a, driver_b,
+             quali_basis, quali_winner, quali_reason, race_winner, race_reason",
         )?;
         for p in pairs(&races[key], qualis.get(key)) {
-            tx.execute(&insert, &[&output_id, key, &season, &round, &p.constructor, &p.constructor_name, &p.a, &p.b,
+            teammate_h2h_rows.add(&[&output_id, key, &season, &round, &p.constructor, &p.constructor_name, &p.a, &p.b,
                 &p.quali_basis, &p.quali_winner, &p.quali_reason, &p.race_winner, &p.race_reason])?;
         }
+        teammate_h2h_rows.save(tx)?;
         Ok(())
     }
 }

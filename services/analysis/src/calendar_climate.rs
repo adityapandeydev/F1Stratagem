@@ -160,6 +160,12 @@ impl Product for CalendarClimate {
         let span = |from: i64, to: i64| -> Result<Vec<Day>> {
             (from..=to).map(|d| days.get(&d).copied().with_context(|| format!("{}: day {d} of the history is missing", target.scope_key))).collect()
         };
+        let mut circuit_climate_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.circuit_climate",
+            "output_id, circuit_id, weekend, years, snow_share, freeze_share, cold_share, heat_share,
+             extreme_heat_share, rain_day_share, tmax_p10, tmax_median, tmax_p90, tmin_median, timezone",
+        )?;
         for w in 1..=WEEKENDS {
             let (mut weekends, mut week, mut around) = (vec![], vec![], vec![]);
             for y in YEARS.0..=YEARS.1 {
@@ -173,15 +179,11 @@ impl Product for CalendarClimate {
             let mut hi: Vec<f64> = week.iter().map(|d| d.0).collect();
             let mut lo: Vec<f64> = week.iter().map(|d| d.1).collect();
             let rain_days = around.iter().filter(|d| d.2 >= RAIN_MM).count() as f64 / around.len() as f64;
-            tx.execute(
-                "insert into analysis.circuit_climate (output_id, circuit_id, weekend, years, snow_share, freeze_share, cold_share, heat_share,
-                     extreme_heat_share, rain_day_share, tmax_p10, tmax_median, tmax_p90, tmin_median, timezone)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
-                &[&output_id, &target.scope_key, &(w as i32), &(weekends.len() as i32), &share(&|d| d.3 >= SNOW_CM), &share(&|d| d.0 <= FREEZE_MAX_C),
+            circuit_climate_rows.add(&[&output_id, &target.scope_key, &(w as i32), &(weekends.len() as i32), &share(&|d| d.3 >= SNOW_CM), &share(&|d| d.0 <= FREEZE_MAX_C),
                   &share(&|d| d.3 >= SNOW_CM || d.0 <= FREEZE_MAX_C), &share(&|d| d.4 >= HEAT_C), &share(&|d| d.0 >= EXTREME_C), &rain_days,
-                  &pct(&mut hi, 0.1), &pct(&mut hi, 0.5), &pct(&mut hi, 0.9), &pct(&mut lo, 0.5), &zone],
-            )?;
+                  &pct(&mut hi, 0.1), &pct(&mut hi, 0.5), &pct(&mut hi, 0.9), &pct(&mut lo, 0.5), &zone])?;
         }
+        circuit_climate_rows.save(tx)?;
         Ok(())
     }
 }

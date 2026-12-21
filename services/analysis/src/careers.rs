@@ -14,7 +14,6 @@
 //! average level of those drivers plus the effect. 80 % ranges: 400 draws, each with the drivers resampled. Before
 //! [`TYPICAL_FROM`] too few long careers place it, so it is not drawn.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::{Context, Result};
@@ -161,12 +160,12 @@ fn best(v: &[Year], row: usize, t: &Table, year: &dyn Fn(i64) -> i64) -> Option<
 
 pub struct Careers {
     /// The same upstreams as the fastest drivers.
-    up: OnceCell<Vec<Target>>,
+    up: crate::threads::Once<Vec<Target>>,
 }
 
 impl Careers {
     pub fn new() -> Self {
-        Careers { up: OnceCell::new() }
+        Careers { up: crate::threads::Once::new() }
     }
 }
 
@@ -186,9 +185,9 @@ impl Product for Careers {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        if self.up.get().is_none() {
-            let _ = self.up.set(FastestDrivers::new().targets(data)?);
-        }
+        self.up.get_or_make(|| {
+            Ok(FastestDrivers::new().targets(data)?)
+        })?;
         Ok(self.up.get().unwrap().clone())
     }
 
@@ -203,6 +202,27 @@ impl Product for Careers {
                 raced.entry(r.get(0)).or_default().insert(event[..4].parse()?);
             }
         }
+        let mut career_typical_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.career_typical",
+            "output_id, session, axis, at, behind_pct, behind_lo, behind_hi",
+        )?;
+        let mut career_peak_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.career_peak",
+            "output_id, session, axis, peak, peak_lo, peak_hi, drivers",
+        )?;
+        let mut career_seasons_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.career_seasons",
+            "output_id, session, driver_id, season, year, comparisons, pct, pct_lo, pct_hi, typical_pct,
+             typical_lo, typical_hi, reason",
+        )?;
+        let mut career_best_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.career_best",
+            "output_id, session, driver_id, first_season, last_season, first_year, last_year, year_lo, year_hi",
+        )?;
         for (session, pairs) in SESSIONS.iter().zip(&all) {
             // a driver measured before the first start counts from the measured season
             let first = |d: &str, measured: i64| who.debut.get(d).copied().unwrap_or(measured).min(measured);
@@ -213,11 +233,9 @@ impl Product for Careers {
             for (axis, t) in ["year", "age"].iter().zip(&typical) {
                 let Some(t) = t else { continue };
                 for (at, _, b) in &t.at {
-                    tx.execute("insert into analysis.career_typical (output_id, session, axis, at, behind_pct, behind_lo, behind_hi) values ($1,$2,$3,$4,$5,$6,$7)",
-                               &[&out_id, session, axis, &(*at as i32), &(b[0] * now), &(b[1] * now), &(b[2] * now)])?;
+                    career_typical_rows.add(&[&out_id, session, axis, &(*at as i32), &(b[0] * now), &(b[1] * now), &(b[2] * now)])?;
                 }
-                tx.execute("insert into analysis.career_peak (output_id, session, axis, peak, peak_lo, peak_hi, drivers) values ($1,$2,$3,$4,$5,$6,$7)",
-                           &[&out_id, session, axis, &(t.peak.0 as i32), &(t.peak.1 as i32), &(t.peak.2 as i32), &(t.drivers as i32)])?;
+                career_peak_rows.add(&[&out_id, session, axis, &(t.peak.0 as i32), &(t.peak.1 as i32), &(t.peak.2 as i32), &(t.drivers as i32)])?;
             }
             let usual: BTreeMap<i64, [f64; 3]> = typical[0].iter().flat_map(|t| t.at.iter().map(|x| (x.0, x.1))).collect();
 
@@ -259,23 +277,19 @@ impl Product for Careers {
                     if let (Some(u), Some(k), true) = (usual.get(&year(s)), step.get(&s), s >= TYPICAL_FROM) {
                         figures[3..].copy_from_slice(&[Some(k * u[0]), Some(k * u[1]), Some(k * u[2])]);
                     }
-                    tx.execute(
-                        "insert into analysis.career_seasons (output_id, session, driver_id, season, year, comparisons, pct, pct_lo, pct_hi, typical_pct,
-                             typical_lo, typical_hi, reason) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
-                        &[&out_id, session, d, &(s as i32), &(year(s) as i32), &(n as i32), &figures[0], &figures[1], &figures[2], &figures[3], &figures[4],
-                          &figures[5], &reason],
-                    )?;
+                    career_seasons_rows.add(&[&out_id, session, d, &(s as i32), &(year(s) as i32), &(n as i32), &figures[0], &figures[1], &figures[2], &figures[3], &figures[4],
+                          &figures[5], &reason])?;
                 }
                 if let Some((i, lo, hi)) = at.get(d.as_str()).and_then(|&r| best(v, r, &t, &year)) {
                     let (a, b) = (v[i].season, v[i + 2].season);
-                    tx.execute(
-                        "insert into analysis.career_best (output_id, session, driver_id, first_season, last_season, first_year, last_year, year_lo, year_hi)
-                         values ($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-                        &[&out_id, session, d, &(a as i32), &(b as i32), &(year(a) as i32), &(year(b) as i32), &lo, &hi],
-                    )?;
+                    career_best_rows.add(&[&out_id, session, d, &(a as i32), &(b as i32), &(year(a) as i32), &(year(b) as i32), &lo, &hi])?;
                 }
             }
         }
+        career_typical_rows.save(tx)?;
+        career_peak_rows.save(tx)?;
+        career_seasons_rows.save(tx)?;
+        career_best_rows.save(tx)?;
         Ok(())
     }
 }

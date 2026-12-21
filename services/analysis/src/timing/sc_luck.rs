@@ -23,7 +23,6 @@
 //! mostly for damage) or the last 5 %, one that lasted to the flag, a race without a green stop to price a stop with, and
 //! fewer than 8 cars to compare.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, HashSet};
 
 use anyhow::{Context, Result};
@@ -251,20 +250,16 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
 }
 
 pub struct SafetyCarLuck {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl SafetyCarLuck {
     pub fn new() -> Self {
-        SafetyCarLuck { entrants: OnceCell::new() }
+        SafetyCarLuck { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -353,15 +348,21 @@ impl Product for SafetyCarLuck {
             rows.push((listed, luck(&session, &all_stops, &classified, total_laps, wet, &n, from, to)));
         }
         rows.sort_by_key(|r| r.0);
+        let mut race_sc_luck_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_sc_luck",
+            "output_id, session_id, event_key, season, round, seq, kind, from_lap, to_lap, measured, reason,
+             green_loss_s, neutral_loss_s, neutral_stops, cars",
+        )?;
+        let mut race_sc_luck_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_sc_luck_drivers",
+            "output_id, session_id, seq, driver_number, driver_code, driver_id, team_name, team_id, reason",
+        )?;
         for (seq, l) in rows {
             let seq = seq as i32 + 1;
-            tx.execute(
-                "insert into analysis.race_sc_luck (output_id, session_id, event_key, season, round, seq, kind, from_lap, to_lap, measured, reason,
-                     green_loss_s, neutral_loss_s, neutral_stops, cars)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
-                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &seq, &l.kind, &l.from_lap, &l.to_lap,
-                  &l.reason.is_empty(), &l.reason, &l.green_loss_s, &l.neutral_loss_s, &l.neutral_stops, &(l.cars.len() as i32)],
-            )?;
+            race_sc_luck_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &seq, &l.kind, &l.from_lap, &l.to_lap,
+                  &l.reason.is_empty(), &l.reason, &l.green_loss_s, &l.neutral_loss_s, &l.neutral_stops, &(l.cars.len() as i32)])?;
             for c in &l.cars {
                 let (num, id, team, team_id) = who(&c.driver);
                 tx.execute(
@@ -374,13 +375,11 @@ impl Product for SafetyCarLuck {
             }
             for (d, why) in &l.left_out {
                 let (num, id, team, team_id) = who(d);
-                tx.execute(
-                    "insert into analysis.race_sc_luck_drivers (output_id, session_id, seq, driver_number, driver_code, driver_id, team_name, team_id, reason)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                    &[&output_id, &info.session_id, &seq, &num, d, &id, &team, &team_id, why],
-                )?;
+                race_sc_luck_drivers_rows.add(&[&output_id, &info.session_id, &seq, &num, d, &id, &team, &team_id, why])?;
             }
         }
+        race_sc_luck_rows.save(tx)?;
+        race_sc_luck_drivers_rows.save(tx)?;
         Ok(())
     }
 }

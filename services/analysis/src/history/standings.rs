@@ -9,7 +9,6 @@
 //! results source's own standings table, `config/standings-notes.json` records the
 //! difference and the sources that confirm ours.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{bail, Context, Result};
@@ -527,20 +526,16 @@ pub fn season_config(season: i64, rules: &HashMap<(i64, Championship), Rule>, pe
 }
 
 pub struct Standings {
-    seasons: OnceCell<Seasons>,
+    seasons: crate::threads::Once<Seasons>,
 }
 
 impl Standings {
     pub fn new() -> Self {
-        Standings { seasons: OnceCell::new() }
+        Standings { seasons: crate::threads::Once::new() }
     }
 
     fn seasons(&self, data: &DataVersions) -> Result<&Seasons> {
-        if let Some(s) = self.seasons.get() {
-            return Ok(s);
-        }
-        let s = Seasons::load(data)?;
-        Ok(self.seasons.get_or_init(|| s))
+        self.seasons.get_or_make(|| Seasons::load(data))
     }
 }
 
@@ -581,16 +576,15 @@ impl Product for Standings {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let s = self.seasons(data)?;
         let (season, round) = split(&target.scope_key)?;
-        let insert = tx.prepare(
-            "insert into analysis.standings (output_id, event_key, season, round, championship, entity_id, entity_name,
-                 position, position_text, points, gross_points, wins)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+        let mut standings_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.standings",
+            "output_id, event_key, season, round, championship, entity_id, entity_name, position, position_text,
+             points, gross_points, wins",
         )?;
         for (c, entries) in s.tables(season, round, &rules()?, &penalties()?) {
             for e in entries {
-                tx.execute(
-                    &insert,
-                    &[
+                standings_rows.add(&[
                         &output_id,
                         &target.scope_key,
                         &(season as i32),
@@ -603,10 +597,10 @@ impl Product for Standings {
                         &e.points,
                         &e.gross,
                         &e.wins,
-                    ],
-                )?;
+                    ])?;
             }
         }
+        standings_rows.save(tx)?;
         Ok(())
     }
 }
@@ -614,12 +608,12 @@ impl Product for Standings {
 /// Per-season notes: how the season was scored, its penalties, and where our totals
 /// differ from the results source's standings table (with the sources that confirm ours).
 pub struct StandingsNotes {
-    seasons: OnceCell<Vec<i64>>,
+    seasons: crate::threads::Once<Vec<i64>>,
 }
 
 impl StandingsNotes {
     pub fn new() -> Self {
-        StandingsNotes { seasons: OnceCell::new() }
+        StandingsNotes { seasons: crate::threads::Once::new() }
     }
 }
 
@@ -639,10 +633,10 @@ impl Product for StandingsNotes {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        if self.seasons.get().is_none() {
+        self.seasons.get_or_make(|| {
             let s: Vec<i64> = by_season(&EventTable::race(), data)?.keys().copied().collect();
-            let _ = self.seasons.set(s);
-        }
+            Ok(s)
+        })?;
         let (rules, penalties, notes) = (rules()?, penalties()?, notes()?);
         let mut out = vec![];
         for &season in self.seasons.get().expect("set above") {
@@ -663,14 +657,16 @@ impl Product for StandingsNotes {
     fn compute(&self, target: &Target, _data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let season: i64 = target.scope_key.parse()?;
         let (rules, penalties, notes) = (rules()?, penalties()?, notes()?);
+        let mut standings_notes_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.standings_notes",
+            "output_id, season, championship, rules_text, note, sources, differences, penalties",
+        )?;
         for c in Championship::of(season) {
             let rules_text = rules.get(&(season, c)).cloned().unwrap_or_else(Rule::all).describe();
             let pens: Vec<&Penalty> = penalties.iter().filter(|p| p.season == season && p.championship == c).collect();
             let note = notes.iter().find(|n| n.season == season && n.championship == c);
-            tx.execute(
-                "insert into analysis.standings_notes (output_id, season, championship, rules_text, note, sources, differences, penalties)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8)",
-                &[
+            standings_notes_rows.add(&[
                     &output_id,
                     &(season as i32),
                     &c.as_str(),
@@ -679,9 +675,9 @@ impl Product for StandingsNotes {
                     &serde_json::to_value(note.map(|n| n.sources.clone()).unwrap_or_default())?,
                     &serde_json::to_value(note.map(|n| n.differences.clone()).unwrap_or_default())?,
                     &serde_json::to_value(&pens)?,
-                ],
-            )?;
+                ])?;
         }
+        standings_notes_rows.save(tx)?;
         Ok(())
     }
 }

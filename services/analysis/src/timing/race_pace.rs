@@ -7,9 +7,8 @@
 //! including that event. The intervals do not change any gap, so the season tables
 //! are built from the races measured without resamples.
 
-use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, HashMap};
-use std::rc::Rc;
+use std::sync::Arc;
 
 use anyhow::{Context, Result};
 
@@ -64,7 +63,7 @@ struct Measured {
 /// Historical tyre wear and track layouts, built once per run.
 #[derive(Default)]
 struct Tyres {
-    history: OnceCell<WearHistory>,
+    history: crate::threads::Once<WearHistory>,
 }
 
 impl Tyres {
@@ -73,11 +72,7 @@ impl Tyres {
     }
 
     fn history(&self, data: &DataVersions) -> Result<&WearHistory> {
-        if let Some(h) = self.history.get() {
-            return Ok(h);
-        }
-        let h = WearHistory::build(&Self::archive(data)?, &Recipe::standard())?;
-        Ok(self.history.get_or_init(|| h))
+        self.history.get_or_make(|| WearHistory::build(&Self::archive(data)?, &Recipe::standard()))
     }
 
     /// What a race's historical tyre wear depends on: the tyre tables, the layout table
@@ -138,13 +133,13 @@ fn bounds(i: Option<[f64; 2]>) -> (Option<f64>, Option<f64>) {
 
 /// `pace.race`: one race's team race pace with intervals and evidence.
 pub struct RacePaceRace {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
     tyres: Tyres,
 }
 
 impl RacePaceRace {
     pub fn new() -> Self {
-        RacePaceRace { entrants: OnceCell::new(), tyres: Tyres::default() }
+        RacePaceRace { entrants: crate::threads::Once::new(), tyres: Tyres::default() }
     }
 }
 
@@ -154,12 +149,8 @@ impl Default for RacePaceRace {
     }
 }
 
-fn entrants<'a>(cell: &'a OnceCell<Entrants>, data: &DataVersions) -> Result<&'a Entrants> {
-    if let Some(e) = cell.get() {
-        return Ok(e);
-    }
-    let e = Entrants::load(data.root())?;
-    Ok(cell.get_or_init(|| e))
+fn entrants<'a>(cell: &'a crate::threads::Once<Entrants>, data: &DataVersions) -> Result<&'a Entrants> {
+    cell.get_or_make(|| Entrants::load(data.root()))
 }
 
 impl Product for RacePaceRace {
@@ -225,18 +216,17 @@ impl Product for RacePaceRace {
         )?;
         let Some(p) = p else { return Ok(()) };
         let none = Car::default();
-        let team = tx.prepare(
-            "insert into analysis.race_pace_teams (output_id, session_id, event_key, season, round, position,
-                 team_name, team_id, driver_code, driver_number, driver_id, gap_pct, gap_s, interval_pct_lo,
-                 interval_pct_hi, interval_s_lo, interval_s_hi, p_quickest, wear_band_pct_lo, wear_band_pct_hi)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)",
+        let mut race_pace_teams_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_pace_teams",
+            "output_id, session_id, event_key, season, round, position, team_name, team_id, driver_code,
+             driver_number, driver_id, gap_pct, gap_s, interval_pct_lo, interval_pct_hi, interval_s_lo,
+             interval_s_hi, p_quickest, wear_band_pct_lo, wear_band_pct_hi",
         )?;
         for (k, t) in p.teams.iter().enumerate() {
             let car = m.cars.get(&t.driver).unwrap_or(&none);
             let ((pl, ph), (sl, sh)) = (bounds(t.interval_pct), bounds(t.interval_s));
-            tx.execute(
-                &team,
-                &[
+            race_pace_teams_rows.add(&[
                     &output_id,
                     &info.session_id,
                     &info.event_key,
@@ -257,21 +247,20 @@ impl Product for RacePaceRace {
                     &t.p_quickest,
                     &t.wear_interval_pct.map(|b| b[0]),
                     &t.wear_interval_pct.map(|b| b[1]),
-                ],
-            )?;
+                ])?;
         }
-        let driver = tx.prepare(
-            "insert into analysis.race_pace_drivers (output_id, session_id, event_key, season, round, position,
-                 driver_code, driver_number, driver_id, team_name, team_id, gap_pct, gap_s, interval_pct_lo,
-                 interval_pct_hi, interval_s_lo, interval_s_hi, laps, stints, overlap_laps, wet_laps)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
+        race_pace_teams_rows.save(tx)?;
+        let mut race_pace_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.race_pace_drivers",
+            "output_id, session_id, event_key, season, round, position, driver_code, driver_number, driver_id,
+             team_name, team_id, gap_pct, gap_s, interval_pct_lo, interval_pct_hi, interval_s_lo, interval_s_hi,
+             laps, stints, overlap_laps, wet_laps",
         )?;
         for (k, d) in p.drivers.iter().enumerate() {
             let car = m.cars.get(&d.driver).unwrap_or(&none);
             let ((pl, ph), (sl, sh)) = (bounds(d.interval_pct), bounds(d.interval_s));
-            tx.execute(
-                &driver,
-                &[
+            race_pace_drivers_rows.add(&[
                     &output_id,
                     &info.session_id,
                     &info.event_key,
@@ -293,33 +282,28 @@ impl Product for RacePaceRace {
                     &(d.stints as i32),
                     &(d.overlap_laps as i32),
                     &(d.wet_laps as i32),
-                ],
-            )?;
+                ])?;
         }
+        race_pace_drivers_rows.save(tx)?;
         Ok(())
     }
 }
 
 /// `pace.season`: a season's team race pace tables as of one event.
 pub struct RacePaceSeason {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
     tyres: Tyres,
     /// Races measured without resamples in this run, by session id.
-    measured: RefCell<HashMap<String, Rc<Measured>>>,
+    measured: crate::threads::Kept<String, Measured>,
 }
 
 impl RacePaceSeason {
     pub fn new() -> Self {
-        RacePaceSeason { entrants: OnceCell::new(), tyres: Tyres::default(), measured: RefCell::new(HashMap::new()) }
+        RacePaceSeason { entrants: crate::threads::Once::new(), tyres: Tyres::default(), measured: Default::default() }
     }
 
-    fn measured(&self, data: &DataVersions, info: &SessionInfo) -> Result<Rc<Measured>> {
-        if let Some(m) = self.measured.borrow().get(&info.session_id) {
-            return Ok(m.clone());
-        }
-        let m = Rc::new(measure(data, entrants(&self.entrants, data)?, self.tyres.history(data)?, info, 0)?);
-        self.measured.borrow_mut().insert(info.session_id.clone(), m.clone());
-        Ok(m)
+    fn measured(&self, data: &DataVersions, info: &SessionInfo) -> Result<Arc<Measured>> {
+        self.measured.get_or_make(&info.session_id, || measure(data, entrants(&self.entrants, data)?, self.tyres.history(data)?, info, 0))
     }
     /// The season tables over the races up to and including round `as_of_round`, and
     /// each team's id (from its quicker driver; the latest race wins). Teams merged for the
@@ -396,18 +380,17 @@ impl Product for RacePaceSeason {
         let (s, team_ids) = self.season_as_of(data, season, as_of_round)?;
         let season32 = season as i32;
 
-        let row = tx.prepare(
-            "insert into analysis.season_pace (output_id, season, as_of_event, as_of_round, races, position,
-                 team_name, team_id, races_measured, races_in_table, pct_mean, pct_median, pct_mean_rebased,
-                 pct_median_rebased, s_mean, s_median, s_mean_rebased, s_median_rebased)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)",
+        let mut season_pace_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.season_pace",
+            "output_id, season, as_of_event, as_of_round, races, position, team_name, team_id, races_measured,
+             races_in_table, pct_mean, pct_median, pct_mean_rebased, pct_median_rebased, s_mean, s_median,
+             s_mean_rebased, s_median_rebased",
         )?;
         let tables: [(&str, &SeasonTable); 2] = [("all", &s.all_races), ("common", &s.common_races)];
         for (name, table) in tables {
             for (k, t) in table.teams.iter().enumerate() {
-                tx.execute(
-                    &row,
-                    &[
+                season_pace_rows.add(&[
                         &output_id,
                         &season32,
                         &target.as_of_event,
@@ -426,19 +409,18 @@ impl Product for RacePaceSeason {
                         &t.s.median,
                         &t.s.mean_rebased,
                         &t.s.median_rebased,
-                    ],
-                )?;
+                    ])?;
             }
         }
-        let race = tx.prepare(
-            "insert into analysis.season_pace_races (output_id, season, as_of_event, as_of_round, event_key,
-                 session_id, round, counted, reason, in_common, teams_measured, historical_wear)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+        season_pace_rows.save(tx)?;
+        let mut season_pace_races_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.season_pace_races",
+            "output_id, season, as_of_event, as_of_round, event_key, session_id, round, counted, reason,
+             in_common, teams_measured, historical_wear",
         )?;
         for r in &s.races {
-            tx.execute(
-                &race,
-                &[
+            season_pace_races_rows.add(&[
                     &output_id,
                     &season32,
                     &target.as_of_event,
@@ -451,9 +433,9 @@ impl Product for RacePaceSeason {
                     &s.common_races.races.contains(&r.event_key),
                     &(r.pace.as_ref().map_or(0, |p| p.teams.len()) as i32),
                     &r.pace.as_ref().is_some_and(|p| p.historical_wear.is_some()),
-                ],
-            )?;
+                ])?;
         }
+        season_pace_races_rows.save(tx)?;
         Ok(())
     }
 }

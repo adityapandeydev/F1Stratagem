@@ -17,7 +17,6 @@
 //! - The typical rookie: at each Grand Prix the median and quartiles over the rookies, each with the mean gap of that one and its
 //!   neighbours. The stages (Grands Prix 1-3, 4-12, from 13) use only rookies with a counted gap in all three.
 
-use std::cell::OnceCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
@@ -302,16 +301,16 @@ fn early_pairs(root: &std::path::Path, rookies: &HashMap<&str, &RookieSeason>) -
 const UP: [&str; 3] = ["teammates.unified", "results.race", "skills.full"];
 
 pub struct Rookies {
-    up: OnceCell<Vec<BTreeMap<String, String>>>,
+    up: crate::threads::Once<Vec<BTreeMap<String, String>>>,
 }
 
 impl Rookies {
     pub fn new() -> Self {
-        Rookies { up: OnceCell::new() }
+        Rookies { up: crate::threads::Once::new() }
     }
 
     fn upstream(&self, data: &DataVersions) -> Result<&Vec<BTreeMap<String, String>>> {
-        if self.up.get().is_none() {
+        self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<BTreeMap<String, String>> {
                 Ok(p.targets(data)?
                     .into_iter()
@@ -319,12 +318,12 @@ impl Rookies {
                     .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
                     .collect())
             };
-            let _ = self.up.set(vec![
+            Ok(vec![
                 fp(&crate::teammates::unified::TeammatesUnified::new())?,
                 fp(&crate::history::results::EventTable::race())?,
                 fp(&crate::full_skills::FullSkills::new())?,
-            ]);
-        }
+            ])
+        })?;
         Ok(self.up.get().expect("upstream"))
     }
 }
@@ -383,12 +382,15 @@ impl Product for Rookies {
             .map(|r| (r.get(0), r.get(1)))
             .collect();
         let firsts = first_seasons(&starts);
+        let mut rookie_seasons_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.rookie_seasons",
+            "output_id, driver_id, season, starts, starts_before, rookie",
+        )?;
         for r in &firsts {
-            tx.execute(
-                "insert into analysis.rookie_seasons (output_id, driver_id, season, starts, starts_before, rookie) values ($1, $2, $3, $4, $5, $6)",
-                &[&out_id, &r.driver, &(r.season as i32), &(r.starts as i32), &(r.before as i32), &r.rookie()],
-            )?;
+            rookie_seasons_rows.add(&[&out_id, &r.driver, &(r.season as i32), &(r.starts as i32), &(r.before as i32), &r.rookie()])?;
         }
+        rookie_seasons_rows.save(tx)?;
         let rookies: HashMap<&str, &RookieSeason> = firsts.iter().filter(|r| r.rookie()).map(|r| (r.driver.as_str(), r)).collect();
         let first_season = |driver: &str, event: &str| rookies.get(driver).is_some_and(|r| r.season == season(event));
 
@@ -439,16 +441,35 @@ impl Product for Rookies {
             let at = weekends[driver].iter().position(|e| e == event).context("weekend")?;
             gaps.entry((*session, *driver)).or_default().push(together(pairs, (rookies[driver].before + at + 1) as i32, &skill));
         }
+        let mut rookie_gaps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.rookie_gaps",
+            "output_id, driver_id, event_key, session, number, teammates, teammate_pct, average_pct, left_out",
+        )?;
         for ((session, driver), list) in &gaps {
             for g in list {
-                tx.execute(
-                    "insert into analysis.rookie_gaps (output_id, driver_id, event_key, session, number, teammates, teammate_pct, average_pct, left_out)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                    &[&out_id, driver, &g.event, session, &g.number, &g.teammates, &g.teammate_pct, &g.average_pct, &g.left_out],
-                )?;
+                rookie_gaps_rows.add(&[&out_id, driver, &g.event, session, &g.number, &g.teammates, &g.teammate_pct, &g.average_pct, &g.left_out])?;
             }
         }
+        rookie_gaps_rows.save(tx)?;
 
+        let mut rookie_figures_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.rookie_figures",
+            "output_id, driver_id, session, basis, counted, season_pct, season_range, first_pct, rest_pct,
+             change_range, line_from, line",
+        )?;
+        let mut rookie_curves_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.rookie_curves",
+            "output_id, from_1996, session, basis, number, rookies, middle_pct, lo_pct, hi_pct",
+        )?;
+        let mut rookie_stages_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.rookie_stages",
+            "output_id, from_1996, session, basis, rookies, first_pct, middle_pct, last_pct, change_pct,
+             change_lo, change_hi",
+        )?;
         for modern in [true, false] {
             for (session, basis) in SESSIONS.iter().flat_map(|s| BASES.map(|b| (*s, b))) {
                 let mut of: Vec<(&str, f64)> = vec![];
@@ -463,28 +484,19 @@ impl Product for Rookies {
                 for ((d, sd), g) in of.iter().zip(&counted) {
                     let Some(f) = figure(g, spread, *sd, min_gaps(session)) else { continue };
                     let (first, rest, range) = f.change.map_or((None, None, None), |(a, b, r)| (Some(a), Some(b), Some(r)));
-                    tx.execute(
-                        "insert into analysis.rookie_figures (output_id, driver_id, session, basis, counted, season_pct, season_range, first_pct, rest_pct,
-                             change_range, line_from, line) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                        &[&out_id, d, &session, &basis, &(f.counted as i32), &f.season, &f.range, &first, &rest, &range, &f.from, &f.line],
-                    )?;
+                    rookie_figures_rows.add(&[&out_id, d, &session, &basis, &(f.counted as i32), &f.season, &f.range, &first, &rest, &range, &f.from, &f.line])?;
                 }
                 for p in curve(&counted) {
-                    tx.execute(
-                        "insert into analysis.rookie_curves (output_id, from_1996, session, basis, number, rookies, middle_pct, lo_pct, hi_pct)
-                         values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                        &[&out_id, &modern, &session, &basis, &p.number, &(p.rookies as i32), &p.middle, &p.lo, &p.hi],
-                    )?;
+                    rookie_curves_rows.add(&[&out_id, &modern, &session, &basis, &p.number, &(p.rookies as i32), &p.middle, &p.lo, &p.hi])?;
                 }
                 if let Some(s) = stages(&counted) {
-                    tx.execute(
-                        "insert into analysis.rookie_stages (output_id, from_1996, session, basis, rookies, first_pct, middle_pct, last_pct, change_pct,
-                             change_lo, change_hi) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-                        &[&out_id, &modern, &session, &basis, &(s.rookies as i32), &s.at[0], &s.at[1], &s.at[2], &s.change.0, &s.change.1, &s.change.2],
-                    )?;
+                    rookie_stages_rows.add(&[&out_id, &modern, &session, &basis, &(s.rookies as i32), &s.at[0], &s.at[1], &s.at[2], &s.change.0, &s.change.1, &s.change.2])?;
                 }
             }
         }
+        rookie_figures_rows.save(tx)?;
+        rookie_curves_rows.save(tx)?;
+        rookie_stages_rows.save(tx)?;
         Ok(())
     }
 }

@@ -27,7 +27,7 @@ pub struct DataVersions {
     pub sessions: BTreeMap<String, SessionInfo>,
     /// Session id -> version (absent when the session has no manifest yet).
     pub session_versions: HashMap<String, String>,
-    tables: std::cell::RefCell<HashMap<String, String>>,
+    tables: crate::threads::Kept<String, String>,
 }
 
 /// A session's version: SHA-256 over its manifest's (file, sha256) pairs in file order.
@@ -99,13 +99,11 @@ impl DataVersions {
     /// Version of a table file under the archive root (e.g. `external/jolpica/tables/results.parquet`),
     /// hashed once per run.
     pub fn table(&self, relative: &str) -> Result<String> {
-        if let Some(v) = self.tables.borrow().get(relative) {
-            return Ok(v.clone());
-        }
-        let path = self.root.join(relative);
-        let v = sha256(&std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?);
-        self.tables.borrow_mut().insert(relative.to_string(), v.clone());
-        Ok(v)
+        let v = self.tables.get_or_make(&relative.to_string(), || {
+            let path = self.root.join(relative);
+            Ok(sha256(&std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?))
+        })?;
+        Ok(v.as_ref().clone())
     }
 }
 

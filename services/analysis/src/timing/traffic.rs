@@ -9,7 +9,6 @@
 //! driver's laps at racing speed once what the whole field felt on each lap and his own drift through each run are taken
 //! out. Needs 10 counted laps.
 
-use std::cell::OnceCell;
 use std::collections::BTreeMap;
 
 use anyhow::{Context, Result};
@@ -247,20 +246,16 @@ pub fn traffic(session: &[Lap], recipe: &Recipe) -> BTreeMap<String, DriverTraff
 }
 
 pub struct Traffic {
-    entrants: OnceCell<Entrants>,
+    entrants: crate::threads::Once<Entrants>,
 }
 
 impl Traffic {
     pub fn new() -> Self {
-        Traffic { entrants: OnceCell::new() }
+        Traffic { entrants: crate::threads::Once::new() }
     }
 
     fn entrants(&self, data: &DataVersions) -> Result<&Entrants> {
-        if let Some(e) = self.entrants.get() {
-            return Ok(e);
-        }
-        let e = Entrants::load(data.root())?;
-        Ok(self.entrants.get_or_init(|| e))
+        self.entrants.get_or_make(|| Entrants::load(data.root()))
     }
 }
 
@@ -300,23 +295,25 @@ impl Product for Traffic {
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let session_name = if info.session_type == "S" { "sprint" } else { "race" };
         let steady = consistency(&session, start);
+        let mut traffic_drivers_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.traffic_drivers",
+            "output_id, session_id, event_key, season, round, session, driver_number, driver_code, driver_id,
+             team_name, team_id, racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s,
+             measured_close_laps, lost_close_s, consistency_laps, consistency_sd_s",
+        )?;
         for (code, mut d) in traffic(&session, &Recipe::standard()) {
             if let Some(&(n, sd)) = steady.get(&code) {
                 (d.consistency_laps, d.consistency_sd_s) = (n as i32, Some(sd));
             }
             let num = num_of.get(code.as_str()).cloned().unwrap_or_default();
             let e = entrants.get(num.as_str());
-            tx.execute(
-                "insert into analysis.traffic_drivers (output_id, session_id, event_key, season, round, session, driver_number, driver_code,
-                     driver_id, team_name, team_id, racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s,
-                     measured_close_laps, lost_close_s, consistency_laps, consistency_sd_s)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)",
-                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &num, &code,
+            traffic_drivers_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &num, &code,
                   &e.and_then(|e| e.driver_id.clone()), &team_of.get(code.as_str()).copied().unwrap_or(""), &e.and_then(|e| e.team_id.clone()),
                   &d.racing_laps, &d.clear_laps, &d.traffic_laps, &d.close_laps, &d.measured_laps, &d.lost_s, &d.measured_close_laps, &d.lost_close_s,
-                  &d.consistency_laps, &d.consistency_sd_s],
-            )?;
+                  &d.consistency_laps, &d.consistency_sd_s])?;
         }
+        traffic_drivers_rows.save(tx)?;
         Ok(())
     }
 }

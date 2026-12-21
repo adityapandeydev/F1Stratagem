@@ -679,7 +679,6 @@ fn event_gaps(archive: &Archive, ev: &str, ge: &[Entry], from_f1db: bool, kind: 
 use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
-use std::cell::OnceCell;
 
 const F1DB_QUALIFYING: &str = "external/f1db/tables/qualifying_times.parquet";
 const JOLPICA_QUALIFYING: &str = "external/jolpica/tables/qualifying.parquet";
@@ -687,19 +686,19 @@ const SESSIONS: &str = "reference/sessions.parquet";
 const JOLPICA_RESULTS: &str = "external/jolpica/tables/results.parquet";
 
 pub struct TeammatesQualifying {
-    out: OnceCell<Output>,
+    out: crate::threads::Once<Output>,
 }
 
 impl TeammatesQualifying {
     pub fn new() -> Self {
-        TeammatesQualifying { out: OnceCell::new() }
+        TeammatesQualifying { out: crate::threads::Once::new() }
     }
 
     fn output(&self, data: &DataVersions) -> Result<&Output> {
-        if self.out.get().is_none() {
+        self.out.get_or_make(|| {
             let archive = Archive::locate(Some(data.root()))?;
-            let _ = self.out.set(compute(&archive)?);
-        }
+            Ok(compute(&archive)?)
+        })?;
         Ok(self.out.get().unwrap())
     }
 }
@@ -748,31 +747,37 @@ impl Product for TeammatesQualifying {
         let o = self.output(data)?;
         let in_season = |e: &str| e[..4].parse::<i64>().ok() == Some(season);
         let s32 = season as i32;
+        let mut teammate_qualifying_gaps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.teammate_qualifying_gaps",
+            "output_id, event_key, season, team_source_id, driver_a, driver_b, session, segment, time_a_ms,
+             time_b_ms, gap_pct, condition, rejected, source",
+        )?;
         for g in o.gaps.iter().filter(|g| in_season(&g.event)) {
-            tx.execute(
-                "insert into analysis.teammate_qualifying_gaps (output_id, event_key, season, team_source_id, driver_a, driver_b,
-                     session, segment, time_a_ms, time_b_ms, gap_pct, condition, rejected, source)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)",
-                &[&output_id, &g.event, &s32, &g.team, &g.driver_a, &g.driver_b, &g.session, &g.segment, &g.time_a_ms, &g.time_b_ms,
-                  &g.gap_pct, &g.condition, &g.rejected, &g.source],
-            )?;
+            teammate_qualifying_gaps_rows.add(&[&output_id, &g.event, &s32, &g.team, &g.driver_a, &g.driver_b, &g.session, &g.segment, &g.time_a_ms, &g.time_b_ms,
+                  &g.gap_pct, &g.condition, &g.rejected, &g.source])?;
         }
+        teammate_qualifying_gaps_rows.save(tx)?;
+        let mut qualifying_segment_conditions_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.qualifying_segment_conditions",
+            "output_id, event_key, season, session, segment, session_id, condition, uniform",
+        )?;
         for c in o.conditions.iter().filter(|c| in_season(&c.event)) {
-            tx.execute(
-                "insert into analysis.qualifying_segment_conditions (output_id, event_key, season, session, segment, session_id, condition, uniform)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8)",
-                &[&output_id, &c.event, &s32, &c.session, &c.segment, &c.session_id, &c.condition, &c.uniform],
-            )?;
+            qualifying_segment_conditions_rows.add(&[&output_id, &c.event, &s32, &c.session, &c.segment, &c.session_id, &c.condition, &c.uniform])?;
         }
+        qualifying_segment_conditions_rows.save(tx)?;
+        let mut qualifying_valid_times_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.qualifying_valid_times",
+            "output_id, event_key, season, session, segment, driver_id, team_source_id, team_id_kind, time_ms,
+             reason, source, compound",
+        )?;
         for v in o.valid.iter().filter(|v| in_season(&v.event)) {
-            tx.execute(
-                "insert into analysis.qualifying_valid_times (output_id, event_key, season, session, segment, driver_id, team_source_id,
-                     team_id_kind, time_ms, reason, source, compound)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                &[&output_id, &v.event, &s32, &v.session, &v.segment, &v.driver_id, &v.team_source_id, &v.team_id_kind, &v.time_ms,
-                  &v.reason, &v.source, &v.compound],
-            )?;
+            qualifying_valid_times_rows.add(&[&output_id, &v.event, &s32, &v.session, &v.segment, &v.driver_id, &v.team_source_id, &v.team_id_kind, &v.time_ms,
+                  &v.reason, &v.source, &v.compound])?;
         }
+        qualifying_valid_times_rows.save(tx)?;
         Ok(())
     }
 }
@@ -824,12 +829,12 @@ pub fn compute_sprint(archive: &Archive) -> Result<Output> {
 
 /// `teammates.sprint_qualifying`: one target per season with sprint qualifying.
 pub struct TeammatesSprintQualifying {
-    out: OnceCell<Output>,
+    out: crate::threads::Once<Output>,
 }
 
 impl TeammatesSprintQualifying {
     pub fn new() -> Self {
-        TeammatesSprintQualifying { out: OnceCell::new() }
+        TeammatesSprintQualifying { out: crate::threads::Once::new() }
     }
 }
 
@@ -866,20 +871,22 @@ impl Product for TeammatesSprintQualifying {
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let season: i64 = target.scope_key.parse()?;
-        if self.out.get().is_none() {
+        self.out.get_or_make(|| {
             let archive = Archive::locate(Some(data.root()))?;
-            let _ = self.out.set(compute_sprint(&archive)?);
-        }
+            Ok(compute_sprint(&archive)?)
+        })?;
         let s32 = season as i32;
+        let mut teammate_sprint_qualifying_gaps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.teammate_sprint_qualifying_gaps",
+            "output_id, event_key, season, team_id, driver_a, driver_b, segment, time_a_ms, time_b_ms, gap_pct,
+             condition, rejected",
+        )?;
         for g in self.out.get().unwrap().gaps.iter().filter(|g| g.season == season) {
-            tx.execute(
-                "insert into analysis.teammate_sprint_qualifying_gaps (output_id, event_key, season, team_id, driver_a, driver_b,
-                     segment, time_a_ms, time_b_ms, gap_pct, condition, rejected)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                &[&output_id, &g.event, &s32, &g.team, &g.driver_a, &g.driver_b, &g.segment, &g.time_a_ms, &g.time_b_ms, &g.gap_pct,
-                  &g.condition, &g.rejected],
-            )?;
+            teammate_sprint_qualifying_gaps_rows.add(&[&output_id, &g.event, &s32, &g.team, &g.driver_a, &g.driver_b, &g.segment, &g.time_a_ms, &g.time_b_ms, &g.gap_pct,
+                  &g.condition, &g.rejected])?;
         }
+        teammate_sprint_qualifying_gaps_rows.save(tx)?;
         Ok(())
     }
 }

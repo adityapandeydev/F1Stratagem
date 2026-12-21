@@ -127,6 +127,12 @@ impl Product for CarUpdates {
         let (publ, team, fia, item, comp, reason, geo, desc, url) =
             (s("published_utc")?, s("team_id")?, s("team")?, up.i64s("item")?, s("component")?, s("primary_reason")?, s("geometric_difference")?, s("description")?, s("url")?);
         let mut per: HashMap<(String, String), (i32, String, String)> = HashMap::new();
+        let mut car_updates_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.car_updates",
+            "output_id, event_key, season, round, team_id, item, component, reason, reason_group,
+             geometric_difference, description",
+        )?;
         for i in 0..up.len() {
             let (Some(p), Some(t)) = (publ[i].as_deref(), team[i].clone()) else { continue };
             let Some(key) = event_of(p) else { continue };
@@ -136,16 +142,12 @@ impl Product for CarUpdates {
             let r = tidy(reason[i].as_deref().unwrap_or(""));
             let season: i32 = key[..4].parse()?;
             let round: i32 = key[5..].parse()?;
-            tx.execute(
-                "insert into analysis.car_updates (output_id, event_key, season, round, team_id, item, component, reason, reason_group,
-                     geometric_difference, description)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
-                &[&output_id, &key, &season, &round, &t, &(item[i].unwrap_or(0) as i32), &title(comp[i].as_deref().unwrap_or("")), &r,
-                  &reason_group(&r), &tidy(geo[i].as_deref().unwrap_or("")), &tidy(desc[i].as_deref().unwrap_or(""))],
-            )?;
+            car_updates_rows.add(&[&output_id, &key, &season, &round, &t, &(item[i].unwrap_or(0) as i32), &title(comp[i].as_deref().unwrap_or("")), &r,
+                  &reason_group(&r), &tidy(geo[i].as_deref().unwrap_or("")), &tidy(desc[i].as_deref().unwrap_or(""))])?;
             let e = per.entry((key, t)).or_insert((0, fia[i].clone().unwrap_or_default(), url[i].clone().unwrap_or_default()));
             e.0 += 1;
         }
+        car_updates_rows.save(tx)?;
         for ((key, t), (n, fia, url)) in &per {
             insert_status(tx, key, t, fia, *n, url)?;
         }

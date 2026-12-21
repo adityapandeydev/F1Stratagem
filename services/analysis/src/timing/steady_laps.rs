@@ -33,18 +33,20 @@ impl Product for SteadyLaps {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
         let race = RaceSession::read(data, info)?;
         let session = if info.session_type == "S" { "sprint" } else { "race" };
+        let mut steady_laps_rows = crate::rows::Rows::of(
+            tx,
+            "analysis.steady_laps",
+            "output_id, session_id, event_key, season, session, driver_number, driver_code, laps, off_s",
+        )?;
         for (code, offs) in consistency_laps(&race.laps, race.start) {
             if scatter(&offs).is_none() {
                 continue;
             }
             let (laps, off): (Vec<i32>, Vec<f64>) = offs.laps.iter().map(|&(n, off)| (n as i32, off)).unzip();
-            tx.execute(
-                "insert into analysis.steady_laps (output_id, session_id, event_key, season, session, driver_number, driver_code, laps, off_s)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-                &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &session,
-                  &race.number_of.get(&code).cloned().unwrap_or_default(), &code, &laps, &off],
-            )?;
+            steady_laps_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &session,
+                  &race.number_of.get(&code).cloned().unwrap_or_default(), &code, &laps, &off])?;
         }
+        steady_laps_rows.save(tx)?;
         Ok(())
     }
 }
