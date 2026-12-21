@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { currentMode, teamColourByName } from '../theme/teamColours'
-import { dayTime, fromCircuitLocal, timeRange } from '../ui/time'
+import { clockTime, dayTime, fromCircuitLocal, timeRange } from '../ui/time'
 import { isCurrent, isLive, isRace, secondsLeft, useNow, type LiveSnapshot, type NextSession } from './live'
 import { useRoundCount, weekendStart, type NextWeekend } from './calendar'
 import { SEASON_OPENING } from './seasonOpening'
@@ -20,16 +20,20 @@ const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
 const nice = (name?: string | null) => (name ?? '').split(' ').map(w => w.length > 1 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(' ')
 const one = (v: number | null, unit: string, digits = 0) => v === null ? '–' : v.toFixed(digits) + unit
 
-/** What the page shows: a session on the timing feed (running, about to start or just finished), the next weekend from the
+/** What the page shows: a session on the timing feed (running, about to start or just finished; `lost`: the feed's last message, once
+ *  it went silent during a session), the next weekend from the
  *  official calendar, or nothing scheduled. */
 export type WeekendState =
-  | { kind: 'feed'; snap: LiveSnapshot; current: boolean; live: boolean; next: NextSession | null }
+  | { kind: 'feed'; snap: LiveSnapshot; current: boolean; live: boolean; next: NextSession | null; lost: number | null }
   | { kind: 'calendar'; upcoming: NextWeekend }
   | { kind: 'opening' }
   | { kind: 'between'; loading: boolean }
 
-export function weekendState(snap: LiveSnapshot | null, upcoming: NextWeekend | null | undefined): WeekendState {
-  if (snap && (isCurrent(snap) || snap.next_session)) return { kind: 'feed', snap, current: isCurrent(snap), live: isLive(snap), next: snap.next_session }
+/** "No signal since 18:42 IST" */
+export const noSignal = (lost: number) => `No signal since ${clockTime(lost)}`
+
+export function weekendState(snap: LiveSnapshot | null, upcoming: NextWeekend | null | undefined, lost: number | null): WeekendState {
+  if (snap && (isCurrent(snap) || snap.next_session)) return { kind: 'feed', snap, current: isCurrent(snap), live: isLive(snap), next: snap.next_session, lost: isCurrent(snap) ? lost : null }
   if (upcoming) return { kind: 'calendar', upcoming }
   if (upcoming === null && Date.parse(SEASON_OPENING.start_utc) > Date.now()) return { kind: 'opening' }
   return { kind: 'between', loading: upcoming === undefined }
@@ -51,7 +55,7 @@ export function WeekendHead({ state }: { state: WeekendState }) {
     return <Head eyebrow={[w.round && `Round ${w.round}`, w.circuit.name, [w.circuit.locality, w.circuit.country].filter(Boolean).join(', '), season].filter(Boolean).join(' · ')}
       title={w.name} sub={weekendDays(weekendStart(w), Date.parse(w.date + 'T12:00:00Z'))}/>
   }
-  const { snap, current, live, next } = state
+  const { snap, current, live, next, lost } = state
   const s = snap.session
   const ev = (current ? snap.event : next?.event) ?? null
   const rounds = roundCount ?? ev?.rounds
@@ -65,7 +69,7 @@ export function WeekendHead({ state }: { state: WeekendState }) {
   return <Head eyebrow={['Weekend', ev && `Round ${ev.round}${rounds ? ` of ${rounds}${ev.round === rounds ? ' · Finale' : ''}` : ''}`, ev?.circuit,
     ev && [ev.city, ev.country].filter(Boolean).join(', ')].filter(Boolean).join(' · ')}
     title={meeting || '–'} sub={[name, when, facts].filter(Boolean).join(' · ')}
-    chips={<span className={live ? 'chip live' : 'chip'}>{live && <i className="dot"/>}{live ? `Live · ${s.name}` : current ? s.name : `Next · ${name}`}</span>}/>
+    chips={lost != null ? <span className="chip" role="status">{noSignal(lost)}</span> : <span className={live ? 'chip live' : 'chip'}>{live && <i className="dot"/>}{live ? `Live · ${s.name}` : current ? s.name : `Next · ${name}`}</span>}/>
 }
 
 /** "12–14 March" (or "30 May – 1 June" across a month end). */
@@ -103,14 +107,15 @@ export function WeekendTiles({ state, rain }: { state: WeekendState; rain: RainC
 
 function ClockTile({ state, now }: { state: WeekendState; now: number }) {
   if (state.kind === 'feed' && state.live) {
-    const { snap } = state, s = snap.session
+    // without a signal the clock stands where the feed left it
+    const { snap } = state, s = snap.session, at = state.lost ?? now
     if (isRace(snap) && snap.lap.total) {
       const lap = snap.lap.current ?? 0
       return <div className={`wk-tile ${wkTile}`}><small className={wkTileSmall}>Lap</small><b className={wkTileB} aria-label={`Lap ${lap} of ${snap.lap.total}`}>{lap}<em>/</em>{snap.lap.total}</b>
         <div className="progress mt-2.5 h-1.5" aria-hidden="true"><i style={{ width: `${Math.min(100, lap / snap.lap.total * 100)}%` }}/></div>
         <span className={wkTileSpan}>{snap.lap.total - lap} laps to go</span></div>
     }
-    const left = secondsLeft(snap.clock, now)
+    const left = secondsLeft(snap.clock, at)
     const total = s.start && s.end ? (Date.parse(s.end) - Date.parse(s.start)) / 1000 : null
     const elapsed = total !== null && left !== null ? Math.max(0, total - left) : null
     const mins = left === null ? null : left >= 3600 ? `${Math.floor(left / 3600)}:${pad((left % 3600) / 60)}` : pad(left / 60)
@@ -144,7 +149,7 @@ export function BigCountdown({ to }: { to: number }) {
 /** Timing on the page: the fastest lap so far and the top ten (the site shows the top ten only). */
 export function TimingCard({ state }: { state: WeekendState }) {
   const snap = state.kind === 'feed' ? state.snap : null
-  const live = state.kind === 'feed' && state.live
+  const live = state.kind === 'feed' && state.live && state.lost == null
   const top10 = (snap?.drivers ?? []).filter(d => d.position >= 1 && d.position <= 10).sort((a, b) => a.position - b.position)
   const season = snap?.event?.season ?? new Date().getFullYear()
   const fastest = snap?.fastest?.lap ?? null

@@ -93,3 +93,11 @@ def test_qualifying_without_segment_times_derives_nothing(monkeypatch):
                                          "2": {"Position": "2", "BestLapTime": {"Value": "1:30.0"}}}})
     drivers = state.snapshot()["drivers"]
     assert all(r["gap"] in (None, "") and r["interval"] in (None, "") for r in drivers)
+
+
+def test_received_at_is_the_last_message_of_the_feed(monkeypatch):
+    state = live.State()
+    monkeypatch.setattr(live.time, "time", lambda: 1_800_000_000.0)
+    state.apply("SessionStatus", {"Status": "Started"})
+    monkeypatch.setattr(live.time, "time", lambda: 1_800_000_300.0)
+    assert state.snapshot()["received_at"] == "2027-01-15T08:00:00+00:00"

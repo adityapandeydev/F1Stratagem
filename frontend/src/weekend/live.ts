@@ -12,6 +12,7 @@ export type LiveDriver = {
 }
 export type Fastest = { driver: string; time: string; s: number } | null
 export type LiveSnapshot = {
+  /** the feed's last message */
   received_at: string
   session: { name: string; type: string; start: string | null; end: string | null; gmt_offset: string | null; meeting: string; location: string; country: string; circuit: string; status: string }
   track_status: { code: string | null; message: string | null }
@@ -30,15 +31,24 @@ export type NextSession = { name: string; start_utc: string; meeting: string; lo
 /** A trail point: page time (ms), position x and y (feed units, 1/10 m), and the driver's completed laps when it arrived. */
 export type TrailPoint = { t: number; x: number; y: number; lap: number }
 
-/** The latest live snapshot (null until one arrives) and the trails of every car. */
+/** How long the feed may be silent before the page says so. */
+const SILENT = 120_000
+
+/** The latest live snapshot (null until one arrives), the trails of every car, and the time of the feed's last message once it has
+ *  been silent for two minutes (null while it is heard). */
 export function useLive() {
   const [snap, setSnap] = useState<LiveSnapshot | null>(null)
   const trails = useRef(new Map<string, TrailPoint[]>())
   // how far the feed's position times run behind this browser's clock (smoothed), for smooth playback
   const lag = useRef<number | null>(null)
+  const [lost, setLost] = useState<number | null>(null)
   useEffect(() => {
     let session = ''
-    const take = (s: LiveSnapshot) => {
+    // the last message by its own time, and when this browser heard it: the two clocks are never compared
+    let message = '', heard = Date.now()
+    const take = (s: LiveSnapshot, age = 0) => {
+      if (s.received_at !== message) { message = s.received_at; heard = Date.now() - age }
+      else if (age) heard = Math.min(heard, Date.now() - age)
       const key = s.session?.name + s.session?.start
       if (key !== session) { trails.current.clear(); session = key }
       let newest = 0
@@ -57,12 +67,22 @@ export function useLive() {
       }
       setSnap(s)
     }
-    const es = new EventSource('/api/live/stream')
-    es.onmessage = e => take(JSON.parse(e.data))
-    fetch('/api/live').then(r => r.json()).then(s => { if (s.live !== false) take(s) }).catch(() => {})
-    return () => es.close()
+    let es: EventSource, again: ReturnType<typeof setTimeout>
+    const listen = () => {
+      es = new EventSource('/api/live/stream')
+      es.onmessage = e => take(JSON.parse(e.data))
+      // the browser comes back by itself after a dropped connection, but not after an error answer
+      es.onerror = () => { if (es.readyState === EventSource.CLOSED) { clearTimeout(again); again = setTimeout(listen, 5000) } }
+    }
+    listen()
+    // the server's clock gives the age of the snapshot the page opens on
+    fetch('/api/live').then(async r => { const s = await r.json(), sent = Date.parse(r.headers.get('Date') ?? '')
+      // the stream may have brought a newer one already
+      if (s.live !== false && !(Date.parse(s.received_at) < Date.parse(message))) take(s, Math.max(0, sent - Date.parse(s.received_at)) || 0) }).catch(() => {})
+    const watch = setInterval(() => setLost(message && Date.now() - heard > SILENT ? Date.parse(message) : null), 1000)
+    return () => { es.close(); clearTimeout(again); clearInterval(watch) }
   }, [])
-  return { snap, trails: trails.current, lag }
+  return { snap, trails: trails.current, lag, lost }
 }
 
 /** The driver's last completed lap if the page saw it, else the lap in progress. */

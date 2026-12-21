@@ -13,5 +13,7 @@ The snapshot carries the session, session and track status, the session clock, l
 (air and track temperature, humidity, pressure, wind, rain, from the timing feed), every driver's position, gaps, lap and
 sector times, tyre and pit state and latest car position, and the last race-control messages.
 
+`received_at` is the time of the feed's last message, so the site can tell a silent feed from a quiet one.
+
 The live read routes are public like every page of the site; posting a snapshot needs the runner token. F1 live-timing
 data is for private viewing only, so the site stays private until F1 permits public use.

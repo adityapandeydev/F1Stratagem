@@ -288,6 +288,7 @@ class State:
             pos = dict(self.positions)
             trail = {num: list(samples) for num, samples in self.trail.items()}
             counts = dict(self.counts)
+            heard = self.last_message or time.time()
         info = t.get("SessionInfo") or {}
         meeting = info.get("Meeting") or {}
         dl = t.get("DriverList") or {}
@@ -339,7 +340,7 @@ class State:
         season = int(start[:4]) if start[:4].isdigit() else None
         num = lambda v: float(v) if v not in (None, "") else None
         return {
-            "received_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "received_at": datetime.fromtimestamp(heard, timezone.utc).isoformat(timespec="seconds"),  # the feed's last message, not this post
             "session": {
                 "name": info.get("Name"), "type": info.get("Type"), "start": info.get("StartDate"), "end": info.get("EndDate"),
                 "gmt_offset": info.get("GmtOffset"), "meeting": meeting.get("Name"), "location": meeting.get("Location"),

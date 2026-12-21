@@ -93,7 +93,7 @@ function trailSpeeds(points: TrailPoint[]) {
 
 const onCircuit = (d: LiveDriver) => d.car && (d.car.x || d.car.y) && !d.retired && !d.stopped
 
-export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; trails: Map<string, TrailPoint[]>; lag: RefObject<number | null> }) {
+export function TrackCard({ snap, trails, lag, lost }: { lost: number | null; snap: LiveSnapshot | null; trails: Map<string, TrailPoint[]>; lag: RefObject<number | null> }) {
   const [mode, setMode] = useState<'Speed' | 'Teams'>('Speed')
   const [selected, setSelected] = useState<string[]>([])
   const live = !!snap && isLive(snap)
@@ -134,7 +134,7 @@ export function TrackCard({ snap, trails, lag }: { snap: LiveSnapshot | null; tr
   const cars = drivers.filter(onCircuit)
   const running = cars.filter(d => d.car!.status === 'OnTrack' && !d.in_pit).length
   // flags mean something only once the session has started; before that the status is neutral
-  const [chip, headline, tone] = live ? trackState(snap!.track_status.code) : ['Not started', '', 'idle']
+  const [chip, headline, tone] = lost != null ? ['No signal', '', 'idle'] : live ? trackState(snap!.track_status.code) : ['Not started', '', 'idle']
   const chosen = selected.map(n => drivers.find(d => d.number === n)).filter((d): d is LiveDriver => !!d)
   const toggle = (n: string) => setSelected(s => s.includes(n) ? s.filter(x => x !== n) : [...s, n].slice(-2))
   const labelled = new Set(chosen.length ? chosen.map(d => d.number) : [...cars].sort((a, b) => a.position - b.position).slice(0, 5).map(d => d.number))
