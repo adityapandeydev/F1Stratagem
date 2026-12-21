@@ -258,8 +258,19 @@ func (p *problem) broken(ids []string, venues map[string]*Venue, order, weekends
 	return out
 }
 
-// searchLimit: the time the route search may take per season.
-const searchLimit = 2 * time.Second
+const (
+	// searchLimit: the time the route search may take per season
+	searchLimit = 2 * time.Second
+	// searchesAtOnce: the searches running at the same time for all visitors; more wait their turn
+	searchesAtOnce = 3
+	// searchBurst and searchEvery: the new searches one address may start at once, then one every so often. Checking venues
+	// that were searched before is not counted.
+	searchBurst = 60
+	searchEvery = 2 * time.Second
+)
+
+// addressKey carries the visitor's address to the route search.
+type addressKey struct{}
 
 // Build checks a user's calendar and finds the best order and weekends of each year asked for. `now` only
 // dates the venues ("raced in the last 20 years"): the rules and the routes are the same whenever it is called.
@@ -309,7 +320,10 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 		p := newProblem(coords, blockedFn(ids, venues))
 		s := BuiltSeason{Year: y, Venues: racing, Broken: []string{}}
 		if req.Search {
-			r := c.cachedSearch(ids, &p)
+			r, err := c.cachedSearch(ctx, ids, &p)
+			if err != nil {
+				return out, err
+			}
 			if r.Feasible {
 				s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Weekends), r.Proved, math.Round(r.Bound)
 			} else if s.TimedOut = r.timedOut(); !s.TimedOut {
@@ -356,17 +370,33 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 
 // cachedSearch: the route search of a set of venues (sorted by id: the route holds their places in that order), kept so
 // that checking again is instant; every year has the same weekends, so the venues alone decide it. A search that ran out
-// of time with no order is not kept. The cache holds at most searchCacheSize entries and is emptied when full.
-func (c *Calendar) cachedSearch(ids []string, p *problem) route {
+// of time with no order is not kept, nor one the visitor left. The cache holds at most searchCacheSize entries and is
+// emptied when full.
+func (c *Calendar) cachedSearch(ctx context.Context, ids []string, p *problem) (route, error) {
 	key := strings.Join(ids, " ")
 	c.smu.Lock()
 	r, ok := c.searches[key]
 	c.smu.Unlock()
 	if ok {
-		return r
+		return r, nil
 	}
-	if r = p.search(searchLimit); r.timedOut() {
-		return r
+	if address, ok := ctx.Value(addressKey{}).(string); ok {
+		if ok, wait := c.perAddress.Allow(address); !ok {
+			return r, web.Errorf(http.StatusTooManyRequests, "rate_limited", "too many new routes in a short time: try again in %d seconds", int(wait.Seconds())+1)
+		}
+	}
+	select {
+	case c.searching <- struct{}{}:
+		defer func() { <-c.searching }()
+	case <-ctx.Done():
+		return r, ctx.Err()
+	}
+	r = p.search(ctx, searchLimit)
+	if ctx.Err() != nil {
+		return r, ctx.Err()
+	}
+	if r.timedOut() {
+		return r, nil
 	}
 	c.smu.Lock()
 	if c.searches == nil || len(c.searches) >= searchCacheSize {
@@ -374,7 +404,7 @@ func (c *Calendar) cachedSearch(ids []string, p *problem) route {
 	}
 	c.searches[key] = r
 	c.smu.Unlock()
-	return r
+	return r, nil
 }
 
 const searchCacheSize = 2000
@@ -386,7 +416,10 @@ func (c *Calendar) buildRoute(mux *http.ServeMux) {
 			web.Fail(w, r, err)
 			return
 		}
-		out, err := c.Build(r.Context(), req, time.Now().UTC())
+		out, err := c.Build(context.WithValue(r.Context(), addressKey{}, web.ClientIP(r)), req, time.Now().UTC())
+		if r.Context().Err() != nil {
+			return // the visitor left
+		}
 		if err != nil {
 			web.Fail(w, r, err)
 			return

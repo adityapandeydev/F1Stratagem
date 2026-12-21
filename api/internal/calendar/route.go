@@ -2,6 +2,7 @@ package calendar
 
 import (
 	"cmp"
+	"context"
 	"maps"
 	"math"
 	"slices"
@@ -257,8 +258,8 @@ func (r route) timedOut() bool { return !r.Feasible && !r.Proved }
 
 // search: the shortest feasible order of all venues by branch and bound (depth first, nearest venues first; a partial
 // route is dropped when its travel plus a minimum spanning tree of the rest and the cheapest link to it cannot beat the
-// best found, or when no valid week is left for it).
-func (p *problem) search(limit time.Duration) route {
+// best found, or when no valid week is left for it). It stops at the time limit or when ctx ends.
+func (p *problem) search(ctx context.Context, limit time.Duration) route {
 	n := len(p.dist)
 	best := route{Km: math.Inf(1)}
 	deadline := time.Now().Add(limit)
@@ -276,7 +277,7 @@ func (p *problem) search(limit time.Duration) route {
 			return
 		}
 		nodes++
-		if nodes&1023 == 1 && time.Now().After(deadline) {
+		if nodes&1023 == 1 && (time.Now().After(deadline) || ctx.Err() != nil) {
 			stopped = true
 			return
 		}

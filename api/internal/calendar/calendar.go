@@ -25,10 +25,15 @@ type Calendar struct {
 	// route searches by venue set
 	smu      sync.Mutex
 	searches map[string]route
+	// the searches running now for visitors, and how many new ones each address may start
+	searching chan struct{}
+	perAddress *web.Limiter
 	rain     rainCache
 }
 
-func New(pool *pgxpool.Pool, src Sources) *Calendar { return &Calendar{pool: pool, src: src} }
+func New(pool *pgxpool.Pool, src Sources) *Calendar { 
+	return &Calendar{pool: pool, src: src, searching: make(chan struct{}, searchesAtOnce), perAddress: web.NewLimiter(searchEvery, searchBurst)}
+}
 
 // ---- responses -----------------------------------------------------------------------
 

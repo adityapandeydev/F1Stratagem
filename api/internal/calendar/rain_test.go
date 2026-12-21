@@ -88,3 +88,17 @@ func TestForecastFetchedOnceAnHour(t *testing.T) {
 		t.Error("a forecast older than 6 hours must not be used")
 	}
 }
+
+// The forecast is for everyone: the fetch goes on when the visitor who started it leaves.
+func TestForecastOutlivesTheVisitor(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"hourly":{"time":[1805036400],"precipitation_probability":[30]}}`)
+	}))
+	defer srv.Close()
+	c := New(nil, Sources{Forecast: srv.URL, Client: srv.Client()})
+	gone, leave := context.WithCancel(context.Background())
+	leave()
+	if f, err := c.forecast(gone, "bahrain", 26, 50, at("2027-03-13T10:00:00Z")); err != nil || len(f.hours) != 1 {
+		t.Errorf("%+v %v", f, err)
+	}
+}

@@ -19,17 +19,17 @@ let loaded = false
 function load() {
   if (loaded) return
   loaded = true
-  getJson<{ user: Account; csrf_token: string }>('/api/v1/auth/me')
-    .then(r => setAccount({ status: 'in', user: r.user, csrf: r.csrf_token }), () => setAccount({ status: 'out' }))
+  void me()
 }
+/** Asks the server who is signed in; true when somebody is. */
+const me = () => getJson<{ user: Account; csrf_token: string }>('/api/v1/auth/me')
+  .then(r => { setAccount({ status: 'in', user: r.user, csrf: r.csrf_token }); return true }, () => { setAccount({ status: 'out' }); return false })
 
 /** The signed-in account, if any (loaded once). */
 export function useAccount(): AccountState {
   load()
   return useSyncExternalStore(subscribe, () => account)
 }
-/** The account now, for code that runs after a sign-in (a rendered value would be stale). */
-export const currentAccount = () => account
 
 export function useAccountDialog(): Dialog {
   return useSyncExternalStore(subscribe, () => dialog)
@@ -49,6 +49,19 @@ export function closeAccount() {
   emit()
 }
 
+const SESSION_OVER = ['not_signed_in', 'bad_csrf']
+/** Runs a request that needs an account: signs the user in first when they are not, and again when their session has ended. False
+ *  when they close the dialog without signing in. */
+export async function signedIn<T>(reason: string, run: () => Promise<T>): Promise<T | false> {
+  if (account.status !== 'in' && !(await openAccount({ reason }))) return false
+  try { return await run() } catch (e) {
+    if (!(e instanceof ApiError) || !SESSION_OVER.includes(e.code)) throw e
+    // signed in again in another tab: this page only has to learn it
+    if (await me()) return run()
+    return await openAccount({ mode: 'in', reason: `You were signed out. ${reason}` }) ? run() : false
+  }
+}
+
 /** A request that changes something: JSON body, the session's CSRF token, the API's error as an ApiError. */
 export async function send<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' }
@@ -63,9 +76,16 @@ export async function send<T>(method: string, path: string, body?: unknown, sign
   }
   if (res.status === 204) return undefined as T
   const out = await res.json().catch(() => null)
-  if (!res.ok) throw new ApiError(res.status, out?.error?.code ?? 'http_' + res.status, out?.error?.message ?? res.statusText)
+  if (!res.ok) {
+    const code = out?.error?.code ?? 'http_' + res.status
+    // the session ended on the server (unused too long, a new password, signed out elsewhere) or was replaced in another tab
+    if (SESSION_OVER.includes(code) && account.status === 'in') setAccount({ status: 'out' })
+    throw new ApiError(res.status, code, out?.error?.message ?? res.statusText)
+  }
   return out as T
 }
+
+const over = (e: unknown) => { if (!(e instanceof ApiError) || !SESSION_OVER.includes(e.code)) throw e }
 
 type SignedIn = { user: Account; csrf_token: string }
 export const auth = {
@@ -84,8 +104,9 @@ export const auth = {
     const r = await send<SignedIn>('POST', '/api/v1/auth/password', { current_password, new_password })
     setAccount({ status: 'in', user: r.user, csrf: r.csrf_token })
   },
-  logout: async () => { await send('POST', '/api/v1/auth/logout').catch(() => null); setAccount({ status: 'out' }) },
-  logoutAll: async () => { await send('POST', '/api/v1/auth/logout-all'); setAccount({ status: 'out' }) },
+  // a session already over is signed out too; any other failure leaves the user signed in, and the panel says so
+  logout: async () => { await send('POST', '/api/v1/auth/logout').catch(over); setAccount({ status: 'out' }) },
+  logoutAll: async () => { await send('POST', '/api/v1/auth/logout-all').catch(over); setAccount({ status: 'out' }) },
 }
 
 /** The password rules the server applies, for the form to show as the user types. */

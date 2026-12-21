@@ -55,9 +55,29 @@ type rainForecast struct {
 	fetched, tried time.Time
 }
 
+// rainCache: every circuit's forecast behind its own lock, so a slow fetch holds up only the readers of that circuit.
 type rainCache struct {
 	mu sync.Mutex
-	by map[string]rainForecast
+	by map[string]*rainEntry
+}
+
+type rainEntry struct {
+	mu sync.Mutex
+	f  rainForecast
+}
+
+func (c *rainCache) entry(circuit string) *rainEntry {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	e, ok := c.by[circuit]
+	if !ok {
+		if c.by == nil {
+			c.by = map[string]*rainEntry{}
+		}
+		e = &rainEntry{}
+		c.by[circuit] = e
+	}
+	return e
 }
 
 // chanceIn: the highest hourly chance of the hours that overlap from..to; false when the forecast does not cover them all.
@@ -77,11 +97,13 @@ func chanceIn(hours []rainHour, from, to time.Time) (int, bool) {
 	return int(math.Round(best)), true
 }
 
-// forecast: the circuit's hourly chance of rain, fetched at most once an hour for everyone.
+// forecast: the circuit's hourly chance of rain, fetched at most once an hour for everyone. The fetch goes on when the visitor
+// who started it leaves: its answer is for everyone.
 func (c *Calendar) forecast(ctx context.Context, circuit string, lat, lon float64, now time.Time) (rainForecast, error) {
-	c.rain.mu.Lock()
-	defer c.rain.mu.Unlock()
-	f := c.rain.by[circuit]
+	e := c.rain.entry(circuit)
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	f := e.f
 	if now.Sub(f.fetched) < forecastFresh {
 		return f, nil
 	}
@@ -100,19 +122,16 @@ func (c *Calendar) forecast(ctx context.Context, circuit string, lat, lon float6
 			Chance []*float64 `json:"precipitation_probability"`
 		} `json:"hourly"`
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	err := c.get(ctx, c.src.Forecast+"?"+q.Encode(), &body)
 	if err == nil && (len(body.Hourly.Time) == 0 || len(body.Hourly.Time) != len(body.Hourly.Chance)) {
 		err = errors.New("the forecast has no hours")
 	}
-	if c.rain.by == nil {
-		c.rain.by = map[string]rainForecast{}
-	}
 	if err != nil {
 		slog.Warn("rain forecast", "circuit", circuit, "err", err)
 		f.tried = now
-		c.rain.by[circuit] = f
+		e.f = f
 		if usable {
 			return f, nil
 		}
@@ -124,7 +143,7 @@ func (c *Calendar) forecast(ctx context.Context, circuit string, lat, lon float6
 			f.hours = append(f.hours, rainHour{end: time.Unix(t, 0).UTC(), chance: *p})
 		}
 	}
-	c.rain.by[circuit] = f
+	e.f = f
 	return f, nil
 }
 

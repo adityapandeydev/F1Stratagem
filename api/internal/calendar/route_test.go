@@ -1,11 +1,17 @@
 package calendar
 
 import (
+	"context"
+	"errors"
 	"fmt"
-	"strings"
+	"net/http"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
 // The weekends of every year: the first of March to the second of December, with the labels the site shows.
@@ -49,7 +55,7 @@ func checkRules(t *testing.T, p *problem, weeks []int) {
 func TestRouteOnALine(t *testing.T) {
 	coords := [][2]float64{{0, 40}, {0, 0}, {0, 30}, {0, 10}, {0, 20}, {0, 50}}
 	p := newProblem(coords, func(int, int) bool { return false })
-	r := p.search(5 * time.Second)
+	r := p.search(t.Context(), 5*time.Second)
 	if !r.Feasible || !r.Proved {
 		t.Fatalf("%+v", r)
 	}
@@ -76,7 +82,7 @@ func TestRouteFull(t *testing.T) {
 		coords[i] = [2]float64{float64(i%6) * 8, float64(i/6) * 20}
 	}
 	p := newProblem(coords, func(v, weekend int) bool { return v == 7 && weekend != 12 })
-	r := p.search(3 * time.Second)
+	r := p.search(t.Context(), 3*time.Second)
 	if !r.Feasible || len(r.Weekends) != 24 {
 		t.Fatalf("feasible %v, %d weeks", r.Feasible, len(r.Weekends))
 	}
@@ -186,5 +192,35 @@ func TestWeeksAreTheSameEveryTime(t *testing.T) {
 		if again := p.weeks(order); !slices.Equal(first, again) {
 			t.Fatalf("weekends changed: %v, then %v", first, again)
 		}
+	}
+}
+
+func TestRouteSearchLimits(t *testing.T) {
+	coords := [][2]float64{{0, 40}, {0, 0}, {0, 30}, {0, 10}, {0, 20}, {0, 50}}
+	p := newProblem(coords, func(int, int) bool { return false })
+	c := New(nil, Sources{})
+	visitor := context.WithValue(t.Context(), addressKey{}, "192.0.2.1")
+	for i := range searchBurst {
+		if _, err := c.cachedSearch(visitor, []string{strconv.Itoa(i)}, &p); err != nil {
+			t.Fatalf("search %d: %v", i, err)
+		}
+	}
+	var limited *web.Error
+	if _, err := c.cachedSearch(visitor, []string{"one more"}, &p); !errors.As(err, &limited) || limited.Status != http.StatusTooManyRequests {
+		t.Errorf("one search too many: %v", err)
+	}
+	if _, err := c.cachedSearch(visitor, []string{"0"}, &p); err != nil {
+		t.Errorf("a route searched before is not counted: %v", err)
+	}
+	if _, err := c.cachedSearch(context.WithValue(t.Context(), addressKey{}, "192.0.2.2"), []string{"other"}, &p); err != nil {
+		t.Errorf("another address: %v", err)
+	}
+	gone, leave := context.WithCancel(t.Context())
+	leave()
+	if _, err := c.cachedSearch(gone, []string{"gone"}, &p); err == nil {
+		t.Error("a search whose visitor left must stop")
+	}
+	if _, kept := c.searches["gone"]; kept {
+		t.Error("a stopped search must not be kept")
 	}
 }

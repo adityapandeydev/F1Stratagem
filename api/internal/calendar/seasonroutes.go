@@ -170,7 +170,7 @@ func seasonRoute(season int, stops []Weekend, venues map[string]*Venue, limit ti
 		at[id], coords[i] = i, [2]float64{*venues[id].Latitude, *venues[id].Longitude}
 	}
 	p := newProblem(coords, blockedFn(ids, venues))
-	r := p.search(limit)
+	r := p.search(context.Background(), limit)
 	if r.timedOut() {
 		why := "no order that keeps every rule was found in the time the search may take; it is tried again"
 		out.Why = &why

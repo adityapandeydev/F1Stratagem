@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, Navigate, useBlocker, useLocation, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { ApiError } from '../api/client'
 import { Card } from '../ui/Card'
@@ -10,7 +10,8 @@ import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
 import { Segments } from '../championship/Segments'
 import { WEEKENDS, calendarApi, cycleYears, inSummer, lineCount, weekendLabel, withoutRealYears, yearVenues, type CalendarBuild, type CalendarDocument, type Venue } from './builderApi'
 import type { BuiltRoute } from '../api/types/calendar-build'
-import { currentAccount, openAccount, useAccount } from '../account/account'
+import { openAccount, signedIn, useAccount } from '../account/account'
+import { useTitle } from '../ui/title'
 import { InfoDialog } from '../ui/InfoDialog'
 import { CalendarList } from './FansPage'
 import type { Rules } from '../api/types/calendar-venues'
@@ -82,6 +83,7 @@ function sameCalendar(a: CalendarDocument, b: CalendarDocument): boolean {
 }
 
 export function BuilderPage() {
+  useTitle('Build a season', 'Calendar')
   const { id } = useParams()
   const savedId = id ? Number(id) : null
   const navigate = useNavigate()
@@ -105,7 +107,7 @@ export function BuilderPage() {
     }
     navigate(location.pathname, { replace: true, state: null })
   }, [start, savedId, location.key, location.pathname, navigate])
-  if (saved.status === 'ok' && saved.data && !saved.data.mine) { navigate(`/community/calendars/${savedId}`, { replace: true }); return null }
+  if (saved.status === 'ok' && saved.data && !saved.data.mine) return <Navigate replace to={`/community/calendars/${savedId}`}/>
   if (start && savedId == null) return null
   return <main className="championship builder" aria-labelledby="builder-title">
     <Loaded state={venues}>{v => <Loaded state={saved}>{s =>
@@ -127,10 +129,26 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const [line, setLine] = useState<number | null>(null)
   const [check, setCheck] = useState<CalendarBuild | null>(null)
   const [checking, setChecking] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const [tries, setTries] = useState(0)
   const [notice, setNotice] = useState<string | null>((useLocation().state as { notice?: string } | null)?.notice ?? null)
   const [busy, setBusy] = useState(false)
   const [view, setView] = useState<View>('Region')
   const [moving, setMoving] = useState<string | null>(null)
+
+  // a calendar on an account loses its unsaved changes when the page goes: ask first. A new one stays on this device by itself.
+  const unsaved = useRef(false)
+  unsaved.current = savedId != null && dirty
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => unsaved.current && currentLocation.pathname !== nextLocation.pathname)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    if (confirm('Leave without saving? The changes to this calendar will be lost.')) blocker.proceed(); else blocker.reset()
+  }, [blocker])
+  useEffect(() => {
+    const ask = (e: BeforeUnloadEvent) => { if (unsaved.current) e.preventDefault() }
+    addEventListener('beforeunload', ask)
+    return () => removeEventListener('beforeunload', ask)
+  }, [])
 
   const update = (f: (d: CalendarDocument) => CalendarDocument) => { setDoc(d => prune(f(d))); setDirty(true) }
   const [active, setActive] = useState<Slot | null>(null)
@@ -155,16 +173,19 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
     const k = ++req.current
     const ctl = new AbortController()
     // an incomplete calendar is not checked; a check still running for an earlier version is dropped with its flag
-    if (doc.permanent.includes('') || doc.rotations.some(r => r.includes(''))) { setCheck(null); setChecking(false); return }
+    if (doc.permanent.includes('') || doc.rotations.some(r => r.includes(''))) { setCheck(null); setChecking(false); setFailed(null); return }
     const t = setTimeout(() => {
-      setChecking(true)
+      setChecking(true); setFailed(null)
       calendarApi.check({ permanent: doc.permanent, rotations: doc.rotations, seasons: editable ? doc.seasons : [], lines, search: true }, ctl.signal)
-        .then(r => { if (k === req.current) setCheck(r) }, () => null)
+        .then(r => { if (k === req.current) setCheck(r) }, e => {
+          // the last answer was for another version of the calendar: it goes, and the reason is shown
+          if (k === req.current && !ctl.signal.aborted) { setCheck(null); setFailed(e instanceof ApiError ? e.message : String(e)) }
+        })
         .finally(() => { if (k === req.current) setChecking(false) })
     }, 350)
     return () => { clearTimeout(t); ctl.abort() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [JSON.stringify(doc.permanent), JSON.stringify(doc.rotations), JSON.stringify(doc.seasons), offset])
+  }, [JSON.stringify(doc.permanent), JSON.stringify(doc.rotations), JSON.stringify(doc.seasons), offset, tries])
 
   const role = (id: string): Role => {
     if (doc.permanent.includes(id)) return { role: 'permanent' }
@@ -220,11 +241,12 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
 
   const fail = (e: unknown) => setNotice(e instanceof ApiError ? e.message : String(e))
   const save = async () => {
-    if (currentAccount().status !== 'in' && !(await openAccount({ reason: 'Sign in or create an account to save your calendar. It stays on this device until you do.' }))) return
     setBusy(true); setNotice(null)
     try {
       const body = { ...doc, title: doc.title.trim() || 'Untitled calendar' }
-      const r = savedId ? await calendarApi.save(savedId, body) : await calendarApi.create(body)
+      const r = await signedIn(savedId ? 'Sign in to save your changes: they stay on this page until you do.' : 'Sign in or create an account to save your calendar. It stays on this device until you do.',
+        () => savedId ? calendarApi.save(savedId, body) : calendarApi.create(body))
+      if (!r) return
       setDirty(false); setStatus(r.status)
       setNotice(r.status === 'draft' && status === 'published' ? 'Saved. It breaks a rule now, so it went back to draft.' : 'Saved to your account.')
       if (!savedId) { localStorage.removeItem(DRAFT); navigate(`/calendar/build/${r.id}`, { replace: true, state: { notice: 'Saved to your account.' } }) }
@@ -233,8 +255,11 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   const publish = async (on: boolean) => {
     if (!savedId) return
     setBusy(true); setNotice(null)
-    try { const r = on ? await calendarApi.publish(savedId) : await calendarApi.unpublish(savedId); setStatus(r.status); setNotice(on ? 'Published: it is listed in the Community tab.' : 'Back to draft: only you see it.') }
-    catch (e) { fail(e) } finally { setBusy(false) }
+    try {
+      const r = await signedIn('Sign in to change your calendar.', () => on ? calendarApi.publish(savedId) : calendarApi.unpublish(savedId))
+      if (!r) return
+      setStatus(r.status); setNotice(on ? 'Published: it is listed in the Community tab.' : 'Back to draft: only you see it.')
+    } catch (e) { fail(e) } finally { setBusy(false) }
   }
   const share = async () => {
     if (!savedId) return
@@ -243,9 +268,11 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
   }
   const del = async () => {
     if (!savedId || !confirm('Delete this calendar? This cannot be undone.')) return
-    try { await calendarApi.remove(savedId); navigate('/calendar/build', { replace: true }) } catch (e) { fail(e) }
+    try {
+      if (await signedIn('Sign in to delete your calendar.', async () => { await calendarApi.remove(savedId); return true })) { unsaved.current = false; navigate('/calendar/build', { replace: true }) }
+    } catch (e) { fail(e) }
   }
-  const startOver = () => { if (confirm('Start a new calendar? The one on screen stays only if it is saved.')) { localStorage.removeItem(DRAFT); setDoc(blank()); setOffset(0); setMoving(null); if (savedId) navigate('/calendar/build') } }
+  const startOver = () => { if (confirm('Start a new calendar? The one on screen stays only if it is saved.')) { localStorage.removeItem(DRAFT); setDoc(blank()); setOffset(0); setMoving(null); if (savedId) { unsaved.current = false; navigate('/calendar/build') } } }
 
   const problems = check?.problems ?? []
   const publishable = !!check?.publishable && offset === 0
@@ -328,7 +355,8 @@ function Builder({ rules, venues: list, savedId, initial, initialStatus }: { rul
       {problems.length > 0 && <ul className="pr-3.5 pl-7.5 py-2.5 mt-3.5 gap-0.75 rounded-xl bg-[color-mix(in_oklab,#e5484d_9%,transparent)] text-[#e5484d] grid text-[13.5px]">{problems.map((p, i) => <li key={i}>{p}</li>)}</ul>}
       {empty.length > 0 && <p className="muted">{empty.length} of {slots(doc).length} slots are empty: pick venues on the globe or in the list. The next pick goes into <b>{target ? slotName(target) : ''}</b>.</p>}
       {problems.length === 0 && empty.length === 0 && <>
-        {!check && <p className="muted">Searching the best order…</p>}
+        {failed ? <div className="state error" role="alert"><p>The calendar could not be checked. {failed.charAt(0).toUpperCase() + failed.slice(1)}{/[.!?]$/.test(failed) ? '' : '.'}</p><button type="button" className="button" onClick={() => setTries(n => n + 1)}>Try again</button></div>
+          : !check && <p className="muted">Searching the best order…</p>}
         <LineStrip races={shown.races} venues={venues} built={b} editable={editable} slotOf={slotIn} view={view}
           moving={moving} setMoving={setMoving} onChange={rs => setLineRaces(shownLine, rs)} rules={rules} toPlace={editable ? toPlace : []}/>
         <StripKey view={view} venues={routeVenues}/>

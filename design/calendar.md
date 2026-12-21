@@ -96,6 +96,9 @@ The builder looks for the order of venues with the least travel (great-circle ki
 The search has two seconds per season line in the builder. When it finishes, the order is proved the shortest; when it runs
 out of time, the page states how far above the shortest it can be at most.
 
+At most three searches run at once, and a search stops when its visitor leaves. One address can ask for 60 new orders in a row and
+then one every two seconds; an order already found does not count.
+
 Real seasons use the same search with 30 seconds, in the background, and the result is stored. Their route as raced is shown
 beside the shortest order, with the rules the real calendar breaks.
 
