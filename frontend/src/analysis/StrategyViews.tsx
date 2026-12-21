@@ -27,8 +27,9 @@ export function StintChart({ drivers, ev, year }: { drivers: Driver[]; ev: Event
   return <div>
     <ol data-least="760" className="gap-1 grid">{drivers.map((d, i) => {
       const st = stintsOf(d), out = cause.get(d.code), last = d.laps.at(-1)?.lap ?? 0
+      const why = out && { who: d.code, side: out.cause_group === 'dsq' ? 'disqualified' : 'retired', big: `Lap ${Math.min(last + 1, laps)}`, say: out.cause ?? undefined }
       return <li key={d.id} className="tint gap-2.5 grid grid-cols-[34px_minmax(110px,170px)_minmax(0,1fr)_auto_56px] items-center text-[13px] [&&]:upto-900:grid-cols-[34px_56px_minmax(0,1fr)_48px]" style={{ ...colour(d.team, year, d.step), '--i': Math.min(i, 20) } as CSSProperties}>
-        <span className="text-muted text-[11px] font-bold">{out ? (out.cause_group === 'dsq' ? 'DSQ' : 'DNF') : 'P' + (d.place ?? i + 1)}</span>
+        <span className="text-muted text-[11px] font-bold" {...tip(why)}>{out ? (out.cause_group === 'dsq' ? 'DSQ' : 'DNF') : 'P' + (d.place ?? i + 1)}</span>
         <span className="pace-team"><i className="bg-(color:--series)"/>{d.code}<small className="upto-900:hidden">{teamDisplayName(d.team, year)}</small></span>
         <span className="rounded-md relative h-5.5 bg-[color-mix(in_srgb,var(--line)_35%,transparent)]">
           {(ev?.neutral ?? []).filter(n => n.from_lap != null).map((n, k) => <i key={'n' + k} className={`${sxBand} sx-` + n.kind}
@@ -38,7 +39,8 @@ export function StintChart({ drivers, ev, year }: { drivers: Driver[]; ev: Event
               style={{ left: `${x(s[0].lap)}%`, width: `${(s.at(-1)!.lap - s[0].lap + 1) / laps * 100}%` }}
               {...tip({ who: d.code, side: count(n, 'lap'), big: n > 1 ? `Laps ${s[0].lap}–${s.at(-1)!.lap}` : `Lap ${s[0].lap}`, tyre: { compound: c, used: s[0].fresh === false, text: `${TYRE_NAMES[c ?? ''] ?? 'Unknown tyre'}${s[0].fresh === false ? ', a used set' : s[0].fresh ? ', a new set' : ''}` } })}>
               {n >= 4 && <em className="px-1 rounded-[3px] relative z-1 not-italic leading-[14px] [.stint.used_&]:bg-(color:--compound)">{n >= 9 ? `${TYRE_CODES[c ?? ''] ?? '?'} · ${n}` : n}</em>}</span> })}
-          {out && out.cause_group !== 'dns' && <span className="ml-1 top-[50%] absolute transform-[translateY(-50%)] text-[#e5484d] text-[11px] font-bold whitespace-nowrap" style={{ left: `${x(last + 1)}%` }} {...tip({ who: d.code, side: out.cause_group === 'dsq' ? 'disqualified' : 'retired', big: `Lap ${last + 1}`, say: out.cause ?? undefined })}>× {out.cause_group === 'dsq' ? 'disqualified' : 'retired'}</span>}
+          {/* a car out near the end has no room for the words: its DNF or DSQ says why */}
+          {why && out.cause_group !== 'dns' && last / laps < .88 && <span className="ml-1 top-[50%] absolute transform-[translateY(-50%)] text-[#e5484d] text-[11px] font-bold whitespace-nowrap" style={{ left: `${x(last + 1)}%` }} {...tip(why)}>× {out.cause_group === 'dsq' ? 'disqualified' : 'retired'}</span>}
         </span>
         <span className="sx-seq gap-0.75 flex flex-wrap justify-end max-w-47.5 [&&]:upto-900:hidden">{st.map(s => <Tyre key={s[0].lap} compound={s[0].compound} used={s[0].fresh === false}/>)}</span>
         <b className="text-muted text-[11.5px] font-semibold text-right whitespace-nowrap">{count(st.length - 1, 'stop')}</b>
