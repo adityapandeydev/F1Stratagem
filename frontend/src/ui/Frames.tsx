@@ -53,6 +53,7 @@ const SETS = {
   teammates: () => [['lanes', 641, 'Every pair on one line', 'Tug of war'], ['table', 953, undefined, 'Session detail']],
   pace: y => [['bars', 1165, undefined, season(y)], two(['lines', 700, 'How much the drivers moved the order', 'Team pace vs car only'], ['bars', 700, 'The car with the driver taken out', 'Car only'])],
   ratings: () => [podium, ['matrix', 1113, undefined, 'The whole field']],
+  'ratings-all-time': () => [{ side: [['figure', 332], ['figure', 348], ['figure', 332]], cols: 'repeat(3,minmax(0,1fr))' }, ['list', 1000, undefined, 'Every driver with 25 races or more']],
   'ratings-race': () => [podium, ['matrix', 1113]],
   drive: () => [{ side: [['lines', 531, 'Every drive against the field'], ['bars', 523, undefined, 'Anatomy of a drive']], cols: 'minmax(0,1.1fr) minmax(0,1fr)' }],
   circuit: () => [['map', 681, undefined, 'Map'], { side: [['list', 778, undefined, 'At a glance'], ['table', 778, 'Drivers and constructors', 'Most wins']], cols: 'minmax(0,1fr) minmax(0,1.3fr)' }, ['table', 1743, undefined, 'Leaderboard']],

@@ -478,6 +478,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.FastestDrivers(r.Context(), session)
 	})
+	route("GET /api/v1/ratings/all-time", func(r *http.Request) (any, error) { return s.AllTime(r.Context()) })
 	route("GET /api/v1/careers/{id}", func(r *http.Request) (any, error) {
 		id := r.PathValue("id")
 		if !idRe.MatchString(id) {

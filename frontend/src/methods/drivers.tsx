@@ -115,8 +115,7 @@ export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', c
   ['Age and first seasons', 'A driver may change from season to season, follows the usual curve with age, and is expected to be slower in the first two seasons. This keeps someone who met an ageing champion from looking too good.'],
   ['Their time', 'Every season is measured against the average driver of that season. Whether a whole generation was better than another cannot be known from gaps between teammates.'],
   ['The figure', 'Best three seasons: three measured seasons in a row (one may be missing) with the highest average. Whole career: every measured season. Seasons with more comparisons count more.'],
-  ['Place could be', <>The <T k="range">80 % range</T> of the place, from drawing all drivers' figures together 4,000 times.</>],
-  ['How it was chosen', 'Each part was kept because it predicts teammates better that were left out of the calculation.']] })
+  ['Place could be', <>The <T k="range">80 % range</T> of the place, from drawing all drivers' figures together 4,000 times.</>]] })
 
 export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far apart the drivers were', at: at('across-eras'), parts: () => [
   ['The line', 'How far apart drivers were, in % of lap time: the standard deviation of their speed, from the gaps between teammates who met at least 5 times, with the part that is only scatter from weekend to weekend taken out.'],

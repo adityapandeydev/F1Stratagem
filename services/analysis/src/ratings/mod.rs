@@ -255,7 +255,7 @@ impl Default for DriverRatings {
 }
 
 /// The heavy grid penalties for a Grand Prix that were published before its qualifying started: (event, car number) -> in words.
-fn known_before_qualifying(data: &DataVersions) -> Result<BTreeMap<(String, String), String>> {
+pub(crate) fn known_before_qualifying(data: &DataVersions) -> Result<BTreeMap<(String, String), String>> {
     let s = Table::read(&data.root().join(SESSIONS))?;
     let (ev, kind, start) = (s.strings("event_key")?, s.strings("session_type")?, s.i64s("scheduled_start_utc")?);
     let starts: HashMap<String, i64> = (0..s.len()).filter(|&i| kind[i].as_deref() == Some("Q")).filter_map(|i| Some((ev[i].clone()?, start[i]?))).collect();

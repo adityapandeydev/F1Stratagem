@@ -63,6 +63,7 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/seasons/2024/saturday-sunday?as_of=2024-15":            "season-saturday-sunday",
 		"/api/v1/rookies?session=race":                                  "rookies",
 		"/api/v1/rookies?from=1980":                                     "rookies",
+		"/api/v1/ratings/all-time":                                      "ratings-all-time",
 	}
 	for path, name := range cases {
 		res, err := http.Get(base + path)

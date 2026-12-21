@@ -138,6 +138,7 @@ GET /champions                 GET /champions/drivers/{id}     GET /rookies
 GET /teammate-pairs            GET /teammate-graph             GET /driver-compare
 GET /driver-swap               GET /driver-swap/{matrix | people | seasons/{season}}
 GET /ratings/{season}          GET /ratings/{season}/{round}   GET /ratings/drives
+GET /ratings/all-time
 ```
 
 **History and circuits**

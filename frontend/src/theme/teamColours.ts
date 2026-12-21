@@ -82,8 +82,8 @@ const normal = (s: string) => s.toLowerCase().replace(/\b(f1 team|formula one te
 /** The season's team for a name as another source writes it (e.g. the results source's "Haas F1 Team"). */
 const cands0 = (season: number) => (seasons[String(season)]?.teams ?? []).map(id => byId.get(id)).filter((t): t is Team => !!t)
 function match(name: string, season: number): Team | undefined {
-  // historical results keep the RB name after the entrant was renamed
-  if (name === 'RB F1 Team' && season >= 2025) name = 'Racing Bulls'
+  // the results call the team RB F1 Team in every season; it became Racing Bulls in 2025
+  if (name === 'RB F1 Team') name = season >= 2025 ? 'Racing Bulls' : 'RB'
   const ids = seasons[String(season)]?.teams ?? []
   const short = cands0(season).find(t => shortName(t, season) === name)
   if (short) return short

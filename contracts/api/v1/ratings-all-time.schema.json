@@ -1,0 +1,161 @@
+{
+  "$defs": {
+    "AllTimeDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "below_peak": {
+          "type": "number"
+        },
+        "collisions": {
+          "type": "integer"
+        },
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "finished": {
+          "type": "integer"
+        },
+        "first_season": {
+          "type": "integer"
+        },
+        "last_season": {
+          "type": "integer"
+        },
+        "not_own": {
+          "type": "integer"
+        },
+        "now": {
+          "$ref": "#/$defs/AllTimeMark"
+        },
+        "own_mistakes": {
+          "type": "integer"
+        },
+        "peak": {
+          "$ref": "#/$defs/AllTimeMark"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "racing": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "below_peak",
+        "collisions",
+        "driver",
+        "finished",
+        "first_season",
+        "last_season",
+        "not_own",
+        "now",
+        "own_mistakes",
+        "peak",
+        "races",
+        "racing"
+      ],
+      "type": "object"
+    },
+    "AllTimeMark": {
+      "additionalProperties": false,
+      "properties": {
+        "hi": {
+          "type": "number"
+        },
+        "lo": {
+          "type": "number"
+        },
+        "race": {
+          "type": "string"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "hi",
+        "lo",
+        "race",
+        "rating",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
+    "AllTimeResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/AllTimeDriver"
+          },
+          "type": "array"
+        },
+        "race": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "unranked": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "drivers",
+        "race",
+        "season",
+        "unranked"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/AllTimeResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ratings-all-time"
+}

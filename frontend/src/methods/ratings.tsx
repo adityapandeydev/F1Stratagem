@@ -42,6 +42,16 @@ export const ratingsDrive = method<{ rules: RatingRule[]; season: boolean; best:
     return parts
   } })
 
+export const ratingsAllTime = method({ id: 'ratings-all-time', area: 'Ratings', card: 'The all-time rating', at: '/ratings/all-time', parts: () => [
+  ['The rating', 'One number for a whole career. 1500 is the average of the grid. A new driver starts at 1440, and in the first five races no weekend moves the rating by more than about 60 points. After every race and sprint since 1950 its drivers win points from each other or lose them, and the points are added to the rating. Before every season the average of the grid is set back to 1500.'],
+  ['Who was beaten', 'Every driver is compared with every other in the race. Beating a stronger driver earns more, losing to a weaker one costs more. What some win the others lose: every race adds up to zero.'],
+  ['The car', 'Every car has its own rating, learned from the same results, and it can change during a season. What is expected is driver and car together, so a win in the best car earns little.'],
+  ['The teammate', 'Same car, so this comparison counts most. A driver who beats the teammate, race and qualifying together, and brings the car home at least where it belongs never loses points in that race. Finishing below that takes away part of the loss: the harder the teammate was to beat, the more.'],
+  ['How clearly', 'A big gap at the flag counts more than a narrow one, measured against the usual gap of the three seasons before. Qualifying and a sprint each count about two thirds of a race. Starting further back because of a penalty makes a result worth more, and qualifying does not count when a heavy penalty was known before it.'],
+  ['Not finishing', 'A failure of the car does not count. An own mistake counts about a quarter of a defeat, a collision about an eighth.'],
+  ['Peak and current', 'Peak: the highest rating held after a race, from the 20th race on. Current: the rating after the latest race, so it is below the peak or equal to it. For a driver who has stopped it is the final rating.'],
+  ['Likely range', 'The rating is worked out from results, so it is not exact. The true level lies inside the range in about three of four cases for a peak, and in nine of ten for a current or final rating.']] })
+
 export const ratingsPair = method({ id: 'ratings-pair', area: 'Ratings', card: 'Head to head', at: '/ratings', parts: () => [
   ['The ratings', 'As on the rest of the page: every Grand Prix rates what a driver did with that car that weekend, so two cars can be compared.'],
   ['Every rated race', "Each driver's whole season, so one's retirement never hides the other's drive."],

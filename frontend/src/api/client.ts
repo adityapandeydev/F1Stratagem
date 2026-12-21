@@ -44,6 +44,7 @@ import type { TypicalCareer } from './types/typical-career'
 import type { TeammatePairs } from './types/teammate-pairs'
 import type { ClosestGrids } from './types/closest-grids'
 import type { FastestDrivers } from './types/fastest-drivers'
+import type { RatingsAllTime } from './types/ratings-all-time'
 import type { Rookies } from './types/rookies'
 import type { ChampionDriver } from './types/champion-driver'
 import type { DriverCompare } from './types/driver-compare'
@@ -152,6 +153,8 @@ export const api = {
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
   // every driver ranked by speed against teammates (qualifying from 1950, race from 1996), and one step in each era
   fastestDrivers: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<FastestDrivers>(`/api/v1/fastest-drivers${q({ session })}`, signal),
+  // every driver's rating over the whole career: its peak and the one after the latest race
+  ratingsAllTime: (signal?: AbortSignal) => getJson<RatingsAllTime>('/api/v1/ratings/all-time', signal),
   // one driver's speed in every season, with a typical career beside it
   career: (id: string, session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<Career>(`/api/v1/careers/${encodeURIComponent(id)}${q({ session })}`, signal),
   // a typical driver by year in F1 and by age

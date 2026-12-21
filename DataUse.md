@@ -42,6 +42,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 | Results since 1950 | Standings, statistics, head-to-heads, points systems | [History](design/analysis/history.md), [Points systems](design/points-systems.md) |
 | Retirement causes and engines | What broke, how often, whose engine | [Reliability](design/reliability.md) |
 | All of the above since 2018 | Driver ratings | [Driver ratings](design/analysis/driver-ratings.md) |
+| Results, qualifying and retirement causes since 1950 | The all-time rating | [All-time rating](design/analysis/all-time-rating.md) |
 | Daily weather 1996-2025 | The climate of every circuit on every weekend | [Calendar](design/calendar.md#climate) |
 | Circuit coordinates | Travel of a season and its shortest order | [Calendar](design/calendar.md#the-shortest-order) |
 
@@ -73,6 +74,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 | | How hard the title was to win | 1998 |
 | **Rookies** | Every first season | 1980 |
 | **Best drives**, **Ratings** | Seven categories for every Grand Prix drive | 2018 |
+| **Ratings, all time** | One rating for a whole career: its peak and where it stands today | 1950 |
 | **Cornering style** | Lowest speed, return to throttle, speed gained | 2018 |
 | **Driver swap** | Drivers since 1996 in cars since 2018: pace and place in the order | 2018 |
 | **History** | Seasons, races, drivers, constructors, engines, nations, circuits, points systems, closest grids | 1950 |

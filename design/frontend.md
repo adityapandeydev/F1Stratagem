@@ -35,6 +35,7 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/laps` | The lap explorer |
 | `/community`, `/community/calendars/:id` | Car updates of every weekend and published fan calendars; one fan calendar |
 | `/ratings/:season?/:round?` | Driver ratings of a season, a race, or two drivers side by side |
+| `/ratings/all-time` | One rating for every driver's whole career since 1950, ranked by peak or by current rating |
 | `/methods` | How we measure, and the glossary |
 
 ### Analysis views

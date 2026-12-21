@@ -18,7 +18,7 @@ reason when it cannot be measured.
 | **Calendar** | The season's calendar and route, the same races in their shortest order, and the calendar builder |
 | **Lap explorer** | Two or three laps of a weekend ridden side by side, metre by metre, on a flat or 3D track |
 | **Community** | The parts each team brought to every weekend, and calendars published by fans |
-| **Ratings** | Every Grand Prix drive since 2018 rated in seven categories against what its car allowed |
+| **Ratings** | Every Grand Prix drive since 2018 rated in seven categories against what its car allowed, and one all-time rating for every career since 1950 |
 
 ### Analysis views
 
@@ -165,6 +165,7 @@ cd frontend; bun run build                  # type check and production build
 | [Champions and eras](design/analysis/champions.md) | Champions' cars, fastest drivers, careers, teammate pairs, closest grids |
 | [Rookies](design/analysis/rookies.md) | Every first season since 1980 |
 | [Driver ratings](design/analysis/driver-ratings.md) | Seven categories against what the car allowed |
+| [All-time rating](design/analysis/all-time-rating.md) | One rating for a whole career, race by race since 1950 |
 | [Laps, tyres and race events](design/analysis/laps-and-races.md) | Clean laps, traffic, consistency, tyre wear, stops, passes |
 | [Telemetry](design/analysis/telemetry.md) | Straights and corners, car envelope, cornering style, lap traces, circuit maps |
 | [Circuit fit](design/analysis/circuit-fit.md) | What each car is good at and where that helps |

@@ -43,6 +43,7 @@ var Contracts = map[string]any{
 	"ratings-season":              RatingsSeasonResponse{},
 	"ratings-race":                RatingsRaceResponse{},
 	"ratings-drives":              RatingDrivesResponse{},
+	"ratings-all-time":            AllTimeResponse{},
 	"control-ratings-seasons":     ControlRatingsSeasons{},
 	"control-ratings-season":      ControlRatingsSeason{},
 	"control-ratings-race":        ControlRatingsRace{},

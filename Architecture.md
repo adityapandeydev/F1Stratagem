@@ -197,11 +197,13 @@ flowchart TB
     skills --> ratings
     stops --> ratings
     traffic --> ratings
+    results["Results, qualifying,<br/>retirements since 1950"] --> alltime["All-time rating"]
 ```
 
 **As of the weekend.** A weekend's figures use only data that existed by that weekend: skills come from comparisons made
 before it, season tables from the races up to it. A later race never changes an earlier one's card. Figures that describe
-whole careers or compare eras (driver comparison, champions, fastest drivers, careers) use every race up to the latest and say so.
+whole careers or compare eras (driver comparison, champions, fastest drivers, careers) use every race up to the latest and say so. The all-time
+rating is added up race by race, so a later race leaves every earlier rating as it was.
 
 ## Storage
 

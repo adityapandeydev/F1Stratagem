@@ -132,6 +132,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::combined::CombinedPace::new()),
         // after laps, race events, pit stops, traffic, pace.race, pace.car_qualifying, teammates.qualifying, skills.weekend
         Box::new(crate::ratings::DriverRatings::new()),
+        // after the results and reliability of every race, sprint and qualifying
+        Box::new(crate::all_time::AllTime::new()),
         // the site's catalog and wording (configuration only)
         Box::new(crate::site_copy::SiteCopy::new()),
         // last: reads the exact outputs of all six measurements by fingerprint

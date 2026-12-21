@@ -95,6 +95,7 @@ Fifty kinds of output.
 |---|---|---|
 | `champions.cars`, `drivers.fastest`, `drivers.careers`, `teammates.pairs` | [Champions and eras](../../design/analysis/champions.md) | 1950 |
 | `ratings.drivers` | [Driver ratings](../../design/analysis/driver-ratings.md) | 2018 |
+| `ratings.all_time` | [All-time rating](../../design/analysis/all-time-rating.md) | 1950 |
 
 **Calendar and site**
 
@@ -119,7 +120,7 @@ Fifty kinds of output.
 | `team_quali`, `car_quali`, `car_race`, `combined` | Qualifying, car-only and combined pace |
 | `champions`, `champion_pace`, `title_odds` | Champions and their cars |
 | `fastest_drivers`, `careers`, `teammate_pairs`, `rookies` | Drivers across eras |
-| `ratings` | Driver ratings |
+| `ratings`, `all_time` | Driver ratings of each race and season; the all-time rating |
 | `history::*` | Results, standings, groups, statistics, circuit facts, head-to-heads, reliability |
 | `calendar_climate`, `car_updates` | Climate by weekend; FIA car updates |
 | `calibration` | Pinned settings with the first weekend each applies to |

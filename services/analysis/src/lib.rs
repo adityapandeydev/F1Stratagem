@@ -3,6 +3,7 @@
 //! Every number is a calculation on the recorded data of the session(s) it
 //! describes: no priors, no weighting or smoothing across sessions.
 
+pub mod all_time;
 pub mod archive;
 pub mod calibrate;
 pub mod calibration;
