@@ -1,6 +1,8 @@
 /* What a card shows right now, read from the page itself: its words, the switches that are on, its chart. */
 
 const CARD = '.card, [data-share]'
+/** The name of what is shared: its heading, or the one `data-share` gives when it has none. */
+export const nameOf = (card: HTMLElement) => card.dataset.share || words(card.querySelector('h2, h3')) || card.getAttribute('aria-label') || ''
 export const cardOf = (el: Element) => el.closest<HTMLElement>(CARD)!
 const words = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim()
 /** The words of a control whose parts stand beside each other without a space. */
@@ -120,14 +122,14 @@ function lineOf(card: HTMLElement): string {
 
 export function see(card: HTMLElement): Seen {
   const eyebrow = words(card.querySelector('.card-head .eyebrow, .eyebrow')), { own, page } = switches(card), when = pageWords(mainOf(card))
-  const title = words(card.querySelector('h2, h3')) || card.getAttribute('aria-label') || eyebrow || when[1]
+  const title = nameOf(card) || eyebrow || when[1]
   const told = [title, eyebrow, ...when].join(' ').toLowerCase()
   const filters = [...new Set([...own, ...page].map(s => s.words).filter(w => w && !told.includes(w.toLowerCase())))]
   const body = bodyOf(card), trimmed = trim(body), rows = !body.querySelector('img') && [...body.querySelectorAll('*')].some(e => { // the same kind of thing again and again
     const first = e.children[1]
     return e.children.length > 6 && !e.closest('svg') && [...e.children].filter(c => c.tagName === first.tagName && c.className === first.className).length > 5 })
   return { title, eyebrow, when, filters, sub: [eyebrow !== title ? eyebrow : '', filters.join(' · ')].filter(Boolean), line: lineOf(card),
-    method: card.querySelector('[data-method]')?.getAttribute('data-method') ?? undefined, body, rows, trimmed }
+    method: card.dataset.method ?? card.querySelector<HTMLElement>('[data-method]')?.dataset.method, body, rows, trimmed }
 }
 
 /** Words as part of a file name or an address. */

@@ -2,7 +2,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { Frame, by, type Picture, type Shape } from '../share/Picture'
 import type { AllTimeDriver } from '../api/types/ratings-all-time'
-import { gapSaid, nowName, peakTeam, reached, years, type By } from './AllTime'
+import { gapSaid, reached, type By } from './AllTime'
 import { CATS, chipStyle, code, step, two, whole, type CardStats, type FieldRow, type Scores } from './RatingsViews'
 
 /** A driver's rating: the overall large, the seven categories as bars. */
@@ -69,36 +69,26 @@ export function fieldPicture({ rows, year, when, range }: { rows: FieldRow[]; ye
     pages: split ? { label: 'Drivers', options: [first, rest, all], together: [first, rest], save: 'Save both pages' } : undefined }
 }
 
-/** One driver's all-time rating: the peak and the last rating, the one ranked by large. */
-export function allTimeCardPicture({ d, rank, by: ranked, when }: { d: AllTimeDriver; rank: number; by: By; when: string[] }): Picture {
-  const parts = d.driver.name.split(' '), last = parts.pop(), peak = ranked === 'Peak'
-  const marks = [{ label: 'Peak', value: d.peak.rating, side: reached(d.peak) }, { label: nowName(d), value: d.now.rating, side: gapSaid(d) }], [big, small] = peak ? marks : [marks[1], marks[0]]
-  return { title: d.driver.name, draw: shape => <Frame shape={shape} team={colour(d.peak.team.name, d.peak.season)} when={when} line="One rating for a whole career. 1500 is the average driver." mid={shape === 'Wide' ? 'grid-cols-[minmax(0,1fr)_auto] content-between' : 'content-between'} style={shape === 'Wide' ? { gap: 16, padding: '20px 0 14px' } : undefined}>
-    <div className="flex items-center" style={{ gap: by(shape, 24, 28, 34) }}>
-      <b className="flex-none grid place-items-center text-white font-[780] leading-none [background:linear-gradient(160deg,var(--series),color-mix(in_srgb,var(--series)_62%,#000))]" style={{ width: by(shape, 118, 140, 170), height: by(shape, 132, 156, 190), borderRadius: by(shape, 24, 28, 34), fontSize: by(shape, 64, 76, 92) }}>{rank}</b>
-      <div><div className="sp-title">{parts.join(' ')}<br/>{last}</div><div className="sp-sub">{years(d)}, peak with {peakTeam(d)}</div></div></div>
-    <div className="flex items-end" style={{ gap: by(shape, 60, 50, 60), ...(shape === 'Story' ? { flexDirection: 'column', alignItems: 'flex-start' } : {}) }}>
-      <div><div className="sp-sub">{big.label}</div><div className="sp-thin -ml-[.05em]" style={{ fontSize: by(shape, 158, 260, 340) }}>{whole(big.value)}</div><div className="sp-sub">{big.side}</div></div>
-      <div className="text-muted"><div className="sp-sub">{small.label}</div><div className="sp-thin" style={{ fontSize: by(shape, 92, 130, 180) }}>{whole(small.value)}</div><div className="sp-sub">{small.side}</div></div></div>
-    <div className="sp-facts" style={shape === 'Wide' ? { flexDirection: 'column', gap: 8, width: 230, alignSelf: 'end', gridColumn: 2, gridRow: '1 / 3' } : undefined}><span><b>{d.races}</b>races</span><span><b>{d.finished}</b>finished</span><span><b>{d.own_mistakes}</b>own mistakes</span></div>
-  </Frame> }
-}
-/** The first ten or twenty of the all-time list. */
-export function allTimeListPicture({ drivers, by: ranked, when }: { drivers: AllTimeDriver[]; by: By; when: string[] }): Picture | undefined {
-  if (!drivers.length) return undefined
-  const pages = drivers.length > 10 ? ['1–10', '11–20'] : ['1–10'], peak = ranked === 'Peak'
-  const draw = (shape: Shape, page: string) => {
-    const from = page === '11–20' ? 10 : 0, rows = drivers.slice(from, from + 10), f = by(shape, 18, 27, 34)
-    return <Frame shape={shape} team={colour(rows[0].peak.team.name, rows[0].peak.season)} when={when} line="One rating for a whole career. 1500 is the average driver."
-      mid="grid-rows-[auto_minmax(0,1fr)]" style={{ gap: by(shape, 10, 24, 40), padding: by(shape, '10px 0 12px', '30px 0 24px', '50px 0 34px') }}>
-      <div className="flex justify-between items-end"><div className="sp-title" style={shape === 'Wide' ? { fontSize: 42 } : undefined}>All-time rating</div><span className="sp-tag mb-[.2em]">by {peak ? 'peak' : 'current rating'}</span></div>
-      <div className="grid min-h-0" style={{ gridTemplateRows: 'repeat(10,minmax(0,1fr))', gap: by(shape, 4, 7, 11), fontSize: f }}>{rows.map((d, i) =>
-        <div key={d.driver.id} className="tint grid items-center" style={{ ...colour(d.peak.team.name, d.peak.season), gridTemplateColumns: '1.6em minmax(0,1fr) auto 3.1em', gap: '.6em', padding: `0 ${f * .7}px`, borderRadius: f * .55, background: from + i === 0 ? 'color-mix(in srgb,var(--series) 34%,transparent)' : 'var(--surface)' }}>
-          <span className="text-quiet">{from + i + 1}</span>
-          <span className="flex items-center gap-[.5em] min-w-0 whitespace-nowrap"><i className="flex-none w-[.2em] h-[1.25em] rounded-[3px] bg-(color:--series)"/><b className="font-[680] truncate">{shorter(d.driver.name)}</b><small className="text-[.7em] text-muted">{years(d)}</small></span>
-          <small className="text-[.72em] text-muted whitespace-nowrap">{peak ? d.peak.season : gapSaid(d)}</small>
-          <b className="text-right leading-none tracking-[-.04em]" style={{ fontSize: '1.42em', fontWeight: 300 }}>{whole(peak ? d.peak.rating : d.now.rating)}</b></div>)}</div>
+const PLACES = 20
+export const allTimePlaces = (n: number) => n < PLACES ? `all ${n}` : `the top ${PLACES}`
+
+/** The first twenty of the all-time list as it is ranked: when each peak was reached, or how far each rating is below the peak. */
+export function allTimePicture({ drivers, by: ranked, racing, after }: { drivers: AllTimeDriver[]; by: By; racing: number | null; after: string }): Picture | false {
+  const rows = drivers.slice(0, PLACES), n = rows.length, peak = ranked === 'Peak', year = racing && `Racing in ${racing}`
+  if (!n) return false
+  const draw = (shape: Shape) => {
+    const f = by(shape, 18, 20, 30), story = shape === 'Story'
+    return <Frame shape={shape} team={colour(rows[0].peak.team.name, rows[0].peak.season)} when={[year || 'All time', after]} line="One rating for a whole career. 1500 is the average driver."
+      mid="grid-rows-[auto_minmax(0,1fr)]" style={{ gap: by(shape, 12, 26, 38), padding: by(shape, '12px 0 14px', '32px 0 26px', '46px 0 36px') }}>
+      <div className={story ? 'grid gap-6.5 justify-items-start' : 'flex justify-between items-end'}><div className="sp-title" style={shape === 'Wide' ? { fontSize: 44 } : undefined}>All-time rating</div>
+        <span className="sp-tag mb-[.2em]">{n < PLACES ? `All ${n}` : `Top ${n}`} by {peak ? 'peak' : 'current rating'}</span></div>
+      <div className="grid grid-flow-col auto-cols-[minmax(0,1fr)] min-h-0" style={{ gridTemplateRows: `repeat(${story ? n : Math.ceil(n / 2)},minmax(0,1fr))`, gap: by(shape, '5px 24px', '8px 18px', '8px'), fontSize: f }}>{rows.map((d, i) =>
+        <div key={d.driver.id} className="tint grid items-center whitespace-nowrap" style={{ ...colour(d.peak.team.name, d.peak.season), gridTemplateColumns: '1.4em minmax(0,1fr) auto 2.7em', gap: '.5em', padding: '0 .65em 0 .45em', borderRadius: f * .55, background: i < 3 ? `color-mix(in srgb,var(--series) ${i ? 26 : 40}%,transparent)` : 'var(--surface)' }}>
+          <span className={`text-right ${i < 3 ? 'font-bold' : 'text-quiet'}`}>{i + 1}</span>
+          <span className="flex items-center gap-[.5em] min-w-0"><i className="flex-none w-[.2em] h-[1.25em] rounded-[3px] bg-(color:--series)"/><b className="font-[680] truncate">{shorter(d.driver.name)}</b></span>
+          <small className="text-muted" style={{ fontSize: by(shape, '.8em', '.75em', '.8em') }}>{peak ? story ? reached(d.peak) : d.peak.season : gapSaid(d).replace('the peak', story ? 'the peak' : 'peak')}</small>
+          <b className="text-right leading-none tracking-[-.04em]" style={{ fontSize: '1.36em', fontWeight: 300 }}>{whole(peak ? d.peak.rating : d.now.rating)}</b></div>)}</div>
     </Frame>
   }
-  return { title: 'All-time rating', shape: 'Square', draw, pages: pages.length > 1 ? { label: 'Places', options: pages, together: pages, save: 'Save both pages' } : undefined }
+  return { title: [`All-time rating, by ${peak ? 'peak' : 'current'}`, racing && `racing in ${racing}`].filter(Boolean).join(', '), shape: innerWidth <= 640 ? 'Square' : 'Wide', draw }
 }

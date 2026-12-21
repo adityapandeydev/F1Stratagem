@@ -113,6 +113,8 @@ flowchart TB
   special cases and the reason behind every missing figure.
 - **States.** Loading draws the card's outline. Empty says why there is nothing: the first season with data, a wet session, a
   measurement that was not possible. An error offers to try again.
+- **Share and download** stand in the card's last row. A page that is one list, such as the all-time rating, has them once, beside
+  its switches. Both take what is selected at that moment.
 - **Ranges.** Where a figure is uncertain, its 80 % range is drawn with it, and orders that the ranges do not settle are said to be
   open.
 

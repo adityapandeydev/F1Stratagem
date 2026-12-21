@@ -1,12 +1,12 @@
-import { cards, pageSwitches, slug, switches, type Switch } from './seen'
+import { cards, nameOf, pageSwitches, slug, switches, type Switch } from './seen'
 
 /* The link of one card: the page's address, then which card it is and how its switches stand. */
 
-const nameOf = (card: HTMLElement) => slug(card.querySelector('h2, h3')?.textContent || card.getAttribute('aria-label') || card.querySelector('.eyebrow')?.textContent || 'card').slice(0, 60)
+const keyOf = (card: HTMLElement) => slug(nameOf(card) || card.querySelector('.eyebrow')?.textContent || 'card').slice(0, 60)
 
 export function linkTo(card: HTMLElement): string {
   const at = cards(card.closest('main') ?? document.body).indexOf(card), { own, page } = switches(card), q = new URLSearchParams()
-  q.set('card', `${nameOf(card)}~${at}`)
+  q.set('card', `${keyOf(card)}~${at}`)
   for (const s of page) q.append('page.' + s.key, s.value)
   for (const s of own) q.append(s.key, s.value)
   return location.origin + location.pathname + location.search + '#' + q
@@ -47,7 +47,7 @@ export function openLinked() {
     const wait = () => { calm = 0; setTimeout(step, 120) }
     if (!main || main.querySelector('[data-frame], [data-layer=waiting]')) return wait()
     if (presses < 24 && apply(pageSwitches(main), page)) { presses++; return wait() }
-    const here = cards(main), card = here.find(c => nameOf(c) === name) ?? here[at]
+    const here = cards(main), card = here.find(c => keyOf(c) === name) ?? here[at]
     if (!card || card.querySelector('.skeleton')) return wait()
     if (presses < 24 && apply(switches(card).own, own)) { presses++; return wait() }
     if (++calm < 4) return void setTimeout(step, 120) // everything stands as asked, and nothing above it still grows

@@ -15,7 +15,7 @@ const NAMES = Object.keys(SHAPES) as Shape[]
 const READABLE = 12.5
 
 /** A card as a picture, ready to save, copy or send, and the link that opens the card again. */
-export function ShareWindow({ card, own, onClose }: { card: HTMLElement; own?: Picture; onClose: () => void }) {
+export function ShareWindow({ card, own, label = 'Share this card', onClose }: { card: HTMLElement; own?: Picture; label?: string; onClose: () => void }) {
   const [seen] = useState<Seen>(() => see(card)), [link] = useState(() => linkTo(card))
   const [shape, setShape] = useState<Shape | null>(own ? own.shape ?? 'Wide' : null)
   const [colours, setColours] = useState<Colours>(() => document.documentElement.dataset.theme === 'light' ? 'Light' : 'Dark')
@@ -57,7 +57,7 @@ export function ShareWindow({ card, own, onClose }: { card: HTMLElement; own?: P
   const cannotCopy = !navigator.clipboard || typeof ClipboardItem === 'undefined' ? 'This browser cannot copy pictures. Save it instead.' : null
   const copy = () => navigator.clipboard.write([new ClipboardItem({ 'image/png': picture() })])
 
-  return <Dialog eyebrow="Share this card" title={title} onClose={onClose} size="w-[min(860px,calc(100%_-_24px))] max-h-[min(94dvh,980px)]">
+  return <Dialog eyebrow={label} title={title} onClose={onClose} size="w-[min(860px,calc(100%_-_24px))] max-h-[min(94dvh,980px)]">
     <div className="pt-1.5" data-share-window="">
       <Preview shape={shape} of={shape ? shape + colours + page : ''} picture={picture} alt={`${title}, as a picture`}/>
       <div className="mt-5 gap-x-8.5 gap-y-4 flex flex-wrap">
