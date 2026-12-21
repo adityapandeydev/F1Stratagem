@@ -28,11 +28,13 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
     # reviews 2026-12-02 and 2026-12-03: three challengers on the race's last route, each
     # compared with serving on its own
     assert shadow.models("R", "last") == [("serving", "race_champion"), ("challenger", "race3ffnps5o"),
-                                          ("challenger", "race_champion_vof"), ("challenger", "race_champion_e")]
+                                          ("challenger", "race_champion_vof"), ("challenger", "race_champion_e"),
+                                          ("diagnostic", "race_champion_a")]
     # qualifying in both conditions, races dry only; every model in every seed batch
     assert len(shadow.slots("Q", "pre_weekend")) == 2 * 3
     assert len(shadow.slots("R", "after_grid")) == 3 * 3
-    assert len(shadow.slots("R", "last")) == 4 * 3
+    assert len(shadow.slots("R", "last")) == 5 * 3
+    assert len(shadow.slots("R", "last", "2026-12-14")) == 4 * 3
     assert len(shadow.slots("R", "last", "2026-12-02")) == 3 * 3          # the plans before
     assert len(shadow.slots("R", "last", "2026-11-30")) == 2 * 3
     for plan in shadow.PLANS:
@@ -55,11 +57,16 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
                     assert pace.fixes == {"P4"} and pace.name.endswith("-x4")
         if (session, cutoff) == ("R", "last"):
             simulator, simple = pack["race_champion"].models["last"].components
-            assert pack["race3ffnps5o"] is simulator
+            assert pack["race3ffnps5o"] is pack["race_champion_a"].models["last"].components[0]
+            assert pack["race_champion_e"].models["last"].components[0] is simulator
+            assert pack["race3ffnps5o"] is not simulator
             assert pack["race_champion_e"].models["last"].components[1] is simple
     for name in ("champion", "race_champion"):
         current, tested, original = (registry[name + suffix]() for suffix in ("", "_x4", "_legacy"))
         assert current.name == name and original.name == name + "_legacy"
+        if name == "race_champion":
+            assert current.champions == {**tested.champions, "last": "race_mix_partition_v1"}
+            current = registry["race_champion_a"]()
         assert current.champions == tested.champions == original.champions
         for key, route in current.models.items():
             assert route.name == tested.models[key].name == original.models[key].name + "-x4"
@@ -113,7 +120,7 @@ def _scores(tmp_path, skip=()):
     """Ledger entries and scores of one live official issuance of the race's last route;
     `skip`: (model, batch) pairs whose score is missing."""
     ledger = Ledger(tmp_path / "forecasts")
-    rps = {"race_champion": 0.100, "race3ffnps5o": 0.102, "race_champion_vof": 0.099, "race_champion_e": 0.0995}
+    rps = {"race_champion": 0.100, "race3ffnps5o": 0.102, "race_champion_vof": 0.099, "race_champion_e": 0.0995, "race_champion_a": 0.101}
     for s in shadow.slots("R", "last"):
         entry = _entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
                        plan=shadow.PLAN)
@@ -127,7 +134,7 @@ def _scores(tmp_path, skip=()):
 def test_the_report_compares_each_challenger_with_serving_on_its_own(tmp_path):
     _scores(tmp_path)
     table = weekend.report(tmp_path, 2027).set_index("model")
-    assert list(table.role) == ["serving", "challenger", "challenger", "challenger"]
+    assert list(table.role) == ["serving", "challenger", "challenger", "challenger", "diagnostic"]
     assert table.loc["race_champion", "status"] == "complete"
     for model, diff in (("race3ffnps5o", 0.002), ("race_champion_vof", -0.001), ("race_champion_e", -0.0005)):
         assert table.loc[model, "status"] == "paired" and table.loc[model, "paired_live"]

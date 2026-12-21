@@ -1,0 +1,194 @@
+event,layout,metres,scheduled,source
+2018-01,albert_park/pre-2022,5303,58,F1DB v2025.24.2 courseLength
+2018-02,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2018-03,shanghai/grand_prix,5451,56,F1DB v2025.24.2 courseLength
+2018-04,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2018-05,catalunya/with_chicane,4655,66,F1DB v2025.24.2 courseLength
+2018-06,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2018-07,villeneuve/grand_prix,4361,70,F1DB v2025.24.2 courseLength
+2018-08,ricard/grand_prix,5842,53,F1DB v2025.24.2 courseLength
+2018-09,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2018-10,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2018-11,hockenheimring/grand_prix,4574,67,F1DB v2025.24.2 courseLength
+2018-12,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2018-13,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2018-14,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2018-15,marina_bay/pre-2023,5063,61,F1DB v2025.24.2 courseLength
+2018-16,sochi/grand_prix,5848,53,F1DB v2025.24.2 courseLength
+2018-17,suzuka/grand_prix,5807,53,F1DB v2025.24.2 courseLength
+2018-18,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2018-19,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2018-20,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2018-21,yas_marina/pre-2021,5554,55,F1DB v2025.24.2 courseLength
+2019-01,albert_park/pre-2022,5303,58,F1DB v2025.24.2 courseLength
+2019-02,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2019-03,shanghai/grand_prix,5451,56,F1DB v2025.24.2 courseLength
+2019-04,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2019-05,catalunya/with_chicane,4655,66,F1DB v2025.24.2 courseLength
+2019-06,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2019-07,villeneuve/grand_prix,4361,70,F1DB v2025.24.2 courseLength
+2019-08,ricard/grand_prix,5842,53,F1DB v2025.24.2 courseLength
+2019-09,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2019-10,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2019-11,hockenheimring/grand_prix,4574,67,F1DB v2025.24.2 courseLength
+2019-12,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2019-13,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2019-14,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2019-15,marina_bay/pre-2023,5063,61,F1DB v2025.24.2 courseLength
+2019-16,sochi/grand_prix,5848,53,F1DB v2025.24.2 courseLength
+2019-17,suzuka/grand_prix,5807,53,F1DB v2025.24.2 courseLength
+2019-18,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2019-19,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2019-20,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2019-21,yas_marina/pre-2021,5554,55,F1DB v2025.24.2 courseLength
+2020-01,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2020-02,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2020-03,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2020-04,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2020-05,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2020-06,catalunya/with_chicane,4655,66,F1DB v2025.24.2 courseLength
+2020-07,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2020-08,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2020-09,mugello/grand_prix,5245,59,F1DB v2025.24.2 courseLength
+2020-10,sochi/grand_prix,5848,53,F1DB v2025.24.2 courseLength
+2020-11,nurburgring/grand_prix,5148,60,F1DB v2025.24.2 courseLength
+2020-12,portimao/grand_prix,4653,66,F1DB v2025.24.2 courseLength
+2020-13,imola/grand_prix,4909,63,F1DB v2025.24.2 courseLength
+2020-14,istanbul/grand_prix,5338,58,F1DB v2025.24.2 courseLength
+2020-15,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2020-16,bahrain/outer,3543,87,F1DB v2025.24.2 courseLength
+2020-17,yas_marina/pre-2021,5554,55,F1DB v2025.24.2 courseLength
+2021-01,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2021-02,imola/grand_prix,4909,63,F1DB v2025.24.2 courseLength
+2021-03,portimao/grand_prix,4653,66,F1DB v2025.24.2 courseLength
+2021-04,catalunya/with_chicane_2021,4675,66,F1DB v2025.24.2 courseLength
+2021-05,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2021-06,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2021-07,ricard/grand_prix,5842,53,F1DB v2025.24.2 courseLength
+2021-08,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2021-09,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2021-10,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2021-11,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2021-12,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2021-13,zandvoort/grand_prix,4259,72,F1DB v2025.24.2 courseLength
+2021-14,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2021-15,sochi/grand_prix,5848,53,F1DB v2025.24.2 courseLength
+2021-16,istanbul/grand_prix,5338,58,F1DB v2025.24.2 courseLength
+2021-17,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2021-18,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2021-19,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2021-20,losail/original,5380,57,F1DB v2025.24.2 courseLength
+2021-21,jeddah/grand_prix,6174,50,F1DB v2025.24.2 courseLength
+2021-22,yas_marina/2021,5281,58,F1DB v2025.24.2 courseLength
+2022-01,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2022-02,jeddah/grand_prix,6174,50,F1DB v2025.24.2 courseLength
+2022-03,albert_park/2022,5278,58,F1DB v2025.24.2 courseLength
+2022-04,imola/grand_prix,4909,63,F1DB v2025.24.2 courseLength
+2022-05,miami/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2022-06,catalunya/with_chicane_2021,4675,66,F1DB v2025.24.2 courseLength
+2022-07,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2022-08,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2022-09,villeneuve/grand_prix,4361,70,F1DB v2025.24.2 courseLength
+2022-10,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2022-11,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2022-12,ricard/grand_prix,5842,53,F1DB v2025.24.2 courseLength
+2022-13,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2022-14,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2022-15,zandvoort/grand_prix,4259,72,F1DB v2025.24.2 courseLength
+2022-16,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2022-17,marina_bay/pre-2023,5063,61,F1DB v2025.24.2 courseLength
+2022-18,suzuka/grand_prix,5807,53,F1DB v2025.24.2 courseLength
+2022-19,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2022-20,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2022-21,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2022-22,yas_marina/2021,5281,58,F1DB v2025.24.2 courseLength
+2023-01,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2023-02,jeddah/grand_prix,6174,50,F1DB v2025.24.2 courseLength
+2023-03,albert_park/2022,5278,58,F1DB v2025.24.2 courseLength
+2023-04,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2023-05,miami/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2023-06,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2023-07,catalunya/no_chicane,4657,66,F1DB v2025.24.2 courseLength
+2023-08,villeneuve/grand_prix,4361,70,F1DB v2025.24.2 courseLength
+2023-09,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2023-10,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2023-11,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2023-12,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2023-13,zandvoort/grand_prix,4259,72,F1DB v2025.24.2 courseLength
+2023-14,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2023-15,marina_bay/2023,4940,62,F1DB v2025.24.2 courseLength
+2023-16,suzuka/grand_prix,5807,53,F1DB v2025.24.2 courseLength
+2023-17,losail/2023,5419,57,F1DB v2025.24.2 courseLength
+2023-18,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2023-19,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2023-20,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2023-21,vegas/grand_prix,6201,50,F1DB v2025.24.2 courseLength
+2023-22,yas_marina/2021,5281,58,F1DB v2025.24.2 courseLength
+2024-01,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2024-02,jeddah/grand_prix,6174,50,F1DB v2025.24.2 courseLength
+2024-03,albert_park/2022,5278,58,F1DB v2025.24.2 courseLength
+2024-04,suzuka/grand_prix,5807,53,F1DB v2025.24.2 courseLength
+2024-05,shanghai/grand_prix,5451,56,F1DB v2025.24.2 courseLength
+2024-06,miami/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2024-07,imola/grand_prix,4909,63,F1DB v2025.24.2 courseLength
+2024-08,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2024-09,villeneuve/grand_prix,4361,70,F1DB v2025.24.2 courseLength
+2024-10,catalunya/no_chicane,4657,66,F1DB v2025.24.2 courseLength
+2024-11,red_bull_ring/grand_prix,4318,71,F1DB v2025.24.2 courseLength
+2024-12,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2024-13,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2024-14,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2024-15,zandvoort/grand_prix,4259,72,F1DB v2025.24.2 courseLength
+2024-16,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2024-17,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2024-18,marina_bay/2023,4940,62,F1DB v2025.24.2 courseLength
+2024-19,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2024-20,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2024-21,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2024-22,vegas/grand_prix,6201,50,F1DB v2025.24.2 courseLength
+2024-23,losail/2023,5419,57,F1DB v2025.24.2 courseLength
+2024-24,yas_marina/2021,5281,58,F1DB v2025.24.2 courseLength
+2025-01,albert_park/2022,5278,58,F1DB v2025.24.2 courseLength
+2025-02,shanghai/grand_prix,5451,56,F1DB v2025.24.2 courseLength
+2025-03,suzuka/grand_prix,5807,53,F1DB v2025.24.2 courseLength
+2025-04,bahrain/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2025-05,jeddah/grand_prix,6174,50,F1DB v2025.24.2 courseLength
+2025-06,miami/grand_prix,5412,57,F1DB v2025.24.2 courseLength
+2025-07,imola/grand_prix,4909,63,F1DB v2025.24.2 courseLength
+2025-08,monaco/grand_prix,3337,78,F1DB v2025.24.2 courseLength
+2025-09,catalunya/no_chicane,4657,66,F1DB v2025.24.2 courseLength
+2025-10,villeneuve/grand_prix,4361,70,F1DB v2025.24.2 courseLength
+2025-11,red_bull_ring/grand_prix,4326,71,F1DB v2025.24.2 courseLength
+2025-12,silverstone/grand_prix,5891,52,F1DB v2025.24.2 courseLength
+2025-13,spa/grand_prix,7004,44,F1DB v2025.24.2 courseLength
+2025-14,hungaroring/grand_prix,4381,70,F1DB v2025.24.2 courseLength
+2025-15,zandvoort/grand_prix,4259,72,F1DB v2025.24.2 courseLength
+2025-16,monza/grand_prix,5793,53,F1DB v2025.24.2 courseLength
+2025-17,baku/grand_prix,6003,51,F1DB v2025.24.2 courseLength
+2025-18,marina_bay/2023,4940,62,F1DB v2025.24.2 courseLength
+2025-19,americas/grand_prix,5513,56,F1DB v2025.24.2 courseLength
+2025-20,rodriguez/grand_prix,4304,71,F1DB v2025.24.2 courseLength
+2025-21,interlagos/grand_prix,4309,71,F1DB v2025.24.2 courseLength
+2025-22,vegas/grand_prix,6201,50,F1DB v2025.24.2 courseLength
+2025-23,losail/2023,5419,57,F1DB v2025.24.2 courseLength
+2025-24,yas_marina/2021,5281,58,F1DB v2025.24.2 courseLength
+2026-01,albert_park/2022,5278,58,prior layout
+2026-02,shanghai/grand_prix,5451,56,prior layout
+2026-03,suzuka/grand_prix,5807,53,prior layout
+2026-04,miami/grand_prix,5412,57,prior layout
+2026-05,villeneuve/grand_prix,4361,70,prior layout
+2026-06,monaco/grand_prix,3337,78,prior layout
+2026-07,catalunya/no_chicane,4657,66,prior layout
+2026-08,red_bull_ring/grand_prix,4326,71,prior layout
+2026-09,silverstone/grand_prix,5891,52,prior layout
+2026-10,spa/grand_prix,7004,44,prior layout
+2026-11,hungaroring/grand_prix,4381,70,prior layout
+2026-12,zandvoort/grand_prix,4259,72,prior layout
+2026-13,monza/grand_prix,5793,53,prior layout
+2026-14,madring/grand_prix,5414,57,Formula 1 circuit
+2026-15,baku/grand_prix,6003,51,prior layout
+2026-16,sepang/grand_prix,5543,56,Formula 1 circuit
+2026-17,marina_bay/2023,4940,62,prior layout
+2026-18,americas/grand_prix,5513,56,prior layout
+2026-19,rodriguez/grand_prix,4304,71,prior layout
+2026-20,interlagos/grand_prix,4309,71,prior layout

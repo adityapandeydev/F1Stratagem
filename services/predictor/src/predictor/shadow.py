@@ -48,6 +48,10 @@ PLANS = {
 # Same slot IDs and counts. Every current slot uses the driver race offset.
 PLAN = "2026-12-14"
 PLANS[PLAN] = dict(PLANS["2026-12-03"])
+# Retain the prior serving rule as a paired diagnostic under a new ledger plan.
+PLANS["2026-12-18"] = {**PLANS[PLAN], ("R", "last"): {
+    **PLANS[PLAN]["R", "last"], "diagnostics": ("race_champion_a",)}}
+PLAN = "2026-12-18"
 FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)
 RACE_DRAWS, RACE_FIT_DRAWS = 20000, 4000     # qualifying forecasts draw pace.DRAWS

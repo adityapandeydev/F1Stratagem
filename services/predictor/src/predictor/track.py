@@ -333,8 +333,36 @@ def layouts():
     return table
 
 
+def _event_distances():
+    import csv
+    result = {}
+    with LAYOUTS_FILE.with_name("event_distances.csv").open(encoding="utf8") as handle:
+        for row in csv.DictReader(handle):
+            key, layout = row["event"], row["layout"]
+            metres, laps = int(row["metres"]), int(row["scheduled"])
+            if key in result or "/" not in layout or not row["source"] or not 3000 <= metres <= 8000 or laps <= 0:
+                raise ValueError(f"Invalid schedule for {key}")
+            result[key] = (layout, laps)
+    return result
+
+
+_EVENT_DISTANCES = _event_distances()
+
+
+def event_distance(circuit_id, season, event_key):
+    """Frozen schedule for reviewed events. An unknown event keeps the historical estimator."""
+    item = _EVENT_DISTANCES.get(event_key)
+    if item is not None and (str(season) != event_key[:4] or item[0].split("/")[0] != circuit_id):
+        raise ValueError(f"Schedule identity mismatch for {event_key}")
+    return item
+
+
 def layout_of(circuit_id, season, event_key, table=None):
     """The layout an event ran on, as "circuit_id/layout"; None if the table has none."""
+    if table is None:
+        item = event_distance(circuit_id, season, event_key)
+        if item is not None:
+            return item[0]
     table = layouts() if table is None else table
     rows = table[(table.circuit_id == circuit_id) & (table.layout_from <= season) & (table.layout_to >= season)]
     named = rows[[event_key in events for events in rows.events]]

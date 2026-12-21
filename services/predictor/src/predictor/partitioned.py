@@ -1,0 +1,151 @@
+"""Final-cutoff wrapper for a prepared E mixture, with no dependency on research files."""
+from copy import copy
+from dataclasses import replace
+import time
+import numpy as np
+import pandas as pd
+from scipy.linalg import helmert, eigvalsh
+from predictor import laps
+from predictor.evaluation import ForecastMixture
+
+def evidence(view, event, drivers, mean):
+    index = {driver:i for i,driver in enumerate(drivers)}
+    if len(index)!=len(drivers):
+        raise ValueError("duplicate driver")
+    sums = np.zeros((len(index),3))
+    weights = np.zeros_like(sums)
+    sources = []
+    for session in view.sessions[view.sessions.event_key.eq(event)].sort_values('slot').itertuples():
+        kind = session.session_type
+        if kind not in ('FP1','FP2','FP3','S'):
+            continue
+        if session.available_at_utc > view.cutoff or pd.isna(session.available_at_utc):
+            raise ValueError("unreleased session")
+        sid = session.session_id
+        data = view.laps(sid)
+        if data is None or data.empty:
+            continue
+        # Reserve the native fastest practice row and every tie before
+        # Weekend applies any additional quality or fuel-run filters.
+        raw = data
+        data = data[~data.FastF1Generated.fillna(False).astype(bool) & data.LapTime.gt(pd.Timedelta(0))].copy()
+        if data.empty or laps.wet_session(data):
+            continue
+        if kind!='S':
+            eligible=raw.PitInTime.isna() & raw.PitOutTime.isna() & ~raw.Deleted.fillna(False).astype(bool)
+            t=raw.LapTime.where(eligible)
+            best=t.groupby(raw.DriverNumber.astype(str)).min()
+            data=data.loc[~data.LapTime.eq(data.DriverNumber.astype(str).map(best))].copy()
+            if data.empty or laps.wet_session(data):
+                continue
+        ids = view.entrants(sid).set_index('driver_number',verify_integrity=True).driver_id.to_dict()
+        channels = ([(2,laps.race_pace(data,min_laps=4,partial=True))] if kind=='S'
+                    else [(0,laps.push_pace(data)),(1,laps.long_run_pace(data))])
+        for col,estimate in channels:
+            rows = [(index[u],r.pace,r.laps) for r in estimate.itertuples()
+                    if (u:=ids.get(str(r.driver_number))) in index]
+            if len(rows)<2:
+                continue
+            i,pace,count = map(np.array,zip(*rows))
+            if len(set(i))!=len(i) or not np.isfinite(pace).all() or not (count>0).all():
+                raise ValueError(sid)
+            diff = pace-mean[i]
+            w = count/(count+[1,5,6][col])*min(1,(len(i)-1)/9)
+            sums[i,col] += w*np.clip(diff-np.median(diff),-2,2)
+            weights[i,col] += w
+            sources.append((sid,col,len(i)))
+    return sums/(weights+.25),weights>0,sources
+
+def posterior(cov,teams,x,mask):
+    n = len(x)
+    P = .1**2*np.equal.outer(teams,teams).astype(float)+.07**2*np.eye(n)
+    P *= min(1.,.95*eigvalsh(cov,P)[0])
+    m = np.zeros(n)
+    for col,sigma in enumerate((.8,.55,.4)):
+        use = mask[:,col]
+        if use.sum()<2:
+            continue
+        A = helmert(int(use.sum()))@np.eye(n)[use]
+        R = np.eye(len(A))*sigma**2
+        err = A@x[:,col]-A@m
+        R *= max(1.,float(err@np.linalg.solve(A@P@A.T+R,err))/(9*len(err)))
+        gain = np.linalg.solve(A@P@A.T+R,A@P).T
+        J = np.eye(n)-gain@A
+        Q = J@P@J.T+gain@R@gain.T
+        m += gain@err
+        P = (Q+Q.T)/2
+    return m
+
+def offset(view,x,pace,raw):
+    n = len(x.driver_ids)
+    state,design = pace.state_at(view,x,('Q','R'))
+    X = np.vstack([design['Q'],design['R']])
+    mean = (X@state.mean)[n:]
+    dof = pace.hyper.robust_dof if pace.robust else 0.
+    if dof and dof<=2:
+        raise ValueError("undefined pace variance")
+    variance = pace.hyper.noise['R']**2*(dof/(dof-2) if dof else 1.)
+    cov = (X@state.cov@X.T)[n:,n:]+np.eye(n)*(1e-9+variance)
+    values,mask,sources = evidence(view,x.event_key,x.driver_ids,mean)
+    if not sources:
+        return np.zeros(n),sources
+    scale = raw.std(0)/np.sqrt(cov.diagonal())
+    w = posterior(cov*np.outer(scale,scale),[str(t) if pd.notna(t) else f"missing-team-{i}" for i,t in enumerate(x.team_ids)],values,mask)
+    centre = np.eye(n)-1/n
+    mu = raw.mean(0)
+    shift = centre@(mu+w)-centre@mu
+    if not np.isfinite(shift).all() or abs(shift.sum())>1e-9:
+        raise ValueError("invalid weekend offset")
+    return shift,sources
+
+def predict(mixture,view,x):
+    if (x.session_type!='R' or x.cutoff_label!='last' or view.cutoff!=x.cutoff_time
+        or mixture.name not in ('race:partition-v1','race:partition-v1-x4') or len(mixture.components)!=2):
+        raise ValueError("requires race last E at its own cutoff")
+    # Evaluation may start without a prewarmed season pack. Match RaceModel.predict
+    # before copying so the original components retain fitted settings.
+    for part in mixture.components:
+        slot = (x.season, x.cutoff_label)
+        if slot not in part.settings:
+            part.pace._ensure_hyper(view, x.season)
+            part._archive = view.archive
+            part.prepare_season(*slot)
+            part._fit_season(*slot)
+    # Local copies keep the default route unchanged. Only the final run is shifted.
+    local = copy(mixture)
+    local.components = [copy(p) for p in mixture.components]
+    calls = []
+    info = {}
+    def wrap(part,i):
+        run = part.run
+        def apply(raw,grid,settings,context,seed):
+            if len(raw)!=20000 or i!=len(calls):
+                raise ValueError("unexpected forecast component")
+            if i==0:
+                start = time.monotonic()
+                shift,sources = offset(view,x,part.pace,raw)
+                info.update(shift=shift.tolist(),sources=sources,seconds=time.monotonic()-start)
+            calls.append(i)
+            return run(raw+np.array(info['shift']),grid,settings,context,seed)
+        return apply
+    for i,part in enumerate(local.components):
+        if (x.season,'last') not in part.settings:
+            raise ValueError("prepare E settings before forecasting")
+        part.run = wrap(part,i)
+    result = ForecastMixture.predict(local,view,x)
+    if calls!=[0,1]:
+        raise ValueError("missing component")
+    seconds = info.pop('seconds')
+    return replace(result,model=mixture.name,metadata={**result.metadata,'weekend':info}),seconds
+
+
+
+
+
+
+class PartitionedLast(ForecastMixture):
+    """Pack-compatible mixture. The component settings and pace fits belong to E."""
+    def predict(self, view, example, **kwargs):
+        if kwargs:
+            raise ValueError("partition v1 uses the certified draw count")
+        return predict(self, view, example)[0]

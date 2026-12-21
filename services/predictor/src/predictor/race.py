@@ -1156,6 +1156,9 @@ class SimulatedRace(RaceModel):
             qualifying = self._weekend_qualifying(view, example.event_key)
             if qualifying:
                 lap = qualifying * self._ratio
+        distance = track.event_distance(circuit, example.season, example.event_key)
+        if distance is not None:
+            laps = distance[1]
         context = {"circuit_term": term, "laps": laps, "lap_seconds": lap, "event_key": example.event_key}
         if self.neutralisations and self._neutral is not None:
             context["neutral"] = self._neutral.race(circuit, laps)

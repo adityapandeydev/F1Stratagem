@@ -263,9 +263,11 @@ CHAMPIONS = {"pre_weekend": "pace3wrqwtrps", "after_session": "pace3wrqwtrp",
 # alone and only with an observed grid: forecasts at an earlier session cutoff, or at 'last'
 # before the grid-setting session is classified (the bonus would act on a simulated grid),
 # keep the 'after_session' champion.
-RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "race_mix3ffnps51aps5o",
+PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "race_mix3ffnps51aps5o",
                   "last": "race_mix3ffnps51aps5of", "after_grid": "race_mix3ffnps51aps5go"}
 
+
+RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v1"}
 
 PACE_FIXES = ("P1", "P2", "P3", "P4")   # docs/model-completion/PACE/spec.md
 
@@ -482,6 +484,7 @@ def _calibrated_pace(arm, w_override):
 
 
 def model_registry():
+    from .partitioned import PartitionedLast
     return {**{name: (lambda name=name: RankBaseline(name)) for name in RANKERS},
             "pace": lambda: _pace_model(1), "pace2": lambda: _pace_model(2),
             "pace3": lambda: _pace_model(3), "pace2q": lambda: _pace_model(2, "qualifying"),
@@ -506,9 +509,12 @@ def model_registry():
             "champion": lambda: serving_router(CHAMPIONS, "champion"),
             "race_champion": lambda: serving_router(RACE_CHAMPIONS, "race_champion"),
             "champion_legacy": lambda: ChampionRouter(name="champion_legacy"),
-            "race_champion_legacy": lambda: ChampionRouter(RACE_CHAMPIONS, name="race_champion_legacy"),
+            "race_champion_a": lambda: serving_router(PREVIOUS_RACE_CHAMPIONS, "race_champion_a"),
+            "race_mix_partition_v1": lambda: PartitionedLast(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
+                                                            "race:partition-v1"),
+            "race_champion_legacy": lambda: ChampionRouter(PREVIOUS_RACE_CHAMPIONS, name="race_champion_legacy"),
             # Single changes relative to the legacy routers.
-            **{f"race_champion_x{f[1:]}": (lambda f=f: fixed_router(RACE_CHAMPIONS, "race_champion", {f}))
+            **{f"race_champion_x{f[1:]}": (lambda f=f: fixed_router(PREVIOUS_RACE_CHAMPIONS, "race_champion", {f}))
                for f in PACE_FIXES},
             **{f"champion_x{f[1:]}": (lambda f=f: fixed_router(CHAMPIONS, "champion", {f})) for f in PACE_FIXES},
             # shadow challenger on 'last' (2026-12-02, docs/quali-evidence): the serving router with
@@ -985,6 +991,15 @@ def _roster_at_cutoff(archive, event_key, cutoff_time, target):
                              "driver_number": seat[0], "driver_id": driver, "lineage_id": seat[1],
                              "position": np.nan, "outcome": None, "excluded": True})
     roster = pd.DataFrame(rows, columns=target.columns)
+    # A substitute may be absent from the result. Recover the listed driver's
+    # team from the same released entrant history used for the live seat.
+    if "team_id" in roster and entered is not None:
+        from .live import _seat
+        for i in roster.index[roster.team_id.isna()]:
+            driver = roster.at[i, "driver_id"]
+            seat = _seat(archive, driver, cutoff_time, event_key) or _seat(archive, driver, cutoff_time)
+            if seat and pd.notna(seat[1]):
+                roster.at[i, "team_id"] = seat[1]
     roster = roster.sort_values("driver_number", key=lambda s: s.astype(int)).reset_index(drop=True)
     roster["excluded"] = roster.excluded.fillna(False).astype(bool) | roster.position.isna()
     roster["position"] = roster.position.fillna(0).astype(int)        # 0: not scored (excluded)
