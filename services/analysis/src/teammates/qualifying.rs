@@ -719,10 +719,6 @@ impl Product for TeammatesQualifying {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        2
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let archive = Archive::locate(Some(data.root()))?;
         let config = history_dir(&archive).join("qualifying-conditions-1996-2017.csv");
@@ -850,10 +846,6 @@ impl Product for TeammatesSprintQualifying {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        1
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

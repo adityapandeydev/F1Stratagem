@@ -16,7 +16,6 @@ use serde_json::Value;
 use crate::circuit_maps::{event_layouts, LayoutMaps};
 use crate::envelope::numeric::interp;
 use crate::laps::{self, Lap};
-use crate::pipeline::fingerprint::fingerprint;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 use crate::timing::race_events::{passes, start_lap};
@@ -55,7 +54,7 @@ impl PassPlaces {
     fn maps(&self, data: &DataVersions) -> Result<&(BTreeMap<String, String>, HashMap<String, String>)> {
         if self.maps.get().is_none() {
             let p = LayoutMaps::new();
-            let fps = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect();
+            let fps = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
             let _ = self.maps.set((event_layouts(data.root())?, fps));
         }
         Ok(self.maps.get().unwrap())
@@ -232,12 +231,6 @@ impl Product for PassPlaces {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 4: whole laps from each car's timing; positions' clock pinned to its line crossings (gaps up to 30 s); line
-        //    start and turns from the layout map when it shares the race's frame
-        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

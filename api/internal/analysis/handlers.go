@@ -97,23 +97,8 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		case "skills":
 			return s.SkillsEvent(r.Context(), m, event)
 		default:
-			version, err := intQuery(r, "version")
-			if err != nil {
-				return nil, err
-			}
-			return s.PaceEvent(r.Context(), m, st, event, version)
+			return s.PaceEvent(r.Context(), m, st, event)
 		}
-	})
-	route("GET /api/v1/analysis/{measure}/events/{event}/versions", func(r *http.Request) (any, error) {
-		m, _, err := measureOf(r, "events/{event}/versions")
-		if err != nil {
-			return nil, err
-		}
-		event, err := eventParam(r)
-		if err != nil {
-			return nil, err
-		}
-		return s.Versions(r.Context(), m.Key, event)
 	})
 	route("GET /api/v1/analysis/{measure}/seasons/{season}", func(r *http.Request) (any, error) {
 		m, _, err := measureOf(r, "seasons/{season}")
@@ -128,11 +113,7 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		if asOf != "" && (!eventKeyRe.MatchString(asOf) || sealed.Is(asOf)) {
 			return nil, invalid("as_of", "as_of must be the key of a published event like 2024-05")
 		}
-		version, err := intQuery(r, "version")
-		if err != nil {
-			return nil, err
-		}
-		return s.PaceSeason(r.Context(), m, season, asOf, version)
+		return s.PaceSeason(r.Context(), m, season, asOf)
 	})
 	route("GET /api/v1/analysis/{measure}/seasons/{season}/events", func(r *http.Request) (any, error) {
 		m, _, err := measureOf(r, "seasons/{season}/events")

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
 
-use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::{DataVersions, Product, Stage, Target};
 use crate::skills::{self, GapRow, Obs, Want};
 
@@ -91,7 +91,7 @@ impl FullSkills {
     fn upstream(&self, data: &DataVersions) -> Result<&[HashMap<String, String>; 2]> {
         if self.up.get().is_none() {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
-                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
+                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
             let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?]);
         }
@@ -119,11 +119,6 @@ impl Product for FullSkills {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 2: the race-day spreads in force each season (full_skill_noise)
-        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

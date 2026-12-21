@@ -92,7 +92,7 @@ headers, the origin check and session loading.
 
 ## Page data
 
-The API reads only published versions (the `*_current` views). It selects, joins, orders and combines stored figures.
+The API reads only published figures (the `*_current` views). It selects, joins, orders and combines stored figures.
 
 ### Routes
 
@@ -103,7 +103,7 @@ All under `/api/v1`. Event keys are `YYYY-RR` (`2024-05`).
 ```
 GET /analysis                                       the catalog of published measures
 GET /analysis/{measure}/seasons/{season}            a season's table        (+ /events for every round)
-GET /analysis/{measure}/events/{event}              one weekend's card      (+ /versions)
+GET /analysis/{measure}/events/{event}              one weekend's card
 GET /analysis/{measure}/drivers/{id}                one driver
 ```
 

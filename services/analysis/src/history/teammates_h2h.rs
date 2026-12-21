@@ -157,10 +157,6 @@ impl Product for TeammateH2H {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let (races, qualis) = (self.race.events(data)?, self.quali.events(data)?);
         Ok(races

@@ -269,12 +269,6 @@ impl Product for RaceEvents {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: pit lane starts also from the stewards' decisions; 3: no pass counted on a lap without a track status;
-        // 4: a start behind the safety car starts at the lap after the standing start (start_lap): lap-1 positions, passes
-        4
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let grid = Table::read(&data.root().join("reference/grid_penalties.parquet"))?;

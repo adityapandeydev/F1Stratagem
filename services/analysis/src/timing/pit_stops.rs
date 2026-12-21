@@ -235,11 +235,6 @@ impl Product for PitStops {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: a lap without a lap time takes the time between lap ends; 3: passes through the pit lane with the field are not stops
-        3
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let mut out = vec![];
@@ -288,10 +283,6 @@ impl Product for UnpricedStops {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        1
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Context, Result};
 
-use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
+use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::{DataVersions, Product, Stage, Target};
 use crate::table::Table;
 use cars::{Car, Field, Pace};
@@ -225,7 +225,7 @@ impl DriverRatings {
             ];
             let mut out = vec![];
             for p in products {
-                let m = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect();
+                let m = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
                 out.push((p.kind(), m));
             }
             let _ = self.up.set(out);
@@ -302,18 +302,6 @@ impl Product for DriverRatings {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 13: one scale for doing what the car allowed and going beyond it (owner 2026-12-14): the car judged without the rated
-        //     drive, from races up to that weekend; result, race pace, overtaking and defending against what was to be expected,
-        //     without a ceiling; the race story's consistency; neutral scores; new weights
-        // 15: qualifying notes name the official place
-        15
-    }
-
-    fn keeps_versions(&self) -> bool {
-        false
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

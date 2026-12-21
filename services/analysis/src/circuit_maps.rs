@@ -438,10 +438,6 @@ impl Product for LayoutMaps {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        5
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let text = std::fs::read_to_string(data.root().join(EVENTS)).context("track-layouts/events.csv")?;
         let mut out = vec![];

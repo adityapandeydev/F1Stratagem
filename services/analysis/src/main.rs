@@ -85,20 +85,9 @@ enum Command {
         #[arg(long)]
         no_cloud_sync: bool,
     },
-    /// ONCE, when the site goes live: remove the development history (outputs that are not current), put every published
-    /// card at version 1, record the launch, copy to the cloud. Refuses once the site is live.
-    LaunchBaseline {
-        /// Required: confirms this is the launch.
-        #[arg(long)]
-        confirm_launch: bool,
-        #[arg(long, default_value = "")]
-        note: String,
-        #[arg(long)]
-        no_cloud_sync: bool,
-    },
-    /// Today's data-derived calibration values (shortest exact form), to propose a new pinned calibration version.
+    /// Today's data-derived calibration values (shortest exact form), to propose the settings to pin next.
     CalibrationValues {
-        /// The qualifying noise for every season after the first (reproduces every pinned version), not only the last two.
+        /// The qualifying noise for every season after the first (reproduces every pinned setting), not only the last two.
         #[arg(long)]
         all_seasons: bool,
     },
@@ -106,7 +95,7 @@ enum Command {
     DbMigrate,
     /// The output database: applied migrations and counts.
     DbStatus,
-    /// Compute every output whose inputs or algorithm changed since it was last made.
+    /// Compute every output whose inputs changed since it was last made.
     Generate {
         /// Only list what would be computed, and why.
         #[arg(long)]
@@ -114,6 +103,10 @@ enum Command {
         /// Only output kinds whose name starts with this (repeatable: several kinds in one run).
         #[arg(long)]
         kind: Vec<String>,
+        /// Compute everything again, also what has the same inputs: after a change of a method. Without --kind, so that what is
+        /// built on it follows.
+        #[arg(long)]
+        again: bool,
         /// Do not copy the database to the cloud after publishing (scratch and test runs).
         #[arg(long)]
         no_cloud_sync: bool,
@@ -444,7 +437,7 @@ fn main() -> Result<()> {
                 analysis::times_only_check::run(&mut client, &seasons)?;
             }
         }
-        Command::Generate { preview, kind, no_cloud_sync } => {
+        Command::Generate { preview, kind, again, no_cloud_sync } => {
             use analysis::pipeline::{self, Status};
             let mut client = analysis::store::connect()?;
             if !preview {
@@ -471,7 +464,7 @@ fn main() -> Result<()> {
             for (season, (n, v)) in &by_season {
                 println!("  {season}: {n} sessions, {v} versioned");
             }
-            let items = pipeline::plan(&products, &data, &current)?;
+            let items = pipeline::plan(&products, &data, &current, again)?;
             println!("output kinds: {}", products.len());
             let mut summary: std::collections::BTreeMap<(&str, &str), [usize; 4]> = Default::default();
             for i in &items {
@@ -489,7 +482,7 @@ fn main() -> Result<()> {
             let todo = items.iter().filter(|i| i.status != Status::UpToDate).count();
             println!("to compute: {todo}");
             if !preview && todo > 0 {
-                let args = serde_json::json!({"kind": kind});
+                let args = serde_json::json!({"kind": kind, "again": again});
                 let mut last = std::time::Instant::now();
                 let report = pipeline::run::run(&mut client, &products, &data, &items, args, &mut |done, total| {
                     if done == total || last.elapsed().as_secs() >= 5 {
@@ -537,18 +530,6 @@ fn main() -> Result<()> {
             client.execute("insert into analysis.data_sweeps (kind, season, through_event, note) values ($1, $2, $3, $4)",
                            &[&kind, &season, &through, &note])?;
             println!("recorded {kind} sweep of {season} through {through}");
-            if !no_cloud_sync {
-                let t = std::time::Instant::now();
-                if analysis::cloud::sync(&mut client)?.is_some() {
-                    println!("cloud copy updated ({} s)", t.elapsed().as_secs());
-                }
-            }
-        }
-        Command::LaunchBaseline { confirm_launch, note, no_cloud_sync } => {
-            anyhow::ensure!(confirm_launch, "the launch baseline runs once, at launch: add --confirm-launch");
-            let mut client = analysis::store::connect()?;
-            let (removed, cards) = analysis::store::launch_baseline(&mut client, &note)?;
-            println!("launch baseline: {removed} development outputs removed, {cards} cards at version 1; the site is live");
             if !no_cloud_sync {
                 let t = std::time::Instant::now();
                 if analysis::cloud::sync(&mut client)?.is_some() {

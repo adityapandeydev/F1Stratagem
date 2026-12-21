@@ -8,7 +8,7 @@
 //! the day after the race date).
 
 use crate::archive::Archive;
-use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
+use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
 use crate::table::Table;
@@ -140,7 +140,7 @@ impl TeammatesUnified {
     fn upstream(&self, data: &DataVersions) -> Result<&[HashMap<String, String>; 3]> {
         if self.up.get().is_none() {
             let map = |p: &dyn Product| -> Result<HashMap<String, String>> {
-                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
+                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
             let v = [map(&TeammatesQualifying::new())?, map(&TeammatesRaceModern::new())?, map(&TeammatesRaceHistory::new())?];
             let _ = self.up.set(v);
@@ -162,11 +162,6 @@ impl Product for TeammatesUnified {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 2: 1996-2017 wet, mixed and undecided-weather races eligible for the race skill (test 2)
-        2
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -275,7 +270,7 @@ impl TeammatesUnified {
                         precision: "none (fitted in D13)".into(),
                         skill_training_eligible: true,
                         eligibility_note: match cond.as_str() {
-                            "dry" => "frozen dry set v2",
+                            "dry" => "dry race",
                             "wet or mixed" => "wet or mixed: weighted as a times-only wet gap (0.97 % extra SD)",
                             _ => "weather undecided: weighted as a times-only wet gap (0.97 % extra SD)",
                         }

@@ -12,7 +12,7 @@
 //! session exists, over all events and over the events every team was measured in.
 
 use crate::archive::Archive;
-use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
+use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
 use crate::teammates::lsq;
@@ -281,23 +281,6 @@ pub fn season_inputs<C: GenericClient>(c: &mut C, aliases: &Aliases, b6_output: 
     Ok(SeasonInputs { valid: v, cond, session_ids })
 }
 
-/// What one session's figures used: its valid times (teams mapped), its segment conditions and the algorithm version.
-pub fn session_hash(valid: &[ValidTime], cond: &Conditions, event: &str, session: &str, version: i32) -> String {
-    let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("pace.team_qualifying/v{version}"));
-    h.text(event).text(session);
-    let mut rows: Vec<&ValidTime> = valid.iter().filter(|r| r.event == event && r.session == session).collect();
-    rows.sort_by(|a, b| (&a.segment, &a.driver).cmp(&(&b.segment, &b.driver)));
-    for r in rows {
-        h.text(&r.segment).text(&r.driver).text(&r.team).opt(r.time_ms).text(r.compound.as_deref().unwrap_or("-"));
-    }
-    let mut cs: Vec<(&String, &(String, Option<bool>))> = cond.iter().filter(|(k, _)| k.0 == event && k.1 == session).map(|(k, v)| (&k.2, v)).collect();
-    cs.sort();
-    for (seg, (c, u)) in cs {
-        h.text(seg).text(c).text(&format!("{u:?}"));
-    }
-    h.finish()
-}
-
 /// Every session of a season, in (event, session) order.
 pub fn season(v: &[ValidTime], cond: &Conditions) -> Vec<(SessionInfo, Vec<TeamRow>)> {
     let mut by: BTreeMap<(&str, &str), Vec<ValidTime>> = BTreeMap::new();
@@ -323,7 +306,7 @@ impl TeamQualifyingPace {
     fn upstream(&self, data: &DataVersions) -> Result<&HashMap<String, String>> {
         if self.up.get().is_none() {
             let p = TeammatesQualifying::new();
-            let m = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect();
+            let m = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
             let _ = self.up.set(m);
         }
         Ok(self.up.get().unwrap())
@@ -343,12 +326,6 @@ impl Product for TeamQualifyingPace {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 2: records each session's input hash (figures unchanged)
-        // 3: an unmeasured session keeps a row per entered team with the session's reason (figures unchanged)
-        3
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -377,10 +354,6 @@ impl Product for TeamQualifyingPace {
         let aliases = Aliases::load(&archive)?;
         let inp = season_inputs(tx, &aliases, b6)?;
         let sessions = self::season(&inp.valid, &inp.cond);
-        for (i, _) in &sessions {
-            let h = session_hash(&inp.valid, &inp.cond, &i.event, &i.session, self.algorithm_version());
-            crate::pipeline::fingerprint::record_input(tx, output_id, self.kind(), &i.event, &i.session, &h)?;
-        }
         write(tx, output_id, &sessions)
     }
 }

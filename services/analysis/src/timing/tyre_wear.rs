@@ -49,11 +49,6 @@ impl Product for TyreWear {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: a race where no compound's wear is told apart gets its reason
-        2
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let mut out = vec![];

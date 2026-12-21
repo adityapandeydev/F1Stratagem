@@ -54,10 +54,10 @@ Each gap has a measurement variance:
 | Gap | Variance |
 |---|---|
 | Race from 2018 | 0.33 x (both drivers' stated range variances) + 0.36^2 |
-| Race 1996-2017, dry | the pinned historical variance (calibration version) + 0.29^2 |
+| Race 1996-2017, dry | the pinned historical variance + 0.29^2 |
 | Race 1996-2017, wet, mixed or uncertain (a wet observation) | the pinned historical variance + 0.97^2 |
-| Qualifying, dry | the season's dry spread^2 (calibration version) |
-| Qualifying, wet or mixed | the season's wet spread^2 (calibration version) |
+| Qualifying, dry | the season's pinned dry spread^2 |
+| Qualifying, wet or mixed | the season's pinned wet spread^2 |
 
 The qualifying spreads start at 0.45 (dry) and 1.40 (wet) and are recalibrated at the end of every season: each qualifying
 gap of the three seasons before is predicted from the comparisons available before its weekend, and the spread is set so the

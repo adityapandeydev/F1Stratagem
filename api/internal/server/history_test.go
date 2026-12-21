@@ -57,8 +57,8 @@ func (f *fixture) output(kind, scope string, current bool) int64 {
 	f.t.Helper()
 	var id int64
 	if err := f.e.pool.QueryRow(f.ctx, `
-		insert into analysis.outputs (stage, kind, scope_key, algorithm_version, fingerprint, inputs, job_id, current)
-		values ('measurement', $1, $2, 1, 'test', '{}', $3, $4) returning id`, kind, scope, f.job, current).Scan(&id); err != nil {
+		insert into analysis.outputs (stage, kind, scope_key, fingerprint, inputs, job_id, current)
+		values ('measurement', $1, $2, 'test', '{}', $3, $4) returning id`, kind, scope, f.job, current).Scan(&id); err != nil {
 		f.t.Fatal(err)
 	}
 	return id
@@ -600,9 +600,9 @@ func TestCircuitMap(t *testing.T) {
 	b := e.browser()
 	ctx := context.Background()
 	for _, q := range []string{
-		`insert into analysis.outputs (stage, kind, scope_key, algorithm_version, fingerprint, inputs, current)
-			values ('measurement', 'circuits.facts', 'circuits', 1, 't', '{}', true), ('measurement', 'circuits.maps', 'yas_marina/2021', 1, 't', '{}', true),
-			('measurement', 'circuits.maps', 'yas_marina/pre-2021', 1, 't', '{}', true)`,
+		`insert into analysis.outputs (stage, kind, scope_key, fingerprint, inputs, current)
+			values ('measurement', 'circuits.facts', 'circuits', 't', '{}', true), ('measurement', 'circuits.maps', 'yas_marina/2021', 't', '{}', true),
+			('measurement', 'circuits.maps', 'yas_marina/pre-2021', 't', '{}', true)`,
 		`insert into analysis.event_circuits (output_id, event_key, season, round, circuit_id, layout_id, facts_source, circuit_type, direction)
 			select id, '2020-17', 2020, 17, 'yas_marina', 'yas_marina/pre-2021', 'f1db+track-layouts', 'race', 'anti-clockwise'
 			from analysis.outputs where kind = 'circuits.facts'`,
@@ -664,8 +664,8 @@ func TestCircuitLeaderboardAndTeammates(t *testing.T) {
 	b := e.browser()
 	ctx := context.Background()
 	for _, q := range []string{
-		`insert into analysis.outputs (stage, kind, scope_key, algorithm_version, fingerprint, inputs, current)
-			values ('measurement', 'circuits.facts', 'circuits', 1, 't', '{}', true), ('measurement', 'teammates.h2h', 'all', 1, 't', '{}', true)`,
+		`insert into analysis.outputs (stage, kind, scope_key, fingerprint, inputs, current)
+			values ('measurement', 'circuits.facts', 'circuits', 't', '{}', true), ('measurement', 'teammates.h2h', 'all', 't', '{}', true)`,
 		`insert into analysis.event_circuits (output_id, event_key, season, round, circuit_id, layout_id, facts_source, circuit_type, direction)
 			select o.id, k, left(k, 4)::int, right(k, 2)::int, c, c || '/grand_prix', 'f1db', 'race', 'clockwise'
 			from analysis.outputs o, (values ('2023-01', 'bahrain'), ('2024-01', 'bahrain'), ('2024-02', 'jeddah')) v(k, c)

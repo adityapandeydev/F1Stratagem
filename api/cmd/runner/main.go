@@ -44,6 +44,5 @@ func run() error {
 		Name:     config.Get("RUNNER_NAME", host),
 		Root:     root,
 		Registry: commands.Default(),
-		Version:  "1",
 	}).Run(ctx)
 }

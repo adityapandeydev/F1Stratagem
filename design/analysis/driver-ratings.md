@@ -122,5 +122,5 @@ reviewed, or five days after the race.
 ## Storage
 
 `driver_ratings`, `driver_rating_evidence` (score, basis measured, neutral or none, and an account in words), `driver_rating_facts` (what the pages show beside the scores),
-`driver_rating_constants`. The kind keeps no versions: a new run takes the place of the one before. `app.rating_reviews` holds the reviews; `app.rating_store` one value per season and one for the best
+`driver_rating_constants`. `app.rating_reviews` holds the reviews; `app.rating_store` one value per season and one for the best
 drives, worked out again and replaced when the ratings, the reviews or the published races change. API: `GET /api/v1/ratings/{season}`, `/{season}/{round}`, `/drives`.

@@ -26,7 +26,7 @@ use postgres::Transaction;
 use crate::car_race::percentile;
 use crate::champion_pace::EARLY;
 use crate::pace::median;
-use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::{self, STARTED};
 
@@ -316,7 +316,7 @@ impl Rookies {
                 Ok(p.targets(data)?
                     .into_iter()
                     .filter(|t| !is_sealed(&t.scope_key))
-                    .map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs)))
+                    .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
                     .collect())
             };
             let _ = self.up.set(vec![
@@ -359,10 +359,6 @@ impl Product for Rookies {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        1
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

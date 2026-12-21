@@ -110,11 +110,6 @@ impl Product for CalendarClimate {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 4: heat-hazard days by the heat index
-        4
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         if !data.root().join(MANIFEST).is_file() {
             return Ok(vec![]);

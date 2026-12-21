@@ -26,7 +26,7 @@ use crate::archive::Archive;
 use crate::car_race::percentile;
 use crate::champion_pace::{self, Pace, EARLY};
 use crate::normals::Normals;
-use crate::pipeline::fingerprint::{fingerprint, sha256, Inputs};
+use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::{self, GapRow, STARTED};
 use crate::teammates::race_history;
@@ -272,7 +272,7 @@ impl Champions {
                 Ok(p.targets(data)?
                     .into_iter()
                     .filter(|t| !is_sealed(&t.scope_key))
-                    .map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs)))
+                    .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
                     .collect())
             };
             let v = vec![
@@ -318,14 +318,6 @@ impl Product for Champions {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 3: qualifying 1950-1995 on skills known before each weekend (no hindsight); race pace from 1996; constructors' titles
-        // 4: the chance of each title with an average driver in the champion's place; the quickest other car; the teams
-        // 5: each season's place among all seasons by the middle and the last car
-        // 6: the best run of 50 starts race by race
-        6
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

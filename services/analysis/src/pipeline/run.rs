@@ -1,8 +1,8 @@
 //! Running a plan: a job row records the run; every target that is not up to date is
-//! computed as an unpublished output version; when all succeeded, one transaction
-//! publishes them together (each replaces the current version of its key, which is
-//! kept unless its kind keeps no versions), and unpublishes the outputs whose targets are gone. If any target fails, this
-//! run's unpublished versions are deleted and nothing published changes.
+//! computed as an unpublished output; when all succeeded, one transaction publishes them
+//! together (each takes the place of the current output of its key, which is deleted) and
+//! deletes the outputs whose targets are gone, so there is one copy of everything. If any
+//! target fails, this run's outputs are deleted and nothing published changes.
 //!
 //! One generate job at a time: the job holds a Postgres advisory lock on its connection
 //! from before the plan is made until it has published, so a slower job can never
@@ -104,14 +104,13 @@ pub fn run(
             let mut tx = client.transaction()?;
             let output_id: i64 = tx
                 .query_one(
-                    "insert into analysis.outputs (stage, kind, scope_key, as_of_event, algorithm_version, fingerprint, inputs, job_id)
-                     values ($1, $2, $3, $4, $5, $6, $7, $8) returning id",
+                    "insert into analysis.outputs (stage, kind, scope_key, as_of_event, fingerprint, inputs, job_id)
+                     values ($1, $2, $3, $4, $5, $6, $7) returning id",
                     &[
                         &item.stage,
                         &item.kind,
                         &item.target.scope_key,
                         &item.target.as_of_event,
-                        &product.algorithm_version(),
                         &item.fingerprint,
                         &serde_json::to_value(&item.target.inputs)?,
                         &job_id,
@@ -125,22 +124,19 @@ pub fn run(
             made.push(output_id);
             progress(n + 1, todo.len());
         }
-        // publish: every new version replaces the current one of its key, all at once
+        // publish: every new output takes the place of the current one of its key, all at once
         let mut tx = client.transaction()?;
         tx.execute(
-            "update analysis.outputs o set current = false
-             from analysis.outputs n
-             where n.id = any($1) and o.current
+            "delete from analysis.outputs o using analysis.outputs n
+             where n.id = any($1) and o.id <> n.id
                and o.stage = n.stage and o.kind = n.kind and o.scope_key = n.scope_key and o.as_of_event = n.as_of_event",
             &[&made],
         )?;
         tx.execute("update analysis.outputs set current = true where id = any($1)", &[&made])?;
-        for p in products.iter().filter(|p| !p.keeps_versions()) {
-            tx.execute("delete from analysis.outputs where kind = $1 and not current", &[&p.kind()])?;
-        }
+        tx.execute("delete from analysis.outputs where not current", &[])?;
         for i in &gone {
             tx.execute(
-                "update analysis.outputs set current = false
+                "delete from analysis.outputs
                  where current and stage = $1 and kind = $2 and scope_key = $3 and as_of_event = $4",
                 &[&i.stage, &i.kind, &i.target.scope_key, &i.target.as_of_event],
             )?;

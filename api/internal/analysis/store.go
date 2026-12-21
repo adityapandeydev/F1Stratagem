@@ -89,7 +89,7 @@ func routesOf(family string, eventCards, seasonCards bool) []string {
 	switch family {
 	case "pace":
 		if eventCards {
-			r = append(r, "events/{event}", "events/{event}/versions")
+			r = append(r, "events/{event}")
 		}
 		if seasonCards {
 			r = append(r, "seasons/{season}", "seasons/{season}/events")
@@ -227,70 +227,18 @@ func driver(names map[string]string, id string) DriverRef {
 
 // ---- cards ----------------------------------------------------------------------------
 
-// card reads a card's version (0: the current one) and the output holding that version's rows.
-func (s *Store) card(ctx context.Context, stored, key string, version int) (Card, int64, error) {
+// card reads a card and the output holding its rows.
+func (s *Store) card(ctx context.Context, stored, key string) (Card, int64, error) {
 	var c Card
+	var out int64
 	err := s.pool.QueryRow(ctx, `
-		select card_key, version, status, revises_version, version_created_at, withdrawn
+		select card_key, status, created_at, output_id
 		from analysis.cards_current where measure = $1 and card_key = $2`, stored, key).
-		Scan(&c.Key, &c.LatestVersion, &c.Status, &c.RevisesVersion, &c.CreatedAt, &c.Withdrawn)
+		Scan(&c.Key, &c.Status, &c.CreatedAt, &out)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Card{}, 0, notFound("no card %s", key)
 	}
-	if err != nil {
-		return Card{}, 0, err
-	}
-	if version == 0 {
-		version = c.LatestVersion
-	}
-	c.Version, c.Current = version, version == c.LatestVersion
-	var out int64
-	err = s.pool.QueryRow(ctx, `
-		select output_id, revises_version, created_at from analysis.card_versions
-		where measure = $1 and card_key = $2 and version = $3`, stored, key, version).Scan(&out, &c.RevisesVersion, &c.CreatedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Card{}, 0, notFound("card %s has no version %d", key, version)
-	}
-	if !c.Current {
-		c.Withdrawn = false // withdrawal describes the current version only
-	}
 	return c, out, err
-}
-
-func (s *Store) Versions(ctx context.Context, key, event string) (CardVersionsResponse, error) {
-	st, err := s.site(ctx)
-	if err != nil {
-		return CardVersionsResponse{}, err
-	}
-	m, err := st.measure(key)
-	if err != nil {
-		return CardVersionsResponse{}, err
-	}
-	if m.Family != "pace" {
-		return CardVersionsResponse{}, notFound("%s has no versioned event cards", key)
-	}
-	rows, err := s.pool.Query(ctx, `
-		select version, revises_version, created_at, published_rows from analysis.card_versions
-		where measure = $1 and card_key = $2 order by version`, m.stored, event)
-	if err != nil {
-		return CardVersionsResponse{}, err
-	}
-	defer rows.Close()
-	out := CardVersionsResponse{Measure: m.ref(), CardKey: event, Versions: []CardVersion{}}
-	for rows.Next() {
-		var v CardVersion
-		if err := rows.Scan(&v.Version, &v.RevisesVersion, &v.CreatedAt, &v.PublishedRows); err != nil {
-			return out, err
-		}
-		out.Versions = append(out.Versions, v)
-	}
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
-	if len(out.Versions) == 0 {
-		return out, notFound("no card %s for %s", event, key)
-	}
-	return out, nil
 }
 
 // ---- reasons --------------------------------------------------------------------------

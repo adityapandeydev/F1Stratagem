@@ -279,12 +279,6 @@ impl Product for Traffic {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: consistency; 3: consistency from the driver's own laps (field effect and each run's drift out; no yellow,
-        //    neutralised, restart or field-slow laps), the one method for the race story and the ratings
-        3
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let mut out = vec![];

@@ -171,13 +171,6 @@ impl Product for RacePaceRace {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 4: stores each driver's wet-tyre laps of the final fit (values unchanged)
-        // 5: a car crossing a timing line at the same instant counts as alongside (gap 0), not as no car ahead
-        // 6: historical tyre wear carries its uncertainty: each team's wear band (gaps unchanged)
-        6
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = entrants(&self.entrants, data)?;
         let all: Vec<&SessionInfo> = races_by_season(data)?.into_values().flatten().map(|(_, i)| i).collect();
@@ -377,10 +370,6 @@ impl Product for RacePaceSeason {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        4
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

@@ -190,26 +190,6 @@ impl Calibration {
             .collect()
     }
 
-    /// What the production form admits for a session: the bubble gains of every earlier dry session of its era, per transition.
-    pub fn production_pool_text(&self, key: &SessKey, k: &Knockout) -> String {
-        let mut s = String::new();
-        for (tr, _) in &k.trans {
-            for (sk, e, class, trans) in &self.sessions {
-                if *e != k.era || class != "dry" || sk.0 >= key.0 {
-                    continue;
-                }
-                if let Some((_, g)) = trans.iter().find(|(t, _)| t == tr) {
-                    s.push_str(&format!("{}-{}:{}/{}:", tr.0, tr.1, sk.0, sk.1));
-                    for x in g {
-                        s.push_str(&format!("{:016x},", x.to_bits()));
-                    }
-                    s.push(';');
-                }
-            }
-        }
-        s
-    }
-
     /// Production form: only DRY sessions of the same era at EARLIER events. With fewer than MIN_CAL of them (counted per
     /// transition, sessions with >= 2 bubble drivers) the spreads are the documented defaults ("calibration still building"),
     /// and without the session's own improvement there is no fallback point: the transition is unavailable.
@@ -701,11 +681,10 @@ impl CarQualifyingPace {
     }
 
     fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 3]> {
-        use crate::pipeline::fingerprint::fingerprint;
         use crate::pipeline::Product;
         if self.up.get().is_none() {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
-                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
+                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
             let _ = self.up.set([
                 fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
@@ -763,20 +742,6 @@ impl crate::pipeline::Product for CarQualifyingPace {
 
     fn stage(&self) -> crate::pipeline::Stage {
         crate::pipeline::Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 2: also stores each session's ingredients for the combined index (figures unchanged)
-        // 3: records each session's input hash (figures unchanged)
-        // 4: stores each driver's link facts (main grid, bridge side, skill SD, relative SD) for the reasons (figures unchanged)
-        // 5: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
-        // 6: report unmeasured teams explicitly (unknown conditions, no usable driver)
-        // 7: the qualifying entry list (the qualifying classification and qualifying times; no race result), shared with
-        //    the stored qualifying skills, so a race result never changes a qualifying figure
-        // 8: METHOD REVISION (tests C1 and B3, 2026-12-08): experience effects in the qualifying skill fit; qualifying noise
-        //    recalibrated at every season end (pinned versions, forward only)
-        // 9: experience counts only starts; the card carries only the qualifying settings
-        9
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -890,31 +855,6 @@ impl crate::pipeline::Product for CarQualifyingPace {
             let knock = ko.as_ref().map(|ko| (ko, cal.production(k, ko)));
             let key = ids_all.get(k).cloned().unwrap_or_else(|| format!("{}/{}", k.0, k.1));
             let cutoff = *starts.get(&k.0).with_context(|| format!("no weekend start for {}", k.0))?;
-            // what this session used: its laps and conditions, E15's class and window, the earlier comparable sessions of the
-            // segment calibration, the skill rows available before the weekend
-            let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("{}/v{}", self.kind(), self.algorithm_version()));
-            h.text(&k.0).text(&k.1).text(&key).text(&cutoff.to_string()).text(&info.class)
-                .text(&info.window.as_ref().map(|w| w.join(",")).unwrap_or_default());
-            let mut rows: Vec<&ValidTime> = v.iter().collect();
-            rows.sort_by(|a, b| (&a.segment, &a.driver).cmp(&(&b.segment, &b.driver)));
-            for r in rows {
-                h.text(&r.segment).text(&r.driver).text(&r.team).opt(r.time_ms).text(r.compound.as_deref().unwrap_or("-"));
-            }
-            let mut cs: Vec<(&String, &(String, Option<bool>))> = cond_all.iter().filter(|(c, _)| c.0 == k.0 && c.1 == k.1).map(|(c, x)| (&c.2, x)).collect();
-            cs.sort();
-            for (seg, (c, u)) in cs {
-                h.text(seg).text(c).text(&format!("{u:?}"));
-            }
-            if let Some(ko) = ko {
-                h.text(&cal.production_pool_text(k, ko));
-            }
-            for o in obs.iter().filter(|o| o.available_ns < cutoff) {
-                h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })
-                    .text(&o.available_ns.to_string()).num(o.var).text(&format!("{}{}", o.exp_a, o.exp_b));
-            }
-            h.text(&entries.join(",")).text(&crate::calibration::quali_card_id(&k.0))
-                .text(&entries.iter().map(|d| exp.bin(d, &k.0).to_string()).collect::<String>());
-            crate::pipeline::fingerprint::record_input(tx, out_id, self.kind(), &k.0, &k.1, &h.finish())?;
             results.push(session(&refs, info, knock, &cond_all, &obs, cutoff, &key, &entries, &|d| exp.bin(d, &k.0))?);
         }
         write_season(tx, out_id, season, &results)

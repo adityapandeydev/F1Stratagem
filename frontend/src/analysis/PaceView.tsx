@@ -1,4 +1,3 @@
-import { UpdatedLine } from '../ui/Status'
 import { CardKit } from '../share/Tools'
 import { pacePicture } from '../share/PacePicture'
 import { sheet } from '../share/sheet'
@@ -48,7 +47,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const [races, setRaces] = useState<'All races' | 'Common races'>('All races')
   const measure = view === 'Car only' ? m.car : m.team
   const key = round ? eventKey(year, round) : undefined
-  const event = useApi(signal => key ? api.paceEvent(measure, key, undefined, signal) : Promise.resolve(null), [measure, key])
+  const event = useApi(signal => key ? api.paceEvent(measure, key, signal) : Promise.resolve(null), [measure, key])
   const season = useApi(signal => api.paceSeason(measure, year, key, signal), [measure, year, key])
   const events = useApi(signal => api.paceSeasonEvents(measure, year, signal), [measure, year])
   const catalog = useApi(signal => api.catalog(signal), [])
@@ -157,7 +156,6 @@ function EventBars({ state, unit, year, title }: { state: EventState; unit: Unit
     })}</ol>
     {missing.length > 0 && <Method notes={[['Not measured', missing.map(r => teamDisplayName(r.team.name, year) + (r.flags.length ? ` (${r.flags.join(', ')})` : '')).join(' · ') + '.']]}/>}
     {state.data.reasons.length > 0 && <ul className="gap-1 grid text-muted text-[12px]">{state.data.reasons.map((x, i) => <li className="before:content-['·_']" key={i}>{x.text.join(' ')}</li>)}</ul>}
-    <UpdatedLine version={state.data.card.version}/>
   </>
 }
 

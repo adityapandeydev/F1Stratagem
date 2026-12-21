@@ -7,40 +7,17 @@
           "format": "date-time",
           "type": "string"
         },
-        "current": {
-          "type": "boolean"
-        },
         "key": {
           "type": "string"
         },
-        "latest_version": {
-          "type": "integer"
-        },
-        "revises_version": {
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
         "status": {
           "type": "string"
-        },
-        "version": {
-          "type": "integer"
-        },
-        "withdrawn": {
-          "type": "boolean"
         }
       },
       "required": [
         "created_at",
-        "current",
         "key",
-        "latest_version",
-        "revises_version",
-        "status",
-        "version",
-        "withdrawn"
+        "status"
       ],
       "type": "object"
     },

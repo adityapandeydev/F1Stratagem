@@ -84,8 +84,8 @@ export const api = {
 
   // analysis: the catalog lists every measure, its family and the routes it has (measure = the catalog key)
   catalog: (signal?: AbortSignal) => getJson<AnalysisCatalog>('/api/v1/analysis', signal),
-  paceEvent: (measure: string, event: string, version?: number, signal?: AbortSignal) =>
-    getJson<AnalysisPaceEvent>(`/api/v1/analysis/${measure}/events/${event}${q({ version: version?.toString() })}`, signal),
+  paceEvent: (measure: string, event: string, signal?: AbortSignal) =>
+    getJson<AnalysisPaceEvent>(`/api/v1/analysis/${measure}/events/${event}`, signal),
   paceSeason: (measure: string, season: number, asOf?: string, signal?: AbortSignal) =>
     getJson<AnalysisPaceSeason>(`/api/v1/analysis/${measure}/seasons/${season}${q({ as_of: asOf })}`, signal),
   paceSeasonEvents: (measure: string, season: number, signal?: AbortSignal) =>

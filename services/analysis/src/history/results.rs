@@ -196,10 +196,6 @@ impl Product for EventTable {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let source = self.file();
         Ok(self

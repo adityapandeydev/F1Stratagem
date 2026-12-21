@@ -32,7 +32,7 @@ use postgres::Transaction;
 use crate::car_race::percentile;
 use crate::champion_pace::{self, EARLY, MAX_PAIR_PCT};
 use crate::normals::Normals;
-use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills::{self, GapRow, STARTED};
 
@@ -509,7 +509,7 @@ impl FastestDrivers {
                 Ok(p.targets(data)?
                     .into_iter()
                     .filter(|t| !is_sealed(&t.scope_key))
-                    .map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs)))
+                    .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
                     .collect())
             };
             let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?]);
@@ -531,10 +531,6 @@ impl Product for FastestDrivers {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        1
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

@@ -394,10 +394,6 @@ impl Product for GroupStandings {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        2
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         self.check_coverage(data)?;
         let (s, engines) = self.load(data)?;

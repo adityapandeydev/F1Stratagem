@@ -41,7 +41,6 @@ use crate::circuit_maps::{event_layouts, LayoutMaps};
 use crate::envelope::extract::{clean_all, clean_any_tyre, free_laps, read_laps, wet_running, Telemetry};
 use crate::envelope::numeric::interp;
 use crate::envelope::track::{reference_lap, Trace, FULL_THROTTLE};
-use crate::pipeline::fingerprint::fingerprint;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::timing::entrants::Entrants;
 
@@ -467,7 +466,7 @@ impl Corners {
     fn maps(&self, data: &DataVersions) -> Result<&(BTreeMap<String, String>, HashMap<String, String>)> {
         if self.maps.get().is_none() {
             let p = LayoutMaps::new();
-            let fps = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect();
+            let fps = p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect();
             let _ = self.maps.set((event_layouts(data.root())?, fps));
         }
         Ok(self.maps.get().unwrap())
@@ -487,12 +486,6 @@ impl Product for Corners {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 14: wet sessions keep their laps' traces and runs (laps on any tyre), for the lap explorer; their corner speeds
-        //     stay unmeasured (compared in the dry only)
-        14
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

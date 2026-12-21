@@ -42,17 +42,14 @@ of three states:
 
 The reader-facing wording of every code is kept in `services/analysis/config/wording.json`.
 
-## Versions and status
+## Corrections and status
 
-Every card (a measurement at a weekend, and every season snapshot) records a hash of exactly what it used: its own session data
-(for race pace, the session's lap file and any tyre wear borrowed from an earlier race), the earlier evidence admitted before
-the weekend (driver comparisons, earlier comparable qualifying sessions), and the pinned calibrations and method versions. A
-card gets a new version only when that hash changes; equal inputs must give equal content. Earlier versions stay available.
+There is one copy of every card (a measurement at a weekend, and every season snapshot). A card is worked out again only when what
+it used changed, and the new figures take the place of the old ones.
 
-- A correction to a weekend's data, or to an earlier weekend a card used, revises that card and only the later cards that used
-  it. A results-only correction (a changed classification with unchanged laps) changes no pace card.
-- Calibrations estimated from data are pinned versions with the first weekend they apply to; a recalibration reaches future
-  weekends only.
+- A card uses only what was known at its weekend: its own session data, and the evidence from before the weekend (driver
+  comparisons, earlier comparable qualifying sessions). A correction to a weekend therefore changes that weekend's card and the
+  later cards that used it, never an earlier one.
+- Settings estimated from data are pinned with the first weekend they apply to, so new settings reach future weekends only.
 - Status comes from the recorded sweeps of the source data: provisional after the weekend, swept once the mid-season
-  re-download covered it, final after the season-end re-download. A card that no longer has a publishable figure after a
-  correction is shown as withdrawn, with its reasons.
+  re-download covered it, final after the season-end re-download. A card without a publishable figure says why.

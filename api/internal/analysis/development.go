@@ -236,8 +236,7 @@ func (s *Store) developView(ctx context.Context, season int, key, stored string,
 	// every figure behind the current card of each race; one not published only says that the team raced
 	rows, err := s.pool.Query(ctx, `
 		select e.event_key, e.round, e.team_id, e.gap_pct, e.published from analysis.cards_current c
-		join analysis.card_versions v using (measure, card_key, version)
-		join analysis.measure_events e on e.measure = c.measure and e.event_key = c.event_key and e.output_id = v.output_id
+		join analysis.measure_events e on e.measure = c.measure and e.event_key = c.event_key and e.output_id = c.output_id
 		where c.measure = $1 and e.season = $2 and e.counted and not (e.event_key = any($3))
 		order by e.round, e.gap_pct, e.team_id`, stored, season, sealed.Events)
 	if err != nil {

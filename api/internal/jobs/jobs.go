@@ -83,7 +83,6 @@ type LogLine struct {
 type Runner struct {
 	Name       string    `json:"name"`
 	Commands   []string  `json:"commands"`
-	Version    string    `json:"version"`
 	StartedAt  time.Time `json:"started_at"`
 	LastSeenAt time.Time `json:"last_seen_at"`
 }
@@ -328,7 +327,7 @@ func (s *Service) Retry(ctx context.Context, id int64) (*Job, error) {
 }
 
 func (s *Service) Runners(ctx context.Context) ([]Runner, error) {
-	rows, err := s.pool.Query(ctx, `select name, commands, version, started_at, last_seen_at from ops.runners order by name`)
+	rows, err := s.pool.Query(ctx, `select name, commands, started_at, last_seen_at from ops.runners order by name`)
 	if err != nil {
 		return nil, err
 	}
@@ -343,11 +342,11 @@ func (s *Service) Runners(ctx context.Context) ([]Runner, error) {
 
 // Hello registers a runner that (re)started; jobs it held before are released at once,
 // since a fresh runner runs nothing.
-func (s *Service) Hello(ctx context.Context, name string, cmds []string, version string) error {
+func (s *Service) Hello(ctx context.Context, name string, cmds []string) error {
 	if _, err := s.pool.Exec(ctx, `
-		insert into ops.runners (name, commands, version) values ($1, $2, $3)
-		on conflict (name) do update set commands = $2, version = $3, started_at = now(), last_seen_at = now()`,
-		name, cmds, version); err != nil {
+		insert into ops.runners (name, commands) values ($1, $2)
+		on conflict (name) do update set commands = $2, started_at = now(), last_seen_at = now()`,
+		name, cmds); err != nil {
 		return err
 	}
 	_, err := s.release(ctx, &name, "runner restarted")

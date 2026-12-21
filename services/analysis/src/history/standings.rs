@@ -559,10 +559,6 @@ impl Product for Standings {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let s = self.seasons(data)?;
         let (rules, penalties) = (rules()?, penalties()?);
@@ -640,10 +636,6 @@ impl Product for StandingsNotes {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        1
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

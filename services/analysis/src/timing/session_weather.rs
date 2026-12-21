@@ -79,10 +79,6 @@ impl Product for SessionWeather {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let mut out = vec![];
         for s in data.sessions.values() {

@@ -32,10 +32,6 @@ impl Product for SiteCopy {
         Stage::Card
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, _data: &DataVersions) -> Result<Vec<Target>> {
         Ok(vec![Target {
             scope_key: "site".into(),

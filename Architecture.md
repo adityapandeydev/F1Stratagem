@@ -136,7 +136,7 @@ sequenceDiagram
     R->>S: analysis generate
     S->>A: read what changed
     S->>P: publish every new figure in one transaction, notify
-    P-->>Q: API drops its cache and serves the new version
+    P-->>Q: API drops its cache and serves the new figures
 ```
 
 A download covers the weekend and the one before it, so late corrections to a result reach the archive. Both jobs can be
@@ -150,7 +150,7 @@ targets, such as one session, one race, or a season as of a race, and the data e
 ```mermaid
 flowchart LR
     subgraph plan["Plan"]
-        t["Targets of every kind"] --> f["Fingerprint<br/>SHA-256 of kind, algorithm version, input versions"]
+        t["Targets of every kind"] --> f["Fingerprint<br/>SHA-256 of kind and inputs"]
         f --> d{"Same as the<br/>published one?"}
     end
     d -->|"yes"| keep["Up to date"]
@@ -161,6 +161,7 @@ flowchart LR
 ```
 
 - **Correct by construction.** A corrected input changes the fingerprints of exactly the figures built on it.
+- **One copy.** A new figure takes the place of the one before it in the publishing transaction.
 - **Readers never see a half-finished run.** They read the `*_current` views, which switch over in the publishing transaction.
 - **One run at a time.** A Postgres advisory lock is held from the plan to the publication.
 
@@ -228,7 +229,6 @@ erDiagram
         text kind "e.g. pace.race"
         text scope_key "a session, an event, a season"
         text as_of_event
-        int algorithm_version
         text fingerprint "SHA-256"
         jsonb inputs "the versions it was computed from"
         bigint job_id FK

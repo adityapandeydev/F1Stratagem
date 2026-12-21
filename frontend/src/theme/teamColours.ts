@@ -1,9 +1,9 @@
-// Team colours (owner, 2026-12-08): ONE palette for both modes = the approved v2 light-mode team colours. In dark mode a
+// Team colours: ONE palette for both modes = the light-mode team colours. In dark mode a
 // colour that would read poorly on the dark cards (contrast under 3) is lifted in lightness just enough to reach 3, keeping
 // its hue. Teammates use shades of the team colour: the first driver the colour itself, the next ones lighter (mixed
 // with white), as the constructors bars split a team's points. The two special teammate colours in the data file are kept for
 // the lab explorer, where they apply only when two chosen colours are too close.
-import data from './team-colours-v2.json'
+import data from './team-colours.json'
 
 export type Mode = 'dark' | 'light'
 type Team = { id: string; name: string; light: string }
@@ -118,7 +118,7 @@ export function teamDisplayName(name: string, season: number): string {
 /** The page's colour mode (set by the theme switch). */
 export const currentMode = (): Mode => document.documentElement.dataset.theme === 'light' ? 'light' : 'dark'
 
-/** OKLab distance under which two colours are too close to tell apart at a glance (team-colours v2 rules: 0.10). */
+/** OKLab distance under which two colours are too close to tell apart at a glance (the colour file's rules: 0.10). */
 const tooClose = .1
 const distance = (a: string, b: string) => { const [p, q] = [oklab(rgb(a)), oklab(rgb(b))]; return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) }
 

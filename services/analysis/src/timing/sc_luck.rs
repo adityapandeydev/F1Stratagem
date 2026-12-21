@@ -283,14 +283,6 @@ impl Product for SafetyCarLuck {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: a car is left out from three more stops after it (two are often a plan); 3: a stop is under it by the time the car
-        // entered the pit lane, the stops still owed are counted from the lap measured, a stop on that lap in part; 4: neutralisations
-        // with no green lap between them are one comparison; 5: a lap is green once half of the cars completed it; 6: what a stop
-        // under it cost rests on the stops that can be priced
-        6
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let mut out = vec![];

@@ -19,7 +19,7 @@ The archive is found at `--data-root`, else `F1_DATA_ROOT`, else the repository'
 flowchart LR
     arc[("Archive")] --> fp["Fingerprint every target"]
     fp --> diff{"Changed?"}
-    diff -->|"no"| keep["Keep the published version"]
+    diff -->|"no"| keep["Keep the published figures"]
     diff -->|"yes"| comp["Compute, store unpublished"]
     comp --> pub["Publish all in one transaction"]
     pub --> notify["NOTIFY analysis_published"]
@@ -27,10 +27,9 @@ flowchart LR
 ```
 
 - A **kind** is one sort of output. It lists its **targets** (a session, an event, a season, or everything) and what each reads.
-- A target's **fingerprint** is the SHA-256 of its kind, the kind's algorithm version and its inputs: the hashes of the session files
-  and tables it reads, and the fingerprints of the outputs it builds on.
-- `generate` computes the targets whose fingerprint is new, in dependency order, and publishes them together. If one fails, nothing
-  is published.
+- A target's **fingerprint** is the SHA-256 of its kind and its inputs: the hashes of the session files and tables it reads, and the fingerprints of the outputs it builds on.
+- `generate` computes the targets whose fingerprint is new, in dependency order, and publishes them together: each takes the
+  place of the one before it, so there is one copy of every figure. If one fails, nothing changes.
 - One `generate` runs at a time, held by a Postgres advisory lock.
 - Figures that could not be measured are published with a reason code and text.
 
@@ -139,7 +138,7 @@ Facts about the sport (scoring rules, penalties, engines, tyres, circuits, retir
 ## Commands
 
 ```powershell
-analysis generate [--preview] [--kind K]... [--no-cloud-sync]   # compute and publish what changed
+analysis generate [--preview] [--kind K]... [--again] [--no-cloud-sync]   # compute and publish what changed
 analysis db-migrate                                             # create or update the tables
 analysis db-status
 analysis db-sync-cloud                                          # copy the database to NEON_DATABASE_URL
@@ -157,9 +156,10 @@ analysis calibration-values [--all-seasons]
 ```
 
 - `generate --preview` lists what would be computed and why. `--kind` selects kinds by the start of their name.
+- `generate --again` computes everything, also what has the same inputs. It is run after a change to how a figure is worked out.
 - `race` and `season` print the race pace of one race or season with the code behind the published figures.
 - `record-sweep` marks a season's cards as covered by a full re-download of its data ([card
   status](../../design/analysis/published-tables.md)).
-- `calibration-values` prints the settings derived from the data so far, for a new pinned version at the end of a season.
+- `calibration-values` prints the settings derived from the data so far, to pin for the next season.
 - `standings-check` passes when every difference from the results source is recorded with its sources, and every car of every event
   has an engine.

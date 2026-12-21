@@ -159,7 +159,7 @@ cd frontend; bun run build                  # type check and production build
 | [Qualifying pace](design/analysis/qualifying-pace.md) | Team and car-only qualifying pace |
 | [Car-only race pace](design/analysis/car-only-race-pace.md) | Race pace with the drivers taken out |
 | [Combined pace](design/analysis/combined-pace.md) | One number per team and weekend |
-| [Published tables](design/analysis/published-tables.md) | Season tables, reasons, versions and status |
+| [Published tables](design/analysis/published-tables.md) | Season tables, reasons, corrections and status |
 | [Who developed their car](design/analysis/development.md) | Each car from the first third of a season to the last |
 | [Driver skills](design/analysis/driver-skills.md) | Teammate gaps, the skill models, driver comparison and driver swap |
 | [Champions and eras](design/analysis/champions.md) | Champions' cars, fastest drivers, careers, teammate pairs, closest grids |

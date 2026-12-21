@@ -240,7 +240,6 @@ func (s *Service) hello(w http.ResponseWriter, r *http.Request) {
 	var in struct {
 		Name     string   `json:"name"`
 		Commands []string `json:"commands"`
-		Version  string   `json:"version"`
 	}
 	if err := web.Decode(w, r, &in); err != nil {
 		web.Fail(w, r, err)
@@ -250,7 +249,7 @@ func (s *Service) hello(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, err)
 		return
 	}
-	if err := s.Hello(r.Context(), in.Name, in.Commands, in.Version); err != nil {
+	if err := s.Hello(r.Context(), in.Name, in.Commands); err != nil {
 		web.Fail(w, r, err)
 		return
 	}

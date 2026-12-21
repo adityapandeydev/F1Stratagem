@@ -39,9 +39,7 @@
   "statuses": {
     "provisional": "Provisional: computed from the timing data published after the weekend. It may still be corrected.",
     "swept": "Checked: the timing data of this weekend was downloaded again and corrected mid-season.",
-    "final": "Final: the timing data of this weekend was checked again after the season ended.",
-    "revised": "Revised (version {version}): a correction to this weekend's data, or to an earlier weekend this card relied on, changed it. Earlier versions stay available.",
-    "withdrawn": "This card no longer has a publishable figure after a correction to the data. The reasons below say why. The earlier version stays available."
+    "final": "Final: the timing data of this weekend was checked again after the season ended."
   },
   "reasons": {
     "unmeasured": {

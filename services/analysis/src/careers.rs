@@ -185,10 +185,6 @@ impl Product for Careers {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         if self.up.get().is_none() {
             let _ = self.up.set(FastestDrivers::new().targets(data)?);

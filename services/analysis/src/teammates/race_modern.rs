@@ -12,7 +12,7 @@
 use crate::archive::Archive;
 use crate::sprint_runs::{self, Condition};
 use crate::pace;
-use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
 use crate::table::Table;
@@ -269,7 +269,7 @@ impl TeammatesRaceModern {
             let map = p
                 .targets(data)?
                 .into_iter()
-                .map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs)))
+                .map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs)))
                 .collect();
             let _ = self.upstream.set(map);
         }
@@ -290,10 +290,6 @@ impl Product for TeammatesRaceModern {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        1
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {

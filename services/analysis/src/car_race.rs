@@ -12,7 +12,7 @@
 
 use crate::archive::Archive;
 use crate::normals::Normals;
-use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
 use crate::skills::{self, Obs, Settings};
@@ -363,7 +363,7 @@ pub fn race_drivers<C: GenericClient>(c: &mut C, pace_output: i64) -> Result<(Ve
         .map(|x| {
             let (lo, hi): (Option<f64>, Option<f64>) = (x.get(5), x.get(6));
             let (laps, wet): (i32, Option<i32>) = (x.get(7), x.get(8));
-            let wet = wet.context("race pace output without wet-lap counts (made before pace.race version 4)")?;
+            let wet = wet.context("race pace output without wet-lap counts")?;
             Ok(RaceDriver {
                 driver: x.get(0),
                 code: x.get(1),
@@ -397,7 +397,7 @@ pub type EntrySources = (HashMap<String, String>, HashMap<String, String>, HashM
 
 pub fn entry_sources(data: &DataVersions) -> Result<EntrySources> {
     let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
-        Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
+        Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
     };
     Ok((fp(&crate::history::results::EventTable::race())?, fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
         fp(&crate::history::results::EventTable::qualifying())?))
@@ -443,11 +443,11 @@ impl CarRacePace {
         if self.up.get().is_none() {
             let race: HashMap<String, String> = {
                 let p = RacePaceRace::new();
-                p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect()
+                p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect()
             };
             let uni: BTreeMap<String, String> = {
                 let p = TeammatesUnified::new();
-                p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect()
+                p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect()
             };
             let _ = self.up.set((race, uni));
         }
@@ -503,19 +503,6 @@ impl Product for CarRacePace {
 
     fn stage(&self) -> Stage {
         Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 2: also stores the race's ingredients for the combined index (figures unchanged)
-        // 3: historical variance from the pinned calibration; reads only seasons up to the race (figures unchanged)
-        // 4: input hash names the race pace inputs actually used, not the race pace fingerprint (figures unchanged)
-        // 5: of the race session, only its lap file counts (a results-only correction keeps the hash; figures unchanged)
-        // 6: METHOD REVISION (F23, 2026-12-06): skills from the weekend's canonical fit over the full entry list
-        // 7: the entry list starts from the qualifying classification (everyone who took part, with or without a time)
-        // 8: METHOD REVISION (test C1, 2026-12-08): experience effects in the race skill fit
-        // 9: experience counts only starts (a withdrawal that never raced is not a start); the card carries only the race settings
-        // 10: race-skill/v2 (1996-2017 wet and undecided-weather races as weighted wet observations, test 2)
-        10
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
@@ -577,17 +564,6 @@ impl Product for CarRacePace {
         let exp = self.experience.borrow()[&season].clone();
         let obs = if drivers.is_empty() { Vec::new() } else { self.observations(target, tx, &exp)? };
         let entries = target_entries(tx, target, event)?;
-        // what this race used: its race pace output, the skill rows available before the weekend, the calibration in force
-        let mut h = crate::pipeline::fingerprint::InputHash::new(&format!("{}/v{}", self.kind(), self.algorithm_version()));
-        let used = crate::pipeline::fingerprint::race_inputs_used(tx, &[up_id], data.root())?;
-        h.text(event).text(used.get(event.as_str()).map(|s| s.as_str()).unwrap_or("-")).text(&cutoff.to_string())
-            .text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event).id).text(&crate::calibration::race_card_id(event));
-        for o in obs.iter().filter(|o| o.available_ns < cutoff) {
-            h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" })
-                .text(&o.available_ns.to_string()).num(o.var).text(&format!("{}{}", o.exp_a, o.exp_b));
-        }
-        h.text(&entries.join(",")).text(&entries.iter().map(|d| exp.bin(d, event).to_string()).collect::<String>());
-        crate::pipeline::fingerprint::record_input(tx, output_id, self.kind(), event, "", &h.finish())?;
         let (cars, dr, ing) = if drivers.is_empty() {
             (Vec::new(), Vec::new(), None)
         } else {

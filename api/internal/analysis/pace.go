@@ -112,13 +112,13 @@ func (s *Store) paceRows(ctx context.Context, where string, args ...any) ([]pace
 	return out, rows.Err()
 }
 
-// PaceEvent: a measure's card at one weekend (version 0: the current one).
-func (s *Store) PaceEvent(ctx context.Context, m measure, st site, event string, version int) (PaceEventResponse, error) {
+// PaceEvent: a measure's card at one weekend.
+func (s *Store) PaceEvent(ctx context.Context, m measure, st site, event string) (PaceEventResponse, error) {
 	ev, err := s.history.EventByKey(ctx, event)
 	if err != nil {
 		return PaceEventResponse{}, err
 	}
-	card, output, err := s.card(ctx, m.stored, event, version)
+	card, output, err := s.card(ctx, m.stored, event)
 	if err != nil {
 		return PaceEventResponse{}, err
 	}
@@ -143,7 +143,7 @@ func (s *Store) PaceEvent(ctx context.Context, m measure, st site, event string,
 }
 
 // PaceSeason: the season table as of an event (empty: the latest), every view.
-func (s *Store) PaceSeason(ctx context.Context, m measure, season int, asOf string, version int) (PaceSeasonResponse, error) {
+func (s *Store) PaceSeason(ctx context.Context, m measure, season int, asOf string) (PaceSeasonResponse, error) {
 	stored := m.stored + " / season"
 	keys, err := s.pool.Query(ctx, `
 		select event_key from analysis.cards_current where measure = $1 and card_key like $2 and not (event_key = any($3))
@@ -175,7 +175,7 @@ func (s *Store) PaceSeason(ctx context.Context, m measure, season int, asOf stri
 	if err != nil {
 		return PaceSeasonResponse{}, err
 	}
-	card, output, err := s.card(ctx, stored, itoa(season)+" as of "+asOf, version)
+	card, output, err := s.card(ctx, stored, itoa(season)+" as of "+asOf)
 	if err != nil {
 		return PaceSeasonResponse{}, err
 	}
@@ -226,8 +226,7 @@ func (s *Store) PaceSeason(ctx context.Context, m measure, season int, asOf stri
 // PaceSeasonEvents: every weekend's current published rows of a season, for season charts.
 func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (PaceSeasonEventsResponse, error) {
 	rows, err := s.pool.Query(ctx, `
-		select c.event_key, c.status, c.version, v.output_id from analysis.cards_current c
-		join analysis.card_versions v using (measure, card_key, version)
+		select c.event_key, c.status, c.output_id from analysis.cards_current c
 		where c.measure = $1 and c.event_key like $2 and not (c.event_key = any($3)) order by c.event_key`,
 		m.stored, itoa(season)+"-%", sealed.Events)
 	if err != nil {
@@ -237,7 +236,6 @@ func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (Pa
 	out := PaceSeasonEventsResponse{Measure: m.ref(), Season: season, Events: []PaceSeasonEvent{}}
 	type cardRow struct {
 		key, status string
-		version     int
 	}
 	var cards []cardRow
 	var keys []string
@@ -245,7 +243,7 @@ func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (Pa
 	for rows.Next() {
 		var c cardRow
 		var id int64
-		if err := rows.Scan(&c.key, &c.status, &c.version, &id); err != nil {
+		if err := rows.Scan(&c.key, &c.status, &id); err != nil {
 			return out, err
 		}
 		cards = append(cards, c)
@@ -287,7 +285,7 @@ func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (Pa
 		if rows == nil {
 			rows = []PaceRow{}
 		}
-		out.Events = append(out.Events, PaceSeasonEvent{Event: ev, Status: c.status, Version: c.version, Rows: rows})
+		out.Events = append(out.Events, PaceSeasonEvent{Event: ev, Status: c.status, Rows: rows})
 	}
 	return out, nil
 }

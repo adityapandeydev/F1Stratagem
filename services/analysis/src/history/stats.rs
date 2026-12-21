@@ -599,10 +599,6 @@ impl Product for Stats {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        7
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let h = self.history(data)?;
         let mut chain = String::new();

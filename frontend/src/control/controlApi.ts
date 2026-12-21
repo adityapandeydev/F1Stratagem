@@ -76,7 +76,7 @@ export type Job = {
   attempt: number; max_attempts: number; progress: { done: number; total: number; message: string } | null
   summary: string | null; error: string | null; requested_at: string; started_at: string | null; finished_at: string | null
 }
-export type Runner = { name: string; commands: string[]; version: string; started_at: string; last_seen_at: string }
+export type Runner = { name: string; commands: string[]; started_at: string; last_seen_at: string }
 
 export const control = {
   async me(): Promise<boolean> {

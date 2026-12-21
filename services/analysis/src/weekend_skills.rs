@@ -4,7 +4,7 @@
 //! uncertainty, whether the driver had any teammate comparison yet, and how many. Lower = quicker (percent of lap time,
 //! relative to the average driver of the model's scale). Nothing after the weekend start is ever read.
 
-use crate::pipeline::fingerprint::{InputHash, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::skills::{self, GapRow, Obs};
 use anyhow::{Context, Result};
 use std::cell::{OnceCell, RefCell};
@@ -71,11 +71,10 @@ impl WeekendSkills {
     }
 
     fn upstream(&self, data: &crate::pipeline::versions::DataVersions) -> Result<&[HashMap<String, String>; 4]> {
-        use crate::pipeline::fingerprint::fingerprint;
         use crate::pipeline::Product;
         if self.up.get().is_none() {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
-                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect())
+                Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
             };
             let _ = self.up.set([fp(&crate::teammates::unified::TeammatesUnified::new())?, fp(&crate::history::results::EventTable::race())?,
                                  fp(&crate::teammates::qualifying::TeammatesQualifying::new())?,
@@ -106,17 +105,6 @@ impl crate::pipeline::Product for WeekendSkills {
 
     fn stage(&self) -> crate::pipeline::Stage {
         crate::pipeline::Stage::Measurement
-    }
-
-    fn algorithm_version(&self) -> i32 {
-        // 4: the weekend's canonical fit over its entry list (race entrants and every driver with a qualifying time)
-        // 5: include weekend starts beyond 2026 and surface missing cutoffs
-        // 6: the qualifying fit over the qualifying entry list (classification and qualifying times, no race result)
-        // 7: METHOD REVISION (tests C1 and B3, 2026-12-08): experience effects in both fits (a driver's skill at the weekend
-        //    includes the effect of their experience); qualifying noise recalibrated at every season end (pinned, forward only)
-        // 8: experience counts only starts (a withdrawal that never raced is not a start)
-        // 9: race-skill/v2 (test 2)
-        9
     }
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
@@ -185,7 +173,6 @@ impl crate::pipeline::Product for WeekendSkills {
             entrants.insert(ev, (race, qualifying));
         }
         let starts = skills::weekend_starts(&archive)?;
-        let label = format!("{}/v{}", self.kind(), self.algorithm_version());
         let season_y: i64 = target.scope_key.parse()?;
         let exp = skills::experience_through(tx, &self.upstream(data)?[1], season_y)?;
         exp.apply(&mut rows);
@@ -199,16 +186,6 @@ impl crate::pipeline::Product for WeekendSkills {
             let qs = crate::calibration::quali_skill(ev);
             let quali_obs = quali_by_cal.entry(qs.id).or_insert_with(|| skills::quali_observations(&rows, &qs.value)).clone();
             let (race_drivers, quali_drivers) = drivers.clone();
-            // what this weekend used: its entry lists, the teammate comparisons available before it, the calibration in force
-            let mut h = InputHash::new(&label);
-            h.text(ev).text(&cutoff.to_string()).text(&race_drivers.join(",")).text(&quali_drivers.join(",")).text(crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, ev).id)
-                .text(&crate::calibration::skill_card_id(ev));
-            for o in race_obs.iter().chain(quali_obs.iter()).filter(|o| o.available_ns < cutoff) {
-                h.text(&o.driver_a).text(&o.driver_b).text(&o.season.to_string()).num(o.gap_pct).text(if o.wet { "w" } else { "d" }).num(o.var)
-                    .text(&format!("{}{}", o.exp_a, o.exp_b));
-            }
-            h.text(&race_drivers.iter().chain(quali_drivers.iter()).map(|d| exp.bin(d, ev).to_string()).collect::<String>());
-            crate::pipeline::fingerprint::record_input(tx, out_id, "skills.weekend", ev, "", &h.finish())?;
             let season: i32 = ev[..4].parse()?;
             for r in weekend(ev, &race_drivers, &quali_drivers, &race_obs, &quali_obs, cutoff, &exp)? {
                 tx.execute(

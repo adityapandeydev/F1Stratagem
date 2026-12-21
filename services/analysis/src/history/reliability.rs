@@ -151,10 +151,6 @@ impl Product for Reliability {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let (engines, groups) = (self.engines()?, part_groups()?);
         let parts = sha256(PARTS.lines().collect::<Vec<_>>().join("\n").as_bytes());

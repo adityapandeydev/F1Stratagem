@@ -3,7 +3,7 @@
 //! Every output kind (a set of measurements or a card) lists its targets: what it
 //! would be computed for (a session, an event, a season as of an event) and the
 //! versions of the data each target reads. The fingerprint of a target covers its
-//! kind, algorithm version and input versions. A target is computed when no current
+//! kind and input versions. A target is computed when no current
 //! output has that fingerprint; otherwise it is up to date. The first run computes
 //! everything; each later run only what a new event or a correction changed.
 
@@ -61,15 +61,8 @@ pub trait Product {
     /// Stable name, e.g. `results.event`.
     fn kind(&self) -> &'static str;
     fn stage(&self) -> Stage;
-    /// Raised whenever the method changes; every target of the kind is then recomputed.
-    fn algorithm_version(&self) -> i32;
     /// Every target this kind is computed for, given the archive's data versions.
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>>;
-    /// Whether replaced versions are kept. Not when the method is public and the same data give the same figures again: the new
-    /// version then takes the place of the old one.
-    fn keeps_versions(&self) -> bool {
-        true
-    }
     /// Computes one target and writes its rows (or card payload) for `output_id`.
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()>;
 }

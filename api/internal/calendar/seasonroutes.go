@@ -24,10 +24,6 @@ import (
 // run in the background (at every start and then hourly, only for seasons whose inputs changed) and are stored, so the
 // figures never depend on how fast the machine serving them is.
 
-// seasonRouteVersion: raise it when the route search, the rules or the stored result change; every season is then worked
-// out again.
-const seasonRouteVersion = 2
-
 // seasonRouteLimit: the time the route search may take per season. Longer than the builder's, as it runs once.
 const seasonRouteLimit = 30 * time.Second
 
@@ -115,15 +111,16 @@ func whyNot(stops []Weekend, venues map[string]*Venue) string {
 	return ""
 }
 
-// seasonRouteKey: everything the stored result of a season depends on.
+// seasonRouteKey: everything the stored result of a season depends on. When the search itself changes, empty
+// ref.season_routes: a season without a row is worked out.
 func seasonRouteKey(stops []Weekend, venues map[string]*Venue) string {
 	type in struct {
-		Version, Limit int
-		Rules          Rules
-		Stops          []string
-		Venues         map[string]any
+		Limit  int
+		Rules  Rules
+		Stops  []string
+		Venues map[string]any
 	}
-	k := in{Version: seasonRouteVersion, Limit: int(seasonRouteLimit / time.Second), Rules: rules(), Venues: map[string]any{}}
+	k := in{Limit: int(seasonRouteLimit / time.Second), Rules: rules(), Venues: map[string]any{}}
 	for _, w := range stops {
 		k.Stops = append(k.Stops, w.Circuit.ID+" "+w.Date)
 		if v, ok := venues[w.Circuit.ID]; ok {

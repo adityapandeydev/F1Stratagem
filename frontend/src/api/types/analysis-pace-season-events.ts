@@ -9,7 +9,6 @@ export interface PaceSeasonEvent {
   event: Event
   rows: PaceRow[]
   status: string
-  version: number
 }
 export interface Event {
   circuit_id: string

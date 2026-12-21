@@ -497,11 +497,6 @@ impl Product for TeammatesRaceHistory {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: crossings in whole milliseconds; identical crossings are both traffic (owner-confirmed 2026-12-05)
-        2
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let archive = Archive::locate(Some(data.root()))?;
         let config = crate::teammates::qualifying::history_dir(&archive).join(CONDITIONS);

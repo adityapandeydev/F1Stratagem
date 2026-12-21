@@ -167,10 +167,6 @@ impl Product for CircuitFacts {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        2
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let table = EventTable::race();
         let races = table.events(data)?;

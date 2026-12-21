@@ -34,7 +34,6 @@ type Config struct {
 	// Wait is the long-poll time of a claim; Heartbeat the lease renewal interval;
 	// Flush how often log lines are sent.
 	Wait, Heartbeat, Flush time.Duration
-	Version                string
 	Client                 *http.Client
 }
 
@@ -87,7 +86,7 @@ func (r *Runner) Run(ctx context.Context) error {
 	names := r.cfg.Registry.Names()
 	backoff := time.Second
 	for {
-		_, err := r.post(ctx, "/internal/runner/hello", map[string]any{"name": r.cfg.Name, "commands": names, "version": r.cfg.Version}, nil)
+		_, err := r.post(ctx, "/internal/runner/hello", map[string]any{"name": r.cfg.Name, "commands": names}, nil)
 		if err == nil {
 			break
 		}

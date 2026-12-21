@@ -19,13 +19,8 @@ export interface Event {
 }
 export interface Card {
   created_at: string
-  current: boolean
   key: string
-  latest_version: number
-  revises_version: number | null
   status: string
-  version: number
-  withdrawn: boolean
 }
 export interface MeasureRef {
   key: string

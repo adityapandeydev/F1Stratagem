@@ -14,7 +14,7 @@ use postgres::Transaction;
 
 use crate::champion_pace::MAX_PAIR_PCT;
 use crate::fastest_drivers::SESSIONS;
-use crate::pipeline::fingerprint::{fingerprint, Inputs};
+use crate::pipeline::fingerprint::Inputs;
 use crate::pipeline::{is_sealed, DataVersions, Product, Stage, Target};
 use crate::skills;
 
@@ -158,14 +158,10 @@ impl Product for TeammatePairs {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         if self.up.get().is_none() {
             let p = crate::teammates::unified::TeammatesUnified::new();
-            let _ = self.up.set(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), fingerprint(p.kind(), p.algorithm_version(), &t.inputs))).collect());
+            let _ = self.up.set(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect());
         }
         let up = self.up.get().unwrap();
         let Some(latest) = data.sessions.values().filter(|s| s.session_type == "R" && !is_sealed(&s.event_key)).map(|s| s.event_key.clone()).max() else {

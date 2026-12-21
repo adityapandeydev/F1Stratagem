@@ -341,11 +341,6 @@ impl Product for Following {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        // 2: the traces read every lap within 1 s
-        2
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let mut out = vec![];
         for s in data.sessions.values().filter(|s| s.season >= FIRST_SEASON && s.session_type == "R") {

@@ -12,7 +12,7 @@ import (
 // analysis service publishes them; a measure's `family` names the shape of its cards and which routes it has.
 type CatalogResponse struct {
 	Measures []CatalogMeasure `json:"measures"`
-	// Statuses: reader text per card status (provisional, swept, final, revised, withdrawn); {version} is filled by the page.
+	// Statuses: reader text per card status (provisional, swept, final).
 	Statuses map[string]string `json:"statuses"`
 	// Notes: general notes shown with the cards (field, retrospective_settings, open_method).
 	Notes map[string]string `json:"notes"`
@@ -40,18 +40,11 @@ type MeasureRef struct {
 
 // ---- cards --------------------------------------------------------------------------
 
-// Card is a published card's version and status. Status: provisional, swept or final (from the source data sweeps);
-// Withdrawn: a correction left no publishable figure (its reasons say why). Current is false when an earlier version
-// was asked for.
+// Card names a published card. Status: provisional, swept or final (from the source data sweeps).
 type Card struct {
-	Key            string    `json:"key"`
-	Version        int       `json:"version"`
-	Current        bool      `json:"current"`
-	LatestVersion  int       `json:"latest_version"`
-	Status         string    `json:"status"`
-	RevisesVersion *int      `json:"revises_version"`
-	CreatedAt      time.Time `json:"created_at"`
-	Withdrawn      bool      `json:"withdrawn"`
+	Key       string    `json:"key"`
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"created_at"`
 }
 
 // Reason explains a team (or the whole session, empty team) the card cannot show as a plain published figure.
@@ -78,20 +71,6 @@ type DriverRef struct {
 	Name string `json:"name"`
 	// Segment: the part of qualifying the driver's lap came from, when it matters.
 	Segment string `json:"segment,omitempty"`
-}
-
-// CardVersion is one version in a card's history.
-type CardVersion struct {
-	Version        int       `json:"version"`
-	RevisesVersion *int      `json:"revises_version"`
-	CreatedAt      time.Time `json:"created_at"`
-	PublishedRows  int       `json:"published_rows"`
-}
-
-type CardVersionsResponse struct {
-	Measure  MeasureRef    `json:"measure"`
-	CardKey  string        `json:"card_key"`
-	Versions []CardVersion `json:"versions"`
 }
 
 // ---- pace family --------------------------------------------------------------------
@@ -169,10 +148,9 @@ type PaceSeasonResponse struct {
 
 // PaceSeasonEvent is one weekend's published rows, for season charts.
 type PaceSeasonEvent struct {
-	Event   history.Event `json:"event"`
-	Status  string        `json:"status"`
-	Version int           `json:"version"`
-	Rows    []PaceRow     `json:"rows"`
+	Event  history.Event `json:"event"`
+	Status string        `json:"status"`
+	Rows   []PaceRow     `json:"rows"`
 }
 
 type PaceSeasonEventsResponse struct {

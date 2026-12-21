@@ -47,7 +47,7 @@ pub struct Settings {
     pub exp_sd: f64,
 }
 
-// The adopted settings are pinned calibration versions: `calibration::RACE_SKILL` and `calibration::QUALI_SKILL`.
+// The adopted settings are pinned: `calibration::RACE_SKILL` and `calibration::QUALI_SKILL`.
 
 /// One teammate gap usable for skills.
 #[derive(Debug, Clone)]
@@ -363,8 +363,8 @@ pub fn predict_gaps(obs: &[Obs], cutoff: i64, at: &[usize], s: &Settings) -> Res
 
 /// Season-end recalibration of the qualifying noise (test B3, adopted 2026-12-08): every dry and wet qualifying teammate gap
 /// of the three seasons through `season` is predicted from the gaps before its weekend under the first pinned settings; the
-/// noise variance is the mean of (squared error - prediction variance), shrunk toward the first version's value with
-/// [`RECAL_N0`] gaps. Returns the dry and wet spreads for the next season's pinned version. `rows`: experience bins applied.
+/// noise variance is the mean of (squared error - prediction variance), shrunk toward the first pinned value with
+/// [`RECAL_N0`] gaps. Returns the dry and wet spreads for the next season's settings. `rows`: experience bins applied.
 pub fn quali_noise_recalibration(rows: &[GapRow], starts: &HashMap<String, i64>, season: i64) -> Result<(f64, f64)> {
     let v1 = crate::calibration::QUALI_SKILL[0].value;
     let q: Vec<&GapRow> = rows.iter().filter(|r| r.session.starts_with("qualifying")).collect();
@@ -395,7 +395,7 @@ pub fn quali_noise_recalibration(rows: &[GapRow], starts: &HashMap<String, i64>,
     Ok((shrink(&dry, v1.tau_q_dry), shrink(&wet, v1.tau_q_wet)))
 }
 
-/// Seasons behind a qualifying noise recalibration, and the gaps that weigh as much as the first version's value.
+/// Seasons behind a qualifying noise recalibration, and the gaps that weigh as much as the first pinned value.
 pub const RECAL_SEASONS: i64 = 3;
 pub const RECAL_N0: f64 = 300.0;
 

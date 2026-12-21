@@ -68,10 +68,6 @@ impl Product for RaceLaps {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let entrants = self.entrants(data)?;
         let layouts = self.layouts(data)?;

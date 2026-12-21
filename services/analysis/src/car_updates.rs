@@ -79,10 +79,6 @@ impl Product for CarUpdates {
         Stage::Measurement
     }
 
-    fn algorithm_version(&self) -> i32 {
-        1
-    }
-
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let mut inputs = Inputs::new();
         for f in FILES {
