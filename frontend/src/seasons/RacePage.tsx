@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { useEffect, useState, type CSSProperties } from 'react'
 import { AnimatePresence, motion, type Variants } from 'motion/react'
 import { Link, useParams } from 'react-router'
@@ -59,6 +60,7 @@ export function RacePage() {
   const list = races.status === 'ok' ? races.data.races : []
   const i = list.findIndex(r => r.event.round === round)
   const prev = list[i - 1], next = list[i + 1]
+  useTitle(list[i] ? `${shortName(list[i].event.name)} ${year}` : races.status === 'loading' && `${year} round ${round}`)
   useEffect(() => {
     for (const r of [prev, next]) if (r) {
       prefetch(resultsPath(r.event.event_key, 'race'))

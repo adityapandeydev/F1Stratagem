@@ -11,6 +11,7 @@ import type { RatingRaceDriver } from '../api/types/ratings-race'
 import { CATS, code, place, said, two, whole, type Cat, type Scores } from './RatingsViews'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
+import { surname } from '../analysis/picked'
 
 const hhRecordB = 'text-[54px] font-light leading-none tracking-[-.04em] tabular-nums'
 const hhStatsLi = 'px-4 py-2.75 gap-2.5 rounded-xl border border-line grid grid-cols-[1fr_auto_1fr] items-center bg-surface text-[15px] tabular-nums'
@@ -31,7 +32,6 @@ const hhWhyTdClass = 'px-0 py-2.75 border-t border-t-line text-muted text-[17px]
 /** A driver to compare: the season's scores and place, and every Grand Prix entered. */
 export type Side = { id: string; name: string; team: string; races: number; rank: number | null; scores: Scores & { overall?: number | null }; drives: Map<number, RatingRaceDriver> }
 
-const last = (name: string) => name.split(' ').slice(-1)[0]
 const mean = (v: number[]) => v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
 const num = (v: number | null | undefined) => v == null ? '–' : two(v)
 /** Who is ahead by the figures as shown: 1 the first, -1 the second, 0 level. */
@@ -81,7 +81,7 @@ export function HeadToHead({ sides, races, year }: { sides: Side[]; races: Ratin
     <div className="upto-760:min-w-0 upto-760:max-w-full [.hh-who.r>&]:order-2"><Pick side={s} label={k ? 'Second driver' : 'First driver'} others={sides.filter(o => o !== (k ? a : b))} pick={choose(k)}/>
       <p className="mx-0.5 mt-2 text-muted text-[12.5px]">{teamDisplayName(s.team, year)} · {s.races} race{s.races === 1 ? '' : 's'} rated</p></div>
     <strong className="text-[44px] font-light leading-none tracking-[-.04em] text-center tabular-nums [.hh-who.r>&]:order-1 [&&]:upto-760:text-[34px]">{num(overall(s, k ? 'vb' : 'va'))}<small className="mt-1.25 block text-muted text-[9.5px] font-medium tracking-[.1em] uppercase">{shared ? 'both finished' : 'overall / 10'}</small></strong></div>
-  return <Card eyebrow={`Head to head · ${year}`} title={`${last(a.name)} against ${last(b.name)}`} table={sheet(shared ? both : rows, { Round: r => r.round, 'Grand Prix': r => r.name, [a.name]: r => r.va, [b.name]: r => r.vb })}
+  return <Card eyebrow={`Head to head · ${year}`} title={`${surname(a.name)} against ${surname(b.name)}`} table={sheet(shared ? both : rows, { Round: r => r.round, 'Grand Prix': r => r.name, [a.name]: r => r.va, [b.name]: r => r.vb })}
     actions={<Segments label="Races" options={['Every rated race', 'Both finished'] as const} value={view} change={setView}/>}>
     <div className="gap-7 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center [&&]:upto-1200:gap-3.5 [&&]:upto-1200:grid-cols-2 [&&&]:upto-760:grid-cols-[minmax(0,1fr)]">{panel(a, 0)}
       <div className="hh-record max-w-42.5 text-center upto-1200:col-span-full upto-1200:row-[1] [&&]:upto-1200:max-w-none"><p className="gap-3 flex items-baseline justify-center"><b className={`${hhRecordB} ${won(1) > won(-1) ? 'tint on' : ''}`} style={ca}>{won(1)}</b><i className="text-muted not-italic text-[26px]">–</i><b className={`${hhRecordB} ${won(-1) > won(1) ? 'tint on' : ''}`} style={cb}>{won(-1)}</b></p>
@@ -127,15 +127,15 @@ function Races({ rows, a, b, ca, cb, shared, open, pick }: { rows: Row[]; a: Sid
         const tag = (c: CSSProperties, e: RatingRaceDriver | undefined, up: boolean) => <g className="tint" style={c} transform={`translate(${x(i)} ${H - foot + (up ? -9 : 8)})`}>
           <rect className="fill-canvas stroke-(color:--series)" x="-13" y="-8" width="26" height="14" rx="4"/><text className="fill-muted text-[7.5px] tabular-nums font-extrabold" y="2.5" textAnchor="middle">{e ? 'DNF' : 'OUT'}</text></g>
         const at = (v: number, c: CSSProperties) => <circle className="tint fill-(color:--series) transition-[cy] duration-450" style={c} cx={x(i)} cy={y(v)} r="6"/>
-        return <g key={d.round} className={`[&.hh-dim]:opacity-22 [&.hh-race]:cursor-pointer ${(both ? 'hh-race' : '') + (shared && !both ? ' hh-dim' : '')}`} onClick={both ? () => pick(d.round) : undefined} {...tip({ who: `Round ${d.round}`, side: place(d.name), duel: both ? { a: last(a.name), b: last(b.name), to: (d.va! - d.vb!) / (ticks[0] - ticks[ticks.length - 1]), tones: [ca, cb] } : undefined,
-            rows: [[last(a.name), say(d.va, d.x)], [last(b.name), say(d.vb, d.y)]], go: both ? 'compare this race' : undefined })}>
+        return <g key={d.round} className={`[&.hh-dim]:opacity-22 [&.hh-race]:cursor-pointer ${(both ? 'hh-race' : '') + (shared && !both ? ' hh-dim' : '')}`} onClick={both ? () => pick(d.round) : undefined} {...tip({ who: `Round ${d.round}`, side: place(d.name), duel: both ? { a: surname(a.name), b: surname(b.name), to: (d.va! - d.vb!) / (ticks[0] - ticks[ticks.length - 1]), tones: [ca, cb] } : undefined,
+            rows: [[surname(a.name), say(d.va, d.x)], [surname(b.name), say(d.vb, d.y)]], go: both ? 'compare this race' : undefined })}>
           <rect x={x(i) - Math.min(step, 30) / 2} y={t - 10} width={Math.min(step, 30)} height={H - t} rx="8" className={'fill-transparent [&&&]:[&.on]:fill-ink-9 [.hh-race:hover_&]:fill-ink-5' + (open === d.round ? ' on' : '')}/>
           {both && w !== 0 && <line className="tint stroke-(color:--series) stroke-3 opacity-55" style={w > 0 ? ca : cb} x1={x(i)} x2={x(i)} y1={y(d.va!)} y2={y(d.vb!)}/>}
           {d.vb != null ? at(d.vb, cb) : tag(cb, d.y, d.va == null)}{d.va != null ? at(d.va, ca) : tag(ca, d.x, false)}
           <text x={x(i)} y={H - 10} textAnchor="middle" className={`fill-muted text-[10px] tabular-nums [&.on]:fill-ink ${open === d.round ? 'on' : ''}`}>{d.round}</text>
         </g> })}
     </svg>
-    <p className="mt-1.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[11.5px]"><span className={rtLegendSpan}><i className={`tint ${hhKey}`} style={ca}/>{last(a.name)}</span><span className={rtLegendSpan}><i className={`tint ${hhKey}`} style={cb}/>{last(b.name)}</span>
+    <p className="mt-1.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[11.5px]"><span className={rtLegendSpan}><i className={`tint ${hhKey}`} style={ca}/>{surname(a.name)}</span><span className={rtLegendSpan}><i className={`tint ${hhKey}`} style={cb}/>{surname(b.name)}</span>
       <span className={rtLegendSpan}>DNF: did not finish, so not rated · OUT: not entered</span></p>
   </>
 }
@@ -151,7 +151,7 @@ function Why({ eyebrow, title, x, y, ca, cb }: { eyebrow?: string; title?: strin
     <header className="mb-2 gap-4 flex items-center justify-between"><div>{eyebrow && <p className="eyebrow">{eyebrow}</p>}{title && <h3 className="m-0 text-[19px] font-bold">{title}</h3>}</div>
       <p className="gap-2.5 flex items-baseline"><b className={`${hhWhyB} ${w > 0 ? 'tint on' : ''}`} style={ca}>{num(x.overall)}</b><i className="text-muted not-italic">–</i><b className={`${hhWhyB} ${w < 0 ? 'tint on' : ''}`} style={cb}>{num(y.overall)}</b></p></header>
     <div className="overflow-x-auto"><table className="w-full min-w-[620px] border-collapse table-auto">
-      <thead><tr><th className={hhWhyTh} colSpan={2}>{last(x.driver.name)}</th><th className={hhWhyTh} aria-label="Category"/><th className={hhWhyTh} colSpan={2}>{last(y.driver.name)}</th></tr></thead>
+      <thead><tr><th className={hhWhyTh} colSpan={2}>{surname(x.driver.name)}</th><th className={hhWhyTh} aria-label="Category"/><th className={hhWhyTh} colSpan={2}>{surname(y.driver.name)}</th></tr></thead>
       <tbody>{CATS.map(([k, label]) => { const p = cell(x, k), q = cell(y, k), s = ahead(p.score, q.score, 0)
         return <tr key={k}><td className={hhWhyTd}>{p.text}</td><td className={`${hhWhyTdClass}` + (s > 0 ? ' on' : '')}>{whole(p.score)}</td><th className="px-0 py-2.75 border-t border-t-line text-ink text-[13px] leading-[1.45] text-center align-middle w-27.5 font-[650] tracking-normal normal-case whitespace-nowrap" scope="row">{label}</th><td className={`${hhWhyTdClass}` + (s < 0 ? ' on' : '')}>{whole(q.score)}</td><td className={hhWhyTd}>{q.text}</td></tr> })}</tbody>
     </table></div>
@@ -168,7 +168,7 @@ export function RaceHeadToHead({ drivers, race, year }: { drivers: RatingRaceDri
   const choose = (k: 0 | 1) => (id: string) => { const next: [string, string] = [a.driver.id, b.driver.id]; next[k] = id; setIds(next) }
   const pick = (d: RatingRaceDriver, k: 0 | 1) => <Pick side={d.driver} label={k ? 'Second driver' : 'First driver'} pick={choose(k)}
     others={drivers.filter(o => o !== (k ? a : b)).map(o => ({ id: o.driver.id, name: o.driver.name, team: o.team.name }))}/>
-  return <Card eyebrow={`Head to head · round ${race.round} · ${place(race.name)}`} title={`${last(a.driver.name)} against ${last(b.driver.name)}`} table={sheet(CATS, { Category: ([, label]) => label, ...Object.fromEntries([a, b].flatMap(d => [[d.driver.name, ([k]: typeof CATS[number]) => d.categories.find(c => c.key === k)?.score], [`${d.driver.name}, why`, ([k]: typeof CATS[number]) => d.categories.find(c => c.key === k)?.detail]])) })}
+  return <Card eyebrow={`Head to head · round ${race.round} · ${place(race.name)}`} title={`${surname(a.driver.name)} against ${surname(b.driver.name)}`} table={sheet(CATS, { Category: ([, label]) => label, ...Object.fromEntries([a, b].flatMap(d => [[d.driver.name, ([k]: typeof CATS[number]) => d.categories.find(c => c.key === k)?.score], [`${d.driver.name}, why`, ([k]: typeof CATS[number]) => d.categories.find(c => c.key === k)?.detail]])) })}
     actions={<div className="hh-picks gap-2.5 flex flex-wrap items-center text-muted text-[13px]">{pick(a, 0)}<span data-screen="">against</span>{pick(b, 1)}</div>}>
     <Why x={a} y={b} ca={ca} cb={cb}/>
   </Card>

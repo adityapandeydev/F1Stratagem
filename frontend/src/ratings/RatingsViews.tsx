@@ -9,6 +9,7 @@ import { tip } from '../ui/tip'
 import { CardKit } from '../share/Tools'
 import { sheet } from '../share/sheet'
 import { ratingPicture } from './pictures'
+import { surname } from '../analysis/picked'
 
 const rtScoreSmall = 'mt-0.75 text-muted text-[10px] tracking-[.12em] uppercase'
 const spanStyle = 'gap-1.5 inline-flex items-center'
@@ -27,7 +28,7 @@ export const catName = (k: string) => CATS.find(c => c[0] === k)?.[1] ?? k
 export const whole = (x: number | null | undefined) => x == null ? '–' : Math.round(x).toString()
 export const two = (x: number) => x.toFixed(2)
 const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
-export const code = (name: string) => plain(name.split(' ').slice(-1)[0]).slice(0, 3).toUpperCase()
+export const code = (name: string) => plain(surname(name)).replaceAll(' ', '').slice(0, 3).toUpperCase()
 export const place = (name: string) => name.replace(/ Grand Prix/, '').replace(/^Grand Prix of /, '')
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 export const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
@@ -67,7 +68,7 @@ export function DriverCard({ name, team, year, overall, rank, of, stats, scores,
   const rated = CATS.filter(([k]) => scores[k] != null)
   const lo = rated.length > 1 ? rated.reduce((a, b) => (scores[b[0]]! < scores[a[0]]! ? b : a))[0] : null
   const hi = rated.length > 1 ? rated.reduce((a, b) => (scores[b[0]]! > scores[a[0]]! ? b : a))[0] : null
-  const parts = name.split(' '), last = parts.pop(), first = parts.join(' ')
+  const last = surname(name), first = name.slice(0, -last.length).trim()
   return <CardKit share={ratingPicture({ name, team, year, overall, rank, of, scores, stats, strong: hi, weak: lo, when })}
     table={sheet(CATS, { Category: ([, label]) => label, Score: ([k]) => scores[k], 'Field median': ([k]) => medians[k] })}>{tools => <article data-share="" className={'rt-card tint px-5.5 pt-5 pb-4.5 overflow-hidden rounded-[24px] border border-line relative [background:linear-gradient(160deg,color-mix(in_srgb,var(--series)_16%,transparent),transparent_55%),var(--glass)] shadow-(--card-shadow) [&.featured]:px-6 [&.featured]:pt-6 [&.featured]:pb-5.5 [&.featured]:border-[color-mix(in_srgb,var(--series)_55%,transparent)] [&.featured]:[box-shadow:0_0_60px_-18px_color-mix(in_srgb,var(--series)_70%,transparent),var(--card-shadow)] upto-1000:[&.featured]:[order:-1]' + (featured ? ' featured' : '')} style={colour(team, year)}>
     <header className="gap-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-start">
@@ -177,7 +178,7 @@ export function SeasonChart({ name, drives, round, pick, ranks }: { name: string
           const label = `R${round} ${place(drives[i].name)} ${two(v)}`, w = label.length * 5.6 + 14, lx = Math.max(l, Math.min(W - r - w, x(i) - w / 2))
           return <g><rect className="fill-dialog stroke-dialog-line" x={lx} y={Math.max(0, y(v) - 30)} width={w} height={18} rx="5"/><text className="fill-ink text-[9.5px] font-bold" x={lx + w / 2} y={Math.max(0, y(v) - 30) + 12.5} textAnchor="middle">{label}</text></g> })()}
       </svg>
-      <p className="mt-1.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[11.5px]"><span className={spanStyle}><i className="w-3.5 h-0.5 bg-(color:--chip)"/>{name.split(' ').slice(-1)[0]}</span><span className={spanStyle}><i className="rounded-[2px] w-3.5 h-2.25 bg-ink-12"/>middle half of the field</span>
+      <p className="mt-1.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[11.5px]"><span className={spanStyle}><i className="w-3.5 h-0.5 bg-(color:--chip)"/>{surname(name)}</span><span className={spanStyle}><i className="rounded-[2px] w-3.5 h-2.25 bg-ink-12"/>middle half of the field</span>
         <span className={spanStyle}><i className="size-2.25 rounded-circle border-2 border-(color:--chip)"/>best drive of the race</span><span className={spanStyle}>DNF: not rated · click a drive for its anatomy</span></p>
     </> : <div className="overflow-x-auto"><table className="rt-heat">
       <thead><tr><th/>{drives.map(d => <th key={d.round} {...tip(d.name)}>{d.round}</th>)}</tr></thead>

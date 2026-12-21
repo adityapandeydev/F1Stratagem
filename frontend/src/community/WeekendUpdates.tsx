@@ -1,5 +1,5 @@
-import { useMemo, useState, type CSSProperties } from 'react'
-import { getJson } from '../api/client'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { ApiError, getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import type { SeasonCarUpdates, TeamUpdateRound } from '../api/types/season-car-updates'
 import type { EventCarUpdates } from '../api/types/event-car-updates'
@@ -32,8 +32,16 @@ const parts = (r?: TeamUpdateRound) => r ? r.performance + r.circuit + r.reliabi
  *  picked weekend's parts by kind beside it with the season's mix, and every part the teams declared that weekend below. */
 export function CarUpdates() {
   const seasons = updateSeasons()
-  const [season, setSeason] = useState(seasons[seasons.length - 1])
-  const data = useApi(signal => getJson<SeasonCarUpdates>(`/api/v1/seasons/${season}/car-updates`, signal), [season])
+  // opens on the newest season that has updates: seasons found empty are passed over until the reader picks one
+  const [chosen, setChosen] = useState<number | null>(null)
+  const [empties, setEmpties] = useState<number[]>([])
+  const asked = chosen ?? seasons.findLast(y => !empties.includes(y)) ?? seasons[0]
+  const data = useApi(signal => getJson<SeasonCarUpdates>(`/api/v1/seasons/${asked}/car-updates`, signal)
+    .catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e }).then(d => ({ season: asked, teams: d?.teams ?? [] })), [asked])
+  // the season on the page: the one asked for once it is in, until then the one before it
+  const season = data.status === 'ok' ? data.data.season : asked
+  const passed = chosen == null && asked !== seasons[0] && data.status === 'ok' && season === asked && !data.data.teams.some(t => t.rounds.some(r => parts(r) > 0))
+  useEffect(() => { if (passed) setEmpties(e => [...e, asked]) }, [passed, asked])
   const rounds = useMemo(() => data.status !== 'ok' ? [] : [...new Map(data.data.teams.flatMap(t => t.rounds).map(r => [r.round, r.event_key])).entries()]
     .sort((a, b) => a[0] - b[0]).map(([round, key]) => ({ round, key })), [data])
   const [picked, setPicked] = useState<{ season: number; round: number } | null>(null)
@@ -47,15 +55,15 @@ export function CarUpdates() {
   const event = useApi(signal => shown ? getJson<EventCarUpdates>(`/api/v1/events/${shown.key}/car-updates`, signal) : Promise.resolve(null), [shown?.key])
   const ev = event.status === 'ok' ? event.data : null
 
-  if (data.status === 'loading') return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"><Loading shape="matrix" rows={11}/></Card>
-  if (data.status === 'error') return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"><ErrorState message="The car updates could not be loaded." retry={() => location.reload()}/></Card>
+  const seasonSwitch = seasons.length > 1 && <span className="mr-1.5 inline-flex gap-1">{seasons.map(y => <button key={y} type="button" className="rounded-pill border border-line px-3 py-1.5 text-[12.5px] font-semibold text-muted aria-pressed:border-(--tab-ink) aria-pressed:bg-(image:--tab-ink) aria-pressed:text-tab-ink-text" aria-pressed={y === asked}
+    onClick={() => { setChosen(y); setPicked(null) }}>{y}</button>)}</span>
+  if (data.status === 'loading' || passed || (season !== asked && !rounds.length)) return <Card eyebrow={`Car updates · ${asked}`} title="Parts brought, round by round" actions={seasonSwitch}><Loading shape="matrix" rows={11}/></Card>
+  if (data.status === 'error') return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round" actions={seasonSwitch}><ErrorState message="The car updates could not be loaded." retry={() => location.reload()}/></Card>
   const teams = data.data.teams.map(t => ({ ...t, total: t.rounds.reduce((a, r) => a + parts(r), 0),
     mix: groups.map(g => t.rounds.reduce((a, r) => a + r[g], 0)), colour: teamColourByName(t.team.name, season, 'dark') }))
     .sort((a, b) => b.total - a.total || a.team.name.localeCompare(b.team.name))
   const max = Math.max(1, ...teams.flatMap(t => t.rounds.map(parts)))
   const maxTotal = Math.max(1, ...teams.map(t => t.total))
-  const seasonSwitch = seasons.length > 1 && <span className="mr-1.5 inline-flex gap-1">{seasons.map(y => <button key={y} type="button" className="rounded-pill border border-line px-3 py-1.5 text-[12.5px] font-semibold text-muted aria-pressed:border-(--tab-ink) aria-pressed:bg-(image:--tab-ink) aria-pressed:text-tab-ink-text" aria-pressed={y === season}
-    onClick={() => { setSeason(y); setPicked(null) }}>{y}</button>)}</span>
   if (!rounds.length) return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round" actions={seasonSwitch}><Empty>No weekend of {season} has its car updates yet.</Empty></Card>
   const week = teams.map(t => ({ t, r: t.rounds.find(r => r.round === shown.round) })).filter(x => parts(x.r) > 0).sort((a, b) => parts(b.r) - parts(a.r))
 

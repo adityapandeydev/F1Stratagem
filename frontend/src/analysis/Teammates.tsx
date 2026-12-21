@@ -14,11 +14,11 @@ import { shortName } from '../seasons/shared'
 import type { NoPair, PairGap, PairRace, SeasonTeammates, TeammatePair } from '../api/types/season-teammates'
 import { DuelCard, noPairNote, racesNeeded, ShortPairs, TugOfWar, type Unit } from './TeammatesViews'
 import { tip } from '../ui/tip'
+import { surname } from './picked'
 
 const tgCell = 'gap-1 text-center grid min-w-29.5 text-muted'
 const tgAheadSmall = 'text-muted text-[10px] font-bold'
 
-const surname = (name: string) => name.split(' ').slice(-1)[0]
 
 /** The Teammates view: every pair on one line, a duel card per pair, then the measured gaps session by session (season or one race). */
 export function TeammatesView({ year, asOf, round, races }: { year: number; asOf?: string; round?: number; races: RaceSummary[] }) {

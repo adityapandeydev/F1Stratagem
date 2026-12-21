@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Frames } from '../ui/Frames'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -21,6 +22,7 @@ export function DriverHistory() {
   const ds = useMemo(() => one.status === 'ok' ? [one.data] : [], [one])
   const picks = usePicked(ds)
   const d = one.status === 'ok' ? one.data : null
+  useTitle(d?.driver.name ?? 'Driver')
   const first = d?.seasons[0]?.season, last = d?.seasons[d.seasons.length - 1]?.season
   return <main className="seasons [--section-gap:clamp(16px,1.5vw,24px)] gap-(--section-gap) grid" aria-labelledby="driver-title">
     <HistoryNav/>

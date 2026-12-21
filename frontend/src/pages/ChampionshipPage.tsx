@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Frames } from '../ui/Frames'
 import { Hold, useWaiting } from '../motion/Hold'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -25,6 +26,7 @@ export function ChampionshipRoute() {
 export function ChampionshipPage({ year, extras, title = 'Championship', links, children }: {
   year: number; extras?: Readonly<Record<string, RoundExtras>>; title?: ReactNode; links?: ReactNode; children?: ReactNode
 }) {
+  useTitle(title === 'Championship' ? `Championship ${year}` : `${year} season`)
   const [attempt, setAttempt] = useState(0)
   const [division,setDivision] = useState<Division>('Drivers')
   const [asOf,setAsOf] = useState('')

@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Hold } from '../motion/Hold'
 import { Frames } from '../ui/Frames'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -79,6 +80,8 @@ export function AnalysisPage() {
   const seasons = useApi(seasonsList, [])
   const races = useApi(signal => seasonRaces(year, signal), [year])
   const view = views.find(v => v.id === (params.view ?? 'race-pace'))
+  const at = races.status === 'ok' ? races.data.races.find(r => r.event.round === Number(search.get('race'))) : undefined
+  useTitle(view && !view.allTime && (at ? `${shortName(at.event.name)} ${year}` : String(year)), view?.label)
   if (!Number.isInteger(year) || year < 1950 || year > 2100 || !view) return <NotFound/>
   const round = Number(search.get('race')) || undefined
   const list = races.status === 'ok' ? races.data.races : []

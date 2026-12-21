@@ -23,6 +23,7 @@ import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip, type TipParts } from '../ui/tip'
 import { sheet } from '../share/sheet'
 import { traitTable } from './tables'
+import { surname } from './picked'
 
 const swapWho = 'gap-2.5 flex items-center flex-wrap'
 const swapPick = 'px-6 py-5 gap-4.5 rounded-[22px] border border-[color-mix(in_srgb,var(--series,var(--line))_50%,var(--line))] relative flex items-center min-w-0 bg-transparent bg-[linear-gradient(135deg,color-mix(in_srgb,var(--series,transparent)_14%,transparent),var(--surface))]'
@@ -46,7 +47,6 @@ type Kind = 'race' | 'qualifying'
 const ord = (n: number) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]) }
 const signed = (v: number, d = 2) => (v > 0.00005 ? '+' : v < -0.00005 ? '−' : '±') + Math.abs(v).toFixed(d)
 const pct = (v: number) => signed(v) + ' %'
-const surname = (name: string) => name.split(' ').slice(-1)[0]
 const teamName = (name: string, season: number) => teamDisplayName(name, season)
 /** The published season figure the cars are ordered by, in words. */
 const basisWord = (m: string) => ({

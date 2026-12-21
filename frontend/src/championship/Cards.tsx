@@ -8,6 +8,7 @@ import type { GroupStanding } from '../api/types/season-progression'
 import { teamDisplayName } from '../theme/teamColours'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
+import { surname } from '../analysis/picked'
 
 const barLengthI = 'flex-1 bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none'
 
@@ -21,7 +22,7 @@ export function Leader({ entries, year, loading, odds }: { entries: Entry[]; yea
       </div>
       <p className="leader-score mt-[clamp(20px,1.9vw,30px)] text-[clamp(80px,7.375vw,118px)] font-[250] leading-[.92] tracking-[-.055em]"><Counter value={leader.points}/><span>pts</span></p>
       <div className="leader-margins mt-4.5 gap-1.75 flex items-center flex-wrap">{entries.slice(1,3).map(r => <span key={r.id} className="chip">
-        +<Counter value={leader.points-r.points}/> over {r.number ? r.name.split(' ').at(-1) : r.name}</span>)}</div>
+        +<Counter value={leader.points-r.points}/> over {r.number ? surname(r.name) : r.name}</span>)}</div>
       <dl className="mt-5.5 mb-4.5 gap-2 grid grid-cols-[repeat(4,minmax(0,1fr))]">{Object.entries({Wins:leader.wins,Podiums:leader.stats?.podiums,Poles:leader.stats?.poles,Fastest:leader.stats?.fastest_laps}).map(([label,value]) =>
         <div className="px-3.5 py-3 rounded-[14px] border border-line bg-surface-2 min-w-0" key={label}><dt className="text-quiet text-[10px] leading-[1.5] uppercase tracking-[.08em] font-[650]">{label}</dt><dd className="text-[clamp(22px,1.88vw,30px)] font-[620]"><Counter value={value}/></dd></div>)}</dl>
       <div data-screen={odds?.length ? undefined : ""}><p className="eyebrow">Title probability</p>

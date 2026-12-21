@@ -7,6 +7,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import type { NoPair, PairGap, TeammatePair } from '../api/types/season-teammates'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
+import { surname } from './picked'
 
 const twWhoI = 'size-2 rounded-[2px] flex-none bg-(color:--series)'
 const twWhoSmall = 'text-muted text-[11px] upto-760:hidden'
@@ -19,7 +20,6 @@ const duLab = 'fill-(color:--series) text-[8.5px] font-bold'
 
 export type Unit = 'Percent' | 'Seconds'
 export type How = 'Median' | 'Mean'
-const surname = (name: string) => name.split(' ').slice(-1)[0]
 const first = (name: string) => name.split(' ').slice(0, -1).join(' ')
 const value = (g: PairGap, unit: Unit) => unit === 'Percent' ? g.gap_pct : g.gap_s
 export const fmt = (v: number, unit: Unit) => unit === 'Percent' ? `${Math.abs(v).toFixed(2)} %` : `${Math.abs(v).toFixed(3)} s`

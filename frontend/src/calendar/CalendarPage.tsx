@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Frames } from '../ui/Frames'
 import { Fragment } from 'react'
 import { Link } from 'react-router'
@@ -43,6 +44,7 @@ function useLatestSeason(): number | null {
 
 export function CalendarPage() {
   const year = useLatestSeason()
+  useTitle(year ? `The ${year} calendar` : 'Calendar')
   const cal = useApi(signal => year == null ? Promise.resolve(null) : seasonCalendar(year, signal), [year])
   const builder = useApi(signal => calendarApi.venues(signal), [])
   const all = cal.status === 'ok' && cal.data ? stops(cal.data) : []

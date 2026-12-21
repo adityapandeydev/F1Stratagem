@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { getJson } from '../api/client'
@@ -93,6 +94,7 @@ export function Directory({ kind }: { kind: Kind }) {
   const [shown, setShown] = useState(PAGE)
   const L = labels[kind], columns = columnsOf[kind]
   const title = L.title
+  useTitle(title)
   const data = state.status === 'ok' ? state.data : null
   const rows = useMemo(() => {
     if (!data) return []

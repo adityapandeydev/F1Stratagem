@@ -320,7 +320,7 @@ function CarOnly({ m, year, event, noun, catalogText }: { m: ReturnType<typeof m
       <li className={methodStepsLi}><b className={methodStepsB}>*</b><span><strong className="text-ink">Rookies are marked.</strong> With few teammate races their split is less certain.</span></li>
     </ol>
     <h4 className="mt-1 mb-2 text-muted text-[11px] font-bold tracking-[.14em] uppercase">Biggest driver effects · {noun} · before {skills.status === 'ok' && skills.data ? shortName(skills.data.event.name) : year}</h4>
-    {skills.status === 'loading' ? <Loading shape="bars" rows={6}/> : !shown.length ? <Empty>No driver estimates for {year}.</Empty>
+    {skills.status === 'loading' ? <Loading shape="bars" rows={6}/> : skills.status === 'error' && skills.error.status !== 404 ? <ErrorState message="The driver estimates could not be loaded." retry={() => location.reload()}/> : !shown.length ? <Empty>No driver estimates for {year}.</Empty>
       : <ul className="gap-0.5 grid">{shown.map(r => <li key={r.driver.id} className="tint py-2 gap-3 grid grid-cols-[minmax(0,1.4fr)_1fr_70px] items-center text-[13.5px]" style={colour(r.team?.name, year)}
         {...tip({ who: r.driver.name, side: `${r.comparisons} comparisons`, big: `${Math.abs(r.skill_pct!).toFixed(2)} %`, say: `of lap time ${r.skill_pct! < 0 ? 'quicker' : 'slower'} than the average driver`, foot: `give or take ${(r.skill_sd_pct ?? 0).toFixed(2)} %` })}>
         <span className="pace-team"><i/>{r.driver.name}<small>{r.team ? teamDisplayName(r.team.name, year) : ""}</small></span>
@@ -329,6 +329,5 @@ function CarOnly({ m, year, event, noun, catalogText }: { m: ReturnType<typeof m
         <b className="text-right tabular-nums">{r.skill_pct! < 0 ? '−' : '+'}{Math.abs(r.skill_pct!).toFixed(2)} %</b>
       </li>)}</ul>}
     <Method m={paceSkill}/>
-    {skills.status === 'error' && <ErrorState message="The driver estimates could not be loaded." retry={() => location.reload()}/>}
   </Card>
 }

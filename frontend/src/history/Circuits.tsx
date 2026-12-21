@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Frames } from '../ui/Frames'
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router'
@@ -37,6 +38,7 @@ const span = (a?: number | null, b?: number | null) => a == null ? '–' : a ===
 /** Every circuit that held a championship race, and those on the newest calendar still to hold one: a tile each with
  *  the drawing of its latest layout. */
 export function CircuitsIndex() {
+  useTitle('Circuits')
   const state = useApi(signal => getJson<HistoryCircuits>('/api/v1/history/circuits', signal), [])
   const [filter, setFilter] = useState<'All' | 'Active'>('All')
   const [order, setOrder] = useState<Order>('Races')
@@ -102,9 +104,10 @@ type ZoneOption = typeof zoneLabel[keyof typeof zoneLabel]
 export function CircuitPage() {
   const id = useParams().circuit ?? ''
   const state = useApi(signal => getJson<HistoryCircuit>('/api/v1/history/circuits/' + id, signal), [id])
-  if (state.status === 'error' && state.error.status === 404) return <NotFound/>
   const d = state.status === 'ok' ? state.data : null
   const c = d?.circuit
+  useTitle(c?.name ?? (state.status === 'loading' && 'Circuit'))
+  if (state.status === 'error' && state.error.status === 404) return <NotFound/>
   return <main className={`seasons championship circuit-page ${seasonsClass}`} aria-labelledby="circuit-title">
     <header className="champ-heading">
       <div><Link className="mb-2.5 inline-block text-muted text-[13px] font-semibold hover:text-ink" to="/history/circuits">← All circuits</Link>

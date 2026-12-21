@@ -38,6 +38,8 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/ratings/all-time` | One rating for every driver's whole career since 1950, ranked by peak or by current rating |
 | `/methods` | How we measure, and the glossary |
 
+The browser tab names what the page shows, the closest thing first: "Belgian GP 2024 · Race story · F1 Stratagem".
+
 ### Analysis views
 
 | View | Season | One race |
@@ -176,6 +178,7 @@ The page follows the state of the weekend:
 |---|---|
 | Before a weekend | Countdown, sessions in the reader's time, chance of rain, circuit |
 | A session is running | Track map with the cars, timing, clock, weather, flags and race control |
+| The feed has been silent for two minutes | "No signal since" with the time of its last message; the last positions stay |
 | Between sessions | The countdown to the next session |
 | Before the season | The countdown to its opening |
 

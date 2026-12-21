@@ -4,18 +4,19 @@ import { Frame, by, type Picture, type Shape } from '../share/Picture'
 import type { AllTimeDriver } from '../api/types/ratings-all-time'
 import { gapSaid, reached, type By } from './AllTime'
 import { CATS, chipStyle, code, step, two, whole, type CardStats, type FieldRow, type Scores } from './RatingsViews'
+import { surname } from '../analysis/picked'
 
 /** A driver's rating: the overall large, the seven categories as bars. */
 export function ratingPicture({ name, team, year, overall, rank, of, scores, stats, strong, weak, when }: {
   name: string; team: string; year: number; overall: number | null; rank: number; of: number; scores: Scores; stats: CardStats
   strong: string | null; weak: string | null; when: string[] }): Picture {
-  const parts = name.split(' '), last = parts.pop(), race = when.length > 1 && /Round/.test(when[0])
+  const last = surname(name), first = name.slice(0, -last.length).trim(), race = when.length > 1 && /Round/.test(when[0])
   return { title: name, draw: shape => {
     const who = <div className="flex items-center" style={{ gap: by(shape, 24, 24, 34) }}>
       <div className="relative flex-none text-white [background:linear-gradient(160deg,var(--series),color-mix(in_srgb,var(--series)_62%,#000))]" style={{ width: by(shape, 118, 118, 170), height: by(shape, 132, 132, 190), borderRadius: by(shape, 24, 24, 34) }}>
         <small className="absolute left-[13%] top-[9%] font-[750] tracking-[.04em]" style={{ fontSize: by(shape, 19, 19, 27) }}>{code(name)}</small>
         <b className="absolute right-[13%] bottom-[5%] font-[780] leading-none" style={{ fontSize: by(shape, 60, 60, 88) }}>{rank}</b></div>
-      <div className="sp-title">{parts.join(' ')}<br/>{last}</div></div>
+      <div className="sp-title">{first}<br/>{last}</div></div>
     const figure = <div><div className="sp-thin -ml-[.05em]" style={{ fontSize: by(shape, 190, 250, 270) }}>{overall == null ? '–' : two(overall)}</div>
       <div className="sp-sub">{rank === 1 ? `Best ${race ? 'drive of the race' : 'of the season'}` : `No. ${rank} of ${of}`}, out of 10</div></div>
     const bars = <div className="sp-bars">{CATS.map(([k, label]) => <div key={k} className="sp-bar" style={{ '--v': `${Math.min(100, (scores[k] ?? 0) / 1.2)}%`, ...(k === strong ? { '--c': 'var(--series)' } : k === weak ? { '--c': 'var(--weak)' } : {}) } as object}>

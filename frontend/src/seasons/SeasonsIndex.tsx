@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Link } from 'react-router'
 import type { MouseEvent } from 'react'
 import { useApi } from '../api/useApi'
@@ -19,6 +20,7 @@ const champNameSpan = 'overflow-hidden grid text-ellipsis'
 
 /** Every season, newest first, grouped by decade; a season opens its page. */
 export function SeasonsIndex() {
+  useTitle('Seasons')
   const state = useApi(seasonsList, [])
   return <main className="seasons gap-[clamp(22px,2vw,32px)] grid" aria-labelledby="seasons-title">
     <HistoryNav/>

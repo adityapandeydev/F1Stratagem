@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Hold } from '../motion/Hold'
 import { Frames } from '../ui/Frames'
 import { useRef, useState } from 'react'
@@ -9,7 +10,7 @@ import type { RatingsRace as RatingsRaceResponse } from '../api/types/ratings-ra
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { ratingsDrive } from '../methods/ratings'
-import { seasonsList } from '../seasons/shared'
+import { seasonsList, shortName } from '../seasons/shared'
 import { Empty, ErrorState } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
@@ -51,6 +52,7 @@ function SeasonPage({ year, career, round: r, years }: { year: number; career: b
   const on = view.current
   const options = [{ id: 'season', label: `Season ${year}` }, ...[...races].reverse().map(x => ({ id: String(x.round), label: x.name, short: `R${x.round}` }))]
   const shown = r ? races.find(x => x.round === r) : null
+  useTitle(career ? 'All time' : shown ? `${shortName(shown.name)} ${year}` : String(year), 'Ratings')
   return <main className="championship ratings [--chip:#6f78ff] [--weak:#ff9f0a] light:[--chip:#4f58e6] light:[--weak:#d97706]" aria-labelledby="ratings-title">
     <header className="champ-heading">
       <div><p className="eyebrow">{career ? `All time · 1950 to ${all.status === 'ok' && all.data ? `the ${all.data.race} ${all.data.season}` : 'today'}` : <>{year} · {shown ? `round ${shown.round} · ${shown.name}` : !here && season.status !== 'error' ? 'season' : `${races.length} Grands Prix rated${races.length ? ' · after the ' + races[races.length - 1].name : ''}`}</>}</p>

@@ -1,6 +1,8 @@
 // Lap explorer: ride along two or three laps of a weekend metre by metre - qualifying laps, runs, sprint and race laps - the
 // track (flat or in 3D with its height), the cars moving on it, a live readout, where the time went, and the telemetry.
 // Everything follows one playback time.
+import { useTitle } from '../ui/title'
+import { seasonsList } from '../seasons/shared'
 import { useLeave } from '../motion/leave'
 import { Frames } from '../ui/Frames'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -22,6 +24,7 @@ import { distAt, FLAG_NAMES, indexAt, lapClock, lapFlags, lapLabel, makeLap, MIN
 import { Telemetry } from './Telemetry'
 import { RAMP, Track3D, type TrackMode } from './Track3D'
 import { tip } from '../ui/tip'
+import { surname } from '../analysis/picked'
 import './laps.css'
 
 const lxKey = 'mr-1.5 inline-block align-[-1px]'
@@ -33,7 +36,7 @@ const lxPopButton = 'disabled:opacity-40 disabled:cursor-default aria-selected:b
 const lxPopButtonClass = 'disabled:cursor-default disabled:opacity-40 aria-selected:bg-pressed aria-selected:text-ink [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:hover:text-ink'
 const isBestSpan = 'text-muted [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]'
 
-const FIRST = 2018, LAST = 2026
+const FIRST = 2018
 type Shown = { d: EventLapExplorer; map: CircuitMap | null }
 
 /** The last good value of an API state: shown while the next one loads, so the page stays and only new data moves in. */
@@ -70,8 +73,12 @@ function matchingLap(laps: ExplorerLap[], from: ExplorerLap | undefined, number:
 
 export function LapExplorerPage() {
   const [search, setSearch] = useSearchParams()
-  const season = Number(search.get('y')) || LAST
-  const seasonState = useApi(signal => getJson<SeasonLapExplorer>(`/api/v1/seasons/${season}/lap-explorer`, signal), [season])
+  useTitle('Lap explorer')
+  // the newest season that has raced, unless the address names one
+  const seasons = useApi(seasonsList, [])
+  const last = seasons.status === 'ok' ? Math.max(...seasons.data.seasons.map(s => s.season)) : seasons.status === 'error' ? new Date().getFullYear() : null
+  const season = Number(search.get('y')) || last
+  const seasonState = useApi(signal => season ? getJson<SeasonLapExplorer>(`/api/v1/seasons/${season}/lap-explorer`, signal) : new Promise<SeasonLapExplorer>(() => {}), [season])
   const weekends = seasonState.status === 'ok' ? seasonState.data.weekends : []
   const open = weekends.filter(w => w.sessions.some(x => x.available))
   const event = search.get('e') ?? open[open.length - 1]?.event_key ?? ''
@@ -139,7 +146,7 @@ export function LapExplorerPage() {
     return () => removeEventListener('keydown', key)
   }, [t, tMax])
 
-  const seasonOptions = Array.from({ length: LAST - FIRST + 1 }, (_, k) => String(LAST - k)).map(y => ({ id: y, label: y }))
+  const seasonOptions = (last ? Array.from({ length: last - FIRST + 1 }, (_, k) => String(last - k)) : []).map(y => ({ id: y, label: y }))
   // weekends without explorable laps stay in the list with their reason, and cannot be picked
   const why = (w: typeof weekends[number]) => w.sessions.map(x => x.reason).find(Boolean) ?? 'no laps measured'
   const weekendOptions = weekends.map(w => {
@@ -156,7 +163,7 @@ export function LapExplorerPage() {
     set({ l: [...new Set(next)].join(',') || null })
   }
 
-  const title = d ? `${d.event.season} ${d.event.name}` : `${season}`
+  const title = d ? `${d.event.season} ${d.event.name}` : `${season ?? ''}`
   const shownSessions = [...new Set(laps.map(l => SESSION_NAMES[l.info.session]))].join(' vs ')
   return <main className="championship lx" aria-labelledby="lx-title">
     <header className="champ-heading">
@@ -166,7 +173,7 @@ export function LapExplorerPage() {
         <p className="mt-2.5 text-muted text-[15px]">Ride along two laps of a weekend, metre by metre: qualifying, sprint or race. Drag the track or the traces; everything follows.</p>
       </div>
       <div className="lx-pickers gap-2.5 flex items-end flex-nowrap">
-        <span className="lx-season"><ChampionshipPicker docked={false} label="Season" caption={String(season)} value={String(season)} options={seasonOptions}
+        <span className="lx-season"><ChampionshipPicker docked={false} label="Season" caption={String(season ?? '')} value={String(season ?? '')} options={seasonOptions}
           onChange={y => setSearch(new URLSearchParams({ y }), { replace: true })}/></span>
         <ChampionshipPicker docked={false} label="Weekend" caption={d ? `R${d.event.round} · ${d.event.name.replace(' Grand Prix', '')}` : 'Pick a weekend'}
           value={event} options={weekendOptions} onChange={pickWeekend}/>
@@ -297,7 +304,7 @@ function Readout({ lap, d, year }: { lap: Lap; d: number; year: number }) {
   const k = indexAt(lap, d)
   const speed = lap.speed[k], thr = lap.throttle[k], brake = lap.brake[k], gear = lap.gear[k]
   return <div className="px-4.5 py-3.5 rounded-[20px] border border-[color-mix(in_srgb,var(--c)_35%,transparent)] bg-transparent bg-[linear-gradient(150deg,color-mix(in_srgb,var(--c)_12%,transparent),var(--surface-2)_55%)]" style={{ '--c': lap.colour } as React.CSSProperties}>
-    <div className="lx-gauge-head gap-2.5 flex items-center"><span className="rounded-[3px] flex-none inline-block w-1 h-5.5 bg-(color:--c)"/><b className="text-[16px]">{lap.who.name.split(' ').slice(-1)[0]}</b>
+    <div className="lx-gauge-head gap-2.5 flex items-center"><span className="rounded-[3px] flex-none inline-block w-1 h-5.5 bg-(color:--c)"/><b className="text-[16px]">{surname(lap.who.name)}</b>
       <small className="text-quiet text-[12px]">{teamDisplayName(lap.who.driver.team.name, year)}</small>
       <span className="lx-chip fl-num">{Math.round(d)} m{gear != null ? ` · gear ${gear}` : ''}</span></div>
     <div className="lx-gauge-grid fl-num mt-3 gap-3.5 grid grid-cols-[1fr_1fr]">

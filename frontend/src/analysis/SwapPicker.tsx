@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import { surname } from './picked'
 
 const searchHeadSmall = 'text-[11px] tracking-normal'
 
@@ -8,7 +9,7 @@ const searchHeadSmall = 'text-[11px] tracking-normal'
 export type SearchChoice = { id: string; label: string; detail?: string; last: number; current: boolean }
 
 const decade = (y: number) => Math.floor(y / 10) * 10
-const byLast = (name: string) => name.split(' ').slice(-1)[0] + ' ' + name
+const byLast = (name: string) => surname(name) + ' ' + name
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /** `show`: how the caption is drawn when it is more than plain text. */

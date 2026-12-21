@@ -16,6 +16,7 @@ import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { SeasonTeammates } from '../api/types/season-teammates'
 import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
 import { tip } from '../ui/tip'
+import { surname } from './picked'
 
 const fieldTableTd = 'last:rounded-l-none last:rounded-r-[11px]'
 const psColheadsSpan = 'upto-900:[&:nth-child(3)]:hidden upto-900:[&:nth-child(6)]:hidden'
@@ -30,7 +31,7 @@ const median = (xs: number[]) => {
 }
 const pct = (v: number) => '+' + v.toFixed(2) + ' %'
 /** A three-letter code from a name (the API's pace list carries names only). */
-const code = (name: string) => name.split(' ').slice(-1)[0].normalize('NFD').replace(/\p{M}/gu, '').slice(0, 3).toUpperCase()
+const code = (name: string) => surname(name).normalize('NFD').replace(/[\p{M} ]/gu, '').slice(0, 3).toUpperCase()
 const avg = (s: number, n: number) => n ? s / n : null
 const one = (v: number) => v.toFixed(1)
 const metrics: Metric[] = [
@@ -133,7 +134,7 @@ function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ra
       {pick.map((r, i) => { const v = m.value(r), k = ranks.get(m.key)!.get(r.id) ?? 0, of = [...ranks.get(m.key)!.values()].filter(Boolean).length
         const other = pick[1 - i], ko = ranks.get(m.key)!.get(other.id) ?? 0
         return <div key={i} className={'c2-row tint gap-2.5 grid grid-cols-[92px_1fr_70px_72px] items-center text-[12.5px] text-muted [&.best]:text-ink' + (k && (!ko || k < ko) ? ' best' : '')} style={style(r, i)}>
-          <span className="truncate">{r.name.split(' ').slice(-1)[0]}</span>
+          <span className="truncate">{surname(r.name)}</span>
           <span className="rounded-[3px] relative h-1.5 bg-[color-mix(in_srgb,var(--series)_18%,var(--line))]">{k > 0 && <b className="-ml-1.5 -mt-1.5 top-[50%] size-3 rounded-circle absolute bg-(color:--series) [box-shadow:0_0_0_2px_var(--surface)]" style={{ left: `${of > 1 ? (of - k) / (of - 1) * 100 : 100}%` }}/>}</span>
           <span className="text-right tabular-nums">{k ? <>{ord(k)} <small className="text-muted text-[10.5px]">/ {of}</small></> : '–'}</span>
           <span className="text-right tabular-nums [.c2-row.best_&]:font-bold">{v == null ? '–' : m.show(v)}</span>

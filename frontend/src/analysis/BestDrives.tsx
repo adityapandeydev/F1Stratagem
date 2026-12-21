@@ -15,6 +15,7 @@ import { catName, CATS, place, said, two, whole } from '../ratings/RatingsViews'
 import type { RatingDrive, RatingDriveSeason, RatingRule, RatingsDrives } from '../api/types/ratings-drives'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
+import { surname } from './picked'
 
 /* The best drives of every season: the race ratings of the Ratings page, ranked. Every figure comes from the API. */
 
@@ -89,7 +90,7 @@ function Every({ seasons, open, pick, rules }: { seasons: RatingDriveSeason[]; o
             <small className="text-muted text-[12.5px] leading-[1.4] upto-960:col-span-2 upto-960:mt-1">{line(d)}</small></span>
           <span className="contents upto-960:order-3 upto-960:col-span-full upto-960:grid upto-960:grid-cols-7 upto-960:gap-1">{CATS.map(([k]) => <span key={k} className="grid gap-0.5"><Tile d={d} k={k} rule={rules.find(r => r.key === k)} best={score(d, k)?.score === most[k]}/><small className="hidden text-muted text-[10px] text-center upto-960:block">{SHORT[k]}</small></span>)}</span>
           <span className="text-right text-[24px] font-light tracking-[-.03em] tabular-nums">{two(d.overall)}</span>
-          <span className="text-right text-[12.5px] leading-[1.35] upto-960:order-4 upto-960:col-span-full upto-960:text-left"><b className="font-[650]">{s.clear ? 'Clear' : 'Close'}</b>{next && <small className="block text-muted text-[11.5px] upto-960:inline upto-960:ml-2">{next.driver.name.split(' ').slice(-1)[0]}, {place(next.race.name)} {two(next.overall)}</small>}</span>
+          <span className="text-right text-[12.5px] leading-[1.35] upto-960:order-4 upto-960:col-span-full upto-960:text-left"><b className="font-[650]">{s.clear ? 'Clear' : 'Close'}</b>{next && <small className="block text-muted text-[11.5px] upto-960:inline upto-960:ml-2">{surname(next.driver.name)}, {place(next.race.name)} {two(next.overall)}</small>}</span>
         </button> })}
     </div>
     <Method m={bestDrives} c={{ rules }} notes={notes} lead="90 is what that car was good for from that place; more is beyond it. Pick a season to see its ten best drives."/>

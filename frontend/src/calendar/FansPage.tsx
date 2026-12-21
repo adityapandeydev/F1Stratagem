@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
@@ -33,6 +34,7 @@ export function FanCalendarPage() {
   const navigate = useNavigate()
   const cal = useApi(signal => calendarApi.get(Number(id), signal), [id])
   const venues = useApi(signal => calendarApi.venues(signal), [])
+  useTitle(cal.status === 'ok' && cal.data.document.title, 'Fan calendar')
   const [line, setLine] = useState<number | null>(null)
   const [view, setView] = useState<View>('Region')
   const copy = (doc: object) => { localStorage.setItem('f1s.calendar.draft', JSON.stringify({ ...doc, title: '' })); navigate('/calendar/build') }

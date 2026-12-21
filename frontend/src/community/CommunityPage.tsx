@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { Link } from 'react-router'
 import { Card } from '../ui/Card'
 import { CarUpdates } from './WeekendUpdates'
@@ -11,6 +12,7 @@ const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behav
 
 /** The community: every weekend's car updates first, then the news (coming), then the calendars fans published, all equal. */
 export function CommunityPage() {
+  useTitle('Community')
   return <main className="championship" aria-labelledby="community-title">
     <header className="champ-heading">
       <div><p className="eyebrow">Community</p><h1 id="community-title" className="tracking-[-.045em]">Community</h1>

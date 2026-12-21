@@ -1,3 +1,4 @@
+import { useTitle } from '../ui/title'
 import { useEffect } from 'react'
 import { Link, useLocation } from 'react-router'
 import { Card } from '../ui/Card'
@@ -9,6 +10,7 @@ const EYEBROW: Record<string, string> = { Car: 'Analysis · Car', Race: 'Analysi
 /** How we measure: the glossary, then every card's method, folded, by where it is on the site. The ? on a card opens the same text. */
 export function MethodsPage() {
   const { hash } = useLocation()
+  useTitle('How we measure')
   useEffect(() => {  // a card's link opens its method and brings it into view
     const el = hash && document.getElementById(decodeURIComponent(hash.slice(1)))
     if (el instanceof HTMLDetailsElement) { el.open = true; requestAnimationFrame(() => el.scrollIntoView({ block: 'center' })) }
