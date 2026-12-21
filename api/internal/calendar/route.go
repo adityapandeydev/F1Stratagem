@@ -1,7 +1,10 @@
 package calendar
 
 import (
+	"cmp"
+	"maps"
 	"math"
+	"slices"
 	"sort"
 	"time"
 )
@@ -345,13 +348,19 @@ func (p *problem) search(limit time.Duration) route {
 }
 
 // weeks: the race weekends (1 to Weekends) of an order, spread as evenly as the rules allow (least squared difference between each gap and
-// the even gap), found by dynamic programming over the same states.
+// the even gap), found by dynamic programming over the same states. States are taken in order, so that of equally even
+// spreads the same one is always chosen.
 func (p *problem) weeks(order []int) []int {
 	const W = Weekends
 	n := len(order)
 	even := float64(W-1) / float64(max(1, n-1))
 	type key struct{ w, r, s int }
 	inf := math.Inf(1)
+	inOrder := func(m map[key]float64) []key {
+		return slices.SortedFunc(maps.Keys(m), func(a, b key) int {
+			return cmp.Or(cmp.Compare(a.w, b.w), cmp.Compare(a.r, b.r), cmp.Compare(a.s, b.s))
+		})
+	}
 	cost := make([]map[key]float64, n)
 	from := make([]map[key]key, n)
 	cost[0], from[0] = map[key]float64{}, map[key]key{}
@@ -363,7 +372,8 @@ func (p *problem) weeks(order []int) []int {
 	for i := 1; i < n; i++ {
 		cost[i], from[i] = map[key]float64{}, map[key]key{}
 		v := order[i]
-		for k, c := range cost[i-1] {
+		for _, k := range inOrder(cost[i-1]) {
+			c := cost[i-1][k]
 			try := func(b, r, s int) {
 				if p.blocked[v][b] {
 					return
@@ -391,8 +401,8 @@ func (p *problem) weeks(order []int) []int {
 		}
 	}
 	end, bc := key{}, inf
-	for k, c := range cost[n-1] {
-		if k.s == 1 && c < bc {
+	for _, k := range inOrder(cost[n-1]) {
+		if c := cost[n-1][k]; k.s == 1 && c < bc {
 			end, bc = k, c
 		}
 	}

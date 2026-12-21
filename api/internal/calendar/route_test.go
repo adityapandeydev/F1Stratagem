@@ -3,6 +3,7 @@ package calendar
 import (
 	"fmt"
 	"strings"
+	"slices"
 	"testing"
 	"time"
 )
@@ -168,5 +169,22 @@ func TestRotationShare(t *testing.T) {
 	}
 	if got := requestProblems(BuildRequest{Permanent: mk(11, "q"), Rotations: rot(12)}, venues); len(got) != 1 {
 		t.Errorf("23 races, 12 rotating: %v", got)
+	}
+}
+
+// Of equally even spreads the same one is always chosen.
+func TestWeeksAreTheSameEveryTime(t *testing.T) {
+	coords := make([][2]float64, 17)
+	order := make([]int, len(coords))
+	for i := range coords {
+		coords[i], order[i] = [2]float64{0, float64(i)}, i
+	}
+	p := newProblem(coords, func(int, int) bool { return false })
+	first := p.weeks(order)
+	checkRules(t, &p, first)
+	for range 50 {
+		if again := p.weeks(order); !slices.Equal(first, again) {
+			t.Fatalf("weekends changed: %v, then %v", first, again)
+		}
 	}
 }
