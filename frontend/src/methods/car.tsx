@@ -1,5 +1,6 @@
 import { T } from '../ui/Term'
 import { method, type Part } from './method'
+import { KINDS_SAID } from '../analysis/cornerKinds'
 
 const at = (view: string) => `/analysis?view=${view}`
 
@@ -7,11 +8,11 @@ const at = (view: string) => `/analysis?view=${view}`
 const LAP: Part = ['The lap', <>Each driver's <T k="clean">clean lap</T>: no car within 2 s ahead at the line or either sector line, green flag, dry
   tyres, put on distance from the car's telemetry. Qualifying in the dry only: a session where anyone ran intermediates or wets is left out.</>]
 const SECTIONS: Part = ['The sections', <>A straight is at least 200 m at full throttle on the session's reference lap (the median of the five quickest
-  drivers). A corner section is everything between two straights, braking, turning and the run back to full throttle, named by its lowest speed: slow
-  under 120 km/h, medium 120–200, fast 200 and over. A straight's time includes the speed carried in from the corner before it; the sections add up to
+  drivers). A corner section is everything between two straights, braking, turning and the run back to full throttle, named by its lowest speed:
+  {' '}{KINDS_SAID}. A straight's time includes the speed carried in from the corner before it; the sections add up to
   the lap time.</>]
-const APEX: Part = ['Apex speed', <>The lowest speed within 60 m of the turn (at most halfway to the next turn) on each driver's <T k="measured">measured
-  lap</T>; in a flat-out turn, the speed through it.</>]
+const APEX: Part = ['Apex speed', <>The lowest speed within 60 m of the turn (at most halfway to the next turn), on average over all of a driver's laps within 1 % of their best;
+  in a flat-out turn, the speed through it. The track gets quicker during qualifying: what the same drivers gained from one part to the next is evened out, so every figure stands for the last part.</>]
 const RATE: Part = ['How exact', 'Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest.']
 
 export const cpSections = method({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: () => [
@@ -28,11 +29,11 @@ export const cpCorner = method({ id: 'car-corner', area: 'Car', card: 'Every cor
   ['Moving around', 'Click a turn on the map or use the arrows to move between turns.'],
   ['Under the ranking', "The fastest through the turn on this layout in each season's dry qualifying and sprint qualifying from 2018, up to this weekend. Car speeds differ across rule eras, so the years compare cars as much as drivers."],
   ['Braking point', "How far before their lowest speed in the turn each driver's speed began to fall (the highest speed before it, back to the previous turn and at most 600 m), with the speed there. Only turns taking 30 km/h or more off have one."],
-  ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m.']] })
+  ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m. Braking is measured on one lap, the driver’s measured lap, and so is the lowest speed beside it.']] })
 
 export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What each circuit asks for', at: at('car-profile'), parts: () => [
   ['Flat out', "The share of the session's quickest lap spent on straights."],
-  ['The kinds', 'A corner section runs from the end of one straight to the start of the next. Slow: lowest speed under 120 km/h; medium: 120–200 km/h; fast: 200 km/h and over. A corner taken without lifting belongs to the straight.'],
+  ['The kinds', `A corner section runs from the end of one straight to the start of the next. Its kind comes from its lowest speed: ${KINDS_SAID}. A corner taken without lifting belongs to the straight.`],
   ['Average through the corners', 'The length of all corner sections over the time spent in them, on the same lap.'],
   ['The map', 'Further right, more of the lap is flat out; higher up, the corners are faster. Drawings that would lie on each other are moved apart: a thin line leads back to the place the figures give.'],
   ['Most like it', 'The three circuits of the season whose shares of straights, slow, medium and fast corners differ least.'],
@@ -57,7 +58,7 @@ export const carSummary = method({ id: 'car-summary', area: 'Car', card: 'The ca
   ['Full throttle', 'The share of the lap with the throttle at 98 % or more. A car that is quick through the corners reaches full throttle sooner, so a high share is not only the engine.']] })
 
 const FIT_LAP: Part = ['The lap', <>Each driver's fastest <T k="clean">clean lap</T> of <T k="dry">dry</T> qualifying, split into straights (at least
-  200 m at full throttle) and the corner sections between them by their lowest speed: slow under 120 km/h, medium 120–200, fast 200 and over.</>]
+  200 m at full throttle) and the corner sections between them by their lowest speed: {KINDS_SAID}.</>]
 const STRENGTH: Part = ['A strength', <>A car's time in each kind of section against the <T k="median">median car</T>, with its overall lap gap taken out.</>]
 
 export const fitKinds = method<{ who: 'Cars' | 'Drivers'; min: number }>({ id: 'fit-kinds', area: 'Car', card: 'What each car is good at', at: at('circuit-fit'), parts: c => [
@@ -69,7 +70,7 @@ export const fitKinds = method<{ who: 'Cars' | 'Drivers'; min: number }>({ id: '
 
 export const cornerRanks = method<{ turns: number; sessions: number }>({ id: 'corner-ranks', area: 'Car', card: 'Who is best in each type of corner', at: at('car-profile'), parts: c => [
   ['The figure', 'How much slower than the best a car or driver is at the slowest point of such a corner, in km/h or in % of that speed. Every numbered turn of every dry qualifying and sprint qualifying of the season counts, from all laps within 1 % of the driver’s own best.'],
-  ['Slow, medium, fast', 'By how fast the quickest laps go through the slowest point of the turn: under 120 km/h, 120 to 185, and from 185. A turn taken flat out tells more of the engine and the wings than of cornering and is left out.'],
+  ['Slow, medium, fast', `By how fast the quickest laps go through the slowest point of the turn: ${KINDS_SAID}. A turn taken flat out tells more of the engine and the wings than of cornering and is left out.`],
   ['The season', 'Every turn has its own speed, and what is compared is the difference from it, turn by turn. So a missed weekend, or one without fast corners, costs nobody anything.'],
   ['The track gets quicker', 'From one part of qualifying to the next. What the same drivers gained in those corners is taken off, so nobody looks slow only for being out in the first part.'],
   ['Teams and drivers', 'A team is its quicker driver of each session. A driver’s speed includes what the car gives: teammates are the fair comparison.'],
@@ -100,7 +101,7 @@ const NO_TOW = (old?: boolean): Part => ['No tow', <>Laps more than 1 s behind t
 export const tsSeason = method<{ who: string }>({ id: 'top-season', area: 'Car', card: 'Qualifying top speed', at: at('top-speed'), parts: c => [
   ['The figure', <>In each qualifying session, the {c.who === 'Teams' ? "team's" : c.who === 'Drivers' ? "driver's" : "team's or driver's"} highest speed at any of the four speed traps on a lap with no tow (more than 1 s behind the car ahead at every timing line), against the median's. The season figure averages those, leaving out each one's best and worst session; + is faster than the median.</>],
   ['Which laps', "Laps within 107 % of the session's fastest."],
-  ['In the corners', 'The typical gap through slow, medium and fast corners to the quickest: the average of the three Car profile columns.'],
+  ['In the corners', 'How much slower than the quickest at the slowest point of the corners, in % of that speed: the average of slow, medium and fast corners in “Who is best in each type of corner” (Car profile).'],
   ['Reading it', "A line that falls from left to right is a car trimmed for low drag, one that climbs a car with more wing. Top speed shows that trim (wing level and engine), not only the engine's power."]] })
 
 export const tsLaps = method<{ year: number; quali: boolean }>({ id: 'top-laps', area: 'Car', card: 'Every lap\'s top speed', at: at('top-speed'), parts: c => [
@@ -111,7 +112,7 @@ export const tsLaps = method<{ year: number; quali: boolean }>({ id: 'top-laps',
 
 export const tsDrag = method({ id: 'top-drag', area: 'Car', card: 'Low drag or high downforce', at: at('top-speed'), parts: () => [
   ['On the straight', "The driver's best top speed on a lap without a tow (their best if every lap was towed)."],
-  ['In the corners', <>The average <T k="apex">apex speed</T> over the session's corners on their measured lap (Car profile), flat-out turns left out.</>],
+  ['In the corners', <>The average <T k="apex">apex speed</T> over the session's corners, as in “Every corner” (Car profile), flat-out turns left out.</>],
   ['Reading it', "Both lists run from the quickest down. A line that falls from left to right is a car trimmed for low drag, one that climbs a car with more wing."]] })
 
 export const tsTow = method<{ year: number }>({ id: 'top-tow', area: 'Car', card: 'What the tow gave', at: at('top-speed'), parts: c => [

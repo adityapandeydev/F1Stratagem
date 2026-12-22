@@ -5,6 +5,7 @@ import type { RaceSummary } from '../api/types/season-races'
 import { Segments } from '../championship/Segments'
 import { raceCode } from '../championship/season'
 import { circuitsAsk } from '../methods/car'
+import { KIND_SPEEDS } from './cornerKinds'
 import { eventKey, shortName } from '../seasons/shared'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
@@ -16,7 +17,7 @@ import { circuitsAskTable } from './tables'
 import { count } from './Tyre'
 
 const KINDS = ['straight', 'slow', 'medium', 'fast'] as const
-const SPEEDS: Record<string, string> = { straight: '', slow: 'under 120 km/h', medium: '120 to 200', fast: '200 and over' }
+const SPEEDS: Record<string, string> = { straight: '', ...KIND_SPEEDS }
 const SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow', medium: 'Medium', fast: 'Fast' }
 const pct = (v: number | undefined) => Math.round((v ?? 0) * 100)
 

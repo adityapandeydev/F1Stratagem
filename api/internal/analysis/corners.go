@@ -13,10 +13,11 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Corner types by the reference lap's lowest speed in a corner section (km/h).
+// The kind of a corner by its lowest speed (km/h): slow, medium from the first, fast from the second. The same on every page, and as the
+// products have them (services/analysis corners.rs).
 const (
-	slowBelow   = 120.0
-	mediumBelow = 200.0
+	mediumFrom = 120
+	fastFrom   = 200
 )
 
 // sectionKinds in display order: straights (full throttle for at least 200 m on the session's reference lap), then the
@@ -27,9 +28,9 @@ func sectionKind(straight bool, minSpeed float64) string {
 	switch {
 	case straight:
 		return "straight"
-	case minSpeed < slowBelow:
+	case minSpeed < mediumFrom:
 		return "slow"
-	case minSpeed < mediumBelow:
+	case minSpeed < fastFrom:
 		return "medium"
 	default:
 		return "fast"
@@ -59,9 +60,9 @@ type CornerDriver struct {
 	ByKind   map[string]float64 `json:"by_kind"`
 }
 
-// CornerTurn is a numbered turn: the lowest speed within 60 m of it per driver (same order as the drivers; null when
-// not measured) and the session's highest of them. Kind "flat" when the turn sits on a straight, else slow, medium or
-// fast by the field's median apex speed.
+// CornerTurn is a numbered turn: each driver's lowest speed within 60 m of it, the mean of their laps within 1 % of their best with the
+// track as it was in the last part of the session (same order as the drivers; null when not measured), and the highest of them. Kind
+// "flat" when the turn sits on a straight, else slow, medium or fast by the field's own speed there (product telemetry.corner_speeds).
 type CornerTurn struct {
 	Turn      string     `json:"turn"`
 	DistanceM float64    `json:"distance_m"`
@@ -72,13 +73,15 @@ type CornerTurn struct {
 	// and including this weekend; Record: the fastest of them.
 	Seasons []TurnBest `json:"seasons"`
 	Record  *TurnBest  `json:"record"`
+	// The lowest speed on the measured lap itself, the one the braking belongs to (same order as the drivers).
+	LapSpeeds []*float64 `json:"lap_speeds"`
 	// Braking (same order as the drivers): metres before the driver's apex where braking began, and the speed there;
 	// null when the turn took under 30 km/h off (or not measured).
 	BrakeM []*float64 `json:"brake_m"`
 	Entry  []*float64 `json:"entry_speed"`
 }
 
-// TurnBest is the highest apex speed through a turn in a set of sessions, and whose lap it was.
+// TurnBest is the highest speed through a turn in a set of sessions, and whose it was.
 type TurnBest struct {
 	Season   int     `json:"season"`
 	EventKey string  `json:"event_key"`
@@ -157,38 +160,57 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 		}
 		if len(out.Turns) == 0 || out.Turns[len(out.Turns)-1].Turn != turn {
 			n := len(out.Drivers)
-			out.Turns = append(out.Turns, CornerTurn{Turn: turn, DistanceM: at, Speeds: make([]*float64, n), BrakeM: make([]*float64, n), Entry: make([]*float64, n)})
+			out.Turns = append(out.Turns, CornerTurn{Turn: turn, DistanceM: at, Speeds: make([]*float64, n), LapSpeeds: make([]*float64, n), BrakeM: make([]*float64, n), Entry: make([]*float64, n)})
 		}
 		t := &out.Turns[len(out.Turns)-1]
 		if i, ok := index[number]; ok {
 			v := speed
-			t.Speeds[i], t.BrakeM[i], t.Entry[i] = &v, brake, entry
-			t.Best = math.Max(t.Best, speed)
+			t.LapSpeeds[i], t.BrakeM[i], t.Entry[i] = &v, brake, entry
 		}
 	}
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
+	if err := s.turnSpeeds(ctx, sessionID, &out); err != nil {
+		return out, err
+	}
 	if err := s.turnRecords(ctx, &out); err != nil {
 		return out, err
 	}
-	// a turn's type: flat on a straight, else by the field's median apex speed
+	return out, nil
+}
+
+// turnSpeeds fills each turn's kind and every driver's speed through it.
+func (s *Store) turnSpeeds(ctx context.Context, session string, out *EventCornersResponse) error {
+	turns, drivers := map[string]*CornerTurn{}, map[string]int{}
 	for i := range out.Turns {
-		t := &out.Turns[i]
-		var v []float64
-		for _, p := range t.Speeds {
-			if p != nil {
-				v = append(v, *p)
-			}
+		out.Turns[i].Kind = "flat"
+		turns[out.Turns[i].Turn] = &out.Turns[i]
+	}
+	for i, d := range out.Drivers {
+		drivers[d.Driver.ID] = i
+	}
+	rows, err := s.pool.Query(ctx, `select turn, kind, coalesce(driver_id, driver_code), speed from analysis.corner_turn_speeds_current where session_id = $1`, session)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var turn, kind, driver string
+		var speed float64
+		if err := rows.Scan(&turn, &kind, &driver, &speed); err != nil {
+			return err
 		}
-		t.Kind = "flat"
-		for _, sec := range out.Sections {
-			if t.DistanceM >= sec.StartM && t.DistanceM <= sec.EndM && sec.Kind != "straight" && len(v) > 0 {
-				t.Kind = sectionKind(false, medianOf(v))
-			}
+		t := turns[turn]
+		if t == nil {
+			continue
+		}
+		t.Kind = kind
+		if i, ok := drivers[driver]; ok {
+			t.Speeds[i], t.Best = &speed, math.Max(t.Best, speed)
 		}
 	}
-	return out, nil
+	return rows.Err()
 }
 
 // turnRecords fills each turn's fastest per season on the layout, up to and including this weekend (published weekends
@@ -200,10 +222,10 @@ func (s *Store) turnRecords(ctx context.Context, out *EventCornersResponse) erro
 		out.Turns[i].Seasons = []TurnBest{}
 	}
 	rows, err := s.pool.Query(ctx, `select distinct on (t.turn, c.season) t.turn, c.season, c.event_key, c.session, t.driver_code,
-		coalesce(t.team_id, ''), t.team_name, t.apex_speed
-		from analysis.corner_driver_turns_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
+		coalesce(t.team_id, ''), t.team_name, t.speed
+		from analysis.corner_turn_speeds_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
 		where c.layout_id = $1 and c.event_key <= $2 and not (c.event_key = any($3))
-		order by t.turn, c.season, t.apex_speed desc, c.event_key`, out.Layout, out.Event.EventKey, sealed.Events)
+		order by t.turn, c.season, t.speed desc, c.event_key`, out.Layout, out.Event.EventKey, sealed.Events)
 	if err != nil {
 		return err
 	}
@@ -328,16 +350,6 @@ func cornerDrivers(sections []CornerSection, laps []cornerLap) []CornerDriver {
 	return out
 }
 
-// SeasonCornerEntry is a team's (its quicker driver's lap each session) or a driver's season by section kind: the
-// median over sessions of the gap to the session's quickest time of that kind, in % of it.
-type SeasonCornerEntry struct {
-	Team     TeamRef             `json:"team"`
-	Driver   *LapDriver          `json:"driver,omitempty"`
-	Sessions int                 `json:"sessions"`
-	GapPct   map[string]*float64 `json:"gap_pct"`
-	Counts   map[string]int      `json:"counts"`
-}
-
 // CircuitProfile is one session's lap: share of the quickest lap's time on straights and the corner sections by kind.
 type CircuitProfile struct {
 	EventKey string             `json:"event_key"`
@@ -358,10 +370,8 @@ type CircuitProfile struct {
 }
 
 type SeasonCornersResponse struct {
-	Season   int                 `json:"season"`
-	Teams    []SeasonCornerEntry `json:"teams"`
-	Drivers  []SeasonCornerEntry `json:"drivers"`
-	Circuits []CircuitProfile    `json:"circuits"`
+	Season   int              `json:"season"`
+	Circuits []CircuitProfile `json:"circuits"`
 }
 
 func cornerTeamKey(t TeamRef) string {
@@ -381,7 +391,7 @@ func medianOf(v []float64) float64 {
 }
 
 func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersResponse, error) {
-	out := SeasonCornersResponse{Season: season, Teams: []SeasonCornerEntry{}, Drivers: []SeasonCornerEntry{}, Circuits: []CircuitProfile{}}
+	out := SeasonCornersResponse{Season: season, Circuits: []CircuitProfile{}}
 	rows, err := s.pool.Query(ctx, `select session_id, event_key, round, session, layout_id, measured, reason from analysis.corner_sessions_current
 		where season = $1 and not (event_key = any($2)) order by round, session`, season, sealed.Events)
 	if err != nil {
@@ -418,26 +428,6 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 	if err != nil {
 		return out, err
 	}
-	type acc struct {
-		team   TeamRef
-		driver *LapDriver
-		gaps   map[string][]float64
-		seen   map[string]bool
-	}
-	teams, drivers := map[string]*acc{}, map[string]*acc{}
-	var teamOrder, driverOrder []string
-	add := func(m map[string]*acc, order *[]string, key string, team TeamRef, driver *LapDriver, session string, gaps map[string]float64) {
-		a, ok := m[key]
-		if !ok {
-			a = &acc{gaps: map[string][]float64{}, seen: map[string]bool{}}
-			m[key] = a
-			*order = append(*order, key)
-		}
-		a.team, a.driver, a.seen[session] = team, driver, true // the latest session's name wins
-		for k, v := range gaps {
-			a.gaps[k] = append(a.gaps[k], v)
-		}
-	}
 	for i, id := range ids {
 		sec, ls := secs[id], laps[id]
 		if !out.Circuits[i].Measured || len(ls) == 0 {
@@ -453,60 +443,8 @@ func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersRes
 		if m, ok := maps[out.Circuits[i].Layout]; ok {
 			out.Circuits[i].Outline = m.parts(sec)
 		}
-		pct := func(subset []cornerLap) []map[string]float64 {
-			best := map[string]float64{}
-			kt := make([]map[string]float64, len(subset))
-			for j, l := range subset {
-				kt[j] = kindTimes(sec, l.times)
-				for k, v := range kt[j] {
-					if b, ok := best[k]; !ok || v < b {
-						best[k] = v
-					}
-				}
-			}
-			for j := range kt {
-				for k, v := range kt[j] {
-					kt[j][k] = (v - best[k]) / best[k] * 100
-				}
-			}
-			return kt
-		}
-		// teams: the quicker driver's lap (laps are in lap-time order)
-		var quick []cornerLap
-		seenTeam := map[string]bool{}
-		for _, l := range ls {
-			if key := cornerTeamKey(l.driver.Team); !seenTeam[key] {
-				seenTeam[key] = true
-				quick = append(quick, l)
-			}
-		}
-		for j, g := range pct(quick) {
-			add(teams, &teamOrder, cornerTeamKey(quick[j].driver.Team), quick[j].driver.Team, nil, id, g)
-		}
-		for j, g := range pct(ls) {
-			d := ls[j].driver
-			add(drivers, &driverOrder, d.ID, d.Team, &d, id, g)
-		}
 	}
 	mostAlike(out.Circuits)
-	entry := func(a *acc) SeasonCornerEntry {
-		e := SeasonCornerEntry{Team: a.team, Driver: a.driver, Sessions: len(a.seen), GapPct: map[string]*float64{}, Counts: map[string]int{}}
-		for _, k := range sectionKinds {
-			if v := a.gaps[k]; len(v) > 0 {
-				m := medianOf(append([]float64(nil), v...))
-				e.GapPct[k], e.Counts[k] = &m, len(v)
-			} else {
-				e.GapPct[k] = nil
-			}
-		}
-		return e
-	}
-	for _, k := range teamOrder {
-		out.Teams = append(out.Teams, entry(teams[k]))
-	}
-	for _, k := range driverOrder {
-		out.Drivers = append(out.Drivers, entry(drivers[k]))
-	}
 	return out, nil
 }
 

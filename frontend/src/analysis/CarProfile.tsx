@@ -1,7 +1,7 @@
 import { Hold } from '../motion/Hold'
 import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Method } from '../ui/Method'
+import { Method, type Note } from '../ui/Method'
 import { cpApex, cpCorner, cpSections } from '../methods/car'
 import { api, getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
@@ -117,6 +117,13 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
   </Card>
 }
 
+/** Why a turn or a driver has no speed. */
+function unmeasured(d: EventCorners): (Note | false)[] {
+  const turns = d.turns.filter(t => t.speeds.every(v => v == null)), drivers = d.drivers.filter((_, k) => d.turns.every(t => t.speeds[k] == null))
+  return [turns.length > 0 && ['Turns not shown', `${turns.map(t => `Turn ${t.turn}`).join(', ')}: too close to the next turn for a lowest speed of its own.`],
+    drivers.length > 0 && ['No speeds', `${drivers.map(x => x.driver.code).join(', ')}: no quick lap whose car telemetry can be used for this.`]]
+}
+
 /** Every numbered turn as a slide: the turn lit on the circuit map, the field ranked by apex speed through it. */
 function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: ReturnType<typeof useMap> }) {
   const turns = d.turns.filter(t => t.speeds.some(v => v != null))
@@ -133,7 +140,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
   const switcher = <Segments label="Show" options={['All corners', 'One corner'] as const} value={show} change={setShow}/>
   if (show === 'All corners') return <Card className="champ-full" eyebrow="Corners" title="Every corner, apex speed" table={cornerSpeedTable(d, year)} actions={switcher}>
     <CornerMatrix d={d} year={year} open={open}/>
-    <Method m={cpApex} c={{ full: HEAT_FULL }} lead="Purple: the quickest through the turn, in km/h. The others: km/h slower than it. Click a turn to open it on the map."/>
+    <Method m={cpApex} c={{ full: HEAT_FULL }} notes={unmeasured(d)} lead="Purple: the quickest through the turn, in km/h. The others: km/h slower than it. Click a turn to open it on the map."/>
   </Card>
   return <Card className="champ-full" eyebrow="Corners" title="Every corner" table={cornerSpeedTable(d, year)} actions={switcher}>
     <div className="story-bar gap-3 flex flex-wrap items-center justify-between">
@@ -158,7 +165,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
         </div>
       </div>
     </div>
-    <Method m={cpCorner}/>
+    <Method m={cpCorner} notes={unmeasured(d)}/>
   </Card>
 }
 
@@ -194,7 +201,7 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
 
 /** A turn's braking: each driver's braking point (metres before their apex) and the speed they braked from, latest first. */
 function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorners['turns'][number]; year: number; mark: string; hidden: boolean }) {
-  const ranked = d.drivers.map((o, k) => ({ o, m: t.brake_m[k], v: t.entry_speed[k], apex: t.speeds[k] }))
+  const ranked = d.drivers.map((o, k) => ({ o, m: t.brake_m[k], v: t.entry_speed[k], apex: t.lap_speeds[k] }))
     .filter((r): r is { o: CornerDriver; m: number; v: number; apex: number | null } => r.m != null && r.v != null).sort((a, b) => a.m - b.m)
   const latest = ranked[0]?.m ?? 0, earliest = ranked[ranked.length - 1]?.m ?? 0
   return <section className="flex-[0_0_100%] min-w-0" aria-hidden={hidden} inert={hidden}>

@@ -4,6 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { ocFollow } from '../methods/race'
+import { KIND_SPEEDS } from './cornerKinds'
 import { Segments } from '../championship/Segments'
 import { shortName } from '../seasons/shared'
 import type { FollowingPart, FollowingPartValue, SeasonFollowing } from '../api/types/season-following'
@@ -146,8 +147,8 @@ function ByGap({ d, sign }: { d: SeasonFollowing; sign: string }) {
 }
 
 const PART: Record<string, [string, string]> = {
-  slow: ['Slow corners', 'under 120 km/h, speed at the slowest point'], medium: ['Medium corners', '120 to 200 km/h'],
-  fast: ['Fast corners', 'over 200 km/h'], top: ['Top speed', 'the fastest point of the lap'] }
+  slow: ['Slow corners', `${KIND_SPEEDS.slow}, speed at the slowest point`], medium: ['Medium corners', KIND_SPEEDS.medium],
+  fast: ['Fast corners', KIND_SPEEDS.fast], top: ['Top speed', 'the fastest point of the lap'] }
 
 /** Where the time goes: each kind of corner and the top speed, this season against the one before. */
 function Parts({ d }: { d: SeasonFollowing }) {

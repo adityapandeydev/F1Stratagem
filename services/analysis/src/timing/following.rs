@@ -17,7 +17,7 @@
 //! Where it goes: the laps within 1 s ([`CLOSE`]) are laid on the car traces. The reference lap is the median of the race's
 //! counted clear laps (over [`CLEAR_S`] behind) on lap fractions; its corners are its lowest speeds at least
 //! [`MIN_DROP_KMH`] below the highest speed in the [`RUN_UP_M`] before them and the lowest within [`APEX_SPAN_M`] either
-//! side. Kind by that lowest speed: slow under 120 km/h, medium 120-200, fast 200 and over (as in the corner checks).
+//! side. Kind by that lowest speed: slow under 120 km/h, medium 120-200, fast 200 and over ([`corner_kind`]).
 //! Per lap and corner: the lowest speed within [`WINDOW_M`] of the corner as % of the reference's lowest there, averaged
 //! over the corners of each kind; and the lap's highest speed (km/h). Each driver's own clear laps of the race (at least
 //! [`MIN_CLEAR`] with a trace) give his level, with his tyres' age and the lap number taken out (least squares); a close
@@ -31,6 +31,7 @@ use anyhow::{Context, Result};
 use nalgebra::{DMatrix, DVector};
 
 use super::session_laps::{judge, Excluded};
+use crate::corners::corner_kind;
 use crate::envelope::extract::{read_laps, Telemetry, TimedLap};
 use crate::envelope::numeric::{interp_all, median};
 use crate::envelope::track::{reference_lap, Trace, STEP_M};
@@ -166,8 +167,7 @@ pub fn corners(speed: &[f64]) -> Vec<(usize, usize)> {
         if before - s[i] < MIN_DROP_KMH {
             continue;
         }
-        let kind = if s[i] < 120.0 { 0 } else if s[i] < 200.0 { 1 } else { 2 };
-        out.push((i, kind));
+        out.push((i, corner_kind(s[i])));
     }
     out
 }

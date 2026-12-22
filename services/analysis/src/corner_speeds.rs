@@ -3,18 +3,19 @@
 //!
 //! - Laps: every measured run lap within 1 % of the driver's own best, so a turn rests on several laps, not on one.
 //! - A turn: the lowest speed within 60 m of it, never past the middle to the next turn. Its kind comes from the field's own speed there
-//!   (the quickest eight laps): slow under 120 km/h, medium under 185, fast from 185. A turn on a flat-out stretch says something of
-//!   the engine and the wings, not of cornering, and is left out.
+//!   (the quickest eight laps): slow under 120 km/h, medium under 200, fast from 200. A turn on a flat-out stretch says something of
+//!   the engine and the wings, not of cornering: it is kept as flat and counts for no season.
 //! - The track gets quicker from one part of qualifying to the next: what the same drivers gained in that kind of turn is taken off, so
 //!   that a driver out in the first part is not slow for that.
 //! - The season: every turn has its speed and every driver his difference to it (least squares), so that a missed weekend, or one
 //!   without fast corners, costs nobody anything. A team is its quicker driver of each session.
+//! - Every session keeps each driver's mean speed at every turn, as the track was in its last part, for the cards of one weekend.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use anyhow::{Context, Result};
 
-use crate::corners::Corners;
+use crate::corners::{corner_kind, Corners};
 use crate::full_skills::exact;
 use crate::pace::median;
 use crate::pipeline::fingerprint::{fingerprint, Inputs};
@@ -29,8 +30,8 @@ const FIELD_LAPS: usize = 8;
 const REACH_M: f64 = 60.0;
 const FIELD_REACH_M: f64 = 110.0;
 pub const KINDS: [&str; 3] = ["slow", "medium", "fast"];
-const MEDIUM_FROM: f64 = 120.0;
-const FAST_FROM: f64 = 185.0;
+/// The kind of a turn on a flat-out stretch, after the three.
+const FLAT: usize = KINDS.len();
 /// Drivers needed in both parts of qualifying to say what the track gained.
 const SAME_DRIVERS: usize = 5;
 /// A single turn counts at most this much for or against a driver (km/h), and how often the fit goes round.
@@ -39,10 +40,6 @@ const ROUNDS: usize = 60;
 /// Turns and sessions a season figure needs.
 const MIN_TURNS: usize = 8;
 pub const MIN_SESSIONS: usize = 3;
-
-fn kind_of(speed: f64) -> usize {
-    if speed < MEDIUM_FROM { 0 } else if speed < FAST_FROM { 1 } else { 2 }
-}
 
 /// One lap through one turn.
 #[derive(Debug, Clone)]
@@ -86,10 +83,11 @@ fn session_passes(session: usize, runs: &[Run], step: f64, turns: &[f64], straig
     let mut out = vec![];
     for (j, &at) in turns.iter().enumerate() {
         let ((i0, i1), (k0, k1)) = (window(j, REACH_M), window(j, FIELD_REACH_M));
-        if i1 < i0 + 2 || straights.iter().any(|(a, b)| *a <= at && at <= *b) {
+        if i1 < i0 + 2 {
             continue;
         }
-        let kind = kind_of(field[k0..=k1].iter().copied().fold(f64::INFINITY, f64::min));
+        let flat = straights.iter().any(|(a, b)| *a <= at && at <= *b);
+        let kind = if flat { FLAT } else { corner_kind(field[k0..=k1].iter().copied().fold(f64::INFINITY, f64::min)) };
         for r in &laps {
             let Some(part) = r.part else { continue };
             let speed = f64::from(r.speed[i0..=i1].iter().copied().fold(f32::INFINITY, f32::min));
@@ -99,14 +97,16 @@ fn session_passes(session: usize, runs: &[Run], step: f64, turns: &[f64], straig
     out
 }
 
-/// Takes off what the same drivers gained from one part of the session to the next, by kind of turn.
-fn even_out(passes: &mut [Pass]) {
+/// Takes off what the same drivers gained from one part of the session to the next, by kind of turn. Returns what they had gained by
+/// the last part, by session and kind.
+fn even_out(passes: &mut [Pass]) -> HashMap<(usize, usize), f64> {
     let mut top: BTreeMap<(usize, usize), BTreeMap<u8, HashMap<(usize, &str), f64>>> = BTreeMap::new();
     for p in passes.iter() {
         let v = top.entry((p.session, p.kind)).or_default().entry(p.part).or_default().entry((p.turn, &p.who)).or_insert(f64::NEG_INFINITY);
         *v = v.max(p.speed);
     }
     let mut gain: HashMap<(usize, usize, u8), f64> = HashMap::new();
+    let mut last = HashMap::new();
     for ((s, k), parts) in &top {
         let mut sum = 0.0;
         for ((_, a), (part, b)) in parts.iter().zip(parts.iter().skip(1)) {
@@ -114,10 +114,12 @@ fn even_out(passes: &mut [Pass]) {
             sum += if d.len() >= SAME_DRIVERS { median(&mut d) } else { 0.0 };
             gain.insert((*s, *k, *part), sum);
         }
+        last.insert((*s, *k), sum);
     }
     for p in passes.iter_mut() {
         p.speed -= gain.get(&(p.session, p.kind, p.part)).copied().unwrap_or(0.0);
     }
+    last
 }
 
 /// One entry's season in one kind of turn.
@@ -163,6 +165,16 @@ fn season(passes: &BTreeMap<(usize, usize, String), f64>, min_sessions: usize) -
     let Some(best) = out.first().map(|x| x.0) else { return vec![] };
     let speed = turn.values().sum::<f64>() / turn.len() as f64 + best;
     out.into_iter().map(|(v, s)| Season { off_kmh: best - v, off_pct: 100.0 * (best - v) / speed, ..s }).collect()
+}
+
+/// Every driver's speeds through every turn of every session: (session, turn, driver, kind) -> their sum and the laps.
+fn through(passes: &[Pass]) -> BTreeMap<(usize, usize, &str, usize), (f64, i32)> {
+    let mut out = BTreeMap::new();
+    for p in passes {
+        let e = out.entry((p.session, p.turn, p.who.as_str(), p.kind)).or_insert((0.0, 0));
+        *e = (e.0 + p.speed, e.1 + 1);
+    }
+    out
 }
 
 /// The mean speed of everybody in `who` through every turn of one kind.
@@ -211,6 +223,8 @@ impl Product for CornerSpeeds {
 
     fn compute(&self, target: &Target, _: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let mut passes: Vec<Pass> = vec![];
+        let mut places: Vec<(String, Vec<String>)> = vec![]; // session id, its turns in order
+        let mut in_session: HashMap<(usize, String), (String, Option<String>, String)> = HashMap::new(); // code, team id, team that day
         let mut name: HashMap<String, (String, Option<String>, String)> = HashMap::new(); // driver -> code, team id, team (the latest)
         let mut team_name: HashMap<String, (Option<String>, String)> = HashMap::new();
         let mut team_of: HashMap<(usize, String), String> = HashMap::new(); // (session, driver) -> team
@@ -227,18 +241,31 @@ impl Product for CornerSpeeds {
                 let key = team_id.clone().unwrap_or_else(|| team.clone());
                 step = r.get(6);
                 name.insert(who.clone(), (r.get(1), team_id.clone(), team.clone()));
+                in_session.insert((session, who.clone()), (r.get(1), team_id.clone(), team.clone()));
                 team_name.insert(key.clone(), (team_id, team));
                 team_of.insert((session, who.clone()), key.clone());
                 quicker.entry((session, key)).or_insert_with(|| (lap_s, who.clone())); // laps come in lap-time order
                 runs.push(Run { who, part: segment.and_then(|s| s.chars().last()?.to_digit(10)).map(|d| d as u8), lap_s, speed: r.get(7) });
             }
-            let turns: Vec<f64> = tx.query("select min(distance_m) from analysis.corner_driver_turns where output_id = $1 group by turn, turn_order order by 1", &[&out])?
-                .iter().map(|r| r.get(0)).collect();
+            let (turns, names): (Vec<f64>, Vec<String>) = tx.query("select min(distance_m), turn from analysis.corner_driver_turns
+                where output_id = $1 group by turn, turn_order order by 1", &[&out])?.iter().map(|r| (r.get::<_, f64>(0), r.get::<_, String>(1))).unzip();
+            places.push((id.to_string(), names));
             let straights: Vec<(f64, f64)> = tx.query("select start_m, end_m from analysis.corner_sections where output_id = $1 and straight", &[&out])?
                 .iter().map(|r| (r.get(0), r.get(1))).collect();
             passes.extend(session_passes(session, &runs, step, &turns, &straights));
         }
-        even_out(&mut passes);
+        let gained = even_out(&mut passes);
+        let mut rows = crate::rows::Rows::of(tx, "analysis.corner_turn_speeds",
+            "output_id, session_id, driver_id, driver_code, team_id, team_name, turn, kind, laps, speed")?;
+        for ((session, turn, who, kind), (sum, laps)) in through(&passes) {
+            let (code, team_id, team) = &in_session[&(session, who.to_string())];
+            let id = (who != code.as_str()).then(|| who.to_string());
+            let speed = sum / laps as f64 + gained[&(session, kind)];
+            let kind = KINDS.get(kind).copied().unwrap_or("flat");
+            rows.add(&[&output_id, &places[session].0, &id, code, team_id, team, &places[session].1[turn], &kind, &laps, &speed])?;
+        }
+        rows.save(tx)?;
+        passes.retain(|p| p.kind != FLAT);
         let sessions = passes.iter().map(|p| p.session).collect::<BTreeSet<_>>().len();
         let mut rows = crate::rows::Rows::of(tx, "analysis.corner_speeds",
             "output_id, season, who, driver_id, driver_code, team_id, team_name, kind, turns, sessions, off_kmh, off_pct")?;
@@ -280,9 +307,10 @@ mod tests {
     fn the_lowest_speed_at_a_turn_and_its_kind() {
         let runs = [run("a", 1, 80.0, 90.0), run("a", 2, 79.5, 92.0), run("a", 2, 83.0, 60.0), run("b", 1, 80.2, 88.0)];
         let p = session_passes(0, &runs, 10.0, &[100.0, 250.0], &[(200.0, 290.0)]);
-        // the slow lap is no quick lap; the turn on the straight is left out
-        assert_eq!(p.iter().map(|x| (x.who.as_str(), x.turn, x.kind, x.speed)).collect::<Vec<_>>(), [("a", 0, 0, 92.0), ("a", 0, 0, 90.0), ("b", 0, 0, 88.0)]);
-        assert_eq!([119.9, 120.0, 184.9, 185.0].map(kind_of), [0, 1, 1, 2]);
+        // the slow lap is no quick lap; the turn on the straight is a flat one
+        assert!(p.iter().filter(|x| x.turn == 1).all(|x| x.kind == FLAT) && p.iter().any(|x| x.turn == 1));
+        assert_eq!(p.iter().filter(|x| x.turn == 0).map(|x| (x.who.as_str(), x.turn, x.kind, x.speed)).collect::<Vec<_>>(), [("a", 0, 0, 92.0), ("a", 0, 0, 90.0), ("b", 0, 0, 88.0)]);
+        assert_eq!([119.9, 120.0, 199.9, 200.0].map(corner_kind), [0, 1, 1, 2]);
     }
 
     #[test]
@@ -294,8 +322,11 @@ mod tests {
                 p.push(Pass { session: 0, turn: 0, kind: 1, who: who.to_string(), part: 2, speed: 152.0 - i as f64 });
             }
         }
-        even_out(&mut p);
+        let gained = even_out(&mut p);
         assert!(p.iter().filter(|x| x.who == "a").all(|x| (x.speed - 150.0).abs() < 1e-9));
+        // as the track was at the end: 2 km/h more for everybody, the one who went out first too
+        assert_eq!(gained[&(0, 1)], 2.0);
+        assert_eq!(through(&p)[&(0, 0, "a", 1)].1, 2);
     }
 
     #[test]

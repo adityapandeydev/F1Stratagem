@@ -6,6 +6,7 @@ import { api, getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Drawing } from '../ui/Drawing'
+import { KIND_SPEEDS } from './cornerKinds'
 import { Method } from '../ui/Method'
 import { fitCar, fitKinds, fitMatrix, fitRound } from '../methods/car'
 import { Empty, Loading } from '../ui/States'
@@ -36,7 +37,7 @@ const cfTiles = 'gap-3 grid grid-cols-3 [&&]:upto-600:grid-cols-2'
 
 const KINDS = ['straight', 'slow', 'medium', 'fast'] as const
 const TYPES: Record<string, [name: string, what: string]> = {
-  slow: ['Slow and twisty', 'mostly corners under 120 km/h'],
+  slow: ['Slow and twisty', `mostly corners ${KIND_SPEEDS.slow}`],
   stop: ['Stop and go', 'slow corners, long straights'],
   flow: ['Flowing', 'medium and fast corners'],
   flat: ['Flat out', 'mostly full throttle'],

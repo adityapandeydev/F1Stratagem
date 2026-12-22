@@ -188,7 +188,7 @@ export function SeasonDrives({ driver, team, year, others, choose, drives, race,
       ...Object.fromEntries(CATS.map(([k, label]) => [label, (d: Drive) => d.d?.categories.find(x => x.key === k)?.score])) })}
     actions={<div className="gap-2.5 flex flex-wrap items-center"><span className="analysis-pickers inline-flex"><ChampionshipPicker docked={false} label="Driver" caption={driver.name} value={driver.id} options={others.map(o => ({ id: o.id, label: o.name }))} onChange={choose}/></span>
       <Segments label="View" options={['Overall', 'By category'] as const} value={view} change={setView}/></div>}>
-    <div className="tint overflow-x-auto" style={colour(team, year)}>
+    <div className="tint overflow-x-auto -mx-1.5 px-1.5" style={colour(team, year)}>
       {view === 'Overall' ? <div className="mt-4.5 relative" style={{ minWidth: n * 27 }}>
         <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true" className="absolute inset-x-0 top-1.5 w-full pointer-events-none" style={{ height: H }}>{band.length > 1 && <path className="fill-ink opacity-8" d={'M' + band.map(p => `${p[0]},${p[2]}`).join('L') + 'L' + [...band].reverse().map(p => `${p[0]},${p[1]}`).join('L') + 'Z'}/>}</svg>
         <div className="grid grid-flow-col auto-cols-[minmax(0,1fr)]">{drives.map(d => { const v = d.d?.overall

@@ -8,6 +8,7 @@ use anyhow::{Context, Result};
 
 use super::numeric::{interp, mean, median, nanmean, pairwise_sum};
 use super::track::{self, abs_curvature, braking_zones, corners, lap_trace, reference_lap, CarData, PosData, Trace, Zone};
+use crate::corners::corner_kind;
 use crate::table::Table;
 
 pub const SESSION_TYPES: [&str; 2] = ["Q", "SQ"];
@@ -321,14 +322,7 @@ fn lap_bins(trace: &Trace, reference: &Trace, zones: &[Zone], apexes: &[f64], ka
     for (apex_d, kap) in apexes.iter().zip(kappa) {
         let ref_v = reference.speed[rd.partition_point(|x| x < apex_d).min(rd.len() - 1)];
         let vd = interp(*apex_d, &d, spd);
-        let band = if ref_v < 120.0 {
-            0
-        } else if ref_v < 200.0 {
-            1
-        } else {
-            2
-        };
-        cor[band].push((vd / 3.6).powi(2) * kap);
+        cor[corner_kind(ref_v)].push((vd / 3.6).powi(2) * kap);
     }
     for (b, values) in cor.iter().enumerate() {
         if !values.is_empty() {
@@ -390,9 +384,9 @@ fn session_demand(reference: &Trace, zones: &[Zone], apex_i: &[usize]) -> [f64; 
     out[5] = count(&|e| e >= 250.0, &mut zones.iter().map(|z| z.entry)) / km;
     out[6] = count(&|e| (150.0..250.0).contains(&e), &mut zones.iter().map(|z| z.entry)) / km;
     out[7] = count(&|e| e < 150.0, &mut zones.iter().map(|z| z.entry)) / km;
-    out[8] = count(&|a| a < 120.0, &mut apex_i.iter().map(|&i| v[i])) / km;
-    out[9] = count(&|a| (120.0..200.0).contains(&a), &mut apex_i.iter().map(|&i| v[i])) / km;
-    out[10] = count(&|a| a >= 200.0, &mut apex_i.iter().map(|&i| v[i])) / km;
+    for kind in 0..COR.len() {
+        out[COR.start + kind] = count(&|a| corner_kind(a) == kind, &mut apex_i.iter().map(|&i| v[i])) / km;
+    }
     out
 }
 

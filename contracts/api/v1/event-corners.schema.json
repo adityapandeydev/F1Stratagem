@@ -110,6 +110,15 @@
         "kind": {
           "type": "string"
         },
+        "lap_speeds": {
+          "items": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
         "record": {
           "anyOf": [
             {
@@ -145,6 +154,7 @@
         "distance_m",
         "entry_speed",
         "kind",
+        "lap_speeds",
         "record",
         "seasons",
         "speeds",

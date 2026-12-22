@@ -1,5 +1,6 @@
 import { T } from '../ui/Term'
 import { method, type Part } from './method'
+import { KINDS_SAID } from '../analysis/cornerKinds'
 
 const at = (view: string) => `/analysis?view=${view}`
 
@@ -257,7 +258,7 @@ export const ocFollow = method({ id: 'oc-follow', area: 'Race', card: 'How close
   ['Laps left out', 'A lap behind a car slower than the driver could go alone (he was held up), or behind one pulling away by more than 1.5 % of a lap, and a lap where his place changed either side: a pass makes the loss look two to three times larger.'],
   ['The range', <><T k="range">80 % range</T>, from the season's races drawn again at random 2,000 times. A season needs 3 races and 40 laps.</>],
   ['No loss from', 'The gap from which every band further back has a range that reaches nought.'],
-  ['Where it goes', "The laps within 1 s laid on the car traces, against the same driver's clear laps in the same race with his tyres' age and the lap number taken out: the lowest speed in each corner as a share of the race's usual clear lap there (slow under 120 km/h, medium 120 to 200, fast over 200), and the lap's top speed. A kind of corner needs 8 races."],
+  ['Where it goes', `The laps within 1 s laid on the car traces, against the same driver's clear laps in the same race with his tyres' age and the lap number taken out: the lowest speed in each corner as a share of the race's usual clear lap there (${KINDS_SAID}), and the lap's top speed. A kind of corner needs 8 races.`],
   ['What it says', "How the cars of a season cope as a whole. Not each team: a team's figure mostly follows how quick its car is."]] })
 export const ocNormal = method({ id: 'oc-normal', area: 'Race', card: 'A normal race here?', at: at('overtaking'), parts: () => [COUNTED,
   ['Which races', 'Grands prix only, every one measured at this circuit from 2018 up to this race.'], ['The average', 'Of the races before this one.'], ['Rain', 'A drop marks a race with a tenth of its laps or more on intermediates or wets.']] })

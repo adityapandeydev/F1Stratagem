@@ -7,7 +7,7 @@ from 2018.
 | Measurement | Job | Pages |
 |---|---|---|
 | [Straights and corners](#straights-and-corners) | `telemetry.corners` | Car profile, Circuit fit, Fastest laps |
-| [Speed through the corners](#speed-through-the-corners) | `telemetry.corner_speeds` | Car profile |
+| [Speed through the corners](#speed-through-the-corners) | `telemetry.corner_speeds` | Car profile, Top speed |
 | [Car envelope](#car-envelope) | `telemetry.envelope` | Car profile |
 | [Cornering style](#cornering-style) | from `telemetry.corners` | Cornering style |
 | [Top speed](#top-speed) | from `laps.session` | Top speed |
@@ -55,24 +55,23 @@ On the reference lap:
 | Figure | Rule |
 |---|---|
 | Section time | The driver's time between its two ends; the sections add up to the lap time |
-| Apex speed | The lowest speed within 60 m of a numbered turn |
 | Braking point | Distance from the highest speed before the turn (up to 600 m back) to its apex, for turns that take 30 km/h or more off |
-
-A car's season by section type is the median over its sessions of the gap to the quickest time in that type, in percent.
 
 ## Speed through the corners
 
-Who is best in slow, medium and fast corners over a season, for cars and drivers, from the lowest speed at every numbered turn in dry qualifying.
+How fast every car and driver goes through every corner, and who is best in slow, medium and fast ones over a season, from the lowest speed (apex speed) at every numbered
+turn in dry qualifying. Every page that judges speed in corners uses these figures; braking points stay with the one measured lap.
 
 1. **Laps:** every measured run lap within 1 % of the driver's own best, so a turn rests on several laps.
 2. **A turn:** the lowest speed within 60 m of it, never past the middle to the next turn. A turn on a flat-out stretch says something of the engine and the wings, not of
-   cornering, and is left out.
-3. **Its kind** comes from the field's own speed there (the eight quickest laps): slow under 120 km/h, medium under 185, fast from 185.
+   cornering: it is shown as flat and counts for no season.
+3. **Its kind** comes from the field's own speed there (the eight quickest laps): the same limits as above.
 4. **The track gets quicker:** what the same drivers gained from one part of qualifying to the next in that kind of turn is taken off, so nobody is slow for going out in the first part.
-5. **The season:** every turn has its speed and every driver his difference to it (least squares, one turn counting at most 12 km/h), so a missed weekend costs nobody anything.
+5. **One weekend:** each driver's mean speed at every turn, as the track was in the last part of the session.
+6. **The season:** every turn has its speed and every driver his difference to it (least squares, one turn counting at most 12 km/h), so a missed weekend costs nobody anything.
    At least 8 turns in 3 sessions. A team is its quicker driver of each session.
 
-Shown as km/h, or percent, slower than the best.
+Shown as km/h, or percent, slower than the best. Top speed shows the average of the three kinds, in percent.
 
 ## Car envelope
 
@@ -82,7 +81,7 @@ What a car does at each speed, from up to three laps per driver within 1 % of th
 |---|---|---|
 | Acceleration | 100-150, 150-200, 200-250, 250-300, over 300 km/h | sum of dv / sum of dt at full throttle, DRS closed |
 | Braking | Entry over 250, 150-250, under 150 km/h | speed lost / time, from 95 % of the zone's top speed to its lowest |
-| Cornering | Apex under 120, 120-200, over 200 km/h | v² × curvature at the reference lap's apex |
+| Cornering | Apex under 120, 120-200, 200 km/h or more | v² × curvature at the reference lap's apex |
 
 All in m/s². Because the data is sampled about four times a second, absolute values read low. The cards show each car **against the
 session's median**, where that cancels.

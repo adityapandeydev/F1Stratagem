@@ -11,12 +11,10 @@ import (
 // Corner speeds of a season (analysis product telemetry.corner_speeds): how much slower than the quickest every team and driver takes
 // slow, medium and fast corners at their slowest point, in dry qualifying.
 
-// The least a season figure rests on, and the speeds that part the kinds (km/h), as the product has them.
+// The least a season figure rests on, as the product has it.
 const (
 	cornerMinTurns    = 8
 	cornerMinSessions = 3
-	turnMediumFrom    = 120
-	turnFastFrom      = 185
 )
 
 // CornerSpeed: slower than the quickest at the slowest point of such a corner, in km/h and in % of that speed.
@@ -53,7 +51,7 @@ type CornerSpeedsResponse struct {
 }
 
 func (s *Store) CornerSpeeds(ctx context.Context, season int) (CornerSpeedsResponse, error) {
-	medium, fast := turnMediumFrom, turnFastFrom
+	medium, fast := mediumFrom, fastFrom
 	out := CornerSpeedsResponse{Season: season, MinTurns: cornerMinTurns, MinSessions: cornerMinSessions, Teams: []CornerSpeedEntry{}, Drivers: []CornerSpeedEntry{},
 		Kinds: []CornerSpeedKind{{"slow", 0, &medium}, {"medium", medium, &fast}, {"fast", fast, nil}}}
 	// everybody with a measured lap, by the latest team, so that one without a figure is named too

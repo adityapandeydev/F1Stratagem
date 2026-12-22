@@ -47,6 +47,14 @@ use crate::timing::entrants::Entrants;
 const FIRST_SEASON: i64 = 2018;
 /// Shortest full-throttle stretch that is a straight (m).
 pub const MIN_STRAIGHT_M: f64 = 200.0;
+/// The kind of a corner by its lowest speed (km/h): slow below the first, medium below the second, fast from it. Everywhere the same.
+pub const MEDIUM_FROM: f64 = 120.0;
+pub const FAST_FROM: f64 = 200.0;
+
+/// 0 slow, 1 medium, 2 fast.
+pub fn corner_kind(speed: f64) -> usize {
+    if speed < MEDIUM_FROM { 0 } else if speed < FAST_FROM { 1 } else { 2 }
+}
 /// Drivers in the reference lap.
 const REFERENCE: usize = 5;
 /// Reference points searched ahead of a lap point's previous match (5 m apart: 60 m; lap points are about 5 m apart, so a

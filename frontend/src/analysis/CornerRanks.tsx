@@ -1,8 +1,8 @@
 import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
-import { getJson } from '../api/client'
+import { api } from '../api/client'
 import { useApi } from '../api/useApi'
-import type { CornerSpeedEntry, SeasonCornerSpeeds } from '../api/types/season-corner-speeds'
+import type { CornerSpeedEntry } from '../api/types/season-corner-speeds'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { cornerRanks } from '../methods/car'
@@ -23,7 +23,7 @@ const many = (n: number, one: string) => `${n} ${n === 1 ? one : one + 's'}`
 
 /** Every car or driver ranked in slow, medium and fast corners by the speed at their slowest point over the season's qualifying. */
 export function CornerRanks({ year }: { year: number }) {
-  const state = useApi(signal => getJson<SeasonCornerSpeeds>(`/api/v1/seasons/${year}/corner-speeds`, signal), [year])
+  const state = useApi(signal => api.cornerSpeeds(year, signal), [year])
   const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams')
   const [unit, setUnit] = useState<typeof UNITS[number]>('km/h')
   const [kind, setKind] = useState<'Slow' | 'Medium' | 'Fast'>('Slow')  // the column a phone shows

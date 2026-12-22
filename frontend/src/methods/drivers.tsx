@@ -1,5 +1,6 @@
 import { T } from '../ui/Term'
 import { method, type Part } from './method'
+import { FAST_FROM } from '../analysis/cornerKinds'
 
 const at = (view: string) => `/analysis?view=${view}`
 
@@ -8,7 +9,7 @@ const LEVEL = (m?: number): Part => ['Colours', `Coloured when at least 1 km/h f
 
 export const cornerStyle = method<{ tol: number; clear: number; level: number; season: boolean }>({ id: 'corner-style', area: 'Drivers', card: 'Through a corner', at: at('cornering-style'), parts: c => [
   CORNER_LAP,
-  ['The corners', 'A slow or medium corner section is everything between two straights whose lowest speed on the reference lap is under 200 km/h.'],
+  ['The corners', `A slow or medium corner section is everything between two straights whose lowest speed on the reference lap is under ${FAST_FROM} km/h.`],
   ['The figures', 'In each: the lowest speed, and the speed where the section ends (the start of the next straight), each against the median of the drivers measured in that section. Speed gained = exit speed minus lowest speed.'],
   ...(c.season !== false ? [['The season', <>The median over a driver's <T k="dry">dry</T> qualifying and sprint qualifying sessions; each session's figure is the median over its corners. A driver who raced for two teams is listed with the latest.</>] as const] : []),
   ...(c.season !== true ? [['One race', "The median over the session's slow and medium corners the driver was measured in."] as const] : []),

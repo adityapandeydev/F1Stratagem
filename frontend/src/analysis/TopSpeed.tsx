@@ -16,7 +16,7 @@ import { SortHead } from './CarProfile'
 import type { RaceSummary } from '../api/types/season-races'
 import type { TopSpeedDriver } from '../api/types/event-top-speeds'
 import type { SeasonTopSpeed } from '../api/types/season-top-speeds'
-import type { SeasonCornerEntry } from '../api/types/season-corners'
+import type { CornerSpeedEntry } from '../api/types/season-corner-speeds'
 import type { EventCorners } from '../api/types/event-corners'
 import { tip } from '../ui/tip'
 import { barRight } from './bar'
@@ -45,7 +45,7 @@ export function TopSpeed({ year, round, races }: { year: number; round?: number;
 function SeasonTopSpeeds({ year }: { year: number }) {
   const [who, setWho] = useState<'Teams' | 'Drivers'>('Teams'), [view, setView] = useState<'Chart' | 'Table'>('Chart')
   const state = useApi(signal => api.seasonTopSpeeds(year, signal), [year])
-  const corners = useApi(signal => api.seasonCorners(year, signal), [year])
+  const corners = useApi(signal => api.cornerSpeeds(year, signal), [year])
   if (state.status === 'loading' || corners.status === 'loading') return <Frames of="top-speed" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Top speed" title={`${year} season`}><Empty>No qualifying top speeds for {year} yet.</Empty></Card>
   const rows = [...who === 'Teams' ? state.data.teams : state.data.drivers].sort((a, b) => b.delta_kmh - a.delta_kmh), first = rows[0], last = rows[rows.length - 1]
@@ -56,31 +56,32 @@ function SeasonTopSpeeds({ year }: { year: number }) {
   const trades: Trade[] = rows.map(r => { const gap = lost.get(r)
     return { key: r.driver?.id ?? r.team.id + r.team.name, team: r.team.name, step: r.driver ? steps.get(r.driver.id) : undefined, name: name(r), small: r.driver ? teamDisplayName(r.team.name, year) : undefined,
       straight: r.delta_kmh, straightText: `${signed(r.delta_kmh)} km/h`, corner: gap == null ? null : -gap, cornerText: gap == null ? '' : `+${gap.toFixed(1)} %`, cornerShare: (gap ?? 0) / most,
-      about: { who: name(r), side: 'qualifying', rows: [['Against the median', `${signed(r.delta_kmh)} km/h`], ['Highest', `${Math.round(r.best)} km/h`], ...gap == null ? [] : [['Lost in the corners', `${gap.toFixed(2)} %`] as const]], foot: `${r.sessions} sessions` } } })
+      about: { who: name(r), side: 'qualifying', rows: [['Against the median', `${signed(r.delta_kmh)} km/h`], ['Highest', `${Math.round(r.best)} km/h`], ...gap == null ? [] : [['Slower in the corners', `${gap.toFixed(2)} %`] as const]], foot: `${r.sessions} sessions` } } })
   const of = who === 'Teams' ? 'team' : 'driver'
   return <Card className="champ-full" eyebrow={`${year} season · qualifying`} title={tradeTitle(trades)} table={topSpeedTable(rows, year, r => lost.get(r))}
     actions={<><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/><Segments label="View" options={['Chart', 'Table'] as const} value={view} change={setView}/></>}>
     <TopTiles><Tile label="Season's top speed" big={Math.round(best)} unit="km/h" say={highest.map(name).join(', ')} {...toneOf(highest[0].team.name, year)}/>
       <Tile label="Quickest to slowest" big={(first.delta_kmh - last.delta_kmh).toFixed(1)} unit="km/h" say={`${name(first)} to ${name(last)}, a usual session`} tone="var(--blue)"/>
       <TradeTiles rows={trades} year={year}/></TopTiles>
-    {view === 'Chart' ? <StraightCorner rows={trades} year={year} middle={{ at: 0, label: 'median' }} left={{ title: 'On the straight', text: `top speed against the median ${of}` }} right={{ title: 'In the corners', text: `time lost to the quickest ${of}` }}/>
+    {view === 'Chart' ? <StraightCorner rows={trades} year={year} middle={{ at: 0, label: 'median' }} left={{ title: 'On the straight', text: `top speed against the median ${of}` }} right={{ title: 'In the corners', text: `speed lost to the quickest ${of}` }}/>
       : <div className="mt-5 tg-table-wrap"><table className="tg-table ts-table">
-        <thead><tr><th>#</th><th>{who === 'Teams' ? 'Team' : 'Driver'}</th><th>Against the median</th><th>Highest</th><th>Lost in the corners</th><th>Sessions</th></tr></thead>
+        <thead><tr><th>#</th><th>{who === 'Teams' ? 'Team' : 'Driver'}</th><th>Against the median</th><th>Highest</th><th>Slower in the corners</th><th>Sessions</th></tr></thead>
         <tbody>{rows.map((r, i) => <tr key={trades[i].key}><td className="fl-num">{i + 1}</td>
           <td><span className="pace-team tint" style={colour(r.team.name, year, trades[i].step)}><i/>{name(r)}{r.driver && <small>{teamDisplayName(r.team.name, year)}</small>}</span></td>
           <td className="fl-num">{signed(r.delta_kmh)} km/h</td><td className={'fl-num' + (highest.includes(r) ? ' fl-best' : '')}>{Math.round(r.best)}</td>
           <td className={'fl-num' + (lost.get(r) === Math.min(...lost.values()) ? ' fl-best' : '')}>{lost.has(r) ? `${lost.get(r)!.toFixed(2)} %` : '–'}</td><td className="fl-num">{r.sessions}</td></tr>)}</tbody></table></div>}
-    <Method m={tsSeason} c={{ who }} notes={[!lost.size && ['The corners', `No corner speeds are measured for ${year} yet.`]]}/>
+    <Method m={tsSeason} c={{ who }} notes={[!lost.size ? ['The corners', `No corner speeds are measured for ${year} yet.`]
+      : lost.size < rows.length && ['No corner figure', `${rows.filter(r => !lost.has(r)).map(name).join(', ')}: too few corners measured this season.`]]}/>
   </Card>
 }
 
-/** What each lost in the corners to the quickest: the average over the slow, medium and fast ones (%). */
-function cornerGaps(rows: SeasonTopSpeed[], corners: SeasonCornerEntry[]) {
-  const out = new Map<SeasonTopSpeed, number>()
+/** How much slower than the quickest each is in the corners: the average over the slow, medium and fast ones (%), for those ranked in every kind the season has. */
+function cornerGaps(rows: SeasonTopSpeed[], corners: CornerSpeedEntry[]) {
+  const out = new Map<SeasonTopSpeed, number>(), kinds = (['slow', 'medium', 'fast'] as const).filter(k => corners.some(c => c.kinds[k]))
   for (const r of rows) {
     const c = corners.find(x => r.driver ? x.driver?.id === r.driver.id : x.team.name === r.team.name)
-    const g = c ? (['slow', 'medium', 'fast'] as const).map(k => c.gap_pct[k]).filter((v): v is number => v != null) : []
-    if (g.length) out.set(r, g.reduce((a, b) => a + b, 0) / g.length)
+    const g = c ? kinds.map(k => c.kinds[k]?.off_pct).filter((v): v is number => v != null) : []
+    if (g.length && g.length === kinds.length) out.set(r, g.reduce((a, b) => a + b, 0) / g.length)
   }
   return out
 }

@@ -2,9 +2,7 @@
 
 export interface SeasonCorners {
   circuits: CircuitProfile[]
-  drivers: SeasonCornerEntry[]
   season: number
-  teams: SeasonCornerEntry[]
 }
 export interface CircuitProfile {
   corner_kmh: number | null
@@ -26,25 +24,4 @@ export interface CircuitProfile {
 export interface OutlinePart {
   kind: string
   points: number[][]
-}
-export interface SeasonCornerEntry {
-  counts: {
-    [k: string]: number
-  }
-  driver?: LapDriver | null
-  gap_pct: {
-    [k: string]: number | null
-  }
-  sessions: number
-  team: TeamRef
-}
-export interface LapDriver {
-  code: string
-  id: string
-  number: string
-  team: TeamRef
-}
-export interface TeamRef {
-  id: string
-  name: string
 }

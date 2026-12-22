@@ -57,6 +57,7 @@ export interface CornerTurn {
   distance_m: number
   entry_speed: (number | null)[]
   kind: string
+  lap_speeds: (number | null)[]
   record: TurnBest | null
   seasons: TurnBest[]
   speeds: (number | null)[]

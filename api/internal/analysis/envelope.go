@@ -240,7 +240,12 @@ func (s *Store) SeasonEnvelope(ctx context.Context, season int) (SeasonEnvelopeR
 			}
 			list = append(list, a.e)
 		}
-		sort.Slice(list, func(i, j int) bool { return list[i].Team.Name < list[j].Team.Name })
+		sort.Slice(list, func(i, j int) bool {
+			if list[i].Team.Name != list[j].Team.Name || list[i].Driver == nil {
+				return list[i].Team.Name < list[j].Team.Name
+			}
+			return list[i].Driver.Code < list[j].Driver.Code
+		})
 		return list
 	}
 	out.Teams, out.Drivers = finish(teams), finish(drivers)
