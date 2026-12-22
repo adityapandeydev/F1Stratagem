@@ -10,6 +10,8 @@
 //! - The season: every turn has its speed and every driver his difference to it (least squares), so that a missed weekend, or one
 //!   without fast corners, costs nobody anything. A team is its quicker driver of each session.
 //! - Every session keeps each driver's mean speed at every turn, as the track was in its last part, for the cards of one weekend.
+//! - Beside it, where the driver brakes for the turn: metres before the turn, the middle one of the same laps ([`braking`]). Where the
+//!   drivers brake moves by under 1 m from one part of qualifying to the next, so nothing is taken off for it.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -40,6 +42,11 @@ const ROUNDS: usize = 60;
 /// Turns and sessions a season figure needs.
 const MIN_TURNS: usize = 8;
 pub const MIN_SESSIONS: usize = 3;
+/// Braking is looked for at most this far before the slowest point (m), and counts from this much speed taken off (km/h).
+const BRAKE_REACH_M: f64 = 600.0;
+const MIN_BRAKE_KMH: f64 = 30.0;
+/// The throttle is still open at this (%): the last such point before the slowest one comes before the braking.
+const OPEN: f32 = 95.0;
 
 /// One lap through one turn.
 #[derive(Debug, Clone)]
@@ -51,14 +58,70 @@ struct Pass {
     /// part of qualifying: 1, 2, 3
     part: u8,
     speed: f64,
+    brake: Option<Brake>,
 }
 
-/// One run lap: driver, part, lap time, speed every step.
+/// Where a lap brakes for a turn: metres before the turn's place, and the speed there (km/h).
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Brake {
+    before_m: f64,
+    speed: f64,
+}
+
+/// One run lap: driver, part, lap time; speed, throttle and brake (1 on, 0 off) every step.
 struct Run {
     who: String,
     part: Option<u8>,
     lap_s: f64,
     speed: Vec<f32>,
+    throttle: Vec<f32>,
+    brake: Vec<Option<f32>>,
+}
+
+/// The straight line through points: slope and value at 0.
+fn line(points: &[(f64, f64)]) -> (f64, f64) {
+    let n = points.len() as f64;
+    let (mx, my) = (points.iter().map(|p| p.0).sum::<f64>() / n, points.iter().map(|p| p.1).sum::<f64>() / n);
+    let (sxy, sxx) = points.iter().fold((0.0, 0.0), |(a, b), p| (a + (p.0 - mx) * (p.1 - my), b + (p.0 - mx).powi(2)));
+    let slope = if sxx > 0.0 { sxy / sxx } else { 0.0 };
+    (slope, my - slope * mx)
+}
+
+/// Where on the lap (m) braking for the slowest point `low` (a step) begins, looking back no further than `since` (the turn before).
+/// The brake is known about four times a second, some 20 m apart, so two readings of the same moment are averaged: the first step with
+/// the brake on after the last open throttle, and where the falling speed, drawn back, meets the speed before it (under steady braking
+/// the square of the speed falls evenly with distance).
+fn braking(r: &Run, step: f64, low: usize, since: f64) -> Option<f64> {
+    let v = |i: usize| f64::from(r.speed[i]);
+    let first = (((low as f64 * step - BRAKE_REACH_M).max(since) / step).ceil() as usize).max(1);
+    let mut open = low;
+    while open > first && r.throttle[open] < OPEN {
+        open -= 1;
+    }
+    let on = (open..=low).find(|&i| r.brake[i].is_some_and(|b| b > 0.5))?;
+    if on == 0 || v(on - 1) - v(low) < MIN_BRAKE_KMH {
+        return None;
+    }
+    let read = on as f64 * step - step / 2.0;
+    Some((read + drawn_back(&v, step, on, low).unwrap_or(read)) / 2.0)
+}
+
+/// Where the speed falling from step `on` to `low` meets the speed before it.
+fn drawn_back(v: &dyn Fn(usize) -> f64, step: f64, on: usize, low: usize) -> Option<f64> {
+    let at = |i: usize| (i as f64 * step, v(i).powi(2));
+    let falls: Vec<f64> = (on - 1..low.min(on + 14)).map(|i| at(i).1 - at(i + 1).1).collect();
+    if on < 5 || falls.len() < 3 {
+        return None;
+    }
+    // the stretch of full braking: from the first hard step for as long as it stays hard
+    let hardest = falls.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let from = falls.iter().position(|d| *d >= 0.75 * hardest)?;
+    let to = from + falls[from + 1..].iter().take_while(|d| **d >= 0.6 * hardest).count();
+    let (fall, a) = line(&(on - 1 + from..=on + to).map(at).collect::<Vec<_>>());
+    let (hold, b) = line(&(on.saturating_sub(6)..on - 2).map(at).collect::<Vec<_>>());
+    let meet = (hold > fall).then(|| (a - b) / (hold - fall))?;
+    let on = on as f64 * step;
+    Some(meet.clamp(on - 35.0, on + 25.0))
 }
 
 /// The passes of one session: `turns` = places on the reference lap in order; `straights` = its flat-out stretches (m).
@@ -90,8 +153,13 @@ fn session_passes(session: usize, runs: &[Run], step: f64, turns: &[f64], straig
         let kind = if flat { FLAT } else { corner_kind(field[k0..=k1].iter().copied().fold(f64::INFINITY, f64::min)) };
         for r in &laps {
             let Some(part) = r.part else { continue };
-            let speed = f64::from(r.speed[i0..=i1].iter().copied().fold(f32::INFINITY, f32::min));
-            out.push(Pass { session, turn: j, kind, who: r.who.clone(), part, speed });
+            let low = (i0..=i1).min_by(|a, b| r.speed[*a].total_cmp(&r.speed[*b])).unwrap_or(i0);
+            let brake = braking(r, step, low, if j > 0 { turns[j - 1] } else { 0.0 }).map(|m| {
+                let i = (m / step) as usize;
+                let part = m / step - i as f64;
+                Brake { before_m: at - m, speed: f64::from(r.speed[i]) * (1.0 - part) + f64::from(r.speed[i + 1]) * part }
+            });
+            out.push(Pass { session, turn: j, kind, who: r.who.clone(), part, speed: f64::from(r.speed[low]), brake });
         }
     }
     out
@@ -167,12 +235,32 @@ fn season(passes: &BTreeMap<(usize, usize, String), f64>, min_sessions: usize) -
     out.into_iter().map(|(v, s)| Season { off_kmh: best - v, off_pct: 100.0 * (best - v) / speed, ..s }).collect()
 }
 
-/// Every driver's speeds through every turn of every session: (session, turn, driver, kind) -> their sum and the laps.
-fn through(passes: &[Pass]) -> BTreeMap<(usize, usize, &str, usize), (f64, i32)> {
-    let mut out = BTreeMap::new();
+/// A driver's laps through one turn: the sum of their speeds, how many, and where those that braked for it did.
+#[derive(Default)]
+struct Through {
+    sum: f64,
+    laps: i32,
+    brakes: Vec<Brake>,
+}
+
+impl Through {
+    /// The middle braking point and speed there; none when fewer than half the laps braked for the turn.
+    fn brake(&self) -> Option<Brake> {
+        (2 * self.brakes.len() >= self.laps as usize && !self.brakes.is_empty()).then(|| {
+            let mid = |f: &dyn Fn(&Brake) -> f64| median(&mut self.brakes.iter().map(f).collect::<Vec<_>>());
+            Brake { before_m: mid(&|b| b.before_m), speed: mid(&|b| b.speed) }
+        })
+    }
+}
+
+/// Every driver through every turn of every session: (session, turn, driver, kind) -> the laps.
+fn through(passes: &[Pass]) -> BTreeMap<(usize, usize, &str, usize), Through> {
+    let mut out: BTreeMap<_, Through> = BTreeMap::new();
     for p in passes {
-        let e = out.entry((p.session, p.turn, p.who.as_str(), p.kind)).or_insert((0.0, 0));
-        *e = (e.0 + p.speed, e.1 + 1);
+        let e = out.entry((p.session, p.turn, p.who.as_str(), p.kind)).or_default();
+        e.sum += p.speed;
+        e.laps += 1;
+        e.brakes.extend(p.brake);
     }
     out
 }
@@ -234,7 +322,7 @@ impl Product for CornerSpeeds {
             let out = exact(tx, "telemetry.corners", id, fp)?;
             let mut runs = vec![];
             let mut step = 10.0;
-            for r in tx.query("select coalesce(driver_id, driver_code), driver_code, team_id, team_name, segment, lap_time_s, step_m, speed
+            for r in tx.query("select coalesce(driver_id, driver_code), driver_code, team_id, team_name, segment, lap_time_s, step_m, speed, throttle, brake
                 from analysis.corner_run_laps where output_id = $1 order by lap_time_s, driver_number, run", &[&out])? {
                 let (who, team_id, team): (String, Option<String>, String) = (r.get(0), r.get(2), r.get(3));
                 let (segment, lap_s): (Option<String>, f64) = (r.get(4), r.get(5));
@@ -245,10 +333,11 @@ impl Product for CornerSpeeds {
                 team_name.insert(key.clone(), (team_id, team));
                 team_of.insert((session, who.clone()), key.clone());
                 quicker.entry((session, key)).or_insert_with(|| (lap_s, who.clone())); // laps come in lap-time order
-                runs.push(Run { who, part: segment.and_then(|s| s.chars().last()?.to_digit(10)).map(|d| d as u8), lap_s, speed: r.get(7) });
+                runs.push(Run { who, part: segment.and_then(|s| s.chars().last()?.to_digit(10)).map(|d| d as u8), lap_s,
+                    speed: r.get(7), throttle: r.get(8), brake: r.get(9) });
             }
-            let (turns, names): (Vec<f64>, Vec<String>) = tx.query("select min(distance_m), turn from analysis.corner_driver_turns
-                where output_id = $1 group by turn, turn_order order by 1", &[&out])?.iter().map(|r| (r.get::<_, f64>(0), r.get::<_, String>(1))).unzip();
+            let (turns, names): (Vec<f64>, Vec<String>) = tx.query("select distance_m, turn from analysis.corner_turns
+                where output_id = $1 order by 1", &[&out])?.iter().map(|r| (r.get::<_, f64>(0), r.get::<_, String>(1))).unzip();
             places.push((id.to_string(), names));
             let straights: Vec<(f64, f64)> = tx.query("select start_m, end_m from analysis.corner_sections where output_id = $1 and straight", &[&out])?
                 .iter().map(|r| (r.get(0), r.get(1))).collect();
@@ -256,13 +345,15 @@ impl Product for CornerSpeeds {
         }
         let gained = even_out(&mut passes);
         let mut rows = crate::rows::Rows::of(tx, "analysis.corner_turn_speeds",
-            "output_id, session_id, driver_id, driver_code, team_id, team_name, turn, kind, laps, speed")?;
-        for ((session, turn, who, kind), (sum, laps)) in through(&passes) {
+            "output_id, session_id, driver_id, driver_code, team_id, team_name, turn, kind, laps, speed, brake_m, brake_speed")?;
+        for ((session, turn, who, kind), t) in through(&passes) {
             let (code, team_id, team) = &in_session[&(session, who.to_string())];
             let id = (who != code.as_str()).then(|| who.to_string());
-            let speed = sum / laps as f64 + gained[&(session, kind)];
+            let speed = t.sum / t.laps as f64 + gained[&(session, kind)];
             let kind = KINDS.get(kind).copied().unwrap_or("flat");
-            rows.add(&[&output_id, &places[session].0, &id, code, team_id, team, &places[session].1[turn], &kind, &laps, &speed])?;
+            let brake = t.brake();
+            rows.add(&[&output_id, &places[session].0, &id, code, team_id, team, &places[session].1[turn], &kind, &t.laps, &speed,
+                &brake.map(|b| b.before_m), &brake.map(|b| b.speed)])?;
         }
         rows.save(tx)?;
         passes.retain(|p| p.kind != FLAT);
@@ -300,7 +391,40 @@ mod tests {
 
     fn run(who: &str, part: u8, lap_s: f64, at_100: f32) -> Run {
         // 300 m: 200 km/h everywhere but round the turn at 100 m
-        Run { who: who.into(), part: Some(part), lap_s, speed: (0..30).map(|i| if (8..=12).contains(&i) { at_100 } else { 200.0 }).collect() }
+        Run { who: who.into(), part: Some(part), lap_s, speed: (0..30).map(|i| if (8..=12).contains(&i) { at_100 } else { 200.0 }).collect(),
+            throttle: vec![100.0; 30], brake: vec![Some(0.0); 30] }
+    }
+
+    /// 300 km/h, braking evenly from 403 m to 100 km/h at 520 m; the brake reading comes on `late` steps after 400 m.
+    fn stop(late: usize) -> Run {
+        let v = |m: f64| if m < 403.0 { 300.0 } else { (90000.0 - 80000.0 * ((m - 403.0) / 117.0).min(1.0)).sqrt() };
+        let mut r = run("a", 1, 80.0, 0.0);
+        r.speed = (0..60).map(|i| v(i as f64 * 10.0) as f32).collect();
+        r.throttle = (0..60).map(|i| if i <= 40 { 100.0 } else { 0.0 }).collect();
+        r.brake = (0..60).map(|i| Some(if (40 + late..=52).contains(&i) { 1.0 } else { 0.0 })).collect();
+        r
+    }
+
+    #[test]
+    fn braking_begins_between_the_brake_reading_and_the_falling_speed() {
+        // the speed drawn back says 403 m; the reading says 405 m, or 425 m when it comes two steps late
+        assert!((braking(&stop(1), 10.0, 52, 0.0).unwrap() - 404.0).abs() < 0.3);
+        assert!((braking(&stop(3), 10.0, 52, 0.0).unwrap() - 414.0).abs() < 0.3);
+        // an earlier touch of the brake before the throttle was open again is another braking
+        let mut r = stop(1);
+        r.brake[20] = Some(1.0);
+        assert!((braking(&r, 10.0, 52, 0.0).unwrap() - 404.0).abs() < 0.3);
+        // under 30 km/h taken off, or no brake at all: no braking point
+        r.speed = vec![300.0; 60];
+        r.speed[52] = 280.0;
+        assert_eq!(braking(&r, 10.0, 52, 0.0), None);
+        let mut r = stop(1);
+        r.brake = vec![None; 60];
+        assert_eq!(braking(&r, 10.0, 52, 0.0), None);
+        // the middle lap counts, and only when at least half of them braked
+        let b = |m: f64| Brake { before_m: m, speed: 300.0 };
+        assert_eq!(Through { sum: 0.0, laps: 4, brakes: vec![b(90.0), b(100.0), b(200.0)] }.brake(), Some(b(100.0)));
+        assert_eq!(Through { sum: 0.0, laps: 3, brakes: vec![b(90.0)] }.brake(), None);
     }
 
     #[test]
@@ -317,16 +441,16 @@ mod tests {
     fn a_track_that_gets_quicker_is_no_merit_of_those_still_out() {
         let mut p = vec![];
         for (i, who) in ["a", "b", "c", "d", "e", "f"].iter().enumerate() {
-            p.push(Pass { session: 0, turn: 0, kind: 1, who: who.to_string(), part: 1, speed: 150.0 - i as f64 });
+            p.push(Pass { session: 0, turn: 0, kind: 1, who: who.to_string(), part: 1, speed: 150.0 - i as f64, brake: None });
             if i < 5 {
-                p.push(Pass { session: 0, turn: 0, kind: 1, who: who.to_string(), part: 2, speed: 152.0 - i as f64 });
+                p.push(Pass { session: 0, turn: 0, kind: 1, who: who.to_string(), part: 2, speed: 152.0 - i as f64, brake: None });
             }
         }
         let gained = even_out(&mut p);
         assert!(p.iter().filter(|x| x.who == "a").all(|x| (x.speed - 150.0).abs() < 1e-9));
         // as the track was at the end: 2 km/h more for everybody, the one who went out first too
         assert_eq!(gained[&(0, 1)], 2.0);
-        assert_eq!(through(&p)[&(0, 0, "a", 1)].1, 2);
+        assert_eq!(through(&p)[&(0, 0, "a", 1)].laps, 2);
     }
 
     #[test]

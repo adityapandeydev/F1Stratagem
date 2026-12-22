@@ -4,7 +4,7 @@
 use anyhow::{Context, Result};
 use std::collections::HashMap;
 
-use super::extract::measure_session;
+use super::extract::{measure_session, ACC, BRK};
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::timing::entrants::Entrants;
 
@@ -65,14 +65,14 @@ impl Product for Envelope {
         let m = measure_session(&dir, info.season)?;
         let measured = m.reason.is_none();
         let hz = m.sample_hz.is_finite().then_some(m.sample_hz);
-        let (zones, corners) = (measured.then_some(m.zones as i32), measured.then_some(m.corners as i32));
+        let zones = measured.then_some(m.zones as i32);
         let demand = measured.then(|| opt(&m.demand));
         tx.execute(
             "insert into analysis.envelope_sessions (output_id, session_id, event_key, season, round, session, measured, reason, sample_hz,
-                 zones, corners, reference_drivers, demand)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+                 zones, reference_drivers, demand)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
             &[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &measured, &m.reason, &hz,
-              &zones, &corners, &(measured.then_some(&m.reference_drivers)), &demand],
+              &zones, &(measured.then_some(&m.reference_drivers)), &demand],
         )?;
         if !measured {
             return Ok(());
@@ -88,7 +88,7 @@ impl Product for Envelope {
             tx,
             "analysis.envelope_drivers",
             "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, laps_used, accel,
-             braking, cornering, fade",
+             braking, fade",
         )?;
         for d in &m.drivers {
             let e = entrants.get(d.number.as_str());
@@ -96,7 +96,7 @@ impl Product for Envelope {
             let (driver_id, team_id) = (e.and_then(|e| e.driver_id.clone()), e.and_then(|e| e.team_id.clone()));
             let fade = (info.season >= 2026 && d.fade.is_finite()).then_some(d.fade);
             envelope_drivers_rows.add(&[&output_id, &info.session_id, &d.number, &code, &driver_id, &team, &team_id, &(d.laps_used as i32),
-                  &opt(&d.values[0..5]), &opt(&d.values[5..8]), &opt(&d.values[8..11]), &fade])?;
+                  &opt(&d.values[ACC]), &opt(&d.values[BRK]), &fade])?;
         }
         envelope_drivers_rows.save(tx)?;
         Ok(())

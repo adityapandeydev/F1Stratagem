@@ -6,13 +6,21 @@
         "band": {
           "type": "string"
         },
+        "full": {
+          "type": "number"
+        },
         "group": {
+          "type": "string"
+        },
+        "unit": {
           "type": "string"
         }
       },
       "required": [
         "band",
-        "group"
+        "full",
+        "group",
+        "unit"
       ],
       "type": "object"
     },
@@ -37,15 +45,6 @@
         "laps_used": {
           "type": "integer"
         },
-        "values": {
-          "items": {
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "type": "array"
-        },
         "vs_field": {
           "items": {
             "type": [
@@ -61,7 +60,6 @@
         "fade",
         "fade_vs_field",
         "laps_used",
-        "values",
         "vs_field"
       ],
       "type": "object"

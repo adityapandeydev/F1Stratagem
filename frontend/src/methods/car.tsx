@@ -28,12 +28,13 @@ export const cpApex = method<{ full: number }>({ id: 'car-apex', area: 'Car', ca
   ['The figure', 'Purple: the quickest through the turn, in km/h. The others: how much slower than it.'],
   ['Colours', `Against the middle car in the turn: teal is quicker, rose slower, full colour from ${c.full ?? 12} km/h.`], RATE] })
 
-export const cpCorner = method({ id: 'car-corner', area: 'Car', card: 'Every corner', at: at('car-profile'), parts: () => [
+export const cpCorner = method<{ level: number }>({ id: 'car-corner', area: 'Car', card: 'Every corner', at: at('car-profile'), parts: c => [
   APEX, ['The gap', 'The figure after each speed: km/h slower than the fastest through the turn.'], RATE,
   ['Moving around', 'Click a turn on the map or use the arrows to move between turns.'],
   ['Under the ranking', "The fastest through the turn on this layout in each season's dry qualifying and sprint qualifying from 2018, up to this weekend. Car speeds differ across rule eras, so the years compare cars as much as drivers."],
-  ['Braking point', "How far before their lowest speed in the turn each driver's speed began to fall (the highest speed before it, back to the previous turn and at most 600 m), with the speed there. Only turns taking 30 km/h or more off have one."],
-  ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker. Telemetry every 10–20 m at these speeds puts each point within about 15 m. Braking is measured on one lap, the driver’s measured lap, and so is the lowest speed beside it.']] })
+  ['Braking point', "How far before the turn each driver begins to brake, with the speed there: the middle one of all their laps within 1 % of their best. Two readings of the same moment are averaged: the first brake signal after the throttle was last open, and where the falling speed, drawn back, meets the speed before it. Only turns taking 30 km/h or more off have one."],
+  ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker.'],
+  ['Too close to call', `At these speeds the telemetry gives a reading only every 20 m or so, and the middle of several laps is good to about 4 m. Everybody within ${c.level ?? 5} m of the latest braker is therefore level with them and shares first place.`]] })
 
 export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What each circuit asks for', at: at('car-profile'), parts: () => [
   ['Flat out', "The share of the session's quickest lap spent on straights."],
@@ -139,26 +140,27 @@ export const energy = method<{ full: number }>({ id: 'car-energy', area: 'Car', 
   ['Line to line', 'The speed crossing the line at the end of the lap minus at its start; a car that saved energy early can finish faster than it began.']] })
 
 export const envelope = method<{ race: boolean; year: number; fade: boolean }>({ id: 'car-envelope', area: 'Car', card: 'Acceleration, braking and cornering', at: at('car-profile'), parts: c => [
-  ['The figure', `Against the ${c.race ? "session's" : 'session'} field median of the same measure, in % (+ is stronger: more acceleration, harder braking, more sideways grip at the apex).`],
+  ['The figure', `Against the ${c.race ? "session's" : 'session'} field median of the same measure, so + is always stronger. Acceleration: km/h more gained each second. Braking: % harder. Cornering: km/h more through the corners.`],
   ['Colours', 'The strongest in each column is outlined in purple. Teal is stronger than the median, rose weaker; the stronger the colour, the further from it. Hatched: not measured.'],
   ['The laps', <>Each driver's fastest <T k="clean">clean laps</T> in free air (up to 3, within 1 % of their best) in <T k="dry">dry</T> qualifying and sprint qualifying.</>],
-  ['The bands', `Acceleration: speed gained per second at full throttle in each speed band${c.year != null && c.year >= 2026 ? '' : ' (before 2026 with DRS shut)'}. Braking: speed lost per second through each braking zone, by the speed braking starts from. Cornering: sideways acceleration at each corner's slowest point, by that corner's speed.`],
-  ...(c.race !== false ? [['Under each band', 'How much of this lap it covers: time at full throttle in that band; braking zones and corners per km.'] as const] : []),
+  ['The bands', `Acceleration: speed gained per second at full throttle in each speed band${c.year != null && c.year >= 2026 ? '' : ' (before 2026 with DRS shut)'}. Braking: speed lost per second through each braking zone, by the speed braking starts from. Cornering: the lowest speed in each slow, medium and fast corner, the same speeds as in "Every corner", on average over the corners of that kind.`],
+  ['Under 150 km/h', 'Acceleration starts at 150 km/h: below that the car is at full throttle for too short a time to be measured.'],
+  ...(c.race !== false ? [['Under each band', 'How much of this lap it covers: time at full throttle in that band; braking zones and turns per km.'] as const] : []),
   ...(c.race !== true ? [['Season', "The median over the sessions; a team's figure in a session is the average of its drivers."] as const] : []),
   ...(c.fade !== false ? [['Energy fade (2026)', 'How much acceleration drops late in long full-throttle stretches against early, compared with the field (m/s²; + fades less).'] as const] : []),
-  ['A dash', `The band is not on ${c.race ? 'this circuit' : c.race === false ? 'enough circuits' : 'the circuit (or enough circuits)'}, or fewer than 3 drivers had it. The bands above 300 km/h and under 150 km/h are short and rare, so their percentages move a lot.`],
+  ['A dash', `The band is not on ${c.race ? 'this circuit' : c.race === false ? 'enough circuits' : 'the circuit (or enough circuits)'}, or fewer than 3 drivers had it. Acceleration above 300 km/h and braking from under 150 km/h are short and rare, so their figures move a lot.`],
   ['Reading it', 'These figures describe the car as driven: setup, fuel load and the driver all play a part. Telemetry at about four samples a second reads the absolute levels low, which is why only comparisons are shown.']] })
 
-export const envSeason = method<{ full: number }>({ id: 'car-season', area: 'Car', card: 'The car through the season', at: at('car-profile'), parts: c => [
-  ['The bands', 'As in "Acceleration, braking and cornering": acceleration is speed gained per second at full throttle in each speed band; braking, speed lost per second from each speed; cornering, sideways acceleration at each corner\'s slowest point, by the corner\'s speed.'],
-  ['Colour', `Full at ±${c.full ?? 'a set'} %.`],
+export const envSeason = method<{ columns: { group: string; unit: string; full: number }[] }>({ id: 'car-season', area: 'Car', card: 'The car through the season', at: at('car-profile'), parts: c => [
+  ['The bands', 'As in "Acceleration, braking and cornering": acceleration is speed gained per second at full throttle in each speed band; braking, speed lost per second from each speed; cornering, the lowest speed in slow, medium and fast corners.'],
+  ['Colour', c.columns ? `Full at ${[...new Map(c.columns.map(x => [x.group, `±${x.full} ${x.unit} (${x.group})`])).values()].join(', ')}.` : 'Each group has its own full colour, about as far from the field as cars get.'],
   ['Parts', "From the FIA's car presentation documents, counting the items declared for performance (not reliability or circuit-specific parts)."],
-  ['How sure', 'The band above 300 km/h is short on most laps, so its figures swing most.']] })
+  ['How sure', 'Acceleration above 300 km/h is short on most laps, so its figures swing most.']] })
 
 export const envPair = method<{ clear: number; min: number }>({ id: 'car-pair', area: 'Car', card: 'Who gets what from the car', at: at('car-profile'), parts: c => [
-  ['The difference', "Both drivers share the car, so the difference in a band is the drivers' own: over a season the median of the sessions both were measured in, in % of the band's figure."],
+  ['The difference', "Both drivers share the car, so the difference in a band is the drivers' own: over a season the median of the sessions both were measured in. In each band's own unit: km/h gained each second, braking in %, km/h through the corners."],
   ['The bands', 'As in "Acceleration, braking and cornering".'],
-  ['Named', `The driver who got more out of the band. In a single session the colour is full at a difference of 6 %; over a season it is brighter the more sessions they were better in. A bar is at its longest from 12 % on.`],
+  ['Named', `The driver who got more out of the band. In a single session the colour is full at 2 km/h a second, 6 % or 4 km/h; over a season it is brighter the more sessions they were better in. A bar is at its longest at twice that.`],
   ['Even', `A band is even when neither driver was better in at least ${c.clear != null ? c.clear * 100 : 'a set share'} % of the sessions; for the season a band needs ${c.min ?? 'a few'} sessions with both drivers measured.`],
   ['How sure', "One lap's band can be a few metres of track, so a single session's difference says less than the season's."]] })
 

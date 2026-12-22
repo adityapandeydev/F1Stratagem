@@ -4,7 +4,7 @@ import { FAST_FROM } from '../analysis/cornerKinds'
 
 const at = (view: string) => `/analysis?view=${view}`
 
-const CORNER_LAP: Part = ['The lap', <>Each driver's <T k="measured">measured lap</T>, every 10 m of the session's reference lap.</>]
+const CORNER_LAP: Part = ['The laps', <>All of a driver's laps within 1 % of their best, on average, every 10 m of the session's reference lap. "One corner, two drivers" draws each driver's <T k="measured">measured lap</T>.</>]
 const LEVEL = (m?: number): Part => ['Colours', `Coloured when at least 1 km/h from the field: teal is more speed, rose less. Full throttle: sooner or later than the field by ${m ?? 10} m or more, else level.`]
 
 export const cornerStyle = method<{ tol: number; clear: number; level: number; season: boolean }>({ id: 'corner-style', area: 'Drivers', card: 'Through a corner', at: at('cornering-style'), parts: c => [
@@ -15,7 +15,7 @@ export const cornerStyle = method<{ tol: number; clear: number; level: number; s
   ...(c.season !== true ? [['One race', "The median over the session's slow and medium corners the driver was measured in."] as const] : []),
   LEVEL(c.level),
   ['Teammates', `A car with more grip moves every figure, which is why teammates are the fair comparison. Ahead: by more than 0.3 km/h, or back on full throttle by more than ${c.tol ?? 'a few'} m. A driver is named only when ahead in at least ${c.clear != null ? c.clear * 100 : 60} % of the comparisons, with the median gap.`],
-  ['What the telemetry can show', "The car's data arrives about four times a second: at 100 km/h that is one reading every 7 m. The speeds at the slowest point and at the exit are solid; the point where a driver is back on full throttle is known only to about 10 m, so it is shown as sooner, level or later and no driver is ranked on it."],
+  ['What the telemetry can show', "The car's data arrives about four times a second: at 100 km/h that is one reading every 7 m. The speeds at the slowest point and at the exit are solid; the point where a driver is back on full throttle is known only to about 10 m, and counts only when they then stay on it for 50 m, so it is shown as sooner, level or later and no driver is ranked on it."],
   ['The drawing', 'The corner is drawn to explain the three points; it is not a real one, and the two lines are not driving lines.']] })
 
 const SKILL: Part = ['Skill', <>A driver's <T k="skill">skill</T> is his lap time against every teammate he had, over his whole career, which takes the car out.</>]

@@ -11,14 +11,15 @@ export interface EventEnvelope {
 }
 export interface EnvelopeColumn {
   band: string
+  full: number
   group: string
+  unit: string
 }
 export interface EnvelopeDriver {
   driver: LapDriver
   fade: number | null
   fade_vs_field: number | null
   laps_used: number
-  values: (number | null)[]
   vs_field: (number | null)[]
 }
 export interface LapDriver {

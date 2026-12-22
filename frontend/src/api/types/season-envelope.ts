@@ -8,7 +8,9 @@ export interface SeasonEnvelope {
 }
 export interface EnvelopeColumn {
   band: string
+  full: number
   group: string
+  unit: string
 }
 export interface SeasonEnvelopeEntry {
   driver?: LapDriver | null

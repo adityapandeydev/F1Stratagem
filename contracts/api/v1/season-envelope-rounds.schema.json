@@ -6,13 +6,21 @@
         "band": {
           "type": "string"
         },
+        "full": {
+          "type": "number"
+        },
         "group": {
+          "type": "string"
+        },
+        "unit": {
           "type": "string"
         }
       },
       "required": [
         "band",
-        "group"
+        "full",
+        "group",
+        "unit"
       ],
       "type": "object"
     },

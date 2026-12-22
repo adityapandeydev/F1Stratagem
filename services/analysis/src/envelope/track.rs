@@ -1,12 +1,9 @@
 //! A lap as a trace on a 5 m distance grid, a session's reference lap, and the
-//! reference lap's corners, curvature and braking zones.
+//! reference lap's braking zones.
 
-use super::numeric::{arange_len, gradient, interp, interp_all, median, pairwise_sum, smooth, unwrap};
+use super::numeric::{arange_len, interp, interp_all, median, smooth};
 
 pub const STEP_M: f64 = 5.0;
-pub const MIN_RADIUS_M: f64 = 350.0;
-pub const MIN_TURN_DEG: f64 = 20.0;
-pub const MERGE_M: f64 = 40.0;
 pub const RECOVERY_KMH: f64 = 5.0;
 pub const FULL_THROTTLE: f64 = 98.0;
 const NS: i64 = 1_000_000_000;
@@ -154,81 +151,6 @@ pub fn reference_lap(traces: &[&Trace]) -> Trace {
         time.push(acc);
     }
     Trace { distance: grid, x, y, speed, throttle, time, drs_closed: vec![false; n] }
-}
-
-/// Signed curvature of a lap's smoothed path (1/m) and its unwrapped heading.
-fn curvature_and_heading(trace: &Trace) -> (Vec<f64>, Vec<f64>) {
-    let x = smooth(&trace.x, 7);
-    let y = smooth(&trace.y, 7);
-    let (dx, dy) = (gradient(&x), gradient(&y));
-    let heading = unwrap(&dx.iter().zip(&dy).map(|(a, b)| b.atan2(*a)).collect::<Vec<_>>());
-    let raw: Vec<f64> = gradient(&heading).iter().map(|g| g / STEP_M).collect();
-    let smoothed = smooth(&raw, 5);
-    let curvature = dx
-        .iter()
-        .zip(&dy)
-        .zip(&smoothed)
-        .map(|((a, b), s)| if a.hypot(*b) > 1e-6 { *s } else { 0.0 })
-        .collect();
-    (curvature, heading)
-}
-
-/// |curvature| along the path (1/m).
-pub fn abs_curvature(trace: &Trace) -> Vec<f64> {
-    curvature_and_heading(trace).0.into_iter().map(f64::abs).collect()
-}
-
-/// Corners of a lap, in lap order, as (start, end) distances: runs of one turning
-/// direction tighter than MIN_RADIUS_M, joined when closer than MERGE_M, kept when
-/// they turn at least MIN_TURN_DEG in total.
-pub fn corners(trace: &Trace) -> Vec<(f64, f64)> {
-    let (curvature, heading) = curvature_and_heading(trace);
-    let distance = &trace.distance;
-    let sign: Vec<f64> = curvature
-        .iter()
-        .map(|c| {
-            let s = if *c > 0.0 {
-                1.0
-            } else if *c < 0.0 {
-                -1.0
-            } else {
-                0.0
-            };
-            if c.abs() > 1.0 / MIN_RADIUS_M {
-                s
-            } else {
-                0.0
-            }
-        })
-        .collect();
-    let mut pieces: Vec<(usize, usize, f64)> = Vec::new();
-    let mut i = 0;
-    while i < distance.len() {
-        if sign[i] != 0.0 {
-            let mut j = i;
-            while j + 1 < distance.len() && sign[j + 1] == sign[i] {
-                j += 1;
-            }
-            pieces.push((i, j, sign[i]));
-            i = j + 1;
-        } else {
-            i += 1;
-        }
-    }
-    let mut joined: Vec<(usize, usize, f64)> = Vec::new();
-    for (a, b, s) in pieces {
-        match joined.last_mut() {
-            Some(last) if s == last.2 && distance[a] - distance[last.1] < MERGE_M => last.1 = b,
-            _ => joined.push((a, b, s)),
-        }
-    }
-    let turn: Vec<f64> =
-        (0..heading.len()).map(|k| if k == 0 { 0.0 } else { (heading[k] - heading[k - 1]).abs() }).collect();
-    joined
-        .into_iter()
-        .filter(|&(a, b, _)| pairwise_sum(&turn[a..=b]).to_degrees() >= MIN_TURN_DEG)
-        .map(|(a, b, _)| (distance[a], distance[b]))
-        .collect()
 }
 
 /// A braking zone of the reference lap: grid index of its peak and of its low point,

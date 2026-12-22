@@ -1,6 +1,6 @@
 //! Numerical building blocks with exactly the semantics the envelope's registered
 //! definitions were written in: linear interpolation held at the ends, the centred
-//! moving mean, central-difference gradients, phase unwrapping, and the summation
+//! moving mean, and the summation
 //! orders (pairwise for array sums, compensated for grouped means). Matching the
 //! summation order keeps reproduced numbers identical to the last bit, not just close.
 
@@ -116,58 +116,6 @@ pub fn smooth(values: &[f64], window: usize) -> Vec<f64> {
         } else {
             f64::NAN
         });
-    }
-    out
-}
-
-/// Gradient with unit spacing: central differences inside, one-sided at the ends.
-pub fn gradient(f: &[f64]) -> Vec<f64> {
-    let n = f.len();
-    if n < 2 {
-        return vec![f64::NAN; n];
-    }
-    let mut out = vec![0.0; n];
-    out[0] = f[1] - f[0];
-    out[n - 1] = f[n - 1] - f[n - 2];
-    for i in 1..n - 1 {
-        out[i] = (f[i + 1] - f[i - 1]) / 2.0;
-    }
-    out
-}
-
-/// Floor-division remainder with the divisor's sign.
-fn modulo(a: f64, b: f64) -> f64 {
-    let m = a % b;
-    if m != 0.0 {
-        if (b < 0.0) != (m < 0.0) {
-            m + b
-        } else {
-            m
-        }
-    } else {
-        0.0f64.copysign(b)
-    }
-}
-
-/// Removes jumps of more than pi between neighbouring angles.
-pub fn unwrap(p: &[f64]) -> Vec<f64> {
-    use std::f64::consts::PI;
-    let period = 2.0 * PI;
-    let (high, low) = (period / 2.0, -(period / 2.0));
-    let mut out = p.to_vec();
-    let mut correction = 0.0;
-    for i in 1..p.len() {
-        let dd = p[i] - p[i - 1];
-        let mut ddmod = modulo(dd - low, period) + low;
-        if ddmod == low && dd > 0.0 {
-            ddmod = high;
-        }
-        let mut fix = ddmod - dd;
-        if dd.abs() < high {
-            fix = 0.0;
-        }
-        correction += fix;
-        out[i] = p[i] + correction;
     }
     out
 }
@@ -294,18 +242,6 @@ mod tests {
         assert_eq!(s[7], 6.5);
         // a constant window returns the value exactly
         assert_eq!(smooth(&[0.1; 9], 5), vec![0.1; 9]);
-    }
-
-    #[test]
-    fn gradient_is_central_inside() {
-        assert_eq!(gradient(&[0.0, 1.0, 4.0, 9.0]), vec![1.0, 2.0, 4.0, 5.0]);
-    }
-
-    #[test]
-    fn unwrap_removes_full_turn_jumps() {
-        let u = unwrap(&[3.0, -3.0, -2.9]);
-        assert!((u[1] - (-3.0 + 2.0 * std::f64::consts::PI)).abs() < 1e-12);
-        assert!((u[2] - u[1] - 0.1).abs() < 1e-12);
     }
 
     #[test]

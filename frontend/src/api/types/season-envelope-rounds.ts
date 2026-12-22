@@ -7,7 +7,9 @@ export interface SeasonEnvelopeRounds {
 }
 export interface EnvelopeColumn {
   band: string
+  full: number
   group: string
+  unit: string
 }
 export interface EnvelopeRound {
   drivers: EnvelopeRoundDriver[]

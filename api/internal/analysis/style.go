@@ -12,18 +12,30 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// Cornering style: how each driver takes the slow and medium corner sections of his measured qualifying lap (the stored
-// lap every 10 m of the session's reference lap). Per section: the lowest speed, the distance from there until the
-// throttle is fully open again (98-100 %; the feed marks bad samples above 100), and the speed where the section ends.
-// Each against the field's median in that section; a driver's figure is his median over the sections.
+// Cornering style: how each driver takes the slow and medium corner sections, on average over every qualifying run lap within 1 % of
+// their best (stored every 10 m of the session's reference lap). Per section: the lowest speed, the distance from there until the
+// throttle is fully open again for good (98-100 %, the feed marks bad samples above 100, and not let go in the next 50 m), and the
+// speed where the section ends. Each against the field's median in that section; a driver's figure is the median over the sections.
 
 // fullSearchM: how far past a section's end the return to full throttle is still looked for.
 const fullSearchM = 400.0
 
+// The throttle is back for good when it stays at holdThrottle or more over the next holdM: a touch let go again does not count.
+const (
+	holdM        = 50.0
+	holdThrottle = 95.0
+)
+
+// Laps within quickLap of the driver's best count; a driver's best has to be within fieldLap of the session's (as for corner speeds).
+const (
+	quickLap = 1.01
+	fieldLap = 1.07
+)
+
 // minStyleSections: a driver needs at least this many measured sections for a figure.
 const minStyleSections = 2
 
-// StyleValue is one section of one lap: lowest speed (km/h), metres from there back to full throttle (null when the
+// StyleValue is one section, the mean of a driver's laps: lowest speed (km/h), metres from there back to full throttle (null when the
 // throttle never opened fully in reach), and the speed at the section's end (km/h).
 type StyleValue struct {
 	Min   float64  `json:"min"`
@@ -85,16 +97,24 @@ type SeasonStyleResponse struct {
 	Drivers []SeasonStyleDriver `json:"drivers"`
 }
 
-type styleTrace struct {
-	driver   LapDriver
+type styleLap struct {
 	step     float64
 	speed    []float64
 	throttle []float64
 }
 
+// styleTrace is a driver's quick laps in a session.
+type styleTrace struct {
+	driver LapDriver
+	laps   []styleLap
+}
+
 func styleTraces(ctx context.Context, s *Store, sessions []string) (map[string][]styleTrace, error) {
 	rows, err := s.pool.Query(ctx, `select session_id, coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name,
-		step_m, speed, throttle from analysis.corner_driver_traces_current where session_id = any($1) order by session_id, lap_time_s`, sessions)
+		step_m, speed, throttle from (
+			select *, min(lap_time_s) over (partition by session_id, driver_number) best, min(lap_time_s) over (partition by session_id) quickest
+			from analysis.corner_run_laps_current where session_id = any($1)) l
+		where lap_time_s <= best * $2 and best <= quickest * $3 order by session_id, best, driver_number, lap_time_s`, sessions, quickLap, fieldLap)
 	if err != nil {
 		return nil, err
 	}
@@ -102,20 +122,58 @@ func styleTraces(ctx context.Context, s *Store, sessions []string) (map[string][
 	out := map[string][]styleTrace{}
 	for rows.Next() {
 		var id string
-		var t styleTrace
-		d := &t.driver
-		if err := rows.Scan(&id, &d.ID, &d.Code, &d.Number, &d.Team.ID, &d.Team.Name, &t.step, &t.speed, &t.throttle); err != nil {
+		var d LapDriver
+		var l styleLap
+		if err := rows.Scan(&id, &d.ID, &d.Code, &d.Number, &d.Team.ID, &d.Team.Name, &l.step, &l.speed, &l.throttle); err != nil {
 			return nil, err
 		}
-		out[id] = append(out[id], t)
+		if n := len(out[id]); n == 0 || out[id][n-1].driver.Number != d.Number {
+			out[id] = append(out[id], styleTrace{driver: d})
+		}
+		t := &out[id][len(out[id])-1]
+		t.laps = append(t.laps, l)
 	}
 	return out, rows.Err()
 }
 
 func fullThrottle(v float64) bool { return v >= 98 && v <= 100 }
 
-// measureStyle reads one section of one lap; nil when the section is too short on the grid.
+// measureStyle is one section over a driver's laps, the mean of each figure; nil when no lap has it.
 func measureStyle(t styleTrace, c CornerSection) *StyleValue {
+	var mins, exits, backs []float64
+	for _, l := range t.laps {
+		if v := measureStyleLap(l, c); v != nil {
+			mins, exits = append(mins, v.Min), append(exits, v.Exit)
+			if v.BackM != nil {
+				backs = append(backs, *v.BackM)
+			}
+		}
+	}
+	if len(mins) == 0 {
+		return nil
+	}
+	v := &StyleValue{Min: mean(mins), Exit: mean(exits)}
+	if len(backs) > 0 {
+		v.BackM = ptr(mean(backs))
+	}
+	return v
+}
+
+// held: the throttle is fully open at step i and stays open over the next holdM.
+func held(t styleLap, i int) bool {
+	if !fullThrottle(t.throttle[i]) {
+		return false
+	}
+	for j := i + 1; j < len(t.throttle) && float64(j-i)*t.step <= holdM; j++ {
+		if t.throttle[j] < holdThrottle {
+			return false
+		}
+	}
+	return true
+}
+
+// measureStyleLap reads one section of one lap; nil when the section is too short on the grid.
+func measureStyleLap(t styleLap, c CornerSection) *StyleValue {
 	n := len(t.speed)
 	if t.step <= 0 || n == 0 || len(t.throttle) != n {
 		return nil
@@ -139,7 +197,7 @@ func measureStyle(t styleTrace, c CornerSection) *StyleValue {
 		reach = n - 1
 	}
 	for j := low; j <= reach; j++ {
-		if fullThrottle(t.throttle[j]) {
+		if held(t, j) {
 			m := float64(j-low) * t.step
 			v.BackM = &m
 			break
@@ -148,7 +206,7 @@ func measureStyle(t styleTrace, c CornerSection) *StyleValue {
 	return v
 }
 
-// styleSession measures every slow and medium section for every lap of one session.
+// styleSession measures every slow and medium section for every driver of one session.
 func styleSession(all []CornerSection, traces []styleTrace) ([]StyleSection, []StyleDriver) {
 	secs := []StyleSection{}
 	var src []CornerSection

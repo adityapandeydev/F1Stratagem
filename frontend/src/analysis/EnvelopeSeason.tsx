@@ -9,14 +9,15 @@ import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
+import { fmt, UNITS } from './Envelope'
 import { HeatLegend } from './HeatLegend'
 import type { EnvelopeColumn, EnvelopeRound } from '../api/types/season-envelope-rounds'
 import type { EventCarUpdates } from '../api/types/event-car-updates'
 import { tip } from '../ui/tip'
 
 const GROUP_NAMES: Record<string, string> = { acceleration: 'Acceleration', braking: 'Braking', cornering: 'Cornering' }
-/** The colour of a round's cell is full at this many % against the field. */
-const FULL_AT = 12
+/** A figure in a round's cell: % as whole numbers, the smaller figures with a decimal. */
+const figure = (v: number, unit: string) => fmt(v, unit === '%' ? 0 : 1).replace(/[+±]/, '')
 
 const bandName = (c: EnvelopeColumn) => (c.group === 'braking' ? 'from ' : '') + c.band
 const avg = (v: (number | null | undefined)[]) => { const x = v.filter((n): n is number => n != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null }
@@ -64,18 +65,18 @@ export function CarThroughSeason({ year, round }: { year: number; round?: number
         <tr><th className="p-0.5 text-[10.5px]">Parts</th>{qs.map(r => <th key={r.round} className={`p-0.5 text-[10.5px] [&.env-now]:text-ink ${r.round === round ? 'env-now' : ''}`}><button type="button" className="cp-sort hover:text-ink" onClick={() => setOpen(r.round)}>R{r.round}</button></th>)}</tr>
       </thead>
       <tbody>{groups.map(g => [
-        <tr key={g}><td className="pt-2.5 text-muted font-bold text-[10px] tracking-[.16em] uppercase bg-transparent" colSpan={qs.length + 1}>{GROUP_NAMES[g]}</td></tr>,
+        <tr key={g}><td className="pt-2.5 text-muted font-bold text-[10px] tracking-[.16em] uppercase bg-transparent" colSpan={qs.length + 1}>{GROUP_NAMES[g]} <span className="font-normal normal-case tracking-normal">{UNITS[d.columns.find(c => c.group === g)!.unit]}</span></td></tr>,
         ...d.columns.map((c, k) => ({ c, k })).filter(({ c }) => c.group === g).map(({ c, k }) => <tr key={g + k}>
           <td>{bandName(c)}</td>
           {qs.map(r => { const v = r.measured ? value(r, k) : null, now = r.round === round ? ' env-now' : ''
             if (!r.measured) return <td key={r.round} className={'v-none' + now} {...tip({ who: `Round ${r.round}: not measured`, why: r.reason ?? 'No figure for this race.' })}>{k === 0 ? unmeasuredLabel(r.reason) : ''}</td>
             if (v == null) return <td key={r.round} className={'v-none' + now} {...tip({ why: 'This band is not on the circuit, or fewer than 3 drivers had it.' })}/>
-            return <td key={r.round} className={'fl-num v-heat' + (v < 0 ? ' worse' : '') + now} style={{ '--h': Math.min(1, Math.abs(v) / FULL_AT) } as CSSProperties}
-              {...tip({ who: bandName(c), side: `Round ${r.round}`, big: `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)} %`, say: 'against the field' })}>{Math.round(v)}</td> })}
+            return <td key={r.round} className={'fl-num v-heat' + (v < 0 ? ' worse' : '') + now} style={{ '--h': Math.min(1, Math.abs(v) / c.full) } as CSSProperties}
+              {...tip({ who: bandName(c), side: `Round ${r.round}`, big: `${fmt(v)} ${c.unit}`, say: 'against the field' })}>{figure(v, c.unit)}</td> })}
         </tr>)])}</tbody>
     </table></div>
     {shown != null && <RoundParts year={year} round={shown} team={chosen}/>}
-    <Method lead="Each column is one qualifying session, each row one band, against the field in % as above (the team's figure is the average of its drivers). The bars at the top are the parts the team told the FIA it brought to that weekend to improve performance; tap a weekend to list them. The card shows when parts arrived and what the car did, side by side; it does not say the parts caused the change." m={envSeason} c={{ full: FULL_AT }}/>
+    <Method lead="Each column is one qualifying session, each row one band, against the field as above (the team's figure is the average of its drivers). The bars at the top are the parts the team told the FIA it brought to that weekend to improve performance; tap a weekend to list them. The card shows when parts arrived and what the car did, side by side; it does not say the parts caused the change." m={envSeason} c={{ columns: d.columns }}/>
   </Card>
 }
 

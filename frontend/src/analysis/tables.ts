@@ -122,4 +122,4 @@ export const cornerSpeedTable = (d: EventCorners, year: number) => sheet(d.drive
   ...Object.fromEntries(d.turns.filter(t => t.speeds.some(v => v != null)).map(t => [`Turn ${t.turn} (km/h)`, (r: { k: number }) => t.speeds[r.k]])) })
 /** Two teammates band by band: how much better the first of them is, and in how many sessions where it is counted. */
 export const bandsTable = <T>(pairs: T[], columns: EnvelopeColumn[], of: { team: (p: T) => string; a: (p: T) => string; b: (p: T) => string; value: (p: T, i: number) => Cell }) => sheet(pairs.flatMap(p => columns.map((c, i) => ({ p, c, i }))), {
-  Team: r => of.team(r.p), Driver: r => of.a(r.p), Teammate: r => of.b(r.p), Part: r => r.c.group, 'Speed (km/h)': r => r.c.band, 'The first driver better by': r => of.value(r.p, r.i) })
+  Team: r => of.team(r.p), Driver: r => of.a(r.p), Teammate: r => of.b(r.p), Part: r => r.c.group, 'Speed (km/h)': r => r.c.band, 'The first driver better by': r => of.value(r.p, r.i), In: r => r.c.unit })

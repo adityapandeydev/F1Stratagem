@@ -12,10 +12,9 @@
 //! trace at the same fraction of the lap, slid to where its speeds best match the reference's. Each section's time is the
 //! driver's time between its two ends, from the car's measured speed corrected by the positions and held to the official sector times
 //! ([`Clocked`]); the sections add up to the official lap time (the last section ends at it). Per
-//! section: time, lowest and highest speed; per numbered turn: the lowest speed within 60 m of it (the apex speed, at
-//! most halfway to the next turn). Corner type from the reference's lowest speed: slow under 120 km/h, medium 120-200,
-//! fast 200 and over. Per turn also the braking point: the highest speed before the apex (back to the previous turn, at
-//! most 600 m), when the turn takes 30 km/h or more off. Stored too: each driver's lap every 10 m of the reference
+//! section: time, lowest and highest speed; the numbered turns with their places (what the drivers do there:
+//! [`crate::corner_speeds`]). Corner type from the reference's lowest speed: slow under 120 km/h, medium 120-200,
+//! fast 200 and over. Stored too: each driver's lap every 10 m of the reference
 //! (speed, throttle, time, gear, brake on or off, height from the position feed) with its top speed and the gear and
 //! engine speed there, and the sector lines on the reference (where the placed laps crossed them, median).
 //!
@@ -73,11 +72,6 @@ const IN_STEP_M: f64 = 30.0;
 const MIN_STEPPED: usize = 3;
 /// Trace sample spacing stored for the overlay (m).
 const TRACE_STEP_M: f64 = 10.0;
-/// Braking is looked for at most this far before the apex (m), and counts from this much speed taken off (km/h).
-const BRAKE_REACH_M: f64 = 600.0;
-const MIN_BRAKE_KMH: f64 = 30.0;
-/// Apex search either side of a numbered turn (m).
-const APEX_WINDOW_M: f64 = 60.0;
 /// Sessions whose car positions run out of step with lap timing (seen in 2018-19 data): their numbered turns are moved
 /// this far along the lap (m), the shift that lines the session's speed trace up with the same layout's other seasons.
 const TURN_OFFSETS: &str = include_str!("../../../packages/f1data/src/f1data/config/corner-offsets.csv");
@@ -254,29 +248,6 @@ pub fn matched_by_speed(lap: &Trace, reference: &Trace) -> Vec<f64> {
     let steps = (MAX_SHIFT_M / 5.0) as i64;
     let shift = (-steps..=steps).map(|i| i as f64 * 5.0).min_by(|a, b| cost(*a).total_cmp(&cost(*b))).unwrap_or(0.0);
     base.iter().map(|d| (d + shift).clamp(0.0, length)).collect()
-}
-
-/// Braking into a turn: where the driver's lowest speed near it was, and the highest speed before that (back to the
-/// previous turn, at most BRAKE_REACH_M), where braking begins; no braking point when that takes under MIN_BRAKE_KMH off.
-pub struct Braking {
-    pub apex_at: Option<f64>,
-    pub brake_at: Option<f64>,
-    pub entry_speed: Option<f64>,
-}
-
-pub fn braking(at_ref: &[f64], lap: &Trace, from: f64, to: f64, since: f64) -> Braking {
-    let none = Braking { apex_at: None, brake_at: None, entry_speed: None };
-    let Some(apex) = (0..at_ref.len()).filter(|&k| at_ref[k] >= from && at_ref[k] <= to)
-        .min_by(|a, b| lap.speed[*a].total_cmp(&lap.speed[*b])) else { return none };
-    let reach = (at_ref[apex] - BRAKE_REACH_M).max(since);
-    // walking back from the apex: the first point at the highest speed (a held speed brakes at its end)
-    let peak = (0..=apex).rev().take_while(|&k| at_ref[k] >= reach).reduce(|a, b| if lap.speed[b] > lap.speed[a] { b } else { a });
-    match peak {
-        Some(p) if lap.speed[p] - lap.speed[apex] >= MIN_BRAKE_KMH => {
-            Braking { apex_at: Some(at_ref[apex]), brake_at: Some(at_ref[p]), entry_speed: Some(lap.speed[p]) }
-        }
-        _ => Braking { apex_at: Some(at_ref[apex]), ..none },
-    }
 }
 
 /// A car's telemetry samples: time (ns), gear, engine speed, brake; and its position samples: time (ns), height (m).
@@ -737,12 +708,11 @@ impl Product for Corners {
             "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, lap_time_s, step_m,
              speed, throttle, time_s, top_speed, top_gear, top_rpm, gear, brake, height_m",
         )?;
-        let mut corner_driver_turns_rows = crate::rows::Rows::of(
-            tx,
-            "analysis.corner_driver_turns",
-            "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, turn, turn_order,
-             distance_m, apex_speed, apex_at_m, brake_at_m, entry_speed",
-        )?;
+        let mut turns_rows = crate::rows::Rows::of(tx, "analysis.corner_turns", "output_id, session_id, turn, turn_order, distance_m")?;
+        for (j, (name, at)) in turn_at.iter().enumerate().filter(|_| !wet) {
+            turns_rows.add(&[&output_id, &info.session_id, name, &(j as i32), at])?;
+        }
+        turns_rows.save(tx)?;
         for ((number, lap_ns, lap, at_ref), clocked) in placed.iter().zip(&clocked) {
             let e = entrants.get(number.as_str());
             let (code, team) = names.get(number).cloned().unwrap_or_default();
@@ -769,21 +739,9 @@ impl Product for Corners {
             };
             corner_driver_traces_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &TRACE_STEP_M,
                   &on(&lap.speed), &on(&lap.throttle), &times, &lap.speed[top], &gear, &rpm, &ch.gear, &ch.brake, &ch.height])?;
-            for (j, (name, at)) in turn_at.iter().enumerate().filter(|_| !wet) {
-                let before = if j > 0 { (at - turn_at[j - 1].1) / 2.0 } else { APEX_WINDOW_M };
-                let after = if j + 1 < turn_at.len() { (turn_at[j + 1].1 - at) / 2.0 } else { APEX_WINDOW_M };
-                let (lo, _) = speeds_between(&at_ref, lap, at - before.min(APEX_WINDOW_M), at + after.min(APEX_WINDOW_M));
-                if lo.is_finite() {
-                    let since = if j > 0 { turn_at[j - 1].1 } else { 0.0 };
-                    let b = braking(at_ref, lap, at - before.min(APEX_WINDOW_M), at + after.min(APEX_WINDOW_M), since);
-                    corner_driver_turns_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, name, &(j as i32), at, &lo,
-                          &b.apex_at, &b.brake_at, &b.entry_speed])?;
-                }
-            }
         }
         corner_driver_sections_rows.save(tx)?;
         corner_driver_traces_rows.save(tx)?;
-        corner_driver_turns_rows.save(tx)?;
         // each run's quickest lap, on the same reference
         let segments = crate::teammates::qualifying::lap_segments(&dir.join("normalized"))?;
         let prefix = if info.session_type == "SQ" { "S" } else { "" };
@@ -915,25 +873,6 @@ mod tests {
         t.time = (0..100).map(|i| i as f64 * 0.06).collect();
         t.speed = vec![300.0; 100];
         assert!(frozen_speed(&t));
-    }
-
-    #[test]
-    fn braking_starts_at_the_last_high_speed_before_the_apex() {
-        // 310 km/h, braking from 400 m to the 90 km/h apex at 520 m, back up after
-        let mut lap = trace(&vec![100.0; 100]);
-        lap.speed = lap.distance.iter().map(|d| if *d <= 400.0 { 310.0 } else if *d <= 520.0 { 310.0 - (d - 400.0) / 120.0 * 220.0 } else { 90.0 + (d - 520.0) }).collect();
-        lap.speed[20] = 312.0; // the peak, 200 m before the braking: it is still the highest speed within 600 m
-        let at_ref = lap.distance.clone();
-        let b = braking(&at_ref, &lap, 480.0, 560.0, 0.0);
-        assert_eq!(b.apex_at, Some(520.0));
-        assert_eq!(b.brake_at, Some(200.0));
-        // from the previous turn at 300 m on: the braking starts at the end of the straight (the first 310 after 300 m)
-        let b = braking(&at_ref, &lap, 480.0, 560.0, 300.0);
-        assert_eq!((b.brake_at, b.entry_speed), (Some(400.0), Some(310.0)));
-        // a turn taking less than 30 km/h off has no braking point
-        lap.speed = vec![300.0; 100];
-        lap.speed[52] = 280.0;
-        assert_eq!(braking(&at_ref, &lap, 480.0, 560.0, 0.0).brake_at, None);
     }
 
     #[test]

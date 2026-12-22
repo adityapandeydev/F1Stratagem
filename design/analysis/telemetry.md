@@ -56,12 +56,11 @@ On the reference lap:
 |---|---|
 | Section time | The driver's time between its two ends. The car's measured speed gives the time from point to point; its positions correct it slowly (the mean difference within 300 m, points over 0.3 s off the lap's own clock left out); the official sector times hold it at both sector lines and the lap time at the finish. The sections add up to the lap time |
 | Quickest in a section | Everybody within 0.03 s of the quickest shares it; on the map and in the sections won, a section with more than three level is nobody's |
-| Braking point | Distance from the highest speed before the turn (up to 600 m back) to its apex, for turns that take 30 km/h or more off |
 
 ## Speed through the corners
 
 How fast every car and driver goes through every corner, and who is best in slow, medium and fast ones over a season, from the lowest speed (apex speed) at every numbered
-turn in dry qualifying. Every page that judges speed in corners uses these figures; braking points stay with the one measured lap.
+turn in dry qualifying. Every page that judges speed in corners uses these figures.
 
 1. **Laps:** every measured run lap within 1 % of the driver's own best, so a turn rests on several laps.
 2. **A turn:** the lowest speed within 60 m of it, never past the middle to the next turn. A turn on a flat-out stretch says something of the engine and the wings, not of
@@ -74,32 +73,42 @@ turn in dry qualifying. Every page that judges speed in corners uses these figur
 
 Shown as km/h, or percent, slower than the best. Top speed shows the average of the three kinds, in percent.
 
+**Braking points** come from the same laps: how far before the turn the driver begins to brake, and the speed there, for turns that take 30 km/h or more off.
+
+1. **One lap:** two readings of the same moment are averaged. One is the first brake signal after the throttle was last open (half a step before it); the other is where the
+   falling speed, drawn back, meets the speed before it, since under steady braking the square of the speed falls evenly with distance. Looked for up to 600 m back, never
+   past the turn before.
+2. **One driver:** the middle one of the laps; none when under half of them braked. Two laps of one driver typically agree to 6.5 m, the middle of several is good to about 4 m.
+3. **Level:** everybody within 5 m of the latest braker shares first place.
+
 ## Car envelope
 
 What a car does at each speed, from up to three laps per driver within 1 % of their best, in dry qualifying and sprint qualifying.
 
 | Group | Bands | Figure |
 |---|---|---|
-| Acceleration | 100-150, 150-200, 200-250, 250-300, over 300 km/h | sum of dv / sum of dt at full throttle, DRS closed |
+| Acceleration | 150-200, 200-250, 250-300, over 300 km/h | sum of dv / sum of dt at full throttle, DRS closed |
 | Braking | Entry over 250, 150-250, under 150 km/h | speed lost / time, from 95 % of the zone's top speed to its lowest |
-| Cornering | Apex under 120, 120-200, 200 km/h or more | v² × curvature at the reference lap's apex |
+| Cornering | Slow, medium and fast turns | the [speed through the corners](#speed-through-the-corners) |
 
-All in m/s². Because the data is sampled about four times a second, absolute values read low. The cards show each car **against the
-session's median**, where that cancels.
+Below 150 km/h a car is at full throttle for too short a time to be measured. Because the data is sampled about four times a second,
+absolute values read low. The cards show each car **against the session's median**, where that cancels: acceleration as km/h more
+gained each second (at high speed a car gains so little that a percentage means nothing), braking in %, cornering in km/h, the mean over
+the turns of that kind.
 
-**What a circuit asks for:** the share of the reference lap at full throttle in each acceleration band, and braking zones and corners
-per kilometre in each of their bands. [Circuit fit](circuit-fit.md) builds on these.
+**What a circuit asks for:** the share of the reference lap at full throttle in each acceleration band, and braking zones and turns
+per kilometre in each of their bands.
 
 **Energy (2026 on):** on full-throttle stretches of 600 m or more, the acceleration over the last 30 % less that over the first 30 %.
 
 ## Cornering style
 
-How each driver takes the slow and medium corner sections. Per section:
+How each driver takes the slow and medium corner sections, on average over all of their laps within 1 % of their best. Per section:
 
 | Figure | Meaning |
 |---|---|
 | Lowest speed | Speed kept to the slowest point |
-| Back to full throttle | Metres from there until the throttle is fully open |
+| Back to full throttle | Metres from there until the throttle is fully open and stays open for 50 m |
 | Speed gained | Speed at the section's end less the lowest speed |
 
 Each is taken against the field's median in that section. A driver's figure is the median over the sections, with at least two. The

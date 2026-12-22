@@ -1,4 +1,4 @@
-//! Per driver in a qualifying (Q) or sprint qualifying (SQ) session: the 11 envelope
+//! Per driver in a qualifying (Q) or sprint qualifying (SQ) session: the envelope
 //! values, the deployment fade, and the session's circuit demand.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -6,9 +6,8 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 
-use super::numeric::{interp, mean, median, nanmean, pairwise_sum};
-use super::track::{self, abs_curvature, braking_zones, corners, lap_trace, reference_lap, CarData, PosData, Trace, Zone};
-use crate::corners::corner_kind;
+use super::numeric::{mean, median, nanmean, pairwise_sum};
+use super::track::{self, braking_zones, lap_trace, reference_lap, CarData, PosData, Trace, Zone};
 use crate::table::Table;
 
 pub const SESSION_TYPES: [&str; 2] = ["Q", "SQ"];
@@ -18,14 +17,11 @@ pub const REF_TRACES: usize = 5;
 const FREE_S: f64 = 2.0;
 const MIN_DROP: f64 = 40.0;
 const ZONE_PAD: f64 = 50.0;
-pub const ACC_BANDS: [(f64, f64); 5] = [(100.0, 150.0), (150.0, 200.0), (200.0, 250.0), (250.0, 300.0), (300.0, 1000.0)];
-pub const BINS: [&str; 11] = [
-    "acc_100", "acc_150", "acc_200", "acc_250", "acc_300", "brk_ge250", "brk_150_250", "brk_lt150", "cor_lt120",
-    "cor_120_200", "cor_ge200",
-];
-pub const ACC: std::ops::Range<usize> = 0..5;
-pub const BRK: std::ops::Range<usize> = 5..8;
-pub const COR: std::ops::Range<usize> = 8..11;
+pub const ACC_BANDS: [(f64, f64); 4] = [(150.0, 200.0), (200.0, 250.0), (250.0, 300.0), (300.0, 1000.0)];
+/// The measures of a driver: the acceleration bands, then braking from 250 km/h and more, from 150 to 250 and from under 150.
+pub const ACC: std::ops::Range<usize> = 0..ACC_BANDS.len();
+pub const BRK: std::ops::Range<usize> = ACC.end..ACC.end + 3;
+pub const MEASURES: usize = BRK.end;
 const WET: [&str; 2] = ["INTERMEDIATE", "WET"];
 
 /// One lap row of the timing feed, as needed here (times in ns).
@@ -240,12 +236,12 @@ impl<'a> Telemetry<'a> {
     }
 }
 
-/// One driver's envelope in a session: the 11 values (NaN = not measured) and the fade.
+/// One driver's envelope in a session: its measures (NaN = not measured) and the fade.
 #[derive(Clone, Debug)]
 pub struct DriverEnvelope {
     pub number: String,
     pub laps_used: i64,
-    pub values: [f64; 11],
+    pub values: [f64; MEASURES],
     pub fade: f64,
 }
 
@@ -255,15 +251,14 @@ pub struct SessionEnvelope {
     pub reason: Option<String>,
     pub sample_hz: f64,
     pub zones: i64,
-    pub corners: i64,
     pub reference_drivers: Vec<String>,
-    pub demand: [f64; 11],
+    pub demand: [f64; MEASURES],
     pub drivers: Vec<DriverEnvelope>,
 }
 
 /// The envelope measurements of one lap trace against the session's reference.
-fn lap_bins(trace: &Trace, reference: &Trace, zones: &[Zone], apexes: &[f64], kappa: &[f64], season: i64) -> ([f64; 11], f64) {
-    let mut out = [f64::NAN; 11];
+fn lap_bins(trace: &Trace, reference: &Trace, zones: &[Zone], season: i64) -> ([f64; MEASURES], f64) {
+    let mut out = [f64::NAN; MEASURES];
     let n = trace.speed.len();
     let v: Vec<f64> = trace.speed.iter().map(|s| s / 3.6).collect();
     let t = &trace.time;
@@ -317,18 +312,6 @@ fn lap_bins(trace: &Trace, reference: &Trace, zones: &[Zone], apexes: &[f64], ka
             out[BRK.start + b] = mean(values);
         }
     }
-    // cornering: lateral acceleration at each reference apex, the driver's speed at that location
-    let mut cor: [Vec<f64>; 3] = Default::default();
-    for (apex_d, kap) in apexes.iter().zip(kappa) {
-        let ref_v = reference.speed[rd.partition_point(|x| x < apex_d).min(rd.len() - 1)];
-        let vd = interp(*apex_d, &d, spd);
-        cor[corner_kind(ref_v)].push((vd / 3.6).powi(2) * kap);
-    }
-    for (b, values) in cor.iter().enumerate() {
-        if !values.is_empty() {
-            out[COR.start + b] = mean(values);
-        }
-    }
     // descriptive: deployment fade on full-throttle stretches of at least 600 m
     let mut fades = Vec::new();
     let mut i = 0;
@@ -364,15 +347,15 @@ fn first_extreme(idx: &[usize], values: &[f64], better: impl Fn(f64, f64) -> boo
 }
 
 /// Circuit demand from the reference lap: full-throttle time share per speed band;
-/// braking zones per km per entry band; corners per km per apex band.
-fn session_demand(reference: &Trace, zones: &[Zone], apex_i: &[usize]) -> [f64; 11] {
+/// braking zones per km per entry band.
+fn session_demand(reference: &Trace, zones: &[Zone]) -> [f64; MEASURES] {
     let t = &reference.time;
     let n = t.len();
     let dt: Vec<f64> = (0..n).map(|k| if k + 1 < n { t[k + 1] - t[k] } else { 0.0 }).collect();
     let lap = pairwise_sum(&dt);
     let v = &reference.speed;
     let km = reference.length() / 1000.0;
-    let mut out = [0.0; 11];
+    let mut out = [0.0; MEASURES];
     for (b, (lo, hi)) in ACC_BANDS.iter().enumerate() {
         let sel: Vec<f64> = (0..n)
             .filter(|&k| reference.throttle[k] >= track::FULL_THROTTLE && v[k] >= *lo && v[k] < *hi)
@@ -381,12 +364,9 @@ fn session_demand(reference: &Trace, zones: &[Zone], apex_i: &[usize]) -> [f64; 
         out[b] = pairwise_sum(&sel) / lap;
     }
     let count = |f: &dyn Fn(f64) -> bool, xs: &mut dyn Iterator<Item = f64>| xs.filter(|x| f(*x)).count() as f64;
-    out[5] = count(&|e| e >= 250.0, &mut zones.iter().map(|z| z.entry)) / km;
-    out[6] = count(&|e| (150.0..250.0).contains(&e), &mut zones.iter().map(|z| z.entry)) / km;
-    out[7] = count(&|e| e < 150.0, &mut zones.iter().map(|z| z.entry)) / km;
-    for kind in 0..COR.len() {
-        out[COR.start + kind] = count(&|a| corner_kind(a) == kind, &mut apex_i.iter().map(|&i| v[i])) / km;
-    }
+    out[BRK.start] = count(&|e| e >= 250.0, &mut zones.iter().map(|z| z.entry)) / km;
+    out[BRK.start + 1] = count(&|e| (150.0..250.0).contains(&e), &mut zones.iter().map(|z| z.entry)) / km;
+    out[BRK.start + 2] = count(&|e| e < 150.0, &mut zones.iter().map(|z| z.entry)) / km;
     out
 }
 
@@ -438,20 +418,8 @@ pub fn measure_session(dir: &Path, season: i64) -> Result<SessionEnvelope> {
         return not(&format!("fewer than {REF_TRACES} drivers with usable car telemetry"));
     }
     let reference = reference_lap(&order.iter().map(|&k| &usable[k].1[0].1).collect::<Vec<_>>());
-    let table = corners(&reference);
-    let kappa_all = abs_curvature(&reference);
-    let rd = &reference.distance;
-    let mut apex_i = Vec::new();
-    for (start, end) in &table {
-        let inside: Vec<usize> = (0..rd.len()).filter(|&i| rd[i] >= *start && rd[i] <= *end).collect();
-        if !inside.is_empty() {
-            apex_i.push(first_extreme(&inside, &reference.speed, |a, b| a < b));
-        }
-    }
-    let apexes: Vec<f64> = apex_i.iter().map(|&i| rd[i]).collect();
-    let kappa: Vec<f64> = apex_i.iter().map(|&i| kappa_all[i]).collect();
     let zones = braking_zones(&reference, MIN_DROP);
-    let demand = session_demand(&reference, &zones, &apex_i);
+    let demand = session_demand(&reference, &zones);
     let fastest = usable[order[0]].0.clone();
     let hz = match telemetry.car(&fastest)? {
         Some(car) => {
@@ -464,8 +432,8 @@ pub fn measure_session(dir: &Path, season: i64) -> Result<SessionEnvelope> {
     };
     let mut drivers = Vec::new();
     for (driver, pairs) in &usable {
-        let per_lap: Vec<([f64; 11], f64)> = pairs.iter().map(|(_, tr)| lap_bins(tr, &reference, &zones, &apexes, &kappa, season)).collect();
-        let mut values = [f64::NAN; 11];
+        let per_lap: Vec<([f64; MEASURES], f64)> = pairs.iter().map(|(_, tr)| lap_bins(tr, &reference, &zones, season)).collect();
+        let mut values = [f64::NAN; MEASURES];
         for (b, slot) in values.iter_mut().enumerate() {
             *slot = column_mean(per_lap.iter().map(|(v, _)| v[b]));
         }
@@ -476,7 +444,6 @@ pub fn measure_session(dir: &Path, season: i64) -> Result<SessionEnvelope> {
         reason: None,
         sample_hz: hz,
         zones: zones.len() as i64,
-        corners: apexes.len() as i64,
         reference_drivers: order.iter().map(|&k| usable[k].0.clone()).collect(),
         demand,
         drivers,

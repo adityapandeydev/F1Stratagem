@@ -122,7 +122,7 @@ function CloseUp({ d, year, session }: { d: EventCorneringStyle; year: number; s
     let lo = a
     for (let i = a; i <= b; i++) if (t.speed[i] < t.speed[lo]) lo = i
     let full: number | null = null
-    for (let i = lo; i <= Math.min(n - 1, b + Math.round(400 / step)); i++) if (t.throttle[i] >= 98 && t.throttle[i] <= 100) { full = i; break }
+    for (let i = lo; i <= Math.min(n - 1, b + Math.round(400 / step)); i++) if (t.throttle[i] >= 98 && t.throttle[i] <= 100 && t.throttle.slice(i, i + 1 + 50 / step).every(v => v >= 95)) { full = i; break }
     return { lo, full }
   })
   const ticks = []

@@ -24,7 +24,10 @@ const gapCell = '[&&&]:p-0 [&&&]:border-0'
 
 const GROUPS: Record<string, string> = { acceleration: 'Acceleration at', braking: 'Braking from', cornering: 'Cornering at' }
 const PARTS = ['All', 'Acceleration', 'Braking', 'Cornering'] as const
-const fmt = (v: number) => (v > 0 ? '+' : v < 0 ? '−' : '±') + Math.abs(v).toFixed(1)
+/** What a group's figures are in. */
+export const UNITS: Record<string, string> = { 'km/h per second': 'km/h gained each second', '%': '%', 'km/h': 'km/h' }
+/** With its sign; what rounds to nothing has none. */
+export const fmt = (v: number, digits = 1) => { const s = Math.abs(v).toFixed(digits); return (+s === 0 ? '±' : v > 0 ? '+' : '−') + s }
 
 type Row = { key: string; team: string; code?: string; vs: (number | null)[]; fade: number | null; laps?: number; sessions?: number }
 
@@ -81,18 +84,18 @@ export function EnvelopeCard({ year, round, session }: { year: number; round?: n
     if (v == null || round == null) return null
     return columns[k].group === 'acceleration' ? `${Math.round(v * 100)} % of the lap` : `${v.toFixed(1)} per km`
   }
-  const eyebrow = round != null ? `This race · ${session === 'sprint_qualifying' ? 'sprint qualifying' : 'qualifying'} · each car against the field, in %` : `${year} season · qualifying · each car against the field, in %`
+  const eyebrow = round != null ? `This race · ${session === 'sprint_qualifying' ? 'sprint qualifying' : 'qualifying'} · each car against the field` : `${year} season · qualifying · each car against the field`
   return <Card className="champ-full" eyebrow={eyebrow} title={title}
     actions={<><Segments label="Show" options={['Teams', 'Drivers'] as const} value={who} change={setWho}/>
       <Segments label="Measure" options={PARTS} value={part} change={p => { setPart(p); setBy('name') }}/></>}>
     <HeatLegend worse="weaker"/>
-    <div className="tg-table-wrap"><table className="tg-table vt env-table table-fixed border-separate w-full [border-spacing:3px]" style={{ minWidth: 170 + boxes * 56 + gaps * 18 + (counted ? 70 : 0) }}>
+    <div className="tg-table-wrap"><table className="tg-table vt env-table table-fixed border-separate w-full [border-spacing:3px]" style={{ minWidth: 170 + boxes * 64 + gaps * 18 + (counted ? 70 : 0) }}>
       <colgroup><col style={{ width: who === 'Teams' ? 150 : 170 }}/>{shown.map(({ k }, i) => <Fragment key={k}>{i > 0 && starts.has(k) && <col style={{ width: 18 }}/>}<col/></Fragment>)}
         {hasFade && <><col style={{ width: 18 }}/><col/></>}{counted && <col style={{ width: 78 }}/>}</colgroup>
       <thead>
         <tr><th rowSpan={2}><button type="button" className={`${cpSort} cp-sort` + (by === 'name' ? ' cp-sorted' : '')} aria-pressed={by === 'name'} onClick={() => setBy('name')}>{who === 'Teams' ? 'Team' : 'Driver'}</button></th>
           {groups.map((g, i) => <Fragment key={g}>{i > 0 && <th rowSpan={2} aria-hidden="true" className={gapCell}/>}
-            <th colSpan={shown.filter(({ c }) => c.group === g).length} className={envGroup}>{GROUPS[g]}<small className={envTableSmall}>speed band, km/h</small></th></Fragment>)}
+            <th colSpan={shown.filter(({ c }) => c.group === g).length} className={envGroup}>{GROUPS[g]}<small className={envTableSmall}>bands in km/h, figures in {UNITS[shown.find(({ c }) => c.group === g)!.c.unit]}</small></th></Fragment>)}
           {hasFade && <><th rowSpan={2} aria-hidden="true" className={gapCell}/><th rowSpan={2} className={envGroup}><button type="button" className={`${cpSort} cp-sort [&&&]:text-[11px] [&&&]:tracking-normal [&&&]:whitespace-normal` + (by === 'fade' ? ' cp-sorted' : '')} aria-pressed={by === 'fade'} onClick={() => setBy('fade')}>Energy fade<small className={envTableSmall}>m/s²</small></button></th></>}
           {counted && <th rowSpan={2}>{round != null ? 'Laps' : 'Sessions'}</th>}</tr>
         <tr>{shown.map(({ c, k }) => <SortHead key={k} id={String(k)} by={by} set={setBy} className="border-t-0 bg-transparent [&&&]:text-center">{c.band}{share(k) && <small className={envTableSmall}>{share(k)}</small>}</SortHead>)}</tr>
