@@ -59,6 +59,12 @@
             }
           ]
         },
+        "constructors_points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "drivers_champion": {
           "anyOf": [
             {
@@ -79,6 +85,12 @@
             }
           ]
         },
+        "drivers_points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "has_notes": {
           "type": "boolean"
         },
@@ -95,8 +107,10 @@
       "required": [
         "constructors_champion",
         "constructors_leader",
+        "constructors_points",
         "drivers_champion",
         "drivers_leader",
+        "drivers_points",
         "has_notes",
         "rounds",
         "season",

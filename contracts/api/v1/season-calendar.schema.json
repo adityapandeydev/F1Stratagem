@@ -18,6 +18,12 @@
         "country_code": {
           "type": "string"
         },
+        "drawing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "type": "string"
         },
@@ -51,6 +57,7 @@
         "code",
         "country",
         "country_code",
+        "drawing",
         "id",
         "latitude",
         "locality",

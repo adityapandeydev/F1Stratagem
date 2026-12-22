@@ -6,8 +6,10 @@ export interface Seasons {
 export interface SeasonSummary {
   constructors_champion: Ref | null
   constructors_leader: Ref | null
+  constructors_points: number | null
   drivers_champion: Ref | null
   drivers_leader: Leader | null
+  drivers_points: number | null
   has_notes: boolean
   rounds: number
   season: number

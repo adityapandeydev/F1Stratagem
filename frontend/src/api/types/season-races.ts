@@ -5,6 +5,7 @@ export interface SeasonRaces {
   season: number
 }
 export interface RaceSummary {
+  drawing: string | null
   event: SeasonEvent
   fastest_lap: Achiever | null
   podium: PodiumPlace[]

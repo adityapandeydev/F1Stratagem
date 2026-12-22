@@ -47,6 +47,9 @@ type SeasonSummary struct {
 	// own rows once the season is over); the driver with the team of their latest race
 	DriversLeader      *Leader `json:"drivers_leader"`
 	ConstructorsLeader *Ref    `json:"constructors_leader"`
+	// their points, as that season's rules counted them
+	DriversPoints      *float64 `json:"drivers_points"`
+	ConstructorsPoints *float64 `json:"constructors_points"`
 	// true when the season's standings carry a note, a difference from the results
 	// source or a penalty (the "?" on the season card)
 	HasNotes bool `json:"has_notes"`

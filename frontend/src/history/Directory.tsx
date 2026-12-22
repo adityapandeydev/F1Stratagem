@@ -10,14 +10,13 @@ import { colour, engineTint, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { DirectoryEntry, HistoryDirectory } from '../api/types/history-directory'
 import { EngineReliability } from './EngineReliability'
-import { EngineYears, engineYearsTable } from './EngineYears'
+import { Careers, CareersKey, careersTable, type Kind } from './Careers'
 import { HistoryNav } from './HistoryNav'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
 import { Method } from '../ui/Method'
-import { engineWins } from '../methods/history'
+import { careers } from '../methods/history'
 
-type Kind = 'drivers' | 'constructors' | 'engines' | 'nations'
 type Filter = 'All' | 'Active' | 'Champions'
 type Key = 'name' | 'first_season' | 'starts' | 'wins' | 'podiums' | 'poles' | 'fastest_laps' | 'points' | 'titles' | 'current'
   | 'constructor_titles' | 'drivers' | 'winners' | 'champions'
@@ -94,8 +93,7 @@ export function Directory({ kind }: { kind: Kind }) {
   useEffect(() => { setQuery(asked) }, [asked])
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: 'wins', desc: true })
   const [shown, setShown] = useState(PAGE)
-  // the engine makers open as a chart, most wins first
-  const [view, setView] = useState<'Through the years' | 'Table'>('Through the years'), chart = kind === 'engines' && view !== 'Table'
+  const [view, setView] = useState<'Careers' | 'Table'>('Careers'), chart = view === 'Careers'
   const L = labels[kind], columns = columnsOf[kind]
   const title = L.title
   useTitle(title)
@@ -124,16 +122,16 @@ export function Directory({ kind }: { kind: Kind }) {
       <div><p className="eyebrow">History · 1950 to today</p><h1 className="text-[clamp(44px,5.4vw,86px)] font-[760] tracking-[-.045em] leading-[.95] bg-transparent bg-none text-ink" id="dir-title">{title}</h1></div>
     </header>
     {/* a driver's whole row is the link: the name's link is stretched over it */}
-    {state.status === 'loading' ? <Loading shape="table" rows={20}/>
+    {state.status === 'loading' ? <Loading shape="lanes" rows={14}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
-      : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={chart ? 'Every season since 1950' : L.lead}
-        title={chart ? 'Who powered the winners' : `${rows.length} ${rows.length === 1 ? L.one : kind}`} table={chart ? engineYearsTable(rows) : directoryTable(rows, kind, current)} actions={<>
+      : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={L.lead}
+        title={`${rows.length} ${rows.length === 1 ? L.one : kind}${current ? `, ${current - 1949} years` : ''}`} table={chart ? careersTable(rows, kind) : directoryTable(rows, kind, current)} actions={<>
           <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder={L.search}
             aria-label="Search" value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE) }}/>
           <Segments label="Show" options={['All', 'Active', 'Champions'] as const} value={filter} change={f => { setFilter(f); setShown(PAGE) }}/>
-          {kind === 'engines' && <Segments label="Show as" options={['Through the years', 'Table'] as const} value={view} change={setView}/>}
+          <Segments label="Show as" options={['Careers', 'Table'] as const} value={view} change={setView}/>
         </>}>
-        {chart ? rows.length > 0 && <EngineYears rows={[...rows].sort((a, b) => b.wins - a.wins || b.podiums - a.podiums || a.name.localeCompare(b.name))} last={data!.current_season} pick={setQuery}/> : <div className="overflow-auto [scrollbar-width:thin]" role="region" aria-label={title} tabIndex={0}>
+        {chart ? rows.length > 0 && <><Careers rows={rows.slice(0, shown)} all={data!.entries} kind={kind} last={data!.current_season} sort={sort} by={by}/><CareersKey kind={kind}/></> : <div className="overflow-auto [scrollbar-width:thin]" role="region" aria-label={title} tabIndex={0}>
           <table className="dir-table rows-pill">
             <thead><tr><th>#</th>{header('name', L.noun)}
               {columns.map(c => header(c.key, c.label, c.title))}
@@ -151,10 +149,10 @@ export function Directory({ kind }: { kind: Kind }) {
           </table>
         </div>}
         {!rows.length && <p className="state empty">No {kind} match this search.</p>}
-        {!chart && rows.length > shown && <button type="button" className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed enabled:cursor-pointer" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
-        <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
-          : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps before 2004 are from F1DB (CC BY 4.0); tied fastest laps count for every driver who set them. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
-        {chart && <Method m={engineWins} lead="Point at a season for its wins, drivers and teams."/>}
+        {rows.length > shown && <button type="button" className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed enabled:cursor-pointer" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
+        {!chart && <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
+          : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps before 2004 are from F1DB (CC BY 4.0); tied fastest laps count for every driver who set them. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>}
+        {chart && <Method m={careers} lead={kind === 'drivers' ? 'Click a bar for the season, a name for the driver.' : 'Click a bar for the season.'}/>}
       </Card>}
     {kind === 'engines' && data && <EngineReliability/>}
   </main>

@@ -180,7 +180,7 @@ func (s *Store) seasonLeaders(ctx context.Context, seasons []SeasonSummary, idx 
 			select distinct on (season) season, event_key from analysis.standings_current
 			where `+notSealed+` order by season, event_key desc)
 		select distinct on (st.season, st.championship) st.season, st.championship, st.entity_id, st.entity_name,
-		       coalesce(t.constructor_id, ''), coalesce(t.constructor_name, '')
+		       coalesce(t.constructor_id, ''), coalesce(t.constructor_name, ''), st.points
 		from analysis.standings_current st
 		join latest l on l.event_key = st.event_key
 		left join lateral (
@@ -197,7 +197,8 @@ func (s *Store) seasonLeaders(ctx context.Context, seasons []SeasonSummary, idx 
 	for rows.Next() {
 		var season int
 		var championship, id, name, teamID, teamName string
-		if err := rows.Scan(&season, &championship, &id, &name, &teamID, &teamName); err != nil {
+		var points float64
+		if err := rows.Scan(&season, &championship, &id, &name, &teamID, &teamName, &points); err != nil {
 			return err
 		}
 		i, ok := idx[season]
@@ -206,8 +207,10 @@ func (s *Store) seasonLeaders(ctx context.Context, seasons []SeasonSummary, idx 
 		}
 		if championship == "drivers" {
 			seasons[i].DriversLeader = &Leader{ID: id, Name: name, Constructor: Ref{ID: teamID, Name: teamName}}
+			seasons[i].DriversPoints = &points
 		} else if championship == "constructors" {
 			seasons[i].ConstructorsLeader = &Ref{ID: id, Name: name}
+			seasons[i].ConstructorsPoints = &points
 		}
 	}
 	return rows.Err()

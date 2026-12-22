@@ -57,6 +57,7 @@ const SETS = {
   'ratings-race': () => [podium(492), ['matrix', 1356, 'What everyone did with their car'], ['bars', 528, 'The drive, step by step'], ['bars', 560, undefined, 'Head to head']],
   drive: () => [['bars', 800, 'The season, drive by drive'], ['bars', 460, undefined, 'Head to head']],
   circuit: () => [['map', 681, undefined, 'Map'], ['lanes', 700, 'How the circuit changed, and who won on it'], ['table', 520, 'Drivers and constructors', 'Most wins'], ['table', 1743, undefined, 'Leaderboard']],
+  seasons: () => [['matrix', 888, 'Every champion, and every run of titles', '1950 to today']],
   calendar: () => [{ side: [['globe', 798, 'Round by round', 'The route'], ['list', 798]], cols: 'minmax(0,1.6fr) minmax(0,1fr)' }, ['matrix', 363, undefined, 'The season, weekend by weekend']],
   laps: () => [{ side: [['map', 713, undefined, 'Track'], ['figure', 713]], cols: 'minmax(0,2.4fr) minmax(0,1fr)' }, ['lines', 830, 'Speed, pedals, gear and the gap', 'Telemetry']],
   championship: () => [{ side: [['figure', 589, undefined, 'Leader'], ['lines', 589, 'The championship race', 'Points progression']], cols: 'minmax(295px,420fr) minmax(0,1044fr)' }, ['table', 1300, undefined, 'Full standings']],

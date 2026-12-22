@@ -23,6 +23,7 @@ export interface Circuit {
   code: string
   country: string
   country_code: string
+  drawing: string | null
   id: string
   latitude: number | null
   locality: string

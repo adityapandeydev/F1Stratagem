@@ -103,6 +103,12 @@
     "RaceSummary": {
       "additionalProperties": false,
       "properties": {
+        "drawing": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "event": {
           "$ref": "#/$defs/SeasonEvent"
         },
@@ -134,6 +140,7 @@
         }
       },
       "required": [
+        "drawing",
         "event",
         "fastest_lap",
         "podium",

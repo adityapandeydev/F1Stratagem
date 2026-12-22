@@ -28,12 +28,10 @@ type ClimateWeekend struct {
 // last-used layout), and its climate by weekend (empty with Unavailable set until the climate is computed).
 type Venue struct {
 	Circuit
-	Races      int     `json:"races"`
-	LastSeason int     `json:"last_season"`
-	Recent     bool    `json:"recent"`
-	LastLayout *string `json:"last_layout"`
-	// the F1DB drawing of the last layout, for the outline
-	Drawing     *string          `json:"drawing"`
+	Races       int              `json:"races"`
+	LastSeason  int              `json:"last_season"`
+	Recent      bool             `json:"recent"`
+	LastLayout  *string          `json:"last_layout"`
 	LengthKm    *float64         `json:"length_km"`
 	Timezone    *string          `json:"timezone"`
 	Climate     []ClimateWeekend `json:"climate"`

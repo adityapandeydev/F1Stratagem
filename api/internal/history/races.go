@@ -1,6 +1,9 @@
 package history
 
-import "context"
+import (
+	"context"
+	"strconv"
+)
 
 // RacesResponse is a season's races at a glance: each round's podium, pole and fastest
 // lap (the face of a race card).
@@ -11,6 +14,8 @@ type RacesResponse struct {
 
 type RaceSummary struct {
 	Event SeasonEvent `json:"event"`
+	// the drawing of the layout it was run on
+	Drawing *string `json:"drawing"`
 	// the top three of the race classification
 	Podium []PodiumPlace `json:"podium"`
 	// the car that started from grid position 1 (a fastest qualifier with a grid
@@ -43,6 +48,25 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 	for i, e := range cal.Events {
 		idx[e.EventKey] = i
 		out.Races = append(out.Races, RaceSummary{Event: e, Podium: []PodiumPlace{}})
+	}
+	layouts, err := s.pool.Query(ctx, `select event_key, nullif(f1db_layout, '') from analysis.event_circuits_current where event_key like $1`, strconv.Itoa(season)+"-%")
+	if err != nil {
+		return out, err
+	}
+	for layouts.Next() {
+		var key string
+		var drawing *string
+		if err := layouts.Scan(&key, &drawing); err != nil {
+			layouts.Close()
+			return out, err
+		}
+		if i, ok := idx[key]; ok {
+			out.Races[i].Drawing = drawing
+		}
+	}
+	layouts.Close()
+	if err := layouts.Err(); err != nil {
+		return out, err
 	}
 	const driverCols = `driver_id, driver_code, coalesce(driver_given_name, ''), coalesce(driver_family_name, ''),
 		driver_nationality, car_number, coalesce(constructor_id, ''), coalesce(constructor_name, '')`

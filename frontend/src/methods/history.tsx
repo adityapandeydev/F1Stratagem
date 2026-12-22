@@ -53,10 +53,26 @@ export const careerStarts = method({ id: 'career-starts', area: 'History', card:
   ['From the grid', 'Wins out of the starts from that place. Third or lower includes the pit lane.'],
   ['The quickest car', "The car's pace against the other cars of the season, as in the card about their cars. The view chosen at the top applies: qualifying or race, the car alone or the team as driven."]] })
 
-export const engineWins = method({ id: 'engine-wins', area: 'History', card: 'Who powered the winners', at: '/history/engines', parts: () => [
-  ['A maker', 'The company that built the engine, not the name it raced under.'],
-  ['The band', 'The Grands Prix its cars won that season, on one scale for all makers. A thin line: it raced and did not win. No line: it did not race.'],
-  ['A gold dot', "The drivers' champion's car had this engine in the champion's last race of the season. The constructors' titles are in the note of each season."],
+export const championsWall = method({ id: 'champions-wall', area: 'History', card: 'Every champion, and every run of titles', at: '/history/seasons', parts: () => [
+  ['A block', 'Titles in a row by one driver in one team, in the colour of the team of the last race of the season. The strip below: the same for constructors.'],
+  ['In a row', 'Counted over the years whatever the team, so a run goes on when the champion changes teams or the decade ends.'],
+  ['Points', "As counted for the title under that season's rules, so dropped results are not in them."],
+  ['A season still running', 'Shows who leads, paler, until the title is decided.'],
+  ['Constructors', 'Their championship began in 1958.']] })
+
+export const raceByRace = method({ id: 'race-by-race', area: 'History', card: 'A season, race by race', at: '/history/seasons', parts: () => [
+  ['The bar', 'Grands Prix won, without sprints. Until 1957 two drivers could share a car: a shared win counts for both.'],
+  ['Pole', 'The driver credited with pole position. In 2022 on sprint weekends that is the quickest in qualifying.'],
+  ['Fastest lap', 'Before 2004 from F1DB (CC BY 4.0). When several drivers set the same time, the first of them.'],
+  ['S', 'A weekend with a sprint.']] })
+
+export const careers = method({ id: 'careers', area: 'History', card: 'Careers, season by season', at: '/history/drivers', parts: () => [
+  ['A bar', 'One season. Its height is the share of that season\'s Grands Prix won, so a season of seven races and one of twenty-four compare fairly. The shortest bar: raced, did not win. No bar: did not race.'],
+  ['Colour', 'The team of that season; for an engine the maker, for a nation one colour.'],
+  ['The gold line', "Champion that season: the drivers' title, for a constructor the constructors' title. An engine has it when the champion's car had it in the champion's last race of the season; the constructors' titles it powered are in the note of each season."],
+  ['Engines', 'By the company that built the engine, not the name it raced under.'],
+  ['Nations', "By the drivers' nationality."],
+  ['Poles', 'The car that started from grid position 1.'],
   ['A shared win', 'Until 1957 two drivers could share a car: the win counts once, and both are named.']] })
 
 export const engineReliability = method({ id: 'reliability-history', area: 'History', card: 'How often cars broke down', at: '/history/engines', parts: () => [
