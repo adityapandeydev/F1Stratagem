@@ -50,7 +50,7 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 
 | View | Season | One race |
 |---|---|---|
-| **Race pace** | Every car against the quickest, team and car only; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
+| **Race pace** | Every car against the quickest, team and car only, with every race on one board, coloured by the gap to the fastest or against the team's own average; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
 | **Qualifying pace** | The same for one lap | Every car; each driver's runs |
 | **Car profile** | Straights and slow, medium and fast corners; what each circuit asks for; acceleration, braking and cornering by speed; the car through the season | The lap section by section, every corner, two laps compared |
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |

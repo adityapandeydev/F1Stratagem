@@ -272,8 +272,8 @@ func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (Pa
 	if err != nil {
 		return out, err
 	}
-	byEvent := make(map[string][]PaceRow)
-	for i, row := range points {
+	byEvent := make(map[string][]PaceSeasonEventRow)
+	for i, row := range againstOwn(points) {
 		byEvent[scans[i].event] = append(byEvent[scans[i].event], row)
 	}
 	for _, c := range cards {
@@ -283,11 +283,53 @@ func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (Pa
 		}
 		rows := byEvent[c.key]
 		if rows == nil {
-			rows = []PaceRow{}
+			rows = []PaceSeasonEventRow{}
 		}
 		out.Events = append(out.Events, PaceSeasonEvent{Event: ev, Status: c.status, Rows: rows})
 	}
 	return out, nil
+}
+
+// againstOwn sets each team's gap at a weekend against its mean over the weekends counted in the season.
+func againstOwn(rows []PaceRow) []PaceSeasonEventRow {
+	type sum struct {
+		pct, s   float64
+		nPct, nS int
+	}
+	sums := map[string]*sum{}
+	for _, r := range rows {
+		if !r.Counted {
+			continue
+		}
+		t := sums[r.Team.ID]
+		if t == nil {
+			t = &sum{}
+			sums[r.Team.ID] = t
+		}
+		if r.GapPct != nil {
+			t.pct, t.nPct = t.pct+*r.GapPct, t.nPct+1
+		}
+		if r.GapS != nil {
+			t.s, t.nS = t.s+*r.GapS, t.nS+1
+		}
+	}
+	out := make([]PaceSeasonEventRow, len(rows))
+	for i, r := range rows {
+		out[i].PaceRow = r
+		t := sums[r.Team.ID]
+		if t == nil {
+			continue
+		}
+		if r.GapPct != nil && t.nPct > 0 {
+			d := *r.GapPct - t.pct/float64(t.nPct)
+			out[i].OwnPct = &d
+		}
+		if r.GapS != nil && t.nS > 0 {
+			d := *r.GapS - t.s/float64(t.nS)
+			out[i].OwnS = &d
+		}
+	}
+	return out
 }
 
 func contains(xs []string, x string) bool {

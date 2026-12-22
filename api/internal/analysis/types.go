@@ -146,11 +146,19 @@ type PaceSeasonResponse struct {
 	Views       []PaceSeasonView `json:"views"`
 }
 
+// PaceSeasonEventRow is a team at one weekend of a season, with its gap against its own season average: the mean over every
+// weekend it was measured at and counted. Negative is better than usual; null where the team was not measured.
+type PaceSeasonEventRow struct {
+	PaceRow
+	OwnPct *float64 `json:"own_pct"`
+	OwnS   *float64 `json:"own_s"`
+}
+
 // PaceSeasonEvent is one weekend's published rows, for season charts.
 type PaceSeasonEvent struct {
-	Event  history.Event `json:"event"`
-	Status string        `json:"status"`
-	Rows   []PaceRow     `json:"rows"`
+	Event  history.Event        `json:"event"`
+	Status string               `json:"status"`
+	Rows   []PaceSeasonEventRow `json:"rows"`
 }
 
 type PaceSeasonEventsResponse struct {

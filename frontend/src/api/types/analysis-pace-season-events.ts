@@ -7,7 +7,7 @@ export interface AnalysisPaceSeasonEvents {
 }
 export interface PaceSeasonEvent {
   event: Event
-  rows: PaceRow[]
+  rows: PaceSeasonEventRow[]
   status: string
 }
 export interface Event {
@@ -18,7 +18,7 @@ export interface Event {
   round: number
   season: number
 }
-export interface PaceRow {
+export interface PaceSeasonEventRow {
   basis: string
   counted: boolean
   drivers: DriverRef[]
@@ -29,6 +29,8 @@ export interface PaceRow {
   input: string
   interval_reference: string
   lo80_pct: number | null
+  own_pct: number | null
+  own_s: number | null
   p_quickest: number | null
   rank_hi80: number | null
   rank_lo80: number | null

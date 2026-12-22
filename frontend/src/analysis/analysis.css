@@ -23,14 +23,10 @@
 .pace-team i { width: 3px; height: 16px; border-radius: 2px; background: var(--series); }
 .pace-team small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 11.5px; }
 @keyframes bar-grow { from { transform: scaleX(0); } }
-.pace-matrix thead th { color: var(--muted); font-size: 8.5px; font-weight: 700; padding: 0 0 4px; }
-.pace-matrix thead th.on { outline: 1.5px solid var(--text); outline-offset: 1px; }
-.pace-matrix thead th.on { outline: none; color: var(--text); }
-.pace-matrix tbody th { padding-right: 5px; text-align: left; font-size: 12px; }
-.pace-matrix .cell.none { color: var(--muted); background: transparent; }
+.v-hatch { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 7%, transparent) 0 3px, transparent 3px 7px); }
 .pace-lines .grid { stroke: var(--line); }
 .pace-lines .axis, .bump .axis { fill: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
-.pace-tip span, .pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .pace-legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--k, var(--series)); }
 .pace-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--section-gap); }
@@ -277,8 +273,6 @@
 
 /* Race and qualifying pace: the season grid in the one colour rule */
 .pace-board-head { margin-bottom: 6px; }
-.pace-matrix .cell.v-hatch { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 7%, transparent) 0 3px, transparent 3px 7px); }
-.pace-head .v-legend { margin-left: auto; }
 /* Driver v Field: rounded rows, each figure coloured by its rank (teal top half, rose bottom half, leader outlined) */
 .analysis .field-table td { border-bottom: 0; background: var(--surface-2); }
 .analysis .field-table td.v-rank { border-radius: 9px; text-align: center; background: color-mix(in srgb, var(--better) calc(8% + var(--h) * 46%), var(--surface-2)); }

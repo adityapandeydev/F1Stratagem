@@ -67,7 +67,30 @@
       ],
       "type": "object"
     },
-    "PaceRow": {
+    "PaceSeasonEvent": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/PaceSeasonEventRow"
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "event",
+        "rows",
+        "status"
+      ],
+      "type": "object"
+    },
+    "PaceSeasonEventRow": {
       "additionalProperties": false,
       "properties": {
         "basis": {
@@ -118,6 +141,18 @@
             "null"
           ]
         },
+        "own_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "own_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "p_quickest": {
           "type": [
             "number",
@@ -163,35 +198,14 @@
         "input",
         "interval_reference",
         "lo80_pct",
+        "own_pct",
+        "own_s",
         "p_quickest",
         "rank_hi80",
         "rank_lo80",
         "strongly_linked",
         "team",
         "w_qualifying"
-      ],
-      "type": "object"
-    },
-    "PaceSeasonEvent": {
-      "additionalProperties": false,
-      "properties": {
-        "event": {
-          "$ref": "#/$defs/Event"
-        },
-        "rows": {
-          "items": {
-            "$ref": "#/$defs/PaceRow"
-          },
-          "type": "array"
-        },
-        "status": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "event",
-        "rows",
-        "status"
       ],
       "type": "object"
     },
