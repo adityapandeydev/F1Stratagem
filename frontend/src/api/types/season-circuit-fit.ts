@@ -4,6 +4,7 @@ export interface SeasonCircuitFit {
   as_of: string | null
   cars: FitEntry[]
   circuits: FitCircuit[]
+  clear_s: number
   drivers: FitEntry[]
   kind_s: {
     [k: string]: number

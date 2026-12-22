@@ -44,6 +44,12 @@
     "CornerSection": {
       "additionalProperties": false,
       "properties": {
+        "best": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "end_m": {
           "type": "number"
         },
@@ -70,6 +76,7 @@
         }
       },
       "required": [
+        "best",
         "end_m",
         "index",
         "kind",
@@ -221,6 +228,9 @@
             "null"
           ]
         },
+        "level_s": {
+          "type": "number"
+        },
         "measured": {
           "type": "boolean"
         },
@@ -261,6 +271,7 @@
         "layout",
         "left_out",
         "length_m",
+        "level_s",
         "measured",
         "reason",
         "sections",

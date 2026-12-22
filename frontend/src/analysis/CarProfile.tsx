@@ -108,12 +108,12 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
       <tbody>{d.drivers.map(x => <tr key={x.driver.number}>
         <td><Driver d={x} year={year}/></td>
         {d.sections.map((_, k) => {
-          const v = x.gaps_s[k] ?? 0
-          return <td key={k} className={'fl-num v-heat worse' + (v < 0.0005 ? ' fl-best' : '')} style={{ '--h': v < 0.0005 ? 0 : v / worst[k] } as CSSProperties}>{v < 0.0005 ? 'Best' : gap(v)}</td>
+          const v = x.gaps_s[k] ?? 0, best = d.sections[k].best.includes(x.driver.number)
+          return <td key={k} className={'fl-num v-heat worse' + (best ? ' fl-best' : '')} style={{ '--h': best ? 0 : v / worst[k] } as CSSProperties}>{best ? 'Best' : gap(v)}</td>
         })}
       </tr>)}</tbody>
     </table></div>
-    <Method m={cpSections}/>
+    <Method m={cpSections} c={{ level: d.level_s }}/>
   </Card>
 }
 

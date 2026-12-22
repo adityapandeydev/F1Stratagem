@@ -21,6 +21,9 @@
           },
           "type": "array"
         },
+        "clear_s": {
+          "type": "number"
+        },
         "drivers": {
           "items": {
             "$ref": "#/$defs/FitEntry"
@@ -53,6 +56,7 @@
         "as_of",
         "cars",
         "circuits",
+        "clear_s",
         "drivers",
         "kind_s",
         "mean_share",

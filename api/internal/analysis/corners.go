@@ -47,7 +47,13 @@ type CornerSection struct {
 	Turns    []string `json:"turns"`
 	MinSpeed float64  `json:"min_speed"`
 	MaxSpeed float64  `json:"max_speed"`
+	// Best: the numbers of the drivers quickest here, the quickest first: everybody within LevelS of it, for closer than that the
+	// measurement cannot tell them apart. Empty outside one session.
+	Best []string `json:"best"`
 }
+
+// levelS: two times through a section closer than this (s) are level.
+const levelS = 0.03
 
 // CornerDriver is a driver's fastest clean lap in free air: time per section (same order as the sections), the gap to
 // the quickest in each section, and per kind the gap of the driver's summed time to the quickest sum of that kind.
@@ -104,7 +110,9 @@ type EventCornersResponse struct {
 	Sector1M *float64        `json:"sector1_m"`
 	Sector2M *float64        `json:"sector2_m"`
 	Sections []CornerSection `json:"sections"`
-	Drivers  []CornerDriver  `json:"drivers"`
+	// LevelS: drivers closer than this in a section (s) share it.
+	LevelS  float64        `json:"level_s"`
+	Drivers []CornerDriver  `json:"drivers"`
 	Turns    []CornerTurn    `json:"turns"`
 }
 
@@ -113,7 +121,7 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	if err != nil {
 		return EventCornersResponse{}, err
 	}
-	out := EventCornersResponse{Event: ev, Session: session, Sections: []CornerSection{}, Drivers: []CornerDriver{}, Turns: []CornerTurn{}}
+	out := EventCornersResponse{Event: ev, Session: session, LevelS: levelS, Sections: []CornerSection{}, Drivers: []CornerDriver{}, Turns: []CornerTurn{}}
 	var sessionID string
 	err = s.pool.QueryRow(ctx, `select session_id, layout_id, measured, reason, length_m, left_out, sector1_m, sector2_m from analysis.corner_sessions_current
 		where event_key = $1 and session = $2`, event, session).Scan(&sessionID, &out.Layout, &out.Measured, &out.Reason, &out.LengthM, &out.LeftOut,
@@ -140,6 +148,7 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 		return out, err
 	}
 	out.Drivers = cornerDrivers(out.Sections, laps[sessionID])
+	markBest(out.Sections, out.Drivers)
 	index := map[string]int{}
 	for i, d := range out.Drivers {
 		index[d.Driver.Number] = i
@@ -275,6 +284,7 @@ func cornerSections(ctx context.Context, s *Store, sessions []string) (map[strin
 		if c.Turns == nil {
 			c.Turns = []string{}
 		}
+		c.Best = []string{}
 		c.Kind = sectionKind(straight, c.MinSpeed)
 		out[id] = append(out[id], c)
 	}
@@ -311,6 +321,22 @@ func kindTimes(sections []CornerSection, times []float64) map[string]float64 {
 		}
 	}
 	return out
+}
+
+// markBest names the drivers who share each section.
+func markBest(sections []CornerSection, drivers []CornerDriver) {
+	for i := range sections {
+		var level []CornerDriver
+		for _, d := range drivers {
+			if i < len(d.GapsS) && d.GapsS[i] < levelS {
+				level = append(level, d)
+			}
+		}
+		sort.SliceStable(level, func(a, b int) bool { return level[a].GapsS[i] < level[b].GapsS[i] })
+		for _, d := range level {
+			sections[i].Best = append(sections[i].Best, d.Driver.Number)
+		}
+	}
 }
 
 func cornerDrivers(sections []CornerSection, laps []cornerLap) []CornerDriver {

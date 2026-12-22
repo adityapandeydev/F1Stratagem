@@ -21,6 +21,8 @@ import (
 const (
 	// fitMinSessions: the dry qualifying sessions (or races, for a car's own average) a season figure needs.
 	fitMinSessions = 3
+	// a fit is a call from this many seconds a lap
+	fitClearS = 0.08
 	// fitMinCars: the cars a race's midfield figure needs.
 	fitMinCars = 5
 )
@@ -103,7 +105,9 @@ type CircuitFitResponse struct {
 	// MeanShare: the average measured circuit's lap.
 	MeanShare map[string]float64 `json:"mean_share"`
 	// KindS: the seconds the season's average lap spends in each kind, on which a kind's % can be read in seconds a lap.
-	KindS    map[string]float64 `json:"kind_s"`
+	KindS map[string]float64 `json:"kind_s"`
+	// ClearS: a fit is a call from this many seconds a lap; a smaller one says too little.
+	ClearS   float64            `json:"clear_s"`
 	Circuits []FitCircuit       `json:"circuits"`
 	Cars     []FitEntry         `json:"cars"`
 	Drivers  []FitEntry         `json:"drivers"`
@@ -409,7 +413,7 @@ func (s *Store) carResults(ctx context.Context, st site, key string, season int,
 
 // CircuitFit: a season's circuit fit, or (asOf) the season as it stood at that race.
 func (s *Store) CircuitFit(ctx context.Context, season int, asOf *string) (CircuitFitResponse, error) {
-	out := CircuitFitResponse{Season: season, AsOf: asOf, MinSessions: fitMinSessions, MeanShare: map[string]float64{}, KindS: map[string]float64{},
+	out := CircuitFitResponse{Season: season, AsOf: asOf, MinSessions: fitMinSessions, ClearS: fitClearS, MeanShare: map[string]float64{}, KindS: map[string]float64{},
 		Circuits: []FitCircuit{}, Cars: []FitEntry{}, Drivers: []FitEntry{}}
 	rows, err := s.pool.Query(ctx, `select c.session_id, c.event_key, c.measured, c.reason, coalesce(e.f1db_layout, ''), coalesce(r.locality, '')
 		from analysis.corner_sessions_current c left join analysis.event_circuits_current e using (event_key)

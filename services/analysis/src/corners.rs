@@ -10,7 +10,8 @@
 //! Every driver's lap is laid on the reference by its positions (each point projected onto the line of the quickest laps
 //! whose positions keep time with their timing), or, where a car's feed runs off its timing (older data), by its speed
 //! trace at the same fraction of the lap, slid to where its speeds best match the reference's. Each section's time is the
-//! driver's time between its two ends; the sections add up to the official lap time (the last section ends at it). Per
+//! driver's time between its two ends, from the car's measured speed corrected by the positions and held to the official sector times
+//! ([`Clocked`]); the sections add up to the official lap time (the last section ends at it). Per
 //! section: time, lowest and highest speed; per numbered turn: the lowest speed within 60 m of it (the apex speed, at
 //! most halfway to the next turn). Corner type from the reference's lowest speed: slow under 120 km/h, medium 120-200,
 //! fast 200 and over. Per turn also the braking point: the highest speed before the apex (back to the previous turn, at
@@ -400,9 +401,81 @@ fn nearest(date: &[i64], when: i64) -> Option<usize> {
     ((date[k] - when).abs() <= 1_000_000_000).then_some(k)
 }
 
-/// A driver's time at a reference distance (`at_ref`: each lap point's reference distance).
-fn time_at(at_ref: &[f64], lap: &Trace, at: f64) -> f64 {
-    interp(at, at_ref, &lap.time)
+/// How far around a point its time is corrected from the positions (m), the speed under which a car's own speed says too little (km/h),
+/// and how far a point may be off the lap's own clock to count (s).
+const AROUND_M: f64 = 300.0;
+const CRAWL_KMH: f64 = 40.0;
+const MOST_OFF_S: f64 = 0.3;
+
+/// A lap's time along the reference, every TRACE_STEP_M and at the line. The position feed comes about four times a second at uneven
+/// times, so a time read from it is about 0.05 s off. The car's speed is even: the lap runs at its measured speed, and the positions
+/// correct it slowly, by the mean difference around each point, with the error of the lap's own clock taken out. The lap starts at 0 and
+/// ends at the official lap time; `pinned` also holds it to the official sector times.
+#[derive(Debug, Clone)]
+struct Clocked {
+    at: Vec<f64>,
+    time: Vec<f64>,
+}
+
+impl Clocked {
+    fn new(at_ref: &[f64], lap: &Trace, length: f64, lap_s: f64) -> Self {
+        // the points up to the line, then the line itself
+        let mut at: Vec<f64> = (0..=(length / TRACE_STEP_M) as usize).map(|k| k as f64 * TRACE_STEP_M).filter(|d| *d < length - 1.0).collect();
+        let mut read: Vec<f64> = at.iter().map(|d| interp(*d, at_ref, &lap.time)).collect();
+        let mut speed: Vec<f64> = at.iter().map(|d| interp(*d, at_ref, &lap.speed)).collect();
+        at.push(length);
+        read.push(lap_s.max(read[read.len() - 1]));
+        speed.push(speed[speed.len() - 1]);
+        let n = at.len();
+        let mut own = vec![0.0; n];
+        for k in 1..n {
+            own[k] = own[k - 1] + (at[k] - at[k - 1]) / (((speed[k] + speed[k - 1]) / 2.0).max(CRAWL_KMH) / 3.6);
+        }
+        let scale = lap_s / own[n - 1];
+        own.iter_mut().for_each(|t| *t *= scale);
+        let off: Vec<f64> = read.iter().zip(&own).map(|(r, o)| r - o).collect();
+        let clock = crate::envelope::numeric::median(&off);
+        // a point further off than the feed's unevenness (the ends of a lap whose clock is off) says nothing
+        let w = AROUND_M / TRACE_STEP_M;
+        let time = (0..n).map(|k| {
+            let (mut sum, mut all) = (0.0, 0.0);
+            for j in k.saturating_sub(w as usize)..=(k + w as usize).min(n - 1) {
+                let o = off[j] - clock;
+                if o.abs() <= MOST_OFF_S {
+                    let g = 1.0 - j.abs_diff(k) as f64 / (w + 1.0);
+                    sum += g * o;
+                    all += g;
+                }
+            }
+            own[k] + if all > 0.0 { sum / all } else { 0.0 }
+        }).collect();
+        Clocked { at, time }.through(&[], lap_s)
+    }
+
+    /// Moved so that the lap passes `points` (m, s), the line at 0 and the finish at the lap time; evenly in between.
+    fn through(self, points: &[(f64, f64)], lap_s: f64) -> Self {
+        let finish = self.at[self.at.len() - 1];
+        let mut pins = vec![(0.0, 0.0)];
+        for p in points {
+            let before = pins[pins.len() - 1];
+            if p.0 > before.0 && p.1 > before.1 && p.0 < finish && p.1 < lap_s {
+                pins.push(*p);
+            }
+        }
+        pins.push((finish, lap_s));
+        let at: Vec<f64> = pins.iter().map(|p| p.0).collect();
+        let shift: Vec<f64> = pins.iter().map(|p| p.1 - self.time_at(p.0)).collect();
+        let time = self.at.iter().zip(&self.time).map(|(d, t)| t + interp(*d, &at, &shift)).collect();
+        Clocked { at: self.at, time }
+    }
+
+    fn time_at(&self, at: f64) -> f64 {
+        interp(at, &self.at, &self.time)
+    }
+
+    fn place_at(&self, time: f64) -> f64 {
+        interp(time, &self.time, &self.at)
+    }
 }
 
 /// A driver's lowest and highest speed between two reference distances.
@@ -616,17 +689,23 @@ impl Product for Corners {
             let at_ref = place(&lap);
             placed.push((number, ns, lap, at_ref));
         }
-        // the sector lines on the reference: where each placed lap was when it crossed them (median over the laps)
+        let clocked: Vec<Clocked> = placed.iter().map(|(_, ns, lap, at_ref)| Clocked::new(at_ref, lap, length, *ns as f64 / 1e9)).collect();
+        // when each lap crossed a sector line, by the official timing
+        let crossed = |number: &str, which: usize| -> Option<f64> {
+            let l = &laps[*lap_of.get(number)?];
+            let start = l.time? - l.lap_time?;
+            Some((if which == 1 { l.s1? } else { l.s2? } - start) as f64 / 1e9)
+        };
+        // the sector lines on the reference: where the laps were at that moment (median over the laps)
         let sector_at = |which: usize| -> Option<f64> {
-            let mut at: Vec<f64> = placed.iter().filter_map(|(number, _, lap, at_ref)| {
-                let l = &laps[*lap_of.get(number)?];
-                let start = l.time? - l.lap_time?;
-                let line = if which == 1 { l.s1? } else { l.s2? };
-                Some(interp((line - start) as f64 / 1e9, &lap.time, at_ref))
-            }).collect();
-            (!at.is_empty()).then(|| crate::envelope::numeric::median(&std::mem::take(&mut at)))
+            let at: Vec<f64> = placed.iter().zip(&clocked).filter_map(|(p, c)| Some(c.place_at(crossed(&p.0, which)?))).collect();
+            (!at.is_empty()).then(|| crate::envelope::numeric::median(&at))
         };
         let (sector1, sector2) = (sector_at(1), sector_at(2));
+        let clocked: Vec<Clocked> = placed.iter().zip(clocked).map(|(p, c)| {
+            let points: Vec<(f64, f64)> = [(sector1, 1), (sector2, 2)].into_iter().filter_map(|(at, which)| Some((at?, crossed(&p.0, which)?))).collect();
+            c.through(&points, p.1 as f64 / 1e9)
+        }).collect();
         tx.execute(
             "insert into analysis.corner_sessions (output_id, session_id, event_key, season, round, session, layout_id, length_m,
                  reference_drivers, measured, left_out, sector1_m, sector2_m, reason)
@@ -664,15 +743,14 @@ impl Product for Corners {
             "output_id, session_id, driver_number, driver_code, driver_id, team_name, team_id, turn, turn_order,
              distance_m, apex_speed, apex_at_m, brake_at_m, entry_speed",
         )?;
-        for (number, lap_ns, lap, at_ref) in &placed {
+        for ((number, lap_ns, lap, at_ref), clocked) in placed.iter().zip(&clocked) {
             let e = entrants.get(number.as_str());
             let (code, team) = names.get(number).cloned().unwrap_or_default();
             let (driver_id, team_id) = (e.and_then(|e| e.driver_id.clone()), e.and_then(|e| e.team_id.clone()));
             let lap_s = *lap_ns as f64 / 1e9;
             for (k, s) in secs.iter().enumerate().filter(|_| !wet) {
-                // the trace ends up to one step short of the line: the last section ends at the official lap time
-                let end = if k + 1 == secs.len() { lap_s } else { time_at(&at_ref, lap, s.end_m) };
-                let t = end - if k == 0 { 0.0 } else { time_at(&at_ref, lap, s.start_m) };
+                let end = if k + 1 == secs.len() { lap_s } else { clocked.time_at(s.end_m) };
+                let t = end - if k == 0 { 0.0 } else { clocked.time_at(s.start_m) };
                 let (lo, hi) = speeds_between(&at_ref, lap, s.start_m, s.end_m);
                 corner_driver_sections_rows.add(&[&output_id, &info.session_id, number, &code, &driver_id, &team, &team_id, &lap_s, &(k as i32), &t, &lo, &hi])?;
             }
@@ -879,8 +957,31 @@ mod tests {
         lap.x = (0..100).map(|i| i as f64 * 10.0).collect();
         let at_ref = on_reference(&lap, &lap);
         let s = sections(&lap);
-        let total: f64 = s.iter().map(|x| time_at(&at_ref, &lap, x.end_m) - time_at(&at_ref, &lap, x.start_m)).sum();
+        let c = Clocked::new(&at_ref, &lap, lap.length(), *lap.time.last().unwrap());
+        let total: f64 = s.iter().map(|x| c.time_at(x.end_m) - c.time_at(x.start_m)).sum();
         assert!((total - *lap.time.last().unwrap()).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_lap_is_timed_by_its_speed_not_by_the_uneven_positions() {
+        // 4 km with a slow corner in the middle of each kilometre; true time at every 10 m
+        let speed: Vec<f64> = (0..=400).map(|k| 300.0 - 200.0 * (-(((k % 100) as f64 - 50.0) / 15.0).powi(2)).exp()).collect();
+        let mut truth = vec![0.0];
+        for k in 1..speed.len() {
+            truth.push(truth[k - 1] + 10.0 / ((speed[k] + speed[k - 1]) / 7.2));
+        }
+        // the times read are up to 0.12 s early or late, and the whole clock runs 1.3 s ahead
+        let read: Vec<f64> = truth.iter().enumerate().map(|(k, t)| t - 1.3 + 0.12 * (k as f64 * 1.7).sin()).collect();
+        let mut lap = trace(&vec![100.0; speed.len()]);
+        (lap.speed, lap.time) = (speed, read);
+        let (at_ref, lap_s) = (lap.distance.clone(), truth[400]);
+        let c = Clocked::new(&at_ref, &lap, 4000.0, lap_s);
+        let worst = (0..=400).map(|k| (c.time_at(k as f64 * 10.0) - truth[k]).abs()).fold(0.0, f64::max);
+        assert!(worst < 0.03, "{worst}");
+        assert!((c.place_at(truth[130]) - 1300.0).abs() < 3.0);
+        // held to a sector time it passes there exactly, and still starts at 0 and ends at the lap time
+        let c = c.through(&[(1300.0, truth[130] + 0.05), (1200.0, 1.0)], lap_s);
+        assert!((c.time_at(1300.0) - truth[130] - 0.05).abs() < 1e-9 && c.time_at(0.0).abs() < 1e-9 && (c.time_at(4000.0) - lap_s).abs() < 1e-9);
     }
 
     #[test]

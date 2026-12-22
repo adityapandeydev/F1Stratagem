@@ -6,6 +6,7 @@ export interface EventCorners {
   layout: string
   left_out: string[]
   length_m: number | null
+  level_s: number
   measured: boolean
   reason: string
   sections: CornerSection[]
@@ -43,6 +44,7 @@ export interface Event {
   season: number
 }
 export interface CornerSection {
+  best: string[]
   end_m: number
   index: number
   kind: string

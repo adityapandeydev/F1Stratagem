@@ -54,7 +54,8 @@ On the reference lap:
 
 | Figure | Rule |
 |---|---|
-| Section time | The driver's time between its two ends; the sections add up to the lap time |
+| Section time | The driver's time between its two ends. The car's measured speed gives the time from point to point; its positions correct it slowly (the mean difference within 300 m, points over 0.3 s off the lap's own clock left out); the official sector times hold it at both sector lines and the lap time at the finish. The sections add up to the lap time |
+| Quickest in a section | Everybody within 0.03 s of the quickest shares it; on the map and in the sections won, a section with more than three level is nobody's |
 | Braking point | Distance from the highest speed before the turn (up to 600 m back) to its apex, for turns that take 30 km/h or more off |
 
 ## Speed through the corners

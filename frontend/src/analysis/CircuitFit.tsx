@@ -43,8 +43,6 @@ const TYPES: Record<string, [name: string, what: string]> = {
   flat: ['Flat out', 'mostly full throttle'],
 }
 const TYPE_ORDER = ['slow', 'stop', 'flow', 'flat']
-/** A fit counts as a clear call from this many seconds a lap. */
-const CLEAR = 0.05
 
 /** A time against a reference, written as lap times are: minus is quicker. */
 const signed = (v: number | null | undefined, digits = 2) => {
@@ -141,9 +139,11 @@ function StrengthDots({ rows, year, who, unit }: { rows: FitEntry[]; year: numbe
   </div>
 }
 
-/** How often a season's fits pointed the way the results went (clear calls only). */
-function held(rounds: FitRound[], key: 'qualifying_s' | 'race_s'): [right: number, of: number] {
-  const calls = rounds.filter(r => r.fit_s != null && Math.abs(r.fit_s) >= CLEAR && r[key] != null)
+/** A fit big enough, as it is shown (to 0.01 s), to say a circuit suits a car or does not. */
+const isCall = (d: SeasonCircuitFit, v: number | null | undefined): v is number => v != null && Math.round(Math.abs(v) * 100) >= Math.round(d.clear_s * 100)
+/** How often a season's calls pointed the way the results went. */
+function held(d: SeasonCircuitFit, rounds: FitRound[], key: 'qualifying_s' | 'race_s'): [right: number, of: number] {
+  const calls = rounds.filter(r => isCall(d, r.fit_s) && r[key] != null)
   return [calls.filter(r => r.fit_s! * r[key]! > 0).length, calls.length]
 }
 
@@ -160,12 +160,11 @@ function Suits({ d }: { d: SeasonCircuitFit }) {
     : TYPE_ORDER.map(type => { const k = type === 'slow' || type === 'stop' ? 'slow' : 'straight'
       return { type, circuits: measured.filter(c => c.type === type).sort((a, b) => share(b, k) - share(a, k)) } }).filter(g => g.circuits.length)
   const at = new Map(d.cars.map(c => [c.team.id, new Map(c.rounds.map(r => [r.event_key, r.fit_s]))]))
-  const total = (key: 'qualifying_s' | 'race_s') => { const [a, b] = held(d.cars.flatMap(c => c.rounds), key); return b ? Math.round(a / b * 100) : null }
-  const q = total('qualifying_s'), r = total('race_s')
+  const all = d.cars.flatMap(c => c.rounds), [qr, q] = held(d, all, 'qualifying_s'), [rr, r] = held(d, all, 'race_s')
   return <Card className="champ-full" eyebrow={`${d.season} season · every car, every circuit`} title="Which circuits suit which car, on paper"
     actions={<Segments label="Order" options={['By circuit type', 'By round'] as const} value={order} change={setOrder}/>}>
     <p className="card-sub">Each car's strengths applied to each circuit's mix of straights and corners: seconds a lap against the same car's own average.
-      Teal suits it, rose does not. It does not rank the cars: a quick car can be quickest at a circuit that does not suit it.</p>
+      Teal suits it, rose does not, grey is too small to say. It does not rank the cars: a quick car can be quickest at a circuit that does not suit it.</p>
     <div className="tg-table-wrap"><table className="tg-table vt cf-matrix border-separate w-full [border-spacing:4px] min-w-[1080px] table-fixed [&&]:upto-1280:min-w-[930px]">
       <thead>
         {order === 'By circuit type' && <tr className="cf-groups"><th className={cfMatrixTh}/>{groups.map((g, i) => [i > 0 && <th key={g.type + 'gap'} className={cfGap}/>,
@@ -177,12 +176,12 @@ function Suits({ d }: { d: SeasonCircuitFit }) {
       <tbody>{d.cars.map(car => <tr key={car.team.id}><td><Name e={car} year={d.season}/></td>
         {groups.map((g, i) => [i > 0 && <td key={g.type + 'gap'} className="p-0 w-3 bg-transparent first:pl-1 first:w-33 [&&]:upto-1280:first:w-30.5"/>, ...g.circuits.map(c => { const v = at.get(car.team.id)!.get(c.event.event_key)
           return v == null ? <td key={c.event.event_key} className="v-none" {...tip({ why: `Needs ${d.min_sessions} other dry qualifying sessions.` })}/>
-            : <td key={c.event.event_key} {...heat(v, .35)} {...tip({ who: teamDisplayName(car.team.name, d.season), side: c.place, big: `${signed(v)} s`, say: 'a lap, on paper' })}>{signed(v).replace('0.', '.')}</td> })])}
+            : <td key={c.event.event_key} {...isCall(d, v) ? heat(v, .35) : { className: 'fl-num text-quiet' }} {...tip({ who: teamDisplayName(car.team.name, d.season), side: c.place, big: `${signed(v)} s`, say: isCall(d, v) ? 'a lap, on paper' : 'a lap, on paper: too small to say' })}>{signed(v).replace('0.', '.')}</td> })])}
       </tr>)}</tbody>
     </table></div>
     <KindKey><span>The bar under a circuit: each kind's share of the lap time</span></KindKey>
-    <Method m={fitMatrix} c={{ clear: CLEAR }} lead={q != null && r != null && <>On paper is not a forecast: this season cars went the way their strengths said {q} % of the time in qualifying and {r} % in the races, where half
-      would be chance.</>} notes={out.map(c => [`${c.place} has no column`, c.reason.charAt(0).toUpperCase() + c.reason.slice(1).replace(/\.?$/, '.')] as const)}/>
+    <Method m={fitMatrix} c={{ clear: d.clear_s }} lead={q > 0 && r > 0 ? <>On paper is not a forecast. This season {qr} of {q} calls were right in qualifying and {rr} of {r} in the races; half would be chance.</>
+      : 'On paper is not a forecast, and no car stands out enough at any circuit this season to make a call.'} notes={out.map(c => [`${c.place} has no column`, c.reason.charAt(0).toUpperCase() + c.reason.slice(1).replace(/\.?$/, '.')] as const)}/>
   </Card>
 }
 
@@ -194,7 +193,8 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
   const name = teamDisplayName(car.team.name, d.season)
   const fits = car.rounds.filter(r => r.fit_s != null).sort((a, b) => a.fit_s! - b.fit_s!)
   const circuit = new Map(d.circuits.map(c => [c.event.event_key, c]))
-  const n = Math.min(3, Math.floor(fits.length / 2))
+  const n = Math.min(3, Math.floor(fits.length / 2)), calls = fits.filter(r => isCall(d, r.fit_s)), suits = calls.filter(r => r.fit_s! < 0).slice(0, 3), not = calls.filter(r => r.fit_s! > 0).slice(-3).reverse()
+  const none = <p className={smallStyle}>None by {d.clear_s.toFixed(2)} s a lap or more; anything smaller is too small to say.</p>
   const [unit, setUnit] = useState<Unit>('Percent'), f = (k: string) => unit === 'Percent' ? 1 : d.kind_s[k] / 100
   const own = (k: string) => { const s = car.strengths[k]; return s && { own: s.own_pct * f(k), lo: s.lo80_pct == null ? null : s.lo80_pct * f(k), hi: s.hi80_pct == null ? null : s.hi80_pct * f(k) } }
   const max = Math.max(unit === 'Percent' ? 1 : .05, ...KINDS.map(k => { const s = own(k); return s ? Math.max(Math.abs(s.own), Math.abs(s.lo ?? 0), Math.abs(s.hi ?? 0)) : 0 }))
@@ -218,15 +218,15 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
             <strong className="text-right tabular-nums">{signed(s.own, unit === 'Percent' ? 1 : 2)} {signOf(unit)}</strong></> : <small>not measured</small>}</li> })}</ul>
         <p className="mr-19.5 ml-33 mt-2.5 mb-0 flex justify-between text-quiet text-[12px] upto-600:mt-2.5 upto-600:mb-0 [&&]:upto-600:mr-16.5 [&&]:upto-600:ml-26.5"><span>← quicker</span><span>slower →</span></p>
         <h3 className={cfOneH3}>Did it hold up?</h3>
-        <div className="gap-3 grid grid-cols-2">{([['Qualifying', 'qualifying_s'], ['Race', 'race_s']] as const).map(([label, key]) => { const [a, b] = held(car.rounds, key)
+        <div className="gap-3 grid grid-cols-2">{([['Qualifying', 'qualifying_s'], ['Race', 'race_s']] as const).map(([label, key]) => { const [a, b] = held(d, car.rounds, key)
           return <div className="px-4 py-3.5 rounded-2xl border border-line bg-surface-2" key={key}><small className={smallStyle}>{label}</small><p className="my-0.5 text-[30px] font-light tabular-nums">{a}<em className="text-[16px] not-italic text-muted"> of {b}</em></p><span className={smallStyle}>circuits went the way its strengths said</span></div> })}</div>
       </div>
       <div>
-        <h3 className={h3Style}>Circuits that suit it most</h3><div className={cfTiles}>{fits.slice(0, n).map(tile)}</div>
-        <h3 className={cfOneH3}>and least</h3><div className={cfTiles}>{fits.slice(-n).reverse().map(tile)}</div>
+        <h3 className={h3Style}>Circuits that suit it most</h3>{suits.length ? <div className={cfTiles}>{suits.map(tile)}</div> : none}
+        <h3 className={cfOneH3}>and least</h3>{not.length ? <div className={cfTiles}>{not.map(tile)}</div> : none}
       </div>
     </div>}
-    <Method lead="On paper comes from the car's strengths alone. The other two are what happened there, against the car's own season average: set-up, weather, upgrades and the driver's lap all add to it, so one weekend can go the other way." m={fitCar} c={{ clear: CLEAR }}/>
+    <Method lead="On paper comes from the car's strengths alone. The other two are what happened there, against the car's own season average: set-up, weather, upgrades and the driver's lap all add to it, so one weekend can go the other way." m={fitCar} c={{ clear: d.clear_s }}/>
   </Card>
 }
 
@@ -293,9 +293,9 @@ function Outcome({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
       <thead><tr><th>Car</th><th colSpan={2} {...tip({ who: 'On paper', text: 'From the car\'s strengths at the races before this one and this circuit\'s mix of straights and corners. Not a forecast.' })}>On paper</th><th colSpan={2}>Qualifying was</th><th colSpan={2}>Race pace was</th></tr></thead>
       <tbody>{rows.map(({ car, r }) => <tr key={car.team.id}><td><Name e={car} year={d.season}/></td>
         {[r.fit_s, r.qualifying_s, r.race_s].flatMap((v, i) => [<td key={i + 'b'} className="pr-2.5 w-[20%]"><Bar v={v} team={car.team.name} year={d.season} soft={i > 0}/></td>,
-          <td key={i + 'n'} className={'fl-num' + (i ? ' cf-soft' : '')}>{signed(v)}</td>])}</tr>)}</tbody>
+          <td key={i + 'n'} className={'fl-num' + (i ? ' cf-soft' : v != null && !isCall(d, v) ? ' text-quiet' : '')} {...tip(!i && v != null && !isCall(d, v) && 'Too small to say')}>{signed(v)}</td>])}</tr>)}</tbody>
     </table></div>
-    <Method m={fitRound} c={{ full: FULL }} lead={paper && "On paper uses only the car's strengths at the races before this one, with this circuit's mix of straights and corners. It is not a forecast: set-up, weather, upgrades and the driver's lap all add to what happened."}
+    <Method m={fitRound} c={{ full: FULL, clear: d.clear_s }} lead={paper && "On paper uses only the car's strengths at the races before this one, with this circuit's mix of straights and corners. It is not a forecast: set-up, weather, upgrades and the driver's lap all add to what happened."}
       notes={[!paper && ['No figure on paper', c.measured ? `A car's strengths need ${d.min_sessions} dry qualifying sessions before this race.` : c.reason.charAt(0).toUpperCase() + c.reason.slice(1).replace(/\.?$/, '.')]]}/>
   </Card>
 }

@@ -270,7 +270,7 @@
 .analysis .cf-strengths td.v-heat { width: 12%; height: 42px; font-weight: 650; }
 .analysis .cf-strengths .cf-left { text-align: left; padding-left: 18px; }
 .analysis .cf-matrix td:first-child { width: 132px; }
-.analysis .cf-matrix td.v-heat { padding: 0; height: 36px; text-align: center; font-size: 12px; font-weight: 600; }
+.analysis .cf-matrix td.fl-num { padding: 0; height: 36px; text-align: center; font-size: 12px; font-weight: 600; }
 .analysis .cf-groups th { padding: 0 0 12px; text-align: left; vertical-align: top; letter-spacing: 0; text-transform: none; }
 .analysis .cf-matrix .cf-circuit { padding: 0 1px 8px; text-align: center; }
 .cf-circuit .circuit-drawing { aspect-ratio: 1; margin: 0 0 6px; }
@@ -282,7 +282,7 @@
 .analysis .cf-outcome td.cf-soft { color: var(--muted); font-weight: 500; }
 @media (max-width: 1280px) {
   .analysis .cf-matrix td:first-child { width: 122px; }
-  .analysis .cf-matrix td.v-heat { font-size: 11px; }
+  .analysis .cf-matrix td.fl-num { font-size: 11px; }
 }
 
 /* Overtaking by circuit (CircuitPassing.tsx): this season in amber, as the passing places on the map */

@@ -15,10 +15,14 @@ const APEX: Part = ['Apex speed', <>The lowest speed within 60 m of the turn (at
   in a flat-out turn, the speed through it. The track gets quicker during qualifying: what the same drivers gained from one part to the next is evened out, so every figure stands for the last part.</>]
 const RATE: Part = ['How exact', 'Car telemetry comes about four times a second, so a speed can read a few km/h off the true lowest.']
 
-export const cpSections = method({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: () => [
+const TIMES: Part = ['The times', <>The car's measured speed gives the time from point to point; its position on the track corrects it, and the official sector times hold it exactly at both sector lines and at
+  the finish. At a sector line it had not been given, a time worked out this way was typically 0.02 s off.</>]
+const LEVEL = (s?: number): Part => ['Too close to call', `Everybody within ${(s ?? 0.03).toFixed(2)} s of the quickest in a section shares it: closer than that the measurement cannot tell them apart.`]
+
+export const cpSections = method<{ level: number }>({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: c => [
   ['The figure', 'Seconds behind the quickest driver in each section; the stronger the rose, the more time lost there.'],
   ['Under each section', "The reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a straight is taken flat out."],
-  LAP, SECTIONS] })
+  LEVEL(c.level), LAP, SECTIONS, TIMES] })
 
 export const cpApex = method<{ full: number }>({ id: 'car-apex', area: 'Car', card: 'Every corner, apex speed', at: at('car-profile'), parts: c => [APEX,
   ['The figure', 'Purple: the quickest through the turn, in km/h. The others: how much slower than it.'],
@@ -39,17 +43,20 @@ export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What
   ['Most like it', 'The three circuits of the season whose shares of straights, slow, medium and fast corners differ least.'],
   ['Which session', 'Qualifying. Sprint qualifying stands in where qualifying was not measured, and the list shows both. A layout raced twice in a season is drawn once.']] })
 
-export const cpLeaders = method({ id: 'car-leaders', area: 'Car', card: 'Who was quickest in each section', at: at('car-profile'), parts: () => [
-  ['The map', <>Each section is drawn in the team colour of the driver with the quickest time through it on their <T k="measured">measured lap</T>; the
-    dotted line shows the kind of section.</>], ['A section', <>A straight, or a corner section from the end of one straight to the start of the next.</>]] })
+const NOBODY = (n?: number): Part => ['Nobody’s', `A section with more than ${n ?? 3} drivers level, mostly a very short one, is given to nobody.`]
 
-export const cpWon = method({ id: 'car-won', area: 'Car', card: 'Sections won', at: at('car-profile'), parts: () => [
-  ['The squares', 'Each section won, in the colour of its kind.'], ['Reading it', 'Point at a driver to light their sections on the map.']] })
+export const cpLeaders = method<{ level: number; most: number }>({ id: 'car-leaders', area: 'Car', card: 'Who was quickest in each section', at: at('car-profile'), parts: c => [
+  ['The map', <>Each section is drawn in the team colour of the driver with the quickest time through it on their <T k="measured">measured lap</T>; the
+    dotted line shows the kind of section.</>], ['A section', <>A straight, or a corner section from the end of one straight to the start of the next.</>],
+  LEVEL(c.level), NOBODY(c.most), ['On the map', 'A shared section has the colour of the quickest; “+1” beside the name counts those level with them. Point at the section to see them all.'], TIMES] })
+
+export const cpWon = method<{ level: number; most: number }>({ id: 'car-won', area: 'Car', card: 'Sections won', at: at('car-profile'), parts: c => [
+  ['The squares', 'Each section won or shared, in the colour of its kind.'], LEVEL(c.level), NOBODY(c.most), ['Reading it', 'Point at a driver to light their sections on the map.']] })
 
 export const cpLost = method({ id: 'car-lost', area: 'Car', card: 'Time lost to the best in each kind of section', at: at('car-profile'), parts: () => [
   ['Lap', <>The <T k="measured">measured lap</T>, or its gap to the quickest.</>],
   ['Total lost', "What the lap left against a lap made of every section's best time. A lap can lose less in total than another and still be slower, if it was beaten in different places."],
-  ['Ranking', 'Click a column to rank by it.']] })
+  TIMES, ['Ranking', 'Click a column to rank by it.']] })
 
 export const carSummary = method({ id: 'car-summary', area: 'Car', card: 'The cars at a glance', at: at('car-profile'), parts: () => [
   ['Lap', <>The driver's <T k="measured">measured lap</T>, their fastest clean lap in free air. The quickest shows its time, the others their gap to it.</>],
@@ -80,7 +87,7 @@ export const fitMatrix = method<{ clear: number }>({ id: 'fit-matrix', area: 'Ca
   STRENGTH, ['Never itself', "Each strength is averaged over the season's other circuits: a race never predicts itself."],
   ['On paper', "Each strength is multiplied by how much more or less of the lap that kind takes here than at the season's average circuit, and the kinds are added up."],
   ['Circuit types', 'From the quickest lap: slow and twisty has at least half of it in slow corners and at most 42 % on straights; flowing has at least 24 % in medium and fast corners; flat out has at least 55 % on straights; the rest are stop and go.'],
-  ['The check', `Only calls of ${(c.clear ?? 0.05).toFixed(2)} s a lap or more are counted.`], ['Drawings', 'From F1DB (CC BY 4.0).']] })
+  ['A call', `Only a figure of ${(c.clear ?? 0.08).toFixed(2)} s a lap or more is a call: coloured here, and counted in the check. A smaller one is about as often wrong as right, so it stays grey.`], ['Drawings', 'From F1DB (CC BY 4.0).']] })
 
 const CAR_PACE: Part = ['Qualifying and race pace', <>The <T k="carOnly">car-only</T> figures, the drivers' skill taken out: the car's gap minus its
   own average, with the shift the whole field shared that weekend (the median of those differences) taken out, in seconds a lap.</>]
@@ -88,11 +95,13 @@ const CAR_PACE: Part = ['Qualifying and race pace', <>The <T k="carOnly">car-onl
 export const fitCar = method<{ clear: number }>({ id: 'fit-car', area: 'Car', card: 'One car, circuit by circuit', at: at('circuit-fit'), parts: c => [
   ['On paper', "From the car's strengths alone, as in the table of every car and circuit."], CAR_PACE,
   ['No figure', 'Weekends the season\'s pace table does not count (wet or managed) have none.'],
-  ['Did it hold up', `Counts the circuits where the paper figure was ${(c.clear ?? 0.05).toFixed(2)} s a lap or more either way.`]] })
+  ['A call', `A circuit suits a car, or does not, from ${(c.clear ?? 0.08).toFixed(2)} s a lap on paper. A smaller figure is about as often wrong as right, so it is not shown as a call.`],
+  ['Did it hold up', 'Counts those calls only.']] })
 
-export const fitRound = method<{ full: number }>({ id: 'fit-round', area: 'Car', card: 'Who it suits, and what happened', at: at('circuit-fit'), parts: c => [
+export const fitRound = method<{ full: number; clear: number }>({ id: 'fit-round', area: 'Car', card: 'Who it suits, and what happened', at: at('circuit-fit'), parts: c => [
   FIT_LAP, STRENGTH,
   ['On paper', "Only the car's strengths at the races before this one, each multiplied by how much more or less of the lap that kind takes here than at the season's average circuit so far."],
+  ['A call', `From ${(c.clear ?? 0.08).toFixed(2)} s a lap on paper. A smaller figure is grey: it is about as often wrong as right.`],
   CAR_PACE, ['A dash', "Not measured, or not counted in the season's pace table (wet or managed)."], ['Bars', `They stop at ±${(c.full ?? 0.5).toFixed(2)} s.`]] })
 
 const TRAP: Part = ['Top speed', 'The highest of a lap\'s four speed traps: first and second intermediate, finish line, speed trap.']

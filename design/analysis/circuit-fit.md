@@ -39,7 +39,8 @@ fit (s a lap) = lap time × Σ over kinds (share here − average share) × stre
 The circuit's own session is always left out, and at least three others are needed. With `as_of`, only the sessions up to
 that race exist, so its fit comes from the races before it.
 
-It is not a forecast. The page shows how often the direction was right beside it.
+It is not a forecast. A circuit is called good or bad for a car only from 0.08 s a lap (as shown, to 0.01 s); a smaller figure is
+about as often wrong as right and stays grey. The page says how many of the season's calls were right.
 
 ## What happened
 

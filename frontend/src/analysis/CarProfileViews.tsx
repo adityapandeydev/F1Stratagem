@@ -38,10 +38,14 @@ function teamPicks(d: EventCorners) {
   return [...best.values()].sort((a, b) => a.lap_time_s - b.lap_time_s)
 }
 
-/** Who was quickest in each section: the section's fastest time, ties to the first listed. */
+/** A section with more level than this is nobody's. */
+export const MOST_LEVEL = 3
+/** Who was quickest in each section, the quickest first: up to three when they are too close to tell apart, nobody when more are. */
 function owners(d: EventCorners) {
-  return d.sections.map((_, i) => d.drivers.reduce<CornerDriver | null>((a, x) => x.times_s[i] != null && (!a || x.times_s[i] < a.times_s[i]) ? x : a, null))
+  const by = new Map(d.drivers.map(x => [x.driver.number, x]))
+  return d.sections.map(s => s.best.length > MOST_LEVEL ? [] : s.best.flatMap(n => by.get(n) ?? []))
 }
+const codes = (own: CornerDriver[]) => own.map(x => x.driver.code).join(', ')
 
 /** The track with each section drawn in the colour of the driver quickest there, beside the lap's make-up and the sections won. */
 export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorners; year: number; map: CircuitMap | null; mapLoading: boolean }) {
@@ -53,15 +57,15 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
   // share of the reference lap's distance in each kind of section
   const share = Object.fromEntries(KINDS.map(k => [k, d.sections.filter(s => s.kind === k).reduce((a, s) => a + s.end_m - s.start_m, 0) / length]))
   const won = new Map<string, { x: CornerDriver; idx: number[] }>()
-  own.forEach((x, i) => { if (!x) return; const w = won.get(x.driver.number) ?? { x, idx: [] }; w.idx.push(i); won.set(x.driver.number, w) })
+  own.forEach((level, i) => { for (const x of level) { const w = won.get(x.driver.number) ?? { x, idx: [] }; w.idx.push(i); won.set(x.driver.number, w) } })
   const winners = [...won.values()].sort((a, b) => b.idx.length - a.idx.length || a.x.lap_time_s - b.x.lap_time_s)
   return <div className="cpx-lead gap-(--section-gap) grid grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)] [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
-    <Card eyebrow="The lap" title="Who was quickest in each section" table={sheet(d.sections.map((s, i) => ({ s, x: own[i] })), { Section: r => sectionName(r.s), Kind: r => KIND_NAMES[r.s.kind], 'From (m)': r => r.s.start_m, 'To (m)': r => r.s.end_m, Quickest: r => r.x?.driver.code, Team: r => r.x && teamDisplayName(r.x.driver.team.name, year) })}
+    <Card eyebrow="The lap" title="Who was quickest in each section" table={sheet(d.sections.map((s, i) => ({ s, x: own[i] })), { Section: r => sectionName(r.s), Kind: r => KIND_NAMES[r.s.kind], 'From (m)': r => r.s.start_m, 'To (m)': r => r.s.end_m, Quickest: r => codes(r.x) || `${r.s.best.length} level`, Team: r => [...new Set(r.x.map(x => teamDisplayName(x.driver.team.name, year)))].join(', ') })}
       actions={<Segments label="Colour by" options={['Drivers', 'Kind of section'] as const} value={colourBy} change={setColourBy}/>}>
       {map && map.kind !== 'outline' && map.points.length > 2
         ? <SectionMap d={d} year={year} map={map} own={own} steps={steps} focus={focus} byKind={colourBy !== 'Drivers'}/>
         : <Empty>{mapLoading ? 'Loading the map…' : 'No map of this layout yet.'}</Empty>}
-      <Method m={cpLeaders}/>
+      <Method m={cpLeaders} c={{ level: d.level_s, most: MOST_LEVEL }}/>
     </Card>
     <Card eyebrow="What the lap is made of" title={`${(length / 1000).toFixed(3)} km`}>
       <div className="mt-1.5 mb-4 gap-0.75 flex h-4" aria-hidden="true">{KINDS.filter(k => share[k] > 0).map(k => <i key={k} className={'rounded-md block cp-k-' + k} style={{ flexGrow: share[k] }}/>)}</div>
@@ -74,30 +78,33 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
         <li key={x.driver.number} className={`px-2 gap-2.5 rounded-[10px] grid grid-cols-[minmax(130px,170px)_1fr_28px] items-center min-h-8 [transition:opacity_.25s,background_.2s] [outline:none] hover:bg-surface-hover [&.dim]:opacity-35 [&&]:upto-600:grid-cols-[minmax(96px,120px)_1fr_24px] focus-visible:bg-surface-hover ${focus && focus !== x.driver.number ? 'dim' : ''}`} onMouseEnter={() => setFocus(x.driver.number)}
           onFocus={() => setFocus(x.driver.number)} onBlur={() => setFocus('')} tabIndex={0}>
           <span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}<small>{teamDisplayName(x.driver.team.name, year)}</small></span>
-          <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} {...tip(`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}`)}/>)}</span>
+          <span className="gap-0.75 flex flex-wrap">{idx.map(i => <i key={i} className={'size-3.5 rounded-sm cp-k-' + d.sections[i].kind} {...tip(`${sectionName(d.sections[i])} · ${KIND_SHORT[d.sections[i].kind]}${own[i].length > 1 ? ` · level with ${codes(own[i].filter(o => o !== x))}` : ''}`)}/>)}</span>
           <b className="fl-num">{idx.length}</b>
         </li>)}</ol>
-      <Method m={cpWon}/>
+      <Method m={cpWon} c={{ level: d.level_s, most: MOST_LEVEL }}/>
     </Card>
   </div>
 }
 
-function SectionMap({ d, year, map, own, steps, focus, byKind }: { d: EventCorners; year: number; map: CircuitMap; own: (CornerDriver | null)[];
+function SectionMap({ d, year, map, own, steps, focus, byKind }: { d: EventCorners; year: number; map: CircuitMap; own: CornerDriver[][];
   steps: Map<string, number>; focus: string; byKind: boolean }) {
   const length = d.length_m ?? map.length_m
   const look = (x: CornerDriver) => colour(x.driver.team.name, year, steps.get(x.driver.number))
-  // one flag for each run of sections with the same quickest driver, in the middle of the run
+  const dim = (level: CornerDriver[]) => !!focus && !level.some(x => x.driver.number === focus)
+  // a section shared by several has the colour of the driver pointed at, else of the quickest
+  const shown = (level: CornerDriver[]) => level.find(x => x.driver.number === focus) ?? level[0]
+  // one flag for each run of sections with the same quickest drivers, in the middle of the run
   const flags: Flag[] = []
   for (let i = 0; i < own.length;) {
-    const x = own[i]; let j = i + 1
-    while (j < own.length && own[j]?.driver.number === x?.driver.number) j++
-    if (x) flags.push({ at: (d.sections[i].start_m + d.sections[j - 1].end_m) / 2 / length, label: x.driver.code, style: look(x), dim: !!focus && x.driver.number !== focus })
+    const level = own[i], x = shown(level); let j = i + 1
+    while (j < own.length && codes(own[j]) === codes(level)) j++
+    if (x) flags.push({ at: (d.sections[i].start_m + d.sections[j - 1].end_m) / 2 / length, label: level.length > 1 ? `${x.driver.code} +${level.length - 1}` : x.driver.code, style: look(x), dim: dim(level) })
     i = j
   }
   return <Track map={map} label={byKind ? 'Circuit map: straights, slow, medium and fast corners' : 'Circuit map, each section in the colour of the driver quickest there'} flags={byKind ? undefined : flags}
-    stretches={d.sections.flatMap((s, i) => { const x = own[i]
-      return x || byKind ? [{ id: s.index, from: s.start_m / length, to: Math.min(1, s.end_m / length), dim: !!focus && x?.driver.number !== focus, ...(byKind ? { tone: KIND_TONES[s.kind] } : { style: look(x!) }),
-        tip: { who: sectionName(s), side: KIND_SHORT[s.kind], big: x?.driver.code ?? '–', say: x ? `quickest here, ${teamDisplayName(x.driver.team.name, year)}` : 'nobody measured here' } }] : [] })}/>
+    stretches={d.sections.flatMap((s, i) => { const level = own[i], x = shown(level)
+      return [{ id: s.index, from: s.start_m / length, to: Math.min(1, s.end_m / length), dim: dim(level), ...(byKind ? { tone: KIND_TONES[s.kind] } : x ? { style: look(x) } : { tone: 'var(--text-quiet)' }),
+        tip: { who: sectionName(s), side: KIND_SHORT[s.kind], big: x ? codes(level) : `${s.best.length} level`, say: !x ? 'too close to name anybody' : level.length > 1 ? 'too close to tell apart' : `quickest here, ${teamDisplayName(x.driver.team.name, year)}` } }] })}/>
 }
 
 /** Time lost to the best in each kind of section: a team's quicker driver, or every driver; bars per kind, the least lost in purple. */
