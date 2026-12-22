@@ -144,8 +144,10 @@ export const envSeason = method<{ full: number }>({ id: 'car-season', area: 'Car
   ['How sure', 'The band above 300 km/h is short on most laps, so its figures swing most.']] })
 
 export const envPair = method<{ clear: number; min: number }>({ id: 'car-pair', area: 'Car', card: 'Who gets what from the car', at: at('car-profile'), parts: c => [
+  ['The difference', "Both drivers share the car, so the difference in a band is the drivers' own: over a season the median of the sessions both were measured in, in % of the band's figure."],
   ['The bands', 'As in "Acceleration, braking and cornering".'],
-  ['Faint', `A band is faint when neither driver was better in at least ${c.clear != null ? c.clear * 100 : 'a set share'} % of the sessions; for the season a band needs ${c.min ?? 'a few'} sessions with both drivers measured.`],
+  ['Named', `The driver who got more out of the band. In a single session the colour is full at a difference of 6 %; over a season it is brighter the more sessions they were better in. A bar is at its longest from 12 % on.`],
+  ['Even', `A band is even when neither driver was better in at least ${c.clear != null ? c.clear * 100 : 'a set share'} % of the sessions; for the season a band needs ${c.min ?? 'a few'} sessions with both drivers measured.`],
   ['How sure', "One lap's band can be a few metres of track, so a single session's difference says less than the season's."]] })
 
 export const paceTeamRace = method({ id: 'pace-team-race', area: 'Car', card: 'Race pace, team by team', at: at('race-pace'), parts: () => [
@@ -176,9 +178,14 @@ export const paceCarQuali = method({ id: 'pace-car-quali', area: 'Car', card: 'O
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
   ['80 % range', 'It, the chance of being the quickest car and the rank range include the uncertainty of the driver estimates and of that track improvement.']] })
 
-export const paceSplit = method<{ all: boolean }>({ id: 'pace-split', area: 'Car', card: 'How much the drivers moved the order', at: at('race-pace'), parts: c => [
-  ['Reading it', 'Rising lines: the car is better than its drivers made it look. Falling: the drivers lifted it.'],
-  ['Season', `Means over ${c.all === true ? 'every race measured' : c.all === false ? 'the races every team was measured at' : 'every race measured, or the races every team was measured at'}.`]] })
+export const paceSplit = method({ id: 'pace-split', area: 'Car', card: 'What the car could do, and what the drivers made of it', at: at('race-pace'), parts: () => [
+  ['Filled car', "The team's pace as in the card above: the gap to the quickest team, in qualifying from its quickest lap and in the race from its quicker driver."],
+  ['Outline', <>The same car with an average driver (<T k="carOnly">car-only pace</T>): the gap to the quickest car once each driver's own part is taken out.</>],
+  ['How the two are told apart', 'Every driver is measured against every teammate they have had. Those pairs link every team to every other, so cars can be compared as if the same driver sat in each. Each race uses only comparisons made before it, and dry and wet driving are estimated on their own.'],
+  ['The arrow', 'Both cars are set against the quickest of their kind. Pointing right: its drivers made the car look quicker than it is; left: slower. Over a season the two are compared at the races where both were measured.'],
+  ['The triangle', 'Places the team is ahead of or behind the place of its car, among the teams whose car was measured.'],
+  ['Each driver', <>Lap time against the average driver (<T k="skill">skill</T>), before the race or before the latest race of the season; minus is quicker. A season shows each team's two drivers of the most races.</>],
+  ['Seconds', "For the drivers: their percentage of a lap as long as the season's average lap."]] })
 
 export const paceDevelopment = method<{ min: number }>({ id: 'pace-development', area: 'Car', card: 'Who developed their car?', at: at('race-pace'), parts: c => [
   ['The figure', <>Each car's <T k="racePace">race pace</T> as its gap to the quickest car of each race, in % of a lap, averaged over the first and over the last third of the season. Minus: it closed in.</>],
@@ -188,9 +195,6 @@ export const paceDevelopment = method<{ min: number }>({ id: 'pace-development',
   ['80 % range', 'From how much the car\'s gap moves from race to race within each third. Clear of nought: closer or further back. With no real change at all, about one team in five would still come out clear.'],
   ['The circuits', 'The two thirds are driven on different circuits, so a car suited to those of the last third can look improved.'],
   ['Parts', 'Performance parts each team declared to the FIA before the races, from 2024. Bringing more parts goes only weakly with gaining pace, and no single package can be judged on its own.']] })
-
-export const paceSkill = method({ id: 'pace-skill', area: 'Car', card: 'Car only: the drivers', at: at('race-pace'), parts: () => [
-  ['The figure', <>Lap time against the average driver (<T k="skill">skill</T>); minus is quicker.</>], ['Who is shown', 'The three quickest and the three slowest drivers measured.']] })
 
 export const lapCompare = method<{ mini: number }>({ id: 'lap-compare', area: 'Car', card: 'Two laps compared', at: at('car-profile'), parts: c => [
   ['The laps', <>Each driver's <T k="measured">measured lap</T>, laid on the session's reference lap.</>],

@@ -1,8 +1,8 @@
 import { Hold } from '../motion/Hold'
 import { Frames } from '../ui/Frames'
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState } from 'react'
 import { Method } from '../ui/Method'
-import { fastestLaps, fastestParts, fastestSectors, fastestTraps } from '../methods/race'
+import { fastestParts, fastestTraps } from '../methods/race'
 import { api, type LapSession } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -14,10 +14,10 @@ import { eventKey } from '../seasons/shared'
 import { SeasonFastest, type By } from './SeasonFastest'
 import type { EventFastestLaps } from '../api/types/event-fastest-laps'
 import type { RaceSummary } from '../api/types/season-races'
-import { Tyre } from './Tyre'
 import { barRight } from './bar'
 import { useFamilyNames } from './names'
-import { PartColumns, PoleCard, SectorOwners, SectorPlace, useSectorMap, type Row, type SectorMap } from './FastestViews'
+import { lapTime, PartColumns, PoleCard, SectorOwners, useSectorMap, type Row } from './FastestViews'
+import { LapLosses, Name, plus } from './LapLosses'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
 
@@ -30,11 +30,8 @@ const SESSIONS: { id: LapSession; label: string }[] = [
   { id: 'sprint', label: 'Sprint' },
   { id: 'race', label: 'Race' },
 ]
-const lapTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
-const sec = (s: number) => s.toFixed(3)
-const plus = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3)
 
-/** Fastest laps: a season race by race, or one session: the leaderboard, best sectors, the parts of qualifying and the speed traps. */
+/** Fastest laps: a season race by race, or one session: where every quickest lap lost its time, the parts of qualifying and the speed traps. */
 export function FastestLaps({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const race = races.find(r => r.event.round === round)
   const offered = SESSIONS.filter(s => race?.event.has_sprint || (s.id !== 'sprint' && s.id !== 'sprint_qualifying'))
@@ -74,83 +71,12 @@ function FastestFor({ year, round, session }: { year: number; round: number; ses
       <SectorOwners data={d} rows={rows} year={year} map={map}/>
       <PoleCard data={d} rows={rows} year={year} qualifying={qualifying}/>
     </div>
-    <Leaderboard data={d} rows={rows} year={year} qualifying={qualifying}/>
-    <SectorGaps data={d} rows={rows} year={year} map={map}/>
+    <LapLosses data={d} rows={rows} year={year} session={SESSIONS.find(x => x.id === session)!.label} qualifying={qualifying}/>
     <div className="pace-pair">
       {qualifying && d.parts.length > 1 && <Parts data={d} rows={rows} year={year}/>}
       <SpeedTraps data={d} rows={rows} year={year}/>
     </div>
   </>
-}
-
-function Name({ r, year }: { r: Row; year: number }) {
-  return <span className="pace-team tint" style={colour(r.driver.team.name, year, r.step)}><i/>{r.driver.code}
-    <small>{teamDisplayName(r.driver.team.name, year)}</small></span>
-}
-
-function Leaderboard({ data, rows, year, qualifying }: { data: EventFastestLaps; rows: Row[]; year: number; qualifying: boolean }) {
-  const b = data.best, w = data.weather
-  const range = (lo: number | null, hi: number | null) => lo == null || hi == null ? '–'
-    : Math.abs(hi - lo) < 0.05 ? `${lo.toFixed(1)} °C` : `${lo.toFixed(1)}–${hi.toFixed(1)} °C`
-  const best = (v: number | null | undefined, top: number | null | undefined) => v != null && top != null && Math.abs(v - top) < 1e-6
-  const leftMax = Math.max(.1, ...rows.map(r => r.best && r.ideal != null ? r.best.time_s - r.ideal : 0))
-  return <Card className="champ-full" eyebrow="Fastest laps" title="Each driver's quickest lap">
-    <div className="tg-table-wrap"><table className="tg-table fl-table">
-      <thead><tr><th>#</th><th>Driver</th><th>Lap</th><th>Gap</th><th>{qualifying ? 'Part · lap' : 'Lap no.'}</th><th>Tyre</th>
-        <th {...tip({ who: 'Track', text: 'Track temperature at the middle of the lap.' })}>Track</th><th>S1</th><th>S2</th><th>S3</th><th {...tip({ who: 'Best sectors', text: "The driver's best three sectors added up, from any of their laps." })}>Best sectors</th>
-        <th {...tip({ who: 'Left out', text: 'Best sectors minus the quickest lap: time left on the table.' })}>Left out</th><th {...tip({ who: 'Top speed', text: 'Highest speed at the speed trap, on any lap.' })}>Top speed</th></tr></thead>
-      <tbody>{rows.map((r, i) => { const l = r.best
-        return <tr key={r.driver.id} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
-          <td className="tabular-nums">{l ? i + 1 : '–'}</td>
-          <td><Name r={r} year={year}/></td>
-          {l ? <>
-            <td className={'tabular-nums font-semibold [&.fl-best]:font-extrabold' + (best(l.time_s, b.lap) ? ' fl-best' : '')}>{lapTime(l.time_s)}</td>
-            <td className="fl-num">{b.lap != null && !best(l.time_s, b.lap) ? plus(l.time_s - b.lap) : ''}</td>
-            <td className="fl-num">{qualifying ? `${l.part ?? '–'} · ${l.lap}` : l.lap}</td>
-            <td>{l.compound ? <><Tyre compound={l.compound} used={l.fresh_tyre === false}/>
-              {l.tyre_age != null && <small className="ml-1.5 text-muted text-[11.5px]">{l.tyre_age} {l.tyre_age === 1 ? 'lap' : 'laps'}</small>}</> : '–'}</td>
-            <td className="fl-num">{l.track_c != null ? `${l.track_c.toFixed(1)} °C` : '–'}</td>
-            {([['s1', b.s1], ['s2', b.s2], ['s3', b.s3]] as const).map(([k, top]) => { const v = l[k]
-              return <td key={k} className={'fl-num' + (best(r[k], top) ? ' fl-best' : '')} {...tip(r[k] != null && { who: r.driver.code, side: `Sector ${k[1]}`, big: `${sec(r[k]!)} s`, say: 'their best, from any lap' })}>
-                {v != null ? sec(v) : '–'}</td> })}
-            <td className={'fl-num' + (best(r.ideal, b.ideal) ? ' fl-best' : '')}>{r.ideal != null ? lapTime(r.ideal) : '–'}</td>
-            <td className="fl-num">{r.ideal != null ? <span className="gap-2 inline-flex items-center justify-end"><span className="inline-block w-15 h-1.5"><i className="rounded-[3px] block h-full min-w-0.5 bg-[#e8892b]" style={{ width: `${Math.min(100, Math.max(0, l.time_s - r.ideal) / leftMax * 100)}%` }}/></span>{Math.max(0, l.time_s - r.ideal).toFixed(3)}</span> : '–'}</td>
-          </> : <td colSpan={10} className="tg-none">{r.note}</td>}
-          <td className={'fl-num' + (best(r.st, b.st) ? ' fl-best' : '')}>{r.st != null ? `${r.st} km/h` : '–'}</td>
-        </tr> })}</tbody>
-    </table></div>
-    <Method m={fastestLaps} c={{ quali: qualifying, weather: w ? <>The track was {range(w.track_min, w.track_max)} and the air {range(w.air_min, w.air_max)}{w.rain ? ', with rain reported' : ''}. Best sectors, session best: {b.ideal != null ? lapTime(b.ideal) : '–'}.</> : 'No temperature readings for this session.' }}
-      notes={[data.disqualified && [`${data.disqualified.driver.code} was disqualified`, `The official fastest lap is ${data.disqualified.official.code}'s ${lapTime(data.disqualified.official_s)}: the result leaves out ${data.disqualified.driver.code}'s ${lapTime(data.disqualified.time_s)}.`]]}/>
-  </Card>
-}
-
-/** Each sector in its own panel: its best time, whose it is and where on the circuit, then every driver's gap to it. */
-function SectorGaps({ data, rows, year, map }: { data: EventFastestLaps; rows: Row[]; year: number; map: SectorMap }) {
-  const names = useFamilyNames(data.event.event_key)
-  const sectors = (['s1', 's2', 's3'] as const).map((k, n) => {
-    const top = data.best[k]
-    const list = rows.filter(r => r[k] != null && top != null).map(r => ({ r, gap: r[k]! - top! })).sort((a, b) => a.gap - b.gap)
-    return { k, n: n + 1, top, list, max: Math.max(...list.map(x => x.gap), .05), best: list.filter(x => x.gap < 1e-6).map(x => names.get(x.r.driver.id) ?? x.r.driver.code) }
-  })
-  return <Card className="champ-full" eyebrow="Sectors" title="Best sector gaps" table={sheet(sectors.flatMap(s => s.list.map(x => ({ s, x }))), { Sector: r => r.s.n, Driver: r => r.x.r.driver.code, Team: r => teamDisplayName(r.x.r.driver.team.name, year), 'Best time (s)': r => r.x.r[r.s.k], 'Gap to the best (s)': r => r.x.gap })}>
-    <div data-least="980" className="gap-4 grid grid-cols-3 [&&]:upto-1000:grid-cols-[1fr]">{sectors.map(s => <section key={s.k} className="px-5 pt-4.5 pb-4 rounded-[22px] border border-line min-w-0 bg-[radial-gradient(ellipse_80%_130px_at_20%_0,color-mix(in_srgb,var(--fastest)_13%,transparent),transparent)] bg-surface-2">
-      <header className="mb-2.5 gap-3 grid grid-cols-[minmax(0,1fr)_122px] items-center min-h-23">
-        <div><h3 className="eyebrow">Sector {s.n}</h3>
-          <b className="block text-[37px] font-light tracking-[-.035em] leading-[1.15] text-(color:--fastest) tabular-nums">{s.top != null ? <>{sec(s.top)}<small className="ml-1 text-[15px] tracking-normal">s</small></> : '–'}</b>
-          <p className="text-[12.5px] text-muted">{s.best.length ? <>best: <b className="font-[650] text-ink">{s.best.join(' and ')}</b></> : 'no time in this session'}</p></div>
-        <SectorPlace map={map} n={s.n - 1}/>
-      </header>
-      <ol>{s.list.map(({ r, gap }, i) => { const best = gap < 1e-6
-        return <li key={r.driver.id} className={'tint gap-2 grid grid-cols-[20px_48px_minmax(0,1fr)_56px] items-center text-[12.5px] ' + (best ? 'h-7.5 -mx-2 px-2 mb-0.75 rounded-[9px] bg-[color-mix(in_srgb,var(--fastest)_13%,transparent)]' : 'h-6.5')} style={colour(r.driver.team.name, year, r.step)}
-          {...tip({ who: r.driver.code, side: `Sector ${s.n}`, big: `${sec(r[s.k]!)} s`, say: best ? 'the best of all' : `${sec(gap)} s off the best` })}>
-          <small className="text-quiet text-[11.5px] text-right tabular-nums">{i + 1}</small>
-          <b className="gap-1.75 flex items-center font-bold"><i className="w-0.75 h-3 rounded-xs bg-(color:--series)"/>{r.driver.code}</b>
-          <span className="relative h-full">{!best && <><span className="absolute inset-x-0 top-1/2 border-t border-dotted border-line"/><span className={`${barRight} left-0 h-2.25`} style={{ width: `${gap / s.max * 100}%` }}/></>}</span>
-          <span className={'text-right tabular-nums ' + (best ? 'font-[750] text-(color:--fastest)' : 'text-muted')}>{best ? 'Best' : '+' + sec(gap)}</span>
-        </li> })}</ol>
-    </section>)}</div>
-    <Method m={fastestSectors}/>
-  </Card>
 }
 
 /** Qualifying: the best lap in each part, and what each driver found from one part to the next. */

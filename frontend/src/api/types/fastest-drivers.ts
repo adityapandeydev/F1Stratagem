@@ -33,6 +33,7 @@ export interface TeamRef {
   name: string
 }
 export interface EraStep {
+  metres: number
   season: number
   step: Ranged
 }

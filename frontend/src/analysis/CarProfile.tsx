@@ -23,7 +23,8 @@ import { QualiRunsCard } from './QualiRuns'
 import { CircuitsAsk } from './CircuitsAsk'
 import { CornerRanks } from './CornerRanks'
 import { HeatLegend } from './HeatLegend'
-import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
+import { CarThroughSeason } from './EnvelopeSeason'
+import { TeamPairs } from './TeamPairs'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
 import { CornerMatrix, HEAT_FULL, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
@@ -41,7 +42,7 @@ const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
 export function CarProfile({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
-  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null ? <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><WhoGetsWhat year={year}/></>
+  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null ? <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><TeamPairs year={year}/></>
     : <RaceProfile year={year} round={round} race={races.find(r => r.event.round === round)}/>}</Hold>
 }
 
@@ -72,7 +73,7 @@ function Measured({ d, year, session }: { d: EventCorners; year: number; session
     <TurnsCard d={d} year={year} map={map}/>
     <EnvelopeCard year={year} round={d.event.round} session={session}/>
     <CarThroughSeason year={year} round={d.event.round}/>
-    <WhoGetsWhat year={year} round={d.event.round} session={session}/>
+    <TeamPairs year={year} round={d.event.round} session={session}/>
     <LapCompare d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
     <QualiRunsCard d={d} year={year} session={session} map={map.status === 'ok' ? map.data : null}/>
     <EnergyCard d={d} year={year} session={session}/>

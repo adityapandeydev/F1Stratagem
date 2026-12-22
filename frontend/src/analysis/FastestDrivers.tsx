@@ -6,8 +6,8 @@ import { Method } from '../ui/Method'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
-import { eraStep, fastestDrivers } from '../methods/drivers'
-import type { FastestDrivers } from '../api/types/fastest-drivers'
+import { fastestDrivers } from '../methods/drivers'
+import { EraGap } from './EraGap'
 import { KindSwitch } from './KindSwitch'
 import { surname, TEAM_TONE } from './picked'
 import type { Kind } from './TeammateGraph'
@@ -81,27 +81,9 @@ export function FastestCard({ state, kind, setKind, picked, canCompare, onPick }
   </Card>
 }
 
-/** One step in each era, % of lap time. */
+/** How far apart drivers were in each era. */
 export function EraCard({ state, kind, setKind }: { state: State; kind: Kind; setKind: (k: Kind) => void }) {
   if (state.status !== 'ok') return <Card className="swap-card" title="How far apart the drivers were">{waiting(state)}</Card>
-  const s: FastestDrivers['spread'] = state.data.spread
-  if (!s.length) return <Card className="swap-card" title="How far apart the drivers were"><Empty>No season has enough teammates to measure this yet.</Empty></Card>
-  const phone = matchMedia('(max-width: 640px)').matches, a = s[0], b = s[s.length - 1]
-  const W = phone ? 400 : 1400, H = phone ? 290 : 400, L = 46, B = 34, high = Math.max(...s.map(e => e.step.hi)), tick = high > .6 ? .25 : .1, top = Math.ceil((high - tick * .1) / tick) * tick * 1.08
-  const X = (y: number) => L + (y - a.season) / Math.max(1, b.season - a.season) * (W - L - 10), Y = (v: number) => 14 + (1 - v / top) * (H - 14 - B), w = X(a.season + 1) - X(a.season)
-  const path = (get: (e: typeof a) => number, of = s) => of.map(e => `${X(e.season).toFixed(1)},${Y(get(e)).toFixed(1)}`).join('L')
-  const every = b.season - a.season > 40 ? 20 : 10, marks = s.map(e => e.season).filter(y => y === a.season || y === b.season || (y % every === (a.season % every) && b.season - y > every / 3))
-  const big = (e: typeof a, text: string) => <span><b className="block text-[28px] font-[760] tracking-[-.02em] leading-tight">{e.step.pct.toFixed(2)} %</b><small className="text-muted text-[12.5px]">{text} {e.season}</small></span>
-  return <Card className="swap-card" eyebrow={`One step in each era · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title="How far apart the drivers were" table={sheet(s, { Season: e => e.season, 'One step (%)': e => e.step.pct, '80 % range from (%)': e => e.step.lo, 'to (%)': e => e.step.hi })} actions={<KindSwitch kind={kind} set={setKind}/>}>
-    <div className="gap-7 flex">{big(a, 'of lap time in')}{big(b, 'in')}</div>
-    <svg viewBox={`0 0 ${W} ${H}`} width="100%" className="[&_text]:fill-muted [&_text]:text-[11.5px]" role="img" aria-label={`How far apart drivers were, ${a.season} to ${b.season}`}>
-      {Array.from({ length: Math.floor(top / tick) + 1 }, (_, i) => i * tick).map(v => <g key={v}><line x1={L} x2={W - 10} y1={Y(v)} y2={Y(v)} className="stroke-line"/><text x={L - 8} y={Y(v) + 4} textAnchor="end">{Number(v.toFixed(2))} %</text></g>)}
-      <path d={`M${path(e => e.step.hi)}L${path(e => e.step.lo, [...s].reverse())}Z`} fill="#e0a21a" opacity=".18"/>
-      <path d={`M${path(e => e.step.pct)}`} fill="none" stroke="#e0a21a" strokeWidth="2.5"/>
-      {marks.map(y => <text key={y} x={X(y)} y={H - 10} textAnchor={y === b.season ? 'end' : 'middle'}>{y}</text>)}
-      {s.map(e => <rect key={e.season} x={X(e.season) - w / 2} y={14} width={w} height={H - 14 - B} fill="transparent" className="hover:fill-ink-5" {...tip({ who: String(e.season), big: `${e.step.pct.toFixed(2)} %`, say: 'the usual gap between two drivers in the same car', range: { at: e.step.pct, lo: e.step.lo, hi: e.step.hi }, foot: `80 % range: ${e.step.lo.toFixed(2)} to ${e.step.hi.toFixed(2)} %`, tone: '#e0a21a' })}/>)}
-    </svg>
-    <p className="text-muted text-[12.5px]">the usual gap between two drivers in the same car · shaded: its 80 % range</p>
-    <Method m={eraStep}/>
-  </Card>
+  return state.data.spread.length ? <EraGap steps={state.data.spread} kind={kind} setKind={setKind}/>
+    : <Card className="swap-card" title="How far apart the drivers were"><Empty>No season has enough teammates to measure this yet.</Empty></Card>
 }

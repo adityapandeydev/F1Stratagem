@@ -44,6 +44,8 @@ type FastestDriver struct {
 type EraStep struct {
 	Season int    `json:"season"`
 	Step   Ranged `json:"step"`
+	// the same as a distance: how far behind the slower of the two is after one lap of a 5 km circuit
+	Metres float64 `json:"metres"`
 }
 
 func fastestSession(r *http.Request) (string, error) {
@@ -117,6 +119,7 @@ func (s *Store) FastestDrivers(ctx context.Context, session string) (FastestDriv
 		if err := steps.Scan(&e.Season, &e.Step.Pct, &e.Step.Lo, &e.Step.Hi); err != nil {
 			return out, err
 		}
+		e.Metres = e.Step.Pct / 100 * 5000
 		out.Spread = append(out.Spread, e)
 	}
 	if len(out.Spread) > 0 {

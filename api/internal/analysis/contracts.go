@@ -34,6 +34,7 @@ var Contracts = map[string]any{
 	"driver-swap-people":          SwapPeopleResponse{},
 	"teammate-graph":              TeammateGraphResponse{},
 	"fastest-drivers":             FastestDriversResponse{},
+	"car-and-drivers":             CarAndDriversResponse{},
 	"career":                      CareerResponse{},
 	"typical-career":              TypicalCareerResponse{},
 	"teammate-pairs":              TeammatePairsResponse{},

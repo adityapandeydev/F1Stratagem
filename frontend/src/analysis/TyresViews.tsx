@@ -2,8 +2,6 @@ import type { CSSProperties } from 'react'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { RaceCompound, StintWear } from '../api/types/event-tyre-wear'
-import type { SeasonWearRace } from '../api/types/season-tyre-wear'
-import { Tyre, TYRE_NAMES } from './Tyre'
 import { tip } from '../ui/tip'
 
 const Z = 1.2816
@@ -41,26 +39,4 @@ export function StintDots({ stints, compounds, year }: { stints: StintWear[]; co
     </li>)}</ol>
     <div className="gap-3 grid grid-cols-[minmax(110px,160px)_minmax(0,1fr)_80px] items-center [&&]:upto-700:grid-cols-[56px_minmax(0,1fr)_62px]"><span/><span className="relative h-4.5">{ticks.map(t => <small className="absolute transform-[translateX(-50%)] text-muted text-[10.5px] whitespace-nowrap" key={t} style={{ left: `${x(t)}%` }}>{t > 0 ? '+' : ''}{t.toFixed(2)} s</small>)}</span><span/></div>
   </div>
-}
-
-/** Every race's rate per compound as a grid, shaded by how much was lost per lap; the races not measured listed with their reason. */
-export function RaceGrid({ races }: { races: SeasonWearRace[] }) {
-  const comps = ORDER.filter(c => races.some(r => r.compounds.some(x => x.compound === c)))
-  // shaded on the dry compounds' range: a wet race's far larger figure gets the darkest shade without washing out the rest
-  const dry = races.flatMap(r => r.compounds.filter(c => !['INTERMEDIATE', 'WET'].includes(c.compound)).map(c => c.rate_s))
-  const max = Math.max(.05, ...(dry.length ? dry : races.flatMap(r => r.compounds.map(c => c.rate_s))))
-  const missing = races.filter(r => r.reason)
-  return <>
-    <div className="tg-table-wrap"><table className="ty-grid-table [border-spacing:3px] w-full table-fixed upto-900:min-w-[calc(46px_+_var(--n)_*_44px)]" style={{ '--n': races.length } as CSSProperties}>
-      <thead><tr><th className="text-muted font-bold whitespace-nowrap w-12.5"/>{races.map(r => <th className="text-muted font-bold whitespace-nowrap" key={r.event_key} {...tip(r.reason && { who: `Round ${r.round}: not measured`, why: r.reason })}>R{r.round}</th>)}</tr></thead>
-      <tbody>{comps.map(c => <tr key={c}><th className="h-12.5 text-muted text-[10.5px] font-bold tracking-[.04em] whitespace-nowrap"><Tyre compound={c}/></th>{races.map(r => {
-        const v = r.compounds.find(x => x.compound === c)
-        return <td key={r.event_key}>{v ? <span className="ty-cell" style={{ '--a': `${Math.min(1, Math.max(0, v.rate_s) / max) * 85}%` } as CSSProperties}
-          {...tip({ who: `Round ${r.round}`, side: TYRE_NAMES[c], big: rate(v.rate_s), say: 'a lap of tyre age' })}>{v.rate_s.toFixed(3)}</span>
-          : <span className="ty-cell none" {...tip({ who: `Round ${r.round}: not measured`, why: r.reason ?? 'Not raced, or too few stints to measure.' })}>–</span>}</td>
-      })}</tr>)}</tbody>
-    </table></div>
-    <p className="pace-legend"><span><i className="rounded-sm w-10 h-2.25 bg-transparent bg-[linear-gradient(90deg,color-mix(in_srgb,var(--line)_40%,transparent),#e8892b)]"/>darker: more lost per lap (darkest at {rate(max)} and above)</span><span>Dash: the compound was not raced, or too few stints to measure</span></p>
-    {missing.length > 0 && <ul className="mt-2 gap-0.75 grid text-[12px] text-muted">{missing.map(r => <li key={r.event_key}><b className="text-ink">R{r.round}</b> not measured: {r.reason}.</li>)}</ul>}
-  </>
 }

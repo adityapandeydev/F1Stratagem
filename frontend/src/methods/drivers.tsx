@@ -27,7 +27,9 @@ export const swapPace = method<{ car: string; race: boolean; replacing: string }
   ['The bars', <>They spread the place by the uncertainty of the skills and of the car's pace: the <T k="range">80 % range</T>.</>],
   ['Not yet', 'Where he would finish, his points and the championship need the races simulated with him in the car.']] })
 
-export const fieldBest = method<{ n: number; year: number; asOf: string }>({ id: 'field-best', area: 'Drivers', card: 'Best and worst classified finish', at: at('drivers'), parts: c => [
+export const fieldBest = method<{ n: number; year: number; asOf: string }>({ id: 'field-best', area: 'Drivers', card: 'Every driver, measure by measure', at: at('drivers'), parts: c => [
+  ['The lines', 'Each driver stands at their own figure, from the worst on the left to the best on the right. A figure more than three times as far from the best as the middle of the field stands at the left end.'],
+  ['Run ahead of the teammate', 'The current run of races finished ahead of the teammate, both classified. Races finished and top ten: the share of starts.'],
   ['Ranks', `Among the ${c.n ?? 'all the'} drivers who started in ${c.year ?? 'the season'}; ties share a rank.${c.asOf ? ` As of ${c.asOf}.` : ''}`]] })
 
 export const fieldPace = method<{ how: string; race: boolean }>({ id: 'field-pace', area: 'Drivers', card: 'Pace standings', at: at('drivers'), parts: c => [
@@ -122,9 +124,10 @@ export const fastestDrivers = method({ id: 'fastest-drivers', area: 'Drivers', c
   ['Place could be', <>The <T k="range">80 % range</T> of the place, from drawing all drivers' figures together 4,000 times.</>]] })
 
 export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far apart the drivers were', at: at('across-eras'), parts: () => [
-  ['The line', 'How far apart drivers were, in % of lap time: the standard deviation of their speed, from the gaps between teammates who met at least 5 times, with the part that is only scatter from weekend to weekend taken out.'],
-  ['Each year', 'From the teammates within five seasons of it, so the line moves smoothly.'],
-  ['The shade', <>The <T k="range">80 % range</T>, from drawing the pairs of teammates again 400 times.</>]] })
+  ['The road', 'The usual gap as a distance: how far behind the slower of two teammates is after one lap of a 5 km circuit. The cars are not drawn to the scale of the road.'],
+  ['The gap', 'How far apart drivers were, in % of lap time: the standard deviation of their speed, from the gaps between teammates who met at least 5 times, with the part that is only scatter from weekend to weekend taken out.'],
+  ['Each year', 'From the teammates within five seasons of it, so it moves smoothly.'],
+  ['The range', <>The <T k="range">80 % range</T>, from drawing the pairs of teammates again 400 times.</>]] })
 
 export const teammatePairs = method({ id: 'teammate-pairs', area: 'Drivers', card: 'Teammates, from level to one-sided', at: at('across-eras'), parts: () => [
   ['The gap', <>The average gap between the two over every counted session together, in % of lap time. Qualifying: <T k="dry">dry</T> Grand Prix qualifying. Race: <T k="racePace">race pace</T>. A gap of 5 % or more is a car in trouble and left out.</>],

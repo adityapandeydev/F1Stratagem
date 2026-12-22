@@ -2,7 +2,7 @@ import { Hold } from '../motion/Hold'
 import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { tyresRaces, tyresSeason, tyresStints } from '../methods/race'
+import { tyresSeason, tyresStints } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -16,8 +16,9 @@ import { SessionSwitch } from './RaceStory'
 import { Tyre } from './Tyre'
 import { Segments } from '../championship/Segments'
 import { TyreAge } from './TyreAge'
-import { RaceGrid, StintDots } from './TyresViews'
+import { StintDots } from './TyresViews'
 import { TyreWho } from './TyreWho'
+import { WearByRace } from './WearByRace'
 import { stintWearTable } from './tables'
 import { tip } from '../ui/tip'
 
@@ -33,7 +34,7 @@ const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3) + 
 export function Tyres({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   return <Hold id={!round ? 'season' : `${year}-${round}-${session}`}>{!round
-    ? <><SeasonTyres year={year}/></>
+    ? <SeasonTyres year={year} races={races}/>
     : <RaceTyres year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}
     switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>}</Hold>
 }
@@ -84,7 +85,7 @@ function StintRow({ s, year, x, zero, i }: { s: StintWear; year: number; x: (v: 
   </li>
 }
 
-function SeasonTyres({ year }: { year: number }) {
+function SeasonTyres({ year, races }: { year: number; races: RaceSummary[] }) {
   const state = useApi(signal => api.seasonTyreWear(year, signal), [year])
   if (state.status === 'loading') return <Frames of="tyres" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" title="Tyre degradation"><Empty>{year < 2018
@@ -96,10 +97,7 @@ function SeasonTyres({ year }: { year: number }) {
       <TyreWho eyebrow="Teams" title="Easier or harder on the tyres" rows={d.teams} year={year} span={span}/>
       <TyreWho eyebrow="Drivers" title="Easiest and hardest" rows={d.drivers} year={year} span={span}/>
     </div>
-    <Card className="champ-full" eyebrow="Races" title="Tyre wear race by race">
-      <RaceGrid races={d.races}/>
-      <Method m={tyresRaces}/>
-    </Card>
+    <WearByRace races={d.races} all={races} year={year}/>
   </>
 }
 

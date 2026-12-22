@@ -3,7 +3,6 @@ import type { AnalysisCatalog } from './types/analysis-catalog'
 import type { AnalysisPaceEvent } from './types/analysis-pace-event'
 import type { AnalysisPaceSeason } from './types/analysis-pace-season'
 import type { AnalysisPaceSeasonEvents } from './types/analysis-pace-season-events'
-import type { AnalysisSkillsEvent } from './types/analysis-skills-event'
 import type { EventLaps } from './types/event-laps'
 import type { EventResults } from './types/event-results'
 import type { SeasonStats } from './types/season-stats'
@@ -44,6 +43,8 @@ import type { Career } from './types/career'
 import type { TypicalCareer } from './types/typical-career'
 import type { TeammatePairs } from './types/teammate-pairs'
 import type { ClosestGrids } from './types/closest-grids'
+import type { SeasonPointsFlow } from './types/season-points-flow'
+import type { CarAndDrivers } from './types/car-and-drivers'
 import type { FastestDrivers } from './types/fastest-drivers'
 import type { RatingsAllTime } from './types/ratings-all-time'
 import type { Rookies } from './types/rookies'
@@ -93,8 +94,6 @@ export const api = {
     getJson<AnalysisPaceSeason>(`/api/v1/analysis/${measure}/seasons/${season}${q({ as_of: asOf })}`, signal),
   paceSeasonEvents: (measure: string, season: number, signal?: AbortSignal) =>
     getJson<AnalysisPaceSeasonEvents>(`/api/v1/analysis/${measure}/seasons/${season}/events`, signal),
-  skillsEvent: (measure: string, event: string, signal?: AbortSignal) =>
-    getJson<AnalysisSkillsEvent>(`/api/v1/analysis/${measure}/events/${event}`, signal),
 
   // laps (2018 on): the sessions with laps, then one session column by column
   laps: (event: string, session: LapSession, drivers: string[] = [], signal?: AbortSignal) =>
@@ -155,6 +154,8 @@ export const api = {
   // every driver-season skill and teammate pairing, 1996 on
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
   // every driver ranked by speed against teammates (qualifying from 1950, race from 1996), and one step in each era
+  pointsFlow: (season: number, asOf?: string, signal?: AbortSignal) => getJson<SeasonPointsFlow>(`/api/v1/seasons/${season}/points-flow${q({ as_of: asOf })}`, signal),
+  carAndDrivers: (season: number, session: 'qualifying' | 'race', event?: string, signal?: AbortSignal) => getJson<CarAndDrivers>(`/api/v1/seasons/${season}/car-and-drivers${q({ session, event })}`, signal),
   fastestDrivers: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<FastestDrivers>(`/api/v1/fastest-drivers${q({ session })}`, signal),
   // every driver's rating over the whole career: its peak and the one after the latest race
   ratingsAllTime: (signal?: AbortSignal) => getJson<RatingsAllTime>('/api/v1/ratings/all-time', signal),

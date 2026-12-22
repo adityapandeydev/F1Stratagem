@@ -478,6 +478,25 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Rookies(r.Context(), from, session, against)
 	})
+	route("GET /api/v1/seasons/{season}/car-and-drivers", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session, err := fastestSession(r)
+		if err != nil {
+			return nil, err
+		}
+		event := r.URL.Query().Get("event")
+		if event != "" && (!eventKeyRe.MatchString(event) || sealed.Is(event)) {
+			return nil, invalid("event", "event must be the key of a published event like 2024-05")
+		}
+		st, err := s.site(r.Context())
+		if err != nil {
+			return nil, err
+		}
+		return s.CarAndDrivers(r.Context(), st, session, season, event)
+	})
 	route("GET /api/v1/fastest-drivers", func(r *http.Request) (any, error) {
 		session, err := fastestSession(r)
 		if err != nil {

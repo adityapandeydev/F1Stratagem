@@ -128,21 +128,42 @@
           },
           "type": "array"
         },
+        "dry_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "event_key": {
           "type": "string"
+        },
+        "lost_20_s": {
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "reason": {
           "type": "string"
         },
         "round": {
           "type": "integer"
+        },
+        "softest_worst": {
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "required": [
         "compounds",
+        "dry_s",
         "event_key",
+        "lost_20_s",
         "reason",
-        "round"
+        "round",
+        "softest_worst"
       ],
       "type": "object"
     },

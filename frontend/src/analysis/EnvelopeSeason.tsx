@@ -1,40 +1,25 @@
 import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { envPair, envSeason } from '../methods/car'
+import { envSeason } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
-import { Empty } from '../ui/States'
-import { Segments } from '../championship/Segments'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import { HeatLegend } from './HeatLegend'
-import { bandsTable } from './tables'
-import type { EnvelopeColumn, EnvelopeRound, LapDriver } from '../api/types/season-envelope-rounds'
+import type { EnvelopeColumn, EnvelopeRound } from '../api/types/season-envelope-rounds'
 import type { EventCarUpdates } from '../api/types/event-car-updates'
 import { tip } from '../ui/tip'
-
-const envMiniRow = 'gap-1.5 grid grid-cols-[58px_1fr] items-center h-4.25 text-[10.5px] text-muted'
 
 const GROUP_NAMES: Record<string, string> = { acceleration: 'Acceleration', braking: 'Braking', cornering: 'Cornering' }
 /** The colour of a round's cell is full at this many % against the field. */
 const FULL_AT = 12
-/** Teammates are named in a band only when ahead in at least this share of the sessions both were measured. */
-const CLEAR = 0.6
-/** Fewer sessions than this in a band: not shown for the season. */
-const MIN_SESSIONS = 4
 
 const bandName = (c: EnvelopeColumn) => (c.group === 'braking' ? 'from ' : '') + c.band
 const avg = (v: (number | null | undefined)[]) => { const x = v.filter((n): n is number => n != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null }
-const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2 }
-
-/** The season's qualifying sessions with their envelopes (sprint qualifying left to the session view). */
-function useRounds(year: number) {
-  return useApi(signal => api.seasonEnvelopeRounds(year, signal), [year])
-}
 
 /** One team, race by race: each band against the field in every qualifying session, with the parts it declared to the FIA. */
 /** A short label for why a session was not measured (the full reason is the cell's title). */
@@ -45,7 +30,7 @@ function unmeasuredLabel(reason: string | null): string {
 }
 
 export function CarThroughSeason({ year, round }: { year: number; round?: number }) {
-  const rounds = useRounds(year)
+  const rounds = useApi(signal => api.seasonEnvelopeRounds(year, signal), [year])
   const updates = useApi(signal => api.seasonCarUpdates(year, signal).catch(() => null), [year])
   const [team, setTeam] = useState('')
   const [open, setOpen] = useState<number | null>(null)
@@ -104,69 +89,4 @@ function RoundParts({ year, round, team }: { year: number; round: number; team: 
       {parts.length > 0 && <small className="ml-2 text-muted"> from the FIA's car presentation document</small>}</p>
     {parts.length > 0 && <div className="gap-1.5 flex flex-wrap">{parts.map(u => <span className="px-2.5 py-1.25 rounded-[99px] border border-line text-[12px] bg-surface text-muted" key={u.item} {...tip(u.description ? { who: u.component, text: u.description } : null)}>{u.component}</span>)}</div>}
   </div>
-}
-
-type Band = { diff: number | null; wins: number; n: number }
-
-/** Teammates in one car, band by band: the drivers' own difference. */
-export function WhoGetsWhat({ year, round, session }: { year: number; round?: number; session?: 'qualifying' | 'sprint_qualifying' }) {
-  const rounds = useRounds(year)
-  const [view, setView] = useState<'Season' | 'This race'>('This race')
-  if (rounds.status === 'loading') return <Frames of="who-gets-what" year={year}/>
-  if (rounds.status === 'error') return null
-  const d = rounds.data
-  const here = round != null ? d.rounds.find(r => r.round === round && r.session === (session ?? 'qualifying') && r.measured) : undefined
-  const show = here ? view : 'Season'
-  const sessions = show === 'Season' ? d.rounds.filter(r => r.measured) : [here!]
-  // each team's two drivers with the most sessions
-  const seen = new Map<string, Map<string, { driver: LapDriver; n: number }>>()
-  sessions.forEach(r => r.drivers.forEach(x => {
-    const m = seen.get(x.driver.team.id) ?? new Map()
-    m.set(x.driver.id, { driver: x.driver, n: (m.get(x.driver.id)?.n ?? 0) + 1 })
-    seen.set(x.driver.team.id, m)
-  }))
-  const pairs = [...seen.values()].filter(m => m.size >= 2).map(m => [...m.values()].sort((a, b) => b.n - a.n).slice(0, 2).map(x => x.driver).sort((a, b) => a.code.localeCompare(b.code)))
-    .sort((a, b) => teamDisplayName(a[0].team.name, year).localeCompare(teamDisplayName(b[0].team.name, year)))
-  const bands = (a: LapDriver, b: LapDriver) => {
-    let both = 0
-    const out: Band[] = d.columns.map((_, k) => {
-      const ds: number[] = []
-      sessions.forEach(r => {
-        const x = r.drivers.find(v => v.driver.id === a.id)?.vs_field[k], y = r.drivers.find(v => v.driver.id === b.id)?.vs_field[k]
-        if (x != null && y != null) ds.push(x - y)
-      })
-      return { diff: ds.length ? median(ds) : null, wins: ds.filter(v => v > 0).length, n: ds.length }
-    })
-    sessions.forEach(r => { if (r.drivers.some(v => v.driver.id === a.id) && r.drivers.some(v => v.driver.id === b.id)) both++ })
-    return { out, both }
-  }
-  const groups = [...new Set(d.columns.map(c => c.group))]
-  const eyebrow = show === 'Season' ? `${year} season · qualifying · teammates in one car` : `This race · ${session === 'sprint_qualifying' ? 'sprint qualifying' : 'qualifying'} · teammates in one car`
-  return <Card className="champ-full" eyebrow={eyebrow} title="Who gets what from the car" table={bandsTable(pairs.map(([a, b]) => ({ a, b, ...bands(a, b) })), d.columns, { team: p => teamDisplayName(p.a.team.name, year), a: p => p.a.code, b: p => p.b.code, value: (p, i) => p.out[i].diff })}
-    actions={here ? <Segments label="Show" options={['Season', 'This race'] as const} value={view} change={setView}/> : undefined}>
-    {!pairs.length ? <Empty>No teammates measured together.</Empty> : <div className="gap-3.5 grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">{pairs.map(([a, b]) => {
-      const { out, both } = bands(a, b)
-      const ca = colour(a.team.name, year, 0), cb = colour(b.team.name, year, 1)
-      return <section key={a.team.id} className="px-3.5 pt-3.5 pb-2.5 rounded-2xl border border-line bg-surface-2">
-        <header className="gap-2 flex justify-between items-baseline"><b><span className="tint text-(color:--series)" style={ca}>{a.code}</span> <i className="not-italic text-quiet font-medium">vs</i> <span className="tint text-(color:--series)" style={cb}>{b.code}</span></b>
-          <small className="text-muted text-[11.5px] whitespace-nowrap">{teamDisplayName(a.team.name, year)}{show === 'Season' ? ` · ${both} sessions` : ''}</small></header>
-        <p className="mt-1.5 flex justify-between text-[10px] text-quiet"><span>← {a.code} better</span><span>{b.code} better →</span></p>
-        {groups.map(g => <div key={g}><p className="mt-2 mb-0.5 text-[9.5px] tracking-[.14em] uppercase text-quiet font-bold">{GROUP_NAMES[g]}</p>
-          {d.columns.map((c, k) => ({ c, k })).filter(({ c }) => c.group === g).map(({ c, k }) => { const x = out[k]
-            const few = x.diff == null || (show === 'Season' && x.n < MIN_SESSIONS)
-            if (few) return <div key={k} className={`env-mini-row ${envMiniRow}`}><span>{c.band}</span><em className="not-italic text-quiet">{x.n ? 'too few sessions' : 'not measured'}</em></div>
-            const v = x.diff!, w = Math.max(x.wins, x.n - x.wins), clear = show === 'This race' || w / x.n >= CLEAR
-            return <div key={k} className={`${envMiniRow} env-mini-row` + (clear ? '' : ' faint')}>
-              <span>{c.band}</span>
-              <div className="relative h-2.75"><i className="left-[50%] -inset-y-0.5 absolute w-px bg-line"/>
-                <b className="tint top-0 rounded-[3px] absolute h-2.75 bg-(color:--series) [.env-mini-row.faint_&]:opacity-30" style={{ ...(v > 0 ? ca : cb), [v > 0 ? 'right' : 'left']: '50%', width: `${Math.min(50, Math.abs(v) / 8 * 50)}%` } as CSSProperties}/>
-                <small className="-top-px absolute text-[10px] whitespace-nowrap [.env-mini-row.faint_&]:text-quiet" style={{ [v > 0 ? 'left' : 'right']: '52%' } as CSSProperties}>{Math.abs(v).toFixed(1)}{show === 'Season' ? ` · ${v > 0 ? x.wins : x.n - x.wins}/${x.n}` : ''}</small>
-              </div>
-            </div> })}
-        </div>)}
-      </section> })}</div>}
-    <Method lead={show === 'Season'
-      ? "Both drivers share the car, so the difference in each band is the drivers'. Bars point to the driver who did better in that band: the median over the sessions both were measured, in % of the band's figure; the count is the sessions he was better. Bands where the two swap from session to session are faint."
-      : "Both drivers share the car, so the difference in each band is the drivers'. Bars point to the driver who did better in that band in this session, in % of the band's figure."} m={envPair} c={{ clear: CLEAR, min: MIN_SESSIONS }}/>
-  </Card>
 }

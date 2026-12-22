@@ -57,17 +57,15 @@ export const seasonFastest = method({ id: 'season-fastest', area: 'Race', card: 
   ['How often', 'Counted over the races of the season with lap data. A team counts once a race, also when both of its cars are level.'],
   ['Shades', "The two cars of a team are told apart by shade, the lower car number in the team's own colour."]] })
 
-export const fastestLaps = method<{ quali: boolean; weather: React.ReactNode }>({ id: 'fastest-laps', area: 'Race', card: 'Fastest laps', at: at('fastest-laps'), parts: c => [
+export const fastestLaps = method<{ quali: boolean; weather: React.ReactNode }>({ id: 'fastest-laps', area: 'Race', card: 'Where every quickest lap lost its time', at: at('fastest-laps'), parts: c => [
   ['The lap', `Each driver's quickest lap of the session${c.quali ? ', from any part of qualifying (not the qualifying order)' : ''}. Deleted laps never count, nor do out-laps and in-laps.`],
   ...(c.quali !== false ? [['In qualifying', "Laps more than 10 s off the session's best (a crash, a flag, a cool-down) do not count either."] as const] : []),
-  ['Sectors', "Those of that lap; purple marks the session's best."],
+  ['Lost in a sector', "The lap's sector time less the session's best time in that sector, from anybody's lap; purple where the lap itself holds the best. The three add up to the distance from every best sector on one lap."],
+  ['Dashed', "Time the driver found in single sectors on other laps: their lap less their own three best sectors. It shows what was there, not a lap that was driven."],
+  ['A lap far off', 'It is drawn shortened, with an arrow and its loss in seconds.'],
   ['Best sectors', "The driver's three quickest sectors from any of their laps, added up."],
   ['Track', 'The track temperature the timing feed reported nearest the middle of the lap (readings about once a minute).'],
   ...(c.weather ? [['This session', c.weather] as const] : [])] })
-
-export const fastestSectors = method({ id: 'fastest-sectors', area: 'Race', card: 'Sectors', at: at('fastest-laps'), parts: () => [
-  ['The figure', "Each driver's best time in the sector from any flying lap, against the session's best (purple)."],
-  ['The small map', "Where the sector lies on the circuit. The map has no sector lines: they are placed by each sector's share of the lap time."]] })
 
 export const fastestParts = method<{ table: boolean }>({ id: 'fastest-parts', area: 'Race', card: 'Qualifying part by part', at: at('fastest-laps'), parts: c => [
   ['The figure', "Each driver's quickest lap in each part of qualifying."],
@@ -104,8 +102,9 @@ export const tyresStints = method({ id: 'tyres-stints', area: 'Race', card: 'Eve
   ['Which stints', 'Those with 6 clean laps over at least 5 laps of tyre age. A hatched label is a used set.'],
   ['Below zero', 'The car got quicker as the tyre aged: a drying track, or a driver who was saving the tyres early in the stint.']] })
 
-export const tyresRaces = method({ id: 'tyres-races', area: 'Race', card: 'Tyre wear race by race', at: at('tyres'), parts: () => [
-  ['The figure', 'Seconds lost per lap of tyre age, each race and compound measured from all its stints together.'], ...WEAR] })
+export const tyresRaces = method({ id: 'tyres-races', area: 'Race', card: 'Which races ate the tyres', at: at('tyres'), parts: () => [
+  ['The figure', 'Seconds lost per lap of tyre age, each race and compound measured from all its stints together.'], ['The bar', 'The average of the dry tyres used, each counting by its number of stints.'],
+  ['After 20 laps', 'Twenty times that average. Below nought: the track gained grip faster than the tyres lost it.'], ['An arrow', 'A tyre far outside the scale of the others, as intermediates on a drying track or a compound with very few stints: its figure stands beside it.'], ...WEAR] })
 
 const LOST: Part = ['Time lost', "The in-lap and the out-lap against what the cars that did not stop ran on those two laps, with the driver's usual pace against the field taken out. Under a safety car the field is slow too, so a stop costs less."]
 

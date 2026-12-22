@@ -25,12 +25,11 @@
 @keyframes bar-grow { from { transform: scaleX(0); } }
 .v-hatch { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--text) 7%, transparent) 0 3px, transparent 3px 7px); }
 .pace-lines .grid { stroke: var(--line); }
-.pace-lines .axis, .bump .axis { fill: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
+.pace-lines .axis { fill: var(--muted); font-size: 10px; font-weight: 600; letter-spacing: .06em; }
 .pace-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .pace-legend i { width: 8px; height: 8px; border-radius: 2px; background: var(--k, var(--series)); }
 .pace-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
 .pace-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--section-gap); }
-.bump .bump-label { fill: var(--text); font-size: 13px; font-weight: 600; }
 @media (max-width: 1180px) { .pace-pair { grid-template-columns: 1fr; } }
 
 /* race story and strategies: per race, built from the lap table */
@@ -137,7 +136,6 @@
 
 /* card sub-heading and in-card section headings */
 .card-sub { margin: -8px 0 16px; color: var(--muted); font-size: 14px; }
-.c2 .analysis-pickers .round-options { left: 0; right: auto; }
 
 /* qualifying runs */
 .qr-table tr.qr-on td { background: var(--surface-hover); }
@@ -192,11 +190,6 @@
 
 /* tyre degradation */
 .ty-dots li > .fl-num { text-align: right; }
-.analysis .ty-grid-table th, .analysis .ty-grid-table td { padding: 0; border: 0; text-align: center; vertical-align: middle; }
-.analysis .ty-grid-table tbody th { text-align: left; padding-bottom: 0; }
-.ty-cell { display: block; padding: 7px 0; border-radius: 7px; text-align: center; font-size: 11px; font-weight: 650;
-  font-variant-numeric: tabular-nums; background: color-mix(in srgb, #e8892b var(--a), color-mix(in srgb, var(--line) 40%, transparent)); }
-.ty-cell.none { background: color-mix(in srgb, var(--line) 25%, transparent); color: var(--muted); font-weight: 500; }
 
 /* strategies */ .sx-seq .tyre { width: 34px; font-size: 9.5px; padding: 1px 0; }
 

@@ -18,8 +18,8 @@ const fxTilesB = 'text-[24px] font-light tracking-[-.02em] tabular-nums'
 const fxTilesSmall = 'text-muted text-[11.5px] leading-[1.35]'
 
 export type Row = FastLapDriver & { step: number }
-const lapTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
-const sec = (s: number) => s.toFixed(3)
+export const lapTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padStart(6, '0')}`
+export const sec = (s: number) => s.toFixed(3)
 
 /** The circuit cut into its three sectors. Sector lines are not in the map data: they are placed where the share of lap time along the map's
  *  measured speed trace matches each sector's share. Null where there is no map. */
@@ -42,7 +42,7 @@ export function useSectorMap(event?: EventFastestLaps['event'], best?: EventFast
     return { map: m, cuts: [0, line(s1 / sum), line((s1 + s2) / sum), 1] }
   }, [map, best])
 }
-export type SectorMap = ReturnType<typeof useSectorMap>
+type SectorMap = ReturnType<typeof useSectorMap>
 
 /** The circuit drawn in three parts, each in the colour of the driver with the session's best time in that sector. */
 export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps; rows: Row[]; year: number; map: SectorMap }) {
@@ -57,12 +57,6 @@ export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps
         flags={owners.map(({ r, t }, i) => ({ at: (map.cuts[i] + map.cuts[i + 1]) / 2, label: `S${i + 1} ${r?.driver.code ?? '–'}${t != null ? ' ' + sec(t) : ''}`, ...look(r) }))}/>}
     <Method m={fastestOwners}/>
   </Card>
-}
-
-/** One sector lit on the small circuit. */
-export function SectorPlace({ map, n }: { map: SectorMap; n: number }) {
-  if (!map || map === 'loading') return <span/>
-  return <Track map={map.map} small label={`Sector ${n + 1}`} stretches={[{ id: n, from: map.cuts[n], to: map.cuts[n + 1], tone: 'var(--fastest)' }]}/>
 }
 
 function OwnerList({ owners, year }: { owners: { k: string; r?: Row; t: number | null }[]; year: number }) {

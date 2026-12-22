@@ -1,0 +1,215 @@
+{
+  "$defs": {
+    "CarAndDrivers": {
+      "additionalProperties": false,
+      "properties": {
+        "car_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "car_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/CarDriverRow"
+          },
+          "type": "array"
+        },
+        "gained": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "shared": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "team_pct": {
+          "type": "number"
+        },
+        "team_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "car_pct",
+        "car_s",
+        "drivers",
+        "gained",
+        "races",
+        "shared",
+        "team",
+        "team_pct",
+        "team_s"
+      ],
+      "type": "object"
+    },
+    "CarAndDriversResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Event"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "skills_before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Event"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/CarAndDrivers"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "event",
+        "season",
+        "session",
+        "skills_before",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "CarDriverRow": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "skill_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "skill_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "skill_sd_pct": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "driver",
+        "races",
+        "skill_pct",
+        "skill_s",
+        "skill_sd_pct"
+      ],
+      "type": "object"
+    },
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CarAndDriversResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "car-and-drivers"
+}

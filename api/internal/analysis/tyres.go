@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"slices"
 
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
@@ -107,6 +108,43 @@ type SeasonWearRace struct {
 	Round     int            `json:"round"`
 	Reason    string         `json:"reason"`
 	Compounds []CompoundWear `json:"compounds"`
+	// DryS: the dry compounds' rates averaged, each counting by its stints; Lost20S: what that makes after 20 laps.
+	DryS    *float64 `json:"dry_s"`
+	Lost20S *float64 `json:"lost_20_s"`
+	// SoftestWorst: whether the softest dry compound raced had the highest rate; null with one dry compound.
+	SoftestWorst *bool `json:"softest_worst"`
+}
+
+// sum fills the figures over all dry compounds of the race.
+func (r *SeasonWearRace) sum() {
+	var total, plain, stints, n float64
+	softest, worst := -1, -1
+	for i, c := range r.Compounds {
+		hard := slices.Index([]string{"SOFT", "MEDIUM", "HARD"}, c.Compound)
+		if hard < 0 {
+			continue
+		}
+		total, plain, stints, n = total+c.RateS*float64(c.Stints), plain+c.RateS, stints+float64(c.Stints), n+1
+		if softest < 0 || hard < slices.Index([]string{"SOFT", "MEDIUM", "HARD"}, r.Compounds[softest].Compound) {
+			softest = i
+		}
+		if worst < 0 || c.RateS > r.Compounds[worst].RateS {
+			worst = i
+		}
+	}
+	if n == 0 {
+		return
+	}
+	v := plain / n
+	if stints > 0 {
+		v = total / stints
+	}
+	lost := 20 * v
+	r.DryS, r.Lost20S = &v, &lost
+	if n > 1 {
+		is := softest == worst
+		r.SoftestWorst = &is
+	}
 }
 
 type SeasonTyreWearResponse struct {
@@ -240,6 +278,7 @@ func (s *Store) SeasonTyreWear(ctx context.Context, season int) (SeasonTyreWearR
 		for i := range comps {
 			r.Compounds = append(r.Compounds, CompoundWear{Compound: comps[i], RateS: rates[i], Stints: int(n[i])})
 		}
+		r.sum()
 		out.Races = append(out.Races, r)
 	}
 	if err := races.Err(); err != nil {

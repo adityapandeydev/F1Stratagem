@@ -165,6 +165,17 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.Progression(r.Context(), season, asOf)
 	})
+	route("GET /api/v1/seasons/{season}/points-flow", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		asOf, err := eventParam(r.URL.Query().Get("as_of"), "as_of")
+		if err != nil {
+			return nil, err
+		}
+		return s.PointsFlow(r.Context(), season, asOf)
+	})
 	route("GET /api/v1/seasons/{season}/rounds/{round}/stakes", func(r *http.Request) (any, error) {
 		season, err := seasonParam(r)
 		if err != nil {

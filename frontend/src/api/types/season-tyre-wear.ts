@@ -27,9 +27,12 @@ export interface TeamRef {
 }
 export interface SeasonWearRace {
   compounds: CompoundWear[]
+  dry_s: number | null
   event_key: string
+  lost_20_s: number | null
   reason: string
   round: number
+  softest_worst: boolean | null
 }
 export interface CompoundWear {
   compound: string
