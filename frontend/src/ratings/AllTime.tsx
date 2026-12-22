@@ -124,7 +124,7 @@ const reigns = (of: AllTimeLeader[]) => of.reduce<AllTimeLeader[][]>((out, l) =>
 const span = (run: AllTimeLeader[]) => run.length > 1 ? `${run[0].season} to ${run[run.length - 1].season}` : String(run[0].season)
 
 function Careers({ data, racing, height: { lo, hi }, find }: { data: RatingsAllTime; racing: boolean; height: Height; find: (name: string) => void }) {
-  const [box, W] = useWidth<HTMLDivElement>(620, 1560)
+  const [box, W] = useWidth<HTMLDivElement>(620, 2400, 1)
   const best = new Set(data.leaders.map(l => l.driver.id)), lit = (d: AllTimeDriver) => racing ? d.racing : best.has(d.driver.id)
   // of those racing today: from their first season on
   const H = 420, from = racing ? Math.min(...data.drivers.filter(lit).map(d => d.first_season)) : 1950, to = data.season + 1
@@ -142,7 +142,7 @@ function Careers({ data, racing, height: { lo, hi }, find }: { data: RatingsAllT
   const grid = [1300, 1500, 1700, 1900, 2100].filter(v => v > lo && v < hi)
   return <Card eyebrow="Every career since 1950" title="The best of their time" actions={<p className="text-muted text-[12.5px] upto-760:hidden">Hover a line for its driver, click it to find the driver in the list</p>}
     table={sheet(data.leaders, { Season: l => l.season, 'Rated highest at the end': l => l.driver.name, Team: l => teamDisplayName(l.team.name, l.season), Rating: l => l.rating })}>
-    <div ref={box} className="mt-3 overflow-x-auto"><div style={{ width: W }}>
+    <div ref={box} className="mt-3 overflow-x-auto overflow-y-hidden"><div style={{ width: W }}>
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block" role="img" aria-label="The rating of every driver after every race since 1950">
         <defs>{data.drivers.filter(lit).map(d => <linearGradient key={d.driver.id} id={`under-${d.driver.id}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="var(--series)" stopOpacity=".3" className="tint" style={team(d)}/><stop offset=".8" stopColor="var(--series)" stopOpacity="0" className="tint" style={team(d)}/></linearGradient>)}</defs>
         {grid.map(v => <g key={v}><line x1="0" x2={W} y1={y(v)} y2={y(v)} className="stroke-line"/><text x="0" y={y(v) - 5} className="fill-muted text-[11px]">{v === AVERAGE ? `${v}, the average driver` : v}</text></g>)}
@@ -161,7 +161,7 @@ function Careers({ data, racing, height: { lo, hi }, find }: { data: RatingsAllT
         return <button key={run[0].season} type="button" onClick={() => find(l.driver.name)} style={{ ...team(own), left: x(run[0].season), width: w - 2 } as CSSProperties} aria-label={`${l.driver.name}, ${span(run)}`}
           className={`tint absolute inset-y-0 rounded-[7px] bg-(--series) text-white text-[12px] font-bold truncate cursor-pointer transition-[filter] duration-150 hover:brightness-125 ${racing && !own.racing ? 'opacity-35' : ''}`}
           {...tip({ who: l.driver.name, side: span(run), rows: run.slice(-8).map(r => [`End of ${r.season}`, whole(r.rating)]), foot: run.length > 8 ? 'the last eight seasons of the run' : undefined })}>{name.length * 7.2 + 8 < w ? name : w > 27 ? code(l.driver.name) : ''}</button> })}</div>
-      <div className="mt-1.5 relative h-4 text-muted text-[11.5px]">{decades.map(t => <span key={t} className="absolute" style={{ left: x(t) }}>{t}</span>)}</div>
+      <div className="mt-1.5 relative h-5 text-muted text-[11.5px]">{decades.map(t => <span key={t} className="absolute" style={{ left: x(t) }}>{t}</span>)}</div>
     </div></div>
     <Method m={ratingsAllTime} lead={racing ? `In colour: everyone racing in ${data.season}. A thin line is every other career.` : 'In colour: everyone who was rated highest when a season ended. A thin line is every other career.'}/>
   </Card>
