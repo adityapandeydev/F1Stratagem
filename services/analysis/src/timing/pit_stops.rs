@@ -1,20 +1,18 @@
 //! Every pit stop of every race and sprint from 2018: the time in the pit lane and the time the stop cost.
 //!
 //! A stop is an in-lap followed by an out-lap of the same driver. Pit lane time = the out-lap's pit exit time minus the
-//! in-lap's pit entry time, as the timing feed recorded them. Time lost = the in-lap plus the out-lap, minus what the
-//! field ran on those same two laps (the median lap time of the cars not on a pit lap), minus twice the driver's usual
-//! pace against the field (the median, over the driver's clean laps, of their lap minus the field's). Comparing with
-//! the field on the same laps makes stops under a safety car or virtual safety car comparable with green-flag stops.
-//! A stop is green, sc, vsc or red after the track status seen on the in-lap and the out-lap (red over sc over vsc);
-//! red-flag stops have no time lost. A lap without a recorded lap time (common under a safety car) takes the time between
-//! the driver's lap ends instead. When the whole field went through the pit lane on a lap (the safety car led it through,
-//! or a red flag), a driver who kept the same tyres did not stop and is not listed; one who changed tyres is, without a
-//! time lost (there is no field to compare with).
+//! in-lap's pit entry time, as the timing feed recorded them. Time lost = the car's time from the last sector line before
+//! the pit lane to the first after it, minus that of the cars that stayed out and passed the first line at the same moment
+//! ([`price`]). When the whole field went through the pit lane on a lap (the safety car led it through, or a red flag), a
+//! driver who kept the same tyres did not stop and is not listed; one who changed tyres is.
 //!
 //! Under a safety car the time lost says what the stop cost only while the field still drives freely. Once the cars have
-//! queued up behind it, a car that stops catches the queue again and seems to have gained; and when nearly everyone stops
-//! on the same lap, the few cars left out are no field to compare with. Such a stop keeps its time lost here and is
-//! listed as unpriced (`pits.unpriced`), with the reason; [`neutral_cost`] leaves it out.
+//! queued up behind it, a car that stops catches the queue again and seems to have gained. Such a stop, and one with no car
+//! near enough to compare with, keeps its time lost here and is listed as unpriced (`pits.unpriced`), with the reason;
+//! [`neutral_cost`] leaves it out.
+//!
+//! [`stops`] alone gives the time lost over the whole in-lap and out-lap against the field's median on the same lap numbers;
+//! only who each safety car moved (`sc_luck`) reads it.
 
 use std::collections::BTreeMap;
 
@@ -29,6 +27,16 @@ use crate::table::Table;
 const FIRST_SEASON: i64 = 2018;
 /// Under a safety car or a virtual safety car, the cars that must stay out on both laps of a stop to price it against.
 pub const MIN_FIELD: usize = 5;
+/// A stop is compared with cars that passed the line before the pits at most this long before or after it (s)...
+const REACH_S: f64 = 60.0;
+/// ...and under a safety car or a virtual safety car with at least one this close: the field's speed changes from moment to moment.
+const REACH_NEUTRAL_S: f64 = 10.0;
+/// Under green a car this much slower than those round it (a share) is in trouble itself, and is not compared with.
+const IN_TROUBLE: f64 = 0.05;
+/// The queue behind the safety car has formed this long after it came out (s).
+const QUEUE_S: f64 = 150.0;
+/// Up to this lap the field is still bunched from the start and may crawl behind the safety car.
+const BUNCHED_LAPS: u32 = 3;
 /// The priced stops a race's cost under a safety car needs: one or two are those cars' own story (damage, a held car).
 pub const MIN_PRICED: usize = 3;
 
@@ -80,7 +88,7 @@ fn condition(statuses: &[Option<&str>]) -> &'static str {
     }
 }
 
-/// The stops of one session. `pit_in_at` / `pit_out_at`: each lap's pit entry and exit session times (s).
+/// The stops of one session, with the time lost over whole laps ([`price`] measures it between two lines). `pit_in_at` / `pit_out_at`: each lap's pit entry and exit session times (s).
 pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>], clean: &[bool]) -> Vec<Stop> {
     // each lap's time: as recorded, else the time since the driver's previous lap end
     let end: BTreeMap<(&str, u32), f64> =
@@ -175,24 +183,165 @@ pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f6
     out
 }
 
+/// The track's state over a time: what was shown when it began and every change until it ended.
+fn shown(status: &[(f64, String)], from: f64, to: f64) -> &'static str {
+    let first = status.iter().rposition(|(t, _)| *t <= from).unwrap_or(0);
+    let codes: Vec<Option<&str>> = status[first.min(status.len())..].iter().take_while(|(t, _)| *t <= to).map(|(_, s)| Some(s.as_str())).collect();
+    condition(&codes)
+}
+
+/// Prices every stop between two timing lines, and sets its condition by what the track showed then: the car's time from the last sector
+/// line before the pit lane to the first after it, minus the time of the cars that stayed on the track and passed the first line just
+/// before and just after it (between the two by its own moment; under green a car in trouble itself is passed over); under green also minus the driver's usual time over that stretch
+/// against the field. A safety car catches every car at another place of its lap, so whole laps of the same number are not slow for
+/// equally long; cars at the same place at the same moment are.
+pub fn price(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>], status: &[(f64, String)], stops: &mut [Stop]) {
+    let at: BTreeMap<(&str, u32), usize> = session.iter().enumerate().map(|(i, l)| ((l.driver.as_str(), l.lap_number), i)).collect();
+    let next = |i: usize| at.get(&(session[i].driver.as_str(), session[i].lap_number + 1)).copied();
+    // the lines round this circuit's pit lane: the second sector's end and the next first sector's, unless the lane reaches past them
+    let mut visits = (0usize, 0usize, 0usize);
+    for i in 0..session.len() {
+        let (Some(j), Some(entry)) = (next(i), pit_in_at[i]) else { continue };
+        let Some(exit) = pit_out_at[j] else { continue };
+        visits.0 += 1;
+        visits.1 += usize::from(session[i].sector2_time.is_some_and(|t| t < entry));
+        visits.2 += usize::from(session[j].sector1_time.is_some_and(|t| t > exit));
+    }
+    let (second, first) = (visits.1 * 10 > visits.0 * 9, visits.2 * 10 > visits.0 * 9);
+    let lines = |i: usize, j: usize| -> Option<(f64, f64)> {
+        let a = if second { session[i].sector2_time } else { session[i].sector1_time }?;
+        let b = if first { session[j].sector1_time } else { session[j].sector2_time }?;
+        (b > a).then_some((a, b))
+    };
+    // every car that stayed on the track, in the order it passed the first line: (driver, lap, when, when it passed the
+    // second, and when it completed the lap between)
+    let mut passed: Vec<(&str, u32, f64, f64, Option<f64>)> = (0..session.len())
+        .filter_map(|i| {
+            let j = next(i)?;
+            let (a, b) = lines(i, j)?;
+            (!session[i].pit_in && !session[j].pit_out).then_some((session[i].driver.as_str(), session[i].lap_number, a, b, session[i].time))
+        })
+        .collect();
+    passed.sort_by(|x, y| x.2.total_cmp(&y.2).then_with(|| x.0.cmp(y.0)));
+    // each driver's usual time over the stretch against the field, in green running
+    let mut by_lap: BTreeMap<u32, Vec<(&str, f64)>> = BTreeMap::new();
+    for &(d, lap, a, b, _) in passed.iter().filter(|p| p.1 > 1 && shown(status, p.2, p.3) == "green") {
+        by_lap.entry(lap).or_default().push((d, b - a));
+    }
+    let mut offsets: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    for v in by_lap.values() {
+        let m = median(v.iter().map(|x| x.1).collect()).unwrap_or_default();
+        v.iter().for_each(|(d, t)| offsets.entry(d).or_default().push(t - m));
+    }
+    let usual: BTreeMap<&str, f64> = offsets.into_iter().filter_map(|(d, v)| Some((d, median(v)?))).collect();
+
+    for s in stops.iter_mut() {
+        (s.loss_s, s.out_loss_s, s.unpriced) = (None, None, None);
+        let Some(&i) = at.get(&(s.driver.as_str(), s.lap)) else { continue };
+        let Some(j) = next(i) else { continue };
+        let (Some(entry), Some(exit), Some((a, b))) = (pit_in_at[i], pit_out_at[j], lines(i, j)) else {
+            if s.condition != "red" {
+                s.note = "a time at the lines before and after the pit lane is missing".into();
+            }
+            continue;
+        };
+        let (lane, stretch) = (shown(status, entry, exit), shown(status, a, b));
+        s.condition = if stretch == "red" || lane == "green" { stretch } else { lane };
+        if s.condition == "red" {
+            s.note = "a red flag: the cars waited in the pit lane".into();
+            continue;
+        }
+        s.note = String::new();
+        let after = passed.partition_point(|p| p.2 < a);
+        let near = |p: &&(&str, u32, f64, f64, Option<f64>)| p.0 != s.driver && (p.2 - a).abs() < REACH_S;
+        let mut round: Vec<_> = passed[..after].iter().rev().filter(near).take(3).collect();
+        round.reverse();
+        round.extend(passed[after..].iter().filter(near).take(3));
+        if s.condition == "green" && round.len() > 2 {
+            let usual = median(round.iter().map(|p| p.3 - p.2).collect()).unwrap_or_default();
+            round.retain(|p| p.3 - p.2 <= usual * (1.0 + IN_TROUBLE));
+        }
+        let (ahead, behind) = (round.iter().rev().find(|p| p.2 < a).copied(), round.iter().find(|p| p.2 >= a).copied());
+        // the time a car passing the first line at the same moment took to a later point
+        let took = |to: &dyn Fn(&(&str, u32, f64, f64, Option<f64>)) -> Option<f64>| -> Option<f64> {
+            match (ahead, behind) {
+                (Some(x), Some(y)) if y.2 > x.2 => {
+                    let (tx, ty) = (to(x)? - x.2, to(y)? - y.2);
+                    Some(tx + (ty - tx) * (a - x.2) / (y.2 - x.2))
+                }
+                (Some(x), _) | (_, Some(x)) => Some(to(x)? - x.2),
+                _ => None,
+            }
+        };
+        let field = match took(&|p| Some(p.3)) {
+            Some(t) => t,
+            None => {
+                s.note = "no car that stayed out passed near it on the track, so there is nothing to compare with".into();
+                continue;
+            }
+        };
+        let own = if s.condition == "green" { usual.get(s.driver.as_str()).copied().unwrap_or_default() } else { 0.0 };
+        let loss = b - a - field - own;
+        if loss < 0.0 {
+            s.note = "the cars near it on the track were slowed even more than the stop slowed it, so there is nothing to compare with".into();
+            continue;
+        }
+        s.loss_s = Some(loss);
+        // the part after the lap's end
+        s.out_loss_s = session[i].time.filter(|m| (a..b).contains(m)).zip(took(&|p| p.4.filter(|m| *m < p.3))).map(|(m, to_line)| (b - m) - (field - to_line) - own * (1.0 - to_line / field));
+        if s.condition == "green" {
+            continue;
+        }
+        let closest = [ahead, behind].into_iter().flatten().map(|p| (p.2 - a).abs()).fold(f64::INFINITY, f64::min);
+        let out_since = status.iter().rev().find(|(t, c)| *t <= exit && c == "4").map(|(t, _)| entry - t);
+        let out_before = at.get(&(s.driver.as_str(), s.lap.wrapping_sub(1))).is_some_and(|&k| session[k].track_status.as_deref().is_some_and(|c| c.contains(['4', '5'])));
+        s.unpriced = if s.condition == "sc" && (out_before || out_since.is_some_and(|t| t > QUEUE_S)) {
+            Some("the cars were already queued behind the safety car, and catching the queue again hides what the stop cost".into())
+        } else if s.lap <= BUNCHED_LAPS {
+            Some(format!("in the first {BUNCHED_LAPS} laps, with the field still bunched up, a stopping car soon catches it again"))
+        } else if lane == "green" {
+            Some("the race was neutralised for only a part of the way round the stop".into())
+        } else if closest > REACH_NEUTRAL_S {
+            Some(format!("no car that stayed out was within {REACH_NEUTRAL_S:.0} s of it on the track, so there is nothing to compare with"))
+        } else {
+            None
+        };
+    }
+}
+
 /// A session's laps with each lap's pit entry and exit times, whether it is clean, and the drivers' numbers.
-struct Race {
-    session: Vec<Lap>,
+pub struct Race {
+    pub session: Vec<Lap>,
     pin: Vec<Option<f64>>,
     pout: Vec<Option<f64>>,
     clean: Vec<bool>,
     num_of: BTreeMap<String, String>,
+    status: Vec<(f64, String)>,
 }
 
-fn read(data: &DataVersions, info: &SessionInfo) -> Result<Race> {
-    let path = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized/laps.parquet");
+impl Race {
+    pub fn stops(&self) -> Vec<Stop> {
+        let mut out = stops(&self.session, &self.pin, &self.pout, &self.clean);
+        price(&self.session, &self.pin, &self.pout, &self.status, &mut out);
+        out
+    }
+}
+
+pub fn read(data: &DataVersions, info: &SessionInfo) -> Result<Race> {
+    let dir = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized");
+    let path = dir.join("laps.parquet");
     let t = Table::read(&path).with_context(|| path.display().to_string())?;
     let rows = laps::from_table(&t)?;
     let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
     let secs = |name: &str| -> Result<Vec<Option<f64>>> { Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / 1e9)).collect()) };
     let (pin, pout, number) = (secs("PitInTime")?, secs("PitOutTime")?, t.strings("DriverNumber")?);
     let clean = judge(&session, &laps::gaps_at_timing_lines(&session)).iter().map(|v| v.is_none()).collect();
+    let ts = Table::read(&dir.join("track_status.parquet"))?;
+    let (tt, st) = (ts.i64s("Time")?, ts.strings("Status")?);
+    let mut status: Vec<(f64, String)> = (0..ts.len()).filter_map(|i| Some((tt[i]? as f64 / 1e9, st[i].clone()?))).collect();
+    status.sort_by(|a, b| a.0.total_cmp(&b.0));
     Ok(Race {
+        status,
         pin: rows.iter().map(|(i, _)| pin[*i]).collect(),
         pout: rows.iter().map(|(i, _)| pout[*i]).collect(),
         num_of: rows.iter().map(|(i, l)| (l.driver.clone(), number[*i].clone().unwrap_or_default())).collect(),
@@ -245,7 +394,8 @@ impl Product for PitStops {
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
-        let Race { session, pin, pout, clean, num_of } = read(data, info)?;
+        let race = read(data, info)?;
+        let (session, num_of) = (&race.session, &race.num_of);
         let team_of: BTreeMap<&str, &str> = session.iter().map(|l| (l.driver.as_str(), l.team.as_str())).collect();
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
@@ -257,7 +407,7 @@ impl Product for PitStops {
              team_name, team_id, stop, lap, compound_from, compound_to, fresh_tyre, pit_lane_s, loss_s, condition,
              note",
         )?;
-        for s in stops(&session, &pin, &pout, &clean) {
+        for s in race.stops() {
             let num = num_of.get(s.driver.as_str()).cloned().unwrap_or_default();
             let e = entrants.get(num.as_str());
             pit_stops_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name, &num, &s.driver,
@@ -303,7 +453,7 @@ impl Product for UnpricedStops {
             "analysis.unpriced_stops",
             "output_id, session_id, event_key, season, session, driver_number, driver_code, lap, reason",
         )?;
-        for s in stops(&r.session, &r.pin, &r.pout, &r.clean) {
+        for s in r.stops() {
             let Some(reason) = &s.unpriced else { continue };
             unpriced_stops_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &session,
                   &r.num_of.get(&s.driver).cloned().unwrap_or_default(), &s.driver, &(s.lap as i32), reason])?;
@@ -409,6 +559,63 @@ mod tests {
         // the field on laps 3-4 is now car B (slower by 0.5) and car C from its lap ends: the median keeps 22.0 - 0.25 x 2
         let a = stops(&laps, &pin, &pout, &clean).into_iter().find(|x| x.driver == "A").unwrap();
         assert!(a.loss_s.is_some(), "{a:?}");
+    }
+
+    /// Six cars 3 s apart, a sector every 30 s (45 s for all from the moment `slow` on); B stops on lap 5 of 8 and loses 20 s in the lane.
+    fn by_lines(slow: Option<f64>, code: &str, out: &str) -> Vec<Stop> {
+        by_lines_with(slow, code, out, |_| {})
+    }
+
+    fn by_lines_with(slow: Option<f64>, code: &str, out: &str, change: impl Fn(&mut Lap)) -> Vec<Stop> {
+        let mut laps = vec![];
+        let (mut pin, mut pout) = (vec![], vec![]);
+        for (k, d) in ["A", "B", "C", "D", "E", "F"].into_iter().enumerate() {
+            let mut t = k as f64 * 3.0;
+            for n in 1..=8u32 {
+                // a sector takes 30 s of road; from `slow` on the road goes by at two thirds of the speed
+                let drive = |from: f64| slow.map_or(from + 30.0, |s| if from >= s { from + 45.0 } else if from + 30.0 <= s { from + 30.0 } else { s + (30.0 - (s - from)) * 1.5 });
+                let mut l = lap(d, n, 90.0, "1");
+                let stopped = |n: u32| out.contains(d) && n == 5;
+                let s1 = drive(t) + if n > 1 && stopped(n - 1) { 12.0 } else { 0.0 };
+                let s2 = drive(s1);
+                let end = drive(s2) + if stopped(n) { 8.0 } else { 0.0 };
+                (l.sector1_time, l.sector2_time, l.time, l.lap_time) = (Some(s1), Some(s2), Some(end), Some(end - t));
+                (l.pit_in, l.pit_out) = (stopped(n), n > 1 && stopped(n - 1));
+                if l.pit_out {
+                    l.compound = Some("HARD".into());
+                }
+                pin.push(l.pit_in.then_some(end - 10.0));
+                pout.push(l.pit_out.then_some(t + 14.0));
+                laps.push(l);
+                t = end;
+            }
+        }
+        let clean: Vec<bool> = laps.iter().map(|l| !l.is_pit_lap() && l.lap_number > 1).collect();
+        laps.iter_mut().for_each(change);
+        let mut s = stops(&laps, &pin, &pout, &clean);
+        let mut status = vec![(0.0, "1".to_string())];
+        status.extend(slow.map(|t| (t, code.to_string())));
+        price(&laps, &pin, &pout, &status, &mut s);
+        s
+    }
+
+    #[test]
+    fn a_stop_costs_its_time_between_the_lines_against_the_cars_round_it() {
+        let s = by_lines(None, "", "B");
+        assert_eq!((s.len(), s[0].condition), (1, "green"));
+        assert!((s[0].loss_s.unwrap() - 20.0).abs() < 1e-9 && (s[0].out_loss_s.unwrap() - 12.0).abs() < 1e-9, "{s:?}");
+        // the car just ahead limps through that stretch: it does not set the price
+        let limping = by_lines_with(None, "", "B", |l| if l.driver == "A" && l.lap_number == 6 { l.sector1_time = l.sector1_time.map(|t| t + 15.0) });
+        assert!((limping[0].loss_s.unwrap() - 20.0).abs() < 1e-9, "{limping:?}");
+        // the race slows in the middle of the lap: every car is caught at another place, the cost stays what the lane took
+        let s = by_lines(Some(400.0), "6", "B");
+        assert_eq!((s[0].condition, &s[0].unpriced), ("vsc", &None), "{s:?}");
+        assert!((s[0].loss_s.unwrap() - 20.0).abs() < 2.5, "{s:?}");
+        // the queue has formed, or the race was neutralised only after the car had left the lane: a figure, but no price
+        assert!(by_lines(Some(200.0), "4", "B")[0].unpriced.as_ref().unwrap().contains("queued"));
+        assert!(by_lines(Some(480.0), "4", "B")[0].unpriced.as_ref().unwrap().contains("only a part"));
+        // everybody stopped: nobody to compare with
+        assert!(by_lines(None, "", "ABCDEF").iter().all(|x| x.loss_s.is_none() && x.note.contains("nothing to compare")));
     }
 
     #[test]

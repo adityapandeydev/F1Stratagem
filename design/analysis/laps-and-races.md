@@ -77,13 +77,20 @@ A stop is an in-lap followed by an out-lap.
 
     time in the pit lane = pit exit - pit entry
 
-    time lost = (in-lap + out-lap) - field's median on those two laps - 2 x the driver's usual gap to the field
+    time lost = the car's time between two timing lines - the time of the cars that stayed out - the driver's usual gap (green only)
 
-Comparing with the field on the same two laps puts stops under a safety car and under green on one scale.
+The lines are the last sector line before the pit lane and the first one after it. The cars that stayed out are the ones that passed the
+first line just before and just after the car, within 60 s; between the two, by its own moment. A safety car catches every car at another
+place of its lap, so whole laps with the same number are not slow for equally long; cars at one place at one moment are.
 
-- A stop is green, safety car, VSC or red, after the track status of its two laps. Red-flag stops have no time lost.
-- Under a safety car, a stop is **priced** only while the field still drives freely and at least five cars stay out. Otherwise it is
-  listed without a price, with the reason. A race's cost under a safety car is the median of at least three priced stops.
+- A stop is green, safety car, VSC or red, after the track status between the lines (while the car was in the pit lane, if that was not
+  green). Red-flag stops have no time lost.
+- Under green, a car more than 5 % slower there than the cars round it is in trouble itself and is not compared with. A figure below
+  zero is no figure.
+- Under a safety car or VSC, a stop is **priced** only after the first three laps, before the queue has formed (the safety car out for
+  150 s, or on the lap before), with the race neutralised while the car was in the lane, and with a car that stayed out within 10 s.
+  Otherwise it is listed without a price, with the reason. A race's cost is the median of at least three priced stops.
+- On cars that did not stop, where the answer is nought, the error is typically 0.5 s under green and 1 s under a safety car or VSC.
 
 What a crew does with its stops over a season is in [pit crews](pit-crews.md).
 

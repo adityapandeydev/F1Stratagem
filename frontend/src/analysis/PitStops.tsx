@@ -109,7 +109,7 @@ function Cars({ d, year, quickest }: { d: EventPitStops; year: number; quickest:
 
 function Table({ d, year }: { d: EventPitStops; year: number }) {
   return <div className="tg-table-wrap"><table className="tg-table pit-table">
-    <thead><tr><th>Lap</th><th>Driver</th><th>Stop</th><th>Tyres</th><th>Pit lane</th><th {...tip({ who: 'Time lost', text: 'The in-lap and the out-lap against the cars that did not stop on those two laps.' })}>Time lost</th><th {...tip({ who: 'Track', text: 'The state of the track when the car stopped: green, or behind a safety car.' })}>Track</th></tr></thead>
+    <thead><tr><th>Lap</th><th>Driver</th><th>Stop</th><th>Tyres</th><th>Pit lane</th><th {...tip({ who: 'Time lost', text: 'From the timing line before the pits to the one after them, against the cars that stayed out beside it.' })}>Time lost</th><th {...tip({ who: 'Track', text: 'The state of the track when the car stopped: green, or behind a safety car.' })}>Track</th></tr></thead>
     <tbody>{d.stops.map((p, i) => <tr key={p.driver.id + p.stop} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
       <td className="fl-num">{p.lap}</td>
       <td><span className="pace-team tint" style={colour(p.driver.team.name, year)}><i/>{p.driver.code}<small>{teamDisplayName(p.driver.team.name, year)}</small></span></td>

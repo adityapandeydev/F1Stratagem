@@ -13,8 +13,8 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
-// PitStop is one stop: time in the pit lane (exit minus entry) and time lost (in-lap and out-lap against the field on
-// the same laps, the driver's own pace taken out). Condition: green, sc, vsc or red. Note: why there is no time lost.
+// PitStop is one stop: time in the pit lane (exit minus entry) and time lost (from the timing line before
+// the pit lane to the one after it, against the cars that stayed out and passed at the same moment). Condition: green, sc, vsc or red. Note: why there is no time lost.
 type PitStop struct {
 	Driver       LapDriver `json:"driver"`
 	Stop         int       `json:"stop"`

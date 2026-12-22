@@ -107,12 +107,13 @@ export const tyresRaces = method({ id: 'tyres-races', area: 'Race', card: 'Which
   ['The figure', 'Seconds lost per lap of tyre age, each race and compound measured from all its stints together.'], ['The bar', 'The average of the dry tyres used, each counting by its number of stints.'],
   ['After 20 laps', 'Twenty times that average. Below nought: the track gained grip faster than the tyres lost it.'], ['An arrow', 'A tyre far outside the scale of the others, as intermediates on a drying track or a compound with very few stints: its figure stands beside it.'], ...WEAR] })
 
-const LOST: Part = ['Time lost', "The in-lap and the out-lap against what the cars that did not stop ran on those two laps, with the driver's usual pace against the field taken out. Under a safety car the field is slow too, so a stop costs less."]
+const LOST: Part = ['Time lost', "The car's time from the timing line before the pit lane to the one after it, against the cars that stayed on the track and passed the first line just before and after it. In green running the driver's usual pace is taken out, and a car in trouble itself is not compared with. Under a safety car the field is slow too, so a stop costs less."]
+const HOW_SURE: Part = ['How sure', 'Tried on cars that did not stop, where the answer is nought: typically 0.5 s off in green running, about 1 s under a safety car or a virtual one.']
 
-const UNDER_SC = (needed = 3): Part => ['Under a safety car', `A stop only counts while its time says what the stop cost: until the cars queue behind the safety car (then a stopping car simply catches the queue), and with at least five cars staying out to compare with. A race needs ${needed} such stops.`]
+const UNDER_SC = (needed = 3): Part => ['Under a safety car', `A stop only counts while its time says what the stop cost: until the cars queue behind the safety car (then a stopping car simply catches the queue), after the first three laps, and with a car that stayed out within 10 s of it. A race needs ${needed} such stops.`]
 
 export const pitStops = method<{ full: number }>({ id: 'pit-stops', area: 'Race', card: 'Every stop', at: at('strategies'), parts: c => [
-  ['Pit lane', 'From the pit entry line to the exit line.'], LOST, UNDER_SC(), ['Colours', `A stop is coloured against the middle stop of the race: teal is quicker, rose slower, full rose ${c.full ?? 5} s slower. Brown: a long stop, or one with a penalty.`],
+  ['Pit lane', 'From the pit entry line to the exit line.'], LOST, UNDER_SC(), HOW_SURE, ['Colours', `A stop is coloured against the middle stop of the race: teal is quicker, rose slower, full rose ${c.full ?? 5} s slower. Brown: a long stop, or one with a penalty.`],
   ['Lost in all', "The time lost by the car's stops together. Grey when some of its stops could not be measured."],
   ['Hatched tyre', 'A used set.'],
   ['Long stops', "More than 10 s over the race's median pit lane time: left out of the race's typical cost."],
@@ -128,12 +129,12 @@ export const pitCrews = method({ id: 'pit-crews', area: 'Race', card: 'Pit crews
   ['The range', 'One season has too few slow stops to judge a crew by, so the share runs over every season. The bar is the 80 % range: where the true share lies eight times in ten.']] })
 
 export const pitTracks = method<{ needed: number }>({ id: 'pit-tracks', area: 'Race', card: 'What a stop cost', at: at('strategies'), parts: c => [
-  ['The figure', 'The median time lost per stop at each race: the in-lap and the out-lap against the cars that stayed out. Long stops and stops with a penalty served are left out.'],
-  UNDER_SC(c.needed), ['Usually saved', 'A safety car stop against a green flag stop of the same race, the middle of the races with both.'],
+  ['The figure', 'The median time lost per stop at each race. Long stops and stops with a penalty served are left out.'], LOST,
+  UNDER_SC(c.needed), HOW_SURE, ['Usually saved', 'A safety car stop against a green flag stop of the same race, the middle of the races with both.'],
   ['Cheapest and dearest', 'Among green flag figures, from races with at least three such stops.'], ['More', 'Pick a race above for every stop.']] })
 
 export const pitRace = method({ id: 'pit-race', area: 'Race', card: 'Time lost per stop', at: at('strategies'), parts: () => [
-  ['The figure', "Each team's median time lost per green-flag stop at this race: the in-lap and out-lap against the cars that did not stop, long stops and stops with a penalty left out."],
+  ['The figure', "Each team's median time lost per green-flag stop at this race; long stops and stops with a penalty are left out."], LOST, HOW_SURE,
   ['Reading it', 'The stopwatch: what a stop cost the quickest crew. The bars: the seconds more each other crew took. Point at a team for its stops.']] })
 
 const PAIR: Part[] = [

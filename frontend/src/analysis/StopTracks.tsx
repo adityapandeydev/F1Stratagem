@@ -62,7 +62,7 @@ export function StopCost({ d, races }: { d: SeasonPitStops; races: RaceSummary[]
     </ol>
     <p className={legend}><span><i className="w-6.5 h-2.25 rounded-[3px] bg-[linear-gradient(90deg,color-mix(in_srgb,var(--blue)_25%,transparent),var(--blue))]"/>green flag</span>
       {NEUTRAL.map(([k, words, tone]) => <span key={k}><i className="w-6.5 h-1.5 rounded-[3px]" style={{ background: tone }}/>{words}</span>)}</p>
-    <Method m={pitTracks} c={{ needed: c.needed }} notes={[dear.length > 0 && ['A safety car stop that cost more', `${dear.map(r => name(r.event_key)).join(', ')}. The cars do not slow down at the same moment: one that stops just after the safety car is called can drive more of its two laps slowly than the field did, and that time counts as lost.`]]}/>
+    <Method m={pitTracks} c={{ needed: c.needed }} notes={[dear.length > 0 && ['A safety car stop that cost more', `${dear.map(r => name(r.event_key)).join(', ')}. So few cars stopped under it that a wait behind the teammate, or a field that had hardly slowed down yet, outweighs what a slow field saves.`]]}/>
   </Card>
 }
 
