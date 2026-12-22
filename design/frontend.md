@@ -46,8 +46,7 @@ offers the pages opened last, which are remembered on the device only.
 
 ### Analysis views
 
-A menu above every view holds the group (car, race, drivers), its views, a list of all 19 with one line on each, and the season's
-races.
+A menu above every view holds the group (car, race, drivers), its views and the season's races. The season is chosen beside the title.
 
 | View | Season | One race |
 |---|---|---|
