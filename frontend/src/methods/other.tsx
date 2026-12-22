@@ -1,16 +1,20 @@
 import { T } from '../ui/Term'
 import { method } from './method'
 
-export const laps = method<{ mini: number }>({ id: 'lap-explorer', area: 'Lap explorer', card: 'Lap explorer', at: '/laps', parts: c => [
+export const laps = method({ id: 'lap-explorer', area: 'Lap explorer', card: 'Lap explorer', at: '/laps', parts: () => [
   ['The laps', "Each lap is the car's own telemetry (speed, throttle, brake, gear) and position feed, laid every 10 m on its session's reference lap (the median of the five quickest drivers' laps), so the laps line up metre by metre. A lap of another session is scaled to the first lap's reference; the references differ by a few metres."],
   ['Quickest lap', <>The driver's <T k="measured">measured lap</T>. A run's lap: the quickest lap of one run from the pits, marked when another car was within 2 s ahead.</>],
   ['Race and sprint laps (2025 on)', "Every lap with car telemetry, with the running position at the end of the lap, the tyres and their age, pit stops and the track status. A race's first lap starts from the grid, so it is timed from before the line."],
   ['Wet laps', 'They can be ridden like any other, but the site compares corner speeds in the dry only.'],
   ['Gap', 'How much later a lap reached each point than the first lap.'],
-  ['Mini-sectors', `${c.mini ?? 'Equal'} equal stretches of the lap, each in the colour of the lap that was quickest through it.`],
+  ['Turn by turn', 'The lap is cut half way between every two turns. Each stretch has the colour of the lap that was quickest through it; the figure is how much it gained there on the next one.'],
+  ['The picture', "The road is the circuit's measured outline. The light beside it is the speed: the higher the wall (3D) or the wider the band (2D), the faster the car, and red where it brakes. A third lap is a line on the first one's side. Which side of the road a car drives on says nothing: the feed does not place a car across the road."],
+  ['A frozen corner', 'One car every 0.3 s. All laps enter the stretch of the turn at the same moment, so the distance between the cars on the way out is what this turn alone gave.'],
+  ['Why a turn was won', 'The first of these that holds: no braking at all, never leaving the throttle, braking at least 10 m later, a higher speed at the slowest point, back on the throttle at least 10 m earlier.'],
   ['Sectors', 'The official sector lines where the measured laps crossed them; times from telemetry, so they can differ from the official ones by a few hundredths.'],
-  ['3D', "The height of the track comes from the cars' position feed (its vertical axis, in metres), smoothed over about 50 m and drawn exaggerated so the climbs show; the stated range is the real one."],
-  ['Brake', 'On or off as the feed gives it, not a pressure.']] })
+  ['Height', "The height of the track comes from the cars' position feed (its vertical axis, in metres), smoothed over about 40 m. The picture draws it 1.6 times as high along the road, and as many times as it says over the whole lap; the stated climb is the real one."],
+  ['Brake', 'On or off as the feed gives it, not a pressure, and known every 10 m: braking points are to the nearest 10 m.'],
+  ['2D or 3D', 'Both show the same. The page starts in 3D when the device draws it on its graphics chip and goes to 2D when that does not run smoothly; your own choice is remembered.']] })
 
 export const newParts = method({ id: 'new-parts', area: 'Car', card: 'What was new on the cars', at: '/community', parts: () => [
   ['Where it comes from', 'The list each team hands to the FIA before a Grand Prix. It has to name what is new on the car and why, in its own words.'],

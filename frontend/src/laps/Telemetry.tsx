@@ -53,7 +53,7 @@ export function Telemetry(p: Props) {
     onPointerMove={e => { if (drag.current) p.onScrub(toT(e.clientX)) }}
     onPointerUp={() => { drag.current = false }} onPointerCancel={() => { drag.current = false }}>
     {/* a new axis, layout or set of laps fades in */}
-    <g key={`${p.axis}-${p.stacked}-${p.laps.map(l => l.id).join(',')}`} className="animate-[lx-fade_320ms_ease-out] [&&]:motion-reduce:animate-none"><Static {...p} speedY={speedY} tMax={tMax}/></g>
+    <g key={`${p.axis}-${p.stacked}-${p.laps.map(l => l.id).join(',')}`} className="animate-[lx-fade_320ms_ease-out] [&&]:motion-reduce:animate-none"><Static laps={p.laps} length={p.length} turns={p.turns} axis={p.axis} stacked={p.stacked} speedY={speedY} tMax={tMax}/></g>
     {/* cursor: the first lap solid, the others dashed in their colour */}
     {p.laps.map((l, k) => { const x = cx(k), kk = Math.min(l.d.length - 1, Math.round(at[k] / (l.d[1] || 10)))
       const bands = p.stacked ? p.laps.length : 1, band = p.stacked ? k : 0
@@ -67,7 +67,7 @@ export function Telemetry(p: Props) {
 }
 
 /** Everything that does not move with the cursor. */
-const Static = memo(function Static({ laps, length, turns, axis, stacked, speedY, tMax }: Props & { speedY: { a: number; b: number; y: (v: number, band?: number, bands?: number) => number }; tMax: number }) {
+const Static = memo(function Static({ laps, length, turns, axis, stacked, speedY, tMax }: Omit<Props, 't' | 'onScrub'> & { speedY: { a: number; b: number; y: (v: number, band?: number, bands?: number) => number }; tMax: number }) {
   const xOfD = (d: number) => L + d / length * (W - L - R)
   const xOfT = (t: number) => L + t / tMax * (W - L - R)
   const X = (l: Lap, k: number) => axis === 'distance' ? xOfD(l.d[k]) : xOfT(l.t[k])

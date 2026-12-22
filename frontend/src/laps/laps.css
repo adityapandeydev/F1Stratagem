@@ -1,5 +1,5 @@
 @layer components {
-/* Lap explorer (docs/web-mockups/6-lap-explorer.png) */
+/* Lap explorer */
 /* the lists open under their own button, above the cards */
 .lx-pickers .round-picker { position: relative; }
 .lx-pickers .round-options { z-index: 40; width: 340px; max-height: 440px; overflow-y: auto; overflow-x: hidden; grid-template-columns: 1fr;
@@ -9,48 +9,25 @@
 .lx-pickers .lx-season .round-options { width: 240px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .lx-pickers .lx-season .round-options button { justify-content: center; padding: 8px 0; font-variant-numeric: tabular-nums; }
 
-/* the lap box under the driver: smaller, the same family */
-.lx-lapbox { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 58px; padding: 10px 18px; border-radius: 18px; cursor: pointer;
-  border: 1px solid var(--line); background: var(--glass); color: var(--text); text-align: left; font: inherit; transition: border-color .2s, transform .2s; }
-.lx-lapbox .lx-lapname .eyebrow { margin: 0; }
-.lx-lapmeta .tyre { transform: scale(.8); transform-origin: left center; margin-right: -6px; }
-.lx-lapmeta .lx-flag { font-size: 9.5px; padding: 1px 5px; }
-.lx-lapbox .lx-lapname b { font-size: 14.5px; font-weight: 640; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* what happened on a lap */
 .lx-flag { display: inline-block; font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; padding: 2px 6px; border-radius: 6px;
   border: 1px solid var(--line); color: var(--muted); }
 .lx-flag.f-sc, .lx-flag.f-vsc, .lx-flag.f-yel { color: #e0a400; border-color: #e0a40066; }
 .lx-flag.f-red { color: #ff453a; border-color: #ff453a66; }
 .lx-flag.f-pit, .lx-flag.f-out { color: var(--text); }
-.lx-lapcard { display: flex; align-items: center; gap: 16px; min-width: 330px; height: 100%; min-height: 84px; padding: 16px 22px 16px 20px; border-radius: 22px;
-  border: 1px solid color-mix(in srgb, var(--c, var(--line)) 45%, transparent); background: var(--glass); color: var(--text); text-align: left; cursor: pointer;
-  box-shadow: var(--card-shadow); transition: transform .2s, border-color .2s; }
-.lx-lapcard .lx-lapname .eyebrow { margin: 0; }
-.lx-stats { margin-left: auto; display: flex; gap: 30px; align-items: center; padding: 16px 24px !important; border-radius: 22px; }
-.lx-stats .eyebrow { margin: 0 0 4px; }
-.lx-stats b { font-size: 30px; font-weight: 600; letter-spacing: -.02em; }
 @keyframes lx-pop { from { opacity: 0; transform: translateY(-6px); } }
 .lx-pop > .eyebrow { margin: 2px 6px 8px; }
 .lx-pop-best { display: grid; grid-template-columns: 70px 32px 72px; gap: 8px; align-items: center; border: 0; background: transparent; color: var(--text);
   padding: 7px 8px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 13px; text-align: left; }
 .lx-pop-runs button { border: 1px solid var(--line); background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; padding: 4px 8px; border-radius: 999px; cursor: pointer; }
 
-/* map + readout */
-.lx-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
-.lx-actions .seg { border: 1px solid var(--line); background: var(--surface-2); }
-.lx-time { font-size: 20px; font-weight: 600; width: 84px; }
-.lx-player .seg { border: 1px solid var(--line); }
-.lx-chip { border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; padding: 7px 12px; border-radius: 999px; white-space: nowrap; }
-button.lx-chip { cursor: pointer; }
-button.lx-chip[aria-pressed=true] { background: var(--tab-ink); color: var(--tab-ink-text); border-color: transparent; }
-.lx-read-head .eyebrow { margin: 0; }
-.lx-gauge-head .lx-chip { margin-left: auto; font-size: 12px; padding: 5px 10px; }
-.lx-gauge-grid .eyebrow { margin: 0 0 2px; }
-.lx-brake-name { margin-top: 10px !important; }
-.lx-went { margin: 6px 0 0; }
+/* the picture of the lap is dark in both themes */
+.lx-stage { --text: #f5f6f8; --muted: #b9bdc9; --quiet: #9498a6; --line: #ffffff1f; --surface: #0b0d13b8; --surface-hover: #ffffff14; --pressed: #ffffff24;
+  color-scheme: dark; box-shadow: 0 60px 120px -60px #000, 0 0 90px -50px var(--glow, #6f68ff); }
+:root[data-theme=light] .lx-stage { box-shadow: 0 40px 70px -50px rgb(17 19 24 / 45%), 0 0 70px -50px var(--glow, #6f68ff); }
+.lx-stage .seg { backdrop-filter: blur(14px); }
 
 /* telemetry */
-:root { --lx-shadow: rgba(0, 0, 0, .45); --lx-post: rgba(159, 176, 255, .16); }
-:root[data-theme="light"] { --lx-shadow: rgba(40, 50, 90, .10); --lx-post: rgba(70, 90, 170, .18); }
 @keyframes lx-fade { from { opacity: 0; } }
 
 /* driver list and lap list */

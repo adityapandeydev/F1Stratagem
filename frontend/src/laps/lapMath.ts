@@ -18,8 +18,6 @@ export interface Lap {
   height: (number | null)[]
 }
 
-export const MINI = 25
-
 /** A lap on `length` metres: a lap of another session (its own reference `tr.length_m` long) is scaled to it. */
 export function makeLap(info: ExplorerLap, who: ExplorerDriver, tr: ExplorerTrace, length: number, colour: string): Lap {
   const n = tr.speed.length
@@ -52,22 +50,15 @@ export function interp(x: number, xs: number[], ys: number[]): number {
 }
 
 /** The sample index nearest a distance. */
-export const indexAt = (lap: Lap, d: number) => Math.max(0, Math.min(lap.d.length - 1, Math.round(interp(d, lap.d, lap.d.map((_, k) => k)))))
+export function indexAt(lap: Lap, d: number): number {
+  const k = Math.max(0, Math.min(lap.d.length - 1, Math.floor(d / (lap.d[1] || 10))))
+  return k + 1 < lap.d.length && lap.d[k + 1] - d <= d - lap.d[k] ? k + 1 : k
+}
 
 /** Where a lap is (m) at a time into the lap; at the line once its lap is over. */
 export const distAt = (lap: Lap, t: number) => interp(t, lap.t, lap.d)
 /** When a lap reached a distance (s). */
 export const timeAt = (lap: Lap, d: number) => interp(d, lap.d, lap.t)
-
-/** Who was quickest through each of MINI equal stretches of the lap (index into laps) and by how much over the next. */
-export function miniSectors(laps: Lap[], length: number): { who: number; margin: number }[] {
-  return Array.from({ length: MINI }, (_, k) => {
-    const [a, b] = [k / MINI * length, (k + 1) / MINI * length]
-    const times = laps.map(l => timeAt(l, b) - timeAt(l, a))
-    const order = times.map((v, i) => [v, i]).sort((x, y) => x[0] - y[0])
-    return { who: order[0][1], margin: order.length > 1 ? order[1][0] - order[0][0] : 0 }
-  })
-}
 
 /** Sector times of a lap from its trace at the sector lines (the last sector ends at the official lap time). */
 export function sectorTimes(lap: Lap, lines: number[]): number[] {

@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { Method } from '../ui/Method'
 import { lapCompare } from '../methods/car'
 import { api } from '../api/client'
@@ -48,6 +49,7 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
       caption={(x && names.get(x.driver.id)?.family) ?? (pick[k] || 'Pick a driver')} value={pick[k]} options={options.filter(o => o.id !== pick[1 - k])} onChange={set(k)}/></div> }
   return <Card className="champ-full" eyebrow={`This race · ${session === 'qualifying' ? 'qualifying' : 'sprint qualifying'} · any two drivers`} title="Two laps compared"
     actions={<div className="gap-3 flex items-center">{picker(0)}<span className="text-muted text-[13px]">against</span>{picker(1)}</div>}>
+    {traces.length === 2 && <Link className="mb-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-muted hover:text-ink" to={`/laps?y=${year}&e=${d.event.event_key}&l=${traces.map(t => `${session === 'qualifying' ? 'q' : 'sq'}:B${t.driver.number}`).join(',')}`}>Ride along these two laps <span aria-hidden="true">→</span></Link>}
     {state.status === 'loading' ? <Loading shape="lines"/>
       : traces.length < 2 ? <Empty>Both laps are needed: pick two measured drivers.</Empty>
       : <Compare a={traces[0]} b={traces[1]} sides={[side(traces[0]), side(traces[1])]} d={d} year={year} map={map}/>}

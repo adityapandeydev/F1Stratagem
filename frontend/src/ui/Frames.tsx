@@ -59,7 +59,7 @@ const SETS = {
   circuit: () => [['map', 681, undefined, 'Map'], ['lanes', 700, 'How the circuit changed, and who won on it'], ['table', 520, 'Drivers and constructors', 'Most wins'], ['table', 1743, undefined, 'Leaderboard']],
   seasons: () => [['matrix', 888, 'Every champion, and every run of titles', '1950 to today']],
   calendar: () => [{ side: [['globe', 798, 'Round by round', 'The route'], ['list', 798]], cols: 'minmax(0,1.6fr) minmax(0,1fr)' }, ['matrix', 363, undefined, 'The season, weekend by weekend']],
-  laps: () => [{ side: [['map', 713, undefined, 'Track'], ['figure', 713]], cols: 'minmax(0,2.4fr) minmax(0,1fr)' }, ['lines', 830, 'Speed, pedals, gear and the gap', 'Telemetry']],
+  laps: () => [['map', 800], { side: [['bars', 380, 'Sector by sector', 'Comparison'], ['bars', 380, 'Where the lap was won', 'Comparison']], cols: 'minmax(0,1fr) minmax(0,1fr)' }, ['lines', 830, 'Speed, pedals, gear and the gap', 'Telemetry']],
   championship: () => [{ side: [['figure', 589, undefined, 'Leader'], ['lines', 589, 'The championship race', 'Points progression']], cols: 'minmax(295px,420fr) minmax(0,1044fr)' }, ['lines', 1180, 'Where every point went'], ['table', 1300, undefined, 'Full standings']],
 } satisfies Record<string, Set>
 

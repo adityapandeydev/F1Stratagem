@@ -1,39 +1,29 @@
-// Lap explorer: ride along two or three laps of a weekend metre by metre - qualifying laps, runs, sprint and race laps - the
-// track (flat or in 3D with its height), the cars moving on it, a live readout, where the time went, and the telemetry.
-// Everything follows one playback time.
-import { useTitle } from '../ui/title'
-import { seasonsList } from '../seasons/shared'
-import { useLeave } from '../motion/leave'
-import { Frames } from '../ui/Frames'
-import { useEffect, useMemo, useRef, useState } from 'react'
+// Lap explorer: two or three laps of a weekend as a road to ride along, to see whole or to freeze in a corner; where the time went,
+// turn by turn; and the telemetry. Everything follows one playback time.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { getJson } from '../api/client'
-import { useApi } from '../api/useApi'
-import type { ApiState } from '../api/useApi'
+import { useApi, type ApiState } from '../api/useApi'
 import type { CircuitMap } from '../api/types/circuit-map'
-import type { EventLapExplorer, ExplorerDriver, ExplorerLap } from '../api/types/event-lap-explorer'
+import type { EventLapExplorer } from '../api/types/event-lap-explorer'
 import type { SeasonLapExplorer } from '../api/types/season-lap-explorer'
-import { Tyre } from '../analysis/Tyre'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
-import { Segments } from '../championship/Segments'
-import { currentMode, explorerColours, teamDisplayName } from '../theme/teamColours'
-import { Method, type Note } from '../ui/Method'
 import { laps as lapsMethod } from '../methods/other'
+import { seasonsList } from '../seasons/shared'
+import { sheet } from '../share/sheet'
+import { currentMode, explorerColours } from '../theme/teamColours'
+import { Card } from '../ui/Card'
+import { Frames } from '../ui/Frames'
+import { Method, type Note } from '../ui/Method'
 import { Empty, ErrorState } from '../ui/States'
-import { distAt, FLAG_NAMES, indexAt, lapClock, lapFlags, lapLabel, makeLap, MINI, miniSectors, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
+import { useTitle } from '../ui/title'
+import { Choose, defaultLap } from './Choose'
+import { distAt, lapClock, lapLabel, makeLap, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
+import type { Cam } from './look'
+import { reason, Road, type Mode, type Turn } from './road'
+import { Choice, code, Stage, useKind, who } from './Stage'
+import { Strip } from './Strip'
 import { Telemetry } from './Telemetry'
-import { RAMP, Track3D, type TrackMode } from './Track3D'
-import { tip } from '../ui/tip'
-import { surname } from '../analysis/picked'
-
-const lxKey = 'mr-1.5 inline-block align-[-1px]'
-const lxBig = 'text-[34px] font-[250] tracking-[-.04em]'
-const lxBigSmall = 'ml-1 text-[12px] text-quiet tracking-normal font-medium'
-const lxPb = 'mt-1.5 overflow-hidden rounded-[5px] h-1.75 bg-(color:--progress)'
-const lxPbI = 'rounded-[5px] block h-full transition-[width] duration-120 [transition-timing-function:linear]'
-const lxPopButton = 'disabled:opacity-40 disabled:cursor-default aria-selected:bg-pressed aria-selected:text-ink [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:hover:text-ink'
-const lxPopButtonClass = 'disabled:cursor-default disabled:opacity-40 aria-selected:bg-pressed aria-selected:text-ink [&:not(:disabled)]:hover:bg-surface-hover [&:not(:disabled)]:hover:text-ink'
-const isBestSpan = 'text-muted [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]'
 
 const FIRST = 2018
 type Shown = { d: EventLapExplorer; map: CircuitMap | null }
@@ -47,28 +37,6 @@ function useKept<T>(state: ApiState<T>): { data: T | null; loading: boolean; err
 
 /** Old links named a qualifying session and bare lap ids (B1, R1.Q3.2). */
 const legacyId = (id: string, session: string | null) => id.includes(':') ? id : `${session === 'sprint_qualifying' ? 'sq' : 'q'}:${id}`
-
-/** A driver's lap to show first: the quickest qualifying lap, else sprint qualifying, else the quickest green race lap. */
-function defaultLap(laps: ExplorerLap[], number: string, taken: string[]): string | null {
-  const mine = laps.filter(l => l.number === number && !taken.includes(l.id))
-  const green = (l: ExplorerLap) => l.kind === 'race' && !l.pit_in && !l.pit_out && l.track_status === '1' && (l.lap ?? 0) > 1
-  for (const pick of [(l: ExplorerLap) => l.session === 'qualifying' && l.kind === 'best', (l: ExplorerLap) => l.session === 'sprint_qualifying' && l.kind === 'best',
-    (l: ExplorerLap) => l.session === 'race' && green(l), (l: ExplorerLap) => l.session === 'sprint' && green(l), () => true]) {
-    const c = mine.filter(pick).sort((a, b) => a.lap_time_s - b.lap_time_s)
-    if (c.length) return c[0].id
-  }
-  return null
-}
-
-/** The same kind of lap of another driver (race lap 23 -> their lap 23, Q3 run 2 -> their Q3 run 2), else their default lap. */
-function matchingLap(laps: ExplorerLap[], from: ExplorerLap | undefined, number: string, taken: string[]): string | null {
-  if (from) {
-    const same = laps.find(l => l.number === number && l.session === from.session && l.kind === from.kind && !taken.includes(l.id)
-      && (l.kind === 'best' || (l.kind === 'race' ? l.lap === from.lap : l.segment === from.segment && l.run === from.run)))
-    if (same) return same.id
-  }
-  return defaultLap(laps, number, taken)
-}
 
 export function LapExplorerPage() {
   const [search, setSearch] = useSearchParams()
@@ -104,46 +72,14 @@ export function LapExplorerPage() {
   const first = d && d.traces[0] ? d.laps.find(l => l.id === d.traces[0].id) : undefined
   const ref = d?.sessions.find(x => x.session === first?.session) ?? d?.sessions[0]
   const length = ref?.length_m ?? 1
-  const laps: Lap[] = useMemo(() => {
-    if (!d) return []
+  const { laps, colours } = useMemo(() => {
+    if (!d) return { laps: [] as Lap[], colours: [] as string[] }
     const infos = d.traces.map(tr => d.laps.find(l => l.id === tr.id)!).filter(Boolean)
-    const whos = infos.map(i => d.drivers.find(x => x.driver.number === i.number)!)
-    const colours = explorerColours(whos.map(w => w.driver.team.name), d.event.season, currentMode())
-    return d.traces.map((tr, k) => makeLap(infos[k], whos[k], tr, length, colours[k]))
+    const whos = infos.map(i => d.drivers.find(x => x.driver.number === i.number)!), teams = whos.map(w => w.driver.team.name)
+    const page = explorerColours(teams, d.event.season, currentMode())
+    // the picture is dark in both themes, so it has the colours made for a dark page
+    return { laps: d.traces.map((tr, k) => makeLap(infos[k], whos[k], tr, length, page[k])), colours: explorerColours(teams, d.event.season, 'dark') }
   }, [d, length])
-  const tMax = laps.length ? Math.max(...laps.map(l => l.t[l.t.length - 1])) : 1
-
-  // playback
-  const [t, setT] = useState(0)
-  const [playing, setPlaying] = useState(false)
-  const [rate, setRate] = useState(1)
-  const [follow, setFollow] = useState(false)
-  const [mode, setMode] = useState<TrackMode>('faster')
-  const [view, setView] = useState<'2d' | '3d'>('3d')
-  const [axis, setAxis] = useState<'distance' | 'time'>('distance')
-  const [stacked, setStacked] = useState(false)
-  useEffect(() => { setT(0); setPlaying(false) }, [d?.event.event_key, laps.map(l => l.id).join(',')])
-  useEffect(() => {
-    if (!playing) return
-    let raf = 0, last = performance.now()
-    const tick = (now: number) => {
-      const dt = (now - last) / 1000 * rate
-      last = now
-      setT(v => { const n = v + dt; if (n >= tMax) { setPlaying(false); return tMax } return n })
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [playing, rate, tMax])
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || (e.target as HTMLElement).closest('input, button, textarea, [role=listbox]')) return
-      e.preventDefault()
-      setPlaying(p => { if (!p && t >= tMax) setT(0); return !p })
-    }
-    addEventListener('keydown', key)
-    return () => removeEventListener('keydown', key)
-  }, [t, tMax])
 
   const seasonOptions = (last ? Array.from({ length: last - FIRST + 1 }, (_, k) => String(last - k)) : []).map(y => ({ id: y, label: y }))
   // weekends without explorable laps stay in the list with their reason, and cannot be picked
@@ -161,158 +97,137 @@ export function LapExplorerPage() {
     if (id == null) next.splice(k, 1); else next[k] = id
     set({ l: [...new Set(next)].join(',') || null })
   }
+  // a session: the same drivers with their quickest lap of it
+  const sessions = (d?.sessions ?? []).filter(x => d!.laps.some(l => l.session === x.session)), shown = [...new Set(laps.map(l => l.info.session))]
+  const pickSession = (session: string) => {
+    if (!d) return
+    const next: string[] = []
+    for (const n of [...laps.map(l => l.info.number), ...d.drivers.map(x => x.driver.number)]) { if (next.length >= Math.max(2, laps.length)) break; const id = defaultLap(d.laps, n, next, session); if (id && !next.some(o => d.laps.find(l => l.id === o)?.number === n && laps.length < 3)) next.push(id) }
+    if (next.length > 1) set({ l: next.join(',') })
+  }
 
   const title = d ? `${d.event.season} ${d.event.name}` : `${season ?? ''}`
-  const shownSessions = [...new Set(laps.map(l => SESSION_NAMES[l.info.session]))].join(' vs ')
   return <main className="championship lx" aria-labelledby="lx-title">
     <header className="champ-heading">
       <div>
-        <p className="eyebrow">{title}{shownSessions ? ` · ${shownSessions}` : ''}</p>
+        <p className="eyebrow">{title}{shown.length ? ` · ${shown.map(x => SESSION_NAMES[x]).join(' against ')}` : ''}</p>
         <h1 id="lx-title">Lap explorer</h1>
-        <p className="mt-2.5 text-muted text-[15px]">Ride along two laps of a weekend, metre by metre: qualifying, sprint or race. Drag the track or the traces; everything follows.</p>
       </div>
-      <div className="lx-pickers gap-2.5 flex items-end flex-nowrap">
+      <div className="lx-pickers gap-2.5 flex items-end flex-nowrap upto-560:flex-wrap">
         <span className="lx-season"><ChampionshipPicker docked={false} label="Season" caption={String(season ?? '')} value={String(season ?? '')} options={seasonOptions}
           onChange={y => setSearch(new URLSearchParams({ y }), { replace: true })}/></span>
         <ChampionshipPicker docked={false} label="Weekend" caption={d ? `R${d.event.round} · ${d.event.name.replace(' Grand Prix', '')}` : 'Pick a weekend'}
           value={event} options={weekendOptions} onChange={pickWeekend}/>
+        {sessions.length > 0 && <ChampionshipPicker docked={false} label="Session" caption={shown.length === 1 ? SESSION_NAMES[shown[0]] : 'Two sessions'} value={shown.length === 1 ? shown[0] : ''}
+          options={sessions.map(x => ({ id: x.session, label: SESSION_NAMES[x.session] + (x.wet ? ' · wet' : '') }))} onChange={pickSession}/>}
       </div>
     </header>
     {seasonState.status === 'error' ? <Empty>{seasonState.error.message}</Empty>
       : seasonState.status === 'ok' && !event ? <Empty>No weekend of {season} has measured laps yet.</Empty>
       : data.error && !d ? <ErrorState message={data.error}/>
       : !d ? <Frames of="laps"/>
-      : <Explorer d={d} laps={laps} map={map} length={length} sector1={ref?.sector1_m ?? null} sector2={ref?.sector2_m ?? null}
-          t={Math.min(t, tMax)} tMax={tMax} setT={v => { setT(v); }}
-          playing={playing} setPlaying={setPlaying} rate={rate} setRate={setRate} follow={follow} setFollow={setFollow}
-          mode={mode} setMode={setMode} view={view} setView={setView} axis={axis} setAxis={setAxis} stacked={stacked} setStacked={setStacked}
-          setLap={setLap} loading={data.loading} error={data.error}/>}
+      : <Explorer key={d.event.event_key} d={d} laps={laps} colours={colours} map={map} length={length} lines={[ref?.sector1_m, ref?.sector2_m].filter((s): s is number => s != null)} setLap={setLap} loading={data.loading} error={data.error}/>}
   </main>
 }
 
-interface ExplorerProps {
-  d: EventLapExplorer; laps: Lap[]; map: CircuitMap | null; length: number; sector1: number | null; sector2: number | null; t: number; tMax: number; setT: (t: number) => void
-  playing: boolean; setPlaying: (f: (p: boolean) => boolean) => void; rate: number; setRate: (r: number) => void
-  follow: boolean; setFollow: (f: boolean) => void; mode: TrackMode; setMode: (m: TrackMode) => void; view: '2d' | '3d'; setView: (v: '2d' | '3d') => void
-  axis: 'distance' | 'time'; setAxis: (a: 'distance' | 'time') => void; stacked: boolean; setStacked: (s: boolean) => void
-  setLap: (k: number, id: string | null) => void; loading: boolean; error: string | null
-}
+function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error }: {
+  d: EventLapExplorer; laps: Lap[]; colours: string[]; map: CircuitMap | null; length: number; lines: number[]; setLap: (k: number, id: string | null) => void; loading: boolean; error: string | null
+}) {
+  const road = useMemo(() => map && map.kind !== 'outline' && map.points.length > 3 && laps.length > 1 ? new Road(map, laps, length) : null, [map, laps, length])
+  const turns = road?.turns ?? NONE, ends = laps.map(l => l.t[l.t.length - 1]), tMax = ends.length ? Math.max(...ends) : 1, first = ends.length ? Math.min(...ends) : 1
+  const [clock, setT] = useState(0), t = Math.min(clock, tMax), [playing, setPlaying] = useState(false), [rate, setRate] = useState(1)
+  const [cam, setCamera] = useState<Cam>('ride'), [turn, setTurnNo] = useState(0), [behind, setBehind] = useState(0), [mode, setMode] = useState<Mode>('faster'), view = useKind()
+  const [axis, setAxis] = useState<'distance' | 'time'>('distance'), [stacked, setStacked] = useState(false)
+  const stage = useRef<HTMLDivElement>(null), follow = Math.min(behind, Math.max(0, laps.length - 1))
+  const ids = laps.map(l => l.id).join(), shown = useRef(ids)
+  useEffect(() => { if (shown.current === ids) return; shown.current = ids; setPlaying(false); if (cam !== 'corner') setT(0) }, [ids, cam])
 
-function Explorer(p: ExplorerProps) {
-  const { d, laps, length, t } = p
-  const year = d.event.season
-  const mini = laps.length >= 2 ? miniSectors(laps, length) : []
-  const wins = laps.map((_, k) => mini.filter(m => m.who === k).length)
-  const at = laps.map(l => distAt(l, t))
-  // the lap ahead at this time and how far behind (s) the next one is
-  const ahead = at.indexOf(Math.max(...at))
-  const behind = laps.map((l, k) => k === ahead ? Infinity : timeAt(l, at[ahead]) - t).reduce((a, v, k) => v < a.v ? { k, v } : a, { k: -1, v: Infinity })
-  const lines = [p.sector1, p.sector2].filter((s): s is number => s != null)
-  const sectors = lines.length === 2 && laps.length >= 2 ? laps.map(l => sectorTimes(l, lines)) : null
-  const turns = (p.map?.corners ?? []).map(c => ({ name: `${c.number}${c.letter}`, d: c.distance_m / (p.map!.length_m || 1) * length }))
-  const scrubD = (dm: number) => { p.setPlaying(() => false); p.setT(timeAt(laps[0], dm)) }
-  const scrubT = (tt: number) => { p.setPlaying(() => false); p.setT(tt) }
-  return <div className={'gap-6 grid transition-[opacity] duration-250 [&.is-loading]:opacity-60' + (p.loading ? ' is-loading' : '')}>
-    <div className="gap-3.5 flex items-stretch flex-wrap">
-      {laps.map((l, k) => <Slot key={k} lap={l} k={k} d={d} chosen={laps.map(x => x.id)} onPick={id => p.setLap(k, id)}
-        onRemove={laps.length > 2 ? () => p.setLap(k, null) : undefined}/>)}
-      {laps.length < 3 && <Slot key={laps.length} k={laps.length} d={d} chosen={laps.map(x => x.id)} onPick={id => p.setLap(laps.length, id)}/>}
-      {laps.length >= 2 && <div className="card lx-stats">
-        <div><p className="eyebrow">Gap at the line</p><b className="fl-num">{(laps[1].t[laps[1].t.length - 1] - laps[0].t[laps[0].t.length - 1]).toFixed(3)} s</b></div>
-        <div><p className="eyebrow">Mini-sectors</p><b className="fl-num">{wins.map((w, k) => <span key={k}>{k > 0 && <i className="text-quiet not-italic text-[20px]"> – </i>}<span style={{ color: laps[k].colour }}>{w}</span></span>)}</b></div>
-      </div>}
-    </div>
+  // a frozen corner plays round and round; a lap stops at the line
+  const frozen = cam === 'corner' && turns.length ? Math.min(turn, turns.length - 1) : null
+  const span = useMemo(() => { if (frozen == null || !road) return [0, tMax]; const w = road.corner(frozen); return [timeAt(laps[0], w.from + 5), timeAt(laps[0], w.to - 5)] }, [road, frozen, laps, tMax])
+  useEffect(() => {
+    if (!playing) return
+    let raf = 0, last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(.1, (now - last) / 1000) * rate; last = now
+      setT(v => { const n = v + dt; return frozen == null ? Math.min(n, tMax) : n > span[1] || n < span[0] ? span[0] : n })
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [playing, rate, tMax, frozen, span])
+  useEffect(() => { if (playing && frozen == null && clock >= tMax) setPlaying(false) }, [playing, clock, tMax, frozen])
+  const play = () => { if (!playing && frozen == null && t >= tMax) setT(0); setPlaying(p => !p) }
+  const press = useRef(play); press.current = play
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => { if (e.code !== 'Space' || (e.target as HTMLElement).closest('input, button, textarea, [role=listbox]')) return; e.preventDefault(); press.current() }
+    addEventListener('keydown', key)
+    return () => removeEventListener('keydown', key)
+  }, [])
+
+  const at = frozen != null && road ? road.together(frozen, t) : laps.map(l => distAt(l, t))
+  const go = (m: number) => { setPlaying(false); setT(timeAt(laps[0], m)) }
+  const freeze = useCallback((i: number, look?: boolean) => { setTurnNo(i); setCamera('corner'); setPlaying(false); setT(timeAt(laps[0], turns[i].d)); if (look) stage.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [laps, turns])
+  // a corner: the one the cars are at; from the line: the one that gained the most
+  const setCam = (c: Cam) => { if (c !== 'corner') setCamera(c); else if (road) freeze(at[follow] > 5 && at[follow] < length - 5 ? road.turnOf(at[follow]) : turns.reduce((b, x, i) => x.margin > turns[b].margin ? i : b, 0)) }
+  // how far the first car is in front of the next, in metres and seconds; at the line: the gap of the laps
+  const gap = useMemo(() => {
+    if (laps.length < 2) return null
+    const now = Math.min(t, first), on = laps.map(l => distAt(l, now)), ahead = on.indexOf(Math.max(...on)), rest = laps.map((_, k) => k).filter(k => k !== ahead), k = rest.reduce((a, b) => on[b] > on[a] ? b : a)
+    const seconds = timeAt(laps[k], on[ahead]) - now
+    return seconds < .0005 ? null : { ahead, metres: on[ahead] - on[k], seconds }
+  }, [laps, t, first])
+
+  const pick = useRef(setLap); pick.current = setLap
+  const choose = useMemo(() => <Choose laps={laps} d={d} turns={turns} pick={(k, id) => pick.current(k, id)}/>, [laps, d, turns])
+  const cards = useMemo(() => laps.length > 1 && <div className="grid grid-cols-2 gap-6 upto-1100:grid-cols-[minmax(0,1fr)]">
+    <Sectors laps={laps} lines={lines} notes={leftOut(d, laps)}/>{turns.length > 0 && <Won laps={laps} turns={turns} freeze={freeze}/>}</div>, [laps, turns, lines.join(), d, freeze])
+  return <div className={'transition-[opacity] duration-250 [&.is-loading]:opacity-60' + (loading ? ' is-loading' : '')}>
+    {error && <ErrorState message={error}/>}
+    {choose}
     {laps.length < 2 ? <Empty>Pick a second lap to compare.</Empty> : <>
-      <div className="gap-6 grid grid-cols-[minmax(0,1fr)_400px] [&&]:upto-1100:grid-cols-[1fr]">
-        <section data-own-motion="" className="card relative flex flex-col min-h-[690px]">
-          <header className="card-head">
-            <div><p className="eyebrow">Track · {p.mode === 'faster' ? 'coloured by who was faster' : p.mode === 'speed' ? `coloured by ${laps[0].who.driver.code}'s speed` : p.mode === 'gear' ? `coloured by ${laps[0].who.driver.code}'s gear` : 'where the brakes were on'}</p>
-              <h2>{d.event.name.replace(' Grand Prix', '')}, {MINI} mini-sectors</h2></div>
-            <div className="card-actions lx-actions">
-              <Choice label="Colour the track by" value={p.mode} change={p.setMode}
-                items={[['faster', 'Faster driver'], ['speed', 'Speed'], ['gear', 'Gear'], ['braking', 'Braking']]}/>
-              <Choice label="View" value={p.view} change={p.setView} items={[['2d', '2D'], ['3d', '3D']]}/>
-            </div>
-          </header>
-          {p.map && p.map.kind !== 'outline'
-            ? <Track3D map={p.map} laps={laps} length={length} t={t} mode={p.mode} view={p.view} follow={p.follow} onScrub={scrubD}/>
-            : <div className="flex-1 relative min-h-[470px]"><Empty>No measured map of this layout yet.</Empty></div>}
-          <TrackKey mode={p.mode} laps={laps}/>
-          <div className="lx-player px-4.5 py-3.5 gap-4.5 upto-560:flex-wrap upto-560:gap-y-3 rounded-[20px] border border-dialog-line flex items-center bg-[color-mix(in_srgb,var(--map-bg)_75%,transparent)] [backdrop-filter:blur(16px)]">
-            <button type="button" className="size-11.5 rounded-circle flex-none bg-transparent bg-(image:--tab-ink) text-tab-ink-text grid items-center justify-items-center cursor-pointer shadow-(--tab-ink-shadow) transition-[transform] active:transform-[scale(.94)] enabled:cursor-pointer" aria-label={p.playing ? 'Pause' : 'Play'} onClick={() => { if (!p.playing && t >= p.tMax) p.setT(0); p.setPlaying(x => !x) }}>
-              {p.playing ? <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><rect x="1" y="1" width="5" height="16" rx="1.5"/><rect x="10" y="1" width="5" height="16" rx="1.5"/></svg>
-                : <svg className="fill-current" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true"><path d="M2 1.5v15l13-7.5z"/></svg>}
-            </button>
-            <span className="lx-time fl-num">{t.toFixed(1)} s</span>
-            <input className="flex-1 appearance-none h-7.5 bg-transparent cursor-pointer [--f:0%] [&::-moz-range-track]:rounded-[3px] [&::-moz-range-track]:h-1 [&::-moz-range-track]:[background:linear-gradient(90deg,#7c8cff,#bf5af2)_0_0/var(--f)_100%_no-repeat,var(--progress)] [&::-moz-range-thumb]:size-4.5 [&::-moz-range-thumb]:rounded-circle [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:[box-shadow:0_0_0_6px_rgb(191_90_242/25%)] [&::-webkit-slider-thumb]:-mt-1.75 [&::-webkit-slider-thumb]:size-4.5 [&::-webkit-slider-thumb]:rounded-circle [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:[box-shadow:0_0_0_6px_rgb(191_90_242/25%)] [&::-webkit-slider-runnable-track]:rounded-[3px] [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:[background:linear-gradient(90deg,#7c8cff,#bf5af2)_0_0/var(--f)_100%_no-repeat,var(--progress)]" type="range" min={0} max={p.tMax} step={0.05} value={t} aria-label="Time into the lap"
-              style={{ '--f': `${t / p.tMax * 100}%` } as React.CSSProperties} onChange={e => scrubT(Number(e.target.value))}/>
-            <Choice label="Playback speed" value={p.rate} change={p.setRate} items={[[.5, '½×'], [1, '1×'], [2, '2×']]}/>
-            <button type="button" className="lx-chip" aria-pressed={p.follow} onClick={() => p.setFollow(!p.follow)}>Follow car</button>
-          </div>
-        </section>
-        <section data-own-motion="" className="card gap-3.5 flex flex-col min-h-[690px]">
-          <header className="lx-read-head gap-2.5 flex justify-between items-start">
-            <div><p className="eyebrow">At {t.toFixed(1)} s into the lap</p><h3 className="mt-1.5 text-[20px]">Live readout</h3></div>
-            {t > 0.05 && behind.k >= 0 && Number.isFinite(behind.v) && <span className="lx-chip tabular-nums" style={{ color: laps[ahead].colour, borderColor: laps[ahead].colour + '55' }}>
-              {laps[ahead].who.driver.code} ahead {Math.max(0, behind.v).toFixed(3)} s</span>}
-          </header>
-          {laps.map((l, k) => <Readout key={l.id + k} lap={l} d={at[k]} year={year}/>)}
-          <p className="eyebrow lx-went">Where the time went</p>
-          {sectors ? <div className="lx-sectors">{[0, 1, 2].map(s => {
-            const times = sectors.map(x => x[s]), order = times.map((v, k) => [v, k]).sort((a, b) => a[0] - b[0])
-            const [best, next] = [order[0], order[1]], g = next[0] - best[0]
-            const lead = laps[best[1]], left = best[1] === 0
-            return <div key={s} className="fl-num gap-2.5 border-t border-t-line flex items-center justify-between h-10.5"><span className="text-muted">Sector {s + 1}</span>
-              <div className="ml-auto rounded-[5px] w-30 h-2 bg-(color:--progress) relative"><i className="inset-y-0 rounded-[5px] absolute transition-[width] duration-300" style={{ [left ? 'right' : 'left']: '50%', width: `${Math.min(50, g / .15 * 50)}%`, background: lead.colour }}/></div>
-              <b className="w-24 text-right font-[680]" style={{ color: lead.colour }}>{lead.who.driver.code} {g.toFixed(3)}</b></div> })}</div>
-            : <Empty>No sector lines for this session.</Empty>}
-        </section>
+      <div ref={stage} className="scroll-mt-4">{road ? <Stage road={road} laps={laps} colours={colours} event={d.event.name} at={at} playing={playing} cam={cam} setCam={setCam} turn={frozen ?? 0} setTurn={i => freeze(i)}
+        follow={follow} mode={mode} setMode={setMode} view={view} gap={gap} onScrub={go}/>
+        : <Empty>No measured map of this layout yet, so there is no picture of the lap. The graph below plays all the same.</Empty>}</div>
+      <Strip laps={laps} turns={turns} length={length} height={road && road.climb ? m => road.height(Math.min(m, length - 1)) : null} d={at[follow]} frozen={frozen} playing={playing} play={play}
+        go={m => { if (frozen != null && road) { const i = road.turnOf(Math.min(m, length - 1)); if (i !== frozen) freeze(i) } else go(m) }} nudge={s => { setPlaying(false); setT(Math.max(0, Math.min(tMax, t + s))) }} rate={rate} setRate={setRate} follow={follow} setFollow={setBehind}/>
+      <div className="mt-6 grid gap-6">
+        {cards}
+        <Card eyebrow="Telemetry" title="Speed, pedals, gear and the gap" table={false}
+          actions={<div className="flex flex-wrap justify-end gap-2.5"><Choice label="Horizontal axis" value={axis} change={setAxis} items={[['distance', 'Distance'], ['time', 'Time']]}/>
+            <Choice label="Laps" value={stacked} change={setStacked} items={[[false, 'Overlay'], [true, 'Stacked']]}/></div>}>
+          <div className="px-2 pt-2.5 pb-1 rounded-[18px] bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={axis} stacked={stacked} t={t} onScrub={v => { setPlaying(false); setT(v) }}/></div>
+          <p className="pace-legend">{laps.map((l, k) => <span className="mr-4.5" key={k}><i className="mr-1.5 inline-block align-[-1px]" style={{ background: l.colour }}/>{l.who.driver.code} · {lapLabel(l.info)} · {lapClock(l.info.lap_time_s)}</span>)}</p>
+          <Method m={lapsMethod} lead="Drag anywhere on the graph: the cars above follow."/>
+        </Card>
       </div>
-      <section data-own-motion="" className="card">
-        <header className="card-head">
-          <div><p className="eyebrow">Telemetry</p><h2>Speed, pedals, gear and the gap</h2></div>
-          <div className="card-actions lx-actions">
-            <Choice label="Horizontal axis" value={p.axis} change={p.setAxis} items={[['distance', 'Distance'], ['time', 'Time']]}/>
-            <Choice label="Laps" value={p.stacked} change={p.setStacked} items={[[false, 'Overlay'], [true, 'Stacked']]}/>
-          </div>
-        </header>
-        <div className="px-2 pt-2.5 pb-1 rounded-[18px] bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={p.axis} stacked={p.stacked} t={t} onScrub={scrubT}/></div>
-        <p className="pace-legend">{laps.map((l, k) => <span className="mr-4.5" key={k}><i className={lxKey} style={{ background: l.colour }}/>{l.who.driver.code} · {lapLabel(l.info)} · {lapClock(l.info.lap_time_s)}</span>)}</p>
-        <Method m={lapsMethod} c={{ mini: MINI }} notes={[leftOut(d, laps)]}/>
-      </section>
     </>}
   </div>
 }
+const NONE: Turn[] = []
 
-/** The site's sliding segmented control over values that are not their labels. */
-function Choice<V>({ label, items, value, change }: { label: string; items: readonly (readonly [V, string])[]; value: V; change: (v: V) => void }) {
-  const names = items.map(i => i[1])
-  return <Segments label={label} options={names} value={items.find(i => i[0] === value)?.[1] ?? names[0]}
-    change={name => change(items.find(i => i[1] === name)![0])}/>
+const ROW = 'grid items-center gap-3.5 border-t border-line min-h-12.5 text-[14px]'
+/** Who was quicker in each sector, every bar on the scale of the largest gap. */
+function Sectors({ laps, lines, notes }: { laps: Lap[]; lines: number[]; notes: Note | null }) {
+  const times = lines.length === 2 ? laps.map(l => sectorTimes(l, lines)) : null
+  const rows = times ? [0, 1, 2].map(s => { const [a, b] = times.map((v, k) => [v[s], k]).sort((x, y) => x[0] - y[0]); return { s, who: a[1], by: b[0] - a[0] } }) : [], most = Math.max(.001, ...rows.map(r => r.by))
+  return <Card eyebrow="Comparison" title="Sector by sector" table={rows.length > 0 && sheet(rows, { Sector: r => r.s + 1, Quicker: r => who(laps, r.who), 'By (s)': r => r.by })}>
+    {rows.length ? <div className="mt-1">{rows.map(r => { const c = laps[r.who].colour
+      return <div key={r.s} className={`${ROW} grid-cols-[72px_minmax(0,1fr)_104px]`}><span className="text-muted">Sector {r.s + 1}</span>
+        <span className="relative h-3 rounded-[7px] bg-surface"><i className="absolute h-full rounded-[7px] transition-[width] duration-300" style={{ [r.who ? 'left' : 'right']: '50%', width: `${r.by / most * 48}%`, background: c }}/><i className="absolute -top-1.25 left-1/2 h-5.5 w-[1.5px] bg-quiet"/></span>
+        <b className="text-right tabular-nums" style={{ color: c }}>{code(laps, r.who)} {r.by.toFixed(3)}</b></div> })}</div> : <Empty>No sector lines were measured in this session.</Empty>}
+    <Method m={lapsMethod} notes={[notes]} lead={laps.length > 2 ? 'The quickest of the laps in each sector, and by how much over the next. The longest bar is the biggest gap.' : 'The longest bar is the biggest gap of this lap.'}/>
+  </Card>
 }
-
-function TrackKey({ mode, laps }: { mode: TrackMode; laps: Lap[] }) {
-  if (mode === 'faster') return <p className="pace-legend mt-1 mb-3">{laps.map((l, k) => <span key={k}><i className={lxKey} style={{ background: l.colour }}/>{l.who.driver.code} quicker</span>)}</p>
-  if (mode === 'braking') return <p className="pace-legend mt-1 mb-3"><span><i className={lxKey} style={{ background: '#ff453a' }}/>{laps[0].who.driver.code} braking</span>
-    {laps[1] && <span><i className="mr-1.5 rounded-[2px] inline-block w-3.5 h-0.75 align-[2px]" style={{ background: laps[1].colour }}/>{laps[1].who.driver.code} braking</span>}</p>
-  return <p className="pace-legend mt-1 mb-3"><span>{mode === 'speed' ? 'slow' : 'gear 1'}
-    <i className="inline-block" style={{ background: `linear-gradient(90deg, ${RAMP.join(', ')})` }}/>{mode === 'speed' ? 'fast' : 'gear 8'}</span></p>
-}
-
-function Readout({ lap, d, year }: { lap: Lap; d: number; year: number }) {
-  const k = indexAt(lap, d)
-  const speed = lap.speed[k], thr = lap.throttle[k], brake = lap.brake[k], gear = lap.gear[k]
-  return <div className="px-4.5 py-3.5 rounded-[20px] border border-[color-mix(in_srgb,var(--c)_35%,transparent)] bg-transparent bg-[linear-gradient(150deg,color-mix(in_srgb,var(--c)_12%,transparent),var(--surface-2)_55%)]" style={{ '--c': lap.colour } as React.CSSProperties}>
-    <div className="lx-gauge-head gap-2.5 flex items-center"><span className="rounded-[3px] flex-none inline-block w-1 h-5.5 bg-(color:--c)"/><b className="text-[16px]">{surname(lap.who.name)}</b>
-      <small className="text-quiet text-[12px]">{teamDisplayName(lap.who.driver.team.name, year)}</small>
-      <span className="lx-chip fl-num">{Math.round(d)} m{gear != null ? ` · gear ${gear}` : ''}</span></div>
-    <div className="lx-gauge-grid fl-num mt-3 gap-3.5 grid grid-cols-[1fr_1fr]">
-      <div><p className="eyebrow">Speed</p><span className={lxBig}>{Math.round(speed)}<small className={lxBigSmall}>km/h</small></span></div>
-      <div><p className="eyebrow">Throttle</p><span className={lxBig}>{Math.round(thr)}<small className={lxBigSmall}>%</small></span>
-        <div className={lxPb}><i className={lxPbI} style={{ width: `${Math.max(0, Math.min(100, thr))}%`, background: '#32d74b' }}/></div>
-        <p className="eyebrow lx-brake-name">Brake</p><div className={lxPb}><i className={lxPbI} style={{ width: `${brake ? 100 : 0}%`, background: '#ff453a' }}/></div></div>
-    </div>
-  </div>
+/** The four turns that gave the most, and what was different there. */
+function Won({ laps, turns, freeze }: { laps: Lap[]; turns: Turn[]; freeze: (i: number, look?: boolean) => void }) {
+  const all = turns.map((t, i) => ({ t, i })).sort((a, b) => b.t.margin - a.t.margin)
+  return <Card eyebrow="Comparison" title="Where the lap was won" table={sheet(all, { Turn: r => r.t.name, Quicker: r => who(laps, r.t.who), 'By (s)': r => r.t.margin, Why: r => reason(r.t) })}>
+    <div className="mt-1">{all.slice(0, 4).map(({ t, i }) => { const c = laps[t.who].colour
+      return <button key={t.name} type="button" className={`${ROW} w-full cursor-pointer grid-cols-[52px_minmax(0,1fr)_auto] py-2 text-left hover:bg-ink-3`} onClick={() => freeze(i, true)} aria-label={`Freeze turn ${t.name}`}>
+        <b className="text-[19px]">T{t.name}</b><span><b style={{ color: c }}>{who(laps, t.who)}</b> {reason(t)}</span><b className="tabular-nums" style={{ color: c }}>{t.margin.toFixed(3)} s</b></button> })}</div>
+    <Method m={lapsMethod} lead="Click a turn to freeze it in the picture."/>
+  </Card>
 }
 
 /** The laps left out of the shown laps' sessions, with the reason. */
@@ -320,117 +235,4 @@ function leftOut(d: EventLapExplorer, laps: Lap[]): Note | null {
   const shown = new Set(laps.map(l => l.info.session))
   const parts = d.sessions.filter(x => shown.has(x.session) && x.left_out.length > 0).map(x => `${SESSION_NAMES[x.session]}: ${x.left_out.join('; ')}`)
   return parts.length ? ['Not available', parts.join('. ') + '.'] : null
-}
-
-/** A popover list that closes on a click outside or Escape. */
-function usePop() {
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const dismiss = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('pointerdown', dismiss); addEventListener('keydown', esc)
-    return () => { document.removeEventListener('pointerdown', dismiss); removeEventListener('keydown', esc) }
-  }, [open])
-  return { open, setOpen, root }
-}
-
-/** The list itself: it opens on what is chosen now. */
-function Menu({ size, label, children }: { size: string; label: string; children: React.ReactNode }) {
-  const box = useRef<HTMLDivElement>(null)
-  useLeave(box, 'menu')
-  useEffect(() => { box.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'center' }) }, [])
-  return <div ref={box} className={`lx-pop p-3 left-0 top-[calc(100%_+_8px)] overflow-y-auto rounded-[18px] border border-dialog-line absolute z-30 bg-dialog [box-shadow:0_30px_60px_-20px_#000c] animate-[lx-pop_.18s_ease-out] ${size}`} role="listbox" aria-label={label}>{children}</div>
-}
-
-/** A lap in the comparison, or the slot for one: the driver above (any driver of the weekend), the driver's lap below
- *  (every qualifying, sprint and race lap of theirs). */
-function Slot({ lap, k, d, chosen, onPick, onRemove }: { lap?: Lap; k: number; d: EventLapExplorer; chosen: string[]; onPick: (id: string) => void; onRemove?: () => void }) {
-  const year = d.event.season
-  const pickDriver = (number: string) => {
-    const id = matchingLap(d.laps, lap?.info, number, chosen.filter(c => c !== lap?.id))
-    if (id) onPick(id)
-  }
-  return <div className="gap-2 relative grid content-start w-85 max-w-full">
-    <DriverBox lap={lap} k={k} d={d} onPick={pickDriver}/>
-    {lap && <LapBox lap={lap} d={d} chosen={chosen} onPick={onPick}/>}
-    {onRemove && <button type="button" className="-right-2 -top-2 size-6 rounded-circle border border-line absolute bg-dialog text-muted cursor-pointer enabled:cursor-pointer" aria-label={`Remove ${lap?.who.driver.code}'s lap`} onClick={onRemove}>×</button>}
-    {!lap && <p className="mx-1.5 text-quiet text-[12.5px]">{year >= 2025 ? 'Then any of their qualifying, sprint or race laps' : 'Then any of their qualifying laps'}</p>}
-  </div>
-}
-
-function DriverBox({ lap, k, d, onPick }: { lap?: Lap; k: number; d: EventLapExplorer; onPick: (number: string) => void }) {
-  const { open, setOpen, root } = usePop()
-  const year = d.event.season
-  const colour = (x: ExplorerDriver) => explorerColours([x.driver.team.name], year, currentMode())[0]
-  return <div className="relative" ref={root}>
-    {lap ? <button type="button" className="lx-lapcard fl-num pr-5 pl-4.5 py-3.5 w-full h-auto min-h-18 hover:border-[color:var(--c,var(--text))] hover:transform-[translateY(-1px)]" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
-      <span className="rounded-[3px] flex-none inline-block w-1.25 h-11 bg-(color:--c)"/>
-      <span className="lx-lapname gap-0.75 grid"><small className="eyebrow">{teamDisplayName(lap.who.driver.team.name, year)}</small><b className="text-[18px] font-[680]">{lap.who.name}</b></span>
-      <span className="ml-auto text-quiet text-[12px]" aria-hidden="true">▾</span>
-    </button>
-      : <button type="button" className="lx-lapcard pr-5 pl-4.5 py-3.5 border-line border-dashed w-full h-auto min-h-18 min-w-57.5 text-quiet shadow-none justify-center text-[15px] hover:border-[color:var(--c,var(--text))] hover:transform-[translateY(-1px)]" aria-expanded={open} onClick={() => setOpen(o => !o)}>＋ Add a {k === 1 ? 'second' : 'third'} driver</button>}
-    {open && <Menu size="w-[min(560px,92vw)] max-h-[420px]" label="Drivers of the weekend">
-      <p className="eyebrow">Drivers · qualifying and race result</p>
-      {d.drivers.map(x => <button key={x.driver.number} type="button" role="option" aria-selected={lap?.who.driver.number === x.driver.number}
-        className={`lx-pop-driver fl-num ${lxPopButton}`} onClick={() => { onPick(x.driver.number); setOpen(false) }}>
-        <i className="mr-1.5 size-2.5 rounded-circle inline-block align-[-1px]" style={{ background: colour(x) }}/><b>{x.driver.code}</b><span className="lx-pop-name truncate text-muted">{x.name}</span>
-        <span className="truncate text-muted">{x.quali_position ? `Q P${x.quali_position}` : ''}</span><span className="truncate text-muted">{x.race_position ? `Race P${x.race_position}` : ''}</span></button>)}
-    </Menu>}
-  </div>
-}
-
-function LapBox({ lap, d, chosen, onPick }: { lap: Lap; d: EventLapExplorer; chosen: string[]; onPick: (id: string) => void }) {
-  const { open, setOpen, root } = usePop()
-  const mine = d.laps.filter(l => l.number === lap.info.number)
-  const flags = lapFlags(lap.info)
-  const pick = (id: string) => { onPick(id); setOpen(false) }
-  const taken = (id: string) => chosen.includes(id) && lap.id !== id
-  return <div className="relative" ref={root}>
-    <button type="button" className="lx-lapbox fl-num hover:border-[color-mix(in_srgb,var(--c,var(--text))_70%,transparent)] hover:transform-[translateY(-1px)]" style={{ '--c': lap.colour } as React.CSSProperties} aria-expanded={open} onClick={() => setOpen(o => !o)}>
-      <span className="lx-lapname gap-0.5 grid min-w-0">
-        <span className="lx-lapmeta gap-1.75 flex items-center min-h-4.5"><small className="eyebrow">Lap</small>
-          {lap.info.compound && <Tyre compound={lap.info.compound}/>}
-          {lap.info.kind === 'race' && lap.info.tyre_life != null && <span className="text-muted text-[12px] whitespace-nowrap">{lap.info.tyre_life} {lap.info.tyre_life === 1 ? 'lap' : 'laps'} old</span>}
-          {flags.map(f => <span key={f} className={'lx-flag f-' + f.toLowerCase()} {...tip(FLAG_NAMES[f])}>{f}</span>)}</span>
-        <b>{lapLabel(lap.info)}</b></span>
-      <span className="ml-auto text-[20px] font-semibold tracking-[-.03em]">{lapClock(lap.info.lap_time_s)}</span>
-      <span className="text-quiet text-[12px]" aria-hidden="true">▾</span>
-    </button>
-    {open && <Menu size="w-[min(620px,92vw)] max-h-[460px]" label={`${lap.who.driver.code}'s laps`}>
-      {d.sessions.map(x => {
-        const here = mine.filter(l => l.session === x.session)
-        if (!here.length) return null
-        const wet = x.wet ? ' · wet' : ''
-        if (x.session === 'qualifying' || x.session === 'sprint_qualifying') {
-          const best = here.find(l => l.kind === 'best'), runs = here.filter(l => l.kind === 'run')
-          return <div key={x.session} className="lx-pop-group">
-            <p className="eyebrow">{SESSION_NAMES[x.session]}{wet} · quickest lap and runs from the pits</p>
-            <div className="py-0.75 gap-2 border-t border-t-line flex items-center">
-              {best && <button type="button" className={`lx-pop-best fl-num ${lxPopButtonClass}`} role="option" aria-selected={lap.id === best.id} disabled={taken(best.id)} {...tip(taken(best.id) && { who: 'Already on the graph', why: 'Pick another lap to compare it with.' })} onClick={() => pick(best.id)}>
-                <b>Quickest</b><span className="text-muted">{best.position ? `P${best.position}` : ''}</span><span className="text-muted">{lapClock(best.lap_time_s)}</span></button>}
-              <span className="lx-pop-runs gap-1 flex flex-wrap">{runs.map(r => <button key={r.id} type="button" role="option" aria-selected={lap.id === r.id} disabled={taken(r.id)}
-                className={`fl-num ${lxPopButtonClass}`} {...tip({ who: `${r.segment ?? 'Run'} run ${r.run}`, big: lapClock(r.lap_time_s), tyre: r.compound ? { compound: r.compound } : undefined, flag: r.traffic ? 'Another car within 2 s ahead' : undefined })}
-                onClick={() => pick(r.id)}>{r.segment ?? 'R'}·{r.run} {lapClock(r.lap_time_s).slice(2)}{r.traffic ? '*' : ''}</button>)}</span>
-            </div>
-          </div>
-        }
-        const fastest = Math.min(...here.map(l => l.lap_time_s))
-        return <div key={x.session} className="lx-pop-group">
-          <p className="eyebrow">{SESSION_NAMES[x.session]}{wet} · every lap · position at the end of the lap</p>
-          <div className="pt-1 gap-x-2 gap-y-0.5 border-t border-t-line grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">{here.map(l => {
-            const f = lapFlags(l)
-            return <button key={l.id} type="button" role="option" aria-selected={lap.id === l.id} disabled={taken(l.id)}
-              className={`${lxPopButton} lx-race-lap fl-num` + (l.lap_time_s === fastest ? ' is-best' : '')} onClick={() => pick(l.id)}
-              {...tip({ who: `Lap ${l.lap}`, big: lapClock(l.lap_time_s), say: l.lap_time_s === fastest ? 'the driver\'s quickest' : undefined, tyre: { compound: l.compound }, flag: f.map(x => FLAG_NAMES[x]).join(', ') || undefined })}>
-              <b>L{l.lap}</b><span className={isBestSpan}>{lapClock(l.lap_time_s)}</span><Tyre compound={l.compound}/><span className="text-muted text-[12px] whitespace-nowrap [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]">{l.tyre_life ?? ''}</span>
-              <span className={isBestSpan}>{l.position ? `P${l.position}` : ''}</span><span className="lx-flags gap-0.75 overflow-hidden text-muted flex [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:text-[#bf5af2] [.lx-race-lap.is-best>&]:[&:nth-of-type(1)]:font-[650]">{f.map(x => <i key={x} className={'lx-flag f-' + x.toLowerCase()}>{x}</i>)}</span>
-            </button>
-          })}</div>
-        </div>
-      })}
-      {mine.some(l => l.traffic) && <p className="mx-1.5 mt-2 mb-0.5 text-quiet text-[11.5px]">* another car within 2 s ahead on that lap</p>}
-    </Menu>}
-  </div>
 }
