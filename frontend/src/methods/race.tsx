@@ -6,9 +6,12 @@ const at = (view: string) => `/analysis?view=${view}`
 export const storyGaps = method<{ max: number }>({ id: 'story-gaps', area: 'Race', card: 'Gaps to the leader', at: at('race-story'), parts: c => [
   ['The figure', "Each car's gap to the leader at the end of every lap."], ['Edge', `Gaps beyond ${c.max ?? 'the chart\'s limit in'} s are drawn at the bottom edge.`]] })
 
-export const storyPace = method({ id: 'story-pace', area: 'Race', card: 'Smoothed lap times', at: at('race-story'), parts: () => [
+export const storyPace = method({ id: 'story-pace', area: 'Race', card: 'Who was quick, and when', at: at('race-story'), parts: () => [
+  ['The laps', <>Every racing lap against the middle (median) of the field's <T k="clean">clean laps</T> with the same number, so fuel and the state of the track change nothing. A lap needs at least five clean cars. The first lap, laps in and out of the pits, deleted laps and laps behind a safety car are left empty; a lap in traffic or with a yellow flag is drawn smaller.</>],
+  ['Colour', 'Teal is quicker than the field, rose slower; the tenth of the laps furthest from the field in full colour. A purple edge: the quickest car of that lap.'],
+  ['Middle', "The median of the driver's clean laps against the field; at least five laps. Laps in traffic do not count, they say more about the car ahead."],
   ['The lines', <>A rolling median of five <T k="clean">clean laps</T>; higher is quicker.</>],
-  ['Colour', 'The six highest finishers in colour, the rest of the field in grey (everyone in colour with All).'],
+  ['Lines in colour', 'The six highest finishers in colour, the rest of the field in grey (everyone in colour with All).'],
   ['Edge', 'The slowest 5 % of the smoothed values are drawn at the bottom edge.']] })
 
 export const storyStints = method({ id: 'story-stints', area: 'Race', card: 'Stint by stint', at: at('race-story'), parts: () => [
@@ -128,14 +131,16 @@ const PAIR: Part[] = [
   ['Undercut and overcut', <>An <T k="undercut">undercut</T>: the car behind stops first. An overcut: the car ahead stops first and the car behind stays out.</>],
   ['Worked', 'When the car that was behind came out ahead once both had stopped. Gain: seconds the first stop made up.']]
 
-export const undercuts = method({ id: 'undercuts', area: 'Race', card: 'Who gained by stopping first', at: at('strategies'), parts: () => [...PAIR,
+export const undercuts = method({ id: 'undercuts', area: 'Race', card: 'Stop first, or stay out: one race', at: at('strategies'), parts: () => [...PAIR,
+  ['The road', 'Each car stands at its gap behind the other on the lap before the first stop; in full colour when it came out ahead.'],
   ['Before and after', 'How far the first stopper was behind (+) or ahead (−) of the other car.']] })
-export const undercutOdds = method({ id: 'undercut-odds', area: 'Race', card: 'When an undercut works', at: at('strategies'), parts: () => [...PAIR,
+export const undercutOdds = method({ id: 'undercut-odds', area: 'Race', card: 'Stop first, or stay out: the season', at: at('strategies'), parts: () => [...PAIR,
   ['The gap', 'Between the two cars at the end of the lap before the first one stops.'],
   ['Which races', 'Every Grand Prix from 2018 up to the season shown.'],
   ['What it is not', 'A count of what happened, not a forecast: teams try an undercut when they expect it to work, and the quicker car is often the one behind.'],
-  ['Circuits', 'Those with at least 10 undercuts. The bar is the 80 % range: where the true share lies eight times in ten.'],
-  ['Gain when first', "The team's median seconds made up over the pairs where its car stopped first, and how many."]] })
+  ['Colours', 'Teal where it worked at least half the time, rose where it did not; stronger the further from half.'],
+  ['Circuits', 'Those with at least 10 undercuts. In the list, the bar is the 80 % range: where the true share lies eight times in ten.'],
+  ['Made up', "The team's median seconds made up over the pairs where its car stopped first, and how many."]] })
 export const undercutTracks = method({ id: 'undercut-tracks', area: 'Race', card: 'What stopping first gained', at: at('strategies'), parts: () => [
   ['The bar', 'The median seconds the first stop made up at each race: right of the line gained, left of it lost.'],
   ['The boxes', 'Every undercut (the car behind stopped first) and overcut (it stayed out longer); filled when the car behind came out ahead once both had stopped.'],

@@ -34,6 +34,10 @@ func (s *Store) LapSessions(ctx context.Context, event string) (LapSessionsRespo
 	return out, rows.Err()
 }
 
+// A lap is compared with the field when at least this many cars drove it clean, and a driver over the race when at least
+// this many of their own clean laps were.
+const fieldCars, fieldLaps = 5, 5
+
 // Laps: one session's laps, column by column, optionally for some drivers (by driver id or code).
 func (s *Store) Laps(ctx context.Context, event, session string, drivers []string) (LapsResponse, error) {
 	ev, err := s.history.EventByKey(ctx, event)
@@ -41,20 +45,26 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		return LapsResponse{}, err
 	}
 	rows, err := s.pool.Query(ctx, `
+		with session as (select * from analysis.laps_current where event_key = $1 and session = $2),
+		field as (
+			select lap_number, percentile_cont(0.5) within group (order by lap_time_s) as middle
+			from session where clean and lap_time_s is not null group by lap_number having count(*) >= $4)
 		select coalesce(driver_id, driver_code), coalesce(driver_code, ''), coalesce(driver_number, ''), coalesce(team_id, ''),
 		       coalesce(team_name, ''), lap_number, lap_time_s, sector1_s, sector2_s, sector3_s, position, stint, compound,
 		       tyre_age, coalesce(pit_in, false), coalesce(pit_out, false), track_status, coalesce(deleted, false),
-		       coalesce(clean, false), speed_st, lap_end_s, gap_finish, fresh_tyre
-		from analysis.laps_current
-		where event_key = $1 and session = $2 and (coalesce(cardinality($3::text[]), 0) = 0 or driver_id = any($3) or lower(driver_code) = any($3))
-		order by driver_number, lap_number`, event, session, drivers)
+		       coalesce(clean, false), speed_st, lap_end_s, gap_finish, fresh_tyre,
+		       case when lap_number > 1 and not coalesce(pit_in, false) and not coalesce(pit_out, false) and not coalesce(deleted, false)
+		            and coalesce(track_status, '') !~ '[4-7]' then lap_time_s - middle end
+		from session left join field using (lap_number)
+		where (coalesce(cardinality($3::text[]), 0) = 0 or driver_id = any($3) or lower(driver_code) = any($3))
+		order by driver_number, lap_number`, event, session, drivers, fieldCars)
 	if err != nil {
 		return LapsResponse{}, err
 	}
 	defer rows.Close()
 	out := LapsResponse{Event: ev, Session: session, Drivers: []LapsDriver{}}
 	c := &out.Columns
-	seen := map[string]bool{}
+	seen, against := map[string]bool{}, map[string][]float64{}
 	for rows.Next() {
 		var id, code, number, teamID, teamName string
 		var lap int
@@ -62,10 +72,10 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		var pos, stint *int
 		var comp, track *string
 		var pin, pout, del, clean bool
-		var end, gap *float64
+		var end, gap, field *float64
 		var fresh *bool
 		if err := rows.Scan(&id, &code, &number, &teamID, &teamName, &lap, &lt, &s1, &s2, &s3, &pos, &stint, &comp, &age,
-			&pin, &pout, &track, &del, &clean, &trap, &end, &gap, &fresh); err != nil {
+			&pin, &pout, &track, &del, &clean, &trap, &end, &gap, &fresh, &field); err != nil {
 			return out, err
 		}
 		if !seen[id] {
@@ -78,6 +88,10 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 		c.PitIn, c.PitOut, c.Track = append(c.PitIn, pin), append(c.PitOut, pout), append(c.Track, track)
 		c.Deleted, c.Clean, c.SpeedTrap = append(c.Deleted, del), append(c.Clean, clean), append(c.SpeedTrap, trap)
 		c.LapEndS, c.GapAheadS, c.FreshTyre = append(c.LapEndS, end), append(c.GapAheadS, gap), append(c.FreshTyre, fresh)
+		c.VsFieldS = append(c.VsFieldS, field)
+		if field != nil && clean {
+			against[id] = append(against[id], *field)
+		}
 	}
 	if err := rows.Err(); err != nil {
 		return out, err
@@ -85,6 +99,12 @@ func (s *Store) Laps(ctx context.Context, event, session string, drivers []strin
 	out.Count = len(c.Lap)
 	if out.Count == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s laps for %s", session, event)
+	}
+	for i, d := range out.Drivers {
+		if v := against[d.ID]; len(v) >= fieldLaps {
+			m := medianOf(v)
+			out.Drivers[i].VsFieldS = &m
+		}
 	}
 	results, err := s.officialResults(ctx, event, session)
 	if err != nil {

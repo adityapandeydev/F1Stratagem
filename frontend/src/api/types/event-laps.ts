@@ -27,6 +27,7 @@ export interface LapColumns {
   stint: (number | null)[]
   track_status: (string | null)[]
   tyre_age: (number | null)[]
+  vs_field_s: (number | null)[]
 }
 export interface LapsDriver {
   behind_s: number | null
@@ -35,6 +36,7 @@ export interface LapsDriver {
   number: string
   place: number | null
   team: TeamRef
+  vs_field_s: number | null
 }
 export interface TeamRef {
   id: string

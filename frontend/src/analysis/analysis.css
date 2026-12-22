@@ -126,7 +126,6 @@
 
 /* top speed */
 .cp-compare-pick .round-options { left: 0; right: auto; }
-.ts-trade .cp-axis { font-size: 13px; }
 
 /* car envelope */
 .env-table .cp-sort { flex-direction: column; align-items: center; text-align: center; }
@@ -183,7 +182,6 @@
 }
 
 /* top speed */
-.ts-tile { display: grid; gap: 4px; align-content: start; }
 .ts-one .ts-tow { display: block; columns: 2; column-gap: 40px; }
 .ts-one .ts-tow li { break-inside: avoid; margin-bottom: 2px; }
 @media (max-width: 900px) { .ts-one .ts-tow { columns: 1; } }
@@ -238,10 +236,8 @@
 .analysis td.v-none { color: var(--muted); text-align: center; background: repeating-linear-gradient(135deg, var(--line) 0 3px, transparent 3px 7px); }
 
 /* Cornering style */
-.cst-pair .pace-team { white-space: normal; }
 .cst-table th:not(:first-child), .cst-table td:not(:first-child) { text-align: right; }
 .cst-closeup-bar .seg { flex-wrap: wrap; }
-@media (max-width: 700px) { .cst-pair > .pace-team { grid-column: 1 / -1; } }
 
 /* a tile table never scrolls up and down inside its card (only sideways on a narrow screen when it cannot fit) */
 .analysis .tg-table-wrap:has(> .vt) { overflow-y: hidden; }
@@ -283,7 +279,6 @@
 .analysis .pit-table td:last-child { white-space: normal; min-width: 0; }
 .analysis .pit-table .pit-note { display: block; margin-top: 2px; }
 .analysis .pit-table th { white-space: nowrap; letter-spacing: .08em; }
-.analysis .pit-table .uc-cars .uc-car + .uc-car { margin-top: 4px; }
 .analysis .pit-table th { white-space: normal; vertical-align: bottom; }
 
 /* Passing places: map with a bubble per turn, ranked turns beside it */

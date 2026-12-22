@@ -2,7 +2,7 @@ import { Hold } from '../motion/Hold'
 import { Frames, type FrameSet } from '../ui/Frames'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
-import { storyGaps, storyPace } from '../methods/race'
+import { storyGaps } from '../methods/race'
 import { SeasonEventsCards } from './RaceEvents'
 import { RaceSummaryCard } from './RaceSummary'
 import { Link } from 'react-router'
@@ -26,6 +26,7 @@ import { Duel } from './Duel'
 import { CrewLoss } from './CrewLoss'
 import { StintChart, StintLegend } from './StrategyViews'
 import { Plans } from './Plans'
+import { QuickWhen } from './QuickWhen'
 import { StopLanes } from './StopLanes'
 import { useResults } from './names'
 import { storyPicture } from './StoryPicture'
@@ -43,7 +44,7 @@ function build(data: EventLaps): Driver[] {
   for (let i = 0; i < c.lap.length; i++) {
     const list = by.get(c.driver[i]) ?? []
     list.push({ lap: c.lap[i], time: c.lap_time_s[i], end: c.lap_end_s[i], position: c.position[i], stint: c.stint[i], compound: c.compound[i],
-      age: c.tyre_age[i], pitIn: c.pit_in[i], pitOut: c.pit_out[i], clean: c.clean[i], track: c.track_status[i], fresh: c.fresh_tyre[i] })
+      age: c.tyre_age[i], pitIn: c.pit_in[i], pitOut: c.pit_out[i], clean: c.clean[i], track: c.track_status[i], fresh: c.fresh_tyre[i], vsField: c.vs_field_s[i] })
     by.set(c.driver[i], list)
   }
   const seen = new Map<string, number>()
@@ -56,7 +57,7 @@ function build(data: EventLaps): Driver[] {
   return data.drivers.map(d => {
     const laps = (by.get(d.id) ?? []).sort((a, b) => a.lap - b.lap)
     return { id: d.id, code: d.code || d.id.slice(0, 3).toUpperCase(), team: d.team.name, step: step.get(d.id) ?? 0, laps, byLap: new Map(laps.map(l => [l.lap, l])),
-      place: d.place, behind: d.behind_s }
+      place: d.place, behind: d.behind_s, vsField: d.vs_field_s }
   })
 }
 
@@ -122,7 +123,7 @@ function RaceStoryFor({ year, round, session, race, switcher }: { year: number; 
       share={storyPicture({ drivers, names, summary: summary.status === 'ok' ? summary.data : null, when: [`${year} · Round ${round}`, race?.event.name ?? ''], year, session: id })}><PositionChart drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
     <Card className="champ-full" eyebrow="Race trace" title="Gap to the leader" table={false}><RaceTrace drivers={drivers} hi={hi} year={year} focus={focus} neutral={neutral}/></Card>
     <Card className="champ-full" eyebrow="Lap times" title="Every clean lap, driver by driver" table={false}><LapRows drivers={drivers} year={year} focus={focus}/></Card>
-    <Card className="champ-full" eyebrow="Pace" title="Smoothed lap times" table={false}><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></Card>
+    <QuickWhen drivers={drivers} neutral={neutral} year={year} focus={focus} setFocus={setFocus}><Smoothed drivers={drivers} hi={new Set([...hi].slice(0, scope === 'Top 10' ? 6 : hi.size))} year={year} focus={focus} neutral={neutral}/></QuickWhen>
     <Duel drivers={drivers} ends={new Map(results.map(r => [r.driver.id, r.position_text] as const))} year={year} neutral={neutral} names={names} race={race ? shortName(race.event.name) : `round ${round}`}/>
     <div className={`[&.rs-stack]:gap-(--section-gap) [&.rs-stack]:grid ${traffic === 'Chart' ? 'pace-pair' : 'rs-stack'}`}>
       <RaceConsistency year={year} round={round} session={id} laps={ev.status === 'ok' ? ev.data.laps : null} steps={new Map(drivers.map(d => [d.code, d.step]))}/>
@@ -226,11 +227,11 @@ function Smoothed({ drivers, hi, year, focus, neutral }: ChartProps) {
   // the slowest 5 % (wet laps, a slow first stint) drawn at the bottom edge so the race's dry pace keeps the height
   const y = (v: number) => T + (Math.min(v, vhi) - vlo) / Math.max(.5, vhi - vlo) * (Hd - T - B)
   const ticks = [vlo, (vlo + vhi) / 2, vhi]
-  return <><div className="overflow-x-auto"><svg viewBox={`0 0 ${Wd} ${Hd}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Smoothed lap times">
+  return <div className="overflow-x-auto"><svg viewBox={`0 0 ${Wd} ${Hd}`} className={`pace-lines ${paceLines}`} role="img" aria-label="Smoothed lap times">
     <Bands neutral={neutral} x={xLap(laps)} top={T} bottom={Hd - B}/>
     <Axes laps={laps} y={y} ticks={ticks} label={fmtLap}/>
     {lines(drivers, laps, (l, d) => { const v = smooth.get(d.id)?.get(l.lap); return v == null ? null : y(v) }, focus, year, true, hi)}
-  </svg></div><Method m={storyPace}/></>
+  </svg></div>
 }
 
 /** Strategies: every driver's stints across the race, in finishing order. */
@@ -259,9 +260,7 @@ function StrategiesFor({ year, round, session, switcher }: { year: number; round
     {id === 'race' && <SafetyCarLuck year={year} round={round}/>}
     {events && <Plans d={events} year={year}/>}
     <RacePitStops year={year} round={round} session={id}/>
-    <div className="my-(--section-gap) gap-(--section-gap) grid items-start grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] [&&]:upto-1100:grid-cols-[1fr]">
-      {pits.status === 'ok' ? <CrewLoss crews={pits.data.crews} year={year}/> : <span/>}
-      <RaceUndercuts year={year} round={round} session={id}/>
-    </div>
+    {pits.status === 'ok' && <CrewLoss crews={pits.data.crews} year={year}/>}
+    <RaceUndercuts year={year} round={round} session={id}/>
   </Gate>
 }

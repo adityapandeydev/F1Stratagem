@@ -96,12 +96,8 @@ const NO_TOW = (old?: boolean): Part => ['No tow', <>Laps more than 1 s behind t
 export const tsSeason = method<{ who: string }>({ id: 'top-season', area: 'Car', card: 'Qualifying top speed', at: at('top-speed'), parts: c => [
   ['The figure', <>In each qualifying session, the {c.who === 'Teams' ? "team's" : c.who === 'Drivers' ? "driver's" : "team's or driver's"} highest speed at any of the four speed traps on a lap with no tow (more than 1 s behind the car ahead at every timing line), against the median's. The season figure averages those, leaving out each one's best and worst session; + is faster than the median.</>],
   ['Which laps', "Laps within 107 % of the session's fastest."],
-  ['Reading it', "Top speed shows the car's straight-line trim (wing level and engine), not only its power."]] })
-
-export const tsTrim = method<{ who: string }>({ id: 'top-trim', area: 'Car', card: 'Straights against corners', at: at('top-speed'), parts: c => [
-  ['Across', `Qualifying top speed against the median ${c.who === 'Drivers' ? 'driver' : 'team'} (km/h, as in the card above).`],
-  ['Up', 'The typical gap through slow, medium and fast corners to the quickest: the average of the three Car profile columns; higher is closer to the quickest.'],
-  ['Reading it', 'A car trimmed for low drag sits to the right and lower, one with more wing to the left and higher; the best cars are high and to the right.']] })
+  ['In the corners', 'The typical gap through slow, medium and fast corners to the quickest: the average of the three Car profile columns.'],
+  ['Reading it', "A line that falls from left to right is a car trimmed for low drag, one that climbs a car with more wing. Top speed shows that trim (wing level and engine), not only the engine's power."]] })
 
 export const tsLaps = method<{ year: number; quali: boolean }>({ id: 'top-laps', area: 'Car', card: 'Every lap\'s top speed', at: at('top-speed'), parts: c => [
   TRAP, NO_TOW(c.year == null ? undefined : c.year <= 2025),
@@ -110,9 +106,9 @@ export const tsLaps = method<{ year: number; quali: boolean }>({ id: 'top-laps',
   ['Ranking', 'Click a column to rank by it; the quickest in each column is in purple.']] })
 
 export const tsDrag = method({ id: 'top-drag', area: 'Car', card: 'Low drag or high downforce', at: at('top-speed'), parts: () => [
-  ['Across', "The driver's best top speed on a lap without a tow (their best if every lap was towed)."],
-  ['Up', <>The average <T k="apex">apex speed</T> over the session's corners on their measured lap (Car profile), flat-out turns left out.</>],
-  ['Reading it', "Dashed lines: the field's medians. Right is quicker on the straight; up is quicker through the corners."]] })
+  ['On the straight', "The driver's best top speed on a lap without a tow (their best if every lap was towed)."],
+  ['In the corners', <>The average <T k="apex">apex speed</T> over the session's corners on their measured lap (Car profile), flat-out turns left out.</>],
+  ['Reading it', "Both lists run from the quickest down. A line that falls from left to right is a car trimmed for low drag, one that climbs a car with more wing."]] })
 
 export const tsTow = method<{ year: number }>({ id: 'top-tow', area: 'Car', card: 'What the tow gave', at: at('top-speed'), parts: c => [
   ['The figure', 'The median top speed on laps within 1 s of the car ahead at a timing line, minus the median on laps in clear air; drivers with at least 3 laps of each.'],

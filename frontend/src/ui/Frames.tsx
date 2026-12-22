@@ -10,7 +10,6 @@ type Row = Frame | { side: Frame[]; cols?: string }
 type Set = (year?: number) => Row[]
 
 const two = (...side: Frame[]) => ({ side })
-const tiles = (n: number, title: string[]): Row => ({ side: Array.from({ length: n }, (_, i): Frame => ['figure', 156, undefined, title[i]]), cols: `repeat(${n},minmax(0,1fr))` })
 const podium: Row = { side: [['bars', 496], ['bars', 518], ['bars', 496]], cols: 'repeat(3,minmax(0,1fr))' }
 const season = (y?: number, s = '') => `${y ?? ''} season${s}`
 
@@ -26,8 +25,8 @@ const SETS = {
   'car-season': y => [['matrix', 1075, 'How the car changed through the season', season(y, ' · qualifying · one team, race by race')]],
   'who-gets-what': () => [['sides', 886, 'Who gets what from the car']],
   'saturday-sunday': () => [['bars', 633, undefined, 'Saturday vs Sunday']],
-  'top-speed': y => [tiles(4, ['Quickest on the straights', 'Slowest on the straights', 'Spread', "Season's top speed"]), ['bars', 633, `${y} qualifying top speed`, 'Top speed'], ['dots', 708, 'Straights against corners', 'Top speed']],
-  'top-speed-race': () => [tiles(4, ['Top speed', 'Without a tow', 'Biggest tow', 'Laps counted']), ['ranges', 823, 'Every lap at the speed trap', 'Top speed'], two(['dots', 938, undefined, 'Straights against corners'], ['bars', 938, 'Gear and rpm at top speed', 'Gearing'])],
+  'top-speed': y => [['sides', 847, undefined, season(y, ' · qualifying')]],
+  'top-speed-race': () => [['sides', 828, undefined, 'Qualifying'], ['ranges', 703, 'Every lap at the speed trap'], ['bars', 617, 'Gear and rpm at top speed', 'Gearing']],
   reliability: () => [['matrix', 936, undefined, 'Reliability'], ['bars', 512, 'What broke, and how often', 'Reliability']],
   'fastest-laps': () => [{ side: [['map', 582, 'Who owned each sector', 'Sectors'], ['figure', 582, undefined, 'Quickest lap']], cols: 'minmax(0,1.45fr) minmax(0,1fr)' }, ['table', 1208, "Each driver's quickest lap", 'Fastest laps'], ['bars', 844, 'Best sector gaps', 'Sectors']],
   overtaking: y => [{ side: [['sides', 989, `${y}: places made on track`, 'Overtaking'], ['bars', 989, 'Passes per race', 'Races']], cols: 'minmax(0,1.5fr) minmax(0,1fr)' }],
@@ -38,7 +37,7 @@ const SETS = {
   'race-events': () => [['bars', 629, 'Cars that did not finish', 'Reliability'], ['bars', 991, 'Safety cars by circuit', 'Neutralisations'], ['table', 1708, 'Every race', 'Race events']],
   'race-story': () => [['list', 415, 'What happened', 'Race summary'], ['lines', 595, 'Lap by lap', 'Positions'], ['lines', 641, 'Gap to the leader', 'Race trace'], ['ranges', 813, 'Every clean lap, driver by driver', 'Lap times']],
   'race-details': () => [['bars', 827, 'The details', 'Race summary']],
-  strategies: () => [['table', 1142, undefined, 'Pit crews'], ['sides', 1166, undefined, 'Undercuts'], two(['bars', 1216, 'What a stop cost', 'Tracks'], ['bars', 1216, 'What stopping first gained', 'Tracks'])],
+  strategies: () => [['table', 1142, undefined, 'Pit crews'], ['lanes', 1497, 'Stop first, or stay out?', 'Undercut and overcut · since 2018'], two(['bars', 1216, 'What a stop cost', 'Tracks'], ['bars', 1216, 'What stopping first gained', 'Tracks'])],
   'strategies-race': () => [['lanes', 667, 'Every stint', 'Strategies'], ['lanes', 503, 'When they stopped', 'Pit stops'], ['table', 710, 'What each plan was worth', 'Strategy families']],
   tyres: () => [two(['sides', 1005, 'Easier or harder on the tyres', 'Teams'], ['sides', 1005, 'Easiest and hardest', 'Drivers']), ['matrix', 413, 'Tyre wear race by race', 'Races']],
   'tyres-race': () => [['lines', 718, 'What the tyres cost as they age'], ['lanes', 812, 'Every stint on its own', 'Stints']],
@@ -47,7 +46,7 @@ const SETS = {
   'best-drives': () => [['figure', 809, undefined, 'Every season since 2018'], ['table', 661]],
   champions: () => [['figure', 549, 'How hard was it to win?', 'Their titles, with an average driver in their place'], ['lines', 754, 'How close the field was', 'Every season since 1950'], ['dots', 640, 'The title car']],
   driver: () => [['figure', 402, 'How hard was it to win?', 'Their titles, with an average driver in their place'], ['lines', 750, 'Their career, year by year'], ['lines', 692, 'How close the field was', 'Every season since 1950']],
-  'cornering-style': () => [{ side: [['dots', 836, 'Speed kept to the slowest point, speed gained to the exit'], ['list', 836, undefined, 'Same car, two ways through a corner']], cols: 'minmax(0,1.2fr) minmax(0,1fr)' }, ['table', 868, 'Each driver against the field']],
+  'cornering-style': () => [['lines', 957]],
   'driver-swap': () => [{ side: [['lanes', 890, undefined, 'Pace rank against the recorded field'], ['sides', 890, 'What he brings', 'Why']], cols: 'minmax(0,1.3fr) minmax(0,1fr)' }],
   rookies: () => [['lines', 811], ['matrix', 1033, 'Every rookie, race by race'], ['bars', 802, 'Who was quickest, and who learned fastest']],
   teammates: y => [['lanes', 641, 'Every pair on one line', 'Tug of war'], ['bars', 745, 'Race by race', y ? `Teammates · ${y} season` : 'Teammates']],

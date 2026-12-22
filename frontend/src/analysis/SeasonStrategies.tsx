@@ -1,5 +1,5 @@
 import { Frames } from '../ui/Frames'
-import type { CSSProperties, ReactNode } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -10,19 +10,21 @@ import { teamDisplayName } from '../theme/teamColours'
 import { pitCrews, undercutOdds } from '../methods/race'
 import { HeatLegend } from './HeatLegend'
 import { count } from './Tyre'
+import { CircuitLine, Dots, Road, ShareBar, Works, rate } from './StopRoad'
 import { FirstStop, StopCost } from './StopTracks'
+import { Segments } from '../championship/Segments'
+import { sheet } from '../share/sheet'
+import { usePhone } from '../ui/phone'
 import { of, signed } from './Undercuts'
 import type { RaceSummary } from '../api/types/season-races'
 import type { PitCrew, SeasonPitStops } from '../api/types/season-pit-stops'
-import type { SeasonUndercuts, Share, UndercutBand } from '../api/types/season-undercuts'
+import type { SeasonUndercuts, Share } from '../api/types/season-undercuts'
 import { tip } from '../ui/tip'
 
 const h3 = 'mb-3 text-[14.5px] font-[650]'
 const h3Small = 'ml-2 text-muted text-[12.5px] font-[450]'
 const AMBER = 'bg-[#d98a00] light:bg-[#c27a00]'
-const BLUE = 'bg-[#3987e5] light:bg-[#2a78d6]'
 const vs = (v: number) => (Math.abs(v) < .005 ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(2)
-const rate = (s: Share) => s.n ? s.k / s.n * 100 : 0
 
 /** A season's pit stops and undercuts: the crews, when an undercut works, and both race by race. */
 export function SeasonStrategies({ year, races }: { year: number; races: RaceSummary[] }) {
@@ -128,48 +130,38 @@ function SlowShare({ d }: { d: SeasonPitStops }) {
   </section>
 }
 
-/** When an undercut works: by the gap, by how long the other car stays out, by circuit; and each team's season. */
+/** When stopping first works: by the gap, by how long the other car stays out, by circuit; and each team's season. */
 function Undercuts({ d }: { d: SeasonUndercuts }) {
-  const o = d.odds, at = (v: number) => v * 100
+  const [view, setView] = useState<'Map' | 'List'>('Map'), phone = usePhone(), map = view === 'Map' && !phone
+  const o = d.odds, at = (v: number) => v * 100, waits = o.waits.filter(b => b.worked.n), grows = waits.length > 1 && rate(waits[waits.length - 1].worked) > rate(waits[0].worked)
   const notes: (Note | false)[] = [
     ['Pairs with a penalty', 'A pair in which a car served a penalty at its stop is left out: the penalty decides it, not the undercut.'],
     o.few > 0 && ['Circuits not listed', `${count(o.few, 'circuit')} had fewer than ${o.min_tried} undercuts.`],
   ]
-  return <Card className="champ-full" eyebrow="Undercuts" title={o.undercuts.n ? `An undercut works ${rate(o.undercuts).toFixed(0)}% of the time, an overcut ${rate(o.overcuts).toFixed(0)}%` : 'No undercuts yet'}>
-    <div className="gap-12 grid grid-cols-2 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
-      <Bands title="The gap to the car ahead" small="undercuts that came out ahead, since 2018" bands={o.gaps} label={b => `${b.from} to ${b.to} s`}/>
-      <Bands title="How long the car ahead stays out" small="laps until it stops too" bands={o.waits} label={b => count(b.from, 'lap')}/>
+  const share = (what: string, name: string, s: { k: number; n: number }) => ({ what, name, s })
+  const table = sheet([share('All', 'stopping first', o.undercuts), share('All', 'staying out', o.overcuts), ...o.gaps.map(b => share('Stopping first, by the gap', `${b.from} to ${b.to} s behind`, b.worked)), ...o.waits.map(b => share('Stopping first, by how long the car ahead stays out', count(b.from, 'lap'), b.worked)),
+    ...o.circuits.map(c => share('Stopping first, by circuit', c.place || c.code, c.worked)), ...d.teams.flatMap(t => [share(`Stopping first in ${d.season}`, teamDisplayName(t.team.name, d.season), { k: t.undercuts_worked, n: t.undercuts }), share(`Staying out in ${d.season}`, teamDisplayName(t.team.name, d.season), { k: t.overcuts_worked, n: t.overcuts })])],
+  { '': r => r.what, Of: r => r.name, Worked: r => r.s.k, Tried: r => r.s.n, 'Worked (%)': r => r.s.n ? Number(rate(r.s).toFixed(1)) : null })
+  const team = 'grid items-center gap-x-4 grid-cols-[124px_minmax(0,1fr)_minmax(0,1.15fr)_64px] upto-560:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] upto-560:gap-y-0.5'
+  return <Card className="champ-full" eyebrow="Undercut and overcut · since 2018" title="Stop first, or stay out?" table={table}
+    actions={o.undercuts.n > 0 && <Works first={`${rate(o.undercuts).toFixed(0)} %`} stay={`${rate(o.overcuts).toFixed(0)} %`}/>}>
+    {!o.undercuts.n ? <Empty>No undercuts yet.</Empty> : <Road bands={o.gaps}/>}
+    <div className="mt-5 grid grid-cols-[minmax(0,.58fr)_minmax(0,1fr)] gap-11 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8">
+      <section><h3 className="mb-4 text-[15px] font-bold">{grows ? 'The longer the car ahead stays out, the better' : 'How long the car ahead stays out'}</h3>
+        <ol className="grid gap-3.5">{o.waits.map(b => <ShareBar key={b.from} label={count(b.from, 'lap')} s={b.worked}/>)}</ol>
+        <p className="mt-3.5 text-[12.5px] text-muted">Laps until the car ahead stops too. The line marks half.</p></section>
       <section>
-        <h3 className={h3}>Circuit by circuit<small className={h3Small}>since 2018; the bar is the range it could really be</small></h3>
-        {o.circuits.length ? <><div className={listHead}><span/><span className="relative h-4"><span className={scaleText}>0%</span><span className={`${scaleText} left-[50%] transform-[translateX(-50%)]`}>half</span><span className={`${scaleText} right-0`}>100%</span></span><span className="text-right">Worked</span></div>
-          {o.circuits.map(c => <div key={c.code} className={listRow} {...tip({ who: c.place || c.code, big: `${rate(c.worked).toFixed(0)} %`, say: `of undercuts worked: ${c.worked.k} of ${c.worked.n}`, foot: `could really be ${(c.worked.low * 100).toFixed(0)} to ${(c.worked.high * 100).toFixed(0)} %` })}><span className="truncate">{c.place || c.code}</span><Range s={c.worked} at={at} mark={.5} fill={BLUE}/>
-            <span className="text-right">{c.worked.k} <small className="text-muted text-[12px]">of {c.worked.n}</small></span></div>)}</>
-          : <Empty>No circuit has had {o.min_tried} undercuts yet.</Empty>}
-      </section>
-      <section>
-        <h3 className={h3}>By team in {d.season}<small className={h3Small}>gain: seconds made up by stopping first</small></h3>
-        <div className="tg-table-wrap"><table className="tg-table">
-          <thead><tr><th>Team</th><th {...tip({ who: 'Undercuts worked', text: 'The car behind stopped first, and was ahead once both had stopped.' })}>Undercuts worked</th><th {...tip({ who: 'Overcuts worked', text: 'The car behind stopped later, and was ahead once both had stopped.' })}>Overcuts worked</th><th {...tip({ who: 'Gain when first', text: 'The median seconds made up in the pairs where this team\'s car stopped first.' })}>Gain when first</th></tr></thead>
-          <tbody>{d.teams.map(t => <tr key={t.team.id}>
-            <td><span className="pace-team tint" style={colour(t.team.name, d.season)}><i/>{teamDisplayName(t.team.name, d.season)}</span></td>
-            <td className="fl-num">{of(t.undercuts_worked, t.undercuts)}</td>
-            <td className="fl-num">{of(t.overcuts_worked, t.overcuts)}</td>
-            <td className="fl-num">{t.gain_s != null ? signed(t.gain_s) : '–'}<small className="pit-n"> · {count(t.first_stops, 'pair')}</small></td>
-          </tr>)}</tbody>
-        </table></div>
+        <div className={`${team} pb-2 text-[12px] text-muted items-end`}><h3 className="text-[15px] font-bold text-ink">In {d.season}</h3><span {...tip({ who: 'Stopped first', text: 'The undercut: the car behind stopped first, and was ahead once both had stopped.' })}>stopped first</span><span {...tip({ who: 'Stayed out', text: 'The overcut: the car behind stopped later, and was ahead once both had stopped.' })}>stayed out</span><span className="text-right upto-560:row-start-1 upto-560:col-start-2" {...tip({ who: 'Made up by stopping first', text: "The median seconds made up in the pairs where this team's car stopped first." })}>made up</span></div>
+        <ol>{d.teams.map((t, i) => <li key={t.team.id} className={`tint ${team} min-h-9 border-t border-line text-[13px] upto-560:py-1.5`} style={{ ...colour(t.team.name, d.season), '--i': Math.min(i, 24) } as CSSProperties}
+          {...tip({ who: teamDisplayName(t.team.name, d.season), rows: [['Stopped first, worked', of(t.undercuts_worked, t.undercuts)], ['Stayed out, worked', of(t.overcuts_worked, t.overcuts)], ['Made up by stopping first', t.gain_s != null ? signed(t.gain_s) : '–']], foot: `${count(t.first_stops, 'pair')} in which its car stopped first` })}>
+          <span className="pace-team min-w-0"><i className="flex-none"/><span className="truncate">{teamDisplayName(t.team.name, d.season)}</span></span><Dots k={t.undercuts_worked} n={t.undercuts}/><Dots k={t.overcuts_worked} n={t.overcuts}/>
+          <b className="text-right tabular-nums upto-560:row-start-1 upto-560:col-start-2">{t.gain_s != null ? signed(t.gain_s) : '–'}</b></li>)}</ol>
       </section>
     </div>
-    <Method m={undercutOdds} lead="Cars within 3 s of each other, both stopping under green within five laps." notes={notes}/>
+    <div className="mt-8 flex flex-wrap items-center justify-between gap-3"><h3 className="text-[15px] font-bold">Where stopping first works</h3>{!phone && o.circuits.length > 0 && <Segments label="Circuits as" options={['Map', 'List'] as const} value={view} change={setView}/>}</div>
+    {!o.circuits.length ? <Empty>No circuit has had {o.min_tried} undercuts yet.</Empty> : map ? <CircuitLine circuits={o.circuits}/>
+      : <div className="mt-3 columns-2 gap-12 upto-1000:columns-1 *:break-inside-avoid">{o.circuits.map(c => <div key={c.code} className={listRow} {...tip({ who: c.place || c.code, big: `${rate(c.worked).toFixed(0)} %`, say: `of undercuts worked: ${c.worked.k} of ${c.worked.n}`, foot: `could really be ${(c.worked.low * 100).toFixed(0)} to ${(c.worked.high * 100).toFixed(0)} %` })}><span className="truncate">{c.place || c.code}</span><Range s={c.worked} at={at} mark={.5} fill={rate(c.worked) >= 50 ? 'bg-better' : 'bg-worse'}/>
+        <span className="text-right">{c.worked.k} <small className="text-muted text-[12px]">of {c.worked.n}</small></span></div>)}</div>}
+    <Method m={undercutOdds} lead="Cars within 3 s of each other, both stopping under green within five laps. A filled dot worked." notes={notes}/>
   </Card>
-}
-
-function Bands({ title, small, bands, label }: { title: string; small: string; bands: UndercutBand[]; label: (b: UndercutBand) => ReactNode }) {
-  const grid = 'gap-3 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-700:gap-1.75', n = { '--n': bands.length } as CSSProperties
-  return <section>
-    <h3 className={h3}>{title}<small className={h3Small}>{small}</small></h3>
-    <div className={`${grid} h-47.5`} style={n}>{bands.map(b => <div key={b.from} className="flex flex-col justify-end text-center">
-      <b className="mb-1.25 text-[15px] font-bold tabular-nums upto-700:text-[12.5px]">{b.worked.n ? `${rate(b.worked).toFixed(0)}%` : '–'}</b>
-      <i className={`block flex-none rounded-t-[5px] ${BLUE}`} style={{ height: `${rate(b.worked) * .84}%`, opacity: .45 + rate(b.worked) / 182 }}/></div>)}</div>
-    <div className={`${grid} mt-2 text-center text-[12.5px] upto-700:text-[11px]`} style={n}>{bands.map(b => <span key={b.from}>{label(b)}<small className="block text-muted text-[11.5px] upto-700:text-[10.5px]">{of(b.worked.k, b.worked.n)}</small></span>)}</div>
-  </section>
 }

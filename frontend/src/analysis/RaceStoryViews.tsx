@@ -14,10 +14,11 @@ const rsRow = 'gap-0.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] min-w-[ca
 
 /** One lap of one driver. */
 export type Lap = { lap: number; time: number | null; end: number | null; position: number | null; stint: number | null; compound: string | null
-  age: number | null; pitIn: boolean; pitOut: boolean; clean: boolean; track: string | null; fresh: boolean | null }
+  age: number | null; pitIn: boolean; pitOut: boolean; clean: boolean; track: string | null; fresh: boolean | null
+  /** a racing lap against the middle of the field's clean laps on the same lap (s, minus is quicker) */ vsField: number | null }
 /** One driver's race: laps by lap number, team and shade among teammates, the official place and time behind the winner (both after
- *  penalties; null when there is none). */
-export type Driver = { id: string; code: string; team: string; step: number; laps: Lap[]; byLap: Map<number, Lap>; place: number | null; behind: number | null }
+ *  penalties; null when there is none), and the middle of the laps' `vsField`. */
+export type Driver = { id: string; code: string; team: string; step: number; laps: Lap[]; byLap: Map<number, Lap>; place: number | null; behind: number | null; vsField: number | null }
 
 /** The driver first across the line when the official winner is another one: a penalty or a disqualification decided the race. */
 export function firstOnRoad(drivers: Driver[]): Driver | undefined {

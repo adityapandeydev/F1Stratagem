@@ -10,56 +10,66 @@ import { eventKey } from '../seasons/shared'
 import type { UndercutSummary, UndercutPair } from '../api/types/event-undercuts'
 import { Tyre, count } from './Tyre'
 import { tip } from '../ui/tip'
-
-const pitMedians = 'mb-3.5 gap-x-7 gap-y-3 flex flex-wrap'
+import { sheet } from '../share/sheet'
+import { Road, ShareBar, Works, type Try } from './StopRoad'
 
 export const seconds = (v: number) => v.toFixed(1) + ' s'
 export const signed = (v: number) => (Math.abs(v) < .05 ? '' : v > 0 ? '+' : '−') + Math.abs(v).toFixed(1) + ' s'
 export const of = (k: number, n: number) => n ? `${k} of ${n}` : '–'
 
-function Summary({ u, label }: { u: UndercutSummary; label: string }) {
-  return <div className="gap-0.5 grid">
-    <span className="text-muted text-[10.5px] font-bold tracking-[.12em] uppercase">{label}</span>
-    <strong className="text-[22px] tabular-nums">{u.gain_s != null ? signed(u.gain_s) : '–'}</strong>
-    <small className="text-muted text-[12px]">{u.pairs ? <>to the first stopper · undercuts worked {of(u.undercuts_worked, u.undercuts)} · overcuts {of(u.overcuts_worked, u.overcuts)}
-      {u.races > 1 ? ` · ${count(u.races, 'race')}` : ''}</> : 'no pairs'}</small>
-  </div>
-}
-
-/** One race's undercuts and overcuts, with what an early stop gained at this circuit over the years. */
+/** One race's undercuts and overcuts, drawn as the season's: the cars on the road, what stopping first is worth at this circuit, every pair. */
 export function RaceUndercuts({ year, round, session }: { year: number; round: number; session: 'race' | 'sprint' }) {
   const state = useApi(signal => api.undercuts(eventKey(year, round), session, signal), [year, round, session])
-  return <Card className="champ-full" eyebrow="Undercuts and overcuts" title="Who gained by stopping first">
-    {state.status === 'loading' ? <Loading shape="table" rows={8}/>
-      : state.status === 'error' ? <Empty>{year < 2018 ? 'Undercuts are measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
+  const d = state.status === 'ok' ? state.data : null, left = d && d.with_penalty > 0 && ['Pairs left out', `${count(d.with_penalty, 'pair')} in which a car served a penalty at its stop: the penalty decides it, not the undercut.`] as const
+  return <Card className="champ-full" eyebrow={`Undercut and overcut · this ${session}`} title="Stop first, or stay out?" table={!!d?.pairs.length && pairsTable(d.pairs)}
+    actions={d && d.pairs.length > 0 && <Works first={d.race.undercuts ? `${d.race.undercuts_worked} of ${d.race.undercuts}` : '–'} stay={d.race.overcuts ? `${d.race.overcuts_worked} of ${d.race.overcuts}` : '–'}/>}>
+    {state.status === 'loading' ? <Loading shape="lanes" rows={8}/>
+      : !d ? <Empty>{year < 2018 ? 'Undercuts are measured from 2018, when full lap data starts.' : 'Not measured for this session.'}</Empty>
       : <>
-        <div className={pitMedians}>
-          <Summary u={state.data.race} label="This race"/>
-          {session === 'race' && <Summary u={state.data.circuit} label="This circuit since 2018"/>}
+        {d.pairs.length > 0 ? <Road tries={d.pairs.map((p, i) => tryOf(p, i, year))}/> : <Empty>No two cars within 3 s stopped a few laps apart under green in this {session}.</Empty>}
+        <div className={`mt-5 grid gap-11 upto-1000:gap-8 ${session === 'race' && d.pairs.length ? 'grid-cols-[minmax(0,.58fr)_minmax(0,1fr)] upto-1000:grid-cols-[minmax(0,1fr)]' : ''}`}>
+          {session === 'race' && <Here u={d.circuit}/>}
+          {d.pairs.length > 0 && <section><div className={`${pairRow} pb-2 text-[12px] text-muted items-end`}><h3 className="text-[15px] font-bold text-ink">Every pair<small className="ml-2 text-[12px] font-normal text-muted">stopped first</small></h3><span>stopped later</span><span {...tip({ who: 'Gap before and after', text: 'How far the first to stop was behind (+) or ahead (−) of the other car, before the first stop and after the second.' })}>gap before → after</span><span className="text-right" {...tip({ who: 'Made up', text: 'The seconds the first stop made up.' })}>made up</span></div>
+            <ol>{d.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</ol>
+            <p className="mt-3 text-[12.5px] text-muted">Made up by stopping first in this {session}: <b className="font-[650] text-ink">{d.race.gain_s != null ? signed(d.race.gain_s) : '–'}</b>, the middle of {count(d.race.pairs, 'pair')}.</p></section>}
         </div>
-        {!state.data.pairs.length ? <Empty>No two cars within 3 s stopped a few laps apart under green in this {session}.</Empty>
-          : <div className="tg-table-wrap"><table className="tg-table pit-table">
-            <thead><tr><th>First · later</th><th>Laps</th><th {...tip({ who: 'Gap before → after', text: 'How far the first to stop was behind (+) or ahead (−) of the other car.' })}>Gap before → after</th><th {...tip({ who: 'Gain', text: 'The seconds the first stop made up.' })}>Gain</th><th>Result</th></tr></thead>
-            <tbody>{state.data.pairs.map((p, i) => <Row key={i} p={p} year={year} i={i}/>)}</tbody>
-          </table></div>}
       </>}
-    <Method m={undercuts} notes={state.status === 'ok' ? [state.data.with_penalty > 0 && ['Pairs left out', `${count(state.data.with_penalty, 'pair')} in which a car served a penalty at its stop: the penalty decides it, not the undercut.`]] : []}/>
+    <Method m={undercuts} lead={d?.pairs.length ? 'Each car stands where it was behind the other when the first of the two stopped; a pale one did not come out ahead.' : undefined} notes={[left]}/>
   </Card>
 }
 
-function Car({ d, compound, fresh, year }: { d: UndercutPair['first']; compound?: string | null; fresh?: boolean | null; year: number }) {
-  return <span className="uc-car gap-2 flex items-center"><span className="pace-team tint" style={colour(d.team.name, year)}><i/>{d.code}</span><Tyre compound={compound} used={fresh === false}/></span>
+const isUndercut = (p: UndercutPair) => p.kind === 'undercut'
+/** The car behind and the car ahead of a pair. */
+const sides = (p: UndercutPair) => isUndercut(p) ? [p.first, p.second] as const : [p.second, p.first] as const
+const result = (p: UndercutPair) => `${isUndercut(p) ? 'Undercut' : 'Overcut'} ${p.worked ? 'worked' : 'failed'}`
+
+function tryOf(p: UndercutPair, key: number, year: number): Try {
+  const [behind, ahead] = sides(p), gap = Math.abs(p.gap_before_s)
+  return { key, code: behind.code, ahead: ahead.code, gap, worked: p.worked, style: colour(behind.team.name, year),
+    about: { who: `${behind.code}, ${gap.toFixed(1)} s behind ${ahead.code}`, side: isUndercut(p) ? 'stopped first' : 'stayed out', big: result(p), rows: [[`${p.first.code} stopped`, `lap ${p.first_lap}`], [`${p.second.code} stopped`, `lap ${p.second_lap}`], ['Made up by stopping first', signed(p.gain_s)]] } }
+}
+
+/** What both choices were worth at this circuit since 2018. */
+function Here({ u }: { u: UndercutSummary }) {
+  return <section><h3 className="mb-4 text-[15px] font-bold">At this circuit since 2018</h3>
+    {!u.pairs ? <Empty>No pairs measured here yet.</Empty> : <><ol className="grid gap-3.5"><ShareBar wide label="Stopped first" s={{ k: u.undercuts_worked, n: u.undercuts }}/><ShareBar wide label="Stayed out" s={{ k: u.overcuts_worked, n: u.overcuts }}/></ol>
+      <p className="mt-3.5 text-[12.5px] text-muted">How often each worked; the line marks half. Made up by stopping first: <b className="font-[650] text-ink">{u.gain_s != null ? signed(u.gain_s) : '–'}</b>, the middle of {count(u.pairs, 'pair')} in {count(u.races, 'race')}.</p></>}
+  </section>
+}
+
+const pairRow = 'grid items-center gap-x-4 grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.15fr)_64px] upto-560:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] upto-560:gap-y-1'
+
+function Car({ d, lap, compound, fresh, year }: { d: UndercutPair['first']; lap: number; compound?: string | null; fresh?: boolean | null; year: number }) {
+  return <span className="gap-2 flex items-center"><span className="pace-team tint" style={colour(d.team.name, year)}><i/>{d.code}</span><Tyre compound={compound} used={fresh === false}/><small className="text-[12px] text-muted whitespace-nowrap">lap {lap}</small></span>
 }
 
 function Row({ p, year, i }: { p: UndercutPair; year: number; i: number }) {
-  const behind = p.kind === 'undercut' ? p.first.code : p.second.code
-  return <tr style={{ '--i': Math.min(i, 24) } as CSSProperties}>
-    <td className="uc-cars"><Car d={p.first} compound={p.first_compound} fresh={p.first_fresh} year={year}/>
-      <Car d={p.second} compound={p.second_compound} fresh={p.second_fresh} year={year}/></td>
-    <td className="fl-num">{p.first_lap} · {p.second_lap}</td>
-    <td className="fl-num">{signed(p.gap_before_s)} → {signed(p.gap_after_s)}</td>
-    <td className="fl-num">{signed(p.gain_s)}</td>
-    <td><span className={'px-2 py-0.5 rounded-pill border border-line inline-block text-[11.5px] text-muted [&.uc-worked]:border-ink [&.uc-worked]:text-ink [&.uc-worked]:font-bold' + (p.worked ? ' uc-worked' : '')}>{p.kind === 'undercut' ? 'Undercut' : 'Overcut'} {p.worked ? 'worked' : 'failed'}</span>
-      <small className="pit-note">{behind} was behind</small></td>
-  </tr>
+  const [behind] = sides(p)
+  return <li className={`${pairRow} min-h-12 py-1.5 border-t border-line text-[13px] tabular-nums`} style={{ '--i': Math.min(i, 24) } as CSSProperties}>
+    <Car d={p.first} lap={p.first_lap} compound={p.first_compound} fresh={p.first_fresh} year={year}/><Car d={p.second} lap={p.second_lap} compound={p.second_compound} fresh={p.second_fresh} year={year}/>
+    <span className="tint flex items-center gap-2.5" style={colour(behind.team.name, year)}><i className={`flex-none size-2.75 rounded-circle ${p.worked ? 'bg-(--series)' : 'border-[1.5px] border-quiet'}`}/><span>{signed(p.gap_before_s)} → {signed(p.gap_after_s)}<small className="block text-[12px] text-muted">{result(p)} · {behind.code} was behind</small></span></span>
+    <b className="text-right">{signed(p.gain_s)}</b></li>
 }
+
+const pairsTable = (pairs: UndercutPair[]) => sheet(pairs, { 'Stopped first': p => p.first.code, Lap: p => p.first_lap, 'New tyres': p => p.first_compound, 'Stopped later': p => p.second.code, 'Later lap': p => p.second_lap, 'Later new tyres': p => p.second_compound,
+  'Gap before (s, + = first stopper behind)': p => p.gap_before_s, 'Gap after (s)': p => p.gap_after_s, 'Made up by stopping first (s)': p => p.gain_s, Result: result })

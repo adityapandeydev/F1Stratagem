@@ -256,9 +256,10 @@ type UndercutBand struct {
 }
 
 type UndercutCircuit struct {
-	Code   string `json:"code"`
-	Place  string `json:"place"`
-	Worked Share  `json:"worked"`
+	Code    string `json:"code"`
+	Place   string `json:"place"`
+	Drawing string `json:"drawing"` // the layout of its latest race here
+	Worked  Share  `json:"worked"`
 }
 
 // UndercutOdds: every undercut and overcut in a Grand Prix since 2018, up to the season. Circuits: from the one where
@@ -279,14 +280,14 @@ type triedPair struct {
 	before, after float64
 	wait          int
 	circuit       string
-	place         string
+	place, drawing string
 }
 
 func (s *Store) undercutOdds(ctx context.Context, season int) (UndercutOdds, error) {
 	rows, err := s.pool.Query(ctx, `
-		select u.gap_before_s, u.gap_after_s, u.second_lap - u.first_lap, e.circuit_id, coalesce(c.locality, '')
+		select u.gap_before_s, u.gap_after_s, u.second_lap - u.first_lap, e.circuit_id, coalesce(c.locality, ''), coalesce(e.f1db_layout, '')
 		from `+fairPairs+` u join analysis.event_circuits_current e using (event_key) left join ref.circuits c on c.id = e.circuit_id
-		where u.session = 'race' and u.season <= $1 and not (u.event_key = any($2))`, season, sealed.Events)
+		where u.session = 'race' and u.season <= $1 and not (u.event_key = any($2)) order by u.season, u.event_key`, season, sealed.Events)
 	if err != nil {
 		return UndercutOdds{}, err
 	}
@@ -294,7 +295,7 @@ func (s *Store) undercutOdds(ctx context.Context, season int) (UndercutOdds, err
 	var pairs []triedPair
 	for rows.Next() {
 		var p triedPair
-		if err := rows.Scan(&p.before, &p.after, &p.wait, &p.circuit, &p.place); err != nil {
+		if err := rows.Scan(&p.before, &p.after, &p.wait, &p.circuit, &p.place, &p.drawing); err != nil {
 			return UndercutOdds{}, err
 		}
 		pairs = append(pairs, p)
@@ -307,7 +308,7 @@ func oddsOf(pairs []triedPair) UndercutOdds {
 	type tally struct{ k, n int }
 	var under, over tally
 	gaps, waits := [6]tally{}, [5]tally{} // half seconds up to 3, laps 1 to 5: the limits of a pair
-	at, place := map[string]*tally{}, map[string]string{}
+	at, last := map[string]*tally{}, map[string]triedPair{}
 	for _, p := range pairs {
 		if p.before <= 0 {
 			over.n++
@@ -317,8 +318,9 @@ func oddsOf(pairs []triedPair) UndercutOdds {
 			continue
 		}
 		if at[p.circuit] == nil {
-			at[p.circuit], place[p.circuit] = &tally{}, p.place
+			at[p.circuit] = &tally{}
 		}
+		last[p.circuit] = p
 		for _, t := range []*tally{&under, &gaps[min(5, max(0, int(math.Ceil(p.before*2))-1))], &waits[min(4, max(0, p.wait-1))], at[p.circuit]} {
 			t.n++
 			if p.after < 0 {
@@ -338,7 +340,7 @@ func oddsOf(pairs []triedPair) UndercutOdds {
 			out.Few++
 			continue
 		}
-		out.Circuits = append(out.Circuits, UndercutCircuit{Code: circuits.Code(c), Place: place[c], Worked: newShare(t.k, t.n)})
+		out.Circuits = append(out.Circuits, UndercutCircuit{Code: circuits.Code(c), Place: last[c].place, Drawing: last[c].drawing, Worked: newShare(t.k, t.n)})
 	}
 	sort.Slice(out.Circuits, func(i, j int) bool {
 		a, b := out.Circuits[i].Worked, out.Circuits[j].Worked

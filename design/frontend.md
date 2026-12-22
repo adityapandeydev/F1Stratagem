@@ -54,12 +54,12 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Qualifying pace** | The same for one lap | Every car; each driver's runs |
 | **Car profile** | Straights and slow, medium and fast corners; what each circuit asks for; acceleration, braking and cornering by speed; the car through the season | The lap section by section, every corner, two laps compared |
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
-| **Top speed** | Speed traps, low drag or high downforce, the tow | Every lap's top speed, the tow, gear and engine speed |
+| **Top speed** | Each car on the straight and in the corners, linked | The same for one qualifying session, every lap's top speed, the tow, gear and engine speed |
 | **Reliability** | What broke, and how often | The cars that did not finish |
-| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race's events | Positions lap by lap, gaps, lap times, two drivers stint by stint, consistency, traffic, penalties |
+| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race's events | Positions lap by lap, gaps, lap times, every lap against the field, two drivers stint by stint, consistency, traffic, penalties |
 | **Fastest laps** | | Each driver's quickest lap, sectors, qualifying part by part, speed traps |
 | **Tyre degradation** | Who is easier on the tyres, wear race by race | Time lost as the tyres age, by compound; every stint |
-| **Strategies** | Pit crews, what a stop costs, when an undercut works | Every stint and stop, what each plan was worth, who the safety car moved |
+| **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint and stop, what each plan was worth, who the safety car moved, stopping first or staying out |
 | **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Passes lap by lap and where on the track |
 | **Teammates** | Head to head and pace gap of every pair | The same up to that race |
 | **Driver v Field** | Every driver's results and pace against the field | The same up to that race |
@@ -67,7 +67,7 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Champions** | Every title car since 1950, its rivals, how close the field was, how hard the title was to win | |
 | **Rookies** | Every first season since 1980 | |
 | **Best drives** | The best rated drives of every season since 2018 | |
-| **Cornering style** | Speed kept to the slowest point and gained to the exit | The same for one session |
+| **Cornering style** | Speed kept to the slowest point and gained to the exit, teammate against teammate | The same for one session, and two drivers through one corner |
 | **Driver swap** | A driver of any season since 1996 in any car since 2018 (experimental) | The same for one race |
 
 ## Structure

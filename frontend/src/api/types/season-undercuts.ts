@@ -34,6 +34,7 @@ export interface UndercutOdds {
 }
 export interface UndercutCircuit {
   code: string
+  drawing: string
   place: string
   worked: Share
 }

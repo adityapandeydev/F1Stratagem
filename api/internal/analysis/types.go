@@ -246,6 +246,8 @@ type LapsDriver struct {
 	Team    TeamRef  `json:"team"`
 	Place   *int     `json:"place"`
 	BehindS *float64 `json:"behind_s"`
+	// the middle of the driver's clean laps against the field (vs_field_s); null with too few of them
+	VsFieldS *float64 `json:"vs_field_s"`
 }
 
 type LapColumns struct {
@@ -271,4 +273,7 @@ type LapColumns struct {
 	GapAheadS []*float64 `json:"gap_ahead_s"`
 	// a new set of tyres for this stint
 	FreshTyre []*bool `json:"fresh_tyre"`
+	// a lap against the middle of every clean lap with the same number (s, minus is quicker); null for the first lap, a lap
+	// in or out of the pits, deleted, or behind a safety car or red flag, and when too few cars drove that lap clean
+	VsFieldS []*float64 `json:"vs_field_s"`
 }
