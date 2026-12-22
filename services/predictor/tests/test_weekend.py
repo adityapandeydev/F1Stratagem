@@ -23,7 +23,8 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
     from predictor.evaluation import model_registry
     assert shadow.models("R", "after_grid") == [("serving", "race_champion"),
                                                 ("challenger", "race_mix3ffnps51aps5gofs"),
-                                                ("diagnostic", "race_mix3ffnps51aps5gof")]
+                                                ("diagnostic", "race_mix3ffnps51aps5gof"),
+                                                ("diagnostic", "race_champion_b")]
     assert shadow.models("Q", "last") == [("serving", "champion")]
     # reviews 2026-12-02 and 2026-12-03: three challengers on the race's last route, each
     # compared with serving on its own
@@ -32,7 +33,7 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                           ("diagnostic", "race_champion_b")]
     # qualifying in both conditions, races dry only; every model in every seed batch
     assert len(shadow.slots("Q", "pre_weekend")) == 2 * 3
-    assert len(shadow.slots("R", "after_grid")) == 3 * 3
+    assert len(shadow.slots("R", "after_grid")) == 4 * 3 and len(shadow.slots("R", "after_grid", "2026-12-18")) == 3 * 3
     assert len(shadow.slots("R", "last")) == 5 * 3
     assert ("diagnostic", "race_champion_a") in shadow.models("R", "last", "2026-12-18")
     assert len(shadow.slots("R", "last", "2026-12-14")) == 4 * 3
@@ -69,7 +70,8 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
         current, tested, original = (registry[name + suffix]() for suffix in ("", "_x4", "_legacy"))
         assert current.name == name and original.name == name + "_legacy"
         if name == "race_champion":
-            assert current.champions == {**tested.champions, "last": "race_mix_partition_v2"}
+            assert current.champions == {**tested.champions, "last": "race_mix_partition_v2",
+                                         "after_grid": "race_mix_partition_v2g"}
             current = registry["race_champion_a"]()
         assert current.champions == tested.champions == original.champions
         for key, route in current.models.items():

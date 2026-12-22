@@ -76,3 +76,30 @@ def test_race_day_changes_the_simulator_only_through_its_three_values():
     for bad in ({"wear_scale": -1.0}, {"pace_spread": 0.0}, {"exit_shift": np.nan}):
         with pytest.raises(ValueError, match="race day"):
             race_day.RaceDay(**bad)
+
+
+def test_retirement_by_starting_slot_moves_only_what_it_may():
+    table = np.array([[0.5, 0.35, 0.05, 0.04, 0.06], [0.01, 0.3, 0.49, 0.1, 0.1], [0.0, 0.0, 0.0, 0.0, 1.0],
+                      [0.2, 0.7, 0.1, 0.0, 0.0]])
+    out = race_day.outcomes_by_slot(table, [1, 20, 19, 5], -0.1, 0.4)
+    np.testing.assert_allclose(out.sum(axis=1), 1)
+    np.testing.assert_array_equal(out[:, 0], table[:, 0])                      # the win chance stays
+    assert out[0, 3:].sum() < 0.1 and out[1, 3:].sum() > 0.2                    # front safer, back riskier
+    np.testing.assert_allclose(out[:2, 3] / out[:2, 4], table[:2, 3] / table[:2, 4])
+    np.testing.assert_allclose(out[:2, 1] / out[:2, 2], table[:2, 1] / table[:2, 2])
+    np.testing.assert_allclose(out[2:], table[2:])                              # not starting, or no risk at all
+    np.testing.assert_allclose(race_day.outcomes_by_slot(table, [1, 20, 19, 5], 0.0, 0.0), table)
+    assert race_day.slot_risk(2019) is None and race_day.slot_risk(2030) == race_day.SLOT_RISK[max(race_day.SLOT_RISK)]
+
+
+def test_each_recipe_forecasts_only_at_its_own_cutoff():
+    from predictor.evaluation import model_registry
+    registry = model_registry()
+    last, grid, old = (registry[f"race_mix_partition_{v}"]() for v in ("v2", "v2g", "v1"))
+    assert (last.cutoff, grid.cutoff, old.cutoff) == ("last", "after_grid", "last")
+    assert last.race_day and grid.race_day and not old.race_day and last.slot_risk and not old.slot_risk
+    now = pd.Timestamp("2024-06-22", tz="UTC")
+    for model, label in ((last, "after_grid"), (grid, "last"), (old, "after_grid")):
+        x = SimpleNamespace(session_type="R", cutoff_label=label, cutoff_time=now)
+        with pytest.raises(ValueError, match="its own"):
+            model.predict(SimpleNamespace(cutoff=now), x)

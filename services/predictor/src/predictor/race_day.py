@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from .targets import OUTCOMES
+
 
 @dataclass(frozen=True)
 class RaceDay:
@@ -48,3 +50,43 @@ def race_day(season):
     """The season's values (None before the first season they were measured for)."""
     known = [year for year in RACE_DAY if year <= season]
     return RACE_DAY[max(known)] if known else None
+
+
+# Retirement by starting slot: (level, slope per ten slots from the middle of the grid) on
+# the log-odds of retiring, fitted per season on the races before it.
+SLOT_RISK = {
+    2020: (-0.2084090908631705, 0.25303027462768585),
+    2021: (-0.12269826845551352, 0.3096095981993919),
+    2022: (-0.13978310823814022, 0.3597420870447844),
+    2023: (-0.09234065293186354, 0.2723781996221773),
+    2024: (-0.11140642765983531, 0.2988358258419312),
+    2025: (-0.14930904200738676, 0.3836400338480005),
+    2026: (-0.15300247326900746, 0.3998236410111126),
+}
+
+
+def slot_risk(season):
+    """The season's (level, slope), or the latest before it (None before the first)."""
+    known = [year for year in SLOT_RISK if year <= season]
+    return SLOT_RISK[max(known)] if known else None
+
+
+def outcomes_by_slot(outcomes, slots, level, slope):
+    """The outcome table (entrants x targets.OUTCOMES) with each car's retirement chance
+    moved by its starting slot. The win chance and the split between the two kinds of
+    retirement stay; the rest is shared between points and no points as before."""
+    win, points, outside, mechanical, incident = (OUTCOMES.index(o) for o in
+                                                  ("win", "other_points", "outside_points", "mechanical",
+                                                   "incident_or_other"))
+    out = np.array(outcomes, dtype=float)
+    before = out[:, mechanical] + out[:, incident]
+    odds = np.clip(before, 1e-4, 0.95)
+    odds = odds / (1 - odds) * np.exp(level + slope * (np.asarray(slots, dtype=float) - 10.5) / 10)
+    after = np.where((before > 0) & (before <= 0.95), odds / (1 + odds), before)
+    after = np.minimum(after, 1 - out[:, win])
+    for kind in (mechanical, incident):
+        out[:, kind] *= np.divide(after, before, out=np.ones_like(after), where=before > 0)
+    rest, kept = 1 - out[:, win] - after, out[:, points] + out[:, outside]
+    share = np.divide(out[:, points], kept, out=np.zeros_like(kept), where=kept > 0)
+    out[:, points], out[:, outside] = rest * share, rest * (1 - share)
+    return out

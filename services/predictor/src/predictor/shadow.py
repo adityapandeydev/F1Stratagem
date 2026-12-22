@@ -51,9 +51,10 @@ PLANS[PLAN] = dict(PLANS["2026-12-03"])
 # Retain the prior serving rule as a paired diagnostic under a new ledger plan.
 PLANS["2026-12-18"] = {**PLANS[PLAN], ("R", "last"): {
     **PLANS[PLAN]["R", "last"], "diagnostics": ("race_champion_a",)}}
-# The serving race forecast changed at 'last'; the rule it replaced is the diagnostic.
-PLANS["2026-12-22"] = {**PLANS["2026-12-18"], ("R", "last"): {
-    **PLANS["2026-12-18"]["R", "last"], "diagnostics": ("race_champion_b",)}}
+# The serving race forecast changed at 'last' and after the grid; the rule it replaced is the diagnostic.
+PLANS["2026-12-22"] = {**PLANS["2026-12-18"],
+    ("R", "last"): {**PLANS["2026-12-18"]["R", "last"], "diagnostics": ("race_champion_b",)},
+    ("R", "after_grid"): {**_AFTER_GRID, "diagnostics": (*_AFTER_GRID["diagnostics"], "race_champion_b")}}
 PLAN = "2026-12-22"
 FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)

@@ -238,7 +238,7 @@ def test_race_champions_route_by_forecast_moment():
     assert router.models[router.route(after, qualified)].name == "race:partition-v2-x4"
     assert router.models[router.route(after, unqualified)].name == "race:mix3ffnps51aps5o-x4"
     assert router.models[router.route(practice, qualified)].name == "race:mix3ffnps51aps5o-x4"
-    assert router.models[router.route(grid, qualified)].name == "race:mix3ffnps51aps5go-x4"
+    assert router.models[router.route(grid, qualified)].name == "race:partition-v2g-x4"
     last = router.models["last"]
     assert [c.name for c in last.components] == ["race:v3ffnps5oe-x4", "race:v1aps5of-x4"]
     assert list(last.weights) == [0.5, 0.5]

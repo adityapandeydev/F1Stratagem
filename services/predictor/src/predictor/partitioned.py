@@ -1,4 +1,5 @@
-"""Final-cutoff wrapper for a prepared E mixture, with no dependency on research files."""
+"""The race forecast once the grid is known (qualifying classified, or the FIA starting grid
+published): a prepared mixture with the weekend's evidence and the season's race day values."""
 from copy import copy
 from dataclasses import replace
 import time
@@ -7,7 +8,7 @@ import pandas as pd
 from scipy.linalg import helmert, eigvalsh
 from predictor import laps
 from predictor.evaluation import ForecastMixture
-from predictor.race_day import race_day
+from predictor.race_day import outcomes_by_slot, race_day, slot_risk
 
 def evidence(view, event, drivers, mean):
     index = {driver:i for i,driver in enumerate(drivers)}
@@ -100,9 +101,9 @@ def offset(view,x,pace,raw):
     return shift,sources
 
 def predict(mixture,view,x):
-    if (x.session_type!='R' or x.cutoff_label!='last' or view.cutoff!=x.cutoff_time
-        or mixture.name.removesuffix('-x4') not in ('race:partition-v1','race:partition-v2') or len(mixture.components)!=2):
-        raise ValueError("requires race last E at its own cutoff")
+    if (x.session_type!='R' or x.cutoff_label!=mixture.cutoff or view.cutoff!=x.cutoff_time
+            or len(mixture.components)!=2):
+        raise ValueError(f"requires a race forecast at its own {mixture.cutoff!r} cutoff")
     # Evaluation may start without a prewarmed season pack. Match RaceModel.predict
     # before copying so the original components retain fitted settings.
     for part in mixture.components:
@@ -126,19 +127,23 @@ def predict(mixture,view,x):
                 raise ValueError("unexpected forecast component")
             if i==0:
                 start = time.monotonic()
+                n = len(x.driver_ids)
                 shift,sources = offset(view,x,part.pace,raw)
-                info.update(shift=shift.tolist(),sources=sources,seconds=time.monotonic()-start)
+                info.update(slots=np.asarray(grid, dtype=float).reshape(-1, n)[0], shift=shift.tolist(),sources=sources,seconds=time.monotonic()-start)
             calls.append(i)
             return run(raw+np.array(info['shift']),grid,settings,context,seed)
         return apply
     for i,part in enumerate(local.components):
-        if (x.season,'last') not in part.settings:
+        if (x.season,x.cutoff_label) not in part.settings:
             raise ValueError("prepare E settings before forecasting")
         part.run = wrap(part,i)
     result = ForecastMixture.predict(local,view,x)
     if calls!=[0,1]:
         raise ValueError("missing component")
-    seconds = info.pop('seconds')
+    seconds, slots = info.pop('seconds'), info.pop('slots')
+    risk = slot_risk(x.season) if mixture.slot_risk else None
+    if risk is not None:
+        result = replace(result, outcome_probs=outcomes_by_slot(result.outcome_probs, slots, *risk))
     return replace(result,model=mixture.name,metadata={**result.metadata,'weekend':info}),seconds
 
 
@@ -148,12 +153,20 @@ def predict(mixture,view,x):
 
 class PartitionedLast(ForecastMixture):
     """Pack-compatible mixture. The component settings and pace fits belong to E.
-    `race_day`: the lap simulator runs with the season's `RACE_DAY` values."""
-    race_day = False
+    `race_day`: the lap simulator runs with the season's `RACE_DAY` values. `slot_risk`: the
+    outcome table has the retirement chances by starting slot (`SLOT_RISK`). `cutoff`: the
+    one it forecasts at, 'last' (after qualifying) or 'after_grid' (the published grid)."""
+    race_day, slot_risk, cutoff = False, False, "last"
 
-    def __init__(self, components, weights, name, race_day=False):
-        super().__init__(components, weights, name)
-        self.race_day = race_day
+    def __init__(self, components, weights, name, registry=None, race_day=False, slot_risk=False, cutoff="last"):
+        super().__init__(components, weights, name, registry)
+        self.race_day, self.slot_risk, self.cutoff = race_day, slot_risk, cutoff
+
+    @classmethod
+    def over(cls, mixture, name, **options):
+        """The recipe on the components and weights of an existing mixture."""
+        return cls(range(len(mixture.components)), mixture.weights, name,
+                   registry=[lambda part=part: part for part in mixture.components], **options)
 
     def predict(self, view, example, **kwargs):
         if kwargs:
