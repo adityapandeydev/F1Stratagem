@@ -22,8 +22,8 @@ import (
 // reviewedBasis marks a category the owner reviewed in the control panel (with the reason).
 const reviewedBasis = "reviewed"
 
-// Driver ratings (analysis product ratings.drivers): every Grand Prix from 2018, each drive in seven categories against what was
-// to be expected of that car from that place (90 = as expected, beyond it without a ceiling) and a race rating out of 10. The
+// Driver ratings (analysis product ratings.drivers): every Grand Prix from 2018, each drive in six categories against what was to be
+// expected of that car from that place, all on one scale (an average drive is worth the same in each), and a race rating out of 10. The
 // owner's reviews from the control panel (app.rating_reviews) apply here: a reason, which has its fixed effect, or a custom score.
 // The season is worked out again from the category scores of every published race and stored in place of the one before.
 
@@ -40,16 +40,13 @@ const (
 	reasonCar     = "car_failure"       // neutral: the average drive
 	reasonOthers  = "stopped_by_others" // neutral
 	reasonNothing = "nothing_to_gain"   // neutral
-	reasonOwn     = "own_mistake"       // last place
+	reasonOwn     = "own_mistake"       // what his own mistake is worth there
 	reasonCustom  = "custom"            // a score, with a reason in words
 )
 
-// lastPlace is the score of a last place, the floor of every category.
-const lastPlace = 30.0
-
 // ratingTieOrder (owner 2026-12-10: consistency first): drivers on the same rating as shown (two decimals) are
 // ranked by these categories in turn, then by driver id; a category not rated ranks last.
-var ratingTieOrder = []string{"consistency", "racecraft", "race_pace", "result", "overtaking", "defending", "qualifying"}
+var ratingTieOrder = []string{"consistency", "racecraft", "race_pace", "result", "mistakes", "qualifying"}
 
 // ratedAhead says whether drive a ranks ahead of drive b: the rating rounded to the shown decimals (nil: not rated, last),
 // then the tie order, then the driver id.
@@ -90,10 +87,8 @@ func (s RatingScores) category(c string) *float64 {
 		return s.Consistency
 	case "result":
 		return s.Result
-	case "overtaking":
-		return s.Overtaking
-	case "defending":
-		return s.Defending
+	case "mistakes":
+		return s.Mistakes
 	}
 	return nil
 }
@@ -108,7 +103,7 @@ func (d *RatingRaceDriver) category(c string) *float64 {
 }
 
 // RatingCategories in display order (their weights come from the rating output itself: ratingWeights).
-var RatingCategories = []string{"qualifying", "race_pace", "racecraft", "consistency", "result", "overtaking", "defending"}
+var RatingCategories = []string{"qualifying", "race_pace", "racecraft", "consistency", "result", "mistakes"}
 
 // RatingRule is a category's fixed figures, as the current output was computed with them.
 type RatingRule struct {
@@ -116,6 +111,8 @@ type RatingRule struct {
 	Weight float64 `json:"weight"`
 	// Neutral: what the category counts as when it says nothing about the driver.
 	Neutral float64 `json:"neutral"`
+	// OwnMistake: what it counts as when his own mistake is all there is to say of it.
+	OwnMistake float64 `json:"own_mistake"`
 	// SeasonRaces and Average: a season's score is (n x his mean + season_races x average) / (n + season_races).
 	SeasonRaces float64 `json:"season_races"`
 	Average     float64 `json:"average"`
@@ -144,7 +141,7 @@ func (r RatingRule) season(scores []float64) *float64 {
 	return &v
 }
 
-// ratingRules reads the figures from driver_rating_constants (weight/, neutral/, season_races/ and average/ per category).
+// ratingRules reads the figures from driver_rating_constants (weight/, neutral/, own_mistake/, season_races/ and average/ per category).
 func (s *Store) ratingRules(ctx context.Context) (ratingRules, error) {
 	rows, err := s.pool.Query(ctx, `select name, value from analysis.driver_rating_constants_current`)
 	if err != nil {
@@ -169,6 +166,8 @@ func (s *Store) ratingRules(ctx context.Context) (ratingRules, error) {
 			r.Weight = x
 		case "neutral":
 			r.Neutral = x
+		case "own_mistake":
+			r.OwnMistake = x
 		case "season_races":
 			r.SeasonRaces = x
 		case "average":
@@ -219,8 +218,7 @@ type RatingScores struct {
 	Racecraft   *float64 `json:"racecraft"`
 	Consistency *float64 `json:"consistency"`
 	Result      *float64 `json:"result"`
-	Overtaking  *float64 `json:"overtaking"`
-	Defending   *float64 `json:"defending"`
+	Mistakes    *float64 `json:"mistakes"`
 }
 
 type RatingRace struct {
@@ -265,7 +263,8 @@ type RatingReason struct {
 	Note   string `json:"note"`
 }
 
-// RatingRaceDriver: a rated drive, or (rated false, overall null) a driver who did not finish, with why.
+// RatingRaceDriver: a rated drive (Status says how his own mistake ended his race; empty: he finished), or (rated false, overall null) a
+// driver who did not finish, with why.
 type RatingRaceDriver struct {
 	Driver     DriverRef        `json:"driver"`
 	Team       TeamRef          `json:"team"`
@@ -437,7 +436,7 @@ func (s *Store) loadDrives(ctx context.Context, events []string, people func(eve
 	return out, nil
 }
 
-// applyReviews: a reason gives a category its fixed score (neutral, or last place for his own mistake), a custom review the score
+// applyReviews: a reason gives a category its fixed score (neutral, or what his own mistake is worth), a custom review the score
 // the owner set; the race rating then follows from the categories. A custom "overall" counts as that rating in every category,
 // so that the season can use it, and rates a driver who did not finish.
 func applyReviews(x *drive, cats map[string]RatingCategory, rules ratingRules) {
@@ -454,7 +453,7 @@ func applyReviews(x *drive, cats map[string]RatingCategory, rules ratingRules) {
 		v := rules[o.Category].Neutral
 		switch o.Reason {
 		case reasonOwn:
-			v = lastPlace
+			v = rules[o.Category].OwnMistake
 		case reasonCustom:
 			if o.Score == nil {
 				continue
@@ -607,7 +606,7 @@ func seasonOf(drives []*drive, teams map[string]string, rules ratingRules) []Rat
 		mean, _, _ := weighted(rules, of)
 		out = append(out, RatingSeasonDriver{Driver: a.ref, Team: TeamRef{ID: team, Name: teams[team]}, Races: a.n,
 			Scores: RatingScores{Overall: outOfTen(mean), Qualifying: of("qualifying"), RacePace: of("race_pace"), Racecraft: of("racecraft"),
-				Consistency: of("consistency"), Result: of("result"), Overtaking: of("overtaking"), Defending: of("defending")}})
+				Consistency: of("consistency"), Result: of("result"), Mistakes: of("mistakes")}})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]

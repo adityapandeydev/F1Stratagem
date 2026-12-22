@@ -4,6 +4,7 @@ export interface Rookies {
   against: string
   as_of_event: string
   from: number
+  lap_s: number
   late: LateStarter[]
   rookies: Rookie[]
   session: string

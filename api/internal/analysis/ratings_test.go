@@ -11,10 +11,10 @@ func f(v float64) *float64 { return &v }
 func testRules() ratingRules {
 	r := ratingRules{}
 	for _, c := range RatingCategories {
-		r[c] = RatingRule{Key: c, Weight: 0.1, Neutral: 85, SeasonRaces: 4, Average: 88}
+		r[c] = RatingRule{Key: c, Weight: 0.12, Neutral: 85, OwnMistake: 30, SeasonRaces: 4, Average: 88}
 	}
 	q := r["qualifying"]
-	q.Weight, q.Neutral = 0.4, 80
+	q.Weight, q.Neutral, q.OwnMistake = 0.4, 80, 50
 	r["qualifying"] = q
 	return r
 }
@@ -44,8 +44,8 @@ func TestApplyReviews(t *testing.T) {
 		x.Categories[0].Review.Reason != reasonCar || math.Abs(*x.Overall-8.6) > 1e-12 {
 		t.Fatalf("car failure is neutral: %v %+v", *x.Overall, x.Categories[0])
 	}
-	if x := rate(true, RatingReview{Category: "qualifying", Reason: reasonOwn}); *x.category("qualifying") != lastPlace {
-		t.Fatalf("his own mistake is last place: %v", *x.category("qualifying"))
+	if x := rate(true, RatingReview{Category: "qualifying", Reason: reasonOwn}); *x.category("qualifying") != 50 {
+		t.Fatalf("his own mistake has its fixed worth: %v", *x.category("qualifying"))
 	}
 	x := rate(true, RatingReview{Category: "result", Reason: reasonCustom, Score: f(150), Note: "n"})
 	if x.value <= 90 || *x.Overall <= 9 || *x.Overall >= 10 {

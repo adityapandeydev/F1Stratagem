@@ -31,7 +31,10 @@ type TrafficDriver struct {
 	// pace, what the whole field felt on each lap and the drift of each run taken out; why when there is none.
 	ConsistencyLaps int      `json:"consistency_laps"`
 	ConsistencySdS  *float64 `json:"consistency_sd_s"`
-	ConsistencyNote string   `json:"consistency_note"`
+	// ConsistencyAllowedS: the same with the car allowed for, as it would be in the middle car of the field: a slower car is harder to
+	// drive at one pace. Null without a figure or without a measured car.
+	ConsistencyAllowedS *float64 `json:"consistency_allowed_s"`
+	ConsistencyNote     string   `json:"consistency_note"`
 	// the laps that figure rests on, in order
 	SteadyLaps []SteadyLap `json:"steady_laps"`
 }
@@ -65,10 +68,11 @@ type SeasonTraffic struct {
 	LostS          float64  `json:"lost_s"`
 	LostMedianRace float64  `json:"lost_median_race_s"`
 	LostPerLap     *float64 `json:"lost_per_lap_s"`
-	// drivers only: median of the races' consistency figures, over ConsistencyRaces races
-	ConsistencySdS   *float64 `json:"consistency_sd_s,omitempty"`
-	ConsistencyRaces int      `json:"consistency_races"`
-	// the driver's place by that median, the lowest first; null with fewer races than ConsistencyMinRaces
+	// drivers only: medians of the races' consistency figures, as measured and with the car allowed for, over ConsistencyRaces races
+	ConsistencySdS      *float64 `json:"consistency_sd_s,omitempty"`
+	ConsistencyAllowedS *float64 `json:"consistency_allowed_s,omitempty"`
+	ConsistencyRaces    int      `json:"consistency_races"`
+	// the driver's place by the median with the car allowed for, the lowest first; null with fewer races than ConsistencyMinRaces
 	ConsistencyPlace *int `json:"consistency_place,omitempty"`
 }
 
@@ -81,16 +85,16 @@ type SeasonTrafficResponse struct {
 	ConsistencyMinRaces int `json:"consistency_min_races"`
 }
 
-// placeConsistency places the drivers by the lap scatter of their typical race, the steadiest first; only those with
+// placeConsistency places the drivers by the lap scatter of their typical race, the car allowed for, the steadiest first; only those with
 // the figure in at least minRaces races, so that a few steady races do not beat a steady season.
 func placeConsistency(drivers []SeasonTraffic, minRaces int) {
 	var placed []*SeasonTraffic
 	for i := range drivers {
-		if d := &drivers[i]; d.ConsistencySdS != nil && d.ConsistencyRaces >= minRaces {
+		if d := &drivers[i]; d.ConsistencyAllowedS != nil && d.ConsistencyRaces >= minRaces {
 			placed = append(placed, d)
 		}
 	}
-	sort.SliceStable(placed, func(a, b int) bool { return *placed[a].ConsistencySdS < *placed[b].ConsistencySdS })
+	sort.SliceStable(placed, func(a, b int) bool { return *placed[a].ConsistencyAllowedS < *placed[b].ConsistencyAllowedS })
 	for i, d := range placed {
 		place := i + 1
 		d.ConsistencyPlace = &place
@@ -117,8 +121,9 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name,
 		       racing_laps, clear_laps, traffic_laps, close_laps, measured_laps, lost_s, measured_close_laps, lost_close_s,
-		       consistency_laps, consistency_sd_s, l.laps, l.off_s
+		       consistency_laps, consistency_sd_s, consistency_sd_s / c.factor, l.laps, l.off_s
 		from analysis.traffic_drivers_current t
+		left join (select event_key, driver_id, factor from analysis.car_scatter_current) c using (event_key, driver_id)
 		left join (select session_id, driver_number, laps, off_s from analysis.steady_laps_current) l using (session_id, driver_number)
 		where event_key = $1 and session = $2
 		order by case when measured_laps > 0 then lost_s end desc nulls last, traffic_laps desc`, event, session)
@@ -134,7 +139,7 @@ func (s *Store) EventTraffic(ctx context.Context, event, session string) (EventT
 		var off []float64
 		if err := rows.Scan(&d.Driver.ID, &d.Driver.Code, &d.Driver.Number, &d.Driver.Team.ID, &d.Driver.Team.Name,
 			&d.RacingLaps, &d.ClearLaps, &d.TrafficLaps, &d.CloseLaps, &d.MeasuredLaps, &lost, &measuredClose, &lostClose,
-			&d.ConsistencyLaps, &d.ConsistencySdS, &laps, &off); err != nil {
+			&d.ConsistencyLaps, &d.ConsistencySdS, &d.ConsistencyAllowedS, &laps, &off); err != nil {
 			return out, err
 		}
 		d.SteadyLaps = make([]SteadyLap, len(laps))
@@ -186,12 +191,13 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 	agg := `count(distinct event_key)::int, sum(racing_laps)::int, sum(clear_laps)::float8 / sum(racing_laps),
 		sum(close_laps)::float8 / sum(racing_laps), sum(lost_s), percentile_cont(0.5) within group (order by race_lost) filter (where race_measured > 0),
 		sum(lost_s) / nullif(sum(measured_laps), 0)`
-	from := `from (select t.*, sum(lost_s) over w race_lost, sum(measured_laps) over w race_measured from analysis.traffic_drivers_current t
+	from := `from (select t.*, consistency_sd_s / c.factor allowed_s, sum(lost_s) over w race_lost, sum(measured_laps) over w race_measured
+		from analysis.traffic_drivers_current t left join (select event_key, driver_id, factor from analysis.car_scatter_current) c using (event_key, driver_id)
 		where season = $1 and session = 'race' and not (event_key = any($2)) window w as (partition by event_key, %s)) t`
 	rows, err := s.pool.Query(ctx, `select coalesce(driver_id, driver_code), (array_agg(driver_code order by event_key desc))[1],
 		(array_agg(driver_number order by event_key desc))[1], (array_agg(coalesce(team_id, '') order by event_key desc))[1],
 		(array_agg(team_name order by event_key desc))[1], `+agg+`,
-		percentile_cont(0.5) within group (order by consistency_sd_s), count(consistency_sd_s)::int
+		percentile_cont(0.5) within group (order by consistency_sd_s), percentile_cont(0.5) within group (order by allowed_s), count(allowed_s)::int
 		`+fmt.Sprintf(from, "driver_number, driver_code")+` group by 1 order by 11 desc nulls last`, season, sealed.Events)
 	if err != nil {
 		return out, err
@@ -201,7 +207,7 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		var perRace *float64
 		d := LapDriver{}
 		if err := rows.Scan(&d.ID, &d.Code, &d.Number, &d.Team.ID, &d.Team.Name, &t.Races, &t.RacingLaps, &t.ClearShare, &t.CloseShare,
-			&t.LostS, &perRace, &t.LostPerLap, &t.ConsistencySdS, &t.ConsistencyRaces); err != nil {
+			&t.LostS, &perRace, &t.LostPerLap, &t.ConsistencySdS, &t.ConsistencyAllowedS, &t.ConsistencyRaces); err != nil {
 			rows.Close()
 			return out, err
 		}

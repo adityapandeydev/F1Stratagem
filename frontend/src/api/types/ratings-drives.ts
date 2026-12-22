@@ -8,6 +8,7 @@ export interface RatingRule {
   average: number
   key: string
   neutral: number
+  own_mistake: number
   season_races: number
   weight: number
 }

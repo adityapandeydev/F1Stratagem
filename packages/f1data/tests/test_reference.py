@@ -279,3 +279,18 @@ def test_partial_weekend_keeps_remaining_schedule_slots():
                           "scheduled_start_utc": [1, 2, 3]})
     observed = slots.iloc[:1].assign(scheduled_start_utc=0)
     assert _with_scheduled(observed, slots).scheduled_start_utc.tolist() == [0, 2, 3]
+
+
+def test_collision_decisions_find_their_event_and_a_missing_session_is_the_race(tmp_path):
+    from f1data.reference import collision_decisions
+    events = pd.DataFrame({"season": [2021, 2021], "event_name": ["Saudi Arabian Grand Prix", "Qatar Grand Prix"], "event_key": ["2021-21", "2021-20"]})
+    assert collision_decisions(tmp_path, events).empty  # nothing extracted yet
+    folder = tmp_path / "external" / "fia" / "tables"
+    folder.mkdir(parents=True)
+    pd.DataFrame({"season": [2021] * 3, "event": ["Saudi Arabia Grand Prix", "Qatar Grand Prix", "Qatar Grand Prix"],
+                  "driver_number": ["33", "44", "16"], "others": ["44", None, "10"], "session": ["race", None, "practice"],
+                  "collision": [True, True, True], "cleared": [False, True, False], "doc_number": [70, 30, 12],
+                  "published_utc": ["2021-12-05T21:00:00Z", "2021-11-21T18:00:00Z", "2021-11-19T12:00:00Z"]}).to_parquet(folder / "collision_decisions.parquet")
+    out = collision_decisions(tmp_path, events)
+    assert out[["event_key", "session", "driver_number", "others", "cleared"]].values.tolist() == [
+        ["2021-20", "R", "44", "", True], ["2021-21", "R", "33", "44", False]]

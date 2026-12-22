@@ -120,6 +120,12 @@
         "close_laps": {
           "type": "integer"
         },
+        "consistency_allowed_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "consistency_laps": {
           "type": "integer"
         },
@@ -175,6 +181,7 @@
       "required": [
         "clear_laps",
         "close_laps",
+        "consistency_allowed_s",
         "consistency_laps",
         "consistency_note",
         "consistency_sd_s",

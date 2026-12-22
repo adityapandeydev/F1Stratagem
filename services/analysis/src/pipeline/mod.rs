@@ -101,6 +101,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::timing::following::Following),
         Box::new(crate::timing::steady_laps::SteadyLaps),
         Box::new(crate::corners::Corners::new()),
+        // after telemetry.corners: reads the exact outputs of the season's sessions by fingerprint
+        Box::new(crate::corner_speeds::CornerSpeeds),
         Box::new(crate::pass_places::PassPlaces::new()),
         Box::new(crate::race_laps::RaceLaps::new()),
         Box::new(crate::envelope::job::Envelope::new()),

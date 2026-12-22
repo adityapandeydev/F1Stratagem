@@ -125,7 +125,7 @@ func (s *Store) driveSeason(ctx context.Context, season int, races []controlRace
 		for _, d := range all[r.EventKey] {
 			if d.Rated && d.Overall != nil {
 				out.Rated++
-				if d.known >= driveMinimum-1e-9 {
+				if d.known >= driveMinimum-1e-9 && d.Status == "" { // he finished
 					list = append(list, d)
 					of[d] = r.RatingRace
 				}
@@ -189,7 +189,7 @@ func firstShare(list []*drive, rules ratingRules) float64 {
 
 func (s *Store) driveFacts(ctx context.Context, events []string) (map[[2]string]RatingDriveFacts, error) {
 	rows, err := s.pool.Query(ctx, `select event_key, driver_id, wet, grid, finish, expected_finish, pace_pct, passes, passes_likely, lost, lost_likely, pressed_laps
-		from analysis.driver_rating_facts_current where event_key = any($1)`, events)
+		from analysis.driver_rating_facts_current where event_key = any($1) and finish is not null`, events)
 	if err != nil {
 		return nil, err
 	}

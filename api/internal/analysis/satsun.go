@@ -19,9 +19,11 @@ type SatSunTeam struct {
 }
 
 type SatSunRace struct {
-	EventKey string       `json:"event_key"`
-	Round    int          `json:"round"`
-	Teams    []SatSunTeam `json:"teams"`
+	EventKey string `json:"event_key"`
+	Round    int    `json:"round"`
+	// the race's lap (s), on which the % can be read in seconds
+	LapS  float64      `json:"lap_s"`
+	Teams []SatSunTeam `json:"teams"`
 }
 
 // SatSunSeason is a team's season to date: medians of its races' qualifying, race and shift figures.
@@ -34,16 +36,18 @@ type SatSunSeason struct {
 }
 
 type SatSunResponse struct {
-	Season int            `json:"season"`
-	AsOf   *string        `json:"as_of"`
-	Teams  []SatSunSeason `json:"teams"`
-	Races  []SatSunRace   `json:"races"`
+	Season int     `json:"season"`
+	AsOf   *string `json:"as_of"`
+	// the average of the races' laps (s): one lap for the season's %
+	LapS  float64        `json:"lap_s"`
+	Teams []SatSunSeason `json:"teams"`
+	Races []SatSunRace   `json:"races"`
 }
 
 // satSunRows: per race and team, both sessions measured (dry qualifying, a counted race), centred on the median team.
 const satSunRows = `
 	with paired as (
-		select r.event_key, r.round, coalesce(r.team_id, '') team_id, r.team_name, r.gap_pct race, q.p_gap_pct quali
+		select r.event_key, r.round, coalesce(r.team_id, '') team_id, r.team_name, r.gap_pct race, q.p_gap_pct quali, rp.percent_base_s lap
 		from analysis.race_pace_teams_current r
 		join analysis.race_pace_current rp on rp.session_id = r.session_id and rp.counted
 		join analysis.team_quali_pace_current q on q.event_key = r.event_key and q.team_id = r.team_id
@@ -53,7 +57,7 @@ const satSunRows = `
 		select event_key, percentile_cont(0.5) within group (order by race) race_m, percentile_cont(0.5) within group (order by quali) quali_m
 		from paired group by 1
 	)
-	select b.event_key, b.round, b.team_id, b.team_name, b.quali - m.quali_m q, b.race - m.race_m r
+	select b.event_key, b.round, b.team_id, b.team_name, b.quali - m.quali_m q, b.race - m.race_m r, b.lap
 	from paired b join med m using (event_key)`
 
 func (s *Store) SaturdaySunday(ctx context.Context, season int, asOf *string) (SatSunResponse, error) {
@@ -66,13 +70,14 @@ func (s *Store) SaturdaySunday(ctx context.Context, season int, asOf *string) (S
 		var key string
 		var round int
 		var t SatSunTeam
-		if err := rows.Scan(&key, &round, &t.Team.ID, &t.Team.Name, &t.QualiPct, &t.RacePct); err != nil {
+		var lap float64
+		if err := rows.Scan(&key, &round, &t.Team.ID, &t.Team.Name, &t.QualiPct, &t.RacePct, &lap); err != nil {
 			rows.Close()
 			return out, err
 		}
 		t.ShiftPct = t.RacePct - t.QualiPct
 		if n := len(out.Races); n == 0 || out.Races[n-1].EventKey != key {
-			out.Races = append(out.Races, SatSunRace{EventKey: key, Round: round, Teams: []SatSunTeam{}})
+			out.Races = append(out.Races, SatSunRace{EventKey: key, Round: round, LapS: lap, Teams: []SatSunTeam{}})
 		}
 		out.Races[len(out.Races)-1].Teams = append(out.Races[len(out.Races)-1].Teams, t)
 	}
@@ -82,6 +87,9 @@ func (s *Store) SaturdaySunday(ctx context.Context, season int, asOf *string) (S
 	}
 	if len(out.Races) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no race with both a dry qualifying and a measured race in %d", season)
+	}
+	for _, r := range out.Races {
+		out.LapS += r.LapS / float64(len(out.Races))
 	}
 	teams, err := s.pool.Query(ctx, `select team_id, (array_agg(team_name order by event_key desc))[1], count(*)::int,
 		percentile_cont(0.5) within group (order by q), percentile_cont(0.5) within group (order by r),

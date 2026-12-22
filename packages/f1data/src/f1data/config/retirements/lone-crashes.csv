@@ -1,0 +1,67 @@
+season,round,driver_code,own_mistake,cause,source
+2018,4,GRO,yes,hit a switch by accident while weaving behind the safety car,https://www.formula1.com/en/latest/article/grosjean-blames-accidental-switch-bump-for-safety-car-crash.6xSKdQvIreCcEW0OIIs8Is
+2018,4,HUL,yes,lost the rear and hit the wall; the team called it his mistake,https://www.formula1.com/en/latest/article/abiteboul-baku-hulkenbergs-one-mistake-for-2018.3VahwQyzQ4EMeyywaswkwW
+2018,10,ERI,yes,did not close the rear wing flap before the corner,https://www.autosport.com/f1/news/ericssons-british-gp-crash-caused-by-slipping-off-drs-button-5297260/5297260/
+2018,11,VET,yes,braked too late on the damp track; he took the blame,https://www.formula1.com/en/latest/article/verstappen-doesnt-know-how-he-got-car-to-finish-as-vettel-admits-blame-for.7sdX7chtOvorqVA3TgXrJ2
+2019,10,GIO,no,a mechanical problem,https://en.wikipedia.org/wiki/2019_British_Grand_Prix
+2019,11,BOT,yes,spun into the barrier; a mistake in the official report,https://www.formula1.com/en/video/2019/7/GERMAN_GP__Bottas_crash_brings_miserable_end_to_Mercedes'_afternoon.html
+2019,11,HUL,yes,slid into the wall on the wet last corners; his mistake,https://www.motorsport.com/f1/news/hulkenberg-pain-crash-germany-punishment/4505308/
+2019,11,LEC,yes,slid off in the wet; he called it completely his fault,https://www.formula1.com/en/latest/article/leclerc-says-german-gp-error-completely-my-fault.7vUe2ObDtgEtqzqvlhu6AH
+2019,11,PER,yes,spun in the wet; he called it a stupid mistake,https://www.formula1.com/en/latest/article/perez-apologises-to-racing-point-for-stupid-mistake-at-hockenheim.1f338v3q2RTJ4HGJTT9BQe
+2019,13,GIO,yes,crashed on the last laps; he apologised to the team,https://www.formula1.com/en/latest/article/giovinazzi-apologises-to-alfa-romeo-for-late-spa-shunt.6JpRc05trzIQyMhRfER1vs
+2019,13,VER,no,contact with another car at the start,https://en.wikipedia.org/wiki/2019_Belgian_Grand_Prix
+2020,7,GIO,yes,lost the car; he said he was pushing too much,https://www.formula1.com/en/latest/article/i-was-pushing-too-much-giovinazzi-explains-second-big-spa-crash-in-two-years.PMZM39QWOGOidmSUo4evJ
+2020,8,LEC,yes,lost the rear in the last corner; he said it was his mistake,https://f1i.com/news/383137-no-excuse-it-was-my-mistake-says-leclerc-after-huge-crash.html
+2020,9,STR,no,a tyre failed,https://en.wikipedia.org/wiki/2020_Tuscan_Grand_Prix
+2020,10,SAI,yes,misjudged his speed around the bollard and hit the wall,https://www.formula1.com/en/latest/article/watch-sainz-out-of-russian-gp-on-opening-lap-after-turn-2-crash.1C6b0fRT2CyVqHt1rBdTfX
+2020,13,RUS,yes,lost the car warming his tyres behind the safety car; he took the blame,https://en.wikipedia.org/wiki/2020_Emilia_Romagna_Grand_Prix
+2021,1,MAZ,yes,spun on the first lap; he called it totally his fault,https://the-race.com/formula-1/mazepin-f1-debut-crash-among-worst-days-of-my-life-probably
+2021,2,LAT,no,contact with another car,https://en.wikipedia.org/wiki/2021_Emilia_Romagna_Grand_Prix
+2021,15,LAT,yes,spun on slick tyres in the rain and hit the barrier; he called it a mistake,https://www.williamsf1.com/news/2021/races/russia/russian-grand-prix
+2021,21,MSC,yes,lost the car; he said he was pushing a bit too much,https://www.formula1.com/en/video/mick-schumacher-i-was-pushing-a-bit-too-much-with-early-crash-in-jeddah.1718333309893585343
+2021,22,LAT,yes,lost the car on dirty tyres; he apologised,https://en.wikipedia.org/wiki/2021_Abu_Dhabi_Grand_Prix
+2022,2,LAT,no,he said the rear let go without warning,https://www.formula1.com/en/latest/article/latifi-laments-pair-of-crashes-in-disappointing-and-frustrating-saudi.6BW3MOAfZYKo7WIe6IgIJ4
+2022,3,SAI,yes,misjudged the grip and spun into the gravel,https://www.motorsportweek.com/2022/04/11/sainz-accepts-he-misjudged-grip-before-costly-spin
+2022,3,VET,yes,turned in too early and lost the car,https://www.motorsport.com/f1/news/vettel-says-2022-f1-season-cant-get-any-worse/9772264/
+2022,7,MSC,yes,10 cm off his line onto the wet part of the track,https://www.the-race.com/formula-1/schumacher-reckons-10cm-error-caused-enormous-monaco-crash/
+2022,9,TSU,yes,pushed too much leaving the pits; he apologised,https://www.formula1.com/en/latest/article/tsunoda-apologetic-over-pit-lane-crash-in-montreal-as-gasly-says-alphatauri.7vdaSdyGatIV7BqtTwzUuk
+2022,12,LEC,yes,lost the car while leading; he took the blame,https://www.formula1.com/en/latest/article/im-losing-too-many-points-says-leclerc-as-he-takes-blame-for-unacceptable.2Iy1dUFYG6jkNvHhEQTCAD
+2022,14,BOT,no,avoiding another car that had spun,https://en.wikipedia.org/wiki/2022_Belgian_Grand_Prix
+2022,17,TSU,yes,braked too late on slick tyres; he took the blame,https://www.formula1.com/en/latest/article/gasly-very-disappointed-with-alphatauri-showing-despite-p10-in-singapore-as.5EHm3sEAWOF9VnzkwBdCji
+2022,18,SAI,no,standing water in another car's spray,https://www.formula1.com/en/latest/article/sainz-explains-crash-that-took-him-out-of-japanese-grand-prix-on-lap-1.4vllU5JSkbWhHzKb7NRlCe
+2022,19,BOT,yes,spun into the gravel; he said it was his mistake,https://www.formula1.com/en/latest/article/it-was-my-mistake-admits-bottas-as-he-rues-spinning-out-of-us-gp-on-a-day.1kSfefcdkL4qo4Jk9k2eRa
+2023,3,ALB,yes,lost the rear in turn 6; he took the blame,https://www.formula1.com/en/latest/article/im-very-angry-with-myself-albon-shoulders-blame-after-crashing-out-of-p6-in.6pKv2pEWI0W6uVuvIkQwlV
+2023,3,MAG,yes,ran wide and broke a wheel on the wall,https://www.formula1.com/en/latest/article/i-didnt-even-feel-it-says-magnussen-of-dramatic-race-ending-crash-in.6iXFM1znCF2oRXBMm2aRJ
+2023,4,DEV,yes,touched the inside wall; he called it fully his mistake,https://www.formula1.com/en/latest/article/de-vries-shoulders-blame-for-baku-crash-while-tsunoda-says-he-maximised.27Yq5BbCv7UUZGqiCz3zJZ
+2023,13,ZHO,no,standing water in a downpour,https://www.autosport.com/f1/news/f1-dutch-gp-red-flagged-after-zhou-crashes-in-downpour/10512370/
+2023,15,RUS,yes,touched the wall on the last lap; he called it a pathetic mistake,https://racer.com/2023/09/17/russell-laments-pathetic-last-lap-error/
+2023,21,NOR,no,the car hit the ground over a bump on cold tyres,https://www.racefans.net/2023/11/19/norris-explains-his-huge-las-vegas-grand-prix-crash/
+2024,2,STR,yes,touched the inside wall; he said it was just a mistake,https://www.formula1.com/en/latest/article/stroll-says-he-needs-to-reset-ahead-of-australia-as-he-explains-cause-of.7eiEZ0pKZI4fDTpR3teo4s
+2024,3,RUS,no,the car ahead slowed early and was penalised for it,https://www.formula1.com/en/latest/article/russell-and-alonso-offer-opposing-views-on-incident-that-led-to-crash-in.5mMIZKgJmq5uJTNXp5W4uk
+2024,9,PER,yes,spun into the barrier; he said he made a mistake,https://www.gpblog.com/en/news/perez-reaction-after-disastrous-weekend-gp-canada.html
+2024,9,SAR,yes,spun into the wall; he said he had disappointed himself,https://formula1.com/en/video/i-disappointed-myself-sargeant-talks-us-through-his-race-ending-crash-in-canada.1801413426259271864
+2024,19,HAM,no,the car; the team said it was not his fault,https://www.formula1.com/en/latest/article/wolff-insists-spin-100-not-hamiltons-fault-as-he-questions-odd-russell.236Ig29YU0UXF6atF2v23G
+2024,21,COL,no,standing water behind the safety car,https://espndeportes.espn.com/deporte-motor/f1/nota/_/id/14398361/franco-colapinto-este-fin-de-semana-no-termino-como-esperaba
+2024,21,SAI,yes,touched the white line and slid off; he apologised for his mistakes,https://www.formula1.com/en/latest/article/sainz-cannot-explain-sao-paulo-crashes-as-leclerc-admits-sao-paulo-was.il6XaXBGLr7lkmstHuSol
+2024,23,HUL,yes,lost the car at the restart; he said he made mistakes,https://www.formula1.com/en/latest/article/hulkenberg-rues-messy-dnf-in-qatar-as-magnussen-promises-haas-will-go-guns.5ge407enjPCbPYHSTtTsLa
+2025,1,ALO,no,gravel on the track,https://www.formula1.com/en/latest/article/alonso-left-baffled-by-unlucky-crash-that-came-from-nowhere-during.76NEebYJ1snskKsAupDAjj
+2025,1,BOR,yes,lost the car; he said he pushed a bit too hard,https://www.formula1.com/en/video/bortoleto-apologises-to-his-team-after-crashing-out-in-australia.1826731993470020572
+2025,1,DOO,yes,too much throttle on a wet white line; he accepted the mistake,https://www.planetf1.com/news/jack-doohan-admits-combination-big-consequence-australian-gp-crash
+2025,1,LAW,no,kept on slick tyres in a downpour,https://www.formula1.com/en/latest/article/lawson-laments-tough-weekend-after-failed-slick-tyre-gamble-in-australia.4k46jA2ySi7r2BKDQqgqcj
+2025,1,SAI,no,he named a surge of engine power,https://en.wikipedia.org/wiki/2025_Australian_Grand_Prix
+2025,12,BOR,yes,lost the car on slick tyres in the wet; he said he made a mistake,https://www.formula1.com/en/latest/article/i-made-a-mistake-bortoleto-explains-error-that-led-to-early-exit-from.6ccXD9rgbVWd7B1hMSaJbf
+2025,12,HAD,no,ran into another car in the spray,https://www.formula1.com/en/latest/article/zero-visibility-hadjar-explains-antonelli-crash-as-lawson-rues-missed.3NJmNO6LpOnpFttg5DFQNL
+2025,15,HAM,yes,slid into the barrier; he called it a mistake and apologised,https://www.formula1.com/en/latest/article/must-see-hamilton-dramatically-crashes-out-of-dutch-gp-amid-drops-of-rain.7xFKuvbkGvCiwSPCbhvAsb
+2025,17,PIA,yes,locked up on the first lap; he took the blame,https://www.espn.com/f1/story/_/id/46334023/oscar-piastri-takes-blame-simple-errors-leading-azerbaijan-gp-crash
+2025,20,SAI,no,overheated tyres on a damaged car that was about to stop,https://www.gpblog.com/en/news/sainz-gives-his-version-on-controversial-vsc-at-the-f1-mexico-gp
+2025,21,BOR,no,contact with another car,https://en.wikipedia.org/wiki/2025_S%C3%A3o_Paulo_Grand_Prix
+2026,3,BEA,no,much faster than the car he was closing on,https://www.the-race.com/formula-1/bearman-escapes-50g-suzuka-crash-with-bruising/
+2026,4,HAD,yes,touched the wall; he called it a very silly mistake,https://www.formula1.com/en/latest/article/this-one-really-hurts-hadjar-laments-very-silly-mistake-in-miami-gp-crash.3uDJYAksw2Y83ZjV5V1nc6
+2026,6,LEC,no,he named the brakes,https://www.espn.com/story/_/id/48965029
+2026,6,STR,no,he named the engine braking,https://racingnews365.com/lance-stroll-crash-triggers-late-monaco-gp-chaos
+2026,9,VER,no,the rear wing did not close by his account,https://speedcafe.com/f1-news-2026-british-grand-prix-silverstone-max-verstappen-crash-dnf-reason-what-happened-red-bull-reaction/
+2026,12,VER,yes,caught out on the wet last corner; his own account,https://www.motorsport.com/f1/news/max-verstappen-dutch-gp-crash/10848636/
+2026,13,LEC,yes,ran too wide and lost the car; the team found no fault on it,https://www.speedweek.com/en/a/formula-1/ferrari-weak-leclerc-crash-hamilton-angry-team-principal-vasseur-explains-it
+2026,15,ALB,yes,braked late in a gust of wind; he held his hand up,https://racingnews365.com/alex-albon-highlights-bizarre-three-wheel-issue-behind-race-ending-baku-crash
+2026,15,BOT,no,the car's systems by his account,https://www.planetf1.com/news/valtteri-bottas-cadillac-fia-azerbaijan-grand-prix-2026-crash
+2026,16,BOT,no,no cause given,https://en.wikipedia.org/wiki/2026_Bahrain_Grand_Prix

@@ -1,0 +1,175 @@
+{
+  "$defs": {
+    "CornerSpeed": {
+      "additionalProperties": false,
+      "properties": {
+        "off_kmh": {
+          "type": "number"
+        },
+        "off_pct": {
+          "type": "number"
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "turns": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "off_kmh",
+        "off_pct",
+        "sessions",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "CornerSpeedEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kinds": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/CornerSpeed"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "type": "object"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "kinds",
+        "team"
+      ],
+      "type": "object"
+    },
+    "CornerSpeedKind": {
+      "additionalProperties": false,
+      "properties": {
+        "from_kmh": {
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "to_kmh": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "from_kmh",
+        "kind",
+        "to_kmh"
+      ],
+      "type": "object"
+    },
+    "CornerSpeedsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "type": "string"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/CornerSpeedEntry"
+          },
+          "type": "array"
+        },
+        "kinds": {
+          "items": {
+            "$ref": "#/$defs/CornerSpeedKind"
+          },
+          "type": "array"
+        },
+        "min_sessions": {
+          "type": "integer"
+        },
+        "min_turns": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/CornerSpeedEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of",
+        "drivers",
+        "kinds",
+        "min_sessions",
+        "min_turns",
+        "season",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CornerSpeedsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-corner-speeds"
+}

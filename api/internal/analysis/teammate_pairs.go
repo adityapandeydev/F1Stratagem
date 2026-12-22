@@ -8,9 +8,15 @@ import (
 // Teammate pairs with 15 counted sessions together or more since 1996, from the closest to the most one-sided. All figures come
 // from the analysis output (teammates.pairs).
 
+// roundLapS: figures over many seasons and calendars are read in seconds on one lap of this length, so that nobody looks further
+// apart only for having raced on longer circuits.
+const roundLapS = 90.0
+
 type TeammatePairsResponse struct {
 	AsOf    string `json:"as_of_event"`
 	Session string `json:"session"`
+	// the lap (s) on which the % can be read in seconds
+	LapS float64 `json:"lap_s"`
 	// the most one-sided pair first
 	Pairs []TeammatePair `json:"pairs"`
 }
@@ -37,7 +43,7 @@ type TeammatePair struct {
 }
 
 func (s *Store) TeammatePairs(ctx context.Context, session string) (TeammatePairsResponse, error) {
-	out := TeammatePairsResponse{Session: session, Pairs: []TeammatePair{}}
+	out := TeammatePairsResponse{Session: session, LapS: roundLapS, Pairs: []TeammatePair{}}
 	var err error
 	if out.AsOf, err = s.measuredAsOf(ctx, "teammates.pairs", "the teammate pairs are not measured yet"); err != nil {
 		return out, err

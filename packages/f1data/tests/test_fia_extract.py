@@ -441,3 +441,25 @@ def test_a_grid_without_a_text_layer_or_reading_is_reported(tmp_path, monkeypatc
     _, _, problems = fx.extract(tmp_path, seasons=[2019], kinds=["starting_grids"])
     assert [p["error"] for p in problems] == ["starting grid: only 0 slots read (no text layer?)"]
     assert list(pd.read_parquet(tmp_path / "tables" / "starting_grids.parquet").raw_number) == ["1"]   # kept
+
+
+def _contact(outcome, reason):
+    return f"No / Driver 33 - Max Verstappen Session Race Fact Collision with car 44. Decision {outcome} Reason {reason}"
+
+
+@pytest.mark.parametrize("outcome, reason, cleared", [
+    # a penalty stands, whatever the reasons say about the other driver
+    ("10 second time penalty.", "It was apparent that neither driver wanted to take the lead.", False),
+    ("Reprimand (Driving).", "The driver of car 33 was predominantly to blame.", False),
+    ("No further action.", "The Stewards reviewed the evidence.", True),
+    ("No penalty is imposed.", "The Stewards find neither driver wholly to blame.", True),
+])
+def test_a_collision_is_cleared_only_when_nothing_is_imposed(outcome, reason, cleared):
+    row = fx.parse_collision(_contact(outcome, reason), "Decision - Car 33 - Causing a collision")
+    assert row == {"driver_number": "33", "others": "44", "session": "race", "collision": True, "cleared": cleared}
+
+
+@pytest.mark.parametrize("title", ["Decision - Car 33 - Pit entry incident", "Decision - Car 33 - Incident on reconnaissance laps",
+                                   "Decision - Car 33 - Track limits", "Summons - Car 33 - Collision"])
+def test_decisions_about_something_else_are_no_collisions(title):
+    assert fx.parse_collision(_contact("Reprimand.", "None."), title) is None

@@ -73,7 +73,7 @@ championship penalties, engine makers, tyre compounds, circuit layouts and turns
 | **Champions** | Title cars, rivals, how close the field was | 1950 |
 | | How hard the title was to win | 1998 |
 | **Rookies** | Every first season | 1980 |
-| **Best drives**, **Ratings** | Seven categories for every Grand Prix drive | 2018 |
+| **Best drives**, **Ratings** | Six categories for every Grand Prix drive | 2018 |
 | **Ratings, all time** | One rating for a whole career: its peak and where it stands today | 1950 |
 | **Cornering style** | Lowest speed, return to throttle, speed gained | 2018 |
 | **Driver swap** | Drivers since 1996 in cars since 2018: pace and place in the order | 2018 |

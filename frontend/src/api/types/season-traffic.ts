@@ -10,6 +10,7 @@ export interface SeasonTraffic {
 export interface SeasonTraffic1 {
   clear_share: number
   close_share: number
+  consistency_allowed_s?: number | null
   consistency_place?: number | null
   consistency_races: number
   consistency_sd_s?: number | null

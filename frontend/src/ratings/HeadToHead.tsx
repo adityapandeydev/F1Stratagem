@@ -45,7 +45,7 @@ function Drives({ x, y, line, tones }: { x: RatingRaceDriver; y: RatingRaceDrive
   return <>
     <Two a={x.driver.name} b={y.driver.name} va={x.overall} vb={y.overall}/>
     <div className="mt-2"><Blades sets={[{ scores: a, tone: tones[0] }, { scores: b, tone: tones[1] }]} line={line} to={reach([a, b], line)} height={200} tips={k => ({ who: catName(k), rows: [[surname(x.driver.name), whole(a[k])], [surname(y.driver.name), whole(b[k])]], foot: `${line[k]} is an average drive in that car` })}/></div>
-    <div className="mt-3 grid grid-cols-7 text-center text-[12px] leading-[1.4] upto-1000:hidden">{CATS.map(([k]) => <div key={k} className="px-2.5"><p>{why(x, k)}</p><p className="mt-1.5 text-muted">{why(y, k)}</p></div>)}</div>
+    <div className="mt-3 grid grid-cols-6 text-center text-[12px] leading-[1.4] upto-1000:hidden">{CATS.map(([k]) => <div key={k} className="px-2.5"><p>{why(x, k)}</p><p className="mt-1.5 text-muted">{why(y, k)}</p></div>)}</div>
     <dl className="mt-3 hidden upto-1000:block">{CATS.map(([k, label]) => <div key={k} className="py-2.5 border-t border-line text-[12.5px] leading-[1.45]"><dt className="font-[650]">{label}</dt><dd><b className="font-semibold">{surname(x.driver.name)}:</b> {why(x, k)}</dd><dd className="text-muted"><b className="font-semibold">{surname(y.driver.name)}:</b> {why(y, k)}</dd></div>)}</dl>
   </>
 }
@@ -54,7 +54,7 @@ function Drives({ x, y, line, tones }: { x: RatingRaceDriver; y: RatingRaceDrive
 
 type Row = RatingRace & { x?: RatingRaceDriver; y?: RatingRaceDriver; va: number | null; vb: number | null }
 
-/** Two drivers' seasons of ratings side by side: the seven categories, who had the better drive in every race, and one race's reasons. */
+/** Two drivers' seasons of ratings side by side: the categories, who had the better drive in every race, and one race's reasons. */
 export function HeadToHead({ sides, races, year, line }: { sides: Side[]; races: RatingRace[]; year: number; line: Line }) {
   const [ids, setIds] = useState<[string, string] | null>(null)
   const [view, setView] = useState<'Every rated race' | 'Both finished'>('Every rated race')

@@ -20,9 +20,8 @@ export interface DriverRef {
 }
 export interface RatingScores {
   consistency: number | null
-  defending: number | null
+  mistakes: number | null
   overall: number
-  overtaking: number | null
   qualifying: number | null
   race_pace: number | null
   racecraft: number | null
@@ -43,6 +42,7 @@ export interface RatingRule {
   average: number
   key: string
   neutral: number
+  own_mistake: number
   season_races: number
   weight: number
 }

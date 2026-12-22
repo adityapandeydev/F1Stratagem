@@ -46,6 +46,25 @@ const CLIP: f64 = 3.0;
 /// Without a usable teammate or enough cases to learn from: the trend pulled towards the middle of the field.
 const ALONE: (f64, f64) = (0.7, 0.6);
 
+/// What a team's earlier races say going into a weekend, the last ones most, and how much is known (the summed weights).
+/// `history`: (event, value) in order.
+pub fn fade(history: &[(String, f64)], event: &str) -> (f64, f64) {
+    let season = season_of(event);
+    let now: Vec<f64> = history.iter().filter(|(e, _)| e.as_str() < event && season_of(e) == season).map(|x| x.1).collect();
+    let before: Vec<f64> = if era(season - 1) == era(season) { history.iter().filter(|(e, _)| season_of(e) == season - 1).map(|x| x.1).collect() } else { vec![] };
+    let (mut s, mut w) = (0.0, 0.0);
+    for (k, v) in now.iter().rev().enumerate() {
+        let f = (-(k as f64) / FADE_RACES).exp();
+        s += f * v;
+        w += f;
+    }
+    for v in &before[before.len().saturating_sub(PREVIOUS_RACES)..] {
+        s += PREVIOUS_WEIGHT * v;
+        w += PREVIOUS_WEIGHT;
+    }
+    if w > 0.0 { (s / w, w) } else { (0.0, 0.0) }
+}
+
 pub struct Field {
     pub drivers: Vec<Scaled>,
     /// team -> (event, the car that weekend by its own drivers' laps), in order
@@ -86,21 +105,12 @@ impl Field {
 
     /// The car going into a weekend, from its earlier races, and how much is known (the summed weights).
     pub fn trend(&self, event: &str, team: &str) -> (f64, f64) {
-        let Some(h) = self.teams.get(team) else { return (0.0, 0.0) };
-        let season = season_of(event);
-        let now: Vec<f64> = h.iter().filter(|(e, _)| e.as_str() < event && season_of(e) == season).map(|x| x.1).collect();
-        let before: Vec<f64> = if era(season - 1) == era(season) { h.iter().filter(|(e, _)| season_of(e) == season - 1).map(|x| x.1).collect() } else { vec![] };
-        let (mut s, mut w) = (0.0, 0.0);
-        for (k, v) in now.iter().rev().enumerate() {
-            let f = (-(k as f64) / FADE_RACES).exp();
-            s += f * v;
-            w += f;
-        }
-        for v in &before[before.len().saturating_sub(PREVIOUS_RACES)..] {
-            s += PREVIOUS_WEIGHT * v;
-            w += PREVIOUS_WEIGHT;
-        }
-        if w > 0.0 { (s / w, w) } else { (0.0, 0.0) }
+        self.teams.get(team).map_or((0.0, 0.0), |h| fade(h, event))
+    }
+
+    /// % of a lap per unit of the scale at a weekend.
+    pub fn unit(&self, event: &str) -> f64 {
+        self.drivers.iter().find(|d| d.p.event == event).map_or(1.0, |d| d.unit)
     }
 
     /// Each driver's teammates' mean of the car as their own laps show it.

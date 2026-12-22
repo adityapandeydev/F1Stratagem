@@ -46,7 +46,7 @@ type FollowingRules struct {
 	Label string `json:"label"`
 }
 
-// FollowingFigure is time lost per lap as % of a lap (Pct, range Lo to Hi) and in s, over Laps laps in Races races. Null
+// FollowingFigure is time lost per lap as % of a lap (Pct, range Lo to Hi) and in s (S, LoS to HiS), over Laps laps in Races races. Null
 // figures: too few laps or races (Reason).
 type FollowingFigure struct {
 	Laps   int      `json:"laps"`
@@ -55,6 +55,8 @@ type FollowingFigure struct {
 	Lo     *float64 `json:"lo"`
 	Hi     *float64 `json:"hi"`
 	S      *float64 `json:"s"`
+	LoS    *float64 `json:"lo_s"`
+	HiS    *float64 `json:"hi_s"`
 	Reason string   `json:"reason"`
 }
 
@@ -110,7 +112,7 @@ type FollowingUnmeasured struct {
 }
 
 // SeasonFollowingResponse: every season from 2018 to the picked one, the loss by gap, where it goes. Change: the picked
-// season less the one before (% of a lap); Clear: whether their ranges do not overlap. NoLossFrom: the gap (s) from which
+// season less the one before (% of a lap; ChangeS in s); Clear: whether their ranges do not overlap. NoLossFrom: the gap (s) from which
 // every band's range reaches nought (0: none at any gap; null: still a loss at 3 s). Rounds: the picked season's races
 // with lap timing (measured or left out with a reason); a race not among them has no lap timing.
 type SeasonFollowingResponse struct {
@@ -120,6 +122,7 @@ type SeasonFollowingResponse struct {
 	Rules      []FollowingRules      `json:"rules"`
 	Seasons    []FollowingSeason     `json:"seasons"`
 	Change     *float64              `json:"change"`
+	ChangeS    *float64              `json:"change_s"`
 	Clear      bool                  `json:"clear"`
 	NoLossFrom *float64              `json:"no_loss_from"`
 	Curves     []FollowingCurve      `json:"curves"`
@@ -155,29 +158,33 @@ func followFigure(races []followSum, minRaces, minLaps int, few string) Followin
 		return f
 	}
 	pct, sec := sum/float64(n), s/float64(n)
-	lo, hi := followRange(used)
-	f.Pct, f.S, f.Lo, f.Hi = &pct, &sec, &lo, &hi
+	lo, hi, loS, hiS := followRange(used)
+	f.Pct, f.S, f.Lo, f.Hi, f.LoS, f.HiS = &pct, &sec, &lo, &hi, &loS, &hiS
 	return f
 }
 
-// followRange: 10th and 90th percentile of the figure over the races drawn again with replacement.
-func followRange(races []followSum) (float64, float64) {
+// followRange: 10th and 90th percentile of the figure over the races drawn again with replacement, in %
+// and in s.
+func followRange(races []followSum) (lo, hi, loS, hiS float64) {
 	rng := rand.New(rand.NewPCG(2018, 1))
-	vals := make([]float64, 0, followDraws)
+	vals, secs := make([]float64, 0, followDraws), make([]float64, 0, followDraws)
 	for d := 0; d < followDraws; d++ {
 		var n int
-		var sum float64
+		var sum, s float64
 		for range races {
 			r := races[rng.IntN(len(races))]
 			n += r.laps
 			sum += r.sum
+			s += r.s
 		}
 		if n > 0 {
 			vals = append(vals, sum/float64(n))
+			secs = append(secs, s/float64(n))
 		}
 	}
 	sort.Float64s(vals)
-	return quantileSorted(vals, 0.1), quantileSorted(vals, 0.9)
+	sort.Float64s(secs)
+	return quantileSorted(vals, 0.1), quantileSorted(vals, 0.9), quantileSorted(secs, 0.1), quantileSorted(secs, 0.9)
 }
 
 func quantileSorted(v []float64, q float64) float64 {
@@ -308,8 +315,8 @@ func (s *Store) SeasonFollowing(ctx context.Context, season int) (SeasonFollowin
 	if n := len(out.Seasons); n >= 2 && out.Seasons[n-1].Season == season && out.Seasons[n-2].Season == season-1 {
 		a, b := out.Seasons[n-1], out.Seasons[n-2]
 		if a.Pct != nil && b.Pct != nil {
-			d := *a.Pct - *b.Pct
-			out.Change = &d
+			d, dS := *a.Pct-*b.Pct, *a.S-*b.S
+			out.Change, out.ChangeS = &d, &dS
 			out.Clear = *a.Lo > *b.Hi || *a.Hi < *b.Lo
 		}
 	}

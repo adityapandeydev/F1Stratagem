@@ -67,7 +67,8 @@ type DevelopmentRound struct {
 
 // DevelopmentView is the season in one measure: "car" (the driver taken out) or "team". Teams: the most gained first, then
 // those without a change. Gained, Lost: the teams that closed in most and fell back most (null: none did). Clear of Shown:
-// the changes whose range is clear of nought.
+// the changes whose range is clear of nought. LapS: the season's average lap (s) over the measured races, on which every %
+// can be read in seconds; one lap for all of them, so that a long circuit does not count for more.
 type DevelopmentView struct {
 	View   string             `json:"view"`
 	Rounds []DevelopmentRound `json:"rounds"`
@@ -76,6 +77,7 @@ type DevelopmentView struct {
 	Lost   *string            `json:"lost"`
 	Clear  int                `json:"clear"`
 	Shown  int                `json:"shown"`
+	LapS   float64            `json:"lap_s"`
 }
 
 // SeasonDevelopmentResponse: who developed their car. PartsReason: why there are no declared parts (empty: there are).
@@ -235,7 +237,7 @@ func (s *Store) developView(ctx context.Context, season int, key, stored string,
 	view := DevelopmentView{View: key, Rounds: []DevelopmentRound{}, Teams: []DevelopmentTeam{}}
 	// every figure behind the current card of each race; one not published only says that the team raced
 	rows, err := s.pool.Query(ctx, `
-		select e.event_key, e.round, e.team_id, e.gap_pct, e.published from analysis.cards_current c
+		select e.event_key, e.round, e.team_id, e.gap_pct, e.gap_s, e.published from analysis.cards_current c
 		join analysis.measure_events e on e.measure = c.measure and e.event_key = c.event_key and e.output_id = c.output_id
 		where c.measure = $1 and e.season = $2 and e.counted and not (e.event_key = any($3))
 		order by e.round, e.gap_pct, e.team_id`, stored, season, sealed.Events)
@@ -244,12 +246,17 @@ func (s *Store) developView(ctx context.Context, season int, key, stored string,
 	}
 	defer rows.Close()
 	races := map[string][]DevelopmentRace{}
+	laps := map[string]float64{} // each race's lap: what its percentages are of
 	for rows.Next() {
 		var ev, id string
 		var r DevelopmentRace
 		var published bool
-		if err := rows.Scan(&ev, &r.Round, &id, &r.Gap, &published); err != nil {
+		var gapS *float64
+		if err := rows.Scan(&ev, &r.Round, &id, &r.Gap, &gapS, &published); err != nil {
 			return view, err
+		}
+		if gapS != nil && r.Gap > 0 {
+			laps[ev] = *gapS / r.Gap * 100
 		}
 		if n := len(view.Rounds); n == 0 || view.Rounds[n-1].EventKey != ev {
 			view.Rounds = append(view.Rounds, DevelopmentRound{EventKey: ev, Round: r.Round})
@@ -268,6 +275,9 @@ func (s *Store) developView(ctx context.Context, season int, key, stored string,
 	}
 	if err := rows.Err(); err != nil {
 		return view, err
+	}
+	for _, r := range view.Rounds {
+		view.LapS += laps[r.EventKey] / float64(len(laps))
 	}
 	third := map[int]int{}
 	var inThird [4]int

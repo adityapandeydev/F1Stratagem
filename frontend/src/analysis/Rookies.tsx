@@ -12,6 +12,7 @@ import { driverColours, teamDisplayName } from '../theme/teamColours'
 import { rookieGrid, rookieLists, rookieTypical } from '../methods/drivers'
 import { HeatLegend } from './HeatLegend'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
+import { lapSaid, perLap, signOf, UNITS, type Unit } from './unit'
 import { rookiesTable, typicalRookieTable } from './tables'
 import type { Rookie, RookieGap, RookieStages, Rookies } from '../api/types/rookies'
 import { tip, type TipParts } from '../ui/tip'
@@ -29,14 +30,24 @@ const DEFAULT: Record<From, string[]> = { 1996: ['hamilton', 'max_verstappen', '
 /** The debut seasons shown together in the grid, newest first; the last season is the data's. */
 const GROUPS: Record<From, [number, number][]> = { 1996: [[2018, 9999], [2006, 2017], [1996, 2005]], 1980: [[1990, 1995], [1985, 1989], [1980, 1984]] }
 
+/** The answer with every gap in the unit asked for. */
+function inUnit(d: Rookies, unit: Unit): Rookies {
+  const f = perLap(unit, d.lap_s)
+  if (f === 1) return d
+  const x = (v: number | null) => v == null ? null : v * f, r = (g: { pct: number; lo: number; hi: number }) => ({ pct: g.pct * f, lo: g.lo * f, hi: g.hi * f })
+  return { ...d, stages: d.stages.map(s => ({ ...s, first: s.first * f, middle: s.middle * f, last: s.last * f, change: r(s.change) })), typical: d.typical.map(p => ({ ...p, ...r(p) })),
+    rookies: d.rookies.map(k => ({ ...k, gaps: k.gaps.map(g => ({ ...g, pct: g.pct * f, teammate_pct: g.teammate_pct * f })),
+      figure: k.figure && { ...k.figure, pct: k.figure.pct * f, range: k.figure.range * f, first: x(k.figure.first), rest: x(k.figure.rest), change_range: x(k.figure.change_range), line: k.figure.line.map(v => v * f) } })) }
+}
+
 const words = (s: string) => s === 'race' ? 'race pace' : 'qualifying'
 const whom = (a: string) => a === 'average' ? 'an average driver' : 'the teammate'
 const sg = (v: number, d = 2) => (Math.abs(v) < .5 * 10 ** -d ? '' : v < 0 ? '−' : '+') + Math.abs(v).toFixed(d)
-const off = (v: number) => `${Math.abs(v).toFixed(1)}\u00a0% ${v < -.05 ? 'quicker than' : 'off'}`
+const off = (v: number, sign: string) => `${Math.abs(v).toFixed(1)}\u00a0${sign} ${v < -.05 ? 'quicker than' : 'off'}`
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const list = (names: string[]) => names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-const gapTip = (g: RookieGap, name: string): TipParts => ({ who: name, side: `${g.race} ${g.event_key.slice(0, 4)}`, big: `${sg(g.teammate_pct)} %`, say: `against ${list(g.teammates)}`,
-  foot: [g.pct !== g.teammate_pct && `${sg(g.pct)} % against an average driver`, g.left_out && `${WHY[g.left_out]}, not counted`].filter(Boolean).join(' · ') })
+const gapTip = (g: RookieGap, name: string, sign: string): TipParts => ({ who: name, side: `${g.race} ${g.event_key.slice(0, 4)}`, big: `${sg(g.teammate_pct)} ${sign}`, say: `against ${list(g.teammates)}`,
+  foot: [g.pct !== g.teammate_pct && `${sg(g.pct)} ${sign} against an average driver`, g.left_out && `${WHY[g.left_out]}, not counted`].filter(Boolean).join(' · ') })
 const WHY: Record<string, string> = { wet: 'wet', unclear: 'weather unclear', apart: 'more than 5 % apart' }
 
 const h3 = 'mb-3 text-[14.5px] font-[650]'
@@ -51,6 +62,7 @@ export function RookiesView() {
   const session: Session = from === 1996 && search.get('session') === 'race' ? 'race' : 'qualifying'
   const against: Against = from === 1980 || search.get('against') === 'teammate' ? 'teammate' : 'average'
   const state = useApi(signal => api.rookies(from, session, against, signal), [from, session, against])
+  const unit: Unit = search.get('unit') === 'seconds' ? 'Seconds' : 'Percent', sign = signOf(unit)
   const set = (changes: Record<string, string | undefined>) => setSearch(q => {
     const next = new URLSearchParams(q)
     for (const [k, v] of Object.entries(changes)) if (v) next.set(k, v); else next.delete(k)
@@ -59,7 +71,7 @@ export function RookiesView() {
   if (state.status === 'loading') return <Frames of="rookies"/>
   if (state.status === 'error') return state.error.status === 404 ? <Card className="champ-full"><Empty>The rookies are not measured yet.</Empty></Card>
     : <ErrorState message="The rookies could not be loaded." retry={() => location.reload()}/>
-  const d = state.data, era: From = d.from === 1980 ? 1980 : 1996
+  const d = inUnit(state.data, unit), era: From = d.from === 1980 ? 1980 : 1996
   const asked = (search.get('drivers')?.split(',') ?? []).map(id => d.rookies.find(r => r.driver.id === id)).filter(r => r != null)
   const picked = (asked.length ? asked : DEFAULT[era].map(id => d.rookies.find(r => r.driver.id === id)).filter(r => r != null)).slice(0, 3)
   const ids = picked.map(p => p.driver.id)
@@ -85,12 +97,13 @@ export function RookiesView() {
             <Pick name="Session"><Segments label="Session" options={Object.values(SESSION)} value={SESSION[session]} change={v => set({ session: v === SESSION.race ? 'race' : undefined })}/></Pick>
             <Pick name="Against"><Segments label="Against" options={Object.values(AGAINST)} value={AGAINST[against]} change={v => set({ against: v === AGAINST.teammate ? 'teammate' : undefined })}/></Pick>
           </> : <p className="max-w-[34ch] text-muted text-[12.5px] leading-[1.45]">Qualifying against the teammate only: there are no lap times before 1996.</p>}
+          <Pick name="Unit"><Segments label="Unit" options={UNITS} value={unit} change={v => set({ unit: v === 'Seconds' ? 'seconds' : undefined })}/></Pick>
         </div>
       </div>
     </Card>
-    <Typical d={d} picked={picked}/>
-    <Grid key={d.from} d={d} era={era}/>
-    <Lists key={d.from + d.session} d={d}/>
+    <Typical d={d} picked={picked} sign={sign}/>
+    <Grid key={d.from} sign={sign} d={d} era={era}/>
+    <Lists key={d.from + d.session} d={d} sign={sign}/>
   </div>
 }
 
@@ -105,14 +118,14 @@ function tinted(picked: Rookie[]) {
 }
 
 /** What the figures say: the same rookies at the start and the end of the season, or that nothing is certain. */
-function headline(d: Rookies, s: RookieStages | undefined) {
+function headline(d: Rookies, s: RookieStages | undefined, sign: string) {
   if (!s) return 'The first season, race by race'
-  if (s.change.hi < 0) return `Rookies start ${off(s.first)} ${whom(d.against)} in ${words(d.session)} and end ${off(s.last)}`
+  if (s.change.hi < 0) return `Rookies start ${off(s.first, sign)} ${whom(d.against)} in ${words(d.session)} and end ${off(s.last, sign)}`
   return `${d.from === 1980 ? '1980 to 1995: no' : 'No'} clear gain in ${words(d.session)} over the first season`
 }
 
 /** The typical rookie through the season, with up to three rookies over it. */
-function Typical({ d, picked }: { d: Rookies; picked: Rookie[] }) {
+function Typical({ d, picked, sign }: { d: Rookies; picked: Rookie[]; sign: string }) {
   const s = d.stages.find(x => x.session === d.session), other = d.stages.find(x => x.session !== d.session)
   const moved = picked.map(r => ({ r, at: changes(r) })).filter(x => x.at.length > 0)
   const notes: (Note | false)[] = [
@@ -123,15 +136,15 @@ function Typical({ d, picked }: { d: Rookies; picked: Rookie[] }) {
     d.typical.length > 0 && ['Fewer rookies late in the season', `${d.typical[0].rookies} rookies are measured at the first race and ${d.typical[d.typical.length - 1].rookies} at the ${d.typical[d.typical.length - 1].number}th: seasons used to be shorter, and some drivers lost the seat.`],
   ]
   const stages = s && ([['Races 1 to 3', 'first'], ['Races 4 to 12', 'middle'], ['From race 13', 'last']] as const)
-  return <Card eyebrow={`Rookies ${d.from === 1980 ? '1980–1995' : 'since 1996'} · ${words(d.session)}`} title={headline(d, s)} table={typicalRookieTable(d)}>
+  return <Card eyebrow={`Rookies ${d.from === 1980 ? '1980–1995' : 'since 1996'} · ${words(d.session)}`} title={headline(d, s, sign)} table={typicalRookieTable(d, sign)}>
     {s && stages && <>
       <h3 className={h3}>The typical rookie<small className={h3Small}>the same {s.rookies} rookies all the way through, against {whom(d.against)}</small></h3>
       <div className="mb-5 gap-2.5 grid grid-cols-3 upto-700:gap-1.5">{stages.map(([name, k]) => <div key={k} className="px-4 py-3.5 rounded-2xl border border-line bg-surface upto-700:p-2.5">
         <small className="block text-muted text-[12.5px] leading-[1.4] upto-700:text-[11px]">{name}</small>
-        <b className="my-0.5 block text-[28px] font-light tracking-[-.03em] upto-700:text-[20px]">{sg(s[k]) + '\u00a0%'}</b>
-        {other && <small className="block text-muted text-[12.5px] leading-[1.4] upto-700:text-[11px]">{words(other.session)}: {sg(other[k]) + '\u00a0%'}</small>}
+        <b className="my-0.5 block text-[28px] font-light tracking-[-.03em] upto-700:text-[20px]">{sg(s[k]) + '\u00a0' + sign}</b>
+        {other && <small className="block text-muted text-[12.5px] leading-[1.4] upto-700:text-[11px]">{words(other.session)}: {sg(other[k]) + '\u00a0' + sign}</small>}
       </div>)}</div></>}
-    <Chart d={d} picked={picked}/>
+    <Chart d={d} picked={picked} sign={sign}/>
     <p className="mt-2 gap-x-4.5 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.75">
       <span><i className="w-4 h-0.75 rounded-[2px] bg-ink"/>the typical rookie</span>
       <span><i className="w-4 h-2.75 rounded-[2px] bg-ink opacity-14"/>the middle half of all rookies</span>
@@ -141,8 +154,8 @@ function Typical({ d, picked }: { d: Rookies; picked: Rookie[] }) {
       {tinted(picked).map(({ r, style }) => <span key={r.driver.id} className="tint hidden! upto-700:inline-flex!" style={style}><i className="w-4 h-0.75 rounded-[2px] bg-(color:--series)"/>{r.surname} {r.season}</span>)}
     </p>
     <Method m={rookieTypical} notes={notes} lead={s && (s.change.hi < 0
-      ? `From first to last the middle rookie gains ${Math.abs(s.change.pct).toFixed(2)}\u00a0% (80\u00a0% range ${Math.abs(s.change.hi).toFixed(2)} to ${Math.abs(s.change.lo).toFixed(2)}). 0.1 % is about a tenth of a second a lap.`
-      : `The middle rookie's change could be anything from ${sg(s.change.lo)} to ${sg(s.change.hi)} %, so a gain is not certain.`)}/>
+      ? `From first to last the middle rookie gains ${Math.abs(s.change.pct).toFixed(2)}\u00a0${sign} (80\u00a0% range ${Math.abs(s.change.hi).toFixed(2)} to ${Math.abs(s.change.lo).toFixed(2)}). ${sign === 's' ? `Seconds on a lap of ${lapSaid(d.lap_s)}, the same for every season.` : '0.1 % is about a tenth of a second a lap.'}`
+      : `The middle rookie's change could be anything from ${sg(s.change.lo)} to ${sg(s.change.hi)} ${sign}, so a gain is not certain.`)}/>
   </Card>
 }
 
@@ -156,11 +169,11 @@ function changes(r: Rookie): RookieGap[] {
   return out.length ? [counted[0], ...out] : []
 }
 
-function Chart({ d, picked }: { d: Rookies; picked: Rookie[] }) {
-  return <><div className="upto-700:hidden"><Plot d={d} picked={picked}/></div><div className="hidden upto-700:block"><Plot d={d} picked={picked} phone/></div></>
+function Chart({ d, picked, sign }: { d: Rookies; picked: Rookie[]; sign: string }) {
+  return <><div className="upto-700:hidden"><Plot d={d} picked={picked} sign={sign}/></div><div className="hidden upto-700:block"><Plot d={d} picked={picked} sign={sign} phone/></div></>
 }
 
-function Plot({ d, picked, phone = false }: { d: Rookies; picked: Rookie[]; phone?: boolean }) {
+function Plot({ d, picked, sign, phone = false }: { d: Rookies; picked: Rookie[]; sign: string; phone?: boolean }) {
   const W = phone ? 380 : 1200, H = phone ? 320 : 400, L = phone ? 40 : 56, R = phone ? 8 : 130, T = 16, B = 40
   const n = Math.max(24, ...picked.map(r => r.last)), lim = d.from === 1980 ? 3.2 : 1.2, ticks = d.from === 1980 ? [-3, -2, -1, 0, 1, 2, 3] : [-1, -.5, 0, .5, 1]
   const X = (i: number) => L + (i - .5) / n * (W - L - R), Y = (v: number) => T + (Math.max(-lim, Math.min(lim, v)) + lim) / (2 * lim) * (H - T - B)
@@ -173,11 +186,11 @@ function Plot({ d, picked, phone = false }: { d: Rookies; picked: Rookie[]; phon
   return <svg viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto [&_text]:fill-muted [&_text]:text-[12px]" role="img"
     aria-label={`The gap of ${list(picked.map(r => r.driver.name))} and of the typical rookie to ${whom(d.against)}, race by race`}>
     {ticks.map(v => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} className={v ? 'stroke-line' : 'stroke-muted'} strokeDasharray={v ? undefined : '4 4'} opacity={v ? 1 : .7}/>
-      <text x={L - 8} y={Y(v) + 4} textAnchor="end">{v ? sg(v, 1) + (phone ? '' : ' %') : '0'}</text></g>)}
+      <text x={L - 8} y={Y(v) + 4} textAnchor="end">{v ? sg(v, 1) + (phone ? '' : ' ' + sign) : '0'}</text></g>)}
     
     {d.typical.length > 0 && <path d={path(d.typical.map(p => [p.number, p.lo])) + path([...d.typical].reverse().map(p => [p.number, p.hi])).replace('M', 'L') + 'Z'} className="fill-ink" opacity=".1"/>}
     {people.map(({ r, style }) => <g key={r.driver.id} className="tint" style={style}>{r.gaps.map(g =>
-      <circle key={g.number} cx={X(g.number)} cy={Y(g.pct)} r={phone ? 2.6 : 4} className={g.left_out ? 'fill-transparent stroke-(color:--series)' : 'fill-(color:--series)'} strokeWidth={g.left_out ? 1.4 : 0} opacity={g.left_out ? .6 : .5} {...tip(gapTip(g, r.driver.name))}/>)}</g>)}
+      <circle key={g.number} cx={X(g.number)} cy={Y(g.pct)} r={phone ? 2.6 : 4} className={g.left_out ? 'fill-transparent stroke-(color:--series)' : 'fill-(color:--series)'} strokeWidth={g.left_out ? 1.4 : 0} opacity={g.left_out ? .6 : .5} {...tip(gapTip(g, r.driver.name, sign))}/>)}</g>)}
     <path d={path(d.typical.map(p => [p.number, p.pct]))} className="fill-none stroke-ink" strokeWidth="3"/>
     {people.map(({ r, style }) => { const f = r.figure; return f && <g key={r.driver.id} className="tint" style={style}>
       <path d={path(f.line.map((v, k) => [f.line_from + k, v]))} className="fill-none stroke-(color:--series)" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
@@ -197,7 +210,7 @@ const heat = (v: number, full: number) => ({ '--h': Math.min(1, Math.abs(v) / fu
 const head = 'border-0 [&&]:p-0 [&&]:pb-1.5 [&&]:text-center tracking-normal text-[11px]'
 
 /** Every rookie of a group of seasons, a square per Grand Prix of the career, and the season in three figures. */
-function Grid({ d, era }: { d: Rookies; era: From }) {
+function Grid({ d, era, sign }: { d: Rookies; era: From; sign: string }) {
   const groups = GROUPS[era].map(([a, b]) => ({ a, b: Math.min(b, d.to) })), names = groups.map(g => `${g.a}–${String(g.b).slice(2)}`)
   const [at, setAt] = useState(0), g = groups[at], full = era === 1980 ? 2 : 1
   const rows = d.rookies.filter(r => r.season >= g.a && r.season <= g.b && r.gaps.length > 0)
@@ -225,19 +238,19 @@ function Grid({ d, era }: { d: Rookies; era: From }) {
         return <tr key={r.driver.id}>
           <td className="tint [&&]:p-0 [&&&]:h-8 [&&&]:w-40 upto-1100:[&&&]:w-28 [&&]:bg-transparent" style={colour(r.team.name, r.season)}><Name r={r}/></td>
           {races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
-            return x && !x.left_out ? <td key={i} className={`fl-num v-heat${x.pct > 0 ? ' worse' : ''} [&&&]:h-8 [&&&]:text-[11px] upto-1100:[&&&]:text-[9px]`} style={heat(x.pct, full)} {...tip(gapTip(x, r.driver.name))}>{sg(x.pct, 1).replace('0.', '.')}</td>
-              : here ? <td key={i} className="v-none [&&&]:h-8 [&&]:p-0" {...tip(x ? gapTip(x, r.driver.name) : { who: r.driver.name, side: `race ${i}`, why: 'No gap to the teammate was measured.' })}/> : <td key={i} className="[&&&]:h-8 [&&]:p-0 [&&]:bg-transparent"/> })}
+            return x && !x.left_out ? <td key={i} className={`fl-num v-heat${x.pct > 0 ? ' worse' : ''} [&&&]:h-8 [&&&]:text-[11px] upto-1100:[&&&]:text-[9px]`} style={heat(x.pct, full)} {...tip(gapTip(x, r.driver.name, sign))}>{sg(x.pct, 1).replace('0.', '.')}</td>
+              : here ? <td key={i} className="v-none [&&&]:h-8 [&&]:p-0" {...tip(x ? gapTip(x, r.driver.name, sign) : { who: r.driver.name, side: `race ${i}`, why: 'No gap to the teammate was measured.' })}/> : <td key={i} className="[&&&]:h-8 [&&]:p-0 [&&]:bg-transparent"/> })}
           {figure(r, 'first')}{figure(r, 'rest')}{figure(r, 'pct')}
         </tr> })}</tbody>
     </table>
     <ul className="hidden upto-760:block">{rows.map(r => { const gaps = new Map(r.gaps.map(x => [x.number, x]))
       return <li key={r.driver.id} className="tint py-2.25 border-t border-t-line" style={colour(r.team.name, r.season)}>
-        <div className="flex items-center justify-between"><Name r={r}/><b className="text-[13px] tabular-nums">{r.figure ? `${sg(r.figure.pct)} %` : '–'}</b></div>
+        <div className="flex items-center justify-between"><Name r={r}/><b className="text-[13px] tabular-nums">{r.figure ? `${sg(r.figure.pct)} ${sign}` : '–'}</b></div>
         <div className="mt-1.75 gap-0.5 grid" style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>{races.map(i => { const x = gaps.get(i), here = i > r.starts_before && i <= r.last
-          return x && !x.left_out ? <i key={i} {...tip(gapTip(x, r.driver.name))} style={heat(x.pct, full)} className={`h-3.5 rounded-[3px] ${x.pct > 0 ? 'bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)*46%),var(--surface-2))]' : 'bg-[color-mix(in_srgb,var(--better)_calc(8%_+_var(--h)*46%),var(--surface-2))]'}`}/>
+          return x && !x.left_out ? <i key={i} {...tip(gapTip(x, r.driver.name, sign))} style={heat(x.pct, full)} className={`h-3.5 rounded-[3px] ${x.pct > 0 ? 'bg-[color-mix(in_srgb,var(--worse)_calc(8%_+_var(--h)*46%),var(--surface-2))]' : 'bg-[color-mix(in_srgb,var(--better)_calc(8%_+_var(--h)*46%),var(--surface-2))]'}`}/>
             : <i key={i} className={`h-3.5 rounded-[3px] ${here ? 'bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]' : ''}`}/> })}</div>
       </li> })}</ul>
-    <Method m={rookieGrid} notes={notes} lead="One square per Grand Prix of the career, in % of lap time. A rookie with earlier races starts further along."/>
+    <Method m={rookieGrid} notes={notes} lead={`One square per Grand Prix of the career, in ${sign === 's' ? `seconds on a lap of ${lapSaid(d.lap_s)}` : '% of lap time'}. A rookie with earlier races starts further along.`}/>
   </Card>
 }
 
@@ -252,7 +265,7 @@ type Figured = Rookie & { figure: NonNullable<Rookie['figure']> }
 type Split = Figured & { figure: { first: number; rest: number } }
 
 /** The rookies who clearly gained after five races, all of them, and as many of the quickest first seasons beside them. */
-function Lists({ d }: { d: Rookies }) {
+function Lists({ d, sign }: { d: Rookies; sign: string }) {
   const [all, setAll] = useState(false)
   const placed = d.rookies.filter((r): r is Figured => r.figure != null).sort((a, b) => a.figure.pct - b.figure.pct)
   const split = placed.filter((r): r is Split => r.figure.first != null && r.figure.rest != null)
@@ -263,22 +276,22 @@ function Lists({ d }: { d: Rookies }) {
   const zero = (at: (v: number) => number) => <span className="inset-y-0 absolute border-l border-l-line" style={{ left: `${at(0)}%` }}/>
   const button = 'mt-3 text-[13px] font-[650] cursor-pointer hover:underline'
   const line = `tint ${row} min-h-9.5 border-t border-t-line text-[13.5px]`
-  return <Card eyebrow={`First seasons · ${words(d.session)}`} title="Who was quickest, and who learned fastest" table={rookiesTable(d)}>
+  return <Card eyebrow={`First seasons · ${words(d.session)}`} title="Who was quickest, and who learned fastest" table={rookiesTable(d, sign)}>
     <div className={two}>
       <section>
         <h3 className={h3}>Quickest over the season<small className={h3Small}>the bar is the range it could really be</small></h3>
-        {axis(a, '%')}
+        {axis(a, sign)}
         {quick.map(r => { const f = r.figure
-          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: `${r.season} · ${f.counted} sessions`, big: `${sg(f.pct)} %`, say: 'against an average driver', range: { at: f.pct, lo: f.pct - f.range, hi: f.pct + f.range }, foot: `80 % range: ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)} %` })}><Name r={r}/>
+          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: `${r.season} · ${f.counted} sessions`, big: `${sg(f.pct)} ${sign}`, say: 'against an average driver', range: { at: f.pct, lo: f.pct - f.range, hi: f.pct + f.range }, foot: `80 % range: ${sg(f.pct - f.range)} to ${sg(f.pct + f.range)} ${sign}` })}><Name r={r}/>
             <span className="relative h-5">{zero(a)}<i className="top-2 absolute h-1 rounded-[2px] bg-(color:--series) opacity-40" style={{ left: `${a(f.pct - f.range)}%`, width: `${a(f.pct + f.range) - a(f.pct - f.range)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${a(f.pct)}%` }}/></span><b className="text-right">{sg(f.pct)}</b></div> })}
         {placed.length > shown && <button type="button" className={button} aria-expanded={all} onClick={() => setAll(!all)}>{all ? `Only the first ${shown} ↑` : `The other ${placed.length - shown} rookies ↓`}</button>}
       </section>
       <section>
         <h3 className={h3}>Most gained after five races<small className={h3Small}>○ first five races, ● the rest of the season</small></h3>
-        {gained.length ? axis(b, 'Gain, %') : <Empty>No rookie's gain is larger than its range.</Empty>}
+        {gained.length ? axis(b, `Gain, ${sign}`) : <Empty>No rookie's gain is larger than its range.</Empty>}
         {gained.map(r => { const f = r.figure
-          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: String(r.season), steps: [[`${sg(f.first)} %`, 'first five races'], [`${sg(f.rest)} %`, 'after']] })}><Name r={r}/>
+          return <div key={r.driver.id} className={line} style={colour(r.team.name, r.season)} {...tip({ who: r.driver.name, side: String(r.season), steps: [[`${sg(f.first)} ${sign}`, 'first five races'], [`${sg(f.rest)} ${sign}`, 'after']] })}><Name r={r}/>
             <span className="relative h-5">{zero(b)}<i className="top-2 absolute h-1 rounded-[2px] bg-better opacity-40" style={{ left: `${b(f.rest)}%`, width: `${b(f.first) - b(f.rest)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle border-2 border-muted bg-canvas [translate:-50%_-50%]" style={{ left: `${b(f.first)}%` }}/>
               <i className="top-[50%] absolute size-2.5 rounded-circle bg-(color:--series) [translate:-50%_-50%]" style={{ left: `${b(f.rest)}%` }}/></span><b className="text-right">{(f.first - f.rest).toFixed(2)}</b></div> })}

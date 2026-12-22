@@ -155,6 +155,9 @@
         "neutral": {
           "type": "number"
         },
+        "own_mistake": {
+          "type": "number"
+        },
         "season_races": {
           "type": "number"
         },
@@ -166,6 +169,7 @@
         "average",
         "key",
         "neutral",
+        "own_mistake",
         "season_races",
         "weight"
       ],

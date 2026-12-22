@@ -30,6 +30,10 @@ document number, publication time, page):
                     (which says where it is served); also a decision that only
                     cancels an earlier one (cancellation true, no penalty), so the
                     cancelled penalty does not stay in force.
+  collision_decisions  stewards' decisions about cars that touched or a driver forced
+                    off: the car the decision is about, the other cars it names, the
+                    session, whether the cars collided, and whether the stewards blamed
+                    nobody (cleared).
 
 The PDFs are text-based (not scans). Layout-dependent parsers check what they
 read (row counts, value ranges) and report problems instead of guessing; a
@@ -631,6 +635,36 @@ def parse_grid_penalty(text):
             "fia_document": fia_document, "replaces": replaces, "cancellation": False}
 
 
+# what a decision about contact or a driver forced off is called (not one about the pit lane)
+CONTACT_TITLE = re.compile(r"collision|incident|crash|forcing|forced", re.I)
+OTHER_TITLE = re.compile(r"pit[ -]?(?:lane|entry|exit|stop)|reconnaissance|summon", re.I)
+NO_BLAME = re.compile(r"no further action", re.I)
+SHARED_BLAME = re.compile(r"neither driver|no driver was (?:wholly|predominantly)|not (?:wholly|predominantly)"
+                          r"|racing incident", re.I)
+IMPOSED = re.compile(r"\bDecision:? (?:(?!\bReason).)*?(?:(?<!\bno )penalt|reprimand|disqualif|drop of|warning)", re.I)
+
+
+def parse_collision(text, title):
+    """{driver_number, others, session, collision, cleared} of a stewards' decision about
+    contact between cars or a driver forced off, None for any other decision. The car the
+    decision is about is the one at fault unless cleared: no further action, or reasons
+    that call it a racing incident or blame neither driver and nothing imposed."""
+    if not CONTACT_TITLE.search(title) or OTHER_TITLE.search(title):
+        return None
+    flat = re.sub(r"\s+", " ", text)
+    car = re.search(r"No ?/ ?Driver:? (\d{1,2})\b", flat, re.I) or re.search(r"\bcar (\d{1,2})\b", title, re.I)
+    if car is None:
+        return None
+    session = re.search(r"\bSession:? (Race|Sprint|Qualifying|Practice|Free|P\d|Warm|Laps|Reconn|Formation)", flat, re.I)
+    at = flat.lower().find("reason")
+    others = sorted({n for n in re.findall(r"\bcar (\d{1,2})\b", flat, re.I) if n != car.group(1)}, key=int)
+    return {"driver_number": car.group(1), "others": ",".join(others),
+            "session": session.group(1).lower() if session else None,
+            "collision": "collision" in flat.lower(),
+            "cleared": bool(NO_BLAME.search(flat)
+                            or SHARED_BLAME.search(flat[max(at, 0):]) and not IMPOSED.search(flat))}
+
+
 # ---------------------------------------------------------------- driver
 
 def kind_of(entry):
@@ -703,8 +737,9 @@ def load_grid_corrections(path=CORRECTIONS):
     return out
 
 
-SOURCE_KIND = {"car_updates_none": "car_updates"}      # table -> the document kind it comes from
-BOOLEAN_COLUMNS = {"grid_penalties": ("back_of_grid", "pit_lane", "next_event", "cancellation")}
+SOURCE_KIND = {"car_updates_none": "car_updates", "collision_decisions": "grid_penalties"}      # table -> the document kind it comes from
+BOOLEAN_COLUMNS = {"grid_penalties": ("back_of_grid", "pit_lane", "next_event", "cancellation"),
+                   "collision_decisions": ("collision", "cleared")}
 
 
 def as_flag(value):
@@ -721,7 +756,7 @@ def extract(root, seasons=None, kinds=None):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["files"]
     tables = {"pu_usage": [], "rnc_usage": [], "car_updates": [], "car_updates_none": [], "tyre_nominations": [],
               "entry_lists": [], "starting_grids": [],
-              "grid_penalties": []}
+              "grid_penalties": [], "collision_decisions": []}
     problems, counts, applied, failed = [], {}, 0, set()
     corrections, grid_readings, grids_read_manually = load_corrections(), load_grid_corrections(), 0
     for key, entry in sorted(manifest.items()):
@@ -786,7 +821,11 @@ def extract(root, seasons=None, kinds=None):
                         tables["starting_grids"] += [{**source, "grid_kind": grid_kind, "method": method, **row}
                                                      for row in rows]
                     elif kind == "grid_penalties":
-                        penalty = parse_grid_penalty("\n".join(page.extract_text() or "" for page in pdf.pages))
+                        text = "\n".join(page.extract_text() or "" for page in pdf.pages)
+                        contact = parse_collision(text, entry["title"])
+                        if contact is not None:
+                            tables["collision_decisions"].append({**source, **contact})
+                        penalty = parse_grid_penalty(text)
                         if penalty is not None:
                             tables["grid_penalties"].append({**source, **penalty})
             counts[kind] = counts.get(kind, 0) + 1

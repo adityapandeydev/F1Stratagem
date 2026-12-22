@@ -12,10 +12,22 @@
             "null"
           ]
         },
+        "hi_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "laps": {
           "type": "integer"
         },
         "lo": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lo_s": {
           "type": [
             "number",
             "null"
@@ -46,8 +58,10 @@
       "required": [
         "from",
         "hi",
+        "hi_s",
         "laps",
         "lo",
+        "lo_s",
         "pct",
         "races",
         "reason",
@@ -195,10 +209,22 @@
             "null"
           ]
         },
+        "hi_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "laps": {
           "type": "integer"
         },
         "lo": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "lo_s": {
           "type": [
             "number",
             "null"
@@ -229,8 +255,10 @@
       "required": [
         "held",
         "hi",
+        "hi_s",
         "laps",
         "lo",
+        "lo_s",
         "pct",
         "races",
         "reason",
@@ -263,6 +291,12 @@
       "additionalProperties": false,
       "properties": {
         "change": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "change_s": {
           "type": [
             "number",
             "null"
@@ -331,6 +365,7 @@
       },
       "required": [
         "change",
+        "change_s",
         "clear",
         "close_from",
         "close_to",

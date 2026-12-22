@@ -10,6 +10,7 @@ use super::{season_of, LEARNED_THROUGH};
 pub struct FLap {
     pub driver: String,
     pub lap: u32,
+    pub time_s: Option<f64>,
     pub end_s: Option<f64>,
     pub position: Option<u32>,
     pub pit_in: bool,
@@ -24,7 +25,7 @@ impl FLap {
     pub fn wet_tyre(&self) -> bool {
         matches!(self.compound.as_deref(), Some("INTERMEDIATE" | "WET"))
     }
-    fn has(&self, codes: &[char]) -> bool {
+    pub fn has(&self, codes: &[char]) -> bool {
         self.status.as_deref().is_some_and(|s| s.contains(codes))
     }
 }
@@ -188,7 +189,7 @@ mod tests {
     use super::*;
 
     fn lap(d: &str, n: u32, end: f64, pos: u32) -> FLap {
-        FLap { driver: d.into(), lap: n, end_s: Some(end), position: Some(pos), pit_in: false, pit_out: false, compound: Some("HARD".into()), tyre_age: Some(n as f64),
+        FLap { driver: d.into(), lap: n, time_s: None, end_s: Some(end), position: Some(pos), pit_in: false, pit_out: false, compound: Some("HARD".into()), tyre_age: Some(n as f64),
             status: None }
     }
 

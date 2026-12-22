@@ -6,6 +6,9 @@
         "event_key": {
           "type": "string"
         },
+        "lap_s": {
+          "type": "number"
+        },
         "round": {
           "type": "integer"
         },
@@ -18,6 +21,7 @@
       },
       "required": [
         "event_key",
+        "lap_s",
         "round",
         "teams"
       ],
@@ -31,6 +35,9 @@
             "string",
             "null"
           ]
+        },
+        "lap_s": {
+          "type": "number"
         },
         "races": {
           "items": {
@@ -50,6 +57,7 @@
       },
       "required": [
         "as_of",
+        "lap_s",
         "races",
         "season",
         "teams"

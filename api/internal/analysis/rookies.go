@@ -27,6 +27,8 @@ type RookiesResponse struct {
 	Session string `json:"session"`
 	// what every gap is measured against: "average" (the average driver) or "teammate"
 	Against string `json:"against"`
+	// the lap (s) on which the % can be read in seconds
+	LapS float64 `json:"lap_s"`
 	// per session of the period: the same rookies at the start, in the middle and at the end of their first season
 	Stages []RookieStages `json:"stages"`
 	// the typical rookie at each Grand Prix of the career
@@ -173,7 +175,7 @@ func rookiesQuery(r *http.Request) (from int, session, against string, err error
 }
 
 func (s *Store) Rookies(ctx context.Context, from int, session, against string) (RookiesResponse, error) {
-	out := RookiesResponse{From: from, Session: session, Against: against, Stages: []RookieStages{}, Typical: []RookiePoint{}, Rookies: []Rookie{}, Late: []LateStarter{}}
+	out := RookiesResponse{From: from, Session: session, Against: against, LapS: roundLapS, Stages: []RookieStages{}, Typical: []RookiePoint{}, Rookies: []Rookie{}, Late: []LateStarter{}}
 	var asOf *string
 	if err := s.pool.QueryRow(ctx, `select max(as_of_event) from analysis.outputs where kind = 'skills.rookies' and current`).Scan(&asOf); err != nil {
 		return out, err

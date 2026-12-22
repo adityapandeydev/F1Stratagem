@@ -96,7 +96,8 @@ data/
     fia/index/<season>.json             every listed document: event, number, title, category, time
     fia/pdf/<season>/<event>/doc-NNN-<title>.pdf
     f1db/, openf1/, bacinger/, naturalearth/   source files unchanged, with the tables built from them
-    fia/tables/*.parquet                pu_usage, rnc_usage, car_updates, tyre_nominations, entry_lists
+    fia/tables/*.parquet                pu_usage, rnc_usage, car_updates, tyre_nominations, entry_lists,
+                                        collision_decisions
 ```
 
 - Session ID: `<year>-<round>-<slot>` (`2023-12-3`); testing `<year>-T<n>-<slot>`.

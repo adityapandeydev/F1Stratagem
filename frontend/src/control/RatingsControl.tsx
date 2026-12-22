@@ -24,11 +24,11 @@ const ctlFix = 'ml-1.25 size-1.5 rounded-circle inline-block bg-[#f5a524] align-
 
 const cats = [
   ['qualifying', 'Quali'], ['race_pace', 'Pace'], ['racecraft', 'Craft'], ['consistency', 'Consist.'],
-  ['result', 'Result'], ['overtaking', 'Overtake'], ['defending', 'Defend'],
+  ['result', 'Result'], ['mistakes', 'Mistakes'],
 ] as const
 const longName: Record<string, string> = {
   overall: 'Race rating', qualifying: 'Qualifying', race_pace: 'Race pace', racecraft: 'Racecraft', consistency: 'Consistency',
-  result: 'Result', overtaking: 'Overtaking', defending: 'Defending',
+  result: 'Result', mistakes: 'Mistakes',
 }
 const day = (s: string) => new Date(s + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
 const fmt = (x: number | null | undefined, d = 0) => x == null ? '–' : x.toFixed(d)
@@ -171,7 +171,7 @@ function RaceReview({ season, round, onSeason, onChange }: { season: number; rou
 /** What a review can say, and what it does: the same reason always has the same effect. */
 const REASONS = [
   ['car_failure', 'The car failed', 'neutral'], ['stopped_by_others', 'Stopped by someone else', 'neutral'], ['nothing_to_gain', 'Nothing to gain', 'neutral'],
-  ['own_mistake', "The driver's own mistake", 'last'], ['custom', 'Set a score by hand', 'custom'],
+  ['own_mistake', "The driver's own mistake", 'own'], ['custom', 'Set a score by hand', 'custom'],
 ] as const
 const reasonName = (r: string) => REASONS.find(x => x[0] === r)?.[1] ?? r
 const NOTE_MIN = 20
@@ -187,7 +187,7 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
   const [draft, setDraft] = useState<Draft>(() => start(x.rated ? 'qualifying' : 'overall'))
   const set = (d: Partial<Draft>) => setDraft(o => ({ ...o, ...d }))
   const custom = draft.reason === 'custom', overall = draft.category === 'overall', value = Number(draft.score)
-  const most = overall ? 9.9 : 150, neutral = rules.find(r => r.key === draft.category)?.neutral
+  const most = overall ? 9.9 : 150, rule = rules.find(r => r.key === draft.category), neutral = rule?.neutral
   const effect = REASONS.find(r => r[0] === draft.reason)?.[2]
   const problem = !draft.reason ? 'Choose a reason.' : !custom ? '' : draft.score.trim() === '' || !Number.isFinite(value) || value < 0 || value > most ? `A score from 0 to ${most}.`
     : draft.note.trim().length < NOTE_MIN ? `Say why, in at least ${NOTE_MIN} characters: it is shown highlighted on the site.` : ''
@@ -212,7 +212,7 @@ function DriveRow({ x, season, rules, open, busy, toggle, save }: {
         <div className="gap-2 flex flex-wrap" role="group" aria-label="Reason">{REASONS.filter(([r]) => overall ? r === 'custom' : r !== 'own_mistake' || draft.category === 'qualifying').map(([r, name, does]) =>
           <button key={r} type="button" aria-pressed={draft.reason === r} onClick={() => set({ reason: r, ...(r === 'custom' ? {} : { score: '' }) })}
             className={`px-3.5 py-2 rounded-xl border text-left text-[13px] font-semibold ${r === 'custom' ? 'border-[rgb(242_169_0/55%)]' : 'border-line'} bg-surface hover:bg-surface-hover aria-pressed:bg-surface-2 aria-pressed:border-ink`}>
-            {name}<small className="block text-muted text-[11.5px] font-medium">{does === 'neutral' ? `counts as the average drive (${fmt(neutral)})` : does === 'last' ? 'counts as last place (30)' : 'only with a strong reason'}</small></button>)}</div>
+            {name}<small className="block text-muted text-[11.5px] font-medium">{does === 'neutral' ? `counts as the average drive (${fmt(neutral)})` : does === 'own' ? `counts as a clear mistake (${fmt(rule?.own_mistake)})` : 'only with a strong reason'}</small></button>)}</div>
         <div className="gap-2.5 grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-end [&&]:upto-700:grid-cols-[minmax(0,1fr)]">
           {custom && <label className="gap-1.25 grid text-ink text-[11.5px] font-semibold w-32">{overall ? 'Race rating (0-9.9)' : 'Score (0-150)'}<input className={`ctl-input ${ctlInput}`} inputMode="decimal" value={draft.score} placeholder={overall ? fmt(x.computed.overall, 2) : fmt(x.computed.categories?.[draft.category])} onChange={e => set({ score: e.target.value })}/></label>}
           <label className={`gap-1.25 grid text-[11.5px] font-semibold ${custom ? 'text-[#f5a524]' : 'text-muted col-span-2 upto-700:col-span-1'}`}>{custom ? 'Why (required, highlighted under the ! of this race)' : 'Note (shown under the ! of this race)'}<input className={`ctl-input ${ctlInput}`} value={draft.note} maxLength={500} onChange={e => set({ note: e.target.value })}/></label>

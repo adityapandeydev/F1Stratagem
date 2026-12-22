@@ -73,6 +73,7 @@ Fifty kinds of output.
 | Kind | Holds | From |
 |---|---|---|
 | `telemetry.corners` | Straights, corners, braking points and lap traces of qualifying | 2018 |
+| `telemetry.corner_speeds` | How fast every car and driver takes slow, medium and fast corners, by season | 2018 |
 | `telemetry.envelope` | Acceleration, braking and cornering by speed | 2018 |
 | `telemetry.passes` | Where on the lap each pass was made | 2018 |
 | `telemetry.race_laps` | Traces of every race and sprint lap | 2025 |

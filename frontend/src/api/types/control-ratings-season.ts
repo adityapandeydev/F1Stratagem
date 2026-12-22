@@ -32,9 +32,8 @@ export interface DriverRef {
 }
 export interface RatingScores {
   consistency: number | null
-  defending: number | null
+  mistakes: number | null
   overall: number
-  overtaking: number | null
   qualifying: number | null
   race_pace: number | null
   racecraft: number | null

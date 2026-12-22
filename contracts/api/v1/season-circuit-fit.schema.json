@@ -27,6 +27,12 @@
           },
           "type": "array"
         },
+        "kind_s": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "type": "object"
+        },
         "mean_share": {
           "additionalProperties": {
             "type": "number"
@@ -48,6 +54,7 @@
         "cars",
         "circuits",
         "drivers",
+        "kind_s",
         "mean_share",
         "min_sessions",
         "season",

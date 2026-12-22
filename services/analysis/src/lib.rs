@@ -16,6 +16,7 @@ pub mod car_updates;
 pub mod circuit_maps;
 pub mod cloud;
 pub mod combined;
+pub mod corner_speeds;
 pub mod corners;
 pub mod envelope;
 pub mod careers;

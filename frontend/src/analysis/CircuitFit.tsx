@@ -16,6 +16,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { KIND_NAMES, KIND_TONES } from './CarProfileViews'
+import { lapSaid, signOf, UNITS, type Unit } from './unit'
 import { asksTable, oneCarTable } from './tables'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
@@ -83,19 +84,22 @@ function SeasonFit({ year }: { year: number }) {
 function Strengths({ d }: { d: SeasonCircuitFit }) {
   const [who, setWho] = useState<'Cars' | 'Drivers'>('Cars')
   const [view, setView] = useState<'Table' | 'Chart'>('Table')
-  const rows = who === 'Cars' ? d.cars : d.drivers
+  const [unit, setUnit] = useState<Unit>('Percent'), sign = signOf(unit), digits = unit === 'Percent' ? 1 : 2
+  // in seconds: what each kind of section costs over the season's average lap
+  const rows = (who === 'Cars' ? d.cars : d.drivers).map(r => unit === 'Percent' ? r : { ...r, strengths: Object.fromEntries(Object.entries(r.strengths).map(([k, s]) => [k, s && { ...s, vs_field_pct: s.vs_field_pct * d.kind_s[k] / 100 }])) })
+  const full = unit === 'Percent' ? 4 : Math.max(.1, ...rows.flatMap(r => KINDS.map(k => Math.abs(r.strengths[k]?.vs_field_pct ?? 0)))) * .7
   const top = Math.max(...rows.map(r => r.spread_s ?? 0), 0.01)
   return <Card className="champ-full" eyebrow={`${d.season} season · qualifying · ${d.sessions} dry session${d.sessions === 1 ? '' : 's'}`} title="Good everywhere, or only in places?"
-    actions={<><Segments label="View" options={['Table', 'Chart'] as const} value={view} change={setView}/>
+    actions={<><Segments label="Unit" options={UNITS} value={unit} change={setUnit}/><Segments label="View" options={['Table', 'Chart'] as const} value={view} change={setView}/>
       <Segments label="Show" options={['Cars', 'Drivers'] as const} value={who} change={setWho}/></>}>
-    <p className="card-sub">Time spent in each part of the lap against the {who === 'Cars' ? 'median car' : 'median driver, car included'}. Minus is quicker.</p>
-    {view === 'Chart' ? <StrengthDots rows={rows} year={d.season} who={who}/> : <div className="tg-table-wrap"><table className="tg-table vt cf-strengths border-separate w-full [border-spacing:4px]">
+    <p className="card-sub">Time spent in each part of the lap against the {who === 'Cars' ? 'median car' : 'median driver, car included'}. Minus is quicker.{unit === 'Seconds' && ` In seconds a lap, on the season's average lap of ${lapSaid(Object.values(d.kind_s).reduce((a, b) => a + b, 0))}.`}</p>
+    {view === 'Chart' ? <StrengthDots unit={unit} rows={rows} year={d.season} who={who}/> : <div className="tg-table-wrap"><table className="tg-table vt cf-strengths border-separate w-full [border-spacing:4px]">
       <thead><tr><th className={cfStrengthsTh}>{who === 'Cars' ? 'Car' : 'Driver'}</th>{KINDS.map(k => <th className={cfStrengthsTh} key={k}><i className={'cp-key cp-k-' + k}/>{KIND_NAMES[k]}</th>)}
         <th className={`cf-left ${cfLeft}`}>What it is</th><th className={`cf-left ${cfLeft}`}>How much the circuit matters</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.driver?.id ?? r.team.id}>
         <td className="border-y-0"><Name e={r} year={d.season}/></td>
         {KINDS.map(k => { const s = r.strengths[k]
-          return s ? <td key={k} {...heat(s.vs_field_pct, 4)} {...tip({ who: KIND_NAMES[k], big: `${signed(s.vs_field_pct, 1)} %`, say: `against the field, P${s.rank}`, foot: `${s.sessions} sessions` })}>{signed(s.vs_field_pct, 1)} %<small className="ml-2 text-muted text-[11.5px] font-medium">P{s.rank}</small></td>
+          return s ? <td key={k} {...heat(s.vs_field_pct, full)} {...tip({ who: KIND_NAMES[k], big: `${signed(s.vs_field_pct, digits)} ${sign}`, say: `against the field, P${s.rank}`, foot: `${s.sessions} sessions` })}>{signed(s.vs_field_pct, digits)} {sign}<small className="ml-2 text-muted text-[11.5px] font-medium">P{s.rank}</small></td>
             : <td key={k} className="v-none">not measured</td> })}
         <td className="cf-left border-y-0 first:pl-1 upto-1280:pl-3 upto-1280:whitespace-normal upto-1280:min-w-37.5">{r.verdict}</td>
         <td className="cf-left border-y-0 first:pl-1 upto-1280:pl-3 upto-1280:whitespace-normal">{r.spread_s == null ? <small>needs {d.min_sessions + 1} sessions</small>
@@ -107,10 +111,12 @@ function Strengths({ d }: { d: SeasonCircuitFit }) {
 }
 
 /** The table's figures as a chart: a row per car or driver, the four kinds of section as dots on one scale, the median at 0. */
-function StrengthDots({ rows, year, who }: { rows: FitEntry[]; year: number; who: 'Cars' | 'Drivers' }) {
+function StrengthDots({ rows, year, who, unit }: { rows: FitEntry[]; year: number; who: 'Cars' | 'Drivers'; unit: Unit }) {
   const all = rows.flatMap(r => KINDS.flatMap(k => r.strengths[k]?.vs_field_pct ?? []))
-  const lo = Math.floor(Math.min(0, ...all)), hi = Math.max(Math.ceil(Math.max(0, ...all)), lo + 1)
-  const x = (v: number) => (v - lo) / (hi - lo) * 100, step = hi - lo > 24 ? 5 : hi - lo > 10 ? 2 : 1
+  // the marks: whole % or tenths of a second
+  const sign = signOf(unit), digits = unit === 'Percent' ? 1 : 2, grain = unit === 'Percent' ? 1 : .1
+  const lo = Math.floor(Math.min(0, ...all) / grain), hi = Math.max(Math.ceil(Math.max(0, ...all) / grain), lo + 1)
+  const x = (v: number) => (v / grain - lo) / (hi - lo) * 100, step = hi - lo > 24 ? 5 : hi - lo > 10 ? 2 : 1
   const ticks = Array.from({ length: Math.floor(hi / step) - Math.ceil(lo / step) + 1 }, (_, i) => (Math.ceil(lo / step) + i) * step)
   const row = 'gap-4.5 grid grid-cols-[150px_minmax(0,1fr)_200px] items-center [&&]:upto-960:grid-cols-[104px_minmax(0,1fr)] upto-960:gap-3'
   const tick = 'absolute transform-[translateX(-50%)] text-muted text-[11px] whitespace-nowrap'
@@ -123,14 +129,14 @@ function StrengthDots({ rows, year, who }: { rows: FitEntry[]; year: number; who
       return <li key={r.driver?.id ?? r.team.id} className={`tint ${row} min-h-9.5`} style={colour(r.team.name, year)}>
         <Name e={r} year={year}/>
         <span className="relative h-5.5">
-          {ticks.map(t => <i key={t} className={`-inset-y-2 absolute ${t === 0 ? 'w-0.5 -ml-px bg-muted opacity-70' : 'w-px bg-line'}`} style={{ left: `${x(t)}%` }}/>)}
+          {ticks.map(t => <i key={t} className={`-inset-y-2 absolute ${t === 0 ? 'w-0.5 -ml-px bg-muted opacity-70' : 'w-px bg-line'}`} style={{ left: `${x(t * grain)}%` }}/>)}
           {dots.length > 1 && <i className="top-[50%] rounded-[2px] absolute h-0.75 -mt-0.5 bg-(color:--series) opacity-55" style={{ left: `${x(from)}%`, width: `${x(to) - x(from)}%` }}/>}
           {dots.map(({ k, v }) => <i key={k} className={`cp-k-${k} top-[50%] size-3.25 -mt-1.75 -ml-1.75 rounded-circle absolute [box-shadow:0_0_0_2px_var(--canvas)]`} style={{ left: `${x(v)}%` }}
-            {...tip({ who: KIND_NAMES[k], big: `${signed(v, 1)} %`, say: `against the field, P${r.strengths[k]!.rank}` })}/>)}
+            {...tip({ who: KIND_NAMES[k], big: `${signed(v, digits)} ${sign}`, say: `against the field, P${r.strengths[k]!.rank}` })}/>)}
         </span>
         <small className="text-muted text-[12.5px] leading-[1.35] upto-960:hidden">{r.verdict}</small>
       </li> })}</ol>
-    <div className={`${row} h-7`} aria-hidden="true"><span/><span className="relative h-4">{ticks.map(t => <small key={t} className={tick + (hi - lo > 6 && t % (2 * step) ? ' upto-600:hidden' : '')} style={{ left: `${x(t)}%` }}>{t === 0 ? `median${who === 'Cars' ? ' car' : ''}` : signed(t, 0) + ' %'}</small>)}</span><span className="upto-960:hidden"/></div>
+    <div className={`${row} h-7`} aria-hidden="true"><span/><span className="relative h-4">{ticks.map(t => <small key={t} className={tick + (hi - lo > 6 && t % (2 * step) ? ' upto-600:hidden' : '')} style={{ left: `${x(t * grain)}%` }}>{t === 0 ? `median${who === 'Cars' ? ' car' : ''}` : signed(t * grain, unit === 'Percent' ? 0 : 1) + ' ' + sign}</small>)}</span><span className="upto-960:hidden"/></div>
   </div>
 }
 
@@ -188,7 +194,9 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
   const fits = car.rounds.filter(r => r.fit_s != null).sort((a, b) => a.fit_s! - b.fit_s!)
   const circuit = new Map(d.circuits.map(c => [c.event.event_key, c]))
   const n = Math.min(3, Math.floor(fits.length / 2))
-  const max = Math.max(1, ...KINDS.map(k => { const s = car.strengths[k]; return s ? Math.max(Math.abs(s.own_pct), Math.abs(s.lo80_pct ?? 0), Math.abs(s.hi80_pct ?? 0)) : 0 }))
+  const [unit, setUnit] = useState<Unit>('Percent'), f = (k: string) => unit === 'Percent' ? 1 : d.kind_s[k] / 100
+  const own = (k: string) => { const s = car.strengths[k]; return s && { own: s.own_pct * f(k), lo: s.lo80_pct == null ? null : s.lo80_pct * f(k), hi: s.hi80_pct == null ? null : s.hi80_pct * f(k) } }
+  const max = Math.max(unit === 'Percent' ? 1 : .05, ...KINDS.map(k => { const s = own(k); return s ? Math.max(Math.abs(s.own), Math.abs(s.lo ?? 0), Math.abs(s.hi ?? 0)) : 0 }))
   const x = (v: number) => 50 + v / max * 50
   const tile = (r: FitRound) => { const c = circuit.get(r.event_key)!
     return <Link key={r.event_key} className="cf-tile px-4 py-3.5 gap-x-3.5 gap-y-1 rounded-2xl border border-line bg-surface-2 grid grid-cols-[74px_minmax(0,1fr)] items-center transition-[border-color] duration-200 hover:border-muted [&&]:upto-1280:p-3 [&&]:upto-1280:grid-cols-[52px_minmax(0,1fr)]" to={`/analysis/${d.season}/circuit-fit?race=${c.event.round}`}>
@@ -197,16 +205,16 @@ function OneCar({ d }: { d: SeasonCircuitFit }) {
         <div className={cfTileDiv}><dt className="text-muted">Qualifying was</dt><dd className={cfTileDd}>{signed(r.qualifying_s)}{r.qualifying_s != null && ' s'}</dd></div>
         <div className={cfTileDiv}><dt className="text-muted">Race pace was</dt><dd className={cfTileDd}>{signed(r.race_s)}{r.race_s != null && ' s'}</dd></div></dl></Link> }
   return <Card className="champ-full" eyebrow={`${d.season} season · one car`} title={`${name}: ${car.verdict.charAt(0).toLowerCase() + car.verdict.slice(1)}`} table={oneCarTable(car, d)}
-    actions={<div className="analysis-pickers"><ChampionshipPicker docked={false} label="Car" caption={name} value={car.team.id}
+    actions={<div className="analysis-pickers gap-2.5 flex flex-wrap items-center"><Segments label="Unit" options={UNITS} value={unit} change={setUnit}/><ChampionshipPicker docked={false} label="Car" caption={name} value={car.team.id}
       options={d.cars.map(c => ({ id: c.team.id, label: teamDisplayName(c.team.name, d.season) })).sort((a, b) => a.label.localeCompare(b.label))} onChange={setTeam}/></div>}>
     {!n ? <Empty>The circuits that suit it need {d.min_sessions + 1} dry qualifying sessions.</Empty> : <div className="gap-12 grid grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] [&&]:upto-1080:gap-7 [&&]:upto-1080:grid-cols-[minmax(0,1fr)]">
       <div>
         <h3 className={h3Style}>Where it gains, against its own lap</h3>
-        <p className="card-sub mt-0">Time gained or lost in each part of the lap once the car's overall speed is taken out. The line is the 80 % range.</p>
-        <ul className="gap-4 grid text-[14px]">{KINDS.map(k => { const s = car.strengths[k]
-          return <li className="gap-3.5 grid grid-cols-[118px_minmax(0,1fr)_64px] items-center [&&]:upto-600:gap-2.5 [&&]:upto-600:grid-cols-[96px_minmax(0,1fr)_56px]" key={k}><span>{KIND_NAMES[k]}</span>{s ? <><div className="rounded-[7px] relative h-6.5 bg-surface-2"><i className="left-[50%] -inset-y-1 absolute w-px bg-muted"/><b className={'inset-y-1.25 rounded-[5px] absolute transition-[left,width] duration-450 cp-k-' + k} style={{ left: `${Math.min(50, x(s.own_pct))}%`, width: `${Math.abs(s.own_pct) / max * 50}%` }}/>
-            {s.lo80_pct != null && s.hi80_pct != null && <em className="top-3 rounded-[2px] absolute h-0.5 bg-ink transition-[left,width] duration-450" style={{ left: `${x(s.lo80_pct)}%`, width: `${x(s.hi80_pct) - x(s.lo80_pct)}%` }}/>}</div>
-            <strong className="text-right tabular-nums">{signed(s.own_pct, 1)} %</strong></> : <small>not measured</small>}</li> })}</ul>
+        <p className="card-sub mt-0">Time gained or lost in each part of the lap once the car's overall speed is taken out. The line is the 80 % range.{unit === 'Seconds' && ' In seconds a lap, on the season\'s average lap.'}</p>
+        <ul className="gap-4 grid text-[14px]">{KINDS.map(k => { const s = own(k)
+          return <li className="gap-3.5 grid grid-cols-[118px_minmax(0,1fr)_64px] items-center [&&]:upto-600:gap-2.5 [&&]:upto-600:grid-cols-[96px_minmax(0,1fr)_56px]" key={k}><span>{KIND_NAMES[k]}</span>{s ? <><div className="rounded-[7px] relative h-6.5 bg-surface-2"><i className="left-[50%] -inset-y-1 absolute w-px bg-muted"/><b className={'inset-y-1.25 rounded-[5px] absolute transition-[left,width] duration-450 cp-k-' + k} style={{ left: `${Math.min(50, x(s.own))}%`, width: `${Math.abs(s.own) / max * 50}%` }}/>
+            {s.lo != null && s.hi != null && <em className="top-3 rounded-[2px] absolute h-0.5 bg-ink transition-[left,width] duration-450" style={{ left: `${x(s.lo)}%`, width: `${x(s.hi) - x(s.lo)}%` }}/>}</div>
+            <strong className="text-right tabular-nums">{signed(s.own, unit === 'Percent' ? 1 : 2)} {signOf(unit)}</strong></> : <small>not measured</small>}</li> })}</ul>
         <p className="mr-19.5 ml-33 mt-2.5 mb-0 flex justify-between text-quiet text-[12px] upto-600:mt-2.5 upto-600:mb-0 [&&]:upto-600:mr-16.5 [&&]:upto-600:ml-26.5"><span>← quicker</span><span>slower →</span></p>
         <h3 className={cfOneH3}>Did it hold up?</h3>
         <div className="gap-3 grid grid-cols-2">{([['Qualifying', 'qualifying_s'], ['Race', 'race_s']] as const).map(([label, key]) => { const [a, b] = held(car.rounds, key)

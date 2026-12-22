@@ -33,6 +33,12 @@
         "close_share": {
           "type": "number"
         },
+        "consistency_allowed_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
         "consistency_place": {
           "type": [
             "integer",

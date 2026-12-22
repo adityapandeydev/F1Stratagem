@@ -163,11 +163,12 @@ export const traffic = method({ id: 'traffic', area: 'Race', card: 'Clear air an
 
 const STEADY: Part[] = [
   ['Which laps', 'Every lap at racing speed, in clear air or behind another car: not the start, not an in-lap or out-lap, not a lap under yellow flags, the safety car, VSC or red flag, not the restart lap after one, and not a lap the whole field ran slowly.'],
-  ['Taken out', "What the whole field felt on each lap (fuel, track, wind, a drying line: the median of everyone's time on it), then the driver's own drift through each run of laps between stops: a straight line through the run, his tyres wearing."],
-  ['The figure', 'The spread of what is left. Lower is more consistent. Needs 10 such laps.']]
+  ['Taken out', "What the whole field felt on each lap (fuel, track, wind, a drying line: the median of everyone's time on it), then the driver's own drift through each run of laps between stops: a straight line through the run, the tyres wearing."],
+  ['The figure', 'The spread of what is left. Lower is more consistent. Needs 10 such laps.'],
+  ['The car', 'A slower car is harder to drive at one pace, whoever drives it. What a car usually adds, learned from every race of 2018 to 2025, is taken off: the figure is the scatter as it would be in the middle car of the field. The scatter as measured is in the box on each driver and in the table.']]
 export const steadyRace = method({ id: 'steady-race', area: 'Drivers', card: 'Who drove the steadiest laps', at: at('race-story'), parts: () => [
   ['The line', "Each counted lap against the driver's own pace: slower above the middle, quicker below. A flat line is a steady driver. It breaks where a lap does not count."],
-  ['The band', 'The lap scatter, to the same scale for every driver of the race; a lap far off leaves its row.'], ...STEADY] })
+  ['The band', 'The lap scatter as measured, to the same scale for every driver of the race; a lap far off leaves its row.'], ...STEADY] })
 export const steadySeason = method<{ need: number; races: number }>({ id: 'steady-season', area: 'Drivers', card: 'Most consistent drivers', at: at('race-story'), parts: c => [
   ['The ranking', "The middle one (median) of the driver's lap scatter over the season's Grands Prix, in seconds; lower is steadier. One wild race does not move it."],
   ['The bar', "That scatter drawn to both sides of the driver's own pace: about two laps in three lie within it."],
@@ -251,7 +252,7 @@ export const ocWhere = method({ id: 'oc-where', area: 'Race', card: 'Where they 
   ['The shares', 'They let one race be set against several. Only races on the same layout are added up.']] })
 export const ocFollow = method({ id: 'oc-follow', area: 'Race', card: 'How closely can they follow?', at: at('overtaking'), parts: () => [
   ['Which laps', 'Grands prix from 2018 on dry tyres: green flag, after lap 1, no pit lap, and not the two laps after a safety car, virtual safety car or red flag. A race with no such laps (rain) is left out.'],
-  ['Time lost', "A lap's time against what the race pace fit gives for that driver, on that lap and those tyres, in clear air (his pace from his laps more than 2 s behind). As a share of the race's usual lap, and in seconds."],
+  ['Time lost', "A lap's time against what the race pace fit gives for that driver, on that lap and those tyres, in clear air (his pace from his laps more than 2 s behind). As a share of the race's usual lap, or in the seconds measured."],
   ['Close behind', 'Within 1 s of the car ahead: the smallest gap at the three timing lines. The tow and DRS (from 2026 the overtake mode) are part of it: the figure is what following costs once they are counted.'],
   ['Laps left out', 'A lap behind a car slower than the driver could go alone (he was held up), or behind one pulling away by more than 1.5 % of a lap, and a lap where his place changed either side: a pass makes the loss look two to three times larger.'],
   ['The range', <><T k="range">80 % range</T>, from the season's races drawn again at random 2,000 times. A season needs 3 races and 40 laps.</>],

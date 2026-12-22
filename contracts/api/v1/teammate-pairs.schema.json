@@ -120,6 +120,9 @@
         "as_of_event": {
           "type": "string"
         },
+        "lap_s": {
+          "type": "number"
+        },
         "pairs": {
           "items": {
             "$ref": "#/$defs/TeammatePair"
@@ -132,6 +135,7 @@
       },
       "required": [
         "as_of_event",
+        "lap_s",
         "pairs",
         "session"
       ],

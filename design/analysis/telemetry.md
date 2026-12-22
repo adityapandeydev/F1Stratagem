@@ -7,6 +7,7 @@ from 2018.
 | Measurement | Job | Pages |
 |---|---|---|
 | [Straights and corners](#straights-and-corners) | `telemetry.corners` | Car profile, Circuit fit, Fastest laps |
+| [Speed through the corners](#speed-through-the-corners) | `telemetry.corner_speeds` | Car profile |
 | [Car envelope](#car-envelope) | `telemetry.envelope` | Car profile |
 | [Cornering style](#cornering-style) | from `telemetry.corners` | Cornering style |
 | [Top speed](#top-speed) | from `laps.session` | Top speed |
@@ -19,6 +20,7 @@ flowchart LR
     tel["Car data and positions"] --> ref["Reference lap<br/>median of the 5 quickest drivers"]
     ref --> align["Every lap laid on it<br/>every 10 m"]
     align --> sec["Sections and corners"]
+    align --> apex["Speed through the corners"]
     align --> env["Car envelope"]
     align --> corner["Cornering style"]
     align --> trace["Lap explorer"]
@@ -57,6 +59,20 @@ On the reference lap:
 | Braking point | Distance from the highest speed before the turn (up to 600 m back) to its apex, for turns that take 30 km/h or more off |
 
 A car's season by section type is the median over its sessions of the gap to the quickest time in that type, in percent.
+
+## Speed through the corners
+
+Who is best in slow, medium and fast corners over a season, for cars and drivers, from the lowest speed at every numbered turn in dry qualifying.
+
+1. **Laps:** every measured run lap within 1 % of the driver's own best, so a turn rests on several laps.
+2. **A turn:** the lowest speed within 60 m of it, never past the middle to the next turn. A turn on a flat-out stretch says something of the engine and the wings, not of
+   cornering, and is left out.
+3. **Its kind** comes from the field's own speed there (the eight quickest laps): slow under 120 km/h, medium under 185, fast from 185.
+4. **The track gets quicker:** what the same drivers gained from one part of qualifying to the next in that kind of turn is taken off, so nobody is slow for going out in the first part.
+5. **The season:** every turn has its speed and every driver his difference to it (least squares, one turn counting at most 12 km/h), so a missed weekend costs nobody anything.
+   At least 8 turns in 3 sessions. A team is its quicker driver of each session.
+
+Shown as km/h, or percent, slower than the best.
 
 ## Car envelope
 

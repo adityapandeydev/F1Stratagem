@@ -118,7 +118,7 @@
             "null"
           ]
         },
-        "defending": {
+        "mistakes": {
           "type": [
             "number",
             "null"
@@ -126,12 +126,6 @@
         },
         "overall": {
           "type": "number"
-        },
-        "overtaking": {
-          "type": [
-            "number",
-            "null"
-          ]
         },
         "qualifying": {
           "type": [
@@ -160,9 +154,8 @@
       },
       "required": [
         "consistency",
-        "defending",
+        "mistakes",
         "overall",
-        "overtaking",
         "qualifying",
         "race_pace",
         "racecraft",

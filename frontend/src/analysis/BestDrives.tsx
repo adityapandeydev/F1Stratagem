@@ -11,7 +11,7 @@ import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { bestDrives } from '../methods/ratings'
-import { catName, CATS, place, said, two, whole } from '../ratings/RatingsViews'
+import { catName, CATS, highest, place, said, two, whole } from '../ratings/RatingsViews'
 import type { RatingDrive, RatingDriveSeason, RatingRule, RatingsDrives } from '../api/types/ratings-drives'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
@@ -19,7 +19,7 @@ import { surname } from './picked'
 
 /* The best drives of every season: the race ratings of the Ratings page, ranked. Every figure comes from the API. */
 
-const SHORT: Record<string, string> = { qualifying: 'Quali', race_pace: 'Pace', racecraft: 'Craft', consistency: 'Steady', result: 'Result', overtaking: 'Passes', defending: 'Defend' }
+const SHORT: Record<string, string> = { qualifying: 'Quali', race_pace: 'Pace', racecraft: 'Craft', consistency: 'Steady', result: 'Result', mistakes: 'Mistakes' }
 const LEFT_OUT: Note = ['The Italian Grand Prix of 2018', 'It has no lap data, so its drives are not rated.']
 const score = (d: RatingDrive, k: string) => d.categories.find(c => c.key === k)
 const gp = (d: RatingDrive) => `${place(d.race.name)} GP`
@@ -54,24 +54,24 @@ export function BestDrivesView() {
 
 /** A score against the neutral one of its category, in the site's matrix colours. */
 function Tile({ d, k, rule, best }: { d: RatingDrive; k: string; rule?: RatingRule; best: boolean }) {
-  const c = score(d, k), v = c?.score, t = v == null ? 0 : (v - (rule?.neutral ?? 90)) / 30
+  const c = score(d, k), v = c?.score, t = v == null ? 0 : (v - (rule?.neutral ?? 87)) / 30
   return <span {...tip(c && { who: catName(k), big: c.score == null ? undefined : whole(c.score), say: said(c) })} className={`grid place-items-center h-9.5 rounded-lg text-[13px] font-semibold tabular-nums upto-700:h-7.5 upto-700:text-[11.5px] ${v == null ? 'text-muted bg-[repeating-linear-gradient(135deg,var(--line)_0_3px,transparent_3px_6px)]' : 'bg-[color-mix(in_srgb,var(--tone)_var(--h),var(--surface-2))]'} ${best ? '[box-shadow:inset_0_0_0_2px_color-mix(in_srgb,var(--fastest)_70%,transparent)]' : ''}`}
     style={{ '--tone': t < 0 ? 'var(--worse)' : 'var(--better)', '--h': `${Math.round(8 + Math.min(1, Math.abs(t)) * 46)}%` } as CSSProperties}>{v == null ? '' : whole(v)}</span>
 }
 
-const grid = 'grid grid-cols-[52px_minmax(0,1fr)_repeat(7,58px)_74px_150px] gap-1 items-center px-3.5 upto-1100:grid-cols-[48px_minmax(0,1fr)_repeat(7,44px)_60px_120px] upto-960:grid-cols-[44px_minmax(0,1fr)_auto]'
+const grid = 'grid grid-cols-[52px_minmax(0,1fr)_repeat(6,58px)_74px_150px] gap-1 items-center px-3.5 upto-1100:grid-cols-[48px_minmax(0,1fr)_repeat(6,44px)_60px_120px] upto-960:grid-cols-[44px_minmax(0,1fr)_auto]'
 const sign = 'size-2.5 rounded-[3px]'
 
-/** One row per season: its best drive, the seven scores and how close the second was. */
+/** One row per season: its best drive, the scores and how close the second was. */
 function Every({ seasons, open, pick, rules }: { seasons: RatingDriveSeason[]; open: number; pick: (y: number) => void; rules: RatingRule[] }) {
-  const most = Object.fromEntries(CATS.map(([k]) => [k, Math.max(...seasons.map(s => score(s.drives[0], k)?.score ?? -1))]))
+  const most = Object.fromEntries(CATS.map(([k]) => [k, highest(seasons.map(s => score(s.drives[0], k)?.score))]))
   const best = seasons.reduce((a, b) => b.drives[0].overall > a.drives[0].overall ? b : a), top = best.drives[0]
   const notes: (Note | false)[] = [
     seasons.some(s => s.running) && ['The season so far', 'A later race can still bring a better drive.'],
     seasons.some(s => s.season === 2018) && LEFT_OUT,
-    ['Only finishers', 'A driver who retired is not rated, however good the drive was until then.'],
+    ['Only finishers', 'A driver who retired is not in this list, however good the drive was until then.'],
     ['Clever, not quick', 'A win by tactics, such as keeping a rival close behind on purpose, cannot be seen in the lap times. Luck with a safety car is not taken out either.'],
-    ...seasons.flatMap(s => s.drives[0].categories.filter(c => c.basis !== 'measured' && c.score != null).map((c): Note => [`${s.drives[0].driver.name}, ${gp(s.drives[0])} ${s.season}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`, `${cap(said(c))}. It counts as ${c.review?.reason === 'own_mistake' ? 'last place' : 'the average drive'}.`])),
+    ...seasons.flatMap(s => s.drives[0].categories.filter(c => c.basis !== 'measured' && c.score != null).map((c): Note => [`${s.drives[0].driver.name}, ${gp(s.drives[0])} ${s.season}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`, `${cap(said(c))}. It counts as ${c.review?.reason === 'own_mistake' ? 'a mistake of the driver' : 'the average drive'}.`])),
   ]
   return <Card eyebrow={`Every season since ${seasons[seasons.length - 1].season}`} title={`${top.driver.name} at the ${best.season} ${gp(top)} is the best drive of them all`} table={sheet(seasons, { Season: s => s.season, 'Grand Prix': s => gp(s.drives[0]), Driver: s => s.drives[0].driver.name, Team: s => teamDisplayName(s.drives[0].team.name, s.season), ...Object.fromEntries(CATS.map(([k, name]) => [name, (s: RatingDriveSeason) => score(s.drives[0], k)?.score])), Rating: s => s.drives[0].overall, 'Clearly the best': s => s.clear })}
     actions={<p className="gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">
@@ -88,12 +88,12 @@ function Every({ seasons, open, pick, rules }: { seasons: RatingDriveSeason[]; o
           <span className="grid grid-cols-[4px_minmax(0,1fr)] gap-x-3 items-center"><i className="row-span-2 w-1 h-9 rounded-[3px] bg-(color:--series)"/>
             <b className="text-[15px] font-[650] upto-960:text-[14px]">{d.driver.name}<small className="ml-2 text-muted text-[13px] font-medium upto-700:block upto-700:ml-0">{gp(d)}{d.facts.wet && ' · wet'}{s.running && ' · so far'}</small></b>
             <small className="text-muted text-[12.5px] leading-[1.4] upto-960:col-span-2 upto-960:mt-1">{line(d)}</small></span>
-          <span className="contents upto-960:order-3 upto-960:col-span-full upto-960:grid upto-960:grid-cols-7 upto-960:gap-1">{CATS.map(([k]) => <span key={k} className="grid gap-0.5"><Tile d={d} k={k} rule={rules.find(r => r.key === k)} best={score(d, k)?.score === most[k]}/><small className="hidden text-muted text-[10px] text-center upto-960:block">{SHORT[k]}</small></span>)}</span>
+          <span className="contents upto-960:order-3 upto-960:col-span-full upto-960:grid upto-960:grid-cols-6 upto-960:gap-1">{CATS.map(([k]) => <span key={k} className="grid gap-0.5"><Tile d={d} k={k} rule={rules.find(r => r.key === k)} best={score(d, k)?.score != null && Math.round(score(d, k)!.score!) === most[k]}/><small className="hidden text-muted text-[10px] text-center upto-960:block">{SHORT[k]}</small></span>)}</span>
           <span className="text-right text-[24px] font-light tracking-[-.03em] tabular-nums">{two(d.overall)}</span>
           <span className="text-right text-[12.5px] leading-[1.35] upto-960:order-4 upto-960:col-span-full upto-960:text-left"><b className="font-[650]">{s.clear ? 'Clear' : 'Close'}</b>{next && <small className="block text-muted text-[11.5px] upto-960:inline upto-960:ml-2">{surname(next.driver.name)}, {place(next.race.name)} {two(next.overall)}</small>}</span>
         </button> })}
     </div>
-    <Method m={bestDrives} c={{ rules }} notes={notes} lead="90 is what that car was good for from that place; more is beyond it. Pick a season to see its ten best drives."/>
+    <Method m={bestDrives} c={{ rules }} notes={notes} lead="87 is an average drive in that car; more is beyond it. Pick a season to see its ten best drives."/>
   </Card>
 }
 const cap = (s: string) => (s.slice(0, 1).toUpperCase() + s.slice(1)).replace(/\.$/, '')
@@ -103,7 +103,7 @@ function Season({ s, years, at, pick, rules }: { s: RatingDriveSeason; years: nu
   const d = s.drives[at], used = d.categories.filter(c => c.score != null), ws = used.reduce((a, c) => a + c.weight, 0) || 1
   const low = Math.min(...s.drives.map(x => x.overall)) - .15, wide = s.drives[0].overall - low
   // how far each score took the drive above or below the average drive
-  const part = (k: string) => { const c = score(d, k); return c?.score == null ? null : (c.score - (rules.find(r => r.key === k)?.neutral ?? 90)) * c.weight / ws / 10 }
+  const part = (k: string) => { const c = score(d, k); return c?.score == null ? null : (c.score - (rules.find(r => r.key === k)?.neutral ?? 87)) * c.weight / ws / 10 }
   const parts = CATS.map(([k, name]) => ({ k, name, c: score(d, k), v: part(k) })), hi = Math.max(.3, ...parts.map(p => p.v ?? 0)), lo = Math.min(0, ...parts.map(p => p.v ?? 0)), x = (v: number) => (v - lo) / (hi - lo) * 74
   return <Card eyebrow={`Season ${s.season}${s.running ? ' so far' : ''}`} title={`The best drives of ${s.season}`} table={sheet(s.drives, { Place: (_, i) => i + 1, 'Grand Prix': x => gp(x), Driver: x => x.driver.name, Team: x => teamDisplayName(x.team.name, s.season), ...Object.fromEntries(CATS.map(([k, name]) => [name, (x: RatingDrive) => score(x, k)?.score])), Rating: x => x.overall })}
     actions={<><span className="upto-960:hidden"><Segments label="Season" options={years.map(String)} value={String(s.season)} change={y => pick(Number(y))}/></span>

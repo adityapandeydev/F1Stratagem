@@ -3,29 +3,28 @@ import type { RatingSeasonDriver } from '../api/types/ratings-season'
 import { T } from '../ui/Term'
 import { method, type Part } from './method'
 
-const NAMES: Record<string, string> = { qualifying: 'Qualifying', race_pace: 'Race pace', racecraft: 'Racecraft', consistency: 'Consistency', result: 'Result', overtaking: 'Overtaking', defending: 'Defending' }
+const NAMES: Record<string, string> = { qualifying: 'Qualifying', race_pace: 'Race pace', racecraft: 'Racecraft', consistency: 'Consistency', result: 'Result', mistakes: 'Mistakes' }
 /** The weights in %, for the methods page (a card passes the ones its figures were worked out with). */
-const WEIGHTS: Record<string, number> = { qualifying: 10, race_pace: 20, racecraft: 14, consistency: 16, result: 18, overtaking: 11, defending: 11 }
+const WEIGHTS: Record<string, number> = { qualifying: 20, race_pace: 25, racecraft: 15, consistency: 10, result: 20, mistakes: 10 }
 const two = (v: number) => v.toFixed(2), one = (v: number) => v.toFixed(1)
 /** The rating from the sum of score × weight (out of 10): above 9 it nears 10 and never reaches it. */
 const below10 = (x: number) => x > 9 ? 10 - Math.exp(9 - x) : x
 
 /** The categories, one line each; `w`: a category's weight in %. */
 const categories = (w: (k: string) => number): Part[] => [
-  [`Qualifying (${w('qualifying')} %)`, <>The place by the time set against the <T k="potential">place the car was good for</T>: that place scores 90, pole 100, the last place 30. A grid penalty that meant the back anyway and was known before the session leaves nothing to gain, so a poor place then counts as the average drive. So does one decided by a red flag that ended the session part while the driver was out on a run.</>],
-  [`Race pace (${w('race_pace')} %)`, 'The pace on laps in clear air, wet or dry, with fuel and tyres taken out, against the pace of the car. Needs 10 such laps; the fewer the laps and the less sure the car, the closer to 90.'],
-  [`Result (${w('result')} %)`, 'The finish against what that car usually gets from that place on the grid, learned from every race of 2018 to 2025. Halving the position always counts the same: P2 to P1 as much as P20 to P10. Only cars that finished are compared, and places lost to a slow stop are given back. Results vary more in the wet, so a wet race is measured against wet races.'],
-  [`Racecraft (${w('racecraft')} %)`, 'The start and every restart: holding the place scores 90, gaining more, less 10 for each penalty that was the driver’s doing.'],
-  [`Consistency (${w('consistency')} %)`, '80 at the field’s middle lap scatter, more for steadier laps: 80 + 35 × ln(the field’s middle scatter / the driver’s). The same scatter as in the race story.'],
-  [`Overtaking (${w('overtaking')} %)`, 'The passes made against the number that was likely. Every fight since 2018 (a car within 3 s of the one ahead, however many laps it lasts) gives the chance of a pass for that gap, those cars, tyres and that circuit.'],
-  [`Defending (${w('defending')} %)`, 'The places lost against the number that was likely in those same fights. Holding one car off for twenty laps is one fight.'],
+  [`Qualifying (${w('qualifying')} %)`, <>The place by the time set against the <T k="potential">place the car was good for</T>. A grid penalty that meant the back anyway and was known before the session leaves nothing to gain, so a poor place then counts as the average drive. So does one decided by a red flag that ended the session part while the driver was out on a run.</>],
+  [`Race pace (${w('race_pace')} %)`, 'The pace on laps in clear air, wet or dry, with fuel and tyres taken out, against the pace of the car. With fewer than 10 such laps, all green laps are used and compared with the others on the same laps; that is less sure, so it counts closer to an average drive.'],
+  [`Racecraft (${w('racecraft')} %)`, 'Places won or lost at the start and at every restart against what is usual from there, and the passes made and places lost in fights against the number that was likely. A fight is a car within 3 s of the one ahead, however many laps it lasts. At a start only cars on the same kind of tyre, slick or rain, are compared. A start on which somebody else hit the driver is not judged.'],
+  [`Consistency (${w('consistency')} %)`, 'The lap scatter against the field’s, with the car allowed for: a slower car is harder to drive at one pace. The fewer laps, the closer to an average drive. The same scatter as in the race story.'],
+  [`Result (${w('result')} %)`, 'The finish against what that car usually gets from that place on the grid, learned from every race of 2018 to 2025. Halving the position always counts the same: P2 to P1 as much as P20 to P10. A driver put back by somebody else’s mistake is judged from where that left them. Places lost to a slow stop are given back, up to 15 s a stop; after a longer stop or a penalty that was the team’s doing the result does not count. A wet race is measured against wet races.'],
+  [`Mistakes (${w('mistakes')} %)`, 'Penalties that were the driver’s doing: a 5 s penalty costs about 12 points, 10 s about 18, a drive-through or worse about 30, a collision 12 more. A race ended by the driver’s own mistake costs 61, here and in the result. Without any it is 87, and nothing is above that: driving cleanly is what is expected.'],
 ]
 
 export const ratingsDrive = method<{ rules: RatingRule[]; season: boolean; best: RatingSeasonDriver; race: RatingRaceDriver; year: number }>({
   id: 'ratings', area: 'Ratings', card: 'How a drive is rated', at: '/ratings', parts: c => {
     const rule = (k: string) => c.rules?.find(r => r.key === k), w = (k: string) => Math.round((rule(k)?.weight ?? WEIGHTS[k] / 100) * 100)
     const parts: Part[] = [
-      ['90 and beyond', 'Every category asks what was to be expected of that car from that place. 90 is exactly that. Race pace, result, overtaking and defending have no ceiling: 12 points for every step as large as the usual spread between drives, so an extraordinary drive can score 110 or 130. All of it counts.'],
+      ['One scale', 'Every category asks what was to be expected of that car from that place. An average drive in that car scores 87 in each of them, and a step as large as the usual spread between drives is 12 points, so all of them can be compared. Beyond 100 is possible, and all of it counts.'],
       ['The car', 'How quick the car was comes from its earlier races, the latest counting most, with its drivers’ own skill taken out, and from the teammate that day. Never from the drive being rated: a brilliant drive does not make the car look good, and no later race changes a rating.'],
       ...categories(w),
       ['Nothing to measure', 'A category with nothing to measure shows a dash, and its weight goes to the others. A score that says nothing about the driver (the car failed in qualifying) counts as the average drive. A reviewed score names its reason under the !.'],
@@ -37,8 +36,8 @@ export const ratingsDrive = method<{ rules: RatingRule[]; season: boolean; best:
     if (c.season !== false) parts.push(
       ['The season', <>Worked out again after every race from the category scores of all races so far, everything beyond 100 included. Per category: (races × the driver’s mean + k × the average of all drivers) / (races + k). Everyone starts as the average driver, and every race moves the score towards what the driver does. Only then come the weights and, once, the step that keeps it below 10. So it is not the plain mean of the race ratings, and one brilliant race is never lost.</>],
       ['k and the average', c.rules?.length ? `k is how many races a category needs until a driver’s own results count for half. It is larger where results swing more from race to race. ${c.rules.map(r => `${NAMES[r.key]}: k ${one(r.season_races)}, average ${one(r.average)}`).join('; ')}. Learned from 2018 to 2025 and fixed.`
-        : 'k is how many races a category needs until a driver’s own results count for half. It is larger where results swing more from race to race (defending) and small where a few races already show the driver (qualifying). Learned from 2018 to 2025 and fixed.'])
-    parts.push(['Who is rated', 'Every classified finisher. A driver who did not finish is not rated and the race does not count in the season.'])
+        : 'k is how many races a category needs until a driver’s own results count for half. It is larger where figures swing more from race to race (consistency) and small where a few races already show the driver (qualifying, race pace). Learned from 2018 to 2025 and fixed.'])
+    parts.push(['Who is rated', 'Every classified finisher, and a driver whose own mistake ended the race. Two things prove a mistake: race control or the stewards put a collision down to the driver, or, for a crash without another car, the driver or the team said so or the reports are clear. A crash with another cause, or without a known one, is never held against a driver: that race is not rated and does not count in the season.'])
     return parts
   } })
 
@@ -59,7 +58,7 @@ export const ratingsPair = method({ id: 'ratings-pair', area: 'Ratings', card: '
   ['Categories', 'A category counts for a race when both had something to measure there; figures equal as shown are level. The line under the blades is what an average drive in that car scores.']] })
 
 export const bestDrives = method<{ rules: RatingRule[] }>({ id: 'best-drives', area: 'Drivers', card: 'Best drives', at: '/analysis?view=best-drives', parts: c => [
-  ['The ratings', 'The same race ratings as on the Ratings page, ranked over the whole season: seven categories against what was to be expected of that car from that place, where 90 is exactly that.'],
+  ['The ratings', 'The same race ratings as on the Ratings page, ranked over the whole season: six categories against what was to be expected of that car from that place, where an average drive scores 87 in each.'],
   ...categories(k => Math.round((c.rules?.find(r => r.key === k)?.weight ?? WEIGHTS[k] / 100) * 100)),
   ['Out of 10', 'Score × weight, added up; above 9 it nears 10 and never reaches it, and the order stays.'],
   ['Which drives', 'Classified finishers with at least three quarters of the weight measured: a race that was hardly run says too little.'],

@@ -6,7 +6,7 @@ import { gapSaid, reached, type By } from './AllTime'
 import { CATS, chipStyle, step, two, whole, type CardStats, type FieldRow, type Scores } from './RatingsViews'
 import { code, surname } from '../analysis/picked'
 
-/** A driver's rating: the overall large, the seven categories as bars. */
+/** A driver's rating: the overall large, the categories as bars. */
 export function ratingPicture({ name, team, year, overall, rank, of, scores, stats, strong, weak, when }: {
   name: string; team: string; year: number; overall: number | null; rank: number; of: number; scores: Scores; stats: CardStats
   strong: string | null; weak: string | null; when: string[] }): Picture {
@@ -21,7 +21,7 @@ export function ratingPicture({ name, team, year, overall, rank, of, scores, sta
       <div className="sp-sub">{rank === 1 ? `Best ${race ? 'drive of the race' : 'of the season'}` : `No. ${rank} of ${of}`}, out of 10</div></div>
     const bars = <div className="sp-bars">{CATS.map(([k, label]) => <div key={k} className="sp-bar" style={{ '--v': `${Math.min(100, (scores[k] ?? 0) / 1.2)}%`, ...(k === strong ? { '--c': 'var(--series)' } : k === weak ? { '--c': 'var(--weak)' } : {}) } as object}>
       {label}<b className="font-bold">{whole(scores[k])}</b><i/></div>)}</div>
-    return <Frame shape={shape} team={colour(team, year)} when={when} line="90 is what the car was good for; more is beyond it."
+    return <Frame shape={shape} team={colour(team, year)} when={when} line="87 is an average drive in that car; more is beyond it."
       mid={TONES + ' ' + by(shape, 'grid-cols-[minmax(0,1fr)_470px]', 'grid-rows-[auto_minmax(0,1fr)]', 'grid-rows-[auto_auto_minmax(0,1fr)_auto]')}>
       {shape === 'Wide' ? <div className="grid content-between">{who}{figure}</div> : shape === 'Square' ? <div className="flex justify-between items-center">{who}<div className="text-right">{figure}</div></div> : <>{who}{figure}</>}
       {bars}
@@ -32,11 +32,11 @@ export function ratingPicture({ name, team, year, overall, rank, of, scores, sta
 
 /** The site's two colours of the ratings, also where a picture is drawn. */
 const TONES = '[--chip:#6f78ff] [--weak:#ff9f0a] light:[--chip:#4f58e6] light:[--weak:#d97706]'
-const SHORT = { qualifying: 'QUA', race_pace: 'PACE', racecraft: 'CRAFT', consistency: 'CONS', result: 'RES', overtaking: 'OVT', defending: 'DEF' }
-/** "Andrea Kimi Antonelli" is too long beside seven scores. */
+const SHORT = { qualifying: 'QUA', race_pace: 'PACE', racecraft: 'CRAFT', consistency: 'CONS', result: 'RES', mistakes: 'MIST' }
+/** "Andrea Kimi Antonelli" is too long beside six scores. */
 const shorter = (name: string) => { const w = name.split(' '); return name.length > 18 && w.length > 2 ? w.slice(1).join(' ') : name }
 
-/** Every driver with the overall and the seven categories, in two pages or all on one. */
+/** Every driver with the overall and the categories, in two pages or all on one. */
 export function fieldPicture({ rows, year, when, range }: { rows: FieldRow[]; year: number; when: string[]; range: [number, number] }): Picture | undefined {
   const n = rows.length, half = Math.ceil(n / 2), first = `1–${half}`, rest = `${half + 1}–${n}`, all = `All ${n}`
   if (!n) return undefined
@@ -45,7 +45,7 @@ export function fieldPicture({ rows, year, when, range }: { rows: FieldRow[]; ye
     const one = split && page === all, from = page === rest ? half : 0, list = !split || one ? rows : rows.slice(from, from + half)
     const chips = !one && shape !== 'Story', two_ = one && shape !== 'Story'
     const f = one ? by(shape, 17, 21, 30) : by(shape, 17, 25, 33), team = shape === 'Story' || (shape === 'Wide')
-    const cols = chips ? '1.5em minmax(0,1fr) 2.9em repeat(7,2.35em)' : '1.5em minmax(0,1fr) 2.9em', gap = chips ? '.42em' : '.5em'
+    const cols = chips ? '1.5em minmax(0,1fr) 2.9em repeat(6,2.35em)' : '1.5em minmax(0,1fr) 2.9em', gap = chips ? '.42em' : '.5em'
     const row = (r: FieldRow) => { const i = rows.indexOf(r)
       return <div key={r.id} className="tint grid items-center" style={{ ...colour(r.team, year), gridTemplateColumns: cols, gap, padding: `0 ${f * .6}px`, borderRadius: f * .55, background: i === 0 && r.overall != null ? 'color-mix(in srgb,var(--series) 34%,transparent)' : 'var(--surface)' }}>
         <span className="text-quiet">{i + 1}</span>

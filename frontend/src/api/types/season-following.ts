@@ -2,6 +2,7 @@
 
 export interface SeasonFollowing {
   change: number | null
+  change_s: number | null
   clear: boolean
   close_from: number
   close_to: number
@@ -25,8 +26,10 @@ export interface FollowingCurve {
 export interface FollowingBand {
   from: number
   hi: number | null
+  hi_s: number | null
   laps: number
   lo: number | null
+  lo_s: number | null
   pct: number | null
   races: number
   reason: string
@@ -56,8 +59,10 @@ export interface FollowingRules {
 export interface FollowingSeason {
   held: number
   hi: number | null
+  hi_s: number | null
   laps: number
   lo: number | null
+  lo_s: number | null
   pct: number | null
   races: number
   reason: string

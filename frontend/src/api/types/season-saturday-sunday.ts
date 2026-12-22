@@ -2,12 +2,14 @@
 
 export interface SeasonSaturdaySunday {
   as_of: string | null
+  lap_s: number
   races: SatSunRace[]
   season: number
   teams: SatSunSeason[]
 }
 export interface SatSunRace {
   event_key: string
+  lap_s: number
   round: number
   teams: SatSunTeam[]
 }

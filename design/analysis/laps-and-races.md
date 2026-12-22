@@ -52,6 +52,13 @@ How much a driver's lap times scatter once everything that is not the driver is 
 
         scatter = sqrt( sum of squared residuals / (laps - 2 x runs) )        seconds, at least 10 laps
 
+A slower car is harder to drive at one pace: its laps scatter more whoever drives it. What a car as quick as his usually adds is learned from every drive of
+2018 to 2025 (a line of ln(scatter against the race's middle one) on [how quick the car was](driver-ratings.md#the-car-without-the-drive-that-is-rated)) and taken off:
+
+        with the car allowed for = scatter / e^(slope x car)        seconds, as it would be in the middle car
+
+The pages rank by the figure with the car allowed for and show the measured one beside it. A race's figure uses the car as known that weekend (`car_scatter`).
+
 A season's figure is the median of its races. A driver is ranked with figures in at least half of them.
 
 ## Tyre wear

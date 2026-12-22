@@ -1,12 +1,17 @@
-//! Driver ratings (job `ratings.drivers`): every Grand Prix from 2018, each drive rated in seven categories against what was to
-//! be expected of that car from that place: 90 = as expected, more is beyond it, without a ceiling; the race rating is their
-//! weighted mean out of 10. The car is judged from the races up to that weekend and the teammate that day, never from the rated
-//! drive. Learned figures come from 2018 to [`LEARNED_THROUGH`] only. Method: design/analysis/driver-ratings.md.
+//! Driver ratings (job `ratings.drivers`): every Grand Prix from 2018, each drive rated in six categories against what was to be
+//! expected of that car from that place, all on one scale: an average drive is worth the same in each, and so is one unit (the
+//! spread of all drives). The race rating is their weighted mean out of 10. The car is judged from the races up to that weekend and
+//! the teammate that day, never from the rated drive. A race his own mistake ended counts; one that ended through no known fault of
+//! his does not. Learned figures come from 2018 to [`LEARNED_THROUGH`] only. Method: design/analysis/driver-ratings.md.
 
+mod blame;
 mod cars;
 mod fights;
 mod math;
+mod pace;
+mod places;
 mod red_flags;
+mod steady;
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
@@ -15,25 +20,25 @@ use anyhow::{Context, Result};
 use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::{DataVersions, Product, Stage, Target};
 use crate::table::Table;
-use cars::{Car, Field, Pace};
+use blame::Blame;
+use cars::{Field, Pace};
 use fights::{FLap, FRace, Fights};
-use math::{least_squares, mean, median, sd, spread};
+use math::{least_squares, mean, median, sd};
+use pace::{beyond_the_car, lean, Beyond, Leaning};
 
 pub const FIRST_SEASON: i64 = 2018;
 /// Everything learned from data (how a car is judged, the usual finish, the chance of a pass, the size of one unit) comes from
 /// the seasons up to this one; later races are rated with it and never change it.
 pub const LEARNED_THROUGH: i64 = 2025;
 
-/// The categories, their weights and their neutral scores (the average drive of 2018 to 2025): what a category counts as when it
-/// says nothing about the driver.
-pub const CATEGORIES: [(&str, f64, f64); 7] = [
-    ("qualifying", 0.10, 80.0),
-    ("race_pace", 0.20, 90.0),
-    ("racecraft", 0.14, 87.0),
-    ("consistency", 0.16, 80.0),
-    ("result", 0.18, 90.0),
-    ("overtaking", 0.11, 90.0),
-    ("defending", 0.11, 90.0),
+/// The categories and their weights.
+pub const CATEGORIES: [(&str, f64); 6] = [
+    ("race_pace", 0.25),
+    ("result", 0.20),
+    ("qualifying", 0.20),
+    ("racecraft", 0.15),
+    ("consistency", 0.10),
+    ("mistakes", 0.10),
 ];
 
 /// Penalty reasons that are the driver's doing (the team's, such as an unsafe release, are not).
@@ -43,19 +48,30 @@ const DRIVER_FAULT: [&str; 22] = [
     "SAFETY CAR INFRINGEMENT", "WHILE THE SAFETY CAR", "BEFORE THE SAFETY CAR LINE", "DANGEROUS", "PIT ENTRY",
     "PIT LANE WHEN CLOSED", "UNSAFE REJOIN", "CAR WIDTH", "STARTING", "OUT OF POSITION AT THE START",
 ];
-/// As expected = 90; one unit (one standard deviation of all drives) is worth this many points.
-const EXPECTED: f64 = 90.0;
-const UNIT: f64 = 12.0;
-const FLOOR: f64 = 30.0;
-/// Race pace: clear laps a driver needs, and what a race not seen in full adds to the uncertainty (units of the scale).
-const PACE_MIN_LAPS: i32 = 10;
-const UNSEEN: f64 = 0.35;
+/// The average drive of 2018 to [`LEARNED_THROUGH`] and the spread of those drives, in points (a tenth of the rating below 9).
+const AVERAGE: f64 = 86.8;
+const SPREAD: f64 = 7.1;
+/// Units: a race ended by his own mistake (as a result and as a mistake), and a qualifying without a time through his own mistake.
+const OWN_END: f64 = 5.0;
+const OWN_MISTAKE: f64 = 3.0;
+/// The most a qualifying and a race's places on track can say (units).
+const QUALIFYING_MOST: f64 = 3.0;
+const RACECRAFT_MOST: f64 = 3.5;
+/// The place score ([`place_score`]) of an average qualifying.
+const USUAL_PLACE_SCORE: f64 = 80.0;
+/// The car as far as the lean on it is learned and taken off (units of the scale).
+const LEAN_CLIP: f64 = 2.5;
+/// Racecraft: a fight's place counts half a place won at a start; the variance of the starts, and of the fights by how many
+/// passes were likely.
+const FIGHTS: f64 = 0.5;
+const STARTS_VARIANCE: f64 = 4.0;
+const FIGHTS_VARIANCE: f64 = 0.8;
 /// A race is wet when more than this share of its laps was driven on intermediate or wet tyres.
 const WET_SHARE: f64 = 0.2;
 const PIT_EXCESS_S: f64 = 2.0;
-const PENALTY_POINTS: f64 = 10.0;
-/// Consistency: the score at the field's median lap scatter and the points per unit of ln(median / his).
-const CONSISTENCY: (f64, f64) = (80.0, 35.0);
+/// A stop this much longer than usual is no slow stop but something broken or a visit that is not explained.
+const LONG_STOP_S: f64 = 15.0;
+const FLOOR: f64 = 30.0;
 /// A grid penalty of this many places (or to the back, or the pit lane) known before qualifying: there was nothing to gain in it.
 const HEAVY_PENALTY: i64 = 15;
 
@@ -85,11 +101,6 @@ pub fn place_score(actual: f64, potential: f64, n: f64) -> f64 {
     } else {
         (90.0 - 60.0 * (actual - potential) / (n - potential).max(1.0)).max(FLOOR)
     }
-}
-
-/// Units above (+) or below what was expected -> points: 90 as expected, no ceiling.
-pub fn beyond(units: f64) -> f64 {
-    (EXPECTED + UNIT * units).max(FLOOR)
 }
 
 /// The race rating out of 10 from the weighted mean of the categories (out of 100): above 9 it nears 10 and never reaches it, so
@@ -129,6 +140,7 @@ fn losses(mut visits: Vec<Visit>, penalties: &[(String, i32, Option<f64>)]) -> V
 #[derive(Debug, Clone)]
 struct Entrant {
     code: String,
+    number: String,
     driver: String,
     team: Option<String>,
     grid: Option<i32>,
@@ -166,6 +178,15 @@ struct RacePace {
     laps: i32,
 }
 
+/// A decision that cost the driver: time, drive_through, stop_go or black_flag.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+struct Penalty {
+    driver: String,
+    kind: String,
+    seconds: Option<i32>,
+    reason: String,
+}
+
 #[derive(Default)]
 struct Race {
     event: String,
@@ -174,12 +195,13 @@ struct Race {
     circuit: Option<String>,
     entrants: Vec<Entrant>,
     laps: Vec<FLap>,
-    /// driver code -> (counted laps, lap scatter s): the site's one consistency figure, from laps.traffic
+    /// driver code -> (counted laps, lap scatter s), from laps.traffic
     consistency: HashMap<String, (i32, f64)>,
     neutral_ends: Vec<u32>,
     /// the lap at whose end the race is first run at racing speed (1, or later after a start behind the safety car)
     start_lap: u32,
-    penalties: Vec<(String, String)>,
+    penalties: Vec<Penalty>,
+    blame: Blame,
     /// (driver code, time lost s without a penalty served at the stop, condition)
     pits: Vec<(String, f64, String)>,
     race_pace: HashMap<String, RacePace>,
@@ -317,6 +339,8 @@ impl Product for DriverRatings {
                 }
             }
         }
+        inputs.insert("blame/lone_crashes".into(), sha256(blame::LONE_CRASHES.as_bytes()));
+        inputs.insert("blame/stewards".into(), sha256(format!("{:?}", blame::decisions(data.root())?).as_bytes()));
         inputs.insert("penalties/before_qualifying".into(), sha256(format!("{:?}", known_before_qualifying(data)?).as_bytes()));
         Ok(vec![Target { scope_key: "all".into(), as_of_event: latest, inputs }])
     }
@@ -331,11 +355,20 @@ impl Product for DriverRatings {
         }
         let mut races = load(tx, &Self::sessions(data), &ids, &known_before_qualifying(data)?)?;
         let mut cut = cut_short(tx, data, &ids)?;
+        let (decided, crashes) = (blame::decisions(data.root())?, blame::lone_crashes()?);
+        let sessions: HashMap<String, String> = Self::sessions(data).into_iter().map(|(sid, event, _)| (event, sid)).collect();
         for r in &mut races {
             r.cut_short = cut.remove(&r.event).unwrap_or_default();
+            let codes = r.entrants.iter().map(|e| (e.number.clone(), e.code.clone())).collect();
+            r.blame = blame::read(&session_dir(data, &r.event, &sessions[&r.event]), &r.event, &codes, &decided, &crashes)?;
         }
         store(tx, out_id, &rate(&races)?)
     }
+}
+
+/// The archived normalized tables of a session.
+fn session_dir(data: &DataVersions, event: &str, session: &str) -> std::path::PathBuf {
+    data.root().join("sessions").join(season_of(event).to_string()).join(session).join("normalized")
 }
 
 /// Per event: who lost his run to a red flag that ended the part of qualifying in which his place was decided.
@@ -351,8 +384,7 @@ fn cut_short(tx: &mut postgres::Transaction, data: &DataVersions, ids: &HashMap<
     let mut out = HashMap::new();
     for (session, parts) in parts {
         let Some(event) = sessions.get(&session) else { continue };
-        let dir = data.root().join("sessions").join(season_of(event).to_string()).join(&session).join("normalized");
-        out.insert(event.clone(), red_flags::read(&dir, &parts)?);
+        out.insert(event.clone(), red_flags::read(&session_dir(data, event, &session), &parts)?);
     }
     Ok(out)
 }
@@ -382,7 +414,7 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
         if let Some(w) = known.get(&(race.event.clone(), r.get(10))) {
             race.known_penalty.insert(driver.clone(), w.clone());
         }
-        race.entrants.push(Entrant { code: r.get(1), driver, team: r.get(3), grid: r.get(4), pit_lane: r.get(5), lap1: r.get(6),
+        race.entrants.push(Entrant { code: r.get(1), number: r.get(10), driver, team: r.get(3), grid: r.get(4), pit_lane: r.get(5), lap1: r.get(6),
             finish: r.get(7), status: r.get(8), cause: r.get(9) });
     }
     for r in tx.query("select session_id, to_lap from analysis.race_neutral where output_id = any($1) and to_lap is not null", &[id("races.events")])? {
@@ -391,16 +423,16 @@ fn load(tx: &mut postgres::Transaction, sessions: &[(String, String, i64)], ids:
         }
     }
     // only decisions that cost the driver (not warnings, reprimands, damage flags or grid places)
-    for r in tx.query("select session_id, driver_code, reason from analysis.race_penalties where output_id = any($1)
+    for r in tx.query("select session_id, driver_code, reason, kind, seconds from analysis.race_penalties where output_id = any($1)
         and kind in ('time', 'drive_through', 'stop_go', 'black_flag')", &[id("races.events")])? {
         if let Some(race) = races.get_mut(&r.get::<_, String>(0)) {
-            race.penalties.push((r.get(1), r.get(2)));
+            race.penalties.push(Penalty { driver: r.get(1), reason: r.get(2), kind: r.get(3), seconds: r.get(4) });
         }
     }
-    for r in tx.query("select session_id, driver_code, lap_number, lap_end_s, position, pit_in, pit_out, tyre_age, track_status, compound
+    for r in tx.query("select session_id, driver_code, lap_number, lap_end_s, position, pit_in, pit_out, tyre_age, track_status, compound, lap_time_s
         from analysis.laps where output_id = any($1) and session = 'race' and driver_id is not null", &[id("laps.session")])? {
         let Some(race) = races.get_mut(&r.get::<_, String>(0)) else { continue };
-        race.laps.push(FLap { driver: r.get(1), lap: r.get::<_, i32>(2) as u32, end_s: r.get(3), position: r.get::<_, Option<i32>>(4).map(|p| p as u32),
+        race.laps.push(FLap { driver: r.get(1), lap: r.get::<_, i32>(2) as u32, end_s: r.get(3), time_s: r.get(10), position: r.get::<_, Option<i32>>(4).map(|p| p as u32),
             pit_in: r.get(5), pit_out: r.get(6), compound: r.get(9), tyre_age: r.get(7), status: r.get(8) });
     }
     let mut visits: HashMap<String, Vec<Visit>> = HashMap::new();
@@ -478,9 +510,11 @@ pub struct RatedRace {
     pub season: i64,
     pub round: i32,
     drivers: Vec<Rated>,
+    /// what each driver's car adds to his lap scatter there: (driver, factor)
+    scatter: Vec<(String, f64)>,
 }
 
-/// A category's score (none: nothing to measure, its weight goes to the others) and what it rests on. Neutral: it counts as the
+/// A category's score (none: nothing to measure, its weight goes to the others) and what it rests on. Neutral: it counts as an
 /// average drive because it says nothing about the driver.
 #[derive(Debug, Clone)]
 struct Score {
@@ -502,127 +536,83 @@ fn nothing(detail: &str) -> Score {
 struct Facts {
     wet: bool,
     grid: Option<i32>,
-    finish: i32,
+    finish: Option<i32>,
     finishers: i32,
-    expected_finish: f64,
+    expected_finish: Option<f64>,
     pace_pct: Option<f64>,
     clear_laps: Option<i32>,
     fights: Fights,
-    scatter: Option<(f64, f64)>,
+    start: Option<f64>,
+    restarts: Option<f64>,
+    /// his lap scatter, with the car allowed for, and the race's middle one of those
+    scatter: Option<(f64, f64, f64)>,
 }
 
-/// One starter: status = why he is not rated (did not finish), none when rated.
+/// One starter. Rated: he finished, or his own mistake ended his race. Status: why he did not finish, empty when he did.
 struct Rated {
     driver: String,
     code: String,
     team: Option<String>,
-    status: Option<String>,
+    rated: bool,
+    status: String,
     cats: BTreeMap<&'static str, Score>,
     facts: Facts,
 }
 
 type Key = (String, String);
 
-/// A driver's race pace beyond his car's: in units (one = the spread of all drives), in % of a lap, and the clear laps behind it.
-#[derive(Debug, Clone, Copy)]
-struct Beyond {
-    units: f64,
-    pct: f64,
-    laps: i32,
+/// A penalty that was the driver's own doing.
+fn his_doing(p: &Penalty) -> bool {
+    let reason = p.reason.to_uppercase();
+    DRIVER_FAULT.iter().any(|k| reason.contains(k))
 }
 
-fn pace_beyond(races: &[Race], field: &Field, cars: &HashMap<Key, Car>) -> HashMap<Key, Beyond> {
-    struct P {
-        key: Key,
-        unit: f64,
-        beyond: f64,
-        laps: f64,
-        race_laps: f64,
-        se: f64,
-        car_sd: f64,
-        learned: bool,
-    }
-    let by: HashMap<&str, &Race> = races.iter().map(|r| (r.event.as_str(), r)).collect();
-    let mut groups: BTreeMap<&str, Vec<P>> = BTreeMap::new();
-    for d in &field.drivers {
-        let Some(race) = by.get(d.p.event.as_str()) else { continue };
-        let (key, rp) = ((d.p.event.clone(), d.p.driver.clone()), &race.race_pace[&d.p.driver]);
-        let car = cars[&key];
-        groups.entry(&race.event).or_default().push(P { beyond: d.gap - car.level, unit: d.unit, laps: f64::from(rp.laps), car_sd: car.sd,
-            race_laps: f64::from(race.laps.iter().map(|l| l.lap).max().unwrap_or(1)), se: rp.range.map_or(0.0, |(lo, hi)| (hi - lo) / 2.5632 / d.unit),
-            learned: race.season <= LEARNED_THROUGH, key });
-    }
-    let mut all: Vec<P> = vec![];
-    for (_, mut g) in groups {
-        let mid = median(&g.iter().map(|p| p.beyond).collect::<Vec<_>>()).unwrap_or(0.0);
-        g.iter_mut().for_each(|p| p.beyond = mid - p.beyond);
-        all.extend(g);
-    }
-    let old: Vec<&P> = all.iter().filter(|p| p.learned).collect();
-    // the quickest driver of a race is the zero of its gaps and has no range of his own: at least the usual range of that many laps
-    let per_lap = median(&old.iter().filter(|p| p.se > 0.0).map(|p| p.se * p.laps.sqrt()).collect::<Vec<_>>()).unwrap_or(0.0);
-    let v = spread(&old.iter().map(|p| p.beyond).collect::<Vec<_>>()).unwrap_or(1.0).powi(2);
-    // the less sure the pace and the car, the closer to as expected
-    let sure = |p: &P| {
-        let seen = (p.laps / p.race_laps).min(1.0);
-        let e = p.se.max(per_lap / p.laps.sqrt()).powi(2) + (UNSEEN * (1.0 - seen)).powi(2) + 0.5 * p.car_sd.powi(2);
-        p.beyond * v / (v + e)
-    };
-    let one = sd(&old.iter().map(|p| sure(p)).collect::<Vec<_>>());
-    all.iter().map(|p| (p.key.clone(), Beyond { units: sure(p) / one, pct: p.beyond * p.unit, laps: p.laps as i32 })).collect()
-}
-
-/// Places his team's slow stops cost him: the green-flag stops more than 2 s over the race's median loss add up to an excess;
-/// the finishers on his lap count who beat him by less than it, at most one for every 2 s.
-fn lost_to_slow_stops(r: &Race, fin: &[&Entrant], j: usize, last_end: &HashMap<&str, (u32, f64)>) -> f64 {
+/// Places his team's slow stops cost him, and whether he lost so long in the pit lane that the result says nothing about him (a stop
+/// far too long, or a drive-through or stop and go that was not his doing): the green-flag stops
+/// more than 2 s over the race's median loss add up to an excess, at most [`LONG_STOP_S`] each; the finishers on his lap count who
+/// beat him by less than it, at most one for every 2 s. Never for a driver at fault for a collision: that stop was his own doing.
+fn lost_to_slow_stops(r: &Race, fin: &[&Entrant], j: usize, last_end: &HashMap<&str, (u32, f64)>) -> (f64, bool) {
     let green: Vec<f64> = r.pits.iter().filter(|(_, _, c)| c == "green").map(|(_, l, _)| *l).collect();
-    let Some(usual) = median(&green) else { return 0.0 };
     let me = &fin[j].code;
-    let excess: f64 = r.pits.iter().filter(|(c, l, cond)| c == me && cond == "green" && l - usual > PIT_EXCESS_S).map(|(_, l, _)| l - usual).sum();
-    let Some(&(lap, t)) = last_end.get(me.as_str()).filter(|_| excess > 0.0) else { return 0.0 };
-    let beat = fin[..j].iter().filter(|f| last_end.get(f.code.as_str()).is_some_and(|&(l2, t2)| l2 == lap && t - t2 < excess)).count() as f64;
-    beat.min((excess / 2.0).floor())
+    let Some(usual) = median(&green).filter(|_| !r.blame.guilty.contains(me)) else { return (0.0, false) };
+    let over: Vec<f64> = r.pits.iter().filter(|(c, l, cond)| c == me && cond == "green" && l - usual > PIT_EXCESS_S).map(|(_, l, _)| l - usual).collect();
+    let long = over.iter().any(|x| *x > LONG_STOP_S)
+        || r.penalties.iter().any(|p| p.driver == *me && matches!(p.kind.as_str(), "drive_through" | "stop_go") && !his_doing(p));
+    let excess: f64 = over.iter().map(|x| x.min(LONG_STOP_S)).sum();
+    let Some(&(lap, t)) = last_end.get(me.as_str()).filter(|_| excess > 0.0) else { return (0.0, long) };
+    let beat = fin[..j].iter().filter(|f| last_end.get(f.code.as_str()).is_some_and(|&(l2, t2)| l2 == lap && t2 <= t && t - t2 < excess)).count() as f64;
+    (beat.min((excess / 2.0).floor()), long)
 }
 
-/// Racecraft: the start and every restart against where he began them, less 10 for each penalty that was his doing.
-fn racecraft(r: &Race, e: &Entrant, n: f64) -> Score {
-    let at = |lap: u32| r.laps.iter().find(|l| l.lap == lap && l.driver == e.code);
-    let mut obs: Vec<(f64, String)> = vec![];
-    if let (Some(g), Some(l1), false) = (e.grid, e.lap1, e.pit_lane) {
-        if g > 0 {
-            obs.push((place_score(l1 as f64, g as f64, n), format!("start P{g} to P{l1}")));
+/// What his penalties come to in units, and each in words: a time penalty 1, one of ten seconds or more 1.5, a drive-through, a stop
+/// and go or a disqualification 2.5; one more for a collision. At fault for a collision by the stewards' decision: 2.5 at least.
+fn mistakes(r: &Race, code: &str) -> (f64, Vec<String>) {
+    let (mut sum, mut how) = (0.0, vec![]);
+    for p in r.penalties.iter().filter(|p| p.driver == code && his_doing(p)) {
+        let seconds = p.seconds.unwrap_or(5);
+        let collision = p.reason.to_uppercase().contains("COLLISION");
+        sum += if p.kind != "time" { 2.5 } else if seconds >= 10 { 1.5 } else { 1.0 } + if collision { 1.0 } else { 0.0 };
+        let what = match p.kind.as_str() { "time" => format!("{seconds} s"), "drive_through" => "drive-through".into(), "stop_go" => "stop and go".into(), _ => "disqualified".into() };
+        how.push(format!("{what} for {}", p.reason.to_lowercase()));
+    }
+    if r.blame.guilty.contains(code) {
+        if !how.iter().any(|h| h.contains("collision")) {
+            how.push("at fault for a collision".into());
         }
+        sum = f64::max(sum, 2.5);
     }
-    // every start counts once: a neutralisation that ended before the real start (a start behind the safety car) is the start
-    // itself, already scored above; the starts are averaged, so more of them never add weight
-    for &end in r.neutral_ends.iter().filter(|&&end| end >= r.start_lap) {
-        if let (Some(a), Some(b1), Some(b)) = (at(end), at(end + 1), at(end + 2)) {
-            if let (Some(p0), Some(p2)) = (a.position, b.position) {
-                if ![a, b1, b].iter().any(|l| l.pit_in || l.pit_out) {
-                    obs.push((place_score(p2 as f64, p0 as f64, n), format!("restart P{p0} to P{p2}")));
-                }
-            }
-        }
-    }
-    let pens: Vec<&String> = r.penalties.iter().filter(|(c, reason)| c == &e.code && DRIVER_FAULT.iter().any(|k| reason.to_uppercase().contains(k)))
-        .map(|(_, reason)| reason).collect();
-    if obs.is_empty() && pens.is_empty() {
-        return nothing("no start or restart to judge");
-    }
-    let base = if obs.is_empty() { 90.0 } else { obs.iter().map(|o| o.0).sum::<f64>() / obs.len() as f64 };
-    let mut how: Vec<String> = obs.into_iter().map(|o| o.1).collect();
-    how.extend(pens.iter().map(|p| format!("penalty: {}", p.to_lowercase())));
-    scored((base - PENALTY_POINTS * pens.len() as f64).clamp(0.0, 100.0), how.join("; "))
+    (sum.min(OWN_END), how)
 }
 
 /// The detail of a qualifying without a time and without a known reason (the review looks for it).
 pub const NO_TIME: &str = "no time set";
 
-/// The qualifying scores of a race: the place by the time set against the place the car was good for, the car judged without
-/// his own lap. Never below neutral with a penalty known beforehand that put him at the back anyway, or when a red flag ended
-/// the part that decided his place while he was out on a run. No time set: neutral, until the review says it was his own doing.
+/// The qualifying of a race as a place score: the place by the time set against the place the car was good for, the car judged
+/// without his own lap. Never below the average one with a penalty known beforehand that put him at the back anyway, or when a
+/// red flag ended the part that decided his place while he was out on a run. No time set: neutral, until the review says it was
+/// his own doing.
 fn qualifying(r: &Race, started: &[&Entrant], car: &dyn Fn(&Entrant) -> f64) -> HashMap<String, Score> {
-    let neutral = CATEGORIES[0].2;
+    let neutral = USUAL_PLACE_SCORE;
     let mut set: Vec<(&Entrant, i32)> = started.iter().filter_map(|e| r.quali.get(&e.driver).filter(|q| q.time).map(|q| (*e, q.position))).collect();
     set.sort_by_key(|x| x.1);
     let n = set.len() as f64;
@@ -652,17 +642,49 @@ fn qualifying(r: &Race, started: &[&Entrant], car: &dyn Fn(&Entrant) -> f64) -> 
 }
 
 /// One classified finisher for the result: the place counts by ln(finishers / place), so halving it always counts the same.
-struct Finish<'a> {
-    race: usize,
-    e: &'a Entrant,
+struct Finish {
     n: f64,
     place: f64,
     slow: f64,
+    /// a stop so long that the result says nothing about him
+    long_stop: bool,
+    /// his starting place among the finishers, and where he was left after somebody else hit him (the same when nobody did)
+    began: f64,
+    left: f64,
     value: f64,
-    x: Vec<f64>,
 }
 
-fn rate(races: &[Race]) -> Result<Vec<RatedRace>> {
+/// One starter while his race is worked out.
+struct Drive<'a> {
+    race: usize,
+    e: &'a Entrant,
+    /// how slow his car was that day (units of the scale)
+    car: f64,
+    finish: Option<Finish>,
+    /// his own mistake that ended his race
+    ended: Option<String>,
+    /// category -> units beyond (+) or short of an average drive in that car; none: nothing to measure
+    units: BTreeMap<&'static str, f64>,
+}
+
+impl Drive<'_> {
+    fn rated(&self) -> bool {
+        self.finish.is_some() || self.ended.is_some()
+    }
+    /// The weighted mean of the categories that have a figure.
+    fn total(&self) -> Option<f64> {
+        let (s, w) = CATEGORIES.iter().filter_map(|(c, w)| Some((self.units.get(c)? * w, w))).fold((0.0, 0.0), |a, x| (a.0 + x.0, a.1 + x.1));
+        (w > 0.0).then(|| s / w)
+    }
+}
+
+/// What a place is worth from this starting place in this car: the terms of the usual finish.
+fn finish_terms(n: f64, from: f64, car: f64) -> Vec<f64> {
+    let g = (n / from).ln();
+    vec![1.0, g, g * g, -car, -car * g]
+}
+
+fn rate(races: &[Race]) -> Result<Rating> {
     let paces = |kind: &str, of: &dyn Fn(&Race) -> Vec<(String, String, f64)>| -> Vec<Pace> {
         races.iter().flat_map(|r| {
             let mut v = of(r);
@@ -675,93 +697,227 @@ fn rate(races: &[Race]) -> Result<Vec<RatedRace>> {
     let quali_car = quali.cars(None);
     let field = Field::new(paces("race", &|r| r.race_pace.iter().map(|(d, p)| (d.clone(), p.team.clone(), p.gap)).collect()));
     let race_car = field.cars(Some(&quali.teammates()));
-    let pace = pace_beyond(races, &field, &race_car);
-
     // the trend of a team going into a weekend: for a driver without a measured pace, and for the fights
     let trend = |f: &Field, r: &Race, team: &Option<String>| team.as_ref().map_or(0.0, |t| f.trend(&r.event, t).0);
-    let started: Vec<Vec<&Entrant>> = races.iter().map(|r| r.entrants.iter().filter(|e| e.started()).collect()).collect();
-    let fraces: Vec<FRace> = races.iter().zip(&started).map(|(r, s)| FRace { event: &r.event, laps: &r.laps, start_lap: r.start_lap,
-        excluded: r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect(), circuit: r.circuit.as_deref(),
-        car: s.iter().map(|e| (e.code.as_str(), trend(&field, r, &e.team))).collect() }).collect();
-    let fought = fights::fights(&fraces).context("the fights could not be fitted")?;
+    let car_of = |r: &Race, e: &Entrant| race_car.get(&(r.event.clone(), e.driver.clone())).map_or_else(|| trend(&field, r, &e.team), |c| c.level);
+    let learned = |k: usize| races[k].season <= LEARNED_THROUGH;
 
-    let mut finishes: Vec<Finish> = vec![];
-    let mut wet = vec![];
+    let started: Vec<Vec<&Entrant>> = races.iter().map(|r| r.entrants.iter().filter(|e| e.started()).collect()).collect();
+    let wet: Vec<bool> = races.iter().map(|r| r.laps.iter().filter(|l| l.wet_tyre()).count() as f64 / r.laps.len().max(1) as f64 > WET_SHARE).collect();
+    let mut drives: Vec<Drive> = vec![];
     for (k, r) in races.iter().enumerate() {
-        wet.push(r.laps.iter().filter(|l| l.wet_tyre()).count() as f64 / r.laps.len().max(1) as f64 > WET_SHARE);
         let mut fin: Vec<&Entrant> = started[k].iter().copied().filter(|e| e.classified() && e.finish.is_some()).collect();
         fin.sort_by_key(|e| e.finish);
         let n = fin.len() as f64;
         let back = started[k].len() as i32 + 1;
         let slot = |e: &Entrant| match e.grid { Some(g) if g > 0 && !e.pit_lane => g, _ => back };
         let last_end: HashMap<&str, (u32, f64)> = r.laps.iter().filter_map(|l| l.end_s.map(|t| (l.driver.as_str(), (l.lap, t)))).collect();
-        for (j, e) in fin.iter().enumerate() {
-            // his starting place among the cars that finished
-            let grid = 1.0 + fin.iter().filter(|f| (slot(f), &f.code) < (slot(e), &e.code)).count() as f64;
-            let car = race_car.get(&(r.event.clone(), e.driver.clone())).map_or_else(|| trend(&field, r, &e.team), |c| c.level);
-            let (place, slow, g) = (j as f64 + 1.0, lost_to_slow_stops(r, &fin, j, &last_end), (n / grid).ln());
-            finishes.push(Finish { race: k, e, n, place, slow, value: (n / (place - slow).max(1.0)).ln(), x: vec![1.0, g, g * g, -car, -car * g] });
-        }
-    }
-    let old: Vec<&Finish> = finishes.iter().filter(|f| races[f.race].season <= LEARNED_THROUGH).collect();
-    let usual = least_squares(&old.iter().map(|f| f.x.clone()).collect::<Vec<_>>(), &old.iter().map(|f| f.value).collect::<Vec<_>>(), 0.0).context("the usual finish")?;
-    let expected = |f: &Finish| f.x.iter().zip(&usual).map(|(x, b)| x * b).sum::<f64>();
-    // in the wet results vary more: each is measured against what is usual in its conditions
-    let unit = |w: bool| sd(&old.iter().filter(|f| wet[f.race] == w).map(|f| f.value - expected(f)).collect::<Vec<_>>());
-    let units = [unit(false), unit(true)];
-    let fight = |f: &Finish| fought.get(&(races[f.race].event.clone(), f.e.code.clone())).copied().unwrap_or_default();
-    let won = |f: &Fights| f64::from(f.made) - f.made_likely;
-    let held = |f: &Fights| f.lost_likely - f64::from(f.lost);
-    let one = |of: &dyn Fn(&Fights) -> f64| sd(&old.iter().map(|f| of(&fight(f))).collect::<Vec<_>>());
-    let (won_unit, held_unit) = (one(&won), one(&held));
-
-    let mut out: Vec<RatedRace> = races.iter().map(|r| RatedRace { event: r.event.clone(), season: r.season, round: r.round, drivers: vec![] }).collect();
-    for (k, r) in races.iter().enumerate() {
-        let n = started[k].len() as f64;
-        let quali_scores = qualifying(r, &started[k],
-            &|e| quali_car.get(&(r.event.clone(), e.driver.clone())).map_or_else(|| trend(&quali, r, &e.team), |c| c.level));
-        let usual_scatter = median(&r.consistency.values().map(|s| s.1.ln()).collect::<Vec<_>>());
+        let codes: Vec<&str> = fin.iter().map(|e| e.code.as_str()).collect();
         for e in &started[k] {
-            let mut d = Rated { driver: e.driver.clone(), code: e.code.clone(), team: e.team.clone(), status: None, cats: BTreeMap::new(), facts: Facts::default() };
-            let Some(f) = finishes.iter().find(|f| f.race == k && f.e.code == e.code) else {
-                d.status = Some(e.cause.clone().unwrap_or_else(|| e.status.clone()));
-                out[k].drivers.push(d);
-                continue;
-            };
-            let p = pace.get(&(r.event.clone(), e.driver.clone())).copied();
-            let shown = p.filter(|p| p.laps >= PACE_MIN_LAPS);
-            let x = fight(f);
-            let usual_place = (f.n * (-expected(f)).exp()).clamp(1.0, f.n);
-            d.facts = Facts { wet: wet[k], grid: e.grid.filter(|g| *g > 0 && !e.pit_lane), finish: f.place as i32, finishers: f.n as i32,
-                expected_finish: usual_place, pace_pct: shown.map(|p| p.pct), clear_laps: p.map(|p| p.laps), fights: x, scatter: None };
-            d.cats.insert("qualifying", quali_scores[&e.driver].clone());
-            d.cats.insert("race_pace", match shown {
-                Some(Beyond { units, pct, laps }) => scored(beyond(units), if pct.abs() < 0.05 { format!("as quick as the car over {laps} clear laps") } else {
-                    format!("{:.1} % a lap {} than the car over {laps} clear laps", pct.abs(), if pct > 0.0 { "quicker" } else { "slower" }) }),
-                None => nothing("too few clear laps to measure"),
+            let finish = fin.iter().position(|f| f.code == e.code).map(|j| {
+                // his starting place among the cars that finished
+                let began = 1.0 + fin.iter().filter(|f| (slot(f), &f.code) < (slot(e), &e.code)).count() as f64;
+                let (place, (slow, long_stop)) = (j as f64 + 1.0, lost_to_slow_stops(r, &fin, j, &last_end));
+                Finish { n, place, slow, long_stop, began, left: places::left_at(r, &r.blame, &e.code, &codes, began), value: (n / (place - slow).max(1.0)).ln() }
             });
-            d.cats.insert("racecraft", racecraft(r, e, n));
-            d.cats.insert("consistency", match (r.consistency.get(&e.code), usual_scatter) {
-                (Some(&(laps, sd)), Some(m)) => {
-                    d.facts.scatter = Some((sd, m.exp()));
-                    scored((CONSISTENCY.0 + CONSISTENCY.1 * (m - sd.ln())).max(FLOOR), format!("lap scatter {sd:.2} s over {laps} laps, the field's {:.2} s", m.exp()))
-                }
-                _ => nothing("too few laps at racing speed"),
-            });
-            let from = d.facts.grid.map_or("the pit lane".to_string(), |g| format!("P{g}"));
-            let many = |n: u32, one: &str, more: &str| format!("{n} {}", if n == 1 { one } else { more });
-            let slow = if f.slow > 0.0 { format!("; slow stops cost {}", many(f.slow as u32, "place", "places")) } else { String::new() };
-            d.cats.insert("result", scored(beyond((f.value - expected(f)) / units[usize::from(wet[k])]),
-                format!("{from} to P{:.0}; from there this car usually finishes about P{usual_place:.0}{slow}", f.place)));
-            d.cats.insert("overtaking", if x.made == 0 && x.close_behind == 0 { nothing("no pass and nobody to fight ahead") } else {
-                scored(beyond(won(&x) / won_unit), format!("{} where {:.1} were likely", many(x.made, "pass", "passes"), x.made_likely)) });
-            d.cats.insert("defending", if x.lost == 0 && x.pressed == 0 { nothing("never under pressure") } else {
-                scored(beyond(held(&x) / held_unit), format!("{} lost where {:.1} were likely; {} with a car within a second behind",
-                    many(x.lost, "place", "places"), x.lost_likely, many(x.pressed, "lap", "laps"))) });
-            out[k].drivers.push(d);
+            let ended = if finish.is_none() { r.blame.ended_by_himself(&e.code, e.cause.as_deref()) } else { None };
+            drives.push(Drive { race: k, e, car: car_of(r, e), finish, ended, units: BTreeMap::new() });
         }
     }
-    Ok(out)
+
+    let key = |d: &Drive| (races[d.race].event.clone(), d.e.driver.clone());
+    // the drives everything is learned from: who finished, up to the last learned season
+    let finished: Vec<usize> = (0..drives.len()).filter(|&i| learned(drives[i].race) && drives[i].finish.is_some()).collect();
+    // what is left of the car in a figure is taken off: the same driver must not gain by a slower one
+    let take_off_the_car = |drives: &mut Vec<Drive>, cat: &'static str| {
+        let of: Vec<Leaning> = finished.iter().filter_map(|&i| {
+            let d = &drives[i];
+            Some(Leaning { driver: &d.e.driver, season: races[d.race].season, team: d.e.team.as_deref().unwrap_or(""), value: *d.units.get(cat)?, car: d.car })
+        }).collect();
+        let per_unit = lean(&of);
+        for d in drives.iter_mut() {
+            let car = d.car.clamp(-LEAN_CLIP, LEAN_CLIP);
+            if let Some(v) = d.units.get_mut(cat) {
+                *v -= per_unit * car;
+            }
+        }
+    };
+
+    // ---- race pace
+    let entrant = |r: &Race, driver: &str| r.entrants.iter().find(|e| e.driver == driver).map_or(0.0, |e| car_of(r, e));
+    let pace = beyond_the_car(races, &field, &race_car, &entrant);
+    for d in &mut drives {
+        if let Some(p) = pace.get(&(races[d.race].event.clone(), d.e.driver.clone())) {
+            d.units.insert("race_pace", p.units);
+        }
+    }
+    take_off_the_car(&mut drives, "race_pace");
+
+    // ---- result: against the usual finish of that car from that place; in the wet results vary more, so each is measured against what
+    // is usual in its conditions
+    let rows = |of: &dyn Fn(&Drive, &Finish) -> f64| finished.iter().filter_map(|&i| drives[i].finish.as_ref().map(|f| of(&drives[i], f))).collect::<Vec<f64>>();
+    let usual = least_squares(&finished.iter().filter_map(|&i| drives[i].finish.as_ref().map(|f| finish_terms(f.n, f.began, drives[i].car))).collect::<Vec<_>>(),
+        &rows(&|_, f| f.value), 0.0).context("the usual finish")?;
+    let expected = |n: f64, from: f64, car: f64| finish_terms(n, from, car).iter().zip(&usual).map(|(x, b)| x * b).sum::<f64>();
+    let unit = |w: bool| sd(&finished.iter().map(|&i| &drives[i]).filter(|d| wet[d.race] == w)
+        .filter_map(|d| d.finish.as_ref().map(|f| f.value - expected(f.n, f.began, d.car))).collect::<Vec<_>>());
+    let units = [unit(false), unit(true)];
+    for d in &mut drives {
+        if let Some(f) = d.finish.as_ref().filter(|f| !f.long_stop) {
+            let v = (f.value - expected(f.n, f.left, d.car)) / units[usize::from(wet[d.race])];
+            d.units.insert("result", v);
+        }
+    }
+    take_off_the_car(&mut drives, "result");
+
+    // ---- qualifying: the place against the place the car was good for
+    let mut quali_scores: Vec<HashMap<String, Score>> = races.iter().zip(&started).map(|(r, s)| qualifying(r, s,
+        &|e| quali_car.get(&(r.event.clone(), e.driver.clone())).map_or_else(|| trend(&quali, r, &e.team), |c| c.level))).collect();
+    let place = |d: &Drive| quali_scores[d.race].get(&d.e.driver).and_then(|s| s.score).unwrap_or(USUAL_PLACE_SCORE) - USUAL_PLACE_SCORE;
+    let one = sd(&finished.iter().map(|&i| place(&drives[i])).collect::<Vec<_>>());
+    let won: Vec<f64> = drives.iter().map(|d| (place(d) / one).clamp(-QUALIFYING_MOST, QUALIFYING_MOST)).collect();
+    for (d, v) in drives.iter_mut().zip(won) {
+        d.units.insert("qualifying", v);
+    }
+
+    // ---- racecraft: places won at the start and the restarts, and in fights, each against what was likely; the more there was to win,
+    // the more they vary by chance alone
+    let fraces: Vec<FRace> = races.iter().zip(&started).map(|(r, s)| FRace { event: &r.event, laps: &r.laps, start_lap: r.start_lap,
+        excluded: r.neutral_ends.iter().flat_map(|e| [e + 1, e + 2]).collect(), circuit: r.circuit.as_deref(),
+        car: s.iter().map(|e| (e.code.as_str(), trend(&field, r, &e.team))).collect() }).collect();
+    let fought = fights::fights(&fraces).context("the fights could not be fitted")?;
+    let fight = |d: &Drive| fought.get(&(races[d.race].event.clone(), d.e.code.clone())).copied().unwrap_or_default();
+    let moved = places::places(races);
+    let on_track: Vec<Option<f64>> = drives.iter().map(|d| {
+        let (x, p) = (fight(d), moved[d.race].get(&d.e.code).cloned().unwrap_or_default());
+        let fights = f64::from(x.made) - x.made_likely + x.lost_likely - f64::from(x.lost);
+        let starts = p.start.unwrap_or(0.0) + p.restarts.map_or(0.0, |r| r.0);
+        let nothing = p.start.is_none() && p.restarts.is_none() && x == Fights::default();
+        (!nothing).then(|| (starts + FIGHTS * fights) / (STARTS_VARIANCE + FIGHTS * FIGHTS * (1.0 + FIGHTS_VARIANCE * (x.made_likely + x.lost_likely))).sqrt())
+    }).collect();
+    let one = sd(&finished.iter().filter_map(|&i| on_track[i]).collect::<Vec<_>>());
+    for (d, v) in drives.iter_mut().zip(&on_track) {
+        if let Some(v) = v {
+            d.units.insert("racecraft", (v / one).clamp(-RACECRAFT_MOST, RACECRAFT_MOST));
+        }
+    }
+
+    // ---- consistency, with the car allowed for
+    let scatter: Vec<steady::Scatter> = drives.iter().filter_map(|d| {
+        let &(laps, sd_s) = races[d.race].consistency.get(&d.e.code)?;
+        Some(steady::Scatter { event: races[d.race].event.clone(), driver: d.e.driver.clone(), team: d.e.team.clone(), laps, sd_s, car: d.car })
+    }).collect();
+    let steadiness = steady::consistency(&scatter).context("the lap scatter could not be fitted")?;
+    for d in &mut drives {
+        if let Some(s) = steadiness.drives.get(&(races[d.race].event.clone(), d.e.driver.clone())) {
+            d.units.insert("consistency", s.units);
+        }
+    }
+
+    // ---- mistakes, and the races they ended
+    let slips: Vec<(f64, Vec<String>)> = drives.iter().map(|d| mistakes(&races[d.race], &d.e.code)).collect();
+    for (d, (sum, _)) in drives.iter_mut().zip(&slips) {
+        d.units.insert("mistakes", -sum);
+        if d.ended.is_some() {
+            d.units.insert("mistakes", -OWN_END);
+            d.units.insert("result", -OWN_END);
+        }
+    }
+
+    // one scale: the average drive and the spread of all drives stay what the ratings are known by
+    let totals: Vec<f64> = finished.iter().filter_map(|&i| drives[i].total()).collect();
+    let (middle, one) = (mean(&totals), sd(&totals));
+    let points = |units: f64| AVERAGE + SPREAD * (units - middle) / one;
+
+    let mut out: Vec<RatedRace> = races.iter().zip(&started).map(|(r, s)| RatedRace { event: r.event.clone(), season: r.season, round: r.round, drivers: vec![],
+        scatter: s.iter().map(|e| (e.driver.clone(), steady::car_factor(steadiness.per_unit, car_of(r, e)))).collect() }).collect();
+    let many = |n: u32, one: &str, more: &str| format!("{n} {}", if n == 1 { one } else { more });
+    for (d, (_, penalties)) in drives.iter().zip(&slips) {
+        let (r, e) = (&races[d.race], d.e);
+        let stopped = e.cause.clone().unwrap_or_else(|| e.status.clone());
+        let status = match (&d.finish, &d.ended, r.blame.crashes.get(&e.code)) {
+            (Some(_), _, _) => String::new(),
+            (_, Some(what), _) | (_, _, Some((_, what))) => format!("{stopped}: {what}"),
+            _ => stopped,
+        };
+        let mut o = Rated { driver: e.driver.clone(), code: e.code.clone(), team: e.team.clone(), rated: d.rated(), status, cats: BTreeMap::new(), facts: Facts::default() };
+        if d.rated() {
+            let x = fight(d);
+            let p = pace.get(&key(d));
+            let moves = moved[d.race].get(&e.code).cloned().unwrap_or_default();
+            let steady = steadiness.drives.get(&key(d));
+            let good_for = d.finish.as_ref().map(|f| (f.n * (-expected(f.n, f.left, d.car)).exp()).clamp(1.0, f.n));
+            o.facts = Facts { wet: wet[d.race], grid: e.grid.filter(|g| *g > 0 && !e.pit_lane), finish: d.finish.as_ref().map(|f| f.place as i32),
+                finishers: drives.iter().filter(|o| o.race == d.race && o.finish.is_some()).count() as i32, expected_finish: good_for, pace_pct: p.map(|p| p.pct),
+                clear_laps: r.race_pace.get(&e.driver).map(|p| p.laps), fights: x, start: moves.start, restarts: moves.restarts.map(|r| r.0),
+                scatter: steady.zip(r.consistency.get(&e.code)).map(|(s, c)| (c.1, s.allowed_s, s.field_s)) };
+            let mut put = |cat: &'static str, detail: String| {
+                o.cats.insert(cat, match d.units.get(cat) { Some(u) => scored(points(*u), detail), None => nothing(&detail) });
+            };
+            put("race_pace", match p {
+                Some(Beyond { pct, laps, clear, .. }) => {
+                    let over = if *clear { format!("over {laps} clear laps") } else { format!("over all {laps} green laps, traffic included: too few were clear") };
+                    if pct.abs() < 0.05 { format!("as quick as the car {over}") } else { format!("{:.1} % a lap {} than the car {over}", pct.abs(), if *pct > 0.0 { "quicker" } else { "slower" }) }
+                }
+                None => "too few laps to measure".into(),
+            });
+            let from = o.facts.grid.map_or("the pit lane".to_string(), |g| format!("P{g}"));
+            put("result", match (&d.finish, &d.ended) {
+                (Some(f), _) if f.long_stop => format!("{from} to P{:.0}, with far longer than usual spent in the pit lane; the data do not say it was his doing, so the result does not count", f.place),
+                (Some(f), _) => {
+                    let mut s = format!("{from} to P{:.0}; from there this car usually finishes about P{:.0}", f.place, good_for.unwrap_or(f.place));
+                    if f.left > f.began {
+                        s = format!("{from} to P{:.0}; another driver put him back to P{:.0}, and from there this car usually finishes about P{:.0}", f.place, f.left, good_for.unwrap_or(f.place));
+                    }
+                    if f.slow > 0.0 {
+                        s += &format!("; slow stops cost {}", many(f.slow as u32, "place", "places"));
+                    }
+                    s
+                }
+                (None, Some(what)) => format!("{from}, out of the race by his own mistake: {what}"),
+                _ => String::new(),
+            });
+            let mut how = vec![];
+            if let (Some(better), Some((a, b))) = (moves.start, moves.from_to) {
+                how.push(format!("start P{a} to P{b}, {}", places_in_words(better)));
+            }
+            if let Some((better, n)) = moves.restarts {
+                how.push(format!("{}, {}", many(n, "restart", "restarts"), places_in_words(better)));
+            }
+            if x.made > 0 || x.close_behind > 0 {
+                how.push(format!("{} where {:.1} were likely", many(x.made, "pass", "passes"), x.made_likely));
+            }
+            if x.lost > 0 || x.pressed > 0 {
+                how.push(format!("{} lost where {:.1} were likely", many(x.lost, "place", "places"), x.lost_likely));
+            }
+            put("racecraft", if how.is_empty() { "no start, restart or fight to judge".into() } else { how.join("; ") });
+            put("consistency", match o.facts.scatter {
+                Some((sd_s, allowed, field)) => format!("lap scatter {sd_s:.2} s, {allowed:.2} s with the car allowed for, the field's {field:.2} s"),
+                None => "too few laps at racing speed".into(),
+            });
+            let mut how = penalties.clone();
+            how.extend(d.ended.clone());
+            put("mistakes", if how.is_empty() { "no penalty and no crash of his own".into() } else { how.join("; ") });
+            let q = quali_scores[d.race].remove(&e.driver).unwrap_or_else(|| nothing(NO_TIME));
+            o.cats.insert("qualifying", Score { score: d.units.get("qualifying").map(|u| points(*u)), ..q });
+        }
+        out[d.race].drivers.push(o);
+    }
+    let neutral = points(0.0);
+    let own = CATEGORIES.iter().map(|(c, _)| (*c, points(if matches!(*c, "result" | "mistakes") { -OWN_END } else { -OWN_MISTAKE }))).collect();
+    Ok(Rating { races: out, neutral, own })
+}
+
+/// Every race rated, what an average drive is worth in each category (what one counts as when it says nothing about the driver)
+/// and what his own mistake is worth in it.
+struct Rating {
+    races: Vec<RatedRace>,
+    neutral: f64,
+    own: BTreeMap<&'static str, f64>,
+}
+
+fn places_in_words(better: f64) -> String {
+    if better.abs() < 0.05 { "as usual".into() } else { format!("{:.1} {} than usual", better.abs(), if better > 0.0 { "better" } else { "worse" }) }
 }
 
 /// The season: how much one race says about a driver. A season's category score is (n x his mean + k x the average) / (n + k) over
@@ -790,23 +946,29 @@ fn season_rule(seasons: &[Vec<f64>]) -> SeasonRule {
 }
 
 fn season_rules(races: &[RatedRace]) -> Vec<(&'static str, SeasonRule)> {
-    CATEGORIES.iter().map(|(cat, _, _)| {
+    let mut rules: Vec<(&'static str, SeasonRule)> = CATEGORIES.iter().map(|(cat, _)| {
         let mut by: BTreeMap<(i64, &str), Vec<f64>> = BTreeMap::new();
         for r in races.iter().filter(|r| r.season <= LEARNED_THROUGH) {
-            for d in r.drivers.iter() {
+            for d in r.drivers.iter().filter(|d| d.rated) {
                 if let Some(v) = d.cats.get(cat).and_then(|s| s.score) {
                     by.entry((r.season, &d.driver)).or_default().push(v);
                 }
             }
         }
         (*cat, season_rule(&by.into_values().collect::<Vec<_>>()))
-    }).collect()
+    }).collect();
+    // mistakes are facts, no estimate of a skill: they count as fast as the result
+    let result = rules.iter().find(|r| r.0 == "result").map_or(0.0, |r| r.1.races);
+    for (_, rule) in rules.iter_mut().filter(|r| r.0 == "mistakes") {
+        rule.races = result;
+    }
+    rules
 }
 
 /// The race rating: the categories that have a score, their weights scaled to sum to one.
 fn overall(cats: &BTreeMap<&'static str, Score>) -> Option<f64> {
     let (mut s, mut w) = (0.0, 0.0);
-    for (c, wt, _) in CATEGORIES {
+    for (c, wt) in CATEGORIES {
         if let Some(x) = cats.get(c).and_then(|r| r.score) {
             s += wt * x;
             w += wt;
@@ -815,12 +977,13 @@ fn overall(cats: &BTreeMap<&'static str, Score>) -> Option<f64> {
     (w > 0.0).then(|| out_of_ten(s / w))
 }
 
-fn store(tx: &mut postgres::Transaction, out_id: i64, races: &[RatedRace]) -> Result<()> {
+fn store(tx: &mut postgres::Transaction, out_id: i64, rating: &Rating) -> Result<()> {
+    let races = &rating.races;
     let mut driver_ratings_rows = crate::rows::Rows::of(
         tx,
         "analysis.driver_ratings",
         "output_id, event_key, season, round, driver_id, driver_code, team_id, rated, status, overall,
-         qualifying, race_pace, racecraft, consistency, result, overtaking, defending",
+         race_pace, result, qualifying, racecraft, consistency, mistakes",
     )?;
     let mut driver_rating_evidence_rows = crate::rows::Rows::of(
         tx,
@@ -831,33 +994,38 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, races: &[RatedRace]) -> Re
         tx,
         "analysis.driver_rating_facts",
         "output_id, event_key, driver_id, wet, grid, finish, finishers, expected_finish, pace_pct, clear_laps,
-         passes, passes_likely, lost, lost_likely, pressed_laps, scatter_s, field_scatter_s",
+         passes, passes_likely, lost, lost_likely, pressed_laps, start_places, restart_places, scatter_s, allowed_scatter_s, field_scatter_s",
     )?;
+    let mut car_scatter_rows = crate::rows::Rows::of(tx, "analysis.car_scatter", "output_id, event_key, season, driver_id, factor")?;
     for r in races {
+        for (driver, factor) in &r.scatter {
+            car_scatter_rows.add(&[&out_id, &r.event, &(r.season as i32), driver, factor])?;
+        }
         for d in &r.drivers {
             let s = |c: &str| d.cats.get(c).and_then(|x| x.score);
-            driver_ratings_rows.add(&[&out_id, &r.event, &(r.season as i32), &r.round, &d.driver, &d.code, &d.team, &d.status.is_none(),
-                &d.status.clone().unwrap_or_default(), &overall(&d.cats), &s("qualifying"), &s("race_pace"), &s("racecraft"), &s("consistency"), &s("result"),
-                &s("overtaking"), &s("defending")])?;
-            if d.status.is_some() {
+            driver_ratings_rows.add(&[&out_id, &r.event, &(r.season as i32), &r.round, &d.driver, &d.code, &d.team, &d.rated,
+                &d.status, &overall(&d.cats), &s("race_pace"), &s("result"), &s("qualifying"), &s("racecraft"), &s("consistency"), &s("mistakes")])?;
+            if !d.rated {
                 continue;
             }
-            for (cat, _, _) in CATEGORIES {
+            for (cat, _) in CATEGORIES {
                 let x = &d.cats[cat];
                 let basis = if x.neutral { "neutral" } else if x.score.is_some() { "measured" } else { "none" };
                 driver_rating_evidence_rows.add(&[&out_id, &r.event, &d.driver, &cat, &x.score, &basis, &x.detail])?;
             }
             let (f, g) = (&d.facts, &d.facts.fights);
             driver_rating_facts_rows.add(&[&out_id, &r.event, &d.driver, &f.wet, &f.grid, &f.finish, &f.finishers, &f.expected_finish, &f.pace_pct, &f.clear_laps,
-                &(g.made as i32), &g.made_likely, &(g.lost as i32), &g.lost_likely, &(g.pressed as i32), &f.scatter.map(|s| s.0), &f.scatter.map(|s| s.1)])?;
+                &(g.made as i32), &g.made_likely, &(g.lost as i32), &g.lost_likely, &(g.pressed as i32), &f.start, &f.restarts,
+                &f.scatter.map(|s| s.0), &f.scatter.map(|s| s.1), &f.scatter.map(|s| s.2)])?;
         }
     }
     driver_ratings_rows.save(tx)?;
     driver_rating_evidence_rows.save(tx)?;
     driver_rating_facts_rows.save(tx)?;
+    car_scatter_rows.save(tx)?;
     let rules = season_rules(races);
-    for ((cat, w, neutral), (_, rule)) in CATEGORIES.into_iter().zip(rules) {
-        for (name, v) in [("weight", w), ("neutral", neutral), ("season_races", rule.races), ("average", rule.average)] {
+    for ((cat, w), (_, rule)) in CATEGORIES.into_iter().zip(rules) {
+        for (name, v) in [("weight", w), ("neutral", rating.neutral), ("own_mistake", rating.own[cat]), ("season_races", rule.races), ("average", rule.average)] {
             tx.execute("insert into analysis.driver_rating_constants (output_id, name, season, value) values ($1, $2, null, $3)",
                 &[&out_id, &format!("{name}/{cat}"), &v.to_string()])?;
         }
@@ -892,12 +1060,24 @@ mod tests {
     }
 
     #[test]
-    fn beyond_expectation_has_no_ceiling_and_the_rating_never_reaches_ten() {
-        assert_eq!((beyond(0.0), beyond(5.0), beyond(-9.0)), (90.0, 150.0, 30.0));
+    fn the_rating_never_reaches_ten() {
         assert_eq!(out_of_ten(85.0), 8.5);
         assert!((out_of_ten(90.0) - 9.0).abs() < 1e-12);
         let v: Vec<f64> = [89.9, 90.1, 95.0, 110.0, 160.0].iter().map(|x| out_of_ten(*x)).collect();
         assert!(v.windows(2).all(|w| w[0] < w[1]) && v[4] < 10.0, "{v:?}");
+    }
+
+    #[test]
+    fn what_a_penalty_costs() {
+        let p = |kind: &str, seconds, reason: &str| Penalty { driver: "A".into(), kind: kind.into(), seconds, reason: reason.into() };
+        let mut r = Race { penalties: vec![p("time", Some(5), "TRACK LIMITS"), p("time", Some(10), "CAUSING A COLLISION"), p("time", Some(5), "UNSAFE RELEASE")], ..Default::default() };
+        assert_eq!(mistakes(&r, "A").0, 3.5);
+        assert_eq!(mistakes(&r, "B"), (0.0, vec![]));
+        // blamed by the stewards without a penalty in the race; and never more than a race ended by himself
+        r.blame.guilty.insert("B".into());
+        assert_eq!(mistakes(&r, "B"), (2.5, vec!["at fault for a collision".to_string()]));
+        r.penalties.extend([p("drive_through", None, "FALSE START"), p("stop_go", None, "SPEEDING IN THE PIT LANE")]);
+        assert_eq!(mistakes(&r, "A").0, OWN_END);
     }
 
     #[test]
@@ -909,7 +1089,7 @@ mod tests {
     }
 
     fn entrant(code: &str) -> Entrant {
-        Entrant { code: code.into(), driver: code.to_lowercase(), team: Some(code.into()), grid: Some(1), pit_lane: false, lap1: Some(1), finish: Some(1),
+        Entrant { code: code.into(), number: code.into(), driver: code.to_lowercase(), team: Some(code.into()), grid: Some(1), pit_lane: false, lap1: Some(1), finish: Some(1),
             status: "Finished".into(), cause: None }
     }
 
@@ -940,7 +1120,7 @@ mod tests {
 
     #[test]
     fn a_car_withdrawn_during_the_race_started() {
-        let e = |status: &str, cause: &str, lap1| Entrant { code: "A".into(), driver: "a".into(), team: None, grid: Some(8), pit_lane: false, lap1,
+        let e = |status: &str, cause: &str, lap1| Entrant { code: "A".into(), number: "1".into(), driver: "a".into(), team: None, grid: Some(8), pit_lane: false, lap1,
             finish: None, status: status.into(), cause: Some(cause.into()) };
         assert!(e("Retired", "Withdrew", Some(6)).started());
         assert!(!e("Illness", "Withdrew", None).started());

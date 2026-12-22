@@ -182,8 +182,8 @@ func (s *Store) ControlRace(ctx context.Context, season, round int) (ControlRati
 // customNoteMin: a custom score needs its reason in words.
 const customNoteMin = 20
 
-// checkReview: a reason gives a category its fixed score; his own mistake counts as last place and exists for qualifying only (in
-// the race a mistake already costs him the places and the laps); only a custom review has a score, and it must say why.
+// checkReview: a reason gives a category its fixed score; his own mistake exists for qualifying only (in the
+// race a mistake already counts by itself); only a custom review has a score, and it must say why.
 func checkReview(v RatingReview) error {
 	bad := func(code, format string, a ...any) error {
 		return web.Errorf(http.StatusBadRequest, code, format, a...)

@@ -130,7 +130,7 @@ export const eraStep = method({ id: 'era-step', area: 'Drivers', card: 'How far 
   ['The range', <>The <T k="range">80 % range</T>, from drawing the pairs of teammates again 400 times.</>]] })
 
 export const teammatePairs = method({ id: 'teammate-pairs', area: 'Drivers', card: 'Teammates, from level to one-sided', at: at('across-eras'), parts: () => [
-  ['The gap', <>The average gap between the two over every counted session together, in % of lap time. Qualifying: <T k="dry">dry</T> Grand Prix qualifying. Race: <T k="racePace">race pace</T>. A gap of 5 % or more is a car in trouble and left out.</>],
+  ['The gap', <>The average gap between the two over every counted session together, in % of lap time or in seconds on a lap of 90 s, the same for every pair, because circuits and lap lengths changed over the years. Qualifying: <T k="dry">dry</T> Grand Prix qualifying. Race: <T k="racePace">race pace</T>. A gap of 5 % or more is a car in trouble and left out.</>],
   ['Counted', 'Pairs with 15 counted sessions together or more since 1996, over all their seasons and teams.'],
   ['Luck', 'The largest of a hundred gaps is partly luck, so every gap is pulled towards level, the more the less certain it is.'],
   ['The range', <>The <T k="range">80 % range</T>, from how much a gap swings from session to session and how many sessions there were.</>],
@@ -195,7 +195,7 @@ export const rookieTypical = method({ id: 'rookie-typical', area: 'Drivers', car
   ['A rookie\'s line', 'A straight line fitted around each race, the nearest races counting most. One odd weekend hardly moves it.']] })
 
 export const rookieGrid = method({ id: 'rookie-grid', area: 'Drivers', card: 'Every rookie, race by race', at: at('rookies'), parts: () => [
-  ['A square', 'One Grand Prix of the career: the gap in % of lap time. Teal is quicker, rose slower, darker is further; hatched is a session that was not measured or does not count.'],
+  ['A square', 'One Grand Prix of the career: the gap in % of lap time, or in seconds on a lap of 90 s, the same for every circuit and season. Teal is quicker, rose slower, darker is further; hatched is a session that was not measured or does not count.'],
   ['First 5 and after', 'The middle gap of the first five races and of the rest of the season, each from three counted gaps or more.'],
   ROOKIE, ROOKIE_ENOUGH, ROOKIE_COUNTED,
   ['The gaps', 'Measured as for the typical rookie: against the teammate, or against an average driver with the teammate\'s own skill added.']] })

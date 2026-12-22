@@ -145,6 +145,9 @@
             "null"
           ]
         },
+        "lap_s": {
+          "type": "number"
+        },
         "lost": {
           "type": [
             "string",
@@ -173,6 +176,7 @@
       "required": [
         "clear",
         "gained",
+        "lap_s",
         "lost",
         "rounds",
         "shown",

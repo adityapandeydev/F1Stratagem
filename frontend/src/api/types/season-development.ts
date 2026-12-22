@@ -9,6 +9,7 @@ export interface SeasonDevelopment {
 export interface DevelopmentView {
   clear: number
   gained: string | null
+  lap_s: number
   lost: string | null
   rounds: DevelopmentRound[]
   shown: number

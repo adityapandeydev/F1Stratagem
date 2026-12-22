@@ -63,15 +63,17 @@ const STRENGTH: Part = ['A strength', <>A car's time in each kind of section aga
 export const fitKinds = method<{ who: 'Cars' | 'Drivers'; min: number }>({ id: 'fit-kinds', area: 'Car', card: 'What each car is good at', at: at('circuit-fit'), parts: c => [
   FIT_LAP,
   ['The figure', <>Each time against the session's median {c.who === 'Drivers' ? 'driver' : c.who === 'Cars' ? "car (a car's lap: the average of its drivers')" : "car or driver (a car's lap: the average of its drivers')"}, in % of it, averaged over the season's sessions; P is the rank.</>],
+  ['In seconds', "What that % comes to over the time the season's average lap spends in such sections, so the four kinds can be added up: 1 % on the straights costs far more than 1 % in fast corners."],
   ...(c.who !== 'Cars' ? [['Drivers', `A driver's time includes what the car gives: teammates are the fair comparison. Drivers with fewer than ${c.min ?? 'a set number of'} sessions are left out.`] as const] : []),
   ['Wet sessions', 'A session where anyone ran intermediates or wets is left out.']] })
 
-export const cornerRanks = method<{ min: number }>({ id: 'corner-ranks', area: 'Car', card: 'Who is best in each type of corner', at: at('car-profile'), parts: c => [
-  FIT_LAP,
-  ['The figure', "The season's average time in those corners, less the best one's, in % of the median car's (or driver's) time there. A car's lap is the average of its drivers'."],
-  ['The ranks', 'The same as on Circuit fit: the same sessions, the same figures.'],
-  ['Drivers', `A driver's time includes what the car gives: teammates are the fair comparison. Drivers with fewer than ${c.min ?? 'a set number of'} sessions are left out.`],
-  ['Left out', 'Sprint qualifying, and any session where anyone ran intermediates or wets.']] })
+export const cornerRanks = method<{ turns: number; sessions: number }>({ id: 'corner-ranks', area: 'Car', card: 'Who is best in each type of corner', at: at('car-profile'), parts: c => [
+  ['The figure', 'How much slower than the best a car or driver is at the slowest point of such a corner, in km/h or in % of that speed. Every numbered turn of every dry qualifying and sprint qualifying of the season counts, from all laps within 1 % of the driver’s own best.'],
+  ['Slow, medium, fast', 'By how fast the quickest laps go through the slowest point of the turn: under 120 km/h, 120 to 185, and from 185. A turn taken flat out tells more of the engine and the wings than of cornering and is left out.'],
+  ['The season', 'Every turn has its own speed, and what is compared is the difference from it, turn by turn. So a missed weekend, or one without fast corners, costs nobody anything.'],
+  ['The track gets quicker', 'From one part of qualifying to the next. What the same drivers gained in those corners is taken off, so nobody looks slow only for being out in the first part.'],
+  ['Teams and drivers', 'A team is its quicker driver of each session. A driver’s speed includes what the car gives: teammates are the fair comparison.'],
+  ['Left out', `Sessions on a wet track, and anyone with fewer than ${c.turns ?? 8} such turns or ${c.sessions ?? 3} sessions.`]] })
 
 export const fitMatrix = method<{ clear: number }>({ id: 'fit-matrix', area: 'Car', card: 'Which circuits suit which car, on paper', at: at('circuit-fit'), parts: c => [
   STRENGTH, ['Never itself', "Each strength is averaged over the season's other circuits: a race never predicts itself."],
@@ -189,6 +191,7 @@ export const paceSplit = method({ id: 'pace-split', area: 'Car', card: 'What the
 
 export const paceDevelopment = method<{ min: number }>({ id: 'pace-development', area: 'Car', card: 'Who developed their car?', at: at('race-pace'), parts: c => [
   ['The figure', <>Each car's <T k="racePace">race pace</T> as its gap to the quickest car of each race, in % of a lap, averaged over the first and over the last third of the season. Minus: it closed in.</>],
+  ['In seconds', "The same % on the season's average lap. One lap for all races, so that a long circuit does not count for more. On the race pace cards the seconds are those of each circuit's own lap."],
   ['Car only or team pace', <>With the drivers' estimated contributions taken out (<T k="carOnly">car-only pace</T>), or as the team's quicker driver drove it.</>],
   ['Against the quickest car', 'What every car gains cancels out. When the quickest car stops gaining, all the others close in; the quickest car itself can only stay at nought or fall back.'],
   ['The thirds', `The races measured, in order: the first and the last third are equally long, the middle takes the rest. A team needs ${c.min ?? 'a few'} races with a figure in each of the two.`],
@@ -216,6 +219,7 @@ export const qualiRuns = method({ id: 'quali-runs', area: 'Car', card: 'One driv
 const SAT_SUN: Part[] = [
   ['The figures', "Each car's qualifying pace and race pace (as on this page and the qualifying page), each against the median team of that day, so it does not matter which team was quickest on Saturday or on Sunday."],
   ['Shift', 'Sunday minus Saturday. Left of the line: the car was relatively quicker in the race than in qualifying; right: it fell back on Sunday.'],
+  ['In seconds', "The same % on one lap for both days: the race's own, and for the season the average lap of its races. A lap on Saturday is a little quicker, so seconds of two different laps could not be compared."],
   ['Which races', 'Only races with a dry qualifying and a measured race.']]
 export const satSunSeason = method({ id: 'sat-sun-season', area: 'Car', card: 'Saturday vs Sunday: the season', at: at('race-pace'), parts: () => [['Season', 'Medians over the races.'], ...SAT_SUN] })
 export const satSunRace = method({ id: 'sat-sun-race', area: 'Car', card: 'Saturday vs Sunday: this race', at: at('race-pace'), parts: () => SAT_SUN })

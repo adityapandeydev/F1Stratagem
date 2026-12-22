@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
+import { Segments } from '../championship/Segments'
+import { lapSaid, perLap, signOf, UNITS, type Unit } from './unit'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -24,7 +26,10 @@ const teams = (p: TeammatePair) => [...new Set(p.teams.map(t => teamDisplayName(
 export function PairsCard({ kind, setKind, onPick }: { kind: Kind; setKind: (k: Kind) => void; onPick: (a: string, b: string, season: number) => void }) {
   const state = useApi(signal => api.teammatePairs(kind, signal), [kind])
   const title = 'Teammates, from level to one-sided', session = kind === 'race' ? 'race' : 'session'
-  const pairs = state.status === 'ok' ? state.data.pairs : undefined
+  const [unit, setUnit] = useState<Unit>('Percent'), sign = signOf(unit)
+  const pairs = useMemo(() => { if (state.status !== 'ok') return undefined
+    const f = perLap(unit, state.data.lap_s)
+    return state.data.pairs.map(p => ({ ...p, gap: { pct: p.gap.pct * f, lo: p.gap.lo * f, hi: p.gap.hi * f } })) }, [state, unit])
   // an initial where two drivers share the family name
   const short = useMemo(() => {
     const same = new Map<string, Set<string>>()
@@ -42,20 +47,20 @@ export function PairsCard({ kind, setKind, onPick }: { kind: Kind; setKind: (k: 
       <span className="text-muted text-[13px]">{i + 1}</span>
       <span className="min-w-0"><span className="gap-2.5 flex items-start text-[14.5px] leading-[1.35]"><i className="mt-0.5 w-1 h-4 rounded-[3px] flex-none bg-(--c)"/><span><b className="font-[650]">{p.a.name}</b> <span className="text-muted">and</span> {even ? <b className="font-[650]">{p.b.name}</b> : <span className="text-muted">{p.b.name}</span>}</span></span>
         <small className="block mt-0.5 text-muted text-[12.5px]">{years(p)} · {teams(p)} · {even ? short(p.a.name) + ' ' : ''}ahead in {p.ahead} of {p.sessions}</small></span>
-      <span className="h-5 relative upto-640:hidden" {...tip({ who: `${surname(p.a.name)} and ${surname(p.b.name)}`, big: `${p.gap.pct.toFixed(2)} %`, say: 'between them', range: { at: p.gap.pct, lo: p.gap.lo, hi: p.gap.hi }, foot: `80 % range: ${p.gap.lo.toFixed(2)} to ${p.gap.hi.toFixed(2)} %` })}><i className="absolute inset-x-0 top-2.25 h-0.5 bg-line"/><i className="absolute inset-y-0 w-0.5 bg-muted opacity-60" style={{ left: X(0) + '%' }}/>
+      <span className="h-5 relative upto-640:hidden" {...tip({ who: `${surname(p.a.name)} and ${surname(p.b.name)}`, big: `${p.gap.pct.toFixed(2)} ${sign}`, say: 'between them', range: { at: p.gap.pct, lo: p.gap.lo, hi: p.gap.hi }, foot: `80 % range: ${p.gap.lo.toFixed(2)} to ${p.gap.hi.toFixed(2)} ${sign}` })}><i className="absolute inset-x-0 top-2.25 h-0.5 bg-line"/><i className="absolute inset-y-0 w-0.5 bg-muted opacity-60" style={{ left: X(0) + '%' }}/>
         <i className="absolute top-1.5 h-2 rounded-sm bg-(--c) opacity-35" style={{ left: X(p.gap.lo) + '%', width: X(p.gap.hi) - X(p.gap.lo) + '%' }}/>
         <i className="absolute top-1 size-3 -translate-x-1/2 rounded-full bg-(--c)" style={{ left: X(p.gap.pct) + '%' }}/></span>
-      <b className="text-right text-[17px] tabular-nums upto-640:text-[15px]">{p.gap.pct.toFixed(2)} %</b>
+      <b className="text-right text-[17px] tabular-nums upto-640:text-[15px]">{p.gap.pct.toFixed(2)} {sign}</b>
     </button></li>
   const list = (name: string, text: string, rows: TeammatePair[], even: boolean) => <div className="min-w-0"><h3 className="text-[16px] font-bold">{name}</h3><p className="mb-2.5 text-muted text-[12.5px]">{text}</p><ol>{rows.map((p, i) => row(p, i, even))}</ol></div>
-  return <Card eyebrow={`${pairs.length} pairs with 15 ${session}s together or more, since 1996 · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} table={sheet(pairs, { Driver: p => p.a.name, Teammate: p => p.b.name, 'From season': p => p.first, 'To season': p => p.last, Teams: teams, 'Gap between them (%)': p => p.gap.pct, '80 % range from (%)': p => p.gap.lo, 'to (%)': p => p.gap.hi, 'First driver ahead': p => p.ahead, [kind === 'race' ? 'Races' : 'Sessions']: p => p.sessions })} actions={<KindSwitch kind={kind} set={setKind}/>}>
-    <Dots pairs={pairs} closest={near[0]} label={p => `${short(p.a.name)} and ${short(p.b.name)}, ${years(p)}`} onPick={onPick}/>
+  return <Card eyebrow={`${pairs.length} pairs with 15 ${session}s together or more, since 1996 · ${kind === 'race' ? 'race pace' : 'qualifying'}`} title={title} table={sheet(pairs, { Driver: p => p.a.name, Teammate: p => p.b.name, 'From season': p => p.first, 'To season': p => p.last, Teams: teams, [`Gap between them (${sign})`]: p => p.gap.pct, [`80 % range from (${sign})`]: p => p.gap.lo, [`to (${sign})`]: p => p.gap.hi, 'First driver ahead': p => p.ahead, [kind === 'race' ? 'Races' : 'Sessions']: p => p.sessions })} actions={<><Segments label="Unit" options={UNITS} value={unit} change={setUnit}/><KindSwitch kind={kind} set={setKind}/></>}>
+    <Dots pairs={pairs} sign={sign} closest={near[0]} label={p => `${short(p.a.name)} and ${short(p.b.name)}, ${years(p)}`} onPick={onPick}/>
     <div className="mt-6 gap-x-8.5 gap-y-7 grid grid-cols-2 upto-900:grid-cols-1">
       {list('The most one-sided', 'the quicker driver first', far, false)}
       {list('The closest', 'too close to say who was quicker, the surest first', near, true)}
     </div>
     <p className="gap-x-5 gap-y-2 mt-3.5 flex flex-wrap text-muted text-[12.5px]"><span>dot: the average gap</span><span className="upto-640:hidden">pale bar: the 80 % range · upright line: level</span><span>click a pair to compare the two at the top of the page</span></p>
-    <Method m={teammatePairs} lead="The order is a guide: neighbours in a list are often too close to separate." notes={[
+    <Method m={teammatePairs} lead={`The order is a guide: neighbours in a list are often too close to separate.${unit === 'Seconds' && state.status === 'ok' ? ` Seconds on a lap of ${lapSaid(state.data.lap_s)}, the same for every pair and season.` : ''}`} notes={[
       ['Who is missing', `Teammates with fewer than 15 counted ${session}s together, and every pair before 1996.`],
       ['Ahead in fewer than half', `In a close pair the driver with the better average can be behind in more ${session}s: a few large gaps weigh more than many small ones.`],
       kind === 'race' && ['Races', 'Dry races and races whose weather could not be decided. Until 2017 race pace comes from lap times and stop laps only, so those gaps are less exact.']]}/>
@@ -63,7 +68,7 @@ export function PairsCard({ kind, setKind, onPick }: { kind: Kind; setKind: (k: 
 }
 
 /** Every pair as a dot, stacked by its gap. */
-function Dots({ pairs, closest, label, onPick }: { pairs: TeammatePair[]; closest: TeammatePair; label: (p: TeammatePair) => string; onPick: (a: string, b: string, season: number) => void }) {
+function Dots({ pairs, sign, closest, label, onPick }: { pairs: TeammatePair[]; sign: string; closest: TeammatePair; label: (p: TeammatePair) => string; onPick: (a: string, b: string, season: number) => void }) {
   const phone = matchMedia('(max-width: 640px)').matches, size = phone ? .05 : .025, far = pairs[0]
   const bin = (p: TeammatePair) => Math.round(p.gap.pct / size), n = bin(far) + 1
   const stacks = Array.from({ length: n }, () => [] as TeammatePair[])
@@ -78,8 +83,8 @@ function Dots({ pairs, closest, label, onPick }: { pairs: TeammatePair[]; closes
     return <g><text x={X(b) + (right ? r : -r)} y={at - 5} textAnchor={right ? 'end' : 'start'} className="[&&]:fill-ink font-[650]">{label(p)}</text><path d={`M${X(b)},${at}V${top}`} className="stroke-muted" fill="none" strokeDasharray="2 3"/></g> }
   return <svg viewBox={`0 0 ${W} ${low + 26}`} width="100%" className="[&_text]:fill-muted [&_text]:text-[11.5px]" role="img" aria-label={`${pairs.length} pairs of teammates by the gap between them`}>
     <line x1={L - 14} x2={W - L + 14} y1={low} y2={low} className="stroke-line" strokeWidth="1.5"/>
-    {ticks.map(v => <text key={v} x={X(v / size)} y={low + 19} textAnchor="middle">{v < 1e-9 ? 'level' : v.toFixed(1) + ' %'}</text>)}
-    {stacks.map((s, b) => s.map((p, i) => <g key={p.a.id + p.b.id} style={colour(p.team.name, p.main_season)} className={`${TEAM_TONE} group cursor-pointer`} onClick={() => onPick(p.a.id, p.b.id, p.main_season)} {...tip({ who: years(p), side: teams(p), duel: { a: p.a.name, b: p.b.name, to: p.gap.pct }, say: `${surname(p.a.name)} ahead by ${p.gap.pct.toFixed(2)} %`, foot: `80 % range: ${p.gap.lo.toFixed(2)} to ${p.gap.hi.toFixed(2)} %`, go: 'compare them' })}>
+    {ticks.map(v => <text key={v} x={X(v / size)} y={low + 19} textAnchor="middle">{v < 1e-9 ? 'level' : v.toFixed(1) + ' ' + sign}</text>)}
+    {stacks.map((s, b) => s.map((p, i) => <g key={p.a.id + p.b.id} style={colour(p.team.name, p.main_season)} className={`${TEAM_TONE} group cursor-pointer`} onClick={() => onPick(p.a.id, p.b.id, p.main_season)} {...tip({ who: years(p), side: teams(p), duel: { a: p.a.name, b: p.b.name, to: p.gap.pct }, say: `${surname(p.a.name)} ahead by ${p.gap.pct.toFixed(2)} ${sign}`, foot: `80 % range: ${p.gap.lo.toFixed(2)} to ${p.gap.hi.toFixed(2)} ${sign}`, go: 'compare them' })}>
       <circle cx={X(b)} cy={y(i)} r={dy / 2} className="fill-transparent"/><circle cx={X(b)} cy={y(i)} r={r} strokeWidth="1.5" className="fill-(--c) stroke-canvas group-hover:stroke-ink"/></g>))}
     {name(closest, false)}{far !== closest && name(far, true)}
     {!phone && <text x={W * .62} y={low * .36} textAnchor="middle">each dot is one pair of teammates, in their team's colour</text>}

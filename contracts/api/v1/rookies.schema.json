@@ -280,6 +280,9 @@
         "from": {
           "type": "integer"
         },
+        "lap_s": {
+          "type": "number"
+        },
         "late": {
           "items": {
             "$ref": "#/$defs/LateStarter"
@@ -315,6 +318,7 @@
         "against",
         "as_of_event",
         "from",
+        "lap_s",
         "late",
         "rookies",
         "session",

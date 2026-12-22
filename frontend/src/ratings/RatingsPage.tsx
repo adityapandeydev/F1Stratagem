@@ -86,12 +86,12 @@ function reviewNotes(d: RatingsRaceResponse): Note[] {
     ...custom.filter(({ x, c }) => { const k = x.driver.id + c.review!.note; return !seen.has(k) && !!seen.add(k) }).map(({ x, c }): Note => [`${x.driver.name}: set by hand`,
       <span className="block mt-1 px-3 py-2 rounded-[10px] border border-[rgb(242_169_0/55%)] bg-[rgb(242_169_0/12%)] text-ink">{c.detail ? `${catName(c.key)} ${whole(c.score)}. ` : 'The race rating. '}{c.review!.note}</span>]),
     ...all.filter(({ c }) => c.review && c.review.reason !== 'custom').map(({ x, c }): Note => [`${x.driver.name}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`,
-      <>{c.review!.note || REASON[c.review!.reason]} {c.review!.reason === 'own_mistake' ? 'It counts as last place.' : 'It counts as the average drive, neither for nor against.'}</>]),
+      <>{c.review!.note || REASON[c.review!.reason]} {c.review!.reason === 'own_mistake' ? 'It counts as a mistake of the driver.' : 'It counts as the average drive, neither for nor against.'}</>]),
     ...all.filter(({ c }) => c.basis === 'neutral').map(({ x, c }): Note => [`${x.driver.name}: ${catName(c.key).toLowerCase()} ${whole(c.score)}`,
       <>{c.detail.slice(0, 1).toUpperCase() + c.detail.slice(1)}. It counts as the average drive, neither for nor against.</>]),
   ]
 }
-const fieldTable = (rows: FieldRow[], season: boolean) => sheet(rows, { Place: (r, i) => r.overall == null ? null : i + 1, Driver: r => r.name, Team: r => r.team, ...(season ? { 'Races rated': (r: FieldRow) => r.races } : {}), Overall: r => r.overall, ...Object.fromEntries(CATS.map(([k, label]) => [label, (r: FieldRow) => r.scores[k]])), ...(season ? {} : { 'Not rated because': (r: FieldRow) => r.overall == null ? r.status : null }) })
+const fieldTable = (rows: FieldRow[], season: boolean) => sheet(rows, { Place: (r, i) => r.overall == null ? null : i + 1, Driver: r => r.name, Team: r => r.team, ...(season ? { 'Races rated': (r: FieldRow) => r.races } : {}), Overall: r => r.overall, ...Object.fromEntries(CATS.map(([k, label]) => [label, (r: FieldRow) => r.scores[k]])), ...(season ? {} : { 'Did not finish because': (r: FieldRow) => r.status || null }) })
 const SORTS = ['Overall', ...CATS.map(c => c[1])] as const
 
 /** The season: the top three as cards, every driver in one table with the form round by round, then one driver's season and one drive. */
@@ -112,7 +112,7 @@ function SeasonRatings({ data }: { data: RatingsSeasonResponse }) {
     return { best: rated.reduce<Drive | null>((a, b) => !a || b.d!.overall! > a.d!.overall! ? b : a, null), last: mean(rated.slice(-5).map(x => x.d!.overall!)), n: Math.min(5, rated.length) } }
   const top = shown.slice(0, 3)
   const formOf = (id: string): Form[] => data.races.map(x => { const v = driveOf(id, x.round)
-    return { round: x.round, code: x.circuit_code, name: x.name, v: v?.overall ?? null, why: v ? v.status ? `Did not finish: ${v.status.toLowerCase()}.` : v.rated ? '' : 'Not rated.' : '' } })
+    return { round: x.round, code: x.circuit_code, name: x.name, v: v?.overall ?? null, why: v ? v.status && !v.rated ? `Did not finish: ${v.status.toLowerCase()}.` : v.rated ? '' : 'Not rated.' : '' } })
   const rows: FieldRow[] = shown.map(d => ({ id: d.driver.id, name: d.driver.name, team: d.team.name, overall: d.scores.overall, races: d.races, scores: d.scores, form: detail.status === 'ok' ? formOf(d.driver.id) : undefined }))
   const span = detail.status === 'ok' ? spanOf(rows.map(r => r.form)) : undefined, to = reach(top.map(d => d.scores), line)
   const sel = shown.find(d => d.driver.id === picked?.id) ?? shown[0]
@@ -169,7 +169,7 @@ function RaceRatings({ round, season }: { round: number; season: RatingsSeasonRe
     {top.length > 0 && <div className={rtPodium}>{[top[1], top[0], top[2]].filter(Boolean).map(x => { const s = seasonOf(x.driver.id), about = x.categories.find(c => c.key === 'result')?.detail.split(';')[0]
       return <DriverCard key={x.driver.id} name={x.driver.name} team={x.team.name} year={d.season} overall={x.overall} rank={rated.indexOf(x) + 1} of={rated.length} scores={scoresOf(x.categories)} line={line} to={to} when={when}
         said={[about || `No. ${rated.indexOf(x) + 1} of ${rated.length}`, s == null ? 'no season rating' : `season so far ${two(s)}`]}
-        stats={[{ value: `${x.categories.filter(c => c.basis === 'measured').length}/7`, label: 'measured' }, { value: s == null ? '–' : two(s), label: 'season' },
+        stats={[{ value: `${x.categories.filter(c => c.basis === 'measured').length}/${CATS.length}`, label: 'measured' }, { value: s == null ? '–' : two(s), label: 'season' },
           { value: s == null || x.overall == null ? '–' : `${x.overall >= s ? '+' : '−'}${Math.abs(x.overall - s).toFixed(2)}`, label: 'on the season' }]}/> })}</div>}
     <Card eyebrow={`${d.race.name} · ${date}`} title="What everyone did with their car" table={fieldTable(rows, false)} share={fieldPicture({ rows, year: d.season, when, range: shades(rows) })}
       actions={<Segments label="Sort by" options={SORTS} value={sort} change={setSort}/>}>

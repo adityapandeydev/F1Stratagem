@@ -52,7 +52,7 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 |---|---|---|
 | **Race pace** | Every car against the quickest, team and car only, with every race on one board, coloured by the gap to the fastest or against the team's own average; what the car could do and what its drivers made of it; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
 | **Qualifying pace** | The same for one lap | Every car; each driver's runs |
-| **Car profile** | Straights and slow, medium and fast corners; what each circuit asks for; how the cars got quicker, in metres and by speed; the car through the season | The lap section by section, every corner, two laps compared |
+| **Car profile** | Who is best in slow, medium and fast corners, cars and drivers; what each circuit asks for; how the cars got quicker, in metres and by speed; the car through the season | The lap section by section, every corner, two laps compared |
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
 | **Top speed** | Each car on the straight and in the corners, linked | The same for one qualifying session, every lap's top speed, the tow, gear and engine speed |
 | **Reliability** | What broke and where it sits on the car, race by race; engine by engine and car by car | The same for the cars that broke down in the race |
@@ -69,6 +69,9 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Best drives** | The best rated drives of every season since 2018 | |
 | **Cornering style** | Speed kept to the slowest point and gained to the exit, teammate against teammate | The same for one session, and two drivers through one corner |
 | **Driver swap** | A driver of any season since 1996 in any car since 2018 (experimental) | The same for one race |
+
+A card that shows a gap has a switch between percent and the unit it was measured in: km/h for speed through corners, seconds a lap for pace. The API supplies the lap the seconds stand for;
+teammate pairs and rookies, which span many seasons, use a lap of 90 s. Shares, chances and comparisons across eras are percent only.
 
 ## Structure
 

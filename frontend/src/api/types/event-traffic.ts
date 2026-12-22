@@ -8,6 +8,7 @@ export interface EventTraffic {
 export interface TrafficDriver {
   clear_laps: number
   close_laps: number
+  consistency_allowed_s: number | null
   consistency_laps: number
   consistency_note: string
   consistency_sd_s: number | null

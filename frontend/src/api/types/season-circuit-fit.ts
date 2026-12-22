@@ -5,6 +5,9 @@ export interface SeasonCircuitFit {
   cars: FitEntry[]
   circuits: FitCircuit[]
   drivers: FitEntry[]
+  kind_s: {
+    [k: string]: number
+  }
   mean_share: {
     [k: string]: number
   }

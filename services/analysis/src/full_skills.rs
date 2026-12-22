@@ -104,7 +104,7 @@ impl Default for FullSkills {
     }
 }
 
-fn exact(tx: &mut postgres::Transaction, kind: &str, scope: &str, fp: &str) -> Result<i64> {
+pub(crate) fn exact(tx: &mut postgres::Transaction, kind: &str, scope: &str, fp: &str) -> Result<i64> {
     Ok(tx
         .query_opt("select id from analysis.outputs where kind = $1 and scope_key = $2 and fingerprint = $3 order by id desc limit 1", &[&kind, &scope, &fp])?
         .with_context(|| format!("no {kind} output for {scope} with the fingerprint this target declares"))?

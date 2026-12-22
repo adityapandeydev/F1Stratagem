@@ -451,7 +451,8 @@ def served_in(season, session, decision):
 
 
 FIA_EVENT_ALIASES = {"formula170thanniversarygrandprix": "70thanniversarygrandprix",
-                     "braziliangrandprix": "saopaulograndprix", "mexicangrandprix": "mexicocitygrandprix"}
+                     "braziliangrandprix": "saopaulograndprix", "mexicangrandprix": "mexicocitygrandprix",
+                     "saudiarabiagrandprix": "saudiarabiangrandprix"}
 
 
 def _event_name_key(name):
@@ -463,7 +464,7 @@ def _event_name_key(name):
 def _fia_event_key(named, season, name):
     """The event key of the FIA's event name `name` in `season` ({(season, name key):
     event key}), through FIA_EVENT_ALIASES where the archive names it differently
-    (2021-2022 Brazil and Mexico, the 70th Anniversary GP); None if unmatched."""
+    (2021-2022 Brazil and Mexico, Saudi Arabia 2021, the 70th Anniversary GP); None if unmatched."""
     key = _event_name_key(name)
     return named.get((season, key), named.get((season, FIA_EVENT_ALIASES.get(key, key))))
 
@@ -538,6 +539,28 @@ def grid_penalties(root, sessions, events):
     return penalties[columns].sort_values("published_utc").reset_index(drop=True)
 
 
+def collision_decisions(root, events):
+    """The stewards' decisions about contact in a race or sprint, with their event: one row
+    per decision and car (event_key, session "R" or "S", driver_number: the car at fault
+    unless `cleared`, others: the other cars named, collision: false when a driver was only
+    forced off). A decision that names no session is about the race."""
+    columns = ["event_key", "session", "driver_number", "others", "collision", "cleared", "published_utc", "doc_number"]
+    path = root / "external" / "fia" / "tables" / "collision_decisions.parquet"
+    if not path.is_file():
+        return pd.DataFrame(columns=columns)
+    from .fia_extract import as_flag
+    rows = pd.read_parquet(path)
+    named = {(int(e.season), _event_name_key(e.event_name)): e.event_key for e in events.itertuples()}
+    rows["event_key"] = [_fia_event_key(named, int(r.season), r.event) for r in rows.itertuples()]
+    rows["session"] = rows.session.fillna("race").map({"race": "R", "sprint": "S"})
+    rows["published_utc"] = pd.to_datetime(rows.published_utc, utc=True)
+    for flag in ("collision", "cleared"):
+        rows[flag] = rows[flag].map(as_flag).astype(bool)
+    rows["driver_number"], rows["others"] = rows.driver_number.astype(str), rows.others.fillna("").astype(str)
+    rows = rows[rows.session.notna()]
+    return rows[columns].sort_values(["published_utc", "doc_number", "driver_number"]).reset_index(drop=True)
+
+
 def build(root):
     """Rebuild every reference table from the archive. Returns the manifest."""
     from .sessions import recover_replacements
@@ -569,11 +592,12 @@ def build(root):
     entries = entry_lists(root, events, driver_table, entrants, sessions, scheduled)
     grids, rejected_grids = starting_grids(root, sessions, entrants, scheduled)
     penalties = grid_penalties(root, _with_scheduled(sessions, scheduled), events)
+    collisions = collision_decisions(root, events)
     files = {}
     for name, frame in (("events", events), ("sessions", sessions), ("entrants", entrants),
                         ("drivers", driver_table), ("teams", team_table), ("circuits", circuit_table),
                         ("qualifying_history", history), ("entry_lists", entries), ("starting_grids", grids),
-                        ("grid_penalties", penalties)):
+                        ("grid_penalties", penalties), ("collision_decisions", collisions)):
         files[name] = write_table(frame, out / f"{name}.parquet", {})
     gaps = unresolved(entrants)
     manifest = {
@@ -593,6 +617,7 @@ def build(root):
                         "unmatched_events": int(entries.event_key.isna().sum())},
         "starting_grids": {"rows": len(grids), "events": int(grids.event_key.nunique()), "rejected": rejected_grids},
         "grid_penalties": {"rows": len(penalties), "unmatched_events": int(penalties.event_key.isna().sum())},
+        "collision_decisions": {"rows": len(collisions), "unmatched_events": int(collisions.event_key.isna().sum())},
         "note": "Unresolved entrants keep empty IDs.",
     }
     atomic_json(out / "manifest.json", manifest)

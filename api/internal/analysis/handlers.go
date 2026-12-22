@@ -312,6 +312,13 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.CircuitFit(r.Context(), season, asOf)
 	})
+	route("GET /api/v1/seasons/{season}/corner-speeds", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.CornerSpeeds(r.Context(), season)
+	})
 	route("GET /api/v1/circuits/{circuit}/races", func(r *http.Request) (any, error) {
 		id := r.PathValue("circuit")
 		if !idRe.MatchString(id) {

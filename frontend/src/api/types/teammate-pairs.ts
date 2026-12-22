@@ -2,6 +2,7 @@
 
 export interface TeammatePairs {
   as_of_event: string
+  lap_s: number
   pairs: TeammatePair[]
   session: string
 }

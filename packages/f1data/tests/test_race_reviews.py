@@ -44,3 +44,17 @@ def test_reviewed_races_agree_across_both_feeds():
                     raw.assign(Position=99), raw.assign(Laps=-1), pd.concat([raw, raw], ignore_index=True)):
             with pytest.raises(ValueError):
                 session_results(bad, sid, cars)
+
+
+def test_every_lone_crash_is_a_retirement_with_a_cause_and_a_source():
+    folder = REVIEWS.parent / "retirements"
+    with (folder / "lone-crashes.csv").open(encoding="utf-8") as stream:
+        rows = list(csv.DictReader(stream))
+    with (folder / "retirements.csv").open(encoding="utf-8") as stream:
+        stopped = {(x["season"], x["round"]) for x in csv.DictReader(stream) if x["session"] == "race"}
+    keys = [(r["season"], r["round"], r["driver_code"]) for r in rows]
+    assert len(set(keys)) == len(keys)
+    for r in rows:
+        assert (r["season"], r["round"]) in stopped
+        assert r["own_mistake"] in ("yes", "no") and r["cause"] and r["source"].startswith("https://")
+        assert len(r["driver_code"]) == 3 and r["driver_code"].isupper()
