@@ -84,7 +84,7 @@ first line just before and just after the car, within 60 s; between the two, by 
 place of its lap, so whole laps with the same number are not slow for equally long; cars at one place at one moment are.
 
 - A stop is green, safety car, VSC or red, after the track status between the lines (while the car was in the pit lane, if that was not
-  green). Red-flag stops have no time lost.
+  green). Red-flag stops have no time lost, nor has a car that stood in its garage for ten minutes or more.
 - Under green, a car more than 5 % slower there than the cars round it is in trouble itself and is not compared with. A figure below
   zero is no figure.
 - Under a safety car or VSC, a stop is **priced** only after the first three laps, before the queue has formed (the safety car out for

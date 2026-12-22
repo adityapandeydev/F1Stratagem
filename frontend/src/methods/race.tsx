@@ -36,10 +36,10 @@ export const stopTiming = method({ id: 'stop-timing', area: 'Race', card: 'When 
   ['Under a safety car', 'Stops made while the race was neutralised, a virtual safety car and tyre changes under a red flag included.']] })
 
 export const safetyCarLuck = method({ id: 'safety-car-luck', area: 'Race', card: 'Who the safety car moved', at: at('strategies'), parts: () => [
-  ['Place', "Each car's place once every car has made the stops it still had to make: a car that has not stopped yet is not really ahead of one that has. Its gap to the first car, plus each stop it still made, at the race's usual cost of a stop under green (the median of its green stops)."],
+  ['Place', "Each car's place once every car has made the stops it still had to make: a car that has not stopped yet is not really ahead of one that has. Its gap to the first car, plus each stop it still made, at the race's usual cost of a stop under green (the median of its green stops, without long stops and stops with a penalty served, as on What a stop cost)."],
   ['Before and after', 'Before: when the safety car, virtual safety car or red flag started, from each car’s last completed lap. After: at the end of the first green lap after it, with only the stops still to come. A car in the pit lane as that lap ends has lost only part of the time, so it still owes the rest, usually about four fifths of a stop.'],
   ['One after another', 'When half of the cars had not completed a green lap between two of them (a safety car that becomes a red flag, another one on the restart lap), they are compared once, from the start of the first to the first green lap after the last.'],
-  ['A stop under it', 'The median time lost by the stops made while it was out, against the race’s usual green stop; only stops that can be compared with cars that stayed out, and at least three of them. The places a car gains come mostly from that cheaper stop, and from the gaps the field lost while it was bunched up.'],
+  ['A stop under it', 'The median time lost by the stops made while it was out, against the race’s usual green stop; only stops that can be compared with cars that stayed out, no long stops and none with a penalty served, and at least three of them. The places a car gains come mostly from that cheaper stop, and from the gaps the field lost while it was bunched up.'],
   ['How they took it', 'By when the car entered the pit lane. Stopped under it; had just stopped (in the 8 laps before); stayed out while still owing a stop (the team’s choice, not luck); or had stopped earlier.'],
   ['Compared', 'Cars classified at the finish, at most 3 laps behind the first car, with a time at the end of the first green lap and at most two more stops afterwards. Places count from 1 among them.'],
   ['Not measured', 'Wet races, neutralisations in the first 15 % of a race (stops there are mostly for damage) or the last 5 %, one that lasted to the flag, and fewer than 8 cars to compare. Grands Prix from 2018.'],
@@ -116,7 +116,7 @@ export const pitStops = method<{ full: number }>({ id: 'pit-stops', area: 'Race'
   ['Pit lane', 'From the pit entry line to the exit line.'], LOST, UNDER_SC(), HOW_SURE, ['Colours', `A stop is coloured against the middle stop of the race: teal is quicker, rose slower, full rose ${c.full ?? 5} s slower. Brown: a long stop, or one with a penalty.`],
   ['Lost in all', "The time lost by the car's stops together. Grey when some of its stops could not be measured."],
   ['Hatched tyre', 'A used set.'],
-  ['Long stops', "More than 10 s over the race's median pit lane time: left out of the race's typical cost."],
+  ['Long stops', "More than 10 s over the race's median pit lane time: left out of the race's typical cost. A car that stood in its garage for ten minutes or more has no cost."],
   ['Penalties', "A time penalty is served at the driver's first stop after it was given. Such a stop is named, and left out of the typical cost."],
   ['Not a stop', 'When the whole field came through the pit lane together.']] })
 

@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use anyhow::{Context, Result};
 
 use super::entrants::Entrants;
+use super::race_events::penalties;
 use crate::laps::{self, Lap};
 use crate::pipeline::{versions::SessionInfo, DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
@@ -33,6 +34,10 @@ const QUEUE_S: f64 = 150.0;
 const BUNCHED_LAPS: u32 = 3;
 /// The priced stops a race's cost under a safety car needs: one or two are those cars' own story (damage, a held car).
 pub const MIN_PRICED: usize = 3;
+/// A stop this much over the session's median pit lane time (s) is a long stop.
+pub const LONG_STOP_S: f64 = 10.0;
+/// A car this long (s) in the pit lane stood in its garage: that is no stop's time.
+const GARAGE_S: f64 = 600.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stop {
@@ -52,11 +57,22 @@ pub struct Stop {
     pub note: String,
     /// why a time lost under a safety car or a virtual safety car is not what the stop cost
     pub unpriced: Option<String>,
+    /// more than [`LONG_STOP_S`] over the session's median pit lane time, or stood in the garage: a repair, a penalty or a problem
+    pub long: bool,
+    /// a penalty was served at it
+    pub penalty: bool,
 }
 
-/// What a stop cost under a neutralisation: the median time lost of its priced stops; none with fewer than [`MIN_PRICED`].
+impl Stop {
+    /// Neither long nor with a penalty: its time lost says what a stop costs in this race.
+    pub fn usual(&self) -> bool {
+        !self.long && !self.penalty
+    }
+}
+
+/// What a stop cost under a neutralisation: the median time lost of its usual, priced stops; none with fewer than [`MIN_PRICED`].
 pub fn neutral_cost(stops: &[&Stop]) -> Option<f64> {
-    let v: Vec<f64> = stops.iter().filter(|s| s.unpriced.is_none()).filter_map(|s| s.loss_s).collect();
+    let v: Vec<f64> = stops.iter().filter(|s| s.usual() && s.unpriced.is_none()).filter_map(|s| s.loss_s).collect();
     if v.len() < MIN_PRICED { None } else { median(v) }
 }
 
@@ -83,11 +99,25 @@ fn condition(statuses: &[Option<&str>]) -> &'static str {
 }
 
 /// The stops of one session with what each cost. `pit_in_at` / `pit_out_at`: each lap's pit entry and exit session times (s); `status`:
-/// the track status from its session times on.
-pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>], status: &[(f64, String)]) -> Vec<Stop> {
+/// the track status from its session times on; `penalties`: the drivers given a penalty to serve in the pit lane, with the lap.
+pub fn stops(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>], status: &[(f64, String)], penalties: &[(String, u32)]) -> Vec<Stop> {
     let mut out = found(session, pit_in_at, pit_out_at);
     price(session, pit_in_at, pit_out_at, status, &mut out);
+    mark(&mut out, penalties);
     out
+}
+
+/// Marks the long stops and the stops with a penalty: it is served at the driver's first stop from the lap it was given.
+fn mark(stops: &mut [Stop], penalties: &[(String, u32)]) {
+    let lane = median(stops.iter().filter(|s| s.condition != "red").filter_map(|s| s.pit_lane_s).collect());
+    for s in stops.iter_mut() {
+        s.long |= matches!((s.pit_lane_s, lane), (Some(p), Some(m)) if p > m + LONG_STOP_S);
+    }
+    for (d, lap) in penalties {
+        if let Some(s) = stops.iter_mut().filter(|s| s.driver == *d && s.lap >= *lap).min_by_key(|s| s.lap) {
+            s.penalty = true;
+        }
+    }
 }
 
 /// The stops of one session, not priced; their condition is that of the in-lap and the out-lap.
@@ -122,7 +152,7 @@ fn found(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>])
             fresh_tyre: next.fresh_tyre,
             in_at: pit_in_at[i],
             pit_lane_s: match (pit_in_at[i], pit_out_at[j]) {
-                (Some(a), Some(b)) if b > a && b - a < 600.0 => Some(b - a),
+                (Some(a), Some(b)) if b > a && b - a < GARAGE_S => Some(b - a),
                 _ => None,
             },
             loss_s: None,
@@ -130,6 +160,8 @@ fn found(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>])
             condition,
             note: if condition == "red" { "a red flag: the cars waited in the pit lane".into() } else { String::new() },
             unpriced: None,
+            long: false,
+            penalty: false,
         });
     }
     out
@@ -202,6 +234,12 @@ fn price(session: &[Lap], pit_in_at: &[Option<f64>], pit_out_at: &[Option<f64>],
             s.note = "a red flag: the cars waited in the pit lane".into();
             continue;
         }
+        if exit - entry >= GARAGE_S {
+            s.long = true;
+            // the API knows these stops by the start of this note (stopsWithLong)
+            s.note = format!("the car stood in its garage for {:.0} minutes: a repair, not the time of a stop", (exit - entry) / 60.0);
+            continue;
+        }
         s.note = String::new();
         let after = passed.partition_point(|p| p.2 < a);
         let near = |p: &&(&str, u32, f64, f64, Option<f64>)| p.0 != s.driver && (p.2 - a).abs() < REACH_S;
@@ -267,11 +305,12 @@ pub struct Race {
     pout: Vec<Option<f64>>,
     pub num_of: BTreeMap<String, String>,
     pub status: Vec<(f64, String)>,
+    penalties: Vec<(String, u32)>,
 }
 
 impl Race {
     pub fn stops(&self) -> Vec<Stop> {
-        stops(&self.session, &self.pin, &self.pout, &self.status)
+        stops(&self.session, &self.pin, &self.pout, &self.status, &self.penalties)
     }
 }
 
@@ -287,8 +326,17 @@ pub fn read(data: &DataVersions, info: &SessionInfo) -> Result<Race> {
     let (tt, st) = (ts.i64s("Time")?, ts.strings("Status")?);
     let mut status: Vec<(f64, String)> = (0..ts.len()).filter_map(|i| Some((tt[i]? as f64 / 1e9, st[i].clone()?))).collect();
     status.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let rc = Table::read(&dir.join("race_control.parquet"))?;
+    let lap = rc.f64s("Lap")?;
+    let code_of: BTreeMap<String, &str> = rows.iter().filter_map(|(i, l)| Some((number[*i].clone()?, l.driver.as_str()))).collect();
+    let penalties = penalties(&rc.strings("Message")?)
+        .into_iter()
+        .filter(|(_, p)| matches!(p.kind, "time" | "drive_through" | "stop_go"))
+        .filter_map(|(i, p)| Some((code_of.get(&p.number)?.to_string(), lap[i]? as u32)))
+        .collect();
     Ok(Race {
         status,
+        penalties,
         pin: rows.iter().map(|(i, _)| pin[*i]).collect(),
         pout: rows.iter().map(|(i, _)| pout[*i]).collect(),
         num_of: rows.iter().map(|(i, l)| (l.driver.clone(), number[*i].clone().unwrap_or_default())).collect(),
@@ -441,6 +489,14 @@ mod tests {
     }
 
     fn by_lines_with(slow: Option<f64>, code: &str, out: &str, change: impl Fn(&mut Lap)) -> Vec<Stop> {
+        race(slow, code, out, change, &[])
+    }
+
+    fn by_lines_penalised(penalties: &[(String, u32)]) -> Vec<Stop> {
+        race(None, "", "BCD", |_| {}, penalties)
+    }
+
+    fn race(slow: Option<f64>, code: &str, out: &str, change: impl Fn(&mut Lap), penalties: &[(String, u32)]) -> Vec<Stop> {
         let mut laps = vec![];
         let (mut pin, mut pout) = (vec![], vec![]);
         for (k, d) in ["A", "B", "C", "D", "E", "F"].into_iter().enumerate() {
@@ -459,7 +515,7 @@ mod tests {
                     l.compound = Some("HARD".into());
                 }
                 pin.push(l.pit_in.then_some(end - 10.0));
-                pout.push(l.pit_out.then_some(t + 14.0));
+                pout.push(l.pit_out.then_some(t + if code == "garage" { 890.0 } else { 14.0 }));
                 laps.push(l);
                 t = end;
             }
@@ -467,7 +523,7 @@ mod tests {
         laps.iter_mut().for_each(change);
         let mut status = vec![(0.0, "1".to_string())];
         status.extend(slow.map(|t| (t, code.to_string())));
-        stops(&laps, &pin, &pout, &status)
+        stops(&laps, &pin, &pout, &status, penalties)
     }
 
     #[test]
@@ -495,6 +551,27 @@ mod tests {
         let s = by_lines_with(None, "", "ABCDEF", |l| if l.driver != "A" { (l.compound, l.fresh_tyre) = (Some("MEDIUM".into()), Some(false)) });
         assert_eq!((s.len(), s[0].driver.as_str(), s[0].loss_s), (1, "A", None));
         assert!(!s[0].note.is_empty());
+    }
+
+    #[test]
+    fn long_stops_and_stops_with_a_penalty_are_not_usual_ones() {
+        let all = by_lines(None, "", "BCD");
+        assert!(all.len() == 3 && all.iter().all(|s| s.usual()));
+        // a penalty is served at the first stop from its lap on; one given after the last stop at none
+        let served = |lap: u32| by_lines_penalised(&[("C".into(), lap)]).iter().map(|s| s.penalty).collect::<Vec<_>>();
+        assert_eq!((served(5), served(6)), (vec![false, true, false], vec![false; 3]));
+        // eleven seconds more in the pit lane than the others
+        let mut held = all.clone();
+        held[1].pit_lane_s = held[1].pit_lane_s.map(|t| t + 11.0);
+        mark(&mut held, &[]);
+        assert_eq!(held.iter().map(|s| s.usual()).collect::<Vec<_>>(), [true, false, true]);
+    }
+
+    #[test]
+    fn a_car_that_stood_in_its_garage_has_no_cost_and_says_why() {
+        let s = by_lines(None, "garage", "B");
+        assert_eq!((s.len(), s[0].loss_s, s[0].pit_lane_s, s[0].usual()), (1, None, None, false));
+        assert!(s[0].note.contains("garage for 15 minutes"), "{s:?}");
     }
 
     #[test]

@@ -22,8 +22,6 @@ const FIRST_SEASON: i64 = 2018;
 pub const MAX_GAP_S: f64 = 3.0;
 /// The other car stops at most this many laps later.
 pub const MAX_LAPS_APART: u32 = 5;
-/// A stop this much over the race's median pit lane time (s) is a long stop.
-pub const LONG_STOP_S: f64 = 10.0;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Pair {
@@ -43,15 +41,6 @@ impl Pair {
     }
 }
 
-fn median(mut v: Vec<f64>) -> Option<f64> {
-    if v.is_empty() {
-        return None;
-    }
-    v.sort_by(|a, b| a.total_cmp(b));
-    let m = v.len() / 2;
-    Some(if v.len() % 2 == 1 { v[m] } else { (v[m - 1] + v[m]) / 2.0 })
-}
-
 /// The pairs of one session from its laps and its stops.
 pub fn pairs(session: &[Lap], all_stops: &[Stop]) -> Vec<Pair> {
     let end: BTreeMap<(&str, u32), f64> =
@@ -61,8 +50,7 @@ pub fn pairs(session: &[Lap], all_stops: &[Stop]) -> Vec<Pair> {
     let green = |d: &str, from: u32, to: u32| {
         (from..=to).all(|k| !status.get(&(d, k)).is_some_and(|s| s.chars().any(|c| matches!(c, '4' | '5' | '6' | '7'))))
     };
-    let lane_median = median(all_stops.iter().filter(|s| s.condition != "red").filter_map(|s| s.pit_lane_s).collect());
-    let ok = |s: &Stop| s.condition == "green" && !matches!((s.pit_lane_s, lane_median), (Some(p), Some(m)) if p > m + LONG_STOP_S);
+    let ok = |s: &Stop| s.condition == "green" && !s.long;
     let mut out = vec![];
     for a in all_stops.iter().filter(|s| ok(s) && s.lap >= 2) {
         let before = a.lap - 1;
@@ -212,6 +200,8 @@ mod tests {
             pit_lane_s: Some(lane),
             out_loss_s: None,
             unpriced: None,
+            long: lane > 30.0,
+            penalty: false,
             loss_s: Some(20.0),
             condition: "green",
             note: String::new(),

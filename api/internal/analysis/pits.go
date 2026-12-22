@@ -26,7 +26,7 @@ type PitStop struct {
 	LossS        *float64  `json:"loss_s"`
 	Condition    string    `json:"condition"`
 	Note         string    `json:"note"`
-	// more than 10 s over the race's median pit lane time: a repair, a penalty or a problem
+	// more than 10 s over the race's median pit lane time, or stood in the garage: a repair, a penalty or a problem
 	Long bool `json:"long"`
 	// a time penalty was served at it: part of its time is the penalty
 	Penalty bool `json:"penalty"`
@@ -40,7 +40,7 @@ const penaltyStops = `(select distinct session_id, driver_number, lap from (
 
 // stopsWithLong is pit_stops_current with each stop's race median pit lane time, its long flag and its penalty flag. Unpriced: why its
 // time lost, under a safety car or a virtual safety car, is not what the stop cost; priced_s: the time lost of the others.
-const stopsWithLong = `(select p.*, m.lane_median, coalesce(p.pit_lane_s > m.lane_median + 10, false) long, sv.lap is not null penalty,
+const stopsWithLong = `(select p.*, m.lane_median, coalesce(p.pit_lane_s > m.lane_median + 10, p.note like 'the car stood in its garage%', false) long, sv.lap is not null penalty,
 		up.reason unpriced, case when up.reason is null then p.loss_s end priced_s
 	from analysis.pit_stops_current p
 	left join ` + penaltyStops + ` sv using (session_id, driver_number, lap)

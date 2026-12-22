@@ -33,6 +33,13 @@ pub struct Penalty {
     pub reason: String,
 }
 
+/// The penalties and flags of a session's race control messages, each once, with the message it was first given in.
+pub fn penalties(messages: &[Option<String>]) -> Vec<(usize, Penalty)> {
+    let mut seen = std::collections::HashSet::new();
+    let given = messages.iter().enumerate().filter_map(|(i, m)| Some((i, penalty(m.as_deref()?)?)));
+    given.filter(|(_, p)| seen.insert((p.number.clone(), p.kind, p.seconds, p.reason.clone()))).collect()
+}
+
 /// Reads a race control message: None when it is not a penalty or a flag for one car.
 pub fn penalty(message: &str) -> Option<Penalty> {
     let m = message.trim();
@@ -381,18 +388,12 @@ impl Product for RaceEvents {
         }
         race_neutral_rows.save(tx)?;
         // penalties: race control, then grid penalties served here
-        let mut seen = std::collections::HashSet::new();
-        for i in 0..rc.len() {
-            let Some(m) = msg[i].as_deref() else { continue };
-            let Some(p) = penalty(m) else { continue };
-            if !seen.insert((p.number.clone(), p.kind, p.seconds, p.reason.clone())) {
-                continue;
-            }
+        for (i, p) in penalties(&msg) {
             tx.execute(
                 "insert into analysis.race_penalties (output_id, session_id, driver_number, driver_code, lap, kind, seconds, places, reason, message)
                  values ($1, $2, $3, $4, $5, $6, $7, null, $8, $9)",
                 &[&output_id, &info.session_id, &p.number, &code_of.get(&p.number).cloned().unwrap_or_default(), &lap[i].map(|l| l as i32),
-                  &p.kind, &p.seconds, &p.reason, &m],
+                  &p.kind, &p.seconds, &p.reason, &msg[i]],
             )?;
         }
         for (num, places, back, pit, decision) in grid_pens {

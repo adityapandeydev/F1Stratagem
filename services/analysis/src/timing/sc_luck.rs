@@ -2,7 +2,7 @@
 //!
 //! A car's place counts the stops it still had to make: a car that has not stopped yet is not really ahead of one that has.
 //! Before: at the moment the neutralisation started, each car's gap to the first car on its last completed lap plus every
-//! stop it still made afterwards, at the race's usual cost of a stop under green (the median of its green stops). After:
+//! stop it still made afterwards, at the race's usual cost of a stop under green (the median of its green stops, long stops and stops with a penalty left out). After:
 //! the same at the end of the first green lap after it, with only the stops it still made from then on. A car in the pit
 //! lane as either lap ended has paid only part of that stop: it still owes the part that falls on the out-lap (the median
 //! of the race's green stops). A stop under the neutralisation that cost less than the usual green time shows as places
@@ -88,7 +88,7 @@ pub struct Luck {
     pub from_lap: Option<i32>,
     pub to_lap: Option<i32>,
     pub reason: String,
-    /// the race's median time lost by a stop under green, and by the stops made under this neutralisation (s)
+    /// the race's median time lost by a usual stop under green, and by the usual stops made under this neutralisation (s)
     pub green_loss_s: Option<f64>,
     pub neutral_loss_s: Option<f64>,
     pub neutral_stops: i32,
@@ -140,8 +140,8 @@ fn places(v: &[(String, f64)]) -> BTreeMap<String, i32> {
 
 /// One neutralisation of a race. `classified`: the cars classified at the finish; `total_laps`: the winner's laps.
 pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, total_laps: u32, wet: bool, n: &Neutral, from: Option<i32>, to: Option<i32>) -> Luck {
-    let green_loss_s = median(all_stops.iter().filter(|s| s.condition == "green").filter_map(|s| s.loss_s).collect());
-    let out_loss_s = median(all_stops.iter().filter(|s| s.condition == "green").filter_map(|s| s.out_loss_s).collect());
+    let green_loss_s = median(all_stops.iter().filter(|s| s.condition == "green" && s.usual()).filter_map(|s| s.loss_s).collect());
+    let out_loss_s = median(all_stops.iter().filter(|s| s.condition == "green" && s.usual()).filter_map(|s| s.out_loss_s).collect());
     let end: BTreeMap<(&str, u32), f64> = session.iter().filter_map(|l| l.time.map(|t| ((l.driver.as_str(), l.lap_number), t))).collect();
     // when the car entered the pit lane (no record: the end of its in-lap)
     let entered = |s: &Stop| s.in_at.or_else(|| end.get(&(s.driver.as_str(), s.lap)).copied());
@@ -183,7 +183,7 @@ pub fn luck(session: &[Lap], all_stops: &[Stop], classified: &HashSet<String>, t
     } else if to.is_none_or(|b| b as u32 >= total_laps) {
         "it lasted to the flag"
     } else if green_loss_s.is_none() {
-        "no stop under green in this race to price a stop with"
+        "no usual stop under green in this race to price a stop with"
     } else {
         ""
     };
@@ -413,6 +413,8 @@ mod tests {
             condition,
             note: String::new(),
             unpriced: None,
+            long: false,
+            penalty: false,
         }
     }
 
