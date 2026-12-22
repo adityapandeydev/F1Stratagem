@@ -113,6 +113,13 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		return s.CircuitMap(r.Context(), circuit, event, layout)
 	})
 	route("GET /api/v1/history/drivers", func(r *http.Request) (any, error) { return s.Directory(r.Context(), "drivers") })
+	route("GET /api/v1/history/drivers/{id}/starts", func(r *http.Request) (any, error) {
+		id, _, err := entityParams(r)
+		if err != nil {
+			return nil, err
+		}
+		return s.DriverStarts(r.Context(), id)
+	})
 	route("GET /api/v1/history/constructors", func(r *http.Request) (any, error) {
 		return s.Directory(r.Context(), "constructors")
 	})

@@ -6,13 +6,16 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { ErrorState, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
-import { colour, fmt } from '../championship/standings'
+import { colour, engineTint, fmt } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import type { DirectoryEntry, HistoryDirectory } from '../api/types/history-directory'
 import { EngineReliability } from './EngineReliability'
+import { EngineYears, engineYearsTable } from './EngineYears'
 import { HistoryNav } from './HistoryNav'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
+import { Method } from '../ui/Method'
+import { engineWins } from '../methods/history'
 
 type Kind = 'drivers' | 'constructors' | 'engines' | 'nations'
 type Filter = 'All' | 'Active' | 'Champions'
@@ -31,7 +34,7 @@ const labels: Record<Kind, { title: string; one: string; noun: string; search: s
 type Column = { key: Key; label: string; title?: string; cell: (e: DirectoryEntry) => ReactNode }
 
 const titleCell = (count: number, list: number[]) =>
-  count ? <><strong className="px-1.25 rounded-[7px] text-[#f2c94c] font-extrabold inline-grid items-center justify-items-center min-w-5.5 h-5.5 bg-[color-mix(in_srgb,#e0a21a_22%,transparent)] light:text-[#8a5a00] light:bg-[color-mix(in_srgb,#e0a21a_24%,transparent)]">{count}</strong><small className="mt-0.5 block text-muted text-[10.5px]">{years(list)}</small></> : '–'
+  count ? <><strong className="px-1.25 rounded-[7px] text-[#f2c94c] font-extrabold inline-grid items-center justify-items-center min-w-5.5 h-5.5 bg-[color-mix(in_srgb,#e0a21a_22%,transparent)] light:text-[#8a5a00] light:bg-[color-mix(in_srgb,#e0a21a_24%,transparent)]">{count}</strong><small className="mt-0.5 ml-auto block max-w-37 whitespace-normal text-muted text-[10.5px] leading-[1.3]">{years(list)}</small></> : '–'
 
 const common: Record<string, Column> = {
   seasons: { key: 'first_season', label: 'Seasons', cell: e => e.first_season === e.last_season ? e.first_season : `${e.first_season}–${e.last_season}` },
@@ -74,7 +77,7 @@ function years(list: number[]): string {
     if (last && y === last[1] + 1) last[1] = y
     else runs.push([y, y])
   }
-  return runs.map(([a, b]) => a === b ? String(a) : `${a}–${String(b).slice(2)}`).join(', ')
+  return runs.map(([a, b]) => a === b ? String(a) : `${a}\u2060–\u2060${String(b).slice(2)}`).join(', ')
 }
 
 /** Every row of the list, also those further down than the page shows. */
@@ -91,6 +94,8 @@ export function Directory({ kind }: { kind: Kind }) {
   useEffect(() => { setQuery(asked) }, [asked])
   const [sort, setSort] = useState<{ key: Key; desc: boolean }>({ key: 'wins', desc: true })
   const [shown, setShown] = useState(PAGE)
+  // the engine makers open as a chart, most wins first
+  const [view, setView] = useState<'Through the years' | 'Table'>('Through the years'), chart = kind === 'engines' && view !== 'Table'
   const L = labels[kind], columns = columnsOf[kind]
   const title = L.title
   useTitle(title)
@@ -121,20 +126,21 @@ export function Directory({ kind }: { kind: Kind }) {
     {/* a driver's whole row is the link: the name's link is stretched over it */}
     {state.status === 'loading' ? <Loading shape="table" rows={20}/>
       : state.status === 'error' ? <ErrorState message={`The ${kind} could not be loaded.`} retry={() => location.reload()}/>
-      : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={L.lead}
-        title={`${rows.length} ${rows.length === 1 ? L.one : kind}`} table={directoryTable(rows, kind, current)} actions={<>
+      : <Card className="champ-full upto-700:[&>.card-head]:flex-wrap upto-700:[&_.card-actions]:flex-wrap" eyebrow={chart ? 'Every season since 1950' : L.lead}
+        title={chart ? 'Who powered the winners' : `${rows.length} ${rows.length === 1 ? L.one : kind}`} table={chart ? engineYearsTable(rows) : directoryTable(rows, kind, current)} actions={<>
           <input className="px-3.5 rounded-[99px] border border-line w-[min(260px,60vw)] h-9.5 bg-surface text-ink text-[13.5px] [outline:none] transition-[border-color] duration-200 focus:border-[color-mix(in_srgb,var(--text)_35%,var(--line))] focus-visible:[outline:2px_solid_#aab3ff]" type="search" placeholder={L.search}
             aria-label="Search" value={query} onChange={e => { setQuery(e.target.value); setShown(PAGE) }}/>
           <Segments label="Show" options={['All', 'Active', 'Champions'] as const} value={filter} change={f => { setFilter(f); setShown(PAGE) }}/>
+          {kind === 'engines' && <Segments label="Show as" options={['Through the years', 'Table'] as const} value={view} change={setView}/>}
         </>}>
-        <div className="overflow-auto [scrollbar-width:thin]" role="region" aria-label={title} tabIndex={0}>
+        {chart ? rows.length > 0 && <EngineYears rows={[...rows].sort((a, b) => b.wins - a.wins || b.podiums - a.podiums || a.name.localeCompare(b.name))} last={data!.current_season} pick={setQuery}/> : <div className="overflow-auto [scrollbar-width:thin]" role="region" aria-label={title} tabIndex={0}>
           <table className="dir-table rows-pill">
             <thead><tr><th>#</th>{header('name', L.noun)}
               {columns.map(c => header(c.key, c.label, c.title))}
               {current ? header('current', String(current), `Points in ${current} so far`) : null}</tr></thead>
             <tbody>{rows.slice(0, shown).map((e, i) => {
               const team = kind === 'drivers' ? e.last_team?.name : kind === 'nations' ? undefined : e.name
-              return <tr key={e.id} className={`tint standing-row ${kind === 'drivers' ? 'relative' : ''}`} style={{ ...colour(team, e.last_season), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
+              return <tr key={e.id} className={`tint standing-row ${kind === 'drivers' ? 'relative' : ''}`} style={{ ...(kind === 'engines' ? engineTint(e.name) : colour(team, e.last_season)), '--row-delay': Math.min(i, 16) * 18 + 'ms' } as CSSProperties}>
                 <td>{i + 1}</td>
                 <th className="px-2 py-0 h-12.5" scope="row"><div className="gap-2.25 flex items-center font-[650]">{kind !== 'nations' && <i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>}{kind === 'constructors' ? teamDisplayName(e.name, e.last_season) : kind === 'drivers' ? <Link to={`/history/drivers/${e.id}`} className="after:absolute after:inset-0 hover:underline underline-offset-3">{e.name}</Link> : e.name}
                   {e.nationality && <span className="nationality px-1.5 py-0.75 rounded-md text-[10px] bg-surface text-muted">{e.nationality}</span>}</div></th>
@@ -143,11 +149,12 @@ export function Directory({ kind }: { kind: Kind }) {
               </tr>
             })}</tbody>
           </table>
-        </div>
+        </div>}
         {!rows.length && <p className="state empty">No {kind} match this search.</p>}
-        {rows.length > shown && <button type="button" className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed enabled:cursor-pointer" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
+        {!chart && rows.length > shown && <button type="button" className="px-4.5 py-2.25 mx-auto mt-3.5 rounded-[99px] border border-line block bg-surface text-ink text-[13px] font-[650] cursor-pointer hover:bg-pressed enabled:cursor-pointer" onClick={() => setShown(rows.length)}>Show all {rows.length}</button>}
         <p className="dir-foot">{kind === 'engines' ? 'Engines by the company that built them, as in the engine standings. '
           : kind === 'nations' ? "Nations by the drivers' nationality. " : ''}Poles: the car that started from grid position 1. Fastest laps before 2004 are from F1DB (CC BY 4.0); tied fastest laps count for every driver who set them. Points as scored under each season's rules{data && ` · as of ${data.as_of_event}`}.</p>
+        {chart && <Method m={engineWins} lead="Point at a season for its wins, drivers and teams."/>}
       </Card>}
     {kind === 'engines' && data && <EngineReliability/>}
   </main>

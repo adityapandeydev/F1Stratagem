@@ -121,6 +121,12 @@
         },
         "wins": {
           "type": "integer"
+        },
+        "years": {
+          "items": {
+            "$ref": "#/$defs/EngineYear"
+          },
+          "type": "array"
         }
       },
       "required": [
@@ -145,7 +151,8 @@
         "title_years",
         "titles",
         "winners",
-        "wins"
+        "wins",
+        "years"
       ],
       "type": "object"
     },
@@ -173,6 +180,53 @@
         "current_season",
         "entries",
         "kind"
+      ],
+      "type": "object"
+    },
+    "EngineWinner": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "team",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "EngineYear": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/EngineWinner"
+          },
+          "type": "array"
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "races",
+        "season",
+        "winners",
+        "wins"
       ],
       "type": "object"
     },

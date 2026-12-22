@@ -29,6 +29,7 @@ export interface DirectoryEntry {
   titles: number
   winners: number
   wins: number
+  years: EngineYear[]
 }
 export interface CurrentStanding {
   points: number
@@ -38,4 +39,15 @@ export interface CurrentStanding {
 export interface Ref {
   id: string
   name: string
+}
+export interface EngineYear {
+  races: number
+  season: number
+  winners: EngineWinner[]
+  wins: number
+}
+export interface EngineWinner {
+  driver: Ref
+  team: Ref
+  wins: number
 }

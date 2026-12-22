@@ -7,8 +7,9 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { ErrorState } from '../ui/States'
 import { HowHardOne } from '../analysis/HowHard'
-import { BasisPicker, Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, RaceFrom, SessionPicker, SideCard, SpanPicker, usePicked, type Basis, type Session, type SpanKey } from '../analysis/Champions'
+import { BasisPicker, Best50Card, BeatCard, FieldCard, PAIR, SeasonsCard, RaceFrom, SessionPicker, SpanPicker, usePicked, type Basis, type Session, type SpanKey } from '../analysis/Champions'
 import { CareerCard } from './Career'
+import { CareerStarts } from './CareerStarts'
 import { HistoryNav } from './HistoryNav'
 
 /** /history/drivers/:id: one driver's seasons and cars, the field they raced in, their figures over a span of seasons. */
@@ -42,7 +43,7 @@ export function DriverHistory() {
         <CareerCard id={id} session={session}/>
         <FieldCard data={all.data} picks={picks} span={span}/>
         <SeasonsCard picks={picks} span={span} data={all.data}/>
-        <SideCard picks={picks} span={span} title="Their figures"/>
+        <CareerStarts pick={picks[0]} span={span}/>
         <div className={PAIR}>{d && d.titles.length > 0 && <BeatCard picks={picks} span={span}/>}<Best50Card picks={picks} span={span}/></div>
       </>}
   </main>

@@ -3,8 +3,8 @@ import { teamDisplayName } from '../theme/teamColours'
 import { Frame, by, type Picture, type Shape } from '../share/Picture'
 import type { AllTimeDriver } from '../api/types/ratings-all-time'
 import { gapSaid, reached, type By } from './AllTime'
-import { CATS, chipStyle, code, step, two, whole, type CardStats, type FieldRow, type Scores } from './RatingsViews'
-import { surname } from '../analysis/picked'
+import { CATS, chipStyle, step, two, whole, type CardStats, type FieldRow, type Scores } from './RatingsViews'
+import { code, surname } from '../analysis/picked'
 
 /** A driver's rating: the overall large, the seven categories as bars. */
 export function ratingPicture({ name, team, year, overall, rank, of, scores, stats, strong, weak, when }: {

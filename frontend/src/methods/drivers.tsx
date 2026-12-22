@@ -37,22 +37,30 @@ export const fieldBest = method<{ n: number; year: number; asOf: string }>({ id:
   ['Ranks', `Among the ${c.n ?? 'all the'} drivers who started in ${c.year ?? 'the season'}; ties share a rank.${c.asOf ? ` As of ${c.asOf}.` : ''}`]] })
 
 export const fieldPace = method<{ how: string; race: boolean }>({ id: 'field-pace', area: 'Drivers', card: 'Pace standings', at: at('drivers'), parts: c => [
-  ['Left', 'Every driver placed at their gap, quickest at the top.'],
-  ['Bar and tick', `Bar: the season ${c.how?.toLowerCase() ?? 'figure'}. Tick: the form, the last five sessions weighted 5, 4, 3, 2 and 1 from the latest (shown with three or more). ▲ form quicker than the season, ▼ slower.`],
-  ['Line', 'Session by session; lower is quicker.'],
+  ['Dots', 'One for each session measured, at the gap to its quickest driver. An arrow at the right edge: further away than the scale shows.'],
+  ['Band', 'The middle half of them (from four sessions up).'],
+  ['White line', `The ${c.how?.toLowerCase() ?? 'median or mean'} gap of the season, which sets the order.`],
+  ['Triangle', "The form: the last five sessions weighted 5, 4, 3, 2 and 1 from the latest (from three up). Green is quicker than the season's figure, red slower, and within 0.02 it is steady."],
   ...(c.race !== false ? [['Race', <><T k="racePace">Race pace</T> from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.</>] as const] : []),
   ...(c.race !== true ? [['Qualifying', "Each driver's best lap, projected to the last part of qualifying through the drivers who ran in both; dry sessions only."] as const] : [])] })
 
 export const mates = method({ id: 'mates', area: 'Drivers', card: 'Teammates head to head', at: at('teammates'), parts: () => [
   ['Ahead in qualifying', 'By the qualifying classification (the grid before it was published).'],
   ['Ahead in the race', 'Only when both were classified, so a retirement or disqualification leaves the race undecided.'],
-  ['Chart', "Each round's qualifying gap as a bar toward the quicker driver (values past the scale printed at the edge) and the race-pace gap as a ring; the sprint sessions are in the session detail below."],
-  ['Gaps', 'Measured as in the session detail.']] })
+  ['Chart', "Each round's qualifying gap as a bar toward the quicker driver (values past the scale printed at the edge) and the race-pace gap as a ring; the sprint sessions are in the race by race card below."],
+  ['Gaps', 'Measured as in the race by race card.']] })
 
-export const mateGaps = method<{ season: boolean; how: string }>({ id: 'mate-gaps', area: 'Drivers', card: 'Pace gap to the teammate', at: at('teammates'), parts: c => [
-  ['Qualifying', 'The two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.'],
-  ['Race and sprint', <>Each driver's <T k="racePace">race pace</T>, as in the race pace view.</>], ['Bars', 'Each points to the quicker driver.'],
-  ...(c.season !== false ? [['Season', `The pair's ${c.how?.toLowerCase() ?? 'average'} over the sessions of that kind (how many in brackets); pairs ordered by the size of the qualifying gap.`] as const] : [])] })
+const MATE_QUALI: Part = ['Qualifying', 'The two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.']
+const MATE_RACE: Part = ['Race and sprint', <>Each driver's <T k="racePace">race pace</T>, as in the race pace view.</>]
+export const mateGaps = method({ id: 'mate-gaps', area: 'Drivers', card: 'Pace gap to the teammate, one race', at: at('teammates'), parts: () => [
+  MATE_QUALI, MATE_RACE, ['Bars', 'Each points to the quicker driver.']] })
+
+export const mateRaces = method<{ how: string }>({ id: 'mate-races', area: 'Drivers', card: 'Teammates, race by race', at: at('teammates'), parts: c => [
+  MATE_QUALI, MATE_RACE,
+  ['Bars', 'Up: the driver on the left was quicker. Down: the driver on the right. A bar past the scale stops at its edge, with its figure in bold.'],
+  ['The big figures', `How many sessions each was the quicker one in, and the pair's ${c.how?.toLowerCase() ?? 'average'} gap over them.`],
+  ['Ahead', 'Under the names: who was classified ahead. A race counts only when both were classified.'],
+  ['The list', 'Every pair of the season by the size of its qualifying gap, the quicker driver in bold.']] })
 
 export const mateTug = method<{ short: number; how: string }>({ id: 'mate-tug', area: 'Drivers', card: 'Tug of war', at: at('teammates'), parts: c => [
   ['Which pairs', `Each pair that raced together at least 5 times; before round 9, in at least half of the races so far${c.short ? ` (here: ${c.short})` : ''}. Stand-ins are left out.`],

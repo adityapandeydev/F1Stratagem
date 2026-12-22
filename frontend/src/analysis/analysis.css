@@ -222,9 +222,6 @@
 @media (max-width: 760px) { .tw-team { display: none; } }
 .du-head > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
 .du-ahead-row i.none { background: none; box-shadow: inset 0 0 0 1px var(--muted); }
-.tg-pick:hover td { background: color-mix(in srgb, var(--surface-hover, var(--line)) 60%, transparent); }
-.tg-pick.on td { background: color-mix(in srgb, var(--text) 8%, transparent); }
-.tg-pick.on td:first-child { box-shadow: inset 3px 0 0 var(--text); }
 
 /* consistency: the same rows as the traffic chart */
 

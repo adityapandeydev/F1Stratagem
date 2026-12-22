@@ -1,4 +1,5 @@
 import { Hold } from '../motion/Hold'
+import { median } from './picked'
 import { Frames } from '../ui/Frames'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Method } from '../ui/Method'
@@ -193,7 +194,6 @@ function RaceTopSpeeds({ year, round, race }: { year: number; round: number; rac
   </>
 }
 
-const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null }
 
 /** Each driver's shade of the team colour: the team's faster driver here first. */
 function shades(rows: Pick<TopSpeedDriver, 'driver'>[]) {

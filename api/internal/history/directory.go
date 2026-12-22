@@ -47,6 +47,8 @@ type DirectoryEntry struct {
 	LastTeam *Ref `json:"last_team"`
 	// engines: the constructors' championships won with this engine (empty otherwise)
 	ConstructorTitleYears []int `json:"constructor_title_years"`
+	// engines: every season it raced in (empty otherwise)
+	Years []EngineYear `json:"years"`
 	// nations: drivers who started a race, race winners, and world champions
 	Drivers   int `json:"drivers"`
 	Winners   int `json:"winners"`
@@ -91,7 +93,7 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 			&e.Poles, &e.FastestLaps, &e.Points, &e.Titles, &e.RunnerUps); err != nil {
 			return out, err
 		}
-		e.TitleYears, e.ConstructorTitleYears = []int{}, []int{}
+		e.TitleYears, e.ConstructorTitleYears, e.Years = []int{}, []int{}, []EngineYear{}
 		out.Entries = append(out.Entries, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -234,7 +236,7 @@ func (s *Store) groupExtras(ctx context.Context, kind string, entries []Director
 		for i := range entries {
 			sort.Ints(entries[i].ConstructorTitleYears)
 		}
-		return nil
+		return s.engineYears(ctx, entries, idx)
 	}
 	// nations: from every driver's career and latest nationality
 	rows, err := s.pool.Query(ctx, `

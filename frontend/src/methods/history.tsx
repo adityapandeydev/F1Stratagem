@@ -35,6 +35,19 @@ export const careerYears = method({ id: 'career-years', area: 'History', card: '
   ['A typical career', 'Every driver with four measured seasons or more, each compared only with themselves in other years. The line is the average of those drivers, who are a little quicker than the whole field.'],
   ['On Across eras', '"How quick they were, year by year" measures from 1996 against the average driver of all those years, not of one season, so its figures differ.']] })
 
+export const careerStarts = method({ id: 'career-starts', area: 'History', card: 'Every start of a career', at: '/history/drivers', parts: () => [
+  ['A tile', 'One Grand Prix the driver started, in the colour of the car that day. Points: a finish in the points as they were given that year. Did not finish: the car stopped and has no place in the classification, also when its fastest lap brought a point.'],
+  ['Order', 'By result: the best at the bottom of each season. In race order: the first race at the bottom.'],
+  ['The figures', 'They follow the seasons chosen at the top; the other seasons are drawn faint. The percentages are of the starts.'],
+  ['From the grid', 'Wins out of the starts from that place. Third or lower includes the pit lane.'],
+  ['The quickest car', "The car's pace against the other cars of the season, as in the card about their cars. The view chosen at the top applies: qualifying or race, the car alone or the team as driven."]] })
+
+export const engineWins = method({ id: 'engine-wins', area: 'History', card: 'Who powered the winners', at: '/history/engines', parts: () => [
+  ['A maker', 'The company that built the engine, not the name it raced under.'],
+  ['The band', 'The Grands Prix its cars won that season, on one scale for all makers. A thin line: it raced and did not win. No line: it did not race.'],
+  ['A gold dot', "The drivers' champion's car had this engine in the champion's last race of the season. The constructors' titles are in the note of each season."],
+  ['A shared win', 'Until 1957 two drivers could share a car: the win counts once, and both are named.']] })
+
 export const engineReliability = method({ id: 'reliability-history', area: 'History', card: 'How often cars broke down', at: '/history/engines', parts: () => [
   ['What counts', 'A car that stopped because something on it failed, also when it was still classified, and one that failed before the start. Crashes, punctures, running out of fuel and an ill driver do not count. A car that drivers shared is one car.'],
   ['The share', 'Breakdowns over starts, in Grands Prix only.'],

@@ -46,6 +46,7 @@ import type { ClosestGrids } from './types/closest-grids'
 import type { FastestDrivers } from './types/fastest-drivers'
 import type { RatingsAllTime } from './types/ratings-all-time'
 import type { Rookies } from './types/rookies'
+import type { DriverStarts } from './types/driver-starts'
 import type { ChampionDriver } from './types/champion-driver'
 import type { DriverCompare } from './types/driver-compare'
 
@@ -172,6 +173,8 @@ export const api = {
   // one driver's seasons, cars and figures over four spans
   championDriver: (id: string, session: 'qualifying' | 'race', basis: 'car' | 'team', signal?: AbortSignal) =>
     getJson<ChampionDriver>(`/api/v1/champions/drivers/${encodeURIComponent(id)}${q({ session, basis })}`, signal),
+  // every Grand Prix a driver started
+  driverStarts: (id: string, signal?: AbortSignal) => getJson<DriverStarts>(`/api/v1/history/drivers/${encodeURIComponent(id)}/starts`, signal),
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }

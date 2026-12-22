@@ -28,8 +28,8 @@ and globe is drawn by the site's own SVG and canvas code.
 | `/history/seasons` | Every season since 1950, titles under other points systems, the closest grids |
 | `/history/seasons/:season` | One season: races, standings, statistics |
 | `/history/seasons/:season/:round` | One race: results, qualifying, head-to-heads, circuit |
-| `/history/{drivers, constructors, engines, nations, circuits}` | Directories with career figures |
-| `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career; one circuit with its map, layouts and races |
+| `/history/{drivers, constructors, engines, nations, circuits}` | Directories with career figures; the engines open with the wins of every maker through the years |
+| `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
 | `/calendar` | The season's calendar and its route |
 | `/calendar/build` | The calendar builder |
 | `/laps` | The lap explorer |

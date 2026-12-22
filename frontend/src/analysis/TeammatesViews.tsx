@@ -21,9 +21,10 @@ const duLab = 'fill-(color:--series) text-[8.5px] font-bold'
 export type Unit = 'Percent' | 'Seconds'
 export type How = 'Median' | 'Mean'
 const first = (name: string) => name.split(' ').slice(0, -1).join(' ')
-const value = (g: PairGap, unit: Unit) => unit === 'Percent' ? g.gap_pct : g.gap_s
+/** A gap as "the first driver ahead by": positive = the first driver quicker (the API gives the second one's time minus the first's). */
+export const value = (g: PairGap, unit: Unit) => unit === 'Percent' ? g.gap_pct : g.gap_s
 export const fmt = (v: number, unit: Unit) => unit === 'Percent' ? `${Math.abs(v).toFixed(2)} %` : `${Math.abs(v).toFixed(3)} s`
-const average = (xs: number[], how: How) => {
+export const average = (xs: number[], how: How) => {
   if (!xs.length) return null
   if (how === 'Mean') return xs.reduce((a, b) => a + b, 0) / xs.length
   const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2)

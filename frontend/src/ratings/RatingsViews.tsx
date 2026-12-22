@@ -9,7 +9,7 @@ import { tip } from '../ui/tip'
 import { CardKit } from '../share/Tools'
 import { sheet } from '../share/sheet'
 import { ratingPicture } from './pictures'
-import { surname } from '../analysis/picked'
+import { code, surname } from '../analysis/picked'
 
 const rtScoreSmall = 'mt-0.75 text-muted text-[10px] tracking-[.12em] uppercase'
 const spanStyle = 'gap-1.5 inline-flex items-center'
@@ -27,11 +27,8 @@ export type Cat = typeof CATS[number][0]
 export const catName = (k: string) => CATS.find(c => c[0] === k)?.[1] ?? k
 export const whole = (x: number | null | undefined) => x == null ? '–' : Math.round(x).toString()
 export const two = (x: number) => x.toFixed(2)
-const plain = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
-export const code = (name: string) => plain(surname(name)).replaceAll(' ', '').slice(0, 3).toUpperCase()
 export const place = (name: string) => name.replace(/ Grand Prix/, '').replace(/^Grand Prix of /, '')
 const ordinal = (n: number) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
-export const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
 const quantile = (xs: number[], q: number) => { const s = [...xs].sort((a, b) => a - b), i = (s.length - 1) * q, lo = Math.floor(i); return s[lo] + (s[Math.ceil(i)] - s[lo]) * (i - lo) }
 
 /** The seven scores of a season entry or of one drive, by key. */

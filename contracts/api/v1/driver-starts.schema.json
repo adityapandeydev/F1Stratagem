@@ -1,0 +1,100 @@
+{
+  "$defs": {
+    "DriverStart": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "race": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/Ref"
+        }
+      },
+      "required": [
+        "event_key",
+        "grid",
+        "laps",
+        "outcome",
+        "position",
+        "race",
+        "round",
+        "season",
+        "status",
+        "team"
+      ],
+      "type": "object"
+    },
+    "DriverStartsResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/Ref"
+        },
+        "starts": {
+          "items": {
+            "$ref": "#/$defs/DriverStart"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "driver",
+        "starts"
+      ],
+      "type": "object"
+    },
+    "Ref": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/DriverStartsResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-starts"
+}

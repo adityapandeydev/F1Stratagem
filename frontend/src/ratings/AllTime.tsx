@@ -1,3 +1,4 @@
+import { code } from '../analysis/picked'
 import { useRef, useState } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -14,7 +15,7 @@ import { Method } from '../ui/Method'
 import { Empty, ErrorState } from '../ui/States'
 import { tip } from '../ui/tip'
 import { allTimePicture, allTimePlaces } from './pictures'
-import { code, two, whole } from './RatingsViews'
+import { two, whole } from './RatingsViews'
 
 /* One rating for a whole career: the best three as cards, the others as rows that open. Every figure comes from the API. */
 

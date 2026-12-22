@@ -146,6 +146,7 @@ GET /ratings/all-time
 ```
 GET /history/{drivers | constructors | engines | nations | circuits | points-systems | reliability}
 GET /search/index
+GET /history/drivers/{driver}/starts
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
 ```

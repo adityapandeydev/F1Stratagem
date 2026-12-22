@@ -1,37 +1,27 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { fieldBest, fieldPace } from '../methods/drivers'
+import { fieldBest } from '../methods/drivers'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { colour, fmt } from '../championship/standings'
-import { Segments } from '../championship/Segments'
 import { teamDisplayName } from '../theme/teamColours'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
-import { RankedColumn } from './RankedColumn'
 import { HeatLegend } from './HeatLegend'
-import { driverPaceTable } from './tables'
+import { PaceStandings } from './PaceStandings'
 import type { EntityStat, SeasonStats } from '../api/types/season-stats'
 import type { SeasonTeammates } from '../api/types/season-teammates'
-import type { DriverPace, PacePoint, SeasonDriverPace } from '../api/types/season-driver-pace'
+import type { DriverPace, SeasonDriverPace } from '../api/types/season-driver-pace'
 import { tip } from '../ui/tip'
-import { surname } from './picked'
+import { median, surname } from './picked'
 
 const fieldTableTd = 'last:rounded-l-none last:rounded-r-[11px]'
-const psColheadsSpan = 'upto-900:[&:nth-child(3)]:hidden upto-900:[&:nth-child(6)]:hidden'
 
 /** A driver's figures with their season pace (median gap to the quickest driver, %) beside them. */
 type Row = EntityStat & { racePace: number | null; qualiPace: number | null; run: number | null }
 type Metric = { key: string; label: string; title: string; value: (r: Row) => number | null; show: (v: number) => string; low?: boolean }
-const median = (xs: number[]) => {
-  if (!xs.length) return null
-  const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2)
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2
-}
 const pct = (v: number) => '+' + v.toFixed(2) + ' %'
-/** A three-letter code from a name (the API's pace list carries names only). */
-const code = (name: string) => surname(name).normalize('NFD').replace(/[\p{M} ]/gu, '').slice(0, 3).toUpperCase()
 const avg = (s: number, n: number) => n ? s / n : null
 const one = (v: number) => v.toFixed(1)
 const metrics: Metric[] = [
@@ -141,68 +131,4 @@ function CompareTwo({ year, rows, ranks, pace }: { year: number; rows: Row[]; ra
         </div> })}
     </div>)}</div>
   </div>
-}
-
-// ---- pace standings ---------------------------------------------------------------------
-
-/** Form: the last five measured sessions, the latest weighted 5, then 4, 3, 2 and 1. */
-const FORM_WEIGHTS = [5, 4, 3, 2, 1]
-function form(points: PacePoint[], unit: 'Percent' | 'Seconds') {
-  const last = points.slice(-5).reverse().map((p, i) => ({ v: unit === 'Percent' ? p.gap_pct : p.gap_s, w: FORM_WEIGHTS[i] }))
-    .filter((x): x is { v: number; w: number } => x.v != null)
-  if (last.length < 3) return null
-  return last.reduce((a, x) => a + x.v * x.w, 0) / last.reduce((a, x) => a + x.w, 0)
-}
-
-/** Every driver's season pace in the race and in qualifying, with the recent form beside it. */
-function PaceStandings({ year, drivers, loading }: { year: number; drivers: DriverPace[]; loading: boolean }) {
-  const [session, setSession] = useState<'Race' | 'Qualifying'>('Race')
-  const [unit, setUnit] = useState<'Percent' | 'Seconds'>('Percent')
-  const [how, setHow] = useState<'Median' | 'Mean'>('Median')
-  const rows = useMemo(() => {
-    const shade = new Map<string, number>()
-    return drivers.map(d => {
-      const pts = session === 'Race' ? d.race : d.qualifying
-      const vals = pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s).filter((v): v is number => v != null)
-      const avg = how === 'Median' ? median(vals) : vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null
-      const step = shade.get(d.team.id) ?? 0
-      shade.set(d.team.id, step + 1)
-      return { d, pts, avg, n: vals.length, form: form(pts, unit), step }
-    }).filter(r => r.avg != null).sort((a, b) => a.avg! - b.avg!)
-  }, [drivers, session, unit, how])
-  const show = (v: number) => unit === 'Percent' ? '+' + v.toFixed(2) + ' %' : '+' + v.toFixed(3) + ' s'
-  const max = Math.max(...rows.map(r => r.avg!), ...rows.map(r => r.form ?? 0), unit === 'Percent' ? .5 : .4)
-  const spark = Math.max(...rows.flatMap(r => r.pts.map(p => unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0)), .1)
-  return <Card className="champ-full pace-board gap-4.5 grid" eyebrow="Pace standings" title={`${session} pace standings`} table={driverPaceTable(rows.map(r => ({ name: r.d.driver.name, team: teamDisplayName(r.d.team.name, year), average: r.avg!, form: r.form, n: r.n })), how, unit === 'Percent' ? '%' : 's')}>
-    <p className="card-sub">Every driver's gap to the quickest driver of each {session === 'Race' ? 'race' : 'qualifying'}, with the recent form beside it</p>
-    <div className="pace-controls gap-x-4.5 gap-y-3 flex flex-wrap items-end">
-      <label><span>Session</span><Segments label="Session" options={['Race', 'Qualifying'] as const} value={session} change={setSession}/></label>
-      <label><span>Average</span><Segments label="Average" options={['Median', 'Mean'] as const} value={how} change={setHow}/></label>
-      <label><span>Unit</span><Segments label="Unit" options={['Percent', 'Seconds'] as const} value={unit} change={setUnit}/></label>
-    </div>
-    {loading ? <Loading shape="ranges" rows={20}/> : !rows.length ? <Empty>{session === 'Race' && year < 2018 ? 'Race pace is measured from 2018, when full lap data starts.'
-      : `No ${session.toLowerCase()} sessions of ${year} measured yet.`}</Empty>
-      : <div className="gap-4.5 grid grid-cols-[minmax(240px,1fr)_minmax(0,2fr)] items-start [&&]:upto-860:grid-cols-[1fr]"><RankedColumn year={year} list={false} show={show} axis={`${how} gap to the quickest`} height={Math.max(360, rows.length * 22)}
-          items={rows.map(r => ({ key: r.d.driver.id, code: code(r.d.driver.name), team: r.d.team.name, step: r.step, value: r.avg!, detail: r.d.driver.name }))}/>
-        <div className="min-w-0"><div className="px-1 pb-1.5 gap-3.5 grid grid-cols-[28px_minmax(200px,1.3fr)_minmax(120px,2fr)_110px_110px_120px] text-[10.5px] tracking-[.12em] uppercase text-muted font-bold items-end [&&]:upto-900:grid-cols-[24px_minmax(0,1fr)_90px_90px] [&&]:upto-560:grid-cols-[18px_minmax(0,1fr)_70px_74px] upto-560:gap-2" aria-hidden="true"><span className={psColheadsSpan}/><span className={psColheadsSpan}>Driver</span>
-          <span className="gap-1.5 flex items-center whitespace-nowrap tracking-[.06em] normal-case text-[11.5px] font-semibold upto-900:[&:nth-child(3)]:hidden upto-900:[&:nth-child(6)]:hidden"><i className="rounded-sm w-5.5 h-2 bg-muted opacity-70"/>{how.toLowerCase()} gap<i className="ml-2 rounded-[1px] w-0.5 h-3.5 bg-ink"/>form (last 5)</span>
-          <span className={psColheadsSpan}>Season {how.toLowerCase()}</span><span className={psColheadsSpan}>Form · last 5</span><span className={psColheadsSpan}>Race by race</span></div>
-        <ol className="gap-1 grid">{rows.map((r, i) => {
-        const trend = r.form == null ? null : r.form - r.avg!
-        return <li key={r.d.driver.id} className="tint px-1 py-1.25 gap-3.5 grid grid-cols-[28px_minmax(200px,1.3fr)_minmax(120px,2fr)_110px_110px_120px] items-center text-[13px] [&&]:upto-900:grid-cols-[24px_minmax(0,1fr)_90px_90px] [&&]:upto-560:grid-cols-[18px_minmax(0,1fr)_70px_74px] upto-560:gap-2" style={{ ...colour(r.d.team.name, year, r.step), '--i': Math.min(i, 24) } as CSSProperties}>
-          <span className="text-muted tabular-nums text-right">{i + 1}</span>
-          <span className="pace-team min-w-0 upto-560:flex-wrap upto-560:gap-y-0 upto-560:whitespace-normal"><i/>{r.d.driver.name}<small className="[&&]:upto-560:ml-0 upto-560:pl-3 upto-560:basis-full">{teamDisplayName(r.d.team.name, year)}</small></span>
-          <span className="rounded-[5px] relative h-2.5 bg-[color-mix(in_srgb,var(--line)_45%,transparent)] upto-900:hidden"><span className="left-0 inset-y-px rounded-sm absolute min-w-0.5 bg-(color:--series)" style={{ width: `${r.avg! / max * 100}%` }}/>{r.form != null && <b className="-ml-px -inset-y-1 rounded-[1px] absolute w-0.5 bg-ink" style={{ left: `${Math.min(100, r.form / max * 100)}%` }} {...tip({ who: r.d.driver.name, big: show(r.form), say: 'their form: the last five sessions' })}/>}</span>
-          <span className="grid tabular-nums font-semibold">{show(r.avg!)}<small className="text-muted font-medium text-[11px]">{r.n} {r.n === 1 ? 'session' : 'sessions'}</small></span>
-          <span className={'text-muted text-[12px] tabular-nums [&.up]:text-better [&&]:[&.down]:text-worse' + (trend == null ? '' : trend < -0.02 ? ' up' : trend > 0.02 ? ' down' : '')}
-            {...tip(r.form == null ? { who: 'No form yet', why: 'Form needs three of the last five sessions measured.' }
-              : { who: r.d.driver.name, side: 'form', big: show(r.form), say: `${trend! < 0 ? 'quicker' : 'slower'} than the season ${how.toLowerCase()}, ${show(r.avg!)}` })}>
-            {r.form == null ? '–' : <>{trend! < -0.02 ? '▲' : trend! > 0.02 ? '▼' : '•'} {show(r.form)}</>}</span>
-          <svg className="w-30 h-6 upto-900:hidden" viewBox={`0 0 120 24`} aria-hidden="true">
-            <polyline fill="none" stroke="var(--series)" strokeWidth="1.6" strokeLinejoin="round"
-              points={r.pts.map((p, k) => `${(k / Math.max(1, r.pts.length - 1) * 116 + 2).toFixed(1)},${(2 + ((unit === 'Percent' ? p.gap_pct : p.gap_s ?? 0) / spark) * 20).toFixed(1)}`).join(' ')}/>
-          </svg>
-        </li> })}</ol></div></div>}
-    <Method m={fieldPace} c={{ how, race: session === 'Race' }}/>
-  </Card>
 }

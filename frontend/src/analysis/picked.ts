@@ -18,6 +18,10 @@ export const surname = (name: string) => {
   return i > 0 ? w.slice(i).join(' ') : w[w.length - 1]
 }
 
+/** A three-letter code from a name, where the API gives only the name. */
+export const code = (name: string) => surname(name).normalize('NFD').replace(/[\p{M} ]/gu, '').slice(0, 3).toUpperCase()
+export const median = (xs: number[]) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2 }
+
 /** "1950–1953, 1996, 1997" from a list of seasons in order. */
 export const runs = (ys: number[]) => ys.reduce<number[][]>((a, y) => { const l = a[a.length - 1]; if (l && l[1] === y - 1) l[1] = y; else a.push([y, y]); return a }, [])
   .map(([a, b]) => a === b ? String(a) : `${a}–${b}`).join(', ')

@@ -6,10 +6,10 @@ export type RankedItem = { key: string; code: string; team: string; step?: numbe
 
 /**
  * A ranked dot column: every entry placed at its value on a vertical axis (best at the top), clusters visible,
- * codes beside the dots; optionally the exact figures as a numbered list beside it.
+ * codes beside the dots, and the exact figures as a numbered list beside it.
  */
-export function RankedColumn({ items, year, show, axis, list = true, best = 'Quickest', height = 460 }: {
-  items: RankedItem[]; year: number; show: (v: number) => string; axis: string; list?: boolean; best?: string; height?: number
+export function RankedColumn({ items, year, show, axis, best = 'Quickest', height = 460 }: {
+  items: RankedItem[]; year: number; show: (v: number) => string; axis: string; best?: string; height?: number
 }) {
   if (!items.length) return null
   const sorted = [...items].sort((a, b) => a.value - b.value)
@@ -31,7 +31,7 @@ export function RankedColumn({ items, year, show, axis, list = true, best = 'Qui
   const minSlot = Math.min(...placed.map(p => p.slot)), maxSlot = Math.max(...placed.map(p => p.slot))
   const cx0 = X0 + 14 + (-minSlot) * SLOT, w = Math.max(W, cx0 + (maxSlot + 1) * SLOT)
   const ticks = niceTicks(lo, hi, 5)
-  return <div className={'gap-4.5 grid items-start [&.with-list]:grid-cols-[minmax(260px,1fr)_minmax(240px,1fr)] [&&]:upto-860:[&.with-list]:grid-cols-[1fr]' + (list ? ' with-list' : '')}>
+  return <div className="gap-4.5 grid items-start grid-cols-[minmax(260px,1fr)_minmax(240px,1fr)] [&&]:upto-860:grid-cols-[1fr]">
     <figure className="min-w-0"><figcaption className="mb-1 text-muted text-[12px]">{axis}</figcaption>
     <svg viewBox={`0 0 ${w} ${height}`} width={w} height={height} className="rc-col block max-w-full h-auto" role="img" aria-label={axis}>
       {ticks.map(t => <g key={t}><line x1={X0 - 4} x2={w - 4} y1={y(t)} y2={y(t)} className="grid"/>
@@ -42,11 +42,11 @@ export function RankedColumn({ items, year, show, axis, list = true, best = 'Qui
         <circle r="5.5" className="fill-(color:--series) stroke-surface stroke-2"/><text x="9" y="3.8" className="fill-ink text-[11px] font-semibold">{it.code}</text>
       </g>)}
     </svg></figure>
-    {list && <ol className="gap-px grid text-[13px]">{sorted.map((it, k) => <li className="px-2 py-1.25 gap-2 rounded-lg grid grid-cols-[26px_1fr_auto] items-center [&:nth-child(odd)]:bg-[color-mix(in_srgb,var(--line)_22%,transparent)]" key={it.key}>
+    <ol className="gap-px grid text-[13px]">{sorted.map((it, k) => <li className="px-2 py-1.25 gap-2 rounded-lg grid grid-cols-[26px_1fr_auto] items-center [&:nth-child(odd)]:bg-[color-mix(in_srgb,var(--line)_22%,transparent)]" key={it.key}>
       <span className="text-muted text-[11.5px] tabular-nums">{k + 1}</span>
       <span className="pace-team tint" style={colour(it.team, year, it.step ?? 0)}><i/>{it.code}<small>{it.detail ?? teamDisplayName(it.team, year)}</small></span>
       <b className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{k === 0 && best ? best : show(it.value)}</b>
-    </li>)}</ol>}
+    </li>)}</ol>
   </div>
 }
 

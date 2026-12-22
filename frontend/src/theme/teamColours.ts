@@ -105,6 +105,13 @@ export function teamColourByName(name: string, season: number, mode: Mode = 'dar
   return shade(inMode(t ? t.light : unknown, mode), step)
 }
 
+/** Engine makers without a team of their own. */
+const makers: Record<string, string> = { Ford: '#4A78E0', Climax: '#4F8F5B', Repco: '#C98A2C', Offenhauser: '#8C6D4F', 'Mugen-Honda': '#B4552D', Judd: '#7A8F2E', Peugeot: '#2F7F9E', Ilmor: '#7D5BA6', Cosworth: '#5E7FA8' }
+const lastOf = new Map<string, string>()
+for (const y of Object.keys(seasons).sort()) for (const id of seasons[y].teams) { const t = byId.get(id); if (t) lastOf.set(t.name, t.light) }
+/** An engine maker's colour: that of the team with its name, in the last season there was one, or its own. */
+export const engineColour = (name: string, mode: Mode): string => inMode(lastOf.get(name) ?? makers[name] ?? unknown, mode)
+
 /** Short names (owner, 2026-12-09): the clear everyday name wherever a team is shown ("Red Bull", not "Red Bull Racing").
  *  Each stays unique among its season's teams. */
 const shortNames: Record<string, string | ((season: number) => string)> = {

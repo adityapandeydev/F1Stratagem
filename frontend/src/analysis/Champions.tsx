@@ -27,13 +27,13 @@ import { sheet } from '../share/sheet'
    of their seasons. Every figure comes from the API; this file only lays them out. */
 
 export type SpanKey = 'career' | 'first12' | 'titles' | 'other'
-const SPANS: Record<SpanKey, string> = { career: 'Whole career', first12: 'First 12 seasons', titles: 'Title seasons', other: 'The other seasons' }
+export const SPANS: Record<SpanKey, string> = { career: 'Whole career', first12: 'First 12 seasons', titles: 'Title seasons', other: 'The other seasons' }
 const BY_LABEL = Object.fromEntries(Object.entries(SPANS).map(([k, v]) => [v, k as SpanKey])) as Record<string, SpanKey>
 const DEFAULT = ['michael_schumacher', 'hamilton', 'max_verstappen']
 
 const pct = (v: number, d = 2) => { const t = Math.abs(v).toFixed(d); return (Number(t) === 0 ? '' : v > 0 ? '+' : '−') + t + ' %' }
 const share = (c: Count) => c.share == null ? '–' : (c.share * 100).toFixed(1) + ' %'
-const raceLabel = (key: string) => `${key.slice(0, 4)} R${Number(key.slice(5))}`
+export const raceLabel = (key: string) => `${key.slice(0, 4)} R${Number(key.slice(5))}`
 const years = (s?: ChampionSpan) => !s || s.first == null ? 'no seasons' : s.first === s.last ? String(s.first) : `${s.first}–${s.last}`
 
 export const spanOf = (p: Picked, k: SpanKey) => p.d.spans.find(s => s.span === k)
@@ -271,34 +271,39 @@ const ROWS: (string | Row)[] = [
 ]
 
 /** The drivers' figures over the span, the best of each row marked when more than one driver is shown. */
-export function SideCard({ picks, span, title = 'Side by side' }: { picks: Picked[]; span: SpanKey; title?: string }) {
-  const n = picks.length
-  const td = 'px-3.5 py-2.75 bg-surface-2 text-left! upto-640:rounded-none!'
-  return <Card eyebrow={SPANS[span]} title={title}>
-    <table className="w-full table-fixed [&_td]:border-0 [&_th]:border-0 border-separate border-spacing-y-1 text-[14px] upto-640:block upto-640:[&_tbody]:block upto-640:[&_thead]:block">
-      <thead className="upto-640:[&_tr]:grid upto-640:[&_tr]:grid-cols-(--cols)" style={{ '--cols': `repeat(${n}, minmax(0, 1fr))` } as CSSProperties}><tr>
-        <th className={`${n === 1 ? 'w-[45%]' : 'w-[24%]'} upto-640:hidden`}/>
-        {picks.map(p => <th key={p.d.driver.id} className={`${TONE} px-3.5 pb-1.5 text-left text-ink text-[11px] font-bold tracking-[.12em] uppercase upto-640:text-[10px] upto-640:tracking-[.06em]`} style={tone(p)}>
-          <i className="size-2.25 mr-2 rounded-full inline-block bg-(--c)"/><span className="upto-640:hidden">{p.d.driver.name}</span><span className="hidden upto-640:inline">{surname(p.d.driver.name)}</span>
-          <span className="ml-1 text-muted font-medium tracking-normal normal-case upto-640:hidden">{years(spanOf(p, span))}</span></th>)}
-      </tr></thead>
-      <tbody>{ROWS.map(r => {
-        if (typeof r === 'string') return <tr key={r}><td colSpan={n + 1} className="px-3.5 pt-4 pb-0.5 text-muted text-[11px] font-bold tracking-[.14em] uppercase">{r}</td></tr>
-        const cells = picks.map(p => { const s = spanOf(p, span); return s ? r.cell(s, p) : { main: '–' as ReactNode } })
-        const vals = cells.map(c => c.v).filter((v): v is number => v != null)
-        const top = n > 1 && r.best && vals.length ? (r.best === 'max' ? Math.max(...vals) : Math.min(...vals)) : null
-        return <tr key={r.label} className="upto-640:grid upto-640:grid-cols-(--cols) upto-640:mb-1.5" style={{ '--cols': `repeat(${n}, minmax(0, 1fr))` } as CSSProperties}>
-          <td className={`${td} rounded-l-xl text-muted font-semibold text-[13.5px] upto-640:col-span-full upto-640:rounded-t-xl! upto-640:pb-1`}>{r.label}</td>
-          {cells.map((c, i) => <td key={i} className={`${td} ${TONE} tabular-nums last:rounded-r-xl upto-640:last:rounded-br-xl! upto-640:nth-2:rounded-bl-xl! ${top != null && c.v === top ? 'font-bold before:inline-block before:size-1.75 before:mr-2 before:rounded-full before:bg-(--c) before:align-[1px] upto-640:before:hidden upto-640:shadow-[inset_0_-3px_0_var(--c)]' : ''}`} style={tone(picks[i])}>
-            {c.main}{c.sub && <small className="ml-1.5 text-muted text-[12.5px] font-normal upto-640:block upto-640:ml-0 upto-640:mt-0.5">{c.sub}</small>}</td>)}
-        </tr>
-      })}</tbody>
-    </table>
+export function SideCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
+  return <Card eyebrow={SPANS[span]} title="Side by side">
+    <FiguresTable picks={picks} span={span}/>
     <Method m={champSide} notes={[
       ['Points', 'Not compared: the scoring changed many times.'],
       ...picks.filter(p => p.d.seasons[p.d.seasons.length - 1]?.season === Number(p.d.as_of_event.slice(0, 4)))
         .map(p => [p.d.driver.name, `Counted to ${raceLabel(p.d.as_of_event)}, the latest race measured.`] as const)]}/>
   </Card>
+}
+
+/** The figures themselves, one column for each driver. */
+export function FiguresTable({ picks, span }: { picks: Picked[]; span: SpanKey }) {
+  const n = picks.length
+  const td = 'px-3.5 py-2.75 bg-surface-2 text-left! upto-640:rounded-none!'
+  return <table className="w-full table-fixed [&_td]:border-0 [&_th]:border-0 border-separate border-spacing-y-1 text-[14px] upto-640:block upto-640:[&_tbody]:block upto-640:[&_thead]:block">
+    <thead className="upto-640:[&_tr]:grid upto-640:[&_tr]:grid-cols-(--cols)" style={{ '--cols': `repeat(${n}, minmax(0, 1fr))` } as CSSProperties}><tr>
+      <th className={`${n === 1 ? 'w-[45%]' : 'w-[24%]'} upto-640:hidden`}/>
+      {picks.map(p => <th key={p.d.driver.id} className={`${TONE} px-3.5 pb-1.5 text-left text-ink text-[11px] font-bold tracking-[.12em] uppercase upto-640:text-[10px] upto-640:tracking-[.06em]`} style={tone(p)}>
+        <i className="size-2.25 mr-2 rounded-full inline-block bg-(--c)"/><span className="upto-640:hidden">{p.d.driver.name}</span><span className="hidden upto-640:inline">{surname(p.d.driver.name)}</span>
+        <span className="ml-1 text-muted font-medium tracking-normal normal-case upto-640:hidden">{years(spanOf(p, span))}</span></th>)}
+    </tr></thead>
+    <tbody>{ROWS.map(r => {
+      if (typeof r === 'string') return <tr key={r}><td colSpan={n + 1} className="px-3.5 pt-4 pb-0.5 text-muted text-[11px] font-bold tracking-[.14em] uppercase">{r}</td></tr>
+      const cells = picks.map(p => { const s = spanOf(p, span); return s ? r.cell(s, p) : { main: '–' as ReactNode } })
+      const vals = cells.map(c => c.v).filter((v): v is number => v != null)
+      const top = n > 1 && r.best && vals.length ? (r.best === 'max' ? Math.max(...vals) : Math.min(...vals)) : null
+      return <tr key={r.label} className="upto-640:grid upto-640:grid-cols-(--cols) upto-640:mb-1.5" style={{ '--cols': `repeat(${n}, minmax(0, 1fr))` } as CSSProperties}>
+        <td className={`${td} rounded-l-xl text-muted font-semibold text-[13.5px] upto-640:col-span-full upto-640:rounded-t-xl! upto-640:pb-1`}>{r.label}</td>
+        {cells.map((c, i) => <td key={i} className={`${td} ${TONE} tabular-nums last:rounded-r-xl upto-640:last:rounded-br-xl! upto-640:nth-2:rounded-bl-xl! ${top != null && c.v === top ? 'font-bold before:inline-block before:size-1.75 before:mr-2 before:rounded-full before:bg-(--c) before:align-[1px] upto-640:before:hidden upto-640:shadow-[inset_0_-3px_0_var(--c)]' : ''}`} style={tone(picks[i])}>
+          {c.main}{c.sub && <small className="ml-1.5 text-muted text-[12.5px] font-normal upto-640:block upto-640:ml-0 upto-640:mt-0.5">{c.sub}</small>}</td>)}
+      </tr>
+    })}</tbody>
+  </table>
 }
 
 /** Each driver's car, season by season: how far ahead or behind it was (chart), or where it ranked (strip). */

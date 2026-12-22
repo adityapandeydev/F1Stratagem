@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import type { Counts } from '../api/types/season-stats'
 import type { ResultRow } from '../api/types/event-results'
-import { teamColourByName, teamDisplayName } from '../theme/teamColours'
+import { engineColour, teamColourByName, teamDisplayName } from '../theme/teamColours'
 import { teamCode } from '../theme/teamCodes'
 import type { Round } from './season'
 
@@ -62,6 +62,8 @@ export function colour(team: string | undefined, year: number, step = 0): CSSPro
   const tint = (mode: 'light' | 'dark') => team ? teamColourByName(team, year, mode, step) : 'var(--status-swept)'
   return { '--team-dark': tint('dark'), '--team-light': tint('light') } as CSSProperties
 }
+/** The same for an engine maker. */
+export const engineTint = (name: string) => ({ '--team-dark': engineColour(name, 'dark'), '--team-light': engineColour(name, 'light') }) as CSSProperties
 
 /** Each entry's place among the entries of its team (in standings order), for its shade of the team colour. */
 export function teammateSteps(entries: Entry[]): Map<string, number> {
