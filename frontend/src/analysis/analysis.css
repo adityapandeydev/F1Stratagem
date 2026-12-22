@@ -1,5 +1,5 @@
 @layer components {
-/* The Analysis tab: heading with the season picker, the menu of views and the races */
+/* The Analysis tab: the menu of views with the season picker, and the races */
 .analysis-pickers { flex-wrap: nowrap; }
 .analysis-pickers .round-picker { position: relative; }
 .season-pick .round-options { z-index: 20; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 300px; max-height: 300px; overflow-y: auto;

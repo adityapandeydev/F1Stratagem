@@ -1,6 +1,7 @@
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTitle } from '../ui/title'
 import { Frames } from '../ui/Frames'
+import { usePhone } from '../ui/phone'
 import { useApi } from '../api/useApi'
 import { NotFound } from '../pages/NotFound'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
@@ -29,6 +30,7 @@ export function AnalysisPage() {
   const year = Number(params.season)
   const [search] = useSearchParams()
   const navigate = useNavigate()
+  const phone = usePhone()
   const seasons = useApi(seasonsList, [])
   const races = useApi(signal => seasonRaces(year, signal), [year])
   const view = viewOf(params.view)
@@ -62,13 +64,13 @@ export function AnalysisPage() {
         <p className="eyebrow">{view.allTime ? `Every season since ${view.since ?? 1996}` : race ? `${race.event.name} · Round ${round}` : `${year} season`}</p>
         <h1 className="[&&]:mt-2 [&&]:text-[clamp(34px,3.2vw,46px)] gap-x-3.5 gap-y-2 flex flex-wrap items-center" id="analysis-title">{view.label}{view.tag && <span className="px-3 py-1.25 rounded-[99px] border border-line text-muted text-[12px] font-bold tracking-[.12em] uppercase">{view.tag}</span>}</h1>
       </div>
-      {!view.allTime && <div className="champ-actions analysis-pickers flex relative z-5">
-        <span className="season-pick"><ChampionshipPicker docked={false} label="Season" caption={`Season ${year}`} value={String(year)}
-          options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}${keepDriver()}`)}/></span>
-      </div>}
     </header>
     <div className="gap-3.5 grid grid-cols-[minmax(0,1fr)] min-w-0">
-      <AnalysisMenu view={view} to={id => `/analysis/${year}/${id}${round ? `?race=${round}` : ''}`}/>
+      <AnalysisMenu view={view} to={id => `/analysis/${year}/${id}${round ? `?race=${round}` : ''}`}>
+        {!view.allTime && <div className="analysis-pickers relative z-5 ml-auto flex-none [&_.round-trigger]:min-h-12 [&_.round-trigger]:rounded-[15px] [&_.round-options]:right-0 [&_.round-options]:left-auto"><span className="season-pick">
+          <ChampionshipPicker docked={false} label="Season" caption={phone ? String(year) : `Season ${year}`} value={String(year)}
+            options={years.map(y => ({ id: String(y), label: String(y) }))} onChange={k => navigate(`/analysis/${k}/${view.id}${keepDriver()}`)}/></span></div>}
+      </AnalysisMenu>
       {!view.allTime && <RaceRibbon year={year} races={list} round={round} to={r => `/analysis/${year}/${view.id}${keep(r)}`}/>}
     </div>
     {drawnView(view.id)?.({ year, round, asOf, races: list })}

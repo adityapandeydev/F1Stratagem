@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { SeasonRaces } from '../api/types/season-races'
 import { colour } from '../championship/standings'
@@ -24,8 +24,8 @@ function useInView<T extends HTMLElement>(chosen: string) {
 
 const scrolls = 'relative overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 
-/** The way through the analysis: the group and its views. `to` gives a view's address. */
-export function AnalysisMenu({ view, to }: { view: View; to: (id: string) => string }) {
+/** The way through the analysis: the group and its views, with the season picker (`children`) at the end of the line. `to` gives a view's address. */
+export function AnalysisMenu({ view, to, children }: { view: View; to: (id: string) => string; children?: ReactNode }) {
   const { group, pill } = useSelectionPill<HTMLDivElement>(view.group)
   const row = useInView<HTMLDivElement>(view.id)
   last[view.group] = view.id
@@ -35,10 +35,11 @@ export function AnalysisMenu({ view, to }: { view: View; to: (id: string) => str
       {groups.map(g => <Link key={g} to={to(last[g])} {...ahead(last[g])} aria-current={g === view.group ? 'page' : undefined}
         className="px-4 py-2 rounded-[11px] relative text-muted text-[14px] font-[650] transition-colors duration-200 hover:text-ink [&&]:aria-[current=page]:text-tab-ink-text">{g}</Link>)}
     </div>
-    <div ref={row} className={`gap-0.5 flex min-w-0 upto-1080:w-full ${scrolls}`}>
+    <div ref={row} className={`gap-0.5 flex min-w-0 upto-1080:w-full upto-1080:order-1 ${scrolls}`}>
       {views.filter(v => v.group === view.group).map(v => <Link key={v.id} to={to(v.id)} {...ahead(v.id)} aria-current={v.id === view.id ? 'page' : undefined}
         className="px-3.5 py-2.5 rounded-xl flex-none text-muted text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 hover:text-ink hover:bg-surface aria-[current=page]:text-ink [&&]:aria-[current=page]:bg-pressed">{v.label}</Link>)}
     </div>
+    {children}
   </nav>
 }
 
