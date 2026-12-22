@@ -77,9 +77,9 @@ Shown as km/h, or percent, slower than the best. Top speed shows the average of 
 
 1. **One lap:** two readings of the same moment are averaged. One is the first brake signal after the throttle was last open (half a step before it); the other is where the
    falling speed, drawn back, meets the speed before it, since under steady braking the square of the speed falls evenly with distance. Looked for up to 600 m back, never
-   past the turn before.
+   past the turn before; a car still braking from that turn has no braking point.
 2. **One driver:** the middle one of the laps; none when under half of them braked. Two laps of one driver typically agree to 6.5 m, the middle of several is good to about 4 m.
-3. **Level:** everybody within 5 m of the latest braker shares first place.
+3. **The order:** by the measured distance, the latest braker first.
 
 ## Car envelope
 

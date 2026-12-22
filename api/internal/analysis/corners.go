@@ -80,11 +80,10 @@ type CornerTurn struct {
 	Seasons []TurnBest `json:"seasons"`
 	Record  *TurnBest  `json:"record"`
 	// Braking, the middle one of the same laps (same order as the drivers): metres before the turn where it began, and the speed
-	// there; null when under half of the laps took 30 km/h or more off (or not measured). BrakeBest: the number of the driver who
-	// brakes latest, and of those too close to call with them.
-	BrakeM    []*float64 `json:"brake_m"`
-	Entry     []*float64 `json:"entry_speed"`
-	BrakeBest []string   `json:"brake_best"`
+	// there; null when under half of the laps took 30 km/h or more off, or the car was still braking from
+	// the turn before (or not measured).
+	BrakeM []*float64 `json:"brake_m"`
+	Entry  []*float64 `json:"entry_speed"`
 }
 
 // TurnBest is the highest speed through a turn in a set of sessions, and whose it was.
@@ -111,11 +110,9 @@ type EventCornersResponse struct {
 	Sector2M *float64        `json:"sector2_m"`
 	Sections []CornerSection `json:"sections"`
 	// LevelS: drivers closer than this in a section (s) share it.
-	LevelS float64 `json:"level_s"`
-	// BrakeLevelM: drivers braking within this of the latest at a turn (m) are level with them.
-	BrakeLevelM float64        `json:"brake_level_m"`
-	Drivers     []CornerDriver `json:"drivers"`
-	Turns       []CornerTurn   `json:"turns"`
+	LevelS  float64        `json:"level_s"`
+	Drivers []CornerDriver `json:"drivers"`
+	Turns   []CornerTurn   `json:"turns"`
 }
 
 func (s *Store) EventCorners(ctx context.Context, event, session string) (EventCornersResponse, error) {
@@ -123,7 +120,7 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	if err != nil {
 		return EventCornersResponse{}, err
 	}
-	out := EventCornersResponse{Event: ev, Session: session, LevelS: levelS, BrakeLevelM: brakeLevelM, Sections: []CornerSection{}, Drivers: []CornerDriver{}, Turns: []CornerTurn{}}
+	out := EventCornersResponse{Event: ev, Session: session, LevelS: levelS, Sections: []CornerSection{}, Drivers: []CornerDriver{}, Turns: []CornerTurn{}}
 	var sessionID string
 	err = s.pool.QueryRow(ctx, `select session_id, layout_id, measured, reason, length_m, left_out, sector1_m, sector2_m from analysis.corner_sessions_current
 		where event_key = $1 and session = $2`, event, session).Scan(&sessionID, &out.Layout, &out.Measured, &out.Reason, &out.LengthM, &out.LeftOut,
@@ -158,7 +155,7 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	defer rows.Close()
 	for rows.Next() {
 		n := len(out.Drivers)
-		t := CornerTurn{Speeds: make([]*float64, n), BrakeM: make([]*float64, n), Entry: make([]*float64, n), BrakeBest: []string{}}
+		t := CornerTurn{Speeds: make([]*float64, n), BrakeM: make([]*float64, n), Entry: make([]*float64, n)}
 		if err := rows.Scan(&t.Turn, &t.DistanceM); err != nil {
 			return out, err
 		}
@@ -170,7 +167,6 @@ func (s *Store) EventCorners(ctx context.Context, event, session string) (EventC
 	if err := s.turnSpeeds(ctx, sessionID, &out); err != nil {
 		return out, err
 	}
-	markLatest(out.Turns, out.Drivers)
 	if err := s.turnRecords(ctx, &out); err != nil {
 		return out, err
 	}
@@ -312,29 +308,6 @@ func kindTimes(sections []CornerSection, times []float64) map[string]float64 {
 		}
 	}
 	return out
-}
-
-// brakeLevelM: a driver's braking point is good to about 4 m (the brake is known about four times a second), so two within this of
-// each other cannot be told apart.
-const brakeLevelM = 5.0
-
-// markLatest names the drivers who brake latest at each turn, in the order of their braking points.
-func markLatest(turns []CornerTurn, drivers []CornerDriver) {
-	for k := range turns {
-		t := &turns[k]
-		var who []int
-		for i, m := range t.BrakeM {
-			if m != nil {
-				who = append(who, i)
-			}
-		}
-		sort.SliceStable(who, func(a, b int) bool { return *t.BrakeM[who[a]] < *t.BrakeM[who[b]] })
-		for _, i := range who {
-			if math.Round(*t.BrakeM[i]-*t.BrakeM[who[0]]) <= brakeLevelM { // to the metre, as it is shown
-				t.BrakeBest = append(t.BrakeBest, drivers[i].Driver.Number)
-			}
-		}
-	}
 }
 
 // markBest names the drivers who share each section.

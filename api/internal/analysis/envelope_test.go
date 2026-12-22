@@ -40,15 +40,6 @@ func TestCorneringAgainstTheField(t *testing.T) {
 	}
 }
 
-func TestLatestBrakersAreLevelWithinFiveMetres(t *testing.T) {
-	turns := []CornerTurn{{BrakeM: []*float64{ptr(104), nil, ptr(99.5), ptr(105.2)}, BrakeBest: []string{}}}
-	drivers := []CornerDriver{{Driver: LapDriver{Number: "1"}}, {Driver: LapDriver{Number: "2"}}, {Driver: LapDriver{Number: "3"}}, {Driver: LapDriver{Number: "4"}}}
-	markLatest(turns, drivers)
-	if got := turns[0].BrakeBest; len(got) != 2 || got[0] != "3" || got[1] != "1" {
-		t.Errorf("level %v", got)
-	}
-}
-
 func TestStyleFullThrottleHasToHold(t *testing.T) {
 	section := CornerSection{StartM: 0, EndM: 100}
 	speed := make([]float64, 40)

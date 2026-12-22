@@ -93,12 +93,6 @@
         "best": {
           "type": "number"
         },
-        "brake_best": {
-          "items": {
-            "type": "string"
-          },
-          "type": "array"
-        },
         "brake_m": {
           "items": {
             "type": [
@@ -154,7 +148,6 @@
       },
       "required": [
         "best",
-        "brake_best",
         "brake_m",
         "distance_m",
         "entry_speed",
@@ -201,9 +194,6 @@
     "EventCornersResponse": {
       "additionalProperties": false,
       "properties": {
-        "brake_level_m": {
-          "type": "number"
-        },
         "drivers": {
           "items": {
             "$ref": "#/$defs/CornerDriver"
@@ -266,7 +256,6 @@
         }
       },
       "required": [
-        "brake_level_m",
         "drivers",
         "event",
         "layout",

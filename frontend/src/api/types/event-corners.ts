@@ -1,7 +1,6 @@
 /* Generated from contracts/api/v1/event-corners.schema.json by scripts/gen-api-types.mjs. Do not edit. */
 
 export interface EventCorners {
-  brake_level_m: number
   drivers: CornerDriver[]
   event: Event
   layout: string
@@ -56,7 +55,6 @@ export interface CornerSection {
 }
 export interface CornerTurn {
   best: number
-  brake_best: string[]
   brake_m: (number | null)[]
   distance_m: number
   entry_speed: (number | null)[]

@@ -28,13 +28,13 @@ export const cpApex = method<{ full: number }>({ id: 'car-apex', area: 'Car', ca
   ['The figure', 'Purple: the quickest through the turn, in km/h. The others: how much slower than it.'],
   ['Colours', `Against the middle car in the turn: teal is quicker, rose slower, full colour from ${c.full ?? 12} km/h.`], RATE] })
 
-export const cpCorner = method<{ level: number }>({ id: 'car-corner', area: 'Car', card: 'Every corner', at: at('car-profile'), parts: c => [
+export const cpCorner = method({ id: 'car-corner', area: 'Car', card: 'Every corner', at: at('car-profile'), parts: () => [
   APEX, ['The gap', 'The figure after each speed: km/h slower than the fastest through the turn.'], RATE,
   ['Moving around', 'Click a turn on the map or use the arrows to move between turns.'],
   ['Under the ranking', "The fastest through the turn on this layout in each season's dry qualifying and sprint qualifying from 2018, up to this weekend. Car speeds differ across rule eras, so the years compare cars as much as drivers."],
-  ['Braking point', "How far before the turn each driver begins to brake, with the speed there: the middle one of all their laps within 1 % of their best. Two readings of the same moment are averaged: the first brake signal after the throttle was last open, and where the falling speed, drawn back, meets the speed before it. Only turns taking 30 km/h or more off have one."],
+  ['Braking point', "How far before the turn each driver begins to brake, with the speed there: the middle one of all their laps within 1 % of their best. Two readings of the same moment are averaged: the first brake signal after the throttle was last open, and where the falling speed, drawn back, meets the speed before it. Only turns taking 30 km/h or more off have one, and a car still braking from the turn before has none."],
   ['Reading it', 'A car arriving faster has more speed to lose, so it brakes earlier for the same turn. The figure after each distance: metres earlier than the latest braker.'],
-  ['Too close to call', `At these speeds the telemetry gives a reading only every 20 m or so, and the middle of several laps is good to about 4 m. Everybody within ${c.level ?? 5} m of the latest braker is therefore level with them and shares first place.`]] })
+  ['How exact', 'At these speeds the telemetry gives a reading only every 20 m or so, and the middle of several laps is good to about 4 m.']] })
 
 export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What each circuit asks for', at: at('car-profile'), parts: () => [
   ['Flat out', "The share of the session's quickest lap spent on straights."],

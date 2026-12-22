@@ -165,7 +165,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
         </div>
       </div>
     </div>
-    <Method m={cpCorner} c={{ level: d.brake_level_m }} notes={unmeasured(d)}/>
+    <Method m={cpCorner} notes={unmeasured(d)}/>
   </Card>
 }
 
@@ -199,25 +199,24 @@ function TurnSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorn
   </section>
 }
 
-/** A turn's braking: each driver's braking point (metres before the turn) and the speed they braked from, latest first; level with the latest: too close to call. */
+/** A turn's braking: each driver's braking point (metres before the turn) and the speed they braked from, latest first. */
 function BrakeSlide({ d, t, year, mark, hidden }: { d: EventCorners; t: EventCorners['turns'][number]; year: number; mark: string; hidden: boolean }) {
   const ranked = d.drivers.map((o, k) => ({ o, m: t.brake_m[k], v: t.entry_speed[k], apex: t.speeds[k] }))
     .filter((r): r is { o: CornerDriver; m: number; v: number; apex: number | null } => r.m != null && r.v != null).sort((a, b) => a.m - b.m)
-  const level = (o: CornerDriver) => t.brake_best.includes(o.driver.number)
   const latest = ranked[0]?.m ?? 0, earliest = ranked[ranked.length - 1]?.m ?? 0
   return <section className="flex-[0_0_100%] min-w-0" aria-hidden={hidden} inert={hidden}>
     <p className={cpSlideHead}><i className={'cp-key cp-k-' + (t.kind === 'flat' ? 'straight' : t.kind)}/>{KIND_NAMES[t.kind]}
       {ranked.length > 0 && <span className="ml-auto">Latest <b className="fl-best">{Math.round(latest)} m</b></span>}</p>
-    {ranked.length === 0 ? <Empty>No braking point: no driver took 30 km/h or more off here (a flat turn or a lift).</Empty>
+    {ranked.length === 0 ? <Empty>No braking point: nobody took 30 km/h or more off here, or they were still braking from the turn before.</Empty>
       : <ol className="cp-rank gap-0.75 grid">{ranked.map(({ o, m, v, apex }, k) => <li key={o.driver.number} className={`px-1.5 py-0.75 gap-2 rounded-lg grid grid-cols-[22px_minmax(110px,1.3fr)_minmax(40px,1fr)_54px_108px_38px] [&&]:upto-560:grid-cols-[22px_minmax(0,1fr)_54px_66px_38px] items-center ${o.driver.number === mark ? 'cp-marked' : ''}`}>
-        <span className={cpPos}>{level(o) ? 1 : k + 1}</span>
+        <span className={cpPos}>{k + 1}</span>
         <span className="pace-team tint" style={colour(o.driver.team.name, year)}><i/>{o.driver.code}<small className="[&&&]:upto-560:hidden">{teamDisplayName(o.driver.team.name, year)}</small></span>
         <span className="block h-1.5 upto-560:hidden"><i className={cpSpeedbarI} style={{ width: `${8 + (earliest - m) / Math.max(earliest - latest, 1) * 92}%` }}/></span>
-        <span className={'fl-num' + (level(o) ? ' fl-best' : '')}>{Math.round(m)} m</span>
+        <span className={'fl-num' + (k === 0 ? ' fl-best' : '')}>{Math.round(m)} m</span>
         <span className="fl-num text-muted whitespace-nowrap" {...tip({ who: 'Speed in and lowest speed', text: 'The speed where braking began, then the lowest speed in the turn.' })}>{Math.round(v)}{apex != null ? `→${Math.round(apex)}` : ''}<span className="upto-560:hidden"> km/h</span></span>
-        <span className="fl-num cp-delta">{k === 0 ? '' : level(o) ? 'level' : '+' + Math.round(m - latest)}</span>
+        <span className="fl-num cp-delta">{k === 0 ? '' : '+' + Math.round(m - latest)}</span>
       </li>)}</ol>}
-    {ranked.length > 0 && ranked.length < d.drivers.length && <Method notes={[['No braking point', `${count(d.drivers.length - ranked.length, 'driver')} took under 30 km/h off here on most of their laps, so they have none.`]]}/>}
+    {ranked.length > 0 && ranked.length < d.drivers.length && <Method notes={[['No braking point', `${count(d.drivers.length - ranked.length, 'driver')} took under 30 km/h off here on most of their laps, or were still braking from the turn before, so they have none.`]]}/>}
   </section>
 }
 

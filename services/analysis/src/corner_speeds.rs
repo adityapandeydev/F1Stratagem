@@ -90,13 +90,17 @@ fn line(points: &[(f64, f64)]) -> (f64, f64) {
 /// Where on the lap (m) braking for the slowest point `low` (a step) begins, looking back no further than `since` (the turn before).
 /// The brake is known about four times a second, some 20 m apart, so two readings of the same moment are averaged: the first step with
 /// the brake on after the last open throttle, and where the falling speed, drawn back, meets the speed before it (under steady braking
-/// the square of the speed falls evenly with distance).
+/// the square of the speed falls evenly with distance). A brake still on from the turn before is not the start of anything: only braking
+/// that begins after it counts.
 fn braking(r: &Run, step: f64, low: usize, since: f64) -> Option<f64> {
     let v = |i: usize| f64::from(r.speed[i]);
     let first = (((low as f64 * step - BRAKE_REACH_M).max(since) / step).ceil() as usize).max(1);
     let mut open = low;
     while open > first && r.throttle[open] < OPEN {
         open -= 1;
+    }
+    if r.throttle[open] < OPEN && (open..=low).find_map(|i| r.brake[i]).is_some_and(|b| b > 0.5) {
+        open = (open..=low).find(|&i| r.brake[i].is_some_and(|b| b <= 0.5))?;
     }
     let on = (open..=low).find(|&i| r.brake[i].is_some_and(|b| b > 0.5))?;
     if on == 0 || v(on - 1) - v(low) < MIN_BRAKE_KMH {
@@ -421,6 +425,12 @@ mod tests {
         let mut r = stop(1);
         r.brake = vec![None; 60];
         assert_eq!(braking(&r, 10.0, 52, 0.0), None);
+        // still on the brake from the turn before: no braking point; off it and on again: the second braking is this turn's
+        let mut r = stop(1);
+        r.throttle = vec![0.0; 60];
+        assert_eq!(braking(&r, 10.0, 52, 450.0), None);
+        r.brake[38] = Some(1.0);
+        assert!((braking(&r, 10.0, 52, 380.0).unwrap() - 404.0).abs() < 0.3);
         // the middle lap counts, and only when at least half of them braked
         let b = |m: f64| Brake { before_m: m, speed: 300.0 };
         assert_eq!(Through { sum: 0.0, laps: 4, brakes: vec![b(90.0), b(100.0), b(200.0)] }.brake(), Some(b(100.0)));
