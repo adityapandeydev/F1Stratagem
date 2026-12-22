@@ -272,7 +272,12 @@ PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "
 # RPS -0.000117 [-0.000173, -0.000063] against race_mix_partition_v1, better in 2021-2025.
 # Once the FIA grid is out, the same recipe (weekend evidence and race day values) on the
 # published grid: RPS -0.000333 [-0.000430, -0.000239] against race_mix3ffnps51aps5go (131
-# races, 3 seed batches), better in each season 2020-2025.
+# races, 3 seed batches), better in each season 2020-2025. On top of that, in its simple half,
+# the bonus of the cars starting 1-3 (as at 'last') and the qualifying slot apart from the start
+# slot: RPS -0.000275 [-0.000416, -0.000140].
+# At 'last' the race day values learn from every race (race_learning), as decided by the owner:
+# RPS -0.000007 [-0.000024, +0.000012]. On the published grid they stay the season's (learning:
+# +0.000007 [-0.000011, +0.000026], mean places missed +0.0007 [+0.0001, +0.0014]).
 # The outcome table at 'last' has the retirement chances by starting slot: outcome log loss
 # -0.0054 [-0.0077, -0.0030], retirement Brier -0.0007 [-0.0012, -0.0003]; the order unchanged.
 RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v2", "after_grid": "race_mix_partition_v2g"}
@@ -521,9 +526,10 @@ def model_registry():
             "race_mix_partition_v1": lambda: PartitionedLast(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
                                                             "race:partition-v1"),
             "race_mix_partition_v2": lambda: PartitionedLast(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
-                                                            "race:partition-v2", race_day=True, slot_risk=True),
+                                                            "race:partition-v2", race_day=True, learns=True,
+                                                            slot_risk=True),
             "race_mix_partition_v2g": lambda: PartitionedLast.over(
-                _grid_input("race_mix3ffnps51aps5g", "o", stable_fit=False),       # race_mix3ffnps51aps5go
+                _grid_input("race_mix3ffnps51aps5go", "fs", front_bonus=True, split_grid="alone"),
                 "race:partition-v2g", race_day=True, slot_risk=False, cutoff="after_grid"),
             # the serving rule before 2026-12-22
             "race_champion_b": lambda: serving_router({**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v1"},

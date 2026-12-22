@@ -1,7 +1,7 @@
 """The race forecast once the grid is known (qualifying classified, or the FIA starting grid
 published): a prepared mixture with the weekend's evidence and the season's race day values."""
 from copy import copy
-from dataclasses import replace
+from dataclasses import asdict, replace
 import time
 import numpy as np
 import pandas as pd
@@ -9,6 +9,7 @@ from scipy.linalg import helmert, eigvalsh
 from predictor import laps
 from predictor.evaluation import ForecastMixture
 from predictor.race_day import outcomes_by_slot, race_day, slot_risk
+from predictor.race_learning import race_day_for
 
 def evidence(view, event, drivers, mean):
     index = {driver:i for i,driver in enumerate(drivers)}
@@ -117,7 +118,8 @@ def predict(mixture,view,x):
     local = copy(mixture)
     local.components = [copy(p) for p in mixture.components]
     if mixture.race_day:
-        local.components[0].race_day = race_day(x.season)     # the lap simulator; after its settings are fitted
+        local.components[0].race_day = (race_day_for(x.event_key, view.archive.root) if mixture.learns
+                                        else race_day(x.season))   # the lap simulator; after its settings are fitted
     calls = []
     info = {}
     def wrap(part,i):
@@ -144,7 +146,8 @@ def predict(mixture,view,x):
     risk = slot_risk(x.season) if mixture.slot_risk else None
     if risk is not None:
         result = replace(result, outcome_probs=outcomes_by_slot(result.outcome_probs, slots, *risk))
-    return replace(result,model=mixture.name,metadata={**result.metadata,'weekend':info}),seconds
+    day = local.components[0].race_day if mixture.race_day else None
+    return replace(result,model=mixture.name,metadata={**result.metadata,'weekend':info,'race_day':None if day is None else asdict(day)}),seconds
 
 
 
@@ -153,14 +156,15 @@ def predict(mixture,view,x):
 
 class PartitionedLast(ForecastMixture):
     """Pack-compatible mixture. The component settings and pace fits belong to E.
-    `race_day`: the lap simulator runs with the season's `RACE_DAY` values. `slot_risk`: the
-    outcome table has the retirement chances by starting slot (`SLOT_RISK`). `cutoff`: the
+    `race_day`: the lap simulator runs with the season's `RACE_DAY` values; `learns`: moved
+    by the races since (`race_learning`). `slot_risk`: the outcome table has the retirement chances by starting slot (`SLOT_RISK`). `cutoff`: the
     one it forecasts at, 'last' (after qualifying) or 'after_grid' (the published grid)."""
-    race_day, slot_risk, cutoff = False, False, "last"
+    race_day, learns, slot_risk, cutoff = False, False, False, "last"
 
-    def __init__(self, components, weights, name, registry=None, race_day=False, slot_risk=False, cutoff="last"):
+    def __init__(self, components, weights, name, registry=None, race_day=False, learns=False,
+                 slot_risk=False, cutoff="last"):
         super().__init__(components, weights, name, registry)
-        self.race_day, self.slot_risk, self.cutoff = race_day, slot_risk, cutoff
+        self.race_day, self.learns, self.slot_risk, self.cutoff = race_day, learns, slot_risk, cutoff
 
     @classmethod
     def over(cls, mixture, name, **options):

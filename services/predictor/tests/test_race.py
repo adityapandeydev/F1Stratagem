@@ -243,7 +243,8 @@ def test_race_champions_route_by_forecast_moment():
     assert [c.name for c in last.components] == ["race:v3ffnps5oe-x4", "race:v1aps5of-x4"]
     assert list(last.weights) == [0.5, 0.5]
     assert [c.front_bonus for c in last.components] == [False, True]
-    assert not any(c.front_bonus for k in ("after_session", "after_grid") for c in router.models[k].components)
+    assert not any(c.front_bonus for c in router.models["after_session"].components)
+    assert [c.front_bonus for c in router.models["after_grid"].components] == [False, True]
     # the stable settings fit before the weekend only; the old fit after qualifying
     stable = {k: all(c.stable_fit for c in m.components) for k, m in router.models.items()}
     assert stable == {"pre_weekend": True, "after_session": False, "last": False, "after_grid": False}

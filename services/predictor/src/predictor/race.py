@@ -1238,7 +1238,7 @@ class SimulatedRace(RaceModel):
             self._race_shape[race.session_id] = race_sim.race_shape(view.laps(race.session_id))
         return self._race_shape[race.session_id]
 
-    def order(self, race, grid, setting, context, seed):
+    def order(self, race, grid, setting, context, seed, **diagnostics):
         if setting["sigma"] > 0:
             race = race + setting["sigma"] * np.random.default_rng([seed, 8]).standard_normal(race.shape)
         passes, strategy = self.passes, self._race_strategy(context.get("strategy"), setting)
@@ -1251,7 +1251,7 @@ class SimulatedRace(RaceModel):
                                      strategy,
                                      follow=self._follow, follow_release=self._release, follow_penalty=self._penalty,
                                      fresh_peak=self._peak, windows=self._window, roles=self._role,
-                                     keyed=self.stable_fit, battles=context.get("battles"))
+                                     keyed=self.stable_fit, battles=context.get("battles"), **diagnostics)
         except ValueError as error:          # the input contract (race_sim.check_native_inputs)
             raise ValueError(f"{context.get('event_key', 'race')}: {error}") from error
 

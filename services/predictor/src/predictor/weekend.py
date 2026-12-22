@@ -900,7 +900,8 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                                    "band_rank": [int(b) for b in example.band_rank],
                                    "weather": "none read by these models; the condition is asked"},
                         # each race simulator's tyre wear as given (decision 2026-12-01); [] none
-                        **({"wear": (forecast.metadata or {}).get("wear", [])} if session_type == "R" else {}),
+                        **({"wear": (forecast.metadata or {}).get("wear", []),
+                            "race_day": (forecast.metadata or {}).get("race_day")} if session_type == "R" else {}),
                         "forecast": {"driver_numbers": [str(n) for n in forecast.driver_numbers],
                                      "driver_ids": list(forecast.driver_ids),
                                      "position_probs": forecast.position_probs.tolist(),
@@ -983,6 +984,43 @@ def retry_steps(attempt):
     return [f"{s['step']}: {s['detail'][-300:].strip()}" for s in attempt.get("fetch", []) if not s["ok"]]
 
 
+def learn(data_root, event_key, archive, attempt, log=print):
+    """Measure the event's race, and any earlier race of the season not measured yet, for
+    the race day values of later forecasts (race_learning). A failure is recorded and never
+    stops the scores: the values then stay as the measured races leave them until
+    `predictor weekend score` runs again."""
+    from . import race_learning
+    season = int(event_key[:4])
+    try:
+        races = {e.event_key: e for e in history(archive, "R", "last", season, before=pd.Timestamp.max.tz_localize("UTC"))}
+        known = race_learning.measurements(data_root).set_index("event_key")
+        wanted = [e for k, e in races.items() if e.season == season and k <= event_key
+                  and (k == event_key or k not in known.index)]
+        if not wanted:
+            return []
+        pack = SeasonPack(data_root, season)
+        problems = pack.problems()
+        if problems:
+            raise RuntimeError("; ".join(problems))
+        batch, done = shadow.SEED_BATCHES[0], []
+        _set_batch(batch)
+        for example in wanted:
+            model = pack.load("R", "last", batch, archive)[shadow.SERVING["R"]]
+            model.fit([e for e in races.values() if e.target_available_at < example.cutoff_time], ViewFor(archive))
+            session = archive.sessions[(archive.sessions.event_key == example.event_key)
+                                       & (archive.sessions.session_type == "R")].session_id.iloc[0]
+            row = race_learning.measure(model.models["last"], archive.view(example.cutoff_time), example,
+                                        archive._table(session, "laps"))
+            if race_learning.store(data_root, row):
+                done.append(row.event_key)
+                log(f"measured {row.event_key}: {row.stops} stops, {row.cars} cars with a race pace")
+        return done
+    except Exception as error:                         # noqa: BLE001 - recorded; the scores stand
+        attempt["errors"].append(f"race day values: {type(error).__name__}: {error}")
+        log(f"RACE DAY VALUES NOT UPDATED ({error}); run `predictor weekend score {event_key}` again")
+        return []
+
+
 def score(data_root, event_key, now=None, fetch=True, log=print):
     """Score every ledger forecast of the event whose result is in the archive, then the
     season report. Each score names its result version (the stored aligned target);
@@ -1044,6 +1082,7 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
                            for k, v in score_forecast(forecast, example).items()}})
             ledger.log("scores", season, row)
             attempt["scored"] += 1
+    attempt["learned"] = learn(data_root, event_key, archive, attempt, log)
     attempt["finished_utc"] = clock(data_root, now).isoformat()
     ledger.log("attempts", season, attempt)
     report(data_root, season, now)

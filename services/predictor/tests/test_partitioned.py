@@ -98,8 +98,16 @@ def test_each_recipe_forecasts_only_at_its_own_cutoff():
     last, grid, old = (registry[f"race_mix_partition_{v}"]() for v in ("v2", "v2g", "v1"))
     assert (last.cutoff, grid.cutoff, old.cutoff) == ("last", "after_grid", "last")
     assert last.race_day and grid.race_day and not old.race_day and last.slot_risk and not old.slot_risk
+    assert last.learns and not grid.learns and not old.learns
     now = pd.Timestamp("2024-06-22", tz="UTC")
     for model, label in ((last, "after_grid"), (grid, "last"), (old, "after_grid")):
         x = SimpleNamespace(session_type="R", cutoff_label=label, cutoff_time=now)
         with pytest.raises(ValueError, match="its own"):
             model.predict(SimpleNamespace(cutoff=now), x)
+
+
+def test_the_after_grid_recipe_has_the_top_three_bonus_and_the_split_grid():
+    from predictor.evaluation import model_registry
+    simulator, simple = model_registry()["race_mix_partition_v2g"]().components
+    assert simple.front_bonus and simple.split_grid == "alone" and simple.published_grid and simulator.published_grid
+    assert not simulator.front_bonus and not simulator.split_grid
