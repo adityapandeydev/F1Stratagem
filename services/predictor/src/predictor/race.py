@@ -701,6 +701,8 @@ class SimulatedRace(RaceModel):
     1.0% (median; 2.0% at the 90th percentile), against 1.5% (10.8%) from the
     latest earlier race at the circuit, which stays the source before qualifying."""
 
+    race_day = None      # race_day.RaceDay: forecasts only, never the fit (partitioned.py sets it on a copy)
+
     def __init__(self, pace, name, pass_shift=False, forecast_battles=False, neutralisations=False,
                  weekend_lap=False, detailed_retirements=False, strategy=False, pit_lane=False,
                  car_strategies=False, pit_noise=False, weekend_wear=False, team_wear=False, pit_model=False,
@@ -1209,6 +1211,9 @@ class SimulatedRace(RaceModel):
         if strategy is None:
             return {**record, "status": "no wear: the model has no strategy simulation"}
         record["field_wear"] = float(strategy["wear"])
+        if self.race_day is not None:
+            record["field_wear"] *= self.race_day.wear_scale
+            record["field_wear_scale"] = self.race_day.wear_scale
         record["field_wear_source"] = strategy.get("wear_source", "earlier races (this circuit, else the field)")
         if strategy.get("team") is None:
             reason = ("the model has no team wear" if not self.team_wear else
@@ -1236,11 +1241,14 @@ class SimulatedRace(RaceModel):
     def order(self, race, grid, setting, context, seed):
         if setting["sigma"] > 0:
             race = race + setting["sigma"] * np.random.default_rng([seed, 8]).standard_normal(race.shape)
+        passes, strategy = self.passes, self._race_strategy(context.get("strategy"), setting)
+        if self.race_day is not None:
+            race, passes, strategy = self.race_day.apply(race, passes, strategy)
         try:
-            return race_sim.simulate(race, grid, self.passes, context["circuit_term"], context["laps"],
+            return race_sim.simulate(race, grid, passes, context["circuit_term"], context["laps"],
                                      context["lap_seconds"], setting["start_noise"], np.random.default_rng([seed, 10]),
                                      setting.get("pass_shift", 0.0), context.get("neutral"),
-                                     self._race_strategy(context.get("strategy"), setting),
+                                     strategy,
                                      follow=self._follow, follow_release=self._release, follow_penalty=self._penalty,
                                      fresh_peak=self._peak, windows=self._window, roles=self._role,
                                      keyed=self.stable_fit, battles=context.get("battles"))

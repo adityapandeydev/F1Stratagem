@@ -7,6 +7,7 @@ import pandas as pd
 from scipy.linalg import helmert, eigvalsh
 from predictor import laps
 from predictor.evaluation import ForecastMixture
+from predictor.race_day import race_day
 
 def evidence(view, event, drivers, mean):
     index = {driver:i for i,driver in enumerate(drivers)}
@@ -100,7 +101,7 @@ def offset(view,x,pace,raw):
 
 def predict(mixture,view,x):
     if (x.session_type!='R' or x.cutoff_label!='last' or view.cutoff!=x.cutoff_time
-        or mixture.name not in ('race:partition-v1','race:partition-v1-x4') or len(mixture.components)!=2):
+        or mixture.name.removesuffix('-x4') not in ('race:partition-v1','race:partition-v2') or len(mixture.components)!=2):
         raise ValueError("requires race last E at its own cutoff")
     # Evaluation may start without a prewarmed season pack. Match RaceModel.predict
     # before copying so the original components retain fitted settings.
@@ -114,6 +115,8 @@ def predict(mixture,view,x):
     # Local copies keep the default route unchanged. Only the final run is shifted.
     local = copy(mixture)
     local.components = [copy(p) for p in mixture.components]
+    if mixture.race_day:
+        local.components[0].race_day = race_day(x.season)     # the lap simulator; after its settings are fitted
     calls = []
     info = {}
     def wrap(part,i):
@@ -144,7 +147,14 @@ def predict(mixture,view,x):
 
 
 class PartitionedLast(ForecastMixture):
-    """Pack-compatible mixture. The component settings and pace fits belong to E."""
+    """Pack-compatible mixture. The component settings and pace fits belong to E.
+    `race_day`: the lap simulator runs with the season's `RACE_DAY` values."""
+    race_day = False
+
+    def __init__(self, components, weights, name, race_day=False):
+        super().__init__(components, weights, name)
+        self.race_day = race_day
+
     def predict(self, view, example, **kwargs):
         if kwargs:
             raise ValueError("partition v1 uses the certified draw count")

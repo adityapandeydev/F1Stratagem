@@ -67,6 +67,19 @@ fn coefficients(coef: &[f64]) -> PyResult<[f64; 6]> {
     coef.try_into().map_err(|_| PyValueError::new_err("the battle model has 6 coefficients"))
 }
 
+/// Passing just after a stop: within this gap (s) of the car ahead.
+const EXIT_GAP: f64 = 1.5;
+/// A lap that was neutralised, in `recent` (else the lap's stop event, 0 none).
+const NEUTRAL_LAP: i8 = 9;
+
+/// Whether the car behind is on its first flying lap after a green stop (stop, out-lap,
+/// now) and neither it nor the car ahead has another stop close by. `recent`: each car's
+/// last four laps, oldest first.
+fn fresh_from_stop(behind: &[i8; 4], ahead: &[i8; 4]) -> bool {
+    let stopped = |event: i8| matches!(event, 1 | 2 | 3);
+    behind[2] == 1 && behind[1] == 0 && behind[3] == 0 && !stopped(behind[0]) && ahead[3] == 0 && !stopped(ahead[2])
+}
+
 /// One lap of one draw. `time`: each car's race time so far (updated in place);
 /// `seconds`, `noise`: per car (by entrant index); `luck`: per position in the
 /// running order.
@@ -95,6 +108,8 @@ fn lap_of_draw(
     penalty: &[f64; 3],
     attack: &[f64],
     defence: &[f64],
+    exit_shift: f64,
+    recent: &[[i8; 4]],
 ) {
     let n = time.len();
     order.clear();
@@ -119,6 +134,7 @@ fn lap_of_draw(
             }
         }
     }
+    let mut ahead_held = true; // the car ahead has not just passed on this lap
     for k in 1..n {
         let gap = before[k] - before[k - 1];
         let delta = own[k] - own[k - 1];
@@ -131,7 +147,15 @@ fn lap_of_draw(
             // the car ahead, on the battle's log-odds
             probability(gap, delta, coef, term, shift + attack[order[k]] - defence[order[k - 1]])
         };
+        let chance = if exit_shift != 0.0 && ahead_held && gap > 0.0 && gap < EXIT_GAP && gap < battle_gap
+            && fresh_from_stop(&recent[order[k]], &recent[order[k - 1]]) {
+            let odds = chance * exit_shift.exp();
+            odds / (1.0 - chance + odds)
+        } else {
+            chance
+        };
         let passed = luck[k] < chance; // by position, like the NumPy version
+        ahead_held = !passed;
         let (t_ahead, t_behind) = (after[k - 1], after[k]);
         let behind_car = order[k];
         let (first, second) = if passed {
@@ -512,6 +536,8 @@ struct Race {
     /// (attack) and subtracted from those of the car behind it (defence); empty: none
     attack: Vec<f64>,
     defence: Vec<f64>,
+    /// added to the log-odds of a pass on a car's first flying lap after a green stop (0: none)
+    exit_shift: f64,
     neutral: Neutral,
     strategy: Strategy,
 }
@@ -711,6 +737,7 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
     let mut fresh_set = vec![false; n];
     let wear = if pits { strategy.car_wear(n, rng) } else { vec![] };
     let mut effective = seconds.to_vec();
+    let mut recent = vec![[1i8; 4]; n]; // the start counts as a stop: no shift on the first laps
     let mut neutral_left = 0usize;
     let mut neutral_kind = SC;
     let mut held_gap = vec![f64::NAN; n];
@@ -870,6 +897,10 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 }
             }
             pin_retired(&mut time, &gone); // a safety-car close-up does not bring it back
+            for car in 0..n {
+                recent[car].rotate_left(1);
+                recent[car][3] = if event[car] != 0 { event[car] as i8 } else { NEUTRAL_LAP };
+            }
             neutral_left -= 1; // neutralised: nobody passes, pace does not act
             if let Some(t) = trace.as_deref_mut() {
                 t.record(lap, &time, &tyre_laps, &event, &held, None);
@@ -943,6 +974,8 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
                 &race.follow_penalty,
                 &race.attack,
                 &race.defence,
+                race.exit_shift,
+                &recent,
             );
         }
         for car in 0..n {
@@ -986,6 +1019,10 @@ fn race_times(race: &Race, seconds: &[f64], grid: &[f64], rng: &mut Rand, diag: 
         if let Some(t) = trace.as_deref_mut() {
             t.record(lap, &time, &tyre_laps, &event, &held, used_age.as_deref());
             t.mark(lap, 0, &gone);
+        }
+        for car in 0..n {
+            recent[car].rotate_left(1);
+            recent[car][3] = event[car] as i8;
         }
     }
     (time, if hazard { stops } else { next })
@@ -1076,6 +1113,11 @@ fn simulate<'py>(
     let team: Vec<usize> = team.as_slice()?.iter().map(|&t| t.max(0) as usize).collect();
     let (team_mean, team_sd) = (team_mean.as_slice()?.to_vec(), team_sd.as_slice()?.to_vec());
     let pit_coef = pit_coef.as_slice()?.to_vec();
+    // the battle model's 6 coefficients, optionally followed by the shift just after a stop
+    let battle = coef.as_slice()?;
+    if battle.len() > 7 {
+        return Err(PyValueError::new_err("the battle model has 6 coefficients and at most one shift after a stop"));
+    }
     if !pit_coef.is_empty() && pit_coef.len() != PIT_FEATURES + 1 {
         return Err(PyValueError::new_err("the pit hazard needs an intercept and one coefficient per feature"));
     }
@@ -1085,7 +1127,7 @@ fn simulate<'py>(
         return Err(PyValueError::new_err("one team per entrant, a mean and spread per team"));
     }
     let race = Race {
-        coef: coefficients(coef.as_slice()?)?,
+        coef: coefficients(&battle[..battle.len().min(6)])?,
         term,
         shift,
         laps,
@@ -1114,6 +1156,7 @@ fn simulate<'py>(
         role_shift: role_shift.as_slice()?.to_vec(),
         attack: vec![],
         defence: vec![],
+        exit_shift: battle.get(6).copied().unwrap_or(0.0),
         neutral,
         strategy: Strategy {
             wear,
@@ -1392,6 +1435,20 @@ fn predictor_race_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn fresh_from_a_stop_needs_one_clean_green_stop_two_laps_ago() {
+        let clear = [0, 0, 0, 0];
+        assert!(fresh_from_stop(&[0, 0, 1, 0], &clear));
+        assert!(fresh_from_stop(&[NEUTRAL_LAP, 0, 1, 0], &[0, 1, 0, 0]));
+        assert!(!fresh_from_stop(&clear, &clear)); // no stop
+        assert!(!fresh_from_stop(&[0, 0, 0, 1], &clear)); // on the out-lap
+        assert!(!fresh_from_stop(&[0, 1, 0, 0], &clear)); // a lap later
+        assert!(!fresh_from_stop(&[0, 0, 2, 0], &clear)); // stopped under a neutralisation
+        assert!(!fresh_from_stop(&[1, 0, 1, 0], &clear)); // stopped just before too
+        assert!(!fresh_from_stop(&[0, 0, 1, NEUTRAL_LAP], &clear)); // neutralised since
+        assert!(!fresh_from_stop(&[0, 0, 1, 0], &[0, 0, 1, 0])); // the car ahead stopped on the same lap
+    }
+
     /// One car, one planned stop, no neutralisation: its race time is the stop's cost
     /// less the fresh-tyre peak on the set fitted at the stop (never the starting set).
     fn fresh_car(peak: Vec<f64>) -> f64 {
@@ -1399,7 +1456,7 @@ mod tests {
         let race = Race {
             coef: coefficients(&[-0.8, -1.9, -0.3, -1.6, 0.2, 0.7]).unwrap(),
             term: 0.0, shift: 0.0, laps, start_noise: 0.0, start_spacing: 0.25, scale: 0.0, battle_gap: 2.5,
-            min_follow: 0.35, follow: vec![], follow_release: 0.0, follow_penalty: [0.0; 3], fresh_peak: peak, windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            min_follow: 0.35, follow: vec![], follow_release: 0.0, follow_penalty: [0.0; 3], fresh_peak: peak, windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard: vec![0.0; laps], kinds: [1.0, 0.0, 0.0], lengths: [vec![1], vec![1], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 22.0, sc_ratio: 0.5, stops_mean: 1.0, stint_noise: 0.0, window: 6,
@@ -1419,7 +1476,7 @@ mod tests {
         let race = Race {
             coef: coefficients(&[-0.8, -1.9, -0.3, -1.6, 0.2, 0.7]).unwrap(),
             term: 0.0, shift: 0.0, laps, start_noise: 0.0, start_spacing: 0.25, scale: 0.0, battle_gap: 2.5,
-            min_follow: 0.35, follow: vec![], follow_release: 0.0, follow_penalty: [0.0; 3], fresh_peak: peak, windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            min_follow: 0.35, follow: vec![], follow_release: 0.0, follow_penalty: [0.0; 3], fresh_peak: peak, windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard, kinds: [0.0, 1.0, 0.0], lengths: [vec![1], vec![2], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 22.0, sc_ratio: 1.0, stops_mean: 1.0, stint_noise: 0.0, window: 0,
@@ -1491,7 +1548,7 @@ mod tests {
             min_follow: 0.35,
             follow: vec![],
             follow_release: 0.0,
-            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral {
                 hazard,
                 kinds: [1.0, 0.0, 0.0],
@@ -1529,7 +1586,7 @@ mod tests {
             min_follow: 0.35,
             follow: vec![],
             follow_release: 0.0,
-            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard: vec![0.0; 20], kinds: [1.0, 0.0, 0.0], lengths: [vec![1], vec![1], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 22.0, sc_ratio: 0.5, stops_mean: 1.0, stint_noise: 0.0, window: 6,
@@ -1558,7 +1615,7 @@ mod tests {
             min_follow: 0.35,
             follow: vec![],
             follow_release: 0.0,
-            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard: vec![0.0; 22], kinds: [1.0, 0.0, 0.0], lengths: [vec![1], vec![1], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 22.0, sc_ratio: 0.5, stops_mean: 1.0, stint_noise: 0.0, window: 6,
@@ -1593,7 +1650,7 @@ mod tests {
             min_follow: 0.35,
             follow: vec![],
             follow_release: 0.0,
-            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard: neutral_hazard, kinds: [1.0, 0.0, 0.0], lengths: [vec![3], vec![1], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 22.0, sc_ratio: 0.8, stops_mean: 1.0, stint_noise: 0.0, window: 6,
@@ -1627,7 +1684,7 @@ mod tests {
             min_follow: 0.35,
             follow: vec![2.0, 2.0],
             follow_release: 0.0,
-            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard: vec![0.0; 20], kinds: [1.0, 0.0, 0.0], lengths: [vec![1], vec![1], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 0.0, sc_ratio: 1.0, stops_mean: 1.0, stint_noise: 0.0, window: 0,
@@ -1648,7 +1705,7 @@ mod tests {
         let race = Race {
             coef: coefficients(&[50.0, 0.0, 0.0, 0.0, 0.0, 0.0]).unwrap(),
             term: 0.0, shift: 0.0, laps: 10, start_noise: 0.0, start_spacing: 0.25, scale: 0.0, battle_gap: 2.5,
-            min_follow: 0.35, follow: vec![3.0, 3.0], follow_release: release, follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![],
+            min_follow: 0.35, follow: vec![3.0, 3.0], follow_release: release, follow_penalty: [0.0; 3], fresh_peak: vec![], windows: vec![], role_chances: vec![], role_shift: vec![], attack: vec![], defence: vec![], exit_shift: 0.0,
             neutral: Neutral { hazard: vec![0.0; 10], kinds: [1.0, 0.0, 0.0], lengths: [vec![1], vec![1], vec![1]],
                                sc_gap: 0.52, red_end: 0.0 },
             strategy: Strategy { wear: 0.0, pit_loss: 0.0, sc_ratio: 1.0, stops_mean: 1.0, stint_noise: 0.0, window: 0,
@@ -1718,7 +1775,7 @@ mod tests {
         let (mut held_gap, mut held_ahead) = (vec![f64::NAN; 2], vec![usize::MAX; 2]);
         lap_of_draw(&mut time, &[0.0, 0.0], &[0.0, 0.0], &[0.0, luck1], &[0.0; 6], 0.0, 0.0, 1.0, 2.0, 0.2,
                     &mut order, &mut before, &mut after, &mut own, &[], &[], &mut held_gap, &mut held_ahead, &[], 0.0,
-                    &[0.0; 3], attack, defence);
+                    &[0.0; 3], attack, defence, 0.0, &[]);
         time
     }
 

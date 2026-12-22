@@ -1,0 +1,50 @@
+"""Race behaviour measured in earlier seasons that the lap simulator's fitted parts miss,
+put on the simulator's inputs when a race is forecast (never while its settings are fitted)."""
+from copy import copy
+from dataclasses import dataclass
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class RaceDay:
+    wear_scale: float = 1.0    # times the field's tyre wear: the lap time a new set really gains
+    exit_shift: float = 0.0    # on the log-odds of a pass on the first flying lap after a green stop
+    pace_spread: float = 1.0   # times the spread of each car's race pace draws around its mean
+
+    def __post_init__(self):
+        if not (np.isfinite([self.wear_scale, self.exit_shift, self.pace_spread]).all()
+                and self.wear_scale >= 0 and self.pace_spread > 0):
+            raise ValueError(f"impossible race day values: {self}")
+
+    def apply(self, pace, passes, strategy):
+        """(pace draws, PassModel, strategy inputs) of `race_sim.simulate` with these values;
+        what is passed in is left as it is."""
+        if self.pace_spread != 1.0:
+            middle = pace.mean(axis=0)
+            pace = middle + self.pace_spread * (pace - middle)
+        if self.exit_shift:
+            passes = copy(passes)
+            passes.coef = np.append(passes.coef, self.exit_shift)     # the kernel's optional 7th
+        if strategy and self.wear_scale != 1.0:
+            strategy = {**strategy, "wear": strategy["wear"] * self.wear_scale}
+        return pace, passes, strategy
+
+
+# Per season, from the races before it only: the wear that gives the measured gain of a new
+# set, the passes made on the first flying lap after a green stop, and the race pace spread
+# that matches the pace errors. A later season uses the latest row.
+RACE_DAY = {
+    2021: RaceDay(wear_scale=2.622),
+    2022: RaceDay(2.331, 1.4354003320384623, 0.85),
+    2023: RaceDay(2.513, 1.8802345185758147),
+    2024: RaceDay(2.134, 1.7922815641064127, 0.85),
+    2025: RaceDay(2.003, 1.70092117666643, 0.85),
+    2026: RaceDay(1.93, 1.70092117666643, 0.85),
+}
+
+
+def race_day(season):
+    """The season's values (None before the first season they were measured for)."""
+    known = [year for year in RACE_DAY if year <= season]
+    return RACE_DAY[max(known)] if known else None

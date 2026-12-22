@@ -235,7 +235,7 @@ def test_race_champions_route_by_forecast_moment():
     assert router.models[router.route(before, qualified)].name == "race:mix3fwp2apk-x4"
     # step 9b serves the cutoff it was tested at only, with the grid observed; a practice
     # cutoff, or the last cutoff before qualifying is classified, keeps the old champion
-    assert router.models[router.route(after, qualified)].name == "race:partition-v1-x4"
+    assert router.models[router.route(after, qualified)].name == "race:partition-v2-x4"
     assert router.models[router.route(after, unqualified)].name == "race:mix3ffnps51aps5o-x4"
     assert router.models[router.route(practice, qualified)].name == "race:mix3ffnps51aps5o-x4"
     assert router.models[router.route(grid, qualified)].name == "race:mix3ffnps51aps5go-x4"

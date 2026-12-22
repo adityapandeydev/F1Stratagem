@@ -267,7 +267,10 @@ PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "
                   "last": "race_mix3ffnps51aps5of", "after_grid": "race_mix3ffnps51aps5go"}
 
 
-RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v1"}
+# 2026-12-22 (3 seed batches, 131 races 2020-2025): the lap simulator with the measured gain of
+# a new set, the passes just after a stop and the measured race pace spread (race_day.RACE_DAY):
+# RPS -0.000117 [-0.000173, -0.000063] against race_mix_partition_v1, better in 2021-2025.
+RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v2"}
 
 PACE_FIXES = ("P1", "P2", "P3", "P4")   # docs/model-completion/PACE/spec.md
 
@@ -512,6 +515,11 @@ def model_registry():
             "race_champion_a": lambda: serving_router(PREVIOUS_RACE_CHAMPIONS, "race_champion_a"),
             "race_mix_partition_v1": lambda: PartitionedLast(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
                                                             "race:partition-v1"),
+            "race_mix_partition_v2": lambda: PartitionedLast(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
+                                                            "race:partition-v2", race_day=True),
+            # the serving rule before 2026-12-22
+            "race_champion_b": lambda: serving_router({**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v1"},
+                                                      "race_champion_b"),
             "race_champion_legacy": lambda: ChampionRouter(PREVIOUS_RACE_CHAMPIONS, name="race_champion_legacy"),
             # Single changes relative to the legacy routers.
             **{f"race_champion_x{f[1:]}": (lambda f=f: fixed_router(PREVIOUS_RACE_CHAMPIONS, "race_champion", {f}))
