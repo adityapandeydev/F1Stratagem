@@ -86,7 +86,7 @@ export function SafetyCarLuck({ year, round }: { year: number; round: number }) 
   for (const c of p?.left_out ?? []) notes.push([`${name(c)} not shown`, c.reason.charAt(0).toUpperCase() + c.reason.slice(1) + '.'])
   for (const x of d.periods.filter(x => !x.measured)) notes.push([`${tab(x)}: not measured`, x.reason.charAt(0).toUpperCase() + x.reason.slice(1) + '.'])
   if (p && p.neutral_loss_s == null) notes.push(p.neutral_stops
-    ? ['No time for a stop under it', `${count(p.neutral_stops, 'stop')} while it was out, but fewer than three can be compared with cars that stayed out: the others joined the queue behind the safety car, or nearly everyone stopped on the same lap.`]
+    ? ['No time for a stop under it', `${count(p.neutral_stops, 'stop')} while it was out, but fewer than three can be compared with cars that stayed out: the others joined the queue behind the safety car, or no car that stayed out was near them on the track.`]
     : ['No stop under it', 'Nobody stopped while it was out, so there is no time for a stop under it.'])
   if (!p) return <Card className="champ-full" eyebrow="Safety-car luck" title="Who the safety car moved">
     <p className="card-sub">No neutralisation of this race could be measured.</p>

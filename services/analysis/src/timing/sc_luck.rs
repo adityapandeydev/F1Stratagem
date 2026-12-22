@@ -28,10 +28,9 @@ use std::collections::{BTreeMap, HashSet};
 use anyhow::{Context, Result};
 
 use super::entrants::Entrants;
-use super::pit_stops::{neutral_cost, stops, Stop};
+use super::pit_stops::{neutral_cost, read, Stop};
 use super::race_events::{race_neutrals, Neutral};
-use super::session_laps::judge;
-use crate::laps::{self, Lap};
+use crate::laps::Lap;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 
@@ -294,30 +293,19 @@ impl Product for SafetyCarLuck {
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
         let dir = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized");
-        let t = Table::read(&dir.join("laps.parquet")).with_context(|| dir.display().to_string())?;
-        let rows = laps::from_table(&t)?;
-        let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
-        let secs = |name: &str| -> Result<Vec<Option<f64>>> { Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / 1e9)).collect()) };
-        let (pin, pout, number) = (secs("PitInTime")?, secs("PitOutTime")?, t.strings("DriverNumber")?);
-        let pin: Vec<Option<f64>> = rows.iter().map(|(i, _)| pin[*i]).collect();
-        let pout: Vec<Option<f64>> = rows.iter().map(|(i, _)| pout[*i]).collect();
-        let num_of: BTreeMap<&str, String> = rows.iter().map(|(i, l)| (l.driver.as_str(), number[*i].clone().unwrap_or_default())).collect();
+        let race = read(data, info)?;
+        let (all_stops, session, num_of, status) = (race.stops(), &race.session, &race.num_of, &race.status);
         let team_of: BTreeMap<&str, &str> = session.iter().map(|l| (l.driver.as_str(), l.team.as_str())).collect();
-        let clean: Vec<bool> = judge(&session, &laps::gaps_at_timing_lines(&session)).iter().map(|v| v.is_none()).collect();
-        let all_stops = stops(&session, &pin, &pout, &clean);
         let wet = session.iter().any(|l| matches!(l.compound.as_deref(), Some("INTERMEDIATE" | "WET")));
         // classified at the finish, and the winner's laps
         let res = Table::read(&dir.join("results.parquet"))?;
         let (rnum, rcode, rclass, rlaps) = (res.strings("DriverNumber")?, res.strings("Abbreviation")?, res.strings("ClassifiedPosition")?, res.f64s("Laps")?);
-        let code_of_num: BTreeMap<&str, &str> = num_of.iter().map(|(c, n)| (n.as_str(), *c)).collect();
+        let code_of_num: BTreeMap<&str, &str> = num_of.iter().map(|(c, n)| (n.as_str(), c.as_str())).collect();
         let classified: HashSet<String> = (0..res.len())
             .filter(|&i| rclass[i].as_deref().is_some_and(|c| !c.is_empty() && c.chars().all(|ch| ch.is_ascii_digit())))
             .filter_map(|i| rcode[i].clone().or_else(|| rnum[i].as_deref().and_then(|n| code_of_num.get(n)).map(|c| c.to_string())))
             .collect();
         let total_laps = rlaps.iter().flatten().fold(0.0f64, |a, &b| a.max(b)) as u32;
-        let ts = Table::read(&dir.join("track_status.parquet"))?;
-        let (tt, st) = (ts.i64s("Time")?, ts.strings("Status")?);
-        let status: Vec<(f64, String)> = (0..ts.len()).filter_map(|i| Some((tt[i]? as f64 / 1e9, st[i].clone()?))).collect();
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let who = |code: &str| {
@@ -325,7 +313,7 @@ impl Product for SafetyCarLuck {
             let e = entrants.get(num.as_str());
             (num, e.and_then(|e| e.driver_id.clone()), team_of.get(code).copied().unwrap_or("").to_string(), e.and_then(|e| e.team_id.clone()))
         };
-        let periods = race_neutrals(&session, &status);
+        let periods = race_neutrals(session, status);
         let mut rows: Vec<(usize, Luck)> = vec![];
         let half_done = |lap: i32| median(session.iter().filter(|l| l.lap_number as i32 == lap).filter_map(|l| l.time).collect());
         for (members, listed, (n, from, to)) in spells(&periods, half_done) {
@@ -345,7 +333,7 @@ impl Product for SafetyCarLuck {
                 let (p, a, b) = &periods[i];
                 rows.push((i, Luck { kind: p.kind, from_lap: *a, to_lap: *b, reason, green_loss_s: None, neutral_loss_s: None, neutral_stops: 0, cars: vec![], left_out: vec![] }));
             }
-            rows.push((listed, luck(&session, &all_stops, &classified, total_laps, wet, &n, from, to)));
+            rows.push((listed, luck(session, &all_stops, &classified, total_laps, wet, &n, from, to)));
         }
         rows.sort_by_key(|r| r.0);
         let mut race_sc_luck_rows = crate::rows::Rows::of(

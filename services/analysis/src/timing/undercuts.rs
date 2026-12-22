@@ -13,11 +13,9 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 
 use super::entrants::Entrants;
-use super::pit_stops::{stops, Stop};
-use super::session_laps::judge;
-use crate::laps::{self, Lap};
+use super::pit_stops::{read, Stop};
+use crate::laps::Lap;
 use crate::pipeline::{DataVersions, Inputs, Product, Stage, Target};
-use crate::table::Table;
 
 const FIRST_SEASON: i64 = 2018;
 /// Cars this close (s) at the end of the lap before the first in-lap are a pair.
@@ -144,18 +142,9 @@ impl Product for Undercuts {
 
     fn compute(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction, output_id: i64) -> Result<()> {
         let info = data.sessions.get(&target.scope_key).context("unknown session")?;
-        let path = data.root().join("sessions").join(info.season.to_string()).join(&info.session_id).join("normalized/laps.parquet");
-        let t = Table::read(&path).with_context(|| path.display().to_string())?;
-        let rows = laps::from_table(&t)?;
-        let session: Vec<Lap> = rows.iter().map(|(_, l)| l.clone()).collect();
-        let secs = |name: &str| -> Result<Vec<Option<f64>>> { Ok(t.i64s(name)?.into_iter().map(|v| v.map(|ns| ns as f64 / 1e9)).collect()) };
-        let (pin, pout, number) = (secs("PitInTime")?, secs("PitOutTime")?, t.strings("DriverNumber")?);
-        let pin: Vec<Option<f64>> = rows.iter().map(|(i, _)| pin[*i]).collect();
-        let pout: Vec<Option<f64>> = rows.iter().map(|(i, _)| pout[*i]).collect();
-        let num_of: BTreeMap<&str, String> =
-            rows.iter().map(|(i, l)| (l.driver.as_str(), number[*i].clone().unwrap_or_default())).collect();
+        let race = read(data, info)?;
+        let (session, num_of) = (&race.session, &race.num_of);
         let team_of: BTreeMap<&str, &str> = session.iter().map(|l| (l.driver.as_str(), l.team.as_str())).collect();
-        let clean: Vec<bool> = judge(&session, &laps::gaps_at_timing_lines(&session)).iter().map(|v| v.is_none()).collect();
         let entrants = self.entrants(data)?.of(&info.session_id);
         let round: i32 = info.event_key.split_once('-').context("event key")?.1.parse()?;
         let session_name = if info.session_type == "S" { "sprint" } else { "race" };
@@ -172,7 +161,7 @@ impl Product for Undercuts {
              second_number, second_code, second_id, second_team_name, second_team_id, second_lap, second_compound,
              second_fresh, second_pit_lane_s, gap_before_s, gap_after_s",
         )?;
-        for p in pairs(&session, &stops(&session, &pin, &pout, &clean)) {
+        for p in pairs(session, &race.stops()) {
             let (an, ad, at, ati) = who(&p.first);
             let (bn, bd, bt, bti) = who(&p.second);
             pit_undercuts_rows.add(&[&output_id, &info.session_id, &info.event_key, &(info.season as i32), &round, &session_name,
