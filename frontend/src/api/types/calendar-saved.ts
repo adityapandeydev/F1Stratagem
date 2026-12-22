@@ -18,13 +18,7 @@ export interface BuildResponse {
   seasons: BuiltSeason[]
 }
 export interface BuiltSeason {
-  best: BuiltRoute | null
   broken: string[]
-  gap_km: number
-  infeasible: string | null
-  more_km: number | null
-  proved: boolean
-  timed_out: boolean
   user: BuiltRoute | null
   venues: string[]
   year: number

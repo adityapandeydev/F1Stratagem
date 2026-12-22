@@ -3,12 +3,6 @@
     "BuildRequest": {
       "additionalProperties": false,
       "properties": {
-        "lines": {
-          "items": {
-            "type": "integer"
-          },
-          "type": "array"
-        },
         "permanent": {
           "items": {
             "type": "string"
@@ -24,9 +18,6 @@
           },
           "type": "array"
         },
-        "search": {
-          "type": "boolean"
-        },
         "seasons": {
           "items": {
             "$ref": "#/$defs/UserSeason"
@@ -35,10 +26,8 @@
         }
       },
       "required": [
-        "lines",
         "permanent",
         "rotations",
-        "search",
         "seasons"
       ],
       "type": "object"

@@ -1,14 +1,17 @@
 import { useTitle } from '../ui/title'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loaded } from '../ui/States'
-import { Globe, type GlobeVenue } from './Globe'
-import { LineStrip, StripKey, ViewSwitch, letter, nameVenues, short, vColour, type Race, type View } from './BuilderViews'
-import { ZONES, ZONE_COLOUR, zone } from './CalendarViews'
+import { Method } from '../ui/Method'
+import { calendarBuild, venueClimate } from '../methods/other'
 import { Segments } from '../championship/Segments'
-import { calendarApi, turn, weekendLabel, type Venue } from './builderApi'
+import { RouteFigures, RouteGlobe, seasonSheet } from './BuilderCheck'
+import { SeasonStrip, StripKey, ViewSwitch, km, type Row, type View } from './SeasonStrip'
+import { calendarApi } from './builderApi'
+import { nameVenues } from './names'
+import { fromDocument, raceKm, yearRaces, yearsOf } from './plan'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import { tip } from '../ui/tip'
 
@@ -20,13 +23,13 @@ export function CalendarList({ items, empty, href, status = false }: { items: Ca
   return <ul className="fan-list gap-2 grid">{items.map(c => <li key={c.id}><Link className="px-3.5 py-3 gap-0.5 rounded-xl border border-line grid text-ink no-underline hover:border-muted" to={href(c)}>
     <b className="gap-2 flex items-baseline">{c.title}{status && <em className={'fan-status px-2 py-0.5 ml-auto rounded-pill border border-line not-italic text-[11px] font-[650] text-muted ' + c.status}>{c.status === 'published' ? 'published' : 'draft'}</em>}</b>
     <span className="text-muted text-[13px]">by {c.author}{c.featured ? ' · featured' : ''}</span>
-    <small className="text-muted text-[13px]">{c.races} races a season · {c.venues} venues{c.rotations ? ` · ${c.rotations} rotation${c.rotations > 1 ? 's' : ''}` : ''} · updated {day(c.updated)}</small>
+    <small className="text-muted text-[13px]">{c.races} races a season · {c.venues} circuits{c.rotations ? ` · ${c.rotations} shared weekend${c.rotations > 1 ? 's' : ''}` : ''} · updated {day(c.updated)}</small>
     <small className="text-[color:var(--quiet,var(--muted))] text-[12px]">Season predictions: not simulated yet</small>
   </Link></li>)}</ul>
 }
 
-/** A published calendar, read only: the route on the globe with the season's figures and rotation slots, the season weekend
- *  by weekend, the author's reasoning when there is one. */
+/** A published calendar, read only: a year's route on the globe with its figures, every year of the turns weekend by weekend,
+ *  the author's reasoning when there is one. */
 export function FanCalendarPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -40,18 +43,11 @@ export function FanCalendarPage() {
     <Loaded state={cal}>{c => <Loaded state={venues}>{v => {
       nameVenues(v.venues)
       const map = new Map(v.venues.map(x => [x.id, x]))
-      const doc = c.document, seasons = c.check.seasons
-      const shown = seasons.find(s => s.year === line) ?? seasons[0]
-      const year = shown?.year ?? 1
-      const route = shown ? shown.user ?? shown.best : null
-      const races: Race[] = doc.seasons.find(s => s.year === year)?.races ?? (route?.races ?? []).map(r => ({ circuit: r.circuit, weekend: r.weekend }))
-      const order = [...races].sort((a, b) => a.weekend - b.weekend)
-      const slotOf = (cid: string) => { const s = doc.rotations.findIndex(r => r.includes(cid)); return s >= 0 ? s : null }
-      const stops = order.map(r => map.get(r.circuit)).filter((x): x is Venue => !!x && x.latitude != null)
-      const globe: GlobeVenue[] = stops.map((x, k) => ({ id: x.id, name: x.name, country: x.country, lon: x.longitude!, lat: x.latitude!, code: x.code, recent: x.recent,
-        last: x.last_season, role: 'none', mark: { colour: vColour(x), label: String(k + 1), tip: [`Round ${k + 1} · ${weekendLabel(order[k].weekend)}${slotOf(x.id) != null ? ` · slot ${letter(slotOf(x.id)!)}` : ''}`,
-          k ? `from ${short(stops[k - 1])}` : 'the opener'] as [string, string] } }))
-      const broken = shown?.broken ?? []
+      const doc = c.document, { plan: { slots } } = fromDocument(doc)
+      // as it was saved: an older calendar can have other weekends in another year
+      const rows: Row[] = yearsOf(slots).map(year => { const races = doc.seasons.find(s => s.year === year)?.races
+        return { year, races: races?.length ? [...races].sort((a, b) => a.weekend - b.weekend) : yearRaces(slots, year) } })
+      const { year, races } = rows.find(r => r.year === line) ?? rows[0], shared = slots.filter(s => s.circuits.length > 1), broken = [...new Set(c.check.seasons.flatMap(s => s.broken))]
       const initials = c.author.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase()
       const cycle = c.check.cycle_years
       return <>
@@ -70,37 +66,20 @@ export function FanCalendarPage() {
         </header>
         {doc.philosophy.trim() && <blockquote className="px-6 py-4.5 rounded-l-none rounded-r-2xl border-l-3 border-l-[#ff5c8a] bg-ink-3"><p className="max-w-[900px] text-[16px] leading-[1.6] whitespace-pre-line">{doc.philosophy}</p><footer className="mt-2 text-quiet text-[12.5px]">{c.author}, on this calendar</footer></blockquote>}
 
-        <Card className="fan-hero" eyebrow={`Year ${year}`} title="The route, round by round"
-          actions={seasons.length > 1 ? <Segments label="Year" options={seasons.map(s => `Year ${s.year}`)} value={`Year ${year}`} change={y => setLine(Number(y.slice(5)))}/> : null}>
-          <div className="fan-hero-grid gap-7 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-start [&&]:upto-1100:grid-cols-[1fr]">
-            <div className="bd-globe relative">
-              <Globe glow venues={globe} route={stops.map(x => [x.longitude!, x.latitude!])} legColours={stops.slice(1).map(x => vColour(x))} picked={null} focus={null} onPick={() => {}}
-                label={`The Year ${year} route of ${doc.title} on a globe, every round numbered`}/>
-              <p className="mt-2.5 gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] justify-center">{ZONES.filter(z => stops.some(x => zone(x.country) === z)).map(z => <span className="gap-1.5 inline-flex items-center" key={z}><i className="size-2.25 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}</p>
-            </div>
-            <div className="fan-side">
-              <div className="cs-tiles">
-                <p><small>Races</small><b>{doc.permanent.length + doc.rotations.length}</b><span>a season</span></p>
-                <p><small>Venues</small><b>{doc.permanent.length + doc.rotations.reduce((a, r) => a + r.length, 0)}</b><span>{doc.permanent.length} permanent + {doc.rotations.length} slot{doc.rotations.length === 1 ? '' : 's'}</span></p>
-                <p><small>Travel in Year {year}</small><b>{route ? `${Math.round(route.total_km / 1000)}k km` : '–'}</b><span>great circle, race to race</span></p>
-                <p><small>Repeats</small><b>{doc.rotations.length ? `every ${cycle} yr${cycle > 1 ? 's' : ''}` : 'yearly'}</b><span>{doc.rotations.length ? 'the rotation pattern' : 'no rotation slots'}</span></p>
-              </div>
-              {doc.rotations.length > 0 && <>
-                <h4 className="mt-6 mb-2 text-quiet text-[11px] font-bold tracking-[.16em] uppercase">Rotation slots · Year {year}</h4>
-                <ul className="fan-slots grid">{doc.rotations.map((r, s) => { const now = r[turn(year, r.length)]
-                  return <li className="py-1.75 gap-2.5 border-t border-t-line grid grid-cols-[24px_1fr] items-center" key={s}><b className="text-quiet text-[12.5px]">{letter(s)}</b><span className="gap-1.5 flex flex-wrap">{r.map(cid => <i key={cid} className={`px-2.5 py-1.25 rounded-lg border border-line not-italic text-[13px] text-muted [&.on]:border-l-3 [&.on]:border-l-(color:--c) [&.on]:text-ink ${cid === now ? 'on' : ''}`} style={{ '--c': vColour(map.get(cid)) } as CSSProperties}>{short(map.get(cid), cid)}</i>)}</span></li> })}</ul>
-              </>}
-            </div>
+        <Card eyebrow={`Year ${year}`} title={`${races.length} races, ${km(raceKm(races, map))}`}
+          actions={rows.length > 1 ? <Segments label="Year" options={rows.map(r => `Year ${r.year}`)} value={`Year ${year}`} change={y => setLine(Number(y.slice(5)))}/> : null}>
+          <div className="gap-x-12 gap-y-7 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-center upto-1100:grid-cols-1">
+            <RouteGlobe races={races} venues={map} label={`The Year ${year} route of ${doc.title} on a globe, every round numbered`}/>
+            <div className="grid grid-cols-2 gap-x-8 gap-y-8 upto-480:grid-cols-1"><RouteFigures races={races} venues={map} year={year}/></div>
           </div>
         </Card>
 
-        <Card eyebrow="The season, weekend by weekend" title={order.length ? `Year ${year}: ${weekendLabel(order[0].weekend)} – ${weekendLabel(order[order.length - 1].weekend)}` : `Year ${year}`}
-          actions={<ViewSwitch view={view} setView={setView}/>}>
-          {order.length ? <>
-            <LineStrip races={races} venues={map} built={shown ?? null} editable={false} slotOf={slotOf} view={view} moving={null} setMoving={() => {}} rules={v.rules} toPlace={[]}/>
-            <StripKey view={view} venues={stops}/>
-          </> : <p className="muted">This year has no races placed.</p>}
-          {broken.length > 0 && <ul className="pl-4.5 mt-2 gap-0.5 text-[#e5484d] text-[13px] grid">{broken.map((b, i) => <li key={i}>{b}</li>)}</ul>}
+        <Card eyebrow={rows.length > 1 ? 'The seasons, weekend by weekend' : 'The season, weekend by weekend'} title={shared.length ? `${shared.length} weekend${shared.length === 1 ? '' : 's'} where circuits take turns` : 'Every year the same'}
+          actions={<ViewSwitch view={view} setView={setView}/>} table={seasonSheet(slots, map)}>
+          <SeasonStrip rows={rows} venues={map} rules={v.rules} view={view} shared={id => shared.some(s => s.circuits.includes(id))}/>
+          <StripKey view={view} races={rows.flatMap(r => r.races)} venues={map} turns={rows.length > 1}/>
+          {broken.length > 0 && <ul className="mt-2 gap-0.5 text-worse text-[13px] grid">{broken.map(b => <li key={b}>{b}</li>)}</ul>}
+          <Method m={view === 'Climate' ? venueClimate : calendarBuild} lead={cycle > rows.length ? `Circuits take turns in twos and threes, so the whole pattern repeats every ${cycle} years.` : undefined}/>
         </Card>
 
         <div className="gap-4 grid grid-cols-[1fr_1fr] [&&]:upto-980:grid-cols-[1fr]">

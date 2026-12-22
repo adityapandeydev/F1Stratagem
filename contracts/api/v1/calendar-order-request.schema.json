@@ -1,0 +1,45 @@
+{
+  "$defs": {
+    "OrderRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "type": "integer"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "races",
+        "slots"
+      ],
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "properties": {
+        "circuits": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weekend": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuits",
+        "weekend"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/OrderRequest",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-order-request"
+}

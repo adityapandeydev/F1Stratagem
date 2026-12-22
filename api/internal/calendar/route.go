@@ -21,6 +21,9 @@ type problem struct {
 	// more[w][r][s]: the most races that can still follow a race in week w ending a run of r with summer-break state s,
 	// such that the season still gets its summer break (-1: none can finish it); climate blocks ignored
 	more [][4][2]int
+	// only: the race weekends of the season (from 1, in order) when the races may just change places among them; the rules on
+	// how weekends follow each other then do not come into it
+	only []int
 }
 
 // blocked(v, w): the climate blocks venue v on weekend w (1 to Weekends).
@@ -126,6 +129,9 @@ func (p *problem) deadlinesKept(l layer, last []int, used []bool) bool {
 
 // fits: some state of the layer can still take n more races.
 func (p *problem) fits(l layer, n int) bool {
+	if p.only != nil {
+		return true
+	}
 	for w := range l {
 		for r := 1; r <= MaxInARow; r++ {
 			for s := 0; s < 2; s++ {
@@ -163,6 +169,19 @@ func (p *problem) next(l layer, v int) (layer, bool) {
 	const W = Weekends
 	out := make(layer, W)
 	any := false
+	if p.only != nil {
+		at := 0
+		for i, w := range p.only[:len(p.only)-1] {
+			if l != nil && l[w-1][1][1] {
+				at = i + 1
+			}
+		}
+		if p.blocked[v][p.only[at]-1] {
+			return out, false
+		}
+		out[p.only[at]-1][1][1] = true
+		return out, true
+	}
 	if l == nil {
 		for b := 0; b < W; b++ {
 			if !p.blocked[v][b] {

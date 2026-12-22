@@ -8,6 +8,7 @@ import { seasonCalendar } from '../weekend/calendar'
 import type { SeasonCalendar } from '../api/types/season-calendar'
 import { sunsetUtc } from './geo'
 import { calendarApi } from './builderApi'
+import { useLatestSeason } from './latest'
 import { Changes, DAY, RouteGlobe, RouteNumbers, Summary, WeekendList, WeekStrip, YourTurn, type Stop } from './CalendarViews'
 import { RouteShortest } from './RouteShortest'
 import { AddToCalendar } from './AddToCalendar'
@@ -27,18 +28,6 @@ function stops(cal: SeasonCalendar): Stop[] {
     const night = start != null && sunset != null && start + 105 * 60_000 > sunset
     return { w, at: has ? [w.circuit.longitude!, w.circuit.latitude!] as [number, number] : null, race: start, sprint: w.sessions.some(s => s.name === 'Sprint'), night }
   })
-}
-
-/** The one season the page shows: next year's once its calendar is published, else this year's, else last year's. Earlier
- *  seasons are in History. */
-function useLatestSeason(): number | null {
-  const y = new Date().getUTCFullYear()
-  const next = useApi(signal => seasonCalendar(y + 1, signal), [y])
-  const now = useApi(signal => seasonCalendar(y, signal), [y])
-  if (next.status === 'loading' || now.status === 'loading') return null
-  if (next.status === 'ok' && next.data) return y + 1
-  if (now.status === 'ok' && now.data) return y
-  return y - 1
 }
 
 export function CalendarPage() {

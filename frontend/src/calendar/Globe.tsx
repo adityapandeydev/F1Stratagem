@@ -10,28 +10,30 @@ export type GlobeVenue = { id: string; name: string; country: string; lon: numbe
   /** permanent, rotation (with its slot number) or not chosen */
   role: 'permanent' | 'rotation' | 'none'; slot?: number
   /** a season's round: drawn as a numbered ring in this colour (hollow and crossed when cancelled), with its own tooltip */
-  mark?: { colour: string; label: string; cancelled?: boolean; tip: [string, string] } }
+  mark?: { colour: string; label: string; cancelled?: boolean; tip: [string, string]; /** filled instead of a ring, the label in this ink ('text' and 'canvas' are the page's own two) */ ink?: string; /** written beside it */ name?: string } }
 
 const rad = (d: number) => d * Math.PI / 180
 const VIOLET = [139, 124, 246], ORANGE = [240, 138, 75]
 const mix = (t: number) => `rgb(${VIOLET.map((v, i) => Math.round(v + (ORANGE[i] - v) * t)).join(',')})`
 
 /** A revolving globe of every venue: drag to turn it, hover for the venue, click to pick it. Draws the route (in order) when
- * given. Turns to `focus` when it changes. */
-export function Globe({ venues, route, picked, focus, onPick, legColours, label, glow }: {
-  venues: GlobeVenue[]; route: [number, number][]; picked: string | null; focus: { id: string; n: number } | null; onPick: (id: string) => void
+ * given. Turns to the points in `look` when they change, as close as shows them all; without them the whole globe is in view. */
+export function Globe({ venues, route, picked, look, onPick, legColours, label, glow, ideas }: {
+  venues: GlobeVenue[]; route: [number, number][]; picked: string | null; look?: [number, number][] | null; onPick: (id: string) => void
   /** a colour per leg of the route (else violet to orange along it) */
   legColours?: string[]
   label?: string
+  /** trips that could follow, dashed */
+  ideas?: [[number, number], [number, number]][]
   /** a navy sphere in a blue halo, the land as a brighter dot matrix (the season page) */
   glow?: boolean
 }) {
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef({ lon: -10, lat: 25, zoom: 1, spin: true, drag: null as null | { x: number; y: number; lon: number; lat: number; moved: boolean }, idle: 0,
     pinch: null as null | { d: number; zoom: number }, pointers: new Map<number, [number, number]>(),
-    tween: null as null | { from: [number, number]; to: [number, number]; t0: number } })
-  const props = useRef({ venues, route, picked, legColours, glow })
-  props.current = { venues, route, picked, legColours, glow }
+    tween: null as null | { from: [number, number, number]; to: [number, number, number]; t0: number } })
+  const props = useRef({ venues, route, picked, legColours, glow, ideas })
+  props.current = { venues, route, picked, legColours, glow, ideas }
   const [hover, setHover] = useState<{ v: GlobeVenue; x: number; y: number } | null>(null)
   const hoverRef = useRef<string | null>(null)
   const onPickRef = useRef(onPick)
@@ -42,13 +44,21 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
   useEffect(() => { if (zoom >= 1.8 && !fine.current) import('./world-dots-fine.json').then(m => { fine.current = (m.default as { dots: number[] }).dots }) }, [zoom])
   const zoomRef = useRef<(z: number) => void>(() => {})
 
+  const where = JSON.stringify(look?.length ? look : null), looking = useRef(false)
   useEffect(() => {
-    if (!focus) return
-    const v = props.current.venues.find(x => x.id === focus.id)
-    if (!v) return
-    const s = view.current
-    s.tween = { from: [s.lon, s.lat], to: [v.lon, Math.max(-50, Math.min(50, v.lat))], t0: performance.now() }
-  }, [focus])
+    const s = view.current, points = JSON.parse(where) as [number, number][] | null
+    if (!points && !looking.current) return
+    looking.current = !!points
+    let to: [number, number, number] = [s.lon, s.lat, 1]
+    if (points) {
+      const xyz = points.map(([lon, lat]) => [Math.cos(rad(lat)) * Math.cos(rad(lon)), Math.cos(rad(lat)) * Math.sin(rad(lon)), Math.sin(rad(lat))])
+      const sum = [0, 1, 2].map(k => xyz.reduce((t, p) => t + p[k], 0)), long = Math.hypot(...sum) || 1, mid = sum.map(x => x / long)
+      const far = Math.max(...xyz.map(p => Math.acos(Math.min(1, Math.max(-1, p[0] * mid[0] + p[1] * mid[1] + p[2] * mid[2])))))
+      to = [Math.atan2(mid[1], mid[0]) * 180 / Math.PI, Math.max(-50, Math.min(50, Math.asin(mid[2]) * 180 / Math.PI)), far > 1.2 ? 1 : Math.max(1, Math.min(4.5, .8 / Math.sin(Math.max(.01, far))))]
+    }
+    s.tween = { from: [s.lon, s.lat, s.zoom], to, t0: performance.now() }
+    setZoom(to[2])
+  }, [where])
 
   useEffect(() => {
     const cv = canvas.current!, ctx = cv.getContext('2d')!
@@ -74,10 +84,11 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
         d = ((d + 540) % 360) - 180
         s.lon = s.tween.from[0] + d * e
         s.lat = s.tween.from[1] + (s.tween.to[1] - s.tween.from[1]) * e
+        s.zoom = s.tween.from[2] + (s.tween.to[2] - s.tween.from[2]) * e
         if (k >= 1) { s.tween = null; s.idle = now }
       // it keeps turning; a click, drag or zoom stops it for 10 s, then it turns on from that view (at that zoom, slower when
       // closer so the ground moves at the same pace)
-      } else if (s.spin && !s.drag && !s.pinch && !hoverRef.current && now - s.idle > 10_000) s.lon += 0.06 / s.zoom
+      } else if (s.spin && !looking.current && !s.drag && !s.pinch && !hoverRef.current && now - s.idle > 10_000) s.lon += 0.06 / s.zoom
       const halo = props.current.glow
       const R = (size / 2 - 6) * s.zoom / (halo ? 1.14 : 1), cx = size / 2, cy = size / 2
       const l0 = rad(s.lon), p0 = rad(s.lat), sp0 = Math.sin(p0), cp0 = Math.cos(p0)
@@ -126,7 +137,7 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
         } else ctx.fillRect(x - dot / 2, y - dot / 2, dot, dot)
       }
       // route
-      const { venues: vs, route: rt, picked: pk, legColours: lc } = props.current
+      const { venues: vs, route: rt, picked: pk, legColours: lc, ideas: may } = props.current
       ctx.lineWidth = 2.2; ctx.lineCap = 'round'
       for (let i = 1; i < rt.length; i++) {
         ctx.strokeStyle = lc?.[i - 1] ?? mix(rt.length > 2 ? (i - 1) / (rt.length - 2) : 0)
@@ -141,6 +152,11 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
           ctx.stroke()
         }
       }
+      if (may?.length) { ctx.lineWidth = 1.5; ctx.setLineDash([5, 5]); ctx.strokeStyle = light ? 'rgba(20,24,50,.55)' : 'rgba(255,255,255,.6)'
+        for (const [a, b] of may) for (const part of greatCircle(a, b, 30)) { ctx.beginPath(); let pen = false
+          for (const [lon, lat] of part) { const [x, y, vis] = proj(lon, lat); if (!vis) { pen = false; continue } if (pen) ctx.lineTo(x, y); else { ctx.moveTo(x, y); pen = true } }
+          ctx.stroke() }
+        ctx.setLineDash([]) }
       // venues: unchosen first, chosen on top
       const muted = col('--muted', '#888'), text = col('--text', '#111'), surface = col('--surface', '#fff')
       const order = [...vs].sort((a, b) => (a.role === 'none' ? 0 : 1) - (b.role === 'none' ? 0 : 1))
@@ -156,15 +172,17 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
         const [x, y, vis] = proj(v.lon, v.lat)
         if (!vis) continue
         if (v.mark) {
-          const m = v.mark, hot = v.id === pk || v.id === hoverRef.current
-          ctx.beginPath(); ctx.arc(x, y, hot ? 10 : 8.5, 0, 2 * Math.PI)
-          ctx.fillStyle = col('--canvas', '#000'); ctx.fill()
-          ctx.lineWidth = 2; ctx.strokeStyle = m.colour
+          const paint = (c: string) => c === 'text' ? text : c === 'canvas' ? col('--canvas', '#000') : c
+          const m = { ...v.mark, colour: paint(v.mark.colour), ink: v.mark.ink && paint(v.mark.ink) }, hot = v.id === pk || v.id === hoverRef.current
+          ctx.beginPath(); ctx.arc(x, y, hot ? 12 : m.ink ? 10 : 8.5, 0, 2 * Math.PI)
+          ctx.fillStyle = m.ink ? m.colour : col('--canvas', '#000'); ctx.fill()
+          ctx.lineWidth = 2; ctx.strokeStyle = m.ink ? col('--canvas', '#000') : m.colour
           if (m.cancelled) ctx.setLineDash([2.5, 2.5])
           ctx.stroke(); ctx.setLineDash([])
-          ctx.fillStyle = m.cancelled ? m.colour : text; ctx.font = '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+          ctx.fillStyle = m.ink ?? (m.cancelled ? m.colour : text); ctx.font = m.ink ? '700 10.5px system-ui, sans-serif' : '700 9.5px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
           ctx.fillText(m.cancelled ? '×' : m.label, x, y + .5)
           ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; ctx.font = '600 11px system-ui, sans-serif'
+          if (m.name) label(x + 6, y - 6, m.name, text, hot)
           continue
         }
         const on = v.role !== 'none', hot = v.id === pk || v.id === hoverRef.current
@@ -193,7 +211,7 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
     raf = requestAnimationFrame(frame)
     const at = (e: PointerEvent | MouseEvent) => {
       const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top
-      const s = view.current, R = (size / 2 - 6) * s.zoom, l0 = rad(s.lon), p0 = rad(s.lat)
+      const s = view.current, R = (size / 2 - 6) * s.zoom / (props.current.glow ? 1.14 : 1), l0 = rad(s.lon), p0 = rad(s.lat)
       let best: GlobeVenue | null = null, bd = 12
       for (const v of props.current.venues) {
         const l = rad(v.lon) - l0, p = rad(v.lat)
@@ -206,7 +224,7 @@ export function Globe({ venues, route, picked, focus, onPick, legColours, label,
     }
     // the point of the globe under (mx, my), if on it
     const under = (mx: number, my: number): [number, number] | null => {
-      const s = view.current, R = (size / 2 - 6) * s.zoom
+      const s = view.current, R = (size / 2 - 6) * s.zoom / (props.current.glow ? 1.14 : 1)
       const x = (mx - size / 2) / R, y = (size / 2 - my) / R, rho = Math.hypot(x, y)
       if (rho > 1) return null
       if (rho < 1e-9) return [s.lon, s.lat]

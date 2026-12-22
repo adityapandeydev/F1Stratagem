@@ -4,7 +4,7 @@ import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Empty, Loaded } from '../ui/States'
 import { WEEKENDS, calendarApi, type Venue } from '../calendar/builderApi'
-import { vColour } from '../calendar/BuilderViews'
+import { vColour } from '../calendar/names'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import type { CalendarSaved } from '../api/types/calendar-saved'
 import { tip } from '../ui/tip'
@@ -13,7 +13,7 @@ type Sort = 'Newest' | 'Fewest km' | 'Most races' | 'Most rotation'
 const SORTS: Sort[] = ['Newest', 'Fewest km', 'Most races', 'Most rotation']
 const sortButton = 'rounded-pill border border-line px-[13px] py-1.5 text-[12.5px] font-semibold text-muted aria-pressed:border-(--tab-ink) aria-pressed:bg-(image:--tab-ink) aria-pressed:text-tab-ink-text disabled:cursor-default disabled:border-dashed disabled:text-quiet'
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })
-const firstKm = (c: CalendarSaved | undefined) => { const s = c?.check.seasons[0]; return s ? (s.user ?? s.best)?.total_km ?? null : null }
+const firstKm = (c: CalendarSaved | undefined) => { const s = c?.check.seasons[0]; return s?.user?.total_km ?? null }
 
 /** Every published fan calendar as an equal card (no calendar is featured over the others): its Year 1 as a strip of
  *  weekends coloured by region, races, kilometres and venues; sorted by the reader. */
@@ -43,7 +43,7 @@ export function FanCalendars() {
 }
 
 function FanCard({ c, full, venues }: { c: CalendarListItem; full?: CalendarSaved; venues: Map<string, Venue> }) {
-  const s = full?.check.seasons[0], route = s ? s.user ?? s.best : null
+  const s = full?.check.seasons[0], route = s?.user
   const races = full?.document.seasons.find(x => x.year === s?.year)?.races ?? route?.races ?? []
   const at = new Map(races.map(r => [r.weekend, r.circuit]))
   const km = route?.total_km

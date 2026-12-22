@@ -196,28 +196,27 @@ func TestWeeksAreTheSameEveryTime(t *testing.T) {
 }
 
 func TestRouteSearchLimits(t *testing.T) {
-	coords := [][2]float64{{0, 40}, {0, 0}, {0, 30}, {0, 10}, {0, 20}, {0, 50}}
-	p := newProblem(coords, func(int, int) bool { return false })
 	c := New(nil, Sources{})
+	search := func() OrderResponse { return OrderResponse{} }
 	visitor := context.WithValue(t.Context(), addressKey{}, "192.0.2.1")
 	for i := range searchBurst {
-		if _, err := c.cachedSearch(visitor, []string{strconv.Itoa(i)}, &p); err != nil {
+		if _, err := c.kept(visitor, strconv.Itoa(i), search); err != nil {
 			t.Fatalf("search %d: %v", i, err)
 		}
 	}
 	var limited *web.Error
-	if _, err := c.cachedSearch(visitor, []string{"one more"}, &p); !errors.As(err, &limited) || limited.Status != http.StatusTooManyRequests {
+	if _, err := c.kept(visitor, "one more", search); !errors.As(err, &limited) || limited.Status != http.StatusTooManyRequests {
 		t.Errorf("one search too many: %v", err)
 	}
-	if _, err := c.cachedSearch(visitor, []string{"0"}, &p); err != nil {
-		t.Errorf("a route searched before is not counted: %v", err)
+	if _, err := c.kept(visitor, "0", search); err != nil {
+		t.Errorf("a season searched before is not counted: %v", err)
 	}
-	if _, err := c.cachedSearch(context.WithValue(t.Context(), addressKey{}, "192.0.2.2"), []string{"other"}, &p); err != nil {
+	if _, err := c.kept(context.WithValue(t.Context(), addressKey{}, "192.0.2.2"), "other", search); err != nil {
 		t.Errorf("another address: %v", err)
 	}
 	gone, leave := context.WithCancel(t.Context())
 	leave()
-	if _, err := c.cachedSearch(gone, []string{"gone"}, &p); err == nil {
+	if _, err := c.kept(gone, "gone", search); err == nil {
 		t.Error("a search whose visitor left must stop")
 	}
 	if _, kept := c.searches["gone"]; kept {

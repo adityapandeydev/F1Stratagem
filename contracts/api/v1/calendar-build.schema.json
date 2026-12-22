@@ -79,42 +79,11 @@
     "BuiltSeason": {
       "additionalProperties": false,
       "properties": {
-        "best": {
-          "anyOf": [
-            {
-              "$ref": "#/$defs/BuiltRoute"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
         "broken": {
           "items": {
             "type": "string"
           },
           "type": "array"
-        },
-        "gap_km": {
-          "type": "number"
-        },
-        "infeasible": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "more_km": {
-          "type": [
-            "number",
-            "null"
-          ]
-        },
-        "proved": {
-          "type": "boolean"
-        },
-        "timed_out": {
-          "type": "boolean"
         },
         "user": {
           "anyOf": [
@@ -137,13 +106,7 @@
         }
       },
       "required": [
-        "best",
         "broken",
-        "gap_km",
-        "infeasible",
-        "more_km",
-        "proved",
-        "timed_out",
         "user",
         "venues",
         "year"

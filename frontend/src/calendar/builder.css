@@ -6,22 +6,9 @@
 .b-btn.danger { color: #e5484d; }
 .b-btn:disabled { opacity: .5; cursor: not-allowed; }
 .muted { color: var(--muted); } .small { font-size: 12.5px; } .bad { color: #e5484d; }
-/* the chip's colour is its role, as on the globe: permanent violet, rotation orange (back-to-backs are labelled underneath) */
-.b-seg small { padding: 0 8px 0 10px; color: var(--muted); font-size: 12px; }
 .fan-status.published { color: var(--text); }
 .info-body .fan-list { min-width: min(520px, 80vw); }
 
-/* builder redesign (2026-12-10 mock-up) */
 .bd-globe .globe { max-width: 640px; margin: 0 auto; }
-.bd-list li:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
-.bd-list li.on { background: color-mix(in srgb, #ff5c8a 12%, transparent); border-color: color-mix(in srgb, #ff5c8a 55%, transparent); }
 
-.bd-figs .cs-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 0; }
-.bd-rot > small { color: var(--quiet); font-size: 11px; font-weight: 700; letter-spacing: .16em; padding-left: 4px; }
-.bd-rot > small.on { color: var(--text); }
-
-/* fan calendar page */
-.fan-hero-grid .globe { max-width: 600px; margin: 0 auto; }
-.fan-side .cs-tiles { margin-bottom: 0; }
-.fan-slots i.on { color: var(--text); border-left: 3px solid var(--c); background: color-mix(in srgb, var(--text) 5%, transparent); font-weight: 600; }
 }

@@ -38,6 +38,14 @@ export const calendarRoute = method({ id: 'calendar-route', area: 'Calendar', ca
   ['Compared', 'Seasons of 16 to 24 races with every venue raced once, as the builder takes them. Since 1970; earlier seasons had fewer races.'],
   ['What it leaves out', 'Contracts, hosting fees, freight by sea, the weather beyond the blocked weekends, and races outside the season the builder allows.']] })
 
+export const calendarBuild = method({ id: 'calendar-build', area: 'Calendar', card: 'Build your own season', at: '/calendar/build', parts: () => [
+  ['The weekends', 'A season has the same 42 weekends every year, from the first of March to the second of December. A circuit keeps its weekend; two or three on one weekend take turns, one each year. With twos and threes together the whole pattern repeats after six years.'],
+  ['The rules', '16 to 24 races, no circuit twice. At most three races in a row, then two free weekends; after one or two races one. Four free weekends in a row in July and August. At most half the weekends are shared. No race where its weekend had snow or a freezing day in 30 % of the years.'],
+  ['Kilometres', 'The shortest way over the Earth from one race to the next. With shared weekends the figure is the mean of the years until the turns repeat.'],
+  ['The best order', 'Every order is tried, one dropped as soon as it cannot beat the best found; on long seasons the search stops after two seconds and shortens what it has as far as it can. It also decides who races first on a shared weekend. While races are missing, those placed only change places among their weekends; a whole season keeps its weekends if the best order is allowed on them, else they are spread evenly.'],
+  ['Filling the rest', 'The circuits that raced last, in the shares the parts of the world have in the real season. Races already placed stay.'],
+  ['A circuit', 'It races on the layout last used there, at the time it last raced.']] })
+
 export const venueClimate = method({ id: 'calendar-climate', area: 'Calendar', card: 'Build your own: climate of a venue', at: '/calendar/build', parts: () => [
   ['The weather', 'Every day at the circuit from 1996 to 2025, from a weather model run over past observations. It describes an area of several kilometres, not the track itself, and by the sea it can read cooler than the land.'],
   ['The weekend', 'Friday to Sunday of that weekend in each of the 30 years.'],

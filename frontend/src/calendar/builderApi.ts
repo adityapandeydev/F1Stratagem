@@ -4,16 +4,19 @@ import { send } from '../account/account'
 import type { CalendarVenues, Venue } from '../api/types/calendar-venues'
 import type { CalendarBuild } from '../api/types/calendar-build'
 import type { CalendarBuildRequest } from '../api/types/calendar-build-request'
+import type { CalendarOrder } from '../api/types/calendar-order'
+import type { CalendarOrderRequest } from '../api/types/calendar-order-request'
 import type { CalendarDocument } from '../api/types/calendar-document'
 import type { CalendarSaved } from '../api/types/calendar-saved'
 import type { CalendarList } from '../api/types/calendar-list'
 import type { CalendarSavedRef } from '../api/types/calendar-saved-ref'
 
-export type { Venue, CalendarDocument, CalendarBuild }
+export type { Venue, CalendarDocument, CalendarBuild, CalendarOrder }
 
 export const calendarApi = {
   venues: (signal?: AbortSignal) => getJson<CalendarVenues>('/api/v1/calendar/venues', signal),
   check: (req: CalendarBuildRequest, signal?: AbortSignal) => send<CalendarBuild>('POST', '/api/v1/calendar/check', req, signal),
+  order: (req: CalendarOrderRequest, signal?: AbortSignal) => send<CalendarOrder>('POST', '/api/v1/calendar/order', req, signal),
   published: (signal?: AbortSignal) => getJson<CalendarList>('/api/v1/calendars', signal),
   mine: (signal?: AbortSignal) => getJson<CalendarList>('/api/v1/calendars/mine', signal),
   get: (id: number, signal?: AbortSignal) => getJson<CalendarSaved>(`/api/v1/calendars/${id}`, signal),
@@ -71,6 +74,3 @@ export const lineCount = (rot: string[][]) => Math.max(1, ...rot.map(r => r.leng
 
 /** Which place of a rotation of n venues races in a year of the calendar (from 1). */
 export const turn = (year: number, n: number) => (year - 1) % n
-/** The venues racing in a year of the calendar (from 1). */
-export const yearVenues = (doc: CalendarDocument, year: number) =>
-  [...doc.permanent, ...doc.rotations.filter(r => r.length).map(r => r[turn(year, r.length)])]

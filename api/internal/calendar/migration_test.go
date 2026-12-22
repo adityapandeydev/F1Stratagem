@@ -53,7 +53,7 @@ func TestMigrationToYears(t *testing.T) {
 		var b BuildResponse
 		must(json.Unmarshal(chk, &b))
 		s := b.Seasons[0]
-		if !b.Publishable || b.CycleYears != 6 || s.Year != 2 || s.Best != nil || s.User.TotalKm != 12 ||
+		if !b.Publishable || b.CycleYears != 6 || s.Year != 2 || s.User.TotalKm != 12 ||
 			!reflect.DeepEqual(s.User.Races, []BuiltRace{{"a", 2, 0, []string{"hot"}}, {"c", 42, 12, []string{}}}) {
 			t.Fatalf("check %s", chk)
 		}

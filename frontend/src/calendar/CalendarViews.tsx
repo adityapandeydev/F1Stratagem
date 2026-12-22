@@ -110,7 +110,7 @@ export function RouteGlobe({ all, year }: { all: Stop[]; year: number }) {
   return <Card className="cs-globe-card" eyebrow="The route" title="Round by round"
     actions={<p className="gap-x-4 gap-y-1.5 flex flex-wrap text-muted text-[12.5px]">{ZONES.filter(z => s.some(x => zone(x.w.circuit.country) === z)).map(z => <span className={csZonesSpan} key={z}><i className="size-2.25 rounded-[3px]" style={{ background: ZONE_COLOUR[z] }}/>{z}</span>)}
       {all.some(x => x.w.status === 'cancelled') && <span className={csZonesSpan}><i className="size-2.25 rounded-circle border-[1.6px] border-[#ff6b6b] box-border bg-transparent"/>cancelled</span>}</p>}>
-    <Globe glow venues={venues} route={s.filter(x => x.at).map(x => x.at!)} legColours={legs.map(l => zc(l.to.w))} picked={picked} focus={null}
+    <Globe glow venues={venues} route={s.filter(x => x.at).map(x => x.at!)} legColours={legs.map(l => zc(l.to.w))} picked={picked}
       onPick={id => setPicked(p => p === id ? null : id)} label={`The ${year} route on a globe: every round in order, numbered`}/>
     <p className="mt-1.5 text-quiet text-[12.5px]">Drag to spin · scroll to zoom · numbers = round</p>
   </Card>
@@ -254,14 +254,13 @@ export function YourTurn({ all, year }: { all: Stop[]; year: number }) {
   const run = dated.filter(x => x.w.status !== 'cancelled')
   const n = dated.length ? wk(dated[dated.length - 1].w.date) + 1 : 0
   const at = new Map(run.map(x => [wk(x.w.date), x]))
-  const start = { permanent: [...new Set(run.map(x => x.w.circuit.id))], rotations: [] as string[][] }
   return <section className="cs-turn px-11 py-10 gap-7 rounded-[28px] border border-[color-mix(in_srgb,#ff5c8a_25%,var(--line))] grid grid-cols-[minmax(0,1fr)_minmax(0,.9fr)] items-center [background:linear-gradient(120deg,color-mix(in_srgb,#ff2d6f_14%,transparent),transparent_60%),var(--glass)] shadow-(--card-shadow) [&&]:upto-600:px-5.5 [&&]:upto-600:py-6.5 [&&]:upto-1100:grid-cols-[1fr]">
     <div>
       <p className="eyebrow">Your turn</p>
       <h2 className="mt-1.5 mb-3 text-[clamp(34px,5vw,60px)] font-[750] tracking-[-.04em] leading-[1.02]">Build a better season</h2>
-      <p>Start from this calendar or a blank one, pick venues on the globe, set rotation slots and drop each race on a weekend. The builder checks every rule as you go.</p>
+      <p>Start from this calendar or a blank one, pick each circuit on the globe and give it a weekend, or let two or three take turns on one. The builder checks every rule as you go.</p>
       <p className="mt-5.5 gap-2.5 flex flex-wrap">
-        <Link className="px-4.5 py-2.75 rounded-[14px] border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build" state={{ start }}>Start from {year}</Link>
+        <Link className="px-4.5 py-2.75 rounded-[14px] border border-transparent inline-flex items-center bg-transparent bg-(image:--tab-ink) text-tab-ink-text no-underline text-[14.5px] font-semibold shadow-(--tab-ink-shadow)" to="/calendar/build" state={{ start: 'season' }}>Start from {year}</Link>
         <Link className={csBtn} to="/calendar/build" state={{ start: 'blank' }}>Start blank</Link>
         <Link className={csBtn} to="/community">Browse fan calendars</Link>
       </p>

@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "OrderResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "none": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "proved": {
+          "type": "boolean"
+        },
+        "slots": {
+          "items": {
+            "$ref": "#/$defs/Slot"
+          },
+          "type": "array"
+        },
+        "total_km": {
+          "type": "number"
+        },
+        "was_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "none",
+        "proved",
+        "slots",
+        "total_km",
+        "was_km"
+      ],
+      "type": "object"
+    },
+    "Slot": {
+      "additionalProperties": false,
+      "properties": {
+        "circuits": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "weekend": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuits",
+        "weekend"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/OrderResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-order"
+}

@@ -6,7 +6,6 @@ import (
 	"math"
 	"net/http"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/web"
@@ -18,18 +17,7 @@ type BuildRequest struct {
 	Permanent []string     `json:"permanent"`
 	Rotations [][]string   `json:"rotations"`
 	Seasons   []UserSeason `json:"seasons"`
-	// the years to check, from 1 (default: the first lines, as many as the largest rotation); at most MaxLines
-	Lines []int `json:"lines"`
-	// find the best order of each line (otherwise only the user's years are checked)
-	Search bool `json:"search"`
 }
-
-const (
-	// MaxLines: the most season lines checked in one request
-	MaxLines = 6
-	// MaxYear: the last year of a calendar that can be checked (the pattern has repeated long before)
-	MaxYear = 50
-)
 
 // lineCount: the season lines a calendar shows: as many as its largest rotation (one without rotations: 1).
 func lineCount(rot [][]string) int {
@@ -67,21 +55,12 @@ type BuiltRoute struct {
 	TotalKm float64     `json:"total_km"`
 }
 
-// BuiltSeason is one season of the cycle: the best order found and, when the user gave one, theirs with any broken rule.
-// Proved: the best order is the shortest one keeping every rule; otherwise it is at most GapKm above the shortest.
+// BuiltSeason is one season of the cycle: the user's order with its travel, and any rule it breaks.
 type BuiltSeason struct {
-	Year       int         `json:"year"`
-	Venues     []string    `json:"venues"`
-	Best       *BuiltRoute `json:"best"`
-	Proved     bool        `json:"proved"`
-	GapKm      float64     `json:"gap_km"`
-	Infeasible *string     `json:"infeasible"`
-	// the search ran out of time before it found any order: there may be one, and checking again searches again
-	TimedOut bool        `json:"timed_out"`
-	User     *BuiltRoute `json:"user"`
-	Broken   []string    `json:"broken"`
-	// the user's order is this much longer than the best (km), when they gave one
-	MoreKm *float64 `json:"more_km"`
+	Year   int         `json:"year"`
+	Venues []string    `json:"venues"`
+	User   *BuiltRoute `json:"user"`
+	Broken []string    `json:"broken"`
 }
 
 type BuildResponse struct {
@@ -258,22 +237,7 @@ func (p *problem) broken(ids []string, venues map[string]*Venue, order, weekends
 	return out
 }
 
-const (
-	// searchLimit: the time the route search may take per season
-	searchLimit = 2 * time.Second
-	// searchesAtOnce: the searches running at the same time for all visitors; more wait their turn
-	searchesAtOnce = 3
-	// searchBurst and searchEvery: the new searches one address may start at once, then one every so often. Checking venues
-	// that were searched before is not counted.
-	searchBurst = 60
-	searchEvery = 2 * time.Second
-)
-
-// addressKey carries the visitor's address to the route search.
-type addressKey struct{}
-
-// Build checks a user's calendar and finds the best order and weekends of each year asked for. `now` only
-// dates the venues ("raced in the last 20 years"): the rules and the routes are the same whenever it is called.
+// Build checks a user's calendar in each of its years. `now` only dates the venues ("raced in the last 20 years"): the rules and the routes are the same whenever it is called.
 func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (BuildResponse, error) {
 	out := BuildResponse{Problems: []string{}, Seasons: []BuiltSeason{}}
 	vs, err := c.Venues(ctx, now)
@@ -292,24 +256,8 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 		user[s.Year] = s
 	}
 	out.CycleYears = cycleYears(req.Rotations)
-	lines := req.Lines
-	if len(lines) == 0 {
-		for y := 1; y <= lineCount(req.Rotations); y++ {
-			lines = append(lines, y)
-		}
-	}
-	if len(lines) > MaxLines {
-		out.Problems = append(out.Problems, fmt.Sprintf("at most %d years are checked at once", MaxLines))
-		return out, nil
-	}
-	for _, y := range lines {
-		if y < 1 || y > MaxYear {
-			out.Problems = append(out.Problems, fmt.Sprintf("Year %d is outside the calendar", y))
-			return out, nil
-		}
-	}
 	out.Publishable = true
-	for _, y := range lines {
+	for y := 1; y <= lineCount(req.Rotations); y++ {
 		racing := yearVenues(req, y)
 		// the search takes the venues in one fixed order, so the same set of venues always gets the same route
 		ids := slices.Sorted(slices.Values(racing))
@@ -319,18 +267,6 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 		}
 		p := newProblem(coords, blockedFn(ids, venues))
 		s := BuiltSeason{Year: y, Venues: racing, Broken: []string{}}
-		if req.Search {
-			r, err := c.cachedSearch(ctx, ids, &p)
-			if err != nil {
-				return out, err
-			}
-			if r.Feasible {
-				s.Best, s.Proved, s.GapKm = p.routeOut(ids, venues, r.Order, r.Weekends), r.Proved, math.Round(r.Bound)
-			} else if s.TimedOut = r.timedOut(); !s.TimedOut {
-				why := "no order of these venues keeps every rule: the weeks the climate leaves open to them leave no room"
-				s.Infeasible = &why
-			}
-		}
 		if us, ok := user[y]; ok {
 			at := map[string]int{}
 			for i, id := range ids {
@@ -354,60 +290,15 @@ func (c *Calendar) Build(ctx context.Context, req BuildRequest, now time.Time) (
 			if len(s.Broken) == 0 {
 				s.Broken = append(s.Broken, p.broken(ids, venues, order, weekends)...)
 				s.User = p.routeOut(ids, venues, order, weekends)
-				if s.Best != nil {
-					more := s.User.TotalKm - s.Best.TotalKm
-					s.MoreKm = &more
-				}
 			}
 		}
-		if _, ok := user[y]; !ok || s.User == nil || len(s.Broken) > 0 || s.Infeasible != nil {
+		if _, ok := user[y]; !ok || s.User == nil || len(s.Broken) > 0 {
 			out.Publishable = false
 		}
 		out.Seasons = append(out.Seasons, s)
 	}
 	return out, nil
 }
-
-// cachedSearch: the route search of a set of venues (sorted by id: the route holds their places in that order), kept so
-// that checking again is instant; every year has the same weekends, so the venues alone decide it. A search that ran out
-// of time with no order is not kept, nor one the visitor left. The cache holds at most searchCacheSize entries and is
-// emptied when full.
-func (c *Calendar) cachedSearch(ctx context.Context, ids []string, p *problem) (route, error) {
-	key := strings.Join(ids, " ")
-	c.smu.Lock()
-	r, ok := c.searches[key]
-	c.smu.Unlock()
-	if ok {
-		return r, nil
-	}
-	if address, ok := ctx.Value(addressKey{}).(string); ok {
-		if ok, wait := c.perAddress.Allow(address); !ok {
-			return r, web.Errorf(http.StatusTooManyRequests, "rate_limited", "too many new routes in a short time: try again in %d seconds", int(wait.Seconds())+1)
-		}
-	}
-	select {
-	case c.searching <- struct{}{}:
-		defer func() { <-c.searching }()
-	case <-ctx.Done():
-		return r, ctx.Err()
-	}
-	r = p.search(ctx, searchLimit)
-	if ctx.Err() != nil {
-		return r, ctx.Err()
-	}
-	if r.timedOut() {
-		return r, nil
-	}
-	c.smu.Lock()
-	if c.searches == nil || len(c.searches) >= searchCacheSize {
-		c.searches = map[string]route{}
-	}
-	c.searches[key] = r
-	c.smu.Unlock()
-	return r, nil
-}
-
-const searchCacheSize = 2000
 
 func (c *Calendar) buildRoute(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/calendar/check", func(w http.ResponseWriter, r *http.Request) {
@@ -416,7 +307,7 @@ func (c *Calendar) buildRoute(mux *http.ServeMux) {
 			web.Fail(w, r, err)
 			return
 		}
-		out, err := c.Build(context.WithValue(r.Context(), addressKey{}, web.ClientIP(r)), req, time.Now().UTC())
+		out, err := c.Build(r.Context(), req, time.Now().UTC())
 		if r.Context().Err() != nil {
 			return // the visitor left
 		}

@@ -22,16 +22,16 @@ type Calendar struct {
 	pool *pgxpool.Pool
 	src  Sources
 	mu   sync.Mutex
-	// route searches by venue set
+	// the seasons found for fan calendars, by their slots
 	smu      sync.Mutex
-	searches map[string]route
+	searches map[string]OrderResponse
 	// the searches running now for visitors, and how many new ones each address may start
-	searching chan struct{}
+	searching  chan struct{}
 	perAddress *web.Limiter
-	rain     rainCache
+	rain       rainCache
 }
 
-func New(pool *pgxpool.Pool, src Sources) *Calendar { 
+func New(pool *pgxpool.Pool, src Sources) *Calendar {
 	return &Calendar{pool: pool, src: src, searching: make(chan struct{}, searchesAtOnce), perAddress: web.NewLimiter(searchEvery, searchBurst)}
 }
 
@@ -104,6 +104,8 @@ var Contracts = map[string]any{
 	"calendar-venues":        VenuesResponse{},
 	"calendar-build":         BuildResponse{},
 	"calendar-build-request": BuildRequest{},
+	"calendar-order":         OrderResponse{},
+	"calendar-order-request": OrderRequest{},
 	"calendar-saved":         SavedCalendar{},
 	"calendar-list":          CalendarList{},
 	"calendar-saved-ref":     SavedRef{},
@@ -207,6 +209,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 		web.JSON(w, http.StatusOK, out)
 	})
 	c.buildRoute(mux)
+	c.orderRoute(mux)
 	c.savedRoutes(mux)
 	c.rainRoute(mux)
 	c.seasonRoutes(mux)
