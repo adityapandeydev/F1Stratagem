@@ -44,7 +44,7 @@ export const inSummer = (w: number) => weekendMonth(w) === 6 || weekendMonth(w) 
 const ORD = ['1st', '2nd', '3rd', '4th', '5th']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** A weekend's place in its month: "2nd". */
-export const weekendOrdinal = (w: number) => ORD[Math.floor((reference(w).getUTCDate() - 1) / 7)]
+const weekendOrdinal = (w: number) => ORD[Math.floor((reference(w).getUTCDate() - 1) / 7)]
 /** "2nd weekend of April". */
 export const weekendLabel = (w: number) => `${weekendOrdinal(w)} weekend of ${MONTHS[weekendMonth(w)]}`
 /** A venue's climate on a weekend. */

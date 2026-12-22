@@ -51,7 +51,7 @@ export const THIN = 'font-light tracking-[-.045em] leading-[.9] tabular-nums'
 // ---- blades: the seven scores over and under the line
 
 /** How far the blades of a drawing reach, so that drawings beside each other share one scale. */
-export type Reach = { up: number; down: number }
+type Reach = { up: number; down: number }
 export const reach = (of: Scores[], line: Line, least = 6): Reach => {
   const all = of.flatMap(s => CATS.map(([k]) => off(s[k], k, line) ?? 0))
   return { up: Math.max(least, ...all), down: Math.max(0, ...all.map(v => -v)) }

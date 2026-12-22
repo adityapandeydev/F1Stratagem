@@ -21,7 +21,7 @@ export type Lap = { lap: number; time: number | null; end: number | null; positi
 export type Driver = { id: string; code: string; team: string; step: number; laps: Lap[]; byLap: Map<number, Lap>; place: number | null; behind: number | null; vsField: number | null }
 
 /** The driver first across the line when the official winner is another one: a penalty or a disqualification decided the race. */
-export function firstOnRoad(drivers: Driver[]): Driver | undefined {
+function firstOnRoad(drivers: Driver[]): Driver | undefined {
   const winner = drivers[0], last = winner?.laps.at(-1)?.lap
   const first = drivers.find(d => d.laps.at(-1)?.lap === last && d.laps.at(-1)?.position === 1)
   return first && first !== winner ? first : undefined

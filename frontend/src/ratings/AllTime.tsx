@@ -36,8 +36,8 @@ const gp = (race: string) => race.replace('Grand Prix', 'GP')
 export const reached = (m: AllTimeMark) => `${gp(m.race)} ${m.season}`
 export const years = (d: AllTimeDriver) => d.racing ? `${d.first_season}–today` : d.first_season === d.last_season ? String(d.last_season) : `${d.first_season}–${d.last_season}`
 /** What the last rating is called: a driver who has stopped has a final one. */
-export const nowName = (d: AllTimeDriver) => d.racing ? 'Current' : 'Final'
-export const peakTeam = (d: AllTimeDriver) => teamDisplayName(d.peak.team.name, d.peak.season)
+const nowName = (d: AllTimeDriver) => d.racing ? 'Current' : 'Final'
+const peakTeam = (d: AllTimeDriver) => teamDisplayName(d.peak.team.name, d.peak.season)
 /** How far the last rating is below the peak, in the whole points shown: it can never be above it. */
 const below = (d: AllTimeDriver) => Math.round(d.peak.rating) - Math.round(d.now.rating)
 export const gapSaid = (d: AllTimeDriver) => d.below_peak === 0 ? 'at the peak' : below(d) ? `${below(d)} below the peak` : 'just below the peak'

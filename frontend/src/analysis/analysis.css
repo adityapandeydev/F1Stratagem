@@ -50,7 +50,7 @@
 .tg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tg-table th { text-align: left; color: var(--muted); font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; padding: 8px 10px; border-bottom: 1px solid var(--line); }
 .tg-table th small { letter-spacing: .04em; text-transform: none; font-weight: 600; }
-.tg-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: middle; } .tg-driver-a { text-align: right; } .tg-table th.tg-session { text-align: center; }
+.tg-table td { padding: 8px 10px; border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); vertical-align: middle; }
 
 /* fastest laps */
 .fl-table td { white-space: nowrap; }
@@ -127,12 +127,6 @@
 
 /* method notes, folded */
 
-/* ranked dot column */
-.rc-col .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }
-.rc-col .axis { fill: var(--muted); font-size: 10.5px; }
-
-/* lap compare: figures strip and speed labels */
-.lc-figs b { font-size: 14px; }
 
 /* card sub-heading and in-card section headings */
 .card-sub { margin: -8px 0 16px; color: var(--muted); font-size: 14px; }
@@ -242,7 +236,6 @@
 .analysis .card-head .card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; }
 @media (max-width: 640px) { .analysis .card-head .card-actions { justify-content: flex-start; } }
 /* Car profile: lap and run cards as rounded rows */
-.lc-figs .pace-team { min-width: 120px; font-weight: 750; }
 .analysis .qr-table td { background: var(--surface-2); border-bottom: 0; }
 .analysis .qr-table tr.qr-on td { background: var(--surface-hover); }
 /* How the car changed through the season */

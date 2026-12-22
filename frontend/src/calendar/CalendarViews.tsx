@@ -43,7 +43,7 @@ const km = (x: number) => Math.round(x).toLocaleString() + ' km'
 const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`
 
 /** The season's shape: races in date order, week numbers from the first weekend, runs of consecutive weeks, legs between races. */
-export function shapeOf(all: Stop[]) {
+function shapeOf(all: Stop[]) {
   const dated = [...all].sort((a, b) => a.w.date.localeCompare(b.w.date))
   const s = dated.filter(x => x.w.status !== 'cancelled')
   const t0 = dated.length ? Date.parse(dated[0].w.date) : 0

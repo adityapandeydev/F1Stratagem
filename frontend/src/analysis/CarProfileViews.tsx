@@ -22,7 +22,7 @@ export const sectionName = (s: CornerSection) => s.turns.length === 0 ? KIND_SHO
   : `T${s.turns[0]}${s.turns.length > 1 ? '–' + s.turns[s.turns.length - 1] : ''}`
 
 /** Each driver's shade of the team colour: the team's quicker driver in this session first. */
-export function driverSteps(d: EventCorners) {
+function driverSteps(d: EventCorners) {
   const seen = new Map<string, number>(), steps = new Map<string, number>()
   for (const x of [...d.drivers].sort((a, b) => a.lap_time_s - b.lap_time_s)) {
     const n = seen.get(x.driver.team.id) ?? 0

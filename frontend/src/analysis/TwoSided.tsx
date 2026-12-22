@@ -8,7 +8,7 @@ const row = 'grid items-center gap-x-4.5 px-3.5 -mx-3.5 rounded-[14px] grid-cols
 const lane = 'relative h-full upto-700:row-[2] upto-700:col-span-3 upto-700:h-7'
 const side = 'absolute top-1/2 -translate-y-1/2 whitespace-nowrap text-[12px] font-[650] text-ink'
 
-export type SidedRow = { key: string; team: string; step?: number; name: string; small?: string; tip?: Tip | false; value: number; label: string; figures: readonly [string, string]; best?: boolean }
+type SidedRow = { key: string; team: string; step?: number; name: string; small?: string; tip?: Tip | false; value: number; label: string; figures: readonly [string, string]; best?: boolean }
 
 /** Bars to both sides of a line in the middle, each with its figure at the tip and two more figures at the right.
  *  `best` marks the first of the two; `thin` is for a long list. */

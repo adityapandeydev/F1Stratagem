@@ -11,7 +11,7 @@ import { GROUP_COLOUR, groups, groupWord, type Group } from './groups'
 import { NewParts } from './NewParts'
 
 /** The seasons the updates section covers: 2025, and every season from 2027 (live after every weekend). */
-export function updateSeasons(now = new Date().getUTCFullYear()): number[] {
+function updateSeasons(now = new Date().getUTCFullYear()): number[] {
   const out = [2025]
   for (let y = 2027; y <= now; y++) out.push(y)
   return out

@@ -23,19 +23,19 @@ and globe is drawn by the site's own SVG and canvas code.
 | Address | Shows |
 |---|---|
 | `/` | **Weekend:** the current or next race weekend |
-| `/championship` | Standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, points by team, engine and nationality |
+| `/championship` | Standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, where every point went, from the nation through driver and team to the engine |
 | `/analysis/:season/:view` | One of 19 analysis views; `?race=` shows one race, otherwise the season |
-| `/history/seasons` | Every season since 1950, titles under other points systems, the closest grids |
+| `/history/seasons` | Every champion and every run of titles since 1950, titles under other points systems, the closest grids |
 | `/history/seasons/:season` | One season: races, standings, statistics |
 | `/history/seasons/:season/:round` | One race: results, qualifying, head-to-heads, circuit |
-| `/history/{drivers, constructors, engines, nations, circuits}` | Directories with career figures; the engines open with the wins of every maker through the years |
+| `/history/{drivers, constructors, engines, nations, circuits}` | Directories: every career as one line with a bar for each season, or as a table |
 | `/history/drivers/:id`, `/history/circuits/:circuit` | One driver's career, down to every start; one circuit with its map, layouts and races |
 | `/calendar` | The season's calendar and its route |
-| `/calendar/build` | The calendar builder |
+| `/calendar/build` | The calendar builder, in three steps: start, choose and place, check and publish |
 | `/laps` | The lap explorer |
-| `/community`, `/community/calendars/:id` | Car updates of every weekend and published fan calendars; one fan calendar |
-| `/ratings/:season?/:round?` | Driver ratings of a season, a race, or two drivers side by side |
-| `/ratings/all-time` | One rating for every driver's whole career since 1950, ranked by peak or by current rating |
+| `/community`, `/community/calendars/:id` | What was new on the cars at every weekend, on a car seen from above, and published fan calendars; one fan calendar |
+| `/ratings/:season?/:round?` | Driver ratings of a season or a race, how each rating came together, and two drivers side by side |
+| `/ratings/all-time` | One rating for every driver's whole career since 1950, ranked by peak or by current rating, and who was rated highest at any time |
 | `/methods` | How we measure, and the glossary |
 
 The browser tab names what the page shows, the closest thing first: "Belgian GP 2024 · Race story · F1 Stratagem".
@@ -50,21 +50,21 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 
 | View | Season | One race |
 |---|---|---|
-| **Race pace** | Every car against the quickest, team and car only, with every race on one board, coloured by the gap to the fastest or against the team's own average; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
+| **Race pace** | Every car against the quickest, team and car only, with every race on one board, coloured by the gap to the fastest or against the team's own average; what the car could do and what its drivers made of it; who developed their car; qualifying pace against race pace | Every car and driver; qualifying pace against race pace |
 | **Qualifying pace** | The same for one lap | Every car; each driver's runs |
-| **Car profile** | Straights and slow, medium and fast corners; what each circuit asks for; acceleration, braking and cornering by speed; the car through the season | The lap section by section, every corner, two laps compared |
+| **Car profile** | Straights and slow, medium and fast corners; what each circuit asks for; how the cars got quicker, in metres and by speed; the car through the season | The lap section by section, every corner, two laps compared |
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
 | **Top speed** | Each car on the straight and in the corners, linked | The same for one qualifying session, every lap's top speed, the tow, gear and engine speed |
-| **Reliability** | What broke, and how often | The cars that did not finish |
+| **Reliability** | What broke and where it sits on the car, race by race; engine by engine and car by car | The same for the cars that broke down in the race |
 | **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race with its passes, interruptions and cars out | Positions lap by lap, gaps, lap times, every lap against the field, two drivers stint by stint, consistency, traffic, penalties |
-| **Fastest laps** | Who was quickest at every race, over the lap and in each sector, in qualifying and in the race | Each driver's quickest lap, sectors, qualifying part by part, speed traps |
-| **Tyre degradation** | Who is easier on the tyres, wear race by race | Time lost as the tyres age, by compound; every stint |
+| **Fastest laps** | Who was quickest at every race, over the lap and in each sector, in qualifying and in the race | Where every lap lost its time, sectors, qualifying part by part, speed traps |
+| **Tyre degradation** | Who is easier on the tyres, which races ate the tyres | Time lost as the tyres age, by compound; every stint |
 | **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint; every stop on one time line and car by car; what each plan was worth; the order before and after a safety car; stopping first or staying out |
 | **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Passes lap by lap and where on the track |
 | **Teammates** | Head to head and pace gap of every pair | The same up to that race, with the gap in every session of the weekend |
-| **Driver v Field** | Every driver's results and pace against the field | The same up to that race |
+| **Driver v Field** | Every driver measure by measure against the field, race pace standings | The same up to that race |
 | **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career | |
-| **Champions** | Every title car since 1950, its rivals, how close the field was, how hard the title was to win | |
+| **Champions** | Champions side by side, every title car since 1950, its rivals, how close the field was, how hard the title was to win | |
 | **Rookies** | Every first season since 1980 | |
 | **Best drives** | The best rated drives of every season since 2018 | |
 | **Cornering style** | Speed kept to the slowest point and gained to the exit, teammate against teammate | The same for one session, and two drivers through one corner |
@@ -177,7 +177,8 @@ downloads.
 - **Matrices** use one teal-to-rose scale, with the best value in purple.
 - **Circuits** are drawn one way everywhere (`components/Track`): the road tilted on a wall of equal height, coloured by what the
   card shows. A circuit's own page draws its real heights instead, from the cars' positions, and says how much they are enlarged.
-  Small outlines are one line of one thickness. The lap explorer has its own three-dimensional track.
+  Small outlines are one line of one thickness. The lap explorer draws its own road.
+- **The car** is drawn from above in one way (`ui/CarTop`), its parts coloured by what the card shows.
 - **Tooltips** are drawn by one layer (`ui/TipLayer`). A mark describes itself with `tip(...)`: who, the figure, its range, a
   comparison of two sides, or why there is no figure. They work with a pointer, a finger and the keyboard.
 - **Light and dark** are chosen by the reader. Both use the same tokens, defined in `index.css`.
@@ -209,10 +210,16 @@ short delay, and keeps each car's trail of its current and previous lap in the p
 Two or three laps of one weekend side by side: qualifying laps and runs from 2018, race and sprint laps from 2025. Everything follows
 one playback time.
 
-- The track, flat or in 3D with its height, with the cars moving on it and coloured by who is faster,
-  speed, gear or braking.
-- Speed, throttle, brake and gear against distance, and the time between the laps.
-- Sectors and mini sectors, and a live readout of each car.
+- **The road**, in 2D or 3D. The reader rides along behind a car, sees the whole circuit, or freezes one corner, where every lap
+  enters at the same moment. The road is coloured by who is faster, speed, gear or braking.
+- **The lap turn by turn:** a bar for each turn with who gained and how much. A click opens the turn with its braking point,
+  slowest speed and return to the throttle for each lap.
+- **Cards below:** the time sector by sector, where the lap was won and why, and speed, pedals, gear and gap against distance.
+
+3D needs WebGL 2 and is drawn by `laps/scene3d.ts` without a library. A browser without it gets 2D. The choice is remembered on the
+device. On a slow device the picture is drawn at a lower resolution while it plays and sharp when it stands.
+
+The laps are in the address, so a comparison can be linked. Two laps compared in Analysis open here with one click.
 
 All laps of a session lie on the same 10 m grid ([telemetry](analysis/telemetry.md#lap-traces)), so a point of the track is the same
 point for every lap.

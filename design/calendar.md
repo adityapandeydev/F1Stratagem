@@ -59,8 +59,17 @@ history of 1996 to 2025. Weekend 1 is the first of March, weekend 42 the second 
 ## The builder
 
 A fan calendar has no real years: its seasons are Year 1, 2, 3 and so on, each with the same 42 weekends. A venue is
-**permanent** or shares a **rotation slot** with one or two others that take turns by year. The calendar repeats after as many
-years as its rotations need, and shows one line per year of the largest rotation.
+**permanent** or shares a **weekend** with one or two others that take turns by year. The calendar repeats after as many years as
+its turns need, and the strip of weekends shows one row per year of the largest turn: one row without shared weekends, two or three
+as soon as circuits take turns.
+
+| Step | What the reader does |
+|---|---|
+| Start | Sets the number of races and begins race by race, with a filled season, from a published calendar or with their own unfinished one |
+| Choose and place | Picks the next circuit by distance on the globe, shares a weekend between two or three circuits, drags races along the strip, asks for the best order or fills the rest of the season |
+| Check and publish | Sees each rule kept or broken, the travel of every year, names, saves and publishes the calendar |
+
+Races can be ordered by hand at any time. The best order is a button and never applied by itself.
 
 ### Rules
 
@@ -72,7 +81,7 @@ years as its rotations need, and shows one line per year of the largest rotation
 | Free weekends after three in a row | At least 2 |
 | Free weekends after one or two | At least 1 |
 | Summer break | At least 4 consecutive free weekends in July and August |
-| Rotation slot | 2 or 3 venues; at most half of a season's races |
+| Shared weekend | 2 or 3 venues; at most half of a season's races |
 | A venue | Appears once in a calendar |
 | Cold | Blocks a weekend when the cold share is 30 % or more |
 | Heat | Warns from 50 % of years with heat, or 30 % with extreme heat |
@@ -93,8 +102,20 @@ The builder looks for the order of venues with the least travel (great-circle ki
 3. **Weekends.** For the best order, dynamic programming over the same states spreads the races as evenly as the rules allow
    (least squared difference from the even gap).
 
-The search has two seconds per season line in the builder. When it finishes, the order is proved the shortest; when it runs
-out of time, the page states how far above the shortest it can be at most.
+In the builder the search orders all years at once: the distance between two weekends is the mean over the years until their turns
+repeat, and a weekend is closed to a shared slot when the climate closes it for any of its circuits. What it may move depends on
+the calendar:
+
+| Calendar | The search |
+|---|---|
+| Every race placed | Moves the races to any weekend the rules allow; the weekends stay when the best order fits them |
+| Still being filled | Changes the places of the races among the weekends in use |
+| Some races without a weekend | Gives those a weekend; the placed ones stay |
+
+For the order found, it then sets who races first on each shared weekend, exactly, so that all years together travel least, and
+searches again with those turns, up to three times. One search has two seconds. After it, the order is shortened further by turning
+parts of it round and moving up to three races at a time. An order is called the shortest only when the search finished and no
+weekend is shared.
 
 At most three searches run at once, and a search stops when its visitor leaves. One address can ask for 60 new orders in a row and
 then one every two seconds; an order already found does not count.
@@ -106,7 +127,8 @@ beside the shortest order, with the rules the real calendar breaks.
 
 ```
 GET    /api/v1/calendar/venues            venues with their climate by weekend, and the rules
-POST   /api/v1/calendar/check             check a calendar and find its best order
+POST   /api/v1/calendar/check             check a calendar against the rules, year by year
+POST   /api/v1/calendar/order             the best order, or the rest of a season
 GET    /api/v1/calendars                  published calendars
 GET    /api/v1/calendars/mine             the signed-in member's own
 POST   /api/v1/calendars                  save a new one

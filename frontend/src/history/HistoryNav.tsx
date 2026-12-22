@@ -2,7 +2,7 @@ import { NavLink, useLocation } from 'react-router'
 import { useSelectionPill } from '../components/useSelectionPill'
 
 /** The History area's parts. */
-export const historyParts = [
+const historyParts = [
   { path: '/history/seasons', label: 'Seasons' },
   { path: '/history/drivers', label: 'Drivers' },
   { path: '/history/constructors', label: 'Constructors' },

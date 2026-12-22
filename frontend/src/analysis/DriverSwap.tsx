@@ -63,7 +63,7 @@ function phi(z: number) {
 
 /** The chance of each place in the grid's pace order (P1 first): his pace ~ Normal(mean, sd) among the others' measured pace
  *  (`grid`, quickest first; a tie counts as him ahead, as the API ranks). */
-export function placeChances(mean: number, sd: number, grid: number[]): number[] {
+function placeChances(mean: number, sd: number, grid: number[]): number[] {
   const below = (g: number) => sd > 0 ? phi((g - mean) / sd) : (mean <= g ? 1 : 0)
   const out: number[] = []
   let prev = 0
