@@ -65,7 +65,7 @@ as soon as circuits take turns.
 
 | Step | What the reader does |
 |---|---|
-| Start | Sets the number of races and begins race by race, with a filled season, from a published calendar or with their own unfinished one |
+| Start | Sets the number of races and begins race by race, from the current season, from a published calendar or with a season filled in by region |
 | Choose and place | Picks the next circuit by distance on the globe, shares a weekend between two or three circuits, drags races along the strip, asks for the best order or fills the rest of the season |
 | Check and publish | Sees each rule kept or broken, the travel of every year, names, saves and publishes the calendar |
 
