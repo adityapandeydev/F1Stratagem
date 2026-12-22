@@ -436,6 +436,26 @@ type RacePasses struct {
 	Fewest  SeasonRace `json:"fewest"`
 }
 
+// RaceRecords: the race or sprint with the most safety cars, virtual safety cars and red flags together, and the one most cars did
+// not finish (the earlier of a tie). Null when no race had one.
+type RaceRecords struct {
+	Interrupted *SeasonRace `json:"interrupted"`
+	Out         *SeasonRace `json:"out"`
+}
+
+func raceRecords(races []SeasonRace) RaceRecords {
+	top := func(of func(SeasonRace) int) *SeasonRace {
+		var best *SeasonRace
+		for i := range races {
+			if n := of(races[i]); n > 0 && (best == nil || n > of(*best)) {
+				best = &races[i]
+			}
+		}
+		return best
+	}
+	return RaceRecords{Interrupted: top(func(r SeasonRace) int { return r.SC + r.VSC + r.Red }), Out: top(func(r SeasonRace) int { return r.DNF })}
+}
+
 // racePasses: sprints left out; nil without a Grand Prix.
 func racePasses(races []SeasonRace) *RacePasses {
 	var p *RacePasses
@@ -465,6 +485,7 @@ type SeasonRaceEventsResponse struct {
 	Season      int                  `json:"season"`
 	Races       []SeasonRace         `json:"races"`
 	RacePasses  *RacePasses          `json:"race_passes"`
+	Records     RaceRecords          `json:"records"`
 	Drivers     []SeasonEventsDriver `json:"drivers"`
 	Leaders     *PassLeaders         `json:"pass_leaders"`
 	Reliability []SeasonReliability  `json:"reliability"`
@@ -527,6 +548,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 		}
 	}
 	out.Leaders, out.RacePasses = passLeaders(out.Drivers, measured), racePasses(out.Races)
+	out.Records = raceRecords(out.Races)
 	rows, err = s.pool.Query(ctx, `select d.team_name, coalesce(d.team_id, ''), d.cause
 		from analysis.race_event_drivers_current d join analysis.race_event_sessions_current s using (session_id)
 		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.status <> 'Did not start' order by s.round`, season, sealed.Events)

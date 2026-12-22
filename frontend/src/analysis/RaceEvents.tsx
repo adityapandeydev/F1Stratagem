@@ -2,7 +2,7 @@ import { Hold } from '../motion/Hold'
 import { Frames } from '../ui/Frames'
 import { useState, type CSSProperties } from 'react'
 import { Method } from '../ui/Method'
-import { passesDrivers, passesEvery, passesRace } from '../methods/race'
+import { passesDrivers, passesRace } from '../methods/race'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -12,6 +12,7 @@ import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
 import { SortHead } from './CarProfile'
+import { EveryRace } from './EveryRace'
 import { NotFinished } from './NotFinished'
 import { SafetyCars } from './SafetyCars'
 import { PassPlacesCard } from './PassPlaces'
@@ -22,7 +23,7 @@ import { GridFlag, PassBars } from './OvertakingViews'
 import { PassLapsCard } from './PassLaps'
 import { PassesPerRace } from './PassesPerRace'
 import { PASS_ORDERS, SeasonPasses, type PassOrder } from './SeasonPasses'
-import { PickRace, SessionSwitch, shownSession } from './RaceStory'
+import { SessionSwitch, shownSession } from './RaceStory'
 import { gridFlagTable, passesTable } from './tables'
 import type { RaceSummary } from '../api/types/season-races'
 import { tip } from '../ui/tip'
@@ -39,20 +40,10 @@ export function SeasonEventsCards({ year, races }: { year: number; races: RaceSu
   if (state.status === 'loading') return <Frames of="race-events" year={year}/>
   if (state.status === 'error') return <Card className="champ-full" eyebrow="Race events" title={`${year} races`}><Empty>Nothing measured for {year} yet.</Empty></Card>
   const d = state.data
-  const name = (key: string) => { const r = races.find(x => eventKey(year, x.event.round) === key); return r ? shortName(r.event.name) : key }
   return <>
     <NotFinished d={d} year={year} races={races}/>
     <SafetyCars d={d} year={year} races={races}/>
-    <Card className="champ-full" eyebrow="Race events" title="Every race">
-      <div className="tg-table-wrap"><table className="tg-table">
-        <thead><tr><th>Race</th><th>Passes on track</th><th>Safety cars</th><th>Virtual</th><th>Red flags</th><th>Did not finish</th></tr></thead>
-        <tbody>{d.races.map(r => <tr key={r.event_key + r.session}>
-          <td>{name(r.event_key)}{r.session === 'sprint' && <small className="pit-n"> sprint</small>}</td>
-          <td className="fl-num"><span className="mr-2 gap-0.5 overflow-hidden rounded-sm inline-flex h-2.5 bg-ink-7 min-w-20 w-22.5 align-middle"><i className="re-pass block h-full bg-ink opacity-75" style={{ width: `${r.passes / Math.max(...d.races.map(x => x.passes), 1) * 100}%` }}/></span>{r.passes}</td>
-          <td className="fl-num">{r.sc || '–'}</td><td className="fl-num">{r.vsc || '–'}</td><td className="fl-num">{r.red || '–'}</td><td className="fl-num">{r.dnf || '–'}</td>
-        </tr>)}</tbody></table></div>
-      <Method m={passesEvery}/>
-    </Card>
+    <EveryRace d={d} year={year} races={races}/>
   </>
 }
 
@@ -62,7 +53,7 @@ export function Overtaking({ year, round, races }: { year: number; round?: numbe
   if (year < 2018) return <Card className="champ-full" eyebrow="Overtaking" title={`${year}`}><Empty>Lap data starts in 2018.</Empty></Card>
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
   return <Hold id={round == null ? 'season' : `${year}-${round}-${shown}`}>{round == null
-    ? <><SeasonOvertaking year={year} races={races}/><Hold id={String(year)}><SeasonStartsCard year={year} races={races}/></Hold><Hold id={String(year)}><SeasonPassing year={year}/></Hold><Hold id={String(year)}><Following year={year} races={races}/></Hold><PickRace year={year} view="overtaking" races={races}/></>
+    ? <><SeasonOvertaking year={year} races={races}/><Hold id={String(year)}><SeasonStartsCard year={year} races={races}/></Hold><Hold id={String(year)}><SeasonPassing year={year}/></Hold><Hold id={String(year)}><Following year={year} races={races}/></Hold></>
     : <><div className="story-bar"><SessionSwitch race={race} session={shown} set={setSession}/></div><RaceOvertaking year={year} round={round} session={shown === 'Race' ? 'race' : 'sprint'}/></>}</Hold>
 }
 

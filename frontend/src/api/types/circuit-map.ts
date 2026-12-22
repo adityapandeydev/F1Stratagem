@@ -5,6 +5,7 @@ export interface CircuitMap {
   corner_fit_m: number
   corners: Corner[]
   corners_source: string
+  heights_m: number[] | null
   kind: string
   layout_id: string
   length_m: number

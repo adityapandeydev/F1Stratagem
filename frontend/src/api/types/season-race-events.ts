@@ -8,6 +8,7 @@ export interface SeasonRaceEvents {
   pass_leaders: PassLeaders | null
   race_passes: RacePasses | null
   races: SeasonRace[]
+  records: RaceRecords
   reliability: SeasonReliability[]
   season: number
   since: number
@@ -99,6 +100,10 @@ export interface SeasonRace {
   sc: number
   session: string
   vsc: number
+}
+export interface RaceRecords {
+  interrupted: SeasonRace | null
+  out: SeasonRace | null
 }
 export interface SeasonReliability {
   all: number

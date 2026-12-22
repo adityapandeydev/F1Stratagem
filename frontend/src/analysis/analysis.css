@@ -97,19 +97,12 @@
 .cpx-matrix th, .cpx-matrix td { padding: 0 2px !important; text-align: center !important; }
 .cpx-matrix :is(th, td):first-child { text-align: left !important; padding-right: 10px !important; }
 .cpx-matrix td { height: 34px !important; }
-.cpx-cell { display: inline-grid; place-items: center; width: 48px; height: 26px; border-radius: 7px; font-size: 11.5px; font-weight: 650;
-  background: color-mix(in srgb, #ff6b5e calc(6% + var(--g) * 58%), transparent); }
-.cpx-cell.top { background: color-mix(in srgb, var(--fastest) 22%, transparent); color: var(--fastest); font-weight: 800; }
-.cpx-cell.none { background: none; color: var(--muted); }
 .cpx-best td { color: var(--muted); font-size: 11px; height: 26px !important; }
 
 .cp-key { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
 
 /* every corner: a slider beside the map */
 .cp-mark .round-options { right: 0; left: auto; }
-.cp-turn-dot .turn-dot { transition: r .25s; }
-.cp-turn-dot.on .turn-dot { fill: var(--text); stroke: var(--text); }
-.cp-turn-dot.on .turn-number { fill: var(--canvas); }
 .cp-rank li.cp-marked { background: var(--surface-hover); box-shadow: inset 0 0 0 1px var(--line); }
 .cp-delta { color: var(--muted); text-align: right; }
 .cp-share i.cp-k-straight { color: var(--text); }
@@ -122,10 +115,11 @@
 
 /* two laps compared */
 .cp-axis { fill: var(--muted); font-size: 11px; }
-.cp-turn-tick { font-size: 10px; }
 
 /* top speed */
 .cp-compare-pick .round-options { left: 0; right: auto; }
+@media (max-width: 700px) { .story-bar:has(.cp-compare-pick) { position: relative; } .cp-compare-pick .round-picker { position: static; } }
+@media (min-width: 701px) { .cp-pick-end .round-options { right: 0; left: auto; } }
 
 /* car envelope */
 .env-table .cp-sort { flex-direction: column; align-items: center; text-align: center; }

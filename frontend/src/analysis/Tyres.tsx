@@ -12,7 +12,7 @@ import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
 import type { RaceSummary } from '../api/types/season-races'
 import type { StintWear } from '../api/types/event-tyre-wear'
-import { PickRace, SessionSwitch } from './RaceStory'
+import { SessionSwitch } from './RaceStory'
 import { Tyre } from './Tyre'
 import { Segments } from '../championship/Segments'
 import { TyreAge } from './TyreAge'
@@ -33,7 +33,7 @@ const signed = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3) + 
 export function Tyres({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   return <Hold id={!round ? 'season' : `${year}-${round}-${session}`}>{!round
-    ? <><SeasonTyres year={year}/><PickRace year={year} view="tyres" races={races}/></>
+    ? <><SeasonTyres year={year}/></>
     : <RaceTyres year={year} round={round} session={session === 'Race' ? 'race' : 'sprint'}
     switcher={<SessionSwitch race={races.find(r => r.event.round === round)} session={session} set={setSession}/>}/>}</Hold>
 }

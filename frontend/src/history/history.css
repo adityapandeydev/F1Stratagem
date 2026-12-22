@@ -8,7 +8,6 @@
 
 /* circuits */
 .circuit-page .circuit-map-card .track-well { min-height: 0; }
-.circuit-static { width: 100%; height: min(520px, 56vw); display: block; }
 .circuit-drawing { display: block; width: 100%; aspect-ratio: 1.6; margin: 6px 0 8px; background: var(--text); opacity: .85;
   mask-size: contain; mask-repeat: no-repeat; mask-position: center; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; }
 .circuit-drawing.none { background: none; }

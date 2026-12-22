@@ -5,7 +5,10 @@ export interface HistoryCircuit {
   constructor_wins: CircuitWinner[]
   driver_wins: CircuitWinner[]
   layouts: LayoutSpan[]
+  longer_km: number | null
+  pole_wins: number
   races: CircuitRace[]
+  with_pole: number
 }
 export interface CircuitEntry {
   active: boolean

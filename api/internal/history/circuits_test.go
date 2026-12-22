@@ -2,6 +2,23 @@ package history
 
 import "testing"
 
+func TestCircuitFacts(t *testing.T) {
+	who := func(id string) Achiever { return Achiever{Driver: Driver{ID: id}} }
+	pole := who("a")
+	races := []CircuitRace{{Winners: []Achiever{who("b"), who("a")}, Pole: &pole}, {Winners: []Achiever{who("b")}, Pole: &pole}, {Winners: []Achiever{who("a")}}}
+	if known, won := poleWins(races); known != 2 || won != 1 {
+		t.Fatalf("won from pole: %d of %d", won, known)
+	}
+	km := func(v float64) *float64 { return &v }
+	spans := []LayoutSpan{{LayoutID: "one", LengthKm: km(4)}, {LayoutID: "two", LengthKm: km(5.5)}, {LayoutID: "three"}}
+	if d := longer(spans, "one", "two"); d == nil || *d != 1.5 {
+		t.Fatalf("longer: %v", d)
+	}
+	if longer(spans, "one", "three") != nil {
+		t.Fatal("a length that is not known")
+	}
+}
+
 func TestCircuitWinners(t *testing.T) {
 	win := func(driver, team string) Achiever {
 		return Achiever{Driver: Driver{ID: driver, GivenName: driver, FamilyName: "X"}, Constructor: Ref{ID: team, Name: team}}

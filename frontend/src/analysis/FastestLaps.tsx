@@ -11,7 +11,7 @@ import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
-import { PickRace } from './RaceStory'
+import { SeasonFastest, type By } from './SeasonFastest'
 import type { EventFastestLaps } from '../api/types/event-fastest-laps'
 import type { RaceSummary } from '../api/types/season-races'
 import { Tyre } from './Tyre'
@@ -34,12 +34,13 @@ const lapTime = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(3).padS
 const sec = (s: number) => s.toFixed(3)
 const plus = (v: number) => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(3)
 
-/** Fastest laps of one session: the leaderboard, best sectors, the parts of qualifying and the speed traps. */
+/** Fastest laps: a season race by race, or one session: the leaderboard, best sectors, the parts of qualifying and the speed traps. */
 export function FastestLaps({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   const race = races.find(r => r.event.round === round)
   const offered = SESSIONS.filter(s => race?.event.has_sprint || (s.id !== 'sprint' && s.id !== 'sprint_qualifying'))
   const [session, setSession] = useState<LapSession>('qualifying')
-  if (!round) return <PickRace year={year} view="fastest-laps" races={races}/>
+  const [by, setBy] = useState<By>('Drivers'), whole = session === 'race' || session === 'sprint' ? 'race' : 'qualifying'
+  if (!round) return <Hold id={`${year}-season-${whole}`}><SeasonFastest year={year} races={races} session={whole} setSession={setSession} by={by} setBy={setBy}/></Hold>
   const current = offered.some(s => s.id === session) ? session : 'qualifying'
   return <>
     <div className="story-bar"><Segments label="Session" options={offered.map(s => s.label)} value={SESSIONS.find(s => s.id === current)!.label}

@@ -6,13 +6,22 @@ import { Empty } from '../ui/States'
 import { Method } from '../ui/Method'
 import { passPlaces } from '../methods/race'
 import { Segments } from '../championship/Segments'
-import { CircuitMapView } from '../history/CircuitMapView'
+import { usePhone } from '../ui/phone'
+import { Track } from '../components/Track'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventRaceEvents, PassPlaceTurn } from '../api/types/event-race-events'
 
 const ppSub = 'mb-2.5 text-muted text-[13px]'
 
-/** Where the passes were made: a bubble on each numbered turn, at this race or at every race on the layout up to it. */
+/** The circuit with a column where passes were made, as high as their number; the overtaking zones as a thin line beside the road. */
+export function PassMap({ map, zones, marks }: { map: CircuitMap; zones: 'drs' | 'straight_mode'; marks: Record<string, number> }) {
+  const phone = usePhone()
+  return <Track map={map} label="Circuit map: where the passes were made" turns={phone ? Object.keys(marks) : undefined} zones={map.zones.filter(z => z.kind === zones)}
+    pins={map.corners.filter(c => marks[c.number + c.letter]).map(c => { const n = marks[c.number + c.letter]
+      return { at: c.distance_m / map.length_m, value: n, tip: { who: `Turn ${c.number}${c.letter}`, big: String(n), say: n === 1 ? 'pass' : 'passes', tone: '#f2a900' } } })}/>
+}
+
+/** Where the passes were made: a column on each numbered turn, at this race or at every race on the layout up to it. */
 export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'race' | 'sprint' }) {
   const map = useApi(signal => getJson<CircuitMap>(`/api/v1/circuits/${d.event.circuit_id}/map?event=${d.event.event_key}`, signal),
     [d.event.circuit_id, d.event.event_key])
@@ -36,7 +45,7 @@ export function PassPlacesCard({ d, session }: { d: EventRaceEvents; session: 'r
     <div className="gap-5.5 grid grid-cols-[minmax(0,1.6fr)_minmax(260px,1fr)] items-center [&&]:upto-860:grid-cols-[1fr]">
       <div className="pp-map">
         {map.status === 'loading' ? <div className="rounded-[14px] h-[min(460px,52vw)] bg-[color:var(--hatch,var(--panel))] [&&]:upto-860:h-[72vw]"/> : map.status === 'error' ? <Empty>No map of this layout.</Empty>
-          : <CircuitMapView map={map.data} zones={zones} marks={marks} className="circuit h-[min(460px,52vw)] [&&]:upto-860:h-[72vw]"/>}
+          : <PassMap map={map.data} zones={zones} marks={marks}/>}
       </div>
       <div className="pp-list">
         <p className={ppSub}>{placed} of {passes} passes placed · {what}</p>

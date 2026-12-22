@@ -105,9 +105,10 @@
   --personal: #32d74b;
   /* circuit map: a dark road in both themes (the speed colours need it); the panel around it follows the theme */
   --map-bg: #0c0e13; --map-line: rgb(255 255 255 / 5%);
-  --road-glow: rgb(124 140 255 / 25%); --road-edge: #282b35; --road: #11131a; --road-plain: #868b9d;
-  --pit-under: rgb(11 13 19 / 90%); --pit-line: #9aa0b4;
+  --road-glow: rgb(124 140 255 / 25%); --road-edge: #282b35; --road-plain: #868b9d;
   --turn-bg: #101219; --turn-stroke: #444754; --turn-text: #c8cbd3;
+  /* the drawn tracks */
+  --track-casing: #07080c; --track-road: #7d8292; --track-line: #ffffff; --track-glow: #4c5cff; --track-flag: #0c0e14; --track-text: #c3c6d2; --track-halo: #0d0f14;
   --label-bg: #0b0d13; --label-text: #ffffff; --car-ring: #0a0b0e;
   /* the brand (design/brand.md): titanium and ember on dark, ink and a deeper ember on light */
   --sig-ink: #e9e6df; --sig-ember: #ff5a2c; --sig-light: #ffffff;
@@ -145,9 +146,9 @@
   --better: #0b9a84; --worse: #d42a55;
   --personal: #1b8a3a;
   --map-bg: #fafafc; --map-line: rgb(17 19 24 / 8%);
-  --road-glow: rgb(61 71 201 / 12%); --road-edge: #c9ccd6; --road: #2a2d37; --road-plain: #9aa0b0;
-  --pit-under: #ffffff; --pit-line: #6a6f7c;
+  --road-glow: rgb(61 71 201 / 12%); --road-edge: #c9ccd6; --road-plain: #9aa0b0;
   --turn-bg: #ffffff; --turn-stroke: #c9ccd6; --turn-text: #3a3e4a;
+  --track-casing: #23262f; --track-road: #a3a8b6; --track-line: #3a3e4a; --track-glow: #aeb6ff; --track-flag: #ffffff; --track-text: #3a3e4a; --track-halo: #f6f6f9;
   --label-bg: #ffffff; --label-text: #111318; --car-ring: #ffffff;
 }
 /* no text caret outside fields, even with the browser's caret browsing (F7) on */
@@ -223,7 +224,11 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .track-well { flex: 1; display: flex; flex-direction: column; justify-content: center; background: var(--map-bg); border: 1px solid var(--map-line); border-radius: 20px; overflow: hidden; }
 .circuit { display: block; width: 100%; margin-block: auto; }
 .circuit text { text-anchor: middle; }
-.turn-number { fill: var(--turn-text); font-size: 10.5px; font-weight: 650; }
+.track text { text-anchor: middle; pointer-events: none; }
+.track-turn { fill: var(--track-text); font-size: 13px; font-weight: 650; paint-order: stroke; stroke: var(--track-halo); stroke-width: 4px; stroke-linejoin: round; font-variant-numeric: tabular-nums; }
+.track-turn.strong { fill: var(--text); font-size: 14px; font-weight: 700; }
+.track-turn.on { fill: var(--canvas); stroke: none; }
+.track-flag { fill: var(--text); font-size: 11.5px; font-weight: 700; }
 .speed-key { gap: 8px; font-size: 11.5px; color: var(--muted); }
 .speed-key i { width: clamp(68px,11vw,180px); height: 5px; border-radius: 6px; background: linear-gradient(90deg,#9650ff,#506eff,#28c8ff,#32e68c,#ffd60a,#ff7828); }
 footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 12px; }
@@ -308,11 +313,7 @@ th:nth-child(n+3), td:nth-child(n+3) { text-align: right; }
 .circuit .car:is(:hover, :focus-visible) { filter: drop-shadow(0 0 6px #fff); }
 
 /* circuit map parts (colours per theme above) */
-.road-glow { stroke: var(--road-glow); } .road-edge { stroke: var(--road-edge); } .road { stroke: var(--road); } .road-plain { stroke: var(--road-plain); }
-.pit-under { stroke: var(--pit-under); } .pit-line { stroke: var(--pit-line); }
-.zone-line { stroke: #fff; opacity: .2; fill: none; }
 .track-source { margin: 0; padding: 0 18px 10px; font-size: 11px; color: var(--muted); }
-.turn-dot { fill: var(--turn-bg); stroke: var(--turn-stroke); }
 .tabs { position: relative; }
 .tabs .navigation-pill { position: absolute; pointer-events: none; border-radius: 99px; background: var(--tab-ink); box-shadow: var(--tab-ink-shadow); transform-origin: left center; padding: 0; }
 

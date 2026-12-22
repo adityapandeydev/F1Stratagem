@@ -5,7 +5,7 @@ import { Method } from '../ui/Method'
 import { cpApex, cpCorner, cpSections } from '../methods/car'
 import { api, getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
-import { H, W, projector } from '../components/circuit'
+import { Track } from '../components/Track'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -14,7 +14,6 @@ import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
-import { PickRace } from './RaceStory'
 import { count } from './Tyre'
 import { LapCompare } from './LapCompare'
 import { EnvelopeCard } from './Envelope'
@@ -27,7 +26,7 @@ import { HeatLegend } from './HeatLegend'
 import { CarThroughSeason, WhoGetsWhat } from './EnvelopeSeason'
 import type { RaceSummary } from '../api/types/season-races'
 import type { CornerDriver, EventCorners } from '../api/types/event-corners'
-import { CornerMatrix, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
+import { CornerMatrix, HEAT_FULL, KindTable, KINDS, KIND_NAMES, SectionLeadersRow, sectionName } from './CarProfileViews'
 import { cornerSpeedTable } from './tables'
 import { tip } from '../ui/tip'
 
@@ -42,8 +41,7 @@ const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
 export function CarProfile({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
-  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null ? <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><WhoGetsWhat year={year}/>
-    <PickRace year={year} view="car-profile" races={races}/></>
+  return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null ? <><SeasonProfile year={year} races={races}/><EnvelopeCard year={year}/><CarThroughSeason year={year}/><WhoGetsWhat year={year}/></>
     : <RaceProfile year={year} round={round} race={races.find(r => r.event.round === round)}/>}</Hold>
 }
 
@@ -133,10 +131,8 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
   const open = (turn: string) => { go(turns.findIndex(t => t.turn === turn)); setShow('One corner') }
   const switcher = <Segments label="Show" options={['All corners', 'One corner'] as const} value={show} change={setShow}/>
   if (show === 'All corners') return <Card className="champ-full" eyebrow="Corners" title="Every corner, apex speed" table={cornerSpeedTable(d, year)} actions={switcher}>
-    <p className="pace-legend text-muted"><span className="fl-best">Purple</span>: quickest through the turn, in km/h. Other cells: km/h slower than
-      the quickest. Click a turn to open it on the map with braking points and the fastest each season.</p>
     <CornerMatrix d={d} year={year} open={open}/>
-    <Method m={cpApex}/>
+    <Method m={cpApex} c={{ full: HEAT_FULL }} lead="Purple: the quickest through the turn, in km/h. The others: km/h slower than it. Click a turn to open it on the map."/>
   </Card>
   return <Card className="champ-full" eyebrow="Corners" title="Every corner" table={cornerSpeedTable(d, year)} actions={switcher}>
     <div className="story-bar gap-3 flex flex-wrap items-center justify-between">
@@ -150,7 +146,7 @@ function TurnsCard({ d, year, map }: { d: EventCorners; year: number; map: Retur
         caption={marked ? `Highlight: ${marked.driver.code}` : 'Highlight a driver'} value={mark} options={options} onChange={setMark}/></div>
     </div>
     <div className="gap-5 grid grid-cols-[minmax(0,1.25fr)_minmax(300px,1fr)] items-start [&&]:upto-900:grid-cols-[1fr]" onKeyDown={e => { if (e.key === 'ArrowLeft') go(i - 1); if (e.key === 'ArrowRight') go(i + 1) }}>
-      <div className="p-2 rounded-[14px] bg-(color:--map-bg)">{map.status === 'ok' && map.data.kind !== 'outline'
+      <div>{map.status === 'ok' && map.data.kind !== 'outline'
         ? <TurnMap map={map.data} current={turns[i].turn} turns={turns.map(t => t.turn)} pick={t => go(turns.findIndex(x => x.turn === t))}/>
         : <Empty>{map.status === 'loading' ? 'Loading the map…' : 'No map of this layout yet.'}</Empty>}</div>
       <div className="overflow-hidden" aria-live="polite">
@@ -223,28 +219,9 @@ function useMap(d: EventCorners) {
 
 /** The layout's road with every turn numbered; the current turn's stretch lit. */
 function TurnMap({ map, current, turns, pick }: { map: CircuitMap; current: string; turns: string[]; pick: (turn: string) => void }) {
-  const project = projector(map.rotation, map.points.map(p => p[0]), map.points.map(p => p[1]))
-  const pts = map.points.map(([x, y]) => project(x, y))
-  const path = 'M' + pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L') + ' Z'
-  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length
-  const corner = map.corners.find(c => c.number + c.letter === current)
-  const step = map.length_m / Math.max(pts.length, 1)
-  const lit = corner ? pts.filter((_, k) => Math.abs(k * step - corner.distance_m) <= 90) : []
-  return <svg className="circuit circuit-static h-auto" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Circuit map, turn ${current}`}>
-    <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-      <path d={path} className="road-edge" strokeWidth="24"/>
-      <path d={path} className="road" strokeWidth="20"/>
-      {lit.length > 1 && <path className="stroke-ink" strokeWidth="12" d={'M' + lit.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' L')}/>}
-    </g>
-    {map.corners.filter(c => turns.includes(c.number + c.letter)).map(c => {
-      const name = c.number + c.letter
-      const [x0, y0] = project(c.x, c.y)
-      const a = Math.atan2(y0 - cy, x0 - cx)
-      return <g key={name} className={'cp-turn-dot cursor-pointer' + (name === current ? ' on' : '')} transform={`translate(${x0 + Math.cos(a) * 29} ${y0 + Math.sin(a) * 29})`}
-        onClick={() => pick(name)} role="button" aria-label={`Turn ${name}`}>
-        <circle r={name === current ? 14 : 10} className="turn-dot"/><text className="turn-number" y="3.8">{name}</text></g>
-    })}
-  </svg>
+  const corner = map.corners.find(c => c.number + c.letter === current), at = (corner?.distance_m ?? 0) / map.length_m, near = 90 / map.length_m
+  return <Track map={map} label={`Circuit map, turn ${current}`} turns={turns} turn={current} pick={pick}
+    stretches={corner ? [{ id: current, from: (at - near + 1) % 1, to: (at + near) % 1, tone: 'var(--text)' }] : []}/>
 }
 
 /** The season: who is best in each type of corner, and each circuit's mix of straights and corners (the cars it suits: the Circuit fit view). */

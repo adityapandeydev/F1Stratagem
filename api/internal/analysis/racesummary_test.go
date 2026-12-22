@@ -9,6 +9,22 @@ import (
 func num(n int) *int        { return &n }
 func text(s string) *string { return &s }
 
+func TestCarStops(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	p := func(id string, lane, loss *float64, long bool) PitStop {
+		return PitStop{Driver: LapDriver{ID: id}, PitLaneS: lane, LossS: loss, Long: long}
+	}
+	one := 1
+	stops := []PitStop{p("a", f(29), f(20), false), p("a", f(31), nil, false), p("a", f(44), f(70), true), p("x", f(30), nil, false)}
+	got := carStops([]CarStops{{Driver: LapDriver{ID: "a"}, Finish: &one}, {Driver: LapDriver{ID: "b"}}}, stops)
+	if len(got) != 3 || got[0].Stops != 3 || got[0].Measured != 2 || *got[0].LossS != 90 || got[1].Stops != 0 || got[1].LossS != nil || got[2].Driver.ID != "x" || got[2].Finish != nil {
+		t.Fatalf("%+v", got)
+	}
+	if m := middleStop(stops); m == nil || *m != 30 {
+		t.Fatalf("middle %v", m)
+	}
+}
+
 func TestPassTally(t *testing.T) {
 	p := func(lap, place int) RacePass { return RacePass{Lap: lap, Position: place} }
 	got := passTally([]RacePass{p(3, 9), p(20, 1), p(22, 11), p(29, 4), p(30, 12)}, []Neutralisation{{Kind: "sc", FromLap: num(8), ToLap: num(10)}, {Kind: "red"}}, 40, 10)

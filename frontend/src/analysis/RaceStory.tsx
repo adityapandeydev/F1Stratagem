@@ -5,7 +5,6 @@ import { Method } from '../ui/Method'
 import { storyGaps } from '../methods/race'
 import { SeasonEventsCards } from './RaceEvents'
 import { RaceSummaryCard } from './RaceSummary'
-import { Link } from 'react-router'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -61,16 +60,6 @@ function build(data: EventLaps): Driver[] {
   })
 }
 
-/** Pick a race first: the laps views are per race. */
-export function PickRace({ year, view, races }: { year: number; view: string; races: RaceSummary[] }) {
-  const ran = races.filter(r => r.event.season >= 2018)
-  return <Card share={false} className="champ-full" eyebrow="Pick a race" title={`${year} races`}>
-    {!ran.length ? <Empty>Lap data starts in 2018: there are no laps for {year}.</Empty>
-      : <div className="gap-2 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">{ran.map(r => <Link className="px-3 py-2.5 gap-2.5 rounded-xl border border-line flex items-center text-ink no-underline font-semibold text-[13px] hover:border-muted" key={r.event.round} to={`/analysis/${year}/${view}?race=${r.event.round}`}>
-        <small className="text-muted min-w-[3.4ch]">R{r.event.round}</small>{shortName(r.event.name)}</Link>)}</div>}
-  </Card>
-}
-
 function useRaceLaps(year: number, round: number, session: 'race' | 'sprint') {
   const state = useApi(signal => api.laps(eventKey(year, round), session, [], signal), [year, round, session])
   const drivers = useMemo(() => state.status === 'ok' ? build(state.data) : [], [state])
@@ -98,7 +87,7 @@ export function RaceStory({ year, round, races }: { year: number; round?: number
   const race = races.find(r => r.event.round === round)
   const shown = shownSession(race, session)
   return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{!round
-    ? <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/><PickRace year={year} view="race-story" races={races}/></>
+    ? <><SeasonTraffic year={year}/><SeasonConsistency year={year}/><SeasonEventsCards year={year} races={races}/></>
     : <RaceStoryFor year={year} round={round} session={shown} race={race} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
 
@@ -239,7 +228,7 @@ export function Strategies({ year, round, races }: { year: number; round?: numbe
   const [session, setSession] = useState<'Race' | 'Sprint'>('Race')
   const race = races.find(r => r.event.round === round), shown = shownSession(race, session)
   return <Hold id={!round ? 'season' : `${year}-${round}-${shown}`}>{!round
-    ? <><SeasonStrategies year={year} races={races}/><PickRace year={year} view="strategies" races={races}/></>
+    ? <><SeasonStrategies year={year} races={races}/></>
     : <StrategiesFor year={year} round={round} session={shown} switcher={<SessionSwitch race={race} session={shown} set={setSession}/>}/>}</Hold>
 }
 

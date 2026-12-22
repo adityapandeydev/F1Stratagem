@@ -7,7 +7,7 @@ import { Method } from '../ui/Method'
 import { fastestOwners } from '../methods/race'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
-import { projector, W, H } from '../components/circuit'
+import { Track } from '../components/Track'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventFastestLaps, FastLapDriver } from '../api/types/event-fastest-laps'
 import { Tyre } from './Tyre'
@@ -30,8 +30,6 @@ export function useSectorMap(event?: EventFastestLaps['event'], best?: EventFast
     if (map.status === 'loading' || (map.status === 'ok' && !map.data)) return 'loading' as const
     if (map.status === 'error' || !map.data) return null
     const m = map.data, pts = m.points
-    const project = projector(m.rotation, pts.map(p => p[0]), pts.map(p => p[1]))
-    const xy = pts.map(([x, y]) => project(x, y))
     // time along the lap from the measured speed trace
     const cum = [0]
     for (let i = 1; i < pts.length; i++) {
@@ -40,10 +38,8 @@ export function useSectorMap(event?: EventFastestLaps['event'], best?: EventFast
     }
     const total = cum.at(-1) || 1
     const s1 = best?.s1 ?? 1, s2 = best?.s2 ?? 1, s3 = best?.s3 ?? 1, sum = s1 + s2 + s3
-    const cut1 = cum.findIndex(c => c / total >= s1 / sum), cut2 = cum.findIndex(c => c / total >= (s1 + s2) / sum)
-    const path = (a: number, z: number) => xy.slice(a, z + 1).map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')
-    const xs = xy.map(p => p[0]), ys = xy.map(p => p[1]), left = Math.min(...xs), top = Math.min(...ys)
-    return { box: `${left} ${top} ${Math.max(...xs) - left} ${Math.max(...ys) - top}`, whole: path(0, xy.length - 1), start: xy[0], parts: [[0, cut1], [cut1, cut2], [cut2, xy.length - 1]].map(([a, z]) => ({ path: path(a, z), middle: xy[Math.floor((a + z) / 2)] })) }
+    const line = (share: number) => Math.max(0, cum.findIndex(c => c / total >= share)) / pts.length
+    return { map: m, cuts: [0, line(s1 / sum), line((s1 + s2) / sum), 1] }
   }, [map, best])
 }
 export type SectorMap = ReturnType<typeof useSectorMap>
@@ -53,21 +49,12 @@ export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps
   const b = data.best
   const owner = (k: 's1' | 's2' | 's3') => b[k] == null ? undefined : rows.find(r => r[k] != null && Math.abs(r[k]! - b[k]!) < 1e-6)
   const owners = (['s1', 's2', 's3'] as const).map(k => ({ k, r: owner(k), t: b[k] }))
+  const look = (r?: Row) => r ? { style: colour(r.driver.team.name, year, r.step) } : { tone: 'var(--track-road)' }
   return <Card eyebrow="Sectors" title="Who owned each sector" actions={<span className="px-2.5 py-1 rounded-pill border border-[color-mix(in_srgb,#ffd60a_50%,transparent)] text-[#d9a91a] text-[11px] font-[650] whitespace-nowrap" {...tip({ who: 'Approximate', text: "The map has no sector lines: they are placed by each sector's share of the lap time." })}>sector bounds approximate</span>}>
     {map === 'loading' ? <div className="aspect-[878/475]"/> : !map ? <OwnerList owners={owners} year={year}/> :
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block" role="img" aria-label="The circuit coloured by who set each sector's best time">
-        <path d={map.whole} className="fill-none stroke-line stroke-14 [stroke-linecap:round] [stroke-linejoin:round]"/>
-        {map.parts.map(({ path }, i) => { const o = owners[i]
-          return <g key={i} className="tint" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
-            <path d={path} className="fill-none stroke-(color:--series) stroke-14 [stroke-linecap:round] [stroke-linejoin:round] opacity-22 [filter:blur(4px)]"/><path d={path} className="fill-none stroke-(color:--series) stroke-5 [stroke-linecap:round] [stroke-linejoin:round]"/>
-          </g> })}
-        <circle cx={map.start[0]} cy={map.start[1]} r="5" className="fill-ink stroke-canvas stroke-2" {...tip('Start and finish line')}/>
-        {map.parts.map(({ middle: [cx, cy] }, i) => { const o = owners[i], label = `S${i + 1} · ${o.r?.driver.code ?? '–'}${o.t != null ? ' ' + sec(o.t) : ''}`
-          return <g key={'l' + i} className="tint" style={o.r ? colour(o.r.driver.team.name, year, o.r.step) : undefined}>
-            <rect x={cx - label.length * 3.6 - 10} y={cy - 13} width={label.length * 7.2 + 20} height="26" rx="13" className="fill-[color-mix(in_srgb,var(--canvas)_88%,transparent)] stroke-(color:--series) stroke-[number:1.5]"/>
-            <text x={cx} y={cy + 4.5} textAnchor="middle" className="fill-ink text-[12.5px] font-[750]">{label}</text>
-          </g> })}
-      </svg>}
+      <Track map={map.map} label="The circuit coloured by who set each sector's best time" cuts={map.cuts.slice(1, 3)}
+        stretches={owners.map(({ r }, i) => ({ id: i, from: map.cuts[i], to: map.cuts[i + 1], ...look(r) }))}
+        flags={owners.map(({ r, t }, i) => ({ at: (map.cuts[i] + map.cuts[i + 1]) / 2, label: `S${i + 1} ${r?.driver.code ?? '–'}${t != null ? ' ' + sec(t) : ''}`, ...look(r) }))}/>}
     <Method m={fastestOwners}/>
   </Card>
 }
@@ -75,10 +62,7 @@ export function SectorOwners({ data, rows, year, map }: { data: EventFastestLaps
 /** One sector lit on the small circuit. */
 export function SectorPlace({ map, n }: { map: SectorMap; n: number }) {
   if (!map || map === 'loading') return <span/>
-  return <svg viewBox={map.box} className="w-full h-20 block overflow-visible" aria-hidden="true">
-    <path d={map.whole} className="fill-none stroke-quiet opacity-40 stroke-[3.5px] [vector-effect:non-scaling-stroke] [stroke-linejoin:round]"/>
-    <path d={map.parts[n].path} className="fill-none stroke-(color:--fastest) stroke-5 [vector-effect:non-scaling-stroke] [stroke-linecap:round] [stroke-linejoin:round] [filter:drop-shadow(0_0_16px_var(--fastest))]"/>
-  </svg>
+  return <Track map={map.map} small label={`Sector ${n + 1}`} stretches={[{ id: n, from: map.cuts[n], to: map.cuts[n + 1], tone: 'var(--fastest)' }]}/>
 }
 
 function OwnerList({ owners, year }: { owners: { k: string; r?: Row; t: number | null }[]; year: number }) {

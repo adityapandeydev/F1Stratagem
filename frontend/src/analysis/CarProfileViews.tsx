@@ -6,16 +6,16 @@ import { Empty } from '../ui/States'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
-import { H, W, projector } from '../components/circuit'
+import { Track, type Flag } from '../components/Track'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { CornerDriver, CornerSection, EventCorners } from '../api/types/event-corners'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
 
-const tintClass = 'transition-[opacity] duration-250 [&.dim]:opacity-14'
-
 export const KINDS = ['slow', 'medium', 'fast', 'straight'] as const
 export const KIND_NAMES: Record<string, string> = { straight: 'Straights', slow: 'Slow corners', medium: 'Medium corners', fast: 'Fast corners', flat: 'Flat out' }
+/** The four kinds of section as line colours. */
+export const KIND_TONES: Record<string, string> = { slow: '#e24d8b', medium: '#d28e05', fast: '#00a888', straight: '#338ced', flat: '#8fc1f5' }
 const KIND_SHORT: Record<string, string> = { straight: 'Straight', slow: 'Slow', medium: 'Medium', fast: 'Fast', flat: 'Flat out' }
 
 export const sectionName = (s: CornerSection) => s.turns.length === 0 ? KIND_SHORT[s.kind]
@@ -84,43 +84,20 @@ export function SectionLeadersRow({ d, year, map, mapLoading }: { d: EventCorner
 
 function SectionMap({ d, year, map, own, steps, focus, byKind }: { d: EventCorners; year: number; map: CircuitMap; own: (CornerDriver | null)[];
   steps: Map<string, number>; focus: string; byKind: boolean }) {
-  const project = projector(map.rotation, map.points.map(p => p[0]), map.points.map(p => p[1]))
-  const pts = map.points.map(([x, y]) => project(x, y))
-  // distance along the drawn line, scaled to the layout's length, so a section's metres find its stretch of road
-  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]))
-  const scale = map.length_m / Math.max(cum[cum.length - 1], 1)
-  const stretch = (a: number, b: number) => pts.filter((_, i) => cum[i] * scale >= a - 8 && cum[i] * scale <= b + 8)
-  const line = (p: [number, number][]) => 'M' + p.map(q => q[0].toFixed(1) + ',' + q[1].toFixed(1)).join(' L')
-  const path = line(pts) + ' Z'
-  const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length
-  const start = pts[0]
-  return <svg className="circuit circuit-static rounded-2xl h-auto bg-(color:--map-bg)" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Circuit map, each section in the colour of the driver quickest there">
-    <g fill="none" strokeLinejoin="round" strokeLinecap="round">
-      <path d={path} className="road-edge" strokeWidth="22"/>
-      {d.sections.map((s, i) => {
-        const p = stretch(s.start_m, s.end_m), x = own[i]
-        if (p.length < 2) return null
-        const dim = focus && x?.driver.number !== focus
-        return <g key={s.index} className={`${tintClass} tint` + (dim ? ' dim' : '')} style={x ? colour(x.driver.team.name, year, steps.get(x.driver.number)) : undefined} {...tip({ who: sectionName(s), side: KIND_SHORT[s.kind], big: x?.driver.code ?? '–', say: x ? `quickest here, ${teamDisplayName(x.driver.team.name, year)}` : 'nobody measured here' })}>
-          <path d={line(p)} className={`[&.cpx-own]:stroke-(color:--series) [&.cpx-own]:[filter:drop-shadow(0_0_6px_var(--series))] ${byKind ? 'cpx-kind-' + s.kind : 'cpx-own'}`} strokeWidth="8"/>
-          {!byKind && <path d={line(p)} className={'opacity-90 cpx-kind-' + s.kind} strokeWidth="2" strokeDasharray="2 6"/>}
-        </g>
-      })}
-    </g>
-    <rect x={start[0] - 3} y={start[1] - 10} width="6" height="20" rx="2" className="fill-white"/>
-    {d.sections.map((s, i) => {
-      const p = stretch(s.start_m, s.end_m), x = own[i]
-      if (p.length < 2 || !x) return null
-      const [mx, my] = p[p.length >> 1], a = Math.atan2(my - cy, mx - cx)
-      const lx = mx + Math.cos(a) * 30, ly = my + Math.sin(a) * 22
-      const label = `${x.driver.code} · ${sectionName(s)}`
-      const w = label.length * 6.3 + 16
-      return <g key={s.index} className={`${tintClass} tint` + (focus && x.driver.number !== focus ? ' dim' : '')} style={colour(x.driver.team.name, year, steps.get(x.driver.number))}
-        transform={`translate(${lx.toFixed(1)} ${ly.toFixed(1)})`}>
-        <rect className="fill-[rgb(10_11_16/88%)] stroke-(color:--series) stroke-[number:1.2]" x={-w / 2} y="-11" width={w} height="22" rx="11"/><text className="fill-white text-[11px] font-[750]" y="4">{label}</text>
-      </g>
-    })}
-  </svg>
+  const length = d.length_m ?? map.length_m
+  const look = (x: CornerDriver) => colour(x.driver.team.name, year, steps.get(x.driver.number))
+  // one flag for each run of sections with the same quickest driver, in the middle of the run
+  const flags: Flag[] = []
+  for (let i = 0; i < own.length;) {
+    const x = own[i]; let j = i + 1
+    while (j < own.length && own[j]?.driver.number === x?.driver.number) j++
+    if (x) flags.push({ at: (d.sections[i].start_m + d.sections[j - 1].end_m) / 2 / length, label: x.driver.code, style: look(x), dim: !!focus && x.driver.number !== focus })
+    i = j
+  }
+  return <Track map={map} label={byKind ? 'Circuit map: straights, slow, medium and fast corners' : 'Circuit map, each section in the colour of the driver quickest there'} flags={byKind ? undefined : flags}
+    stretches={d.sections.flatMap((s, i) => { const x = own[i]
+      return x || byKind ? [{ id: s.index, from: s.start_m / length, to: Math.min(1, s.end_m / length), dim: !!focus && x?.driver.number !== focus, ...(byKind ? { tone: KIND_TONES[s.kind] } : { style: look(x!) }),
+        tip: { who: sectionName(s), side: KIND_SHORT[s.kind], big: x?.driver.code ?? '–', say: x ? `quickest here, ${teamDisplayName(x.driver.team.name, year)}` : 'nobody measured here' } }] : [] })}/>
 }
 
 /** Time lost to the best in each kind of section: a team's quicker driver, or every driver; bars per kind, the least lost in purple. */
@@ -166,11 +143,15 @@ export function KindTable({ d, year }: { d: EventCorners; year: number }) {
 }
 
 /** Every corner at once: drivers down, turns across, each cell the km/h lost to the quickest through that turn. */
+/** This many km/h from the middle car give the full colour. */
+export const HEAT_FULL = 12
+
 export function CornerMatrix({ d, year, open }: { d: EventCorners; year: number; open: (turn: string) => void }) {
   const steps = driverSteps(d)
   const turns = d.turns.filter(t => t.speeds.some(v => v != null))
   const rows = d.drivers.map((x, k) => ({ x, k })).sort((a, b) => a.x.lap_time_s - b.x.lap_time_s)
-  return <div className="tg-table-wrap"><table className="tg-table cpx-matrix">
+  const middles = new Map(turns.map(t => { const v = t.speeds.filter(s => s != null).sort((a, b) => a - b); return [t.turn, (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2] }))
+  return <div className="tg-table-wrap"><table className="tg-table vt cpx-matrix">
     <thead><tr><th>Driver</th>{turns.map(t => <th key={t.turn}>
       <button type="button" className="cp-sort hover:text-ink" onClick={() => open(t.turn)} {...tip(`Open turn ${t.turn}`)}>T{t.turn}</button>
       <small className={'tracking-normal normal-case font-[650] block text-[9.5px] cpx-kind-' + t.kind}>{KIND_SHORT[t.kind]}</small></th>)}</tr></thead>
@@ -178,10 +159,10 @@ export function CornerMatrix({ d, year, open }: { d: EventCorners; year: number;
       <td><span className="pace-team tint" style={colour(x.driver.team.name, year, steps.get(x.driver.number))}><i/>{x.driver.code}</span></td>
       {turns.map(t => {
         const v = t.speeds[k]
-        if (v == null) return <td key={t.turn}><span className="cpx-cell none">–</span></td>
-        const g = t.best - v, top = g < 0.5
-        return <td key={t.turn}><span className={'cpx-cell fl-num' + (top ? ' top' : '')} style={{ '--g': Math.min(1, g / 12) } as CSSProperties}
-          {...tip({ who: x.driver.code, side: `Turn ${t.turn}`, big: `${Math.round(v)} km/h`, say: top ? 'the quickest here' : `${g.toFixed(1)} km/h below the quickest` })}>{top ? Math.round(t.best) : '−' + g.toFixed(1)}</span></td>
+        if (v == null) return <td key={t.turn} className="v-none">–</td>
+        const g = t.best - v, top = g < 0.5, by = v - middles.get(t.turn)!
+        return <td key={t.turn} className={'fl-num v-heat' + (by < 0 ? ' worse' : '') + (top ? ' fl-best' : '')} style={{ '--h': Math.min(1, Math.abs(by) / HEAT_FULL) } as CSSProperties}
+          {...tip({ who: x.driver.code, side: `Turn ${t.turn}`, big: `${Math.round(v)} km/h`, say: top ? 'the quickest here' : `${g.toFixed(1)} km/h below the quickest`, foot: `${Math.abs(by).toFixed(1)} km/h ${by < 0 ? 'below' : 'above'} the middle car` })}>{top ? Math.round(t.best) : '−' + g.toFixed(1)}</td>
       })}
     </tr>)}
     <tr className="cpx-best"><td>Quickest</td>{turns.map(t => <td key={t.turn} className="fl-num">{Math.round(t.best)}</td>)}</tr></tbody>

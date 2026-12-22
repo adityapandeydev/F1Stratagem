@@ -46,8 +46,10 @@ export const mates = method({ id: 'mates', area: 'Drivers', card: 'Teammates hea
 
 const MATE_QUALI: Part = ['Qualifying', 'The two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.']
 const MATE_RACE: Part = ['Race and sprint', <>Each driver's <T k="racePace">race pace</T>, as in the race pace view.</>]
-export const mateGaps = method({ id: 'mate-gaps', area: 'Drivers', card: 'Pace gap to the teammate, one race', at: at('teammates'), parts: () => [
-  MATE_QUALI, MATE_RACE, ['Bars', 'Each points to the quicker driver.']] })
+export const mateGaps = method({ id: 'mate-gaps', area: 'Drivers', card: 'Session by session, one race', at: at('teammates'), parts: () => [
+  MATE_QUALI, MATE_RACE, ['Bars', 'Each points to the quicker driver: up for the name on the left, down for the one on the right. The tallest is the largest gap of the weekend.'],
+  ['The score', 'In how many of the sessions shown each was the quicker one.'],
+  ['Closest and furthest', "The pair's average gap over its sessions, whoever was ahead."]] })
 
 export const mateRaces = method<{ how: string }>({ id: 'mate-races', area: 'Drivers', card: 'Teammates, race by race', at: at('teammates'), parts: c => [
   MATE_QUALI, MATE_RACE,

@@ -18,6 +18,19 @@
         "corners_source": {
           "type": "string"
         },
+        "heights_m": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "number"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "kind": {
           "type": "string"
         },
@@ -82,6 +95,7 @@
         "corner_fit_m",
         "corners",
         "corners_source",
+        "heights_m",
         "kind",
         "layout_id",
         "length_m",

@@ -8,7 +8,7 @@ import { ocHarder, ocMore, ocNormal, ocWhere } from '../methods/race'
 import { Empty } from '../ui/States'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
-import { CircuitMapView } from '../history/CircuitMapView'
+import { PassMap } from './PassPlaces'
 import { eventKey } from '../seasons/shared'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { PassingCircuit, PassingRace, SeasonCircuitPassing } from '../api/types/season-circuit-passing'
@@ -195,8 +195,8 @@ function OneCircuit({ d, c, pick }: { d: SeasonCircuitPassing; c: PassingCircuit
     actions={<div className="analysis-pickers"><ChampionshipPicker docked={false} label="Circuit" caption={c.place} value={c.event.circuit_id}
       options={d.circuits.map(x => ({ id: x.event.circuit_id, label: x.place })).sort((x, y) => x.label.localeCompare(y.label))} onChange={pick}/></div>}>
     <div data-whole="" className="gap-10 grid grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] items-center [&&]:upto-1100:gap-6 [&&]:upto-1100:grid-cols-[minmax(0,1fr)]">
-      <div className="h-[470px] [&&]:upto-700:h-[72vw]">{map.status === 'loading' ? null : map.status === 'error' ? <Empty>No map of this layout.</Empty>
-        : <CircuitMapView map={map.data} zones={d.season >= 2026 ? 'straight_mode' : 'drs'} marks={nb ? Object.fromEntries(b) : undefined} className="circuit h-[470px] min-h-0 [&&]:upto-700:h-[72vw] [&&]:upto-620:min-h-42.5"/>}</div>
+      <div className="min-h-[clamp(200px,30vw,440px)]">{map.status === 'loading' ? null : map.status === 'error' ? <Empty>No map of this layout.</Empty>
+        : <PassMap map={map.data} zones={d.season >= 2026 ? 'straight_mode' : 'drs'} marks={Object.fromEntries(b)}/>}</div>
       <div>
         <YearsKey races={c.races} before={c.before != null && `average before ${d.season}`}/>
         <Years races={c.races} current={r => r.season === d.season} average={c.before}/>

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"testing"
 	"time"
 
@@ -612,6 +613,15 @@ func TestCircuitMap(t *testing.T) {
 				'[[1, 2, 200], [3, 4, 210]]', '[{"number": 1, "letter": "", "x": 1, "y": 2, "distance_m": 0}]', 'official map', 3.5,
 				case when scope_key = 'yas_marina/2021' then '[[5, 6], [7, 8]]'::jsonb end, 'pit stop'
 			from analysis.outputs where kind = 'circuits.maps'`,
+		// two drivers' heights on the newest layout: the middle of them is drawn, above the lowest point
+		`insert into analysis.outputs (stage, kind, scope_key, fingerprint, inputs, current)
+			values ('measurement', 'corners', '2025-24', 't', '{}', true)`,
+		`insert into analysis.corner_sessions (output_id, session_id, event_key, season, round, session, layout_id, measured)
+			select id, 's', '2025-24', 2025, 24, 'qualifying', 'yas_marina/2021', true from analysis.outputs where kind = 'corners'`,
+		`insert into analysis.corner_driver_traces (output_id, session_id, driver_number, driver_code, team_name, lap_time_s, step_m,
+			speed, throttle, time_s, top_speed, height_m)
+			select id, 's', n, n, 'T', 80, 10, '{1,1}', '{1,1}', '{0,1}', 300, h::real[]
+			from analysis.outputs, (values ('1', '{10,24}'), ('44', '{12,26}')) d(n, h) where kind = 'corners'`,
 	} {
 		if _, err := e.pool.Exec(ctx, q); err != nil {
 			t.Fatal(err)
@@ -621,8 +631,12 @@ func TestCircuitMap(t *testing.T) {
 	if m.LayoutID != "yas_marina/2021" || m.Match != "newest" || len(m.Points) != 2 || m.Points[1][2] != 210 || m.Pit == nil || len(*m.Pit) != 2 || m.Corners[0].Number != 1 {
 		t.Fatalf("newest: %+v", m)
 	}
+	// 11 and 25 m, each point the mean of the seven around it: 19 against 17
+	if m.HeightsM == nil || !slices.Equal(*m.HeightsM, []float64{2, 0}) {
+		t.Fatalf("heights: %v", m.HeightsM)
+	}
 	old := get[history.CircuitMap](t, b, "/api/v1/circuits/yas_marina/map?event=2020-17", "circuit-map")
-	if old.LayoutID != "yas_marina/pre-2021" || old.Match != "event" || old.Pit != nil {
+	if old.LayoutID != "yas_marina/pre-2021" || old.Match != "event" || old.Pit != nil || old.HeightsM != nil {
 		t.Fatalf("2020: %+v", old)
 	}
 	// a weekend with no known layout yet: the newest map

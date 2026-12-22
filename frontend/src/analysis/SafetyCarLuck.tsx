@@ -1,6 +1,6 @@
 // Who each safety car, virtual safety car and red flag of a Grand Prix moved: places counting the stops still owed, just
 // before it and at the end of the first green lap after it.
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { api, getJson } from '../api/client'
 import { useApi } from '../api/useApi'
 import type { EventSafetyCarLuck, SafetyCarCar, SafetyCarPeriod } from '../api/types/event-safety-car-luck'
@@ -12,11 +12,16 @@ import { Card } from '../ui/Card'
 import { Method, type Note } from '../ui/Method'
 import { count } from './Tyre'
 import { tip } from '../ui/tip'
+import { useWidth } from '../ui/width'
+import { TONES } from './LapTape'
+import { CarAbove } from './StopRoad'
+import { Tile } from './Tile'
 
 const KIND: Record<string, string> = { sc: 'Safety car', vsc: 'Virtual safety car', red: 'Red flag' }
 const TOOK: Record<string, string> = { under: 'stopped under it', just: 'had just stopped', owed: 'stayed out, a stop still owed', earlier: 'stopped earlier' }
 const VIEWS = ['Chart', 'Table'] as const
 type View = typeof VIEWS[number]
+const WORDS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
 
 const sgn = (v: number) => v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'
 const secs = (v: number | null) => v == null ? '–' : `${v.toFixed(1)} s`
@@ -24,42 +29,27 @@ const laps = (p: SafetyCarPeriod) => p.from_lap == null ? '' : p.to_lap == null 
 const moved = (c: SafetyCarCar) => (c.place_before ?? 0) - (c.place_after ?? 0)
 const tone = (c: SafetyCarCar) => moved(c) > 0 ? 'var(--better)' : moved(c) < 0 ? 'var(--worse)' : 'color-mix(in srgb, var(--muted) 60%, transparent)'
 
-/** The slope chart: places before on the left, after on the right; a dashed line for a car that stayed out owing a stop. */
-function Slopes({ p, year }: { p: SafetyCarPeriod; year: number }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [W, setW] = useState(1200)
-  useLayoutEffect(() => {
-    const el = box.current
-    if (!el) return
-    const set = () => setW(Math.max(560, el.clientWidth))
-    set()
-    const ro = new ResizeObserver(set)
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  const cars = p.cars, H = 30 * cars.length + 36, xl = Math.min(250, W * 0.2), xr = W - Math.min(250, W * 0.2), y = (k: number) => 30 + (k - 1) * 30
-  const label = 'fill-muted text-[10.5px] font-bold tracking-[.12em]'
-  // unchanged cars first, so the lines that moved are drawn on top
-  const order = [...cars].sort((a, b) => Number(moved(a) !== 0) - Number(moved(b) !== 0))
-  return <div ref={box} className="overflow-x-auto">
-    <svg className="block mt-2" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Places before and after: ${cars.map(c => `${c.driver.code} ${c.place_before} to ${c.place_after}`).join(', ')}`}>
-      <text x={xl} y={12} textAnchor="middle" className={label}>BEFORE · LAP {p.from_lap}</text>
-      <text x={xr} y={12} textAnchor="middle" className={label}>AFTER · FIRST GREEN LAP</text>
-      {order.map(c => { const b = c.place_before!, a = c.place_after!, col = tone(c), m = moved(c)
-        return <g key={c.driver.code} className="tint" style={colour(c.driver.team.name, year)} {...tip({ who: c.driver.code, side: m ? `${sgn(m)} ${Math.abs(m) === 1 ? 'place' : 'places'}` : 'no change', steps: [[`P${b}`, `before, ${secs(c.gap_before_s)} behind`], [`P${a}`, `after, ${secs(c.gap_after_s)} behind`]], foot: TOOK[c.took ?? ''] })}>
-          <line x1={xl} y1={y(b)} x2={xr} y2={y(a)} stroke={col} strokeWidth={2} strokeDasharray={c.took === 'owed' ? '5 4' : undefined}/>
-          <circle cx={xl} cy={y(b)} r={5} fill={col} stroke="var(--surface)" strokeWidth={2}/>
-          <circle cx={xr} cy={y(a)} r={5} fill={col} stroke="var(--surface)" strokeWidth={2}/>
-          <rect x={xl - 142} y={y(b) - 7} width={3} height={14} rx={1.5} fill="var(--series)"/>
-          <text x={xl - 16} y={y(b) + 4} textAnchor="end" className="fill-ink text-[13px] tabular-nums">
-            <tspan className="fill-muted">P{b}</tspan>{'  '}<tspan className="font-bold">{c.driver.code}</tspan>{'  '}<tspan className="fill-muted text-[12px]">{secs(c.gap_before_s)}</tspan></text>
-          <rect x={xr + 4} y={y(a) - 7} width={3} height={14} rx={1.5} fill="var(--series)"/>
-          <text x={xr + 16} y={y(a) + 4} className="fill-ink text-[13px] tabular-nums">
-            <tspan className="fill-muted">P{a}</tspan>{'  '}<tspan className="font-bold">{c.driver.code}</tspan>{'  '}<tspan className="fill-muted text-[12px]">{secs(c.gap_after_s)}</tspan>
-            {m !== 0 && <>{'  '}<tspan className="font-bold" style={{ fill: col }}>{sgn(m)}</tspan></>}</text>
-        </g> })}
-    </svg>
-  </div>
+/** The order on the road before and after, the first car at the right: a ribbon from each car's place to its new one, as thick as the move. */
+function Order({ p, year }: { p: SafetyCarPeriod; year: number }) {
+  const [el, W] = useWidth<SVGSVGElement>(940, 1400), n = p.cars.length, side = 92, step = (W - side - 12) / Math.max(n, 12), x = (i: number) => W - 12 - step * (i + .5)
+  const before = [...p.cars].sort((a, b) => a.place_before! - b.place_before!), after = [...p.cars].sort((a, b) => a.place_after! - b.place_after!)
+  const about = (c: SafetyCarCar) => tip({ who: c.driver.code, side: moved(c) ? `${sgn(moved(c))} ${Math.abs(moved(c)) === 1 ? 'place' : 'places'}` : 'no change', steps: [[`P${c.place_before}`, `before, ${secs(c.gap_before_s)} behind`], [`P${c.place_after}`, `after, ${secs(c.gap_after_s)} behind`]], foot: TOOK[c.took ?? ''] })
+  const up = 100, down = 288, size = Math.min(1, step / 58), gap = (v: number | null, i: number) => i === 0 ? 'first' : v == null ? '–' : `+${v.toFixed(1)}`
+  const road = (y: number) => <><rect x={side} y={y - 30} width={W - side} height="60" rx="16" className="fill-ink" opacity=".05"/><path d={`M${side + 10} ${y}H${W - 10}`} className="stroke-ink" opacity=".15" strokeDasharray="14 16"/></>
+  const lines = before.map((c, i) => ({ c, i, j: after.indexOf(c) })).sort((a, b) => Math.abs(moved(a.c)) - Math.abs(moved(b.c)))
+  return <div className="overflow-x-auto"><svg ref={el} className="block w-full min-w-[940px] h-auto" viewBox={`0 0 ${W} 384`} role="img" aria-label={`Places before and after: ${p.cars.map(c => `${c.driver.code} ${c.place_before} to ${c.place_after}`).join(', ')}`}>
+    {road(up)}{road(down)}
+    <text y={up - 4} className="fill-ink text-[15px] font-bold">Before</text><text y={up + 14} className="cp-axis">lap {p.from_lap}</text>
+    <text y={down - 10} className="fill-ink text-[15px] font-bold">After</text><text y={down + 8} className="cp-axis">first green</text><text y={down + 23} className="cp-axis">lap</text>
+    {lines.map(({ c, i, j }) => { const m = moved(c)
+      return <path key={c.driver.code} d={`M${x(i)} 133C${x(i)} 194 ${x(j)} 194 ${x(j)} 255`} fill="none" stroke={m ? tone(c) : 'var(--muted)'} strokeWidth={m ? 3 + Math.min(6, Math.abs(m)) * 2 : 1.2} opacity={m ? .85 : .35} strokeLinecap="round" {...about(c)}/> })}
+    {before.map((c, i) => <g key={c.driver.code} className="tint" style={colour(c.driver.team.name, year)} {...about(c)}><CarAbove x={x(i)} y={up} scale={size}/>
+      <text x={x(i)} y={up - 63} textAnchor="middle" className="cp-axis tabular-nums">{gap(c.gap_before_s, i)}</text><text x={x(i)} y={up - 45} textAnchor="middle" className="fill-ink text-[14px] font-[750]">{c.driver.code}</text></g>)}
+    {after.map((c, i) => { const m = moved(c)
+      return <g key={c.driver.code} className="tint" style={colour(c.driver.team.name, year)} {...about(c)}><CarAbove x={x(i)} y={down} scale={size} look={c.took === 'owed' ? 'outline' : c.took === 'under' ? 'full' : 'pale'}/>
+        <text x={x(i)} y={down + 53} textAnchor="middle" className="fill-ink text-[14px] font-[750]">{c.driver.code}</text><text x={x(i)} y={down + 70} textAnchor="middle" className="cp-axis tabular-nums">{gap(c.gap_after_s, i)}</text>
+        {m !== 0 && <text x={x(i)} y={down + 91} textAnchor="middle" className="text-[12.5px] font-bold tabular-nums" style={{ fill: tone(c) }}>{m > 0 ? '▲' : '▼'} {Math.abs(m)}</text>}</g> })}
+  </svg></div>
 }
 
 function Table({ p, year }: { p: SafetyCarPeriod; year: number }) {
@@ -92,7 +82,7 @@ export function SafetyCarLuck({ year, round }: { year: number; round: number }) 
   const tab = (x: SafetyCarPeriod) => `${KIND[x.kind] ?? x.kind}, ${laps(x)}`
   const notes: Note[] = []
   const owed = p?.cars.filter(c => c.took === 'owed') ?? []
-  if (owed.length) notes.push([`${owed.map(name).join(', ')} stayed out`, `${owed.length === 1 ? 'Still owed a stop' : 'Each still owed a stop'} and did not take the cheap one: the team's choice, not luck. Drawn dashed.`])
+  if (owed.length) notes.push([`${owed.map(name).join(', ')} stayed out`, `${owed.length === 1 ? 'Still owed a stop' : 'Each still owed a stop'} and did not take the cheap one: the team's choice, not luck. Drawn as an outline.`])
   for (const c of p?.left_out ?? []) notes.push([`${name(c)} not shown`, c.reason.charAt(0).toUpperCase() + c.reason.slice(1) + '.'])
   for (const x of d.periods.filter(x => !x.measured)) notes.push([`${tab(x)}: not measured`, x.reason.charAt(0).toUpperCase() + x.reason.slice(1) + '.'])
   if (p && p.neutral_loss_s == null) notes.push(p.neutral_stops
@@ -104,29 +94,25 @@ export function SafetyCarLuck({ year, round }: { year: number; round: number }) 
   </Card>
   const n = p.cars.length, two = p.cars.filter(c => Math.abs(moved(c)) >= 2).length
   const top = Math.max(...p.cars.map(moved)), best = p.cars.filter(c => moved(c) === top)
-  const tile = 'm-0 px-4.5 py-4 rounded-[18px] border border-line bg-surface-2 grid gap-1 content-start'
-  const small = 'text-[10.5px] tracking-[.12em] uppercase font-bold text-muted', big = 'text-[32px] font-light tracking-[-.03em] tabular-nums leading-[1.15] [&&]:upto-600:text-[26px]', sub = 'text-[12.5px] text-muted'
-  const kindName = (KIND[p.kind] ?? p.kind).toLowerCase()
-  return <Card className="champ-full" eyebrow="Safety-car luck" title={`Who the ${kindName} moved`}
+  const kindName = (KIND[p.kind] ?? p.kind).toLowerCase(), places = `${WORDS[top] ?? top} ${top === 1 ? 'place' : 'places'}`
+  const title = top <= 0 ? `Nobody gained a place from the ${kindName}` : best.length > 2 ? `The ${kindName} moved ${WORDS[best.length] ?? best.length} cars up ${places}` : `${best.map(name).join(' and ')} gained ${places} from the ${kindName}`
+  const has = (took: string) => p.cars.some(c => c.took === took)
+  return <Card className={`champ-full ${TONES}`} eyebrow={`Safety-car luck · ${tab(p)}`} title={title}
     actions={<span className="gap-2 flex flex-wrap justify-end">
       {measured.length > 1 && <Segments label="Neutralisation" options={measured.map(tab)} value={tab(p)} change={v => setPick(measured.find(x => tab(x) === v)?.seq ?? null)}/>}
       <Segments label="View" options={VIEWS} value={view} change={setView}/></span>}>
-    <p className="card-sub">{KIND[p.kind] ?? p.kind}, {laps(p)}. Each car’s place once every car has made the stops it still owed, just before it and at the end of the first green lap after it, with the seconds to the first.</p>
-    <div className="mt-1.5 mb-5 gap-3.5 grid grid-cols-3 [&&]:upto-900:grid-cols-1">
-      <p className={tile}><small className={small}>A stop under it</small><b className={`${big} text-better`}>{secs(p.neutral_loss_s)}</b>
-        <span className={sub}>{p.green_loss_s != null && p.neutral_loss_s != null ? `against ${secs(p.green_loss_s)} under green: ${(p.green_loss_s - p.neutral_loss_s).toFixed(1)} s ${p.green_loss_s >= p.neutral_loss_s ? 'cheaper' : 'dearer'}` : `under green ${secs(p.green_loss_s)}`}</span></p>
-      <p className={tile}><small className={small}>Moved two places or more</small><b className={big}>{two} of {n}</b>
-        <span className={sub}>{d.usual_moved2 != null ? `at the races before, about ${Math.round(d.usual_moved2 * 100)} in 100` : 'cars compared'}</span></p>
-      <p className={tile}><small className={small}>Gained most</small><b className={big}>{top > 0 ? sgn(top) : '–'}</b>
-        <span className={sub}>{top > 0 ? `${best.map(name).join(', ')}${best.every(c => c.took === 'under') ? `: ${best.length === 1 ? 'stopped' : 'all stopped'} under it` : ''}` : 'nobody gained a place'}</span></p>
+    <div className="mt-1.5 mb-6 gap-3 grid grid-cols-3 upto-700:grid-cols-1">
+      <Tile label="A stop under it" tone={`var(--${p.kind})`} big={p.neutral_loss_s == null ? '–' : p.neutral_loss_s.toFixed(1)} unit={p.neutral_loss_s == null ? undefined : 's'}
+        say={p.green_loss_s != null && p.neutral_loss_s != null ? `under green ${secs(p.green_loss_s)}: ${Math.abs(p.green_loss_s - p.neutral_loss_s).toFixed(1)} s ${p.green_loss_s >= p.neutral_loss_s ? 'cheaper' : 'dearer'}` : `not measured; under green ${secs(p.green_loss_s)}`}/>
+      <Tile label="Moved two places or more" tone="var(--blue)" big={two} unit={`of ${n}`} say={d.usual_moved2 != null ? `at the races before, about ${Math.round(d.usual_moved2 * 100)} in 100` : 'cars compared'}/>
+      <Tile label="Gained most" tone="var(--better)" big={top > 0 ? `${best.length === 1 ? best[0].driver.code + ' ' : ''}${sgn(top)}` : '–'}
+        say={top <= 0 ? 'nobody gained a place' : best.every(c => c.took === 'under') ? `${best.length === 1 ? '' : best.map(name).join(', ') + ': '}stopped under it` : best.length === 1 ? TOOK[best[0].took ?? ''] ?? name(best[0]) : best.map(name).join(', ')}/>
     </div>
-    {view === 'Chart' ? <Slopes p={p} year={year}/> : <Table p={p} year={year}/>}
+    {view === 'Chart' ? <Order p={p} year={year}/> : <Table p={p} year={year}/>}
     {view === 'Chart' && <p className="mt-3 gap-x-5 gap-y-2 flex flex-wrap text-[12.5px] text-muted">
-      <span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.5 bg-better"/>gained</span>
-      <span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.5 bg-worse"/>lost</span>
-      <span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.5 bg-[color-mix(in_srgb,var(--muted)_60%,transparent)]"/>same place</span>
-      {owed.length > 0 && <span className="gap-1.75 inline-flex items-center"><i className="w-4 border-t-2 border-dashed border-muted"/>stayed out with a stop still owed: the team’s choice, not luck</span>}
+      <span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.75 rounded-full bg-better"/>gained</span><span className="gap-1.75 inline-flex items-center"><i className="w-4 h-0.75 rounded-full bg-worse"/>lost</span>
+      {has('under') && <span>filled car: stopped under it</span>}{has('owed') && <span>outlined car: stayed out, its stop still to come</span>}{p.cars.some(c => c.took !== 'under' && c.took !== 'owed') && <span>pale car: had already stopped</span>}<span>seconds behind the first car</span>
     </p>}
-    <Method m={safetyCarLuck} lead="Places and seconds at that moment, not at the flag: the race went on after it." notes={notes}/>
+    <Method m={safetyCarLuck} lead="The order once every car has made the stops it still owed. The race went on after it." notes={notes}/>
   </Card>
 }

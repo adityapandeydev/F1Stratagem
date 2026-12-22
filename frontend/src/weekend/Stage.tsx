@@ -3,7 +3,8 @@ import { getJson } from '../api/client'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { CircuitRain } from '../api/types/circuit-rain'
 import { Segments } from '../championship/Segments'
-import { mapNote, speedColor, tilt, zoneIndices, type Tilt } from '../components/circuit'
+import { Road } from '../components/Track'
+import { mapNote, speedColor, tilt, type Tilt } from '../components/circuit'
 import { colour } from '../championship/standings'
 import { teamColourByName } from '../theme/teamColours'
 import { dayTime } from '../ui/time'
@@ -157,7 +158,8 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
     </div>
       {view ? <svg className="circuit absolute inset-0 size-full [&&]:m-0 [&&]:min-h-0" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${snap?.session.circuit ?? 'Circuit'}: car positions`}
         onClick={e => { if (!(e.target as Element).closest('.car')) setSelected([]) }}>
-        {outline && <Road outline={outline} view={view} plain={mode === 'Teams' || chosen.length > 0 || outline.kind === 'outline'} dim={chosen.length > 0}/>}
+        {outline && <g opacity={chosen.length ? .45 : 1} className="track"><Road points={outline.points} view={view} width={W} pit={outline.pit} zones={outline.zones} turns={outline.corners}
+          speed={mode === 'Speed' && !chosen.length && outline.kind !== 'outline'}/></g>}
         {chosen.map(d => {
           const pts = lastLap(trails, d)
           if (pts.length < 2) return null
@@ -173,30 +175,6 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
       {outline && <p className="mt-1 basis-full text-[11px] text-white/45">{outline.note}{outline.zones.length ? ` · thin white line: ${year >= 2026 ? 'straight mode' : 'DRS'} zones` : ''}</p>}
     </div>
   </div>
-}
-
-/** The road with its height, lit by speed, on the glow under it. */
-function Road({ outline, view, plain, dim }: { outline: Outline; view: Tilt; plain: boolean; dim: boolean }) {
-  return useMemo(() => {
-    const P = outline.points.map(p => view.at(p[0], p[1])), n = P.length, all = line(P) + 'Z', order = P.map((_, i) => i).sort((a, b) => P[a][1] - P[b][1])
-    const tone = (i: number) => plain ? '#8f97b8' : speedColor(outline.points[i][2])
-    const mid = [P.reduce((a, p) => a + p[0], 0) / n, P.reduce((a, p) => a + p[1], 0) / n]
-    const [sx, sy] = P[0], angle = Math.atan2(P[1][1] - sy, P[1][0] - sx) * 180 / Math.PI
-    // beside the road, on its outer side
-    const beside = (i: number, by: number) => { const a = P[(i + n - 2) % n], b = P[(i + 2) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / l, ny = -(b[0] - a[0]) / l
-      const out = (P[i][0] - mid[0]) * nx + (P[i][1] - mid[1]) * ny >= 0 ? 1 : -1; return [P[i][0] + nx * by * out, P[i][1] + ny * by * out] }
-    return <g opacity={dim ? .45 : 1} strokeLinejoin="round">
-      <path className="blur-[16px]" d={all} transform={`translate(0 ${view.lift + 20})`} fill="none" stroke="#4c5cff" strokeWidth="20" opacity=".45"/>
-      {order.map(i => { const a = P[i], b = P[(i + 1) % n]; return <path key={i} d={line([a, b, [b[0], b[1] + view.lift * b[2]], [a[0], a[1] + view.lift * a[2]]]) + 'Z'} fill={tone(i)} opacity=".2"/> })}
-      <path d={all} fill="none" stroke="#07080c" strokeWidth="12"/>
-      {outline.pit && outline.pit.length > 1 && <path d={line(outline.pit.map(p => view.at(p[0], p[1])))} fill="none" stroke="#fff" strokeWidth="1.2" strokeDasharray="3 4" opacity=".4" strokeLinejoin="round"/>}
-      {outline.zones.map(z => <path key={z.kind + z.zone} d={line(zoneIndices(z, n).map(i => beside(i, 10)))} fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" opacity=".5" {...tip((z.kind === 'drs' ? 'DRS zone ' : 'Straight mode zone ') + z.zone)}/>)}
-      {plain ? <path d={all} fill="none" stroke="#8f97b8" strokeWidth="5"/> : order.map(i => <path key={i} d={line([P[i], P[(i + 1) % n]])} stroke={tone(i)} strokeWidth="5" strokeLinecap="round"/>)}
-      <g transform={`translate(${sx} ${sy}) rotate(${angle})`}>{Array.from({ length: 8 }, (_, i) => <rect key={i} x={(i % 2) * 2.5 - 2.5} y={Math.floor(i / 2) * 4 - 8} width="2.5" height="4" fill={(i + Math.floor(i / 2)) % 2 ? '#fff' : '#111'}/>)}</g>
-      {outline.corners.map(c => { const [x, y] = view.at(c.x, c.y), a = Math.atan2(y - mid[1], x - mid[0])
-        return <text key={c.label} x={x + Math.cos(a) * 20} y={y + Math.sin(a) * 20 + 3.5} className="fill-white/45 text-[10px] font-semibold tabular-nums">{c.label}</text> })}
-    </g>
-  }, [outline, view, plain, dim])
 }
 
 /** The cars, moved every frame between their timestamped position samples (about 1.5 s behind the newest sample). A flag that would

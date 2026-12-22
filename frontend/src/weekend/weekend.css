@@ -2,7 +2,7 @@
 /* Weekend: the falling rain, team colours, and the circuit's stage, which is dark in both themes */
 .weekend .tint { --series: var(--team-dark); }
 :root[data-theme=light] .weekend .tint { --series: var(--team-light); }
-.wk-stage { --text: #f5f6f8; --muted: #b0b3bf; --quiet: #9498a6; --line: rgb(255 255 255 / 8%); --surface: rgb(255 255 255 / 5.5%); --surface-hover: rgb(255 255 255 / 11%); --pressed: rgb(255 255 255 / 12.5%);
+.wk-stage { --track-casing: #07080c; --track-road: #8f97b8; --track-line: #ffffff; --track-glow: #4c5cff; --track-text: #a6a9b6; --track-halo: #0b0d13; --text: #f5f6f8; --muted: #b0b3bf; --quiet: #9498a6; --line: rgb(255 255 255 / 8%); --surface: rgb(255 255 255 / 5.5%); --surface-hover: rgb(255 255 255 / 11%); --pressed: rgb(255 255 255 / 12.5%);
   background-image: radial-gradient(ellipse 60% 62% at 50% 50%, #4d5cff26, transparent 72%); }
 .wk-rain { animation: wk-rain 1.5s linear infinite; }
 @keyframes wk-rain { from { transform: none; } to { transform: translate(-56px, 200px); } }

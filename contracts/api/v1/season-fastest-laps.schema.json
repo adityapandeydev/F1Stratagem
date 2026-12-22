@@ -1,0 +1,350 @@
+{
+  "$defs": {
+    "ClosestRace": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "first": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "gap_s": {
+          "type": "number"
+        },
+        "next": {
+          "$ref": "#/$defs/LapDriver"
+        }
+      },
+      "required": [
+        "event_key",
+        "first",
+        "gap_s",
+        "next"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "date": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "date",
+        "event_key",
+        "name",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    },
+    "FastestCount": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Teammate"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lap": {
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "s1": {
+          "type": "integer"
+        },
+        "s2": {
+          "type": "integer"
+        },
+        "s3": {
+          "type": "integer"
+        },
+        "sectors": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "trap": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "lap",
+        "name",
+        "s1",
+        "s2",
+        "s3",
+        "sectors",
+        "team",
+        "trap"
+      ],
+      "type": "object"
+    },
+    "FastestRace": {
+      "additionalProperties": false,
+      "properties": {
+        "disqualified": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LapDriver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "drawing": {
+          "type": "string"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "lap": {
+          "$ref": "#/$defs/PartOwner"
+        },
+        "next_driver": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NextBest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "next_team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NextBest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "s1": {
+          "$ref": "#/$defs/PartOwner"
+        },
+        "s2": {
+          "$ref": "#/$defs/PartOwner"
+        },
+        "s3": {
+          "$ref": "#/$defs/PartOwner"
+        },
+        "trap": {
+          "$ref": "#/$defs/PartOwner"
+        }
+      },
+      "required": [
+        "disqualified",
+        "drawing",
+        "event",
+        "lap",
+        "next_driver",
+        "next_team",
+        "s1",
+        "s2",
+        "s3",
+        "trap"
+      ],
+      "type": "object"
+    },
+    "FastestTally": {
+      "additionalProperties": false,
+      "properties": {
+        "all_four": {
+          "type": "integer"
+        },
+        "closest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ClosestRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "laps": {
+          "type": "integer"
+        },
+        "most_sectors": {
+          "type": "integer"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/FastestCount"
+          },
+          "type": "array"
+        },
+        "sectors": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "all_four",
+        "closest",
+        "laps",
+        "most_sectors",
+        "rows",
+        "sectors"
+      ],
+      "type": "object"
+    },
+    "LapDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "number": {
+          "type": "string"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "number",
+        "team"
+      ],
+      "type": "object"
+    },
+    "NextBest": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "gap_s": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver",
+        "gap_s"
+      ],
+      "type": "object"
+    },
+    "PartOwner": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Teammate"
+          },
+          "type": "array"
+        },
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "drivers",
+        "value"
+      ],
+      "type": "object"
+    },
+    "SeasonFastestResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "$ref": "#/$defs/FastestTally"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/FastestRace"
+          },
+          "type": "array"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "session": {
+          "type": "string"
+        },
+        "teams": {
+          "$ref": "#/$defs/FastestTally"
+        }
+      },
+      "required": [
+        "drivers",
+        "races",
+        "season",
+        "session",
+        "teams"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "Teammate": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "place": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "place"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SeasonFastestResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "season-fastest-laps"
+}

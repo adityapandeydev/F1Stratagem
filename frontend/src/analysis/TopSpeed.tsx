@@ -12,7 +12,6 @@ import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey } from '../seasons/shared'
-import { PickRace } from './RaceStory'
 import { SortHead } from './CarProfile'
 import type { RaceSummary } from '../api/types/season-races'
 import type { TopSpeedDriver } from '../api/types/event-top-speeds'
@@ -38,7 +37,7 @@ const signed = (v: number, digits = 1) => { const r = +v.toFixed(digits); return
 export function TopSpeed({ year, round, races }: { year: number; round?: number; races: RaceSummary[] }) {
   if (year < 2018) return <Card className="champ-full" eyebrow="Top speed" title={`${year}`}><Empty>Speed-trap data starts in 2018.</Empty></Card>
   return <Hold id={round == null ? 'season' : `${year}-${round}`}>{round == null
-    ? <><SeasonTopSpeeds year={year}/><PickRace year={year} view="top-speed" races={races}/></>
+    ? <><SeasonTopSpeeds year={year}/></>
     : <RaceTopSpeeds year={year} round={round} race={races.find(r => r.event.round === round)}/>}</Hold>
 }
 

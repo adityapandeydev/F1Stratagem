@@ -23,6 +23,12 @@ function Car({ x, y, scale = 1, className, style }: { x: number; y: number; scal
     {[-41, 40].map(w => <circle key={w} cx={w} cy={6} r={12.5} className="fill-[#08090c] stroke-[#6b6f7c] stroke-[2.5px]"/>)}<path d="M-8 -17q10 -9 20 1" className="fill-none stroke-[#0a0b0e] stroke-[3px]"/></g>
 }
 
+/** A car from above, driving to the right, 54 wide around its middle: filled, only its outline, or pale. In a `tint`. */
+export function CarAbove({ x, y, scale = 1, look = 'full' }: { x: number; y: number; scale?: number; look?: 'full' | 'outline' | 'pale' }) {
+  return <g transform={`translate(${x} ${y}) scale(${scale}) translate(-27 -11)`} className={`stroke-(color:--series) stroke-[1.6px] ${look === 'outline' ? 'fill-canvas' : 'fill-(color:--series)'} ${look === 'pale' ? 'opacity-45' : ''}`}>
+    {[[2, 1], [2, 16.5], [36, 1], [36, 16.5]].map(([a, b]) => <rect key={a + '-' + b} x={a} y={b} width="9" height="4.5" rx="1.5"/>)}<path d="M1 7h6l5-2h14l8 4h12l4-3h3v10h-3l-4-3H34l-8 4H12l-5-2H1Z"/></g>
+}
+
 /** One try on the road of a race: the car behind, its gap, and whether it came out ahead. */
 export type Try = { key: string | number; code: string; ahead: string; gap: number; worked: boolean; style: CSSProperties; about: Parameters<typeof tip>[0] }
 

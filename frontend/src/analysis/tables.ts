@@ -3,6 +3,7 @@
 import { teamDisplayName } from '../theme/teamColours'
 import { sheet, type Cell } from '../share/sheet'
 import { TYRE_NAMES } from './Tyre'
+import type { FastestRace } from '../api/types/season-fastest-laps'
 import type { SeasonTraffic1 } from '../api/types/season-traffic'
 import type { EventTraffic } from '../api/types/event-traffic'
 import type { SeasonRaceEvents } from '../api/types/season-race-events'
@@ -69,6 +70,10 @@ export const stopCostTable = (d: SeasonPitStops, name: (key: string) => string) 
 export const firstStopTable = (d: SeasonUndercuts, name: (key: string) => string) => sheet(d.races, { Round: r => r.round, Race: r => name(r.event_key), 'Undercuts tried': r => r.summary.undercuts, 'Undercuts that worked': r => r.summary.undercuts_worked,
   'Overcuts tried': r => r.summary.overcuts, 'Overcuts that worked': r => r.summary.overcuts_worked, 'Gained by stopping first (s)': r => r.summary.gain_s })
 export const crewLossTable = (c: EventPitStops['crews'], year: number) => sheet(c.teams, { Team: team(year), 'Stops counted': r => r.stops.length, 'Time lost per stop (s)': r => r.loss_s, 'More than the quickest crew (s)': r => r.more_s })
+const heads = (p: FastestRace['lap']) => p.drivers.map(o => o.driver.code).join(', ')
+export const seasonFastestTable = (races: FastestRace[]) => sheet(races, { Round: r => r.event.round, Race: r => r.event.name, 'Quickest lap': r => heads(r.lap), 'Lap (s)': r => r.lap.value, 'Next driver': r => r.next_driver?.driver.code, 'Gap (s)': r => r.next_driver?.gap_s, 'Next team': r => r.next_team?.driver.team.name, 'Gap to the next team (s)': r => r.next_team?.gap_s,
+  'Best sector 1': r => heads(r.s1), 'Sector 1 (s)': r => r.s1.value, 'Best sector 2': r => heads(r.s2), 'Sector 2 (s)': r => r.s2.value, 'Best sector 3': r => heads(r.s3), 'Sector 3 (s)': r => r.s3.value, 'Speed trap': r => heads(r.trap), 'Top speed (km/h)': r => r.trap.value })
+export const everyStopTable = (d: EventPitStops) => sheet(d.stops, { Lap: r => r.lap, Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, d.event.season), Stop: r => r.stop, 'Tyre off': r => tyre(r.compound_from), 'Tyre on': r => tyre(r.compound_to), 'Pit lane (s)': r => r.pit_lane_s, 'Time lost (s)': r => r.loss_s, Track: r => r.condition, Penalty: r => r.penalty, 'Long stop': r => r.long, Note: r => r.note })
 export const stopsTable = (d: EventPitStops) => sheet([...d.stops].sort((a, b) => a.lap - b.lap), { Lap: r => r.lap, Driver: r => r.driver.code, Team: r => teamDisplayName(r.driver.team.name, d.event.season), Stop: r => r.stop, 'Tyre off': r => tyre(r.compound_from), 'Tyre on': r => tyre(r.compound_to) })
 
 export const driverPaceTable = (rows: { name: string; team: string; average: number; form: number | null; n: number }[], how: string, unit: string) => sheet(rows, { Place: (_, i) => i + 1, Driver: r => r.name, Team: r => r.team,

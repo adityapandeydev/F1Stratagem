@@ -750,4 +750,18 @@ func (s *Store) Routes(mux *http.ServeMux, wrap func(http.Handler) http.Handler)
 		}
 		return s.FastestLaps(r.Context(), event, session)
 	})
+	route("GET /api/v1/seasons/{season}/fastest-laps", func(r *http.Request) (any, error) {
+		season, err := seasonParam(r)
+		if err != nil {
+			return nil, err
+		}
+		session := r.URL.Query().Get("session")
+		if session == "" {
+			session = "qualifying"
+		}
+		if session != "race" && session != "qualifying" {
+			return nil, invalid("session", "session must be race or qualifying")
+		}
+		return s.SeasonFastest(r.Context(), season, session)
+	})
 }

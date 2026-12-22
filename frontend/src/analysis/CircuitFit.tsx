@@ -9,13 +9,13 @@ import { Drawing } from '../ui/Drawing'
 import { Method } from '../ui/Method'
 import { fitCar, fitKinds, fitMatrix, fitRound } from '../methods/car'
 import { Empty, Loading } from '../ui/States'
-import { H, W, projector } from '../components/circuit'
+import { Track } from '../components/Track'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Segments } from '../championship/Segments'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { eventKey, shortName } from '../seasons/shared'
-import { KIND_NAMES } from './CarProfileViews'
+import { KIND_NAMES, KIND_TONES } from './CarProfileViews'
 import { asksTable, oneCarTable } from './tables'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
@@ -259,21 +259,9 @@ function Asks({ d, c }: { d: SeasonCircuitFit; c: FitCircuit }) {
 
 /** The layout's road coloured by kind of section, every turn numbered. */
 function KindMap({ map, lap }: { map: CircuitMap; lap: EventCorners }) {
-  const project = projector(map.rotation, map.points.map(p => p[0]), map.points.map(p => p[1]))
-  const pts = map.points.map(([x, y]) => project(x, y)), n = pts.length
   const length = lap.length_m ?? map.length_m
-  const at = (m: number) => Math.min(n, Math.max(0, Math.round(m / length * n)))
-  const line = (ps: [number, number][]) => ps.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')
-  // the outline is closed: its first point again at the end
-  const closed = [...pts, pts[0]]
-  const cx = pts.reduce((a, p) => a + p[0], 0) / n, cy = pts.reduce((a, p) => a + p[1], 0) / n
-  return <svg className="circuit circuit-static w-full h-auto block min-h-0" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Circuit map: straights, slow, medium and fast corners">
-    <polyline className="road-edge" fill="none" strokeWidth="18" strokeLinejoin="round" points={line(closed)}/>
-    {lap.sections.map(s => <polyline key={s.index} className={'cpx-kind-' + s.kind} fill="none" strokeWidth="8" strokeLinejoin="round" points={line(closed.slice(at(s.start_m), at(s.end_m) + 1))} {...tip(s.kind === 'straight' ? 'Straight' : `${s.kind[0].toUpperCase()}${s.kind.slice(1)} corner${s.turns.length > 1 ? 's' : ''}`)}/>)}
-    {map.corners.map(t => { const [x, y] = project(t.x, t.y), a = Math.atan2(y - cy, x - cx)
-      return <g key={t.number + t.letter} transform={`translate(${x + Math.cos(a) * 24} ${y + Math.sin(a) * 24})`}>
-        <circle r="10" className="turn-dot"/><text className="turn-number" y="3.8">{t.number}{t.letter}</text></g> })}
-  </svg>
+  return <Track map={map} label="Circuit map: straights, slow, medium and fast corners" stretches={lap.sections.map(s => ({ id: s.index, from: s.start_m / length, to: Math.min(1, s.end_m / length), tone: KIND_TONES[s.kind],
+    tip: s.kind === 'straight' ? 'Straight' : `${s.kind[0].toUpperCase()}${s.kind.slice(1)} corner${s.turns.length > 1 ? 's' : ''}` }))}/>
 }
 
 const FULL = 0.5

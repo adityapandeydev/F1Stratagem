@@ -47,11 +47,23 @@
           },
           "type": "array"
         },
+        "longer_km": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pole_wins": {
+          "type": "integer"
+        },
         "races": {
           "items": {
             "$ref": "#/$defs/CircuitRace"
           },
           "type": "array"
+        },
+        "with_pole": {
+          "type": "integer"
         }
       },
       "required": [
@@ -59,7 +71,10 @@
         "constructor_wins",
         "driver_wins",
         "layouts",
-        "races"
+        "longer_km",
+        "pole_wins",
+        "races",
+        "with_pole"
       ],
       "type": "object"
     },

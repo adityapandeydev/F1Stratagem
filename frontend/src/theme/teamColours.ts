@@ -105,6 +105,12 @@ export function teamColourByName(name: string, season: number, mode: Mode = 'dar
   return shade(inMode(t ? t.light : unknown, mode), step)
 }
 
+/** Black or white text on that colour, whichever reads better. */
+export function inkOn(name: string, season: number, mode: Mode, step = 0): string {
+  const fill = rgb(teamColourByName(name, season, mode, step))
+  return contrast(fill, rgb('#FFFFFF')) >= contrast(fill, rgb('#0B0C10')) * .75 ? '#FFFFFF' : '#0B0C10'
+}
+
 /** Engine makers without a team of their own. */
 const makers: Record<string, string> = { Ford: '#4A78E0', Climax: '#4F8F5B', Repco: '#C98A2C', Offenhauser: '#8C6D4F', 'Mugen-Honda': '#B4552D', Judd: '#7A8F2E', Peugeot: '#2F7F9E', Ilmor: '#7D5BA6', Cosworth: '#5E7FA8' }
 const lastOf = new Map<string, string>()

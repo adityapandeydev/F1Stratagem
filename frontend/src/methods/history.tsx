@@ -18,6 +18,17 @@ export const otherPoints = method({ id: 'points-systems', area: 'History', card:
   ['Sprints', 'Only the seasons that had them count them, in their own era.'],
   ['Level on points', 'The driver with more wins is ahead, then more second places, and so on.']] })
 
+export const circuitMap = method({ id: 'circuit-map', area: 'History', card: 'The map of a circuit', at: '/history/circuits', parts: () => [
+  ['The road', "Drawn from the cars' positions on the quickest qualifying laps, in the colour of their speed."],
+  ['Heights', 'The middle of all measured laps of one qualifying session, smoothed over 70 m. Drawn larger than they are, so that hills can be seen; the line under the map says how much.'],
+  ['No heights', 'Circuits without timing data (it starts in 2018) are shown as an outline or a drawing.']] })
+
+export const circuitYears = method({ id: 'circuit-years', area: 'History', card: 'How the circuit changed, and who won on it', at: '/history/circuits', parts: () => [
+  ['Layouts', "Before 2018 they are F1DB's; from 2018 they are our own, checked against Formula 1's official maps, so 2018 starts a layout of its own also where the track did not change. Drawings from F1DB (CC BY 4.0)."],
+  ['Bands', 'From a layout to the races on it. A layout that was left and used again has more than one.'],
+  ['A tile', "A race and its winner in the colour of the team. Two races in a year share the year's place; a car that drivers shared has all their names."],
+  ['Won from pole', 'The winner is the driver credited with pole position. Counted over the races whose pole is known.']] })
+
 export const closestGrids = method({ id: 'closest-grids', area: 'History', card: 'The closest grids', at: '/history/seasons', parts: () => [
   ['A team\'s gap', <>How far the team's quicker driver was behind the quickest team at each Grand Prix, in % of lap time: the best lap in qualifying, or <T k="racePace">race pace</T>. The season's figure is the middle Grand Prix, so one odd weekend hardly counts.</>],
   ['Counted', "Teams measured in at least half of the season's Grand Prix."],

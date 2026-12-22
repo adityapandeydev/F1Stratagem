@@ -253,6 +253,36 @@
       ],
       "type": "object"
     },
+    "RaceRecords": {
+      "additionalProperties": false,
+      "properties": {
+        "interrupted": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeasonRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "out": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SeasonRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "interrupted",
+        "out"
+      ],
+      "type": "object"
+    },
     "SeasonEventsDriver": {
       "additionalProperties": false,
       "properties": {
@@ -411,6 +441,9 @@
           },
           "type": "array"
         },
+        "records": {
+          "$ref": "#/$defs/RaceRecords"
+        },
         "reliability": {
           "items": {
             "$ref": "#/$defs/SeasonReliability"
@@ -432,6 +465,7 @@
         "pass_leaders",
         "race_passes",
         "races",
+        "records",
         "reliability",
         "season",
         "since"

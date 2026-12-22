@@ -58,6 +58,11 @@ type CircuitDetail struct {
 	Circuit CircuitEntry  `json:"circuit"`
 	Layouts []LayoutSpan  `json:"layouts"`
 	Races   []CircuitRace `json:"races"`
+	// races with a known pole, and how many of them the driver on pole won
+	WithPole int `json:"with_pole"`
+	PoleWins int `json:"pole_wins"`
+	// how much longer a lap is on the latest layout than on the first (km); null when either length is not known
+	LongerKm *float64 `json:"longer_km"`
 	// the ten with the most wins here, on a tie the latest to win first
 	DriverWins      []CircuitWinner `json:"driver_wins"`
 	ConstructorWins []CircuitWinner `json:"constructor_wins"`
@@ -254,7 +259,39 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 		return out, err
 	}
 	out.DriverWins, out.ConstructorWins = circuitWinners(out.Races)
+	out.WithPole, out.PoleWins = poleWins(out.Races)
+	if n := len(out.Layouts); n > 1 && len(out.Races) > 0 {
+		out.LongerKm = longer(out.Layouts, out.Races[len(out.Races)-1].LayoutID, out.Races[0].LayoutID)
+	}
 	return out, nil
+}
+
+func poleWins(races []CircuitRace) (known, won int) {
+	for _, r := range races {
+		if r.Pole == nil || len(r.Winners) == 0 {
+			continue
+		}
+		known++
+		if slices.ContainsFunc(r.Winners, func(w Achiever) bool { return w.Driver.ID == r.Pole.Driver.ID }) {
+			won++
+		}
+	}
+	return known, won
+}
+
+func longer(layouts []LayoutSpan, first, latest string) *float64 {
+	length := func(id string) *float64 {
+		if i := slices.IndexFunc(layouts, func(l LayoutSpan) bool { return l.LayoutID == id }); i >= 0 {
+			return layouts[i].LengthKm
+		}
+		return nil
+	}
+	a, b := length(first), length(latest)
+	if a == nil || b == nil {
+		return nil
+	}
+	d := *b - *a
+	return &d
 }
 
 // circuitWinners reads the races, the newest first: every driver who shared a win is credited with it, the constructor once per race.

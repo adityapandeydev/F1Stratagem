@@ -49,6 +49,14 @@ export const storySummary = method({ id: 'story-summary', area: 'Race', card: 'R
   ['Rain', 'The share of the cars running that lap on intermediates or wets.'], ['Stops', 'Cars entering the pit lane on that lap.'],
   ["Winner and margin", 'From the official result, after penalties and disqualifications.'], ['×', 'A car out of the race on that lap.']] })
 
+export const seasonFastest = method({ id: 'season-fastest', area: 'Race', card: 'Who was quickest, race by race', at: at('fastest-laps'), parts: () => [
+  ['The lap', "The quickest lap of the session that counted, and the seconds from it to the next driver's best, or to the best of the next team. In qualifying from any part, so it is not always pole."],
+  ['Sectors', 'The best time in each from any flying lap, not only the quickest lap.'],
+  ['Speed trap', 'The highest speed at the speed trap on any lap that stood. It is measured in whole km/h, so several cars can be level.'],
+  ['Level', 'Cars with the same time or speed share the cell, and each counts.'],
+  ['How often', 'Counted over the races of the season with lap data. A team counts once a race, also when both of its cars are level.'],
+  ['Shades', "The two cars of a team are told apart by shade, the lower car number in the team's own colour."]] })
+
 export const fastestLaps = method<{ quali: boolean; weather: React.ReactNode }>({ id: 'fastest-laps', area: 'Race', card: 'Fastest laps', at: at('fastest-laps'), parts: c => [
   ['The lap', `Each driver's quickest lap of the session${c.quali ? ', from any part of qualifying (not the qualifying order)' : ''}. Deleted laps never count, nor do out-laps and in-laps.`],
   ...(c.quali !== false ? [['In qualifying', "Laps more than 10 s off the session's best (a crash, a flag, a cool-down) do not count either."] as const] : []),
@@ -103,8 +111,10 @@ const LOST: Part = ['Time lost', "The in-lap and the out-lap against what the ca
 
 const UNDER_SC = (needed = 3): Part => ['Under a safety car', `A stop only counts while its time says what the stop cost: until the cars queue behind the safety car (then a stopping car simply catches the queue), and with at least five cars staying out to compare with. A race needs ${needed} such stops.`]
 
-export const pitStops = method({ id: 'pit-stops', area: 'Race', card: 'Every stop', at: at('strategies'), parts: () => [
-  ['Pit lane', 'From the pit entry line to the exit line.'], LOST, UNDER_SC(), ['Hatched tyre', 'A used set.'],
+export const pitStops = method<{ full: number }>({ id: 'pit-stops', area: 'Race', card: 'Every stop', at: at('strategies'), parts: c => [
+  ['Pit lane', 'From the pit entry line to the exit line.'], LOST, UNDER_SC(), ['Colours', `A stop is coloured against the middle stop of the race: teal is quicker, rose slower, full rose ${c.full ?? 5} s slower. Brown: a long stop, or one with a penalty.`],
+  ['Lost in all', "The time lost by the car's stops together. Grey when some of its stops could not be measured."],
+  ['Hatched tyre', 'A used set.'],
   ['Long stops', "More than 10 s over the race's median pit lane time: left out of the race's typical cost."],
   ['Penalties', "A time penalty is served at the driver's first stop after it was given. Such a stop is named, and left out of the typical cost."],
   ['Not a stop', 'When the whole field came through the pit lane together.']] })
@@ -184,7 +194,10 @@ export const neutralised = method<{ year: number }>({ id: 'neutralised', area: '
 
 const PASS: Part = ['A pass', <>A <T k="pass">position change on track</T> between the ends of two laps: both cars running, neither stopping, the lap green (no
   safety car, virtual safety car or red flag). Lap 1 is the start and is not counted.</>]
-export const passesEvery = method({ id: 'passes-every', area: 'Race', card: 'Every race', at: at('overtaking'), parts: () => [PASS, ['A dash', 'None.']] })
+export const passesEvery = method({ id: 'passes-every', area: 'Race', card: 'Every race', at: at('race-story'), parts: () => [PASS,
+  ['The line', 'The average Grand Prix. Sprints, the narrow columns, are not in it: they are about a third as long.'],
+  ['The squares', 'One for each time the race was behind a safety car or a virtual safety car, or stopped by a red flag.'],
+  ['Cars out', 'The cars that did not finish.'], ['Level', 'Of races with the same figure, the tiles name the earlier one.']] })
 export const passesLaps = method<{ window: number }>({ id: 'passes-laps', area: 'Race', card: 'Passes lap by lap', at: at('overtaking'), parts: c => [PASS,
   ['Busiest laps', `The ${c.window === 5 ? 'five' : 'ten'} laps in a row with the most passes; five in a sprint or a race cut short.`],
   ['Longest without one', 'The longest run of green laps after the first without a pass. A safety car or a red flag ends the run.'],
@@ -203,7 +216,7 @@ export const passesRace = method({ id: 'passes-race', area: 'Race', card: "Each 
   ['Right', 'Passes made on track and times passed, the places gained at the start and the net from passes. Click a driver to light them up and list every pass.'], PASS] })
 export const passPlaces = method<{ drs: boolean }>({ id: 'pass-places', area: 'Race', card: 'Passing places', at: at('overtaking'), parts: c => [
   ['Placing a pass', "From the cars' positions: the moment the passer's distance into the race went past the other car's for good, put at the numbered turn it led into (or the turn just behind, when it came on the exit)."],
-  ['The map', `Bubble area follows the number of passes; the pale bands are the ${c.drs === true ? 'DRS' : c.drs === false ? 'straight mode' : 'DRS (to 2025) or straight mode (from 2026)'} zones.`],
+  ['The map', `The height of a column follows the number of passes; the thin line beside the road marks the ${c.drs === true ? 'DRS' : c.drs === false ? 'straight mode' : 'DRS (to 2025) or straight mode (from 2026)'} zones.`],
   ['Unplaced', 'Passes the positions do not show, such as an order change with no crossing on track at a restart, are left off the map.']] })
 
 const COUNTED: Part = ['What counts', <>A <T k="pass">position change on track</T> between the ends of two laps: both cars running, neither stopping, the lap
@@ -235,7 +248,7 @@ export const ocHarder = method<{ share: number | null }>({ id: 'oc-harder', area
     range</T> has to lie on one side of the typical circuit.{c.share != null && ` The circuit explains about ${Math.round(c.share * 100)} % of the difference between races; the rest is the day.`}</>],
   ['Layouts', 'Changed layouts count as the same circuit.']] })
 export const ocWhere = method({ id: 'oc-where', area: 'Race', card: 'Where they pass', at: at('overtaking'), parts: () => [COUNTED,
-  ['The map', 'A bubble per numbered turn the passes led into; its area follows their number.'],
+  ['The map', 'A column on each numbered turn the passes led into; its height follows their number.'],
   ['The shares', 'They let one race be set against several. Only races on the same layout are added up.']] })
 export const ocFollow = method({ id: 'oc-follow', area: 'Race', card: 'How closely can they follow?', at: at('overtaking'), parts: () => [
   ['Which laps', 'Grands prix from 2018 on dry tyres: green flag, after lap 1, no pit lap, and not the two laps after a safety car, virtual safety car or red flag. A race with no such laps (rain) is left out.'],

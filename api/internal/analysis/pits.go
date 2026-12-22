@@ -6,6 +6,8 @@ import (
 	"sort"
 	"strconv"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/web"
@@ -67,6 +69,61 @@ type EventPitStopsResponse struct {
 	Medians []PitMedian   `json:"medians"`
 	Crews   CrewLosses    `json:"crews"`
 	Timing  StopTiming    `json:"timing"`
+	// the middle time in the pit lane, long stops and stops with a penalty left out; null when there is no other
+	MiddleS *float64 `json:"middle_s"`
+	// every car of the session in the order of the result
+	Cars []CarStops `json:"cars"`
+}
+
+// CarStops: a car's finishing place (null when it was not classified), how many stops it made, and what they lost together: the
+// sum over the measured ones, null when none is.
+type CarStops struct {
+	Driver   LapDriver `json:"driver"`
+	Finish   *int      `json:"finish"`
+	Stops    int       `json:"stops"`
+	Measured int       `json:"measured"`
+	LossS    *float64  `json:"loss_s"`
+}
+
+// carStops adds up each car's stops; a car that stopped but is not in the result comes after the others.
+func carStops(result []CarStops, stops []PitStop) []CarStops {
+	out, at := append([]CarStops{}, result...), map[string]int{}
+	for i, c := range out {
+		at[c.Driver.ID] = i
+	}
+	for _, p := range stops {
+		i, ok := at[p.Driver.ID]
+		if !ok {
+			i = len(out)
+			at[p.Driver.ID], out = i, append(out, CarStops{})
+		}
+		c := &out[i]
+		c.Driver = p.Driver
+		c.Stops++
+		if p.LossS != nil {
+			sum := *p.LossS
+			if c.LossS != nil {
+				sum += *c.LossS
+			}
+			c.Measured, c.LossS = c.Measured+1, &sum
+		}
+	}
+	return out
+}
+
+// middleStop is the median time in the pit lane of the stops without a repair or a penalty.
+func middleStop(stops []PitStop) *float64 {
+	v := []float64{}
+	for _, p := range stops {
+		if p.PitLaneS != nil && !p.Long && !p.Penalty {
+			v = append(v, *p.PitLaneS)
+		}
+	}
+	if len(v) == 0 {
+		return nil
+	}
+	m := middle(v)
+	return &m
 }
 
 // CrewLoss is a team's typical (median) time lost per stop at one race, and how much more that is than the quickest crew's. Stops:
@@ -217,7 +274,7 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 	if err != nil {
 		return EventPitStopsResponse{}, err
 	}
-	out := EventPitStopsResponse{Event: ev, Session: session, Stops: []PitStop{}, Medians: []PitMedian{}, Crews: CrewLosses{Teams: []CrewLoss{}}}
+	out := EventPitStopsResponse{Event: ev, Session: session, Stops: []PitStop{}, Medians: []PitMedian{}, Crews: CrewLosses{Teams: []CrewLoss{}}, Cars: []CarStops{}}
 	rows, err := s.pool.Query(ctx, `
 		select coalesce(driver_id, driver_code), driver_code, driver_number, coalesce(team_id, ''), team_name, stop, lap,
 		       compound_from, compound_to, fresh_tyre, pit_lane_s, priced_s, condition, coalesce(unpriced, note), long, penalty
@@ -241,7 +298,21 @@ func (s *Store) EventPitStops(ctx context.Context, event, session string) (Event
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no %s pit stops for %s", session, event)
 	}
 	out.Crews, out.Timing = crewLosses(out.Stops), stopTiming(out.Stops)
-	out.Medians, err = s.pitMedians(ctx, `event_key = $1 and session = $2`, event, session)
+	out.MiddleS = middleStop(out.Stops)
+	if out.Medians, err = s.pitMedians(ctx, `event_key = $1 and session = $2`, event, session); err != nil {
+		return out, err
+	}
+	result, err := s.pool.Query(ctx, `select driver_id, coalesce(driver_code, ''), coalesce(car_number, ''), coalesce(constructor_id, ''), coalesce(constructor_name, ''),
+		case when position_text ~ '^[0-9]+$' then position end
+		from analysis.event_results_current where event_key = $1 and session = $2 and coalesce(laps, 0) > 0 order by position nulls last`, event, session)
+	if err != nil {
+		return out, err
+	}
+	cars, err := pgx.CollectRows(result, func(row pgx.CollectableRow) (c CarStops, err error) {
+		err = row.Scan(&c.Driver.ID, &c.Driver.Code, &c.Driver.Number, &c.Driver.Team.ID, &c.Driver.Team.Name, &c.Finish)
+		return c, err
+	})
+	out.Cars = carStops(cars, out.Stops)
 	return out, err
 }
 

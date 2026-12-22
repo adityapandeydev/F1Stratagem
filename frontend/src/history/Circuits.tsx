@@ -4,32 +4,27 @@ import { useMemo, useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router'
 import { getJson } from '../api/client'
 import { useApi } from '../api/useApi'
+import { circuitMap } from '../methods/history'
 import { Card } from '../ui/Card'
+import { Method } from '../ui/Method'
 import { Drawing } from '../ui/Drawing'
-import { Empty, ErrorState, Loading } from '../ui/States'
+import { ErrorState, Loading } from '../ui/States'
 import { Segments } from '../championship/Segments'
-import { colour } from '../championship/standings'
-import { teamDisplayName } from '../theme/teamColours'
 import { NotFound } from '../pages/NotFound'
 import { mapNote } from '../components/circuit'
+import { Track, hillsOf } from '../components/Track'
 import type { CircuitEntry, HistoryCircuits } from '../api/types/history-circuits'
 import type { HistoryCircuit, LayoutSpan } from '../api/types/history-circuit'
 import type { CircuitMap } from '../api/types/circuit-map'
 import { HistoryNav } from './HistoryNav'
-import { CircuitMapView } from './CircuitMapView'
 import { CircuitLeaderboard } from './CircuitLeaderboard'
 import { CircuitWins } from './CircuitWins'
-import { tip } from '../ui/tip'
+import { CircuitYears, layoutName } from './CircuitYears'
 import { sheet } from '../share/sheet'
 
 const seasonsClass = 'gap-[clamp(22px,2vw,32px)] grid'
-const circuitFactsDt = 'text-muted text-[11px] font-[650] tracking-[.08em] uppercase'
-const circuitFactsDd = 'mt-1 text-[18px] font-bold'
-const circuitFactsDdClass = 'mt-1 text-[18px] font-bold [&::first-letter]:uppercase'
-const standingsScroll = 'overflow-auto [scrollbar-width:thin]'
 
 type Order = 'Races' | 'A–Z' | 'Latest'
-const typeName: Record<string, string> = { street: 'Street', race: 'Permanent', road: 'Road' }
 const span = (a?: number | null, b?: number | null) => a == null ? '–' : a === b ? String(a) : `${a}–${b}`
 
 /** Every circuit that held a championship race, and those on the newest calendar still to hold one: a tile each with
@@ -82,18 +77,6 @@ export function CircuitsIndex() {
   </main>
 }
 
-/** "albert_park/2022" -> "2022 layout", "monaco/monaco-5" (F1DB) -> "Layout 5". */
-function layoutName(id: string) {
-  const part = id.split('/')[1] ?? id
-  const f1db = part.match(/-(\d+)$/)
-  if (f1db && !/^pre-/.test(part)) return 'Layout ' + f1db[1]
-  if (/^\d{4}$/.test(part)) return part + ' layout'
-  if (/^pre-\d{4}$/.test(part)) return 'Before ' + part.slice(4)
-  if (part === 'grand_prix') return 'Grand Prix layout'
-  const words = part.replace(/[_-]+/g, ' ')
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
-
 const zoneLabel = { drs: 'DRS', straight_mode: 'Straight mode', none: 'No zones' } as const
 type ZoneOption = typeof zoneLabel[keyof typeof zoneLabel]
 
@@ -103,6 +86,8 @@ export function CircuitPage() {
   const state = useApi(signal => getJson<HistoryCircuit>('/api/v1/history/circuits/' + id, signal), [id])
   const d = state.status === 'ok' ? state.data : null
   const c = d?.circuit
+  const drawn = d?.layouts.filter(l => l.map === 'telemetry').reverse() ?? []
+  const [picked, setPicked] = useState<{ circuit: string; layout?: string }>(), layout = picked?.circuit === id ? picked.layout : (drawn.find(l => l.layout_id === d?.races[0]?.layout_id) ?? drawn[0])?.layout_id
   useTitle(c?.name ?? (state.status === 'loading' && 'Circuit'))
   if (state.status === 'error' && state.error.status === 404) return <NotFound/>
   return <main className={`seasons championship circuit-page ${seasonsClass}`} aria-labelledby="circuit-title">
@@ -114,53 +99,16 @@ export function CircuitPage() {
     {state.status === 'loading' ? <Frames of="circuit"/>
       : state.status === 'error' ? <ErrorState message="The circuit could not be loaded." retry={() => location.reload()}/>
       : d && <>
-        <MapCard key={`map-${d.circuit.id}`} circuit={d.circuit} layouts={d.layouts}/>
-        <div className="gap-[inherit] grid grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] col-span-full [&&]:upto-900:grid-cols-[1fr]">
-        <Card eyebrow="At a glance" title={d.circuit.races ? `${d.circuit.races} race${d.circuit.races === 1 ? '' : 's'}` : 'First race to come'}>
-          <dl className="gap-x-5 gap-y-4 grid grid-cols-3">
-            <div><dt className={circuitFactsDt}>Years</dt><dd className={circuitFactsDd}>{span(d.circuit.first_season, d.circuit.last_season)}</dd></div>
-            <div><dt className={circuitFactsDt}>Type</dt><dd className={circuitFactsDdClass}>{d.circuit.circuit_type ? typeName[d.circuit.circuit_type] ?? d.circuit.circuit_type : '–'}</dd></div>
-            <div><dt className={circuitFactsDt}>Direction</dt><dd className={circuitFactsDdClass}>{d.circuit.direction ? d.circuit.direction.replace('-', ' ') : '–'}</dd></div>
-            <div><dt className={circuitFactsDt}>Lap</dt><dd className={circuitFactsDd}>{d.circuit.length_km ? d.circuit.length_km.toFixed(3) + ' km' : '–'}</dd></div>
-            <div><dt className={circuitFactsDt}>Turns</dt><dd className={circuitFactsDd}>{d.circuit.turns ?? '–'}</dd></div>
-            <div><dt className={circuitFactsDt}>Layouts</dt><dd className={circuitFactsDd}>{d.circuit.layouts}</dd></div>
-          </dl>
-        </Card>
+        <MapCard key={`map-${d.circuit.id}`} circuit={d.circuit} drawn={drawn} layout={layout} setLayout={l => setPicked({ circuit: id, layout: l })}/>
+        <CircuitYears key={`years-${d.circuit.id}`} d={d} shown={layout} show={l => { setPicked({ circuit: id, layout: l }); document.querySelector('.circuit-map-card')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }) }}/>
         <CircuitWins d={d}/>
-        </div>
         {d.races.length > 0 && <CircuitLeaderboard key={`board-${d.circuit.id}`} circuit={d.circuit.id} seasons={[...new Set(d.races.map(r => r.season))].sort((a, b) => a - b)}/>}
-        <Card className="champ-full" eyebrow="Layouts" title="How the circuit changed">
-          <div className={standingsScroll}><table className="standings-table race-table layouts-table">
-            <thead><tr><th aria-label="Drawing"/><th>Layout</th><th>Years</th><th>Races</th><th>Lap</th><th>Turns</th><th>Direction</th><th>Map</th></tr></thead>
-            <tbody>{[...d.layouts].reverse().map(l => <tr key={l.layout_id}>
-              <td className="layout-thumb w-16"><Drawing id={l.drawing}/></td><td>{layoutName(l.layout_id)}</td><td>{span(l.first_season, l.last_season)}</td><td>{l.races}</td>
-              <td>{l.length_km ? l.length_km.toFixed(3) + ' km' : '–'}</td><td>{l.turns ?? '–'}</td><td>{l.direction.replace('-', ' ')}</td>
-              <td>{l.map === 'telemetry' ? 'Drawn' : <span {...tip({ who: 'No map', why: 'Maps are drawn from timing data, which starts in 2018.' })}>–</span>}</td>
-            </tr>)}</tbody>
-          </table></div>
-          <p data-screen="" className="dir-foot">Before 2018 the layouts are F1DB's; from 2018 they are our own, checked against F1's official maps. Drawings from F1DB (CC BY 4.0).</p>
-        </Card>
-        <Card className="champ-full" eyebrow="Races" title="Every race here">
-          {d.races.length ? <div className={standingsScroll}><table className="standings-table race-table">
-            <thead><tr><th>Year</th><th>Race</th><th>Winner</th><th>Team</th><th>Pole</th></tr></thead>
-            <tbody>{d.races.map((r, i) => <tr key={r.event_key} className="standing-row tint"
-              style={{ ...colour(r.winners[0]?.constructor.name, r.season), '--row-delay': Math.min(i, 20) * 18 + 'ms' } as CSSProperties}>
-              <td><Link to={`/history/seasons/${r.season}/${r.round}`}>{r.season}</Link></td>
-              <td>{r.name}</td>
-              <td><div className="gap-2.25 flex items-center font-[650]"><i className="rounded-[3px] w-1 h-6.5 bg-(color:--series)"/>{r.winners.length ? r.winners.map(w => `${w.driver.given_name} ${w.driver.family_name}`).join(' / ') : '–'}</div></td>
-              <td>{r.winners.length ? [...new Set(r.winners.map(w => teamDisplayName(w.constructor.name, r.season)))].join(' / ') : '–'}</td>
-              <td>{r.pole ? r.pole.driver.family_name : '–'}</td>
-            </tr>)}</tbody>
-          </table></div> : <Empty>No race has been run here yet.</Empty>}
-        </Card>
       </>}
   </main>
 }
 
 /** The map of a layout (the newest by default), with its overtaking zones when it has them. */
-function MapCard({ circuit, layouts }: { circuit: CircuitEntry; layouts: LayoutSpan[] }) {
-  const drawn = layouts.filter(l => l.map === 'telemetry').reverse()
-  const [layout, setLayout] = useState<string | undefined>(drawn[0]?.layout_id)
+function MapCard({ circuit, drawn, layout, setLayout }: { circuit: CircuitEntry; drawn: LayoutSpan[]; layout?: string; setLayout: (l?: string) => void }) {
   const state = useApi(signal => circuit.map === 'none' ? Promise.resolve(null)
     : getJson<CircuitMap>(`/api/v1/circuits/${circuit.id}/map${layout ? '?layout=' + encodeURIComponent(layout) : ''}`, signal), [circuit.id, layout])
   const map = state.status === 'ok' ? state.data : null
@@ -169,6 +117,7 @@ function MapCard({ circuit, layouts }: { circuit: CircuitEntry; layouts: LayoutS
   const [zone, setZone] = useState<ZoneOption>(zoneLabel.straight_mode)
   const shownZone = options.includes(zone) ? zone : options[0]
   const zoneKind = shownZone === 'DRS' ? 'drs' : shownZone === 'Straight mode' ? 'straight_mode' : null
+  const hills = map && hillsOf(map)
   const names = new Map(drawn.map(l => [layoutName(l.layout_id) + ` · ${span(l.first_season, l.last_season)}`, l.layout_id]))
   return <Card className="champ-full circuit-map-card" eyebrow="Map" title={layout ? layoutName(layout) : 'Circuit outline'} actions={<>
     {drawn.length > 1 && <Segments label="Layout" options={[...names.keys()]} value={[...names].find(([, v]) => v === layout)?.[0] ?? ''}
@@ -179,7 +128,12 @@ function MapCard({ circuit, layouts }: { circuit: CircuitEntry; layouts: LayoutS
         <p data-screen="" className="track-source">F1DB's drawing of the latest layout (CC BY 4.0): no timing data exists for this circuit (it starts in 2018), so no speed, turns or pit lane</p></div>
       : state.status === 'loading' ? <Loading shape="map"/>
       : state.status === 'error' ? <ErrorState message="The map could not be loaded." retry={() => location.reload()}/>
-      : map && <div className="track-well circuit-well"><CircuitMapView map={map} zones={zoneKind}/>
+      : map && <div className="track-well circuit-well"><Track map={map} hills pit speed={map.kind !== 'outline'} label={`Map of ${circuit.name}`} zones={map.zones.filter(z => z.kind === zoneKind)}
+          flags={hills && hills.range >= 1 ? [{ at: hills.top, label: 'highest point', tone: 'var(--track-line)' }] : undefined}/>
+        {map.kind !== 'outline' && <p className="px-5 pb-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted"><span className="speed-key inline-flex items-center">80 <i/> 330 km/h</span>
+          {zoneKind && <span>thin line: {zoneKind === 'drs' ? 'DRS' : 'straight mode'} zones</span>}<span>dashed: pit lane</span>
+          {hills && <span>{hills.range < 1 ? 'flat' : `${hills.range.toFixed(1)} m from lowest to highest point`}{hills.times > 1 ? `, drawn ${hills.times} times as high` : ''}</span>}</p>}
         <p className="track-source">{map.kind === 'outline' ? 'Outline only, from bacinger/f1-circuits (MIT): there is no timing data of this circuit, so no speed, turns or pit lane' : mapNote(map)}{map.pit ? '' : ` · ${map.pit_source}`}</p></div>}
+    <Method m={circuitMap}/>
   </Card>
 }

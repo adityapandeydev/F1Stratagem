@@ -1,5 +1,39 @@
 {
   "$defs": {
+    "CarStops": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/LapDriver"
+        },
+        "finish": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "measured": {
+          "type": "integer"
+        },
+        "stops": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "driver",
+        "finish",
+        "loss_s",
+        "measured",
+        "stops"
+      ],
+      "type": "object"
+    },
     "CrewLoss": {
       "additionalProperties": false,
       "properties": {
@@ -93,6 +127,12 @@
     "EventPitStopsResponse": {
       "additionalProperties": false,
       "properties": {
+        "cars": {
+          "items": {
+            "$ref": "#/$defs/CarStops"
+          },
+          "type": "array"
+        },
         "crews": {
           "$ref": "#/$defs/CrewLosses"
         },
@@ -104,6 +144,12 @@
             "$ref": "#/$defs/PitMedian"
           },
           "type": "array"
+        },
+        "middle_s": {
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "session": {
           "type": "string"
@@ -119,9 +165,11 @@
         }
       },
       "required": [
+        "cars",
         "crews",
         "event",
         "medians",
+        "middle_s",
         "session",
         "stops",
         "timing"

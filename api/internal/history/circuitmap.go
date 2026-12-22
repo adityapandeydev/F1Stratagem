@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -39,6 +40,9 @@ type CircuitMap struct {
 	PitSource string        `json:"pit_source"`
 	// overtaking zones along the lap: drs (2018-2025, measured) and straight_mode (2026 on)
 	Zones []Zone `json:"zones"`
+	// metres above the lowest point of the lap, one per point: the median of a qualifying session's laps on this layout.
+	// Null for a placeholder outline and for a map asked for a weekend.
+	HeightsM *[]float64 `json:"heights_m"`
 }
 
 // Zone is a stretch of the lap (metres from the line); an end before the start runs across the line.
@@ -94,6 +98,9 @@ func (s *Store) CircuitMap(ctx context.Context, circuit, event, layout string) (
 		if errors.Is(err, pgx.ErrNoRows) {
 			return m, notFound("no map of layout %s", layout)
 		}
+		if err == nil {
+			m.HeightsM, err = s.layoutHeights(ctx, m)
+		}
 		return m, err
 	}
 	if event != "" && !IsSealed(event) {
@@ -109,5 +116,47 @@ func (s *Store) CircuitMap(ctx context.Context, circuit, event, layout string) (
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, notFound("no map of circuit %s", circuit)
 	}
+	if err == nil && event == "" {
+		m.HeightsM, err = s.layoutHeights(ctx, m)
+	}
 	return m, err
+}
+
+// layoutHeights returns the road's height at each point of a layout's map: the median of the laps measured in one
+// qualifying session on the layout (the one that drew the map when it has heights, else the newest), smoothed over 70 m.
+func (s *Store) layoutHeights(ctx context.Context, m CircuitMap) (*[]float64, error) {
+	if m.Kind != "telemetry" || len(m.Points) == 0 {
+		return nil, nil
+	}
+	rows, err := s.pool.Query(ctx, `with session as (
+			select c.session_id from analysis.corner_sessions_current c
+			where c.layout_id = $1 and c.event_key <> all($3)
+				and exists (select 1 from analysis.corner_driver_traces_current t where t.session_id = c.session_id and t.height_m is not null)
+			order by c.event_key = $2 desc, c.event_key desc, c.session limit 1)
+		select percentile_cont(0.5) within group (order by h.m::float8)
+		from session join analysis.corner_driver_traces_current t using (session_id), unnest(t.height_m) with ordinality h(m, k)
+		where h.m is not null group by h.k order by h.k`, m.LayoutID, m.SourceEvent, sealed)
+	if err != nil {
+		return nil, err
+	}
+	steps, err := pgx.CollectRows(rows, pgx.RowTo[float64])
+	if err != nil || len(steps) == 0 {
+		return nil, err
+	}
+	n := len(m.Points)
+	out, low := make([]float64, n), math.Inf(1)
+	for i := range out {
+		sum := 0.0
+		for j := i - 3; j <= i+3; j++ {
+			at := float64((j%n+n)%n) / float64(n) * float64(len(steps))
+			k := min(int(at), len(steps)-1)
+			sum += steps[k] + (at-float64(k))*(steps[(k+1)%len(steps)]-steps[k])
+		}
+		out[i] = sum / 7
+		low = min(low, out[i])
+	}
+	for i := range out {
+		out[i] = math.Round((out[i]-low)*10) / 10
+	}
+	return &out, nil
 }

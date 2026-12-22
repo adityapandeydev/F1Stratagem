@@ -8,7 +8,7 @@ import { Empty, Loading } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
-import { Compare } from './LapCompare'
+import { Compare, type Side } from './LapCompare'
 import type { CircuitMap } from '../api/types/circuit-map'
 import type { EventCorners } from '../api/types/event-corners'
 import type { LapTrace } from '../api/types/event-lap-traces'
@@ -18,6 +18,7 @@ const qrTableTd = 'first:rounded-l-[10px] first:rounded-r-none [&&]:last:rounded
 
 const runKey = (r: { segment: string | null; run: number }) => `${r.segment ?? '–'}-${r.run}`
 const runName = (r: { segment: string | null; run: number }) => `${r.segment ? r.segment + ' ' : ''}run ${r.run}`
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const best = (d: QualiRunDriver) => Math.min(...d.runs.map(r => r.lap_time_s))
 
 /** The two runs compared first: the driver's quickest run against the run before it. */
@@ -91,7 +92,7 @@ export function QualiRunsCard({ d, year, session, map }: { d: EventCorners; year
     {runs.length < 2 ? <Empty>{me.driver.code} set one timed run in this session: nothing to compare.</Empty>
       : runsOf.status === 'loading' ? <Loading shape="lines"/>
       : !a || !b ? <Empty>Pick two runs.</Empty>
-      : <Compare a={a} b={b} d={d} year={year} map={map}/>}
+      : <Compare a={a} b={b} sides={[a, b].map(t => ({ name: sentence(t.driver.code), short: t.driver.code, under: `${me.driver.code}, ${teamDisplayName(me.driver.team.name, year)}` })) as [Side, Side]} d={d} year={year} map={map}/>}
     <Method lead="A run is the laps from leaving the pits to coming back in; its lap is the quickest of them." m={qualiRuns}
       notes={[mineLeft.length > 0 && [`${me.driver.code}: runs not shown`, mineLeft.join('; ') + '.'], noneNote]}/>
   </Card>

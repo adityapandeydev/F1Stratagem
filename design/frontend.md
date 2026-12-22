@@ -56,12 +56,12 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Circuit fit** | What each car is good at, and which circuits suit it | What the circuit asks for, who it suits and what happened |
 | **Top speed** | Each car on the straight and in the corners, linked | The same for one qualifying session, every lap's top speed, the tow, gear and engine speed |
 | **Reliability** | What broke, and how often | The cars that did not finish |
-| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race's events | Positions lap by lap, gaps, lap times, every lap against the field, two drivers stint by stint, consistency, traffic, penalties |
-| **Fastest laps** | | Each driver's quickest lap, sectors, qualifying part by part, speed traps |
+| **Race story** | Clear air and traffic, the most consistent drivers, safety cars by circuit, every race with its passes, interruptions and cars out | Positions lap by lap, gaps, lap times, every lap against the field, two drivers stint by stint, consistency, traffic, penalties |
+| **Fastest laps** | Who was quickest at every race, over the lap and in each sector, in qualifying and in the race | Each driver's quickest lap, sectors, qualifying part by part, speed traps |
 | **Tyre degradation** | Who is easier on the tyres, wear race by race | Time lost as the tyres age, by compound; every stint |
-| **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint and stop, what each plan was worth, who the safety car moved, stopping first or staying out |
+| **Strategies** | Pit crews, what a stop costs, stopping first or staying out | Every stint; every stop on one time line and car by car; what each plan was worth; the order before and after a safety car; stopping first or staying out |
 | **Overtaking** | Passes by driver and race, starts, where it is hard to pass, how closely cars can follow | Passes lap by lap and where on the track |
-| **Teammates** | Head to head and pace gap of every pair | The same up to that race |
+| **Teammates** | Head to head and pace gap of every pair | The same up to that race, with the gap in every session of the weekend |
 | **Driver v Field** | Every driver's results and pace against the field | The same up to that race |
 | **Across eras** | Two drivers of any year compared, the teammate graph, the fastest drivers, teammate pairs, the best years of a career | |
 | **Champions** | Every title car since 1950, its rivals, how close the field was, how hard the title was to win | |
@@ -175,6 +175,9 @@ downloads.
 - **Team colours.** One colour per team and season, the same in light and dark mode. A colour with a contrast under 3 against the
   dark card is lifted in lightness, hue kept, until it reaches 3. Teammates wear shades of the team's colour.
 - **Matrices** use one teal-to-rose scale, with the best value in purple.
+- **Circuits** are drawn one way everywhere (`components/Track`): the road tilted on a wall of equal height, coloured by what the
+  card shows. A circuit's own page draws its real heights instead, from the cars' positions, and says how much they are enlarged.
+  Small outlines are one line of one thickness. The lap explorer has its own three-dimensional track.
 - **Tooltips** are drawn by one layer (`ui/TipLayer`). A mark describes itself with `tip(...)`: who, the figure, its range, a
   comparison of two sides, or why there is no figure. They work with a pointer, a finger and the keyboard.
 - **Light and dark** are chosen by the reader. Both use the same tokens, defined in `index.css`.

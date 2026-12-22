@@ -66,6 +66,16 @@ func TestPassLeaders(t *testing.T) {
 	}
 }
 
+func TestRaceRecords(t *testing.T) {
+	got := raceRecords([]SeasonRace{{Round: 1, VSC: 2}, {Round: 2, Session: "sprint", DNF: 4}, {Round: 2, SC: 1, Red: 1, DNF: 4}, {Round: 3, SC: 2, Red: 1, DNF: 1}})
+	if got.Interrupted.Round != 3 || got.Out.Session != "sprint" {
+		t.Errorf("%+v", got)
+	}
+	if none := raceRecords([]SeasonRace{{Round: 1}}); none.Interrupted != nil || none.Out != nil {
+		t.Error("a season without any")
+	}
+}
+
 func TestRacePasses(t *testing.T) {
 	got := racePasses([]SeasonRace{{Round: 1, Session: "race", Passes: 30}, {Round: 2, Session: "sprint", Passes: 99}, {Round: 2, Session: "race", Passes: 10}, {Round: 3, Session: "race", Passes: 30}, {Round: 4, Session: "race", Passes: 10}})
 	if got.Average != 20 || got.Most.Round != 1 || got.Fewest.Round != 2 {

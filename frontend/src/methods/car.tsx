@@ -19,7 +19,9 @@ export const cpSections = method({ id: 'car-sections', area: 'Car', card: 'Every
   ['Under each section', "The reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a straight is taken flat out."],
   LAP, SECTIONS] })
 
-export const cpApex = method({ id: 'car-apex', area: 'Car', card: 'Every corner, apex speed', at: at('car-profile'), parts: () => [APEX, RATE] })
+export const cpApex = method<{ full: number }>({ id: 'car-apex', area: 'Car', card: 'Every corner, apex speed', at: at('car-profile'), parts: c => [APEX,
+  ['The figure', 'Purple: the quickest through the turn, in km/h. The others: how much slower than it.'],
+  ['Colours', `Against the middle car in the turn: teal is quicker, rose slower, full colour from ${c.full ?? 12} km/h.`], RATE] })
 
 export const cpCorner = method({ id: 'car-corner', area: 'Car', card: 'Every corner', at: at('car-profile'), parts: () => [
   APEX, ['The gap', 'The figure after each speed: km/h slower than the fastest through the turn.'], RATE,
@@ -192,10 +194,11 @@ export const paceSkill = method({ id: 'pace-skill', area: 'Car', card: 'Car only
 
 export const lapCompare = method<{ mini: number }>({ id: 'lap-compare', area: 'Car', card: 'Two laps compared', at: at('car-profile'), parts: c => [
   ['The laps', <>Each driver's <T k="measured">measured lap</T>, laid on the session's reference lap.</>],
-  ['Gap', 'How far behind the first driver the second was at each point, building up through the lap; above the line, the second driver is behind.'],
+  ['Speeds', 'The two speeds along the lap; the area between them has the colour of the quicker car there. The strip below: straights, slow, medium and fast corners.'],
+  ['Gap', 'Who was ahead at each point and by how much, building up through the lap: above the line the first driver, below it the second. Averaged over 160 m, because the timing points jitter by hundredths of a second.'],
   ['Map', `Who was quicker in each of ${c.mini ?? 'a set number of'} equal stretches of the lap.`],
   ['Sectors', "The official sector lines, where the measured laps crossed them. The times are from the car's telemetry, so they can differ from the official sector times by a few hundredths."],
-  ['Speed labels', "The lowest speed through each turn and the highest on each straight longer than 350 m: the first driver's value with the second driver's difference below it (km/h)."],
+  ['Bars', 'A bar points to the side the figure favours. Full: 0.3 s in a sector, 10 km/h, 5 points of the lap at full throttle, 500 engine revs.'],
   ['Full throttle', 'The share of the lap with the throttle at 98 % or more.']] })
 
 export const qualiRuns = method({ id: 'quali-runs', area: 'Car', card: 'One driver, every run', at: at('car-profile'), parts: () => [
