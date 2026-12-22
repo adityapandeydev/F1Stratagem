@@ -109,11 +109,14 @@ export function Road({ points, view, width, rise, stretches = [], speed, turns =
   const poles = useMemo(() => {
     const used: number[][] = []
     return flags.map(f => ({ f, q: at(f.at) })).sort((a, b) => a.q[1] - b.q[1]).map(({ f, q: [x, y] }) => {
-      const w = f.label.length * FLAG.char + FLAG.pad, cx = Math.min(width - w / 2 - 3, Math.max(w / 2 + 3, x))
-      const box = (h: number) => [cx - w / 2 - 3, y - h - FLAG.h - 2, cx + w / 2 + 3, y - h + 2]
-      const tall = [34, 48, 62, 24, 76, 90].find(h => { const b = box(h); return b[1] > 0 && !used.some(u => b[0] < u[2] && b[2] > u[0] && b[1] < u[3] && b[3] > u[1]) }) ?? 34
-      used.push(box(tall))
-      return { f, x, y, cx, w, tall }
+      const w = f.label.length * FLAG.char + FLAG.pad, inside = (c: number) => Math.min(width - w / 2 - 3, Math.max(w / 2 + 3, c))
+      const box = (c: number, h: number) => [c - w / 2 - 3, y - h - FLAG.h - 2, c + w / 2 + 3, y - h + 2]
+      // straight above its place at the first free height; with none free, beside it, the pole leaning
+      const spots = [0, -.4, .4, -.8, .8, -1.2, 1.2, -1.6, 1.6, -2, 2].flatMap(s => [34, 48, 62, 24, 76, 90].map(h => [inside(x + s * w), h])).filter(([c, h]) => box(c, h)[1] > 0)
+      const hidden = ([c, h]: number[]) => { const b = box(c, h); return used.reduce((a, u) => a + Math.max(0, Math.min(b[2], u[2]) - Math.max(b[0], u[0])) * Math.max(0, Math.min(b[3], u[3]) - Math.max(b[1], u[1])), 0) }
+      const [cx, tall] = spots.reduce<{ at: number[]; over: number }>((a, at) => { const over = a.over && hidden(at); return over < a.over ? { at, over } : a }, { at: [inside(x), 34], over: Infinity }).at
+      used.push(box(cx, tall))
+      return { f, x, y, cx, w, tall, top: Math.min(cx + w / 2 - 8, Math.max(cx - w / 2 + 8, x)) }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, flags, width])
@@ -144,8 +147,8 @@ export function Road({ points, view, width, rise, stretches = [], speed, turns =
         <path d={`M${x - r} ${y}V${y - h}a${r} ${r / 2} 0 0 1 ${2 * r} 0V${y}a${r} ${r / 2} 0 0 1 ${-2 * r} 0Z`} fill="#f2a900" opacity=".92"/><ellipse cx={x} cy={y - h} rx={r} ry={r / 2} fill="#ffe39a"/>
         <text x={x} y={y - h - 9} className="track-turn strong">{p.value}</text></g> })}
     {spot != null && <g transform={`translate(${at(spot)})`} pointerEvents="none"><circle r="11" fill="none" stroke="var(--track-line)" strokeWidth="2.4"/><circle r="4" fill="var(--track-line)"/></g>}
-    {poles.map(({ f, x, y, cx, w, tall }) => <g key={f.at + f.label} className={`${f.style ? 'tint ' : ''}${soft} ${f.dim ? 'opacity-14' : ''}`} style={f.style} {...tip(f.tip)}>
-      <path d={`M${x} ${y}V${y - tall}`} stroke="var(--track-line)" opacity=".5"/><circle cx={x} cy={y} r="5" fill={f.tone ?? 'var(--series)'} stroke="#fff" strokeWidth="1.8"/>
+    {poles.map(({ f, x, y, cx, w, tall, top }) => <g key={f.at + f.label} className={`${f.style ? 'tint ' : ''}${soft} ${f.dim ? 'opacity-14' : ''}`} style={f.style} {...tip(f.tip)}>
+      <path d={`M${x} ${y}L${top} ${y - tall}`} stroke="var(--track-line)" opacity=".5"/><circle cx={x} cy={y} r="5" fill={f.tone ?? 'var(--series)'} stroke="#fff" strokeWidth="1.8"/>
       <rect x={cx - w / 2} y={y - tall - FLAG.h} width={w} height={FLAG.h} rx="7" fill="var(--track-flag)" stroke={f.tone ?? 'var(--series)'} strokeWidth="1.4"/>
       <text x={cx} y={y - tall - 6} className="track-flag">{f.label}</text></g>)}
   </g>

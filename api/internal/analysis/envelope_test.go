@@ -40,6 +40,14 @@ func TestCorneringAgainstTheField(t *testing.T) {
 	}
 }
 
+func TestEverySectionHasOneWinner(t *testing.T) {
+	sections := make([]CornerSection, 2)
+	markBest(sections, []CornerDriver{{Driver: LapDriver{Number: "1"}, TimesS: []float64{5.001, 7}}, {Driver: LapDriver{Number: "2"}, TimesS: []float64{5, 7}}})
+	if sections[0].Best != "2" || sections[1].Best != "1" {
+		t.Errorf("a thousandth wins, and of two the same the quicker lap: %+v", sections)
+	}
+}
+
 func TestStyleFullThrottleHasToHold(t *testing.T) {
 	section := CornerSection{StartM: 0, EndM: 100}
 	speed := make([]float64, 40)

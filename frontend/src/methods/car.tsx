@@ -17,12 +17,12 @@ const RATE: Part = ['How exact', 'Car telemetry comes about four times a second,
 
 const TIMES: Part = ['The times', <>The car's measured speed gives the time from point to point; its position on the track corrects it, and the official sector times hold it exactly at both sector lines and at
   the finish. At a sector line it had not been given, a time worked out this way was typically 0.02 s off.</>]
-const LEVEL = (s?: number): Part => ['Too close to call', `Everybody within ${(s ?? 0.03).toFixed(2)} s of the quickest in a section shares it: closer than that the measurement cannot tell them apart.`]
+const WINNER: Part = ['The winner', 'The one driver with the lowest time through the section, however small the gap.']
 
-export const cpSections = method<{ level: number }>({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: c => [
+export const cpSections = method({ id: 'car-sections', area: 'Car', card: 'Every driver, every section', at: at('car-profile'), parts: () => [
   ['The figure', 'Seconds behind the quickest driver in each section; the stronger the rose, the more time lost there.'],
   ['Under each section', "The reference lap's top speed on a straight, its lowest speed in a corner section. The turns are F1's numbered turns; a turn on a straight is taken flat out."],
-  LEVEL(c.level), LAP, SECTIONS, TIMES] })
+  WINNER, LAP, SECTIONS, TIMES] })
 
 export const cpApex = method<{ full: number }>({ id: 'car-apex', area: 'Car', card: 'Every corner, apex speed', at: at('car-profile'), parts: c => [APEX,
   ['The figure', 'Purple: the quickest through the turn, in km/h. The others: how much slower than it.'],
@@ -44,15 +44,13 @@ export const circuitsAsk = method({ id: 'circuits-ask', area: 'Car', card: 'What
   ['Most like it', 'The three circuits of the season whose shares of straights, slow, medium and fast corners differ least.'],
   ['Which session', 'Qualifying. Sprint qualifying stands in where qualifying was not measured, and the list shows both. A layout raced twice in a season is drawn once.']] })
 
-const NOBODY = (n?: number): Part => ['Nobody’s', `A section with more than ${n ?? 3} drivers level, mostly a very short one, is given to nobody.`]
-
-export const cpLeaders = method<{ level: number; most: number }>({ id: 'car-leaders', area: 'Car', card: 'Who was quickest in each section', at: at('car-profile'), parts: c => [
+export const cpLeaders = method({ id: 'car-leaders', area: 'Car', card: 'Who was quickest in each section', at: at('car-profile'), parts: () => [
   ['The map', <>Each section is drawn in the team colour of the driver with the quickest time through it on their <T k="measured">measured lap</T>; the
     dotted line shows the kind of section.</>], ['A section', <>A straight, or a corner section from the end of one straight to the start of the next.</>],
-  LEVEL(c.level), NOBODY(c.most), ['On the map', 'A shared section has the colour of the quickest; “+1” beside the name counts those level with them. Point at the section to see them all.'], TIMES] })
+  WINNER, TIMES] })
 
-export const cpWon = method<{ level: number; most: number }>({ id: 'car-won', area: 'Car', card: 'Sections won', at: at('car-profile'), parts: c => [
-  ['The squares', 'Each section won or shared, in the colour of its kind.'], LEVEL(c.level), NOBODY(c.most), ['Reading it', 'Point at a driver to light their sections on the map.']] })
+export const cpWon = method({ id: 'car-won', area: 'Car', card: 'Sections won', at: at('car-profile'), parts: () => [
+  ['The squares', 'Each section won, in the colour of its kind.'], WINNER, ['Reading it', 'Point at a driver to light their sections on the map.']] })
 
 export const cpLost = method({ id: 'car-lost', area: 'Car', card: 'Time lost to the best in each kind of section', at: at('car-profile'), parts: () => [
   ['Lap', <>The <T k="measured">measured lap</T>, or its gap to the quickest.</>],

@@ -37,7 +37,7 @@ const cpSlideHead = 'mb-2.5 gap-1 flex items-center text-muted'
 const cpPos = 'text-muted tabular-nums text-right'
 const cpSpeedbarI = 'rounded-[3px] block h-full bg-[color-mix(in_srgb,var(--muted)_55%,transparent)]'
 
-const gap = (v: number) => v < 0.0005 ? '–' : '+' + v.toFixed(3)
+const gap = (v: number) => '+' + v.toFixed(3)
 
 
 /** Car profile: straights against corners for a session, every section and every numbered turn; the season by team. */
@@ -108,12 +108,12 @@ function SectionsCard({ d, year, session }: { d: EventCorners; year: number; ses
       <tbody>{d.drivers.map(x => <tr key={x.driver.number}>
         <td><Driver d={x} year={year}/></td>
         {d.sections.map((_, k) => {
-          const v = x.gaps_s[k] ?? 0, best = d.sections[k].best.includes(x.driver.number)
+          const v = x.gaps_s[k] ?? 0, best = d.sections[k].best === x.driver.number
           return <td key={k} className={'fl-num v-heat worse' + (best ? ' fl-best' : '')} style={{ '--h': best ? 0 : v / worst[k] } as CSSProperties}>{best ? 'Best' : gap(v)}</td>
         })}
       </tr>)}</tbody>
     </table></div>
-    <Method m={cpSections} c={{ level: d.level_s }}/>
+    <Method m={cpSections}/>
   </Card>
 }
 
