@@ -1,14 +1,10 @@
 @layer components {
-/* Weekend: page head, clock and weather tiles, live track beside the top-ten timing */
-.wk-chips .chip { padding: 8px 14px; font-size: 13px; align-items: center; }
-.wk-tile b em { font-style: normal; color: var(--quiet); }
-/* both cards end level: the map well takes any extra height, the timing rows spread over the card */
-.wk-timing .wk-table { flex: 1; }
-.weekend .track-head { margin-bottom: 14px; }
-.weekend .track-head h2 { font-size: 20px; font-weight: 650; letter-spacing: -.01em; margin-top: 6px; }
-.splits.track-splits span.none { color: var(--muted); background: var(--surface-2); }
-
-.wk-timing .card-head .chip { align-items: center; }
-.wk-table :is(th, td):nth-child(n+3) { text-align: right; }
-.wk-opening-timer em { font-style: normal; color: var(--quiet); font-size: .45em; letter-spacing: 0; margin-left: 2px; }
+/* Weekend: the falling rain, team colours, and the circuit's stage, which is dark in both themes */
+.weekend .tint { --series: var(--team-dark); }
+:root[data-theme=light] .weekend .tint { --series: var(--team-light); }
+.wk-stage { --text: #f5f6f8; --muted: #b0b3bf; --quiet: #9498a6; --line: rgb(255 255 255 / 8%); --surface: rgb(255 255 255 / 5.5%); --surface-hover: rgb(255 255 255 / 11%); --pressed: rgb(255 255 255 / 12.5%);
+  background-image: radial-gradient(ellipse 60% 62% at 50% 50%, #4d5cff26, transparent 72%); }
+.wk-rain { animation: wk-rain 1.5s linear infinite; }
+@keyframes wk-rain { from { transform: none; } to { transform: translate(-56px, 200px); } }
+@media (prefers-reduced-motion: reduce) { .wk-rain { animation: none; } }
 }

@@ -186,11 +186,17 @@ The page follows the state of the weekend:
 
 | State | Page |
 |---|---|
-| Before a weekend | Countdown, sessions in the reader's time, chance of rain, circuit |
-| A session is running | Track map with the cars, timing, clock, weather, flags and race control |
-| The feed has been silent for two minutes | "No signal since" with the time of its last message; the last positions stay |
-| Between sessions | The countdown to the next session |
-| Before the season | The countdown to its opening |
+| Season opening announced, no session times yet | The Grand Prix, its dates, the countdown in days and its circuit |
+| Between two race weekends | The same with the first session's time and an exact countdown; every session with its time and its chance of rain, in the reader's time or the track's |
+| From the first session to the end of the race | The live stage, every session, the forecasts, what this track does to a race and what the race can change in the championship |
+| The feed has been silent for two minutes | "No signal since" with the time of its last message; the clock and the last positions stay |
+
+The chance of rain is how often it rains there at that time of year until about a week before, then the forecast for the hours of the
+session. The light on the waiting page's circuit laps it once a minute and crosses the line as the minute turns.
+
+The live stage has the session's clock with the parts of qualifying, the weather, the circuit with its height and the cars on it, coloured by
+speed or team, the sectors and the top ten. A finished session shows its first three as the feed left them, or says that
+the feed was not received.
 
 Live data arrives as server-sent events, about one snapshot a second. The track map moves the cars between snapshots with a
 short delay, and keeps each car's trail of its current and previous lap in the page only.
@@ -210,7 +216,7 @@ point for every lap.
 
 ## Waiting for the prediction engine
 
-These are in place on their pages, disabled, with the reason: the Weekend forecast, the title probability on Championship, the
+These are in place on their pages, disabled, with the reason: the race, pole and title forecasts on Weekend, the title probability on Championship, the
 finishing position and season of a swapped driver, and the championship on a fan's calendar.
 
 ## Running

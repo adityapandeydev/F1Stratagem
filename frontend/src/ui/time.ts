@@ -4,25 +4,25 @@
 // The zone's short name ("IST", "CET", "EST", "AEDT") from the first English locale that has one; never a "GMT+5:30"
 // offset: where no locale names the zone (e.g. Tokyo), the time is shown without a label (it is still the viewer's time).
 const NAMING_LOCALES = [undefined, 'en-US', 'en-GB', 'en-IN', 'en-AU', 'en-CA', 'en-NZ', 'en-IE', 'en-ZA', 'en-SG']
-export const zoneName = (d: Date) => {
+export const zoneName = (d: Date, timeZone?: string) => {
   for (const locale of NAMING_LOCALES) {
-    const name = new Intl.DateTimeFormat(locale, { timeZoneName: 'short' }).formatToParts(d).find(p => p.type === 'timeZoneName')?.value ?? ''
+    const name = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'short' }).formatToParts(d).find(p => p.type === 'timeZoneName')?.value ?? ''
     if (name && !/^(GMT|UTC)[+-−]/.test(name)) return name
   }
   return ''
 }
 
-/** "18:30 IST" */
-export function clockTime(when: Date | number | string): string {
+/** "18:30 IST"; `timeZone`: another zone than the viewer's, where a page offers the circuit's own time. */
+export function clockTime(when: Date | number | string, timeZone?: string): string {
   const d = new Date(when)
-  const zone = zoneName(d)
-  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) + (zone ? ' ' + zone : '')
+  const zone = zoneName(d, timeZone)
+  return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone }) + (zone ? ' ' + zone : '')
 }
 
-/** "Sun 18:30 IST" */
-export function dayTime(when: Date | number | string): string {
+/** "Sun 18:30 IST"; without the zone when the page names it elsewhere. */
+export function dayTime(when: Date | number | string, { timeZone, zone = true, day = 'short' }: { timeZone?: string; zone?: boolean; day?: 'short' | 'long' } = {}): string {
   const d = new Date(when)
-  return `${d.toLocaleDateString(undefined, { weekday: 'short' })} ${clockTime(d)}`
+  return `${d.toLocaleDateString(undefined, { weekday: day, timeZone })} ${zone ? clockTime(d, timeZone) : d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', timeZone })}`
 }
 
 /** UTC milliseconds of a circuit-local time ("2026-12-05T18:00:00") and its offset from UTC ("04:00:00", "-05:00:00"). */

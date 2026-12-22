@@ -1,5 +1,5 @@
 import type { CircuitMap } from '../api/types/circuit-map'
-import { H, W, projector, speedColor, zoneIndices } from '../components/TrackCard'
+import { H, W, projector, speedColor, zoneIndices } from '../components/circuit'
 import { tip } from '../ui/tip'
 
 /** A layout's map, drawn like the Weekend track (without cars): the road coloured by speed along the quickest laps,

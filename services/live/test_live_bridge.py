@@ -101,3 +101,18 @@ def test_received_at_is_the_last_message_of_the_feed(monkeypatch):
     state.apply("SessionStatus", {"Status": "Started"})
     monkeypatch.setattr(live.time, "time", lambda: 1_800_000_300.0)
     assert state.snapshot()["received_at"] == "2027-01-15T08:00:00+00:00"
+
+
+def test_qualifying_names_its_part_and_what_each_ended_with(monkeypatch):
+    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_circuits", list)
+    state = live.State()
+    state.apply("SessionInfo", {"Key": 1, "Type": "Qualifying", "Name": "Qualifying"})
+    state.apply("DriverList", {str(n): {"Line": n, "Tla": f"D{n}"} for n in range(1, 23)})
+    assert state.snapshot()["qualifying"] is None, "the feed has named no part yet"
+    state.apply("SessionData", {"Series": [{"QualifyingPart": 0}, {"QualifyingPart": 1}, {"QualifyingPart": 2}]})
+    state.apply("TimingData", {"Lines": {"1": {"BestLapTimes": [{"Value": "1:32.0"}, {}]}, "2": {"BestLapTimes": [{"Value": "1:31.0"}, {"Value": "1:30.9"}]}}})
+    assert state.snapshot()["qualifying"] == {"part": 2, "parts": [
+        {"part": 1, "cars": 22, "on": 16, "fastest": "D2"}, {"part": 2, "cars": 16, "on": 10, "fastest": "D2"}]}
+    state.apply("SessionInfo", {"Key": 2, "Type": "Race", "Name": "Race"})
+    assert state.snapshot()["qualifying"] is None

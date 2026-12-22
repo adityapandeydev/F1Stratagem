@@ -1,6 +1,7 @@
 // Live timing for the Weekend page: the latest snapshot from /api/live/stream, and each car's recent position trail kept in
 // this page only (the current and the previous lap). Nothing is stored anywhere.
 import { useEffect, useRef, useState } from 'react'
+import { getJson } from '../api/client'
 
 export type LiveDriver = {
   number: string; code: string; name: string; team: string; colour: string | null; position: number
@@ -17,6 +18,8 @@ export type LiveSnapshot = {
   session: { name: string; type: string; start: string | null; end: string | null; gmt_offset: string | null; meeting: string; location: string; country: string; circuit: string; status: string }
   track_status: { code: string | null; message: string | null }
   clock: { remaining: string | null; running: boolean; utc: string | null }
+  /** the part of qualifying that runs, and what each part so far stands at; null in other sessions */
+  qualifying?: { part: number; parts: { part: number; cars: number; on: number | null; fastest: string | null }[] } | null
   lap: { current: number | null; total: number | null }
   weather: { air: number | null; track: number | null; humidity: number | null; pressure: number | null; rain: boolean; wind_speed: number | null; wind_dir: number | null }
   drivers: LiveDriver[]
@@ -24,6 +27,9 @@ export type LiveSnapshot = {
   next_session: NextSession | null
   event: EventInfo | null
 }
+/** What the weekend's sessions ended with or stand at, as the feed gave it; `start` in the circuit's local time. */
+export type WeekendSoFar = { meeting: string; sessions: { name: string; type: string; start: string; top: { code: string; name: string; team: string; best: string | null; gap: string | null }[]
+  drivers: number; laps: number; air: number | null; wet: boolean }[] }
 /** Round of the season (counted from the schedule) and the circuit's facts. */
 export type EventInfo = { round: number; rounds: number; season: number; circuit: string; city: string; country: string; laps: number | null; length_km: number | null; turns: number | null }
 export type NextSession = { name: string; start_utc: string; meeting: string; location: string; country: string; round: number; season: number; event: EventInfo | null }
@@ -90,6 +96,18 @@ export function lastLap(trails: Map<string, TrailPoint[]>, d: LiveDriver): Trail
   const list = trails.get(d.number) ?? []
   const done = list.filter(p => p.lap === (d.laps ?? 0) - 1)
   return done.length > 20 ? done : list.filter(p => p.lap === (d.laps ?? 0))
+}
+
+/** The weekend's sessions so far, asked for again when the feed's session changes and every minute while one runs. */
+export function useWeekendSoFar(snap: LiveSnapshot | null): WeekendSoFar | null {
+  const [got, setGot] = useState<WeekendSoFar | null>(null)
+  const minute = Math.floor(useNow(10_000) / 60_000)
+  useEffect(() => {
+    const ctl = new AbortController()
+    getJson<WeekendSoFar>('/api/live/weekend', ctl.signal).then(setGot, () => {})
+    return () => ctl.abort()
+  }, [minute, snap?.session.name, snap?.session.status])
+  return got
 }
 
 export function useNow(ms = 500) {

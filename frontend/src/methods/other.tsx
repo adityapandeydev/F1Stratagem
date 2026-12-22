@@ -40,7 +40,21 @@ export const venueClimate = method({ id: 'calendar-climate', area: 'Calendar', c
   ['Source', 'Open-Meteo (CC BY 4.0).']] })
 
 export const weekendRain = method({ id: 'weekend-rain', area: 'Weekend', card: 'Rain', at: '/', parts: () => [
-  ['Long before', 'How often it rains there at that time of year: the share of days from 1996 to 2025 with 1 mm or more, within 10 days of the race.'],
-  ['From a week before', "The forecast's highest hourly chance of rain during the session: the race until the weekend starts, then the session running or next. Fetched again every hour."],
+  ['Long before', 'How often it rains there at that time of year: the share of days from 1996 to 2025 with 1 mm or more, within 10 days of the session.'],
+  ['From a week before', "The forecast's highest hourly chance of rain during each session. Fetched again every hour."],
   ['During a session', 'Whether it is raining comes from the timing feed, which says yes or no and gives no chance.'],
   ['Source', 'Open-Meteo (CC BY 4.0).']] })
+
+export const trackFacts = method({ id: 'track-facts', area: 'Weekend', card: 'What this track does to a race', at: '/', parts: () => [
+  ['Where the winner started', 'The place on the grid of the winners of the last ten Grands Prix here. A start from the pit lane counts as not known.'],
+  ['Passes', "Every pass on track in the races here since 2018, averaged, and its place among the circuits of the last two seasons. Places won in the pits are not passes."],
+  ['Safety car', 'The races here since 2018 in which it came out. A virtual safety car alone does not count.'],
+  ['A pit stop', 'The time a stop without a safety car usually lost here: the middle of the last three races.'],
+  ['Most passes', 'The turns with the most passes on the present layout.'],
+  ['Most used tyres', 'The order of tyres the most classified cars used in the latest dry race here, of the last three.']] })
+
+export const weekendStakes = method({ id: 'weekend-stakes', area: 'Weekend', card: 'What the race can change', at: '/', parts: () => [
+  ['The bar', "From a driver's points before the weekend to the points with a win; on a sprint weekend with both wins."],
+  ['Who can lead', 'Those who would be level with the leader or ahead by winning everything while the leader scores nothing. Level on points, the wins decide.'],
+  ['If they win', 'The places at which the others would stay behind. Not given on a sprint weekend: the sprint changes the points before the race.'],
+  ['Can be champion', 'Nobody could pass them in the races left.']] })

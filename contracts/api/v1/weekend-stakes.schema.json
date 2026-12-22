@@ -1,0 +1,124 @@
+{
+  "$defs": {
+    "DriverStakes": {
+      "additionalProperties": false,
+      "properties": {
+        "can_decide": {
+          "type": "boolean"
+        },
+        "can_lead": {
+          "type": "boolean"
+        },
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "if_wins": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/FinishBelow"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "position": {
+          "type": "integer"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "can_decide",
+        "can_lead",
+        "code",
+        "id",
+        "if_wins",
+        "name",
+        "points",
+        "position",
+        "team"
+      ],
+      "type": "object"
+    },
+    "FinishBelow": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "place": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "place"
+      ],
+      "type": "object"
+    },
+    "WeekendStakes": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/DriverStakes"
+          },
+          "type": "array"
+        },
+        "left": {
+          "type": "integer"
+        },
+        "most": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "sprint": {
+          "type": "boolean"
+        },
+        "win": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "drivers",
+        "left",
+        "most",
+        "name",
+        "round",
+        "season",
+        "sprint",
+        "win"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/WeekendStakes",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "weekend-stakes"
+}

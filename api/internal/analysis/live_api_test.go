@@ -45,6 +45,7 @@ func TestResponsesMatchContracts(t *testing.T) {
 		"/api/v1/seasons/2024/corners":                                  "season-corners",
 		"/api/v1/seasons/2018/circuit-fit":                              "season-circuit-fit",
 		"/api/v1/seasons/2024/circuit-fit?as_of=2024-15":                "season-circuit-fit",
+		"/api/v1/circuits/spa/races":                                   "circuit-races",
 		"/api/v1/seasons/2018/circuit-passing":                          "season-circuit-passing",
 		"/api/v1/seasons/2024/circuit-passing?as_of=2024-15":            "season-circuit-passing",
 		"/api/v1/events/2024-15/lap-traces?drivers=ver,nor":             "event-lap-traces",

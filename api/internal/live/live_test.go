@@ -16,6 +16,7 @@ func server(t *testing.T) *httptest.Server {
 	mux.Handle("POST /internal/live/snapshot", requireToken("secret", hub.post))
 	mux.HandleFunc("GET /api/live", hub.get)
 	mux.HandleFunc("GET /api/live/stream", hub.stream)
+	mux.HandleFunc("GET /api/live/weekend", hub.sessions)
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 	return s
@@ -107,5 +108,31 @@ func TestReadsArePublicAndPostingNeedsTheToken(t *testing.T) {
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/internal/live/snapshot", strings.NewReader(`{"a":1}`)))
 	if w.Code != http.StatusUnauthorized {
 		t.Errorf("posting without the token returned %d, want 401", w.Code)
+	}
+}
+
+func TestWeekendSessions(t *testing.T) {
+	s := server(t)
+	snap := func(meeting, name, start, rain, drivers string) {
+		postSnap(t, s, "secret", `{"session":{"name":"`+name+`","type":"Practice","start":"`+start+`","meeting":"`+meeting+`","status":"Started"},"weather":{"air":24,"rain":`+rain+`},"drivers":[`+drivers+`]}`)
+	}
+	if got := get(t, s.URL+"/api/live/weekend"); !strings.Contains(got, `"sessions":[]`) {
+		t.Fatalf("before any session: %s", got)
+	}
+	snap("A", "Practice 1", "2027-03-12T14:30:00", "true", `{"code":"VER","position":2,"laps":3,"best":"1:31.0","gap":"+0.5"},{"code":"NOR","position":1,"laps":4,"best":"1:30.5"},{"code":"RUS","position":3,"laps":0,"best":null}`)
+	snap("A", "Practice 1", "2027-03-12T14:30:00", "false", `{"code":"VER","position":1,"laps":5,"best":"1:30.1"},{"code":"NOR","position":2,"laps":4,"best":"1:30.5","gap":"+0.4"}`)
+	snap("A", "Practice 2", "2027-03-12T18:00:00", "false", ``)
+	got := get(t, s.URL+"/api/live/weekend")
+	for _, want := range []string{`"top":[{"code":"VER"`, `"laps":9`, `"wet":true`, `"name":"Practice 2"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%s missing in %s", want, got)
+		}
+	}
+	if strings.Count(got, `"Practice 1"`) != 1 {
+		t.Errorf("one entry a session: %s", got)
+	}
+	snap("B", "Practice 1", "2027-03-19T14:30:00", "false", ``)
+	if got := get(t, s.URL+"/api/live/weekend"); strings.Contains(got, `"Practice 2"`) {
+		t.Errorf("a new weekend starts empty: %s", got)
 	}
 }

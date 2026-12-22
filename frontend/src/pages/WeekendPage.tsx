@@ -1,32 +1,53 @@
+import { useMemo, useState } from 'react'
+import { getJson } from '../api/client'
+import type { WeekendStakes } from '../api/types/weekend-stakes'
+import { useApi } from '../api/useApi'
 import { useTitle } from '../ui/title'
-import { TrackCard } from '../components/TrackCard'
-import { useLive } from '../weekend/live'
-import { useNextWeekend } from '../weekend/calendar'
+import { sessionOver, useNextWeekend } from '../weekend/calendar'
+import { comingWeekend, Hero, seasonOpening, type Clock } from '../weekend/Hero'
+import { isCurrent, useLive, useNow, useWeekendSoFar } from '../weekend/live'
+import { raceDay, RaceForecast, RaceHead, Sessions, SmallForecast, Stakes, TrackFacts } from '../weekend/RaceWeek'
+import { useRains } from '../weekend/rain'
 import { SEASON_OPENING } from '../weekend/seasonOpening'
-import { useRain } from '../weekend/rain'
-import { BetweenCards, BigCountdown, ScheduleCards, TimingCard, WeekendHead, WeekendTiles, weekendState } from '../weekend/WeekendTop'
+import { shadesOf } from '../weekend/shades'
+import { Stage } from '../weekend/Stage'
 
-/** Weekend: the event as the page head, the clock and weather, the live track and the top ten, from the live timing feed;
- *  the next weekend from the official calendar when no session is on the feed. The forecast cards follow once the
- *  predictor's forecasts reach the site. */
+/** Weekend. Between two race weekends: the next Grand Prix, its countdown and circuit, and its sessions with their chance of rain once
+ *  their times are out. From the first session until the race is over: the live stage, every session, the forecasts and what is at
+ *  stake. */
 export function WeekendPage() {
-  const { snap, trails, lag, lost } = useLive()
-  const upcoming = useNextWeekend()
-  const state = weekendState(snap, upcoming, lost)
-  const rain = useRain(upcoming)
-  useTitle(state.kind === 'calendar' && state.upcoming.weekend.name, 'Weekend')
-  return (
-    <main id="weekend" className="weekend gap-[clamp(16px,1.5vw,22px)] grid" aria-labelledby="weekend-title">
-      <WeekendHead state={state}/>
-      {state.kind === 'opening' ? <><BigCountdown to={Date.parse(SEASON_OPENING.start_utc)}/><BetweenCards loading={false} opening/></>
-        : state.kind === 'calendar' ? <><WeekendTiles state={state} rain={rain}/>{state.upcoming.weekend.sessions.length ? <ScheduleCards upcoming={state.upcoming}/> : <BetweenCards loading={false} opening/>}</>
-        : state.kind === 'between' ? <BetweenCards loading={state.loading}/> : <>
-        <WeekendTiles state={state} rain={rain}/>
-        <div className="gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] [&&]:upto-960:grid-cols-[1fr]">
-          <TrackCard snap={snap} trails={trails} lag={lag} lost={state.lost}/>
-          <TimingCard state={state}/>
-        </div>
+  const { snap, trails, lag, lost } = useLive(), now = useNow(1000)
+  const next = useNextWeekend(), rains = useRains(next), soFar = useWeekendSoFar(snap)
+  const [clock, setClock] = useState<Clock>('Your time')
+  const current = !!snap && isCurrent(snap), sessions = next?.weekend.sessions ?? []
+  const started = sessions.length > 0 && now >= Date.parse(sessions[0].start_utc)
+  // a session of something else on the feed (a test) is shown without the calendar's weekend
+  const own = next && (!current || !snap.event || snap.event.season === next.season && snap.event.round === next.weekend.round) ? next : null
+  const season = own?.season, round = own?.weekend.round
+  const stakes = useApi(async signal => started && season && round ? await getJson<WeekendStakes>(`/api/v1/seasons/${season}/rounds/${round}/stakes`, signal) : null, [started, season, round])
+  const shades = useMemo(() => shadesOf(stakes.status === 'ok' ? stakes.data : null, snap), [stakes, snap])
+  useTitle(next?.weekend.name, 'Weekend')
+  if (current || started) {
+    const w = own?.weekend, coming = w?.sessions.find(s => Date.parse(s.start_utc) > now), at = coming ? { name: coming.name, at: Date.parse(coming.start_utc) } : null
+    const session = current ? w?.sessions.find(s => s.name === snap.session.name) : w?.sessions.find(s => !sessionOver(s, now))
+    // between two sessions the feed still holds the last one
+    const shown = snap && (current || !!w && snap.event?.season === own!.season && snap.event.round === w.round) ? snap : null
+    return <main id="weekend" className="weekend gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1fr)]" aria-labelledby="weekend-title">
+      <RaceHead snap={shown} next={own} lost={lost} coming={at}/>
+      <Stage snap={shown} trails={trails} lag={lag} lost={lost} season={own?.season ?? snap?.event?.season} round={w?.round ?? snap?.event?.round} rain={session && rains.get(session.start_utc)} next={at} shades={shades}/>
+      {own && w && <>
+        <div className="mt-3"><Sessions next={own} snap={shown} soFar={soFar?.sessions.some(s => Math.abs(Date.parse(s.start + 'Z') - Date.parse(sessions[0].start_utc)) < 6 * 86_400_000) ? soFar : null} rains={rains} shades={shades} now={now} clock={clock} setClock={setClock}/></div>
+        <RaceForecast day={raceDay(own)}/>
+        <div className="gap-[inherit] grid grid-cols-2 upto-960:grid-cols-[minmax(0,1fr)]"><SmallForecast kind="pole"/><TrackFacts circuit={w.circuit.id} place={w.circuit.locality} day={raceDay(own)}/>
+          {w.round && <Stakes got={stakes.status === 'ok' ? stakes.data ? { status: 'ok', data: stakes.data } : { status: 'loading' } : stakes} shades={shades} season={own.season} day={raceDay(own)}/>}<SmallForecast kind="title"/></div>
       </>}
     </main>
-  )
+  }
+  // nothing published yet: the season opening as announced
+  const coming = next ? comingWeekend(next) : next === null && Date.parse(SEASON_OPENING.start_utc) > now ? seasonOpening() : null
+  return <main id="weekend" className="weekend" aria-labelledby="weekend-title">
+    {coming ? <Hero coming={coming} next={next ?? undefined} rains={rains} clock={clock} setClock={setClock}/>
+      : <header className="min-h-[calc(100svh-120px)]"><p className="eyebrow">Weekend</p><h1 className="mt-3.5 bg-none text-ink w-auto" id="weekend-title">Between weekends</h1>
+        <p className="mt-3 text-muted text-[15px] max-w-[70ch]">{next === undefined ? 'Loading the calendar…' : 'No session is scheduled. The next season’s calendar is not published yet; once it is, this page counts down to its first session.'}</p></header>}
+  </main>
 }

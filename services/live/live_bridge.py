@@ -167,6 +167,29 @@ def next_session(schedule: list[dict]) -> dict | None:
     return next((s for s in schedule if s["start_utc"] > now), None)
 
 
+def qualifying_parts(info, timing, series, codes):
+    """The part of qualifying that runs (1-3) and, for every part so far, its fastest driver, how many cars started it and how
+    many go on; None outside qualifying or before the feed names a part."""
+    if info.get("Type") != "Qualifying" and "Qualifying" not in (info.get("Name") or ""):
+        return None
+    numbers = [int(s["QualifyingPart"]) for s in series if str((s or {}).get("QualifyingPart", "")).isdigit()]
+    part = max(numbers, default=0)
+    if part < 1 or not codes:
+        return None
+    n = len(codes)
+    cars = [n, 10 + (n - 10 + 1) // 2, 10, 10]
+    parts = []
+    for k in range(min(part, 3)):
+        best = None
+        for number, code in codes.items():
+            times = items((timing.get(number) or {}).get("BestLapTimes"))
+            t = seconds((times[k] or {}).get("Value")) if k < len(times) else None
+            if t is not None and (best is None or t < best[0]):
+                best = (t, code)
+        parts.append({"part": k + 1, "cars": cars[k], "on": cars[k + 1] if k < 2 else None, "fastest": best and best[1]})
+    return {"part": min(part, 3), "parts": parts}
+
+
 def derive_gaps(drivers, info, timing, series):
     """Gaps and intervals the stream did not carry (official ones are kept), from COMPARABLE times only
     (review 2026-12-08). Practice: each best lap against the classified leader's best (the order is by best lap; if
@@ -349,6 +372,7 @@ class State:
             },
             "track_status": {"code": status.get("Status"), "message": status.get("Message")},
             "clock": {"remaining": clock.get("Remaining"), "running": clock.get("Extrapolating"), "utc": clock.get("Utc")},
+            "qualifying": qualifying_parts(info, timing, items((t.get("SessionData") or {}).get("Series")), {d["number"]: d["code"] for d in drivers}),
             "lap": {"current": lap.get("CurrentLap"), "total": lap.get("TotalLaps")},
             "weather": {"air": num(w.get("AirTemp")), "track": num(w.get("TrackTemp")), "humidity": num(w.get("Humidity")),
                         "pressure": num(w.get("Pressure")), "rain": w.get("Rainfall") in ("1", 1, True),

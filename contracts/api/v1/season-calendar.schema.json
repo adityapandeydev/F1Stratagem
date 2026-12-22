@@ -38,6 +38,12 @@
         },
         "name": {
           "type": "string"
+        },
+        "timezone": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -49,7 +55,8 @@
         "latitude",
         "locality",
         "longitude",
-        "name"
+        "name",
+        "timezone"
       ],
       "type": "object"
     },

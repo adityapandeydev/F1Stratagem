@@ -1,5 +1,6 @@
 // Package live relays live timing: the live bridge posts a snapshot about once a second, readers get the latest one or a
-// stream of them. Snapshots live in memory only; each replaces the one before, and nothing is stored.
+// stream of them. Snapshots live in memory only; each replaces the one before, and nothing is stored. What a weekend's sessions
+// ended with is kept beside them, also in memory.
 package live
 
 import (
@@ -22,6 +23,7 @@ type Hub struct {
 	latest  []byte
 	at      time.Time
 	readers map[chan []byte]struct{}
+	weekend Weekend
 }
 
 func New() *Hub { return &Hub{readers: map[chan []byte]struct{}{}} }
@@ -32,12 +34,14 @@ const maxSnapshot = 4 << 20
 // stale is how long a snapshot is served after the bridge stops posting.
 const stale = 2 * time.Minute
 
-// Routes: POST /internal/live/snapshot (bridge, runner token), GET /api/live (latest), GET /api/live/stream (events).
+// Routes: POST /internal/live/snapshot (bridge, runner token), GET /api/live (latest), GET /api/live/stream (events),
+// GET /api/live/weekend (the weekend's sessions so far).
 // Reading is public: every page of the site is free to use without an account (accounts are only for saving calendars
 // across devices and running calendar simulations).
 func (h *Hub) Routes(mux *http.ServeMux, token string) {
 	mux.Handle("POST /internal/live/snapshot", web.NoStore(requireToken(token, h.post)))
 	mux.Handle("GET /api/live", web.NoStore(http.HandlerFunc(h.get)))
+	mux.Handle("GET /api/live/weekend", web.NoStore(http.HandlerFunc(h.sessions)))
 	mux.Handle("GET /api/live/stream", web.NoStore(http.HandlerFunc(h.stream)))
 }
 
@@ -51,6 +55,7 @@ func (h *Hub) post(w http.ResponseWriter, r *http.Request) {
 	body = compact.Bytes()
 	h.mu.Lock()
 	h.latest, h.at = body, time.Now()
+	h.weekend.take(body)
 	for ch := range h.readers {
 		select {
 		case ch <- body:

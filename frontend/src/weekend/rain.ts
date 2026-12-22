@@ -1,49 +1,46 @@
-// The Weekend page's chance of rain: for the race until the weekend starts, then for the session running or next. More than a
-// week before the weekend it is the 30-year record of the time of year, then the forecast for the session's hours (the API
-// chooses); whether it is raining now comes from the timing feed.
+// The chance of rain in every session of a weekend: how often it rains there at that time of year, from about a week before the
+// forecast for the session's hours (the API chooses). Whether it is raining now comes from the timing feed.
 import { useEffect, useState } from 'react'
-import { getJson } from '../api/client'
+import { ApiError, getJson } from '../api/client'
 import type { CircuitRain } from '../api/types/circuit-rain'
-import { weekendStart, type NextWeekend } from './calendar'
+import { sessionOver, type NextWeekend } from './calendar'
 import { useNow } from './live'
 
-export type RainChance = { rain: CircuitRain; session: string }
-
-// the hours of a session that count, as the API counts them
-const SESSION = 2 * 3_600_000
 const REFRESH = 30 * 60_000
 
-/** The session the chance is for: the race before the weekend starts, then the first session that is not over. */
-function rainSession(next: NextWeekend | null | undefined, now: number): { circuit: string; at: number; session: string } | null {
-  if (!next) return null
-  const w = next.weekend, race = { name: 'Race', start_utc: w.date + 'T12:00:00Z' }
-  const sessions = w.sessions.length ? w.sessions : [race]
-  const s = now < weekendStart(w) ? sessions.find(x => x.name === 'Race') ?? race : sessions.find(x => Date.parse(x.start_utc) + SESSION > now)
-  return s ? { circuit: w.circuit.id, at: Date.parse(s.start_utc), session: s.name === 'Race' ? 'race' : s.name } : null
-}
+/** By the session's start: its chance, or null when there is no record for the circuit; loaded again every half hour. */
+export type Rains = ReadonlyMap<string, CircuitRain | null>
 
-/** The chance of rain for the page's session, loaded again every half hour; null when there is none. */
-export function useRain(next: NextWeekend | null | undefined): RainChance | null {
+export function useRains(next: NextWeekend | null | undefined): Rains {
   const now = useNow(60_000)
-  const s = rainSession(next, now), key = s ? `${s.circuit} ${s.at} ${s.session}` : ''
-  const turn = Math.floor(now / REFRESH)
-  const [got, setGot] = useState<(RainChance & { key: string }) | null>(null)
+  const circuit = next?.weekend.circuit.id
+  const asked = next?.weekend.sessions.filter(s => !sessionOver(s, now)).map(s => s.start_utc) ?? []
+  const key = circuit ? circuit + ' ' + asked.join(' ') : ''
+  const [got, setGot] = useState<{ circuit?: string; rains: Rains }>({ rains: new Map() })
   useEffect(() => {
-    if (!s) return
+    if (!circuit || !asked.length) return
     const ctl = new AbortController()
-    getJson<CircuitRain>(`/api/v1/circuits/${s.circuit}/rain?at=${new Date(s.at).toISOString().slice(0, 19)}Z`, ctl.signal)
-      .then(rain => setGot({ rain, session: s.session, key }), () => {})
+    Promise.all(asked.map(at => getJson<CircuitRain>(`/api/v1/circuits/${circuit}/rain?at=${new Date(at).toISOString().slice(0, 19)}Z`, ctl.signal)
+      .then(r => [at, r] as const, e => e instanceof ApiError && e.status === 404 ? [at, null] as const : undefined)))
+      // one that failed to load keeps what it had
+      .then(all => { if (!ctl.signal.aborted) setGot(old => ({ circuit, rains: new Map([...(old.circuit === circuit ? old.rains : []), ...all.filter(x => x !== undefined)]) })) })
     return () => ctl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, turn])
-  return got?.key === key ? got : null
+  }, [key, Math.floor(now / REFRESH)])
+  return got.circuit === circuit ? got.rains : new Map()
 }
 
-/** The Rain box: its value and the line under it. `raining`: what the timing feed says now; null outside a session. */
-export function rainBox(c: RainChance | null, raining: boolean | null): { value: string; what: string } {
-  const chance = c ? `${c.rain.chance} %` : null
-  const what = !c ? '' : c.rain.source === 'climate' ? 'usual at this time of year' : `${c.session} forecast`
-  if (raining) return { value: 'Raining', what: chance && c!.rain.source === 'forecast' ? `forecast ${chance}` : 'on track now' }
+/** What the figures are, in one line for the whole weekend. */
+export function rainSource(rains: Rains): string {
+  const kinds = new Set([...rains.values()].filter(r => r !== null).map(r => r.source))
+  const past = 'how often it rained here at this time of year'
+  return !kinds.size ? '' : 'Chance of rain: ' + (kinds.size > 1 ? `the forecast, and for the later sessions ${past}` : kinds.has('climate') ? past : 'the forecast for each session')
+}
+
+/** The Rain line of the weather: its value and what it is. `raining`: what the timing feed says now; null outside a session. */
+export function rainNow(rain: CircuitRain | null | undefined, raining: boolean | null): { value: string; what: string } {
+  const chance = rain ? `${rain.chance} %` : null
+  if (raining) return { value: 'Raining', what: rain?.source === 'forecast' ? `forecast ${chance}` : 'on track now' }
   if (raining === false) return chance ? { value: chance, what: 'dry on track now' } : { value: 'Dry', what: 'on track now' }
-  return { value: chance ?? '–', what: what || 'no forecast yet' }
+  return { value: chance ?? '–', what: !rain ? 'no forecast yet' : rain.source === 'climate' ? 'usual at this time of year' : 'forecast' }
 }

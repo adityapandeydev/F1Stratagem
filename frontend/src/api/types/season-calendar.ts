@@ -28,6 +28,7 @@ export interface Circuit {
   locality: string
   longitude: number | null
   name: string
+  timezone: string | null
 }
 export interface Session {
   name: string

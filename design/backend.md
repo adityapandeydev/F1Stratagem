@@ -149,6 +149,7 @@ GET /search/index
 GET /history/drivers/{driver}/starts
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
+GET /circuits/{circuit}/races            GET /seasons/{season}/rounds/{round}/stakes
 ```
 
 `/search/index` is the list of every driver, team, circuit, race and season; the site searches it in the browser.
@@ -198,10 +199,11 @@ sequenceDiagram
 POST /internal/live/snapshot      from the bridge, with the shared token
 GET  /api/live                    the latest snapshot
 GET  /api/live/stream             server-sent events
+GET  /api/live/weekend            the weekend's sessions so far: first three, drivers, laps, weather
 ```
 
 The bridge ([services/live](../services/live/README.md)) posts a snapshot about once a second. The API keeps only the latest one,
-in memory, and sends it to every open page. Nothing is written to disk or to the database.
+in memory, and sends it to every open page. Beside it, also in memory, it keeps what each session of the weekend ended with. Nothing is written to disk or to the database.
 
 ## Accounts
 

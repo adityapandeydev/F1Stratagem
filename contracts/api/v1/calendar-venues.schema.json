@@ -222,6 +222,7 @@
         "races",
         "recent",
         "timezone",
+        "timezone",
         "unavailable"
       ],
       "type": "object"

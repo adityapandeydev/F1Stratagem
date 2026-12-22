@@ -1,0 +1,148 @@
+{
+  "$defs": {
+    "CircuitRacesResponse": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit_id": {
+          "type": "string"
+        },
+        "circuits": {
+          "type": "integer"
+        },
+        "known": {
+          "type": "integer"
+        },
+        "measured": {
+          "type": "integer"
+        },
+        "neutral": {
+          "type": "integer"
+        },
+        "passes": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pit_loss_s": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "pit_races": {
+          "type": "integer"
+        },
+        "place": {
+          "type": "integer"
+        },
+        "safety_car": {
+          "type": "integer"
+        },
+        "turns": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "usual": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/UsualTyres"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/WinnerHere"
+          },
+          "type": "array"
+        },
+        "won": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit_id",
+        "circuits",
+        "known",
+        "measured",
+        "neutral",
+        "passes",
+        "pit_loss_s",
+        "pit_races",
+        "place",
+        "safety_car",
+        "turns",
+        "usual",
+        "winners",
+        "won"
+      ],
+      "type": "object"
+    },
+    "UsualTyres": {
+      "additionalProperties": false,
+      "properties": {
+        "cars": {
+          "type": "integer"
+        },
+        "compounds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "of": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cars",
+        "compounds",
+        "of",
+        "season"
+      ],
+      "type": "object"
+    },
+    "WinnerHere": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "type": "string"
+        },
+        "event_key": {
+          "type": "string"
+        },
+        "grid": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "driver",
+        "event_key",
+        "grid",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/CircuitRacesResponse",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "circuit-races"
+}

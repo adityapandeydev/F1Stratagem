@@ -5,6 +5,7 @@
 export const SEASON_OPENING = {
   season: 2027,
   name: 'Bahrain Grand Prix',
+  circuit_id: 'bahrain',
   circuit: 'Bahrain International Circuit',
   place: 'Sakhir, Bahrain',
   days: '12–14 March',

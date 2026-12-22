@@ -86,6 +86,8 @@ type Circuit struct {
 	Longitude *float64 `json:"longitude"`
 	// the circuit's id in bacinger/f1-circuits, when it has one
 	BacingerID *string `json:"bacinger_id"`
+	// its time zone (Europe/London); null for a circuit without a weather record
+	Timezone *string `json:"timezone"`
 }
 
 // CheckResult answers the admin's "check the calendar now".
@@ -115,7 +117,8 @@ func (c *Calendar) Season(ctx context.Context, season int, now time.Time) (Seaso
 	out := SeasonCalendar{Season: season, Weekends: []Weekend{}}
 	rows, err := c.pool.Query(ctx, `
 		select e.planned_round, e.round, e.name, e.race_date, e.sessions, e.origin, e.on_schedule,
-		       c.id, c.name, c.locality, c.country, c.country_code, c.latitude, c.longitude, c.bacinger_id
+		       c.id, c.name, c.locality, c.country, c.country_code, c.latitude, c.longitude, c.bacinger_id,
+		       (select min(w.timezone) from analysis.circuit_climate_current w where w.circuit_id = c.id)
 		from ref.calendar_events e join ref.circuits c on c.id = e.circuit_id
 		where e.season = $1 order by e.race_date, e.id`, season)
 	if err != nil {
@@ -130,7 +133,7 @@ func (c *Calendar) Season(ctx context.Context, season int, now time.Time) (Seaso
 		var onSchedule bool
 		ci := &w.Circuit
 		if err := rows.Scan(&w.PlannedRound, &w.Round, &w.Name, &date, &sessions, &w.Origin, &onSchedule,
-			&ci.ID, &ci.Name, &ci.Locality, &ci.Country, &ci.CountryCode, &ci.Latitude, &ci.Longitude, &ci.BacingerID); err != nil {
+			&ci.ID, &ci.Name, &ci.Locality, &ci.Country, &ci.CountryCode, &ci.Latitude, &ci.Longitude, &ci.BacingerID, &ci.Timezone); err != nil {
 			return out, err
 		}
 		ci.Code = circuits.Code(ci.ID)
