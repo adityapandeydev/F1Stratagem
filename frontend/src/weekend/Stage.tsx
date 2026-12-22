@@ -11,7 +11,7 @@ import { dayTime } from '../ui/time'
 import { usePhone } from '../ui/phone'
 import { tip } from '../ui/tip'
 import { seasonCalendar } from './calendar'
-import { isCurrent, isLive, isRace, lastLap, PLAYBACK_DELAY, positionAt, secondsLeft, trackState, useNow, type LiveDriver, type LiveSnapshot, type TrailPoint } from './live'
+import { isCurrent, isLive, isRace, lastLap, PLAYBACK_DELAY, playTo, positionAt, secondsLeft, trackState, useNow, type LiveDriver, type LiveSnapshot, type TrailPoint } from './live'
 import { rainNow } from './rain'
 import type { Shades } from './shades'
 
@@ -177,7 +177,7 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
   </div>
 }
 
-/** The cars, moved every frame between their timestamped position samples (about 1.5 s behind the newest sample). A flag that would
+/** The cars, moved every frame on a smooth path through their timestamped position samples (about 3 s behind the newest sample). A flag that would
  *  cover another one rises over it. */
 function Cars({ cars, trails, lag, view, selected, labelled, tone, toggle }: {
   cars: LiveDriver[]; trails: Map<string, TrailPoint[]>; lag: RefObject<number | null>; view: Tilt
@@ -190,7 +190,8 @@ function Cars({ cars, trails, lag, view, selected, labelled, tone, toggle }: {
     id = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(id)
   }, [])
-  const t = Date.now() - (lag.current ?? 0) - PLAYBACK_DELAY
+  const shown = useRef<{ t: number; at: number } | null>(null), wall = performance.now(), before = shown.current
+  const t = playTo(before?.t ?? null, Date.now() - (lag.current ?? 0) - PLAYBACK_DELAY, before ? wall - before.at : 0); shown.current = { t, at: wall }
   const at = cars.map(d => { const p = positionAt(trails.get(d.number), t) ?? [d.car!.x, d.car!.y], [x, y] = view.at(p[0], p[1]); return { d, x, y } }).sort((a, b) => a.y - b.y)
   const flags: { x: number; y: number }[] = []
   return <>{at.map(({ d, x, y }) => {

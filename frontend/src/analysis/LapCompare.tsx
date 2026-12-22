@@ -1,6 +1,7 @@
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Method } from '../ui/Method'
+import { alongLap } from '../laps/lapMath'
 import { lapCompare } from '../methods/car'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
@@ -58,8 +59,9 @@ export function LapCompare({ d, year, session, map }: { d: EventCorners; year: n
 }
 
 /** Two laps over each other: who, by how much, where on the lap, and in which figures. */
-export function Compare({ a, b, sides, d, year, map }: { a: LapTrace; b: LapTrace; sides: [Side, Side]; d: EventCorners; year: number; map: CircuitMap | null }) {
+export function Compare({ a: first, b: second, sides, d, year, map }: { a: LapTrace; b: LapTrace; sides: [Side, Side]; d: EventCorners; year: number; map: CircuitMap | null }) {
   const [at, setAt] = useState<number | null>(null)
+  const [a, b] = useMemo(() => [first, second].map(t => ({ ...t, time_s: alongLap(t.speed.map((_, k) => k * t.step_m), t.time_s, t.speed, d.length_m ?? 0, t.lap_time_s).t.slice(0, t.speed.length) })), [first, second, d.length_m])
   const same = a.driver.team.name === b.driver.team.name
   const styles = [colour(a.driver.team.name, year), colour(b.driver.team.name, year, same ? 1 : 0)]
   const n = Math.min(a.speed.length, b.speed.length), length = (n - 1) * a.step_m

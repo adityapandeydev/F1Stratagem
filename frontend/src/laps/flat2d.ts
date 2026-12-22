@@ -124,7 +124,8 @@ export class Flat2D implements Drawing {
     at.forEach((_, k) => { c.strokeStyle = mix(C[k], 1); c.lineWidth = Math.max(1.5, zoom * .5); for (let q = 0; q < 70; q += 5) { c.globalAlpha = .7 * (1 - q / 70); c.beginPath(); for (const e of [-.8, .8]) { c.moveTo(...E.at(o.at[k] - q, lane(k, n) * half + e * size)); c.lineTo(...E.at(o.at[k] - q - 5, lane(k, n) * half + e * size)) } c.stroke() } }); c.globalAlpha = 1
     at.forEach((p, k) => this.sprites.put(c, p, E.turn(o.at[k]), size * zoom, C[k], this.k)); this.hits = []
     const inside = ([x, y]: P2, m = 0) => x > -m && x < w + m && y > -m && y < h + m, next = road.turns.findIndex(t => t.d > s)
-    return [...at.map((p, k) => ({ id: 'car' + k, x: p[0], y: p[1], on: inside(p) })),
+    // of three cars the middle one has its name in front of it: over it is another car
+    return [...at.map((p, k) => { const ahead = n > 2 && k === 1 && !small; return { id: 'car' + k, x: p[0] + (ahead ? size * zoom * 3 + 34 : 0), y: p[1] + (ahead ? 34 : 0), on: inside(p) } }),
       ...road.turns.map((t, i) => { const p = E.side(t.d, -half, 58, 30); return { id: 'turn' + i, x: Math.min(w - 64, p[0]), y: Math.max(116, Math.min(h - 40, p[1])), on: t.d > s + 20 && inside(E.at(t.d, 0)) } }),
       ...(road.turns[next]?.laps ?? []).map((q, k) => { const p = q.brake == null ? null : E.side(q.brake, (k === 1 ? 1 : -1) * (half + 1.6), 50, 30); return { id: 'brake' + k, x: p?.[0] ?? 0, y: p?.[1] ?? 0, on: !!p && k < 2 && q.brake! > s - 10 && inside(p, 20) } })]
   }

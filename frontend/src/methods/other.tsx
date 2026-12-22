@@ -3,6 +3,7 @@ import { method } from './method'
 
 export const laps = method({ id: 'lap-explorer', area: 'Lap explorer', card: 'Lap explorer', at: '/laps', parts: () => [
   ['The laps', "Each lap is the car's own telemetry (speed, throttle, brake, gear) and position feed, laid every 10 m on its session's reference lap (the median of the five quickest drivers' laps), so the laps line up metre by metre. A lap of another session is scaled to the first lap's reference; the references differ by a few metres."],
+  ['Time along the lap', 'The feed gives a car\'s position about four times a second and not evenly. So each lap runs at its measured speed, and the positions correct it only slowly, by their mean difference within 300 m. Checked against the official sector times, that leaves a few hundredths of a second of error.'],
   ['Quickest lap', <>The driver's <T k="measured">measured lap</T>. A run's lap: the quickest lap of one run from the pits, marked when another car was within 2 s ahead.</>],
   ['Race and sprint laps (2025 on)', "Every lap with car telemetry, with the running position at the end of the lap, the tyres and their age, pit stops and the track status. A race's first lap starts from the grid, so it is timed from before the line."],
   ['Wet laps', 'They can be ridden like any other, but the site compares corner speeds in the dry only.'],
@@ -13,7 +14,7 @@ export const laps = method({ id: 'lap-explorer', area: 'Lap explorer', card: 'La
   ['Why a turn was won', 'The first of these that holds: no braking at all, never leaving the throttle, braking at least 10 m later, a higher speed at the slowest point, back on the throttle at least 10 m earlier.'],
   ['Sectors', 'The official sector lines where the measured laps crossed them; times from telemetry, so they can differ from the official ones by a few hundredths.'],
   ['Height', "The height of the track comes from the cars' position feed (its vertical axis, in metres), smoothed over about 40 m. The picture draws it 1.6 times as high along the road, and as many times as it says over the whole lap; the stated climb is the real one."],
-  ['Brake', 'On or off as the feed gives it, not a pressure, and known every 10 m: braking points are to the nearest 10 m.'],
+  ['Brake', 'On or off as the feed gives it, not a pressure, and known every 10 m: braking points are to the nearest 10 m. Where the feed loses the brake for up to 30 m and the driver is not back on the throttle, it is one braking.'],
   ['2D or 3D', 'Both show the same. The page starts in 3D when the device draws it on its graphics chip and goes to 2D when that does not run smoothly; your own choice is remembered.']] })
 
 export const newParts = method({ id: 'new-parts', area: 'Car', card: 'What was new on the cars', at: '/community', parts: () => [

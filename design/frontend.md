@@ -202,8 +202,8 @@ The live stage has the session's clock with the parts of qualifying, the weather
 speed or team, the sectors and the top ten. A finished session shows its first three as the feed left them, or says that
 the feed was not received.
 
-Live data arrives as server-sent events, about one snapshot a second. The track map moves the cars between snapshots with a
-short delay, and keeps each car's trail of its current and previous lap in the page only.
+Live data arrives as server-sent events, about one snapshot a second. The track map moves the cars on a smooth curve through their positions, about three seconds behind the newest,
+and keeps each car's trail of its current and previous lap in the page only.
 
 ## Lap explorer
 
@@ -220,6 +220,9 @@ one playback time.
 device. On a slow device the picture is drawn at a lower resolution while it plays and sharp when it stands.
 
 The laps are in the address, so a comparison can be linked. Two laps compared in Analysis open here with one click.
+
+The position feed is uneven, so a lap is played at its measured speed and the positions only correct it slowly (`laps/lapMath.ts`,
+shared with "Two laps compared"). Cars, gaps and turn times all use these times.
 
 All laps of a session lie on the same 10 m grid ([telemetry](analysis/telemetry.md#lap-traces)), so a point of the track is the same
 point for every lap.

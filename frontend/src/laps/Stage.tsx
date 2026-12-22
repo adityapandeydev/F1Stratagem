@@ -39,6 +39,10 @@ export function Stage(p: Props) {
   const [pedals, setPedals] = useState(true), [spin, setSpin] = useState({ yaw: 0, tilt: 0 }), [slow, setSlow] = useState<string | null>(null)
   useEffect(() => setSpin({ yaw: 0, tilt: 0 }), [cam, turn, road])
   const look: Look = { cam, at, follow, turn, mode, pedals, ...spin }
+  // the switches and the words over the picture, where no name may stand
+  const blocks = useRef<Block[]>([]), T = road.turns[turn], next = road.turns.find(x => x.d > at[follow])
+  const measure = () => { const o = host.current!.getBoundingClientRect(); blocks.current = [...host.current!.parentElement!.querySelectorAll('[data-over]')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top } }).filter(b => b.b > 0) }
+  useLayoutEffect(measure, [cam, turn, laps, next?.name, kind])
   const now = useRef({ look, playing: p.playing, view: p.view }); now.current = { look, playing: p.playing, view: p.view }
   useLayoutEffect(() => { dirty.current = true })
 
@@ -47,9 +51,9 @@ export function Stage(p: Props) {
     const sharp = Math.min(kind === '3d' ? 1.5 : now.current.view.chip ? 2 : 1, devicePixelRatio || 1); let d: Drawing, moving = sharp, scale = sharp, raf = 0, last = 0, seen: number[] = [], told = false
     try { d = kind === '3d' ? new Scene3D(cv, road, colours) : new Flat2D(cv, road, colours) } catch { cv.remove(); if (kind === '3d') now.current.view.fall(); return }
     drawing.current = d
-    const size = () => { const r = box.getBoundingClientRect(); if (r.width > 1) d.resize(r.width, r.height, scale); dirty.current = true }
+    const size = () => { const r = box.getBoundingClientRect(); if (r.width > 1) d.resize(r.width, r.height, scale); measure(); dirty.current = true }
     const ro = new ResizeObserver(size); ro.observe(box); size()
-    const paint = () => { const spots = d.frame(now.current.look); put(spots, labels.current, box.clientWidth, now.current.look.cam, kind === '2d') }
+    const paint = () => { const spots = d.frame(now.current.look); put(spots, labels.current, box.clientWidth, now.current.look.cam, kind === '2d', blocks.current) }
     const loop = (time: number) => {
       raf = requestAnimationFrame(loop)
       // standing still it is always as sharp as the screen
@@ -78,11 +82,10 @@ export function Stage(p: Props) {
 
   const label = (id: string, colour: string, children: ReactNode) => <span key={id} ref={el => { if (el) labels.current.set(id, el); else labels.current.delete(id) }} style={{ '--c': colour } as CSSProperties}
     className="absolute left-0 top-0 whitespace-nowrap rounded-[10px] border border-(--c) bg-[#07090ed0] px-2.5 py-1 text-[12.5px] font-bold text-white opacity-0 will-change-transform upto-700:px-2 upto-700:py-0.5 upto-700:text-[11px]">{children}</span>
-  const T = road.turns[turn], next = road.turns.find(x => x.d > at[follow])
   // the names on the turns, the largest gain first: a name that finds no room gives way to it
   const pins = useMemo(() => road.turns.map((x, i) => ({ x, i })).sort((a, b) => b.x.margin - a.x.margin), [road])
   return <section data-aside="" className="lx-stage relative overflow-hidden rounded-[30px] border border-[#ffffff17] bg-[#050608] text-ink upto-700:rounded-[22px]" style={{ '--glow': colours[1] ?? colours[0] } as CSSProperties} aria-label="The lap as a picture">
-    <div className="z-3 flex flex-wrap justify-end gap-2.5 p-5 upto-1280:justify-start upto-1280:pb-0 upto-700:gap-2 upto-700:p-3.5 upto-700:pb-0 min-[1281px]:absolute min-[1281px]:right-0 min-[1281px]:top-0">
+    <div data-over="" className="z-3 flex flex-wrap justify-end gap-2.5 p-5 upto-1280:justify-start upto-1280:pb-0 upto-700:gap-2 upto-700:p-3.5 upto-700:pb-0 min-[1281px]:absolute min-[1281px]:right-0 min-[1281px]:top-0">
       {cam === 'corner' ? <Choice label="The road shows" value={pedals} change={setPedals} items={[[true, 'Pedals'], [false, MODES.find(m => m[0] === mode)![1]]]}/> : <Choice label="Colour the road by" value={mode} change={p.setMode} items={MODES}/>}
       <Choice label="Camera" value={cam} change={p.setCam} items={road.turns.length ? CAMS : CAMS.slice(0, 2)}/>
       <Choice label="View" value={kind} change={k => { setSlow(null); choose(k) }} items={[['2d', '2D'], ['3d', '3D']] as const}/>
@@ -115,9 +118,10 @@ export function Stage(p: Props) {
 /** Braking points and the like: the feed says every 10 m whether the brakes are on. */
 const metres = (d: number) => Math.round(d / 10) * 10
 
+type Block = { l: number; r: number; t: number; b: number }
 /** Puts the names where the drawing says, none over another: the cars first, then the turns, the largest gain first. A turn's name
- *  that finds no room is left out. */
-function put(spots: Spot[], els: Map<string, HTMLElement>, width: number, cam: Cam, flat: boolean) {
+ *  that finds no room is left out. Nor does one stand behind the switches or the words: it goes under them, a turn's is left out. */
+function put(spots: Spot[], els: Map<string, HTMLElement>, width: number, cam: Cam, flat: boolean, blocks: Block[]) {
   const at = new Map(spots.map(s => [s.id, s])), taken: { x: number; y: number; w: number }[] = []; let turns = 0; const cars = spots.filter(s => s.id.startsWith('car')).length, wide = width > 1240
   const rank = (id: string) => id.startsWith('car') ? 0 : id.startsWith('brake') ? 1 : 2
   for (const [id, el] of [...els].sort((a, b) => rank(a[0]) - rank(b[0]))) {
@@ -126,7 +130,9 @@ function put(spots: Spot[], els: Map<string, HTMLElement>, width: number, cam: C
     if (s && on) {
       const w = el.offsetWidth, car = rank(id) === 0, turn = rank(id) === 2, under = !turn && (car ? (cam !== 'ride' || flat) && cars > 1 && id === `car${cars - 1}` : id === 'brake1')
       const x = Math.max(w / 2 + 6, Math.min(width - w / 2 - 6, s.x)), top = cam === 'ride' ? 0 : wide ? x - w / 2 < 600 && !turn ? 148 : 96 : 40
-      const first = Math.max(top, s.y + (under ? car ? 48 : 34 : car ? -20 : -8)), most = turn ? cam === 'whole' ? 52 : 40 : 90; let y = first
+      let first = Math.max(top, s.y + (under ? car ? 48 : 34 : car ? -20 : -8))
+      const block = blocks.find(b => x + w / 2 > b.l - 6 && x - w / 2 < b.r + 6 && first > b.t && first - 30 < b.b); if (block) { if (turn) on = false; else first = block.b + 38 }
+      const most = turn ? cam === 'whole' ? 52 : 40 : 90; let y = first
       while (on && taken.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 3 && Math.abs(o.y - y) < 28)) { y += under ? 4 : -4; if (Math.abs(first - y) > most || y < top) on = !turn ? (y = first, true) : false; if (y === first) break }
       if (turn && cam === 'ride' && y < 112) on = false
       if (on) { taken.push({ x, y, w }); el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)` }
@@ -158,7 +164,7 @@ function Words({ road, laps, colours, event, at, cam, turn, setTurn, follow, mod
     big = <>{who(laps, T.who)} {T.margin.toFixed(3)} s <span className="text-muted">gained here</span></>
     small = <>Cars close together: slow. Far apart: fast. The road shows the pedals: <b className="text-[#ff5566]">brake</b>, <b className="text-[#2ee07f]">throttle</b>, neither.</>
   }
-  return <div className="pointer-events-none absolute left-7 top-6 max-w-[620px] upto-700:inset-x-4.5 upto-700:top-4" onPointerDown={e => e.stopPropagation()}><p className="eyebrow [&&]:mb-0 text-muted">{eye}</p><p className="text-[40px] font-[250] leading-[1.1] tracking-[-.045em] tabular-nums [text-shadow:0_0_18px_#000,0_1px_4px_#000] upto-700:text-[27px]">{big}</p><p className={`mt-1 text-[14px] text-[#d6d9e2] upto-700:text-[12.5px] ${cam === 'ride' ? 'max-w-[400px]' : ''}`}>{small}</p></div>
+  return <div data-over="" className="pointer-events-none absolute left-7 top-6 max-w-[620px] upto-700:inset-x-4.5 upto-700:top-4" onPointerDown={e => e.stopPropagation()}><p className="eyebrow [&&]:mb-0 text-muted">{eye}</p><p className="text-[40px] font-[250] leading-[1.1] tracking-[-.045em] tabular-nums [text-shadow:0_0_18px_#000,0_1px_4px_#000] upto-700:text-[27px]">{big}</p><p className={`mt-1 text-[14px] text-[#d6d9e2] upto-700:text-[12.5px] ${cam === 'ride' ? 'max-w-[400px]' : ''}`}>{small}</p></div>
 }
 
 /** The circuit in small, in the colours of who gained where, with the car on it. */

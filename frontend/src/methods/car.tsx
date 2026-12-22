@@ -198,8 +198,9 @@ export const paceDevelopment = method<{ min: number }>({ id: 'pace-development',
 
 export const lapCompare = method<{ mini: number }>({ id: 'lap-compare', area: 'Car', card: 'Two laps compared', at: at('car-profile'), parts: c => [
   ['The laps', <>Each driver's <T k="measured">measured lap</T>, laid on the session's reference lap.</>],
+  ['Time along the lap', 'The feed gives a car\'s position about four times a second and not evenly. So each lap runs at its measured speed, and the positions correct it only slowly, by their mean difference within 300 m. Checked against the official sector times, that leaves a few hundredths of a second of error.'],
   ['Speeds', 'The two speeds along the lap; the area between them has the colour of the quicker car there. The strip below: straights, slow, medium and fast corners.'],
-  ['Gap', 'Who was ahead at each point and by how much, building up through the lap: above the line the first driver, below it the second. Averaged over 160 m, because the timing points jitter by hundredths of a second.'],
+  ['Gap', 'Who was ahead at each point and by how much, building up through the lap: above the line the first driver, below it the second. Averaged over 160 m.'],
   ['Map', `Who was quicker in each of ${c.mini ?? 'a set number of'} equal stretches of the lap.`],
   ['Sectors', "The official sector lines, where the measured laps crossed them. The times are from the car's telemetry, so they can differ from the official sector times by a few hundredths."],
   ['Bars', 'A bar points to the side the figure favours. Full: 0.3 s in a sector, 10 km/h, 5 points of the lap at full throttle, 500 engine revs.'],

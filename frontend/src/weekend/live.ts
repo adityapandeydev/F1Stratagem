@@ -144,20 +144,47 @@ export function trackState(code: string | null): [string, string, string] {
   return [chip, head, trackTone[code ?? ''] ?? 'clear']
 }
 
-/** Playback delay behind the newest position sample, so there is always a later sample to move towards. */
-export const PLAYBACK_DELAY = 1500
+/** The positions a car's place is read from: this far before and after the moment (ms). */
+const AROUND = 1600
+/** Playback delay behind the newest position sample: a second until the next message, and the samples after the moment. */
+export const PLAYBACK_DELAY = 2800
 
-/** A car's position at time t (feed clock, ms), between its two samples around t; null without samples. */
+/** The next moment to show (feed clock, ms), `dt` after the last one. What the page aims at moves a little with every message; the
+ *  picture only runs up to 8 % slower or faster towards it, so no car ever steps back. Far off (a new session, a tab that slept) it
+ *  goes there at once. */
+export const playTo = (shown: number | null, aim: number, dt: number) =>
+  shown == null || Math.abs(aim - shown) > 4000 ? aim : shown + dt * (1 + Math.max(-.08, Math.min(.08, (aim - shown) / 2000)))
+
+/** A car's position at time t (feed clock, ms); null without samples. The samples come about four times a second with uneven times:
+ *  going straight from one to the next, a car surges and falls back. So its place is read from a smooth curve through the samples of
+ *  1.6 s before and after (a parabola, the nearest counting most), which stays within about a metre of them. */
 export function positionAt(points: TrailPoint[] | undefined, t: number): [number, number] | null {
   if (!points?.length) return null
-  if (t <= points[0].t) return [points[0].x, points[0].y]
-  for (let i = points.length - 1; i > 0; i--) {
-    const a = points[i - 1], b = points[i]
-    if (a.t <= t && t <= b.t) {
-      const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1
-      return [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f]
-    }
-  }
   const last = points[points.length - 1]
-  return [last.x, last.y]
+  if (t <= points[0].t) return [points[0].x, points[0].y]
+  if (t >= last.t) return [last.x, last.y]
+  let k = points.length - 1
+  while (points[k - 1].t > t) k--
+  const a = points[k - 1], b = points[k], f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 1
+  const straight: [number, number] = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f]
+  let lo = k - 1, hi = k
+  while (lo > 0 && points[lo].t > t - AROUND) lo--
+  while (hi < points.length - 1 && points[hi].t < t + AROUND) hi++
+  const S = [0, 0, 0, 0, 0], X = [0, 0, 0], Y = [0, 0, 0]
+  let used = 0
+  const take = (at: number, x: number, y: number) => {
+    const u = (at - t) / AROUND, q = 1 - Math.abs(u) ** 3; if (q <= 0) return
+    let w = q * q * q; used++
+    for (let p = 0; p < 5; p++) { S[p] += w; if (p < 3) { X[p] += w * (x - a.x); Y[p] += w * (y - a.y) } w *= u }
+  }
+  for (let i = lo; i <= hi; i++) {
+    const p = points[i], q = points[i - 1]
+    // a hole in the feed is filled along the straight line across it, so the curve does not bend into it
+    if (i > lo && p.t - q.t > 500) for (let n = Math.round((p.t - q.t) / 250), j = 1; j < n; j++) take(q.t + (p.t - q.t) * j / n, q.x + (p.x - q.x) * j / n, q.y + (p.y - q.y) * j / n)
+    take(p.t, p.x, p.y)
+  }
+  if (used < 5) return straight
+  // the parabola's value at t itself (weighted least squares, by Cramer's rule)
+  const c0 = S[2] * S[4] - S[3] * S[3], c1 = S[2] * S[3] - S[1] * S[4], c2 = S[1] * S[3] - S[2] * S[2], det = S[0] * c0 + S[1] * c1 + S[2] * c2
+  return Math.abs(det) < 1e-9 ? straight : [a.x + (X[0] * c0 + X[1] * c1 + X[2] * c2) / det, a.y + (Y[0] * c0 + Y[1] * c1 + Y[2] * c2) / det]
 }
