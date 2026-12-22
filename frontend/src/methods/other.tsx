@@ -12,6 +12,13 @@ export const laps = method<{ mini: number }>({ id: 'lap-explorer', area: 'Lap ex
   ['3D', "The height of the track comes from the cars' position feed (its vertical axis, in metres), smoothed over about 50 m and drawn exaggerated so the climbs show; the stated range is the real one."],
   ['Brake', 'On or off as the feed gives it, not a pressure.']] })
 
+export const newParts = method({ id: 'new-parts', area: 'Car', card: 'What was new on the cars', at: '/community', parts: () => [
+  ['Where it comes from', 'The list each team hands to the FIA before a Grand Prix. It has to name what is new on the car and why, in its own words.'],
+  ['The figure', 'For all teams: how many of them changed that part. For one team: how many parts it declared there.'],
+  ['The colour', 'The reason most often given for it: performance, this circuit only, or reliability.'],
+  ['The places', 'Teams name one part in several ways; the first part named decides where it is drawn. Mirrors, exhausts and crash structures have no place of their own.'],
+  ['What it does not say', 'How much quicker a part made the car, or parts a team did not have to declare.']] })
+
 export const calendarList = method({ id: 'calendar-list', area: 'Calendar', card: 'The season, weekend by weekend', at: '/calendar', parts: () => [
   ['Cancelled', 'A weekend that never got results while a later race of the season did, or that left the schedule and its date passed.'],
   ['Added', 'Weekends that joined after the calendar was first published.'],

@@ -6,6 +6,7 @@ export interface SeasonCarUpdates {
 }
 export interface TeamUpdates {
   packages: UpdatePackage[]
+  parts: TeamPart[]
   rounds: TeamUpdateRound[]
   team: TeamRef
 }
@@ -15,6 +16,13 @@ export interface UpdatePackage {
   quali_change_pct: number | null
   race_change_pct: number | null
   round: number
+}
+export interface TeamPart {
+  circuit: number
+  other: number
+  part: string
+  performance: number
+  reliability: number
 }
 export interface TeamUpdateRound {
   circuit: number

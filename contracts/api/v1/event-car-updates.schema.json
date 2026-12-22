@@ -15,6 +15,9 @@
         "item": {
           "type": "integer"
         },
+        "part": {
+          "type": "string"
+        },
         "reason": {
           "type": "string"
         },
@@ -27,6 +30,7 @@
         "description",
         "geometric_difference",
         "item",
+        "part",
         "reason",
         "reason_group"
       ],

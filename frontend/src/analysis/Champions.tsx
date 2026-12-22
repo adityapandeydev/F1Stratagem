@@ -10,7 +10,7 @@ import { Segments } from '../championship/Segments'
 import { shortName } from '../seasons/shared'
 import { colour } from '../championship/standings'
 import { driverColours, teamDisplayName } from '../theme/teamColours'
-import { champBeat, champBest50, champField, champSeasons, champSide, champTitleCar } from '../methods/drivers'
+import { champBeat, champBest50, champField, champSeasons, champTitleCar } from '../methods/drivers'
 import type { Champions as AllChampions, ChampionField, ChampionTitle } from '../api/types/champions'
 import type { ChampionDriver, ChampionSeason, ChampionSpan, Count, RunStart } from '../api/types/champion-driver'
 import { barLeft, barRight } from './bar'
@@ -19,6 +19,7 @@ import { HowHardCard } from './HowHard'
 import { CUP, Tile } from './Tile'
 import { ordinal } from './Tyre'
 import { runs, surname, TONE, tone, type Picked } from './picked'
+import { SideCard } from './SideBySide'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
@@ -269,17 +270,6 @@ const ROWS: (string | Row)[] = [
   { label: 'Seasons in the quickest car', cell: s => ({ main: `${s.fastest_car.n} of ${s.fastest_car.of}` }) },
   { label: 'Average gap to the quickest car', best: 'min', cell: s => ({ main: s.avg_gap_pct == null ? '–' : s.avg_gap_pct.toFixed(2) + ' %', v: s.avg_gap_pct ?? undefined }) },
 ]
-
-/** The drivers' figures over the span, the best of each row marked when more than one driver is shown. */
-export function SideCard({ picks, span }: { picks: Picked[]; span: SpanKey }) {
-  return <Card eyebrow={SPANS[span]} title="Side by side">
-    <FiguresTable picks={picks} span={span}/>
-    <Method m={champSide} notes={[
-      ['Points', 'Not compared: the scoring changed many times.'],
-      ...picks.filter(p => p.d.seasons[p.d.seasons.length - 1]?.season === Number(p.d.as_of_event.slice(0, 4)))
-        .map(p => [p.d.driver.name, `Counted to ${raceLabel(p.d.as_of_event)}, the latest race measured.`] as const)]}/>
-  </Card>
-}
 
 /** The figures themselves, one column for each driver. */
 export function FiguresTable({ picks, span }: { picks: Picked[]; span: SpanKey }) {

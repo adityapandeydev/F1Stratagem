@@ -7,6 +7,8 @@ import { Card } from '../ui/Card'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { teamColourByName, teamDisplayName } from '../theme/teamColours'
 import { tip } from '../ui/tip'
+import { GROUP_COLOUR, groups, groupWord, type Group } from './groups'
+import { NewParts } from './NewParts'
 
 /** The seasons the updates section covers: 2025, and every season from 2027 (live after every weekend). */
 export function updateSeasons(now = new Date().getUTCFullYear()): number[] {
@@ -15,10 +17,6 @@ export function updateSeasons(now = new Date().getUTCFullYear()): number[] {
   return out
 }
 
-const groups = ['performance', 'circuit', 'reliability', 'other'] as const
-type Group = typeof groups[number]
-const groupWord: Record<Group, string> = { performance: 'Performance', circuit: 'Circuit-specific', reliability: 'Reliability', other: 'Other' }
-const GROUP_COLOUR: Record<Group, string> = { performance: '#7c7cf6', circuit: '#14b89a', reliability: '#e0a21a', other: '#8b8f98' }
 const slide = { back: '[--from:-28px]', forward: '[--from:28px]' }, slideShort = { back: '[--from:-20px]', forward: '[--from:20px]' }
 // the matrix: one column per round, the team on the left and the total on the right
 const roundHead = 'px-0.5 pt-0 pb-0.5 text-center text-[10.5px] font-bold tracking-[.1em] text-quiet uppercase'
@@ -67,7 +65,10 @@ export function CarUpdates() {
   if (!rounds.length) return <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round" actions={seasonSwitch}><Empty>No weekend of {season} has its car updates yet.</Empty></Card>
   const week = teams.map(t => ({ t, r: t.rounds.find(r => r.round === shown.round) })).filter(x => parts(x.r) > 0).sort((a, b) => parts(b.r) - parts(a.r))
 
+  const steps = <span className="inline-flex gap-1.5"><button type="button" className={stepButton} aria-label="Earlier weekend" disabled={index <= 0} {...tip(index <= 0 && { who: 'Earlier weekend', why: 'This is the first one.' })} onClick={() => go(index - 1)}>‹</button>
+    <button type="button" className={stepButton} aria-label="Later weekend" disabled={index >= rounds.length - 1} {...tip(index >= rounds.length - 1 && { who: 'Later weekend', why: 'This is the latest one.' })} onClick={() => go(index + 1)}>›</button></span>
   return <>
+    <NewParts season={{ season, teams: data.data.teams }} event={ev} round={shown.round} steps={steps}/>
     <div className="grid grid-cols-[minmax(0,1.75fr)_minmax(320px,1fr)] items-stretch gap-4.5 upto-1180:grid-cols-1">
       <Card eyebrow={`Car updates · ${season}`} title="Parts brought, round by round"
         actions={<div className="flex flex-wrap items-center gap-3">{seasonSwitch}<small className="text-[12.5px] text-quiet">as declared to the FIA · number = parts</small></div>}>
@@ -88,8 +89,7 @@ export function CarUpdates() {
         <p className={note}>Outlined: round {shown.round}. Click a round to see its parts. From 2027 a new weekend arrives after every Grand Prix.</p>
       </Card>
       <Card className="flex flex-col" eyebrow={`Round ${shown.round}${ev ? ` · ${ev.event.name.replace(/ Grand Prix$/, '')}` : ''}`} title="This weekend's parts"
-        actions={<span className="inline-flex gap-1.5"><button type="button" className={stepButton} aria-label="Earlier weekend" disabled={index <= 0} {...tip(index <= 0 && { who: 'Earlier weekend', why: 'This is the first one.' })} onClick={() => go(index - 1)}>‹</button>
-          <button type="button" className={stepButton} aria-label="Later weekend" disabled={index >= rounds.length - 1} {...tip(index >= rounds.length - 1 && { who: 'Later weekend', why: 'This is the latest one.' })} onClick={() => go(index + 1)}>›</button></span>}>
+        actions={steps}>
         {week.length ? <ul key={shown.round} className={`grid animate-updates-in gap-3 [animation-duration:240ms] ${slideShort[dir]}`}>{week.map(({ t, r }) => <li key={t.team.id} className="grid grid-cols-[130px_1fr_auto] items-center gap-3" style={{ '--team': t.colour } as CSSProperties}>
           <b className="border-l-3 border-team pl-2.5 text-[15px]">{teamDisplayName(t.team.name, season)}</b>
           <span className="flex flex-wrap gap-1">{groups.flatMap(g => Array.from({ length: r![g] }, (_, k) => <i key={g + k} className="size-4.5 rounded-[5px]" style={{ background: GROUP_COLOUR[g] }} {...tip(groupWord[g])}/>))}</span>

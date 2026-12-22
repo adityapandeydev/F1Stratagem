@@ -19,6 +19,34 @@
       ],
       "type": "object"
     },
+    "TeamPart": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "integer"
+        },
+        "other": {
+          "type": "integer"
+        },
+        "part": {
+          "type": "string"
+        },
+        "performance": {
+          "type": "integer"
+        },
+        "reliability": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit",
+        "other",
+        "part",
+        "performance",
+        "reliability"
+      ],
+      "type": "object"
+    },
     "TeamRef": {
       "additionalProperties": false,
       "properties": {
@@ -94,6 +122,12 @@
           },
           "type": "array"
         },
+        "parts": {
+          "items": {
+            "$ref": "#/$defs/TeamPart"
+          },
+          "type": "array"
+        },
         "rounds": {
           "items": {
             "$ref": "#/$defs/TeamUpdateRound"
@@ -106,6 +140,7 @@
       },
       "required": [
         "packages",
+        "parts",
         "rounds",
         "team"
       ],

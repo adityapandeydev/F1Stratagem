@@ -3,6 +3,7 @@ package analysis
 import (
 	"context"
 	"net/http"
+	"slices"
 	"sort"
 
 	"github.com/aditya/f1stratagem/api/internal/history"
@@ -12,8 +13,10 @@ import (
 
 // CarUpdate is one item a team declared to the FIA before a grand prix, in the team's words.
 type CarUpdate struct {
-	Item                int    `json:"item"`
-	Component           string `json:"component"`
+	Item      int    `json:"item"`
+	Component string `json:"component"`
+	// where it sits on the car (front_wing, floor, ...); empty for a component without a place of its own
+	Part                string `json:"part"`
 	Reason              string `json:"reason"`
 	ReasonGroup         string `json:"reason_group"`
 	GeometricDifference string `json:"geometric_difference"`
@@ -41,6 +44,17 @@ type TeamUpdates struct {
 	Team     TeamRef           `json:"team"`
 	Rounds   []TeamUpdateRound `json:"rounds"`
 	Packages []UpdatePackage   `json:"packages"`
+	// what it changed in the season, one row for each place on the car (part empty: no place of its own)
+	Parts []TeamPart `json:"parts"`
+}
+
+// TeamPart: how often a team declared something new at one place of the car, by reason group.
+type TeamPart struct {
+	Part        string `json:"part"`
+	Performance int    `json:"performance"`
+	Circuit     int    `json:"circuit"`
+	Reliability int    `json:"reliability"`
+	Other       int    `json:"other"`
 }
 
 type UpdatePackage struct {
@@ -140,6 +154,10 @@ func (s *Store) SeasonCarUpdates(ctx context.Context, season int) (SeasonCarUpda
 	if len(names) == 0 {
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no car update documents for %d (the FIA publishes them from 2024)", season)
 	}
+	parts, err := s.teamParts(ctx, season)
+	if err != nil {
+		return out, err
+	}
 	// rounds with pace or a document, in order
 	for ev := range quali {
 		if _, ok := events[ev]; !ok {
@@ -181,7 +199,10 @@ func (s *Store) SeasonCarUpdates(ctx context.Context, season int) (SeasonCarUpda
 		return &x
 	}
 	for _, team := range teams {
-		tu := TeamUpdates{Team: TeamRef{ID: team, Name: names[team]}, Rounds: []TeamUpdateRound{}, Packages: []UpdatePackage{}}
+		tu := TeamUpdates{Team: TeamRef{ID: team, Name: names[team]}, Rounds: []TeamUpdateRound{}, Packages: []UpdatePackage{}, Parts: parts[team]}
+		if tu.Parts == nil {
+			tu.Parts = []TeamPart{}
+		}
 		for i, ev := range order {
 			r, ok := declared[key{ev, team}]
 			if !ok {
@@ -205,6 +226,46 @@ func (s *Store) SeasonCarUpdates(ctx context.Context, season int) (SeasonCarUpda
 		out.Teams = append(out.Teams, tu)
 	}
 	return out, nil
+}
+
+// teamParts is every team's declared components of a season by place on the car, most often first.
+func (s *Store) teamParts(ctx context.Context, season int) (map[string][]TeamPart, error) {
+	rows, err := s.pool.Query(ctx, `select team_id, component, reason_group, count(*)::int from analysis.car_updates_current
+		where season = $1 and not (event_key = any($2)) group by 1, 2, 3 order by 1, 2, 3`, season, sealed.Events)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]TeamPart{}
+	for rows.Next() {
+		var team, component, group string
+		var n int
+		if err := rows.Scan(&team, &component, &group, &n); err != nil {
+			return nil, err
+		}
+		part := carPart(component)
+		i := slices.IndexFunc(out[team], func(p TeamPart) bool { return p.Part == part })
+		if i < 0 {
+			i = len(out[team])
+			out[team] = append(out[team], TeamPart{Part: part})
+		}
+		p := &out[team][i]
+		switch group {
+		case "performance":
+			p.Performance += n
+		case "circuit":
+			p.Circuit += n
+		case "reliability":
+			p.Reliability += n
+		default:
+			p.Other += n
+		}
+	}
+	sum := func(p TeamPart) int { return p.Performance + p.Circuit + p.Reliability + p.Other }
+	for _, list := range out {
+		sort.SliceStable(list, func(i, j int) bool { return sum(list[i]) > sum(list[j]) })
+	}
+	return out, rows.Err()
 }
 
 func roundOf(ev string) int {
@@ -256,7 +317,7 @@ func (s *Store) EventCarUpdates(ctx context.Context, event string) (EventCarUpda
 		}
 		if item != nil {
 			t := &out.Teams[len(out.Teams)-1]
-			t.Updates = append(t.Updates, CarUpdate{Item: *item, Component: *comp, Reason: *reason, ReasonGroup: *group, GeometricDifference: *geo, Description: *desc})
+			t.Updates = append(t.Updates, CarUpdate{Item: *item, Component: *comp, Part: carPart(*comp), Reason: *reason, ReasonGroup: *group, GeometricDifference: *geo, Description: *desc})
 		}
 	}
 	if err := rows.Err(); err != nil {

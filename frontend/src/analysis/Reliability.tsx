@@ -10,9 +10,10 @@ import { Empty, ErrorState } from '../ui/States'
 import { colour } from '../championship/standings'
 import { teamDisplayName } from '../theme/teamColours'
 import { reliabilityRace, reliabilitySeason } from '../methods/car'
-import { CRASH, GROUPS, h3, h3Small, Legend, percent, RAN, share, Stack, type Group } from './breakdowns'
+import { BrokeCard, RaceSide, SeasonsSide, when } from './Broke'
+import { CRASH, GROUPS, h3, h3Small, Legend, RAN, type Group } from './breakdowns'
 import { breakdownSeasonsTable, makersTable } from './tables'
-import type { ReliabilityCar, ReliabilityCount, ReliabilityMaker, ReliabilityTeam, SeasonReliability } from '../api/types/season-reliability'
+import type { ReliabilityCar, ReliabilityMaker, ReliabilityTeam, SeasonReliability } from '../api/types/season-reliability'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
 
@@ -20,8 +21,6 @@ const small = 'text-muted text-[12px] leading-[1.4]'
 const stripe = 'flex-none w-1 h-5 rounded-[3px] bg-(color:--series)'
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 const broke = (c: ReliabilityCar) => c.outcome === 'broke'
-/** "after 41 laps", "before the start" */
-const when = (c: ReliabilityCar) => !c.started ? 'before the start' : c.laps ? `after ${plural(c.laps, 'lap')}` : 'on the first lap'
 
 /** How often each car broke down: a season by engine maker, team and part, or one race and the cars it stopped. */
 export function Reliability({ year, round }: { year: number; round?: number }) {
@@ -29,7 +28,7 @@ export function Reliability({ year, round }: { year: number; round?: number }) {
   if (state.status === 'loading') return <Frames of="reliability" year={year}/>
   if (state.status === 'error') return <ErrorState message="The breakdowns could not be loaded." retry={() => location.reload()}/>
   const d = state.data
-  return <Hold id={`${d.season}-${round ?? 'season'}`}>{round ? <Race d={d} round={round}/> : <><Season d={d}/><WhatBroke d={d}/></>}</Hold>
+  return <Hold id={`${d.season}-${round ?? 'season'}`}>{round ? <Race d={d} round={round}/> : <><SeasonBroke d={d}/><Season d={d}/></>}</Hold>
 }
 
 function notesOf(d: SeasonReliability): (Note | false)[] {
@@ -42,8 +41,7 @@ function notesOf(d: SeasonReliability): (Note | false)[] {
 }
 
 function Season({ d }: { d: SeasonReliability }) {
-  const rank = !d.rank ? '' : d.rank_since ? `, the ${d.rank} since ${d.rank_since}` : `, ${d.rank === 'most' ? 'more' : 'fewer'} than in any season before`
-  return <Card className="champ-full" eyebrow="Reliability" title={`${percent(d.count)} of starts ended in a breakdown${rank}`} table={makersTable(d)}>
+  return <Card className="champ-full" eyebrow="Reliability" title="Engine by engine, car by car" table={makersTable(d)}>
     <div className="gap-2.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] upto-1000:grid-cols-2 upto-1000:[&>:last-child:nth-child(odd)]:col-span-2" style={{ '--n': d.makers.length } as CSSProperties}>
       {d.makers.map(m => <Maker key={m.engine.id} m={m} year={d.season}/>)}
     </div>
@@ -107,50 +105,11 @@ function TeamLine({ d, t, maker, pick, choose }: { d: SeasonReliability; t: Reli
   </div>
 }
 
-const two = 'gap-12 grid grid-cols-2 upto-1000:grid-cols-[minmax(0,1fr)] upto-1000:gap-8.5'
-const partRow = 'gap-3 grid grid-cols-[112px_minmax(0,1fr)_64px] items-center min-h-7.75 text-[13.5px] upto-700:grid-cols-[88px_minmax(0,1fr)_46px]'
-
-function WhatBroke({ d }: { d: SeasonReliability }) {
-  const parts = d.parts.filter(p => p.cars > 1), once = d.parts.filter(p => p.cars === 1), top = Math.max(1, ...d.parts.map(p => p.cars))
-  const max = Math.max(...d.seasons.map(s => share(s.count))) / 100 || 1
-  return <Card className="champ-full" eyebrow="Reliability" title="What broke, and how often" table={breakdownSeasonsTable(d)}>
-    <div className={two}>
-      <section>
-        <h3 className={h3}>What broke in {d.season}<small className={h3Small}>number of cars stopped by it</small></h3>
-        {parts.length > 0 && <div className={`${partRow} text-muted text-[11.5px]`}><span/><span/><span className="text-right">in {d.season - 1}</span></div>}
-        <ul>{parts.map(p => <li key={p.part} className={partRow} {...tip(GROUPS[p.group as Group].label)}>
-          <span>{p.part}</span>
-          <span className="gap-2 flex items-center font-bold tabular-nums"><i className={`h-3 rounded-r-sm ${GROUPS[p.group as Group].fill}`} style={{ width: `${p.cars / top * 84}%` }}/>{p.cars}</span>
-          <span className="text-right text-muted text-[12.5px] tabular-nums">{p.before}</span></li>)}
-          {once.length > 0 && <li className={partRow}><span>Once each</span><span className="col-span-2 text-muted text-[13px]">{once.map(p => p.part.toLowerCase()).join(', ')}</span></li>}
-        </ul>
-        {!d.parts.length && <Empty>No car broke down this season.</Empty>}
-      </section>
-      <section>
-        <h3 className={h3}>Season by season<small className={h3Small}>share of starts that ended in a breakdown</small></h3>
-        <div className="gap-4 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-70 upto-700:gap-1.25" style={{ '--n': d.seasons.length } as CSSProperties}>
-          {d.seasons.map(s => <Link key={s.season} to={`/analysis/${s.season}/reliability`} aria-label={`${s.season}: ${percent(s.count)}`} {...tip({ who: String(s.season), big: percent(s.count), say: 'of starts ended in a breakdown', foot: `${s.count.broke} in ${s.count.starts} starts` })}
-            aria-current={s.season === d.season ? 'true' : undefined} className="group grid grid-rows-[minmax(0,1fr)_auto] text-muted text-center hover:text-ink aria-[current]:text-ink">
-            <Column label={percent(s.count)} count={s.count} of={s.count.starts} max={max}/>
-            <span className="mt-2 text-[12px] upto-700:text-[10.5px] group-aria-[current]:font-bold">{s.season}</span>
-          </Link>)}
-        </div>
-        <Legend className="mt-5.5"/>
-      </section>
-    </div>
-  </Card>
+/** What broke on the cars of the season, and the season beside the others. */
+function SeasonBroke({ d }: { d: SeasonReliability }) {
+  return <BrokeCard d={d} title="What broke, and where it sits" table={breakdownSeasonsTable(d)}
+    foot={<Method m={reliabilitySeason} lead="The brighter a part, the more often it stopped a car. Click a part to see who it stopped." notes={notesOf(d)}/>}><SeasonsSide d={d}/></BrokeCard>
 }
-
-/** One column with its figure on top of the bars. The box above it keeps room for the figure of the tallest column. */
-function Column({ label, count, of, max, className = '' }: { label: string; count: ReliabilityCount; of: number; max: number; className?: string }) {
-  const height = (count.broke / of / max) * 100
-  return <span className={`mt-6 relative block min-h-0 ${className}`}>
-    <span className="inset-0 absolute gap-0.5 flex flex-col justify-end"><Stack count={count} of={of} max={max}/></span>
-    <b className="inset-x-0 absolute mb-1 text-[13px] font-bold tabular-nums group-aria-[current]:text-ink group-aria-[current]:text-[15px] upto-700:text-[10px] upto-700:group-aria-[current]:text-[12px]" style={{ bottom: `${height}%` }}>{label}</b>
-  </span>
-}
-
-const none: ReliabilityCount = { starts: 1, broke: 0, engine: 0, systems: 0, drive: 0, chassis: 0, unnamed: 0, no_cause: 0 }
 
 /** One race: the cars that broke down, and the season's other races beside it. */
 function Race({ d, round }: { d: SeasonReliability; round: number }) {
@@ -159,34 +118,10 @@ function Race({ d, round }: { d: SeasonReliability; round: number }) {
   const teams = d.makers.flatMap(m => m.teams.map(t => ({ t, engine: m.engine.name })))
   const cars = teams.flatMap(x => x.t.rounds[at].filter(c => c != null).map(c => ({ c, team: x.t.team.name, engine: x.engine })))
   const out = cars.filter(x => broke(x.c)).sort((a, b) => Number(a.c.started) - Number(b.c.started) || a.c.laps - b.c.laps || a.c.driver.name.localeCompare(b.c.driver.name))
-  const counts = d.rounds.map((_, i) => teams.flatMap(x => x.t.rounds[i]).reduce<ReliabilityCount>((n, c) => c && broke(c) ? { ...n, broke: n.broke + 1, [c.group]: n[c.group as Group] + 1 } : n, none))
-  const top = Math.max(1, ...counts.map(c => c.broke)), early = out.filter(x => !x.c.started).length, unknown = cars.filter(x => x.c.outcome === 'no_cause')
-  return <Card className="champ-full" eyebrow="Reliability" title={out.length ? `${out.length} of ${cars.length} cars broke down` : `None of the ${cars.length} cars broke down`} table={out.length > 0 && sheet(out, { Driver: x => x.c.driver.name, Team: x => teamDisplayName(x.team, d.season), Engine: x => x.engine, Cause: x => x.c.cause, Laps: x => x.c.laps, 'Started': x => x.c.started })}>
-    <div className={two}>
-      <section>
-        <h3 className={h3}>What stopped them</h3>
-        {out.length ? <ul>{out.map(({ c, team, engine }) => <li key={c.driver.id} className="gap-x-3.5 gap-y-0.5 grid grid-cols-[minmax(0,1.15fr)_minmax(0,.8fr)_minmax(0,.9fr)_104px] items-center min-h-11.5 border-t border-t-line text-[14px] upto-700:grid-cols-[minmax(0,1fr)_auto] upto-700:py-2.25">
-          <span className="tint gap-2.25 flex items-center min-w-0 font-[650]" style={colour(team, d.season)}><i className={stripe}/><span className="truncate">{c.driver.name}</span></span>
-          <span className="text-muted text-[13px] truncate upto-700:row-[2]" {...tip(`${engine} engine`)}>{teamDisplayName(team, d.season)}</span>
-          <span className="gap-2.25 flex items-center font-[650] upto-700:justify-end"><i className={`size-3 flex-none rounded-[3px] ${GROUPS[c.group as Group].fill}`}/>{c.cause}</span>
-          <span className="text-right text-muted text-[13px]">{when(c)}</span></li>)}</ul>
-          : <p className="text-muted text-[14px]">Every car that stopped did so for another reason.</p>}
-      </section>
-      <section>
-        <h3 className={h3}>Race by race in {d.season}<small className={h3Small}>breakdowns, this race in full colour</small></h3>
-        <div className="gap-1.5 grid grid-cols-[repeat(var(--n),minmax(0,1fr))] h-60 upto-700:gap-0.75" style={{ '--n': d.rounds.length } as CSSProperties}>
-          {d.rounds.map((r, i) => <Link key={r.round} to={`/analysis/${d.season}/reliability?race=${r.round}`} {...tip({ who: r.name, big: String(counts[i].broke), say: counts[i].broke === 1 ? 'breakdown' : 'breakdowns' })} aria-label={`${r.name}: ${plural(counts[i].broke, 'breakdown')}`}
-            aria-current={i === at ? 'true' : undefined} className="group grid grid-rows-[minmax(0,1fr)_auto] text-muted text-center">
-            <Column label={counts[i].broke ? String(counts[i].broke) : ''} count={counts[i]} of={1} max={top} className="opacity-45 transition-opacity duration-200 group-hover:opacity-80 group-aria-[current]:opacity-100"/>
-            <span className="mt-2 text-[10.5px] group-aria-[current]:text-ink group-aria-[current]:font-bold"><span className="upto-700:hidden">{r.code}</span><span className="hidden upto-700:inline text-[9.5px]">{r.round}</span></span>
-          </Link>)}
-        </div>
-        <Legend className="mt-5.5"/>
-      </section>
-    </div>
-    <Method m={reliabilityRace} lead="Breakdowns only: crashes and punctures are not counted." notes={[
+  const early = out.filter(x => !x.c.started).length, unknown = cars.filter(x => x.c.outcome === 'no_cause')
+  return <BrokeCard d={d} round={round} title={out.length ? `${out.length === 1 ? 'One' : out.length} of ${cars.length} cars broke down` : `None of the ${cars.length} cars broke down`} table={out.length > 0 && sheet(out, { Driver: x => x.c.driver.name, Team: x => teamDisplayName(x.team, d.season), Engine: x => x.engine, Cause: x => x.c.cause, Laps: x => x.c.laps, 'Started': x => x.c.started })}
+    foot={<Method m={reliabilityRace} lead="Breakdowns only: accidents and punctures are not counted. Click a race to open it." notes={[
       early > 0 && ['Broke before the start', `${plural(early, 'car')} failed before the race began. Each counts as a start and a breakdown.`],
       unknown.length > 0 && ['No cause given', `${unknown.map(x => x.c.driver.name).join(', ')} retired with no cause in the results, so it is not counted as a breakdown.`],
-    ]}/>
-  </Card>
+    ]}/>}><RaceSide d={d} round={round}/></BrokeCard>
 }

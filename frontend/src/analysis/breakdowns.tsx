@@ -2,11 +2,11 @@ import type { ReliabilityCount } from '../api/types/season-reliability'
 
 /** What can fail on a car, in the order the bars stack: the colours keep apart for colour-blind readers in both themes. */
 export const GROUPS = {
-  engine: { label: 'Engine and hybrid', fill: 'bg-[#d98a00] light:bg-[#e08a00]' },
-  systems: { label: 'Cooling, fuel and electrics', fill: 'bg-[#3987e5] light:bg-[#2a78d6]' },
-  drive: { label: 'Gearbox, drive and hydraulics', fill: 'bg-[#a83f7a] light:bg-[#8a2f6b]' },
-  chassis: { label: 'Brakes, suspension and body', fill: 'bg-[#2cb5a5] light:bg-[#1baf7a]' },
-  unnamed: { label: 'Part not named', fill: 'bg-[#8b8f9c]' },
+  engine: { label: 'Engine and hybrid', tone: '#d98a00', fill: 'bg-[#d98a00] light:bg-[#e08a00]' },
+  systems: { label: 'Cooling, fuel and electrics', tone: '#3987e5', fill: 'bg-[#3987e5] light:bg-[#2a78d6]' },
+  drive: { label: 'Gearbox, drive and hydraulics', tone: '#c2478f', fill: 'bg-[#c2478f] light:bg-[#8a2f6b]' },
+  chassis: { label: 'Brakes, suspension and body', tone: '#2cb5a5', fill: 'bg-[#2cb5a5] light:bg-[#1baf7a]' },
+  unnamed: { label: 'Part not named', tone: '#8b8f9c', fill: 'bg-[#8b8f9c]' },
 } as const
 export type Group = keyof typeof GROUPS
 const ORDER = Object.keys(GROUPS) as Group[]

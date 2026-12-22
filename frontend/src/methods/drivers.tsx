@@ -154,6 +154,7 @@ export const champTitleCar = method({ id: 'champ-title-car', area: 'Drivers', ca
   ['Shared rank', 'Cars within 0.005 % of each other share a rank.'], RANGES] })
 
 export const champSide = method({ id: 'champ-side', area: 'Drivers', card: 'Side by side', at: at('champions'), parts: () => [
+  ['The rings', 'The share of their starts that became a win, a podium, a fastest lap or a pole. A full ring would be every start.'],
   ['Counted', 'Grand Prix starts. Pole: the car that started from grid position 1. Front row: grid 1 or 2. From 2nd to win: started 2nd and won. Won from 3rd or further back counts pit-lane starts too.'],
   ['Teams', 'Every team they started a Grand Prix for in these seasons, in order, by the names used then.'],
   ['Spans', 'Whole career, the first 12 seasons with a start, the title seasons, or the other seasons.'],

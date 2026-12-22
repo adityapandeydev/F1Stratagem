@@ -26,6 +26,7 @@ export interface CarUpdate {
   description: string
   geometric_difference: string
   item: number
+  part: string
   reason: string
   reason_group: string
 }
