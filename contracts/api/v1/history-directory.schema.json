@@ -1,5 +1,36 @@
 {
   "$defs": {
+    "CareerSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Ref"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "wins": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "races",
+        "season",
+        "team",
+        "wins"
+      ],
+      "type": "object"
+    },
     "CurrentStanding": {
       "additionalProperties": false,
       "properties": {
@@ -104,6 +135,12 @@
         "runner_ups": {
           "type": "integer"
         },
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/CareerSeason"
+          },
+          "type": "array"
+        },
         "starts": {
           "type": "integer"
         },
@@ -147,6 +184,7 @@
         "points",
         "poles",
         "runner_ups",
+        "seasons",
         "starts",
         "title_years",
         "titles",

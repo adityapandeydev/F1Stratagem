@@ -3,17 +3,20 @@
 export interface RatingsAllTime {
   as_of_event: string
   drivers: AllTimeDriver[]
+  leaders: AllTimeLeader[]
   race: string
   season: number
   unranked: number
 }
 export interface AllTimeDriver {
+  at: number[]
   below_peak: number
   collisions: number
   driver: DriverRef
   finished: number
   first_season: number
   last_season: number
+  line: number[]
   not_own: number
   now: AllTimeMark
   own_mistakes: number
@@ -37,4 +40,10 @@ export interface AllTimeMark {
 export interface TeamRef {
   id: string
   name: string
+}
+export interface AllTimeLeader {
+  driver: DriverRef
+  rating: number
+  season: number
+  team: TeamRef
 }

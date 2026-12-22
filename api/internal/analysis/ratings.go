@@ -14,6 +14,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aditya/f1stratagem/api/internal/circuits"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
@@ -223,7 +224,9 @@ type RatingScores struct {
 }
 
 type RatingRace struct {
-	Round    int    `json:"round"`
+	Round int `json:"round"`
+	// the circuit's three letters
+	Code     string `json:"circuit_code"`
 	EventKey string `json:"event_key"`
 	Name     string `json:"name"`
 	Date     string `json:"date"`
@@ -322,7 +325,7 @@ func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]cont
 	out := []controlRace{}
 	for _, r := range keys {
 		if ev, err := s.history.EventByKey(ctx, r.EventKey); err == nil {
-			r.Name, r.Date = ev.Name, ev.Date
+			r.Name, r.Date, r.Code = ev.Name, ev.Date, circuits.Code(ev.CircuitID)
 		}
 		if r.Published = published(season, r.ApprovedAt, r.Date, time.Now()); r.Published || !public {
 			out = append(out, r)

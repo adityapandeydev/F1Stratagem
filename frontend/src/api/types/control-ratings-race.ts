@@ -53,6 +53,7 @@ export interface TeamRef {
 export interface ControlRaceRow {
   approval_note: string
   approved_at: string | null
+  circuit_code: string
   date: string
   event_key: string
   name: string

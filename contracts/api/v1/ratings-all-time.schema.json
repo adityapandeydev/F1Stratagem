@@ -3,6 +3,12 @@
     "AllTimeDriver": {
       "additionalProperties": false,
       "properties": {
+        "at": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
         "below_peak": {
           "type": "number"
         },
@@ -20,6 +26,12 @@
         },
         "last_season": {
           "type": "integer"
+        },
+        "line": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
         },
         "not_own": {
           "type": "integer"
@@ -41,18 +53,44 @@
         }
       },
       "required": [
+        "at",
         "below_peak",
         "collisions",
         "driver",
         "finished",
         "first_season",
         "last_season",
+        "line",
         "not_own",
         "now",
         "own_mistakes",
         "peak",
         "races",
         "racing"
+      ],
+      "type": "object"
+    },
+    "AllTimeLeader": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        }
+      },
+      "required": [
+        "driver",
+        "rating",
+        "season",
+        "team"
       ],
       "type": "object"
     },
@@ -100,6 +138,12 @@
           },
           "type": "array"
         },
+        "leaders": {
+          "items": {
+            "$ref": "#/$defs/AllTimeLeader"
+          },
+          "type": "array"
+        },
         "race": {
           "type": "string"
         },
@@ -113,6 +157,7 @@
       "required": [
         "as_of_event",
         "drivers",
+        "leaders",
         "race",
         "season",
         "unranked"

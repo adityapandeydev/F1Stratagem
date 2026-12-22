@@ -64,6 +64,9 @@
     "RatingRace": {
       "additionalProperties": false,
       "properties": {
+        "circuit_code": {
+          "type": "string"
+        },
         "date": {
           "type": "string"
         },
@@ -78,6 +81,7 @@
         }
       },
       "required": [
+        "circuit_code",
         "date",
         "event_key",
         "name",

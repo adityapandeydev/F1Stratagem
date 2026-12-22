@@ -37,6 +37,7 @@ export interface TeamRef {
   name: string
 }
 export interface RatingRace {
+  circuit_code: string
   date: string
   event_key: string
   name: string

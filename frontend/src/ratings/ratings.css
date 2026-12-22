@@ -1,43 +1,16 @@
 @layer components {
-/* Ratings: the top three as driver cards, the whole field as one table, one driver's season and one drive taken apart. */
+/* Ratings: everything is drawn on the line of an average drive in that car. */
 .ratings .tint { --series: var(--team-dark); }
 :root[data-theme=light] .ratings .tint { --series: var(--team-light); }
 
-/* driver cards */
-.rt-who .eyebrow { color: var(--series); margin: 0 0 4px; }
-.rt-who > p:last-child { margin: 5px 0 0; color: var(--muted); font-size: 12.5px; }
+/* a score as a shaded chip, on the shared picture of the field */
+.rt-chip { background: color-mix(in srgb, var(--chip) var(--t), transparent); color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
 
-/* the whole field */
-.ratings .rt-field th, .ratings .rt-field td { padding: 6px 6px; text-align: left; border-top: 0; }
-.ratings .rt-field th { color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
-.ratings .rt-field th.on { color: var(--text); }
-.ratings .rt-field .num { text-align: right; font-variant-numeric: tabular-nums; }
-.ratings .rt-field tbody td { background: var(--surface); }
-.ratings .rt-pick:hover td { background: var(--surface-hover); }
-.ratings .rt-pick.on td { background: color-mix(in srgb, var(--text) 11%, transparent); }
-.rt-name { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
-.rt-chip { display: inline-block; min-width: 34px; padding: 3px 0; border-radius: 7px; text-align: center; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums;
-  background: color-mix(in srgb, var(--chip) var(--t), transparent); color: var(--text); }
-.rt-chip.none { background: none; color: var(--muted); font-weight: 500; }
-
-/* one driver's season, one drive */
-.rt-pt circle.best { fill: var(--canvas); stroke: var(--chip); stroke-width: 2; }
-.rt-pt circle.on { stroke: var(--text); stroke-width: 2; }
-.ratings .rt-heat { width: 100%; border-collapse: separate; border-spacing: 2px; }
-.ratings .rt-heat th, .ratings .rt-heat td { padding: 0; border: 0; text-align: center; font-size: 10px; color: var(--muted); font-weight: 600; }
-.ratings .rt-heat tbody th { text-align: left; padding-right: 8px; white-space: nowrap; font-size: 11px; }
-.ratings .rt-heat td { cursor: pointer; }
-/* each part as wide as its text with the same space either side, never cut: the type shrinks a little when all seven are tight
-   (--chars: the characters in the bar), and a narrow card puts them on two rows */
-
-/* two drivers head to head */ .hh-pick .round-trigger { font-size: 15px; white-space: nowrap; }
-.hh-who.r .hh-pick .round-options, .hh-picks .round-options { left: auto; right: 0; }
-.hh-who:not(.r) .hh-pick .round-options { left: 0; right: auto; max-width: calc(100vw - 148px); }
-.hh-record b.on, .hh-why header b.on { color: var(--series); }
-/* each side's figures in its driver's colour */
-.hh-cats i { display: block; height: 100%; border-radius: 6px; background: var(--series); opacity: .45; transition: width .45s, opacity .3s; }
-.hh-cats li.a b + div i, .hh-cats li.b span + div i { opacity: 1; } .hh-chart text.on { fill: var(--text); font-weight: 800; }
+/* the pickers of the head to head */
+.hh-pick .round-trigger { font-size: 15px; white-space: nowrap; }
+.hh-picks .round-options { left: auto; right: 0; }
 @media (max-width: 760px) {
   .hh-pick .round-picker { min-width: 0; max-width: 100%; } .hh-pick .round-trigger { padding: 8px 10px; font-size: 13.5px; white-space: normal; text-align: inherit; }
+  .hh-picks .round-options { max-width: calc(100vw - 60px); } .hh-pick:first-child .round-options { left: 0; right: auto; }
 }
 }

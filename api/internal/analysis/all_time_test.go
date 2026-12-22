@@ -42,6 +42,10 @@ func TestAllTimeRatings(t *testing.T) {
 	rated("new", 2024, 2026, 30, 1700.25, "2025-03", "sauber", 1650.0, "2026-02", "audi")
 	rated("old", 1999, 2004, 90, 1900.5, "2004-15", "ferrari", 1900.5, "2004-15", "ferrari")
 	rated("few", 2026, 2026, 4, nil, nil, nil, 1440.0, "2026-02", "audi")
+	for _, r := range [][]any{{"2004-15", "race", "old", 1900.5}, {"2025-03", "race", "new", 1700.25}, {"2026-02", "sprint", "new", 1690.0}, {"2026-02", "race", "new", 1650.0}, {"2026-02", "race", "few", 1840.0}} {
+		exec(`insert into analysis.all_time_changes(output_id,event_key,session,driver_id,rating,change,race_teammate,race_field,gap_teammate,gap_field,qualifying_teammate,qualifying_field,newcomer_limit,teammate_rule)
+			values($1,$2,$3,$4,$5,0,0,0,0,0,0,0,0,0) returning output_id`, append([]any{out}, r...)...)
+	}
 
 	got, err := s.AllTime(ctx)
 	if err != nil {
@@ -56,5 +60,11 @@ func TestAllTimeRatings(t *testing.T) {
 	}
 	if !now.Racing || now.Below != 50.25 || now.Peak.Season != 2025 || now.Peak.Team.Name != "Sauber" || now.Now.Team.Name != "Audi" {
 		t.Errorf("a driver racing today, with the team of each rating: %+v", now)
+	}
+	if len(now.At) != 2 || len(now.Line) != 2 || now.Line[0] != 1700 || now.Line[1] != 1650 || now.At[1] != 2026.75 {
+		t.Errorf("one point for every Grand Prix, none for a sprint: %v %v", now.At, now.Line)
+	}
+	if len(got.Leaders) != 3 || got.Leaders[2].Driver.ID != "new" || got.Leaders[2].Team.Name != "Audi" || got.Leaders[0].Season != 2004 {
+		t.Errorf("rated highest when a season ended, only among drivers with a place: %+v", got.Leaders)
 	}
 }

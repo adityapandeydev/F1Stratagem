@@ -56,7 +56,7 @@ export const ratingsPair = method({ id: 'ratings-pair', area: 'Ratings', card: '
   ['The ratings', 'As on the rest of the page: every Grand Prix rates what a driver did with that car that weekend, so two cars can be compared.'],
   ['Every rated race', "Each driver's whole season, so one's retirement never hides the other's drive."],
   ['Both finished', 'Only the Grands Prix in which both were rated. The record always counts those.'],
-  ['Categories', 'A category counts for a race when both had something to measure there; figures equal as shown are level. Bars start at 30, the last place.']] })
+  ['Categories', 'A category counts for a race when both had something to measure there; figures equal as shown are level. The line under the blades is what an average drive in that car scores.']] })
 
 export const bestDrives = method<{ rules: RatingRule[] }>({ id: 'best-drives', area: 'Drivers', card: 'Best drives', at: '/analysis?view=best-drives', parts: c => [
   ['The ratings', 'The same race ratings as on the Ratings page, ranked over the whole season: seven categories against what was to be expected of that car from that place, where 90 is exactly that.'],

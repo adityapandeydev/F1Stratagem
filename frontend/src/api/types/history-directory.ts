@@ -24,6 +24,7 @@ export interface DirectoryEntry {
   points: number
   poles: number
   runner_ups: number
+  seasons: CareerSeason[]
   starts: number
   title_years: number[]
   titles: number
@@ -39,6 +40,12 @@ export interface CurrentStanding {
 export interface Ref {
   id: string
   name: string
+}
+export interface CareerSeason {
+  races: number
+  season: number
+  team: Ref | null
+  wins: number
 }
 export interface EngineYear {
   races: number

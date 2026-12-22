@@ -91,6 +91,9 @@
             }
           ]
         },
+        "circuit_code": {
+          "type": "string"
+        },
         "date": {
           "type": "string"
         },
@@ -122,6 +125,7 @@
       "required": [
         "approval_note",
         "approved_at",
+        "circuit_code",
         "date",
         "event_key",
         "name",

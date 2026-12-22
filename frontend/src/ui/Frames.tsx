@@ -10,7 +10,7 @@ type Row = Frame | { side: Frame[]; cols?: string }
 type Set = (year?: number) => Row[]
 
 const two = (...side: Frame[]) => ({ side })
-const podium: Row = { side: [['bars', 496], ['bars', 518], ['bars', 496]], cols: 'repeat(3,minmax(0,1fr))' }
+const podium = (h: number): Row => ({ side: [['bars', h - 64], ['bars', h], ['bars', h - 64]], cols: 'minmax(0,1fr) minmax(0,1.14fr) minmax(0,1fr)' })
 const season = (y?: number, s = '') => `${y ?? ''} season${s}`
 
 /** The cards of every view that loads its data in one go, in the order they appear. */
@@ -52,10 +52,10 @@ const SETS = {
   rookies: () => [['lines', 811], ['matrix', 1033, 'Every rookie, race by race'], ['bars', 802, 'Who was quickest, and who learned fastest']],
   teammates: y => [['lanes', 641, 'Every pair on one line', 'Tug of war'], ['bars', 745, 'Race by race', y ? `Teammates · ${y} season` : 'Teammates']],
   pace: y => [['bars', 1165, undefined, season(y)], two(['lines', 700, 'How much the drivers moved the order', 'Team pace vs car only'], ['bars', 700, 'The car with the driver taken out', 'Car only'])],
-  ratings: () => [podium, ['matrix', 1113, undefined, 'The whole field']],
-  'ratings-all-time': () => [{ side: [['figure', 332], ['figure', 348], ['figure', 332]], cols: 'repeat(3,minmax(0,1fr))' }, ['list', 1000, undefined, 'Every driver with 25 races or more']],
-  'ratings-race': () => [podium, ['matrix', 1113]],
-  drive: () => [{ side: [['lines', 531, 'Every drive against the field'], ['bars', 523, undefined, 'Anatomy of a drive']], cols: 'minmax(0,1.1fr) minmax(0,1fr)' }],
+  ratings: () => [podium(568), ['matrix', 1255, 'Everyone, category by category', 'The whole field'], ['bars', 800, 'The season, drive by drive'], ['bars', 460, undefined, 'Head to head']],
+  'ratings-all-time': () => [podium(468), ['lines', 698, 'The best of their time', 'Every career since 1950'], ['list', 1196, undefined, 'Every driver with 25 races or more']],
+  'ratings-race': () => [podium(492), ['matrix', 1356, 'What everyone did with their car'], ['bars', 528, 'The drive, step by step'], ['bars', 560, undefined, 'Head to head']],
+  drive: () => [['bars', 800, 'The season, drive by drive'], ['bars', 460, undefined, 'Head to head']],
   circuit: () => [['map', 681, undefined, 'Map'], ['lanes', 700, 'How the circuit changed, and who won on it'], ['table', 520, 'Drivers and constructors', 'Most wins'], ['table', 1743, undefined, 'Leaderboard']],
   calendar: () => [{ side: [['globe', 798, 'Round by round', 'The route'], ['list', 798]], cols: 'minmax(0,1.6fr) minmax(0,1fr)' }, ['matrix', 363, undefined, 'The season, weekend by weekend']],
   laps: () => [{ side: [['map', 713, undefined, 'Track'], ['figure', 713]], cols: 'minmax(0,2.4fr) minmax(0,1fr)' }, ['lines', 830, 'Speed, pedals, gear and the gap', 'Telemetry']],

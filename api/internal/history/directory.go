@@ -49,12 +49,22 @@ type DirectoryEntry struct {
 	ConstructorTitleYears []int `json:"constructor_title_years"`
 	// engines: every season it raced in (empty otherwise)
 	Years []EngineYear `json:"years"`
+	// drivers, constructors and nations: every season with a start (empty for engines, see years)
+	Seasons []CareerSeason `json:"seasons"`
 	// nations: drivers who started a race, race winners, and world champions
 	Drivers   int `json:"drivers"`
 	Winners   int `json:"winners"`
 	Champions int `json:"champions"`
 	// the latest season's standing; null when not in it
 	Current *CurrentStanding `json:"current"`
+}
+
+// CareerSeason is one season of a career: the Grands Prix started, the wins, and for drivers the team they started most of them for.
+type CareerSeason struct {
+	Season int  `json:"season"`
+	Races  int  `json:"races"`
+	Wins   int  `json:"wins"`
+	Team   *Ref `json:"team"`
 }
 
 type CurrentStanding struct {
@@ -93,7 +103,7 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 			&e.Poles, &e.FastestLaps, &e.Points, &e.Titles, &e.RunnerUps); err != nil {
 			return out, err
 		}
-		e.TitleYears, e.ConstructorTitleYears, e.Years = []int{}, []int{}, []EngineYear{}
+		e.TitleYears, e.ConstructorTitleYears, e.Years, e.Seasons = []int{}, []int{}, []EngineYear{}, []CareerSeason{}
 		out.Entries = append(out.Entries, e)
 	}
 	if err := rows.Err(); err != nil {
@@ -106,6 +116,12 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 
 	if entity == "driver" || entity == "constructor" {
 		if err := s.nationalities(ctx, entity, out.Entries, idx); err != nil {
+			return out, err
+		}
+	}
+
+	if entity != "engine" {
+		if err := s.careerSeasons(ctx, entity, out.Entries, idx); err != nil {
 			return out, err
 		}
 	}
@@ -308,6 +324,41 @@ func slug(s string) string {
 		}
 	}
 	return strings.TrimRight(b.String(), "-")
+}
+
+// careerSeasons adds every season with a start to the entries.
+func (s *Store) careerSeasons(ctx context.Context, entity string, entries []DirectoryEntry, idx map[string]int) error {
+	rows, err := s.pool.Query(ctx, `
+		with teams as (
+			select distinct on (driver_id, season) driver_id, season, constructor_id, constructor_name from (
+				select driver_id, season, constructor_id, max(constructor_name) constructor_name, count(*) n, max(event_key) last
+				from analysis.event_results_current
+				where $2 = 'driver' and session = 'race' and `+notSealed+` and driver_id is not null group by 1, 2, 3) t
+			order by driver_id, season, n desc, last desc)
+		select x.entity_id, x.season, x.races, x.wins, t.constructor_id, t.constructor_name from (
+			select entity_id, season, count(*) filter (where starts > 0) races, coalesce(sum(wins), 0)::int wins
+			from analysis.stats_current where scope = 'event' and entity_type = $2 and `+notSealed+` group by 1, 2) x
+		left join teams t on t.driver_id = x.entity_id and t.season = x.season
+		where x.races > 0 order by x.entity_id, x.season`, sealed, entity)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id string
+		var c CareerSeason
+		var teamID, teamName *string
+		if err := rows.Scan(&id, &c.Season, &c.Races, &c.Wins, &teamID, &teamName); err != nil {
+			return err
+		}
+		if teamID != nil && teamName != nil {
+			c.Team = &Ref{ID: *teamID, Name: *teamName}
+		}
+		if i, ok := idx[id]; ok {
+			entries[i].Seasons = append(entries[i].Seasons, c)
+		}
+	}
+	return rows.Err()
 }
 
 // nationalities fills each driver's or constructor's nationality (and a driver's team) as
