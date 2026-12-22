@@ -193,7 +193,7 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
         go={m => { if (frozen != null && road) { const i = road.turnOf(Math.min(m, length - 1)); if (i !== frozen) freeze(i) } else go(m) }} nudge={s => { setPlaying(false); setT(Math.max(0, Math.min(tMax, t + s))) }} rate={rate} setRate={setRate} follow={follow} setFollow={setBehind}/>
       <div className="mt-6 grid gap-6">
         {cards}
-        <Card eyebrow="Telemetry" title="Speed, pedals, gear and the gap" table={false}
+        <Card eyebrow={`Telemetry · ${versus(laps)}`} title="Speed, pedals, gear and the gap" table={false}
           actions={<div className="flex flex-wrap justify-end gap-2.5"><Choice label="Horizontal axis" value={axis} change={setAxis} items={[['distance', 'Distance'], ['time', 'Time']]}/>
             <Choice label="Laps" value={stacked} change={setStacked} items={[[false, 'Overlay'], [true, 'Stacked']]}/></div>}>
           <div className="px-2 pt-2.5 pb-1 rounded-[18px] bg-(color:--map-bg)"><Telemetry laps={laps} length={length} turns={turns} axis={axis} stacked={stacked} t={t} onScrub={v => { setPlaying(false); setT(v) }}/></div>
@@ -205,13 +205,14 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
   </div>
 }
 const NONE: Turn[] = []
+const versus = (laps: Lap[]) => laps.map((_, k) => who(laps, k)).join(' against ')
 
 const ROW = 'grid items-center gap-3.5 border-t border-line min-h-12.5 text-[14px]'
 /** Who was quicker in each sector, every bar on the scale of the largest gap. */
 function Sectors({ laps, lines, notes }: { laps: Lap[]; lines: number[]; notes: Note | null }) {
   const times = lines.length === 2 ? laps.map(l => sectorTimes(l, lines)) : null
   const rows = times ? [0, 1, 2].map(s => { const [a, b] = times.map((v, k) => [v[s], k]).sort((x, y) => x[0] - y[0]); return { s, who: a[1], by: b[0] - a[0] } }) : [], most = Math.max(.001, ...rows.map(r => r.by))
-  return <Card eyebrow="Comparison" title="Sector by sector" table={rows.length > 0 && sheet(rows, { Sector: r => r.s + 1, Quicker: r => who(laps, r.who), 'By (s)': r => r.by })}>
+  return <Card eyebrow={versus(laps)} title="Sector by sector" table={rows.length > 0 && sheet(rows, { Sector: r => r.s + 1, Quicker: r => who(laps, r.who), 'By (s)': r => r.by })}>
     {rows.length ? <div className="mt-1">{rows.map(r => { const c = laps[r.who].colour
       return <div key={r.s} className={`${ROW} grid-cols-[72px_minmax(0,1fr)_104px]`}><span className="text-muted">Sector {r.s + 1}</span>
         <span className="relative h-3 rounded-[7px] bg-surface"><i className="absolute h-full rounded-[7px] transition-[width] duration-300" style={{ [r.who ? 'left' : 'right']: '50%', width: `${r.by / most * 48}%`, background: c }}/><i className="absolute -top-1.25 left-1/2 h-5.5 w-[1.5px] bg-quiet"/></span>
@@ -222,7 +223,7 @@ function Sectors({ laps, lines, notes }: { laps: Lap[]; lines: number[]; notes: 
 /** The four turns that gave the most, and what was different there. */
 function Won({ laps, turns, freeze }: { laps: Lap[]; turns: Turn[]; freeze: (i: number, look?: boolean) => void }) {
   const all = turns.map((t, i) => ({ t, i })).sort((a, b) => b.t.margin - a.t.margin)
-  return <Card eyebrow="Comparison" title="Where the lap was won" table={sheet(all, { Turn: r => r.t.name, Quicker: r => who(laps, r.t.who), 'By (s)': r => r.t.margin, Why: r => reason(r.t) })}>
+  return <Card eyebrow={versus(laps)} title="Where the lap was won" table={sheet(all, { Turn: r => r.t.name, Quicker: r => who(laps, r.t.who), 'By (s)': r => r.t.margin, Why: r => reason(r.t) })}>
     <div className="mt-1">{all.slice(0, 4).map(({ t, i }) => { const c = laps[t.who].colour
       return <button key={t.name} type="button" className={`${ROW} w-full cursor-pointer grid-cols-[52px_minmax(0,1fr)_auto] py-2 text-left hover:bg-ink-3`} onClick={() => freeze(i, true)} aria-label={`Freeze turn ${t.name}`}>
         <b className="text-[19px]">T{t.name}</b><span><b style={{ color: c }}>{who(laps, t.who)}</b> {reason(t)}</span><b className="tabular-nums" style={{ color: c }}>{t.margin.toFixed(3)} s</b></button> })}</div>

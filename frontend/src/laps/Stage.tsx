@@ -81,7 +81,7 @@ export function Stage(p: Props) {
   const T = road.turns[turn], next = road.turns.find(x => x.d > at[follow])
   // the names on the turns, the largest gain first: a name that finds no room gives way to it
   const pins = useMemo(() => road.turns.map((x, i) => ({ x, i })).sort((a, b) => b.x.margin - a.x.margin), [road])
-  return <section className="lx-stage relative overflow-hidden rounded-[30px] border border-[#ffffff17] bg-[#050608] text-ink upto-700:rounded-[22px]" style={{ '--glow': colours[1] ?? colours[0] } as CSSProperties} aria-label="The lap as a picture">
+  return <section data-aside="" className="lx-stage relative overflow-hidden rounded-[30px] border border-[#ffffff17] bg-[#050608] text-ink upto-700:rounded-[22px]" style={{ '--glow': colours[1] ?? colours[0] } as CSSProperties} aria-label="The lap as a picture">
     <div className="z-3 flex flex-wrap justify-end gap-2.5 p-5 upto-1280:justify-start upto-1280:pb-0 upto-700:gap-2 upto-700:p-3.5 upto-700:pb-0 min-[1281px]:absolute min-[1281px]:right-0 min-[1281px]:top-0">
       {cam === 'corner' ? <Choice label="The road shows" value={pedals} change={setPedals} items={[[true, 'Pedals'], [false, MODES.find(m => m[0] === mode)![1]]]}/> : <Choice label="Colour the road by" value={mode} change={p.setMode} items={MODES}/>}
       <Choice label="Camera" value={cam} change={p.setCam} items={road.turns.length ? CAMS : CAMS.slice(0, 2)}/>

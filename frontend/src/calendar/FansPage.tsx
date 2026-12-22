@@ -83,11 +83,11 @@ export function FanCalendarPage() {
         </Card>
 
         <div className="gap-4 grid grid-cols-[1fr_1fr] [&&]:upto-980:grid-cols-[1fr]">
-          <Card eyebrow="Predictions" title="Season simulations">
+          <Card share={false} eyebrow="Predictions" title="Season simulations">
             <Empty>Each race of this calendar will be simulated for its venue and weekend, and every year's points added up race by
               race. The simulations are being built: they appear here once they run.</Empty>
           </Card>
-          <Card eyebrow="Fans" title="Likes and comments">
+          <Card share={false} eyebrow="Fans" title="Likes and comments">
             <Empty>Coming: like the calendars you would race, and talk each one over with its author.</Empty>
           </Card>
         </div>
