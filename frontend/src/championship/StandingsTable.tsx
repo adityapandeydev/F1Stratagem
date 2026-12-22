@@ -66,7 +66,7 @@ export function StandingsTable({ rows, year, division, loading }: {rows:Entry[];
         <td><Counter value={r.points-rows[0].points}/></td>
         <td><Counter value={r.wins}/></td>{individual && <><td><Counter value={r.stats?.podiums}/></td><td><Counter value={r.stats?.poles}/></td>
           <td><div className="gap-1 flex items-center justify-end" {...tip(driverView ? 'Race classifications' : 'Best car in each race')}>
-            {r.finishes.map((f,j)=><span className="px-0.75 rounded-md grid items-center justify-items-center min-w-6 h-5.5 text-[11px] font-bold bg-surface data-[place=1]:bg-(color:--status-provisional) data-[place=1]:text-canvas [&:is([data-place='2'],[data-place='3'])]:text-canvas [&&]:[&:is([data-place=R],[data-place=DNF])]:text-error [&&]:[&:is([data-place='2'],[data-place='3'])]:bg-ink" key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
+            {r.finishes.slice(-5).map((f,j)=><span className="px-0.75 rounded-md grid items-center justify-items-center min-w-6 h-5.5 text-[11px] font-bold bg-surface data-[place=1]:bg-(color:--status-provisional) data-[place=1]:text-canvas [&:is([data-place='2'],[data-place='3'])]:text-canvas [&&]:[&:is([data-place=R],[data-place=DNF])]:text-error [&&]:[&:is([data-place='2'],[data-place='3'])]:bg-ink" key={j} data-place={f}>{f === 'R' ? 'DNF' : f ?? '–'}</span>)}</div></td></>}
         <td><Sparkline series={r.series} name={r.name}/></td>
       </tr>)}</tbody></table>
     </div>

@@ -3,36 +3,13 @@ import { useRankMotion } from './useRankMotion'
 import { Counter } from './Counter'
 import { Card } from '../ui/Card'
 import { Empty, Loading } from '../ui/States'
-import { colour, fmt, type Entry, type RoundExtras } from './standings'
+import { colour, fmt, type Entry } from './standings'
 import type { GroupStanding } from '../api/types/season-progression'
 import { teamDisplayName } from '../theme/teamColours'
 import { tip } from '../ui/tip'
 import { sheet } from '../share/sheet'
-import { surname } from '../analysis/picked'
 
 const barLengthI = 'flex-1 bg-(color:--series) transition-[flex-grow] duration-440 [transition-timing-function:ease-out] [&&]:motion-reduce:transition-none'
-
-export function Leader({ entries, year, loading, odds }: { entries: Entry[]; year: number; loading: boolean;
-  odds?: NonNullable<RoundExtras['titleProbability']>['Drivers'] }) {
-  const leader = entries[0]
-  return <Card className="champ-leader p-[clamp(22px,2.125vw,34px)] [&.card]:p-(--card-pad) upto-780:min-h-0" eyebrow="Leader">
-    {loading ? <Loading shape="figure"/> : !leader ? <Empty>No leader published.</Empty> : <>
-      <div key={leader.id} className="tint pl-3.5 border-l-5 border-l-(color:--series) animate-[leader-enter_520ms_cubic-bezier(.2,.8,.2,1)_both] [&&]:motion-reduce:animate-none" style={colour(leader.team, year)}>
-        <strong className="text-[clamp(23px,1.75vw,28px)] font-[680] leading-[1.12] tracking-[-.025em] block">{leader.name}</strong><small className="text-muted text-[14px]">{[leader.teamName !== leader.name && leader.teamName, leader.number && '#'+leader.number, leader.country].filter(Boolean).join(' · ')}</small>
-      </div>
-      <p className="leader-score mt-[clamp(20px,1.9vw,30px)] text-[clamp(80px,7.375vw,118px)] font-[250] leading-[.92] tracking-[-.055em]"><Counter value={leader.points}/><span>pts</span></p>
-      <div className="leader-margins mt-4.5 gap-1.75 flex items-center flex-wrap">{entries.slice(1,3).map(r => <span key={r.id} className="chip">
-        +<Counter value={leader.points-r.points}/> over {r.number ? surname(r.name) : r.name}</span>)}</div>
-      <dl className="mt-5.5 mb-4.5 gap-2 grid grid-cols-[repeat(4,minmax(0,1fr))]">{Object.entries({Wins:leader.wins,Podiums:leader.stats?.podiums,Poles:leader.stats?.poles,Fastest:leader.stats?.fastest_laps}).map(([label,value]) =>
-        <div className="px-3.5 py-3 rounded-[14px] border border-line bg-surface-2 min-w-0" key={label}><dt className="text-quiet text-[10px] leading-[1.5] uppercase tracking-[.08em] font-[650]">{label}</dt><dd className="text-[clamp(22px,1.88vw,30px)] font-[620]"><Counter value={value}/></dd></div>)}</dl>
-      <div data-screen={odds?.length ? undefined : ""}><p className="eyebrow">Title probability</p>
-        <div className="mt-3 mb-1.5 gap-0.75 overflow-hidden rounded-lg bg-(color:--progress) flex h-3" aria-hidden="true">{odds?.map(o =>
-          <i key={o.label} className="tint rounded-[inherit] h-full bg-(color:--series) transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none" style={{...colour(o.team,year), width:o.percent+'%'}}/>)}</div>
-        {odds?.length ? <div className="gap-2.25 flex items-center justify-between flex-wrap">{odds.map(o=><small className="text-muted text-[12px]" key={o.label}>{o.label} <b><Counter value={o.percent}/>%</b></small>)}</div>
-          : <small className="text-muted text-[12px]">No title forecast published.</small>}</div>
-    </>}
-  </Card>
-}
 
 function RankedBar({ rank, name, points, max, children }: { rank:number; name:ReactNode; points:number; max:number; children:ReactNode }) {
   return <li className="gap-2.5 grid grid-cols-[16px_minmax(75px,1fr)_minmax(38px,1.2fr)_42px] items-center min-h-9 text-[13px] font-semibold"><span className="text-muted">{rank}</span><span>{name}</span>

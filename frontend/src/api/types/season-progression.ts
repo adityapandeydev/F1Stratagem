@@ -5,6 +5,7 @@ export interface SeasonProgression {
   latest_event_key: string
   rounds: ProgressionRound[]
   season: number
+  to_come: ComingRace[]
 }
 export interface Event {
   circuit_id: string
@@ -21,6 +22,8 @@ export interface ProgressionRound {
   event: SeasonEvent
   results: ResultRow[]
   sprint_results: ResultRow[]
+  title_constructors: TitleRace | null
+  title_drivers: TitleRace | null
 }
 export interface Standing {
   gross_points: number
@@ -90,4 +93,20 @@ export interface FastestLap {
   lap: number | null
   rank: number | null
   time: string | null
+}
+export interface TitleRace {
+  can_win: TitleChance[]
+  points: number
+  races: number
+  sprints: number
+}
+export interface TitleChance {
+  id: string
+  most: number
+}
+export interface ComingRace {
+  code: string
+  name: string
+  round: number
+  sprint: boolean
 }

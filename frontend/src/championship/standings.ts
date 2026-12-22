@@ -25,6 +25,7 @@ export interface Entry {
   wins: number | null
   stats?: Counts
   contributions?: { id: string; name: string; points: number }[]
+  /** the place in every race so far (the best car of a team, a nation or an engine maker); null: did not race */
   finishes: (string | null)[]
   average: number | null
   /** after each round; `gross` counts every result, also those a season's dropped-scores rule leaves out (not known for engines) */
@@ -46,7 +47,8 @@ export function engineStandings(rounds: Round[]): Entry[] {
     const position = current.findIndex(e => e.points === engine.points) + 1
     const members = [...engine.members].sort((a,b) => b.points-a.points)
     return { id: engine.id, name: engine.name, short: engine.name, label: teamCode(engine.name), team: members[0]?.name, points: engine.points,
-      position, positionText: String(position), wins: engine.wins, average: null, finishes: [],
+      position, positionText: String(position), wins: engine.wins, average: null,
+      finishes: rounds.map(r => { const best = r.results.find(row => r.engines.find(e => e.id === engine.id)?.members.some(m => m.id === row.constructor.id)); return best ? finished(best) : null }),
       contributions: members.map(m => ({ id: m.id, name: teamDisplayName(m.name, rounds.at(-1)!.event.season), points: m.points })),
       series: history.map(rows => {
         const row = rows.find(e=>e.id === engine.id)
@@ -111,7 +113,7 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
   return histories[histories.length - 1].map(r => {
     const driver = driverView ? profiles.get(r.id) : undefined
     const results = rounds.map(round => round.results.filter(result => driverView ? result.driver.id === r.id :
-      division === 'Constructors' && result.constructor.id === r.id))
+      division === 'Constructors' ? result.constructor.id === r.id : result.driver.nationality === r.id))
     const contributions = new Map<string, { id: string; name: string; points: number }>()
     if (division === 'Constructors') {
       for (const round of rounds) {
@@ -138,7 +140,7 @@ export function makeStandings(rounds: Round[], division: Division, constructorId
       country: driver?.driver.nationality ?? undefined, number: driver?.driver.number ?? undefined,
       position: r.position, positionText: r.position_text, points: r.points, wins: r.wins,
       contributions: division === 'Constructors' ? [...contributions.values()].sort((a,b) => b.points-a.points) : undefined,
-      finishes: results.slice(-5).map(([best]) => best ? finished(best) : null),
+      finishes: results.map(([best]) => best ? finished(best) : null),
       average: classified.length ? classified.reduce((a, b) => a + b, 0) / classified.length : null,
       series: histories.map(rows => {
         const standing = rows.find(row => row.id === r.id)

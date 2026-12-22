@@ -1,3 +1,4 @@
+import './championship'
 import './car'
 import './race'
 import './drivers'

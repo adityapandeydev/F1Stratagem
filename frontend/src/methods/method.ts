@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
-/** Where a method sits on the "How we measure" page: the Analysis groups, then the other tabs. */
-export const AREAS = ['Car', 'Race', 'Drivers', 'History', 'Ratings', 'Lap explorer', 'Calendar', 'Weekend'] as const
+/** Where a method sits on the "How we measure" page: the Championship, the Analysis groups, then the other tabs. */
+export const AREAS = ['Championship', 'Car', 'Race', 'Drivers', 'History', 'Ratings', 'Lap explorer', 'Calendar', 'Weekend'] as const
 export type Area = typeof AREAS[number]
 
 /** One short labelled part of a method: "What counts", "The map". */

@@ -5,7 +5,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ErrorState } from '../ui/States'
-import { Breakdowns, Leader } from '../championship/Cards'
+import { Breakdowns } from '../championship/Cards'
+import { Leader } from '../championship/Leader'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Progression } from '../championship/Progression'
 import { Segments } from '../championship/Segments'
@@ -99,12 +100,14 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, extras, att
     return standings.map(r => ({...r,stats:counts.get(r.id)}))
   },[drivers,constructors,nations,division,rounds,selectedTeam,stats,eventKey,entity,extras])
   const loading = season.status === 'loading'
+  // the races after the round shown: published ones, then the calendar's
+  const coming = [...season.rounds.slice(rounds.length).map(r => ({ round: r.event.round, name: r.event.name, code: r.event.circuit_code, sprint: r.event.has_sprint })), ...season.coming]
   useWaiting(loading)
   return <>
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
     {season.status === 'empty' && <p className="state empty">No standings published for the {year} season yet.</p>}
     <div className="champ-lead gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
-      <Leader entries={entries} year={year} loading={loading}
+      <Leader entries={entries} rounds={rounds} coming={coming} division={division} year={year} loading={loading}
         odds={division === 'Drivers' || division === 'Constructors' ? extra?.titleProbability?.[division] : undefined}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>
     </div>

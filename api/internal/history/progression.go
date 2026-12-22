@@ -18,6 +18,8 @@ type ProgressionResponse struct {
 	// the season's latest published event
 	LatestEventKey string             `json:"latest_event_key"`
 	Rounds         []ProgressionRound `json:"rounds"`
+	// the season's races after its latest published event
+	ToCome []ComingRace `json:"to_come"`
 }
 
 type ProgressionRound struct {
@@ -30,6 +32,9 @@ type ProgressionRound struct {
 	SprintResults []ResultRow `json:"sprint_results"`
 	// engine manufacturers' points after the round, with each team's share
 	Engines []GroupStanding `json:"engines"`
+	// what was still open after the round; null before 1991, when not every race counted, and without a championship
+	TitleDrivers      *TitleRace `json:"title_drivers"`
+	TitleConstructors *TitleRace `json:"title_constructors"`
 }
 
 // GroupStanding is a table by group (engine manufacturer) after a round.
@@ -74,9 +79,14 @@ func (s *Store) Progression(ctx context.Context, season int, asOfParam string) (
 	if err != nil {
 		return out, err
 	}
+	if out.ToCome, err = s.comingRaces(ctx, season, cal.Events[len(cal.Events)-1].Round); err != nil {
+		return out, err
+	}
+	later := []ComingRace{}
 	for _, e := range cal.Events {
 		if e.EventKey > out.AsOf.EventKey {
-			break
+			later = append(later, ComingRace{Round: e.Round, Name: e.Name, Code: e.CircuitCode, Sprint: e.HasSprint})
+			continue
 		}
 		r := ProgressionRound{Event: e}
 		if e.EventKey == out.AsOf.EventKey {
@@ -107,6 +117,7 @@ func (s *Store) Progression(ctx context.Context, season int, asOfParam string) (
 		r.Engines = nonNil(engines[e.EventKey])
 		out.Rounds = append(out.Rounds, r)
 	}
+	titleRaces(season, out.Rounds, append(later, out.ToCome...))
 	return out, nil
 }
 

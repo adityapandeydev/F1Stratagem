@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "ComingRace": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "sprint": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "code",
+        "name",
+        "round",
+        "sprint"
+      ],
+      "type": "object"
+    },
     "Driver": {
       "additionalProperties": false,
       "properties": {
@@ -190,13 +214,20 @@
         },
         "season": {
           "type": "integer"
+        },
+        "to_come": {
+          "items": {
+            "$ref": "#/$defs/ComingRace"
+          },
+          "type": "array"
         }
       },
       "required": [
         "as_of",
         "latest_event_key",
         "rounds",
-        "season"
+        "season",
+        "to_come"
       ],
       "type": "object"
     },
@@ -235,6 +266,26 @@
             "$ref": "#/$defs/ResultRow"
           },
           "type": "array"
+        },
+        "title_constructors": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitleRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title_drivers": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TitleRace"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -243,7 +294,9 @@
         "engines",
         "event",
         "results",
-        "sprint_results"
+        "sprint_results",
+        "title_constructors",
+        "title_drivers"
       ],
       "type": "object"
     },
@@ -434,6 +487,49 @@
         "position",
         "position_text",
         "wins"
+      ],
+      "type": "object"
+    },
+    "TitleChance": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "most": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "most"
+      ],
+      "type": "object"
+    },
+    "TitleRace": {
+      "additionalProperties": false,
+      "properties": {
+        "can_win": {
+          "items": {
+            "$ref": "#/$defs/TitleChance"
+          },
+          "type": "array"
+        },
+        "points": {
+          "type": "number"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "sprints": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "can_win",
+        "points",
+        "races",
+        "sprints"
       ],
       "type": "object"
     }
