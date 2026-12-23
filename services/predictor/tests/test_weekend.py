@@ -26,6 +26,7 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                                 ("diagnostic", "race_mix3ffnps51aps5gof"),
                                                 ("diagnostic", "race_champion_b")]
     assert shadow.models("Q", "last") == [("serving", "champion")]
+    assert shadow.models("Q", "pre_weekend") == [("serving", "champion"), ("diagnostic", "champion_b")]
     assert shadow.models("R", "pre_weekend") == [("serving", "race_champion"), ("diagnostic", "race_champion_b")]
     assert shadow.models("R", "pre_weekend", "2026-12-22") == [("serving", "race_champion")]
     # reviews 2026-12-02 and 2026-12-03: three challengers on the race's last route, each
@@ -34,7 +35,7 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                           ("challenger", "race_champion_vof"), ("challenger", "race_champion_e"),
                                           ("diagnostic", "race_champion_b")]
     # qualifying in both conditions, races dry only; every model in every seed batch
-    assert len(shadow.slots("Q", "pre_weekend")) == 2 * 3
+    assert len(shadow.slots("Q", "pre_weekend")) == 2 * 2 * 3 and len(shadow.slots("Q", "last")) == 2 * 3
     assert len(shadow.slots("R", "after_grid")) == 4 * 3 and len(shadow.slots("R", "after_grid", "2026-12-18")) == 3 * 3
     assert len(shadow.slots("R", "last")) == 5 * 3
     assert ("diagnostic", "race_champion_a") in shadow.models("R", "last", "2026-12-18")
@@ -648,19 +649,19 @@ def test_the_current_scores_follow_the_result_observed_last_even_a_reinstated_on
     current = lambda: weekend.season_scores(tmp_path, 2027)
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
     first = set(current().result_version)
-    assert len(current()) == 3 and set(current().condition) == {"dry"}
+    assert len(current()) == 6 and set(current().condition) == {"dry"}        # serving and the rule before it
     state["target"] = state["B"]
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
-    assert len(current()) == 3 and set(current().result_version) != first
+    assert len(current()) == 6 and set(current().result_version) != first
     state["target"] = state["A"]
     assert weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)["scored"] == 0      # A's rows are there
-    assert set(current().result_version) == first and len(current()) == 3
+    assert set(current().result_version) == first and len(current()) == 6
     state["wet"] = True
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
-    assert len(current()) == 3 and set(current().condition) == {"wet"}
+    assert len(current()) == 6 and set(current().condition) == {"wet"}
     report = pd.read_csv(tmp_path / "forecasts" / "reports" / "2027.csv")
     assert len(report) == 1 and report.serving_rps.notna().all()
-    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 9
+    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 18
 
 
 def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_path, monkeypatch):
@@ -677,7 +678,7 @@ def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_pat
                     {"step": "reference build", "ok": True, "seconds": 30, "detail": ""}]
     monkeypatch.setattr(weekend, "LiveFetch", Failing)
     attempt = weekend.score(tmp_path, "2027-05", log=lambda *a: None)
-    assert attempt["scored"] == 3                                  # the archived result is still scored
+    assert attempt["scored"] == 6                                  # the archived result is still scored
     assert weekend.retry_steps(attempt) == ["fastf1 refresh Q: HTTP 503 from the provider"]
     observed = weekend.observed_results(tmp_path, 2027)[("2027-05", "Q")]
     assert observed["refresh_failed"] and observed["fetch_failed"] == ["fastf1 refresh Q"]

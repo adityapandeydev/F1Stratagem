@@ -55,8 +55,9 @@ PLANS["2026-12-18"] = {**PLANS[PLAN], ("R", "last"): {
 PLANS["2026-12-22"] = {**PLANS["2026-12-18"],
     ("R", "last"): {**PLANS["2026-12-18"]["R", "last"], "diagnostics": ("race_champion_b",)},
     ("R", "after_grid"): {**_AFTER_GRID, "diagnostics": (*_AFTER_GRID["diagnostics"], "race_champion_b")}}
-# The serving race forecast changed before the weekend: the same, there.
-PLANS["2026-12-23"] = {**PLANS["2026-12-22"], ("R", "pre_weekend"): {"diagnostics": ("race_champion_b",)}}
+# The serving forecasts changed before the weekend, race and qualifying: the same, there.
+PLANS["2026-12-23"] = {**PLANS["2026-12-22"], ("R", "pre_weekend"): {"diagnostics": ("race_champion_b",)},
+                       ("Q", "pre_weekend"): {"diagnostics": ("champion_b",)}}
 PLAN = "2026-12-23"
 FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)

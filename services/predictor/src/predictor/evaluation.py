@@ -179,8 +179,13 @@ def _grid_input(key, suffix, **flags):
 # +0.000003 [-0.000026, +0.000036] after the session, +0.000027 [-0.000021, +0.000078]
 # before (90% bootstrap, 3 batches): level, kept as a tie so every forecast reads race
 # pace the same way.
-CHAMPIONS = {"pre_weekend": "pace3wrqwtrps", "after_session": "pace3wrqwtrp",
-             "pre_weekend_wet": "pace3wrqwtcrp", "after_session_wet": "pace3wrqwtcrp"}
+PREVIOUS_CHAMPIONS = {"pre_weekend": "pace3wrqwtrps", "after_session": "pace3wrqwtrp",
+                      "pre_weekend_wet": "pace3wrqwtcrp", "after_session_wet": "pace3wrqwtcrp"}
+# 2026-12-23: before the weekend the mean pace is corrected by circuit history, recent places and
+# gaps and the championship place (qualifying_form; weights per season from the seasons before):
+# RPS -0.000446 [-0.000680, -0.000211] (131 qualifyings 2020-2025, 3 seeds), better in each season,
+# 2026 rounds 1-20 -0.00076; pole log loss level.
+CHAMPIONS = {**PREVIOUS_CHAMPIONS, "pre_weekend": "pace3wrqwtrps_form", "pre_weekend_wet": "pace3wrqwtcrp_form"}
 
 # Race champions (2019-24, 128 races, RPS against race:v1a). Before the weekend the
 # lap-by-lap simulation: race:v2a -0.00030 [-0.00049, -0.00011], 15+ within noise,
@@ -502,6 +507,7 @@ def _calibrated_pace(arm, w_override):
 
 def model_registry():
     from .partitioned import PartitionedLast, RaceDayMixture
+    from .qualifying_form import FormPaceModel
     return {**{name: (lambda name=name: RankBaseline(name)) for name in RANKERS},
             "pace": lambda: _pace_model(1), "pace2": lambda: _pace_model(2),
             "pace3": lambda: _pace_model(3), "pace2q": lambda: _pace_model(2, "qualifying"),
@@ -524,6 +530,9 @@ def model_registry():
             "pace3wrl": lambda: _pace_model(3, weekend=True, races=True, long_runs=True),
             "pace3wru": lambda: _pace_model(3, weekend=True, races=True, race_estimates=True),
             "champion": lambda: serving_router(CHAMPIONS, "champion"),
+            "champion_b": lambda: serving_router(PREVIOUS_CHAMPIONS, "champion_b"),     # before 2026-12-23
+            **{f"{key}_form": (lambda key=key: FormPaceModel.over(model_registry()[key]()))
+               for key in ("pace3wrqwtrps", "pace3wrqwtcrp")},
             "race_champion": lambda: serving_router(RACE_CHAMPIONS, "race_champion"),
             "champion_legacy": lambda: ChampionRouter(name="champion_legacy"),
             "race_champion_a": lambda: serving_router(PREVIOUS_RACE_CHAMPIONS, "race_champion_a"),

@@ -1,0 +1,108 @@
+"""The correction of the before-weekend qualifying forecast by what earlier qualifyings show."""
+import pickle
+from types import SimpleNamespace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from predictor import qualifying_form as form
+from predictor.evaluation import CHAMPIONS, PREVIOUS_CHAMPIONS, model_registry
+from predictor.fitcache import _fit_name
+
+EVENTS = {"2023-01": "a", "2023-02": "b", "2024-01": "a", "2024-02": "b"}
+
+
+class View:
+    """Three earlier qualifyings of four cars in two teams; the third is wet."""
+
+    def __init__(self, sessions=("2023-01", "2023-02", "2024-01")):
+        self.archive = SimpleArchive()
+        self.sessions = pd.DataFrame({
+            "session_id": [f"{e}-Q" for e in sessions], "event_key": list(sessions), "session_type": "Q",
+            "season": [int(e[:4]) for e in sessions],
+            "available_at_utc": pd.to_datetime([f"{e[:4]}-0{e[-1]}-01" for e in sessions], utc=True)})
+
+    def results(self, session_id):
+        gaps = {"2023-01-Q": [0, 1, 2, 3, 4, 5], "2023-02-Q": [5, 4, 3, 2, 1, 0], "2024-01-Q": [0, 0, 0, 0, 0, 0]}[session_id]
+        seconds = pd.to_timedelta([90 * np.exp(g / 100) for g in gaps], unit="s")
+        return pd.DataFrame({"DriverNumber": list("123456"), "Position": np.argsort(np.argsort(gaps)) + 1.0, "Q1": seconds})
+
+    def entrants(self, session_id):
+        return pd.DataFrame({"driver_number": list("123456"), "driver_id": list("uvwxyz"),
+                             "lineage_id": ["red", "red", "blue", "blue", "grey", "grey"]})
+
+    def laps(self, session_id):
+        return session_id
+
+    def standings(self, season):
+        return pd.Series([50.0, 20.0], index=["u", "v"])
+
+
+class SimpleArchive:
+    root = "here"
+
+
+@pytest.fixture(autouse=True)
+def third_is_wet(monkeypatch):
+    monkeypatch.setattr(form, "wet_session", lambda laps: laps == "2024-01-Q")
+
+
+def _example(drivers=("u", "x", "new"), cars=("red", "blue", "green"), event="2024-02"):
+    return SimpleNamespace(event_key=event, season=int(event[:4]), cutoff_label="pre_weekend",
+                           driver_ids=list(drivers), lineage_ids=list(cars))
+
+
+def test_a_lap_pace_takes_out_the_track_and_leaves_slow_and_missing_times():
+    seconds = 90 * np.exp(np.array([[0, -1], [1, 0], [2, 1], [3, np.nan], [4, np.nan], [20, np.nan], [np.nan] * 2]) / 100)
+    pace = form.one_lap_pace(seconds)
+    np.testing.assert_allclose(pace[:5], [-2, -1, 0, 1, 2], atol=1e-9)
+    assert np.isnan(pace[5:]).all() and np.isnan(form.one_lap_pace(np.full((6, 3), np.nan))).all()
+
+
+def test_the_facts_are_the_earlier_qualifyings_of_the_driver_the_car_and_the_circuit():
+    got = pd.DataFrame(form.facts(View(), _example(), np.array([-0.3, 0.1, 0.2]), EVENTS.get), columns=form.FACTS)
+    u = got.iloc[0]
+    assert u.place_championship == 1 / 20 and u.season_start == 0.5 and u.forecast == pytest.approx(-0.3)
+    # gaps -2.5 (three races back) and +2.5 (two back); the wet one, one back, has no pace
+    weight = 0.5 ** (np.array([3, 2]) / 2)
+    assert u.driver_gap_2 == pytest.approx((weight * [-2.5, 2.5]).sum() / (weight.sum() + 0.3))
+    assert u.driver_circuit == pytest.approx(2.5 / 1.3)                       # only circuit b, 2023-02
+    assert u.car_circuit == pytest.approx(2.0 / 1.3) and u.new_driver == 0
+    new = got.iloc[2]
+    assert new.new_driver == 1 and np.isnan(new.driver_gap_8) and np.isnan(new.car_place)
+
+
+def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
+    first = min(form.weights())
+    assert not form.correction(View(), _example(event=f"{first - 1}-02"), np.zeros(3), EVENTS.get).any()
+    known = form.correction(View(), _example(), np.array([-0.3, 0.1, 0.2]), EVENTS.get)
+    assert np.isfinite(known).all() and np.ptp(known) > 0 and abs(known - known.mean()).max() < 0.5
+    assert max(s for s in form.weights() if s <= 2040) == max(form.weights())
+
+
+def test_the_fit_finds_a_miss_that_follows_a_fact_and_pulls_noise_to_nothing():
+    rng = np.random.default_rng(0)
+    values = rng.standard_normal((4000, len(form.FACTS)))
+    values[:50, 3] = np.nan
+    row = form.fit(values, 0.1 * values[:, 5] + 0.02 * rng.standard_normal(4000)).set_index("fact").weight
+    assert row[form.FACTS[5]] == pytest.approx(0.1 * 4000 / 4300, abs=0.003) and row.drop(form.FACTS[5]).abs().max() < 0.002
+
+
+def test_the_corrected_champion_keeps_its_saved_fits_and_forecasts_only_before_the_weekend(monkeypatch):
+    registry = model_registry()
+    assert {k for k in CHAMPIONS if CHAMPIONS[k] != PREVIOUS_CHAMPIONS[k]} == {"pre_weekend", "pre_weekend_wet"}
+    router, before = registry["champion"](), registry["champion_b"]()
+    for route in ("pre_weekend", "pre_weekend_wet"):
+        now, old = router.models[route], before.models[route]
+        assert isinstance(now, form.FormPaceModel) and now.name.endswith("-form-x4") and now.fixes == old.fixes
+        assert _fit_name(now) == _fit_name(old) and now.options() == old.options()
+        assert pickle.loads(pickle.dumps(now)).name == now.name
+    monkeypatch.setattr(form.PaceModel, "distribution", lambda self, view, x: (np.zeros(3), np.eye(3)))
+    monkeypatch.setattr(form, "correction", lambda view, x, mean, circuit: np.array([1.0, 2.0, 3.0]))
+    mean, cov = now.distribution(None, _example())
+    assert mean.tolist() == [1.0, 2.0, 3.0] and np.array_equal(cov, np.eye(3))
+    late = _example()
+    late.cutoff_label = "last"
+    with pytest.raises(ValueError, match="before the weekend"):
+        now.distribution(None, late)
