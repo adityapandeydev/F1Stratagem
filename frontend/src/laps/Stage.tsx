@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { Segments } from '../championship/Segments'
 import { surname } from '../analysis/picked'
 import { indexAt, type Lap } from './lapMath'
+import type { Clock } from './clock'
 import type { Cam, Drawing, Look, Spot } from './look'
 import { Flat2D } from './flat2d'
 import { RAMP, type Mode, type Road, type Turn } from './road'
@@ -28,6 +29,8 @@ export function useKind() {
 
 type Props = {
   road: Road; laps: Lap[]; colours: string[]; event: string; at: number[]; playing: boolean
+  /** the time of every frame, and where the cars are at a time: the picture reads them itself, `at` is for the words around it */
+  clock: Clock; places: (t: number) => number[]
   cam: Cam; setCam: (c: Cam) => void; turn: number; setTurn: (i: number) => void; follow: number
   mode: Mode; setMode: (m: Mode) => void; view: ReturnType<typeof useKind>
   gap: { ahead: number; metres: number; seconds: number } | null; onScrub: (d: number) => void
@@ -43,22 +46,21 @@ export function Stage(p: Props) {
   const blocks = useRef<Block[]>([]), T = road.turns[turn], next = road.turns.find(x => x.d > at[follow])
   const measure = () => { const o = host.current!.getBoundingClientRect(); blocks.current = [...host.current!.parentElement!.querySelectorAll('[data-over]')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top } }).filter(b => b.b > 0) }
   useLayoutEffect(measure, [cam, turn, laps, next?.name, kind])
-  const now = useRef({ look, playing: p.playing, view: p.view }); now.current = { look, playing: p.playing, view: p.view }
+  const now = useRef({ look, playing: p.playing, view: p.view, places: p.places }); now.current = { look, playing: p.playing, view: p.view, places: p.places }
   useLayoutEffect(() => { dirty.current = true })
 
   useEffect(() => {
     const box = host.current!, cv = document.createElement('canvas'); cv.className = 'absolute inset-0 size-full [touch-action:pan-y]'; box.prepend(cv)
-    const sharp = Math.min(kind === '3d' ? 1.5 : now.current.view.chip ? 2 : 1, devicePixelRatio || 1); let d: Drawing, moving = sharp, scale = sharp, raf = 0, last = 0, seen: number[] = [], told = false
+    const sharp = Math.min(kind === '3d' ? 1.5 : now.current.view.chip ? 2 : 1, devicePixelRatio || 1); let d: Drawing, moving = sharp, scale = sharp, last = 0, seen: number[] = [], told = false
     try { d = kind === '3d' ? new Scene3D(cv, road, colours) : new Flat2D(cv, road, colours) } catch { cv.remove(); if (kind === '3d') now.current.view.fall(); return }
     drawing.current = d
     const size = () => { const r = box.getBoundingClientRect(); if (r.width > 1) d.resize(r.width, r.height, scale); measure(); dirty.current = true }
     const ro = new ResizeObserver(size); ro.observe(box); size()
-    const paint = () => { const spots = d.frame(now.current.look); put(spots, labels.current, box.clientWidth, now.current.look.cam, kind === '2d', blocks.current) }
+    const paint = () => { const o = now.current, spots = d.frame(o.playing ? { ...o.look, at: o.places(p.clock.now()) } : o.look); put(spots, labels.current, box.clientWidth, now.current.look.cam, kind === '2d', blocks.current) }
     const loop = (time: number) => {
-      raf = requestAnimationFrame(loop)
       // standing still it is always as sharp as the screen
       const want = now.current.playing ? moving : sharp; if (want !== scale) { scale = want; size() }
-      if (!dirty.current) { last = 0; return }
+      if (!dirty.current && !now.current.playing) { last = 0; return }
       dirty.current = false; paint()
       // while it plays: too slow for smooth driving = fewer pixels, and when that is not enough the way to the other drawing
       if (!now.current.playing || document.hidden) { last = 0; return }
@@ -69,10 +71,10 @@ export function Stage(p: Props) {
       seen = []
       if (mid > 24 && moving > .6) moving = Math.max(.6, moving * .75); else if (mid > 40 && !told && kind === '3d') { told = true; if (!now.current.view.chosen) { now.current.view.fall(); setSlow('3D runs slowly on this device, so this is the 2D version.') } else setSlow('3D runs slowly on this device. 2D shows the same and is lighter.') }
     }
-    raf = requestAnimationFrame(loop)
+    const stop = p.clock.each(loop)
     const lost = (e: Event) => { e.preventDefault(); now.current.view.fall() }; cv.addEventListener('webglcontextlost', lost)
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); cv.removeEventListener('webglcontextlost', lost); d.destroy(); drawing.current = null; cv.remove() }
-  }, [road, kind, colours])
+    return () => { stop(); ro.disconnect(); cv.removeEventListener('webglcontextlost', lost); d.destroy(); drawing.current = null; cv.remove() }
+  }, [road, kind, colours, p.clock])
 
   // near the road: go to that point of the lap; elsewhere: turn the picture (its first and last camera only)
   const drag = useRef<{ x: number; y: number; yaw: number; tilt: number; road: boolean } | null>(null)

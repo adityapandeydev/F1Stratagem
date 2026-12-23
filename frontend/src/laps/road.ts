@@ -1,7 +1,7 @@
 // The lap as a road: the circuit's measured outline in metres with its height, and what every explored lap does along it. Both
 // drawings of the lap explorer (3D and 2D), the strip of turns and the comparison cards read it.
 import type { CircuitMap } from '../api/types/circuit-map'
-import { distAt, interp, timeAt, type Lap } from './lapMath'
+import { bend, distAt, interp, timeAt, type Lap } from './lapMath'
 
 export type V3 = [number, number, number]
 export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k]
@@ -34,6 +34,25 @@ export const rgb = (colour: string): V3 => {
 /** Sequential ramp (slow or low gear to fast or high gear): one hue, dim to bright. */
 export const RAMP = ['#2a2f6e', '#3646a8', '#4a66e0', '#6f8cff', '#9fb3ff', '#d2dcff']
 export const ramp = (f: number): V3 => { const x = Math.max(0, Math.min(1, f)) * (RAMP.length - 1), i = Math.min(RAMP.length - 2, Math.floor(x)), a = hex(RAMP[i]), b = hex(RAMP[i + 1]); return a.map((v, k) => v + (b[k] - v) * (x - i)) as V3 }
+
+/** Where along the outline (in its points) every place of the road is, so that a metre driven is a metre of road: in points
+ *  of the outline, and as a share of its length. The outline has a
+ *  point for every 10 m of the measured lap, but the position feed puts them 6 to 16 m apart: taken as they are, the road would run
+ *  forwards and backwards under a car at a steady speed. Its real length between the points counts, and only over a few hundred
+ *  metres does it follow them, so that every turn stays at its place on the lap. */
+function even(raw: number[][], n: number): { place: Float64Array; share: Float64Array } {
+  const m = raw.length, round = Math.min(60, m - 1), far = [0]
+  for (let i = 0; i < m; i++) { const a = raw[i], b = raw[(i + 1) % m]; far.push(far[i] + Math.hypot(b[0] - a[0], b[1] - a[1])) }
+  const all = far[m], mean = all / m, off = Array.from({ length: m + 2 * round + 1 }, (_, j) => { const i = j - round, k = ((i % m) + m) % m; return far[k] - k * mean })
+  const calm = bend(off, (250 / mean) ** 4), out = new Float64Array(n), share = new Float64Array(n)
+  let k = 0
+  for (let i = 0; i < n; i++) {
+    const f = i / n * m + round, j = Math.floor(f), at = i / n * all + calm[j] + (calm[j + 1] - calm[j]) * (f - j), s = Math.max(0, Math.min(all - 1e-6, at))
+    while (k < m - 1 && far[k + 1] <= s) k++
+    share[i] = s / all; out[i] = k + (s - far[k]) / (far[k + 1] - far[k] || 1)
+  }
+  return { place: out, share }
+}
 
 export class Road {
   readonly L: number
@@ -69,12 +88,16 @@ export class Road {
     // one point every two metres: a smooth curve through the outline, then the mean over 10 m (the height over 40 m)
     this.n = Math.round(length / G)
     const m = (i: number) => ((i % n0) + n0) % n0
-    const curve = (v: (i: number) => number, i: number) => { const f = i / this.n * n0, k = Math.floor(f), t = f - k, [p, q, r, u] = [v(m(k - 1)), v(m(k)), v(m(k + 1)), v(m(k + 2))]
+    const { place, share } = even(raw, this.n)
+    const curve = (v: (i: number) => number, i: number) => { const f = place[i], k = Math.floor(f), t = f - k, [p, q, r, u] = [v(m(k - 1)), v(m(k)), v(m(k + 1)), v(m(k + 2))]
       return .5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - u) * t * t + (3 * q - p - 3 * r + u) * t * t * t) }
     const smooth = (v: Float64Array, w: number) => { const N = v.length, out = new Float64Array(N)
       for (let i = 0; i < N; i++) { let t = 0, q = 0; for (let d = -w; d <= w; d++) { const g = 1 - Math.abs(d) / (w + 1); t += v[(i + d + N) % N] * g; q += g } out[i] = t / q }
       return out }
-    const x = smooth(Float64Array.from({ length: this.n }, (_, i) => curve(k => raw[k][0], i)), 6), y = smooth(Float64Array.from({ length: this.n }, (_, i) => curve(k => raw[k][1], i)), 6)
+    // the curve first, then its points moved along it to where they belong
+    const cx = smooth(Float64Array.from({ length: this.n }, (_, i) => curve(k => raw[k][0], i)), 6), cy = smooth(Float64Array.from({ length: this.n }, (_, i) => curve(k => raw[k][1], i)), 6)
+    const x = new Float64Array(this.n), y = new Float64Array(this.n), N = this.n, far = [0]; for (let i = 0; i < N; i++) far.push(far[i] + Math.hypot(cx[(i + 1) % N] - cx[i], cy[(i + 1) % N] - cy[i]))
+    for (let i = 0, k = 0; i < N; i++) { const s = share[i] * far[N]; while (k < N - 1 && far[k + 1] <= s) k++; const f = (s - far[k]) / (far[k + 1] - far[k] || 1), q = (k + 1) % N; x[i] = cx[k] + (cx[q] - cx[k]) * f; y[i] = cy[k] + (cy[q] - cy[k]) * f }
     this.xy = new Float64Array(this.n * 2); for (let i = 0; i < this.n; i++) { this.xy[2 * i] = x[i]; this.xy[2 * i + 1] = y[i] }
     this.z = smooth(Float64Array.from({ length: this.n }, (_, i) => curve(k => h0[k], i)), 20)
     this.low = Math.min(...this.z); for (let i = 0; i < this.n; i++) this.z[i] -= this.low

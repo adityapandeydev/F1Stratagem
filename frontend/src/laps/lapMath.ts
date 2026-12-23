@@ -11,6 +11,8 @@ export interface Lap {
   d: number[]
   /** time from the line (s), the last = the official lap time; steady (see `steady`) */
   t: number[]
+  /** the speed the lap is played at (m/s) at each sample */
+  v: number[]
   speed: number[]
   throttle: number[]
   brake: (number | null)[]
@@ -21,42 +23,51 @@ export interface Lap {
 /** A lap on `length` metres: a lap of another session (its own reference `tr.length_m` long) is scaled to it. */
 export function makeLap(info: ExplorerLap, who: ExplorerDriver, tr: ExplorerTrace, length: number, colour: string): Lap {
   const scale = tr.length_m > 0 ? length / tr.length_m : 1, last = <T,>(v: T[]) => v[v.length - 1]
-  const { d, t } = alongLap(tr.speed.map((_, k) => k * tr.step_m * scale), tr.time_s, tr.speed, length, info.lap_time_s), throttle = [...tr.throttle, last(tr.throttle)]
+  const { d, t, v } = alongLap(tr.speed.map((_, k) => k * tr.step_m * scale), tr.time_s, tr.speed, length, info.lap_time_s), throttle = [...tr.throttle, last(tr.throttle)]
   return {
     id: tr.id, info, who, colour,
-    d, t, speed: [...tr.speed, last(tr.speed)], throttle,
+    d, t, v, speed: [...tr.speed, last(tr.speed)], throttle,
     brake: held([...tr.brake, last(tr.brake) ?? null], throttle), gear: [...tr.gear, last(tr.gear) ?? null], height: [...tr.height_m, last(tr.height_m) ?? null],
   }
 }
 
 /** The points of a lap (m) with the line added, and its steady time at each. */
-export function alongLap(points: number[], times: number[], speed: number[], length: number, lapTime: number): { d: number[]; t: number[] } {
+export function alongLap(points: number[], times: number[], speed: number[], length: number, lapTime: number): { d: number[]; t: number[]; v: number[] } {
   const n = points.length, t = times.slice(0, n), lineAt = Math.max(length, points[n - 1] + 1)
   // the last few metres at the last speed; the official lap time when it agrees (a race's first lap is timed from before
   // the line, so its official time is not stretched over the last metres)
   const carried = t[n - 1] + (lineAt - points[n - 1]) / Math.max(speed[n - 1] / 3.6, 1)
   const end = Math.abs(lapTime - carried) < .3 ? Math.max(lapTime, t[n - 1]) : carried, d = [...points, lineAt]
-  return { d, t: steady(d, [...t, end], [...speed, speed[n - 1]]) }
+  return { d, ...steady(d, [...t, end], [...speed, speed[n - 1]]) }
 }
-/** How far around a point (m) its time is taken from, and the speed (km/h) under which a car's speed says too little. */
-const AROUND = 300, CRAWL = 40
-/** The times of a lap without the unevenness of the position feed. A car's position comes about four times a second and not evenly:
- *  read as it is, a car at a steady 110 km/h moves at 75, then 160, then 80. Its measured speed is even, but adds up to a slightly
- *  wrong lap. So the lap runs at the measured speed, and the positions only correct it slowly: by the mean difference within 300 m.
- *  The first and the last time stay. */
-function steady(d: number[], t: number[], speed: number[]): number[] {
-  const n = d.length, own = [t[0]]
-  for (let k = 1; k < n; k++) { const v = (speed[k] + speed[k - 1]) / 2, m = d[k] - d[k - 1]; own.push(own[k - 1] + (v < CRAWL ? Math.max(t[k] - t[k - 1], m / (CRAWL / 3.6)) : m / (v / 3.6))) }
-  const off = t.map((v, k) => v - own[k]), w = Math.max(1, Math.round(AROUND / (d[1] || 10)))
-  // past an end the differences go on turned over, so the end itself keeps its time
-  const at = (k: number) => k < 0 ? 2 * off[0] - off[Math.min(n - 1, -k)] : k >= n ? 2 * off[n - 1] - off[Math.max(0, 2 * (n - 1) - k)] : off[k]
-  const out: number[] = []
+/** How stiff the correction by the positions is (m), and the speed (km/h) under which a car's speed says too little. */
+const STIFF = 250, CRAWL = 40
+/** The times of a lap without the unevenness of the position feed, and the speed (m/s) at each point. A car's position comes about
+ *  four times a second and not evenly: read as it is, a car at a steady 110 km/h moves at 75, then 160, then 80. Its measured speed is
+ *  even, but adds up to a slightly wrong lap. So the lap runs at the measured speed, and the positions only bend it: by the smoothest
+ *  curve through their differences. The first and the last time stay, and the speed never jumps. */
+function steady(d: number[], t: number[], speed: number[]): { t: number[]; v: number[] } {
+  const n = d.length, m = speed.map((x, k) => Math.max(CRAWL, ((speed[k - 1] ?? x) + 2 * x + (speed[k + 1] ?? x)) / 4) / 3.6), own = [t[0]]
+  for (let k = 1; k < n; k++) { const h = d[k] - d[k - 1], crawl = (speed[k] + speed[k - 1]) / 2 < CRAWL; own.push(own[k - 1] + Math.max(crawl ? t[k] - t[k - 1] : 0, h * (1 / m[k] + 1 / m[k - 1]) / 2)) }
+  const off = bend(t.map((x, k) => x - own[k]), (STIFF / (d[1] || 10)) ** 4), out = own.map((x, k) => x + off[k])
+  for (let k = 1; k < n; k++) out[k] = Math.max(out[k], out[k - 1] + 1e-4)
+  const v = m.map((x, k) => { const a = Math.max(0, k - 1), b = Math.min(n - 1, k + 1); return 1 / Math.max(.004, 1 / x + (off[b] - off[a]) / (d[b] - d[a])) })
+  return { t: out, v }
+}
+/** The smoothest curve along `y`: near its values, with as little change of slope as `stiff` asks for, its first and last value kept. */
+export function bend(y: number[], stiff: number): number[] {
+  const n = y.length; if (n < 5) return [...y]
+  // (W + stiff D'D) x = W y with D the second differences; the ends weigh so much that they stay. Five diagonals, solved in one pass
+  const a = new Float64Array(n), b = new Float64Array(n), c = new Float64Array(n), r = new Float64Array(n), w = (k: number) => k === 0 || k === n - 1 ? 1e9 : 1
+  for (let k = 0; k < n; k++) { a[k] = w(k); r[k] = w(k) * y[k] }
+  for (let k = 0; k + 2 < n; k++) { a[k] += stiff; a[k + 1] += 4 * stiff; a[k + 2] += stiff; b[k] -= 2 * stiff; b[k + 1] -= 2 * stiff; c[k] += stiff }
   for (let k = 0; k < n; k++) {
-    let sum = 0, all = 0
-    for (let j = -w; j <= w; j++) { const g = 1 - Math.abs(j) / (w + 1); sum += at(k + j) * g; all += g }
-    out.push(k ? Math.max(out[k - 1] + 1e-4, own[k] + sum / all) : t[0])
+    if (k + 1 < n) { const f = b[k] / a[k]; a[k + 1] -= f * b[k]; if (k + 2 < n) b[k + 1] -= f * c[k]; r[k + 1] -= f * r[k] }
+    if (k + 2 < n) { const f = c[k] / a[k]; a[k + 2] -= f * c[k]; r[k + 2] -= f * r[k] }
   }
-  return out
+  const x = Array<number>(n)
+  for (let k = n - 1; k >= 0; k--) x[k] = (r[k] - (k + 1 < n ? b[k] * x[k + 1] : 0) - (k + 2 < n ? c[k] * x[k + 2] : 0)) / a[k]
+  return x
 }
 /** The brake, on or off, without the short moments in which the feed loses it: off for up to 30 m between two points where it is
  *  on, and not back on the throttle, is one braking. */
@@ -87,10 +98,29 @@ export function indexAt(lap: Lap, d: number): number {
   return k + 1 < lap.d.length && lap.d[k + 1] - d <= d - lap.d[k] ? k + 1 : k
 }
 
-/** Where a lap is (m) at a time into the lap; at the line once its lap is over. */
-export const distAt = (lap: Lap, t: number) => interp(t, lap.t, lap.d)
-/** When a lap reached a distance (s). */
-export const timeAt = (lap: Lap, d: number) => interp(d, lap.d, lap.t)
+/** Where a lap is (m) at a time into the lap; at the line once its lap is over. Between two points the car's speed changes evenly. */
+export function distAt(lap: Lap, time: number): number {
+  const { t, d } = lap, n = t.length
+  if (time <= t[0]) return d[0]
+  if (time >= t[n - 1]) return d[n - 1]
+  let lo = 0, hi = n - 1
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (t[m] <= time) lo = m; else hi = m }
+  return along(lap, lo, time)
+}
+function along({ t, d, v }: Lap, k: number, time: number): number {
+  const h = t[k + 1] - t[k], s = d[k + 1] - d[k], f = (time - t[k]) / h, most = 3 * s / h, a = Math.min(v[k], most) * h, b = Math.min(v[k + 1], most) * h
+  return d[k] + f * (a + f * (3 * s - 2 * a - b + f * (a + b - 2 * s)))
+}
+/** When a lap reached a distance (s): the same curve, read the other way. */
+export function timeAt(lap: Lap, m: number): number {
+  const { t, d } = lap, n = d.length
+  if (m <= d[0]) return t[0]
+  if (m >= d[n - 1]) return t[n - 1]
+  let k = Math.min(n - 2, Math.floor(m / (d[1] || 10))); while (k > 0 && d[k] > m) k--; while (k < n - 2 && d[k + 1] < m) k++
+  let lo = t[k], hi = t[k + 1]
+  for (let i = 0; i < 24; i++) { const x = (lo + hi) / 2; if (along(lap, k, x) < m) lo = x; else hi = x }
+  return (lo + hi) / 2
+}
 
 /** Sector times of a lap from its trace at the sector lines (the last sector ends at the official lap time). */
 export function sectorTimes(lap: Lap, lines: number[]): number[] {

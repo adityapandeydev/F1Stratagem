@@ -18,6 +18,7 @@ import { Method, type Note } from '../ui/Method'
 import { Empty, ErrorState } from '../ui/States'
 import { useTitle } from '../ui/title'
 import { Choose, defaultLap } from './Choose'
+import { usePlayback } from './clock'
 import { distAt, lapClock, lapLabel, makeLap, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
 import type { Cam } from './look'
 import { reason, Road, type Mode, type Turn } from './road'
@@ -135,37 +136,25 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
 }) {
   const road = useMemo(() => map && map.kind !== 'outline' && map.points.length > 3 && laps.length > 1 ? new Road(map, laps, length) : null, [map, laps, length])
   const turns = road?.turns ?? NONE, ends = laps.map(l => l.t[l.t.length - 1]), tMax = ends.length ? Math.max(...ends) : 1, first = ends.length ? Math.min(...ends) : 1
-  const [clock, setT] = useState(0), t = Math.min(clock, tMax), [playing, setPlaying] = useState(false), [rate, setRate] = useState(1)
   const [cam, setCamera] = useState<Cam>('ride'), [turn, setTurnNo] = useState(0), [behind, setBehind] = useState(0), [mode, setMode] = useState<Mode>('faster'), view = useKind()
   const [axis, setAxis] = useState<'distance' | 'time'>('distance'), [stacked, setStacked] = useState(false)
   const stage = useRef<HTMLDivElement>(null), follow = Math.min(behind, Math.max(0, laps.length - 1))
   const ids = laps.map(l => l.id).join(), shown = useRef(ids)
-  useEffect(() => { if (shown.current === ids) return; shown.current = ids; setPlaying(false); if (cam !== 'corner') setT(0) }, [ids, cam])
 
   // a frozen corner plays round and round; a lap stops at the line
   const frozen = cam === 'corner' && turns.length ? Math.min(turn, turns.length - 1) : null
   const span = useMemo(() => { if (frozen == null || !road) return [0, tMax]; const w = road.corner(frozen); return [timeAt(laps[0], w.from + 5), timeAt(laps[0], w.to - 5)] }, [road, frozen, laps, tMax])
-  useEffect(() => {
-    if (!playing) return
-    let raf = 0, last = performance.now()
-    const tick = (now: number) => {
-      const dt = Math.min(.1, (now - last) / 1000) * rate; last = now
-      setT(v => { const n = v + dt; return frozen == null ? Math.min(n, tMax) : n > span[1] || n < span[0] ? span[0] : n })
-      raf = requestAnimationFrame(tick)
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [playing, rate, tMax, frozen, span])
-  useEffect(() => { if (playing && frozen == null && clock >= tMax) setPlaying(false) }, [playing, clock, tMax, frozen])
-  const play = () => { if (!playing && frozen == null && t >= tMax) setT(0); setPlaying(p => !p) }
+  const { t: clock, playing, rate, setRate, seek: setT, run: setPlaying, clock: beat } = usePlayback(span[0], span[1], frozen != null), t = Math.min(clock, tMax)
+  useEffect(() => { if (shown.current === ids) return; shown.current = ids; setPlaying(false); if (cam !== 'corner') setT(0) }, [ids, cam])
+  const play = () => { if (!playing && frozen == null && t >= tMax) setT(0); setPlaying(!playing) }
   const press = useRef(play); press.current = play
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.code !== 'Space' || (e.target as HTMLElement).closest('input, button, textarea, [role=listbox]')) return; e.preventDefault(); press.current() }
+    const key = (e: KeyboardEvent) => { if (e.code !== 'Space' || (e.target as HTMLElement).closest?.('input, button, textarea, [role=listbox]')) return; e.preventDefault(); press.current() }
     addEventListener('keydown', key)
     return () => removeEventListener('keydown', key)
   }, [])
 
-  const at = frozen != null && road ? road.together(frozen, t) : laps.map(l => distAt(l, t))
+  const places = useCallback((v: number) => frozen != null && road ? road.together(frozen, v) : laps.map(l => distAt(l, Math.min(v, tMax))), [frozen, road, laps, tMax]), at = places(t)
   const go = (m: number) => { setPlaying(false); setT(timeAt(laps[0], m)) }
   const freeze = useCallback((i: number, look?: boolean) => { setTurnNo(i); setCamera('corner'); setPlaying(false); setT(timeAt(laps[0], turns[i].d)); if (look) stage.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, [laps, turns])
   // a corner: the one the cars are at; from the line: the one that gained the most
@@ -186,7 +175,7 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
     {error && <ErrorState message={error}/>}
     {choose}
     {laps.length < 2 ? <Empty>Pick a second lap to compare.</Empty> : <>
-      <div ref={stage} className="scroll-mt-4">{road ? <Stage road={road} laps={laps} colours={colours} event={d.event.name} at={at} playing={playing} cam={cam} setCam={setCam} turn={frozen ?? 0} setTurn={i => freeze(i)}
+      <div ref={stage} className="scroll-mt-4">{road ? <Stage road={road} laps={laps} colours={colours} event={d.event.name} at={at} clock={beat} places={places} playing={playing} cam={cam} setCam={setCam} turn={frozen ?? 0} setTurn={i => freeze(i)}
         follow={follow} mode={mode} setMode={setMode} view={view} gap={gap} onScrub={go}/>
         : <Empty>No measured map of this layout yet, so there is no picture of the lap. The graph below plays all the same.</Empty>}</div>
       <Strip laps={laps} turns={turns} length={length} height={road && road.climb ? m => road.height(Math.min(m, length - 1)) : null} d={at[follow]} frozen={frozen} playing={playing} play={play}

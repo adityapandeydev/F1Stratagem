@@ -224,8 +224,11 @@ device. On a slow device the picture is drawn at a lower resolution while it pla
 
 The laps are in the address, so a comparison can be linked. Two laps compared in Analysis open here with one click.
 
-The position feed is uneven, so a lap is played at its measured speed and the positions only correct it slowly (`laps/lapMath.ts`,
-shared with "Two laps compared"). Cars, gaps and turn times all use these times.
+The position feed is uneven, so a lap is played at its measured speed and the positions only bend it, by the smoothest curve through
+their differences (`laps/lapMath.ts`, shared with "Two laps compared"). Cars, gaps and turn times all use these times. The outline of the
+circuit has the same unevenness: the road is laid out by its real length, so a metre driven is a metre of road (`laps/road.ts`). One clock
+works out the time of a frame and paints that frame in the same step (`laps/clock.ts`); the figures around the picture follow about 15
+times a second.
 
 All laps of a session lie on the same 10 m grid ([telemetry](analysis/telemetry.md#lap-traces)), so a point of the track is the same
 point for every lap.
