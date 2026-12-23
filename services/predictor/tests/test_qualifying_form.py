@@ -19,7 +19,7 @@ class View:
     def __init__(self, sessions=("2023-01", "2023-02", "2024-01")):
         self.archive = SimpleArchive()
         self.sessions = pd.DataFrame({
-            "session_id": [f"{e}-Q" for e in sessions], "event_key": list(sessions), "session_type": "Q",
+            "session_id": [f"{e}-Q" for e in sessions], "event_key": list(sessions), "session_type": "Q", "slot": 5,
             "season": [int(e[:4]) for e in sessions],
             "available_at_utc": pd.to_datetime([f"{e[:4]}-0{e[-1]}-01" for e in sessions], utc=True)})
 
@@ -50,7 +50,7 @@ def third_is_wet(monkeypatch):
 
 def _example(drivers=("u", "x", "new"), cars=("red", "blue", "green"), event="2024-02"):
     return SimpleNamespace(event_key=event, season=int(event[:4]), cutoff_label="pre_weekend",
-                           driver_ids=list(drivers), lineage_ids=list(cars))
+                           driver_ids=list(drivers), lineage_ids=list(cars), driver_numbers=["1", "4", "9"])
 
 
 def test_a_lap_pace_takes_out_the_track_and_leaves_slow_and_missing_times():
@@ -89,6 +89,15 @@ def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
                                ((values - row.middle.to_numpy()) / row["scale"].to_numpy()) @ row.weight.to_numpy())
     later.cutoff_label = "last"
     assert not np.array_equal(form.correction(View(), later, np.zeros(3), EVENTS.get), known)
+    # the practice facts from the second season of the table on; none of them known here
+    rows = weights["last"]
+    assert len(rows[first]) == len(form.FACTS) and {len(rows[s]) for s in rows if s > first} == {
+        len(form.FACTS + form.PRACTICE_FACTS)} and {len(r) for r in weights["pre_weekend"].values()} == {len(form.FACTS)}
+    row, extra = rows[max(rows)], np.full((3, len(form.PRACTICE_FACTS)), np.nan)
+    values = np.hstack([form.facts(View(), later, np.zeros(3), EVENTS.get), extra])
+    values = np.where(np.isnan(values), row.missing, values)
+    np.testing.assert_allclose(form.correction(View(), later, np.zeros(3), EVENTS.get),
+                               ((values - row.middle.to_numpy()) / row["scale"].to_numpy()) @ row.weight.to_numpy())
     later.cutoff_label = "after_FP1"                                # never measured: no correction
     assert not form.correction(View(), later, np.zeros(3), EVENTS.get).any()
 

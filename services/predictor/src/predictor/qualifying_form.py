@@ -1,6 +1,8 @@
 """The qualifying forecast (before the weekend and after practice), corrected by what earlier qualifyings show and the
 pace model leaves out: how a driver and a car went at this circuit before, their recent places
-and gaps, and the driver's championship place.
+and gaps, and the driver's championship place. After practice it also reads what the weekend's
+own practice shows besides the pace the pace model takes from it (practice_facts), in the seasons
+whose rows have those facts: the ones with two or more seasons to learn from.
 
 `correction` adds one weighted sum of these facts to each entrant's mean pace (% of a lap). The
 weights of a season and cutoff are fitted on the misses of this same forecast in the dry
@@ -17,6 +19,7 @@ import pandas as pd
 from .baselines import dense_ranks, rank_championship
 from .laps import wet_session
 from .pace import PaceModel
+from .practice_facts import PRACTICE_FACTS, practice_facts
 
 FIRST_SEASON = 2019             # qualifyings read
 SLOWEST = 1.07                  # of a segment's best: slower times are not a pace
@@ -114,24 +117,28 @@ def facts(view, example, mean, circuit_of):
 
 @lru_cache(maxsize=1)
 def weights():
-    """{cutoff: {season: FACTS-ordered table of missing (used where a fact is NaN), middle, scale,
-    weight}}."""
+    """{cutoff: {season: table of missing (used where a fact is NaN), middle, scale, weight, ordered
+    as FACTS, then PRACTICE_FACTS if the season has them}}."""
     table = pd.read_csv(TABLE, float_precision="round_trip")
     out = {}
     for (cutoff, season), rows in table.groupby(["cutoff", "season"]):
-        out.setdefault(cutoff, {})[int(season)] = rows.set_index("fact").loc[list(FACTS)]
+        names = FACTS if len(rows) == len(FACTS) else FACTS + PRACTICE_FACTS
+        out.setdefault(cutoff, {})[int(season)] = rows.set_index("fact").loc[list(names)]
     return out
 
 
-def fit(values, misses):
-    """A season's row of the table from the facts and misses (% of a lap) of earlier seasons."""
-    missing = np.nanmedian(values, axis=0)
+def fit(values, misses, names=FACTS):
+    """A season's row of the table from the facts and misses (% of a lap) of earlier seasons; a
+    fact none of them has gets no weight."""
+    seen = np.isfinite(values).any(axis=0)
+    missing = np.zeros(len(names))
+    missing[seen] = np.nanmedian(values[:, seen], axis=0)
     values = np.where(np.isnan(values), missing, values)
     middle, scale = values.mean(axis=0), values.std(axis=0)
     scale = np.where(scale > 0, scale, 1.0)
     z, miss = (values - middle) / scale, np.clip(misses, -1.5, 1.5)
-    weight = np.linalg.solve(z.T @ z + 300.0 * np.eye(len(FACTS)), z.T @ (miss - miss.mean()))
-    return pd.DataFrame({"fact": FACTS, "missing": missing, "middle": middle, "scale": scale, "weight": weight})
+    weight = np.linalg.solve(z.T @ z + 300.0 * np.eye(len(names)), z.T @ (miss - miss.mean()))
+    return pd.DataFrame({"fact": names, "missing": missing, "middle": middle, "scale": scale, "weight": weight})
 
 
 def correction(view, example, mean, circuit_of):
@@ -143,6 +150,8 @@ def correction(view, example, mean, circuit_of):
         return np.zeros(len(mean))
     row = seasons[max(known)]
     values = facts(view, example, mean, circuit_of)
+    if len(row) > len(FACTS):
+        values = np.hstack([values, practice_facts(view, example)])
     values = np.where(np.isnan(values), row.missing.to_numpy(), values)
     return ((values - row.middle.to_numpy()) / row["scale"].to_numpy()) @ row.weight.to_numpy()
 

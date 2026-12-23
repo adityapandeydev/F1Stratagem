@@ -187,6 +187,10 @@ PREVIOUS_CHAMPIONS = {"pre_weekend": "pace3wrqwtrps", "after_session": "pace3wrq
 # 2026 rounds 1-20 -0.00076; pole log loss level.
 # At the last cutoff, with weights of its own: RPS -0.001018 [-0.001372, -0.000689], better in each season,
 # 2026 -0.00059; pole log loss -0.018 [-0.028, -0.009]; other session cutoffs keep no correction (not measured).
+# Later that day the last cutoff also reads the weekend's own practice (practice_facts), in seasons with two
+# or more to learn from (2021 on): RPS a further -0.000812 [-0.001443, -0.000189] over 2021-2025, better in
+# each season, 2026 -0.00052; pole log loss level. 2020, taught by 13 qualifyings of 2019, was worse by
+# 0.00039 and keeps the facts of earlier weekends only.
 CHAMPIONS = {moment: f"{key}_form" for moment, key in PREVIOUS_CHAMPIONS.items()}
 
 # Race champions (2019-24, 128 races, RPS against race:v1a). Before the weekend the
