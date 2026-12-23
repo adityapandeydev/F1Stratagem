@@ -161,14 +161,27 @@ class RaceDayMixture(ForecastMixture):
     """The race forecast before the weekend: a mixture whose first component, the lap simulator
     with strategy, runs with the season's `RACE_DAY` values (the pace spread stays as drawn: its
     value was measured on the pace known after qualifying), and whose simulated grids have the
-    qualifying forecast's correction (qualifying_form)."""
+    qualifying forecast's correction (qualifying_form). `practice`: made after practice, with the
+    settings of the forecast before the weekend and the evidence of the weekend's sessions on race
+    pace (`offset`)."""
+    practice = False
 
     @classmethod
-    def over(cls, mixture, name):
-        return cls(range(len(mixture.components)), mixture.weights, name,
-                   registry=[lambda part=part: part for part in mixture.components])
+    def over(cls, mixture, name, practice=False):
+        out = cls(range(len(mixture.components)), mixture.weights, name,
+                  registry=[lambda part=part: part for part in mixture.components])
+        out.practice = practice
+        if practice:
+            for part in out.components:
+                part.settings_cutoff = "pre_weekend"
+                part.name += "p"            # never one with the parts of the forecast before the weekend
+        return out
 
     def predict(self, view, example, **kwargs):
+        label = example.cutoff_label
+        if self.practice:           # after any session before qualifying: one set of fits, the same random numbers
+            example = copy(example)
+            example.cutoff_label = "after_practice"
         fit_settings(self, view, example)
         day = race_day(example.season)
         if day is not None:
@@ -176,12 +189,28 @@ class RaceDayMixture(ForecastMixture):
         local = copy(self)
         local.components = [copy(part) for part in self.components]
         local.components[0].race_day = day
+        weekend = {}
         for part in local.components:
             part.grid_form = True
+            if self.practice:
+                part.run = self._shifted(part, view, example, weekend)
         result = ForecastMixture.predict(local, view, example, **kwargs)
         if result is None:
             return None
-        return replace(result, metadata={**result.metadata, "race_day": None if day is None else asdict(day)})
+        result = replace(result, metadata={**result.metadata, "race_day": None if day is None else asdict(day)})
+        return replace(result, cutoff_label=label, metadata={**result.metadata, "weekend": weekend}) if self.practice else result
+
+    @staticmethod
+    def _shifted(part, view, example, weekend):
+        """The part's `run` on race pace moved by the weekend's evidence, read once for all parts."""
+        run = part.run
+
+        def shifted(race, grid, settings, context, seed):
+            if not weekend:
+                shift, sources = offset(view, example, part.pace, race)
+                weekend.update(shift=shift.tolist(), sources=sources)
+            return run(race + np.array(weekend["shift"]), grid, settings, context, seed)
+        return shifted
 
 
 class PartitionedLast(ForecastMixture):

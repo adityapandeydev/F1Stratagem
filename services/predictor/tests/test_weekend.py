@@ -64,6 +64,12 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
             now, old = (pack[name].models["pre_weekend"] for name in ("race_champion", "race_champion_b"))
             assert (now.name, old.name) == ("race:mix3fwp2apkwf-x4", "race:mix3fwp2apk-x4")
             assert all(a is b for a, b in zip(now.components, old.components, strict=True))
+        if (session, cutoff) == ("R", "after_practice"):
+            routes = pack["race_champion"].models
+            assert routes["after_practice"].practice and not routes["pre_weekend"].practice
+            for after, before in zip(routes["after_practice"].components, routes["pre_weekend"].components, strict=True):
+                assert after is not before and after.settings_cutoff == "pre_weekend" and before.settings_cutoff is None
+            assert weekend._nodes(pack["race_champion"], cutoff) == routes["after_practice"].components
         if (session, cutoff) == ("R", "last"):
             simulator, simple = pack["race_champion"].models["last"].components
             old = pack["race_champion_b"].models["last"]
@@ -79,7 +85,8 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
         if name == "race_champion":
             assert current.champions == {**tested.champions, "pre_weekend": "race_mix3fwp2apkwf",
                                          "last": "race_mix_partition_v2",
-                                         "after_grid": "race_mix_partition_v2g"}
+                                         "after_grid": "race_mix_partition_v2g",
+                                         "after_practice": "race_mix3fwp2apkwfe"}
             current = registry["race_champion_a"]()
         assert current.champions == tested.champions == original.champions
         for key, route in current.models.items():
@@ -246,7 +253,7 @@ def test_the_report_lists_every_owed_route_even_without_scores(tmp_path, monkeyp
     assert state[("2027-05", "R after_grid")] == "awaiting result"
     assert state[("2027-05", "Q pre_weekend")] == "missed: no official capture"
     assert all(state[("2027-06", route)] == "missed: no official capture"
-               for route in ("Q pre_weekend", "Q last", "R pre_weekend", "R last", "R after_grid"))
+               for route in ("Q pre_weekend", "Q last", "R pre_weekend", "R after_practice", "R last", "R after_grid"))
     text = (tmp_path / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
     assert "2027-06: missed: no official capture" in text
 
@@ -358,6 +365,60 @@ def test_the_last_cutoff_waits_for_its_anchor_unless_that_session_is_declared_mi
     time = pd.Timestamp("2027-05-02T11:00Z")        # FP2 is due (16:00 the day before), FP3 not yet
     assert live.missing_inputs(archive, plan, time) == ["2027-05-2"]
     assert live.missing_inputs(archive, plan, time, without={"2027-05-2"}) == []
+
+
+def test_each_weekend_has_the_cutoffs_of_its_own_sessions(monkeypatch):
+    from predictor import evaluation
+    from predictor.archive import Cutoff
+    normal, half = _plan(), pd.Timedelta(minutes=30)
+    sprint = normal.assign(session_type=["FP1", "SQ", "S", "Q", "R"])
+    start = normal.scheduled_start_utc
+    for kind in ("Q", "R"):
+        assert [live.closes(normal, "2027-05", kind, label) for label in shadow.EARLY] == [start[1] + half, start[2] + half, None]
+        assert [live.closes(sprint, "2027-05", kind, label) for label in shadow.EARLY] == [start[1] + half, None, start[2] + half]
+    # FP3 cancelled: the forecast after FP2 is the one after the latest practice
+    assert live.closes(normal, "2027-05", "Q", "after_FP2", {"2027-05-3"}) is None
+    monkeypatch.setattr(evaluation, "select_cutoff", lambda archive, event, label, before: Cutoff(event, label, start[1], "x"))
+    archive = type("A", (), {"sessions": pd.DataFrame({"session_id": ["2027-05-1"]})})()
+    assert live.cutoff(archive, sprint, "2027-05", "R", "after_FP1") == (Cutoff("2027-05", "after_FP1", start[1], "x"), None)
+    assert "waiting for 2027-05-2 (SQ)" in live.cutoff(archive, sprint, "2027-05", "Q", "after_SQ")[1]
+    assert live.cutoff(archive, sprint, "2027-05", "Q", "after_FP2")[0] is None
+
+
+def test_forecasts_after_earlier_sessions_use_the_pack_of_the_latest_one():
+    assert shadow.pack_label("Q", "after_SQ") == "last" and shadow.pack_label("R", "after_FP1") == "after_practice"
+    assert shadow.packs() == (("Q", "pre_weekend"), ("Q", "last"), ("R", "pre_weekend"), ("R", "after_practice"),
+                              ("R", "last"), ("R", "after_grid"))
+    from predictor.evaluation import RACE_CHAMPIONS, ChampionRouter
+    router = ChampionRouter.__new__(ChampionRouter)
+    router.champions = RACE_CHAMPIONS
+    view = type("V", (), {"sessions": pd.DataFrame({"event_key": ["2027-05"], "session_type": ["FP1"]})})()
+    for label in (*shadow.EARLY, "after_practice"):
+        assert router.route(type("E", (), {"event_key": "2027-05", "cutoff_label": label, "condition": "dry"})(), view) == "after_practice"
+        assert all(name in dict(shadow.models(kind, shadow.pack_label(kind, label))).values()
+                   for kind in ("Q", "R") for _, name in shadow.models(kind, label) if (kind, label) != ("Q", "after_practice"))
+
+
+def test_the_race_forecast_after_practice_is_made_at_the_moment_of_the_qualifying_forecast(monkeypatch):
+    from predictor import evaluation
+    from predictor.archive import Cutoff
+    plan, asked = _plan(), []
+    start = {kind: live.target_start(plan, "2027-05", kind) for kind in ("Q", "R")}
+    assert live.closes(plan, "2027-05", "R", "after_practice") == start["Q"] < start["R"]
+    assert live.closes(plan, "2027-05", "R", "last") == start["R"]
+    assert live.closes(plan, "2027-05", "R", "pre_weekend") == plan[plan.event_key == "2027-05"].scheduled_start_utc.min()
+    at = pd.Timestamp("2027-05-02T12:00Z")
+
+    def select(archive, event_key, label, before):
+        asked.append((label, before))
+        return Cutoff(event_key, "after_FP3", at, "2027-05-3")
+    monkeypatch.setattr(evaluation, "select_cutoff", select)
+    archive = type("A", (), {"sessions": pd.DataFrame({"session_id": ["2027-05-1", "2027-05-2"]})})()
+    cut, reason = live.cutoff(archive, plan, "2027-05", "R", "after_practice")
+    assert cut is None and "2027-05-3" in reason
+    archive.sessions = pd.DataFrame({"session_id": ["2027-05-1", "2027-05-2", "2027-05-3"]})
+    cut, reason = live.cutoff(archive, plan, "2027-05", "R", "after_practice")
+    assert (cut, reason) == (Cutoff("2027-05", "after_practice", at, "2027-05-3"), None) and asked == [("last", start["Q"])]
 
 
 def test_a_score_reads_the_forecast_roster_against_the_result():
@@ -919,7 +980,7 @@ def test_a_missed_round_stays_in_the_report_after_the_pack_is_built_again(tmp_pa
     pack.manifest_path.write_text(json.dumps({"built_utc": "2027-05-25T00:00:00+00:00", "files": {}}))
     table = weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-30", tz="UTC"))
     assert set(table[table.event_key == "2027-05"].status) == {"missed: no official capture"}
-    assert len(table[table.event_key == "2027-05"]) == len(shadow.ROUTES)
+    assert len(table[table.event_key == "2027-05"]) == len(shadow.ROUTES) - 2        # no sprint qualifying on it
 
 
 def test_a_scheduled_season_without_a_pack_owes_nothing_yet(tmp_path, monkeypatch):

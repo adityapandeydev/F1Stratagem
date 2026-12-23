@@ -54,6 +54,7 @@ BACKUP_ENV = "F1_FORECAST_BACKUP"
 # the router keys that can serve a cutoff (ChampionRouter.route), warmed in the pack
 ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
               "last": ("last", "after_session", "after_session_wet"),
+              "after_practice": ("after_practice",),
               "after_grid": ("after_grid",)}
 REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
                    "starting_grids", "grid_penalties", "qualifying_history")
@@ -325,7 +326,7 @@ class SeasonPack:
         return f"{session_type}__{label}__b{batch}.pkl"
 
     def wanted(self):
-        return {self.file_name(s, c, b) for s, c in shadow.ROUTES for b in shadow.SEED_BATCHES}
+        return {self.file_name(s, c, b) for s, c in shadow.packs() for b in shadow.SEED_BATCHES}
 
     def build(self, fit_cache=None, log=print, source=None, only=None):
         """Fit and save every route x seed batch of the plan (`only`: the files whose name
@@ -349,7 +350,7 @@ class SeasonPack:
         self.mark_coverage(pd.Timestamp(manifest["built_utc"]))
         view = archive.view(pd.Timestamp(f"{self.season}-01-01", tz="UTC"))
         registry = model_registry()
-        for session_type, label in shadow.ROUTES:
+        for session_type, label in shadow.packs():
             past = None
             for batch in shadow.SEED_BATCHES:
                 file = self.file_name(session_type, label, batch)
@@ -400,7 +401,7 @@ class SeasonPack:
 
     def load(self, session_type, label, batch, archive):
         """{model name: fitted model} of the route and seed batch."""
-        file = self.file_name(session_type, label, batch)
+        file = self.file_name(session_type, shadow.pack_label(session_type, label), batch)
         data = (self.root / file).read_bytes()
         if sha256_bytes(data) != self.manifest()["files"][file]["sha256"]:
             raise ValueError(f"season pack file {file} does not match its manifest")
@@ -663,10 +664,11 @@ def _is_link(path):
 def windows(archive, plan, event_key, now):
     """{(session type, cutoff): {cut, reason, closes, open}} for the plan's routes."""
     out, without = {}, set(live.declared_missing(archive.root))
-    first = plan[plan.event_key == event_key].scheduled_start_utc.min()
     previous = plan[(plan["round"] == int(event_key[5:]) - 1) & (plan.session_type == "R")]
     for session_type, label in shadow.ROUTES:
-        closes = first if label == "pre_weekend" else live.target_start(plan, event_key, session_type)
+        closes = live.closes(plan, event_key, session_type, label, without)
+        if closes is None and label in shadow.EARLY:
+            continue                                # not on this weekend
         cut, reason = live.cutoff(archive, plan, event_key, session_type, label, without)
         opened = cut is not None
         if label == "pre_weekend" and not previous.empty and previous.session_id.iloc[0] not in (
@@ -855,7 +857,7 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
         if not todo:
             attempt["routes"][route] = f"complete (issuance {ident})"
             continue
-        past = history(archive, session_type, label, season, before=cut.time)
+        past = history(archive, session_type, shadow.pack_label(session_type, label), season, before=cut.time)
         view = archive.view(cut)
         written = 0
         for batch in shadow.SEED_BATCHES:
@@ -1161,9 +1163,8 @@ def _expected_routes(data_root, season, entries, frame, now):
     if path.is_file() and since is not None:
         plan = live.schedule(data_root, season)
         for event in sorted(set(plan.event_key)):
-            first = plan[plan.event_key == event].scheduled_start_utc.min()
             for session_type, label in shadow.ROUTES:
-                closes = first if label == "pre_weekend" else live.target_start(plan, event, session_type)
+                closes = live.closes(plan, event, session_type, label, set(live.declared_missing(data_root)))
                 if closes is not None and pd.notna(closes) and since < closes <= now:
                     out[(event, session_type, label)] = closes
     for e in entries:

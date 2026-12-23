@@ -17,6 +17,7 @@ import pandas as pd
 
 from .archive import NOMINAL_DURATION, PUBLICATION_DELAY, Cutoff
 from .baselines import Example, dense_ranks, rank_championship
+from .shadow import EARLY
 
 SESSION_TYPES = {"Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3", "Qualifying": "Q",
                  "Sprint Shootout": "SQ", "Sprint Qualifying": "SQ", "Sprint": "S", "Race": "R"}   # f1data reference
@@ -41,9 +42,28 @@ def schedule(root, season):
     return pd.DataFrame(rows)
 
 
+INTO_NEXT = pd.Timedelta(minutes=30)      # a forecast after an earlier session may appear this long into the next
+
+
 def target_start(plan, event_key, session_type):
     rows = plan[(plan.event_key == event_key) & (plan.session_type == session_type)]
     return None if rows.empty else rows.scheduled_start_utc.iloc[0]
+
+
+def closes(plan, event_key, session_type, label, without=()):
+    """When the route's window closes: the start of the event before the weekend, 30 minutes into the
+    next session after an earlier session, the start of qualifying after practice, else of the target.
+    None for an earlier session the weekend does not have before the latest one before qualifying."""
+    if label in EARLY:
+        latest = anchor(plan, event_key, "Q", without)
+        rows = plan[(plan.event_key == event_key) & ~plan.session_id.isin(set(without))].sort_values("scheduled_start_utc")
+        mine = rows[rows.session_type == label.removeprefix("after_")]
+        if latest is None or mine.empty or mine.scheduled_start_utc.iloc[0] >= latest.scheduled_start_utc:
+            return None
+        return rows[rows.scheduled_start_utc > mine.scheduled_start_utc.iloc[0]].scheduled_start_utc.iloc[0] + INTO_NEXT
+    if label == "pre_weekend":
+        return plan[plan.event_key == event_key].scheduled_start_utc.min()
+    return target_start(plan, event_key, "Q" if label == "after_practice" else session_type)
 
 
 def anchor(plan, event_key, session_type, without=()):
@@ -91,6 +111,18 @@ def cutoff(archive, plan, event_key, session_type, label, without=()):
     start = target_start(plan, event_key, session_type)
     if start is None:
         return None, f"no {session_type} in the schedule"
+    if label in EARLY:
+        if closes(plan, event_key, session_type, label, without) is None:
+            return None, f"no {label.removeprefix('after_')} before the latest session before qualifying"
+        rows = plan[(plan.event_key == event_key) & (plan.session_type == label.removeprefix("after_"))]
+        session = rows.session_id.iloc[0]
+        found = select_cutoff(archive, event_key, label, start) if session in set(archive.sessions.session_id) else None
+        if found is None:
+            return None, f"waiting for {session} ({rows.session_type.iloc[0]}) in the archive"
+        return Cutoff(event_key, label, found.time, found.anchor_session), None
+    if label == "after_practice":       # the moment of the qualifying forecast after practice
+        found, reason = cutoff(archive, plan, event_key, "Q", "last", without)
+        return (None if found is None else Cutoff(event_key, label, found.time, found.anchor_session)), reason
     if label == "pre_weekend":
         first = plan[plan.event_key == event_key].scheduled_start_utc.min()
         return Cutoff(event_key, "pre_weekend", first - pd.Timedelta(minutes=1), None), None

@@ -249,6 +249,7 @@ class RaceModel:
     # True: cars starting 1-3 get a fitted race-score bonus (step 9b; the served kappa, sigma and
     # retirements are fitted first and held fixed; RaceModel.order only, not the simulator)
     front_bonus = False
+    settings_cutoff = None  # the cutoff whose settings this model uses at every cutoff (None: each cutoff its own)
     recent_retirements = False  # True: retirement rate weighted towards recent races (step 9a; retirements.recent_rate)
 
     def __init__(self, pace, name, overtaking=False, detailed_retirements=False):
@@ -499,7 +500,9 @@ class RaceModel:
     def _fit_season(self, season, cutoff):
         """The settings for `season` at the cutoff labelled `cutoff`, from the races of
         earlier seasons in the history forecast from the same cutoff."""
-        from .evaluation import score
+        if self.settings_cutoff not in (None, cutoff):
+            self.settings[(season, cutoff)] = self._settings_at(self.settings_cutoff, season)
+            return
         earlier = [e for e in self._history if e.season < season and e.cutoff_label == cutoff]
         if not earlier:
             self.settings[(season, cutoff)] = {**self.neutral(), "rps": None, "races": 0}
@@ -516,6 +519,19 @@ class RaceModel:
             self._fit_season_settings(season, cutoff, earlier)
         finally:
             self.retirements = current
+
+    def _settings_at(self, cutoff, season):
+        """The settings for `season` as a model forecasting from `cutoff` fits them."""
+        from .evaluation import prepare
+        start = pd.Timestamp(f"{season}-01-01", tz="UTC")
+        seasons = sorted({e.season for e in self._history if e.season < season})
+        twin = copy.copy(self)
+        twin.settings, twin._draws, twin.retirements = {}, {}, copy.deepcopy(self.retirements)
+        twin.fit(sorted((e for e in prepare(self._archive, "R", cutoff, seasons, allow_holdout=True)
+                         if e.target_available_at < start), key=lambda e: e.target_available_at), self._view_for)
+        twin.prepare_season(season, cutoff)
+        twin._fit_season(season, cutoff)
+        return twin.settings[(season, cutoff)]
 
     def _fit_season_settings(self, season, cutoff, earlier):
         from .evaluation import score

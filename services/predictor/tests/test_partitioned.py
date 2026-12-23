@@ -134,3 +134,38 @@ def test_the_after_grid_recipe_has_the_top_three_bonus_and_the_split_grid():
     simulator, simple = model_registry()["race_mix_partition_v2g"]().components
     assert simple.front_bonus and simple.split_grid == "alone" and simple.published_grid and simulator.published_grid
     assert not simulator.front_bonus and not simulator.split_grid
+
+
+def test_after_practice_every_part_runs_on_race_pace_moved_by_the_same_evidence(monkeypatch):
+    ran, read, labels = [], [], []
+
+    class Part:
+        race_day, grid_form, settings_cutoff, name, pace = None, False, None, "part", "pace"
+        settings = {(2024, "after_practice"): {}}
+
+        def run(self, race, grid, settings, context, seed):
+            ran.append(race)
+
+    def mixed(self, view, example, **kwargs):
+        for k, part in enumerate(self.components):
+            assert part.grid_form
+            part.run(np.full((4, 2), float(k)), None, {}, {}, 0)
+        labels.append(example.cutoff_label)
+        return SimpleForecast({}, example.cutoff_label)
+
+    def evidence(view, example, pace, race):
+        read.append(race)
+        return np.array([0.25, -0.25]), ["2024-10-3"]
+    SimpleForecast = dataclasses.make_dataclass("SimpleForecast", ["metadata", "cutoff_label"])
+    monkeypatch.setattr(partitioned.ForecastMixture, "predict", mixed)
+    monkeypatch.setattr(partitioned, "offset", evidence)
+    parts = [Part(), Part()]
+    model = partitioned.RaceDayMixture.over(SimpleNamespace(components=parts, weights=[0.5, 0.5]), "x", practice=True)
+    result = model.predict(None, SimpleNamespace(season=2024, cutoff_label="after_practice"))
+    assert len(read) == 1 and result.metadata["weekend"] == {"shift": [0.25, -0.25], "sources": ["2024-10-3"]}
+    np.testing.assert_array_equal(ran, [np.tile([k + 0.25, k - 0.25], (4, 1)) for k in (0.0, 1.0)])
+    # after an earlier session: the same fits and random numbers, its own label on the forecast
+    early = SimpleNamespace(season=2024, cutoff_label="after_FP1")
+    assert model.predict(None, early).cutoff_label == "after_FP1" == early.cutoff_label
+    assert labels == ["after_practice"] * 2
+    assert all(part.settings_cutoff == "pre_weekend" and part.name == "partp" and "run" not in part.__dict__ for part in parts)

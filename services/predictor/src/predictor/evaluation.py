@@ -295,8 +295,14 @@ PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "
 # passes after a stop in its strategy simulator: RPS -0.000040 [-0.000064, -0.000015], winner and
 # outcome log loss level. With the narrower pace spread too: -0.000068 [-0.000158, +0.000021], not used.
 # On top of it the simulated grid has the qualifying forecast's correction: RPS -0.000049 [-0.000087, -0.000013], no season worse by more than 0.000008
+# After each session before qualifying (2026-12-23, 131 races 2020-2025, 3 seed batches): the forecast before
+# the weekend with what the weekend has shown (pace, long runs, the qualifying forecast's correction of that
+# moment): after the latest practice RPS -0.003700 [-0.004937, -0.002469] against before the weekend, better in
+# each season; after FP1 -0.001745 [-0.002705, -0.000775]; after FP2 against FP1 -0.000732 [-0.001687, +0.000220].
 RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "pre_weekend": "race_mix3fwp2apkwf", "last": "race_mix_partition_v2",
-                  "after_grid": "race_mix_partition_v2g"}
+                  "after_grid": "race_mix_partition_v2g", "after_practice": "race_mix3fwp2apkwfe"}
+
+AFTER_PRACTICE = ("after_FP1", "after_FP2", "after_SQ", "after_practice")     # before qualifying, a session has run
 
 PACE_FIXES = ("P1", "P2", "P3", "P4")   # docs/model-completion/PACE/spec.md
 
@@ -362,13 +368,17 @@ class ChampionRouter:
                 model.fit_cache = cache
 
     def route(self, example, view):
-        """The champion's key: 'pre_weekend'; 'after_grid' (once the FIA starting grid is
+        """The champion's key: 'pre_weekend'; 'after_practice' (after any session
+        before qualifying) when the router has one; 'after_grid' (once the FIA starting grid is
         out) when the router has one; 'last' (the latest session cutoff before the target)
         when the router has one and the grid-setting session is classified in `view`;
         otherwise 'after_session'; '_wet' added for a wet example when the router has
         that key."""
         if example.cutoff_label == "pre_weekend":
             moment = "pre_weekend"
+        elif (example.cutoff_label in AFTER_PRACTICE and "after_practice" in self.champions
+              and not self._qualifying_run(view, example)):
+            moment = "after_practice"
         elif example.cutoff_label == "after_grid" and "after_grid" in self.champions:
             moment = "after_grid"
         elif example.cutoff_label == "last" and "last" in self.champions and self._grid_observed(view, example):
@@ -382,6 +392,11 @@ class ChampionRouter:
         for model in {id(m): m for m in self.models.values()}.values():
             model.fit(history, view_for)
         return self
+
+    @staticmethod
+    def _qualifying_run(view, example):
+        """Whether the event's qualifying is in: on the sprint weekends of 2021-2023 FP2 came after it."""
+        return "Q" in set(view.sessions[view.sessions.event_key == example.event_key].session_type)
 
     @staticmethod
     def _grid_observed(view, example):
@@ -717,6 +732,8 @@ def model_registry():
             "race_mix3fwp2apk": lambda: _grid_input("race_mix3fwp2ap", "k", published_grid=True, known_penalties=True),
             "race_mix3fwp2apkwf": lambda: RaceDayMixture.over(
                 model_registry()["race_mix3fwp2apk"](), "race:mix3fwp2apkwf"),
+            "race_mix3fwp2apkwfe": lambda: RaceDayMixture.over(
+                model_registry()["race_mix3fwp2apk"](), "race:mix3fwp2apkwfe", practice=True),
             # the race champions with the settings fit before 2026-11-23 (sequential random numbers,
             # forecast seeds, lowest mean RPS), for the re-baseline of the stable fit
             "race_mix3ffnps51aps5o": lambda: _grid_input("race_mix3ffnps51aps5", "o", stable_fit=False),
@@ -959,9 +976,15 @@ def _retest_registry():
 
 def select_cutoff(archive, event_key, cutoff_label, target_start):
     """The named cutoff, or with 'last' the latest cutoff before the target session.
+    'after_practice' (races): the latest cutoff before qualifying, when a session has run by then.
     'after_grid' (races): when the latest FIA starting grid before the race was
     published (grid penalties applied), not before the last session's cutoff; at that
     cutoff where no grid is on file (2019 grids are images)."""
+    if cutoff_label == "after_practice":
+        sessions = archive.event_sessions(event_key)
+        starts = sessions[sessions.session_type == "Q"].scheduled_start_utc
+        latest = None if starts.empty else select_cutoff(archive, event_key, "last", min(starts.iloc[0], target_start))
+        return None if latest is None or latest.anchor_session is None else replace(latest, label="after_practice")
     before = [c for c in archive.cutoffs(event_key) if c.time < target_start]
     if cutoff_label == "after_grid":
         from .archive import Cutoff

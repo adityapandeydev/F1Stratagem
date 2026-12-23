@@ -102,7 +102,7 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     evaluate = commands.add_parser("evaluate", help="walk-forward evaluation of baselines")
     evaluate.add_argument("--session", choices=["Q", "SQ", "S", "R"], required=True)
-    evaluate.add_argument("--cutoff", required=True, help="pre_weekend, after_<session> (e.g. after_FP2) or last (latest before the target)")
+    evaluate.add_argument("--cutoff", required=True, help="pre_weekend, after_<session> (e.g. after_FP2), last (latest before the target), or for races after_practice (latest before qualifying) or after_grid")
     evaluate.add_argument("--models", nargs="+", choices=sorted(model_registry()), default=["uniform", "championship"])
     evaluate.add_argument("--seasons", type=int, nargs="+", default=list(DEVELOPMENT_SEASONS))
     evaluate.add_argument("--reference", default="uniform", help="model the others are compared against")

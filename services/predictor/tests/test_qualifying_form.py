@@ -75,7 +75,8 @@ def test_the_facts_are_the_earlier_qualifyings_of_the_driver_the_car_and_the_cir
 
 def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
     weights = form.weights()
-    assert set(weights) == {"pre_weekend", "last"} and set(weights["last"]) == set(weights["pre_weekend"])
+    assert set(weights) == {"pre_weekend", "after_FP1", "after_FP2", "after_SQ", "last"}
+    assert all(set(weights[m]) == set(weights["pre_weekend"]) for m in ("last", "after_FP1", "after_FP2"))
     first = min(weights["last"])
     assert not form.correction(View(), _example(event=f"{first - 1}-02"), np.zeros(3), EVENTS.get).any()
     known = form.correction(View(), _example(), np.array([-0.3, 0.1, 0.2]), EVENTS.get)
@@ -98,8 +99,20 @@ def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
     values = np.where(np.isnan(values), row.missing, values)
     np.testing.assert_allclose(form.correction(View(), later, np.zeros(3), EVENTS.get),
                                ((values - row.middle.to_numpy()) / row["scale"].to_numpy()) @ row.weight.to_numpy())
-    later.cutoff_label = "after_FP1"                                # never measured: no correction
+    later.cutoff_label = "after_Q"                                  # no session run, no rows: no correction
     assert not form.correction(View(), later, np.zeros(3), EVENTS.get).any()
+
+
+def test_the_weights_follow_the_sessions_run_so_far_and_not_the_name_of_the_cutoff():
+    def moment(*run, label="last"):
+        view = SimpleNamespace(sessions=pd.DataFrame({"event_key": ["2024-02"] * len(run) + ["2024-01"],
+                                                      "session_type": [*run, "FP3"]}))
+        return form.moment(view, SimpleNamespace(event_key="2024-02", cutoff_label=label))
+    for label in ("last", "after_practice"):
+        assert moment("FP1", "FP2", "FP3", label=label) == "last" and moment("FP1", label=label) == "after_FP1"
+        assert moment("FP1", "FP2", label=label) == "after_FP2"
+        assert moment("FP1", "SQ", label=label) == moment("FP1", "SQ", "S", label=label) == "after_SQ"
+    assert moment(label="pre_weekend") == "pre_weekend"
 
 
 def test_the_fit_finds_a_miss_that_follows_a_fact_and_pulls_noise_to_nothing():

@@ -2,7 +2,9 @@
 pace model leaves out: how a driver and a car went at this circuit before, their recent places
 and gaps, and the driver's championship place. After practice it also reads what the weekend's
 own practice shows besides the pace the pace model takes from it (practice_facts), in the seasons
-whose rows have those facts: the ones with two or more seasons to learn from.
+whose rows have those facts: the ones with two or more seasons to learn from. Which weights it uses
+depends on the sessions run so far (`moment`). Once sprint qualifying is in, the practice before it
+counts only through the pace model: the weights learned on practice fitted those weekends worse.
 
 `correction` adds one weighted sum of these facts to each entrant's mean pace (% of a lap). The
 weights of a season and cutoff are fitted on the misses of this same forecast in the dry
@@ -29,6 +31,7 @@ FACTS = ("place_championship", "driver_gap_2", "driver_gap_8", "driver_gap_25", 
          "car_gap_2", "car_gap_8", "car_gap_25", "car_place", "car_circuit", "teammate_8", "teammate_30",
          "new_driver", "season_start", "forecast")
 TABLE = Path(__file__).with_name("qualifying_form.csv")
+MOMENTS = (("SQ", "after_SQ"), ("FP3", "last"), ("FP2", "after_FP2"), ("FP1", "after_FP1"))
 _READ = WeakKeyDictionary()     # archive -> {session: its rows}, as long as the archive is open
 
 
@@ -141,10 +144,18 @@ def fit(values, misses, names=FACTS):
     return pd.DataFrame({"fact": names, "missing": missing, "middle": middle, "scale": scale, "weight": weight})
 
 
+def moment(view, example):
+    """The rows of the table for the example: 'pre_weekend', else by the latest session of its event run so far."""
+    if example.cutoff_label == "pre_weekend":
+        return "pre_weekend"
+    run = set(view.sessions[view.sessions.event_key == example.event_key].session_type)
+    return next((rows for session, rows in MOMENTS if session in run), example.cutoff_label)
+
+
 def correction(view, example, mean, circuit_of):
     """Added to each entrant's mean pace (none before the first season of the table, or at a
-    cutoff it has no rows for)."""
-    seasons = weights().get(example.cutoff_label, {})
+    moment it has no rows for)."""
+    seasons = weights().get(moment(view, example), {})
     known = [season for season in seasons if season <= example.season]
     if not known:
         return np.zeros(len(mean))

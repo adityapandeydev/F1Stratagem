@@ -125,6 +125,29 @@ def test_settings_are_fitted_per_cutoff_from_races_forecast_from_that_cutoff():
                                                      "gamma": 0.0}
 
 
+def test_a_model_can_use_the_settings_of_another_cutoff(monkeypatch):
+    from predictor import evaluation
+    day = pd.Timestamp("2018-05-01", tz="UTC")
+    known = types.SimpleNamespace(season=2018, cutoff_label="after_practice", session_type="R", target_available_at=day)
+    before = types.SimpleNamespace(season=2018, cutoff_label="pre_weekend", session_type="R", target_available_at=day)
+    monkeypatch.setattr(evaluation, "prepare", lambda archive, kind, label, seasons, allow_holdout: [before]
+                        if (kind, label, seasons) == ("R", "pre_weekend", [2018]) else None)
+
+    class Model(RaceModel):
+        def fit(self, history, view_for):
+            self._history = history
+
+        def _fit_season_settings(self, season, cutoff, earlier):
+            self.settings[(season, cutoff)] = {"kappa": 2.0, "from": [e.cutoff_label for e in earlier]}
+    model = Model.__new__(Model)
+    model.overtaking, model.settings, model.settings_cutoff, model._draws = False, {}, "pre_weekend", {}
+    model._history, model._view_for, model._archive = [known], None, None
+    model.retirements = types.SimpleNamespace(fit=lambda races: None)
+    model._fit_season(2019, "after_practice")
+    assert model.settings == {(2019, "after_practice"): {"kappa": 2.0, "from": ["pre_weekend"]}}
+    assert model._history == [known]
+
+
 def _passing(always):
     """A battle model where a faster car within range always passes (`always`), or
     nobody ever does."""
@@ -233,11 +256,13 @@ def test_race_champions_route_by_forecast_moment():
     unclassified = view_with(["FP1", "FP2", "FP3", "Q"], (None, None, None))
     assert router.models[router.route(after, unclassified)].name == "race:mix3ffnps51aps5o-x4"
     assert router.models[router.route(before, qualified)].name == "race:mix3fwp2apkwf-x4"
-    # step 9b serves the cutoff it was tested at only, with the grid observed; a practice
-    # cutoff, or the last cutoff before qualifying is classified, keeps the old champion
+    # step 9b serves the cutoff it was tested at only, with the grid observed; the last cutoff
+    # before qualifying is classified, or a practice after qualifying, keeps the old champion
     assert router.models[router.route(after, qualified)].name == "race:partition-v2-x4"
     assert router.models[router.route(after, unqualified)].name == "race:mix3ffnps51aps5o-x4"
     assert router.models[router.route(practice, qualified)].name == "race:mix3ffnps51aps5o-x4"
+    for label in ("after_FP1", "after_FP2", "after_SQ", "after_practice"):
+        assert router.models[router.route(moment(label), unqualified)].name == "race:mix3fwp2apkwfe-x4"
     assert router.models[router.route(grid, qualified)].name == "race:partition-v2g-x4"
     last = router.models["last"]
     assert [c.name for c in last.components] == ["race:v3ffnps5oe-x4", "race:v1aps5of-x4"]
@@ -247,7 +272,8 @@ def test_race_champions_route_by_forecast_moment():
     assert [c.front_bonus for c in router.models["after_grid"].components] == [False, True]
     # the stable settings fit before the weekend only; the old fit after qualifying
     stable = {k: all(c.stable_fit for c in m.components) for k, m in router.models.items()}
-    assert stable == {"pre_weekend": True, "after_session": False, "last": False, "after_grid": False}
+    assert stable == {"pre_weekend": True, "after_session": False, "last": False, "after_grid": False,
+                      "after_practice": True}
     # the qualifying champions have no 'after_grid' entry: the session's champion serves it
     from predictor.evaluation import ChampionRouter
     assert ChampionRouter().route(grid, qualified) == "after_session"

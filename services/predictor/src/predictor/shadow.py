@@ -23,13 +23,20 @@ otherwise it is kept as `late`. A route never captured on time is a miss.
                session's scheduled start.
   last         opens once the latest session scheduled before the target is in the
                archive (the anchor); closes at the target's scheduled start.
+  after_FP1, after_FP2, after_SQ  (each session before the latest one before qualifying) opens once the
+               session is in the archive; closes 30 minutes into the next session.
+  after_practice  (race) opens and closes with qualifying's 'last': the latest session before
+               qualifying is in; closes at qualifying's scheduled start.
   after_grid   opens once an FIA starting grid of the race is published and in the
                archive; closes at the race's scheduled start.
 """
 
 from dataclasses import dataclass
 
-ROUTES = (("Q", "pre_weekend"), ("Q", "last"), ("R", "pre_weekend"), ("R", "last"), ("R", "after_grid"))
+EARLY = ("after_FP1", "after_FP2", "after_SQ")       # on the weekends that have them (live.closes)
+ROUTES = (("Q", "pre_weekend"), *(("Q", label) for label in EARLY), ("Q", "last"),
+          ("R", "pre_weekend"), *(("R", label) for label in EARLY), ("R", "after_practice"), ("R", "last"),
+          ("R", "after_grid"))
 SERVING = {"Q": "champion", "R": "race_champion"}
 _AFTER_GRID = {"challengers": ("race_mix3ffnps51aps5gofs",),      # top-three bonus + pooled split
                "diagnostics": ("race_mix3ffnps51aps5gof",)}       # the bonus alone: never promoted
@@ -90,6 +97,17 @@ def models(session_type, cutoff_label, plan=PLAN):
     route = PLANS[plan].get((session_type, cutoff_label), {})
     return ([("serving", SERVING[session_type])] + [("challenger", m) for m in route.get("challengers", ())]
             + [("diagnostic", m) for m in route.get("diagnostics", ())])
+
+
+def pack_label(session_type, cutoff_label):
+    """The cutoff whose season pack and history serve the route: the forecasts after the earlier
+    sessions come from the models of the forecast after the latest one before qualifying."""
+    return cutoff_label if cutoff_label not in EARLY else {"Q": "last", "R": "after_practice"}[session_type]
+
+
+def packs():
+    """The routes with a season pack of their own."""
+    return tuple(dict.fromkeys((session_type, pack_label(session_type, label)) for session_type, label in ROUTES))
 
 
 def slots(session_type, cutoff_label, plan=PLAN):
