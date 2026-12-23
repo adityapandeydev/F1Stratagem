@@ -18,14 +18,21 @@ export type Scene = { layout: string; rotation: number; circuit: string; date: s
 const beside = (k: number, n: number) => n < 3 ? (k ? 1.35 : -1.35) : [-2.5, 0, 2.5][k]
 
 /** Loads all of it; the picture before stays until it is there. */
-export async function openWorld(canvas: HTMLCanvasElement, road: Road, colours: string[], scene: Scene, signal: AbortSignal): Promise<World> {
+export async function openWorld(canvas: HTMLCanvasElement, road: Road, colours: string[], scene: Scene, signal: AbortSignal, tell: (step: string, share: number) => void = () => {}): Promise<World> {
+  // a moment for the page to show how far it is; a page in the background paints nothing, so it does not wait for that
+  const breathe = async () => { await new Promise<void>(r => { const t = setTimeout(r, 80); requestAnimationFrame(() => { clearTimeout(t); setTimeout(r) }) }); if (signal.aborted) throw new DOMException('left', 'AbortError') }
+  let come = 0; const got = <T,>(x: Promise<T>) => x.then(v => { tell('Reading the map', .08 + .42 * ++come / 7); return v }); tell('Reading the map', .08)
   const small = Math.min(innerWidth, innerHeight) < 700, pictures = new THREE.TextureLoader(), sky0 = (north: number, lat: number) => skyOf(scene.circuit, lat, north, scene.date, scene.wet)
-  const [place, model] = await Promise.all([loadPlace(scene.layout, scene.rotation, signal), loadCar()]), sky = sky0(place?.north ?? Math.PI / 2, place?.lat ?? 45), names = ['asphalt', place?.ground === 'sand' ? 'sand' : 'grass', 'gravel', 'trees', `sky-${sky.wet && sky.kind === 'day' ? 'wet' : sky.kind === 'night' ? 'dusk' : sky.kind}`]
-  const loaded = new Map(await Promise.all(names.map(async n => [n, await pictures.loadAsync(`/world/${n}.webp`)] as const)))
+  const [place, model] = await Promise.all([got(loadPlace(scene.layout, scene.rotation, signal)), got(loadCar())]), sky = sky0(place?.north ?? Math.PI / 2, place?.lat ?? 45), names = ['asphalt', place?.ground === 'sand' ? 'sand' : 'grass', 'gravel', 'trees', `sky-${sky.wet && sky.kind === 'day' ? 'wet' : sky.kind === 'night' ? 'dusk' : sky.kind}`]
+  const loaded = new Map(await Promise.all(names.map(async n => [n, await got(pictures.loadAsync(`/world/${n}.webp`))] as const)))
   if (signal.aborted) { for (const t of loaded.values()) t.dispose(); throw new DOMException('left', 'AbortError') }
-  const w = new World(canvas, road, colours, new Course(road, place), sky, model, loaded, names[4], small)
+  tell('Laying the road', .58); await breathe()
+  const course = new Course(road, place)
+  tell('Putting up stands, buildings and trees', .74); await breathe()
+  const w = new World(canvas, road, colours, course, sky, model, loaded, names[4], small)
   // the graphics driver prepares beside the page, which stays usable
-  await w.prepare(); return w
+  tell('Setting the light', .9); await breathe().catch(e => { w.destroy(); throw e })
+  await w.prepare(); tell('Setting the light', 1); return w
 }
 
 export class World implements Drawing {
@@ -98,9 +105,11 @@ export class World implements Drawing {
 
   private ride(o: Look): Spot[] {
     const { road, course: { calm } } = this, n = this.laps.length, L = road.L, s = o.at[o.follow], aspect = this.w / this.h, wide = aspect > 1.2, side = (k: number) => beside(k, n)
-    this.line('ride.' + o.mode, calm, { side, half: .11, up: .035, mode: o.mode, from: 0, to: L, step: 4, alpha: .92 })
+    this.line('ride.' + o.mode, calm, { side, half: .11, up: .035, mode: o.mode, from: 0, to: L, step: 2, alpha: .92 })
     const F = this.put(o, calm, side, () => 'solid'), aside = wide ? -.1 : side(o.follow) * .8
-    const eye = add(calm.at(s - 8.6, aside).p, UP, 2.75), to = add([10, 20, 32, 45, 45].reduce((t, d) => add(t, calm.at(s + d).p, .2), [0, 0, 0] as V3), UP, 1.05), fov = wide ? 54 : Math.min(80, 2 * Math.atan(Math.tan(31 * Math.PI / 180) / aspect) * 180 / Math.PI)
+    const eye = add(calm.at(s - 8.6, aside).p, UP, 2.75), ahead = add([10, 20, 32, 45, 45].reduce((t, d) => add(t, calm.at(s + d).p, .2), [0, 0, 0] as V3), UP, 1.05), fov = wide ? 54 : Math.min(80, 2 * Math.atan(Math.tan(31 * Math.PI / 180) / aspect) * 180 / Math.PI)
+    // it looks down the road, but never so far round a hairpin that the car it follows leaves the picture
+    const car = calm.at(s).p, way = Math.atan2(car[1] - eye[1], car[0] - eye[0]), turn = Math.atan2(ahead[1] - eye[1], ahead[0] - eye[0]) - way, most = wide ? .35 : .16, a = way + most * Math.tanh(Math.atan2(Math.sin(turn), Math.cos(turn)) / most), far = Math.hypot(ahead[0] - eye[0], ahead[1] - eye[1], 10), to: V3 = [eye[0] + Math.cos(a) * far, eye[1] + Math.sin(a) * far, ahead[2]]
     this.thick(this.haze()); this.aim(this.cam, eye, to, fov, .5, aspect, [0, wide ? .1 : .02]); this.shadowAt(calm.at(s + 3).p); F.forEach((_, k) => this.tail(k, calm, o.at[k], side(k))); this.shoot(this.cam); this.hits = []
     return [...F.map((f, k) => this.spot('car' + k, add(f.p, UP, 1.35), Math.abs(o.at[k] - s) < 260)), ...road.turns.map((t, i) => { const far = (t.d - s + L) % L; return this.spot('turn' + i, add(calm.at(t.d).p, UP, 7), far > 14 && far < 420) })]
   }

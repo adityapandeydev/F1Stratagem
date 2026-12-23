@@ -126,7 +126,7 @@ flowchart TB
 
 - **? and !** open the card's notes. `?` gives the method in short labelled parts. `!` appears only when there is something to say:
   special cases and the reason behind every missing figure.
-- **States.** Loading draws the card's outline. Empty says why there is nothing: the first season with data, a wet session, a
+- **States.** Loading draws the card's outline. In the lap explorer the circuit's outline is driven round while its 3D picture is built. Empty says why there is nothing: the first season with data, a wet session, a
   measurement that was not possible. An error offers to try again.
 - **Share and download** stand in the card's last row. A page that is one list, such as the all-time rating, has them once, beside
   its switches. Both take what is selected at that moment.

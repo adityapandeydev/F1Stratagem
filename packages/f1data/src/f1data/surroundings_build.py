@@ -306,39 +306,96 @@ def normals(p):
     return np.c_[-t[:, 1], t[:, 0]]
 
 
+def radius(p):
+    """How tightly a closed line bends at every point, as the radius in metres."""
+    d = np.roll(p, -1, 0) - p
+    far, way = np.hypot(*d.T), np.arctan2(d[:, 1], d[:, 0])
+    turn = np.abs((way - np.roll(way, 1) + np.pi) % (2 * np.pi) - np.pi)
+    return (far + np.roll(far, 1)) / 2 / np.maximum(turn, 1e-6)
+
+
+def rounded(middle, width):
+    """The middle of the road without bends that no road has: its inner edge keeps a radius of 3 m. A bend that is too tight gets the
+    arc of that radius which touches the road before and after it; the rest stays where it was measured."""
+    n, left = len(middle), normals(middle)
+    steps = np.arange(n * 8) / 8
+    fine = np.c_[np.interp(steps, np.arange(n + 1), np.r_[middle[:, 0], middle[0, 0]]), np.interp(steps, np.arange(n + 1), np.r_[middle[:, 1], middle[0, 1]])]
+    out = fine.copy()
+    tight = np.flatnonzero(radius(middle) < width / 2 + 3)
+    for group in np.split(tight, np.flatnonzero(np.diff(tight) > 12) + 1) if len(tight) else []:
+        at = int(group[radius(middle)[group].argmin()])
+        near = np.arange((at - 30) * 8, (at + 30) * 8) % len(fine)
+        a, b = middle[(at - 3) % n], middle[(at + 3) % n]
+        side = np.sign(np.dot((a + b) / 2 - middle[at], left[at]))
+        x, y = np.meshgrid(np.arange(0, 25, .25), np.arange(-12, 12.1, .25))
+        way = np.array([left[at][1], -left[at][0]])
+        spots = middle[at] + x.ravel()[:, None] * side * left[at] + y.ravel()[:, None] * way
+        far, _ = cKDTree(fine[near]).query(spots)
+        # the largest disc, up to that radius, that lies in the bend without crossing the middle of the road, as near its apex as it can
+        for r in np.arange(float(width[at]) / 2 + 3, 3, -.5):
+            held = np.flatnonzero((far >= r - .1) & (np.abs(y.ravel()) < x.ravel() * .8))  # inside the bend
+            if len(held):
+                centre = spots[held[np.hypot(*(spots[held] - middle[at]).T).argmin()]]
+                if np.hypot(*(centre - middle[at])) < r + 4:
+                    break
+        else:
+            continue
+        ring = np.arange((at - 14) * 8, (at + 14) * 8) % len(fine)
+        touch = np.flatnonzero(np.hypot(*(fine[ring] - centre).T) < r + .2)
+        arc = ring[touch[0]:touch[-1] + 1]
+        v = fine[arc] - centre
+        way = np.unwrap(np.arctan2(v[:, 1], v[:, 0]))
+        way = np.linspace(way[0], way[-1], len(arc))
+        out[arc] = centre + r * np.c_[np.cos(way), np.sin(way)]
+    out = out[::8]
+    return np.c_[gaussian_filter1d(out[:, 0], .6, mode="wrap"), gaussian_filter1d(out[:, 1], .6, mode="wrap")] if len(tight) else middle
+
+
 def calm_line(middle, room):
     """Offsets to the left of the middle, within +-room, of the closed line that bends least."""
     lap = 80  # the ends overlap, so the line closes without a mark
     ix = np.arange(-lap, len(middle) + lap) % len(middle)
     p, m, r = middle[ix], normals(middle)[ix], room[ix]
     n = len(p)
-    D = np.zeros((n - 2, n, 2))
-    k = np.arange(n - 2)
-    for j, c in enumerate((1, -2, 1)):
-        D[k, k + j] = c * m[k + j]
-    bent = p[:-2] - 2 * p[1:-1] + p[2:]
-    H = np.einsum("kid,kjd->ij", D, D, optimize=True)
-    g = np.einsum("kid,kd->i", D, bent, optimize=True)
-    # alternating directions: the free optimum, then back inside the road
-    rho = .02
-    band = np.array([np.r_[np.zeros(j), np.diag(H, j)] for j in (2, 1, 0)])
-    band[2] += rho + 1e-6
-    z, u = np.zeros(n), np.zeros(n)
-    for _ in range(900):
-        x = solveh_banded(band, rho * (z - u) - g, check_finite=False)
-        z = np.clip(x + u, -r, r)
-        u += x - z
+    k, x = np.arange(n - 2), np.zeros(n)
+    step = np.full(n - 1, 5.0)
+    # bending counts by the metre driven, and how far apart the points come to lie depends on the line: so it is solved in rounds
+    for _ in range(12):
+        now = np.hypot(*np.diff(p + m * x[:, None], axis=0).T)
+        step = np.sqrt(step * np.maximum(now, .6))
+        h0, h1 = step[:-1] / 5, step[1:] / 5
+        w = np.sqrt((h0 + h1) / 2)
+        parts = (2 * w / (h0 * (h0 + h1)), -2 * w / (h0 * h1), 2 * w / (h1 * (h0 + h1)))
+        bent = sum(c[:, None] * p[k + j] for j, c in enumerate(parts))
+        d = [c[:, None] * m[k + j] for j, c in enumerate(parts)]
+        band, g = np.zeros((3, n)), np.zeros(n)
+        for i in range(3):
+            np.add.at(g, k + i, (d[i] * bent).sum(1))
+            for j in range(i, 3):
+                np.add.at(band[2 - (j - i)], k + j, (d[i] * d[j]).sum(1))
+        # alternating directions: the free optimum, then back inside the road
+        rho = .02
+        band[2] += rho + 1e-6
+        z, u = np.clip(x, -r, r), np.zeros(n)
+        for _ in range(250):
+            x = solveh_banded(band, rho * (z - u) - g, check_finite=False)
+            z = np.clip(x + u, -r, r)
+            u += x - z
+        x = z
     return gaussian_filter1d(z[lap:-lap], 1.2, mode="wrap")
 
 
 def reach_of(middle, most=30.0):
-    """How far to each side (left, right) every point of the road is still the nearest one: beyond it another part of the track begins."""
+    """How far to each side (left, right) every point of the road is still the nearest one: beyond it another part of the track begins.
+    Inside a bend that is at most its centre, where the ground from all round it meets."""
     tree, left, out = cKDTree(middle), normals(middle), []
     for sign in (1, -1):
         far = np.full(len(middle), most)
         for e in np.arange(3, most + .1, 1.0)[::-1]:
             d, _ = tree.query(middle + left * sign * e)
             far = np.where(d < e - .35 - .01 * e, e - 1, far)
+        inside = np.sum((np.roll(middle, 1, 0) + np.roll(middle, -1, 0) - 2 * middle) * left * sign, axis=1) > 0
+        far = np.where(inside, np.minimum(far, radius(middle) - .1), far)
         out.append(np.maximum(far, 3))
     return out
 
@@ -445,6 +502,7 @@ def build_one(root, api, circuit, layout, line, sister=None):
     width = np.clip(gaussian_filter1d(fill(width, usual), 3, mode="wrap"), 8.5, 18)
     middle = fine + left * side[:, None]
     middle = np.c_[gaussian_filter1d(middle[:, 0], 1.6, mode="wrap"), gaussian_filter1d(middle[:, 1], 1.6, mode="wrap")]
+    middle = rounded(middle, width)
     track = cKDTree(middle)
 
     def close(pts, reach):
@@ -491,7 +549,7 @@ def build_one(root, api, circuit, layout, line, sister=None):
             if (d < width[i] / 2 + .3).any() or inside(middle, r).any():
                 continue  # a bridge or a building over the road
             houses.append((1 if stand else 0, round(min(high, 220), 1), r[:-1]))
-    lines = []
+    lines, tight = [], radius(middle) < 15
     for t, w in ways:
         b = t.get("barrier")
         if b not in ("fence", "wall", "guard_rail", "retaining_wall", "jersey_barrier", "tyres", "tire", "hedge", "city_wall", "cable_barrier") or len(w) < 2:
@@ -499,7 +557,7 @@ def build_one(root, api, circuit, layout, line, sister=None):
         kind = {"guard_rail": 0, "cable_barrier": 0, "wall": 1, "jersey_barrier": 1, "retaining_wall": 1, "city_wall": 1, "fence": 2, "tyres": 3, "tire": 3, "hedge": 4}[b]
         pts, _ = dense([flat(east(w))], 4.0)
         d, i = track.query(pts)
-        ok = (d > width[i] / 2 + .8) & (d < LINES_M)
+        ok = (d > width[i] / 2 + np.where(tight[i], 2.4, .8)) & (d < LINES_M)  # inside a hairpin it stops short of the kerb
         run = []
         for q, good in zip(pts, ok):
             if good:
@@ -544,11 +602,12 @@ def build_one(root, api, circuit, layout, line, sister=None):
     out = dict(circuit=circuit, layout=layout, lat=round(lat0, 4), lon=round(lon0, 4),
                # the direction of north in this frame (radians from x towards y)
                north=round(float(np.angle(1j * np.conj(turn))), 5), ground="sand" if circuit in DESERT else "paved" if circuit in CITY else "grass", street=circuit in STREET,
-               road=dict(source=source, middle=ints(middle), width=ints(width), line=ints(drive), reach=[ints(r, 1) for r in reach], rail=[ints(r) for r in guard]),
+               road=dict(source=source, # in millimetres: coarser steps can be seen as a car that trembles
+                         middle=ints(middle, 1000), width=ints(width), line=ints(drive, 1000), reach=[ints(r) for r in reach], rail=[ints(r) for r in guard]),
                areas=[[a[1], [ints(r) for r in a[2]]] for a in areas], roads=[[int(w * 10), ints(r)] for w, r in roads],
                buildings=[[s, int(hh * 10), ints(r)] for s, hh, r in houses], barriers=[[b, ints(r)] for b, r in lines], trees=ints(trees) if len(trees) else [],
                land=dict(x=round(float(lo[0]), 1), y=round(float(lo[1]), 1), step=step, nx=int(nx), ny=int(ny), sea=None if level is None else round(level - base, 1), dm=base64.b64encode(np.clip((h - base) * 10, -32000, 32000).astype("<i2").tobytes()).decode()))
-    told = dict(layout=f"{circuit}/{layout}", first=round(miss, 1), off=[round(float(v), 1) for v in np.quantile(off, [.5, .9])], source=source, known=round(known, 2), width=[round(float(v), 1) for v in np.quantile(width, [0, .5, 1])],
+    told = dict(layout=f"{circuit}/{layout}", first=round(miss, 1), off=[round(float(v), 1) for v in np.quantile(off, [.5, .9])], source=source, known=round(known, 2), width=[round(float(v), 1) for v in np.quantile(width, [0, .5, 1])], tightest=round(float(radius(middle + normals(middle) * drive[:, None]).min()), 1),
                 side=[round(float(v), 1) for v in np.quantile(np.abs(side), [.5, .95])], sea=round(float(wet.mean()), 2) if coasts else 0, areas=len(areas), buildings=len(houses), stands=sum(s for s, *_ in houses), barriers=len(lines), rail=round(float(np.mean([r > 0 for r in guard])), 2), trees=len(trees), relief=round(float(np.ptp(h)), 0))
     return out, told, (turn, shift)
 

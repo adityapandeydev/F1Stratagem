@@ -42,7 +42,7 @@ type Props = {
 export function Stage(p: Props) {
   const { road, laps, colours, at, cam, turn, follow, mode, scene, view: { kind, choose } } = p, seat: Seat = kind === '2d' ? 'above' : p.seat
   const host = useRef<HTMLDivElement>(null), labels = useRef(new Map<string, HTMLElement>()), drawing = useRef<Drawing | null>(null), dirty = useRef(true)
-  const [pedals, setPedals] = useState(true), [spin, setSpin] = useState({ yaw: 0, tilt: 0 }), [slow, setSlow] = useState<string | null>(null), [building, setBuilding] = useState(false), [box, setBox] = useState<Look['inset']>(null)
+  const [pedals, setPedals] = useState(true), [spin, setSpin] = useState({ yaw: 0, tilt: 0 }), [slow, setSlow] = useState<string | null>(null), [building, setBuilding] = useState<Build | null>(null), [box, setBox] = useState<Look['inset']>(null)
   useEffect(() => setSpin({ yaw: 0, tilt: 0 }), [cam, turn, road])
   // the ghost nearest to the car the reader sits in; behind it, only a second picture from above can show it
   const ghost = cam === 'ghost' ? at.map((_, k) => k).filter(k => k !== follow).reduce((a, b) => Math.abs(at[b] - at[follow]) < Math.abs(at[a] - at[follow]) ? b : a) : follow, lead = at[ghost] - at[follow]
@@ -56,7 +56,7 @@ export function Stage(p: Props) {
   useLayoutEffect(() => { dirty.current = true })
 
   // the picture before stays, standing still, until the new one is built
-  const before = useRef<(() => void) | null>(null); useEffect(() => () => { before.current?.(); before.current = null }, [])
+  const shown = useRef(''), before = useRef<(() => void) | null>(null); useEffect(() => () => { before.current?.(); before.current = null }, [])
   useEffect(() => {
     const box = host.current!, cv = document.createElement('canvas'), left = new AbortController; cv.className = 'absolute inset-0 size-full [touch-action:pan-y]'
     const sharp = Math.min(kind === '3d' ? 1.5 : now.current.view.chip ? 2 : 1, devicePixelRatio || 1); let end: (() => void) | null = null
@@ -83,8 +83,9 @@ export function Stage(p: Props) {
       const stop = p.clock.each(loop), lost = (e: Event) => { e.preventDefault(); now.current.view.fall() }; cv.addEventListener('webglcontextlost', lost)
       end = () => { stop(); ro.disconnect(); cv.removeEventListener('webglcontextlost', lost); drawing.current = null; before.current = () => { d.destroy(); cv.remove() } }
     }
-    if (kind === '2d') { try { start(new Flat2D(cv, road, colours)) } catch { cv.remove() } }
-    else { setBuilding(true); import('./world/World').then(m => m.openWorld(cv, road, colours, scene, left.signal)).then(d => { if (left.signal.aborted) d.destroy(); else { start(d); setBuilding(false) } }).catch(e => { if (left.signal.aborted) return; console.error(e); setBuilding(false); now.current.view.fall() }) }
+    if (kind === '2d') { setBuilding(null); shown.current = ''; try { start(new Flat2D(cv, road, colours)) } catch { cv.remove() } }
+    else { const whole = shown.current !== '3d ' + scene.layout, tell = (step: string, share: number) => { if (!left.signal.aborted) setBuilding({ step, share, whole }) }; tell('Reading the map', .02)
+      import('./world/World').then(m => m.openWorld(cv, road, colours, scene, left.signal, tell)).then(d => { if (left.signal.aborted) d.destroy(); else { start(d); shown.current = '3d ' + scene.layout; setBuilding(null) } }).catch(e => { if (left.signal.aborted) return; console.error(e); setBuilding(null); now.current.view.fall() }) }
     return () => { left.abort(); end?.() }
   }, [road, kind, colours, p.clock, scene])
 
@@ -127,7 +128,7 @@ export function Stage(p: Props) {
       {cam === 'ride' && p.gap && <p className="pointer-events-none absolute inset-x-0 bottom-7 text-center [text-shadow:0_0_18px_#000,0_1px_4px_#000] upto-700:bottom-33"><b className="block text-[46px] font-[250] leading-[1.1] tracking-[-.045em] tabular-nums upto-700:text-[32px]">{p.gap.metres.toFixed(p.gap.metres < 100 ? 1 : 0)} m</b>
         <span className="text-[13px] text-[#c6c9d3]"><b style={{ color: ink(colours[p.gap.ahead]) }}>{code(laps, p.gap.ahead)}</b> ahead · {p.gap.seconds.toFixed(3)} s</span></p>}
       {kind === '3d' && <a className="absolute right-6 bottom-1.5 z-2 text-[10.5px] text-[#ffffff9c] no-underline hover:underline [text-shadow:0_1px_2px_#000] upto-700:right-4 upto-700:bottom-0 upto-700:text-[9.5px]" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>}
-      {building && <p className="absolute inset-x-0 bottom-[46%] text-center text-[14px] text-[#d6d9e2] [text-shadow:0_1px_4px_#000]" role="status">Building the circuit…</p>}
+      <Building now={building} road={road} event={p.event}/>
       {slow && <p className="absolute left-1/2 bottom-4 -translate-x-1/2 z-4 flex items-center gap-3 rounded-2xl border border-line bg-[#0b0d13f0] px-4 py-2.5 text-[13px] upto-700:inset-x-3 upto-700:translate-x-0" role="status">{slow}
         {kind === '3d' && <button type="button" className="font-bold cursor-pointer whitespace-nowrap underline underline-offset-3" onClick={() => { setSlow(null); choose('2d') }}>Show 2D</button>}<button type="button" className="text-muted text-[17px] leading-none cursor-pointer" aria-label="Close" onClick={() => setSlow(null)}>×</button></p>}
     </div>
@@ -200,6 +201,23 @@ function Mini({ road, colours, at }: { road: Road; colours: string[]; at: number
     const paths: { c: string; d: string }[] = []; for (let i = 0; i < n; i++) { const s = i / n * road.L, c = colours[road.won(s)], last = paths.at(-1), p = to(s), q = to(s + road.L / n); if (last?.c === c) last.d += `L${q}`; else paths.push({ c, d: `M${p}L${q}` }) }
     return { paths, to } }, [road, colours]), [x, y] = to(at)
   return <svg className="pointer-events-none absolute left-7 top-33 upto-900:hidden" width="140" height="94" aria-hidden="true">{paths.map((p, i) => <path key={i} d={p.d} fill="none" stroke={p.c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>)}<circle cx={x} cy={y} r="6.5" fill="#fff" stroke="#07090e" strokeWidth="2.5"/></svg>
+}
+
+type Build = { step: string; share: number; /** nothing of this circuit is on the screen yet */ whole: boolean }
+/** While a circuit is built: its outline is driven once round as the work goes on. When only the laps change, the picture before stays
+ *  in view and a small note says that the new one is coming. */
+function Building({ now, road, event }: { now: Build | null; road: Road; event: string }) {
+  const [last, setLast] = useState<Build | null>(now); useEffect(() => { if (now) { setLast(now); return } const t = setTimeout(() => setLast(null), 450); return () => clearTimeout(t) }, [now])
+  const [d, box] = useMemo(() => { const P = Array.from({ length: 240 }, (_, i) => road.at(i / 240 * road.L).p), x = P.map(p => p[0]), y = P.map(p => -p[1]), x0 = Math.min(...x), y0 = Math.min(...y), k = 400 / Math.max(Math.max(...x) - x0, (Math.max(...y) - y0) * 1.7); return [`M${P.map(p => `${((p[0] - x0) * k).toFixed(1)} ${((-p[1] - y0) * k).toFixed(1)}`).join('L')}Z`, `-12 -12 ${(Math.max(...x) - x0) * k + 24} ${(Math.max(...y) - y0) * k + 24}`] }, [road])
+  const b = now ?? last; if (!b) return null
+  const share = now ? b.share : 1, bar = { role: 'progressbar', 'aria-label': `Building the circuit: ${b.step}`, 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': Math.round(share * 100) } as const
+  const fade = `transition-opacity duration-400 motion-reduce:transition-none ${now ? 'opacity-100' : 'opacity-0'}`, glide = 'transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none'
+  if (!b.whole) return <div {...bar} className={`${fade} pointer-events-none absolute left-1/2 top-[42%] z-2 -translate-x-1/2 rounded-2xl border border-[#ffffff1f] bg-[#07090ed9] px-5 py-3 text-center text-[13px] font-semibold text-white`}>Bringing the cars to the track
+    <span className="mt-2.5 block h-1 w-52 overflow-hidden rounded-full bg-[#ffffff26]"><i className="block h-full origin-left rounded-full bg-white transition-transform duration-500 ease-out motion-reduce:transition-none" style={{ transform: `scaleX(${share})` }}/></span></div>
+  return <div {...bar} className={`${fade} pointer-events-none absolute inset-0 z-2 grid place-content-center justify-items-center gap-7 bg-[radial-gradient(70%_70%_at_50%_45%,#12151d,#050608)] px-6 text-center`}>
+    <svg viewBox={box} className="h-auto max-h-[300px] w-[min(400px,70vw)] overflow-visible" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} stroke="#ffffff1c" strokeWidth="7"/><path className={glide} d={d} pathLength={100} stroke="#fff" strokeWidth="3" strokeDasharray="100 100" strokeDashoffset={100 - share * 100}/><path className={glide} d={d} pathLength={100} stroke="var(--glow)" strokeWidth="13" strokeDasharray="0.01 200" strokeDashoffset={-share * 99.9}/></svg>
+    <div><p className="text-[30px] font-[250] leading-tight tracking-[-.03em] text-white upto-700:text-[24px]">{event}</p><p className="mt-2 text-[14px] text-[#b9bdc9]">{b.step}</p></div>
+  </div>
 }
 
 /** How far the ghost is in front or behind, in metres and in the seconds that takes. */

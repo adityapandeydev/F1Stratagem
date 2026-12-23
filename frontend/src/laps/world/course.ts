@@ -10,11 +10,13 @@ const smooth = (a: number, b: number, v: number) => { const t = Math.max(0, Math
 export class Way {
   private p: Float64Array; private far: Float64Array; private m: number; private to: Float64Array; private k: number
   constructor(private c: Course, private road: Road, share: number) {
-    const { n } = c, S = 4, m = this.m = n * S, p = this.p = new Float64Array(m * 3), side = (i: number) => c.off[((i % n) + n) % n] * share
+    const { n } = c, S = 16, m = this.m = n * S, p = this.p = new Float64Array(m * 3), side = (i: number) => c.off[((i % n) + n) % n] * share
+    // a curve without a kink in its direction or its bend: a car that follows straight pieces or kinks is seen to tremble
+    const curve = (w: number, x: number, y: number, z: number, t: number) => ((1 - t) ** 3 * w + (3 * t ** 3 - 6 * t * t + 4) * x + (-3 * t ** 3 + 3 * t * t + 3 * t + 1) * y + t ** 3 * z) / 6, up = (i: number) => c.mid[3 * (((i % n) + n) % n) + 2]
     const at = (i: number, a: 0 | 1) => { const j = ((i % n) + n) % n; return c.mid[3 * j + a] - c.right[2 * j + a] * side(j) }
     for (let i = 0; i < n; i++) for (let q = 0; q < S; q++) { const t = q / S, o = 3 * (i * S + q)
-      for (const a of [0, 1] as const) { const [w, x, y, z] = [at(i - 1, a), at(i, a), at(i + 1, a), at(i + 2, a)]; p[o + a] = .5 * (2 * x + (y - w) * t + (2 * w - 5 * x + 4 * y - z) * t * t + (3 * x - w - 3 * y + z) * t * t * t) }
-      p[o + 2] = c.mid[3 * i + 2] + (c.mid[3 * ((i + 1) % n) + 2] - c.mid[3 * i + 2]) * t }
+      for (const a of [0, 1] as const) { const [w, x, y, z] = [at(i - 1, a), at(i, a), at(i + 1, a), at(i + 2, a)]; p[o + a] = curve(w, x, y, z, t) }
+      p[o + 2] = curve(up(i - 1), up(i), up(i + 1), up(i + 2), t) }
     const far = this.far = new Float64Array(m + 1); for (let i = 0; i < m; i++) { const j = (i + 1) % m; far[i + 1] = far[i] + Math.hypot(p[3 * j] - p[3 * i], p[3 * j + 1] - p[3 * i + 1]) }
     // as in `road.ts`: every place of the lap keeps its place on the circuit, but only over a few hundred metres
     const k = this.k = Math.round(road.L / 2), all = far[m], round = 200, off: number[] = []
@@ -120,6 +122,9 @@ export class Course {
   height(x: number, y: number, q = this.near(x, y)): number {
     if (!q || q.d > 34) return this.far(x, y)
     const { i, t } = q, j = (i + 1) % this.n, z = this.mid[3 * i + 2] + (this.mid[3 * j + 2] - this.mid[3 * i + 2]) * t, half = this.half[i], reach = this.reach[q.side > 0 ? 1 : 0][i], end = Math.max(half + 5, Math.min(reach, 30))
-    return z + (this.far(x, y) - z) * smooth(half + 2.5, end, q.d) - Math.min(.12, Math.max(0, q.d - half - 1.6) * .03)
+    // inside a hairpin the ground from all round it meets: there it takes the height of the whole bend, or it would stand in steps
+    const inner = (q.side > 0 ? -1 : 1) * this.curve[i]; let level = z
+    if (inner > .05 && q.d > half) { let w = 0, h = 0; for (let k = i - 9; k <= i + 9; k++) { const o = 3 * (((k % this.n) + this.n) % this.n), v = Math.exp(q.d - Math.hypot(this.mid[o] - x, this.mid[o + 1] - y)); w += v; h += v * this.mid[o + 2] } level += (h / w - z) * smooth(half, reach, q.d) }
+    return level + (this.far(x, y) - level) * smooth(half + 2.5, end, q.d) - Math.min(.12, Math.max(0, q.d - half - 1.6) * .03)
   }
 }
