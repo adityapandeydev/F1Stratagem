@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ErrorState } from '../ui/States'
-import { PointsFlow } from '../championship/PointsFlow'
+import { Breakdowns } from '../championship/Cards'
 import { Leader } from '../championship/Leader'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Progression } from '../championship/Progression'
@@ -111,7 +111,7 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, extras, att
         odds={division === 'Drivers' || division === 'Constructors' ? extra?.titleProbability?.[division] : undefined}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>
     </div>
-    <PointsFlow year={year} event={eventKey} drivers={drivers} teams={constructors} loading={loading}/>
+    <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={current?.engines}/>
     {stats.status === 'error' && current && <ErrorState message="Season statistics could not be loaded." retry={retry}/>}
     <StandingsTable key={division} rows={entries} year={year} division={division} loading={loading}/>
   </>

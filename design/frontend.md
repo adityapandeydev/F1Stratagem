@@ -23,7 +23,7 @@ and globe is drawn by the site's own SVG and canvas code.
 | Address | Shows |
 |---|---|
 | `/` | **Weekend:** the current or next race weekend |
-| `/championship` | Standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, where every point went, from the nation through driver and team to the engine |
+| `/championship` | Standings by driver, constructor, engine and nation after any round, the leader's season and who can still win the title (from 1991), the championship race as points, gaps, places or all three together, points by team, engine and nationality |
 | `/analysis/:season/:view` | One of 19 analysis views; `?race=` shows one race, otherwise the season |
 | `/history/seasons` | Every champion and every run of titles since 1950, titles under other points systems, the closest grids |
 | `/history/seasons/:season` | One season: races, standings, statistics |

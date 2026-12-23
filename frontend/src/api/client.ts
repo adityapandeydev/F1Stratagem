@@ -44,7 +44,6 @@ import type { Career } from './types/career'
 import type { TypicalCareer } from './types/typical-career'
 import type { TeammatePairs } from './types/teammate-pairs'
 import type { ClosestGrids } from './types/closest-grids'
-import type { SeasonPointsFlow } from './types/season-points-flow'
 import type { CarAndDrivers } from './types/car-and-drivers'
 import type { FastestDrivers } from './types/fastest-drivers'
 import type { RatingsAllTime } from './types/ratings-all-time'
@@ -156,7 +155,6 @@ export const api = {
   // every driver-season skill and teammate pairing, 1996 on
   teammateGraph: (signal?: AbortSignal) => getJson<TeammateGraph>('/api/v1/teammate-graph', signal),
   // every driver ranked by speed against teammates (qualifying from 1950, race from 1996), and one step in each era
-  pointsFlow: (season: number, asOf?: string, signal?: AbortSignal) => getJson<SeasonPointsFlow>(`/api/v1/seasons/${season}/points-flow${q({ as_of: asOf })}`, signal),
   carAndDrivers: (season: number, session: 'qualifying' | 'race', event?: string, signal?: AbortSignal) => getJson<CarAndDrivers>(`/api/v1/seasons/${season}/car-and-drivers${q({ session, event })}`, signal),
   fastestDrivers: (session: 'qualifying' | 'race', signal?: AbortSignal) => getJson<FastestDrivers>(`/api/v1/fastest-drivers${q({ session })}`, signal),
   // every driver's rating over the whole career: its peak and the one after the latest race

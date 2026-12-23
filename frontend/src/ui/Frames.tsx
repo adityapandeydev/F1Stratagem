@@ -60,7 +60,8 @@ const SETS = {
   seasons: () => [['matrix', 888, 'Every champion, and every run of titles', '1950 to today']],
   calendar: () => [{ side: [['globe', 798, 'Round by round', 'The route'], ['list', 798]], cols: 'minmax(0,1.6fr) minmax(0,1fr)' }, ['matrix', 363, undefined, 'The season, weekend by weekend']],
   laps: () => [['map', 800], { side: [['bars', 380, 'Sector by sector', 'Comparison'], ['bars', 380, 'Where the lap was won', 'Comparison']], cols: 'minmax(0,1fr) minmax(0,1fr)' }, ['lines', 830, 'Speed, pedals, gear and the gap', 'Telemetry']],
-  championship: () => [{ side: [['figure', 589, undefined, 'Leader'], ['lines', 589, 'The championship race', 'Points progression']], cols: 'minmax(295px,420fr) minmax(0,1044fr)' }, ['lines', 1180, 'Where every point went'], ['table', 1300, undefined, 'Full standings']],
+  championship: () => [{ side: [['figure', 589, undefined, 'Leader'], ['lines', 589, 'The championship race', 'Points progression']], cols: 'minmax(295px,420fr) minmax(0,1044fr)' },
+    { side: [['bars', 637, 'Points by team, split by driver', 'Constructors'], ['bars', 637, 'Points by power unit, split by team', 'Engine manufacturers'], ['bars', 637, 'Points by driver nationality', 'Nations']], cols: 'repeat(3,minmax(0,1fr))' }, ['table', 1300, undefined, 'Full standings']],
 } satisfies Record<string, Set>
 
 export type FrameSet = keyof typeof SETS
