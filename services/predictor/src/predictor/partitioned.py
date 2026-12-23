@@ -11,6 +11,15 @@ from predictor.evaluation import ForecastMixture
 from predictor.race_day import outcomes_by_slot, race_day, slot_risk
 from predictor.race_learning import race_day_for
 
+# How far race pace moves to what the sprint showed (2026-12-24, 24 sprint weekends 2021-2025, 3 seed batches),
+# on top of the sprint's part in `evidence`, for a driver with many clean laps. Race RPS after the sprint
+# -0.0012 [-0.0021, -0.0003], after qualifying -0.0007 [-0.0011, -0.0002], after the grid -0.0007
+# [-0.0012, -0.0002], better in each season. 0.45, which the past weekends alone would choose, made 2025 worse.
+SPRINT_TRUST = 0.2
+SPRINT_LAPS = 6            # clean laps at which half of that trust is given
+SPRINT_LIMIT = 1.5         # % of a lap: the largest difference read as pace
+SPRINT_CARS = 5            # fewer drivers with a pace say nothing about the field
+
 def evidence(view, event, drivers, mean):
     index = {driver:i for i,driver in enumerate(drivers)}
     if len(index)!=len(drivers):
@@ -79,7 +88,36 @@ def posterior(cov,teams,x,mask):
         P = (Q+Q.T)/2
     return m
 
+def sprint_shift(view,x,expected):
+    """How far each driver's race pace moves (% of a lap, summing to zero) towards the pace of the event's
+    sprint, from `expected`, and the source; zeros without a dry sprint at the cutoff."""
+    shift = np.zeros(len(x.driver_ids))
+    sessions = view.sessions
+    for sid in sessions[sessions.event_key.eq(x.event_key) & sessions.session_type.eq('S')].session_id:
+        data = view.laps(sid)
+        if data is None or data.empty or laps.wet_session(data):
+            continue
+        ids = view.entrants(sid).set_index('driver_number',verify_integrity=True).driver_id.to_dict()
+        index = {driver:i for i,driver in enumerate(x.driver_ids)}
+        rows = [(index[u],r.pace,r.laps) for r in laps.race_pace(data,min_laps=4,partial=True).itertuples()
+                if (u:=ids.get(str(r.driver_number))) in index]
+        if len(rows)<SPRINT_CARS:
+            continue
+        i,shown,count = (np.array(column) for column in zip(*rows))
+        gap = shown-expected[i]
+        gap = np.clip(gap-np.median(gap),-SPRINT_LIMIT,SPRINT_LIMIT)
+        shift[i] = SPRINT_TRUST*count/(count+SPRINT_LAPS)*gap
+        return shift-shift.mean(),[(sid,'sprint',len(i))]
+    return shift,[]
+
 def offset(view,x,pace,raw):
+    """What the weekend has shown moves each driver's race pace by (% of a lap), and the sessions it came from:
+    the sessions' evidence weighed by how sure the forecast was, then the sprint's pace."""
+    shift,sources = weekend_shift(view,x,pace,raw)
+    sprint,more = sprint_shift(view,x,raw.mean(0)+shift)
+    return shift+sprint,sources+more
+
+def weekend_shift(view,x,pace,raw):
     n = len(x.driver_ids)
     state,design = pace.state_at(view,x,('Q','R'))
     X = np.vstack([design['Q'],design['R']])

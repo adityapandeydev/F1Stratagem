@@ -169,3 +169,45 @@ def test_after_practice_every_part_runs_on_race_pace_moved_by_the_same_evidence(
     assert model.predict(None, early).cutoff_label == "after_FP1" == early.cutoff_label
     assert labels == ["after_practice"] * 2
     assert all(part.settings_cutoff == "pre_weekend" and part.name == "partp" and "run" not in part.__dict__ for part in parts)
+
+
+def sprint_view(kind="S", wet=False, cars=6):
+    sessions = pd.DataFrame({"event_key": ["2024-05"], "session_type": [kind], "session_id": ["2024-05-3"]})
+    numbers = [str(i) for i in range(cars)]
+    return SimpleNamespace(sessions=sessions, laps=lambda _: pd.DataFrame({"wet": [wet]}),
+                           entrants=lambda _: pd.DataFrame({"driver_number": numbers,
+                                                            "driver_id": [f"d{n}" for n in numbers]}))
+
+
+def test_the_sprint_moves_race_pace_part_of_the_way_to_the_pace_shown(monkeypatch):
+    shown = pd.DataFrame({"driver_number": [str(i) for i in range(6)], "pace": [-0.6, 0, 0, 0, 0, 9.0],
+                          "laps": [6, 18, 18, 18, 18, 18]})
+    monkeypatch.setattr(partitioned.laps, "wet_session", lambda laps: bool(laps.wet.iloc[0]))
+    monkeypatch.setattr(partitioned.laps, "race_pace", lambda laps, **_: shown[shown.index < cars])
+    cars = 6
+    x = SimpleNamespace(event_key="2024-05", driver_ids=[f"d{i}" for i in range(7)])     # d6 did not run
+    shift, sources = partitioned.sprint_shift(sprint_view(), x, np.zeros(7))
+    # half the trust with six laps, three quarters with eighteen; the outlier is read as 1.5 %
+    moved = np.array([0.2 * 0.5 * -0.6, 0, 0, 0, 0, 0.2 * 0.75 * 1.5, 0])
+    np.testing.assert_allclose(shift, moved - moved.mean(), atol=1e-12)
+    assert sources == [("2024-05-3", "sprint", 6)]
+    # already expected: nothing to learn
+    np.testing.assert_allclose(partitioned.sprint_shift(sprint_view(), x, np.r_[shown.pace, 0.0])[0], 0, atol=1e-12)
+    # a wet sprint, no sprint yet (a normal weekend) or too few cars say nothing
+    for view in (sprint_view(wet=True), sprint_view(kind="FP3")):
+        shift, sources = partitioned.sprint_shift(view, x, np.zeros(7))
+        assert not shift.any() and sources == []
+    cars = 4
+    shift, sources = partitioned.sprint_shift(sprint_view(), x, np.zeros(7))
+    assert not shift.any() and sources == []
+
+
+def test_the_sprint_is_read_on_top_of_the_weekends_evidence(monkeypatch):
+    asked = []
+    monkeypatch.setattr(partitioned, "weekend_shift", lambda *a: (np.array([0.1, -0.1]), [("s", 2, 2)]))
+    monkeypatch.setattr(partitioned, "sprint_shift", lambda view, x, expected: (
+        asked.append(expected), (np.array([-0.3, 0.3]), [("s", "sprint", 2)]))[1])
+    shift, sources = partitioned.offset(None, None, None, np.array([[1.0, 2.0], [3.0, 4.0]]))
+    np.testing.assert_allclose(asked[0], [2.1, 2.9])
+    np.testing.assert_allclose(shift, [-0.2, 0.2])
+    assert sources == [("s", 2, 2), ("s", "sprint", 2)]
