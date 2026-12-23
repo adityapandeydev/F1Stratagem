@@ -75,6 +75,7 @@ export class Road {
   private z: Float64Array
   private n: number
   private slowest: number
+  private shares: Float64Array
   private fastest: number
 
   constructor(map: CircuitMap, laps: Lap[], length: number) {
@@ -88,7 +89,7 @@ export class Road {
     // one point every two metres: a smooth curve through the outline, then the mean over 10 m (the height over 40 m)
     this.n = Math.round(length / G)
     const m = (i: number) => ((i % n0) + n0) % n0
-    const { place, share } = even(raw, this.n)
+    const { place, share } = even(raw, this.n); this.shares = share
     const curve = (v: (i: number) => number, i: number) => { const f = place[i], k = Math.floor(f), t = f - k, [p, q, r, u] = [v(m(k - 1)), v(m(k)), v(m(k + 1)), v(m(k + 2))]
       return .5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - u) * t * t + (3 * q - p - 3 * r + u) * t * t * t) }
     const smooth = (v: Float64Array, w: number) => { const N = v.length, out = new Float64Array(N)
@@ -144,6 +145,8 @@ export class Road {
     const p = P(s), f = norm(sub(P(s + 4), P(s - 4))), r = norm(cross(f, [0, 0, 1])), u = cross(r, f)
     return { p: [p[0] + r[0] * side + u[0] * up, p[1] + r[1] * side + u[1] * up, p[2] + r[2] * side + u[2] * up], f, r, u }
   }
+  /** How much of the measured outline (0 to 1) lies before a place of the lap. */
+  share(s: number) { const [i, j, t] = this.ix(s), a = this.shares[i]; return a + ((j ? this.shares[j] : 1) - a) * t }
   height(s: number) { const [i, j, t] = this.ix(s); return this.z[i] + (this.z[j] - this.z[i]) * t }
   private read(l: Lap, v: (number | null)[], s: number) { const f = Math.max(0, Math.min(l.d.length - 1.001, (((s % this.L) + this.L) % this.L) / (l.d[1] || 10))), i = Math.floor(f), a = v[i] ?? 0; return a + ((v[i + 1] ?? a) - a) * (f - i) }
   speed(k: number, s: number) { return this.read(this.laps[k], this.laps[k].speed, s) }

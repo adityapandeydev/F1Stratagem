@@ -2,20 +2,23 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Segments } from '../championship/Segments'
 import { surname } from '../analysis/picked'
-import { indexAt, type Lap } from './lapMath'
+import { indexAt, timeAt, type Lap } from './lapMath'
 import type { Clock } from './clock'
-import type { Cam, Drawing, Look, Spot } from './look'
+import { canDraw3D, type Cam, type Drawing, type Look, type Seat, type Spot } from './look'
 import { Flat2D } from './flat2d'
 import { RAMP, type Mode, type Road, type Turn } from './road'
-import { canDraw3D, Scene3D } from './scene3d'
+import type { Scene } from './world/World'
 
 export type Kind = '2d' | '3d'
 const VIEW = 'f1s.laps.view'
-const CAMS: [Cam, string][] = [['ride', 'Ride along'], ['whole', 'Whole lap'], ['corner', 'Freeze a corner']]
+const CAMS: [Cam, string][] = [['ride', 'Ride along'], ['ghost', 'Ghost car'], ['whole', 'Whole lap'], ['corner', 'Freeze a corner']]
 const MODES: [Mode, string][] = [['faster', 'Faster driver'], ['speed', 'Speed'], ['gear', 'Gear'], ['braking', 'Braking']]
+/** A driver's colour for words on the picture: lighter, so that dark red and blue can be read on sky and grass. */
+const ink = (c: string) => `color-mix(in oklab, ${c} 62%, white)`
+
 /** The site's switch over values that are not their labels. */
-export function Choice<V>({ label, items, value, change }: { label: string; items: readonly (readonly [V, string])[]; value: V; change: (v: V) => void }) {
-  return <Segments label={label} options={items.map(i => i[1])} value={items.find(i => i[0] === value)?.[1] ?? items[0][1]} change={name => change(items.find(i => i[1] === name)![0])}/>
+export function Choice<V>({ label, items, value, change, off }: { label: string; items: readonly (readonly [V, string])[]; value: V; change: (v: V) => void; off?: Record<string, string> }) {
+  return <Segments label={label} options={items.map(i => i[1])} value={items.find(i => i[0] === value)?.[1] ?? items[0][1]} change={name => change(items.find(i => i[1] === name)![0])} off={off}/>
 }
 export const code = (laps: Lap[], k: number) => laps[k].who.driver.code + (laps.filter(o => o.who.driver.code === laps[k].who.driver.code).length > 1 ? ` ${k + 1}` : '')
 /** A lap's driver by name; the same driver twice: with the number of the lap in the comparison. */
@@ -31,86 +34,100 @@ type Props = {
   road: Road; laps: Lap[]; colours: string[]; event: string; at: number[]; playing: boolean
   /** the time of every frame, and where the cars are at a time: the picture reads them itself, `at` is for the words around it */
   clock: Clock; places: (t: number) => number[]
-  cam: Cam; setCam: (c: Cam) => void; turn: number; setTurn: (i: number) => void; follow: number
+  cam: Cam; setCam: (c: Cam) => void; seat: Seat; setSeat: (s: Seat) => void; scene: Scene; turn: number; setTurn: (i: number) => void; follow: number
   mode: Mode; setMode: (m: Mode) => void; view: ReturnType<typeof useKind>
   gap: { ahead: number; metres: number; seconds: number } | null; onScrub: (d: number) => void
 }
 
 export function Stage(p: Props) {
-  const { road, laps, colours, at, cam, turn, follow, mode, view: { kind, choose } } = p
+  const { road, laps, colours, at, cam, turn, follow, mode, scene, view: { kind, choose } } = p, seat: Seat = kind === '2d' ? 'above' : p.seat
   const host = useRef<HTMLDivElement>(null), labels = useRef(new Map<string, HTMLElement>()), drawing = useRef<Drawing | null>(null), dirty = useRef(true)
-  const [pedals, setPedals] = useState(true), [spin, setSpin] = useState({ yaw: 0, tilt: 0 }), [slow, setSlow] = useState<string | null>(null)
+  const [pedals, setPedals] = useState(true), [spin, setSpin] = useState({ yaw: 0, tilt: 0 }), [slow, setSlow] = useState<string | null>(null), [building, setBuilding] = useState(false), [box, setBox] = useState<Look['inset']>(null)
   useEffect(() => setSpin({ yaw: 0, tilt: 0 }), [cam, turn, road])
-  const look: Look = { cam, at, follow, turn, mode, pedals, ...spin }
+  // the ghost nearest to the car the reader sits in; behind it, only a second picture from above can show it
+  const ghost = cam === 'ghost' ? at.map((_, k) => k).filter(k => k !== follow).reduce((a, b) => Math.abs(at[b] - at[follow]) < Math.abs(at[a] - at[follow]) ? b : a) : follow, lead = at[ghost] - at[follow]
+  const wasBehind = useRef(false); wasBehind.current = cam === 'ghost' && seat === 'onboard' && lead < (wasBehind.current ? 0 : -1.5); const inset = wasBehind.current && kind === '3d' ? box : null
+  const look: Look = { cam, at, follow, turn, mode, pedals, seat, inset, ...spin }
   // the switches and the words over the picture, where no name may stand
   const blocks = useRef<Block[]>([]), T = road.turns[turn], next = road.turns.find(x => x.d > at[follow])
   const measure = () => { const o = host.current!.getBoundingClientRect(); blocks.current = [...host.current!.parentElement!.querySelectorAll('[data-over]')].map(e => { const r = e.getBoundingClientRect(); return { l: r.left - o.left, r: r.right - o.left, t: r.top - o.top, b: r.bottom - o.top } }).filter(b => b.b > 0) }
-  useLayoutEffect(measure, [cam, turn, laps, next?.name, kind])
+  useLayoutEffect(measure, [cam, turn, laps, next?.name, kind, seat, !!inset])
   const now = useRef({ look, playing: p.playing, view: p.view, places: p.places }); now.current = { look, playing: p.playing, view: p.view, places: p.places }
   useLayoutEffect(() => { dirty.current = true })
 
+  // the picture before stays, standing still, until the new one is built
+  const before = useRef<(() => void) | null>(null); useEffect(() => () => { before.current?.(); before.current = null }, [])
   useEffect(() => {
-    const box = host.current!, cv = document.createElement('canvas'); cv.className = 'absolute inset-0 size-full [touch-action:pan-y]'; box.prepend(cv)
-    const sharp = Math.min(kind === '3d' ? 1.5 : now.current.view.chip ? 2 : 1, devicePixelRatio || 1); let d: Drawing, moving = sharp, scale = sharp, last = 0, seen: number[] = [], told = false
-    try { d = kind === '3d' ? new Scene3D(cv, road, colours) : new Flat2D(cv, road, colours) } catch { cv.remove(); if (kind === '3d') now.current.view.fall(); return }
-    drawing.current = d
-    const size = () => { const r = box.getBoundingClientRect(); if (r.width > 1) d.resize(r.width, r.height, scale); measure(); dirty.current = true }
-    const ro = new ResizeObserver(size); ro.observe(box); size()
-    const paint = () => { const o = now.current, spots = d.frame(o.playing ? { ...o.look, at: o.places(p.clock.now()) } : o.look); put(spots, labels.current, box.clientWidth, now.current.look.cam, kind === '2d', blocks.current) }
-    const loop = (time: number) => {
-      // standing still it is always as sharp as the screen
-      const want = now.current.playing ? moving : sharp; if (want !== scale) { scale = want; size() }
-      if (!dirty.current && !now.current.playing) { last = 0; return }
-      dirty.current = false; paint()
-      // while it plays: too slow for smooth driving = fewer pixels, and when that is not enough the way to the other drawing
-      if (!now.current.playing || document.hidden) { last = 0; return }
-      if (last) seen.push(time - last)
-      last = time
-      if (seen.length < 15) return
-      const mid = [...seen].sort((a, b) => a - b)[seen.length >> 1]; if (seen.length < 45 && mid < 45) return
-      seen = []
-      if (mid > 24 && moving > .6) moving = Math.max(.6, moving * .75); else if (mid > 40 && !told && kind === '3d') { told = true; if (!now.current.view.chosen) { now.current.view.fall(); setSlow('3D runs slowly on this device, so this is the 2D version.') } else setSlow('3D runs slowly on this device. 2D shows the same and is lighter.') }
+    const box = host.current!, cv = document.createElement('canvas'), left = new AbortController; cv.className = 'absolute inset-0 size-full [touch-action:pan-y]'
+    const sharp = Math.min(kind === '3d' ? 1.5 : now.current.view.chip ? 2 : 1, devicePixelRatio || 1); let end: (() => void) | null = null
+    const start = (d: Drawing) => {
+      let moving = sharp, scale = sharp, last = 0, seen: number[] = [], told = false
+      before.current?.(); before.current = null; box.prepend(cv); drawing.current = d
+      const size = () => { const r = box.getBoundingClientRect(); if (r.width > 1) d.resize(r.width, r.height, scale); const w = Math.min(292, r.width * .44); setBox({ x: r.width - w - (r.width < 700 ? 14 : 20), y: r.width < 700 ? 262 : r.width < 1280 ? 20 : 84, w, h: w * .8 }); measure(); dirty.current = true }
+      const ro = new ResizeObserver(size); ro.observe(box); size()
+      const paint = () => { const o = now.current, spots = d.frame(o.playing ? { ...o.look, at: o.places(p.clock.now()) } : o.look); put(spots, labels.current, box.clientWidth, now.current.look.cam, kind === '2d', blocks.current) }
+      const loop = (time: number) => {
+        // standing still it is always as sharp as the screen
+        const want = now.current.playing ? moving : sharp; if (want !== scale) { scale = want; size() }
+        if (!dirty.current && !now.current.playing) { last = 0; return }
+        dirty.current = false; paint()
+        // while it plays: too slow for smooth driving = fewer pixels, and when that is not enough the way to the other drawing
+        if (!now.current.playing || document.hidden) { last = 0; return }
+        if (last) seen.push(time - last)
+        last = time
+        if (seen.length < 15) return
+        const mid = [...seen].sort((a, b) => a - b)[seen.length >> 1]; if (seen.length < 45 && mid < 45) return
+        seen = []
+        if (mid > 24 && moving > .6) moving = Math.max(.6, moving * .75); else if (mid > 40 && !told && kind === '3d') { told = true; if (!now.current.view.chosen) { now.current.view.fall(); setSlow('3D runs slowly on this device, so this is the 2D version.') } else setSlow('3D runs slowly on this device. 2D shows the same and is lighter.') }
+      }
+      const stop = p.clock.each(loop), lost = (e: Event) => { e.preventDefault(); now.current.view.fall() }; cv.addEventListener('webglcontextlost', lost)
+      end = () => { stop(); ro.disconnect(); cv.removeEventListener('webglcontextlost', lost); drawing.current = null; before.current = () => { d.destroy(); cv.remove() } }
     }
-    const stop = p.clock.each(loop)
-    const lost = (e: Event) => { e.preventDefault(); now.current.view.fall() }; cv.addEventListener('webglcontextlost', lost)
-    return () => { stop(); ro.disconnect(); cv.removeEventListener('webglcontextlost', lost); d.destroy(); drawing.current = null; cv.remove() }
-  }, [road, kind, colours, p.clock])
+    if (kind === '2d') { try { start(new Flat2D(cv, road, colours)) } catch { cv.remove() } }
+    else { setBuilding(true); import('./world/World').then(m => m.openWorld(cv, road, colours, scene, left.signal)).then(d => { if (left.signal.aborted) d.destroy(); else { start(d); setBuilding(false) } }).catch(e => { if (left.signal.aborted) return; console.error(e); setBuilding(false); now.current.view.fall() }) }
+    return () => { left.abort(); end?.() }
+  }, [road, kind, colours, p.clock, scene])
 
   // near the road: go to that point of the lap; elsewhere: turn the picture (its first and last camera only)
   const drag = useRef<{ x: number; y: number; yaw: number; tilt: number; road: boolean } | null>(null)
   const point = (e: React.PointerEvent) => { const r = host.current!.getBoundingClientRect(); return drawing.current?.near(e.clientX - r.left, e.clientY - r.top) ?? null }
-  const down = (e: React.PointerEvent) => { if (cam === 'ride') return; const s = point(e); drag.current = { x: e.clientX, y: e.clientY, ...spin, road: s != null }; if (s != null) p.onScrub(s); e.currentTarget.setPointerCapture(e.pointerId) }
+  const down = (e: React.PointerEvent) => { if (cam === 'ride' || cam === 'ghost') return; const s = point(e); drag.current = { x: e.clientX, y: e.clientY, ...spin, road: s != null }; if (s != null) p.onScrub(s); e.currentTarget.setPointerCapture(e.pointerId) }
   const move = (e: React.PointerEvent) => { const g = drag.current; if (!g) return; if (g.road) { const s = point(e); if (s != null) p.onScrub(s) } else setSpin({ yaw: Math.round(g.yaw + (e.clientX - g.x) * .35), tilt: kind === '3d' ? Math.max(-26, Math.min(46, g.tilt + (e.clientY - g.y) * .25)) : 0 }) }
 
-  const label = (id: string, colour: string, children: ReactNode) => <span key={id} ref={el => { if (el) labels.current.set(id, el); else labels.current.delete(id) }} style={{ '--c': colour } as CSSProperties}
-    className="absolute left-0 top-0 whitespace-nowrap rounded-[10px] border border-(--c) bg-[#07090ed0] px-2.5 py-1 text-[12.5px] font-bold text-white opacity-0 will-change-transform upto-700:px-2 upto-700:py-0.5 upto-700:text-[11px]">{children}</span>
+  const label = (id: string, colour: string, children: ReactNode, dashed = false) => <span key={id} ref={el => { if (el) labels.current.set(id, el); else labels.current.delete(id) }} style={{ '--c': colour } as CSSProperties}
+    className={`${dashed ? 'border-dashed ' : ''}absolute left-0 top-0 whitespace-nowrap rounded-[10px] border border-(--c) bg-[#07090ed0] px-2.5 py-1 text-[12.5px] font-bold text-white opacity-0 will-change-transform upto-700:px-2 upto-700:py-0.5 upto-700:text-[11px]`}>{children}</span>
   // the names on the turns, the largest gain first: a name that finds no room gives way to it
   const pins = useMemo(() => road.turns.map((x, i) => ({ x, i })).sort((a, b) => b.x.margin - a.x.margin), [road])
   return <section data-aside="" className="lx-stage relative overflow-hidden rounded-[30px] border border-[#ffffff17] bg-[#050608] text-ink upto-700:rounded-[22px]" style={{ '--glow': colours[1] ?? colours[0] } as CSSProperties} aria-label="The lap as a picture">
     <div data-over="" className="z-3 flex flex-wrap justify-end gap-2.5 p-5 upto-1280:justify-start upto-1280:pb-0 upto-700:gap-2 upto-700:p-3.5 upto-700:pb-0 min-[1281px]:absolute min-[1281px]:right-0 min-[1281px]:top-0">
-      {cam === 'corner' ? <Choice label="The road shows" value={pedals} change={setPedals} items={[[true, 'Pedals'], [false, MODES.find(m => m[0] === mode)![1]]]}/> : <Choice label="Colour the road by" value={mode} change={p.setMode} items={MODES}/>}
+      {cam === 'ghost' ? <Choice label="Seen from" value={seat} change={p.setSeat} items={[['onboard', 'Onboard'], ['above', 'Helicopter']] as const} off={kind === '2d' ? { Onboard: '2D shows the road from above only. Switch to 3D to sit in the car.' } : undefined}/> : cam === 'corner' ? <Choice label="The road shows" value={pedals} change={setPedals} items={[[true, 'Pedals'], [false, MODES.find(m => m[0] === mode)![1]]]}/> : <Choice label="Colour the road by" value={mode} change={p.setMode} items={MODES}/>}
       <Choice label="Camera" value={cam} change={p.setCam} items={road.turns.length ? CAMS : CAMS.slice(0, 2)}/>
       <Choice label="View" value={kind} change={k => { setSlow(null); choose(k) }} items={[['2d', '2D'], ['3d', '3D']] as const}/>
     </div>
-    <div ref={host} className={`relative h-[clamp(540px,calc(100vh-150px),800px)] ${cam === 'corner' ? 'upto-700:h-[720px]' : 'upto-700:h-[620px]'} ${cam === 'ride' ? '' : 'cursor-grab active:cursor-grabbing'}`} role="img" aria-label={`${CAMS.find(c => c[0] === cam)![1]}: ${laps.map((_, k) => who(laps, k)).join(', ')}`}
+    <div ref={host} className={`relative h-[clamp(540px,calc(100vh-150px),800px)] ${cam === 'corner' ? 'upto-700:h-[720px]' : 'upto-700:h-[620px]'} ${cam === 'ride' || cam === 'ghost' ? '' : 'cursor-grab active:cursor-grabbing'}`} role="img" aria-label={`${CAMS.find(c => c[0] === cam)![1]}: ${laps.map((_, k) => who(laps, k)).join(', ')}`}
       onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null }} onPointerCancel={() => { drag.current = null }}>
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(#050608b0,transparent_20%,transparent_84%,#0506089c)]"/>
-      {kind === '2d' && cam === 'ride' && <div className="pointer-events-none absolute inset-y-0 left-0 w-107 bg-[linear-gradient(90deg,#050608d0_30%,transparent)] upto-700:hidden"/>}
+      <div className={`pointer-events-none absolute inset-0 ${kind === '3d' ? 'bg-[linear-gradient(#0506088c,transparent_20%,transparent_78%,#05060894)]' : 'bg-[linear-gradient(#050608b0,transparent_20%,transparent_84%,#0506089c)]'}`}/>
+      {kind === '2d' && (cam === 'ride' || cam === 'ghost') && <div className="pointer-events-none absolute inset-y-0 left-0 w-107 bg-[linear-gradient(90deg,#050608d0_30%,transparent)] upto-700:hidden"/>}
+      {kind === '3d' && <div className="pointer-events-none absolute left-0 top-0 h-60 w-180 bg-[radial-gradient(100%_100%_at_0_0,#050608b8,transparent)] upto-700:w-full"/>}
       <div className="pointer-events-none absolute inset-0 overflow-hidden [text-shadow:0_1px_2px_#000a]">
-        {cam !== 'corner' && pins.map(({ x, i }) => label('turn' + i, colours[x.who], <>{cam === 'ride' ? 'Turn ' : ''}{x.name}<em className="ml-1.5 not-italic text-(--c)">{code(laps, x.who)} {x.margin.toFixed(3)}</em></>))}
+        {cam !== 'corner' && cam !== 'ghost' && pins.map(({ x, i }) => label('turn' + i, colours[x.who], <>{cam === 'ride' ? 'Turn ' : ''}{x.name}<em className="ml-1.5 not-italic text-(--c)">{code(laps, x.who)} {x.margin.toFixed(3)}</em></>))}
         {laps.slice(0, cam === 'corner' ? 3 : 2).map((_, k) => { const q = (cam === 'corner' ? T : next)?.laps[k], turnAt = (cam === 'corner' ? T : next)?.d ?? 0
           return label('brake' + k, colours[k], <>{code(laps, k)} brakes<em className={`ml-1.5 not-italic ${cam === 'corner' ? 'text-(--c)' : 'text-[#ff6474]'}`}>{q?.brake != null ? metres(turnAt - q.brake) : 0} m before</em></>) })}
-        {laps.map((l, k) => label('car' + k, colours[k], <>{code(laps, k)}{cam === 'corner' && ` ${Math.round(l.speed[indexAt(l, at[k])])} km/h`}</>))}
+        {laps.map((l, k) => label('car' + k, colours[k], <>{code(laps, k)}{cam === 'corner' && ` ${Math.round(l.speed[indexAt(l, at[k])])} km/h`}{cam === 'ghost' && k !== follow && <em className="ml-1.5 not-italic text-(--c)">ghost</em>}</>, cam === 'ghost' && k !== follow))}
       </div>
-      <Words {...p} T={T} next={next}/>
+      <Words {...p} seat={seat} lead={lead} ghost={ghost} T={T} next={next}/>
+      {cam === 'ghost' && <Lead laps={laps} colours={colours} me={follow} ghost={ghost} at={at}/>}
+      {inset && <div data-over="" className="pointer-events-none absolute z-2 overflow-hidden rounded-[20px] border border-[#ffffff40] shadow-[0_24px_50px_-20px_#000]" style={{ left: inset.x, top: inset.y, width: inset.w, height: inset.h }}><p className="absolute left-3.5 top-2.5 text-[12px] font-semibold [text-shadow:0_1px_3px_#000]">Helicopter</p></div>}
       {cam === 'ride' && <Mini road={road} colours={colours} at={at[follow]}/>}
       {cam === 'corner' ? T && <TurnTable laps={laps} T={T} colours={colours}/>
-        : <div className={`${laps.length > 2 ? 'of-3 ' : ''}pointer-events-none absolute inset-x-6.5 upto-700:inset-x-3.5 upto-700:bottom-3.5 upto-700:grid upto-700:grid-cols-[repeat(auto-fit,minmax(0,1fr))] upto-700:gap-3 ${cam === 'ride' ? kind === '2d' ? 'top-[27%] bottom-6 flex flex-col justify-between upto-700:top-auto' : 'top-[44%] upto-700:top-auto' : 'bottom-5.5'} `}>
-          {laps.map((l, k) => <Hud key={l.id + k} lap={l} name={who(laps, k)} colour={colours[k]} d={at[k]} small={cam === 'whole' || laps.length > 2}
-            place={cam === 'ride' && kind === '2d' ? laps.length > 2 ? '' : k ? 'mb-[14%]' : '' : k === 1 ? `absolute right-0 ${cam === 'whole' ? 'bottom-0' : 'top-0 [transform:perspective(900px)_rotateY(-20deg)]'}` : k === 2 ? `absolute left-0 ${cam === 'whole' ? 'bottom-34' : 'top-38 [transform:perspective(900px)_rotateY(20deg)]'}` : `absolute left-0 ${cam === 'whole' ? 'bottom-0' : 'top-0 [transform:perspective(900px)_rotateY(20deg)]'}`}/>)}
+        : <div className={`${laps.length > 2 ? 'of-3 ' : ''}pointer-events-none absolute inset-x-6.5 upto-700:inset-x-3.5 upto-700:bottom-3.5 upto-700:grid upto-700:grid-cols-[repeat(auto-fit,minmax(0,1fr))] upto-700:gap-3 ${cam === 'ride' || cam === 'ghost' ? kind === '2d' ? 'top-[27%] bottom-6 flex flex-col justify-between upto-700:top-auto' : 'top-[44%] upto-700:top-auto' : 'bottom-5.5'} `}>
+          {laps.map((l, k) => <Hud key={l.id + k} lap={l} name={who(laps, k)} colour={colours[k]} d={at[k]} small={cam === 'whole' || laps.length > 2} ghost={cam === 'ghost' && k !== follow} panel={kind === '3d'}
+            place={(cam === 'ride' || cam === 'ghost') && kind === '2d' ? laps.length > 2 ? '' : k ? 'mb-[14%]' : '' : k === 1 ? `absolute right-0 ${cam === 'whole' ? 'bottom-0' : 'top-0 [transform:perspective(900px)_rotateY(-20deg)]'}` : k === 2 ? `absolute left-0 ${cam === 'whole' ? 'bottom-34' : 'top-38 [transform:perspective(900px)_rotateY(20deg)]'}` : `absolute left-0 ${cam === 'whole' ? 'bottom-0' : 'top-0 [transform:perspective(900px)_rotateY(20deg)]'}`}/>)}
         </div>}
       {cam === 'ride' && p.gap && <p className="pointer-events-none absolute inset-x-0 bottom-7 text-center [text-shadow:0_0_18px_#000,0_1px_4px_#000] upto-700:bottom-33"><b className="block text-[46px] font-[250] leading-[1.1] tracking-[-.045em] tabular-nums upto-700:text-[32px]">{p.gap.metres.toFixed(p.gap.metres < 100 ? 1 : 0)} m</b>
-        <span className="text-[13px] text-[#c6c9d3]"><b style={{ color: colours[p.gap.ahead] }}>{code(laps, p.gap.ahead)}</b> ahead · {p.gap.seconds.toFixed(3)} s</span></p>}
+        <span className="text-[13px] text-[#c6c9d3]"><b style={{ color: ink(colours[p.gap.ahead]) }}>{code(laps, p.gap.ahead)}</b> ahead · {p.gap.seconds.toFixed(3)} s</span></p>}
+      {kind === '3d' && <a className="absolute right-6 bottom-1.5 z-2 text-[10.5px] text-[#ffffff9c] no-underline hover:underline [text-shadow:0_1px_2px_#000] upto-700:right-4 upto-700:bottom-0 upto-700:text-[9.5px]" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>}
+      {building && <p className="absolute inset-x-0 bottom-[46%] text-center text-[14px] text-[#d6d9e2] [text-shadow:0_1px_4px_#000]" role="status">Building the circuit…</p>}
       {slow && <p className="absolute left-1/2 bottom-4 -translate-x-1/2 z-4 flex items-center gap-3 rounded-2xl border border-line bg-[#0b0d13f0] px-4 py-2.5 text-[13px] upto-700:inset-x-3 upto-700:translate-x-0" role="status">{slow}
         {kind === '3d' && <button type="button" className="font-bold cursor-pointer whitespace-nowrap underline underline-offset-3" onClick={() => { setSlow(null); choose('2d') }}>Show 2D</button>}<button type="button" className="text-muted text-[17px] leading-none cursor-pointer" aria-label="Close" onClick={() => setSlow(null)}>×</button></p>}
     </div>
@@ -144,20 +161,26 @@ function put(spots: Spot[], els: Map<string, HTMLElement>, width: number, cam: C
 }
 
 /** What the picture shows, in one large line and one small one. */
-function Words({ road, laps, colours, event, at, cam, turn, setTurn, follow, mode, view: { kind }, T, next }: Props & { T?: Turn; next?: Turn }) {
-  const light = kind === '3d' ? 'wall' : 'light', name = (k: number) => <b style={{ color: colours[k] }}>{code(laps, k)}</b>
+function Words({ road, laps, colours, event, at, cam, turn, setTurn, follow, mode, seat, lead, ghost, view: { kind }, T, next }: Props & { lead: number; ghost: number; T?: Turn; next?: Turn }) {
+  const light = kind === '3d' ? cam === 'ride' ? 'line' : 'wall' : 'light', name = (k: number) => <b style={{ color: ink(colours[k]) }}>{code(laps, k)}</b>
   let eye: ReactNode, big: ReactNode, small: ReactNode
   const ramp = <i className="mx-1.5 inline-block h-2 w-20 rounded-[3px] align-[-1px]" style={{ background: `linear-gradient(90deg, ${RAMP.join(', ')})` }}/>
-  const key = mode === 'speed' ? <>The road is dark where the car is slow{ramp}and light where it is fast.</> : mode === 'gear' ? <>The road: gear 1{ramp}gear 8.</> : mode === 'braking' ? 'The road is red where the car on that side brakes.' : null
+  const road_ = kind === '3d' && cam === 'ride' ? 'line' : 'road', key = mode === 'speed' ? <>The {road_} is dark where the car is slow{ramp}and light where it is fast.</> : mode === 'gear' ? <>The {road_}: gear 1{ramp}gear 8.</> : mode === 'braking' ? `The ${road_} is red where the car on ${kind === '3d' ? 'it' : 'that side'} brakes.` : null, near = Math.abs(lead) < 1.5
   if (cam === 'ride') {
     const s = at[follow], to = next?.d ?? road.L, [a, b] = next?.laps ?? [], later = a?.brake != null && b?.brake != null ? metres(a.brake - b.brake) : 0, up = Math.round(road.height(to) - road.height(s))
     eye = 'Next'; big = <>{next ? `Turn ${next.name}` : 'The line'} <span className="text-muted">in {Math.max(0, Math.round(to - s))} m</span></>
     small = key ?? (next && a?.brake != null && b?.brake != null ? <>Where the {light} turns red, they brake: {later ? <>{name(later > 0 ? 0 : 1)} about {Math.abs(later)} m later.</> : 'both at the same point.'}</>
-      : next && a && (a.brake != null) !== (b?.brake != null) && b ? <>Only {name(a.brake != null ? 0 : 1)} brakes for it.</> : up >= 12 ? `Up the hill: ${up} m of climb.` : up <= -12 ? `Down the hill: ${-up} m.` : kind === '3d' ? 'The higher the wall, the faster the car. Red: braking.' : 'The wider the light, the faster the car. Red: braking.')
+      : next && a && (a.brake != null) !== (b?.brake != null) && b ? <>Only {name(a.brake != null ? 0 : 1)} brakes for it.</> : up >= 12 ? `Up the hill: ${up} m of climb.` : up <= -12 ? `Down the hill: ${-up} m.` : kind === '3d' ? 'The line under each car has the colour of the driver who gains there. Red: braking.' : 'The wider the light, the faster the car. Red: braking.')
+  } else if (cam === 'ghost') {
+    const to = next?.d ?? road.L, side = seat === 'onboard'
+    eye = `${next ? `Turn ${next.name}` : 'The line'} in ${Math.max(0, Math.round(to - at[follow]))} m`
+    big = near ? <>{who(laps, ghost)}’s ghost is <span className="text-[#d3d6df]">right with you</span></> : <>{who(laps, ghost)}’s ghost is <span className="text-[#d3d6df]">{lead > 0 ? 'in front of you' : 'behind you'}</span></>
+    small = side && lead < -1.5 && kind === '3d' ? 'It can’t be seen from the car, so the helicopter picture opens in the corner. It closes when the ghost is in front again.'
+      : side ? next && next.laps.some(l => l.brake != null) ? `Both laps started at the same moment. The lines across the road are where each of them starts to brake for turn ${next.name}.` : 'Both laps started at the same moment, and both cars drive on the same line.'
+      : 'Seen from above, so a ghost next to you or behind you stays in the picture. The cars can drive through each other.'
   } else if (cam === 'whole') {
     const ends = laps.map(l => l.t[l.t.length - 1]), best = ends.indexOf(Math.min(...ends)), mine = road.turns.filter(x => x.who === best).sort((x, y) => y.margin - x.margin)[0]
-    const times = Math.max(1, Math.min(8, Math.round(.27 * road.size / (road.climb || 1))))
-    eye = kind === '3d' ? road.climb ? <>{event}, {Math.round(road.climb)} m of climb{times > 1 ? `, drawn ${['', '', 'twice', 'three times', 'four times', 'five times', 'six times', 'seven times', 'eight times'][times]} as high` : ''}</> : `${event}` : `${event}, from above`
+eye = kind === '3d' ? road.climb ? <>{event}, {Math.round(road.climb)} m of climb</> : `${event}` : `${event}, from above`
     big = mine ? `${who(laps, best)} wins it in turn ${mine.name}` : who(laps, best) + ' is quicker'
     small = key ?? `${kind === '3d' ? 'Height' : 'Width'} of the ${light}: speed. Colour: who gained time there. Red: braking.`
   } else if (T) {
@@ -166,7 +189,7 @@ function Words({ road, laps, colours, event, at, cam, turn, setTurn, follow, mod
     big = <>{who(laps, T.who)} {T.margin.toFixed(3)} s <span className="text-muted">gained here</span></>
     small = <>Cars close together: slow. Far apart: fast. The road shows the pedals: <b className="text-[#ff5566]">brake</b>, <b className="text-[#2ee07f]">throttle</b>, neither.</>
   }
-  return <div data-over="" className="pointer-events-none absolute left-7 top-6 max-w-[620px] upto-700:inset-x-4.5 upto-700:top-4" onPointerDown={e => e.stopPropagation()}><p className="eyebrow [&&]:mb-0 text-muted">{eye}</p><p className="text-[40px] font-[250] leading-[1.1] tracking-[-.045em] tabular-nums [text-shadow:0_0_18px_#000,0_1px_4px_#000] upto-700:text-[27px]">{big}</p><p className={`mt-1 text-[14px] text-[#d6d9e2] upto-700:text-[12.5px] ${cam === 'ride' ? 'max-w-[400px]' : ''}`}>{small}</p></div>
+  return <div data-over="" className="pointer-events-none absolute left-7 top-6 max-w-[620px] upto-700:inset-x-4.5 upto-700:top-4" onPointerDown={e => e.stopPropagation()}><p className="eyebrow [&&]:mb-0 text-muted">{eye}</p><p className="text-[40px] font-[250] leading-[1.1] tracking-[-.045em] tabular-nums [text-shadow:0_0_18px_#000,0_1px_4px_#000] upto-700:text-[27px]">{big}</p><p className={`mt-1 text-[14px] text-[#d6d9e2] upto-700:text-[12.5px] ${cam === 'ride' || cam === 'ghost' ? 'max-w-[400px]' : ''}`}>{small}</p></div>
 }
 
 /** The circuit in small, in the colours of who gained where, with the car on it. */
@@ -176,15 +199,23 @@ function Mini({ road, colours, at }: { road: Road; colours: string[]; at: number
     const to = (s: number) => { const p = road.at(s).p; return [(p[0] - x0) * k + 8, (-p[1] - y0) * k + 8] }
     const paths: { c: string; d: string }[] = []; for (let i = 0; i < n; i++) { const s = i / n * road.L, c = colours[road.won(s)], last = paths.at(-1), p = to(s), q = to(s + road.L / n); if (last?.c === c) last.d += `L${q}`; else paths.push({ c, d: `M${p}L${q}` }) }
     return { paths, to } }, [road, colours]), [x, y] = to(at)
-  return <svg className="pointer-events-none absolute left-115 top-6 upto-900:hidden" width="140" height="94" aria-hidden="true">{paths.map((p, i) => <path key={i} d={p.d} fill="none" stroke={p.c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>)}<circle cx={x} cy={y} r="6.5" fill="#fff" stroke="#07090e" strokeWidth="2.5"/></svg>
+  return <svg className="pointer-events-none absolute left-7 top-33 upto-900:hidden" width="140" height="94" aria-hidden="true">{paths.map((p, i) => <path key={i} d={p.d} fill="none" stroke={p.c} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/>)}<circle cx={x} cy={y} r="6.5" fill="#fff" stroke="#07090e" strokeWidth="2.5"/></svg>
+}
+
+/** How far the ghost is in front or behind, in metres and in the seconds that takes. */
+function Lead({ laps, colours, me, ghost, at }: { laps: Lap[]; colours: string[]; me: number; ghost: number; at: number[] }) {
+  const m = at[ghost] - at[me], front = m > 0 ? ghost : me, back = m > 0 ? me : ghost, seconds = Math.abs(timeAt(laps[back], at[front]) - timeAt(laps[back], at[back]))
+  return <div className="pointer-events-none absolute left-1/2 top-21 -translate-x-1/2 rounded-[18px] border border-[#ffffff14] bg-[#07090e8c] px-5 pt-1.5 pb-3.5 text-center upto-1280:top-6 upto-900:top-34 upto-900:left-3.5 upto-900:translate-x-0 upto-900:px-3.5 upto-900:text-left"><b className="block text-[50px] font-[250] leading-[1.08] tracking-[-.045em] tabular-nums upto-700:text-[36px]">{Math.abs(m).toFixed(Math.abs(m) < 100 ? 1 : 0)} m</b>
+    <span className="text-[13.5px] text-[#d0d3dc]"><b style={{ color: ink(colours[front]) }}>{code(laps, front)}</b> ahead · {seconds.toFixed(3)} s</span>
+    <span className="relative mx-auto mt-2.5 block h-1.5 w-75 rounded-[4px] bg-[#ffffff33] upto-900:mx-0 upto-700:w-50" aria-hidden="true"><i className="absolute left-1/2 -top-1 -ml-px h-3.5 w-0.5 bg-white"/><i className="absolute top-0 h-1.5 rounded-[4px]" style={{ [m > 0 ? 'left' : 'right']: '50%', width: `${Math.min(50, Math.abs(m) * 2.5)}%`, background: colours[ghost] }}/></span></div>
 }
 
 /** What a car does right now: speed, gear and pedals. */
-function Hud({ lap, name, colour, d, small, place }: { lap: Lap; name: string; colour: string; d: number; small: boolean; place: string }) {
+function Hud({ lap, name, colour, d, small, ghost, panel, place }: { lap: Lap; name: string; colour: string; d: number; small: boolean; ghost: boolean; panel: boolean; place: string }) {
   const k = indexAt(lap, d), thr = Math.round(Math.max(0, Math.min(100, lap.throttle[k]))), gear = lap.gear[k], bar = 'block h-1.75 overflow-hidden rounded-[5px] bg-[#ffffff1c]'
-  return <div className={`${place} ${small ? 'w-52' : 'w-67'} [text-shadow:0_0_14px_#000c,0_1px_3px_#000a] upto-700:static upto-700:w-auto upto-700:[transform:none] upto-700:m-0`}>
-    <p className="flex items-center gap-2 text-[14px] font-bold upto-700:text-[12.5px]"><i className="h-4.25 w-1 rounded-[2px]" style={{ background: colour }}/><span className="truncate">{name}</span></p>
-    <p className="flex items-end gap-2"><b className={`${small ? 'text-[56px]' : 'text-[78px]'} font-extralight leading-[.98] tracking-[-.065em] tabular-nums upto-700:text-[42px]`}>{Math.round(lap.speed[k])}</b><small className="pb-2.5 text-[12.5px] text-muted upto-700:pb-1 upto-700:text-[11px]">km/h</small>
+  return <div className={`${place} ${small ? 'w-56' : 'w-73'} ${panel ? 'rounded-[18px] border border-[#ffffff14] bg-[#07090ea8] px-3.5 py-3 upto-700:rounded-[15px] upto-700:px-2.5 upto-700:py-2' : ''} [text-shadow:0_0_14px_#000c,0_1px_3px_#000a] upto-700:static upto-700:w-auto upto-700:[transform:none] upto-700:m-0`}>
+    <p className="flex items-center gap-2 text-[14px] font-bold upto-700:text-[12.5px]"><i className={ghost ? 'h-4.25 w-1.75 rounded-[2px] border-[1.5px] border-dashed' : 'h-4.25 w-1 rounded-[2px]'} style={ghost ? { borderColor: colour } : { background: colour }}/><span className="truncate">{name}</span>{ghost && <i className="rounded-[7px] border border-[#ffffff40] px-2 py-0.5 text-[10.5px] font-bold not-italic uppercase tracking-[.08em] text-[#b0b3bf] upto-700:px-1.5 upto-700:text-[9px]">Ghost</i>}</p>
+    <p className="flex items-end gap-2"><b className={`${small ? 'text-[56px]' : 'text-[78px]'} font-extralight leading-[.98] tracking-[-.065em] tabular-nums upto-700:text-[42px] ${ghost ? 'text-transparent [-webkit-text-stroke:1.6px_#ffffffe0] [text-shadow:none] upto-700:[-webkit-text-stroke-width:1px]' : ''}`}>{Math.round(lap.speed[k])}</b><small className="pb-2.5 text-[12.5px] text-muted upto-700:pb-1 upto-700:text-[11px]">km/h</small>
       {gear != null && <span className={`ml-auto ${small ? 'text-[24px]' : 'text-[34px]'} pb-1 font-light leading-none tabular-nums upto-700:text-[20px]`}><small className="mr-1.5 text-[10.5px] font-bold tracking-[.12em] text-muted upto-700:mr-1 upto-700:text-[9px] upto-700:tracking-[.06em] [.of-3_&]:upto-700:hidden">GEAR</small>{gear}</span>}</p>
     <div className="mt-2 grid grid-cols-2 gap-2 text-[11px] text-muted"><p><span className={bar}><i className="block h-full rounded-[5px] bg-[#2ee07f]" style={{ width: `${thr}%` }}/></span>throttle<span className="upto-700:hidden"> {thr} %</span></p><p><span className={bar}><i className="block h-full rounded-[5px] bg-[#ff3b4e]" style={{ width: lap.brake[k] ? '100%' : 0 }}/></span>brake</p></div>
   </div>

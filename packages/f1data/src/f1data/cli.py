@@ -9,6 +9,7 @@
     f1data race      download EVENT (every source for one race weekend)
     f1data tyres     check | update (Pirelli compounds per Grand Prix)
     f1data f1db      download | tables | drawings | report | verify (F1DB release: qualifying times, circuit drawings)
+    f1data surroundings download | build (what stands around every circuit: OpenStreetMap, land heights, road widths)
     f1data verify    every source
 
 This is the only process that writes the archive's source data (the prediction
@@ -20,7 +21,7 @@ import json
 from pathlib import Path
 import sys
 
-from . import audit, f1db, fia, jolpica, labels, lapfill, openf1, openmeteo, race, reference, sessions, tyres
+from . import audit, f1db, fia, jolpica, labels, lapfill, openf1, openmeteo, race, reference, sessions, surroundings, tyres
 from .paths import default_data_root
 
 
@@ -31,7 +32,7 @@ def build_parser():
     parser = argparse.ArgumentParser(prog="f1data", description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
     commands = parser.add_subparsers(dest="source", required=True, metavar="SOURCE")
-    for module in (sessions, jolpica, openmeteo, fia, f1db, reference, labels, race, tyres, openf1, lapfill):
+    for module in (sessions, jolpica, openmeteo, fia, f1db, reference, labels, race, tyres, openf1, lapfill, surroundings):
         module.register(commands, common)
     everything = commands.add_parser("verify", parents=[common], help="verify every source")
     everything.set_defaults(handler=verify_all)

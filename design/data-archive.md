@@ -25,6 +25,9 @@ archive is the long-term source of record for historical data.
 | F1DB | 1950–2026, a pinned release | Circuit facts and drawings, engines, retirement causes, early qualifying times and fastest laps | CC BY 4.0 |
 | bacinger/f1-circuits | All circuits | Locations and outlines | MIT |
 | Natural Earth | – | Land outlines | Public domain |
+| OpenStreetMap | Every circuit since 2018 | What stands around the track: buildings, woods, water, roads, walls | ODbL 1.0, credit on the page |
+| Terrain tiles (Mapzen, on AWS) | Every circuit since 2018 | Height of the land | Open data, credit to its sources |
+| racetrack-database (TU Munich) | Many of the circuits | Width of the road | LGPL 3.0 |
 
 Sessions that F1's archive lost in its 2024 server migration (most of 2022) are
 served by the FastF1 mirror (`livetiming-mirror.fastf1.dev`); the access check
@@ -96,6 +99,7 @@ data/
     fia/index/<season>.json             every listed document: event, number, title, category, time
     fia/pdf/<season>/<event>/doc-NNN-<title>.pdf
     f1db/, openf1/, bacinger/, naturalearth/   source files unchanged, with the tables built from them
+    surroundings/{osm,land,widths}/     maps, height tiles and road widths around every circuit; manifest.json
     fia/tables/*.parquet                pu_usage, rnc_usage, car_updates, tyre_nominations, entry_lists,
                                         collision_decisions
 ```
@@ -162,6 +166,17 @@ classDiagram
     fia_extract --> paths
     audit --> storage
 ```
+
+## Surroundings of the circuits
+
+`f1data surroundings download` fetches the map, the height tiles and the road widths around every circuit; `f1data surroundings build`
+makes one file per layout for the lap explorer (`frontend/public/surroundings`):
+
+1. The measured outline of the layout is turned and moved onto the map, never stretched.
+2. The middle of the road and its width come from the racetrack database, else from the map, else from the outline and a usual width.
+3. The cars' line is the one that bends least within the road.
+4. Buildings, ground, roads, walls and trees within 380 m, and the land's height within 1.3 km, are written in the outline's own frame.
+5. Rails are added where the map has none, further away on the outside of bends.
 
 ## Integrity
 

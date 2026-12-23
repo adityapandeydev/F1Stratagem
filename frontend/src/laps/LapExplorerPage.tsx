@@ -20,7 +20,7 @@ import { useTitle } from '../ui/title'
 import { Choose, defaultLap } from './Choose'
 import { usePlayback } from './clock'
 import { distAt, lapClock, lapLabel, makeLap, sectorTimes, SESSION_NAMES, timeAt, type Lap } from './lapMath'
-import type { Cam } from './look'
+import type { Cam, Seat } from './look'
 import { reason, Road, type Mode, type Turn } from './road'
 import { Choice, code, Stage, useKind, who } from './Stage'
 import { Strip } from './Strip'
@@ -136,9 +136,10 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
 }) {
   const road = useMemo(() => map && map.kind !== 'outline' && map.points.length > 3 && laps.length > 1 ? new Road(map, laps, length) : null, [map, laps, length])
   const turns = road?.turns ?? NONE, ends = laps.map(l => l.t[l.t.length - 1]), tMax = ends.length ? Math.max(...ends) : 1, first = ends.length ? Math.min(...ends) : 1
-  const [cam, setCamera] = useState<Cam>('ride'), [turn, setTurnNo] = useState(0), [behind, setBehind] = useState(0), [mode, setMode] = useState<Mode>('faster'), view = useKind()
+  const [cam, setCamera] = useState<Cam>('ride'), [turn, setTurnNo] = useState(0), [behind, setBehind] = useState(0), [seat, setSeat] = useState<Seat>('onboard'), [mode, setMode] = useState<Mode>('faster'), view = useKind()
   const [axis, setAxis] = useState<'distance' | 'time'>('distance'), [stacked, setStacked] = useState(false)
   const stage = useRef<HTMLDivElement>(null), follow = Math.min(behind, Math.max(0, laps.length - 1))
+  const wet = d.sessions.find(x => x.session === laps[0]?.info.session)?.wet ?? false, scene = useMemo(() => ({ layout: map?.layout_id ?? '', rotation: map?.rotation ?? 0, circuit: d.event.circuit_id, date: d.event.date, wet }), [map, d.event, wet])
   const ids = laps.map(l => l.id).join(), shown = useRef(ids)
 
   // a frozen corner plays round and round; a lap stops at the line
@@ -175,11 +176,11 @@ function Explorer({ d, laps, colours, map, length, lines, setLap, loading, error
     {error && <ErrorState message={error}/>}
     {choose}
     {laps.length < 2 ? <Empty>Pick a second lap to compare.</Empty> : <>
-      <div ref={stage} className="scroll-mt-4">{road ? <Stage road={road} laps={laps} colours={colours} event={d.event.name} at={at} clock={beat} places={places} playing={playing} cam={cam} setCam={setCam} turn={frozen ?? 0} setTurn={i => freeze(i)}
+      <div ref={stage} className="scroll-mt-4">{road ? <Stage road={road} laps={laps} colours={colours} event={d.event.name} at={at} clock={beat} places={places} playing={playing} cam={cam} setCam={setCam} seat={seat} setSeat={setSeat} scene={scene} turn={frozen ?? 0} setTurn={i => freeze(i)}
         follow={follow} mode={mode} setMode={setMode} view={view} gap={gap} onScrub={go}/>
         : <Empty>No measured map of this layout yet, so there is no picture of the lap. The graph below plays all the same.</Empty>}</div>
       <Strip laps={laps} turns={turns} length={length} height={road && road.climb ? m => road.height(Math.min(m, length - 1)) : null} d={at[follow]} frozen={frozen} playing={playing} play={play}
-        go={m => { if (frozen != null && road) { const i = road.turnOf(Math.min(m, length - 1)); if (i !== frozen) freeze(i) } else go(m) }} nudge={s => { setPlaying(false); setT(Math.max(0, Math.min(tMax, t + s))) }} rate={rate} setRate={setRate} follow={follow} setFollow={setBehind}/>
+        go={m => { if (frozen != null && road) { const i = road.turnOf(Math.min(m, length - 1)); if (i !== frozen) freeze(i) } else go(m) }} nudge={s => { setPlaying(false); setT(Math.max(0, Math.min(tMax, t + s))) }} rate={rate} setRate={setRate} follow={follow} setFollow={setBehind} ride={cam === 'ghost' ? 'with' : 'behind'}/>
       <div className="mt-6 grid gap-6">
         {cards}
         <Card eyebrow={`Telemetry · ${versus(laps)}`} title="Speed, pedals, gear and the gap" table={false}

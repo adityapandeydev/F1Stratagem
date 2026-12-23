@@ -1,6 +1,8 @@
 import type { Mode } from './road'
 
-export type Cam = 'ride' | 'whole' | 'corner'
+export type Cam = 'ride' | 'ghost' | 'whole' | 'corner'
+/** The ghost car is seen from the car itself or from above. */
+export type Seat = 'onboard' | 'above'
 /** One picture of the lap: which camera, where every car is, and what the road shows. */
 export type Look = {
   cam: Cam
@@ -15,6 +17,9 @@ export type Look = {
   pedals: boolean
   /** how far the reader has turned and tilted the whole lap or the corner (degrees) */
   yaw: number; tilt: number
+  seat: Seat
+  /** where a small second picture from above goes (CSS pixels): the ghost is behind, so the car itself does not show it */
+  inset: { x: number; y: number; w: number; h: number } | null
 }
 /** Where something of the picture is on the screen (CSS pixels), for the labels over it. */
 export type Spot = { id: string; x: number; y: number; on: boolean }
@@ -24,6 +29,10 @@ export interface Drawing {
   /** the point of the lap (m) nearest to a place on the screen, when one is near */
   near(x: number, y: number): number | null
   destroy(): void
+}
+/** Whether this browser draws WebGL2 on a graphics chip. */
+export function canDraw3D(): boolean {
+  try { const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true }); gl?.getExtension('WEBGL_lose_context')?.loseContext(); return !!gl } catch { return false }
 }
 /** Seconds between two cars of a frozen corner. */
 export const EVERY = .3

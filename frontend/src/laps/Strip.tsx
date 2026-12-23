@@ -8,10 +8,10 @@ import { Choice, code, who } from './Stage'
 
 const H = 104, MID = 46
 
-export function Strip({ laps, turns, length, height, d, frozen, playing, play, go, nudge, rate, setRate, follow, setFollow }: {
+export function Strip({ laps, turns, length, height, d, frozen, playing, play, go, nudge, rate, setRate, follow, setFollow, ride }: {
   laps: Lap[]; turns: Turn[]; length: number; height: ((m: number) => number) | null; d: number; frozen: number | null; playing: boolean; play: () => void
   /** to a point of the lap (m); a frozen corner: to the turn there */
-  go: (d: number) => void; nudge: (seconds: number) => void; rate: number; setRate: (r: number) => void; follow: number; setFollow: (k: number) => void
+  go: (d: number) => void; nudge: (seconds: number) => void; rate: number; setRate: (r: number) => void; follow: number; setFollow: (k: number) => void; ride: 'with' | 'behind'
 }) {
   const [box, W] = useWidth<HTMLDivElement>(240, 1400), drag = useRef(false), x = (m: number) => m / length * W
   const most = Math.max(.001, ...turns.map(t => t.margin)), at = (e: PointerEvent) => { const r = box.current!.getBoundingClientRect(); return Math.max(0, Math.min(length, (e.clientX - r.left) / r.width * length)) }
@@ -38,7 +38,7 @@ export function Strip({ laps, turns, length, height, d, frozen, playing, play, g
     <div className="col-span-2 flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 text-[12.5px] text-muted min-[701px]:pl-18.5">
       <span className="min-w-0 flex-1 basis-80 leading-normal">{turns.length ? <>Every turn of the lap: <b style={{ color: laps[0].colour }}>up, {who(laps, 0)} gains</b>; {laps.slice(1).map((l, k) => <span key={l.id}>{k > 0 && ' or '}<b style={{ color: l.colour }}>{k ? '' : 'down, '}{who(laps, k + 1)}</b></span>)}<b style={{ color: laps.length > 2 ? undefined : laps[1].colour }}> gains</b>.{height && ' Below: the height of the road.'}</> : `${timeAt(laps[0], d).toFixed(1)} s into the lap`}</span>
       <span className="flex flex-wrap gap-2.5"><Choice label="Playback speed" value={rate} change={setRate} items={[[.5, '½×'], [1, '1×'], [2, '2×']]}/>
-        {height && <Choice label="Ride behind" value={follow} change={setFollow} items={laps.map((_, k) => [k, `Behind ${code(laps, k)}`] as const)}/>}</span>
+        {<Choice label={ride === 'with' ? 'The car to ride with' : 'Ride behind'} value={follow} change={setFollow} items={laps.map((_, k) => [k, `${ride === 'with' ? 'Ride with' : 'Behind'} ${code(laps, k)}`] as const)}/>}</span>
     </div>
   </section>
 }

@@ -2,7 +2,7 @@
 // the road is painted once, piece by piece, and the pieces move past; the whole lap and a frozen corner are one picture. Only the cars
 // are placed anew every time, so it runs on devices that cannot draw the 3D version.
 import { timeAt } from './lapMath'
-import { EVERY, lane, type Drawing, type Look, type Spot } from './look'
+import { EVERY, lane, lane as side, type Drawing, type Look, type Spot } from './look'
 import { norm, rgb, sub, wallColour, type Mode, type Road, type V3 } from './road'
 
 type P2 = [number, number]
@@ -108,10 +108,10 @@ export class Flat2D implements Drawing {
       c.lineWidth = o.edge * 3; for (let j = -4; j < 4; j++) { c.strokeStyle = j % 2 ? '#e9ebf2' : '#e2243b'; c.beginPath(); for (let q = 0; q <= 4; q++) c.lineTo(...E.at(d + j * 4 + q, (z > 0 ? -1 : 1) * (h + .5))); c.stroke() } }
   }
 
-  frame(o: Look): Spot[] { const c = this.x; c.setTransform(this.k, 0, 0, this.k, 0, 0); if (o.cam !== 'ride') this.ang = null; return o.cam === 'ride' ? this.ride(o) : o.cam === 'whole' ? this.whole(o) : this.corner(o) }
+  frame(o: Look): Spot[] { const c = this.x; c.setTransform(this.k, 0, 0, this.k, 0, 0); if (o.cam !== 'ride' && o.cam !== 'ghost') this.ang = null; return o.cam === 'ride' || o.cam === 'ghost' ? this.ride(o) : o.cam === 'whole' ? this.whole(o) : this.corner(o) }
 
   private ride(o: Look): Spot[] {
-    const { road, C, w, h, x: c } = this, s = o.at[o.follow], n = C.length, small = w < 700, zoom = small ? 2.1 : Math.max(2.6, Math.min(4.2, w / 395)), half = Math.max(7, Math.min(12.5, road.tight * .8))
+    const { road, C, w, h, x: c } = this, s = o.at[o.follow], n = C.length, ghost = (k: number) => o.cam === 'ghost' && k !== o.follow, lane = (k: number, n: number) => o.cam === 'ghost' ? 0 : side(k, n), small = w < 700, zoom = small ? 2.1 : Math.max(2.6, Math.min(4.2, w / 395)), half = Math.max(7, Math.min(12.5, road.tight * .8))
     // the road ahead points to the right; the direction follows a tight turn with a little delay
     const f = sub(road.at(s + 70).p, road.at(s - 40).p), want = Math.atan2(f[1], f[0]), d = this.ang == null ? 0 : ((want - this.ang + 3 * Math.PI) % (2 * Math.PI)) - Math.PI
     this.ang = this.ang == null || Math.abs(d) > 1.2 ? want : this.ang + d * .12
@@ -122,7 +122,8 @@ export class Flat2D implements Drawing {
     for (const layer of ['light', 'road'] as const) for (const p of show) { const [x, y] = E.to(p.centre); c.save(); c.translate(x, y); c.rotate(v.angle); c.drawImage(p[layer], -p.size[0] / 2, -p.size[1] / 2, p.size[0], p.size[1]); c.restore() }
     const at = o.at.map((q, k) => E.at(q, lane(k, n) * half)), size = (n > 2 ? 2.9 : 4.3) * half / 12.5
     at.forEach((_, k) => { c.strokeStyle = mix(C[k], 1); c.lineWidth = Math.max(1.5, zoom * .5); for (let q = 0; q < 70; q += 5) { c.globalAlpha = .7 * (1 - q / 70); c.beginPath(); for (const e of [-.8, .8]) { c.moveTo(...E.at(o.at[k] - q, lane(k, n) * half + e * size)); c.lineTo(...E.at(o.at[k] - q - 5, lane(k, n) * half + e * size)) } c.stroke() } }); c.globalAlpha = 1
-    at.forEach((p, k) => this.sprites.put(c, p, E.turn(o.at[k]), size * zoom, C[k], this.k)); this.hits = []
+    // a ghost is see-through and lies under the car the reader follows
+    at.map((p, k) => ({ p, k })).sort((a, b) => +ghost(b.k) - +ghost(a.k)).forEach(({ p, k }) => { c.globalAlpha = ghost(k) ? .45 : 1; this.sprites.put(c, p, E.turn(o.at[k]), size * zoom, C[k], this.k) }); c.globalAlpha = 1; this.hits = []
     const inside = ([x, y]: P2, m = 0) => x > -m && x < w + m && y > -m && y < h + m, next = road.turns.findIndex(t => t.d > s)
     // of three cars the middle one has its name in front of it: over it is another car
     return [...at.map((p, k) => { const ahead = n > 2 && k === 1 && !small; return { id: 'car' + k, x: p[0] + (ahead ? size * zoom * 3 + 34 : 0), y: p[1] + (ahead ? 34 : 0), on: inside(p) } }),

@@ -213,13 +213,27 @@ and keeps each car's trail of its current and previous lap in the page only.
 Two or three laps of one weekend side by side: qualifying laps and runs from 2018, race and sprint laps from 2025. Everything follows
 one playback time.
 
-- **The road**, in 2D or 3D. The reader rides along behind a car, sees the whole circuit, or freezes one corner, where every lap
-  enters at the same moment. The road is coloured by who is faster, speed, gear or braking.
+- **The road**, in 2D or 3D. The reader rides along behind a car, sits in one car with the other as a see-through ghost on the same
+  line, sees the whole circuit, or freezes one corner, where every lap enters at the same moment. The road is coloured by who is faster, speed, gear or braking.
 - **The lap turn by turn:** a bar for each turn with who gained and how much. A click opens the turn with its braking point,
   slowest speed and return to the throttle for each lap.
 - **Cards below:** the time sector by sector, where the lap was won and why, and speed, pedals, gear and gap against distance.
 
-3D needs WebGL 2 and is drawn by `laps/scene3d.ts` without a library. A browser without it gets 2D. The choice is remembered on the
+3D shows the circuit as it stands: land, buildings, grandstands, woods, water and walls around the road, the sun of that place and
+date, night races under lights and a wet road after rain. `laps/world/` draws it with three.js, which is loaded only when 3D is shown:
+
+| Part | Does |
+|---|---|
+| `place.ts` | Reads the circuit's file from `public/surroundings`, one per layout, made by [`f1data surroundings build`](data-archive.md#surroundings-of-the-circuits) |
+| `course.ts` | The road's middle and height, the cars' line, the land fitted to the road, a bridge where a lap crosses itself |
+| `ground.ts`, `sky.ts`, `things.ts` | Land and road, sky and sun, everything that stands beside the road |
+| `cars.ts` | One car model of our own in every team's colour, solid or as a ghost |
+| `World.ts` | The cameras and what is drawn in each frame |
+
+The car, the trees and the ground pictures are made by the scripts in `frontend/models` (Blender and Python). The credit to
+OpenStreetMap stands on the picture, as its licence asks. A layout without a file is drawn as a road on open land.
+
+3D needs WebGL 2. A browser without it gets 2D. The choice is remembered on the
 device. On a slow device the picture is drawn at a lower resolution while it plays and sharp when it stands.
 
 The laps are in the address, so a comparison can be linked. Two laps compared in Analysis open here with one click.

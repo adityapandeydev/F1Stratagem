@@ -192,6 +192,10 @@ cd frontend; bun run build                  # type check and production build
 | [Open-Meteo](https://open-meteo.com/) | Observed weather, climate and forecasts | CC BY 4.0 |
 | [FIA](https://www.fia.com/documents) | Car presentations, entry lists, tyre nominations, penalties | All rights reserved; documents are not redistributed |
 | [bacinger/f1-circuits](https://github.com/bacinger/f1-circuits) | Circuit locations and outlines | MIT |
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | What stands around the circuits | ODbL 1.0, © OpenStreetMap contributors |
+| [Terrain tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) | Height of the land around the circuits | Open data, see its list of sources |
+| [racetrack-database](https://github.com/TUMFTM/racetrack-database) | Width of the road at many circuits | LGPL 3.0 |
+| [Poly Haven](https://polyhaven.com/license) | Pictures of ground, sky and a fir tree | CC0 |
 
 Weather data by Open-Meteo.com.
 
