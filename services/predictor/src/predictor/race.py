@@ -257,6 +257,7 @@ class RaceModel:
         self.overtaking = overtaking
         self.detailed_retirements = detailed_retirements
         self.published_grid = False  # True: the published starting grid replaces the qualifying order once out
+        self.grid_form = False       # True: the simulated grid has the qualifying forecast's correction (forecasts only)
         self.known_penalties = False  # True: grid penalties published by the cutoff applied until then
         self._passes = {}           # race session -> race_passes(...)
         self.retirements = DetailedRetirements() if detailed_retirements else RetirementModel()
@@ -339,6 +340,9 @@ class RaceModel:
         design = np.vstack([designs["Q"], designs["R"]])
         size = len(example.driver_numbers)
         mean, cov = design @ state.mean, design @ state.cov @ design.T
+        if self.grid_form:
+            from .qualifying_form import correction
+            mean[:size] += correction(view, example, mean[:size], lambda event: pace.circuit(view, event))
         joint = rng.multivariate_normal(mean, cov + 1e-9 * np.eye(2 * size), size=count, method="cholesky")
         qualifying, race = joint[:, :size], joint[:, size:]
         dof = pace.hyper.robust_dof if pace.robust else 0.0

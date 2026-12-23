@@ -290,7 +290,8 @@ PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "
 # Before the weekend (2026-12-23, 3 seed batches, 2021-2025): the race day values of tyre wear and
 # passes after a stop in its strategy simulator: RPS -0.000040 [-0.000064, -0.000015], winner and
 # outcome log loss level. With the narrower pace spread too: -0.000068 [-0.000158, +0.000021], not used.
-RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "pre_weekend": "race_mix3fwp2apkw", "last": "race_mix_partition_v2",
+# On top of it the simulated grid has the qualifying forecast's correction: RPS -0.000049 [-0.000087, -0.000013], no season worse by more than 0.000008
+RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "pre_weekend": "race_mix3fwp2apkwf", "last": "race_mix_partition_v2",
                   "after_grid": "race_mix_partition_v2g"}
 
 PACE_FIXES = ("P1", "P2", "P3", "P4")   # docs/model-completion/PACE/spec.md
@@ -710,8 +711,8 @@ def model_registry():
             "race_mix3ffnps51aps5k": lambda: _grid_input("race_mix3ffnps51aps5", "k", published_grid=True,
                                                          known_penalties=True),
             "race_mix3fwp2apk": lambda: _grid_input("race_mix3fwp2ap", "k", published_grid=True, known_penalties=True),
-            "race_mix3fwp2apkw": lambda: RaceDayMixture.over(
-                model_registry()["race_mix3fwp2apk"](), "race:mix3fwp2apkw"),
+            "race_mix3fwp2apkwf": lambda: RaceDayMixture.over(
+                model_registry()["race_mix3fwp2apk"](), "race:mix3fwp2apkwf"),
             # the race champions with the settings fit before 2026-11-23 (sequential random numbers,
             # forecast seeds, lowest mean RPS), for the re-baseline of the stable fit
             "race_mix3ffnps51aps5o": lambda: _grid_input("race_mix3ffnps51aps5", "o", stable_fit=False),

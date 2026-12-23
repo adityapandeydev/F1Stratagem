@@ -158,9 +158,10 @@ def predict(mixture,view,x):
 
 
 class RaceDayMixture(ForecastMixture):
-    """A mixture whose first component, the lap simulator with strategy, runs with the season's
-    `RACE_DAY` values. The pace spread stays as drawn: its value was measured on the pace known
-    after qualifying."""
+    """The race forecast before the weekend: a mixture whose first component, the lap simulator
+    with strategy, runs with the season's `RACE_DAY` values (the pace spread stays as drawn: its
+    value was measured on the pace known after qualifying), and whose simulated grids have the
+    qualifying forecast's correction (qualifying_form)."""
 
     @classmethod
     def over(cls, mixture, name):
@@ -175,6 +176,8 @@ class RaceDayMixture(ForecastMixture):
         local = copy(self)
         local.components = [copy(part) for part in self.components]
         local.components[0].race_day = day
+        for part in local.components:
+            part.grid_form = True
         result = ForecastMixture.predict(local, view, example, **kwargs)
         if result is None:
             return None

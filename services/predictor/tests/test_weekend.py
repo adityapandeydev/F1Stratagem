@@ -62,7 +62,7 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
                     assert pace.fixes == {"P4"} and pace.name.endswith("-x4")
         if (session, cutoff) == ("R", "pre_weekend"):
             now, old = (pack[name].models["pre_weekend"] for name in ("race_champion", "race_champion_b"))
-            assert (now.name, old.name) == ("race:mix3fwp2apkw-x4", "race:mix3fwp2apk-x4")
+            assert (now.name, old.name) == ("race:mix3fwp2apkwf-x4", "race:mix3fwp2apk-x4")
             assert all(a is b for a, b in zip(now.components, old.components, strict=True))
         if (session, cutoff) == ("R", "last"):
             simulator, simple = pack["race_champion"].models["last"].components
@@ -77,7 +77,7 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
         current, tested, original = (registry[name + suffix]() for suffix in ("", "_x4", "_legacy"))
         assert current.name == name and original.name == name + "_legacy"
         if name == "race_champion":
-            assert current.champions == {**tested.champions, "pre_weekend": "race_mix3fwp2apkw",
+            assert current.champions == {**tested.champions, "pre_weekend": "race_mix3fwp2apkwf",
                                          "last": "race_mix_partition_v2",
                                          "after_grid": "race_mix_partition_v2g"}
             current = registry["race_champion_a"]()

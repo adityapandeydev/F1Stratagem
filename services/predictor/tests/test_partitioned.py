@@ -111,10 +111,11 @@ def test_before_the_weekend_only_the_strategy_simulator_gets_the_race_day_values
     seen = []
 
     class Part:
-        race_day, settings = None, {(2024, "pre_weekend"): {}, (2020, "pre_weekend"): {}}
+        race_day, grid_form, settings = None, False, {(2024, "pre_weekend"): {}, (2020, "pre_weekend"): {}}
 
     def mixed(self, view, example, **kwargs):
         seen.append([part.race_day for part in self.components])
+        assert all(part.grid_form for part in self.components)
         return SimpleForecast({"kept": 1})
     SimpleForecast = dataclasses.make_dataclass("SimpleForecast", ["metadata"])
     monkeypatch.setattr(partitioned.ForecastMixture, "predict", mixed)
@@ -124,7 +125,7 @@ def test_before_the_weekend_only_the_strategy_simulator_gets_the_race_day_values
     want = dataclasses.replace(race_day.race_day(2024), pace_spread=1.0)
     assert seen[0] == [want, None] and want.wear_scale == 2.134 and want.exit_shift > 1
     assert result.metadata == {"kept": 1, "race_day": dataclasses.asdict(want)}
-    assert model.components == parts and all(part.race_day is None for part in parts)
+    assert model.components == parts and all(part.race_day is None and not part.grid_form for part in parts)
     assert model.predict(None, SimpleNamespace(season=2020, cutoff_label="pre_weekend")).metadata["race_day"] is None
 
 
