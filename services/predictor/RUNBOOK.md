@@ -29,10 +29,17 @@ alone as a diagnostic, each in seed batches 3, 4 and 5. You never name a model.
 | When | Command | Captures |
 |---|---|---|
 | After the previous race is in, before first practice (best after the FIA entry list) | `predictor weekend capture 2027-05` | qualifying and race before the weekend |
-| After the last practice is in, before qualifying | the same | qualifying at its last cutoff |
+| After FP1 is in, until 30 minutes into the next session | the same | qualifying and race after FP1 |
+| Normal weekend: after FP2 is in, until 30 minutes into FP3 | the same | qualifying and race after FP2 |
+| Sprint weekend: after sprint qualifying is in, until 30 minutes into the sprint | the same | qualifying and race after sprint qualifying |
+| After the latest session before qualifying is in (FP3; the sprint on a sprint weekend), before qualifying | the same | qualifying at its last cutoff, race after practice |
 | After qualifying is in, before the race | the same | race at its last cutoff |
 | After the FIA **final** starting grid, before the race (usually the last hour) | the same | race after the grid |
 | Once the race results are in (from three hours after the race) | `predictor weekend score 2027-05` | scores, season report |
+
+A forecast after a session the weekend does not have is neither made nor counted as
+missed. If only one session runs before qualifying, there is one forecast, the one after
+the latest session.
 
 Run `capture` as often as you like. It fetches what is new for the previous and the
 current event from every source the archive keeps (FastF1 sessions with telemetry from
@@ -62,8 +69,13 @@ season pack: ready
 FIA entry list: in the archive (published 2027-05-01T08:00:00+00:00)
 FIA starting grid: none yet
   Q pre_weekend captured: official 3f2a...; issuances: 3f2a... 6/6 live; closes 2027-05-01T10:00:00+00:00
+  Q after_FP1   captured: official 5b7d...; issuances: 5b7d... 6/6 live; closes 2027-05-01T14:30:00+00:00
+  Q after_FP2   captured: official c914...; issuances: c914... 6/6 live; closes 2027-05-02T10:30:00+00:00
   Q last        DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
   R pre_weekend captured: official 81c0...; issuances: 81c0... 3/3 live; ...
+  R after_FP1   captured: official 27aa...; issuances: 27aa... 3/3 live; ...
+  R after_FP2   captured: official e03f...; issuances: e03f... 3/3 live; ...
+  R after_practice DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
   R last        not open yet (waiting for 2027-05-4 (Q) in the archive): official none; ...
   R after_grid  not open yet (waiting for 2027-05-4 (Q) in the archive): official none; ...
 last capture 2027-05-02T15:02: fetch ok
