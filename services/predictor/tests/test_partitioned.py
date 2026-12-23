@@ -1,4 +1,5 @@
 """Release invariants for the observed-grid race forecast."""
+import dataclasses
 from types import SimpleNamespace
 
 import numpy as np
@@ -104,6 +105,27 @@ def test_each_recipe_forecasts_only_at_its_own_cutoff():
         x = SimpleNamespace(session_type="R", cutoff_label=label, cutoff_time=now)
         with pytest.raises(ValueError, match="its own"):
             model.predict(SimpleNamespace(cutoff=now), x)
+
+
+def test_before_the_weekend_only_the_strategy_simulator_gets_the_race_day_values(monkeypatch):
+    seen = []
+
+    class Part:
+        race_day, settings = None, {(2024, "pre_weekend"): {}, (2020, "pre_weekend"): {}}
+
+    def mixed(self, view, example, **kwargs):
+        seen.append([part.race_day for part in self.components])
+        return SimpleForecast({"kept": 1})
+    SimpleForecast = dataclasses.make_dataclass("SimpleForecast", ["metadata"])
+    monkeypatch.setattr(partitioned.ForecastMixture, "predict", mixed)
+    parts = [Part(), Part()]
+    model = partitioned.RaceDayMixture.over(SimpleNamespace(components=parts, weights=[0.5, 0.5]), "x")
+    result = model.predict(None, SimpleNamespace(season=2024, cutoff_label="pre_weekend"))
+    want = dataclasses.replace(race_day.race_day(2024), pace_spread=1.0)
+    assert seen[0] == [want, None] and want.wear_scale == 2.134 and want.exit_shift > 1
+    assert result.metadata == {"kept": 1, "race_day": dataclasses.asdict(want)}
+    assert model.components == parts and all(part.race_day is None for part in parts)
+    assert model.predict(None, SimpleNamespace(season=2020, cutoff_label="pre_weekend")).metadata["race_day"] is None
 
 
 def test_the_after_grid_recipe_has_the_top_three_bonus_and_the_split_grid():

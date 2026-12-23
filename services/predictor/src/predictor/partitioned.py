@@ -101,19 +101,22 @@ def offset(view,x,pace,raw):
         raise ValueError("invalid weekend offset")
     return shift,sources
 
-def predict(mixture,view,x):
-    if (x.session_type!='R' or x.cutoff_label!=mixture.cutoff or view.cutoff!=x.cutoff_time
-            or len(mixture.components)!=2):
-        raise ValueError(f"requires a race forecast at its own {mixture.cutoff!r} cutoff")
-    # Evaluation may start without a prewarmed season pack. Match RaceModel.predict
-    # before copying so the original components retain fitted settings.
+def fit_settings(mixture, view, x):
+    """The components' settings for the forecast's season and cutoff, where a season pack did not
+    bring them: fitted on the components themselves, before a copy gets the race day values."""
+    slot = (x.season, x.cutoff_label)
     for part in mixture.components:
-        slot = (x.season, x.cutoff_label)
         if slot not in part.settings:
             part.pace._ensure_hyper(view, x.season)
             part._archive = view.archive
             part.prepare_season(*slot)
             part._fit_season(*slot)
+
+def predict(mixture,view,x):
+    if (x.session_type!='R' or x.cutoff_label!=mixture.cutoff or view.cutoff!=x.cutoff_time
+            or len(mixture.components)!=2):
+        raise ValueError(f"requires a race forecast at its own {mixture.cutoff!r} cutoff")
+    fit_settings(mixture, view, x)
     # Local copies keep the default route unchanged. Only the final run is shifted.
     local = copy(mixture)
     local.components = [copy(p) for p in mixture.components]
@@ -152,6 +155,30 @@ def predict(mixture,view,x):
 
 
 
+
+
+class RaceDayMixture(ForecastMixture):
+    """A mixture whose first component, the lap simulator with strategy, runs with the season's
+    `RACE_DAY` values. The pace spread stays as drawn: its value was measured on the pace known
+    after qualifying."""
+
+    @classmethod
+    def over(cls, mixture, name):
+        return cls(range(len(mixture.components)), mixture.weights, name,
+                   registry=[lambda part=part: part for part in mixture.components])
+
+    def predict(self, view, example, **kwargs):
+        fit_settings(self, view, example)
+        day = race_day(example.season)
+        if day is not None:
+            day = replace(day, pace_spread=1.0)
+        local = copy(self)
+        local.components = [copy(part) for part in self.components]
+        local.components[0].race_day = day
+        result = ForecastMixture.predict(local, view, example, **kwargs)
+        if result is None:
+            return None
+        return replace(result, metadata={**result.metadata, "race_day": None if day is None else asdict(day)})
 
 
 class PartitionedLast(ForecastMixture):

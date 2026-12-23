@@ -26,6 +26,8 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                                 ("diagnostic", "race_mix3ffnps51aps5gof"),
                                                 ("diagnostic", "race_champion_b")]
     assert shadow.models("Q", "last") == [("serving", "champion")]
+    assert shadow.models("R", "pre_weekend") == [("serving", "race_champion"), ("diagnostic", "race_champion_b")]
+    assert shadow.models("R", "pre_weekend", "2026-12-22") == [("serving", "race_champion")]
     # reviews 2026-12-02 and 2026-12-03: three challengers on the race's last route, each
     # compared with serving on its own
     assert shadow.models("R", "last") == [("serving", "race_champion"), ("challenger", "race3ffnps5o"),
@@ -57,6 +59,10 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
                 for component in getattr(route, "components", [route]):
                     pace = getattr(component, "pace", component)
                     assert pace.fixes == {"P4"} and pace.name.endswith("-x4")
+        if (session, cutoff) == ("R", "pre_weekend"):
+            now, old = (pack[name].models["pre_weekend"] for name in ("race_champion", "race_champion_b"))
+            assert (now.name, old.name) == ("race:mix3fwp2apkw-x4", "race:mix3fwp2apk-x4")
+            assert all(a is b for a, b in zip(now.components, old.components, strict=True))
         if (session, cutoff) == ("R", "last"):
             simulator, simple = pack["race_champion"].models["last"].components
             old = pack["race_champion_b"].models["last"]
@@ -70,7 +76,8 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
         current, tested, original = (registry[name + suffix]() for suffix in ("", "_x4", "_legacy"))
         assert current.name == name and original.name == name + "_legacy"
         if name == "race_champion":
-            assert current.champions == {**tested.champions, "last": "race_mix_partition_v2",
+            assert current.champions == {**tested.champions, "pre_weekend": "race_mix3fwp2apkw",
+                                         "last": "race_mix_partition_v2",
                                          "after_grid": "race_mix_partition_v2g"}
             current = registry["race_champion_a"]()
         assert current.champions == tested.champions == original.champions

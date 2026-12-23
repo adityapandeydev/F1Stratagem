@@ -280,7 +280,11 @@ PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "
 # +0.000007 [-0.000011, +0.000026], mean places missed +0.0007 [+0.0001, +0.0014]).
 # The outcome table at 'last' has the retirement chances by starting slot: outcome log loss
 # -0.0054 [-0.0077, -0.0030], retirement Brier -0.0007 [-0.0012, -0.0003]; the order unchanged.
-RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "last": "race_mix_partition_v2", "after_grid": "race_mix_partition_v2g"}
+# Before the weekend (2026-12-23, 3 seed batches, 2021-2025): the race day values of tyre wear and
+# passes after a stop in its strategy simulator: RPS -0.000040 [-0.000064, -0.000015], winner and
+# outcome log loss level. With the narrower pace spread too: -0.000068 [-0.000158, +0.000021], not used.
+RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "pre_weekend": "race_mix3fwp2apkw", "last": "race_mix_partition_v2",
+                  "after_grid": "race_mix_partition_v2g"}
 
 PACE_FIXES = ("P1", "P2", "P3", "P4")   # docs/model-completion/PACE/spec.md
 
@@ -497,7 +501,7 @@ def _calibrated_pace(arm, w_override):
 
 
 def model_registry():
-    from .partitioned import PartitionedLast
+    from .partitioned import PartitionedLast, RaceDayMixture
     return {**{name: (lambda name=name: RankBaseline(name)) for name in RANKERS},
             "pace": lambda: _pace_model(1), "pace2": lambda: _pace_model(2),
             "pace3": lambda: _pace_model(3), "pace2q": lambda: _pace_model(2, "qualifying"),
@@ -695,6 +699,8 @@ def model_registry():
             "race_mix3ffnps51aps5k": lambda: _grid_input("race_mix3ffnps51aps5", "k", published_grid=True,
                                                          known_penalties=True),
             "race_mix3fwp2apk": lambda: _grid_input("race_mix3fwp2ap", "k", published_grid=True, known_penalties=True),
+            "race_mix3fwp2apkw": lambda: RaceDayMixture.over(
+                model_registry()["race_mix3fwp2apk"](), "race:mix3fwp2apkw"),
             # the race champions with the settings fit before 2026-11-23 (sequential random numbers,
             # forecast seeds, lowest mean RPS), for the re-baseline of the stable fit
             "race_mix3ffnps51aps5o": lambda: _grid_input("race_mix3ffnps51aps5", "o", stable_fit=False),
