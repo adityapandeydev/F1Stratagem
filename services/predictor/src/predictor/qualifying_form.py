@@ -1,11 +1,11 @@
-"""The qualifying forecast before the weekend, corrected by what earlier qualifyings show and the
+"""The qualifying forecast (before the weekend and after practice), corrected by what earlier qualifyings show and the
 pace model leaves out: how a driver and a car went at this circuit before, their recent places
 and gaps, and the driver's championship place.
 
 `correction` adds one weighted sum of these facts to each entrant's mean pace (% of a lap). The
-weights of a season are fitted on the misses of this same forecast in the dry qualifyings of the
-seasons before it, pulled towards none (ridge); a later season uses the latest row of
-qualifying_form.csv. The settings and saved fits of the pace model are the ones of the model
+weights of a season and cutoff are fitted on the misses of this same forecast in the dry
+qualifyings of the seasons before it, pulled towards none (ridge); a later season uses the latest
+rows of qualifying_form.csv. The settings and saved fits of the pace model are the ones of the model
 without the correction."""
 from functools import lru_cache
 from pathlib import Path
@@ -114,9 +114,13 @@ def facts(view, example, mean, circuit_of):
 
 @lru_cache(maxsize=1)
 def weights():
-    """{season: FACTS-ordered table of missing (used where a fact is NaN), middle, scale, weight}."""
+    """{cutoff: {season: FACTS-ordered table of missing (used where a fact is NaN), middle, scale,
+    weight}}."""
     table = pd.read_csv(TABLE, float_precision="round_trip")
-    return {int(season): rows.set_index("fact").loc[list(FACTS)] for season, rows in table.groupby("season")}
+    out = {}
+    for (cutoff, season), rows in table.groupby(["cutoff", "season"]):
+        out.setdefault(cutoff, {})[int(season)] = rows.set_index("fact").loc[list(FACTS)]
+    return out
 
 
 def fit(values, misses):
@@ -131,18 +135,20 @@ def fit(values, misses):
 
 
 def correction(view, example, mean, circuit_of):
-    """Added to each entrant's mean pace (none before the first season of the table)."""
-    known = [season for season in weights() if season <= example.season]
+    """Added to each entrant's mean pace (none before the first season of the table, or at a
+    cutoff it has no rows for)."""
+    seasons = weights().get(example.cutoff_label, {})
+    known = [season for season in seasons if season <= example.season]
     if not known:
         return np.zeros(len(mean))
-    row = weights()[max(known)]
+    row = seasons[max(known)]
     values = facts(view, example, mean, circuit_of)
     values = np.where(np.isnan(values), row.missing.to_numpy(), values)
     return ((values - row.middle.to_numpy()) / row["scale"].to_numpy()) @ row.weight.to_numpy()
 
 
 class FormPaceModel(PaceModel):
-    """A pace model whose qualifying forecast before the weekend has the correction."""
+    """A pace model whose qualifying forecast has the correction."""
 
     @classmethod
     def over(cls, model):
@@ -154,6 +160,4 @@ class FormPaceModel(PaceModel):
 
     def distribution(self, view, example):
         mean, cov = super().distribution(view, example)
-        if example.cutoff_label != "pre_weekend":
-            raise ValueError("the form correction is for the forecast before the weekend")
         return mean + correction(view, example, mean, lambda event: self.circuit(view, event)), cov

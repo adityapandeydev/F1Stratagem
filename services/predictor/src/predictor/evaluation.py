@@ -185,7 +185,9 @@ PREVIOUS_CHAMPIONS = {"pre_weekend": "pace3wrqwtrps", "after_session": "pace3wrq
 # gaps and the championship place (qualifying_form; weights per season from the seasons before):
 # RPS -0.000446 [-0.000680, -0.000211] (131 qualifyings 2020-2025, 3 seeds), better in each season,
 # 2026 rounds 1-20 -0.00076; pole log loss level.
-CHAMPIONS = {**PREVIOUS_CHAMPIONS, "pre_weekend": "pace3wrqwtrps_form", "pre_weekend_wet": "pace3wrqwtcrp_form"}
+# At the last cutoff, with weights of its own: RPS -0.001018 [-0.001372, -0.000689], better in each season,
+# 2026 -0.00059; pole log loss -0.018 [-0.028, -0.009]; other session cutoffs keep no correction (not measured).
+CHAMPIONS = {moment: f"{key}_form" for moment, key in PREVIOUS_CHAMPIONS.items()}
 
 # Race champions (2019-24, 128 races, RPS against race:v1a). Before the weekend the
 # lap-by-lap simulation: race:v2a -0.00030 [-0.00049, -0.00011], 15+ within noise,
@@ -532,7 +534,7 @@ def model_registry():
             "champion": lambda: serving_router(CHAMPIONS, "champion"),
             "champion_b": lambda: serving_router(PREVIOUS_CHAMPIONS, "champion_b"),     # before 2026-12-23
             **{f"{key}_form": (lambda key=key: FormPaceModel.over(model_registry()[key]()))
-               for key in ("pace3wrqwtrps", "pace3wrqwtcrp")},
+               for key in dict.fromkeys(PREVIOUS_CHAMPIONS.values())},
             "race_champion": lambda: serving_router(RACE_CHAMPIONS, "race_champion"),
             "champion_legacy": lambda: ChampionRouter(name="champion_legacy"),
             "race_champion_a": lambda: serving_router(PREVIOUS_RACE_CHAMPIONS, "race_champion_a"),

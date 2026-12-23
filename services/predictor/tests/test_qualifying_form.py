@@ -1,4 +1,4 @@
-"""The correction of the before-weekend qualifying forecast by what earlier qualifyings show."""
+"""The correction of the qualifying forecast by what earlier qualifyings show."""
 import pickle
 from types import SimpleNamespace
 
@@ -74,11 +74,23 @@ def test_the_facts_are_the_earlier_qualifyings_of_the_driver_the_car_and_the_cir
 
 
 def test_later_seasons_use_the_latest_weights_and_none_apply_before_the_first():
-    first = min(form.weights())
+    weights = form.weights()
+    assert set(weights) == {"pre_weekend", "last"} and set(weights["last"]) == set(weights["pre_weekend"])
+    first = min(weights["last"])
     assert not form.correction(View(), _example(event=f"{first - 1}-02"), np.zeros(3), EVENTS.get).any()
     known = form.correction(View(), _example(), np.array([-0.3, 0.1, 0.2]), EVENTS.get)
     assert np.isfinite(known).all() and np.ptp(known) > 0 and abs(known - known.mean()).max() < 0.5
-    assert max(s for s in form.weights() if s <= 2040) == max(form.weights())
+    later = _example()
+    later.season = 2040                                             # the latest weights
+    row = weights["pre_weekend"][max(weights["pre_weekend"])]
+    values = form.facts(View(), later, np.zeros(3), EVENTS.get)
+    values = np.where(np.isnan(values), row.missing, values)
+    np.testing.assert_allclose(form.correction(View(), later, np.zeros(3), EVENTS.get),
+                               ((values - row.middle.to_numpy()) / row["scale"].to_numpy()) @ row.weight.to_numpy())
+    later.cutoff_label = "last"
+    assert not np.array_equal(form.correction(View(), later, np.zeros(3), EVENTS.get), known)
+    later.cutoff_label = "after_FP1"                                # never measured: no correction
+    assert not form.correction(View(), later, np.zeros(3), EVENTS.get).any()
 
 
 def test_the_fit_finds_a_miss_that_follows_a_fact_and_pulls_noise_to_nothing():
@@ -89,11 +101,11 @@ def test_the_fit_finds_a_miss_that_follows_a_fact_and_pulls_noise_to_nothing():
     assert row[form.FACTS[5]] == pytest.approx(0.1 * 4000 / 4300, abs=0.003) and row.drop(form.FACTS[5]).abs().max() < 0.002
 
 
-def test_the_corrected_champion_keeps_its_saved_fits_and_forecasts_only_before_the_weekend(monkeypatch):
+def test_the_corrected_champions_keep_their_saved_fits(monkeypatch):
     registry = model_registry()
-    assert {k for k in CHAMPIONS if CHAMPIONS[k] != PREVIOUS_CHAMPIONS[k]} == {"pre_weekend", "pre_weekend_wet"}
     router, before = registry["champion"](), registry["champion_b"]()
-    for route in ("pre_weekend", "pre_weekend_wet"):
+    assert set(CHAMPIONS) == set(PREVIOUS_CHAMPIONS)
+    for route in CHAMPIONS:
         now, old = router.models[route], before.models[route]
         assert isinstance(now, form.FormPaceModel) and now.name.endswith("-form-x4") and now.fixes == old.fixes
         assert _fit_name(now) == _fit_name(old) and now.options() == old.options()
@@ -102,7 +114,3 @@ def test_the_corrected_champion_keeps_its_saved_fits_and_forecasts_only_before_t
     monkeypatch.setattr(form, "correction", lambda view, x, mean, circuit: np.array([1.0, 2.0, 3.0]))
     mean, cov = now.distribution(None, _example())
     assert mean.tolist() == [1.0, 2.0, 3.0] and np.array_equal(cov, np.eye(3))
-    late = _example()
-    late.cutoff_label = "last"
-    with pytest.raises(ValueError, match="before the weekend"):
-        now.distribution(None, late)

@@ -258,9 +258,9 @@ def test_qualifying_champions_route_by_forecast_moment_and_condition():
     router = ChampionRouter(CHAMPIONS)
     moment = lambda label, condition="dry": types.SimpleNamespace(cutoff_label=label, condition=condition)
     assert router.models[router.route(moment("pre_weekend"), None)].name == "pace:v3wruqwt-rps-form"
-    assert router.models[router.route(moment("last"), None)].name == "pace:v3wrqwt-rp"
+    assert router.models[router.route(moment("last"), None)].name == "pace:v3wrqwt-rp-form"
     assert router.models[router.route(moment("pre_weekend", "wet"), None)].name == "pace:v3wrqwt-rpc-form"
-    assert router.models[router.route(moment("last", "wet"), None)].name == "pace:v3wrqwt-rpc"
+    assert router.models[router.route(moment("last", "wet"), None)].name == "pace:v3wrqwt-rpc-form"
 
 
 def test_the_battle_model_can_read_forecast_pace_differences():

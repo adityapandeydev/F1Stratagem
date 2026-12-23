@@ -25,7 +25,7 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                                 ("challenger", "race_mix3ffnps51aps5gofs"),
                                                 ("diagnostic", "race_mix3ffnps51aps5gof"),
                                                 ("diagnostic", "race_champion_b")]
-    assert shadow.models("Q", "last") == [("serving", "champion")]
+    assert shadow.models("Q", "last") == [("serving", "champion"), ("diagnostic", "champion_b")]
     assert shadow.models("Q", "pre_weekend") == [("serving", "champion"), ("diagnostic", "champion_b")]
     assert shadow.models("R", "pre_weekend") == [("serving", "race_champion"), ("diagnostic", "race_champion_b")]
     assert shadow.models("R", "pre_weekend", "2026-12-22") == [("serving", "race_champion")]
@@ -35,7 +35,7 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
                                           ("challenger", "race_champion_vof"), ("challenger", "race_champion_e"),
                                           ("diagnostic", "race_champion_b")]
     # qualifying in both conditions, races dry only; every model in every seed batch
-    assert len(shadow.slots("Q", "pre_weekend")) == 2 * 2 * 3 and len(shadow.slots("Q", "last")) == 2 * 3
+    assert len(shadow.slots("Q", "pre_weekend")) == 2 * 2 * 3 and len(shadow.slots("Q", "last")) == 2 * 2 * 3
     assert len(shadow.slots("R", "after_grid")) == 4 * 3 and len(shadow.slots("R", "after_grid", "2026-12-18")) == 3 * 3
     assert len(shadow.slots("R", "last")) == 5 * 3
     assert ("diagnostic", "race_champion_a") in shadow.models("R", "last", "2026-12-18")
