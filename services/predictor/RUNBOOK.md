@@ -41,14 +41,21 @@ A forecast after a session the weekend does not have is neither made nor counted
 missed. If only one session runs before qualifying, there is one forecast, the one after
 the latest session.
 
+Each forecast is made twice: dry and in rain. The rain forecast on hand says which one is
+expected (rain: 0.5 mm or more over the session's hours); that one is shown first, the
+other is what to expect if the weather turns out the other way. Without a rain forecast
+dry is expected. The two versions of a race come from the same simulated races; they
+differ from the forecast after qualifying on (never in the first 11 races of a season
+with new rules), where the dry one is surer of itself. Before that they are the same.
+
 Run `capture` as often as you like. It fetches what is new for the previous and the
 current event from every source the archive keeps (FastF1 sessions with telemetry from
 two hours after their start, Jolpica with laps, Open-Meteo for weekends a week past,
 FIA documents of every category) with `f1data race download`, the same download the
-backend runs: first what the forecasts read, then, after they are written, the rest. It
-rebuilds the reference, and forecasts every open
-route whose inputs have changed since its last forecast. Each forecast records exactly
-what it read; new information (the entry list, a late session, the final grid, a
+backend runs: first the rain forecast for the coming days and what the forecasts read,
+then, after they are written, the rest. It rebuilds the reference, and forecasts every
+open route whose inputs or expected conditions have changed since its last forecast.
+Each forecast records exactly what it read; new information (the entry list, a late session, the final grid, a
 revised grid) makes a new forecast beside the earlier one, and the official forecast of
 a route is its latest one made in time with every model and seed batch complete. If a
 capture stops halfway (a crash, a closed laptop), run it again: it completes the same
@@ -68,13 +75,15 @@ After every command, read what `status` prints (it also runs on its own:
 season pack: ready
 FIA entry list: in the archive (published 2027-05-01T08:00:00+00:00)
 FIA starting grid: none yet
-  Q pre_weekend captured: official 3f2a...; issuances: 3f2a... 6/6 live; closes 2027-05-01T10:00:00+00:00
+qualifying: dry expected (0.0 mm, forecast fetched 2027-05-02T15:01:12+00:00)
+race: rain expected (1.4 mm, forecast fetched 2027-05-02T15:01:12+00:00)
+  Q pre_weekend captured: official 3f2a...; issuances: 3f2a... 12/12 live; closes 2027-05-01T10:00:00+00:00
   Q after_FP1   captured: official 5b7d...; issuances: 5b7d... 6/6 live; closes 2027-05-01T14:30:00+00:00
   Q after_FP2   captured: official c914...; issuances: c914... 6/6 live; closes 2027-05-02T10:30:00+00:00
   Q last        DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
-  R pre_weekend captured: official 81c0...; issuances: 81c0... 3/3 live; ...
-  R after_FP1   captured: official 27aa...; issuances: 27aa... 3/3 live; ...
-  R after_FP2   captured: official e03f...; issuances: e03f... 3/3 live; ...
+  R pre_weekend captured: official 81c0...; issuances: 81c0... 12/12 live; ...
+  R after_FP1   captured: official 27aa...; issuances: 27aa... 6/6 live; ...
+  R after_FP2   captured: official e03f...; issuances: e03f... 6/6 live; ...
   R after_practice DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
   R last        not open yet (waiting for 2027-05-4 (Q) in the archive): official none; ...
   R after_grid  not open yet (waiting for 2027-05-4 (Q) in the archive): official none; ...
@@ -99,6 +108,9 @@ ledger: verified
   season-end decision).
 - `FIA DOWNLOAD FAILED: ...`: a document of this event did not download; every capture
   tries it again.
+- `race: dry expected (no rain forecast in the archive)`: none was fetched yet, or none
+  covers the session (they reach 7 days ahead). If the last capture says `rain forecast`
+  failed, run it again.
 - `FETCH FAILED`: the step and its last output; run the command again.
 
 ### A session that never runs
@@ -133,6 +145,10 @@ predictor weekend publish 2027-05          the official forecasts: serving model
 predictor weekend publish-scores 2027-05   those forecasts scored against the result observed last
 predictor weekend publish-head 2027        the ledger's head (commits to every forecast, challengers too)
 ```
+
+Both versions of a session are published, with `expected` (true for the one to show
+first) and `rain_mm`. Scores cover the version for the conditions that happened, and the
+expected one even when the weather was the other.
 
 A route with no official forecast (none made in time, or inputs missing) publishes
 nothing. Challengers and diagnostics are never published.
