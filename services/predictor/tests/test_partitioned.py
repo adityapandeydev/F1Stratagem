@@ -100,6 +100,7 @@ def test_each_recipe_forecasts_only_at_its_own_cutoff():
     assert (last.cutoff, grid.cutoff, old.cutoff) == ("last", "after_grid", "last")
     assert last.race_day and grid.race_day and not old.race_day and last.slot_risk and not old.slot_risk
     assert last.learns and not grid.learns and not old.learns
+    assert last.known_grid and not old.known_grid and all(part.published_grid for part in grid.components)
     now = pd.Timestamp("2024-06-22", tz="UTC")
     for model, label in ((last, "after_grid"), (grid, "last"), (old, "after_grid")):
         x = SimpleNamespace(session_type="R", cutoff_label=label, cutoff_time=now)
@@ -211,3 +212,32 @@ def test_the_sprint_is_read_on_top_of_the_weekends_evidence(monkeypatch):
     np.testing.assert_allclose(asked[0], [2.1, 2.9])
     np.testing.assert_allclose(shift, [-0.2, 0.2])
     assert sources == [("s", 2, 2), ("s", "sprint", 2)]
+
+
+def test_after_qualifying_the_cars_start_where_the_published_facts_put_them(monkeypatch):
+    """The parts that forecast read the known penalties and grid; the mixture's own, which hold the settings, do not."""
+    now = pd.Timestamp("2024-06-22", tz="UTC")
+
+    class Part:
+        name, pace, known_penalties, published_grid, settings = "part", None, False, False, {(2024, "last"): {}}
+
+        def run(self, raw, grid, settings, context, seed):
+            return None
+
+    def forecast(self, view, example):
+        seen.append([(part.known_penalties, part.published_grid) for part in self.components])
+        for part in self.components:
+            part.run(np.zeros((20000, 2)), np.array([[2.0, 1.0]]), {}, {}, 1)
+        return SimpleNamespace(metadata={})
+
+    monkeypatch.setattr(partitioned, "replace", lambda out, **changes: changes)
+    monkeypatch.setattr(partitioned, "offset", lambda *a: (np.zeros(2), []))
+    monkeypatch.setattr(partitioned.ForecastMixture, "predict", forecast)
+    example = SimpleNamespace(session_type="R", cutoff_label="last", cutoff_time=now, season=2024, event_key="2024-10",
+                              driver_ids=["a", "b"])
+    for known in (True, False):
+        seen, parts = [], [Part(), Part()]
+        model = partitioned.PartitionedLast(range(2), [0.5, 0.5], "m", [lambda p=p: p for p in parts], known_grid=known)
+        model.predict(SimpleNamespace(cutoff=now), example)
+        assert seen == [[(known, known)] * 2]
+        assert not any(part.known_penalties or part.published_grid for part in parts)

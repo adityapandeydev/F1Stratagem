@@ -254,13 +254,13 @@ def test_race_champions_route_by_forecast_moment():
                                      archive=types.SimpleNamespace(event_sessions=lambda event_key: plan))
     qualified, unqualified = view_with(["FP1", "FP2", "FP3", "Q"]), view_with(["FP1", "FP2", "FP3"])
     unclassified = view_with(["FP1", "FP2", "FP3", "Q"], (None, None, None))
-    assert router.models[router.route(after, unclassified)].name == "race:mix3ffnps51aps5o-x4"
+    assert router.models[router.route(after, unclassified)].name == "race:mix3ffnps51aps5ko-x4"
     assert router.models[router.route(before, qualified)].name == "race:mix3fwp2apkwf-x4"
     # step 9b serves the cutoff it was tested at only, with the grid observed; the last cutoff
     # before qualifying is classified, or a practice after qualifying, keeps the old champion
     assert router.models[router.route(after, qualified)].name == "race:partition-v2-x4"
-    assert router.models[router.route(after, unqualified)].name == "race:mix3ffnps51aps5o-x4"
-    assert router.models[router.route(practice, qualified)].name == "race:mix3ffnps51aps5o-x4"
+    assert router.models[router.route(after, unqualified)].name == "race:mix3ffnps51aps5ko-x4"
+    assert router.models[router.route(practice, qualified)].name == "race:mix3ffnps51aps5ko-x4"
     for label in ("after_FP1", "after_FP2", "after_SQ", "after_practice"):
         assert router.models[router.route(moment(label), unqualified)].name == "race:mix3fwp2apkwfe-x4"
     assert router.models[router.route(grid, qualified)].name == "race:partition-v2g-x4"

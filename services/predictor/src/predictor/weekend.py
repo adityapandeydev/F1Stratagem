@@ -711,13 +711,15 @@ def _session_refs(archive, season, time):
 
 
 def _grid_inputs(view, example):
-    from .race import grid_observed, starting_grids
+    from .race import grid_observed, known_penalties, starting_grids
     grids = starting_grids(view.archive.root)
     out = grids[(grids.event_key == example.event_key) & (grids.published_utc <= view.cutoff)]
     doc = None if out.empty else out.sort_values(["published_utc", "doc_number"]).iloc[-1]
     return {"published_grid": None if doc is None else {"doc_number": int(doc.doc_number),
                                                          "published_utc": doc.published_utc.isoformat()},
-            "grid_session_classified": bool(grid_observed(view, example))}
+            "grid_session_classified": bool(grid_observed(view, example)),
+            "grid_penalties": [{"driver_number": number, "places": p.places, "back_of_grid": p.back, "pit_lane": p.pit_lane}
+                               for number, p in sorted(known_penalties(view, example.event_key).items())]}
 
 
 def issuance(cut, missing, inputs):

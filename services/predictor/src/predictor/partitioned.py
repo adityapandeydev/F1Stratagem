@@ -161,6 +161,9 @@ def predict(mixture,view,x):
     if mixture.race_day:
         local.components[0].race_day = (race_day_for(x.event_key, view.archive.root) if mixture.learns
                                         else race_day(x.season))   # the lap simulator; after its settings are fitted
+    if mixture.known_grid:          # the start as it is known; the settings were fitted on the qualifying order
+        for part in local.components:
+            part.known_penalties = part.published_grid = True
     calls = []
     info = {}
     def wrap(part,i):
@@ -255,13 +258,16 @@ class PartitionedLast(ForecastMixture):
     """Pack-compatible mixture. The component settings and pace fits belong to E.
     `race_day`: the lap simulator runs with the season's `RACE_DAY` values; `learns`: moved
     by the races since (`race_learning`). `slot_risk`: the outcome table has the retirement chances by starting slot (`SLOT_RISK`). `cutoff`: the
-    one it forecasts at, 'last' (after qualifying) or 'after_grid' (the published grid)."""
-    race_day, learns, slot_risk, cutoff = False, False, False, "last"
+    one it forecasts at, 'last' (after qualifying) or 'after_grid' (the published grid).
+    `known_grid`: the cars start where the cutoff's published facts put them: the stewards' grid
+    penalties applied in full to the qualifying order, or the FIA starting grid if it is out."""
+    race_day, learns, slot_risk, cutoff, known_grid = False, False, False, "last", False
 
     def __init__(self, components, weights, name, registry=None, race_day=False, learns=False,
-                 slot_risk=False, cutoff="last"):
+                 slot_risk=False, cutoff="last", known_grid=False):
         super().__init__(components, weights, name, registry)
         self.race_day, self.learns, self.slot_risk, self.cutoff = race_day, learns, slot_risk, cutoff
+        self.known_grid = known_grid
 
     @classmethod
     def over(cls, mixture, name, **options):

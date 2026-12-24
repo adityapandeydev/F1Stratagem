@@ -300,7 +300,10 @@ PREVIOUS_RACE_CHAMPIONS = {"pre_weekend": "race_mix3fwp2apk", "after_session": "
 # the weekend with what the weekend has shown (pace, long runs, the qualifying forecast's correction of that
 # moment): after the latest practice RPS -0.003700 [-0.004937, -0.002469] against before the weekend, better in
 # each season; after FP1 -0.001745 [-0.002705, -0.000775]; after FP2 against FP1 -0.000732 [-0.001687, +0.000220].
+# A published grid penalty is a fact, so every race forecast applies it in full; at 'last' it was left out
+# until 2026-12-24 (owner's decision, not chosen by score).
 RACE_CHAMPIONS = {**PREVIOUS_RACE_CHAMPIONS, "pre_weekend": "race_mix3fwp2apkwf", "last": "race_mix_partition_v2",
+                  "after_session": "race_mix3ffnps51aps5ko",
                   "after_grid": "race_mix_partition_v2g", "after_practice": "race_mix3fwp2apkwfe"}
 
 AFTER_PRACTICE = ("after_FP1", "after_FP2", "after_SQ", "after_practice")     # before qualifying, a session has run
@@ -567,7 +570,7 @@ def model_registry():
                                                             "race:partition-v1"),
             "race_mix_partition_v2": lambda: PartitionedLast(["race3ffnps5oe", "race1aps5of"], [0.5, 0.5],
                                                             "race:partition-v2", race_day=True, learns=True,
-                                                            slot_risk=True),
+                                                            slot_risk=True, known_grid=True),
             "race_mix_partition_v2g": lambda: PartitionedLast.over(
                 _grid_input("race_mix3ffnps51aps5go", "fs", front_bonus=True, split_grid="alone"),
                 "race:partition-v2g", race_day=True, slot_risk=False, cutoff="after_grid"),

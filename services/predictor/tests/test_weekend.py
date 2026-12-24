@@ -85,6 +85,7 @@ def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
         if name == "race_champion":
             assert current.champions == {**tested.champions, "pre_weekend": "race_mix3fwp2apkwf",
                                          "last": "race_mix_partition_v2",
+                                         "after_session": "race_mix3ffnps51aps5ko",
                                          "after_grid": "race_mix_partition_v2g",
                                          "after_practice": "race_mix3fwp2apkwfe"}
             current = registry["race_champion_a"]()
