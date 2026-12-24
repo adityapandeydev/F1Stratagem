@@ -75,6 +75,16 @@ Every race carries its circuit facts: layout, type (street, road, permanent), di
 
 A circuit's page shows its map, how its layout changed, every race held there and who was best at it.
 
+## Grid penalties
+
+`results.grid_penalties` holds every grid penalty of a Grand Prix or sprint from 2018: the places, the back of the grid or the pit
+lane, the reason, and whose it is. Parts, settings and work on the car are the **car's**: any driver in it would have had the
+penalty. An offence is the **driver's**.
+
+- From 2019 the stewards' documents say it: the fact of each decision is sorted by its words. One that fits neither stops the job.
+- 2018 comes from f1data's `config/penalties/grid-penalties-2018.csv`, with a source per row.
+- A decision replaced by a later one is left out, and so is the penalty of a driver who did not race that weekend.
+
 ## Other points systems and reliability
 
 - [Other points systems](../points-systems.md): every season's title under the rules of every era.

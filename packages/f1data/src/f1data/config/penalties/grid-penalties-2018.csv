@@ -1,0 +1,48 @@
+season,round,driver_code,places,back_of_grid,pit_lane,whose,reason,source
+2018,1,RIC,3,no,no,driver,too fast under a red flag in practice,https://en.wikipedia.org/wiki/2018_Australian_Grand_Prix
+2018,1,BOT,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Australian_Grand_Prix
+2018,2,HAM,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Bahrain_Grand_Prix
+2018,3,ERI,5,no,no,driver,ignored yellow flags in qualifying,https://en.wikipedia.org/wiki/2018_Chinese_Grand_Prix
+2018,4,HUL,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Azerbaijan_Grand_Prix
+2018,4,GRO,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Azerbaijan_Grand_Prix
+2018,5,SIR,3,no,no,driver,caused a collision in the race before,https://en.wikipedia.org/wiki/2018_Spanish_Grand_Prix
+2018,5,HAR,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Spanish_Grand_Prix
+2018,6,GRO,3,no,no,driver,caused a collision in the race before,https://en.wikipedia.org/wiki/2018_Monaco_Grand_Prix
+2018,6,VER,15,no,no,car,gearbox change and a third MGU-K,https://en.wikipedia.org/wiki/2018_Monaco_Grand_Prix
+2018,7,GAS,,yes,no,car,power unit change,https://en.wikipedia.org/wiki/2018_Canadian_Grand_Prix
+2018,8,HAR,35,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_French_Grand_Prix
+2018,9,VET,3,no,no,driver,impeded another car in qualifying,https://en.wikipedia.org/wiki/2018_Austrian_Grand_Prix
+2018,9,LEC,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Austrian_Grand_Prix
+2018,9,ALO,,no,yes,car,new front wing specification and a new MGU-K,https://en.wikipedia.org/wiki/2018_Austrian_Grand_Prix
+2018,9,HAR,35,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Austrian_Grand_Prix
+2018,10,SIR,,no,yes,car,rear wing change,https://en.wikipedia.org/wiki/2018_British_Grand_Prix
+2018,10,STR,,no,yes,car,rear wing change,https://en.wikipedia.org/wiki/2018_British_Grand_Prix
+2018,10,HAR,,no,yes,car,chassis change,https://en.wikipedia.org/wiki/2018_British_Grand_Prix
+2018,11,RIC,20,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_German_Grand_Prix
+2018,11,GAS,30,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_German_Grand_Prix
+2018,12,STR,,no,yes,car,front wing change,https://en.wikipedia.org/wiki/2018_Hungarian_Grand_Prix
+2018,13,BOT,,yes,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Belgian_Grand_Prix
+2018,13,HUL,,yes,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Belgian_Grand_Prix
+2018,13,SAI,,yes,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Belgian_Grand_Prix
+2018,13,VAN,,yes,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Belgian_Grand_Prix
+2018,14,HUL,30,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Italian_Grand_Prix
+2018,14,HUL,10,no,no,driver,caused a collision in the race before,https://en.wikipedia.org/wiki/2018_Italian_Grand_Prix
+2018,14,RIC,30,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Italian_Grand_Prix
+2018,14,ERI,10,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Italian_Grand_Prix
+2018,16,VER,40,no,no,car,power unit parts over the limit and a gearbox change,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,16,VER,3,no,no,driver,yellow flag offence in qualifying,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,16,RIC,40,no,no,car,power unit parts over the limit and a gearbox change,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,16,GAS,35,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,16,HAR,40,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,16,ALO,30,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,16,VAN,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Russian_Grand_Prix
+2018,17,OCO,3,no,no,driver,too fast under a red flag in practice,https://en.wikipedia.org/wiki/2018_Japanese_Grand_Prix
+2018,17,ERI,15,no,no,car,power unit change and a gearbox change,https://en.wikipedia.org/wiki/2018_Japanese_Grand_Prix
+2018,18,VET,3,no,no,driver,too fast under a red flag in practice,https://en.wikipedia.org/wiki/2018_United_States_Grand_Prix
+2018,18,GAS,35,no,no,car,power unit parts over the limit,https://en.wikipedia.org/wiki/2018_United_States_Grand_Prix
+2018,18,HAR,40,no,no,car,power unit parts over the limit and a gearbox change,https://en.wikipedia.org/wiki/2018_United_States_Grand_Prix
+2018,18,VER,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_United_States_Grand_Prix
+2018,19,GAS,20,no,no,car,power unit parts over the limit and a gearbox change,https://en.wikipedia.org/wiki/2018_Mexican_Grand_Prix
+2018,19,GRO,3,no,no,driver,caused a collision in the race before,https://en.wikipedia.org/wiki/2018_Mexican_Grand_Prix
+2018,20,RIC,5,no,no,car,turbocharger change,https://en.wikipedia.org/wiki/2018_Brazilian_Grand_Prix
+2018,20,OCO,5,no,no,car,gearbox change,https://en.wikipedia.org/wiki/2018_Brazilian_Grand_Prix

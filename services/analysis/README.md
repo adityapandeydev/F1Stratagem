@@ -40,7 +40,7 @@ flowchart LR
 
 ## Jobs
 
-Fifty kinds of output.
+Fifty-two kinds of output.
 
 **Results and history** ([design](../../design/analysis/history.md))
 
@@ -53,6 +53,7 @@ Fifty kinds of output.
 | `teammates.h2h` | Who was ahead in qualifying and race | 1950 |
 | `circuits.facts`, `circuits.maps` | Circuit facts; a map of every layout raced | 1950, 2018 |
 | `results.reliability` | Breakdowns by part ([design](../../design/reliability.md)) | 1950 |
+| `results.grid_penalties` | Grid penalties, the car's or the driver's, with their reason ([design](../../design/analysis/history.md#grid-penalties)) | 2018 |
 
 **Laps and races** ([design](../../design/analysis/laps-and-races.md))
 
@@ -103,6 +104,7 @@ Fifty kinds of output.
 | Kind | Holds |
 |---|---|
 | `calendar.climate` | Each circuit's weather for every weekend of a season ([design](../../design/calendar.md#climate)) |
+| `calendar.race_laps` | How many laps a race has at every circuit, and how long one takes ([design](../../design/calendar.md#race-laps)) |
 | `tables.measurements` | The season tables and cards of the pace measures ([design](../../design/analysis/published-tables.md)) |
 | `site.copy` | The catalog of measures and the reader-facing wording |
 
@@ -123,7 +125,7 @@ Fifty kinds of output.
 | `fastest_drivers`, `careers`, `teammate_pairs`, `rookies` | Drivers across eras |
 | `ratings`, `all_time` | Driver ratings of each race and season; the all-time rating |
 | `history::*` | Results, standings, groups, statistics, circuit facts, head-to-heads, reliability |
-| `calendar_climate`, `car_updates` | Climate by weekend; FIA car updates |
+| `calendar_climate`, `circuit_race_laps`, `car_updates` | Climate by weekend; laps and lap time of a race at every circuit; FIA car updates |
 | `calibration` | Pinned settings with the first weekend each applies to |
 | `normals` | The fixed generator behind every range: the same inputs give the same draws |
 | `tables`, `site_copy` | Published tables; catalog and wording |
@@ -153,6 +155,8 @@ analysis db-sync-cloud                                          # copy the datab
 analysis race --event 2024-20 [--resamples 200] [--json race.json]
 analysis season --season 2024 [--resamples 100] [--json season.json]
 analysis calibrate --event 2024-20 --reference table.csv
+
+analysis skills-before --event 2019-13 --out skills.json        # driver skills as known before a weekend, for a file
 
 analysis standings-check                                        # final standings against the results source
 analysis times-only-check                                       # race pace from lap times alone against the full fit

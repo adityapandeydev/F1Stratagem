@@ -463,3 +463,23 @@ def test_a_collision_is_cleared_only_when_nothing_is_imposed(outcome, reason, cl
                                    "Decision - Car 33 - Track limits", "Summons - Car 33 - Collision"])
 def test_decisions_about_something_else_are_no_collisions(title):
     assert fx.parse_collision(_contact("Reprimand.", "None."), title) is None
+
+
+def test_a_grid_penalty_is_the_cars_or_the_drivers():
+    from f1data.fia_extract import parse_penalty_reason
+    def whose(fact, reason=""):
+        return parse_penalty_reason(f"Session Qualifying\nFact {fact}\nOffence Breach of Article 1.\nDecision Drop of 5 grid "
+                                    f"positions.\nReason {reason}")["whose"]
+    assert whose("A 5th Internal Combustion Engine (ICE) has been used.") == "car"
+    assert whose("The setup of the suspension has been changed\nwhile under parc ferm\u00e9.") == "car"
+    assert whose("The front wing/nose assembly has been changed.") == "car"
+    assert whose("The following parts have been replaced and changes to the setup have been made: Floor.") == "car"
+    assert whose("The team did not cover Car 10 after the chequered flag and a 4th Energy Store has been used.") == "car"
+    assert whose("Car 99 unnecessarily impeded car 18.") == "driver"
+    assert whose("Car 27 overtook 2 cars in the tunnel section of the pit exit road.") == "driver"
+    assert whose("Car 11 failed to leave the track with serious mechanical difficulties after damaging the rear wing.") == "driver"
+    # the same fact, once the driver's doing and once the team's
+    fact = "Entering fast lane in the pit lane before a re-start time was confirmed."
+    assert whose(fact) == "driver"
+    assert whose(fact, "He gave the instruction for the cars to be\nreleased, in error.") == "car"
+    assert whose("Something nobody foresaw.") is None

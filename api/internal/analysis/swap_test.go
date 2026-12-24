@@ -141,3 +141,27 @@ func TestPostCorrelation(t *testing.T) {
 		t.Fatalf("some data %v, much data %v", some, much)
 	}
 }
+
+func TestTheMovedDriverDoesNotMeasureTheNewCar(t *testing.T) {
+	pts := func(rounds ...int) (out []pacePoint) {
+		for _, r := range rounds {
+			out = append(out, pacePoint{round: r})
+		}
+		return out
+	}
+	measured := map[seatKey][]pacePoint{{"x", "old"}: pts(1, 2), {"x", "new"}: pts(3, 4), {"stays", "new"}: pts(1, 2, 3, 4), {"debut", "old"}: pts(3, 4)}
+	st := map[seatKey][]int{{"x", "old"}: {1, 2}, {"x", "new"}: {3, 4}, {"stays", "new"}: {1, 2, 3, 4}, {"debut", "old"}: {3, 4}}
+	got := withoutMoved(measured, st, 3)
+	for k, want := range map[seatKey]int{{"x", "old"}: 2, {"x", "new"}: 0, {"stays", "new"}: 4, {"debut", "old"}: 2} {
+		if len(got[k]) != want {
+			t.Errorf("%v: %d races, want %d", k, len(got[k]), want)
+		}
+	}
+	if len(measured[seatKey{"x", "new"}]) != 2 {
+		t.Error("the measured laps themselves must stay")
+	}
+	// moved earlier in the season: by round 4 the new car is their car
+	if got := withoutMoved(measured, st, 4); len(got[seatKey{"x", "new"}]) != 2 {
+		t.Error("a driver who moved before that weekend counts")
+	}
+}

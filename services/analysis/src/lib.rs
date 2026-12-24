@@ -14,6 +14,7 @@ pub mod car_race;
 pub mod calendar_climate;
 pub mod car_updates;
 pub mod circuit_maps;
+pub mod circuit_race_laps;
 pub mod cloud;
 pub mod combined;
 pub mod corner_speeds;

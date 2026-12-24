@@ -399,6 +399,8 @@ func (s *Store) measuredPace(ctx context.Context, kind string, season int) (map[
 		from analysis.race_pace_drivers_current
 		where season = $1 and driver_id is not null and not (event_key = any($2)) order by event_key`
 	if kind == "qualifying" {
+		// in_main: linked to the field by the comparisons before that weekend. From 2018 the full-data skills used here link every
+		// driver (Haas 2021 had two newcomers, linked by what they did later).
 		// 2003-05: the single-lap qualifying is stored as qualifying_1 (the main session when there is no 'qualifying')
 		q = `select distinct on (c.event_key, c.driver_id) c.event_key, split_part(c.event_key, '-', 2)::int, c.driver_id, coalesce(c.team_id, ''),
 				c.gap_pct, null::int, 0, 0::float8,
@@ -407,7 +409,7 @@ func (s *Store) measuredPace(ctx context.Context, kind string, season int) (map[
 				and exists (select 1 from analysis.qualifying_segment_conditions_current q where q.event_key = c.event_key
 					and q.session = c.session and q.segment = c.segment and q.condition = 'wet or mixed')
 			from analysis.car_quali_drivers c join analysis.outputs o on o.id = c.output_id and o.current
-			where c.session in ('qualifying', 'qualifying_1') and c.in_main and c.event_key like $1::text || '-%' and c.driver_id is not null
+			where c.session in ('qualifying', 'qualifying_1') and (c.in_main or c.event_key >= '2018') and c.event_key like $1::text || '-%' and c.driver_id is not null
 			  and not (c.event_key = any($2)) order by c.event_key, c.driver_id, c.session`
 	}
 	var arg any = season

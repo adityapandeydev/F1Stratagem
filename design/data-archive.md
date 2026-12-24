@@ -101,7 +101,7 @@ data/
     f1db/, openf1/, bacinger/, naturalearth/   source files unchanged, with the tables built from them
     surroundings/{osm,land,widths}/     maps, height tiles and road widths around every circuit; manifest.json
     fia/tables/*.parquet                pu_usage, rnc_usage, car_updates, tyre_nominations, entry_lists,
-                                        collision_decisions
+                                        collision_decisions, grid_penalty_reasons
 ```
 
 - Session ID: `<year>-<round>-<slot>` (`2023-12-3`); testing `<year>-T<n>-<slot>`.

@@ -56,6 +56,26 @@ history of 1996 to 2025. Weekend 1 is the first of March, weekend 42 the second 
 | Rain | Share of days with 1 mm or more, within ten days of the Sunday |
 | Typical weather | 10th, 50th and 90th percentile of the daily top, and the median low |
 
+## Race laps
+
+The analysis job `calendar.race_laps` says what a Grand Prix would be today at every circuit, on the layout last raced on.
+
+| Figure | Raced there since 2018 | Not since 2018 |
+|---|---|---|
+| Laps | Those of the last race | The fewest that pass 305 km |
+| Typical dry race lap | Measured: the middle of the clean laps of its dry races, carried to the latest cars | Estimated from the quickest qualifying laps |
+
+Both come from one model: the logarithm of the time per kilometre is the layout plus the season, fitted by medians. The estimate uses
+the quickest qualifying lap of every Grand Prix since 1950 and adds the usual step to a race lap. A qualifying lap slower than the
+winner's average race lap does not count. A circuit with a wet race only since 2018 (Istanbul) is estimated too.
+
+Every lap carries its error, tested on laps the model did not know: 90 % of the measured races are within 2.2 % of what the others say. For
+an estimate the last years of circuits with measured laps are hidden: 2.3 % with 10 years hidden, 3.7 % with 15, 4.0 % with 20. No
+circuit can be tested further back than that, so the error of an older one may be larger than stated.
+
+`manage simulation-inputs <folder>` writes these laps, the climate, the retirements, the grid penalties and the driver swap's seasons
+to files for the prediction engine.
+
 ## The builder
 
 A fan calendar has no real years: its seasons are Year 1, 2, 3 and so on, each with the same 42 weekends. A venue is

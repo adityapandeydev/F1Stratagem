@@ -349,7 +349,7 @@ It is not connected to the website. The parts that wait for it are shown in thei
 | Analysis, Driver swap | Finishing position, season points and championship of the swapped driver |
 | Calendar builder, Community | The championship simulated on a fan's calendar |
 
-For the driver swap, the API already writes the simulation's inputs for a season (`manage swap-inputs`).
+The API already writes the inputs of both simulations as files (`manage simulation-inputs`).
 
 ## Verification
 

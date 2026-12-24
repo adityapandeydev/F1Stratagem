@@ -1,6 +1,7 @@
 package analysis
 
 import (
+	"cmp"
 	"context"
 	"math"
 	"slices"
@@ -93,6 +94,8 @@ func carRaces(f *fullFit, nz noiseSet, kind string, season int, measured map[sea
 	}
 	out := map[int]carRace{}
 	for r, es := range byRound {
+		// a fixed order: a sum's last digits depend on it
+		slices.SortFunc(es, func(a, b est) int { return cmp.Compare(a.skill, b.skill) })
 		wsum := 0.0
 		for _, e := range es {
 			wsum += e.w

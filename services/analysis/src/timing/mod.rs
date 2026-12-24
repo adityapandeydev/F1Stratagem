@@ -15,3 +15,4 @@ pub mod sc_luck;
 pub mod starts;
 pub mod steady_laps;
 pub mod following;
+pub mod grid_penalties;

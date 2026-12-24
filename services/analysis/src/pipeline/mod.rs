@@ -91,6 +91,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::timing::pit_stops::PitStops::new()),
         Box::new(crate::timing::pit_stops::UnpricedStops),
         Box::new(crate::timing::race_events::RaceEvents::new()),
+        Box::new(crate::timing::grid_penalties::GridPenalties),
         Box::new(crate::timing::starts::RaceStarts::new()),
         Box::new(crate::timing::sc_luck::SafetyCarLuck::new()),
         Box::new(crate::car_updates::CarUpdates::new()),
@@ -113,6 +114,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::teammates::race_history::TeammatesRaceHistory::new()),
         Box::new(RacePaceRace::new()),
         Box::new(RacePaceSeason::new()),
+        // after circuits.facts and pace.race: reads their exact outputs by fingerprint
+        Box::new(crate::circuit_race_laps::CircuitRaceLaps),
         // after pace.race: reads the exact pace.race output its fingerprint names (made earlier in the same run)
         Box::new(crate::teammates::race_modern::TeammatesRaceModern::new()),
         // after its three upstreams (qualifying, race_history, race_modern): reads their exact outputs by fingerprint

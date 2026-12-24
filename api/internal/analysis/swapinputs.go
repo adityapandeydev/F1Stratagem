@@ -22,6 +22,10 @@ import (
 // simulated season from the joint parameter draw theta: raw(theta) = raw_pct + sum coef_i (theta_i - mean_i), plus the
 // race-day noise (noise_var) per race. Every other seat keeps its measured gap. The no-swap baseline (X = D) uses the same
 // car figure + D's skill, so it reproduces itself exactly.
+//
+// With a fit from before a weekend (SkillsBefore) every skill is the one known then, and from that weekend on a driver who changed
+// cars does not count in the figure of the new one. The measured gaps of the seats are still those of the whole season: the result a
+// simulated move is compared with, never an input of it.
 
 const SwapInputsSchema = "driver-swap-inputs/1"
 
@@ -29,6 +33,7 @@ type SwapInputs struct {
 	Schema      string                 `json:"schema"`
 	Season      int                    `json:"season"`
 	AsOf        string                 `json:"as_of_event"`
+	Before      string                 `json:"before_event,omitempty"`
 	FitOutput   int64                  `json:"fit_output"`
 	Sources     map[string][]int64     `json:"sources"`
 	Fingerprint string                 `json:"fingerprint"`
@@ -137,19 +142,43 @@ type DriverSeason struct {
 	Season int
 }
 
-// SwapInputsFor builds the file for a season; extra adds other driver-seasons (cross-year swaps) to the parameters.
-func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSeason) (SwapInputs, error) {
+// teammates are two drivers of one car in one season.
+type teammates struct{ a, b dseason }
+
+// SwapInputsFor builds the file for a season; extra adds other driver-seasons (cross-year swaps) to the parameters. before: the
+// skills as known before a weekend of the season, nil for those of every comparison.
+func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSeason, before *SkillsBefore) (SwapInputs, error) {
 	out := SwapInputs{Schema: SwapInputsSchema, Season: season, Sealed: sealed.Events, Sources: map[string][]int64{},
 		Params: map[string][]SwapP{}, Cov: map[string][][]float64{}, Cross: []SwapCross{}, Races: []SwapRace{}, CarSeasons: []SwapCarSeason{}}
-	f, err := s.loadFit(ctx, nil)
-	if err != nil {
-		return out, err
+	var f *fullFit
+	var pairs []teammates
+	var nz noiseSet
+	var err error
+	if before != nil {
+		if before.Season != season {
+			return out, fmt.Errorf("the driver skills are those before %s, not of %d", before.Event, season)
+		}
+		if f, pairs, err = before.fit(); err != nil {
+			return out, err
+		}
+		nz = noiseSet{before.Spreads.C, before.Spreads.Tau, before.Spreads.QDry, before.Spreads.QWet}
+		if err := s.pool.QueryRow(ctx, `select max(event_key) from analysis.event_results_current where session = 'race' and event_key < $1`, before.Event).
+			Scan(&f.asOf); err != nil {
+			return out, err
+		}
+		out.Before = before.Event
+	} else {
+		if f, err = s.loadFit(ctx, nil); err != nil {
+			return out, err
+		}
+		if nz, err = s.noise(ctx, f, season); err != nil {
+			return out, err
+		}
+		if pairs, err = s.teammatePairs(ctx, f); err != nil {
+			return out, err
+		}
 	}
 	out.AsOf, out.FitOutput = f.asOf, f.out
-	nz, err := s.noise(ctx, f, season)
-	if err != nil {
-		return out, err
-	}
 	out.Spreads = SwapSpreads{nz.c, nz.tau, nz.qDry, nz.qWet}
 	st, err := s.starts(ctx, season)
 	if err != nil {
@@ -187,7 +216,9 @@ func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSea
 		rows.Close()
 		out.Sources[name] = ids
 	}
-	out.Sources["skills_full"] = []int64{f.out}
+	if before == nil {
+		out.Sources["skills_full"] = []int64{f.out}
+	}
 
 	// the parameters: every driver-season of the season, the extra driver-seasons, the wet adjustments of those drivers
 	want := map[dseason]bool{}
@@ -242,7 +273,7 @@ func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSea
 	}
 
 	// race and qualifying drawn together: the two fits are separate, so their cross covariance is approximated
-	corr, err := s.raceQualiCorrelation(ctx, f)
+	corr, err := s.raceQualiCorrelation(ctx, f, pairs)
 	if err != nil {
 		return out, err
 	}
@@ -280,8 +311,16 @@ func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSea
 	seasonMed := map[string]map[string]*float64{"race": {}, "qualifying": {}}
 	seasonN := map[string]map[string]int{"race": {}, "qualifying": {}}
 	for _, kind := range []string{"race", "qualifying"} {
+		ofCars := measured[kind]
+		if before != nil {
+			var round int
+			if _, err := fmt.Sscanf(before.Event[5:], "%d", &round); err != nil {
+				return out, err
+			}
+			ofCars = withoutMoved(ofCars, st, round)
+		}
 		for t := range teams {
-			cars[kind][t] = carRaces(f, nz, kind, season, measured[kind], t)
+			cars[kind][t] = carRaces(f, nz, kind, season, ofCars, t)
 			vs := []float64{}
 			for _, c := range cars[kind][t] {
 				vs = append(vs, c.raw)
@@ -321,6 +360,7 @@ func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSea
 			for _, c := range cars[kind][team] {
 				vs = append(vs, c.raw)
 			}
+			sort.Float64s(vs) // a sum's last digits depend on the order
 			mean := 0.0
 			for _, v := range vs {
 				mean += v
@@ -396,33 +436,33 @@ func (s *Store) SwapInputsFor(ctx context.Context, season int, extra []DriverSea
 	return out, nil
 }
 
-// raceQualiCorrelation: the correlation of drivers' true race and qualifying skills, from teammate differences (what a swap
-// moves: the gap between two drivers), each pair-season once. A posterior mean difference's variance is its reliability x the
-// true variance (true = observed + mean error variance, the error from each fit's covariance), so the observed correlation
-// is divided by sqrt(reliability race x reliability qualifying). tau per driver-season = the true difference SD / sqrt 2.
-func (s *Store) raceQualiCorrelation(ctx context.Context, f *fullFit) (SwapCorrelation, error) {
-	out := SwapCorrelation{Method: "teammate differences of the two fits' posterior means, reliability-corrected; per " +
-		"driver-season the joint posterior of a bivariate normal prior (tau, rho) and each fit's own data precision"}
+// teammatePairs: every pair of teammates behind the race fit, once a season.
+func (s *Store) teammatePairs(ctx context.Context, f *fullFit) ([]teammates, error) {
 	rows, err := s.pool.Query(ctx, `select distinct season, least(driver_a, driver_b), greatest(driver_a, driver_b)
 		from analysis.full_skill_links where output_id = $1 and kind = 'race' order by 1, 2, 3`, f.out)
 	if err != nil {
-		return out, err
+		return nil, err
 	}
-	type pair struct{ a, b dseason }
-	pairs := []pair{}
+	defer rows.Close()
+	pairs := []teammates{}
 	for rows.Next() {
 		var y int
 		var a, b string
 		if err := rows.Scan(&y, &a, &b); err != nil {
-			rows.Close()
-			return out, err
+			return nil, err
 		}
-		pairs = append(pairs, pair{dseason{a, y}, dseason{b, y}})
+		pairs = append(pairs, teammates{dseason{a, y}, dseason{b, y}})
 	}
-	rows.Close()
-	if err := rows.Err(); err != nil {
-		return out, err
-	}
+	return pairs, rows.Err()
+}
+
+// raceQualiCorrelation: the correlation of drivers' true race and qualifying skills, from teammate differences (what a swap
+// moves: the gap between two drivers), each pair-season once. A posterior mean difference's variance is its reliability x the
+// true variance (true = observed + mean error variance, the error from each fit's covariance), so the observed correlation
+// is divided by sqrt(reliability race x reliability qualifying). tau per driver-season = the true difference SD / sqrt 2.
+func (s *Store) raceQualiCorrelation(ctx context.Context, f *fullFit, pairs []teammates) (SwapCorrelation, error) {
+	out := SwapCorrelation{Method: "teammate differences of the two fits' posterior means, reliability-corrected; per " +
+		"driver-season the joint posterior of a bivariate normal prior (tau, rho) and each fit's own data precision"}
 	var dr, dq, er, eq []float64
 	for _, kind := range []string{"race", "qualifying"} {
 		idx := []int{}
@@ -437,7 +477,7 @@ func (s *Store) raceQualiCorrelation(ctx context.Context, f *fullFit) (SwapCorre
 			return out, err
 		}
 	}
-	diff := func(kind string, p pair) (float64, float64, bool) {
+	diff := func(kind string, p teammates) (float64, float64, bool) {
 		a, oka := f.skill[kind][p.a]
 		b, okb := f.skill[kind][p.b]
 		if !oka || !okb {

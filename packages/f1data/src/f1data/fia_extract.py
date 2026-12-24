@@ -30,6 +30,9 @@ document number, publication time, page):
                     (which says where it is served); also a decision that only
                     cancels an earlier one (cancellation true, no penalty), so the
                     cancelled penalty does not stay in force.
+  grid_penalty_reasons  for each of those penalties: whose it is, the car's (parts,
+                    settings, work on the car) or the driver's (an offence), and the
+                    fact the stewards state.
   collision_decisions  stewards' decisions about cars that touched or a driver forced
                     off: the car the decision is about, the other cars it names, the
                     session, whether the cars collided, and whether the stewards blamed
@@ -635,6 +638,33 @@ def parse_grid_penalty(text):
             "fia_document": fia_document, "replaces": replaces, "cancellation": False}
 
 
+FACT_FIELD = re.compile(r"\nFact\s*(.*?)\n(?:Offence|Infringement|Decision)", re.S)
+# what was done to the car: a part or a setting changed, too many parts used, work on it when it is closed
+ON_THE_CAR = re.compile(r"combustion engine|turbo ?charger|motor generator|\bMGU|energy store|control electronics|power unit"
+                        r"|gear ?box|parc ferm|set ?-?up of|suspension|chassis|survival cell|\b(?:wing|floor)\b.*\bchanged|parts have been replaced|brake map"
+                        r"|\bSECU\b|accumulated \d+ grid place|work on the car|did not cover", re.I)
+# what a driver did
+BY_THE_DRIVER = re.compile(r"\bimped|collision|collided|\bflags?\b|overt[ao]|slowly|reduced speed|minimum time|reversed into"
+                           r"|incident between|series of moves|leave the track|for weighing|reprimands|fast lane", re.I)
+# the team said that it sent the car out by mistake
+SENT_BY_MISTAKE = re.compile(r"gave the instruction for the cars? to be released, in error", re.I)
+
+
+def parse_penalty_reason(text):
+    """{whose, fact} of a decision that imposes a grid penalty. whose: "car" (a part, a setting, work on the
+    car, a car the team released by mistake: the next driver of the car would have had it too), "driver" (what
+    the driver did), or None when the Fact field says neither. The car comes first: a decision about parts can
+    also name a session or a flag."""
+    field = FACT_FIELD.search(text)
+    fact = re.sub(r"\s+", " ", field.group(1)).strip() if field else ""
+    fact = re.split(r"\s*Infring?e?ment Breach", fact)[0]
+    if ON_THE_CAR.search(fact) or SENT_BY_MISTAKE.search(re.sub(r"\s+", " ", text)):
+        whose = "car"
+    else:
+        whose = "driver" if BY_THE_DRIVER.search(fact) else None
+    return {"whose": whose, "fact": fact}
+
+
 # what a decision about contact or a driver forced off is called (not one about the pit lane)
 CONTACT_TITLE = re.compile(r"collision|incident|crash|forcing|forced", re.I)
 OTHER_TITLE = re.compile(r"pit[ -]?(?:lane|entry|exit|stop)|reconnaissance|summon", re.I)
@@ -737,7 +767,8 @@ def load_grid_corrections(path=CORRECTIONS):
     return out
 
 
-SOURCE_KIND = {"car_updates_none": "car_updates", "collision_decisions": "grid_penalties"}      # table -> the document kind it comes from
+SOURCE_KIND = {"car_updates_none": "car_updates", "collision_decisions": "grid_penalties",
+               "grid_penalty_reasons": "grid_penalties"}      # table -> the document kind it comes from
 BOOLEAN_COLUMNS = {"grid_penalties": ("back_of_grid", "pit_lane", "next_event", "cancellation"),
                    "collision_decisions": ("collision", "cleared")}
 
@@ -756,7 +787,7 @@ def extract(root, seasons=None, kinds=None):
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))["files"]
     tables = {"pu_usage": [], "rnc_usage": [], "car_updates": [], "car_updates_none": [], "tyre_nominations": [],
               "entry_lists": [], "starting_grids": [],
-              "grid_penalties": [], "collision_decisions": []}
+              "grid_penalties": [], "grid_penalty_reasons": [], "collision_decisions": []}
     problems, counts, applied, failed = [], {}, 0, set()
     corrections, grid_readings, grids_read_manually = load_corrections(), load_grid_corrections(), 0
     for key, entry in sorted(manifest.items()):
@@ -828,6 +859,14 @@ def extract(root, seasons=None, kinds=None):
                         penalty = parse_grid_penalty(text)
                         if penalty is not None:
                             tables["grid_penalties"].append({**source, **penalty})
+                            if not penalty["cancellation"]:
+                                why = parse_penalty_reason(text)
+                                tables["grid_penalty_reasons"].append(
+                                    {**source, "driver_number": penalty["driver_number"],
+                                     "decision": penalty["decision"], **why})
+                                if why["whose"] is None:
+                                    problems.append({"file": key, "kind": kind, "error": "warning: the fact says neither "
+                                                     f"the car nor the driver: {why['fact'][:120]}"})
             counts[kind] = counts.get(kind, 0) + 1
         except (ExtractionProblem, ValueError, KeyError) as error:
             problems.append({"file": key, "kind": kind, "error": str(error)})

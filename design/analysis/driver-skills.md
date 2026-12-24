@@ -145,3 +145,7 @@ true race and qualifying skill is estimated from teammate differences (observed 
 the two reliabilities, each = observed variance / (observed variance + mean error variance)), and each driver-season's
 correlation is that of the joint posterior of a bivariate normal prior with that correlation and each fit's own data
 precision (posterior precision less the prior's).
+
+With `--fit` the skills are those known before one weekend (`analysis skills-before --event <event>`), equal to the ones published for
+that weekend. A real change of seats can then be simulated without knowing its result. A driver who changed cars from that weekend
+on does not count in the figure of the new car: their own laps in it would give the answer away.

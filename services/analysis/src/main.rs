@@ -99,6 +99,14 @@ enum Command {
     DbMigrate,
     /// The output database: applied migrations and counts.
     DbStatus,
+    /// Write the driver skills as known before a weekend to a file, for `manage swap-inputs --fit`: to simulate a real change of seats
+    /// without knowing what came after it.
+    SkillsBefore {
+        #[arg(long)]
+        event: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
     /// Compute every output whose inputs changed since it was last made.
     Generate {
         /// Only list what would be computed, and why.
@@ -428,6 +436,12 @@ fn main() -> Result<()> {
                 println!("migration {name}");
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
+        }
+        Command::SkillsBefore { event, out } => {
+            let data = analysis::pipeline::DataVersions::load(&archive)?;
+            let fit = analysis::full_skills::before(&mut analysis::store::connect()?, &data, &event)?;
+            std::fs::write(&out, serde_json::to_vec(&fit)?)?;
+            println!("driver skills before {event}: {}", out.display());
         }
         Command::FastestDriversCheck => {
             let mut client = analysis::store::connect()?;
