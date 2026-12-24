@@ -97,6 +97,22 @@ def _calibrate(args):
     return 0
 
 
+def _swap(args, parser):
+    from . import swap
+    from .archive import Archive
+    root = args.data_root or Archive().root
+    if args.action == "prepare":
+        print(swap.prepare(Archive(root), args.season, FitCache(SERVICE_ROOT / "data" / "fits")))
+        return 0
+    if args.action == "simulate" and not (args.car and args.replacing and args.driver):
+        parser.error("simulate needs --car, --replacing and --driver")
+    swaps = swap.load(root, args.season, args.year, args.inputs, args.draws or swap.DRAWS)
+    docs = swaps.matrix() if args.action == "matrix" else [swaps.document(args.car, args.replacing, args.driver, args.year)]
+    for doc in docs:
+        print(json.dumps(doc, ensure_ascii=False, sort_keys=True), flush=True)
+    return 0
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="predictor", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(dest="command", required=True)
@@ -142,7 +158,21 @@ def main(argv=None):
                          help="verify: check the backup in this folder (default: the data root's forecasts)")
     weekend.add_argument("--deep", action="store_true",
                          help="verify: also check every session snapshot the forecasts read (slower)")
+    swap = commands.add_parser("swap", help="driver swaps in a finished season (contracts/import/v1, driver-swap)")
+    swap.add_argument("action", choices=["prepare", "simulate", "matrix"],
+                      help="prepare: save the season's race settings; simulate: one swap; matrix: every driver in every "
+                           "car, replacing its driver with the most starts")
+    swap.add_argument("season", type=int)
+    swap.add_argument("--car", help="simulate: constructor id")
+    swap.add_argument("--replacing", help="simulate: driver id of the seat")
+    swap.add_argument("--driver", help="simulate: driver id put in it (the same: that driver's own season)")
+    swap.add_argument("--from", dest="year", type=int, help="simulate: the season the driver's skill is from")
+    swap.add_argument("--inputs", type=Path, help="the swap export (default: data/simulations/inputs/swap-<season>.json)")
+    swap.add_argument("--draws", type=int, help="simulated seasons")
+    swap.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     args = parser.parse_args(argv)
+    if args.command == "swap":
+        return _swap(args, swap)
     if args.command == "weekend":
         return _weekend(args, weekend)
     if args.command == "calibrate":

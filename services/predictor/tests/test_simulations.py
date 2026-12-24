@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from predictor.race_runner import (INCIDENT, MECHANICAL, OTHER_POINTS, OUTSIDE, WIN, Prepared, RaceRunner, SealedRace,
+from predictor.race_runner import (INCIDENT, MECHANICAL, OTHER_POINTS, OUTSIDE, WIN, Prepared, RaceRunner, SealedRace, by_slot,
                                    keep_breakdowns, refuse_sealed)
 from predictor.season_table import draw_fastest, race_points, ranks
 
@@ -103,3 +103,9 @@ def test_ties_are_decided_by_countback_and_full_ties_keep_the_order():
     counts[0, 0, 2], counts[0, 1, 1], counts[0, 2, 1] = 2, 1, 1
     assert ranks(np.array([[25.0, 25.0, 25.0]]), counts).tolist() == [[3, 1, 2]]
     assert ranks(np.array([[26.0, 25.0, 25.0]]), counts).tolist() == [[1, 2, 3]]
+
+
+def test_cars_starting_at_the_front_have_fewer_accidents():
+    for season in (2018, 2023, 2026):
+        chance = by_slot(np.full(20, 0.08), np.arange(1, 21)[None, :], season)
+        assert chance.shape == (1, 20) and (np.diff(chance[0]) > 0).all() and chance[0, 0] < 0.065 < 0.08 < chance[0, -1]

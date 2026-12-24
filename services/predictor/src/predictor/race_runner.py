@@ -18,6 +18,7 @@ import numpy as np
 from f1data.f1db import SEALED
 
 from .race import withdraw
+from .race_day import SLOT_RISK, slot_risk
 from .rules import points_positions
 from .targets import OUTCOMES
 
@@ -89,7 +90,8 @@ class RaceRunner:
         if broken is None:
             final, outcomes = part.retirements.apply(order, example, rng)
         else:
-            final, outcomes = keep_breakdowns(order, example, incident_chance(part.retirements, example), broken, rng)
+            chance = by_slot(incident_chance(part.retirements, example), grid, example.season)
+            final, outcomes = keep_breakdowns(order, example, chance, broken, rng)
         withdrawn = context.get("withdrawn")
         if withdrawn is not None and withdrawn.any():
             final, outcomes = withdraw(final, outcomes, withdrawn, example)
@@ -103,9 +105,18 @@ def incident_chance(retirements, example):
     return np.full(len(example.driver_numbers), retirements.retire_rate * (1 - retirements.mechanical_share))
 
 
+def by_slot(chance, slots, season):
+    """Accident chances (draws x entrants) moved by the starting slot, as the live forecast after
+    qualifying does; seasons before the first measured one use its values."""
+    level, slope = slot_risk(season) or SLOT_RISK[min(SLOT_RISK)]
+    odds = np.clip(np.asarray(chance, dtype=float), 1e-4, 0.95)
+    odds = odds / (1 - odds) * np.exp(level + slope * (np.asarray(slots, dtype=float) - 10.5) / 10)
+    return odds / (1 + odds)
+
+
 def keep_breakdowns(order, example, incident, broken, rng):
     """(places, outcomes) with the cars of `broken` (lap of the breakdown, 0: none) out in every
-    draw and accidents drawn with the chances `incident` for the others. Behind the finishers come
+    draw and accidents drawn with the chances `incident` (one row, or one per draw) for the others. Behind the finishers come
     the accidents, then the breakdowns, the one that went furthest first."""
     draws, n = order.shape
     broken = np.asarray(broken, dtype=float)
