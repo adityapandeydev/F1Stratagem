@@ -32,8 +32,9 @@ entrants with the same chassis are two cars. What is expected of a driver is the
 
 1. **Compare.** Every driver is compared with every other, in the race and in qualifying. The chance that one beats the other is
    `1 / (1 + 10^(-(difference) / 400))`.
-2. **Weigh.** Together the comparisons with the field count `6.45`, shared equally by all opponents; each teammate counts `0.20` on top, which is by far the
-   most for a single opponent. Qualifying counts 0.68 and a sprint 0.69 of a race.
+2. **Weigh.** Together the comparisons with the field count up to `6.45`, shared equally by all opponents; each teammate counts `0.30` on top, which is by far
+   the most for a single opponent. The further two cars are apart, the more the cars decide and the less the result says about the drivers: it counts
+   `1 / (1 + (difference of the cars / 1000)²)`, all of it between equal cars and half at 1000 points. Qualifying counts 0.68 and a sprint 0.69 of a race.
 3. **Size the win.** At the flag a win counts more when the gap was large and less when it was small. The gap is taken in % of the winner's race (whole laps
    when lapped) against the usual gap of the three seasons before: the usual gap changes nothing, a far larger one adds up to 36 % against a teammate and 33 %
    against the others, a dead heat takes off as much.
@@ -95,7 +96,8 @@ Fixed in `services/analysis/src/all_time/rating.rs`; every driver, team and seas
 | Driver: added uncertainty from race to race, over a winter (SD) | 9.4, 59.2 |
 | Car: added uncertainty from race to race (SD) | 20 |
 | Car: distance to the average kept over a winter | 0.817 |
-| Weight of the field, of each teammate | 6.45, 0.200 |
+| Weight of the field, of each teammate | 6.45, 0.299 |
+| Difference between two cars at which a result counts half | 1000 |
 | Weight of qualifying, of a sprint, against a race | 0.682, 0.686 |
 | Own mistake, collision, as part of a defeat | 0.227, 0.127 |
 | Gap at the flag: teammate, field | 0.365, 0.326 |

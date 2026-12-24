@@ -25,7 +25,9 @@ const CAR_RACE: f64 = 20.0;
 const CAR_WINTER: f64 = 0.8171646526064602;
 /// What a result counts: against the field (shared by all other drivers), and each teammate on top.
 const FIELD: f64 = 6.452529760258585;
-const TEAMMATE: f64 = 0.1996179616976228;
+const TEAMMATE: f64 = 0.2994269425464342;
+/// Points between two cars at which a result between them counts half: far apart, the cars decide it and it says little about the drivers.
+const CARS_APART: f64 = 1000.0;
 /// Against a race: qualifying, a sprint.
 const QUALIFYING: f64 = 0.6823410812663451;
 const SPRINT: f64 = 0.6858308218343915;
@@ -97,6 +99,11 @@ fn gaps(f: &[Entry]) -> M {
         let d = (g[i] - g[j]).abs();
         if lapped(&f[i]) && lapped(&f[j]) && d < 1e-9 { f64::NAN } else { d }
     })
+}
+
+/// What a result against another car counts, by how far the two cars were apart before it (on the scale of the levels).
+fn between(a: f64, b: f64) -> f64 {
+    1.0 / (1.0 + ((a - b) / (CARS_APART * SCALE)).powi(2))
 }
 
 fn same_car(a: &Entry, b: &Entry) -> bool {
@@ -333,7 +340,7 @@ pub fn rate(contests: &[Contest]) -> Result<Vec<Change>> {
         // what every meeting counts in points
         let size: Vec<M> = meetings.iter().map(|m| {
             let by = m.counts() * if c.sprint { SPRINT } else { 1.0 };
-            M::from_fn(n, n, |i, j| m.weight[(i, j)] * by * (FIELD / (n as f64 - 1.0).max(1.0) + TEAMMATE * mates[(i, j)]))
+            M::from_fn(n, n, |i, j| m.weight[(i, j)] * by * (FIELD / (n as f64 - 1.0).max(1.0) * between(before[ci[i]], before[ci[j]]) + TEAMMATE * mates[(i, j)]))
         }).collect();
         let expected = |m: &Meeting, z: &DVector<f64>| chances(&if m.qualifying { z.clone() } else { z - &back });
 
@@ -500,6 +507,13 @@ mod tests {
         let (r, mates) = race(&["B1", "C1", "D1", "C2"]);
         let out = settle(&[0.2, 0.0, 0.0, -0.2], &[r], &mates, &[1.0; 4]);
         assert_eq!(out[3], -0.2);
+    }
+
+    #[test]
+    fn a_result_counts_the_less_the_further_the_cars_are_apart() {
+        assert_eq!(between(0.3, 0.3), 1.0, "equal cars");
+        assert!((between(0.0, 1000.0 * SCALE) - 0.5).abs() < 1e-12 && (between(1000.0 * SCALE, 0.0) - 0.5).abs() < 1e-12, "the same for both");
+        assert!(between(0.0, 100.0 * SCALE) > 0.99);
     }
 
     #[test]
