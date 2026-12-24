@@ -129,36 +129,20 @@ class RetirementModel:
     def __init__(self):
         self.retire_rate = 0.0
         self.mechanical_share = 0.5
-        self.grid_beta = 0.0          # starting-slot effect (retirements.grid_factor; 0 = off)
-        self.recency = False          # True: rate weighted towards recent races (retirements.recent_rate)
-        self.half_life = None
 
     def fit(self, history):
         outcomes = [o for e in history for o, x in zip(e.outcomes, e.excluded) if o is not None and not x]
         if outcomes:
             retired = [o for o in outcomes if o in RETIREMENTS]
             self.retire_rate = len(retired) / len(outcomes)
-            if self.recency:
-                from .retirements import fit_half_life, race_counts, recent_rate
-                counts = race_counts(history)
-                self.half_life = fit_half_life(counts)
-                self.retire_rate = recent_rate(counts, self.half_life)
             resolved = [o for o in retired if o in ("mechanical", "incident_or_other")]
             if resolved:
                 self.mechanical_share = resolved.count("mechanical") / len(resolved)
         return self
 
-    def base_chances(self, example):
-        return np.full(len(example.driver_numbers), self.retire_rate)
-
-    def apply(self, positions, example, rng, grid=None):
-        """`grid`: starting slots (one row, or one per draw) for the starting-slot effect."""
+    def apply(self, positions, example, rng):
         draws, n = positions.shape
-        chance = self.retire_rate
-        if grid is not None and self.grid_beta:
-            from .retirements import grid_factor
-            chance = np.clip(self.retire_rate * grid_factor(grid, self.grid_beta), 0.0, 0.95)
-        retired = rng.random((draws, n)) < chance
+        retired = rng.random((draws, n)) < self.retire_rate
         # Finishers keep their relative order; retirements are classified behind them.
         key = positions + retired * (n + 1)
         order = np.argsort(key, axis=1)

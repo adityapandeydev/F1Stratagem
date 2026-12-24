@@ -3,6 +3,7 @@ import pandas as pd
 
 from predictor.championship import standings
 from predictor.season import SeasonSimulator, teams_at
+from predictor.season_table import final_tables
 
 END = pd.Timestamp("2030-01-01", tz="UTC")
 
@@ -46,7 +47,7 @@ def test_driver_missing_from_the_roster_keeps_points_and_title_chance():
     roster = ["bottas", "russell"]
     add = np.array([[0.0, 0.0], [10.0, 0.0], [0.0, 30.0]])          # three simulated seasons
     gp = np.zeros((3, 2, 3))
-    out = _sim()._tables(add, gp, roster, carried, {"bottas": "mercedes", "russell": "mercedes"})
+    out = final_tables(add, gp, roster, carried, {"bottas": "mercedes", "russell": "mercedes"})
     assert out["drivers"] == ["bottas", "russell", "hamilton"]
     i = out["drivers"].index("hamilton")
     assert (out["points"][:, i] == 25).all()
@@ -63,7 +64,7 @@ def test_known_seat_change_wins_over_the_last_result():
     assert seats == {"albon": "red_bull", "gasly": "toro_rosso", "kubica": "williams"}
     carried = standings(_entries([
         (2019, 1, "R", "albon", "toro_rosso", 1, False), (2019, 1, "R", "gasly", "red_bull", 2, False)]), END)
-    out = _sim()._tables(np.array([[18.0, 0.0]]), np.zeros((1, 2, 3)), ["albon", "gasly"], carried, seats)
+    out = final_tables(np.array([[18.0, 0.0]]), np.zeros((1, 2, 3)), ["albon", "gasly"], carried, seats)
     c = dict(zip(out["constructors"], out["constructor_points"][0]))
     assert c == {"red_bull": 18.0 + 18.0, "toro_rosso": 25.0}         # Albon's new points go to Red Bull
 
@@ -76,7 +77,7 @@ def test_countback_keeps_finishes_deeper_than_the_remaining_field():
         (2022, 1, "R", "a", "x", 2, False), (2022, 1, "R", "b", "y", 3, False),
         (2022, 2, "R", "b", "y", 2, False), (2022, 2, "R", "a", "x", 3, False),
         (2022, 3, "R", "a", "x", 20, False), (2022, 3, "R", "b", "y", np.nan, False)]), END)
-    out = _sim()._tables(np.zeros((1, 3)), np.zeros((1, 3, 4)), ["b", "a", "c"], carried, {})
+    out = final_tables(np.zeros((1, 3)), np.zeros((1, 3, 4)), ["b", "a", "c"], carried, {})
     i, j = out["drivers"].index("a"), out["drivers"].index("b")
     assert out["points"][0, i] == out["points"][0, j] == 33
     assert out["rank"][0, i] == 1 and out["rank"][0, j] == 2

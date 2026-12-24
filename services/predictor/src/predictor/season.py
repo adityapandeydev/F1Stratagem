@@ -33,9 +33,9 @@ from dataclasses import replace
 import numpy as np
 import pandas as pd
 
-from .championship import points, standings
 from .pace import knockout_positions
 from .program import DAY_SCALE
+from .season_table import draw_fastest, final_tables, race_points
 from .targets import OUTCOMES
 
 CARRIED = ("car", "driver", "offset", "driver_offset")
@@ -163,12 +163,8 @@ class SeasonSimulator:
             final, outcomes = retirements.apply(order, replace(example, session_type=kind),
                                                 np.random.default_rng([*seed, 9]))
             classified = outcomes <= CLASSIFIED
-            fastest = np.zeros((n, size), dtype=bool)
-            if kind == "R":
-                weight = np.where(classified, self.fastest[np.clip(final, 0, len(self.fastest) - 1)], 0.0)
-                total = weight.sum(axis=1, keepdims=True)
-                pick = (np.random.default_rng([*seed, 10]).random((n, 1)) * total > np.cumsum(weight, axis=1)).sum(axis=1)
-                fastest[np.arange(n), np.minimum(pick, size - 1)] = total[:, 0] > 0
+            fastest = draw_fastest(final, classified, self.fastest, np.random.default_rng([*seed, 10])) if kind == "R" \
+                else np.zeros((n, size), dtype=bool)
             out[kind] = (final, classified, fastest)
         return out
 
@@ -191,78 +187,8 @@ class SeasonSimulator:
             example = replace(next_example, event_key=ev.event_key, cutoff_time=ev.time)
             sessions = self.weekend(s, paths[:, j], example, [seed, j], sprint=bool(ev.sprint))
             for kind, (final, classified, fastest) in sessions.items():
-                position = np.where(classified, final, 0)
-                add += points(season, kind, position.ravel(), fastest.ravel()).reshape(n, size)
+                scored, position = race_points(season, kind, final, classified, fastest)
+                add += scored
                 if kind == "R":
                     np.add.at(gp_counts, (np.arange(n)[:, None], np.arange(size)[None, :], position), 1)
-        return self._tables(add, gp_counts, drivers, carried, teams)
-
-    def _tables(self, add, gp_counts, drivers, carried, teams):
-        """Final tables per draw from the points (`add`, draws x roster) and Grand Prix
-        finishes (`gp_counts`, draws x roster x position) the remaining events gave the
-        roster, on the carried standings. A driver in the standings but not in the roster
-        keeps his points and results and adds nothing."""
-        if carried is None:
-            carried = _empty_standings()
-        n = add.shape[0]
-        absent = [d for d in carried[0].index if d not in set(drivers)]
-        if absent:
-            add = np.hstack([add, np.zeros((n, len(absent)))])
-            gp_counts = np.concatenate([gp_counts, np.zeros((n, len(absent), gp_counts.shape[2]))], axis=1)
-            drivers = list(drivers) + absent
-        old_d, old_c = carried
-        n, size = add.shape
-        # countback reaches the deepest finish, earlier or simulated (a field that shrinks
-        # must not drop an earlier P20)
-        deepest = [gp_counts.shape[2] - 1]
-        for table in (old_d, old_c):
-            p = table.attrs["finishes"].position
-            if len(p) and p.notna().any():
-                deepest.append(int(p.max()))
-        positions = max(deepest)
-        if positions + 1 > gp_counts.shape[2]:
-            gp_counts = np.concatenate([gp_counts, np.zeros((n, size, positions + 1 - gp_counts.shape[2]))], axis=2)
-        base = old_d.points.reindex(drivers).fillna(0.0).to_numpy()
-        finish = old_d.attrs["finishes"]
-        past = np.zeros((size, positions + 1))
-        for i, d in enumerate(drivers):
-            p = finish[(finish.key == d) & (finish.position >= 1)].position.astype(int)
-            for k in p[p <= positions]:
-                past[i, k] += 1
-        total = base[None, :] + add
-        counts = gp_counts + past[None]
-        # countback: points, then wins, second places, ... (np.lexsort: last key first)
-        keys = [counts[:, :, k] for k in range(positions, 0, -1)] + [total]
-        rank = np.empty((n, size), dtype=int)
-        for i in range(n):
-            order = np.lexsort([-k[i] for k in keys])
-            rank[i, order] = np.arange(1, size + 1)
-        # constructors: their drivers' added points on the carried table
-        names = sorted(set(old_c.index) | {teams.get(d) for d in drivers if teams.get(d)})
-        team_of = np.array([names.index(teams[d]) if teams.get(d) in names else -1 for d in drivers])
-        c_total = np.tile(old_c.points.reindex(names).fillna(0.0).to_numpy(), (n, 1))
-        c_counts = np.zeros((n, len(names), positions + 1))
-        finish_c = old_c.attrs["finishes"]
-        for t, name in enumerate(names):
-            p = finish_c[(finish_c.key == name) & (finish_c.position >= 1)].position.astype(int)
-            for k in p[p <= positions]:
-                c_counts[:, t, k] += 1
-        for i, t in enumerate(team_of):
-            if t >= 0:
-                c_total[:, t] += add[:, i]
-                c_counts[:, t] += gp_counts[:, i]
-        c_keys = [c_counts[:, :, k] for k in range(positions, 0, -1)] + [c_total]
-        c_rank = np.empty((n, len(names)), dtype=int)
-        for i in range(n):
-            order = np.lexsort([-k[i] for k in c_keys])
-            c_rank[i, order] = np.arange(1, len(names) + 1)
-        return {"drivers": drivers, "points": total, "rank": rank,
-                "constructors": names, "constructor_points": c_total, "constructor_rank": c_rank}
-
-
-def _empty_standings():
-    d = pd.DataFrame(columns=["points", "wins", "rank"], dtype=float)
-    c = pd.DataFrame(columns=["points", "wins", "rank"], dtype=float)
-    for t in (d, c):
-        t.attrs["finishes"] = pd.DataFrame({"key": pd.Series(dtype=object), "position": pd.Series(dtype=float)})
-    return d, c
+        return final_tables(add, gp_counts, drivers, carried, teams)
