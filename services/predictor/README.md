@@ -1,116 +1,108 @@
-# predictor
+# Predictor
 
-The F1Stratagem prediction engine. Design:
-[design/prediction-engine.md](../../design/prediction-engine.md).
+The prediction engine: qualifying and race forecasts for every moment of a race weekend, and the ledger that records
+them.
 
-Implemented: the evaluation foundation, the qualifying pace model and the first
-stages of the race model.
+How the forecasts are made is described in [design/prediction-engine.md](../../design/prediction-engine.md). A weekend is
+run from the [runbook](RUNBOOK.md).
 
-| Module | Role |
+```mermaid
+flowchart LR
+    arc[("Archive")] --> view["archive, targets"]
+    view --> pace["laps, program, pace"]
+    pace --> quali["practice_facts,<br/>qualifying_form"]
+    pace --> race["race, race_sim,<br/>battles, retirements"]
+    race --> part["partitioned, race_day,<br/>race_learning, conditions"]
+    quali --> route["evaluation<br/>routes and scores"]
+    part --> route
+    route --> week["live, weekend, shadow"]
+    week --> led[("ledger")]
+    led --> pub["publish"]
+```
+
+## Modules
+
+**Data**
+
+| Module | Does |
 |---|---|
-| `archive.py` | Cutoff-gated reads. An `ArchiveView` only exposes sessions available at its cutoff; any other read raises `CutoffViolation`. |
-| `targets.py` | Final classification and race outcomes per session. Seasons 2025–2026 are held out and need an explicit flag. |
-| `rules.py` | Points tables by season. |
-| `forecast.py` | The forecast object every model produces, built from joint simulation draws and checked for consistency. |
-| `simulate.py` | Plackett-Luce ranking draws and likelihood. |
-| `baselines.py` | Reference models: uniform, championship order, persistence, practice pace, qualifying order. |
-| `pace.py` | Pace model: Kalman filter over car, driver, team × session offsets, weekend effect, circuit affinities, wet ability and winter reset; settings fit; qualifying forecasts (Q1/Q2/Q3 simulation); state draws for the race model. |
-| `program.py` | The filter's bookkeeping: records a run (which states exist, when they are added, parked, reset, observed) as a flat program. |
-| `kernels/pace/` | The filter's arithmetic in Rust (`predictor_native`, built with maturin): replays a program for given settings and returns the log-likelihood and final state. |
-| `laps.py` | Lap-level corrections: corrected race pace (tyres, tyre age, fuel; drying races lap by lap) with its estimation covariance; practice push laps and long runs; wet track evolution and segment wetness in qualifying; green-lap pass counts. |
-| `race.py` | Race model: race pace and grid draws from the pace model, the grid known at the cutoff, retirements, settings fitted per season and cutoff by RPS; the lap-by-lap variant. |
-| `retirements.py` | Retirements by circuit (incident factor, Jolpica results from 1996 and labelled races from 2018) and team (mechanical factor, learned within the season from last season's). |
-| `race_sim.py` | Battles from position data, the battle (pass) model, race length and lap reference, neutralisations (track status from 2018, inferred from Jolpica lap times before) and their hazard model, the lap-by-lap simulation driver. |
-| `kernels/race/` | The race simulation in Rust (`predictor_race_native`): start, laps, passes, neutralisations and their random numbers, one generator per draw, draws in parallel; optionally each driver's attack and defence on the pass chance. |
-| `battles.py` | Driver battles: each driver's attack and defence in wheel-to-wheel fights, fitted from official sector timing of earlier dry races (2019 on) and keyed by the stable driver id; added to the race simulator's pass chance for the race being forecast only. |
-| `track.py` | Corners and track profiles from telemetry; the circuit layout table (`circuit_layouts.csv`). |
-| `fitcache.py` | Fitted settings saved per model and season under a key covering model, start, code and data; reused across cutoffs and runs. |
-| `evaluation.py` | Walk-forward evaluation, metrics, paired comparisons (event and block bootstrap), results by stage of the season, quick screens. |
+| `archive` | Reads the archive as it was at a cutoff. Any later data raises `CutoffViolation` |
+| `targets` | Final classifications and race outcomes |
+| `rules`, `gridrules` | Points by season, regulation changes; the FIA's grid penalty procedure |
+| `track` | Circuit layouts and race distances |
 
-Models (`predictor evaluate --models ...`):
+**Pace**
 
-| Name | Model |
+| Module | Does |
 |---|---|
-| `uniform`, `championship`, `persistence`, `practice`, `qualifying` | Baselines |
-| `pace` | v1: qualifying evidence only |
-| `pace2` | v2: + practice, sprint qualifying, testing, team × session offsets |
-| `pace3w` | v3w: + weekend effect and winter reset |
-| `pace3wr` | v3wr: v3w + corrected race pace |
-| `pace3wrq` | v3wrq: + Q1/Q2/Q3 simulation |
-| `pace3wrqw` | v3wrqw: + wet sessions as their own evidence |
-| `pace3wrqwt` | v3wrqwt: + robust Student-t noise (qualifying champion at both cutoffs) |
-| `pace3wrqwc`, `pace3wrqwtc` | Wet forecast mode (wet targets forecast with wet noise); `pace3wrqwtc` serves the wet toggle |
-| `champion` | Router: the champion of each forecast moment (before the weekend, after a session) and condition (dry, wet) |
-| `pace3wrqwx`, `pace3wrqwxc`, `pace3wrqwxy`, `pace3wrqwy`, `pace3wrqwtxy`, `pace3wrqwec`, `pace3wrqwtec`, `pace3wrqwtgc`, `pace3wrqwti`, `pace3wrqwtic`, `pace3wrqwp` | Tested, not adopted, kept for the re-test after the holdout check: drying curve (x), wet ability (y), wet track evolution (e), wet segments by tyres (g), driver × circuit affinity (i), practice push pace (p) |
-| `race1a` | race:v1a: race pace, grid at the cutoff, retirements (last-cutoff race champion) |
-| `race1b` | race:v1b: grid weight by circuit overtaking (tested, not adopted) |
-| `race2a` | race:v2a: lap-by-lap simulation with the battle model (pre-weekend race champion) |
-| `race2as` | race:v2as: v2a + a fitted pass shift (tested, not adopted) |
-| `race2af`, `race2afs` | race:v2af: battle model fitted on forecast pace differences; v2afs adds the pass shift (not adopted) |
-| `race2b` | race:v2b: v2af + safety cars, virtual safety cars and red flags |
-| `race2bw` | race:v2bw: v2b + the typical lap from this weekend's qualifying |
-| `race3a` | race:v3a: race2bwr + tyre wear and pit stops (stage 3a, in evaluation) |
-| `race1ar`, `race2ar`, `race2bwr` | v1a, v2a, v2bw + retirements by circuit and team; `race2bwr` is the simulation base for the next stages |
-| `race_champion` | Router: the race champion of each forecast moment |
-| `race_champion_vof`, `race_champion_e` | 2027 challengers after qualifying: the race champion with dry qualifying read with track evolution in its simple half, and with driver battles in its simulator half (`race_mix3ffnps5e1aps5of` = `race3ffnps5oe` + `race1aps5of`) |
-| `pace3wrpn`, `pace3wru`, `pace3wrqf` | Tested, not adopted (push pace challenger, race estimation covariance, failed laps) |
-| `pace3wa` | v3wa: v3w + car × circuit affinity (tested, not adopted) |
-| `pace3`, `pace2q`, `pace3q`, `pace2w`, `pace2s` | Development variants kept for comparison |
+| `laps` | Clean laps; race, push and long-run pace on equal tyres and fuel; wet sessions |
+| `program`, `kernels/pace` | The pace filter: its steps are recorded in Python and replayed in Rust |
+| `pace` | The pace model, the fit of its settings, the simulated knockout |
+| `stintnoise` | How far a race pace's reported error understates its real error |
+| `practice_facts`, `qualifying_form` | The correction of the qualifying forecast |
 
-## Availability in backtests
+**Race**
 
-Historical data has no publication timestamps, so a session counts as available
-once its last lap has ended plus a publication delay (30 minutes for practice and
-qualifying, 60 for sprints and races). Results tables can include corrections made
-after the session; backtests built on them are retrospective (`archive_proxy`).
+| Module | Does |
+|---|---|
+| `race` | Grids, the two race models and the fit of their settings |
+| `race_sim`, `kernels/race` | What a race needs (passing, stops, wear, neutralisations) and the lap-by-lap simulation in Rust |
+| `battles` | Each driver's attack and defence |
+| `retirements` | Retirement chances by circuit and team |
+| `partitioned` | Weekend evidence; the race forecasts of each moment |
+| `race_day`, `race_learning` | Values set per season from real races, and how they follow new races |
+| `conditions` | The dry and rain versions; the rain forecast |
+
+**Season, forecasts and operations**
+
+| Module | Does |
+|---|---|
+| `championship`, `season` | Points and standings; the rest of a season simulated |
+| `forecast`, `baselines` | The forecast every model returns; the simple reference forecasts |
+| `evaluation`, `calibration` | Which model serves which moment; forecasts of past seasons, scores and comparisons |
+| `fitcache` | Saved settings |
+| `live`, `shadow`, `weekend` | Cutoffs and windows; the forecast plan; season pack, captures and scores |
+| `ledger`, `publish` | The forecast ledger; the documents for the website |
+| `cli` | Commands |
+
+**Tables in the package**
+
+| File | Holds |
+|---|---|
+| `circuit_layouts.csv`, `event_distances.csv` | Layout of every event; race distances |
+| `qualifying_form.csv` | Weights of the qualifying correction, by season and moment |
+| `race_learning.csv` | Measurements of finished races |
+
+Some values are measured once a year, on the seasons before the new one: `pace.STINT_SCALE`, `race_day.RACE_DAY`,
+`race_day.SLOT_RISK` and the rows of `qualifying_form.csv`.
+
+## Install
+
+```powershell
+make predictor-install      # the package and both Rust modules (needs a Rust toolchain)
+make predictor-native       # the Rust modules again after a change
+f1data reference build      # the reference tables, after every change of the archive
+```
 
 ## Evaluation
 
 ```powershell
-make predictor-install                        # the package, then both native modules (needs a Rust toolchain)
-f1data reference build                        # canonical IDs, once per archive update
-predictor evaluate --session Q --cutoff pre_weekend --reference pace:v3w --models pace3w pace3wa
-predictor evaluate --session Q --cutoff last --reference pace:v3w --models pace3w pace3wa
-predictor evaluate --session R --cutoff last --seasons 2019 2020 2021 2022 2023 2024 --reference race:v1a --models race1a race2a
-predictor evaluate --session R --cutoff last --seasons 2019 2020 2021 2022 2023 2024 --seed-batch 3 --fit-draws 4000 --draws 20000 --reference race:mix3ffnps51aps5o --models race_mix3ffnps51aps5o
-predictor compare-batches --runs <run of batch 3> <run of batch 4> <run of batch 5> --reference race:mix3ffnps51aps5o
-predictor calibrate --run <run saved with --save-forecasts> --models race:mix3ffnps51aps5o
+predictor evaluate --session Q --cutoff last --models uniform champion --reference uniform
+predictor evaluate --session R --cutoff last --models qualifying race_champion --reference qualifying `
+    --seasons 2024 2025 --seed-batch 3 --fit-draws 4000 --draws 20000 --save-forecasts
+predictor compare-batches --runs <run of batch 3> <run of batch 4> <run of batch 5> --reference qualifying
+predictor calibrate --run <run saved with --save-forecasts> --models race_champion
 ```
 
-Rebuild a native module after changing it: `make predictor-native`. Rebuilding
-`kernels/pace/` changes the fit cache key, so every pace model refits; `kernels/race/`
-does not affect cached fits.
+- `champion` and `race_champion` are the served forecasts: for every moment they use the model of that moment.
+- `--cutoff` takes `pre_weekend`, `after_FP1` (or another session), `last` and, for races, `after_practice` and
+  `after_grid`.
+- `--seasons` defaults to 2019 to 2023.
+- `--seed-batch` chooses a set of random numbers; `compare-batches` compares models on the average of several.
+- A run is written to `services/predictor/data/runs/`: scores per event, summary, comparison with the reference, settings
+  and a manifest with the code and data it used.
 
-`--cutoff` takes `pre_weekend`, `after_<session>` (e.g. `after_FP2`), `last`
-(the latest cutoff before the target session) or, for races, `after_grid` (once the
-FIA starting grid is published). `--reference` names the model the
-others are compared against.
-
-Seasons default to 2019–2023 (development); 2018 is warm-up data only. Baselines
-are refitted before each event on events that finished before its cutoff; the pace
-model refits its settings once per season on data available before the season and
-filters every session up to each forecast's cutoff. Runs are
-written to `services/predictor/data/runs/` with per-event scores, summaries, a
-paired comparison, each model's fitted settings per season (`settings.json`) and a
-manifest (code revision and whether it had uncommitted changes, reference build).
-
-The printed summary includes the paired difference against the reference with a
-bootstrap 90% interval (`better_beyond_noise`, `worse_beyond_noise`), the same
-comparison on each season's first three rounds, and RPS by season. A new component
-must not be `worse_beyond_noise` at any cutoff.
-
-Race models simulate thousands of races per forecast, so a small difference can be
-Monte Carlo noise that the bootstrap interval does not include. `--seed-batch` gives
-every model another set of common random numbers; `compare-batches` judges models
-on the mean of several batches (the promotion protocol uses three, with
-`--fit-draws 4000 --draws 20000`). `--save-forecasts` keeps every forecast per
-entrant, which `calibrate` reads for randomised PIT calibration and from which
-mixtures can be rebuilt without rerunning their components.
-
-Metrics: winner (or pole) log loss, ranked probability score, Brier scores for
-top 3 and top 10, expected-position error overall and by band (championship rank
-1–5, 6–12, 13+ at the cutoff), 80% interval coverage and width, five-way outcome log loss on entrants with
-a known outcome, and retirement Brier score.
+What the scores mean is described in [Evaluation](../../design/prediction/evaluation.md).
 
 ## Tests
 

@@ -1,8 +1,8 @@
 # News and upgrade intelligence (planned)
 
-A separate service that collects F1 news and official documents, publishes verified
-items to the platform, and supplies structured, timestamped evidence to the
-prediction engine. Not implemented.
+A separate service that collects F1 news and official documents and publishes verified
+items to the platform. Not implemented. It does not feed the
+[prediction engine](prediction-engine.md), which reads measured inputs only.
 
 ## Responsibilities
 
@@ -14,11 +14,10 @@ prediction engine. Not implemented.
    the PDFs.
 2. Deduplicate and attribute: one item per underlying fact, with every source and
    its publication time.
-3. Extract: an LLM converts text into structured records. It classifies and
-   extracts; it does not produce the numbers the prediction engine uses.
+3. Extract: an LLM converts text into structured records. It only classifies and
+   extracts.
 4. Publish: headline, short summary, source link and publication time to the
    platform. Full articles are not republished.
-5. Feed the engine: structured records with availability times.
 
 ```mermaid
 flowchart LR
@@ -34,11 +33,10 @@ flowchart LR
     llm --> records[("Structured records<br/>with availability time")]
     fiat --> records
     records --> site["Platform: headline, summary,<br/>source link, time"]
-    records --> engine["Prediction engine"]
 ```
 
 The community news feed (all F1 news, linked, with discussion threads) is a
-separate path and does not feed the model.
+separate path.
 
 ## Upgrade record
 
@@ -58,34 +56,7 @@ From 2024 the official record comes straight from the archive's `car_updates`
 table. For 2022–2023, and for anything outside the official sheets, records come
 from news and carry a lower confidence.
 
-## Measuring upgrade effects
-
-Claimed gains are not trusted. After an upgrade appears, the car profile (time
-gained or lost per speed regime, see [prediction-engine.md](prediction-engine.md))
-is compared before and after across practice and qualifying, adjusted for the
-circuit's regime mix. The estimated effect and its uncertainty enter the pace
-model; the claim itself only marks when and where to look.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Rec as Upgrade record
-    participant PE as Prediction engine
-    participant Arc as Archive
-
-    Rec->>PE: team, component, first event, affected regimes
-    PE->>Arc: car profile and envelope before the upgrade
-    PE->>Arc: practice and qualifying after the upgrade
-    PE->>PE: compare per regime, adjust for circuit regime mix
-    PE->>PE: effect estimate with uncertainty into the pace model
-    Note over Rec,PE: the claimed gain is never used as a number
-```
-
 ## Rules
 
-- A historical forecast may only use records published before its cutoff.
-- Missing news or LLM credentials must not break forecasts; the engine runs
-  without this input.
-- Interpretive signals ("reading between the lines") are optional features that
-  must show predictive value in walk-forward evaluation before use.
+- A claimed gain is shown as a claim, with its source, never as a measured figure.
 - No fabricated upgrades or effects.

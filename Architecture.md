@@ -336,7 +336,7 @@ All programs run on one machine. The website's development server forwards `/api
 
 ## Prediction engine
 
-The prediction engine forecasts qualifying, races and championships. It reads the archive, writes its forecasts to an
+The prediction engine forecasts qualifying and races. It reads the archive, writes its forecasts to an
 append-only ledger and runs from the command line. Its design is in [design/prediction-engine.md](design/prediction-engine.md);
 the files it hands to the rest of the system are defined in `contracts/import/v1`.
 

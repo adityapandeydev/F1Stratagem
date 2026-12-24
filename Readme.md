@@ -80,7 +80,7 @@ The full picture, with diagrams, is in [Architecture.md](Architecture.md).
 | Part | State |
 |---|---|
 | Data archive, analysis service, API, website, live timing bridge | Built |
-| Prediction engine | In development; runs from the command line and is not connected to the website |
+| Prediction engine | Built; runs from the command line and is not connected to the website |
 
 These parts of the website open when the prediction engine is connected:
 
@@ -178,8 +178,24 @@ cd frontend; bun run build                  # type check and production build
 | [Points systems](design/points-systems.md) | Every title under every era's rules |
 | [Reliability](design/reliability.md) | What broke, how often, and whose engine |
 
-**Prediction engine:** [design/prediction-engine.md](design/prediction-engine.md),
-[services/predictor/README.md](services/predictor/README.md), [design/news-intelligence.md](design/news-intelligence.md).
+**How the forecasts are made**
+
+| Document | Contents |
+|---|---|
+| [Prediction engine](design/prediction-engine.md) | How a forecast is made, when, and from what |
+| [Pace model](design/prediction/pace-model.md) | How fast every car and driver is, and how sure that is |
+| [Qualifying forecast](design/prediction/qualifying-forecast.md) | Form, practice and the knockout |
+| [Race forecast](design/prediction/race-forecast.md) | The two race models, the grid and its penalties, dry and rain |
+| [Race simulator](design/prediction/race-simulator.md) | A race lap by lap: battles, stops, safety cars |
+| [Race inputs](design/prediction/race-inputs.md) | What is learned about passing, stops, tyres, neutralisations and retirements |
+| [Weekend evidence](design/prediction/weekend-evidence.md) | What practice and the sprint change |
+| [Championship](design/prediction/championship.md) | The rest of a season, simulated |
+| [Forecast ledger](design/prediction/forecast-ledger.md) | How forecasts are recorded, scored and published |
+| [Evaluation](design/prediction/evaluation.md) | How forecasts are measured on past seasons |
+| [services/predictor/README.md](services/predictor/README.md) | The code: modules and commands |
+| [services/predictor/RUNBOOK.md](services/predictor/RUNBOOK.md) | Running a race weekend |
+
+**Planned:** [News and upgrade intelligence](design/news-intelligence.md)
 
 ## Data sources
 
