@@ -819,6 +819,7 @@
     }
   ],
   "event_key": "2026-20",
+  "expected": null,
   "information_cutoff_utc": "2026-11-07T20:51:19.580000+00:00",
   "issuance": "795ce564b5077fb3",
   "issued_at_utc": "2026-11-07T21:30:00+00:00",
@@ -854,6 +855,7 @@
   ],
   "plan": "2026-12-02",
   "publication_id": "76e137a0bd706d989f412846e9ed8d3e21a9d57ba3b7c9eca69c6a53e13c75d4",
+  "rain_mm": null,
   "route": "last",
   "schema": "f1stratagem.import.forecast.v1",
   "season": 2026,

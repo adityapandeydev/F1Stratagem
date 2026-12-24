@@ -39,12 +39,13 @@ import pickle
 import subprocess
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from . import live, shadow
+from . import conditions, live, shadow
 from .archive import Archive, ArchiveView
 from .ledger import Ledger, backup as backup_files, canonical, key_of, sha256_bytes, sha256_file
 
@@ -59,12 +60,14 @@ ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
 REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
                    "starting_grids", "grid_penalties", "qualifying_history")
 FETCH_TIMEOUT_S = 6 * 3600            # a whole supplementary download, or a score's
+WEATHER_TIMEOUT_S, WEATHER_DAYS = 5 * 60, 7
 ESSENTIAL_TIMEOUT_S = 90 * 60         # the whole download a capture's forecasts wait for
 MODEL_FIA_CATEGORIES = ("entry_list", "starting_grid", "decision", "infringement")   # what fia_extract reads
 CAPTURE_HOLDBACK_MINUTES = 120        # a session is fetched two hours after its scheduled start
 RESULTS_HOLDBACK_MINUTES = 180        # a race, three hours after its start
 DOCUMENTS_FROM_DAYS = 4               # an event's FIA documents: from 4 days before its first session
-ISSUANCE_INPUTS = ("roster_source", "roster", "band_rank", "grid", "sessions", "reference_tables")
+ISSUANCE_INPUTS = ("roster_source", "roster", "band_rank", "grid", "sessions", "reference_tables",
+                   "expected_condition", "expected_since")
 
 
 # ----------------------------------------------------------------------------- roots and clock
@@ -466,6 +469,8 @@ class LiveFetch:
         report = attempts / f"download-{event_key}-{stage}.json"
         report.unlink(missing_ok=True)
         timeout = ESSENTIAL_TIMEOUT_S if stage == "essential" else FETCH_TIMEOUT_S
+        if stage == "weather":
+            return self.weather()
         argv = [sys.executable, "-m", "f1data", *self.argv(event_key, holdback, results, stage),
                 "--data-root", str(self.data_root), "--report", str(report)]
         env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
@@ -487,6 +492,17 @@ class LiveFetch:
             out.append({"step": "race download", "ok": False, "seconds": round(time.monotonic() - started),
                         "detail": output[-1500:], "stage": stage})
         return out
+
+    def weather(self):
+        """The rain forecast on hand now, kept as fetched. Without it a forecast is still made,
+        with dry conditions expected."""
+        started = time.monotonic()
+        argv = [sys.executable, "-m", "f1data", "openmeteo", "capture", "--horizon-days", str(WEATHER_DAYS),
+                "--data-root", str(self.data_root)]
+        env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
+        code, output, timed_out = run_process_tree(argv, WEATHER_TIMEOUT_S, env)
+        return [{"step": "rain forecast", "ok": code == 0 and not timed_out and "FAILED" not in output,
+                 "seconds": round(time.monotonic() - started), "detail": output[-1500:], "stage": "weather"}]
 
 
 def run_process_tree(argv, timeout, env):
@@ -514,7 +530,7 @@ class RehearsalFetch(LiveFetch):
     in (junctions), and the reference is rebuilt with f1data as on a live weekend."""
 
     def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False, stage="all"):
-        if stage == "supplementary":                  # the archive's sources are already complete
+        if stage in ("supplementary", "weather"):     # the archive's sources are already complete
             return []
         mark = json.loads((self.data_root / REHEARSAL_MARK).read_text(encoding="utf-8"))
         source = Path(mark["source"])
@@ -708,26 +724,36 @@ def issuance(cut, missing, inputs):
     """The identity of an input state (16 hex digits of a SHA-256): the cutoff and its
     anchor, the inputs due by the cutoff and missing, and what the forecast read."""
     body = {"cutoff_time_utc": cut.time.isoformat(), "anchor_session": cut.anchor_session,
-            "missing_inputs": list(missing), **{k: inputs[k] for k in ISSUANCE_INPUTS}}
+            "missing_inputs": list(missing), **{k: inputs[k] for k in ISSUANCE_INPUTS if k in inputs}}
     return sha256_bytes(canonical(body).encode())[:16]
 
 
-def route_state(archive, plan, data_root, event_key, session_type, cut, reference):
+def weather(plan, data_root, event_key, session_type, now):
+    """The rain expected in the event's session by the forecast on hand at `now` (conditions.rain)."""
+    row = plan[(plan.event_key == event_key) & (plan.session_type == session_type)]
+    return conditions.rain(data_root, event_key, session_type, row.scheduled_start_utc.iloc[0], now)
+
+
+def route_state(archive, plan, data_root, event_key, session_type, cut, reference, now):
     """(examples by condition, roster sources, missing inputs, shared inputs, issuance)
-    of a route at `cut`; LookupError when no roster can be formed."""
+    of a route at `cut`; LookupError when no roster can be formed. Of the weather only the
+    expected condition is part of the issuance: a new amount of rain that expects the same
+    makes no new forecast, a change of it does, also back to what was expected before."""
     season = int(event_key[:4])
     missing = live.missing_inputs(archive, plan, cut.time, set(live.declared_missing(data_root)))
     examples, sources = {}, {}
-    for condition in shadow.CONDITIONS[session_type]:
+    for condition in shadow.conditions(session_type):
         examples[condition], sources[condition] = live.example(archive, event_key, session_type, cut, condition)
-    first = examples[shadow.CONDITIONS[session_type][0]]
+    first = examples[shadow.conditions(session_type)[0]]
     view = archive.view(cut)
-    shared = {"roster_source": sources[shadow.CONDITIONS[session_type][0]],
+    expected = weather(plan, data_root, event_key, session_type, now)
+    shared = {"roster_source": sources[shadow.conditions(session_type)[0]],
               "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
                          for n, d, l in zip(first.driver_numbers, first.driver_ids, first.lineage_ids)],
               "band_rank": [int(b) for b in first.band_rank],
               "grid": _grid_inputs(view, first) if session_type == "R" else None,
-              "sessions": _session_refs(archive, season, cut.time), "reference_tables": reference}
+              "sessions": _session_refs(archive, season, cut.time), "reference_tables": reference,
+              "expected_condition": expected["expected"], "expected_since": expected["since"], "weather": expected}
     return examples, sources, missing, shared, issuance(cut, missing, shared)
 
 
@@ -797,6 +823,7 @@ def capture(data_root, event_key, now=None, fetch=True, log=print):
         for step in steps:
             log(f"fetch {step['step']}: {'ok' if step['ok'] else 'FAILED'} ({step['seconds']} s)")
     if fetcher:
+        fetch_stage("weather")
         fetch_stage("essential")
     try:
         _capture(data_root, event_key, now, season, ledger, attempt, log)
@@ -846,7 +873,8 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
         cut = window["cut"]
         try:
             examples, sources, missing, shared, ident = route_state(archive, plan, data_root, event_key,
-                                                                    session_type, cut, reference)
+                                                                    session_type, cut, reference,
+                                                                    clock(data_root, now))
         except LookupError as error:                 # no roster, or one with a car number twice
             attempt["routes"][route] = f"not captured: {error}"
             attempt["errors"].append(f"{route}: {error}")
@@ -870,9 +898,14 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
             for role, name in shadow.models(session_type, label):
                 model = models[name]
                 wanted = [s for s in todo if s.batch == batch and s.model == name and s.role == role]
+                races = None                   # one set of simulated races for both conditions
                 for slot in wanted:
                     example = examples[slot.condition]
-                    forecast = model.predict(view, example)
+                    if session_type == "R":
+                        races = races or model.predict(view, replace(example, condition=None))
+                        forecast = races and conditions.version(races, slot.condition)
+                    else:
+                        forecast = model.predict(view, example)
                     if forecast is None:
                         raise RuntimeError(f"{name} gave no forecast for {event_key} {route}")
                     settings = forecast.metadata.get("served_settings") or {
@@ -899,8 +932,10 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
                                    "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
                                               for n, d, l in zip(example.driver_numbers, example.driver_ids,
                                                                  example.lineage_ids)],
-                                   "band_rank": [int(b) for b in example.band_rank],
-                                   "weather": "none read by these models; the condition is asked"},
+                                   "band_rank": [int(b) for b in example.band_rank]},
+                        # how much surer than its simulated races the forecast is (conditions.version)
+                        **({"dry_strength": (forecast.metadata or {}).get("dry_strength", 0.0)}
+                           if session_type == "R" else {}),
                         # each race simulator's tyre wear as given (decision 2026-12-01); [] none
                         **({"wear": (forecast.metadata or {}).get("wear", []),
                             "race_day": (forecast.metadata or {}).get("race_day")} if session_type == "R" else {}),
@@ -1071,7 +1106,8 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
             log(f"RESULT REFRESH FAILED for {session_type}: scored the archived classification "
                 f"({version[:12]}); a provider correction may be missing")
         for entry in (e for e in entries if e["session_type"] == session_type):
-            if session_type == "Q" and entry["condition"] != realised:
+            if entry["condition"] != realised and \
+                    len(shadow.conditions(session_type, entry.get("plan") or shadow.FIRST_PLAN)) > 1:
                 continue                       # the condition that did not happen is not scored
             key = tuple(entry.get(k) for k in SCORE_KEY) + (version,)
             if key in done:
@@ -1316,6 +1352,12 @@ def status(data_root, event_key, now=None):
         f"provisional only (published {grids.published_utc.max().isoformat()}); the race after the grid waits "
         "for the final"))
     lines += _failed_documents(data_root, plan, event_key)
+    for session_type, name in (("Q", "qualifying"), ("R", "race")):
+        if ((plan.event_key == event_key) & (plan.session_type == session_type)).any():
+            seen = weather(plan, data_root, event_key, session_type, now)
+            lines.append(f"{name}: {'rain' if seen['expected'] == 'wet' else 'dry'} expected " + (
+                "(no rain forecast in the archive)" if seen["rain_mm"] is None else
+                f"({seen['rain_mm']} mm, forecast fetched {seen['fetched_at_utc']})"))
     attempts = [a for a in ledger.read("attempts", season) if a["event_key"] == event_key]
     reference = {name: sha256_file(data_root / "reference" / f"{name}.parquet")
                  for name in REFERENCE_FILES if (data_root / "reference" / f"{name}.parquet").is_file()}
@@ -1328,7 +1370,7 @@ def status(data_root, event_key, now=None):
         if window["open"] and window["cut"] is not None and not closed:
             try:
                 _, _, missing, _, current = route_state(archive, plan, data_root, event_key, session_type,
-                                                        window["cut"], reference)
+                                                        window["cut"], reference, now)
             except LookupError as error:
                 reason = str(error)
         if closed:

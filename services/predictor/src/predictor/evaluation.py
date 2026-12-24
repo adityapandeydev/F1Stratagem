@@ -30,6 +30,7 @@ import pandas as pd
 
 from .archive import Archive
 from .baselines import RANKERS, Example, RankBaseline, dense_ranks, rank_championship
+from .conditions import version
 from .targets import HOLDOUT_SEASONS, OUTCOMES, RETIREMENTS, session_target
 
 EPS = 1e-12  # safety only; forecasts carry a prior pseudo-draw, so no probability is zero
@@ -338,7 +339,8 @@ def fixed_router(champions, name, fixes, *, public_name=False):
     registry = model_registry()
     wrapped = {key: (lambda key=key: with_pace_fixes(registry[key](), fixes)) for key in dict.fromkeys(champions.values())}
     suffix = "-x" + "".join(sorted(f[1:] for f in fixes))
-    return ChampionRouter(champions, registry=wrapped, name=name if public_name else name + suffix)
+    return ChampionRouter(champions, registry=wrapped, name=name if public_name else name + suffix,
+                          versions=public_name and name.startswith("race_"))
 
 
 def serving_router(champions, name):
@@ -350,8 +352,9 @@ class ChampionRouter:
     """Serves each forecast with the champion of its forecast moment: one model
     instance per champion, fitted and asked only for the examples it serves."""
 
-    def __init__(self, champions=None, registry=None, name="champion"):
+    def __init__(self, champions=None, registry=None, name="champion", versions=False):
         self.name = name
+        self.versions = versions          # a race asked for dry gets its dry version (conditions.py)
         self.champions = dict(champions or CHAMPIONS)
         registry = registry or model_registry()
         instances = {name: registry[name]() for name in dict.fromkeys(self.champions.values())}
@@ -418,6 +421,8 @@ class ChampionRouter:
             forecast.metadata = {**metadata, "served_by": self.champions[key], "served_settings": served,
                                  **({"component_forecasts": parts} if parts else {})}
             forecast.model = self.name
+            if self.versions:
+                forecast = version(forecast, getattr(example, "condition", None))
         return forecast
 
 

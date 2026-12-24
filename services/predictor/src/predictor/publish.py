@@ -12,8 +12,8 @@ alone, so the same ledger always gives the same documents.
   races; visitors never see batches). A route with no official issuance publishes nothing:
   a forecast written after its window closed (late) or with missing inputs never is.
 - score: one per published forecast whose session has a classification, the mean forecast
-  scored against the result version observed last (the realised condition: a qualifying
-  forecast of the condition that did not happen is not scored).
+  scored against the result version observed last: the forecast for the conditions that
+  happened, and the expected one (what was shown first) even when they were not those.
 - ledger_head: the season's chain head (the SHA-256 of its last entry), which commits to
   every entry before it, challengers included, without showing them.
 
@@ -93,11 +93,15 @@ def forecast_document(ident, plan, condition, rows, ledger_entries):
                         (e["session_type"], e["cutoff_label"]) == (first["session_type"], first["cutoff_label"])]
     last = max(issuance_entries, key=lambda e: ledger_entries.index(e)) if issuance_entries else rows[-1]
     roster = {r["driver_id"]: r for r in first["inputs"].get("roster", [])} if first.get("inputs") else {}
+    inputs = first.get("inputs") or {}
+    expected = inputs.get("expected_condition")
     hashes = [{"batch": int(r["batch"]), "sha256": r["sha256"]} for r in rows]
     doc = {
         "schema": FORECAST_SCHEMA,
         "event_key": first["event_key"], "season": int(first["event_key"][:4]),
         "session_type": first["session_type"], "route": first["cutoff_label"], "condition": condition,
+        "expected": None if expected is None else expected == condition,
+        "rain_mm": (inputs.get("weather") or {}).get("rain_mm"),
         "issuance": ident, "plan": plan, "model": first["model"], "served_by": first.get("served_by"),
         "issued_at_utc": max(r["issued_at_utc"] for r in rows),
         "cutoff_time_utc": first["cutoff_time_utc"],
@@ -145,8 +149,9 @@ def scores(data_root, event_key):
         seen = observed.get((event_key, doc["session_type"]))
         if seen is None:
             continue
-        if doc["session_type"] == "Q" and doc["condition"] != seen["realised_condition"]:
-            continue                                   # the condition that did not happen
+        both = len(shadow.conditions(doc["session_type"], doc["plan"])) > 1
+        if both and doc["condition"] != seen["realised_condition"] and not doc["expected"]:
+            continue                      # neither the conditions that happened nor the ones expected
         target_path = ledger.inputs / f"{seen['result_version']}.json"
         target = pd.DataFrame(json.loads(target_path.read_text(encoding="utf-8"))["rows"])
         base = entries[doc["ledger"]["entries"][0]["sha256"]]

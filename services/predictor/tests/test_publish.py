@@ -28,7 +28,8 @@ def _entry(session_type, label, slot, issuance, issued, kind="live", plan=None):
             "provenance": {"draws": 20000, "seed": slot.batch, "package_fingerprint": "fp",
                            "git": {"head": "abc", "uncommitted_changes": False}},
             "inputs": {"roster": [{"driver_number": n, "driver_id": d, "lineage_id": l} for n, d, l in DRIVERS],
-                       "band_rank": [1, 2, 3]},
+                       "band_rank": [1, 2, 3], "expected_condition": "dry",
+                       "weather": {"expected": "dry", "rain_mm": 0.1, "fetched_at_utc": "2027-05-02T12:00:00+00:00"}},
             "forecast": {"driver_numbers": [n for n, _, _ in DRIVERS], "driver_ids": [d for _, d, _ in DRIVERS],
                          "position_probs": _probs(seed),
                          "outcome_probs": np.random.default_rng(seed + 1).dirichlet(np.ones(len(OUTCOMES)),
@@ -58,8 +59,8 @@ def root(tmp_path):
 def test_only_the_official_serving_forecasts_are_published(root):
     docs = publish.forecasts(root, "2027-05")
     assert [(d["session_type"], d["route"], d["condition"]) for d in docs] == [("Q", "last", "dry"), ("Q", "last", "wet"),
-                                                                              ("R", "last", "dry")]
-    race = docs[-1]
+                                                                              ("R", "last", "dry"), ("R", "last", "wet")]
+    race = docs[2]
     assert race["issuance"] == "r1" and race["model"] == "race_champion" and race["simulated_races"] == 60000
     entries = Ledger(weekend.forecasts_root(root)).entries(2027, "2027-05")
     by = {e["sha256"]: e for e in entries}
@@ -118,8 +119,11 @@ def test_scores_are_of_the_shown_forecast_and_the_condition_that_happened(root):
     version = _observe(root, "Q", "wet", [2, 1, 3])
     _observe(root, "R", "dry", [1, 3, 2])
     scores = publish.scores(root, "2027-05")
-    assert [(s["session_type"], s["condition"]) for s in scores] == [("Q", "wet"), ("R", "dry")]
-    q = scores[0]
+    # qualifying: the expected forecast (dry) and the one for the rain that came; the race: dry, as expected
+    assert [(s["session_type"], s["condition"]) for s in scores] == [("Q", "dry"), ("Q", "wet"), ("R", "dry")]
+    assert [(d["condition"], d["expected"], d["rain_mm"]) for d in publish.forecasts(root, "2027-05")] == \
+        [("dry", True, 0.1), ("wet", False, 0.1)] * 2
+    q = scores[1]
     assert q["metrics"]["outcome_log_loss"] is None
     assert q["result_version"] == version and q["realised_condition"] == "wet"
     docs = {d["publication_id"]: d for d in publish.forecasts(root, "2027-05")}

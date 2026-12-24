@@ -33,6 +33,8 @@ otherwise it is kept as `late`. A route never captured on time is a miss.
 
 from dataclasses import dataclass
 
+from .conditions import CONDITIONS
+
 EARLY = ("after_FP1", "after_FP2", "after_SQ")       # on the weekends that have them (live.closes)
 ROUTES = (("Q", "pre_weekend"), *(("Q", label) for label in EARLY), ("Q", "last"),
           ("R", "pre_weekend"), *(("R", label) for label in EARLY), ("R", "after_practice"), ("R", "last"),
@@ -66,13 +68,18 @@ PLANS["2026-12-22"] = {**PLANS["2026-12-18"],
 PLANS["2026-12-23"] = {**PLANS["2026-12-22"], ("R", "pre_weekend"): {"diagnostics": ("race_champion_b",)},
                        ("Q", "pre_weekend"): {"diagnostics": ("champion_b",)},
                        ("Q", "last"): {"diagnostics": ("champion_b",)}}
-PLAN = "2026-12-23"
+PLANS["2026-12-24"] = dict(PLANS["2026-12-23"])      # the same models; the race in both conditions
+PLAN = "2026-12-24"
 FIRST_PLAN = "2026-11-30"     # entries written before the plan was recorded
 SEED_BATCHES = (3, 4, 5)
 RACE_DRAWS, RACE_FIT_DRAWS = 20000, 4000     # qualifying forecasts draw pace.DRAWS
-# qualifying is asked in both conditions before it runs; the realised one is scored, as
-# the evaluation does (evaluation.prepare); races have no wet route
-CONDITIONS = {"Q": ("dry", "wet"), "R": ("dry",)}
+
+
+def conditions(session_type, plan=PLAN):
+    """The conditions a session is forecast for before it runs; the realised one is scored, as
+    the evaluation does (evaluation.prepare). Races in both since the plan of 2026-12-24
+    (conditions.py: one set of simulated races, two versions)."""
+    return CONDITIONS if session_type == "Q" or plan >= "2026-12-24" else CONDITIONS[:1]
 
 
 @dataclass(frozen=True)
@@ -113,7 +120,7 @@ def packs():
 def slots(session_type, cutoff_label, plan=PLAN):
     return [Slot(session_type, cutoff_label, role, model, condition, batch)
             for role, model in models(session_type, cutoff_label, plan)
-            for condition in CONDITIONS[session_type] for batch in SEED_BATCHES]
+            for condition in conditions(session_type, plan) for batch in SEED_BATCHES]
 
 
 def all_models(plan=PLAN):

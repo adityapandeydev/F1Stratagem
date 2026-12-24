@@ -34,10 +34,10 @@ def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers()
     assert shadow.models("R", "last") == [("serving", "race_champion"), ("challenger", "race3ffnps5o"),
                                           ("challenger", "race_champion_vof"), ("challenger", "race_champion_e"),
                                           ("diagnostic", "race_champion_b")]
-    # qualifying in both conditions, races dry only; every model in every seed batch
+    # both sessions in both conditions, races dry only before 2026-12-24; every model in every seed batch
     assert len(shadow.slots("Q", "pre_weekend")) == 2 * 2 * 3 and len(shadow.slots("Q", "last")) == 2 * 2 * 3
-    assert len(shadow.slots("R", "after_grid")) == 4 * 3 and len(shadow.slots("R", "after_grid", "2026-12-18")) == 3 * 3
-    assert len(shadow.slots("R", "last")) == 5 * 3
+    assert len(shadow.slots("R", "after_grid")) == 4 * 2 * 3 and len(shadow.slots("R", "after_grid", "2026-12-18")) == 3 * 3
+    assert len(shadow.slots("R", "last")) == 5 * 2 * 3 and len(shadow.slots("R", "last", "2026-12-23")) == 5 * 3
     assert ("diagnostic", "race_champion_a") in shadow.models("R", "last", "2026-12-18")
     assert len(shadow.slots("R", "last", "2026-12-14")) == 4 * 3
     assert len(shadow.slots("R", "last", "2026-12-02")) == 3 * 3          # the plans before
@@ -146,7 +146,7 @@ def _scores(tmp_path, skip=()):
         entry = _entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
                        plan=shadow.PLAN)
         ledger.append(entry)
-        if (s.model, s.batch) not in skip:
+        if s.condition == "dry" and (s.model, s.batch) not in skip:        # the race was dry
             ledger.log("scores", 2027, {**{k: v for k, v in entry.items() if k in weekend.SCORE_KEY},
                                         "result_version": "A", "rps": rps[s.model] + 0.001 * (s.batch - 4),
                                         "outcome_log_loss": 1.0, "scored_utc": "2027-05-03T18:00:00+00:00"})
@@ -793,7 +793,7 @@ def test_a_slow_supplementary_fetch_never_delays_the_forecasts(tmp_path, monkeyp
     monkeypatch.setattr(weekend, "LiveFetch", Recording)
     monkeypatch.setattr(weekend, "_capture", lambda *a, **k: order.append("forecasts written"))
     attempt = weekend.capture(tmp_path, "2027-05", log=lambda *a: None)
-    assert order == ["essential", "forecasts written", "supplementary"]
+    assert order == ["weather", "essential", "forecasts written", "supplementary"]
     assert weekend.retry_steps(attempt) == ["jolpica: HTTP 429"]
 
 

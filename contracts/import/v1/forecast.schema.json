@@ -63,7 +63,7 @@
           ]
         },
         "condition": {
-          "description": "qualifying is forecast for both; races dry only",
+          "description": "each session is forecast for both; `expected` names the one to show first",
           "enum": [
             "dry",
             "wet"
@@ -84,6 +84,13 @@
         "event_key": {
           "pattern": "^[0-9]{4}-[0-9]{2}$",
           "type": "string"
+        },
+        "expected": {
+          "description": "whether the rain forecast on hand expects this condition; null for a forecast that recorded none",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "information_cutoff_utc": {
           "format": "date-time",
@@ -119,6 +126,14 @@
           "description": "SHA-256 of the sorted ledger entry hashes it averages",
           "pattern": "^[0-9a-f]{64}$",
           "type": "string"
+        },
+        "rain_mm": {
+          "description": "rain expected over the session's hours, mm; null without a rain forecast (dry is then expected)",
+          "minimum": 0,
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "route": {
           "enum": [
@@ -165,6 +180,7 @@
         "cutoff_time_utc",
         "drivers",
         "event_key",
+        "expected",
         "information_cutoff_utc",
         "issuance",
         "issued_at_utc",
@@ -173,6 +189,7 @@
         "outcome_names",
         "plan",
         "publication_id",
+        "rain_mm",
         "route",
         "schema",
         "season",
