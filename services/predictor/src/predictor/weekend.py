@@ -9,12 +9,12 @@ Season pack. A season's settings are fitted on data before 1 January of the seas
 every cutoff, as the walk-forward fits them (pace settings chain, race settings per
 route cutoff, the simulator's per-season tables). Fitting them in every capture would
 take hours (the fit-cache key hashes whole reference tables, which every in-season
-ingest rewrites), so `prepare-season` fits each model of the plan once per cutoff and
+ingest rewrites), so `prepare-season` fits the served models once per cutoff and
 seed batch and saves it; a capture loads it, fits only the in-season parts the
 walk-forward fits at every race (retirements), and forecasts. A pack is refused when
 the predictor's code or the pre-season data differ from those it was built with.
 
-Issuances (review 2026-11-30). Every forecast names the input state it read: a hash of
+Issuances. Every forecast names the input state it read: a hash of
 its cutoff, roster, grid, the session snapshots in view, the reference tables and the
 inputs still missing. A capture forecasts the current state of every open route if it
 has not been forecast yet, so new information (the entry list, a session that was
@@ -22,9 +22,9 @@ missing, the final grid or a revised one) makes a new issuance and an interrupte
 completed under the same identity. An entry issued before its window closes is "live"
 (nothing missing) or "incomplete" (an input due by the cutoff is not in the archive);
 after it, "late". A route's official forecast of a weekend is its latest issuance whose
-every prescribed slot (model, role, condition, seed batch) is live: all on the same
-inputs. The race after the grid waits for the final grid. After the window, a capture
-writes a late issuance only when there is no official one.
+every slot (condition, seed batch) is live: all on the same inputs. The race after the
+grid waits for the final grid. After the window, a capture writes a late issuance only
+when there is no official one.
 
 Rehearsal. A data root with REHEARSAL.json is a rehearsal: the clock may be set
 (--now) and `capture` fetches by linking the source archive's sessions available at
@@ -45,7 +45,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import conditions, live, shadow
+from . import conditions, live, routes
 from .archive import Archive, ArchiveView
 from .ledger import Ledger, backup as backup_files, canonical, key_of, sha256_bytes, sha256_file
 
@@ -58,7 +58,7 @@ ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
               "after_practice": ("after_practice",),
               "after_grid": ("after_grid",)}
 REFERENCE_FILES = ("events", "sessions", "entrants", "drivers", "teams", "circuits", "entry_lists",
-                   "starting_grids", "grid_penalties", "qualifying_history")
+                   "starting_grids", "grid_penalties")
 FETCH_TIMEOUT_S = 6 * 3600            # a whole supplementary download, or a score's
 WEATHER_TIMEOUT_S, WEATHER_DAYS = 5 * 60, 7
 ESSENTIAL_TIMEOUT_S = 90 * 60         # the whole download a capture's forecasts wait for
@@ -159,10 +159,6 @@ def preseason_parts(root, season):
     return parts
 
 
-def preseason_fingerprint(root, season):
-    return sha256_bytes(canonical(preseason_parts(root, season)).encode())
-
-
 def revised_parts(pack_parts, root, season):
     """The parts of the pre-season data that differ now from the pack's. Earlier rows
     can be revised after the pack is built (f1data resolves a driver of an earlier
@@ -219,7 +215,8 @@ class _PackUnpickler(pickle.Unpickler):
 def _nodes(model, label):
     """The models a capture at `label` can run: a router's route models for it, a
     mixture's components, or the model itself."""
-    from .evaluation import ChampionRouter, ForecastMixture
+    from .mixtures import ForecastMixture
+    from .models import ChampionRouter
     if isinstance(model, ChampionRouter):
         keys = [k for k in ROUTE_KEYS[label] if k in model.models]
         out = []
@@ -259,38 +256,23 @@ def history(archive, session_type, label, season, before=None):
 def _set_batch(batch):
     from . import baselines, race
     baselines.SEED_BATCH = batch
-    race.DRAWS, race.FIT_DRAWS = shadow.RACE_DRAWS, shadow.RACE_FIT_DRAWS
+    race.DRAWS, race.FIT_DRAWS = routes.RACE_DRAWS, routes.RACE_FIT_DRAWS
 
 
-def _pack_models(registry, session_type, label):
-    """Routers already carry P4. Give standalone shadow models the same pace inputs."""
-    from .evaluation import ChampionRouter, with_pace_fixes
-    models = {}
-    for _, name in shadow.models(session_type, label):
-        model = registry[name]()
-        if not isinstance(model, ChampionRouter):
-            model = with_pace_fixes(model, {"P4"})
-        models[name] = model
-    return _share(models)
-
-
-def _share(models):
-    """{name: model} with every leaf model (a race or pace model) of the same class and
-    name made one instance: the router's route models and a challenger often contain
-    the same simulator, which is then fitted once and pickled once."""
-    from .evaluation import ChampionRouter, ForecastMixture
+def _share(router):
+    """`router` with every leaf model (a race or pace model) of the same class and name made one
+    instance: its route models can contain the same model, then fitted and pickled once."""
+    from .mixtures import ForecastMixture
     seen = {}
 
     def visit(node):
-        if isinstance(node, ChampionRouter):
-            node.models = {key: visit(m) for key, m in node.models.items()}
-            return node
         if isinstance(node, ForecastMixture):
             node.components = [visit(c) for c in node.components]
             return node
         return seen.setdefault((type(node).__name__, node.name), node)
 
-    return {name: visit(model) for name, model in models.items()}
+    router.models = {key: visit(m) for key, m in router.models.items()}
+    return router
 
 
 class SeasonPack:
@@ -308,8 +290,8 @@ class SeasonPack:
         return self.root / "coverage.json"
 
     def coverage_start(self):
-        """When the season's shadow coverage began: the first pack build, written once and
-        never moved by a later build (review 2026-12-02); None before any pack."""
+        """When the season's forecasts began to be owed: the first pack build, written once and
+        never moved by a later build; None before any pack."""
         if not self.coverage_path.is_file():
             return None
         return pd.Timestamp(json.loads(self.coverage_path.read_text(encoding="utf-8"))["coverage_start_utc"])
@@ -329,15 +311,16 @@ class SeasonPack:
         return f"{session_type}__{label}__b{batch}.pkl"
 
     def wanted(self):
-        return {self.file_name(s, c, b) for s, c in shadow.packs() for b in shadow.SEED_BATCHES}
+        return {self.file_name(s, c, b) for s, c in routes.packs() for b in routes.SEED_BATCHES}
 
     def build(self, fit_cache=None, log=print, source=None, only=None):
-        """Fit and save every route x seed batch of the plan (`only`: the files whose name
+        """Fit and save every route x seed batch (`only`: the files whose name
         contains it); resumes (a saved file is kept while the model code and the
         pre-season data are those of the manifest). `source`: fit on another archive with
         the same data before the season (a rehearsal's pack from the archive it reads;
         revised() then names any part that differs)."""
-        from .evaluation import git_revision, model_registry
+        from .evaluation import git_revision
+        from .models import model_registry
         source = Path(source) if source is not None else self.data_root
         archive = Archive(source)
         package, parts = package_fingerprint(models_only=True), preseason_parts(source, self.season)
@@ -347,32 +330,32 @@ class SeasonPack:
         manifest = {"season": self.season, "package_fingerprint": package, "preseason_fingerprint": data,
                     "preseason_parts": parts, "git_revision": git_revision(),
                     "built_utc": pd.Timestamp.now(tz="UTC").isoformat(), "built_from": str(source),
-                    "draws": shadow.RACE_DRAWS, "fit_draws": shadow.RACE_FIT_DRAWS,
+                    "draws": routes.RACE_DRAWS, "fit_draws": routes.RACE_FIT_DRAWS,
                     "files": dict(old["files"]) if keep else {}}
         self.root.mkdir(parents=True, exist_ok=True)
         self.mark_coverage(pd.Timestamp(manifest["built_utc"]))
         view = archive.view(pd.Timestamp(f"{self.season}-01-01", tz="UTC"))
         registry = model_registry()
-        for session_type, label in shadow.packs():
+        for session_type, label in routes.packs():
             past = None
-            for batch in shadow.SEED_BATCHES:
+            for batch in routes.SEED_BATCHES:
                 file = self.file_name(session_type, label, batch)
                 if (file in manifest["files"] and (self.root / file).is_file()) or (only and only not in file):
                     continue
                 past = past if past is not None else history(archive, session_type, label, self.season)
                 started = time.monotonic()
                 _set_batch(batch)
-                models = _pack_models(registry, session_type, label)
-                for model in models.values():
-                    if fit_cache is not None and hasattr(model, "fit_cache"):
-                        model.fit_cache = fit_cache
-                    model.fit(past, ViewFor(archive))
-                    _warm(model, self.season, label, view)
+                name = routes.MODELS[session_type]
+                model = _share(registry[name]())
+                if fit_cache is not None:
+                    model.fit_cache = fit_cache
+                model.fit(past, ViewFor(archive))
+                _warm(model, self.season, label, view)
                 buffer = io.BytesIO()
-                _PackPickler(buffer, protocol=pickle.HIGHEST_PROTOCOL).dump(models)
+                _PackPickler(buffer, protocol=pickle.HIGHEST_PROTOCOL).dump(model)
                 (self.root / file).write_bytes(buffer.getvalue())
                 manifest["files"][file] = {"session_type": session_type, "cutoff_label": label, "batch": batch,
-                                           "models": sorted(models), "sha256": sha256_bytes(buffer.getvalue()),
+                                           "model": name, "sha256": sha256_bytes(buffer.getvalue()),
                                            "history_events": len(past), "seconds": round(time.monotonic() - started)}
                 self.manifest_path.write_text(json.dumps(manifest, indent=1), encoding="utf-8")
                 log(f"pack {file}: {len(buffer.getvalue()) / 1e6:.1f} MB, {time.monotonic() - started:.0f} s")
@@ -396,15 +379,11 @@ class SeasonPack:
         missing = sorted(self.wanted() - set(manifest["files"]))
         if missing:
             out.append(f"the season pack lacks {len(missing)} of {len(self.wanted())} files ({missing[0]} ...)")
-        for file, info in sorted(manifest["files"].items()):
-            plan = sorted({name for _, name in shadow.models(info["session_type"], info["cutoff_label"])})
-            if sorted(info["models"]) != plan:
-                out.append(f"season pack file {file} holds {sorted(info['models'])}, the plan {shadow.PLAN} {plan}")
         return out
 
     def load(self, session_type, label, batch, archive):
-        """{model name: fitted model} of the route and seed batch."""
-        file = self.file_name(session_type, shadow.pack_label(session_type, label), batch)
+        """The fitted model of the route and seed batch."""
+        file = self.file_name(session_type, routes.pack_label(session_type, label), batch)
         data = (self.root / file).read_bytes()
         if sha256_bytes(data) != self.manifest()["files"][file]["sha256"]:
             raise ValueError(f"season pack file {file} does not match its manifest")
@@ -415,13 +394,11 @@ class SeasonPack:
 class LiveFetch:
     """Brings the event's inputs into the archive with `f1data race download`, the one
     download command of the operator, the backend's job runner and the predictor: every
-    source the archive keeps, for the previous and the current event (review 2026-11-30:
-    whatever a model reads is in the archive, and a fetch costs the same at the last round
-    as at the first). The download runs as one process, its steps one after another; a
+    source the archive keeps, for the previous and the current event. The download runs as one process, its steps one after another; a
     failed step is recorded and the others still run; a stage that runs past its timeout
     is stopped with every process it started.
 
-    Stages (review 2026-11-30): "essential" is what the forecasts read, fetched before
+    Stages: "essential" is what the forecasts read, fetched before
     they are written (FastF1 sessions with telemetry, the FIA documents of
     MODEL_FIA_CATEGORIES, the reference); "supplementary" is the rest of every source,
     after them, so a slow provider never turns a ready forecast into a late one (Jolpica,
@@ -681,9 +658,9 @@ def windows(archive, plan, event_key, now):
     """{(session type, cutoff): {cut, reason, closes, open}} for the plan's routes."""
     out, without = {}, set(live.declared_missing(archive.root))
     previous = plan[(plan["round"] == int(event_key[5:]) - 1) & (plan.session_type == "R")]
-    for session_type, label in shadow.ROUTES:
+    for session_type, label in routes.ROUTES:
         closes = live.closes(plan, event_key, session_type, label, without)
-        if closes is None and label in shadow.EARLY:
+        if closes is None and label in routes.EARLY:
             continue                                # not on this weekend
         cut, reason = live.cutoff(archive, plan, event_key, session_type, label, without)
         opened = cut is not None
@@ -744,12 +721,12 @@ def route_state(archive, plan, data_root, event_key, session_type, cut, referenc
     season = int(event_key[:4])
     missing = live.missing_inputs(archive, plan, cut.time, set(live.declared_missing(data_root)))
     examples, sources = {}, {}
-    for condition in shadow.conditions(session_type):
+    for condition in conditions.CONDITIONS:
         examples[condition], sources[condition] = live.example(archive, event_key, session_type, cut, condition)
-    first = examples[shadow.conditions(session_type)[0]]
+    first = examples[conditions.CONDITIONS[0]]
     view = archive.view(cut)
     expected = weather(plan, data_root, event_key, session_type, now)
-    shared = {"roster_source": sources[shadow.conditions(session_type)[0]],
+    shared = {"roster_source": sources[conditions.CONDITIONS[0]],
               "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
                          for n, d, l in zip(first.driver_numbers, first.driver_ids, first.lineage_ids)],
               "band_rank": [int(b) for b in first.band_rank],
@@ -757,10 +734,6 @@ def route_state(archive, plan, data_root, event_key, session_type, cut, referenc
               "sessions": _session_refs(archive, season, cut.time), "reference_tables": reference,
               "expected_condition": expected["expected"], "expected_since": expected["since"], "weather": expected}
     return examples, sources, missing, shared, issuance(cut, missing, shared)
-
-
-def issued_time(entries):
-    return max(pd.Timestamp(e["issued_at_utc"]) for e in entries)
 
 
 def issuances(entries):
@@ -771,45 +744,33 @@ def issuances(entries):
     return out
 
 
-def official_plan(entries, session_type, label):
-    """(issuance, plan) of the route's official forecast among `entries` (one event): the
-    latest issuance on which every slot one plan prescribes is in the ledger and live
-    (issued in time, nothing missing), so all on the same inputs, with the latest plan it
-    completes; None when there is none (a missed weekend for the route). Each plan that
-    entries of the issuance record is checked on its own (review 2026-12-02): a slot of a
-    later plan appended on the same inputs never undoes an earlier plan's complete
-    issuance; once the later plan's slots are all live, it is judged by that plan. An
-    issuance ranks by the time a plan's required slots became complete (the latest of
-    their first live entries), never by a later entry that completed nothing (review
-    2026-12-02, second): a partial capture never makes an older issuance official again."""
+def official_issuance(entries, session_type, label):
+    """The issuance of the route's official forecast among `entries` (one event): the latest one
+    whose every slot is in the ledger and live (issued in time, nothing missing), so all on the
+    same inputs; None when there is none (a missed weekend for the route). An issuance ranks by
+    the time its slots became complete (the latest of their first live entries), never by a later
+    entry that completed nothing: a partial capture never makes an older issuance official again."""
+    required = {(s.condition, s.model, s.batch) for s in routes.slots(session_type, label)}
     best = None
     for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
                                    == (session_type, label)]).items():
         first_live = {}
         for e in group:
             if e["kind"] == "live":
-                slot, at = (e["condition"], e["role"], e["model"], e["batch"]), pd.Timestamp(e["issued_at_utc"])
+                slot, at = (e["condition"], e["model"], e["batch"]), pd.Timestamp(e["issued_at_utc"])
                 first_live[slot] = min(first_live.get(slot, at), at)
-        for plan in sorted({e.get("plan") or shadow.FIRST_PLAN for e in group}):
-            required = {(s.condition, s.role, s.model, s.batch) for s in shadow.slots(session_type, label, plan)}
-            if required <= set(first_live):
-                completed = max(first_live[slot] for slot in required)
-                if best is None or (completed, plan) >= (best[2], best[1]):
-                    best = (ident, plan, completed)
-    return None if best is None else best[:2]
-
-
-def official_issuance(entries, session_type, label):
-    """The issuance of official_plan, or None."""
-    found = official_plan(entries, session_type, label)
-    return None if found is None else found[0]
+        if required <= set(first_live):
+            completed = max(first_live[slot] for slot in required)
+            if best is None or completed >= best[1]:
+                best = (ident, completed)
+    return None if best is None else best[0]
 
 
 def capture(data_root, event_key, now=None, fetch=True, log=print):
     """Fetch what the forecasts read, forecast the current input state of every open
-    route (each model x condition x seed batch) not yet in the ledger, then fetch the
-    rest of every source (review 2026-11-30: a slow supplementary provider no longer
-    delays an on-time forecast; its failure is reported for a retry). Returns the
+    route (each condition x seed batch) not yet in the ledger, then fetch the rest of
+    every source (a slow supplementary provider never delays an on-time forecast; its
+    failure is reported for a retry). Returns the
     attempt record (also written to attempts/)."""
     data_root = Path(data_root)
     started = clock(data_root, now)
@@ -842,7 +803,6 @@ def capture(data_root, event_key, now=None, fetch=True, log=print):
 
 
 def _capture(data_root, event_key, now, season, ledger, attempt, log):
-    from .evaluation import component_forecasts, served_settings
     archive = Archive(data_root)
     plan = live.schedule(data_root, season)
     pack = SeasonPack(data_root, season)
@@ -882,80 +842,73 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
             attempt["errors"].append(f"{route}: {error}")
             log(f"{route}: NOT CAPTURED ({error})")
             continue
-        todo = [s for s in shadow.slots(session_type, label)
-                if (event_key, s.session_type, s.cutoff_label, s.condition, s.role, s.model, s.batch, ident) not in have]
+        todo = [s for s in routes.slots(session_type, label)
+                if (event_key, s.session_type, s.cutoff_label, s.condition, s.model, s.batch, ident) not in have]
         if not todo:
             attempt["routes"][route] = f"complete (issuance {ident})"
             continue
-        past = history(archive, session_type, shadow.pack_label(session_type, label), season, before=cut.time)
+        past = history(archive, session_type, routes.pack_label(session_type, label), season, before=cut.time)
         view = archive.view(cut)
         written = 0
-        for batch in shadow.SEED_BATCHES:
+        for batch in routes.SEED_BATCHES:
             if not any(s.batch == batch for s in todo):
                 continue
             _set_batch(batch)
-            models = pack.load(session_type, label, batch, archive)
-            for model in models.values():
-                model.fit(past, ViewFor(archive))          # the in-season parts (retirements), as each race
-            for role, name in shadow.models(session_type, label):
-                model = models[name]
-                wanted = [s for s in todo if s.batch == batch and s.model == name and s.role == role]
-                races = None                   # one set of simulated races for both conditions
-                for slot in wanted:
-                    example = examples[slot.condition]
-                    if session_type == "R":
-                        races = races or model.predict(view, replace(example, condition=None))
-                        forecast = races and conditions.version(races, slot.condition)
-                    else:
-                        forecast = model.predict(view, example)
-                    if forecast is None:
-                        raise RuntimeError(f"{name} gave no forecast for {event_key} {route}")
-                    settings = forecast.metadata.get("served_settings") or {
-                        "route": None, "served_by": name, "components": served_settings(forecast)}
-                    issued = clock(data_root, now)
-                    kind = "late" if issued >= window["closes"] else "incomplete" if missing else "live"
-                    entry = {
-                        "event_key": event_key, "session_type": session_type, "cutoff_label": label,
-                        "condition": slot.condition, "role": role, "model": name, "batch": batch,
-                        "issuance": ident, "kind": kind, "plan": shadow.PLAN,
-                        "issued_at_utc": issued.isoformat(), "window_closes_utc": window["closes"].isoformat(),
-                        "missing_inputs": missing, "cutoff_time_utc": cut.time.isoformat(),
-                        # what the archive held: the data fetched by the issue time, at most the cutoff's
-                        "information_cutoff_utc": min(issued, cut.time).isoformat(),
-                        "anchor_session": cut.anchor_session,
-                        "served_by": forecast.metadata.get("served_by", name), "settings": settings,
-                        "provenance": {"git": commit, "package_fingerprint": package,
-                                       "pack_model_code": pack.manifest()["package_fingerprint"],
-                                       "season_pack": pack.manifest()["preseason_fingerprint"],
-                                       "preseason_revised": revised,
-                                       "draws": int(forecast.draws), "fit_draws": shadow.RACE_FIT_DRAWS,
-                                       "seed": int(forecast.seed)},
-                        "inputs": {**shared, "roster_source": sources[slot.condition],
-                                   "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
-                                              for n, d, l in zip(example.driver_numbers, example.driver_ids,
-                                                                 example.lineage_ids)],
-                                   "band_rank": [int(b) for b in example.band_rank]},
-                        # how much surer than its simulated races the forecast is (conditions.version)
-                        **({"dry_strength": (forecast.metadata or {}).get("dry_strength", 0.0)}
-                           if session_type == "R" else {}),
-                        # each race simulator's tyre wear as given (decision 2026-12-01); [] none
-                        **({"wear": (forecast.metadata or {}).get("wear", []),
-                            "race_day": (forecast.metadata or {}).get("race_day")} if session_type == "R" else {}),
-                        "forecast": {"driver_numbers": [str(n) for n in forecast.driver_numbers],
-                                     "driver_ids": list(forecast.driver_ids),
-                                     "position_probs": forecast.position_probs.tolist(),
-                                     "outcome_probs": None if forecast.outcome_probs is None
-                                     else forecast.outcome_probs.tolist(),
-                                     "expected_points": None if forecast.expected_points is None
-                                     else forecast.expected_points.tolist(),
-                                     # a mixture's components (review 2026-12-03), so a combination of
-                                     # components can be scored later; absent for a single model
-                                     **({"components": parts} if (parts := (forecast.metadata or {}).get(
-                                         "component_forecasts") or component_forecasts(forecast)) else {})}}
-                    if ledger.append(entry) is not None:
-                        written += 1
-                        log(f"{route} {role} {name} {slot.condition} batch {batch}: {entry['kind']} "
-                            f"(issuance {ident})")
+            model = pack.load(session_type, label, batch, archive)
+            model.fit(past, ViewFor(archive))              # the in-season parts (retirements), as each race
+            races = None                                   # one set of simulated races for both conditions
+            for slot in (s for s in todo if s.batch == batch):
+                example = examples[slot.condition]
+                if session_type == "R":
+                    races = races or model.predict(view, replace(example, condition=None))
+                    forecast = races and conditions.version(races, slot.condition)
+                else:
+                    forecast = model.predict(view, example)
+                if forecast is None:
+                    raise RuntimeError(f"{slot.model} gave no forecast for {event_key} {route}")
+                issued = clock(data_root, now)
+                kind = "late" if issued >= window["closes"] else "incomplete" if missing else "live"
+                entry = {
+                    "event_key": event_key, "session_type": session_type, "cutoff_label": label,
+                    "condition": slot.condition, "model": slot.model, "batch": batch,
+                    "issuance": ident, "kind": kind, "plan": routes.PLAN,
+                    "issued_at_utc": issued.isoformat(), "window_closes_utc": window["closes"].isoformat(),
+                    "missing_inputs": missing, "cutoff_time_utc": cut.time.isoformat(),
+                    # what the archive held: the data fetched by the issue time, at most the cutoff's
+                    "information_cutoff_utc": min(issued, cut.time).isoformat(),
+                    "anchor_session": cut.anchor_session,
+                    "served_by": forecast.metadata["served_by"], "settings": forecast.metadata["served_settings"],
+                    "provenance": {"git": commit, "package_fingerprint": package,
+                                   "pack_model_code": pack.manifest()["package_fingerprint"],
+                                   "season_pack": pack.manifest()["preseason_fingerprint"],
+                                   "preseason_revised": revised,
+                                   "draws": int(forecast.draws), "fit_draws": routes.RACE_FIT_DRAWS,
+                                   "seed": int(forecast.seed)},
+                    "inputs": {**shared, "roster_source": sources[slot.condition],
+                               "roster": [{"driver_number": str(n), "driver_id": d, "lineage_id": l}
+                                          for n, d, l in zip(example.driver_numbers, example.driver_ids,
+                                                             example.lineage_ids)],
+                               "band_rank": [int(b) for b in example.band_rank]},
+                    # how much surer than its simulated races the forecast is (conditions.version)
+                    **({"dry_strength": (forecast.metadata or {}).get("dry_strength", 0.0)}
+                       if session_type == "R" else {}),
+                    # each race simulator's tyre wear as given
+                    **({"wear": (forecast.metadata or {}).get("wear", []),
+                        "race_day": (forecast.metadata or {}).get("race_day")} if session_type == "R" else {}),
+                    "forecast": {"driver_numbers": [str(n) for n in forecast.driver_numbers],
+                                 "driver_ids": list(forecast.driver_ids),
+                                 "position_probs": forecast.position_probs.tolist(),
+                                 "outcome_probs": None if forecast.outcome_probs is None
+                                 else forecast.outcome_probs.tolist(),
+                                 "expected_points": None if forecast.expected_points is None
+                                 else forecast.expected_points.tolist(),
+                                 # a mixture's components, so another combination of them can be
+                                 # scored later; absent for a single model
+                                 **({"components": parts} if (parts := forecast.metadata.get("component_forecasts"))
+                                    else {})}}
+                if ledger.append(entry) is not None:
+                    written += 1
+                    log(f"{route} {slot.condition} batch {batch}: {entry['kind']} (issuance {ident})")
         attempt["routes"][route] = f"{written} written (issuance {ident})"
         attempt["written"] += written
 
@@ -978,9 +931,9 @@ def _maybe_backup(data_root, log):
 
 # ----------------------------------------------------------------------------- scoring
 def scoring_target(target, realised):
-    """What a score reads, as stored (review 2026-11-30: the version is the aligned
-    target itself, so a correction of the classification, of the retirement labels or
-    of a driver's identity is a new version): each classified car's number, canonical
+    """What a score reads, as stored (the version is the aligned target itself, so a
+    correction of the classification, of the retirement labels or of a driver's identity is
+    a new version): each classified car's number, canonical
     driver ID, position, outcome and exclusion, and the realised condition."""
     columns = [c for c in ("driver_number", "driver_id", "position", "outcome", "excluded") if c in target]
     rows = target[columns].astype(object).where(target[columns].notna(), None)
@@ -1041,10 +994,10 @@ def learn(data_root, event_key, archive, attempt, log=print):
         problems = pack.problems()
         if problems:
             raise RuntimeError("; ".join(problems))
-        batch, done = shadow.SEED_BATCHES[0], []
+        batch, done = routes.SEED_BATCHES[0], []
         _set_batch(batch)
         for example in wanted:
-            model = pack.load("R", "last", batch, archive)[shadow.SERVING["R"]]
+            model = pack.load("R", "last", batch, archive)
             model.fit([e for e in races.values() if e.target_available_at < example.cutoff_time], ViewFor(archive))
             session = archive.sessions[(archive.sessions.event_key == example.event_key)
                                        & (archive.sessions.session_type == "R")].session_id.iloc[0]
@@ -1108,8 +1061,7 @@ def score(data_root, event_key, now=None, fetch=True, log=print):
             log(f"RESULT REFRESH FAILED for {session_type}: scored the archived classification "
                 f"({version[:12]}); a provider correction may be missing")
         for entry in (e for e in entries if e["session_type"] == session_type):
-            if entry["condition"] != realised and \
-                    len(shadow.conditions(session_type, entry.get("plan") or shadow.FIRST_PLAN)) > 1:
+            if entry["condition"] != realised:
                 continue                       # the condition that did not happen is not scored
             key = tuple(entry.get(k) for k in SCORE_KEY) + (version,)
             if key in done:
@@ -1140,7 +1092,7 @@ def observed_results(data_root, season):
     return out
 
 
-SCORE_KEY = ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch", "issuance")
+SCORE_KEY = ("event_key", "session_type", "cutoff_label", "condition", "model", "batch", "issuance")
 
 
 def season_scores(data_root, season):
@@ -1159,35 +1111,23 @@ def season_scores(data_root, season):
     return frame.sort_values("order").drop_duplicates(list(SCORE_KEY), keep="last").drop(columns="order")
 
 
-METRICS = ("rps", "outcome_log_loss")      # RPS decides; outcome log loss is the guardrail
+METRICS = ("rps", "outcome_log_loss")
 
 
 def _batch_means(rows):
-    """One model's scores in an issuance: {metric: 3-batch mean or NaN}, the batches scored
-    and the reasons it cannot count (review 2026-12-02): the batches must be exactly the
-    plan's seed batches, each once, and a metric counts only when finite in every batch."""
-    batches = [int(b) for b in rows.batch] if len(rows) else []
-    wanted = sorted(shadow.SEED_BATCHES)
-    reasons = []
-    missing = [b for b in wanted if b not in batches]
-    if missing:
-        reasons.append(f"lacks batches {missing}")
-    unexpected = sorted({b for b in batches if b not in wanted})
-    if unexpected:
-        reasons.append(f"unexpected batches {unexpected}")
-    repeated = sorted({b for b in batches if batches.count(b) > 1})
-    if repeated:
-        reasons.append(f"batches scored more than once {repeated}")
-    exact = sorted(batches) == wanted
-    means, invalid = {}, {}
+    """The scores of an issuance: {metric: mean over the seed batches or NaN}, the batches scored
+    and what is wrong with them. The batches must be exactly SEED_BATCHES, each once, and a
+    metric counts only when finite in every batch (outcome log loss: races only)."""
+    batches, wanted = sorted(int(b) for b in rows.batch), sorted(routes.SEED_BATCHES)
+    problems = [] if batches == wanted else [f"batches {batches} scored, not {wanted}"]
+    means = {}
     for metric in METRICS:
         values = pd.to_numeric(rows[metric], errors="coerce") if metric in rows else pd.Series(np.nan, index=rows.index)
-        bad = sorted(int(b) for b, v in zip(rows.batch, values) if not np.isfinite(v)) if len(rows) else []
-        invalid[metric] = bad
-        means[metric] = float(values.mean()) if exact and not bad else np.nan
-    if invalid["rps"]:
-        reasons.append(f"RPS not finite in batches {invalid['rps']}")
-    return means, sorted(batches), reasons, invalid["outcome_log_loss"]
+        bad = sorted(int(b) for b, v in zip(rows.batch, values) if not np.isfinite(v))
+        if bad and (metric == "rps" or (rows.session_type == "R").all()):
+            problems.append(f"{metric} not finite in batches {bad}")
+        means[metric] = float(values.mean()) if batches == wanted and not bad else np.nan
+    return means, batches, problems
 
 
 def _expected_routes(data_root, season, entries, frame, now):
@@ -1201,7 +1141,7 @@ def _expected_routes(data_root, season, entries, frame, now):
     if path.is_file() and since is not None:
         plan = live.schedule(data_root, season)
         for event in sorted(set(plan.event_key)):
-            for session_type, label in shadow.ROUTES:
+            for session_type, label in routes.ROUTES:
                 closes = live.closes(plan, event, session_type, label, set(live.declared_missing(data_root)))
                 if closes is not None and pd.notna(closes) and since < closes <= now:
                     out[(event, session_type, label)] = closes
@@ -1214,15 +1154,10 @@ def _expected_routes(data_root, season, entries, frame, now):
 
 
 def report(data_root, season, now=None):
-    """reports/<season>.csv and .md: every route the season's weekends owe by now (the
-    schedule, the ledger and the scores), one row per model of the plan its official
-    issuance (official_plan) was captured under: its 3-batch mean RPS and outcome log loss
-    and, for each challenger and diagnostic on its own, the paired difference from the
-    serving router. A pair counts (paired_live) only when both models have exactly the
-    plan's seed batches scored on that official issuance with finite RPS and outcome log
-    loss; RPS alone is reported as such. Otherwise the row says why. A route is listed as
-    'missed: no official capture', 'awaiting result' or 'captured, scores missing' when it
-    has no scores to show (review 2026-12-02). Descriptive until the season-end decision."""
+    """reports/<season>.csv and .md: one row per route the season's weekends owe by now (the
+    schedule, the ledger and the scores): the mean RPS and outcome log loss of its official
+    issuance over the seed batches, or why it has none ('missed: no official capture',
+    'awaiting result', 'captured, scores missing', 'incomplete: ...')."""
     now = clock(data_root, now)
     frame = season_scores(data_root, season)
     out = forecasts_root(data_root) / "reports"
@@ -1233,71 +1168,32 @@ def report(data_root, season, now=None):
     if not expected:
         return None
     rows = []
-    for (event, st, label) in sorted(expected):
+    for (event, st, label), closes in sorted(expected.items(), key=lambda item: item[0]):
         events = [e for e in entries if e["event_key"] == event]
-        found = official_plan(events, st, label)
+        official = official_issuance(events, st, label)
         g = frame[(frame.event_key == event) & (frame.session_type == st) & (frame.cutoff_label == label)] \
             if not frame.empty else frame
-        base = {"event_key": event, "route": f"{st} {label}", "official_issuance": found and found[0],
-                "issuances_scored": int(g.issuance.nunique()) if len(g) and "issuance" in g else 0}
-        if found is None:
-            closes = expected[(event, st, label)]
-            state = "missed: no official capture" if closes is not None or not events else \
-                "no official capture yet"
-            rows.append({**base, "plan": None, "role": None, "model": None, "status": state})
-            continue
-        official, plan = found
+        row = {"event_key": event, "route": f"{st} {label}", "official_issuance": official,
+               "issuances_scored": int(g.issuance.nunique()) if len(g) and "issuance" in g else 0,
+               "batches_scored": [], **{metric: np.nan for metric in METRICS}}
         g = g[g.issuance == official] if len(g) else g
-        if (event, st) not in observed and not len(g):
-            rows.append({**base, "plan": plan, "role": None, "model": None, "status": "awaiting result"})
-            continue
-        if not len(g):
-            rows.append({**base, "plan": plan, "role": None, "model": None, "status": "captured, scores missing"})
-            continue
-        serving = _batch_means(g[(g.role == "serving") & (g.model == shadow.SERVING[st])])
-        for role, model in shadow.models(st, label, plan):
-            means, batches, reasons, no_outcome = serving if role == "serving" else \
-                _batch_means(g[(g.role == role) & (g.model == model)])
-            row = {**base, "plan": plan, "role": role, "model": model, "batches_scored": batches,
-                   "rps": means["rps"], "outcome_log_loss": means["outcome_log_loss"],
-                   "serving_rps": serving[0]["rps"], "serving_outcome_log_loss": serving[0]["outcome_log_loss"]}
-            if role == "serving":
-                state = reasons + ([f"outcome log loss not finite in batches {no_outcome}"]
-                                   if no_outcome and st == "R" else [])
-                row["status"] = "complete" if not state else "incomplete: serving " + "; ".join(state)
-                rows.append(row)
-                continue
-            gaps = [f"{model} {r}" for r in reasons] + [f"serving {r}" for r in serving[2]]
-            outcome_gaps = ([f"{model} outcome log loss not finite in batches {no_outcome}"] if no_outcome else []) + \
-                ([f"serving outcome log loss not finite in batches {serving[3]}"] if serving[3] else [])
-            rps_ok = not gaps
-            row["paired_live"] = rps_ok and not outcome_gaps
-            row["minus_serving_rps"] = means["rps"] - serving[0]["rps"] if rps_ok else np.nan
-            row["minus_serving_outcome_log_loss"] = means["outcome_log_loss"] - serving[0]["outcome_log_loss"] \
-                if row["paired_live"] else np.nan
-            row["status"] = ("paired" if row["paired_live"] else
-                             "RPS only (not counted): " + "; ".join(outcome_gaps) if rps_ok else
-                             "incomplete: " + "; ".join(gaps + outcome_gaps))
-            rows.append(row)
+        if official is None:
+            row["status"] = "missed: no official capture" if closes is not None or not events else \
+                "no official capture yet"
+        elif not len(g):
+            row["status"] = "captured, scores missing" if (event, st) in observed else "awaiting result"
+        else:
+            means, batches, problems = _batch_means(g)
+            row.update(means, batches_scored=batches,
+                       status="incomplete: " + "; ".join(problems) if problems else "complete")
+        rows.append(row)
     table = pd.DataFrame(rows).sort_values(["route", "event_key"], kind="stable")
     table.to_csv(out / f"{season}.csv", index=False)
-    lines = [f"# Shadow report {season} (descriptive; the decision is taken once, after the last race)", ""]
+    lines = [f"# Forecast report {season}", ""]
     for route, g in table.groupby("route"):
-        lines.append(f"## {route}")
-        compared = g[g.role.isin(["challenger", "diagnostic"])]
-        for (role, model), c in compared.groupby(["role", "model"], sort=False):
-            paired = c[c.paired_live.eq(True)]
-            lines.append(f"{role} {model}: paired live weekends {len(paired)}"
-                         + (f"; mean difference from serving: RPS {paired.minus_serving_rps.mean():+.6f}, "
-                            f"outcome log loss {paired.minus_serving_outcome_log_loss.mean():+.6f}"
-                            if len(paired) else ""))
-            for _, r in c[~c.paired_live.eq(True)].iterrows():
-                lines.append(f"  {r.event_key}: {r.status}")
-        for _, r in g[g.role.isna()].iterrows():
-            lines.append(f"  {r.event_key}: {r.status}")
-        lines.append("")
-        lines.append(g.to_string(index=False))
-        lines.append("")
+        done = g[g.status == "complete"]
+        lines += [f"## {route}", f"{len(done)} of {len(g)} weekends complete" + (
+            f"; mean RPS {done.rps.mean():.4f}" if len(done) else ""), "", g.to_string(index=False), ""]
     (out / f"{season}.md").write_text("\n".join(lines), encoding="utf-8")
     return table
 
@@ -1364,7 +1260,7 @@ def status(data_root, event_key, now=None):
     reference = {name: sha256_file(data_root / "reference" / f"{name}.parquet")
                  for name in REFERENCE_FILES if (data_root / "reference" / f"{name}.parquet").is_file()}
     for (session_type, label), window in windows(archive, plan, event_key, now).items():
-        slots = shadow.slots(session_type, label)
+        slots = routes.slots(session_type, label)
         groups = issuances([e for e in entries if (e["session_type"], e["cutoff_label"]) == (session_type, label)])
         official = official_issuance(entries, session_type, label)
         closed = now >= window["closes"]

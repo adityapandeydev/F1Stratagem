@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from predictor import publish, shadow, weekend
+from predictor import publish, routes, weekend
 from predictor.ledger import Ledger
 from predictor.targets import OUTCOMES
 
@@ -18,11 +18,11 @@ def _probs(seed, n=3):
     return p.tolist()
 
 
-def _entry(session_type, label, slot, issuance, issued, kind="live", plan=None):
+def _entry(session_type, label, slot, issuance, issued, kind="live"):
     seed = hash((session_type, label, slot.model, slot.condition, slot.batch, issuance)) % 2 ** 32
     return {"event_key": "2027-05", "session_type": session_type, "cutoff_label": label, "condition": slot.condition,
-            "role": slot.role, "model": slot.model, "batch": slot.batch, "kind": kind, "issuance": issuance,
-            "plan": plan or shadow.PLAN, "issued_at_utc": issued, "cutoff_time_utc": "2027-05-02T15:00:00+00:00",
+            "model": slot.model, "batch": slot.batch, "kind": kind, "issuance": issuance,
+            "plan": routes.PLAN, "issued_at_utc": issued, "cutoff_time_utc": "2027-05-02T15:00:00+00:00",
             "information_cutoff_utc": "2027-05-02T15:00:00+00:00", "window_closes_utc": "2027-05-03T13:00:00+00:00",
             "anchor_session": "2027-05-4", "served_by": f"{slot.model}-component",
             "provenance": {"draws": 20000, "seed": slot.batch, "package_fingerprint": "fp",
@@ -38,7 +38,7 @@ def _entry(session_type, label, slot, issuance, issued, kind="live", plan=None):
 
 
 def _issue(ledger, session_type, label, issuance, issued, kind="live"):
-    for slot in shadow.slots(session_type, label):
+    for slot in routes.slots(session_type, label):
         ledger.append(_entry(session_type, label, slot, issuance, issued, kind))
 
 
@@ -50,13 +50,13 @@ def root(tmp_path):
     # a later issuance written after its window closed is never published
     _issue(ledger, "R", "last", "r2", "2027-05-03T14:00:00+00:00", kind="late")
     # an after-grid issuance with one slot missing is not official
-    slots = shadow.slots("R", "after_grid")
+    slots = routes.slots("R", "after_grid")
     for slot in slots[1:]:
         ledger.append(_entry("R", "after_grid", slot, "g1", "2027-05-03T11:00:00+00:00"))
     return tmp_path
 
 
-def test_only_the_official_serving_forecasts_are_published(root):
+def test_only_the_official_forecasts_are_published(root):
     docs = publish.forecasts(root, "2027-05")
     assert [(d["session_type"], d["route"], d["condition"]) for d in docs] == [("Q", "last", "dry"), ("Q", "last", "wet"),
                                                                               ("R", "last", "dry"), ("R", "last", "wet")]
@@ -65,14 +65,14 @@ def test_only_the_official_serving_forecasts_are_published(root):
     entries = Ledger(weekend.forecasts_root(root)).entries(2027, "2027-05")
     by = {e["sha256"]: e for e in entries}
     used = [by[h["sha256"]] for h in race["ledger"]["entries"]]
-    assert {(e["role"], e["model"], e["kind"], e["issuance"]) for e in used} == {("serving", "race_champion", "live", "r1")}
-    assert [e["batch"] for e in used] == sorted(shadow.SEED_BATCHES)
-    # the shown probabilities are the mean of the serving batches
+    assert {(e["model"], e["kind"], e["issuance"]) for e in used} == {("race_champion", "live", "r1")}
+    assert [e["batch"] for e in used] == sorted(routes.SEED_BATCHES)
+    # the shown probabilities are the mean of the seed batches
     mean = np.mean([e["forecast"]["position_probs"] for e in used], axis=0)
     assert np.array_equal(np.array([d["position_probs"] for d in race["drivers"]]), mean)
     assert race["drivers"][0]["expected_points"] == pytest.approx(np.mean([13.0, 14.0, 15.0]))
     assert race["drivers"][1]["lineage_id"] == "woking" and race["outcome_names"] == list(OUTCOMES)
-    # the issuance's last ledger entry (all its slots, challengers too) is its head
+    # the issuance's last ledger entry (all its slots) is its head
     issuance = [e for e in entries if e["issuance"] == "r1"]
     assert race["ledger"]["issuance_head_sha256"] == issuance[-1]["sha256"]
 
@@ -92,9 +92,9 @@ def test_an_event_without_an_official_issuance_publishes_nothing(tmp_path):
 
 def test_batches_listing_different_entrants_are_refused(tmp_path):
     ledger = Ledger(weekend.forecasts_root(tmp_path))
-    for slot in shadow.slots("R", "last"):
+    for slot in routes.slots("R", "last"):
         e = _entry("R", "last", slot, "r1", "2027-05-02T17:00:00+00:00")
-        if slot.role == "serving" and slot.batch == 4:
+        if slot.batch == 4:
             e["forecast"]["driver_ids"] = list(reversed(e["forecast"]["driver_ids"]))
         ledger.append(e)
     with pytest.raises(ValueError, match="different entrants"):

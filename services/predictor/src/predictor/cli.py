@@ -14,7 +14,7 @@ import sys
 import pandas as pd
 
 from . import evaluation
-from .evaluation import model_registry
+from .models import model_registry
 from .fitcache import FitCache
 
 SERVICE_ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,7 @@ def _claim(folder):
 
 
 def check_batches(manifests):
-    """Problems that make runs unfit to average as seed batches (final review 2026-11-26):
+    """Problems that make runs unfit to average as seed batches:
     runs differing in what they forecast or in their draws, or repeating a seed batch;
     runs from before the manifest recorded its seed batch are reported, not refused."""
     errors, notes = [], []
@@ -42,7 +42,7 @@ def check_batches(manifests):
             errors.append(f"runs differ in {key}: {sorted(values)}")
     batches = [m.get("seed_batch") for m in manifests]
     if None in batches:
-        notes.append("seed batch not recorded in some manifests (runs before 2026-11-26): not checked")
+        notes.append("seed batch not recorded in some manifests: not checked")
     known = [b for b in batches if b is not None]
     if len(set(known)) < len(known):
         errors.append(f"a seed batch is repeated: {batches}")
@@ -71,7 +71,7 @@ def _compare_batches(args):
                 print(c.drop(columns=["reference", "metric"]).to_string(index=False))
         stages = evaluation.stage_comparison(scores, args.reference)
         if not stages.empty and "model" in stages:
-            print(f"\nBy stage ({evaluation.LATE_STAGE} must not be worse beyond noise):")
+            print("\nBy stage of the season (rounds):")
             print(stages[["stage", "model", "events", "mean_difference", "block_90_low", "block_90_high",
                           "verdict"]].to_string(index=False))
         p = scores.pivot_table(index="event_key", columns="model", values="rps")
@@ -107,14 +107,11 @@ def main(argv=None):
     evaluate.add_argument("--seasons", type=int, nargs="+", default=list(DEVELOPMENT_SEASONS))
     evaluate.add_argument("--reference", default="uniform", help="model the others are compared against")
     evaluate.add_argument("--allow-holdout", action="store_true",
-                          help="evaluate held-out seasons (targets.HOLDOUT_SEASONS, none since the sealed check)")
+                          help="evaluate held-out seasons (targets.HOLDOUT_SEASONS)")
     evaluate.add_argument("--save-forecasts", action="store_true",
                           help="also write every forecast per entrant (forecasts.parquet) for error analysis")
     evaluate.add_argument("--no-fit-cache", action="store_true",
                           help="fit every season afresh instead of reusing saved fits (data/fits)")
-    evaluate.add_argument("--screen-base", choices=sorted(n for n in model_registry() if n.startswith("pace")),
-                          help="quick screen: take this model's fitted settings, fit only what each other "
-                               "model adds (never a basis for adoption)")
     evaluate.add_argument("--seed-batch", type=int,
                           help="another set of common random numbers (shared by every model), to check that "
                                "a difference is not Monte Carlo variation")
@@ -159,17 +156,14 @@ def main(argv=None):
     if args.seed_batch is not None:
         from . import baselines
         baselines.SEED_BATCH = args.seed_batch
-    if args.screen_base and args.no_fit_cache:
-        parser.error("--screen-base reads the base model's fits from the fit cache")
     fit_cache = None if args.no_fit_cache else FitCache(SERVICE_ROOT / "data" / "fits")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    out = SERVICE_ROOT / "data" / "runs" / f"{stamp}-{args.session}-{args.cutoff}{'-screen' if args.screen_base else ''}"
+    out = SERVICE_ROOT / "data" / "runs" / f"{stamp}-{args.session}-{args.cutoff}"
     while out.exists() or not _claim(out):          # two runs started in the same second must not share a folder
         out = out.with_name(out.name + "-b")
     scores, overall, _, comparison, manifest = evaluation.run(args.session, args.cutoff, args.seasons, args.models,
                                                          allow_holdout=args.allow_holdout, out=out,
                                                          reference=args.reference, fit_cache=fit_cache,
-                                                         screen_base=args.screen_base,
                                                          keep_forecasts=args.save_forecasts)
     with pd.option_context("display.width", 200, "display.max_columns", 30, "display.precision", 3):
         print(f"{manifest['events']} events, session {args.session}, cutoff {args.cutoff}")
@@ -182,8 +176,7 @@ def main(argv=None):
         stages = evaluation.stage_comparison(scores, args.reference)
         if not stages.empty and "model" in stages:
             print()
-            print(f"By stage of the season (rounds); a model must not be worse beyond noise in "
-                  f"{evaluation.LATE_STAGE} at either cutoff:")
+            print("By stage of the season (rounds):")
             print(stages[["stage", "model", "events", "mean_difference", "block_90_low", "block_90_high",
                           "verdict"]].to_string(index=False))
         print()

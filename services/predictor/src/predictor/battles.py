@@ -1,5 +1,5 @@
 """Driver battles: each driver's attack and defence in wheel-to-wheel fights, learned
-from official timing of earlier races (docs/model-completion/A4, Part 4b arm E).
+from official timing of earlier races.
 
 An opportunity: at an official checkpoint (the timing line, S1, S2), two cars crossing
 consecutively on the same lap, the follower within BATTLE_GAP, both on green non-pit
@@ -17,12 +17,10 @@ race's median (% of a lap, follower - leader, capped at +-3). Drivers are identi
 the archive's stable driver_id per (session, number): a reused number never carries
 another driver's traits, and a driver keeps their own on a new number. Offsets are capped
 at +-CAP; a driver without history gets 0. The races: every dry race (no intermediate or
-wet running) of 2019 onwards available before the cutoff (as tested; the test's catalogue
-also lacked three dry races whose telemetry it could not project, 2019-08, 2020-01 and
-2021-12, which official timing covers and this module uses).
+wet running) of 2019 onwards available before the cutoff.
 
 In the race simulation the attack of the car behind and the defence of the car ahead are
-added to the battle's log-odds (factor 1, the frozen choice of the A4 Part 4b test).
+added to the battle's log-odds.
 """
 
 import hashlib
@@ -36,13 +34,13 @@ from .track import wet_running
 BATTLE_GAP = 2.5          # s: race_sim.BATTLE_GAP
 PRIOR_SD, CAP = 0.3, 0.6
 BANDS = [0, 0.4, 0.8, 1.5, 2.5]
-FIRST_SEASON = 2019       # the first season of the tested history (the A4 catalogue starts there)
+FIRST_SEASON = 2019       # the first season learnt from
 
 _OPPORTUNITIES = {}       # (session id, laps fingerprint) -> (opportunities, pace factors)
 
 
 def lap_table(laps):
-    """Per car-lap official times (session seconds) and flags, as the A4 catalogue builds them."""
+    """Per car-lap official times (session seconds) and flags."""
     lt = laps.assign(driver=laps.DriverNumber.astype(str)).copy()
     lt = lt[lt.LapNumber.notna()]
     lt["lap"] = lt.LapNumber.astype(int)

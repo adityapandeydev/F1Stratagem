@@ -1,14 +1,11 @@
 //! Native Kalman filter for the pace model.
 //!
 //! Replays a program recorded by `predictor.program.Recorder` (which states are
-//! added, parked, reset and observed, in order) for one set of settings and
+//! added, reset, observed and dropped, in order) for one set of settings and
 //! returns the log-likelihood (the quantity the settings fit maximises) and the
 //! final mean and covariance (what a forecast reads). Design rows are used
 //! sparsely (each driver row touches a handful of states), so an update costs
 //! O(m * n^2) for a group of m drivers and n states.
-//!
-//! Two tracks: 0 is the filter; 1 is a copy taken by SNAPSHOT at an event start,
-//! for the qualifying objective's before-the-weekend horizon.
 
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1};
 use pyo3::exceptions::{PyArithmeticError, PyValueError};
@@ -16,14 +13,10 @@ use pyo3::prelude::*;
 
 const ADVANCE: i64 = 0;
 const ADD: i64 = 1;
-const PARK: i64 = 2;
-const RESET: i64 = 3;
-const UPDATE: i64 = 4;
-const SNAPSHOT: i64 = 5;
-const DROP: i64 = 6;
-const TRACKS: usize = 2;
-const KINDS: usize = 13; // car, driver, offset, weekend, affinity, form, skill, season_skill, wet, driver_affinity,
-                          // race_offset, race_weekend, driver_offset (pace fixes P2-P4)
+const RESET: i64 = 2;
+const UPDATE: i64 = 3;
+const DROP: i64 = 4;
+const KINDS: usize = 5; // car, driver, offset, weekend, driver_offset
 
 pub struct Settings<'a> {
     pub priors: &'a [f64],
@@ -32,7 +25,7 @@ pub struct Settings<'a> {
     pub multiplied: &'a [f64],
     pub regulation_multiplier: f64,
     pub noise: &'a [f64],
-    pub estimate_scales: &'a [f64], // per noise type: multiplies a group's estimation covariance
+    pub estimate_scale: f64, // multiplies a group's estimation covariance
     pub robust_dof: f64,     // Student-t degrees of freedom of a group's noise; 0: Gaussian
 }
 
@@ -63,18 +56,15 @@ fn ln_gamma(x: f64) -> f64 {
 }
 
 pub struct Program<'a> {
-    pub ops: &'a [i64], // rows of 5: code, track, a, b, c
+    pub ops: &'a [i64], // rows of 4: code, a, b, c
     pub floats: &'a [f64],
     pub ints: &'a [i64],
     pub group_rows: &'a [i64], // rows of 4: first row, drivers, noise type, covariance offset in floats or -1
     pub row_starts: &'a [i64],
     pub entries: &'a [i64],
-    pub weights: &'a [f64], // one per entry: how much of that state the driver's pace reads
     pub values: &'a [f64],
-    pub slots: usize,
 }
 
-#[derive(Clone)]
 pub struct State {
     pub n: usize,
     cap: usize,
@@ -107,7 +97,7 @@ impl State {
         self.cap = cap;
     }
 
-    fn add(&mut self, kind: usize, mean: f64, variance: f64) {
+    fn add(&mut self, kind: usize, variance: f64) {
         if self.n == self.cap {
             self.grow();
         }
@@ -117,7 +107,7 @@ impl State {
             self.cov[n * cap + i] = 0.0;
         }
         self.cov[n * cap + n] = variance;
-        self.mean.push(mean);
+        self.mean.push(0.0);
         self.kind.push(kind);
         self.n += 1;
     }
@@ -205,35 +195,21 @@ impl From<Failure> for PyErr {
     }
 }
 
-/// Replays the program: counted log-likelihood per track, and track 0's final state.
-pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure> {
-    if p.weights.len() != p.entries.len() {
-        return Err(Failure::Invalid(format!("{} weights for {} entries", p.weights.len(), p.entries.len())));
-    }
+/// Replays the program: the log-likelihood and the final state.
+pub fn run(p: &Program, s: &Settings) -> Result<(f64, State), Failure> {
     for (name, values) in [("priors", s.priors), ("drifts", s.drifts), ("winters", s.winters), ("multiplied", s.multiplied)] {
         if values.len() != KINDS {
             return Err(Failure::Invalid(format!("{name} has {} values for {KINDS} kinds", values.len())));
         }
     }
-    let mut states = [State::new(), State::new()];
-    let mut parkeds = [vec![(0.0f64, 0.0f64); p.slots], vec![(0.0f64, 0.0f64); p.slots]];
-    let mut likelihoods = [0.0; TRACKS];
+    let mut st = State::new();
+    let mut likelihood = 0.0;
     let log_two_pi = (2.0 * std::f64::consts::PI).ln();
     // scratch buffers reused across updates
     let (mut hp, mut sm, mut innovation): (Vec<f64>, Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new(), Vec::new());
 
-    for op in p.ops.chunks_exact(5) {
-        let (code, track, a, b, c) = (op[0], op[1] as usize, op[2], op[3], op[4]);
-        if track >= TRACKS {
-            return Err(Failure::Invalid(format!("unknown track {track}")));
-        }
-        if code == SNAPSHOT {
-            states[1] = states[0].clone();
-            parkeds[1] = parkeds[0].clone();
-            continue;
-        }
-        let st = &mut states[track];
-        let parked = &mut parkeds[track];
+    for op in p.ops.chunks_exact(4) {
+        let (code, a, b, c) = (op[0], op[1], op[2], op[3]);
         match code {
             ADVANCE => {
                 let steps = p.floats[a as usize];
@@ -248,28 +224,7 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
                 if kind >= KINDS {
                     return Err(Failure::Invalid(format!("unknown kind {kind}")));
                 }
-                if b >= 0 {
-                    let (mean, mut variance) = parked[b as usize];
-                    let at = c as usize;
-                    let steps_index = p.ints[at];
-                    if steps_index >= 0 {
-                        let steps = p.floats[steps_index as usize];
-                        variance += s.drifts[kind] * steps + winter(s, kind, p.ints[at + 1], p.ints[at + 2]);
-                    }
-                    st.add(kind, mean, variance);
-                } else {
-                    st.add(kind, 0.0, s.priors[kind] * s.priors[kind]);
-                }
-            }
-            PARK => {
-                let pairs = &p.ints[a as usize..(a + 2 * b) as usize];
-                let mut removed = Vec::with_capacity(b as usize);
-                for pair in pairs.chunks_exact(2) {
-                    let (i, slot) = (pair[0] as usize, pair[1] as usize);
-                    parked[slot] = (st.mean[i], st.cov[i * st.cap + i]);
-                    removed.push(i);
-                }
-                st.remove(&removed);
+                st.add(kind, s.priors[kind] * s.priors[kind]);
             }
             DROP => {
                 // states no later op reads: removing them is exact marginalisation
@@ -277,7 +232,7 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
                 st.remove(&removed);
             }
             RESET => {
-                // c = the kind whose prior the states return to (weekend effects, season form)
+                // c = the kind whose prior the states return to (weekend effects)
                 if c < 0 || c as usize >= KINDS {
                     return Err(Failure::Invalid(format!("unknown kind {c} in RESET")));
                 }
@@ -299,35 +254,33 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
                 let estimate = g[3];
                 let m = drivers - 1;
                 let (n, cap) = (st.n, st.cap);
-                let row = |r: usize| -> std::iter::Zip<std::slice::Iter<'_, i64>, std::slice::Iter<'_, f64>> {
-                    let span = p.row_starts[first + r] as usize..p.row_starts[first + r + 1] as usize;
-                    p.entries[span.clone()].iter().zip(p.weights[span].iter())
+                let row = |r: usize| -> std::slice::Iter<'_, i64> {
+                    p.entries[p.row_starts[first + r] as usize..p.row_starts[first + r + 1] as usize].iter()
                 };
-                let base = || row(0);
                 // HP = h @ cov, one row per driver after the first (h_i = d_{i+1} - d_0)
                 hp.clear();
                 hp.resize(m * n, 0.0);
                 let mut base_row = vec![0.0; n];
-                for (&j, &w) in base() {
+                for &j in row(0) {
                     let j = j as usize;
                     for q in 0..n {
-                        base_row[q] += w * st.cov[j * cap + q];
+                        base_row[q] += st.cov[j * cap + q];
                     }
                 }
                 innovation.clear();
-                let base_mean: f64 = base().map(|(&j, &w)| w * st.mean[j as usize]).sum();
+                let base_mean: f64 = row(0).map(|&j| st.mean[j as usize]).sum();
                 for i in 0..m {
                     let out = &mut hp[i * n..(i + 1) * n];
-                    for (&j, &w) in row(i + 1) {
+                    for &j in row(i + 1) {
                         let j = j as usize;
                         for q in 0..n {
-                            out[q] += w * st.cov[j * cap + q];
+                            out[q] += st.cov[j * cap + q];
                         }
                     }
                     for q in 0..n {
                         out[q] -= base_row[q];
                     }
-                    let predicted: f64 = row(i + 1).map(|(&j, &w)| w * st.mean[j as usize]).sum::<f64>() - base_mean;
+                    let predicted: f64 = row(i + 1).map(|&j| st.mean[j as usize]).sum::<f64>() - base_mean;
                     innovation.push((p.values[first + i + 1] - p.values[first]) - predicted);
                 }
                 // S = HP @ h^T + R
@@ -337,14 +290,14 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
                 let mut hph = vec![0.0; m * m]; // the state part of S (robust updates rescale the rest)
                 for i in 0..m {
                     let hp_row = &hp[i * n..(i + 1) * n];
-                    let base_part: f64 = base().map(|(&j, &w)| w * hp_row[j as usize]).sum();
+                    let base_part: f64 = row(0).map(|&j| hp_row[j as usize]).sum();
                     for k in 0..m {
-                        let part: f64 = row(k + 1).map(|(&j, &w)| w * hp_row[j as usize]).sum();
+                        let part: f64 = row(k + 1).map(|&j| hp_row[j as usize]).sum();
                         hph[i * m + k] = part - base_part;
                         sm[i * m + k] = part - base_part + variance * (if i == k { 2.0 } else { 1.0 });
                     }
                 }
-                let scale = s.estimate_scales.get(noise_type).copied().unwrap_or(0.0);
+                let scale = s.estimate_scale;
                 if estimate >= 0 && scale > 0.0 {
                     // estimation covariance C of the group's values (drivers fitted together):
                     // cov(v_{i+1} - v_0, v_{k+1} - v_0) = C[i+1,k+1] - C[i+1,0] - C[0,k+1] + C[0,0]
@@ -380,16 +333,14 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
                 let quadratic: f64 = solved.iter().map(|v| v * v).sum();
                 let log_det: f64 = (0..m).map(|i| sm[i * m + i].ln()).sum();
                 let nu = s.robust_dof;
-                if b != 0 {
-                    likelihoods[track] += if nu > 0.0 {
-                        // multivariate Student-t density with scale S and nu degrees of freedom
-                        let mf = m as f64;
-                        ln_gamma(0.5 * (nu + mf)) - ln_gamma(0.5 * nu) - 0.5 * mf * (nu * std::f64::consts::PI).ln()
-                            - log_det - 0.5 * (nu + mf) * (1.0 + quadratic / nu).ln()
-                    } else {
-                        -0.5 * quadratic - log_det - 0.5 * m as f64 * log_two_pi
-                    };
-                }
+                likelihood += if nu > 0.0 {
+                    // multivariate Student-t density with scale S and nu degrees of freedom
+                    let mf = m as f64;
+                    ln_gamma(0.5 * (nu + mf)) - ln_gamma(0.5 * nu) - 0.5 * mf * (nu * std::f64::consts::PI).ln()
+                        - log_det - 0.5 * (nu + mf) * (1.0 + quadratic / nu).ln()
+                } else {
+                    -0.5 * quadratic - log_det - 0.5 * m as f64 * log_two_pi
+                };
                 if nu > 0.0 {
                     // robust update: a surprising group (quadratic above its expected m) has
                     // its noise scaled up by (nu + quadratic) / (nu + m) before the update
@@ -437,8 +388,7 @@ pub fn run(p: &Program, s: &Settings) -> Result<([f64; TRACKS], State), Failure>
             _ => return Err(Failure::Invalid(format!("unknown opcode {code}"))),
         }
     }
-    let [first, _] = states;
-    Ok((likelihoods, first))
+    Ok((likelihood, st))
 }
 
 /// Borrows the numpy inputs as a program and settings, and replays it without the GIL.
@@ -451,18 +401,16 @@ fn replay(
     group_rows: &PyReadonlyArray1<i64>,
     row_starts: &PyReadonlyArray1<i64>,
     entries: &PyReadonlyArray1<i64>,
-    weights: &PyReadonlyArray1<f64>,
     values: &PyReadonlyArray1<f64>,
-    slots: usize,
     priors: &PyReadonlyArray1<f64>,
     drifts: &PyReadonlyArray1<f64>,
     winters: &PyReadonlyArray1<f64>,
     multiplied: &PyReadonlyArray1<f64>,
     regulation_multiplier: f64,
     noise: &PyReadonlyArray1<f64>,
-    estimate_scales: &PyReadonlyArray1<f64>,
+    estimate_scale: f64,
     robust_dof: f64,
-) -> PyResult<([f64; TRACKS], State)> {
+) -> PyResult<(f64, State)> {
     let program = Program {
         ops: ops.as_slice()?,
         floats: floats.as_slice()?,
@@ -470,9 +418,7 @@ fn replay(
         group_rows: group_rows.as_slice()?,
         row_starts: row_starts.as_slice()?,
         entries: entries.as_slice()?,
-        weights: weights.as_slice()?,
         values: values.as_slice()?,
-        slots,
     };
     let settings = Settings {
         priors: priors.as_slice()?,
@@ -481,13 +427,13 @@ fn replay(
         multiplied: multiplied.as_slice()?,
         regulation_multiplier,
         noise: noise.as_slice()?,
-        estimate_scales: estimate_scales.as_slice()?,
+        estimate_scale,
         robust_dof,
     };
     py.allow_threads(|| run(&program, &settings)).map_err(PyErr::from)
 }
 
-/// Counted log-likelihood of a recorded program under one set of settings.
+/// Log-likelihood of a recorded program under one set of settings.
 #[pyfunction]
 #[allow(clippy::too_many_arguments)]
 fn log_likelihood(
@@ -498,24 +444,22 @@ fn log_likelihood(
     group_rows: PyReadonlyArray1<i64>,
     row_starts: PyReadonlyArray1<i64>,
     entries: PyReadonlyArray1<i64>,
-    weights: PyReadonlyArray1<f64>,
     values: PyReadonlyArray1<f64>,
-    slots: usize,
     priors: PyReadonlyArray1<f64>,
     drifts: PyReadonlyArray1<f64>,
     winters: PyReadonlyArray1<f64>,
     multiplied: PyReadonlyArray1<f64>,
     regulation_multiplier: f64,
     noise: PyReadonlyArray1<f64>,
-    estimate_scales: PyReadonlyArray1<f64>,
+    estimate_scale: f64,
     robust_dof: f64,
 ) -> PyResult<f64> {
-    let (likelihoods, _) = replay(py, &ops, &floats, &ints, &group_rows, &row_starts, &entries, &weights, &values, slots,
-                                  &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, &estimate_scales, robust_dof)?;
-    Ok(likelihoods.iter().sum())
+    let (likelihood, _) = replay(py, &ops, &floats, &ints, &group_rows, &row_starts, &entries, &values,
+                                  &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, estimate_scale, robust_dof)?;
+    Ok(likelihood)
 }
 
-/// Counted log-likelihood per track, and track 0's final mean and covariance.
+/// Log-likelihood, and the final state's mean and covariance.
 #[pyfunction]
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn filter_state<'py>(
@@ -526,23 +470,21 @@ fn filter_state<'py>(
     group_rows: PyReadonlyArray1<i64>,
     row_starts: PyReadonlyArray1<i64>,
     entries: PyReadonlyArray1<i64>,
-    weights: PyReadonlyArray1<f64>,
     values: PyReadonlyArray1<f64>,
-    slots: usize,
     priors: PyReadonlyArray1<f64>,
     drifts: PyReadonlyArray1<f64>,
     winters: PyReadonlyArray1<f64>,
     multiplied: PyReadonlyArray1<f64>,
     regulation_multiplier: f64,
     noise: PyReadonlyArray1<f64>,
-    estimate_scales: PyReadonlyArray1<f64>,
+    estimate_scale: f64,
     robust_dof: f64,
-) -> PyResult<(Bound<'py, PyArray1<f64>>, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>)> {
-    let (likelihoods, state) = replay(py, &ops, &floats, &ints, &group_rows, &row_starts, &entries, &weights, &values, slots,
-                                      &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, &estimate_scales, robust_dof)?;
+) -> PyResult<(f64, Bound<'py, PyArray1<f64>>, Bound<'py, PyArray2<f64>>)> {
+    let (likelihood, state) = replay(py, &ops, &floats, &ints, &group_rows, &row_starts, &entries, &values,
+                                      &priors, &drifts, &winters, &multiplied, regulation_multiplier, &noise, estimate_scale, robust_dof)?;
     let n = state.n;
     let cov = state.covariance().into_pyarray_bound(py).reshape([n, n])?;
-    Ok((likelihoods.to_vec().into_pyarray_bound(py), state.mean.clone().into_pyarray_bound(py), cov))
+    Ok((likelihood, state.mean.clone().into_pyarray_bound(py), cov))
 }
 
 #[pymodule]

@@ -48,7 +48,7 @@ def _example(ids, numbers):
 
 
 def test_offsets_follow_the_driver_not_the_number(monkeypatch):
-    """Review 2026-12-03: a reused number, a driver on a new number and a new driver."""
+    """A reused number, a driver on a new number and a new driver."""
     traits = {"vettel": (-0.21, -0.05), "max_verstappen": (0.15, 0.12)}
     monkeypatch.setattr(battles, "fit", lambda view, sessions=None: (traits, {"races": 3, "success": True}))
     # #5 reused by a new driver (Vettel's old number), #1 the driver who used to be #33
@@ -95,12 +95,8 @@ def test_the_fit_never_sees_the_offsets(monkeypatch):
     from predictor.race import SimulatedRace
     called = []
     monkeypatch.setattr(battles, "offsets", lambda view, example: (called.append(1) or ((np.zeros(2), np.zeros(2)), {})))
-    model = SimulatedRace.__new__(SimulatedRace)
-    model.driver_battles = True
+    model = SimulatedRace(None, "race:test", driver_battles=True)
     ctx = model.forecast_context(None, None, {"laps": 3})
     assert called and "battles" in ctx and "battles_record" in ctx
-    plain = SimulatedRace.__new__(SimulatedRace)
-    plain.driver_battles = False
+    plain = SimulatedRace(None, "race:test")
     assert plain.forecast_context(None, None, {"laps": 3}) == {"laps": 3}
-    old = SimulatedRace.__new__(SimulatedRace)          # a model saved before the flag existed
-    assert old.forecast_context(None, None, {"laps": 3}) == {"laps": 3}

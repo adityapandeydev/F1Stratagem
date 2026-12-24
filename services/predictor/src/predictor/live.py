@@ -17,7 +17,7 @@ import pandas as pd
 
 from .archive import NOMINAL_DURATION, PUBLICATION_DELAY, Cutoff
 from .baselines import Example, dense_ranks, rank_championship
-from .shadow import EARLY
+from .routes import EARLY
 
 SESSION_TYPES = {"Practice 1": "FP1", "Practice 2": "FP2", "Practice 3": "FP3", "Qualifying": "Q",
                  "Sprint Shootout": "SQ", "Sprint Qualifying": "SQ", "Sprint": "S", "Race": "R"}   # f1data reference
@@ -141,10 +141,8 @@ def cutoff(archive, plan, event_key, session_type, label, without=()):
         # part of every forecast's random seed (baselines.seed_for), not "after_FP3"
         return Cutoff(event_key, "last", last.time, last.anchor_session), None
     if label == "after_grid":
-        # the route waits for the final grid (review 2026-11-30): the walk-forward read the
-        # latest grid before the start, the final one at 171 of the 172 races with a grid
-        # 2018-26; a provisional grid captured on Saturday would stand in for it. A revised
-        # final is a new input state, so a new issuance (weekend.py)
+        # the route waits for the final grid: a provisional one would stand in for it. A
+        # revised final is a new input state, so a new issuance (weekend.py)
         from .race import starting_grids
         grids = starting_grids(archive.root)
         mine = grids[(grids.event_key == event_key) & (grids.published_utc < start)]
@@ -176,8 +174,8 @@ def _seat(archive, driver_id, time, event_key=None):
 
 def _number(archive, driver_id, time, event_key=None):
     """The driver's latest USABLE car number (a whole number) by `time` (of `event_key` only, when given), looked
-    up apart from the seat: a newer session row without a number must not hide an older valid one (review
-    2026-12-08). None without one."""
+    up apart from the seat: a newer session row without a number must not hide an older valid one. None
+    without one."""
     seen = _sessions_of(archive, driver_id, time, event_key)
     numbers = pd.to_numeric(seen.driver_number, errors="coerce")
     ok = numbers.notna() & np.isfinite(numbers.fillna(0)) & (numbers.fillna(0) % 1 == 0)
@@ -240,11 +238,7 @@ def roster(archive, event_key, time):
         for driver, printed in entered.items():
             # the car: the driver's seat at this event if he has run, else the entry list's
             # team, else his latest seat. The number: this event's, else the one printed on
-            # the list, else his latest seat's (review 2026-11-30: reading a printed number
-            # that begins with the seat's as the seat's turned a change from 3 to 33 into 3;
-            # f1data's extractor leaves footnote superscripts out since 2026-11-27, so the
-            # printed number is the car's. Entry lists of 2019-25 extracted before that
-            # still carry footnote digits: a replay of those seasons is not a live capture)
+            # the list, else his latest seat's
             seat, here = _seat(archive, driver, time), _seat(archive, driver, time, event_key)
             team, lineage = here[1:] if here else _team_of(archive, teams.get(driver), time)
             if pd.isna(team) and seat:
@@ -254,7 +248,7 @@ def roster(archive, event_key, time):
             number = _number(archive, driver, time, event_key) or printed or _number(archive, driver, time)
             if number is None:
                 # a forecast without an entrant spreads every chance over the wrong field: no roster (and no
-                # forecast, its reason shown) rather than a silent gap (owner 2026-12-07)
+                # forecast, its reason shown) rather than a silent gap
                 raise LookupError(f"{event_key}: driver {driver} has no car number (entry list, this event or an "
                                   f"earlier seat) at {time}")
             rows.append({"driver_number": number, "driver_id": driver, "team_id": team, "lineage_id": lineage})

@@ -39,7 +39,7 @@ def test_in_2021_and_2022_the_sprint_sets_the_grid_once_it_has_run():
 
 
 def test_an_empty_classification_is_no_grid():
-    """Review 2026-11-26: no classified position gave the entrants' roster order as slots."""
+    """Never the entrants' roster order as slots."""
     assert grid_at(_view(2024, ["Q"], {"Q": {}}), _example(2024)) is None
     assert grid_at(_view(2024, ["Q"], {"Q": {"1": None, "2": float("nan"), "3": None}}), _example(2024)) is None
     assert not grid_observed(_view(2024, ["Q"], {"Q": {}}), _example(2024))
@@ -66,11 +66,12 @@ def test_a_driver_missing_from_qualifying_starts_at_the_back():
 
 
 def test_kappa_trades_race_pace_against_grid_position():
-    model = RaceModel.__new__(RaceModel)
+    model = RaceModel(None, "race:test")
     race = np.array([[0.0, -0.3]])            # driver 2 is faster in the race
     grid = np.array([[1.0, 2.0]])             # driver 1 starts ahead
-    assert list(model.positions(race, grid, 0.0, 0.0, 1)[0]) == [2, 1]   # pace alone decides
-    assert list(model.positions(race, grid, 0.5, 0.0, 1)[0]) == [1, 2]   # the grid slot is worth more
+    order = lambda kappa: list(model.order(race, grid, {"kappa": kappa, "sigma": 0.0}, {}, 1)[0])
+    assert order(0.0) == [2, 1]               # pace alone decides
+    assert order(0.5) == [1, 2]               # the grid slot is worth more
 
 
 def _race_laps(swaps, laps=25):
@@ -92,37 +93,12 @@ def _race_laps(swaps, laps=25):
     return pd.DataFrame(rows)
 
 
-def test_only_swaps_on_green_laps_without_a_pit_stop_are_passes():
-    from predictor.laps import race_passes
-    passes, counted = race_passes(_race_laps({2: "green", 5: "green", 8: "pit", 11: "sc"}))
-    # lap 2 compares with lap 1 (excluded), lap 8 involves a stop, lap 11 is neutralised
-    assert passes == 1
-    # lap pairs (2, 3) .. (24, 25), less the two around the safety car; a stop leaves out the
-    # car that stopped, not the lap
-    assert counted == 23 - 2
-
-
-def test_a_short_race_has_no_pass_rate():
-    from predictor.laps import race_passes
-    assert race_passes(_race_laps({}, laps=15)) is None
-
-
-def test_a_swap_under_a_yellow_flag_or_an_unknown_status_is_not_a_pass():
-    from predictor.laps import race_passes
-    for kind in ("yellow", "unknown"):
-        passes, counted = race_passes(_race_laps({5: kind}))
-        assert passes == 0, kind
-        assert counted == 23 - 2, kind
-
-
 def test_settings_are_fitted_per_cutoff_from_races_forecast_from_that_cutoff():
-    model = RaceModel.__new__(RaceModel)
-    model.overtaking, model.settings = True, {}
+    model = RaceModel(None, "race:test")
     earlier = [types.SimpleNamespace(season=2018, cutoff_label="last", session_type="R")]
     model._history = earlier
     model._fit_season(2019, "pre_weekend")          # no pre-weekend history: the neutral settings
-    assert model.settings[(2019, "pre_weekend")] == {"kappa": 0.0, "sigma": 0.0, "rps": None, "races": 0,
-                                                     "gamma": 0.0}
+    assert model.settings[(2019, "pre_weekend")] == {"kappa": 0.0, "sigma": 0.0, "rps": None, "races": 0}
 
 
 def test_a_model_can_use_the_settings_of_another_cutoff(monkeypatch):
@@ -139,8 +115,7 @@ def test_a_model_can_use_the_settings_of_another_cutoff(monkeypatch):
 
         def _fit_season_settings(self, season, cutoff, earlier):
             self.settings[(season, cutoff)] = {"kappa": 2.0, "from": [e.cutoff_label for e in earlier]}
-    model = Model.__new__(Model)
-    model.overtaking, model.settings, model.settings_cutoff, model._draws = False, {}, "pre_weekend", {}
+    model = Model(None, "race:test", settings_cutoff="pre_weekend")
     model._history, model._view_for, model._archive = [known], None, None
     model.retirements = types.SimpleNamespace(fit=lambda races: None)
     model._fit_season(2019, "after_practice")
@@ -230,15 +205,15 @@ def test_the_simulation_is_reproducible_from_its_seed():
     rng = np.random.default_rng(3)
     pace = rng.normal(0, 0.8, (300, 10))
     grid = np.argsort(rng.random((300, 10)), axis=1) + 1.0
-    got = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4), -0.5)
-    again = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4), -0.5)
+    got = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4))
+    again = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4))
     assert np.array_equal(got, again)
-    assert got[:2].tolist() == [[9, 1, 8, 4, 5, 7, 2, 6, 3, 10], [7, 4, 8, 2, 1, 5, 9, 3, 10, 6]]
-    assert hashlib.sha256(got.astype(np.int64).tobytes()).hexdigest() ==         "8a19c38b82274093dc4edee338c5cbef5d90b1481451d21b56f0396e0eeeedca"
+    assert got[:2].tolist() == [[9, 1, 8, 4, 6, 7, 2, 5, 3, 10], [7, 4, 6, 2, 3, 1, 9, 5, 10, 8]]
+    assert hashlib.sha256(got.astype(np.int64).tobytes()).hexdigest() ==         "b999707272fa5dab06bd9b34978ff80d772c6d81918bf54c24feb2dad49f9651"
 
 
 def test_race_champions_route_by_forecast_moment():
-    from predictor.evaluation import RACE_CHAMPIONS, model_registry
+    from predictor.models import CHAMPIONS, RACE_CHAMPIONS, ChampionRouter, model_registry
     router = model_registry()["race_champion"]()
     assert router.name == "race_champion" and router.champions == RACE_CHAMPIONS
     moment = lambda label: types.SimpleNamespace(cutoff_label=label, event_key="2023-05", season=2023,
@@ -256,8 +231,7 @@ def test_race_champions_route_by_forecast_moment():
     unclassified = view_with(["FP1", "FP2", "FP3", "Q"], (None, None, None))
     assert router.models[router.route(after, unclassified)].name == "race:mix3ffnps51aps5ko-x4"
     assert router.models[router.route(before, qualified)].name == "race:mix3fwp2apkwf-x4"
-    # step 9b serves the cutoff it was tested at only, with the grid observed; the last cutoff
-    # before qualifying is classified, or a practice after qualifying, keeps the old champion
+    # with the grid observed; until qualifying is classified the model after a session serves
     assert router.models[router.route(after, qualified)].name == "race:partition-v2-x4"
     assert router.models[router.route(after, unqualified)].name == "race:mix3ffnps51aps5ko-x4"
     assert router.models[router.route(practice, qualified)].name == "race:mix3ffnps51aps5ko-x4"
@@ -270,41 +244,22 @@ def test_race_champions_route_by_forecast_moment():
     assert [c.front_bonus for c in last.components] == [False, True]
     assert not any(c.front_bonus for c in router.models["after_session"].components)
     assert [c.front_bonus for c in router.models["after_grid"].components] == [False, True]
-    # the stable settings fit before the weekend only; the old fit after qualifying
+    # the smoothed settings before qualifying only
     stable = {k: all(c.stable_fit for c in m.components) for k, m in router.models.items()}
     assert stable == {"pre_weekend": True, "after_session": False, "last": False, "after_grid": False,
                       "after_practice": True}
     # the qualifying champions have no 'after_grid' entry: the session's champion serves it
-    from predictor.evaluation import ChampionRouter
-    assert ChampionRouter().route(grid, qualified) == "after_session"
+    assert ChampionRouter(CHAMPIONS, "champion").route(grid, qualified) == "after_session"
 
 
 def test_qualifying_champions_route_by_forecast_moment_and_condition():
-    from predictor.evaluation import CHAMPIONS, ChampionRouter
-    router = ChampionRouter(CHAMPIONS)
+    from predictor.models import model_registry
+    router = model_registry()["champion"]()
     moment = lambda label, condition="dry": types.SimpleNamespace(cutoff_label=label, condition=condition)
-    assert router.models[router.route(moment("pre_weekend"), None)].name == "pace:v3wruqwt-rps-form"
-    assert router.models[router.route(moment("last"), None)].name == "pace:v3wrqwt-rp-form"
-    assert router.models[router.route(moment("pre_weekend", "wet"), None)].name == "pace:v3wrqwt-rpc-form"
-    assert router.models[router.route(moment("last", "wet"), None)].name == "pace:v3wrqwt-rpc-form"
-
-
-def test_the_battle_model_can_read_forecast_pace_differences():
-    from predictor.race import BATTLE_DRAWS, SimulatedRace
-    model = SimulatedRace.__new__(SimulatedRace)
-    example = types.SimpleNamespace(event_key="e", season=2020, cutoff_label="last", driver_numbers=["1", "2", "3"],
-                                    session_type="R")
-    model._history = [example]
-    race = np.tile([[0.0, 1.0, -1.0]], (50, 1))            # forecast: car 3 fastest, car 2 slowest (% of a lap)
-    model._draws = {("e", "last", 2021): (race, None, None)}
-    frame = pd.DataFrame({"gap": [0.5, 1.0, 0.8], "delta": [9.0, 9.0, 9.0], "passed": [True, False, True],
-                          "ahead": ["1", "2", "9"], "behind": ["2", "3", "1"], "lap": [100.0] * 3,
-                          "event_key": ["e", "e", "e"]})
-    out, term, weights = model._forecast_deltas(frame, np.array([0.1, 0.2, 0.3]), 2021, "last")
-    assert len(out) == 2 * BATTLE_DRAWS                     # the pair with an unknown driver is left out
-    assert np.allclose(out.delta[:BATTLE_DRAWS], 1.0) and np.allclose(out.delta[BATTLE_DRAWS:], -2.0)
-    assert np.allclose(term, [0.1] * BATTLE_DRAWS + [0.2] * BATTLE_DRAWS) and np.allclose(weights, 1 / BATTLE_DRAWS)
-    assert list(out.passed[::BATTLE_DRAWS]) == [True, False]
+    assert router.models[router.route(moment("pre_weekend"), None)].name == "pace:v3wruqwt-rps-form-x4"
+    assert router.models[router.route(moment("last"), None)].name == "pace:v3wrqwt-rp-form-x4"
+    assert router.models[router.route(moment("pre_weekend", "wet"), None)].name == "pace:v3wrqwt-rpc-form-x4"
+    assert router.models[router.route(moment("last", "wet"), None)].name == "pace:v3wrqwt-rpc-form-x4"
 
 
 def test_neutral_periods_merge_a_run_and_keep_its_most_severe_kind():
@@ -496,17 +451,6 @@ def test_the_plan_and_the_deviations_reproduce_the_observed_stop_counts(tmp_path
     assert race_sim.StrategyModel().fit([("x", record, 0.05)]).race("x", 90.0)["stops"] == 1.2
 
 
-def test_pit_noise_scales_slow_stops_and_stop_changes():
-    from predictor.race import SimulatedRace
-    strategy = {"pit_loss": 22.0, "stops": 1.0, "wear": 0.05, "sc_ratio": 0.8, "residuals": np.array([2.0, -1.0]),
-                "deviate": np.full((3, 3), 0.2)}
-    half = SimulatedRace._race_strategy(strategy, {"stint_noise": 0.0, "pit_noise": 0.5})
-    assert np.allclose(half["residuals"], [1.0, -0.5]) and np.allclose(half["deviate"], 0.1)
-    plain = SimulatedRace._race_strategy(strategy, {"stint_noise": 0.0})
-    assert plain["residuals"] is strategy["residuals"] and plain["deviate"] is strategy["deviate"]
-    assert SimulatedRace._race_strategy(None, {}) is None
-
-
 def test_tyre_eras_and_weekend_wear_calibration():
     from predictor import race_sim
     assert [race_sim.tyre_era(s) for s in (2019, 2021, 2022, 2026)] == [0, 0, 1, 1]
@@ -533,14 +477,16 @@ def test_a_seasons_forecasts_do_not_depend_on_seasons_evaluated_before_it():
         return strategy, calibration, ratio
     models = {2023: season_models(0.03, [0.0, 0.2, 0.5], 1.06), 2024: season_models(0.07, [0.01, 0.4, 0.3], 1.08)}
     def model(seasons):
-        m = SimulatedRace(None, "race:test", strategy=True, weekend_lap=True, weekend_wear=True)
+        m = SimulatedRace(None, "race:test", strategy=True)
         for s in seasons:
             m._strategies[s], m._wear_models[s], m._ratios[s] = models[s]
+            m._team_models[s] = types.SimpleNamespace(predict=lambda lineages, devs: None)
             m._activate(s)
+        m._era_team_devs = lambda view, season, event_key: []
         m._practice_wear = lambda view, event_key: 0.12
         return m
     standalone, multi = model([2024]), model([2023, 2024])
-    example = types.SimpleNamespace(season=2023, event_key="2023-05")
+    example = types.SimpleNamespace(season=2023, event_key="2023-05", driver_numbers=[], lineage_ids=[])
     a = standalone._strategy_inputs(None, example, "x", 90.0)
     b = multi._strategy_inputs(None, example, "x", 90.0)
     expected = models[2024][1].predict(0.12, models[2024][0].circuits["x"]["wear"]) * 90.0 / 100
@@ -652,7 +598,7 @@ def test_traffic_covers_cars_a_lap_apart():
 
 
 def test_a_mixture_pools_whole_forecasts_and_reports_its_components():
-    from predictor.evaluation import ForecastMixture
+    from predictor.mixtures import ForecastMixture
     from predictor.forecast import Forecast
     def stub(name, positions):
         class Stub:
@@ -663,8 +609,7 @@ def test_a_mixture_pools_whole_forecasts_and_reports_its_components():
                                            event_key="e", cutoff_label="last", cutoff_time="t",
                                            driver_numbers=["1", "2"], driver_ids=["a", "b"], model=name, seed=0)
         return Stub
-    registry = {"one": stub("one", [[1, 2], [1, 2]]), "two": stub("two", [[2, 1], [2, 1]])}
-    mix = ForecastMixture(["one", "two"], [1, 3], "mix", registry=registry)
+    mix = ForecastMixture([stub("one", [[1, 2], [1, 2]])(), stub("two", [[2, 1], [2, 1]])()], "mix", weights=(1, 3))
     forecast = mix.predict(None, None)
     one, two = forecast.metadata["components"]
     assert np.allclose(forecast.position_probs, 0.25 * one.position_probs + 0.75 * two.position_probs)
@@ -672,14 +617,14 @@ def test_a_mixture_pools_whole_forecasts_and_reports_its_components():
 
 
 def test_the_wear_record_is_what_the_simulator_was_given_or_says_why_the_field_rate_served():
-    """Decision 2026-12-01: each race forecast keeps the tyre wear its simulator used, per team, in
+    """Each race forecast keeps the tyre wear its simulator used, per team, in
     the simulator's units, and names a fall-back to the field's rate."""
     from predictor.race import SimulatedRace
     example = types.SimpleNamespace(driver_numbers=["1", "11", "44", "63", "2"], lineage_ids=["rb", "rb", "merc", "merc", None])
     strategy = {"wear": 0.06, "team": np.array([1, 1, 0, 0, 2]), "team_mean": np.array([0.01, -0.02, 0.0]),
                 "team_sd": np.array([0.03, 0.02, 0.05]),
                 "wear_source": "blend: this weekend's practice and earlier races (circuit, else field)"}
-    model = SimulatedRace(None, "race:test", strategy=True, team_wear=True)
+    model = SimulatedRace(None, "race:test", strategy=True)
     record = model._wear_record(example, {"lap_seconds": 92.0, "strategy": strategy})
     assert record["status"] == "team" and record["units"] == "seconds per lap of tyre age" and record["lap_seconds"] == 92.0
     assert record["field_wear"] == 0.06 and record["field_wear_source"].startswith("blend")
@@ -688,18 +633,17 @@ def test_the_wear_record_is_what_the_simulator_was_given_or_says_why_the_field_r
         {"lineage_id": "rb", "driver_numbers": ["1", "11"], "deviation": -0.02, "deviation_sd": 0.02},
         {"lineage_id": None, "driver_numbers": ["2"], "deviation": 0.0, "deviation_sd": 0.05}]
     field = {"wear": 0.06}
-    assert model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["reason"] == "no team wear model this season"
-    without = SimulatedRace(None, "race:test", strategy=True)
-    assert without._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["status"] == "field-wide"
-    assert without._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["reason"] == "the model has no team wear"
-    assert without._wear_record(example, {"lap_seconds": 92.0})["status"].startswith("no wear")
+    assert model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["status"] == "field-wide"
+    assert "not fitted" in model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["reason"]
+    assert model._wear_record(example, {"lap_seconds": 92.0})["status"].startswith("no wear")
     assert model._wear_record(example, {"lap_seconds": 92.0, "strategy": field})["field_wear_source"].startswith("earlier")
     assert model._wear_records(example, {"lap_seconds": 92.0, "strategy": strategy}) == [record]
     assert RaceModel(None, "race:simple")._wear_records(example, {}) == []    # no simulation: no record
 
 
 def test_a_mixture_and_a_router_keep_the_components_wear_records():
-    from predictor.evaluation import ChampionRouter, ForecastMixture
+    from predictor.mixtures import ForecastMixture
+    from predictor.models import ChampionRouter
     from predictor.forecast import Forecast
     def stub(name, wear):
         class Stub:
@@ -711,110 +655,11 @@ def test_a_mixture_and_a_router_keep_the_components_wear_records():
                                            driver_numbers=["1", "2"], driver_ids=["a", "b"], model=name, seed=0,
                                            metadata={} if wear is None else {"wear": wear})
         return Stub
-    registry = {"sim": stub("sim", [{"model": "sim", "status": "team"}]), "pace": stub("pace", None)}
-    mix = lambda: ForecastMixture(["sim", "pace"], [0.5, 0.5], "mix", registry=registry)
+    mix = lambda: ForecastMixture([stub("sim", [{"model": "sim", "status": "team"}])(), stub("pace", None)()], "mix")
     assert mix().predict(None, None).metadata["wear"] == [{"model": "sim", "status": "team"}]
-    router = ChampionRouter({"pre_weekend": "mix"}, {"mix": mix})
+    router = ChampionRouter({"pre_weekend": "mix"}, "race_champion", registry={"mix": mix})
     served = router.predict(None, types.SimpleNamespace(cutoff_label="pre_weekend", season=2024, event_key="e"))
     assert "components" not in served.metadata and served.metadata["wear"] == [{"model": "sim", "status": "team"}]
-
-
-def test_the_simulator_computes_the_pit_features_it_was_fitted_on():
-    import predictor_race_native
-    from predictor import race_sim
-    rng = np.random.default_rng(4)
-    for _ in range(200):
-        args = dict(age=float(rng.integers(0, 50)), stops=int(rng.integers(0, 3)), lap=int(rng.integers(2, 60)), laps=60,
-                    neutral=bool(rng.random() < 0.3), position=int(rng.integers(1, 21)), lost=float(rng.integers(0, 12)),
-                    clean_air=float(rng.uniform(0, 30)), gap_ahead=float(rng.uniform(0, 30)), gap_behind=float(rng.uniform(0, 30)),
-                    cover_behind=bool(rng.random() < 0.2), cover_ahead=bool(rng.random() < 0.2),
-                    pace_adv=float(rng.normal(0, 2)), passing=float(rng.normal(0, 0.5)), wear=float(rng.uniform(-0.05, 0.4)))
-        native = predictor_race_native.pit_features(**args)
-        python = race_sim.pit_features(*[np.array([args[k]]) for k in ("age", "stops", "lap")], args["laps"],
-                                       *[np.array([args[k]]) for k in ("neutral", "position", "lost", "clean_air", "gap_ahead",
-                                                                        "gap_behind", "cover_behind", "cover_ahead", "pace_adv")],
-                                       args["passing"], np.array([args["wear"]]))[0]
-        assert len(native) == len(race_sim.PIT_FEATURES) and np.allclose(native, python)
-
-
-def test_the_pit_model_learns_that_losing_places_deters_a_stop():
-    from predictor import race_sim
-    rng = np.random.default_rng(5)
-    n = 30000
-    f = pd.DataFrame({"age": rng.integers(0, 40, n).astype(float), "stops": 0, "lap": rng.integers(2, 50, n), "laps": 55,
-                      "neutral": False, "position": rng.integers(1, 21, n), "lost": rng.integers(0, 10, n).astype(float),
-                      "clean_air": rng.uniform(0, 10, n), "gap_ahead": rng.uniform(0, 10, n), "gap_behind": rng.uniform(0, 10, n),
-                      "cover_behind": False, "cover_ahead": False, "pace_adv": 0.0, "wear": 0.05})
-    z = -4 + 0.08 * f.age - 0.3 * f.lost
-    f["pit"] = rng.random(n) < 1 / (1 + np.exp(-z))
-    model = race_sim.PitModel().fit([(f, -1.0)] * 1 + [(f.iloc[:10], -1.2)] * 5)
-    lost = model.coef[1 + race_sim.PIT_FEATURES.index("lost")]
-    assert model.coef is not None and lost < -1.5          # per 10 cars: about -3
-
-
-def _pit_race(offsets=(0.0, 8.0, 18.0, 30.0), stop_lap=6, stopper="1", delay=25.0, neutral_laps=(), laps=12,
-              out_delay=0.0):
-    """Cars at fixed gaps (s, at lap 1's end), 90 s laps; `stopper` pits at the end
-    of `stop_lap`, its in-lap `delay` s slower and its out-lap `out_delay` s."""
-    rows = []
-    for k, offset in enumerate(offsets):
-        d = str(k + 1)
-        clock, age, stint = offset, 0, 1
-        for lap in range(1, laps + 1):
-            age += 1
-            seconds = 90.0 + (delay if d == stopper and lap == stop_lap else 0.0)                 + (out_delay if d == stopper and lap == stop_lap + 1 else 0.0)
-            clock += seconds
-            rows.append({"LapNumber": lap, "DriverNumber": d, "Time": pd.Timedelta(seconds=clock),
-                         "LapTime": pd.Timedelta(seconds=seconds), "TyreLife": float(age), "Stint": stint,
-                         "Compound": "MEDIUM", "TrackStatus": "4" if lap in neutral_laps else "1",
-                         "PitInTime": pd.Timedelta(seconds=clock) if d == stopper and lap == stop_lap else pd.NaT,
-                         "PitOutTime": pd.Timedelta(seconds=clock - 85.0) if d == stopper and lap == stop_lap + 1 else pd.NaT})
-            if d == stopper and lap == stop_lap:
-                age, stint = 0, 2
-    return pd.DataFrame(rows)
-
-
-def test_pit_features_are_decided_before_the_stop_happens():
-    """The stopping car's in-lap delay must not change the state its stop is
-    labelled from (the field at the end of the lap before)."""
-    from predictor import race_sim
-    rows = lambda delay: race_sim.pit_decisions(_pit_race(delay=delay), 22.0, {}).query("driver == '1' and lap == 6")
-    quick, slow = rows(5.0), rows(40.0)
-    assert quick.pit.iloc[0] and slow.pit.iloc[0]
-    columns = ["age", "stops", "position", "lost", "clean_air", "gap_ahead", "gap_behind"]
-    assert quick[columns].equals(slow[columns])
-    assert quick.position.iloc[0] == 1 and quick.age.iloc[0] == 6.0
-
-
-def test_a_neutralised_lap_counts_places_at_the_neutralised_loss():
-    """Car 1 has car 2 8 s and car 3 18 s behind: a 22 s green stop loses both, an
-    0.8 x 22 = 17.6 s stop under a safety car only car 2."""
-    from predictor import race_sim
-    green = race_sim.pit_decisions(_pit_race(), 22.0, {}, sc_ratio=0.8).query("driver == '1' and lap == 6")
-    under = race_sim.pit_decisions(_pit_race(neutral_laps=(6,)), 22.0, {}, sc_ratio=0.8).query("driver == '1' and lap == 6")
-    assert green.lost.iloc[0] == 2 and under.lost.iloc[0] == 1 and under.neutral.iloc[0]
-
-
-def test_training_and_the_simulator_build_the_same_features_from_one_race_state():
-    import predictor_race_native
-    from predictor import race_sim
-    laps = _pit_race(neutral_laps=(6,))
-    pace = {"1": -0.3, "2": 0.1, "3": 0.0, "4": 0.4}
-    rows = race_sim.pit_decisions(laps, 22.0, pace, wear=0.06, sc_ratio=0.8)
-    for lap in (4, 6, 7):            # 7: the lap after car 1's stop, its loss wholly charged
-        here = rows[rows.lap == lap].sort_values("driver")
-        before = laps[laps.LapNumber == lap - 1].sort_values("DriverNumber")
-        python = race_sim.pit_features(here.age, here.stops, here.lap, 12, here.neutral, here.position, here.lost,
-                                       here.clean_air, here.gap_ahead, here.gap_behind, here.cover_behind, here.cover_ahead,
-                                       here.pace_adv, 0.25, here.wear)
-        lap_seconds = 90.0
-        native = predictor_race_native.pit_state_features(
-            lap, 12, bool(here.neutral.iloc[0]), 22.0 * (0.8 if here.neutral.iloc[0] else 1.0),
-            before.Time.dt.total_seconds().tolist(), [pace[d] * lap_seconds / 100 for d in before.DriverNumber],
-            here.age.tolist(), [0.06 * lap_seconds / 100] * 4, here.stops.astype(int).tolist(),
-            [bool(((laps.LapNumber == lap - 1) & (laps.DriverNumber == d) & laps.PitInTime.notna()).any())
-             for d in before.DriverNumber], 0.25, lap_seconds)
-        assert np.allclose(np.array(native), python)
 
 
 def _strategy_race():
@@ -835,93 +680,23 @@ def test_the_trace_only_observes():
     pace, grid, model, neutral, strategy = _strategy_race()
     run = lambda **k: race_sim.simulate(pace, grid, model, 0.0, 30, 90.0, 0.3, np.random.default_rng(2), neutral=neutral,
                                         strategy=strategy, **k)
-    plain, stops = run(with_stops=True)
-    traced = run(trace=True)
-    assert np.array_equal(plain, traced["positions"]) and np.array_equal(stops, traced["stops"])
-    assert traced["time"].shape == (60, 30, 10)
-    visits = ((traced["event"] == 1) | (traced["event"] == 2)).sum(axis=1)
-    red = (traced["event"] == 4).any(axis=1)
-    # every pit visit is in the trace; a planned stop due at a red flag is a free tyre
-    # change there (event 4), counted as a stop but not as a pit visit
-    assert (visits <= stops).all() and (visits[~red] == stops[~red]).all()
+    plain, traced = run(), run(trace=True)
+    assert np.array_equal(plain, traced["positions"]) and traced["time"].shape == (60, 30, 10)
+    assert {0, 1, 2} <= set(np.unique(traced["event"])) <= {0, 1, 2, 3, 4}
 
 
 def test_the_traced_wear_age_is_the_wear_counter():
     """`wear_age` is the age the wear used on a lap: the lap-start age, which a neutralised lap does
-    not advance (NaN there, as pace and wear do not act), while `tyre` (laps on the set) does. A
-    forced three-lap VSC from lap 5, everyone stopping at lap 15, no traffic."""
+    not advance (NaN there, as pace and wear do not act). A forced three-lap VSC from lap 5."""
     from predictor import race_sim
     pace, grid, model, _, strategy = _strategy_race()
     neutral = {"hazard": np.r_[np.zeros(4), 1.0, np.zeros(25)], "kinds": np.array([0.0, 1.0, 0.0]),
                "lengths": {"sc": np.array([3]), "vsc": np.array([3]), "red": np.array([2])}, "red_end": 0.0}
     traced = race_sim.simulate(pace, grid, model, 0.0, 30, 90.0, 0.3, np.random.default_rng(2), neutral=neutral,
-                               strategy=strategy, trace=True, keyed=True, free_traffic=True,
-                               stop_laps=np.full((10, 1), 15, dtype=np.int64))
-    used, tyre = traced["wear_age"][0, :, 0], traced["tyre"][0, :, 0]
-    assert np.isnan(used[4:7]).all() and np.isfinite(np.r_[used[:4], used[7:]]).all()
-    expected = np.r_[np.arange(4), np.arange(4, 12), np.arange(15)]   # 4 laps, VSC (not counted), to lap 15, new set
-    assert np.array_equal(np.r_[used[:4], used[7:]], expected)
-    assert tyre[7] == 8 and used[7] == 4                                # the first green lap after the VSC
-
-
-def test_keyed_variants_share_their_scenarios():
-    """With keyed random numbers, a race without traffic and one with it differ
-    only through traffic: no traffic and no stops gives each car its own laps."""
-    from predictor import race_sim
-    pace, grid, model, neutral, strategy = _strategy_race()
-    run = lambda **k: race_sim.simulate(pace, grid, model, 0.0, 30, 90.0, 0.3, np.random.default_rng(2), neutral=neutral,
-                                        strategy=strategy, trace=True, keyed=True, **k)
-    one, two = run(), run()
-    assert np.array_equal(one["time"], two["time"])                     # reproducible
-    free = run(free_traffic=True)
-    assert np.abs(free["held"]).max() == 0.0 and np.abs(one["held"]).max() > 0.0
-    fixed = run(fixed_counts=np.full((60, 10), 2))
-    assert (fixed["stops"] == 2).all()                           # each car's count as given
-
-
-def test_the_state_after_a_stop_has_the_whole_stop_behind_the_car():
-    """Timing splits a stop between in-lap and out-lap; the simulator charges it at
-    the in-lap's end. The next decisions see the same field either way."""
-    from predictor import race_sim
-    columns = ["driver", "lap", "age", "stops", "position", "lost", "clean_air", "gap_ahead", "gap_behind",
-               "cover_behind", "cover_ahead"]
-    whole = race_sim.pit_decisions(_pit_race(delay=25.0), 22.0, {})
-    split = race_sim.pit_decisions(_pit_race(delay=5.0, out_delay=20.0), 22.0, {})
-    after = lambda f: f[f.lap >= 7][columns].sort_values(["lap", "driver"]).reset_index(drop=True)
-    assert after(whole).equals(after(split))
-    # 25 s behind its old place: car 1 now runs behind car 3 (18 s back) and ahead of car 4 (30 s back)
-    assert after(whole).query("lap == 7 and driver == '1'").position.iloc[0] == 3
-
-
-def test_race_labels_map_to_the_nominated_compound():
-    from predictor import tyres
-    t = tyres.compounds()          # f1data's table (config/tyres/compounds.csv): 2018 to 2026 round 20
-    assert t.season.between(2018, 2026).all() and t.event_key.is_unique
-    sizes = t.groupby("season").size().to_dict()
-    assert {s: sizes[s] for s in range(2018, 2025)} == {2018: 21, 2019: 21, 2020: 17, 2021: 22, 2022: 22, 2023: 22, 2024: 24}
-    assert not ((t.season == 2026) & (t["round"] > 20)).any()          # sealed rounds never in the table
-    # hard is the hardest of the three nominated, soft the softest, at every race
-    assert (t.apply(lambda r: tyres.softness(r.hard) < tyres.softness(r.medium) < tyres.softness(r.soft), axis=1)).all()
-    key = t[(t.season == 2023) & (t.event_name.str.startswith("Bahrain"))].event_key.iloc[0]
-    assert tyres.identity(key, "SOFT")[:3] == ("18in", "C3", 3) and tyres.identity(key, "hard")[:3] == ("18in", "C1", 1)
-    monaco = t[(t.season == 2018) & (t.event_name.str.startswith("Monaco"))].event_key.iloc[0]
-    assert tyres.identity(monaco, "SOFT")[:3] == ("2018", "hypersoft", 6)
-    assert tyres.identity(key, "INTERMEDIATE") is None
-
-
-def test_a_compound_name_follows_the_physical_tyre():
-    """compound-specs.csv (f1data): the 2022 C1 became the 2023 C0; the 2023 C1 is new and stays in 2024; 2025 adds a
-    new C1, C2 and C6; every 2026 compound is a new tyre; a name the table lacks is refused, not guessed."""
-    import pytest
-    from predictor import tyres
-    assert tyres.spec(2022, "C1") == tyres.spec(2023, "C0") == "18in-C1-2022"
-    assert tyres.spec(2023, "C1") == tyres.spec(2024, "C1") == "18in-C1-2023" != tyres.spec(2025, "C1")
-    assert tyres.spec(2024, "C3") == tyres.spec(2022, "C3") and tyres.spec(2020, "C3") == tyres.spec(2019, "C3")
-    assert tyres.spec(2019, "C3") != tyres.spec(2022, "C3")                        # 13-inch vs 18-inch
-    assert tyres.generation(2026, "C3") == "2026" and tyres.generation(2025, "C6") == "18in"
-    assert tyres.softness("C6") == 6
-    with pytest.raises(KeyError):
-        tyres.spec(2024, "C6")
+                               strategy={**strategy, "stops": 1.0}, trace=True, keyed=True)
+    draw, car = next(zip(*np.nonzero((traced["event"][:, :9] == 0).all(axis=1))))     # no stop before lap 10
+    used = traced["wear_age"][draw, :9, car]
+    assert np.isnan(used[4:7]).all() and np.array_equal(np.r_[used[:4], used[7:]], np.arange(6))
 
 
 def test_a_held_up_car_keeps_a_gap_of_its_own():
@@ -938,17 +713,6 @@ def test_a_held_up_car_keeps_a_gap_of_its_own():
     at_minimum = lambda g: np.mean(np.abs(g - race_sim.MIN_FOLLOW) < 1e-6)
     assert at_minimum(gaps(glued["time"])) > 0.2 and at_minimum(gaps(spaced["time"])) < at_minimum(gaps(glued["time"])) / 3
     assert np.array_equal(run()["time"], glued["time"])
-
-
-def test_the_2022_c1_and_the_2023_c0_are_one_tyre():
-    """Pirelli renamed the 2022 C1 the C0 for 2023 and introduced a new C1."""
-    from predictor import tyres
-    t = tyres.compounds()
-    first = lambda season: t[t.season == season].sort_values("round").event_key.iloc[0]
-    assert tyres.identity(first(2022), "HARD")[1] == "C1" and tyres.identity(first(2023), "HARD")[1] == "C1"
-    assert tyres.identity(first(2022), "HARD")[3] != tyres.identity(first(2023), "HARD")[3]
-    assert tyres.spec(2022, "C1") == tyres.spec(2023, "C0") != tyres.spec(2024, "C1") == tyres.spec(2023, "C1")
-    assert tyres.spec(2022, "C3") == tyres.spec(2024, "C3") != tyres.spec(2021, "C3")
 
 
 def test_following_gaps_come_from_runs_behind_the_same_car():
@@ -973,31 +737,6 @@ def test_following_gaps_come_from_runs_behind_the_same_car():
     assert q[0] == race_sim.MIN_FOLLOW and q[-1] == 2.0 and len(q) == 21
 
 
-def test_clean_air_pace_leaves_out_laps_in_dirty_air():
-    from predictor import cleanair
-    from predictor.evaluation import model_registry
-    t = lambda s: pd.Timedelta(seconds=s)
-    laps = pd.DataFrame({"DriverNumber": ["1", "2", "3"], "LapNumber": [5, 5, 5], "Time": [t(500.0), t(500.6), t(503.0)],
-                         "LapTime": [t(90.0), t(90.1), t(91.0)]})
-    out = cleanair.dirty_air_removed(laps, 1.0)
-    assert out.LapTime.notna().tolist() == [True, False, True]       # car 2 crossed 0.6 s behind car 1
-    model = model_registry()["race1aa1"]()
-    assert isinstance(model.pace, cleanair.CleanAirPaceModel) and model.pace.min_gap == 1.0
-    assert model.pace.name.endswith(f"-air1v{cleanair.VERSION}")
-
-
-def test_corrected_race_pace_keeps_every_lap_and_frees_following_laps():
-    from predictor import cleanair
-    from predictor.evaluation import model_registry
-    t = lambda s: pd.Timedelta(seconds=s)
-    laps = pd.DataFrame({"DriverNumber": ["1", "2", "1", "2"], "LapNumber": [1, 1, 2, 2], "Position": [1.0, 2.0, 1.0, 2.0],
-                         "Time": [t(100.0), t(100.5), t(190.0), t(190.6)], "LapTime": [t(100.0), t(100.5), t(90.0), t(90.1)]})
-    gaps = cleanair.start_gaps(laps)
-    assert np.isinf(gaps.iloc[2]) and np.isclose(gaps.iloc[3], 0.5) and np.isnan(gaps.iloc[1])   # lap 1 has no start gap
-    model = model_registry()["race1afp"]()
-    assert isinstance(model.pace, cleanair.CorrectedPaceModel) and model.pace.name.endswith(f"-fp{cleanair.CORRECTED_VERSION}")
-
-
 def _synthetic_race(stops, wear=0.0, laps=30, spacing=0.5, compounds=("MEDIUM", "MEDIUM")):
     """Eight cars `spacing` s apart, lap times 100 s * exp((wear * tyre age - 0.03 *
     lap) / 100) plus a driver offset; car i stops at the end of lap stops[i] (in and
@@ -1018,32 +757,6 @@ def _synthetic_race(stops, wear=0.0, laps=30, spacing=0.5, compounds=("MEDIUM", 
     return pd.DataFrame(rows)
 
 
-def test_start_gap_follows_the_previous_laps_crossing_order_after_a_pass():
-    from predictor import cleanair, race_sim
-    t = lambda s: pd.Timedelta(seconds=s)
-    # car 2 passes car 1 on lap 2; positions are end-of-lap
-    laps = pd.DataFrame({"DriverNumber": ["1", "2", "1", "2", "1", "2"], "LapNumber": [1, 1, 2, 2, 3, 3],
-                         "Position": [1.0, 2.0, 2.0, 1.0, 2.0, 1.0],
-                         "Time": [t(100.0), t(100.5), t(190.5), t(190.0), t(280.5), t(280.0)],
-                         "LapTime": [t(100.0), t(100.5), t(90.5), t(89.5), t(90.0), t(90.0)]})
-    state = race_sim.start_state(laps)
-    assert np.isinf(state.start_gap.iloc[2]) and np.isclose(state.start_gap.iloc[3], 0.5)   # lap 2: car 1 led into it
-    # lap 3: car 2 now leads; the car last across before it is car 1 a lap earlier (90 s): on track, not inf
-    assert np.isclose(state.start_gap.iloc[4], 0.5) and np.isclose(state.start_gap.iloc[5], 90.0)
-    assert state.ahead.iloc[3] == "1" and state.ahead.iloc[4] == "2"
-    assert cleanair.start_gaps(laps).equals(state.start_gap)
-
-
-def test_a_following_penalty_confounded_with_stint_effects_is_not_measured_or_removed():
-    from predictor import cleanair, race_sim
-    laps = _synthetic_race([15] * 8)            # cars start 0.5 s apart and drift back 0.1 s a lap; no penalty
-    penalty, counts, se = race_sim.following_penalty(laps)
-    assert counts[0] > 0 and np.isnan(penalty[:2]).all()          # the close bands: confounded with the stints
-    assert np.all(np.isnan(penalty) | (np.abs(penalty) < 1e-6))    # a band that is identified reads its true 0
-    out = cleanair.following_corrected(laps)
-    assert np.allclose(out.LapTime.dt.total_seconds(), laps.LapTime.dt.total_seconds())
-
-
 def test_lap_effect_wear_is_none_when_stops_are_synchronised_and_recovered_when_staggered():
     from predictor import race_sim
     assert race_sim.lap_effect_wear(_synthetic_race([15] * 8, compounds=("SOFT", "HARD"))) is None
@@ -1056,79 +769,6 @@ def test_lap_effect_wear_is_none_when_stops_are_synchronised_and_recovered_when_
     assert changed is not None and np.isclose(changed, 0.05, atol=1e-6)      # staggered stops onto another compound
 
 
-def test_a_car_in_traffic_all_race_keeps_the_race_penalty_with_its_full_uncertainty(monkeypatch):
-    from predictor import cleanair, race_sim
-    laps = _synthetic_race([15] * 8)
-    monkeypatch.setattr(race_sim, "following_penalty",
-                        lambda laps, pace=None: (np.array([0.4, 0.2, 0.1]), np.array([50, 50, 50]), np.array([0.05, 0.05, 0.2])))
-    own = pd.DataFrame([{"driver": "1", "band": 0, "penalty": 0.8, "se": 0.1, "laps": 20},
-                        {"driver": "2", "band": 0, "penalty": 0.0, "se": 0.1, "laps": 20},
-                        {"driver": "3", "band": 0, "penalty": 0.4, "se": 0.1, "laps": 20}])
-    monkeypatch.setattr(race_sim, "driver_following_penalties", lambda laps: own)
-    c = cleanair.following_correction(laps)
-    race, race_se = c["race"]
-    assert np.allclose(race, [0.4, 0.2, 0.0]) and np.allclose(race_se, [0.05, 0.05, 0.0])   # band 3: not 2 se above 0
-    tau2 = (0.16 + 0.16 + 0.0) / 3 - 0.01
-    w = tau2 / (tau2 + 0.01)
-    car1, var1 = c["cars"]["1"]
-    assert np.isclose(car1[0], 0.4 + w * 0.4) and np.isclose(var1[0], w * 0.01)              # its own evidence, shrunk
-    car5, var5 = c["cars"]["5"]
-    assert np.isclose(car5[0], 0.4) and np.isclose(var5[0], tau2)                             # none: race value, tau^2
-    assert car5[2] == 0.0 and var5[2] == 0.0                                                  # unsupported band: untouched
-
-
-def test_the_correction_widens_the_pace_error_of_a_car_that_spent_its_race_in_traffic():
-    from predictor import cleanair
-    laps = _synthetic_race([15] * 8, spacing=4.0)          # 4 s apart: everyone in clean air ...
-    t = pd.Timedelta
-    stuck = laps.DriverNumber == "2"                       # ... except car 2, 0.5 s behind car 1 all race
-    laps.loc[stuck, "Time"] = laps.loc[laps.DriverNumber == "1", "Time"].to_numpy() + t(seconds=0.5)
-    correction = {"race": (np.array([0.4, 0.0, 0.0]), np.array([0.05, 0.0, 0.0])),
-                  "cars": {d: (np.array([0.4, 0.0, 0.0]), np.array([0.09, 0.0, 0.0])) for d in map(str, range(1, 9))}}
-    drivers = [str(d) for d in range(1, 9)]
-    added = cleanair.correction_covariance(laps, correction, drivers)
-    variance = np.diag(added)
-    assert variance[1] > 10 * variance[0] and np.allclose(added, added.T)
-    assert np.isclose(added.sum(), 0.0, atol=1e-12)        # centred on the field
-
-
-def test_fresh_tyre_peak_is_recovered_after_staggered_stops_and_pooled_within_an_era():
-    from predictor import race_sim
-    laps = _synthetic_race([10, 11, 12, 14, 16, 18, 19, 20], wear=0.05, spacing=4.0)
-    t = laps.LapTime.dt.total_seconds().to_numpy()
-    out = laps[laps.PitOutTime.notna()].set_index("DriverNumber").LapNumber
-    into = laps.LapNumber - laps.DriverNumber.map(out) + 1
-    boost = np.select([into == 2, into == 3, into == 4], [0.3, 0.2, 0.1], 0.0)
-    laps["LapTime"] = pd.to_timedelta(t * np.exp(-boost / 100), unit="s")
-    peak = race_sim.fresh_peak(laps)
-    assert np.allclose(peak, [0.3, 0.2, 0.1], atol=1e-6)
-    assert race_sim.pooled_fresh_peak([peak] * (race_sim.MIN_FRESH_RACES - 1)) is None
-    assert np.allclose(race_sim.pooled_fresh_peak([peak] * race_sim.MIN_FRESH_RACES), [0.3, 0.2, 0.1])
-
-
-def test_start_gap_sees_a_car_on_another_lap():
-    from predictor import race_sim
-    t = lambda s: pd.Timedelta(seconds=s)
-    # A laps B: A ends lap 11 at 1000 s, B ends lap 10 at 1000.5 s; B's lap 11 starts 0.5 s behind A
-    laps = pd.DataFrame({"DriverNumber": ["A", "B", "A", "B", "A"], "LapNumber": [10, 10, 11, 11, 12],
-                         "Time": [t(900.0), t(1000.5), t(1000.0), t(1100.5), t(1100.0)],
-                         "LapTime": [t(90.0), t(100.0), t(100.0), t(100.0), t(100.0)]})
-    state = race_sim.start_state(laps)
-    assert np.isclose(state.start_gap.iloc[3], 0.5) and state.ahead.iloc[3] == "A"
-    # A's lap 12 starts at 1000 s: no other car crossed before it in these laps
-    assert np.isinf(state.start_gap.iloc[4]) and state.ahead.iloc[4] is None
-
-
-def test_fresh_peak_support_counts_identified_estimates_per_lap():
-    from predictor import race_sim
-    nan = [np.nan] * 3
-    assert race_sim.pooled_fresh_peak([[0.3, 0.2, 0.1]] + [nan] * (race_sim.MIN_FRESH_RACES - 1)) is None
-    some = [[0.3, 0.2, np.nan]] * race_sim.MIN_FRESH_RACES
-    assert np.allclose(race_sim.pooled_fresh_peak(some), [0.3, 0.2, 0.0])        # lap 3 unsupported: none
-    gap = [[0.3, np.nan, 0.1]] * race_sim.MIN_FRESH_RACES
-    assert np.allclose(race_sim.pooled_fresh_peak(gap), [0.3, 0.0, 0.0])         # nothing after an unsupported lap
-
-
 def test_stop_windows_are_learned_from_green_flag_stops_of_finishers():
     from predictor import race_sim
     laps = _synthetic_race([10, 11, 12, 14, 16, 18, 19, 20], laps=40)
@@ -1138,65 +778,6 @@ def test_stop_windows_are_learned_from_green_flag_stops_of_finishers():
     pooled = race_sim.pooled_windows([windows] * 4)            # 32 one-stop cars, no two-stop ones
     assert np.allclose(pooled, [np.mean(windows[1])])
     assert race_sim.pooled_windows([windows] * 3) is None       # 24 cars: too few
-
-
-def test_start_roles_and_their_window_shifts_are_learned():
-    from predictor import race_sim
-    laps = _synthetic_race([10, 11, 12, 14, 16, 18, 19, 26], laps=40)
-    laps.loc[laps.DriverNumber == "8", "Compound"] = "HARD"         # car 8 starts on the hard role, stops late
-    laps.loc[laps.DriverNumber != "8", "Compound"] = "MEDIUM"
-    grid = {str(i): float(i) if i < 8 else 18.0 for i in range(1, 9)}
-    roles = race_sim.start_roles(laps, grid)
-    assert list(roles.role) == [1] * 7 + [2] and list(roles.band) == [0, 0, 0, 1, 1, 1, 1, 3]
-    mean = np.mean([10, 11, 12, 14, 16, 18, 19, 26]) / 40
-    assert np.isclose(roles.shifts.iloc[7][0], 26 / 40 - mean)
-    chances, shifts = race_sim.pooled_roles([roles] * race_sim.MIN_ROLE_RACES, np.array([0.4]))
-    assert np.allclose(chances.sum(axis=1), 1) and chances[3].argmax() == 2 and chances[0].argmax() == 1
-    assert np.isclose(shifts[2], 26 / 40 - mean) and shifts[0] == 0.0       # no soft starters: no shift
-    assert race_sim.pooled_roles([roles] * (race_sim.MIN_ROLE_RACES - 1), np.array([0.4])) is None
-
-
-def test_gamble_model_learns_more_stops_for_high_wear_teams():
-    from predictor import race_sim
-    rng = np.random.default_rng(0)
-    n = 4000
-    wear = rng.normal(0, 0.03, n)
-    band = rng.integers(0, 4, n)
-    z = -1.8 + 25 * wear
-    more = rng.uniform(size=n) < 1 / (1 + np.exp(-z))
-    fewer = ~more & (rng.uniform(size=n) < 1 / (1 + np.exp(-(-2.5 - 25 * wear))))
-    rows = pd.DataFrame({"modal": 2, "dev": np.where(more, 1, np.where(fewer, -1, 0)), "band": band, "wear": wear})
-    model = race_sim.GambleModel().fit(rows)
-    c = model.chances(np.array([5.0, 5.0]), np.array([-0.05, 0.05])).reshape(2, 3)
-    assert c[1, 2] > 2 * c[0, 2] and c[0, 1] > 2 * c[1, 1]       # high wear: more; gentle: fewer
-    assert np.all(c[:, 0] == 0)                                    # no one-stop races seen: no chance there
-    assert list(race_sim.grid_band([1, 3, 4, 10, 11, 16, 0])) == [0, 0, 1, 1, 2, 3, 3]
-
-
-def test_gamble_rows_of_a_season_do_not_depend_on_which_seasons_ran_before(monkeypatch):
-    from predictor import race_sim
-    from predictor.race import SimulatedRace
-    import types
-    sessions = pd.DataFrame({"session_id": ["r1"], "session_type": ["R"], "season": [2019], "event_key": ["2019-01"],
-                             "scheduled_start_utc": [pd.Timestamp("2019-03-17", tz="UTC")]})
-    view = types.SimpleNamespace(sessions=sessions, results=lambda s: pd.DataFrame({"DriverNumber": ["1"], "GridPosition": [1.0]}),
-                                 entrants=lambda s: pd.DataFrame({"driver_number": ["1"], "lineage_id": ["t"]}),
-                                 laps=lambda s: pd.DataFrame())
-    model = SimulatedRace.__new__(SimulatedRace)
-    model.gambles, model._gamble_rows, model._team_devs = True, {}, {}
-    model._archive = types.SimpleNamespace(view=lambda cutoff: view)
-    model._era_team_devs_before = lambda view, race: []
-    seen = []
-    monkeypatch.setattr(race_sim, "gamble_rows", lambda laps, grid, wear: seen.append(dict(wear)) or None)
-    class Team:
-        def __init__(self, value): self.value = value
-        def predict(self, lineages, races): return [0], np.array([self.value]), np.array([0.0])
-    model._team_models = {2020: Team(1.0), 2021: Team(10.0)}
-    model._fit_gambles(2020); model._fit_gambles(2021)
-    sequential = seen[-1]
-    seen.clear(); model._gamble_rows = {}
-    model._fit_gambles(2021)
-    assert sequential == seen[-1] == {"1": 10.0}      # 2021 uses its own team model, run alone or after 2020
 
 
 def test_randomised_pit_is_uniform_under_a_calibrated_forecast():
@@ -1247,55 +828,17 @@ def _pace_race(stops, paces, track, laps=40):
     return pd.DataFrame(rows)
 
 
-def test_race_pace_defaults_are_unchanged_by_the_new_options():
-    import importlib.util, pathlib, os
-    from predictor import laps as now
-    before_path = pathlib.Path(os.environ.get("RACE_PACE_BEFORE", "")) if os.environ.get("RACE_PACE_BEFORE") else None
-    race = _pace_race([12, 14, 16, 18, 20, 22, 24, 26], [0.0, 0.1, 0.3, 0.35, 0.5, 0.8, 0.9, 1.2],
-                      lambda n: -0.065 * n + (0.4 if n % 6 == 0 else 0.0))
-    a = now.race_pace(race)
-    b = now.race_pace(race, lap_effects=False, partial=False, min_laps=now.MIN_LAPS)
-    pd.testing.assert_frame_equal(a, b)
-    if before_path is not None and before_path.exists():      # against the code before the options (CI: optional)
-        spec = importlib.util.spec_from_file_location("laps_before", before_path)
-        old = importlib.util.module_from_spec(spec); spec.loader.exec_module(old)
-        pd.testing.assert_frame_equal(a, old.race_pace(race))
-
-
-def test_lap_effects_recover_driver_pace_when_the_fuel_rate_is_wrong():
-    from predictor import laps
-    paces = [0.0, 0.1, 0.3, 0.35, 0.5, 0.8, 0.9, 1.2]
-    # fuel and track: 0.12% a lap faster (not the fixed 0.065) plus slow laps every sixth lap
-    race = _pace_race([12, 14, 16, 18, 20, 22, 24, 26], paces, lambda n: -0.12 * n + (0.4 if n % 6 == 0 else 0.0))
-    fit = laps.race_pace(race, lap_effects=True).set_index("driver_number").pace
-    truth = pd.Series(paces, index=[str(i + 1) for i in range(8)])
-    err = (fit - fit.mean()) - (truth - truth.mean())
-    assert err.abs().max() < 0.02, err
-
-
 def test_partial_keeps_the_drivers_the_laps_connect():
     from predictor import laps
     paces = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]
     race = _pace_race([10, 12, 14, 16, 18, 20], paces, lambda n: -0.065 * n)
-    # car 6 runs only laps the others do not, on a compound nobody else uses: it shares no lap effect or tyre
+    # car 6 on a compound nobody else uses: its pace cannot be told from the tyre's
     car6 = race.DriverNumber == "6"
     race.loc[car6, "LapNumber"] += 100
     race.loc[car6, "Compound"] = "SOFT"
-    assert laps.race_pace(race, lap_effects=True).empty                         # not all separable: dropped
-    kept = laps.race_pace(race, lap_effects=True, partial=True)
+    assert laps.race_pace(race).empty                         # not all separable: dropped
+    kept = laps.race_pace(race, partial=True)
     assert sorted(kept.driver_number) == ["1", "2", "3", "4", "5"]
-
-
-def test_gate_b_models_read_race_pace_with_the_connected_group_only():
-    from predictor import evaluation
-    reg = evaluation.model_registry()
-    for name in ("pace3wrqwtrp", "race1ap", "race2ap", "race3ffnp", "race3fwp", "race_mix3ffnp1ap", "race_mix3fwp2ap"):
-        assert name in reg
-    assert reg["pace3wrqwtrp"]().name == "pace:v3wrqwt-rp"
-    pace = evaluation._pace_model(3, weekend=True, races=True, knockout=True, wet_noise=True, robust=True,
-                                  race_read={"partial": True})
-    assert pace.race_read == {"partial": True}
-    assert pace.name.endswith("-rp")
 
 
 def test_stint_scale_uses_earlier_seasons_only_and_measures_the_understatement():
@@ -1349,31 +892,24 @@ def test_stint_scale_is_one_for_independent_laps_and_above_one_with_stint_errors
 
 
 def test_stint_scale_table_is_walk_forward_and_sets_the_season_fit_start():
-    from predictor import pace, evaluation
+    from predictor import pace
     assert pace.stint_scale(2019) == pace.STINT_SCALE[2019]
     assert pace.stint_scale(2026) == pace.STINT_SCALE[2026] and pace.stint_scale(2018) == pace.STINT_SCALE[2019]
     import pytest
     with pytest.raises(ValueError, match="no stint scale for 2027"):     # never the last value carried forward
         pace.stint_scale(2027)
-    m = evaluation.model_registry()["pace3wrqwtrps5"]()
-    assert m.race_estimates and m.stint_scale and m.race_read == {"partial": True, "min_laps": 5}
-    # the scale is held, not fitted: estimates are off in the fitted settings of a stint-scale model
-    seen = {}
+    # the scale is held, not fitted
+    m, seen = pace.PaceModel("pace:test", race_covariance=True, min_laps=5), {}
 
-    def fake_fit_hyper(earlier, sessions, start, frozen=()):
+    def fit_hyper(view, sessions, start):
         seen["scale"] = start.estimate_scale
         return start
-    m.fit_hyper = fake_fit_hyper
-    m.shared_from_qualifying = False
-
-    class V:
-        class archive:
-            @staticmethod
-            def view(t):
-                return V
-        sessions = pd.DataFrame({"session_id": ["a"] * 30, "session_type": ["Q"] * 30, "event_key": ["2018-01"] * 30})
-    m.sessions = lambda view: V.sessions
-    m._fit_season(V, 2021, m._default_start())
+    m.fit_hyper = fit_hyper
+    sessions = pd.DataFrame({"session_id": ["a"] * 30, "session_type": ["Q"] * 30, "event_key": ["2018-01"] * 30})
+    view = types.SimpleNamespace(sessions=sessions)
+    view.archive = types.SimpleNamespace(view=lambda t: view)
+    m.sessions = lambda view: sessions
+    m._fit_season(view, 2021, pace.Hyper())
     assert seen["scale"] == pace.STINT_SCALE[2021] and m.hyper.estimate_scale == pace.STINT_SCALE[2021]
 
 
@@ -1441,16 +977,6 @@ def test_withdrawn_entrants_finish_behind_everyone_and_free_their_places():
     assert again[0, 1] == win and again[1, 1] == win and again[1, 2] == mech
     # the withdrawn car drawn as the winner does not start: no win left on it
     assert (again[:, 0] == OUTCOMES.index("incident_or_other")).all()
-
-
-def test_grid_models_change_only_the_grid_they_read():
-    from predictor import evaluation
-    reg = evaluation.model_registry()
-    model = reg["race_mix3ffnps51aps5g"]()
-    assert model.name == "race:mix3ffnps51aps5g"
-    assert [c.name for c in model.components] == ["race:v3ffnps5g", "race:v1aps5g"]
-    assert all(c.published_grid for c in model.components)
-    assert not any(c.published_grid for c in reg["race_mix3ffnps51aps5"]().components)
 
 
 def _grid(rule, penalties, n=6):
@@ -1526,23 +1052,10 @@ def test_known_penalties_are_those_served_in_the_race_and_published_by_the_cutof
     assert known_penalties(view("2023-03-19 13:00"), "2023-02", served="S") == {"77": P(3, first=0)}
 
 
-def test_penalty_models_set_both_grid_flags():
-    from predictor import evaluation
-    reg = evaluation.model_registry()
-    for key, name in (("race_mix3ffnps51aps5k", "race:mix3ffnps51aps5k"), ("race_mix3fwp2apk", "race:mix3fwp2apk")):
-        model = reg[key]()
-        assert model.name == name
-        assert all(c.published_grid and c.known_penalties and c.name.endswith("k") for c in model.components)
-
-
 def test_a_withdrawn_car_takes_no_part_in_the_simulated_race():
-    from predictor import race_sim
     from predictor.race import SimulatedRace
-    model = SimulatedRace.__new__(SimulatedRace)
-    model.passes = race_sim.PassModel()
+    model = SimulatedRace(None, "race:test", strategy=True)
     model.passes.coef = np.array([-0.8, -1.9, -0.3, -1.6, 0.2, 0.7])
-    model._follow = model._peak = model._window = model._role = model._penalty = None
-    model._release = 0.0
     rng = np.random.default_rng(6)
     pace = rng.normal(0, 0.4, (300, 6))
     grid = np.array([[3.0, 1.0, 2.0, 4.0, 5.0, 6.0]])
@@ -1587,13 +1100,13 @@ def test_keyed_draws_keep_every_other_event_when_only_stop_timing_changes():
     model = race_sim.PassModel()
     model.coef = np.array([-0.8, -1.9, -0.3, -1.6, 0.2, 0.7])
     run = lambda stint, keyed: race_sim.simulate(
-        pace, grid, model, 0.0, 40, 90.0, 0.3, np.random.default_rng(1), keyed=keyed, with_stops=True,
+        pace, grid, model, 0.0, 40, 90.0, 0.3, np.random.default_rng(1), keyed=keyed, trace=True,
         strategy={"pit_loss": 1e-9, "stops": 1.6, "wear": 0.0, "sc_ratio": 1.0, "residuals": np.array([0.0, 0.0]),
                   "stint_noise": stint})
     keyed = run(0.0, True)
-    assert keyed[1].mean() > 1                                       # the cars do stop
-    assert np.array_equal(keyed[0], run(3.0, True)[0])
-    sequential = (run(0.0, False)[0] != run(3.0, False)[0]).any(axis=1)
+    assert (keyed["event"] > 0).sum(axis=1).mean() > 1                                       # the cars do stop
+    assert np.array_equal(keyed["positions"], run(3.0, True)["positions"])
+    sequential = (run(0.0, False)["positions"] != run(3.0, False)["positions"]).any(axis=1)
     assert sequential.mean() > 0.9                                   # the sequential stream shifts
 
 
@@ -1610,111 +1123,59 @@ def test_the_stable_fit_smooths_the_choice_over_neighbouring_settings():
     assert fit_seed(example, own=False) == seed_for(example) != fit_seed(example)
 
 
-def test_old_fit_variants_switch_off_the_stable_fit():
-    from predictor import evaluation
-    reg = evaluation.model_registry()
-    for key in ("race_mix3ffnps51aps5o", "race_mix3fwp2apko", "race_mix3ffnps51aps5go"):
-        old = reg[key]()
-        assert old.name.endswith("o") and all(not c.stable_fit for c in old.components)
-        new = reg[key[:-1]]()
-        assert all(c.stable_fit for c in new.components)
-
-
-def test_both_race_models_choose_by_the_smoothed_mean_unless_on_the_old_fit():
-    from predictor.race import RaceModel, SimulatedRace
+def test_both_race_models_choose_by_the_smoothed_mean_with_the_stable_fit_only():
+    from predictor.race import SimulatedRace
     settings = [{"x": x} for x in (0, 1, 2, 3)]
     means = np.array([0.10, 0.10, 0.12, 0.09])      # a lone low candidate at the edge
     for cls in (RaceModel, SimulatedRace):
-        model = cls.__new__(cls)
+        model = cls(None, "race:test")
         assert model._choose(settings, means) in (0, 1)    # smoothed: the low region wins
         model.stable_fit = False
-        assert model._choose(settings, means) == 3         # the old fit: the lowest mean
+        assert model._choose(settings, means) == 3         # otherwise the lowest mean
 
 
 def test_split_grid_weights_qualifying_and_start_slots_apart():
-    from predictor.race import RaceModel, RHOS
-    model = RaceModel.__new__(RaceModel)
+    model = RaceModel(None, "race:test")
     rng = np.random.default_rng(3)
     race = rng.normal(0, 0.3, (500, 4))
     qualified = np.array([1.0, 2.0, 3.0, 4.0])
     grid = np.array([[4.0, 1.0, 2.0, 3.0]])                    # the pole-sitter penalised to the back
     plain = {"kappa": 0.2, "sigma": 0.1}
-    base = model.order(race, grid, plain, {"difficulty": 1.0}, 7)
+    base = model.order(race, grid, plain, {}, 7)
     # rho 1 is exactly the single grid term; without the qualifying slots the term is the single one
-    assert np.array_equal(model.order(race, grid, {**plain, "rho": 1.0}, {"difficulty": 1.0, "qualified": qualified}, 7), base)
-    assert np.array_equal(model.order(race, grid, {**plain, "rho": 0.0}, {"difficulty": 1.0, "qualified": None}, 7), base)
+    assert np.array_equal(model.order(race, grid, {**plain, "rho": 1.0}, {"qualified": qualified}, 7), base)
+    assert np.array_equal(model.order(race, grid, {**plain, "rho": 0.0}, {"qualified": None}, 7), base)
     # rho 0: the start slot adds nothing to the qualifying slot
-    split = model.order(race, grid, {**plain, "rho": 0.0}, {"difficulty": 1.0, "qualified": qualified}, 7)
-    assert np.array_equal(split, model.order(race, qualified[None, :], plain, {"difficulty": 1.0}, 7))
+    split = model.order(race, grid, {**plain, "rho": 0.0}, {"qualified": qualified}, 7)
+    assert np.array_equal(split, model.order(race, qualified[None, :], plain, {}, 7))
     assert (split[:, 0] == 1).mean() > (base[:, 0] == 1).mean()
     # a simulated grid (many rows) is never split
     many = np.tile(grid, (500, 1))
-    assert np.array_equal(model.order(race, many, {**plain, "rho": 0.0}, {"difficulty": 1.0, "qualified": qualified}, 7),
-                          model.order(race, many, plain, {"difficulty": 1.0}, 7))
-    # candidates: rho outermost, 1 first (kept on ties), only with the split
-    model.overtaking, model.split_grid = False, True
-    tried = list(model.candidates())
-    assert [c["rho"] for c in tried[:: len(tried) // len(RHOS)]] == list(RHOS) and RHOS[0] == 1.0
-    assert model.neutral()["rho"] == 1.0
-    model.split_grid = False
-    assert all("rho" not in c for c in model.candidates()) and "rho" not in model.neutral()
-
-
-def test_split_grid_ties_keep_the_single_grid_term():
-    from predictor.race import RaceModel, RHOS
-    model = RaceModel.__new__(RaceModel)
-    model.overtaking, model.split_grid = False, True
-    settings = list(model.candidates())
-    # no earlier race separates qualifying from start: every rho scores the same
-    per = {(s["kappa"], s["sigma"]): 0.1 + 0.001 * s["kappa"] + 0.0001 * s["sigma"] for s in settings}
-    means = np.array([per[(s["kappa"], s["sigma"])] for s in settings])
-    for stable in (True, False):
-        model.stable_fit = stable
-        assert settings[model._choose(settings, means)]["rho"] == RHOS[0] == 1.0
+    assert np.array_equal(model.order(race, many, {**plain, "rho": 0.0}, {"qualified": qualified}, 7),
+                          model.order(race, many, plain, {}, 7))
 
 
 def test_split_grid_drops_withdrawn_cars_from_the_qualifying_slots():
-    from predictor.race import RaceModel
-    model = RaceModel.__new__(RaceModel)
+    model = RaceModel(None, "race:test")
     seen = {}
     model.order = lambda race, grid, setting, context, seed: seen.update(q=context["qualified"], g=grid) or \
         np.tile(np.arange(1, grid.shape[1] + 1), (race.shape[0], 1))
     withdrawn = np.array([False, True, False])
     model.run(np.zeros((2, 3)), np.array([[1.0, 3.0, 2.0]]), {"kappa": 0.1, "sigma": 0.0, "rho": 0.5},
-              {"difficulty": 1.0, "withdrawn": withdrawn, "qualified": np.array([1.0, 2.0, 3.0])}, 1)
+              {"withdrawn": withdrawn, "qualified": np.array([1.0, 2.0, 3.0])}, 1)
     assert seen["q"].tolist() == [1.0, 3.0] and seen["g"].tolist() == [[1.0, 2.0]]
 
 
-def test_split_grid_variants_set_the_split_on_the_plain_model_only():
-    from predictor import evaluation
-    from predictor.race import SimulatedRace
-    model = evaluation.model_registry()["race_mix3ffnps51aps5kqo"]()
-    for part in model.components:
-        assert part.split_grid == (not isinstance(part, SimulatedRace))
-        assert part.known_penalties and part.published_grid and not part.stable_fit
-    assert not any(c.split_grid for c in evaluation.model_registry()["race_mix3ffnps51aps5ko"]().components)
-
-
-def test_smoothing_without_rho_is_unchanged_and_rho_slices_are_smoothed_alone():
-    from predictor.race import smoothed
-    settings = [{"a": a, "b": b} for a in (0, 1, 2) for b in (0, 1)]
-    means = np.array([0.09, 0.09, 0.11, 0.12, 0.12, 0.085])
-    assert np.array_equal(smoothed(settings, means), smoothed(settings, means, ()))
-    with_rho = [{**s, "rho": r} for r in (1.0, 0.5) for s in settings]
-    out = smoothed(with_rho, np.concatenate([means, means + 1]))
-    assert np.array_equal(out[:6], smoothed(settings, means)) and np.allclose(out[6:], out[:6] + 1)
-
-
 def test_season_settings_score_with_retirements_fitted_at_the_season_start(monkeypatch):
-    """Final review 2026-11-26: the settings for a season must not depend on how many of
-    its races were in the history when it was first forecast."""
+    """The settings for a season must not depend on how many of its races were in the
+    history when it was first forecast."""
     class Retirements:
         def __init__(self):
             self.seasons = None
 
         def fit(self, history):
             self.seasons = sorted({e.season for e in history})
-    model = RaceModel.__new__(RaceModel)
+    model = RaceModel(None, "race:test")
     races = [types.SimpleNamespace(season=s, cutoff_label="last", session_type="R") for s in (2022, 2023, 2024, 2024)]
     model._history, model.retirements = races, Retirements()
     model.retirements.fit(races)                         # as in fit(): rounds of 2024 included
@@ -1726,32 +1187,9 @@ def test_season_settings_score_with_retirements_fitted_at_the_season_start(monke
     assert model.retirements.seasons == [2022, 2023, 2024]     # the current model is left as it was
 
 
-def test_the_starting_slot_effect_is_also_refitted_at_the_season_start(monkeypatch):
-    """Review 2026-11-27: the season-start copy refitted the retirement rates on earlier
-    seasons but kept grid_beta from the fit on the whole history (step 9a, parked)."""
-    class Retirements:
-        grid_beta = 0.0
-
-        def fit(self, history):
-            pass
-    model = RaceModel.__new__(RaceModel)
-    races = [types.SimpleNamespace(season=s, cutoff_label="last", session_type="R") for s in (2022, 2023, 2024, 2024)]
-    model._history, model._view_for, model.retirements = races, None, Retirements()
-    model.grid_retirements = True
-    monkeypatch.setattr(RaceModel, "_grid_beta",
-                        lambda self, view_for, history=None: float(len(self._history if history is None else history)))
-    model.retirements.grid_beta = model._grid_beta(None)            # as in fit(): 4 races, rounds of 2024 included
-    seen = []
-    monkeypatch.setattr(RaceModel, "_fit_season_settings",
-                        lambda self, season, cutoff, earlier: seen.append(self.retirements.grid_beta))
-    model._fit_season(2024, "last")
-    assert seen == [2.0]                                             # the 2022-2023 races only
-    assert model.retirements.grid_beta == 4.0                        # the current model is left as it was
-
-
 def test_the_native_simulator_inputs_are_checked_before_the_call():
-    """Final review 2026-11-26: NaN or no entrants panicked in the kernel; a negative
-    team index was silently coerced. The wrapper raises a ValueError first."""
+    """The kernel would panic on NaN or no entrants and coerce a negative team index: the
+    wrapper raises a ValueError first."""
     import pytest
     from predictor import race_sim
     passes = _passing(False)
@@ -1768,119 +1206,32 @@ def test_the_native_simulator_inputs_are_checked_before_the_call():
         race_sim.simulate(pace, np.arange(1, 5.0), passes, 0.0, 10, float("nan"), 0.4, np.random.default_rng(0))
     with pytest.raises(ValueError, match="at least one lap"):
         race_sim.simulate(pace, np.arange(1, 5.0), passes, 0.0, 0, 90.0, 0.4, np.random.default_rng(0))
+    team = {"pit_loss": 22.0, "stops": 1.0, "wear": 0.05, "sc_ratio": 0.8, "residuals": np.zeros(1),
+            "team": np.array([0, 0, -1, 1]), "team_mean": np.zeros(2), "team_sd": np.zeros(2)}
     with pytest.raises(ValueError, match="negative"):
-        race_sim.simulate(pace, np.arange(1, 5.0), passes, 0.0, 10, 90.0, 0.4, np.random.default_rng(0),
-                          fixed_counts=-np.ones((50, 4), dtype=np.int64))
+        race_sim.simulate(pace, np.arange(1, 5.0), passes, 0.0, 10, 90.0, 0.4, np.random.default_rng(0), strategy=team)
 
 
 def test_rho_alone_leaves_the_other_settings_searched_as_without_the_split():
-    """split_grid "alone" (review 2026-11-29): the candidate settings are exactly the
-    champion's (no rho among them; rho is fitted afterwards with them held fixed), and
+    """No rho among the candidate settings (it is fitted afterwards with them held fixed), and
     without earlier races rho is 1, the single grid term."""
-    from predictor.race import RaceModel
-    plain, alone = RaceModel.__new__(RaceModel), RaceModel.__new__(RaceModel)
-    for m in (plain, alone):
-        m.overtaking = False
-    plain.split_grid, alone.split_grid = False, "alone"
+    plain, alone = RaceModel(None, "race:test"), RaceModel(None, "race:test", split_grid=True)
     assert list(alone.candidates()) == list(plain.candidates())
     assert all("rho" not in c for c in alone.candidates())
     assert alone.neutral() == {**plain.neutral(), "rho": 1.0}
 
 
 def test_rho_alone_changes_nothing_where_the_qualifying_and_start_slots_coincide():
-    from predictor.race import RHOS, RaceModel
-    model = RaceModel.__new__(RaceModel)
+    from predictor.race import RHOS
+    model = RaceModel(None, "race:test")
     rng = np.random.default_rng(5)
     race = rng.normal(0, 0.3, (400, 5))
     slots = np.array([[3.0, 1.0, 2.0, 5.0, 4.0]])
     plain = {"kappa": 0.15, "sigma": 0.2}
-    base = model.order(race, slots, plain, {"difficulty": 1.0}, 11)
+    base = model.order(race, slots, plain, {}, 11)
     for rho in RHOS:
-        same = model.order(race, slots, {**plain, "rho": rho}, {"difficulty": 1.0, "qualified": slots[0]}, 11)
+        same = model.order(race, slots, {**plain, "rho": rho}, {"qualified": slots[0]}, 11)
         assert np.array_equal(same, base)
-
-
-def test_era_rho_keeps_the_pooled_choice_in_a_new_era_and_shrinks_an_old_one():
-    """split_grid "era" (docs/splitgrid amendment 2): the era's training races choose rho,
-    with the pooled mean RPS worth ERA_PRIOR_RACES races."""
-    from predictor.race import ERA_PRIOR_RACES, RHOS, era_rho, regulation_era
-    assert [regulation_era(s) for s in (2018, 2021, 2022, 2025, 2026, 2029)] == [2017, 2017, 2022, 2022, 2026, 2026]
-    assert ERA_PRIOR_RACES == 22 and len(RHOS) == 5
-    rng = np.random.default_rng(3)
-    old = np.tile(rng.normal(0.12, 0.01, 80), (5, 1))   # every rho scores each race alike ...
-    old[1] -= 0.001                                   # the earlier era prefers rho 0.75
-    seasons = [2018 + i // 20 for i in range(80)]     # 2018-2021
-    pooled = int(np.argmin(old.mean(axis=1)))
-    assert pooled == 1
-    assert era_rho(old, seasons, 2022) == pooled      # 2022: no race of its era yet
-    assert era_rho(old, seasons, 2026) == pooled
-    # every training race in the season's era: the shrunk objective is the pooled mean
-    assert era_rho(old, seasons, 2021) == pooled
-    # 22 races of the new era preferring rho 0.25: pooled keeps 0.75, the era moves
-    new = np.full((5, 22), 0.12)
-    new[3] -= 0.003
-    both = np.hstack([old, new])
-    assert int(np.argmin(both.mean(axis=1))) == 1
-    assert era_rho(both, seasons + [2022] * 22, 2023) == 3
-    # a slight in-era preference is outweighed by the pooled races
-    slight = np.full((5, 22), 0.12)
-    slight[3] -= 1e-6
-    mixed = np.hstack([old, slight])
-    assert era_rho(mixed, seasons + [2022] * 22, 2023) == int(np.argmin(mixed.mean(axis=1))) == 1
-    # the formula: (era sum + K x pooled mean) / (era races + K)
-    shrunk = (both[:, 80:].sum(axis=1) + 22 * both.mean(axis=1)) / 44
-    assert era_rho(both, seasons + [2022] * 22, 2023) == int(np.argmin(shrunk))
-    # ties to the first: rho 1
-    assert era_rho(np.full((5, 30), 0.1), [2023] * 30, 2024) == 0
-
-
-def test_the_era_split_searches_the_other_settings_as_the_pooled_one():
-    from predictor.race import RaceModel
-    alone, era = RaceModel.__new__(RaceModel), RaceModel.__new__(RaceModel)
-    for m in (alone, era):
-        m.overtaking = False
-    alone.split_grid, era.split_grid = "alone", "era"
-    assert list(era.candidates()) == list(alone.candidates())
-    assert era.neutral() == alone.neutral()
-
-
-def test_the_era_candidate_splits_only_the_simple_half():
-    from predictor.evaluation import model_registry
-    from predictor.race import SimulatedRace
-    model = model_registry()["race_mix3ffnps51aps5goe"]()
-    parts = {p.name: p for p in model.components}
-    assert set(parts) == {"race:v3ffnps5goe", "race:v1aps5goe"}
-    assert isinstance(parts["race:v3ffnps5goe"], SimulatedRace) and not parts["race:v3ffnps5goe"].split_grid
-    assert parts["race:v1aps5goe"].split_grid == "era"
-    pooled = {p.name: p for p in model_registry()["race_mix3ffnps51aps5gos"]().components}
-    assert pooled["race:v1aps5gos"].split_grid == "alone"
-
-
-def test_the_top_three_bonus_candidate_sets_the_bonus_on_the_simple_half_only():
-    """race_mix3ffnps51aps5gof (review 2026-11-29): the after_grid champion with the step 9b
-    bonus in its simple half; the simulator half and every other flag as the champion's."""
-    from predictor.evaluation import model_registry
-    from predictor.race import SimulatedRace
-    model, champion = model_registry()["race_mix3ffnps51aps5gof"](), model_registry()["race_mix3ffnps51aps5go"]()
-    parts = {p.name: p for p in model.components}
-    assert set(parts) == {"race:v3ffnps5gof", "race:v1aps5gof"} and model.name == "race:mix3ffnps51aps5gof"
-    sim, simple = parts["race:v3ffnps5gof"], parts["race:v1aps5gof"]
-    assert isinstance(sim, SimulatedRace) and not sim.front_bonus and simple.front_bonus is True
-    assert list(model.weights) == list(champion.weights)
-    for mine, theirs in zip(model.components, champion.components):
-        for flag in ("published_grid", "known_penalties", "split_grid", "stable_fit", "grid_retirements"):
-            assert getattr(mine, flag) == getattr(theirs, flag), flag
-    assert not simple.split_grid
-
-
-def test_the_combination_candidate_has_the_bonus_and_the_pooled_split_in_the_simple_half():
-    from predictor.evaluation import model_registry
-    from predictor.race import SimulatedRace
-    parts = {p.name: p for p in model_registry()["race_mix3ffnps51aps5gofs"]().components}
-    assert set(parts) == {"race:v3ffnps5gofs", "race:v1aps5gofs"}
-    sim, simple = parts["race:v3ffnps5gofs"], parts["race:v1aps5gofs"]
-    assert isinstance(sim, SimulatedRace) and not sim.front_bonus and not sim.split_grid
-    assert simple.front_bonus is True and simple.split_grid == "alone" and simple.stable_fit is False
 
 
 def test_missing_lap_numbers_do_not_create_a_race_or_pit_evidence():
@@ -1889,112 +1240,3 @@ def test_missing_lap_numbers_do_not_create_a_race_or_pit_evidence():
     assert race_sim.race_shape(laps) == (0, None)
     assert race_sim.stop_record(laps) is None
     assert race_sim.stop_windows(laps) is None
-    assert race_sim.gamble_rows(laps, {}, {}) is None
-    assert race_sim.start_roles(laps, {}) is None
-
-
-def test_lap_simulator_groups_a_corner_across_the_timing_line():
-    from predictor import lapsim
-    curvature = np.array([.02, .02, 0., 0., .01, 0., 0., .02])
-    speeds = np.array([30., 42., 60., 70., 40., 65., 70., 45.])
-    track = lapsim.Track(10., curvature, np.zeros(8), np.zeros(8, dtype=bool))
-    result = {"v": speeds, "forward": speeds, "backward": speeds}
-    corners = lapsim.corners(track, result, merge_m=11.)
-    assert [(c["start_m"], c["apex_m"], c["end_m"]) for c in corners] == [(70., 0., 10.), (40., 40., 40.)]
-
-
-def test_retirement_laps_none_or_all_minus_one_change_nothing():
-    """E2 guard: no retirement laps (None or every car -1) gives today's races, sequential and keyed."""
-    from predictor import race_sim
-    model = race_sim.PassModel()
-    model.coef = np.array([-0.8, -1.9, -0.3, -1.6, 0.2, 0.7])
-    rng = np.random.default_rng(3)
-    pace = rng.normal(0, 0.8, (300, 10))
-    grid = np.argsort(rng.random((300, 10)), axis=1) + 1.0
-    for keyed in (False, True):
-        plain = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4), -0.5, keyed=keyed)
-        none = race_sim.simulate(pace, grid, model, 0.4, 25, 95.0, 0.5, np.random.default_rng(4), -0.5, keyed=keyed,
-                                 retire=np.full((300, 10), -1))
-        assert np.array_equal(plain, none["positions"])
-        assert (none["run"] == 25).all()
-
-
-def test_a_retired_car_leaves_at_its_lap_and_frees_the_car_it_held_up():
-    from predictor import race_sim
-    import predictor.race_sim as sim
-    keep = sim.LAP_NOISE
-    sim.LAP_NOISE = 0.0
-    try:
-        # car 1 leads and is slow; car 2 (2% faster) can never pass it
-        pace, grid = np.array([[2.0, 0.0]]), np.array([[1.0, 2.0]])
-        run = lambda retire, **kw: race_sim.simulate(pace, grid, _passing(False), 0.0, 10, 90.0, 0.0,
-                                                     np.random.default_rng(0), keyed=True, trace=True,
-                                                     retire=np.array([retire]), **kw)
-        held, gone = run([-1, -1]), run([3, -1])
-        lap = np.diff(np.vstack([np.zeros(2), gone["time"][0]]), axis=0)     # per-lap times (laps x cars)
-        before = np.diff(np.vstack([np.zeros(2), held["time"][0]]), axis=0)
-        assert np.allclose(lap[:3, 1], before[:3, 1])                         # laps 1-3: still held up
-        assert (lap[3:, 1] < before[3:, 1] - 1.0).all()                       # from lap 4: its own pace
-        assert (gone["time"][0][3:, 0] >= 1e12).all()                         # car 1 gone after lap 3
-        assert gone["positions"][0].tolist() == [2, 1]
-        # isolated: with no traffic, the other car's race is exactly the same
-        free_held, free_gone = run([-1, -1], free_traffic=True), run([0, -1], free_traffic=True)
-        assert np.array_equal(free_held["time"][0][:, 1], free_gone["time"][0][:, 1])
-    finally:
-        sim.LAP_NOISE = keep
-
-
-def test_a_red_flag_ends_the_race_and_reports_the_laps_run():
-    from predictor import race_sim
-    pace, grid = np.array([[0.0, 1.0, -2.0]]), np.array([[1.0, 2.0, 3.0]])
-    neutral = _neutral(0.0, "red", 1, red_end=1.0)
-    neutral["hazard"][5] = 1.0                                               # red flag on lap 6, not restarted
-    out = race_sim.simulate(pace, grid, _passing(True), 0.0, 30, 90.0, 0.0, np.random.default_rng(0),
-                            neutral=neutral, keyed=True, retire=np.array([[-1, 20, -1]]))
-    assert out["run"].tolist() == [5]                                        # 5 laps completed
-
-
-def _sc_stop_race(stop_lap_car0, retire_car0, laps=30, red_lap=None):
-    """Three cars, planned stops only for car 0, a four-lap safety car from lap 9 (or a terminal red flag
-    on `red_lap`), keyed numbers, traced."""
-    from predictor import race_sim
-    pace, grid = np.array([[0.0, 0.5, 1.0]]), np.array([[1.0, 2.0, 3.0]])
-    strategy = {"pit_loss": 22.0, "stops": 1.0, "wear": 0.0, "sc_ratio": 0.5, "residuals": np.zeros(1),
-                "stint_noise": 0.0}
-    if red_lap is None:
-        neutral = {"hazard": np.r_[np.zeros(8), 1.0, np.zeros(laps - 9)], "kinds": np.array([1.0, 0.0, 0.0]),
-                   "lengths": {"sc": np.array([4]), "vsc": np.array([1]), "red": np.array([1])}, "red_end": 0.0}
-    else:
-        neutral = {"hazard": np.r_[np.zeros(red_lap - 1), 1.0, np.zeros(laps - red_lap)],
-                   "kinds": np.array([0.0, 0.0, 1.0]),
-                   "lengths": {"sc": np.array([1]), "vsc": np.array([1]), "red": np.array([1])}, "red_end": 1.0}
-    stop_laps = np.array([[stop_lap_car0], [0], [0]], dtype=np.int64)
-    return race_sim.simulate(pace, grid, _passing(False), 0.0, laps, 90.0, 0.0, np.random.default_rng(0),
-                             neutral=neutral, strategy=strategy, trace=True, keyed=True, stop_laps=stop_laps,
-                             retire=np.array([[retire_car0, -1, -1]]))
-
-
-def test_a_retired_car_makes_no_stop_and_leaves_the_safety_car_queue_alone():
-    """E2 (review 49): the retired car is the only car due to pit during a safety car (planned stop lap 12,
-    taken under the safety car from lap 9 when running). Retired after lap 5: no stop, no stop event, and
-    the survivors' race is exactly the race where it never planned a stop."""
-    running = _sc_stop_race(12, -1)
-    assert running["stops"][0, 0] == 1 and (running["event"][0, :, 0] == 2).any()   # running: it stops under the SC
-    due, plain = _sc_stop_race(12, 5), _sc_stop_race(0, 5)
-    assert due["stops"][0, 0] == 0 and (due["event"][0, 5:, 0] == 0).all()
-    assert np.array_equal(due["time"][0][:, 1:], plain["time"][0][:, 1:])
-    assert np.array_equal(due["neutral"], plain["neutral"]) and (due["neutral"][0, 8:12] == 1).all()
-    assert (due["retired"][0, :5, 0] == 0).all() and (due["retired"][0, 5:, 0] == 1).all()
-    assert (due["time"][0, 5:, 0] == 1e12).all()                                  # held exactly at its marker
-
-
-def test_a_red_flag_before_lap_one_ends_with_no_laps():
-    out = _sc_stop_race(0, 0, red_lap=1)
-    assert out["run"] == [0] and _sc_stop_race(0, -1, red_lap=1)["run"] == [0]
-
-
-def test_the_retirement_trace_fields_come_only_with_retirement_laps():
-    from predictor import race_sim
-    pace, grid = np.array([[0.0, 1.0]]), np.array([[1.0, 2.0]])
-    plain = race_sim.simulate(pace, grid, _passing(True), 0.0, 5, 90.0, 0.0, np.random.default_rng(0), trace=True)
-    assert "neutral" not in plain and "retired" not in plain

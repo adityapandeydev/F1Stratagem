@@ -32,10 +32,9 @@ import warnings
 from dataclasses import asdict
 from pathlib import Path
 
-CODE_MODULES = ("pace.py", "program.py", "rules.py", "archive.py", "fitcache.py", "track.py", "circuit_layouts.csv", "event_distances.csv",
-                "laps.py", "cleanair.py", "race_sim.py", "tyres.py", "stintnoise.py")
-REFERENCE_TABLES = ("events", "sessions", "entrants", "qualifying_history")
-READ_FILES = ("normalized/", "source/car_data/", "source/pos_data/")   # session files a fit can read
+CODE_MODULES = ("pace.py", "program.py", "rules.py", "archive.py", "fitcache.py", "laps.py")
+REFERENCE_TABLES = ("events", "sessions", "entrants")
+READ_FILES = ("normalized/",)     # session files a fit can read
 LOCK_WAIT_SECONDS = 5.0
 STALE_LOCK_SECONDS = 24 * 3600
 WRITE_ATTEMPTS = 10
@@ -139,12 +138,10 @@ class FitCache:
         for season in seasons:
             self._data.setdefault(season, data_fingerprint(root, season))
 
-    def key(self, model, season, start, qualifying_start, root, base=None):
-        """`base`: in a screen, the base model's fitted settings for the season."""
+    def key(self, model, season, start, root):
         self.prime(root, [season])
         content = {"model": _fit_name(model), "options": model.options(), "season": season,
-                   "start": hyper_dict(start), "qualifying_start": hyper_dict(qualifying_start),
-                   "base": hyper_dict(base),
+                   "start": hyper_dict(start),
                    "code": self._code, "data": self._data[season]}
         return _sha(json.dumps(content, sort_keys=True).encode())
 

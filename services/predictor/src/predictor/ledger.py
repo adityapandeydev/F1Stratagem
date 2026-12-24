@@ -1,4 +1,4 @@
-"""The forecast ledger: every forecast the shadow plan issues, append-only.
+"""The forecast ledger: every forecast issued, append-only.
 
 Layout under <data root>/forecasts (the one part of the archive the prediction engine
 writes; design/data-archive.md):
@@ -11,7 +11,7 @@ writes; design/data-archive.md):
     inputs/<sha256>.json      result targets a score read (driver, position, outcome), by content
     packs/<season>/...        season packs (weekend.py)
 
-An entry's key is (event, target session, cutoff, condition, role, model, seed batch,
+An entry's key is (event, target session, cutoff, condition, model, seed batch,
 issuance). The issuance is the identity of what the forecast read (weekend.issuance:
 cutoff, roster, grid, session snapshots, reference tables): new information (an entry
 list, a final grid, a session that was missing) makes a new issuance, and the same
@@ -35,7 +35,7 @@ import shutil
 import time
 from pathlib import Path
 
-KEY_FIELDS = ("event_key", "session_type", "cutoff_label", "condition", "role", "model", "batch", "issuance")
+KEY_FIELDS = ("event_key", "session_type", "cutoff_label", "condition", "model", "batch", "issuance")
 GENESIS = "0" * 64
 LOCK_WAIT_SECONDS = 600
 

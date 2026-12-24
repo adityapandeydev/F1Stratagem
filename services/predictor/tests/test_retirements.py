@@ -63,9 +63,8 @@ def test_refitting_on_history_without_circuit_differences_clears_old_factors():
     assert model.fit(balanced).circuit_factor == DetailedRetirements(circuits).fit(balanced).circuit_factor == {}
 
 
-def test_a_race_model_with_detailed_retirements_forecasts_without_history():
-    from predictor.race import RaceModel
-    model = RaceModel.__new__(RaceModel)
-    RaceModel.__init__(model, None, "race:test", detailed_retirements=True)
+def test_the_lap_simulator_has_detailed_retirements_and_forecasts_without_history():
+    from predictor.race import SimulatedRace
+    model = SimulatedRace(None, "race:test", strategy=True)
     incident, mechanical = model.retirements.chances(_race(2020, "e", [None] * 3, list("abc")))
     assert np.allclose(incident, 0.0) and np.allclose(mechanical, 0.0)

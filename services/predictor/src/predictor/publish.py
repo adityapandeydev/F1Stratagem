@@ -5,17 +5,15 @@ documents are the published copy the backend imports; they are derived from the 
 alone, so the same ledger always gives the same documents.
 
 - forecast: one per route (target session and cutoff) and condition of an event, from the
-  route's OFFICIAL issuance (weekend.official_plan: every slot the plan prescribes issued
-  live, in time and with complete inputs, on the same inputs). Only the serving model is
-  published; challengers and diagnostics stay in the ledger. The probabilities are the mean
-  of the serving model's seed batches (owner 2026-12-03: one forecast from all its simulated
-  races; visitors never see batches). A route with no official issuance publishes nothing:
+  route's OFFICIAL issuance (weekend.official_issuance: every slot issued live, in time and
+  with complete inputs, on the same inputs). The probabilities are the mean of the seed
+  batches: one forecast from all its simulated races. A route with no official issuance publishes nothing:
   a forecast written after its window closed (late) or with missing inputs never is.
 - score: one per published forecast whose session has a classification, the mean forecast
   scored against the result version observed last: the forecast for the conditions that
   happened, and the expected one (what was shown first) even when they were not those.
 - ledger_head: the season's chain head (the SHA-256 of its last entry), which commits to
-  every entry before it, challengers included, without showing them.
+  every entry before it without showing them.
 
     predictor weekend publish EVENT          forecast documents, one JSON per line
     predictor weekend publish-scores EVENT   score documents
@@ -28,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import shadow
+from . import routes
 from .ledger import Ledger, canonical, sha256_bytes
 
 FORECAST_SCHEMA = "f1stratagem.import.forecast.v1"
@@ -48,27 +46,20 @@ def _mean(rows, key):
     return np.mean([np.asarray(v, dtype=float) for v in values], axis=0)
 
 
-def _serving_rows(entries, session_type, label):
-    """[(issuance, plan, condition, [serving entries by batch])] of the route's official issuance."""
-    from .weekend import official_plan
-    found = official_plan(entries, session_type, label)
-    if found is None:
+def _official_rows(entries, session_type, label):
+    """[(issuance, condition, [its entries by batch])] of the route's official issuance."""
+    from .weekend import official_issuance
+    ident = official_issuance(entries, session_type, label)
+    if ident is None:
         return []
-    ident, plan = found
-    serving = shadow.SERVING[session_type]
-    wanted = {(s.condition, s.batch) for s in shadow.slots(session_type, label, plan) if s.role == "serving"}
-    out = []
-    for condition in sorted({c for c, _ in wanted}):
-        rows = {}
-        for e in entries:
-            if ((e["session_type"], e["cutoff_label"], e["issuance"], e["role"], e["model"], e["condition"], e["kind"])
-                    == (session_type, label, ident, "serving", serving, condition, "live")):
-                rows.setdefault(int(e["batch"]), e)          # the key is unique in the ledger; first kept
-        batches = sorted(b for c, b in wanted if c == condition)
-        if sorted(rows) != batches:
-            raise ValueError(f"{session_type} {label} issuance {ident}: serving batches {sorted(rows)}, plan {batches}")
-        out.append((ident, plan, condition, [rows[b] for b in batches]))
-    return out
+    out = {}
+    for slot in routes.slots(session_type, label):
+        # the key is unique in the ledger
+        out.setdefault(slot.condition, []).append(next(
+            e for e in entries if (e["session_type"], e["cutoff_label"], e["issuance"], e["model"], e["condition"],
+                                   e["batch"], e["kind"])
+            == (session_type, label, ident, slot.model, slot.condition, slot.batch, "live")))
+    return [(ident, condition, rows) for condition, rows in out.items()]
 
 
 def _code(provenance):
@@ -79,8 +70,8 @@ def _code(provenance):
             "package_fingerprint": provenance.get("package_fingerprint")}
 
 
-def forecast_document(ident, plan, condition, rows, ledger_entries):
-    """One published forecast: the serving model's batches averaged."""
+def forecast_document(ident, condition, rows, ledger_entries):
+    """One published forecast: the seed batches averaged."""
     first = rows[0]
     ids = first["forecast"]["driver_ids"]
     for r in rows[1:]:
@@ -102,7 +93,7 @@ def forecast_document(ident, plan, condition, rows, ledger_entries):
         "session_type": first["session_type"], "route": first["cutoff_label"], "condition": condition,
         "expected": None if expected is None else expected == condition,
         "rain_mm": (inputs.get("weather") or {}).get("rain_mm"),
-        "issuance": ident, "plan": plan, "model": first["model"], "served_by": first.get("served_by"),
+        "issuance": ident, "plan": first["plan"], "model": first["model"], "served_by": first.get("served_by"),
         "issued_at_utc": max(r["issued_at_utc"] for r in rows),
         "cutoff_time_utc": first["cutoff_time_utc"],
         "information_cutoff_utc": max(r.get("information_cutoff_utc") or r["cutoff_time_utc"] for r in rows),
@@ -123,15 +114,15 @@ def forecast_document(ident, plan, condition, rows, ledger_entries):
 
 
 def forecasts(data_root, event_key):
-    """The event's published forecast documents (routes in shadow.ROUTES order)."""
+    """The event's published forecast documents (in the order of routes.ROUTES)."""
     ledger = Ledger(_forecasts_root(data_root))
     season = int(event_key[:4])
     all_entries = ledger.entries(season)
     entries = [e for e in all_entries if e["event_key"] == event_key]
     docs = []
-    for session_type, label in shadow.ROUTES:
-        for ident, plan, condition, rows in _serving_rows(entries, session_type, label):
-            docs.append(forecast_document(ident, plan, condition, rows, all_entries))
+    for session_type, label in routes.ROUTES:
+        for ident, condition, rows in _official_rows(entries, session_type, label):
+            docs.append(forecast_document(ident, condition, rows, all_entries))
     return docs
 
 
@@ -149,8 +140,7 @@ def scores(data_root, event_key):
         seen = observed.get((event_key, doc["session_type"]))
         if seen is None:
             continue
-        both = len(shadow.conditions(doc["session_type"], doc["plan"])) > 1
-        if both and doc["condition"] != seen["realised_condition"] and not doc["expected"]:
+        if doc["condition"] != seen["realised_condition"] and not doc["expected"]:
             continue                      # neither the conditions that happened nor the ones expected
         target_path = ledger.inputs / f"{seen['result_version']}.json"
         target = pd.DataFrame(json.loads(target_path.read_text(encoding="utf-8"))["rows"])

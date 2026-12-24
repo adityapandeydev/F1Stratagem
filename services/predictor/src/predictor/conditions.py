@@ -2,18 +2,11 @@
 
 A session is forecast dry and in rain. The rain forecast on hand says which of the two is
 expected (shown as the forecast); the other is what is likely if the weather turns out
-differently. Qualifying has a model for each (evaluation.CHAMPIONS). A race has one set of
+differently. Qualifying has a model for each (models.CHAMPIONS). A race has one set of
 simulated races: its rain version is that forecast, its dry version the same one made
-surer of itself (`version`), because over dry races under settled rules it was too cautious.
-
-Measured on 115 dry races 2020-2025, 3 seed batches, the strength of each season taken from
-the other seasons: after qualifying RPS -0.000475 [-0.000977, +0.000033], on the published
-grid -0.000544 [-0.001028, -0.000057], better in 5 of 6 seasons (2020 worse); mean places
-missed -0.06 and -0.07. The expected version as the rain forecasts of 2024-2025 would have
-picked it, whatever the weather then did (48 races): -0.000599 [-0.001320, +0.000158] and
--0.000754 [-0.001461, -0.000011]. The interval after qualifying includes zero; adopted by
-the owner (2026-12-24) with that known. At the earlier cutoffs the gain is smaller or less
-sure, so there both versions are the same. In rain a flatter forecast was not better.
+surer of itself (`version`), because over dry races under settled rules it is too cautious. At
+the cutoffs before qualifying, and in a season's first races under new rules, both versions are
+the same.
 """
 
 import json

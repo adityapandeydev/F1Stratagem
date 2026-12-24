@@ -100,9 +100,9 @@ def test_scoring_a_weekend_measures_its_race_and_any_race_missed_before(tmp_path
             return self.trouble
 
         def load(self, *route):
-            model = SimpleNamespace(models={"last": "the recipe"})
+            model = SimpleNamespace(models={"last": "the mixture"})
             model.fit = lambda past, view_for: seen.append([e.event_key for e in past])
-            return {"race_champion": model}
+            return model
     archive = SimpleNamespace(view=lambda time: time, _table=lambda session, table: session, sessions=pd.DataFrame(
         {"event_key": [r.event_key for r in races], "session_type": "R", "session_id": [r.event_key + "-R" for r in races]}))
     monkeypatch.setattr(weekend, "history", lambda *a, **k: races)

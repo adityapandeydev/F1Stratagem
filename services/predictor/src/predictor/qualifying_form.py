@@ -168,15 +168,8 @@ def correction(view, example, mean, circuit_of):
 
 
 class FormPaceModel(PaceModel):
-    """A pace model whose qualifying forecast has the correction."""
-
-    @classmethod
-    def over(cls, model):
-        out = cls.__new__(cls)
-        out.__dict__.update(model.__dict__)
-        out.fit_name = getattr(model, "fit_name", None) or model.name       # the same settings and saved fits
-        out.name = model.name + "-form"
-        return out
+    """A pace model whose qualifying forecast has the correction. Its settings and saved fits are
+    those of the pace model without it (`fit_name`)."""
 
     def distribution(self, view, example):
         mean, cov = super().distribution(view, example)

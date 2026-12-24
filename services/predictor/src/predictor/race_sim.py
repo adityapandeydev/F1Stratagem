@@ -1,4 +1,4 @@
-"""Lap-by-lap race simulation (race model stage 2).
+"""Lap-by-lap race simulation.
 
 Each draw runs the race lap by lap, every car at its race pace:
 
@@ -29,7 +29,7 @@ import pandas as pd
 import predictor_race_native
 from scipy.optimize import minimize
 
-from .laps import DRY as DRY_COMPOUNDS, FUEL, clean_race_laps, practice_laps, race_pace, wet_session
+from .laps import FUEL, clean_race_laps, practice_laps, race_pace, wet_session
 
 BATTLE_GAP = 2.5        # s: pairs further apart are not battles
 MIN_FOLLOW = 0.35       # s: closest a car is held behind the car ahead
@@ -53,14 +53,14 @@ STOP_BANDS = (8, 14)         # pace rank: front cars up to 8, middle up to 14, b
 TYRE_ERAS = (2022,)          # first seasons of new tyre eras (18-inch wheels from 2022)
 MIN_ERA_RACES = 10           # fewer dry races in the era: tyre history from every era
 MIN_WEAR_PAIRS = 15          # races with practice and race wear needed to calibrate weekend wear
-CIRCUIT_PRIOR = 2.0
+CIRCUIT_PRIOR = 2.0          # races: weight of the typical value in a circuit's pit loss, stops and wear
 # The gap a held-up car keeps behind the car ahead is learned per season from the
 # races before it (`following_gaps`, `follow_quantiles`): laps of runs of
 # FOLLOW_RUN+ laps behind the same car that began within FOLLOW_START s. Over
 # 2018-2024 (16,737 laps) the median was 0.98 s, a quarter beyond 1.75 s, a tenth
 # beyond 3.2 s: followers drop back to save tyres and temperatures.
 FOLLOW_RUN, FOLLOW_START, FOLLOW_CAP = 5, 1.0, 8.0
-MIN_FOLLOW_LAPS = 1000      # held laps needed to learn the distribution; fewer: held at MIN_FOLLOW     # races: weight of the typical value in a circuit's pit loss, stops and wear
+MIN_FOLLOW_LAPS = 1000      # held laps needed to learn the distribution; fewer: held at MIN_FOLLOW
 MIN_GREEN_LAPS = 10     # racing laps a race needs to give a lap reference
 
 
@@ -172,12 +172,11 @@ class PassModel:
         self.base = float(np.sum(w * y) / np.sum(w))
         return self
 
-    def probability(self, gap, delta, circuit_term=0.0, shift=0.0):
-        """`shift`: added to the log-odds (a race-outcome calibration of passing).
-        Computed natively, the same function the simulation uses."""
+    def probability(self, gap, delta, circuit_term=0.0):
+        """Computed natively, the same function the simulation uses."""
         gap, delta = np.broadcast_arrays(np.asarray(gap, dtype=float), np.asarray(delta, dtype=float))
         out = predictor_race_native.pass_probability(np.ascontiguousarray(gap.ravel()), np.ascontiguousarray(delta.ravel()),
-                                                     np.asarray(self.coef, dtype=float), float(circuit_term), float(shift))
+                                                     np.asarray(self.coef, dtype=float), float(circuit_term))
         return out.reshape(gap.shape)
 
 
@@ -191,111 +190,60 @@ def circuit_propensity(frame, base):
     return np.log(share / base).to_dict()
 
 
-def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, rng, pass_shift=0.0, neutral=None,
-             strategy=None, with_stops=False, trace=False, keyed=False, free_traffic=False, fixed_counts=None,
-             stop_laps=None, follow=None, follow_release=0.0, follow_penalty=None, fresh_peak=None, windows=None,
-             roles=None, battles=None, retire=None):
+def simulate(pace, grid, passes, circuit_term, laps, lap_seconds, start_noise, rng, neutral=None, strategy=None,
+             follow=None, follow_release=0.0, windows=None, battles=None, keyed=False, trace=False):
     """Finishing order (draws x entrants, 1 = first) of `laps` laps, run natively
     (`predictor_race_native.simulate`, its own random numbers seeded from `rng`).
 
     `pace`: race pace draws (% of a lap, lower is faster); `grid`: slots, one row or
-    one per draw; `passes`: a PassModel; `lap_seconds`: a typical lap; `pass_shift`:
-    added to every pass's log-odds; `neutral`: `NeutralModel.race(...)` (None: no
-    neutralisations); `strategy`: `StrategyModel.race(...)` (None: no stops or wear;
-    with `deviate`, each car's own stop count by its pace rank). `with_stops`: also
-    each car's pit stops per draw (a second array).
-
-    Diagnostics (never used for forecasts): `trace` returns a dict of positions,
-    stops and lap-by-lap arrays (draws x laps x entrants: time, tyre age, stop event
-    0 none / 1 green / 2 neutralised / 3 called in for the race's stop / 4 new set
-    under a red flag, time lost held up) and laps run per draw; `keyed`: random
-    numbers keyed by draw, lap, car and purpose, so variants share their scenarios;
-    `free_traffic`: nobody is held up or passes; `fixed_counts`: each car's planned
-    stop count per draw (draws x entrants); `stop_laps`: each entrant's planned stop
-    laps (entrants x k, 1-based, padded with 0). `follow`: the quantiles of the gap a
-    held-up car keeps behind the car ahead (None: held at MIN_FOLLOW);
-    `follow_release`: the per-lap chance that a held car leaves its gap to attack;
-    `roles`: (chances, shifts) of starting tyre roles (`pooled_roles`; with `windows`
-    only; None: none); `windows`: learned share of the race of each planned stop (`pooled_windows`; None:
-    evenly spread stints); `fresh_peak`: % of a lap faster on the 1st, 2nd, ... green lap of a set fitted at
-    a stop (None: none); `follow_penalty`: lap-time penalties (% of a lap) of a lap begun within 1, 2, 3 s
-    of the car ahead (None: none). `battles`: (attack, defence) per entrant, added to the
-    log-odds of each pass as the car behind (attack) and subtracted as the car ahead
-    (defence) (`battles.offsets`; None: none, the call is unchanged). `retire`: each car's
-    laps completed before it retires, per draw (draws x entrants, -1 = runs to the flag;
-    a retired car leaves at its line crossing and takes no further part); with it the
-    result is a dict of positions, stops and laps run per draw (None: the call is
-    unchanged)."""
+    one per draw; `passes`: a PassModel; `lap_seconds`: a typical lap; `neutral`:
+    `NeutralModel.race(...)` (None: no neutralisations); `strategy`: `StrategyModel.race(...)`
+    (None: no stops or wear; with `deviate`, each car's own stop count by its pace rank).
+    `follow`: the quantiles of the gap a held-up car keeps behind the car ahead (None: held
+    at MIN_FOLLOW); `follow_release`: the per-lap chance that a held car leaves its gap to
+    attack; `windows`: share of the race of each planned stop (`pooled_windows`; None: evenly
+    spread stints); `battles`: (attack, defence) per entrant, added to the log-odds of each
+    pass as the car behind (attack) and subtracted as the car ahead (defence)
+    (`battles.offsets`). `keyed`: random numbers keyed by draw, lap, car and purpose, so
+    runs with different settings share their scenarios. `trace`: a dict of positions and
+    lap-by-lap arrays instead (draws x laps x entrants: time, wear_age, event: 0 none /
+    1 green stop / 2 neutralised / 3 called in for the race's stop / 4 new set under a red
+    flag) and the laps run per draw."""
     laps = int(laps)
     if neutral is None:
         neutral = {"hazard": np.zeros(laps), "kinds": np.array([1.0, 0.0, 0.0]),
                    "lengths": {kind: np.array([1]) for kind in KINDS}, "red_end": 0.0}
     seconds = np.ascontiguousarray(pace * lap_seconds / 100, dtype=float)   # s per lap against the field's reference
-    grid = np.ascontiguousarray(np.broadcast_to(grid, pace.shape), dtype=float)
-    seed = int(rng.integers(0, 2 ** 63))
-    lengths = [np.asarray(neutral["lengths"][kind], dtype=np.int64) for kind in KINDS]
-    args = (seconds, grid, np.asarray(passes.coef, dtype=float), float(circuit_term),
-                                          float(pass_shift), laps, float(start_noise), START_SPACING,
-                                          float(LAP_NOISE * lap_seconds / 100), BATTLE_GAP, MIN_FOLLOW, seed,
-                                          np.ascontiguousarray(neutral["hazard"][:laps], dtype=float),
-                                          np.asarray(neutral["kinds"], dtype=float), *lengths, SC_GAP,
-                                          float(neutral["red_end"]),
-                                          *((float(strategy["wear"]), float(strategy["pit_loss"]), float(strategy["sc_ratio"]),
-                                             float(strategy["stops"]), float(strategy.get("stint_noise", STINT_NOISE)),
-                                             STOP_WINDOW,
-                                             np.asarray(strategy["residuals"], dtype=float),
-                                             (strategy["gambles"].chances(
-                                                  (np.argsort(np.argsort(np.asarray(pace).mean(axis=0))) + 1.0)
-                                                  if strategy.get("gamble_by_pace") else np.asarray(grid).mean(axis=0),
-                                                                          *(_team_wear_pct(strategy, lap_seconds, pace.shape[1])
-                                                                            if strategy.get("gamble_wear", True)
-                                                                            else (np.zeros(pace.shape[1]),)))
-                                              * float(strategy.get("gamble_share", 1.0))
-                                              if strategy.get("gambles") is not None
-                                              else car_deviations(strategy.get("deviate"), pace)),
-                                             np.asarray(strategy.get("team", np.zeros(0)), dtype=np.int64),
-                                             np.asarray(strategy.get("team_mean", np.zeros(0)), dtype=float),
-                                             np.asarray(strategy.get("team_sd", np.zeros(0)), dtype=float),
-                                             np.asarray(strategy.get("pit_coef", np.zeros(0)), dtype=float),
-                                             float(strategy.get("passing", 0.0)), float(lap_seconds))
-                                            if strategy else (0.0, 0.0, 1.0, 1.0, 0.0, 0, np.zeros(0), np.zeros(0),
-                                                              np.zeros(0, dtype=np.int64), np.zeros(0), np.zeros(0),
-                                                              np.zeros(0), 0.0, float(lap_seconds))), bool(with_stops),
-                                          bool(trace), bool(keyed), bool(free_traffic),
-                                          np.ascontiguousarray(np.zeros((0, 0)) if fixed_counts is None else fixed_counts,
-                                                               dtype=np.int64),
-                                          np.ascontiguousarray(np.zeros((0, 0)) if stop_laps is None else stop_laps,
-                                                               dtype=np.int64),
-                                          np.asarray(() if follow is None else follow, dtype=float),
-                                          float(follow_release),
-                                          np.asarray(() if follow_penalty is None else
-                                                     np.asarray(follow_penalty, dtype=float) * lap_seconds / 100, dtype=float),
-                                          np.asarray(() if fresh_peak is None else
-                                                     np.asarray(fresh_peak, dtype=float) * lap_seconds / 100, dtype=float),
-                                          np.asarray(() if windows is None else windows, dtype=float),
-                                          np.asarray(() if roles is None or windows is None else roles[0], dtype=float).ravel(),
-                                          np.asarray(() if roles is None or windows is None else roles[1], dtype=float).ravel())
+    entrants = seconds.shape[1] if seconds.ndim == 2 else 0
+
+    def array(values, dtype=float):
+        return np.asarray(() if values is None else values, dtype=dtype)
+
+    if strategy:
+        stops = (float(strategy["wear"]), float(strategy["pit_loss"]), float(strategy["sc_ratio"]),
+                 float(strategy["stops"]), float(strategy.get("stint_noise", STINT_NOISE)), STOP_WINDOW,
+                 array(strategy["residuals"]), car_deviations(strategy.get("deviate"), pace),
+                 array(strategy.get("team"), np.int64), array(strategy.get("team_mean")), array(strategy.get("team_sd")))
+    else:
+        stops = (0.0, 0.0, 1.0, 1.0, 0.0, 0, array(None), array(None), array(None, np.int64), array(None), array(None))
+    attack, defence = (None, None) if battles is None else (np.asarray(x, dtype=float) for x in battles)
+    if battles is not None and any(x.shape != (entrants,) or not np.isfinite(x).all() for x in (attack, defence)):
+        raise ValueError("battle offsets need one finite value per entrant")
+    args = (seconds, np.ascontiguousarray(np.broadcast_to(grid, pace.shape), dtype=float), array(passes.coef),
+            float(circuit_term), laps, float(start_noise), START_SPACING, float(LAP_NOISE * lap_seconds / 100),
+            BATTLE_GAP, MIN_FOLLOW, int(rng.integers(0, 2 ** 63)),
+            np.ascontiguousarray(neutral["hazard"][:laps], dtype=float), array(neutral["kinds"]),
+            *(array(neutral["lengths"][kind], np.int64) for kind in KINDS), SC_GAP, float(neutral["red_end"]), *stops,
+            array(follow), float(follow_release), array(windows), array(attack), array(defence), bool(keyed), bool(trace))
     check_native_inputs(args)
-    extra = {}
-    if battles is not None:
-        attack, defence = (np.asarray(x, dtype=float) for x in battles)
-        if any(offset.shape != (seconds.shape[1],) or not np.isfinite(offset).all() for offset in (attack, defence)):
-            raise ValueError("battle offsets need one finite value per entrant")
-        extra["offsets"] = (attack.tolist(), defence.tolist())
-    if retire is not None:
-        extra["retire"] = np.ascontiguousarray(retire, dtype=np.int64)
-    out = predictor_race_native.simulate(*args, **extra)
-    if retire is not None:
-        out["run"] = np.asarray(out["run"], dtype=np.int64)
-    return out
+    return predictor_race_native.simulate(*args)
 
 
 def check_native_inputs(args):
-    """The native simulator's contract, checked before the call (final review
-    2026-11-26): at least one draw, entrant and lap, every number finite, no negative
-    integer (team indices, stop counts, stop laps padded with 0). The kernel otherwise panics (an exception `except Exception` does not
-    catch) or silently coerces the value."""
-    seconds, laps = args[0], args[5]
+    """The native simulator's contract, checked before the call: at least one draw, entrant
+    and lap, every number finite, no negative integer (team indices). The kernel otherwise
+    panics (an exception `except Exception` does not catch) or silently coerces the value."""
+    seconds, laps = args[0], args[4]
     if seconds.ndim != 2 or seconds.shape[0] == 0 or seconds.shape[1] == 0:
         raise ValueError(f"race simulation needs at least one draw and one entrant, got pace of shape {seconds.shape}")
     if laps < 1:
@@ -308,107 +256,6 @@ def check_native_inputs(args):
             raise ValueError(f"race simulation input {position} is not finite: {value}")
         if isinstance(value, np.ndarray) and value.dtype.kind == "i" and value.size and value.min() < 0:
             raise ValueError(f"race simulation input {position} has a negative index: {int(value.min())}")
-
-
-def _team_wear_pct(strategy, lap_seconds, n):
-    """(each entrant's team wear deviation in % of a lap per lap of age, centred on
-    the field,) from the strategy's team inputs (zeros without team wear)."""
-    team, mean = strategy.get("team"), strategy.get("team_mean")
-    if team is None or mean is None or len(team) != n:
-        return (np.zeros(n),)
-    dev = np.asarray(mean, dtype=float)[np.asarray(team, dtype=int)] / lap_seconds * 100
-    return (dev - dev.mean(),)
-
-
-def grid_band(slot):
-    """Grid band of a slot (1-3, 4-10, 11-15, 16 on; 0 = pit lane counts as the back)."""
-    slot = np.asarray(slot, dtype=float)
-    return np.where(slot < 1, len(ROLE_BANDS), np.searchsorted(ROLE_BANDS, np.round(slot), side="left"))
-
-
-GAMBLE_RIDGE = 1.0      # pull of the gamble model's coefficients towards 0 (log-odds)
-
-
-class GambleModel:
-    """Each car's chances of one stop more or fewer than its race's most common
-    count, from its grid band and its team's expected tyre wear against the field:
-    a logistic model of one more stop in races most cars run on one stop, and a
-    softmax over fewer / as planned / more in races of two or more. Measured
-    2019-2024 dry races: gentle teams (the third with the lowest earlier wear) go one
-    stop fewer 9.7% of the time against 6.0% for high-wear teams, and one more 13.3%
-    against 21.2%; from 2022 the back of the grid (slots 16-20) adds a stop 24% of
-    the time against 14% at the front."""
-
-    def __init__(self):
-        self.one, self.multi = None, None
-
-    @staticmethod
-    def _x(band, wear):
-        band = np.asarray(band, dtype=int)
-        x = np.zeros((len(band), len(ROLE_BANDS) + 2))
-        x[np.arange(len(band)), band] = 1.0
-        x[:, -1] = np.asarray(wear, dtype=float) * 10      # per 0.1% of a lap per lap of age
-        return x
-
-    @staticmethod
-    def _softmax_fit(x, y, classes):
-        def loss(flat):
-            b = flat.reshape(classes - 1, x.shape[1])
-            z = np.column_stack([np.zeros(len(x)), x @ b.T])
-            z -= z.max(axis=1, keepdims=True)
-            logp = z - np.log(np.exp(z).sum(axis=1, keepdims=True))
-            return float(-logp[np.arange(len(y)), y].sum() + GAMBLE_RIDGE * np.sum(flat ** 2))
-        return minimize(loss, np.zeros((classes - 1) * x.shape[1]), method="L-BFGS-B").x.reshape(classes - 1, x.shape[1])
-
-    def fit(self, rows):
-        """`rows`: DataFrame modal (race's most common count), dev (-1, 0, 1), band,
-        wear (team wear deviation, % of a lap per lap, centred within the race)."""
-        if rows is None or rows.empty:
-            return self
-        one, multi = rows[rows.modal <= 1], rows[rows.modal >= 2]
-        if len(one) >= 50:
-            self.one = self._softmax_fit(self._x(one.band, one.wear), (one.dev > 0).astype(int).to_numpy(), 2)
-        if len(multi) >= 50:
-            self.multi = self._softmax_fit(self._x(multi.band, multi.wear), (multi.dev + 1).astype(int).to_numpy(), 3)
-        return self
-
-    def chances(self, grid, wear):
-        """Per entrant (flat, entrant-major) the three chances `simulate` takes: one
-        more stop in a one-stop race, one fewer and one more in a race of two or more."""
-        x = self._x(grid_band(grid), wear)
-        out = np.zeros((len(x), 3))
-        if self.one is not None:
-            z = x @ self.one[0]
-            out[:, 0] = 1 / (1 + np.exp(-z))
-        if self.multi is not None:
-            z = np.column_stack([np.zeros(len(x)), x @ self.multi.T])    # classes: fewer (base), planned, more
-            p = np.exp(z - z.max(axis=1, keepdims=True))
-            p /= p.sum(axis=1, keepdims=True)
-            out[:, 1], out[:, 2] = p[:, 0], p[:, 2]
-        return np.ascontiguousarray(out).ravel()
-
-
-def gamble_rows(laps, grid, team_wear):
-    """Finishers of a dry race for `GambleModel.fit`: modal, dev, band, wear (from
-    `team_wear`: driver number -> the team's expected wear deviation before the race,
-    % of a lap per lap; missing: 0); None for a wet race or one without laps."""
-    if "LapNumber" not in laps:
-        return None
-    laps = laps.dropna(subset=["LapNumber"])
-    if laps.empty or "PitInTime" not in laps or wet_session(laps):
-        return None
-    total = int(laps.LapNumber.max())
-    cars = []
-    for d, g in laps.groupby(laps.DriverNumber.astype(str)):
-        if g.LapNumber.max() < total - 1 or pd.isna(grid.get(d)) or not np.isfinite(grid[d]):
-            continue
-        cars.append((d, int((g.PitInTime.notna() & (g.LapNumber < total)).sum())))
-    if len(cars) < 8:
-        return None
-    modal = int(pd.Series([c[1] for c in cars]).mode().min())
-    wear = np.array([team_wear.get(d, 0.0) for d, _ in cars], dtype=float)
-    return pd.DataFrame({"modal": modal, "dev": [int(np.clip(k - modal, -1, 1)) for _, k in cars],
-                         "band": grid_band([grid[d] for d, _ in cars]), "wear": wear - wear.mean()})
 
 
 def car_deviations(table, pace):
@@ -428,9 +275,8 @@ def stop_band(rank):
 
 def history_stops(root, before_season):
     """Jolpica pit stops of the dry-looking races (1 or 2 stops most common among
-    finishers) from FIRST_STOP_SEASON to the season before `before_season` (review
-    2026-11-27: a cap at 2024 kept from the holdout period left forecasts of 2026 and
-    later without the latest seasons' stops): dict residuals (each stop's pit-lane time against its race's
+    finishers) from FIRST_STOP_SEASON to the season before `before_season`:
+    dict residuals (each stop's pit-lane time against its race's
     median, s) and deviate (3 x 3: per grid band, the chance of one more stop in a
     one-stop race, one fewer and one more in a race of two or more); None without
     the tables."""
@@ -731,157 +577,6 @@ class TeamWear:
         return index, np.array(means), np.array(sds)
 
 
-AGE_EDGES = (5, 10, 15, 20, 25, 30, 40)    # tyre-age bands of the pit hazard (laps)
-PIT_FEATURES = tuple(f"age>{e}" for e in AGE_EDGES) + (
-    "first_stint", "frac", "frac2", "end", "neutral", "neutral_old", "position", "lost", "clean_air",
-    "gap_ahead", "gap_behind", "cover_behind", "cover_ahead", "pace_adv", "passing", "pace_x_passing",
-    "lost_x_passing", "tyre_loss", "tyre_loss2", "wear")
-PIT_FIRST_LAP, PIT_LAST_LAPS = 2, 3        # the hazard acts from lap 2 to 3 laps from the end
-END_LAPS, OLD_TYRES, COVER_GAP, GAP_CAP = 8, 10, 3.0, 20.0
-MIN_PIT_RACES = 15                          # dry races of the tyre era needed for an era-only fit
-
-
-def pit_features(age, stops, lap, laps, neutral, position, lost, clean_air, gap_ahead, gap_behind,
-                 cover_behind, cover_ahead, pace_adv, passing, wear):
-    """The pit hazard's features (PIT_FEATURES order) for arrays of car-laps; the
-    native simulator computes the same ones (`predictor_race_native`, keep in step).
-    Gaps in s, `lost`: cars that would pass during the stop, `pace_adv`: the pace of
-    the car it would rejoin behind minus its own (% of a lap; + = faster than it),
-    `passing`: the circuit's centred log pass rate, `wear`: the car's tyre wear (% of
-    a lap per lap of age; `tyre_loss` = wear x age, what the tyres cost now)."""
-    age, lap = np.asarray(age, dtype=float), np.asarray(lap, dtype=float)
-    frac = lap / laps
-    lost = np.asarray(lost, dtype=float)
-    adv = np.clip(np.asarray(pace_adv, dtype=float), -3.0, 3.0)
-    neutral = np.asarray(neutral, dtype=float)
-    columns = [(age > e).astype(float) - (age > nxt).astype(float) if nxt is not None else (age > e).astype(float)
-               for e, nxt in zip(AGE_EDGES, AGE_EDGES[1:] + (None,))]
-    columns += [(np.asarray(stops) == 0).astype(float), frac, frac ** 2, (laps - lap <= END_LAPS).astype(float),
-                neutral, neutral * (age >= OLD_TYRES), np.asarray(position, dtype=float) / 20, lost / 10,
-                np.log1p(np.minimum(clean_air, GAP_CAP)), np.log1p(np.minimum(gap_ahead, GAP_CAP)),
-                np.log1p(np.minimum(gap_behind, GAP_CAP)), np.asarray(cover_behind, dtype=float),
-                np.asarray(cover_ahead, dtype=float), adv, np.full(len(age), passing), adv * passing,
-                lost / 10 * passing]
-    wear = np.broadcast_to(np.clip(np.asarray(wear, dtype=float), 0.0, 0.3), age.shape)
-    columns += [wear * age, (wear * age) ** 2, wear]
-    return np.column_stack(columns)
-
-
-def pit_decisions(laps, loss, pace, wear=None, sc_ratio=SC_PIT_RATIO):
-    """Every car's racing laps of a dry race, each with whether the car pitted at
-    the lap's end and the state it was decided from: DataFrame of `pit_features`
-    inputs plus `pit`; empty for a wet race. The state is the one the simulator
-    decides from (`predictor_race_native`): the field as it crossed the line at the
-    end of the lap before (no consequence of this lap's stop can enter it), the
-    car's tyre age on this lap (TyreLife), whether this lap is neutralised (then
-    places lost and clean air use `sc_ratio` x `loss`), and who pitted at the end of
-    the lap before. The simulator charges a stop in full at the end of its in-lap,
-    while timing splits it between the in-lap and the out-lap: a car that pitted at
-    the end of the lap before is placed at its out-lap crossing less that lap's
-    typical lap (the median of the cars neither entering nor leaving the pits), its
-    stop then wholly behind it as in the simulator. `loss`: the race's green pit loss (s); `pace`: driver -> race
-    pace (%); `wear`: the race's tyre wear (%/lap of age; WEAR without)."""
-    if "LapNumber" not in laps:
-        return pd.DataFrame()
-    laps = laps.dropna(subset=["LapNumber"])
-    if laps.empty or wet_session(laps) or "PitInTime" not in laps:
-        return pd.DataFrame()
-    total = int(laps.LapNumber.max())
-    f = laps.dropna(subset=["Time"]).assign(end=lambda x: x.Time.dt.total_seconds(), d=lambda x: x.DriverNumber.astype(str))
-    pitted = set(zip(f.d[f.PitInTime.notna()], f.LapNumber[f.PitInTime.notna()]))
-    status = laps.groupby("LapNumber").TrackStatus.agg(lambda v: "".join(str(x) for x in v.dropna()))
-    neutral = {n for n, v in status.items() if any(c in v for c in "4567")}
-    by_lap = {n: g for n, g in f.groupby("LapNumber")}
-    rows = []
-    for lap in range(PIT_FIRST_LAP, total - PIT_LAST_LAPS + 1):
-        if lap - 1 not in by_lap or lap not in by_lap:
-            continue
-        field = by_lap[lap - 1].copy()
-        stopped = field.PitInTime.notna()
-        if stopped.any():
-            out = by_lap[lap].set_index("d")
-            clean = out[out.PitInTime.isna() & out.PitOutTime.isna()].LapTime.dt.total_seconds()
-            typical = float(clean.median()) if len(clean) else np.nan
-            for i in field.index[stopped]:
-                d = field.at[i, "d"]
-                if d in out.index and np.isfinite(typical):
-                    crossing = out.loc[d, "end"]
-                    field.at[i, "end"] = float(crossing.iloc[0] if isinstance(crossing, pd.Series) else crossing) - typical
-        field = field.sort_values("end")
-        ends, drivers = field.end.to_numpy(), field.d.to_numpy()
-        now = by_lap[lap].set_index("d")
-        expected = loss * (sc_ratio if lap in neutral else 1.0)
-        for i, d in enumerate(drivers):
-            if d not in now.index:
-                continue
-            row = now.loc[d]
-            if isinstance(row, pd.DataFrame):
-                row = row.iloc[0]
-            if pd.isna(row.TyreLife) or str(row.Compound).upper() not in DRY_COMPOUNDS:
-                continue
-            t, rejoin = ends[i], ends[i] + expected
-            others = np.arange(len(ends)) != i
-            passing_cars = others & (ends > t) & (ends <= rejoin)
-            before = ends[others & (ends <= rejoin)]
-            after = ends[others & (ends > rejoin)]
-            target = drivers[passing_cars][-1] if passing_cars.any() else None
-            rows.append({"driver": d, "lap": lap, "age": float(row.TyreLife),
-                         "stops": max(int(row.Stint) - 1, 0) if pd.notna(row.Stint) else 0,
-                         "neutral": lap in neutral, "position": i + 1, "lost": int(passing_cars.sum()),
-                         "clean_air": min(rejoin - before.max() if len(before) else GAP_CAP,
-                                          after.min() - rejoin if len(after) else GAP_CAP),
-                         "gap_ahead": t - ends[i - 1] if i else GAP_CAP,
-                         "gap_behind": ends[i + 1] - t if i + 1 < len(ends) else GAP_CAP,
-                         "cover_behind": i + 1 < len(ends) and (drivers[i + 1], lap - 1) in pitted and ends[i + 1] - t < COVER_GAP,
-                         "cover_ahead": i > 0 and (drivers[i - 1], lap - 1) in pitted and t - ends[i - 1] < COVER_GAP,
-                         "pace_adv": (pace.get(target, np.nan) - pace.get(d, np.nan)) if target else 0.0,
-                         "pit": (d, lap) in pitted})
-    out = pd.DataFrame(rows)
-    if not out.empty:
-        out["pace_adv"] = out.pace_adv.fillna(0.0)
-        out["laps"] = total
-        out["wear"] = WEAR if wear is None or not np.isfinite(wear) else float(wear)
-    return out
-
-
-class PitModel:
-    """Per-lap pit hazard: logistic regression of a car pitting at the end of a lap
-    on `pit_features`, over the earlier dry races of the tyre era (every era while
-    it has fewer than MIN_PIT_RACES). Measured 2018-2024 (137,157 car-laps, 4,327
-    stops): fitted within the era it is calibrated on later seasons (riskiest tenth
-    of laps 0.138 predicted, 0.131 observed; pooled across eras 0.097); clean air,
-    covering a rival who pitted and pace with circuit passing each predict held-out
-    decisions beyond noise. Coefficients are on the raw features (intercept first)."""
-
-    def __init__(self):
-        self.coef = None
-        self.centre = 0.0          # mean log pass rate of the training races
-
-    def fit(self, races):
-        """`races`: [(decisions from `pit_decisions`, circuit log pass rate)]."""
-        from sklearn.linear_model import LogisticRegression
-        frames = [d.assign(passing=rate) for d, rate in races if not d.empty and np.isfinite(rate)]
-        self.coef = None
-        if len(frames) < MIN_PIT_RACES // 3:
-            return self
-        f = pd.concat(frames, ignore_index=True)
-        self.centre = float(f.passing.mean())
-        x = pit_features(f.age, f.stops, f.lap, f.laps.to_numpy(float), f.neutral, f.position, f.lost, f.clean_air,
-                         f.gap_ahead, f.gap_behind, f.cover_behind, f.cover_ahead, f.pace_adv, 0.0, f.wear)
-        x[:, PIT_FEATURES.index("passing")] = f.passing - self.centre
-        x[:, PIT_FEATURES.index("pace_x_passing")] = x[:, PIT_FEATURES.index("pace_adv")] * (f.passing - self.centre)
-        x[:, PIT_FEATURES.index("lost_x_passing")] = x[:, PIT_FEATURES.index("lost")] * (f.passing - self.centre)
-        mu, sd = x.mean(axis=0), x.std(axis=0)
-        sd[sd == 0] = 1.0
-        model = LogisticRegression(C=1.0, max_iter=3000).fit((x - mu) / sd, f.pit.to_numpy())
-        raw = model.coef_[0] / sd
-        self.coef = np.r_[model.intercept_[0] - raw @ mu, raw]
-        return self
-
-    def probability(self, features):
-        return 1 / (1 + np.exp(-(self.coef[0] + features @ self.coef[1:])))
-
-
 def following_gaps(laps, pace=None):
     """Gaps of held-up cars (`held_runs`)."""
     g, keep = held_runs(laps, pace)
@@ -929,37 +624,6 @@ def held_runs(laps, pace=None):
     return g, runs[(runs.n >= FOLLOW_RUN) & (runs["first"] < FOLLOW_START)]
 
 
-PENALTY_BANDS = (1.0, 2.0, 3.0)    # s: a lap begun within these gaps of the car ahead (against 3 s or more)
-
-
-def start_state(laps):
-    """Each lap's state at its start, from the line crossing that began it (the end
-    of the car's lap before): DataFrame (aligned with `laps`) of start_gap (s behind
-    the other car that crossed the line last before it, on any lap: lapping and
-    lapped cars are traffic too; inf when none had) and ahead (that car's number);
-    NaN / None on lap 1 or without the previous crossing."""
-    f = laps.dropna(subset=["Time"])
-    times = f.Time.dt.total_seconds().to_numpy()
-    cars = f.DriverNumber.astype(str).to_numpy()
-    end = {(d, int(n)): t for d, n, t in zip(cars, f.LapNumber, times)}
-    order = np.argsort(times, kind="stable")
-    sorted_t, sorted_d = times[order], cars[order]
-    gaps, ahead = [], []
-    for d, n in zip(laps.DriverNumber.astype(str), laps.LapNumber):
-        t = end.get((d, int(n) - 1)) if pd.notna(n) else None
-        if t is None:
-            gaps.append(np.nan); ahead.append(None)
-            continue
-        k = int(np.searchsorted(sorted_t, t, side="left")) - 1     # crossings strictly before t
-        while k >= 0 and sorted_d[k] == d:
-            k -= 1
-        if k >= 0:
-            gaps.append(t - sorted_t[k]); ahead.append(sorted_d[k])
-        else:
-            gaps.append(np.inf); ahead.append(None)
-    return pd.DataFrame({"start_gap": gaps, "ahead": ahead}, index=laps.index)
-
-
 ESTIMABLE_TOL = 1e-6
 
 
@@ -969,73 +633,6 @@ def estimable(x, columns):
     one that is not, which must not be read as a measurement."""
     projection = np.linalg.pinv(x) @ x
     return [bool(np.abs(projection[j] - np.eye(x.shape[1])[j]).max() < ESTIMABLE_TOL) for j in columns]
-
-
-def following_penalty(laps, pace=None):
-    """A dry race's following penalty (% of a lap) of laps begun within 1, 2 and 3 s
-    of the car ahead (`start_state`), against the same drivers' laps begun 3 s or
-    more back in the same stint: least squares of 100 log lap time on lap effects
-    (fuel burn, track evolution), stint effects, each stint's tyre-age slope and the
-    three bands. (penalties, laps per band, standard errors); a band whose penalty is
-    not identified (its laps confounded with stint effects, e.g. drivers who never
-    leave it within a stint) is NaN. None without enough data. `pace`: driver -> race
-    pace; with it, laps behind a car the driver is faster than (held up: the
-    simulator's holding rules already charge for that) are left out."""
-    f = _following_frame(laps, pace)
-    if f is None:
-        return None
-    bands = _bands(f)
-    beta, se, ok = _identified_fit(_nuisance(f) + [bands], f.y.to_numpy(), 3)
-    return np.where(ok, beta, np.nan), bands.sum(axis=0), np.where(ok, se, np.nan)
-
-
-def _following_frame(laps, pace=None):
-    """Clean laps of a dry race with their start gap, car ahead, stint and tyre age
-    (stints of 8+ laps, 6+ stints); None otherwise. `pace`: see `following_penalty`."""
-    if laps.empty or wet_session(laps):
-        return None
-    f = clean_race_laps(laps)
-    if f.empty:
-        return None
-    state = start_state(laps).loc[f.index]
-    f = f.assign(gap=state.start_gap.to_numpy(), ahead=state.ahead.to_numpy(),
-                 stint=f.driver_number + "-" + f.Stint.astype(str), age=f.TyreLife.astype(float),
-                 y=100 * np.log(f.seconds.to_numpy()))
-    f = f[f.gap.notna()]
-    if pace is not None:
-        held = [(a is not None and g < PENALTY_BANDS[-1] and pace.get(d, np.inf) < pace.get(a, -np.inf))
-                for d, a, g in zip(f.driver_number, f.ahead, f.gap)]
-        f = f[~np.asarray(held, dtype=bool)]
-    f = f[f.stint.map(f.stint.value_counts()) >= 8]
-    return None if f.stint.nunique() < 6 else f
-
-
-def _bands(f):
-    """Indicators (laps x 3) of a lap begun within 1, 2-1, 3-2 s of the car ahead."""
-    edges = (0.0,) + PENALTY_BANDS
-    return np.column_stack([((f.gap >= lo) & (f.gap < hi)).to_numpy(float) for lo, hi in zip(edges, edges[1:])])
-
-
-def _nuisance(f):
-    """Lap effects, stint effects and each stint's tyre-age slope (column blocks)."""
-    blocks = [pd.get_dummies(f.LapNumber, prefix="lap", drop_first=True, dtype=float).to_numpy(),
-              pd.get_dummies(f.stint, prefix="st", dtype=float).to_numpy()]
-    stints = f.stint.to_numpy()
-    blocks.append(np.column_stack([(stints == st) * f.age.to_numpy() for st in f.stint.unique()]))
-    return blocks
-
-
-def _identified_fit(blocks, y, k):
-    """Least squares of `y` on the column blocks; (coefficients, standard errors,
-    identified) of the last `k` columns."""
-    x = np.hstack(blocks)
-    pinv = np.linalg.pinv(x)
-    beta = pinv @ y
-    residual = y - x @ beta
-    sigma2 = residual @ residual / max(len(y) - np.linalg.matrix_rank(x), 1)
-    last = list(range(x.shape[1] - k, x.shape[1]))
-    se = np.sqrt(np.clip(np.diag(sigma2 * (pinv @ pinv.T))[last], 0, None))
-    return beta[last], se, np.asarray(estimable(x, last))
 
 
 MAX_WINDOW_STOPS = 3    # stop counts with learned windows
@@ -1082,154 +679,6 @@ def pooled_windows(races):
     return np.array(out) if out else None
 
 
-ROLES = ("SOFT", "MEDIUM", "HARD")      # starting tyre roles (FastF1 labels from 2019)
-ROLE_BANDS = (3, 10, 15)                # grid slots: 1-3, 4-10, 11-15, 16 on
-MIN_ROLE_RACES = 20                     # same-tyre-era races needed for roles; fewer: none
-MIN_ROLE_CARS = 15                      # cars of a role in a window needed for its shift; fewer: 0
-
-
-def start_roles(laps, grid):
-    """Each car of a dry race with its grid slot (`grid`: driver number -> slot),
-    starting tyre role, and, for finishers whose stops were all under green flags
-    and number 1 to MAX_WINDOW_STOPS, each stop's share of the race against the mean
-    of the race's cars with that count: DataFrame band, role, count, shifts (list or
-    None); None for a wet race or one without laps. Measured 2019-2024: within a race
-    and stop count, a car starting on the hard role stops 0.16 of the race later, on
-    the soft role 0.035 earlier."""
-    if "LapNumber" not in laps:
-        return None
-    laps = laps.dropna(subset=["LapNumber"])
-    if laps.empty or "PitInTime" not in laps or wet_session(laps):
-        return None
-    total = int(laps.LapNumber.max())
-    periods = neutral_periods(laps) or []
-    neutral = {lap for start, _, length in periods for lap in range(start, start + length)}
-    rows = []
-    for d, g in laps.groupby(laps.DriverNumber.astype(str)):
-        g = g.sort_values("LapNumber")
-        role = str(g.Compound.iloc[0]).upper()
-        slot = grid.get(d)
-        if role not in ROLES or pd.isna(slot) or not np.isfinite(slot):
-            continue
-        stops = sorted(int(n) for n in g[g.PitInTime.notna() & (g.LapNumber < total)].LapNumber)
-        planned = (g.LapNumber.max() >= total - 1 and 1 <= len(stops) <= MAX_WINDOW_STOPS
-                   and not any(s in neutral or s + 1 in neutral for s in stops))
-        band = int(np.searchsorted(ROLE_BANDS, slot, side="left")) if slot >= 1 else len(ROLE_BANDS)
-        rows.append({"band": band, "role": ROLES.index(role), "count": len(stops) if planned else 0,
-                     "shares": [s / total for s in stops] if planned else None})
-    if not rows:
-        return None
-    f = pd.DataFrame(rows)
-    shifts = []
-    for r in f.itertuples():
-        if r.shares is None:
-            shifts.append(None)
-            continue
-        same = np.array([s for s in f[f["count"] == r.count].shares], dtype=float)
-        shifts.append((np.asarray(r.shares) - same.mean(axis=0)).tolist())
-    return f.assign(shifts=shifts)[["band", "role", "count", "shifts"]]
-
-
-def pooled_roles(races, windows):
-    """(chances 4 x 3, shifts per window x 3) for `simulate` from the races'
-    `start_roles` and the learned `windows`: each grid band's role shares (Laplace
-    smoothed), and each role's mean shift of each stop of a count (0 with fewer than
-    MIN_ROLE_CARS cars); None with fewer than MIN_ROLE_RACES races or no windows."""
-    races = [r for r in races if r is not None]
-    if windows is None or len(races) < MIN_ROLE_RACES:
-        return None
-    f = pd.concat(races, ignore_index=True)
-    chances = np.ones((len(ROLE_BANDS) + 1, len(ROLES)))
-    for band, role in zip(f.band, f.role):
-        chances[band, role] += 1
-    chances /= chances.sum(axis=1, keepdims=True)
-    shifts, offset = [], 0
-    for count in range(1, MAX_WINDOW_STOPS + 1):
-        if offset + count > len(windows):
-            break
-        cars = f[f["count"] == count]
-        for j in range(count):
-            for role in range(len(ROLES)):
-                values = [s[j] for s in cars[cars.role == role].shifts]
-                shifts.append(float(np.mean(values)) if len(values) >= MIN_ROLE_CARS else 0.0)
-        offset += count
-    return chances, np.array(shifts)
-
-
-FRESH_LAPS = 3          # green laps of a new set with their own fresh-tyre peak
-MIN_FRESH_RACES = 10    # same-tyre-era races needed for a peak; fewer: none
-
-
-def fresh_peak(laps):
-    """A dry race's fresh-tyre peak (% of a lap faster, positive) on the 1st, 2nd and
-    3rd flying lap of a set fitted at a stop, beyond the stint's tyre-age line: the
-    `following_penalty` regression (lap, stint and stint-age effects, start gap
-    bands) with an indicator per lap into such a stint. NaN where not identified;
-    None without enough data. Measured 2019-2024 (median over races): about 0.34% on
-    the first flying lap with 13-inch tyres, 0.11% with 18-inch, fading over three
-    laps; drivers push new tyres before managing them, and the new set peaks."""
-    f = _following_frame(laps)
-    if f is None:
-        return None
-    out = laps[laps.PitOutTime.notna()]
-    starts = {(str(d), s): n for d, s, n in zip(out.DriverNumber, out.Stint, out.LapNumber)}
-    into = np.array([n - starts[(d, s)] + 1 if (d, s) in starts else -1
-                     for d, s, n in zip(f.driver_number, f.Stint, f.LapNumber)], dtype=float)
-    marks = np.column_stack([(into == k + 2).astype(float) for k in range(FRESH_LAPS)])
-    if not marks.any():
-        return None
-    beta, _, ok = _identified_fit(_nuisance(f) + [_bands(f), marks], f.y.to_numpy(), FRESH_LAPS)
-    return np.where(ok & (marks.sum(axis=0) > 0), -beta, np.nan)
-
-
-def pooled_fresh_peak(races):
-    """Median per lap of the races' identified peaks (% of a lap). A lap with fewer than
-    MIN_FRESH_RACES identified (finite) estimates gets no peak (0), and so does every
-    lap after it (the peak fades: a later lap is never supported without an earlier
-    one); None when the first lap is unsupported."""
-    races = [np.asarray(r, dtype=float) for r in races if r is not None]
-    if not races:
-        return None
-    values = np.vstack(races)
-    out = np.zeros(values.shape[1])
-    for k in range(values.shape[1]):
-        finite = values[np.isfinite(values[:, k]), k]
-        if len(finite) < MIN_FRESH_RACES:
-            break
-        out[k] = float(np.median(finite))
-    return out if out[0] != 0.0 else None
-
-
-def driver_following_penalties(laps):
-    """Each driver's own following penalty per band (% of a lap) in a dry race, from
-    the `following_penalty` regression with a band effect per driver: DataFrame
-    (driver, band 0-2, penalty, se, laps), identified (driver, band) pairs only;
-    None without enough data."""
-    f = _following_frame(laps)
-    if f is None:
-        return None
-    bands = _bands(f)
-    drivers = sorted(f.driver_number.unique())
-    own = f.driver_number.to_numpy()
-    columns = [(d, b) for d in drivers for b in range(3) if bands[own == d, b].sum() > 0]
-    if not columns:
-        return None
-    x = np.column_stack([(own == d) * bands[:, b] for d, b in columns])
-    beta, se, ok = _identified_fit(_nuisance(f) + [x], f.y.to_numpy(), len(columns))
-    return pd.DataFrame([{"driver": d, "band": b, "penalty": p, "se": s, "laps": int(bands[own == d, b].sum())}
-                         for (d, b), p, s, k in zip(columns, beta, se, ok) if k])
-
-
-def pooled_penalty(races, min_laps=15):
-    """Median per band of the races' identified penalties with at least `min_laps`
-    laps in the band (% of a lap); None without races."""
-    out = []
-    for band in range(3):
-        vals = [r[0][band] for r in races if r is not None and r[1][band] >= min_laps and np.isfinite(r[0][band])]
-        out.append(float(np.median(vals)) if vals else 0.0)
-    return np.array(out) if any(out) else None
-
-
 def follow_quantiles(gaps):
     """5% quantiles of following gaps, the lowest raised to MIN_FOLLOW and the
     highest capped at FOLLOW_CAP; None with fewer than MIN_FOLLOW_LAPS gaps."""
@@ -1238,15 +687,6 @@ def follow_quantiles(gaps):
         return None
     q = np.quantile(np.minimum(gaps, FOLLOW_CAP), np.linspace(0, 1, 21))
     return np.maximum(q, MIN_FOLLOW)
-
-
-def log_pass_rate(laps):
-    """log(passes per racing lap + 0.001) of a dry race; None without a count."""
-    from .laps import race_passes
-    counted = race_passes(laps)
-    if not counted or not counted[1]:
-        return None
-    return float(np.log(counted[0] / counted[1] + 1e-3))
 
 
 def race_wear(laps):

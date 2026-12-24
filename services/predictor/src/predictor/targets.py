@@ -23,8 +23,7 @@ from f1data.labels import load_labels
 
 from .rules import points_positions
 
-# 2025-2026 were held out until the sealed check (2026-11-26, procedure in docs/sealed) and
-# are training data since (owner, 2026-11-27). The guard stays for a future holdout.
+# Seasons no evaluation or fit may read without being told to.
 HOLDOUT_SEASONS = frozenset()
 OUTCOMES = ("win", "other_points", "outside_points", "mechanical", "incident_or_other")
 

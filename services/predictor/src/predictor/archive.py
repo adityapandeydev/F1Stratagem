@@ -26,7 +26,6 @@ NOMINAL_DURATION = {
     "Q": pd.Timedelta(minutes=75), "SQ": pd.Timedelta(minutes=60), "S": pd.Timedelta(minutes=60),
     "R": pd.Timedelta(hours=3), "T": pd.Timedelta(hours=9),
 }
-SESSION_ORDER = ("T", "FP1", "FP2", "FP3", "SQ", "S", "Q", "R")
 
 
 class CutoffViolation(LookupError):
@@ -59,15 +58,10 @@ class Archive:
         sessions["available_at_utc"] = available_at(sessions)
         self.sessions = sessions.sort_values("available_at_utc").reset_index(drop=True)
         self.entrants = pd.read_parquet(reference / "entrants.parquet")
-        history = reference / "qualifying_history.parquet"
-        self.qualifying_history = pd.read_parquet(history) if history.exists() else None
         lists = reference / "entry_lists.parquet"
         self.entry_lists = pd.read_parquet(lists) if lists.exists() else None
         if self.entry_lists is not None:
             self.entry_lists["published_utc"] = pd.to_datetime(self.entry_lists.published_utc, utc=True)
-        if self.qualifying_history is not None:
-            self.qualifying_history["available_at_utc"] = (self.qualifying_history.start_utc + NOMINAL_DURATION["Q"]
-                                                           + PUBLICATION_DELAY["Q"])
 
     def event_sessions(self, event_key):
         return self.sessions[self.sessions.event_key == event_key].sort_values("scheduled_start_utc")
@@ -116,27 +110,9 @@ class ArchiveView:
         self._check(session_id)
         return self.archive._table(session_id, "results").copy()
 
-    def telemetry(self, session_id, driver_number, kind="car_data"):
-        """One driver's raw telemetry of a session: kind "car_data" (speed, throttle,
-        brake, gear, DRS) or "pos_data" (X, Y, Z); None if the archive has none."""
-        self._check(session_id)
-        if kind not in ("car_data", "pos_data"):
-            raise ValueError(kind)
-        path = self.archive.root / "sessions" / session_id[:4] / session_id / "source" / kind / f"driver-{driver_number}.parquet"
-        return pd.read_parquet(path) if path.exists() else None
-
     def entrants(self, session_id):
         self._check(session_id)
         return self.archive.entrants[self.archive.entrants.session_id == session_id].copy()
-
-    def qualifying_history(self):
-        """Qualifying times before the FastF1 archive (Jolpica, one row per driver per
-        event) available at the cutoff; empty if the reference build has none."""
-        history = self.archive.qualifying_history
-        if history is None:
-            return pd.DataFrame(columns=["event_key", "season", "circuit_id", "driver_id", "lineage_id",
-                                         "q1_seconds", "q2_seconds", "q3_seconds", "start_utc", "available_at_utc"])
-        return history[history.available_at_utc <= self.cutoff].copy()
 
     def standings(self, season):
         """Drivers' points from races and sprints of `season` available at the cutoff.

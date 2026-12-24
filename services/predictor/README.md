@@ -12,10 +12,11 @@ flowchart LR
     view --> pace["laps, program, pace"]
     pace --> quali["practice_facts,<br/>qualifying_form"]
     pace --> race["race, race_sim,<br/>battles, retirements"]
-    race --> part["partitioned, race_day,<br/>race_learning, conditions"]
-    quali --> route["evaluation<br/>routes and scores"]
+    race --> part["evidence, mixtures,<br/>race_day, race_learning,<br/>conditions"]
+    quali --> route["models<br/>which one serves when"]
     part --> route
-    route --> week["live, weekend, shadow"]
+    route --> week["routes, live, weekend"]
+    route --> eval["evaluation"]
     week --> led[("ledger")]
     led --> pub["publish"]
 ```
@@ -49,7 +50,8 @@ flowchart LR
 | `race_sim`, `kernels/race` | What a race needs (passing, stops, wear, neutralisations) and the lap-by-lap simulation in Rust |
 | `battles` | Each driver's attack and defence |
 | `retirements` | Retirement chances by circuit and team |
-| `partitioned` | Weekend evidence; the race forecasts of each moment |
+| `evidence` | What the weekend has shown about race pace |
+| `mixtures` | The race forecast pooled from two models, with the weekend's evidence and the values of the race day |
 | `race_day`, `race_learning` | Values set per season from real races, and how they follow new races |
 | `conditions` | The dry and rain versions; the rain forecast |
 
@@ -59,9 +61,10 @@ flowchart LR
 |---|---|
 | `championship`, `season` | Points and standings; the rest of a season simulated |
 | `forecast`, `baselines` | The forecast every model returns; the simple reference forecasts |
-| `evaluation`, `calibration` | Which model serves which moment; forecasts of past seasons, scores and comparisons |
+| `models` | Which model serves which moment, and how each is built |
+| `evaluation`, `calibration` | Forecasts of past seasons, scores and comparisons |
 | `fitcache` | Saved settings |
-| `live`, `shadow`, `weekend` | Cutoffs and windows; the forecast plan; season pack, captures and scores |
+| `routes`, `live`, `weekend` | What is forecast and when; cutoffs and windows; season pack, captures and scores |
 | `ledger`, `publish` | The forecast ledger; the documents for the website |
 | `cli` | Commands |
 

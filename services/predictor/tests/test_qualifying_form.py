@@ -7,8 +7,8 @@ import pandas as pd
 import pytest
 
 from predictor import qualifying_form as form
-from predictor.evaluation import CHAMPIONS, PREVIOUS_CHAMPIONS, model_registry
 from predictor.fitcache import _fit_name
+from predictor.models import model_registry
 
 EVENTS = {"2023-01": "a", "2023-02": "b", "2024-01": "a", "2024-02": "b"}
 
@@ -123,15 +123,14 @@ def test_the_fit_finds_a_miss_that_follows_a_fact_and_pulls_noise_to_nothing():
     assert row[form.FACTS[5]] == pytest.approx(0.1 * 4000 / 4300, abs=0.003) and row.drop(form.FACTS[5]).abs().max() < 0.002
 
 
-def test_the_corrected_champions_keep_their_saved_fits(monkeypatch):
-    registry = model_registry()
-    router, before = registry["champion"](), registry["champion_b"]()
-    assert set(CHAMPIONS) == set(PREVIOUS_CHAMPIONS)
-    for route in CHAMPIONS:
-        now, old = router.models[route], before.models[route]
-        assert isinstance(now, form.FormPaceModel) and now.name.endswith("-form-x4") and now.fixes == old.fixes
-        assert _fit_name(now) == _fit_name(old) and now.options() == old.options()
-        assert pickle.loads(pickle.dumps(now)).name == now.name
+def test_the_qualifying_models_share_the_fits_of_the_pace_model_without_the_correction(monkeypatch):
+    routes = model_registry()["champion"]().models
+    fits = {"pre_weekend": "pace:v3wruqwt-rps-x4", "after_session": "pace:v3wrqwt-rp-x4",
+            "pre_weekend_wet": "pace:v3wrqwt-rp-x4", "after_session_wet": "pace:v3wrqwt-rp-x4"}
+    assert {route: _fit_name(model) for route, model in routes.items()} == fits
+    assert routes["after_session"].options() == routes["after_session_wet"].options()
+    for now in routes.values():
+        assert isinstance(now, form.FormPaceModel) and pickle.loads(pickle.dumps(now)).name == now.name
     monkeypatch.setattr(form.PaceModel, "distribution", lambda self, view, x: (np.zeros(3), np.eye(3)))
     monkeypatch.setattr(form, "correction", lambda view, x, mean, circuit: np.array([1.0, 2.0, 3.0]))
     mean, cov = now.distribution(None, _example())

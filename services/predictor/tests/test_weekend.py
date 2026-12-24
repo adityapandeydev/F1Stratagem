@@ -1,4 +1,4 @@
-"""The shadow plan, the forecast ledger and the live weekend helpers (no archive needed)."""
+"""The forecast routes, the forecast ledger and the live weekend helpers (no archive needed)."""
 
 import io
 import json
@@ -8,219 +8,93 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from predictor import live, shadow, weekend
+from predictor import live, routes, weekend
 from predictor.ledger import GENESIS, Ledger, backup, canonical, sha256_bytes
 
 
 def _entry(batch=3, **extra):
     return {"event_key": "2027-05", "session_type": "R", "cutoff_label": "last", "condition": "dry",
-            "role": "serving", "model": "race_champion", "batch": batch, "kind": "live", "issuance": "i1",
+            "model": "race_champion", "batch": batch, "kind": "live", "issuance": "i1",
             "issued_at_utc": "2027-05-02T16:00:00+00:00",
             "forecast": {"position_probs": [[0.5, 0.5], [0.5, 0.5]]}, **extra}
 
 
-def test_the_plan_forecasts_every_route_with_three_batches_and_its_challengers():
-    from predictor.evaluation import model_registry
-    assert shadow.models("R", "after_grid") == [("serving", "race_champion"),
-                                                ("challenger", "race_mix3ffnps51aps5gofs"),
-                                                ("diagnostic", "race_mix3ffnps51aps5gof"),
-                                                ("diagnostic", "race_champion_b")]
-    assert shadow.models("Q", "last") == [("serving", "champion"), ("diagnostic", "champion_b")]
-    assert shadow.models("Q", "pre_weekend") == [("serving", "champion"), ("diagnostic", "champion_b")]
-    assert shadow.models("R", "pre_weekend") == [("serving", "race_champion"), ("diagnostic", "race_champion_b")]
-    assert shadow.models("R", "pre_weekend", "2026-12-22") == [("serving", "race_champion")]
-    # reviews 2026-12-02 and 2026-12-03: three challengers on the race's last route, each
-    # compared with serving on its own
-    assert shadow.models("R", "last") == [("serving", "race_champion"), ("challenger", "race3ffnps5o"),
-                                          ("challenger", "race_champion_vof"), ("challenger", "race_champion_e"),
-                                          ("diagnostic", "race_champion_b")]
-    # both sessions in both conditions, races dry only before 2026-12-24; every model in every seed batch
-    assert len(shadow.slots("Q", "pre_weekend")) == 2 * 2 * 3 and len(shadow.slots("Q", "last")) == 2 * 2 * 3
-    assert len(shadow.slots("R", "after_grid")) == 4 * 2 * 3 and len(shadow.slots("R", "after_grid", "2026-12-18")) == 3 * 3
-    assert len(shadow.slots("R", "last")) == 5 * 2 * 3 and len(shadow.slots("R", "last", "2026-12-23")) == 5 * 3
-    assert ("diagnostic", "race_champion_a") in shadow.models("R", "last", "2026-12-18")
-    assert len(shadow.slots("R", "last", "2026-12-14")) == 4 * 3
-    assert len(shadow.slots("R", "last", "2026-12-02")) == 3 * 3          # the plans before
-    assert len(shadow.slots("R", "last", "2026-11-30")) == 2 * 3
-    for plan in shadow.PLANS:
-        for session_type, label in shadow.ROUTES:
-            models = [m for _, m in shadow.models(session_type, label, plan)]
-            assert models[0] == shadow.SERVING[session_type] and len(set(models)) == len(models)
-        assert set(shadow.all_models(plan)) <= set(model_registry())
+def test_every_route_is_forecast_in_both_conditions_with_three_batches():
+    from predictor.models import model_registry
+    for session_type, label in routes.ROUTES:
+        slots = routes.slots(session_type, label)
+        assert {(s.condition, s.batch) for s in slots} == {(c, b) for c in ("dry", "wet") for b in (3, 4, 5)} and len(slots) == 6
+        assert {s.model for s in slots} == {routes.MODELS[session_type]}
+    assert set(routes.MODELS.values()) <= set(model_registry())
 
 
-def test_live_pack_shares_driver_offset_models_and_keeps_old_control_separate():
-    from predictor.evaluation import model_registry, ChampionRouter
+def test_the_pack_holds_a_model_its_routes_share_once():
+    from predictor.models import model_registry
     registry = model_registry()
-    for session, cutoff in shadow.ROUTES:
-        pack = weekend._pack_models(registry, session, cutoff)
-        for model in pack.values():
-            routes = model.models.values() if isinstance(model, ChampionRouter) else [model]
-            for route in routes:
-                for component in getattr(route, "components", [route]):
-                    pace = getattr(component, "pace", component)
-                    assert pace.fixes == {"P4"} and pace.name.endswith("-x4")
-        if (session, cutoff) == ("R", "pre_weekend"):
-            now, old = (pack[name].models["pre_weekend"] for name in ("race_champion", "race_champion_b"))
-            assert (now.name, old.name) == ("race:mix3fwp2apkwf-x4", "race:mix3fwp2apk-x4")
-            assert all(a is b for a, b in zip(now.components, old.components, strict=True))
-        if (session, cutoff) == ("R", "after_practice"):
-            routes = pack["race_champion"].models
-            assert routes["after_practice"].practice and not routes["pre_weekend"].practice
-            for after, before in zip(routes["after_practice"].components, routes["pre_weekend"].components, strict=True):
-                assert after is not before and after.settings_cutoff == "pre_weekend" and before.settings_cutoff is None
-            assert weekend._nodes(pack["race_champion"], cutoff) == routes["after_practice"].components
-        if (session, cutoff) == ("R", "last"):
-            simulator, simple = pack["race_champion"].models["last"].components
-            old = pack["race_champion_b"].models["last"]
-            assert old.name == "race:partition-v1-x4" and not old.race_day
-            assert old.components[0] is simulator and old.components[1] is simple
-            assert pack["race_champion"].models["last"].race_day
-            assert pack["race_champion_e"].models["last"].components[0] is simulator
-            assert pack["race3ffnps5o"] is not simulator
-            assert pack["race_champion_e"].models["last"].components[1] is simple
-    for name in ("champion", "race_champion"):
-        current, tested, original = (registry[name + suffix]() for suffix in ("", "_x4", "_legacy"))
-        assert current.name == name and original.name == name + "_legacy"
-        if name == "race_champion":
-            assert current.champions == {**tested.champions, "pre_weekend": "race_mix3fwp2apkwf",
-                                         "last": "race_mix_partition_v2",
-                                         "after_session": "race_mix3ffnps51aps5ko",
-                                         "after_grid": "race_mix_partition_v2g",
-                                         "after_practice": "race_mix3fwp2apkwfe"}
-            current = registry["race_champion_a"]()
-        assert current.champions == tested.champions == original.champions
-        for key, route in current.models.items():
-            assert route.name == tested.models[key].name == original.models[key].name + "-x4"
+    router = weekend._share(registry["race_champion"]())
+    after, before = router.models["after_practice"], router.models["pre_weekend"]
+    assert after.practice and not before.practice
+    for a, b in zip(after.components, before.components, strict=True):       # their settings differ: never one
+        assert a is not b and a.settings_cutoff == "pre_weekend" and b.settings_cutoff is None
+    assert weekend._nodes(router, "after_practice") == after.components
+    router = weekend._share(registry["champion"]())
+    assert router.models["pre_weekend_wet"] is router.models["after_session_wet"]
+    model = type("M", (), {})
+    twins = [model(), model(), model()]
+    for m, name in zip(twins, "aab"):
+        m.name = name
+    routed = weekend._share(type("R", (), {"models": dict(enumerate(twins))})())
+    assert routed.models[0] is routed.models[1] is not routed.models[2]
 
 
-def test_the_challenger_router_differs_from_serving_only_at_last():
-    """Review 2026-12-02: where serving falls back (the grid not observed at 'last') the
-    challenger falls back to the same champion; it differs only where it was tested."""
-    from predictor.evaluation import RACE_CHAMPIONS, model_registry
-    router = model_registry()["race_champion_vof"]()
-    assert router.name == "race_champion_vof"
-    assert router.champions == {**RACE_CHAMPIONS, "last": "race_mix3ffnps51aps5vof"}
-    assert [c.name for c in router.models["last"].components] == ["race:v3ffnps5o-x4", "race:v1aps5vof-x4"]
-    assert router.models["last"].components[1].pace.dry_evolution
-    example = type("E", (), {"cutoff_label": "last", "condition": "dry"})()
-    router._grid_observed = lambda view, e: False
-    assert router.route(example, None) == "after_session"
-    router._grid_observed = lambda view, e: True
-    assert router.route(example, None) == "last"
-
-
-def test_the_driver_battles_router_differs_from_serving_only_in_its_simulator_at_last():
-    """Review 2026-12-03: race_champion_e is serving with each driver's attack and defence
-    in the simulator half at 'last'; it falls back like serving."""
-    from predictor.evaluation import RACE_CHAMPIONS, model_registry
-    router = model_registry()["race_champion_e"]()
-    assert router.champions == {**RACE_CHAMPIONS, "last": "race_mix3ffnps5e1aps5of"}
-    sim, simple = router.models["last"].components
-    assert sim.name == "race:v3ffnps5oe-x4" and sim.driver_battles
-    assert simple.name == "race:v1aps5of-x4" and not getattr(simple, "driver_battles", False)
-    served = model_registry()["race_mix3ffnps51aps5of"]().components[0]
-    assert not served.driver_battles
-    assert all(not getattr(m, "driver_battles", False) for k, m in router.models.items() if k != "last")
-
-
-def test_an_issuance_is_judged_by_the_plan_it_was_captured_under():
-    """Review 2026-12-02: entries of the plan before (no 'plan' recorded) stay official
-    under that plan; under the current one the second challenger's slots are needed."""
-    old = [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
-                  issuance="old") for s in shadow.slots("R", "last", "2026-11-30")]
-    assert all("plan" not in e for e in old) and weekend.official_issuance(old, "R", "last") == "old"
-    new = [{**e, "issuance": "new", "plan": shadow.PLAN, "issued_at_utc": "2027-05-02T17:00:00+00:00"}
-           for e in old]
-    assert weekend.official_issuance(old + new, "R", "last") == "old"            # the new plan's second challenger lacks
-    full = [{**e, "plan": shadow.PLAN, "issued_at_utc": "2027-05-02T17:00:00+00:00"}
-            for e in _route("R", "last", issuance="new")]
-    assert weekend.official_issuance(old + full, "R", "last") == "new"
-
-
-def _scores(tmp_path, skip=()):
+def _scores(tmp_path, skip=(), outcome=1.0):
     """Ledger entries and scores of one live official issuance of the race's last route;
-    `skip`: (model, batch) pairs whose score is missing."""
+    `skip`: batches whose score is missing."""
     ledger = Ledger(tmp_path / "forecasts")
-    rps = {"race_champion": 0.100, "race3ffnps5o": 0.102, "race_champion_vof": 0.099, "race_champion_e": 0.0995, "race_champion_b": 0.101}
-    for s in shadow.slots("R", "last"):
-        entry = _entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
-                       plan=shadow.PLAN)
+    for s in routes.slots("R", "last"):
+        entry = _entry(batch=s.batch, cutoff_label="last", condition=s.condition, model=s.model, plan=routes.PLAN)
         ledger.append(entry)
-        if s.condition == "dry" and (s.model, s.batch) not in skip:        # the race was dry
+        if s.condition == "dry" and s.batch not in skip:        # the race was dry
             ledger.log("scores", 2027, {**{k: v for k, v in entry.items() if k in weekend.SCORE_KEY},
-                                        "result_version": "A", "rps": rps[s.model] + 0.001 * (s.batch - 4),
-                                        "outcome_log_loss": 1.0, "scored_utc": "2027-05-03T18:00:00+00:00"})
+                                        "result_version": "A", "rps": 0.1 + 0.001 * (s.batch - 4),
+                                        "outcome_log_loss": outcome, "scored_utc": "2027-05-03T18:00:00+00:00"})
 
 
-def test_the_report_compares_each_challenger_with_serving_on_its_own(tmp_path):
+def test_the_report_has_the_mean_score_of_the_seed_batches_or_what_is_missing(tmp_path):
     _scores(tmp_path)
-    table = weekend.report(tmp_path, 2027).set_index("model")
-    assert list(table.role) == ["serving", "challenger", "challenger", "challenger", "diagnostic"]
-    assert table.loc["race_champion", "status"] == "complete"
-    for model, diff in (("race3ffnps5o", 0.002), ("race_champion_vof", -0.001), ("race_champion_e", -0.0005)):
-        assert table.loc[model, "status"] == "paired" and table.loc[model, "paired_live"]
-        assert table.loc[model, "minus_serving_rps"] == pytest.approx(diff)
+    row, = weekend.report(tmp_path, 2027).itertuples()
+    assert (row.event_key, row.route, row.status) == ("2027-05", "R last", "complete")
+    assert row.rps == pytest.approx(0.1) and row.outcome_log_loss == 1.0
     text = (tmp_path / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
-    assert "challenger race3ffnps5o: paired live weekends 1" in text
-    assert "challenger race_champion_vof: paired live weekends 1" in text
-    assert "challenger race_champion_e: paired live weekends 1" in text
-
-
-def test_a_missing_batch_names_the_comparison_it_leaves_incomplete(tmp_path):
-    _scores(tmp_path, skip={("race_champion_vof", 4)})
-    table = weekend.report(tmp_path, 2027).set_index("model")
-    assert table.loc["race3ffnps5o", "status"] == "paired"
-    vof = table.loc["race_champion_vof"]
-    assert not vof.paired_live and np.isnan(vof.minus_serving_rps)
-    assert vof.status == "incomplete: race_champion_vof lacks batches [4]"
-    _scores(tmp_path / "s", skip={("race_champion", 5)})
-    table = weekend.report(tmp_path / "s", 2027).set_index("model")
-    assert all(table.loc[m, "status"] == "incomplete: serving lacks batches [5]"
-               for m in ("race3ffnps5o", "race_champion_vof", "race_champion_e"))
-    text = (tmp_path / "s" / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
-    assert "2027-05: incomplete: serving lacks batches [5]" in text
+    assert "1 of 1 weekends complete; mean RPS 0.1000" in text
+    _scores(tmp_path / "missing", skip={5})
+    row, = weekend.report(tmp_path / "missing", 2027).itertuples()
+    assert row.status == "incomplete: batches [3, 4] scored, not [3, 4, 5]" and np.isnan(row.rps)
+    _scores(tmp_path / "no_outcome", outcome=None)
+    row, = weekend.report(tmp_path / "no_outcome", 2027).itertuples()
+    assert row.status == "incomplete: outcome_log_loss not finite in batches [3, 4, 5]" and row.rps == pytest.approx(0.1)
 
 
 def test_a_score_counts_only_with_the_exact_batches_and_finite_values():
-    """Review 2026-12-02: [0.1, NaN, 0.3] gave a mean of two batches and [3, 4, 5, 6] no reason."""
-    frame = lambda batches, rps, outcome=1.0: pd.DataFrame({"batch": batches, "rps": rps,
-                                                           "outcome_log_loss": outcome})
-    means, batches, reasons, _ = weekend._batch_means(frame([3, 4, 5], [0.1, np.nan, 0.3]))
-    assert np.isnan(means["rps"]) and reasons == ["RPS not finite in batches [4]"]
-    means, _, reasons, _ = weekend._batch_means(frame([3, 4, 5, 6], [0.1] * 4))
-    assert np.isnan(means["rps"]) and reasons == ["unexpected batches [6]"]
-    means, _, reasons, _ = weekend._batch_means(frame([3, 4, 4, 5], [0.1] * 4))
-    assert np.isnan(means["rps"]) and reasons == ["batches scored more than once [4]"]
-    means, _, reasons, no_outcome = weekend._batch_means(frame([3, 4, 5], [0.1, 0.2, 0.3], [1.0, np.inf, 1.0]))
-    assert means["rps"] == pytest.approx(0.2) and np.isnan(means["outcome_log_loss"]) and not reasons
-    assert no_outcome == [4]
+    frame = lambda batches, rps, outcome=1.0, kind="R": pd.DataFrame(
+        {"batch": batches, "rps": rps, "outcome_log_loss": outcome, "session_type": kind})
+    means, batches, problems = weekend._batch_means(frame([3, 4, 5], [0.1, np.nan, 0.3]))
+    assert np.isnan(means["rps"]) and problems == ["rps not finite in batches [4]"]
+    for wrong in ([3, 4, 5, 6], [3, 4, 4, 5], [3, 4]):
+        means, _, problems = weekend._batch_means(frame(wrong, [0.1] * len(wrong)))
+        assert np.isnan(means["rps"]) and problems == [f"batches {wrong} scored, not [3, 4, 5]"]
+    means, _, problems = weekend._batch_means(frame([3, 4, 5], [0.1, 0.2, 0.3], [1.0, np.inf, 1.0]))
+    assert means["rps"] == pytest.approx(0.2) and problems == ["outcome_log_loss not finite in batches [4]"]
+    assert weekend._batch_means(frame([3, 4, 5], [0.1, 0.2, 0.3], np.nan, "Q"))[2] == []       # qualifying has no outcomes
 
 
-def test_a_pair_without_its_outcome_guardrail_is_reported_as_rps_only(tmp_path):
-    _scores(tmp_path)
-    rows = Ledger(tmp_path / "forecasts").read("scores", 2027)
-    target = next(r for r in rows if r["model"] == "race_champion_vof" and r["batch"] == 5)
-    Ledger(tmp_path / "forecasts").log("scores", 2027, {**target, "outcome_log_loss": None})
-    table = weekend.report(tmp_path, 2027).set_index("model")
-    vof = table.loc["race_champion_vof"]
-    assert not vof.paired_live and vof.minus_serving_rps == pytest.approx(-0.001)
-    assert vof.status == "RPS only (not counted): race_champion_vof outcome log loss not finite in batches [5]"
-    assert table.loc["race3ffnps5o", "status"] == "paired"
-
-
-def test_a_later_plan_slot_on_the_same_inputs_keeps_the_earlier_official_forecast():
-    """Review 2026-12-02: one new-plan slot appended to an issuance the old plan completed
-    (then an interruption) must not undo it; complete under the new plan, it is judged by it.
-    Pinned to the 2026-11-30 -> 2026-12-02 transition it was written for."""
-    old = [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
-                  issuance="same") for s in shadow.slots("R", "last", "2026-11-30")]
-    one = [_entry(batch=3, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="same",
-                  plan="2026-12-02", issued_at_utc="2027-05-02T16:30:00+00:00")]
-    assert weekend.official_plan(old + one, "R", "last") == ("same", "2026-11-30")
-    rest = [_entry(batch=b, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="same",
-                   plan="2026-12-02", issued_at_utc="2027-05-02T16:31:00+00:00") for b in (4, 5)]
-    assert weekend.official_plan(old + one + rest, "R", "last") == ("same", "2026-12-02")
+def test_a_partial_capture_never_makes_an_older_issuance_official_again():
+    """A complete at 10:00, B at 11:00; an entry appended to A at 12:00 completes nothing, so B
+    stays official."""
+    a = _route("R", "last", issuance="A", issued="2027-05-02T10:00:00+00:00")
+    b = _route("R", "last", issuance="B", issued="2027-05-02T11:00:00+00:00")
+    late = _route("R", "last", issuance="A", issued="2027-05-02T12:00:00+00:00")[:1]
+    assert weekend.official_issuance(a + b + late, "R", "last") == "B"
 
 
 def _two_weekends():
@@ -239,7 +113,6 @@ def _scheduled(tmp_path, monkeypatch, coverage="2027-04-01"):
 
 
 def test_the_report_lists_every_owed_route_even_without_scores(tmp_path, monkeypatch):
-    """Review 2026-12-02: a route with no current scores never entered the report."""
     _scheduled(tmp_path, monkeypatch)
     _scores(tmp_path)                                    # 2027-05 R last: captured and scored
     ledger = Ledger(tmp_path / "forecasts")
@@ -249,19 +122,18 @@ def test_the_report_lists_every_owed_route_even_without_scores(tmp_path, monkeyp
     for e in _route("R", "after_grid"):                  # 2027-05 R after grid: captured, no result yet
         ledger.append(e)
     table = weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-20", tz="UTC"))
-    state = {(r.event_key, r.route): r.status for r in table.itertuples() if r.role is None or pd.isna(r.role)}
+    state = {(r.event_key, r.route): r.status for r in table.itertuples()}
+    assert state[("2027-05", "R last")] == "complete"
     assert state[("2027-05", "Q last")] == "captured, scores missing"
     assert state[("2027-05", "R after_grid")] == "awaiting result"
     assert state[("2027-05", "Q pre_weekend")] == "missed: no official capture"
     assert all(state[("2027-06", route)] == "missed: no official capture"
                for route in ("Q pre_weekend", "Q last", "R pre_weekend", "R after_practice", "R last", "R after_grid"))
     text = (tmp_path / "forecasts" / "reports" / "2027.md").read_text(encoding="utf-8")
-    assert "2027-06: missed: no official capture" in text
+    assert "0 of 2 weekends complete" in text and "missed: no official capture" in text
 
 
 def test_the_saved_race_forecast_keeps_its_outcome_vector():
-    """Review 2026-12-02: the rounds 21-23 gates compare outcome vectors, which the standard
-    writer did not save."""
     from predictor.evaluation import forecast_rows
     from predictor.forecast import Forecast
     probs = np.array([[0.7, 0.3], [0.3, 0.7]])
@@ -284,8 +156,8 @@ def test_a_key_is_written_once_and_the_chain_verifies(tmp_path):
     assert ledger.append(_entry()) is None                    # the same key: kept as it was
     second = ledger.append(_entry(batch=4))
     assert second["prev_sha256"] == first["sha256"]
-    assert ledger.keys(2027) == {("2027-05", "R", "last", "dry", "serving", "race_champion", 3, "i1"),
-                                 ("2027-05", "R", "last", "dry", "serving", "race_champion", 4, "i1")}
+    assert ledger.keys(2027) == {("2027-05", "R", "last", "dry", "race_champion", 3, "i1"),
+                                 ("2027-05", "R", "last", "dry", "race_champion", 4, "i1")}
     assert ledger.append(_entry(issuance="i2")) is not None   # the same slot on new inputs: a new issuance
     assert ledger.verify(2027) == []
 
@@ -313,7 +185,7 @@ def test_inputs_are_stored_once_by_content_and_checked(tmp_path):
     ledger.append(_entry(inputs={"reference_tables": {"events": digest}}))
     assert ledger.verify(2027) == []
     stored = next(ledger.inputs.iterdir())
-    stored.write_bytes(b"damaged, same name")                 # review 2026-11-30: the content is checked
+    stored.write_bytes(b"damaged, same name")                 # the content is checked
     assert any("not stored intact" in p for p in ledger.verify(2027))
     stored.unlink()
     assert any("not stored intact" in p for p in ledger.verify(2027))
@@ -375,8 +247,8 @@ def test_each_weekend_has_the_cutoffs_of_its_own_sessions(monkeypatch):
     sprint = normal.assign(session_type=["FP1", "SQ", "S", "Q", "R"])
     start = normal.scheduled_start_utc
     for kind in ("Q", "R"):
-        assert [live.closes(normal, "2027-05", kind, label) for label in shadow.EARLY] == [start[1] + half, start[2] + half, None]
-        assert [live.closes(sprint, "2027-05", kind, label) for label in shadow.EARLY] == [start[1] + half, None, start[2] + half]
+        assert [live.closes(normal, "2027-05", kind, label) for label in routes.EARLY] == [start[1] + half, start[2] + half, None]
+        assert [live.closes(sprint, "2027-05", kind, label) for label in routes.EARLY] == [start[1] + half, None, start[2] + half]
     # FP3 cancelled: the forecast after FP2 is the one after the latest practice
     assert live.closes(normal, "2027-05", "Q", "after_FP2", {"2027-05-3"}) is None
     monkeypatch.setattr(evaluation, "select_cutoff", lambda archive, event, label, before: Cutoff(event, label, start[1], "x"))
@@ -387,17 +259,15 @@ def test_each_weekend_has_the_cutoffs_of_its_own_sessions(monkeypatch):
 
 
 def test_forecasts_after_earlier_sessions_use_the_pack_of_the_latest_one():
-    assert shadow.pack_label("Q", "after_SQ") == "last" and shadow.pack_label("R", "after_FP1") == "after_practice"
-    assert shadow.packs() == (("Q", "pre_weekend"), ("Q", "last"), ("R", "pre_weekend"), ("R", "after_practice"),
+    assert routes.pack_label("Q", "after_SQ") == "last" and routes.pack_label("R", "after_FP1") == "after_practice"
+    assert routes.packs() == (("Q", "pre_weekend"), ("Q", "last"), ("R", "pre_weekend"), ("R", "after_practice"),
                               ("R", "last"), ("R", "after_grid"))
-    from predictor.evaluation import RACE_CHAMPIONS, ChampionRouter
+    from predictor.models import RACE_CHAMPIONS, ChampionRouter
     router = ChampionRouter.__new__(ChampionRouter)
     router.champions = RACE_CHAMPIONS
     view = type("V", (), {"sessions": pd.DataFrame({"event_key": ["2027-05"], "session_type": ["FP1"]})})()
-    for label in (*shadow.EARLY, "after_practice"):
+    for label in (*routes.EARLY, "after_practice"):
         assert router.route(type("E", (), {"event_key": "2027-05", "cutoff_label": label, "condition": "dry"})(), view) == "after_practice"
-        assert all(name in dict(shadow.models(kind, shadow.pack_label(kind, label))).values()
-                   for kind in ("Q", "R") for _, name in shadow.models(kind, label) if (kind, label) != ("Q", "after_practice"))
 
 
 def test_the_race_forecast_after_practice_is_made_at_the_moment_of_the_qualifying_forecast(monkeypatch):
@@ -518,13 +388,12 @@ def test_a_rehearsal_clock_set_back_unlinks_the_sessions_not_yet_available(tmp_p
 def _route(session_type, label, kind="live", issuance="i1", issued="2027-05-02T16:00:00+00:00", skip=()):
     """Entries of every prescribed slot of a route under one issuance."""
     return [_entry(batch=s.batch, session_type=session_type, cutoff_label=label, condition=s.condition,
-                   role=s.role, model=s.model, kind=kind, issuance=issuance, issued_at_utc=issued)
-            for n, s in enumerate(shadow.slots(session_type, label)) if n not in skip]
+                   model=s.model, kind=kind, issuance=issuance, issued_at_utc=issued)
+            for n, s in enumerate(routes.slots(session_type, label)) if n not in skip]
 
 
 def test_the_official_forecast_is_the_latest_issuance_with_every_slot_live():
-    """Review 2026-11-30: a weekend counts through one input state, every model and
-    seed batch live on it; an incomplete or interrupted later issuance does not replace
+    """A weekend counts through one input state, every condition and seed batch live on it; an incomplete or interrupted later issuance does not replace
     an earlier complete one, and a complete later one (a revised final grid) does."""
     first = _route("R", "after_grid", issuance="final", issued="2027-05-03T11:30:00+00:00")
     partial = _route("R", "after_grid", issuance="revised", issued="2027-05-03T12:10:00+00:00", skip={0})
@@ -587,7 +456,7 @@ def _listed(numbers, seats):
 
 
 def test_a_listed_car_number_is_read_as_printed_and_a_shared_number_stops_the_capture():
-    """Review 2026-11-30: a change from 3 to 33 is 33 (the extractor leaves footnote
+    """A change from 3 to 33 is 33 (the extractor leaves footnote
     superscripts out); two drivers on one number are refused before forecasting."""
     numbers = [str(n) for n in range(1, 11)]
     seats = [None] * 10
@@ -613,7 +482,7 @@ def test_a_listed_driver_without_any_car_number_stops_the_roster_with_the_driver
 
 
 def test_a_newer_session_without_a_number_does_not_hide_an_older_valid_number():
-    """Review 2026-12-08: a returning driver (77 in the previous race) whose current session row and printed number
+    """A returning driver (77 in the previous race) whose current session row and printed number
     are missing keeps 77; the refusal stays for a driver with no usable number anywhere."""
     numbers = [str(n) for n in range(1, 11)]
     seats = [None] * 10
@@ -683,9 +552,9 @@ def _scorable(tmp_path, monkeypatch):
     and stubs for the archive's classification and wetness; returns the stub state."""
     monkeypatch.delenv(weekend.BACKUP_ENV, raising=False)
     ledger = Ledger(tmp_path / "forecasts")
-    for s in shadow.slots("Q", "pre_weekend"):
+    for s in routes.slots("Q", "pre_weekend"):
         ledger.append(_entry(batch=s.batch, session_type="Q", cutoff_label="pre_weekend", condition=s.condition,
-                             role=s.role, model=s.model, cutoff_time_utc="2027-05-01T09:59:00+00:00",
+                             model=s.model, cutoff_time_utc="2027-05-01T09:59:00+00:00",
                              provenance={"draws": 100, "seed": 1}, inputs={"band_rank": [1, 2]},
                              forecast={"driver_numbers": ["1", "2"], "driver_ids": ["a", "b"],
                                        "position_probs": [[0.7, 0.3], [0.3, 0.7]], "outcome_probs": None,
@@ -704,30 +573,30 @@ def _scorable(tmp_path, monkeypatch):
 
 
 def test_the_current_scores_follow_the_result_observed_last_even_a_reinstated_one(tmp_path, monkeypatch):
-    """Review 2026-11-30 (third): A -> B -> A left B current (A's rows were skipped as
-    scored); a revised qualifying condition left dry and wet rows both current."""
+    """After A -> B -> A the current result is A, though its rows are already scored; a revised
+    condition leaves the rows of one condition current."""
     state = _scorable(tmp_path, monkeypatch)
     quiet = lambda *a: None
     current = lambda: weekend.season_scores(tmp_path, 2027)
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
     first = set(current().result_version)
-    assert len(current()) == 6 and set(current().condition) == {"dry"}        # serving and the rule before it
+    assert len(current()) == 3 and set(current().condition) == {"dry"}
     state["target"] = state["B"]
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
-    assert len(current()) == 6 and set(current().result_version) != first
+    assert len(current()) == 3 and set(current().result_version) != first
     state["target"] = state["A"]
     assert weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)["scored"] == 0      # A's rows are there
-    assert set(current().result_version) == first and len(current()) == 6
+    assert set(current().result_version) == first and len(current()) == 3
     state["wet"] = True
     weekend.score(tmp_path, "2027-05", fetch=False, log=quiet)
-    assert len(current()) == 6 and set(current().condition) == {"wet"}
+    assert len(current()) == 3 and set(current().condition) == {"wet"}
     report = pd.read_csv(tmp_path / "forecasts" / "reports" / "2027.csv")
-    assert len(report) == 1 and report.serving_rps.notna().all()
-    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 18
+    assert len(report) == 1 and report.rps.notna().all()
+    assert len(Ledger(tmp_path / "forecasts").read("scores", 2027)) == 9
 
 
 def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_path, monkeypatch):
-    """Review 2026-11-30 (third): with a valid older result on disk, a refresh that
+    """With a valid older result on disk, a refresh that
     failed must not pass as success."""
     _scorable(tmp_path, monkeypatch)
 
@@ -740,14 +609,14 @@ def test_a_failed_result_refresh_scores_the_archive_and_asks_for_a_retry(tmp_pat
                     {"step": "reference build", "ok": True, "seconds": 30, "detail": ""}]
     monkeypatch.setattr(weekend, "LiveFetch", Failing)
     attempt = weekend.score(tmp_path, "2027-05", log=lambda *a: None)
-    assert attempt["scored"] == 6                                  # the archived result is still scored
+    assert attempt["scored"] == 3                                  # the archived result is still scored
     assert weekend.retry_steps(attempt) == ["fastf1 refresh Q: HTTP 503 from the provider"]
     observed = weekend.observed_results(tmp_path, 2027)[("2027-05", "Q")]
     assert observed["refresh_failed"] and observed["fetch_failed"] == ["fastf1 refresh Q"]
 
 
 def test_a_deep_verify_names_the_session_whose_snapshot_is_damaged(tmp_path):
-    """Review 2026-11-30 (third): the routine check reads the ledger and inputs/; the
+    """The routine check reads the ledger and inputs/; the
     deep one checks that the archive can reproduce the forecasts."""
     import hashlib
     from types import SimpleNamespace
@@ -777,7 +646,7 @@ def test_a_deep_verify_names_the_session_whose_snapshot_is_damaged(tmp_path):
 
 
 def test_a_slow_supplementary_fetch_never_delays_the_forecasts(tmp_path, monkeypatch):
-    """Review 2026-11-30: capture fetches what the forecasts read, writes them, and only
+    """Capture fetches what the forecasts read, writes them, and only
     then the rest of every source; a supplementary failure still asks for a retry."""
     monkeypatch.delenv(weekend.BACKUP_ENV, raising=False)
     order = []
@@ -956,50 +825,20 @@ def test_a_stage_names_its_sources():
         weekend.LiveFetch.argv("2027-05", 120, stage="everything")
 
 
-def test_a_partial_capture_never_makes_an_older_issuance_official_again():
-    """Review 2026-12-02 (second): A complete at 10:00, B at 11:00; a later-plan slot appended
-    to A at 12:00 completes nothing, so B stays official. Pinned to the 2026-11-30 ->
-    2026-12-02 transition it was written for."""
-    def issued(ident, at):
-        return [_entry(batch=s.batch, cutoff_label="last", condition=s.condition, role=s.role, model=s.model,
-                       issuance=ident, issued_at_utc=at) for s in shadow.slots("R", "last", "2026-11-30")]
-    a, b = issued("A", "2027-05-02T10:00:00+00:00"), issued("B", "2027-05-02T11:00:00+00:00")
-    assert weekend.official_plan(a + b, "R", "last") == ("B", "2026-11-30")
-    late = [_entry(batch=3, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="A",
-                   plan="2026-12-02", issued_at_utc="2027-05-02T12:00:00+00:00")]
-    assert weekend.official_plan(a + b + late, "R", "last") == ("B", "2026-11-30")
-    rest = [_entry(batch=n, cutoff_label="last", role="challenger", model="race_champion_vof", issuance="A",
-                   plan="2026-12-02", issued_at_utc="2027-05-02T12:05:00+00:00") for n in (4, 5)]
-    assert weekend.official_plan(a + b + late + rest, "R", "last") == ("A", "2026-12-02")   # completed at 12:05
-
-
 def test_a_missed_round_stays_in_the_report_after_the_pack_is_built_again(tmp_path, monkeypatch):
-    """Review 2026-12-02 (second): a rebuild moved the start of what is owed past the miss."""
+    """A rebuild never moves the start of what is owed past a miss."""
     _scheduled(tmp_path, monkeypatch, coverage="2027-04-01")
     pack = weekend.SeasonPack(tmp_path, 2027)
     assert pack.mark_coverage(pd.Timestamp("2027-05-25", tz="UTC")) == pd.Timestamp("2027-04-01", tz="UTC")
     pack.manifest_path.write_text(json.dumps({"built_utc": "2027-05-25T00:00:00+00:00", "files": {}}))
     table = weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-30", tz="UTC"))
     assert set(table[table.event_key == "2027-05"].status) == {"missed: no official capture"}
-    assert len(table[table.event_key == "2027-05"]) == len(shadow.ROUTES) - 2        # no sprint qualifying on it
+    assert len(table[table.event_key == "2027-05"]) == len(routes.ROUTES) - 2        # no sprint qualifying on it
 
 
 def test_a_scheduled_season_without_a_pack_owes_nothing_yet(tmp_path, monkeypatch):
     _scheduled(tmp_path, monkeypatch, coverage=None)
     assert weekend.report(tmp_path, 2027, now=pd.Timestamp("2027-05-30", tz="UTC")) is None
-
-
-def test_the_serving_row_names_a_missing_race_outcome_score(tmp_path):
-    """Review 2026-12-02 (second): the serving row said complete while the pairs refused."""
-    _scores(tmp_path)
-    rows = Ledger(tmp_path / "forecasts").read("scores", 2027)
-    target = next(r for r in rows if r["model"] == "race_champion" and r["batch"] == 4)
-    Ledger(tmp_path / "forecasts").log("scores", 2027, {**target, "outcome_log_loss": None})
-    table = weekend.report(tmp_path, 2027).set_index("model")
-    assert table.loc["race_champion", "status"] == "incomplete: serving outcome log loss not finite in batches [4]"
-    assert table.loc["race_champion", "rps"] == pytest.approx(0.100)
-    assert all(table.loc[m, "status"].startswith("RPS only (not counted): serving outcome log loss")
-               for m in ("race3ffnps5o", "race_champion_vof", "race_champion_e"))
 
 
 def test_a_timed_out_download_is_stopped_with_the_processes_it_started():

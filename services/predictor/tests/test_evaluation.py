@@ -72,7 +72,7 @@ def test_a_repeated_position_is_repaired_without_misaligned_rows():
 
 def test_the_champion_router_serves_each_cutoff_with_its_champion():
     import types
-    from predictor.evaluation import ChampionRouter
+    from predictor.models import ChampionRouter
 
     class Stub:
         def __init__(self, name):
@@ -85,17 +85,17 @@ def test_the_champion_router_serves_each_cutoff_with_its_champion():
             return types.SimpleNamespace(model=self.name, metadata={})
 
     registry = {"a": lambda: Stub("a"), "b": lambda: Stub("b")}
-    router = ChampionRouter({"pre_weekend": "a", "after_session": "b"}, registry)
+    router = ChampionRouter({"pre_weekend": "a", "after_session": "b"}, "champion", registry=registry)
     router.fit([], None)
     assert all(m.fitted == 1 for m in router.models.values())
     for label, served in (("pre_weekend", "a"), ("after_FP1", "b"), ("last", "b")):
         forecast = router.predict(None, types.SimpleNamespace(cutoff_label=label))
         assert forecast.metadata["served_by"] == served and forecast.model == "champion"
-    same = ChampionRouter({"pre_weekend": "a", "after_session": "a"}, registry)
+    same = ChampionRouter({"pre_weekend": "a", "after_session": "a"}, "champion", registry=registry)
     assert same.models["pre_weekend"] is same.models["after_session"]
     registry["c"] = lambda: Stub("c")
     four = ChampionRouter({"pre_weekend": "a", "after_session": "b", "pre_weekend_wet": "c",
-                           "after_session_wet": "c"}, registry)
+                           "after_session_wet": "c"}, "champion", registry=registry)
     assert four.models["pre_weekend_wet"] is four.models["after_session_wet"]
     for label, condition, served in (("pre_weekend", "wet", "c"), ("last", "wet", "c"), ("last", "dry", "b"),
                                      ("pre_weekend", None, "a")):
@@ -233,7 +233,7 @@ def test_compare_batches_refuses_runs_unfit_to_average():
 def test_the_router_is_scored_under_its_own_name_only():
     """Components differ between routes; reporting them would leave no common event."""
     import types
-    from predictor.evaluation import ChampionRouter
+    from predictor.models import ChampionRouter
 
     class Stub:
         name = "m"
@@ -243,7 +243,7 @@ def test_the_router_is_scored_under_its_own_name_only():
 
         def predict(self, view, example, **kwargs):
             return types.SimpleNamespace(model="m", metadata={"components": ["half"], "seed": 1})
-    router = ChampionRouter({"pre_weekend": "a", "after_session": "a"}, {"a": Stub})
+    router = ChampionRouter({"pre_weekend": "a", "after_session": "a"}, "champion", registry={"a": Stub})
     forecast = router.predict(None, types.SimpleNamespace(cutoff_label="pre_weekend"))
     assert "components" not in forecast.metadata and forecast.metadata["seed"] == 1
 
@@ -296,34 +296,9 @@ def test_a_reference_that_is_not_evaluated_is_refused_before_the_run(monkeypatch
         evaluation.run("Q", "last", [2024], ["champion"], archive=object())
 
 
-def test_retest_candidates_add_one_feature_to_each_served_champion():
-    from predictor.evaluation import CHAMPIONS, RETEST_FEATURES, model_registry, retest_champions
-    registry = model_registry()
-    champions = {route: registry[name]() for route, name in CHAMPIONS.items()}
-    feature_options = {"i": {"driver_affinity"}, "p": {"practice_push", "session_types"},
-                       "x": {"wet_races", "session_types"}, "xy": {"wet_races", "wet_ability", "session_types"},
-                       "e": {"wet_evolution"}, "g": {"wet_segments"}}
-    assert set(RETEST_FEATURES) == set(feature_options)
-    for tag, expected in feature_options.items():
-        routes = retest_champions(tag)
-        assert set(routes) == set(CHAMPIONS)
-        for route, name in routes.items():
-            candidate, champion = registry[name](), champions[route]
-            a, b = candidate.options(), champion.options()
-            changed = {k for k in set(a) | set(b) if a.get(k) != b.get(k)}
-            if tag == "p" and route.startswith("pre_weekend"):
-                assert name == CHAMPIONS[route] and not changed    # push pace is judged after a session only
-            else:
-                assert changed == expected, (tag, route, changed)
-                assert candidate.wet_forecast == champion.wet_forecast or tag == "xy"
-        assert registry[f"champion_{tag}"]().name == f"champion_{tag}"
-
-
 def test_a_router_records_the_settings_of_every_route_and_component():
-    """Review 2026-11-29: settings.json kept {} for a router (its components' metadata
-    was dropped before the writer) and only the first route of a season."""
     import types
-    from predictor.evaluation import ChampionRouter, record_settings
+    from predictor.models import ChampionRouter, record_settings
 
     def forecast(name, hyper):
         return types.SimpleNamespace(model=name, metadata={"hyper": hyper})
@@ -344,7 +319,8 @@ def test_a_router_records_the_settings_of_every_route_and_component():
         def predict(self, view, example, **kwargs):
             return forecast("solo", {"kappa": 0.1})
 
-    router = ChampionRouter({"pre_weekend": "single", "after_session": "mix"}, {"single": Single, "mix": Mix})
+    router = ChampionRouter({"pre_weekend": "single", "after_session": "mix"}, "champion",
+                            registry={"single": Single, "mix": Mix})
     settings, rows = {}, []
     for event, label in (("2024-01", "pre_weekend"), ("2024-02", "after_FP1"), ("2024-03", "after_FP1")):
         example = types.SimpleNamespace(cutoff_label=label, season=2024, event_key=event)

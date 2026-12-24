@@ -1,4 +1,4 @@
-"""The rest of a season, simulated (stage 5).
+"""The rest of a season, simulated.
 
 From a cutoff before an event (`next_example`, its pre-weekend forecast), every remaining
 Grand Prix and sprint of the season is simulated with the simple race model
@@ -7,8 +7,8 @@ retirements), and the points are added to the standings at the cutoff
 (championship.standings).
 
 What a simulated season shares: the pace model's state at the cutoff splits into states
-that carry from event to event (car, driver, session offsets, wet ability: random walks
-with the fitted drift per 14 days) and the weekend effects, which return to their prior
+that carry from event to event (car, driver, session offsets: random walks with the
+fitted drift per 14 days) and the weekend effects, which return to their prior
 at every event's start. A simulated season draws the carried states once from the
 state's distribution at the next event, then adds each later event's drift; the weekend
 effects are drawn afresh at each event. Qualifying, race-day noise, retirements and the
@@ -25,8 +25,7 @@ event, and a driver already in the standings but not in that roster keeps his po
 results and starts no more races; a driver's points go to the team the cutoff roster puts
 him in (`teams_at`); the calendar and sprint schedule are the events of the season in the archive;
 sprints use the race model with a grid of their own and a third of the race retirement
-rate; a retired car is not classified; the pace model has no circuit-specific state
-(checked).
+rate; a retired car is not classified.
 """
 import copy
 from dataclasses import replace
@@ -39,7 +38,7 @@ from .pace import knockout_positions
 from .program import DAY_SCALE
 from .targets import OUTCOMES
 
-CARRIED = ("car", "driver", "offset", "driver_offset", "wet")
+CARRIED = ("car", "driver", "offset", "driver_offset")
 FRESH = ("weekend",)
 SPRINT_RETIREMENT_SHARE = 1 / 3
 CLASSIFIED = OUTCOMES.index("outside_points")     # outcome indices up to this one are finishers
@@ -47,20 +46,19 @@ CLASSIFIED = OUTCOMES.index("outside_points")     # outcome indices up to this o
 
 class _Scaled:
     """A retirement model whose rate is scaled (sprints): a shallow copy of the base with
-    the scaled rates, so the base is never changed (review 2026-11-27: scaling the base
-    in place and restoring it was unsafe if two simulations shared it at once)."""
+    the scaled rates, so the base is never changed."""
 
     def __init__(self, base, share):
         self.base, self.share = base, share
 
     RATES = ("retire_rate", "incident_rate", "mechanical_rate")   # the plain and the detailed model's
 
-    def apply(self, positions, example, rng, grid=None):
+    def apply(self, positions, example, rng):
         scaled = copy.copy(self.base)
         for name in self.RATES:
             if hasattr(self.base, name):
                 setattr(scaled, name, getattr(self.base, name) * self.share)
-        return scaled.apply(positions, example, rng, grid=grid)
+        return scaled.apply(positions, example, rng)
 
 
 def teams_at(driver_ids, lineage_ids, season, teams, last_team=None):
@@ -102,9 +100,6 @@ class SeasonSimulator:
         pace = self.model.pace
         pace._ensure_hyper(view, example.season)
         hyper = pace.hyper
-        for name in ("affinity_prior", "driver_affinity_prior", "skill_prior", "season_skill_prior", "form_prior"):
-            if getattr(hyper, name, 0.0) > 0:
-                raise ValueError(f"the season simulator assumes no circuit or season-form state ({name} > 0)")
         state, designs = pace.state_at(view, example, ("Q", "R"))
         used = np.flatnonzero(np.abs(np.vstack([designs["Q"], designs["R"]])).sum(axis=0) > 0)
         kinds = np.array([state.kind[i] for i in used])
@@ -112,7 +107,7 @@ class SeasonSimulator:
         if unknown:
             raise ValueError(f"state kinds the season simulator does not handle: {unknown}")
         drift = {"car": hyper.car_drift, "driver": hyper.driver_drift, "offset": hyper.offset_drift,
-                 "driver_offset": hyper.driver_offset_drift, "wet": getattr(hyper, "wet_drift", 0.0)}
+                 "driver_offset": hyper.driver_offset_drift}
         return {"mean": state.mean[used], "cov": state.cov[np.ix_(used, used)], "kinds": kinds,
                 "Q": designs["Q"][:, used], "R": designs["R"][:, used],
                 "drift": np.array([drift.get(k, 0.0) for k in kinds]),
@@ -150,10 +145,9 @@ class SeasonSimulator:
         """Race (and sprint) of one event given the sampled states x (draws x states):
         (final positions, classified, fastest) per session, as RaceModel.draws/predict."""
         hyper = s["hyper"]
-        pace = self.model.pace
         n, size = x.shape[0], s["R"].shape[0]
         qualifying, race_pace = x @ s["Q"].T, x @ s["R"].T
-        dof = hyper.robust_dof if pace.robust else 0.0
+        dof = hyper.robust_dof
         out = {}
         for kind in (("S", "R") if sprint else ("R",)):
             seed = [rng_seed, 0 if kind == "R" else 1]
@@ -162,14 +156,12 @@ class SeasonSimulator:
                 noise /= np.sqrt(np.random.default_rng([*seed, 5]).chisquare(dof, (n, 1)) / dof)
             grid = knockout_positions(qualifying, hyper.noise["Q"], np.random.default_rng([*seed, 6]), dof=dof,
                                       scale_rng=np.random.default_rng([*seed, 7]))
-            context = {"difficulty": 1.0, "withdrawn": None}
-            order = self.model.run(race_pace + noise, np.atleast_2d(grid).astype(float), self.setting, context,
+            order = self.model.run(race_pace + noise, np.atleast_2d(grid).astype(float), self.setting, {},
                                    int(np.random.default_rng([*seed, 8]).integers(2**31)))
             retirements = self.model.retirements if kind == "R" else _Scaled(self.model.retirements,
                                                                                SPRINT_RETIREMENT_SHARE)
             final, outcomes = retirements.apply(order, replace(example, session_type=kind),
-                                                np.random.default_rng([*seed, 9]),
-                                                grid=grid if getattr(self.model, "grid_retirements", False) else None)
+                                                np.random.default_rng([*seed, 9]))
             classified = outcomes <= CLASSIFIED
             fastest = np.zeros((n, size), dtype=bool)
             if kind == "R":

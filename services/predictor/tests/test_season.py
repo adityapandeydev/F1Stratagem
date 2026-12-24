@@ -99,8 +99,7 @@ def test_sprint_retirements_scale_the_detailed_model_too():
 
 
 def test_sprint_scaling_never_changes_the_shared_retirement_model():
-    """Review 2026-11-27: a race simulated while a sprint's scaled call was running read
-    the sprint's rates from the shared model."""
+    """A race simulated while a sprint's scaled call runs keeps its own rates."""
     from predictor.season import _Scaled
     seen = []
 

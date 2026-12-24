@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from predictor import conditions, shadow, weekend
+from predictor import conditions, routes, weekend
 from predictor.forecast import Forecast
 from predictor.ledger import Ledger
 
@@ -100,10 +100,11 @@ def test_a_capture_simulates_a_race_once_for_both_versions(tmp_path, monkeypatch
 
         def predict(self, view, example):
             asked.append(example.condition)
-            return _race()
+            race = _race()
+            race.metadata.update(served_by="race", served_settings={})
+            return race
     example = lambda condition: _Example(condition)
-    names = [m for _, m in shadow.models("R", "last")]
-    pack = types.SimpleNamespace(problems=lambda: [], revised=lambda: [], load=lambda *a: {m: Model() for m in names},
+    pack = types.SimpleNamespace(problems=lambda: [], revised=lambda: [], load=lambda *a: Model(),
                                  manifest=lambda: {"package_fingerprint": "p", "preseason_fingerprint": "s"})
     cut = types.SimpleNamespace(time=pd.Timestamp("2027-05-01T15:00Z"), anchor_session="2027-05-4", label="last")
     window = {"open": True, "cut": cut, "closes": pd.Timestamp("2100-01-01", tz="UTC"), "reason": None}
@@ -119,9 +120,9 @@ def test_a_capture_simulates_a_race_once_for_both_versions(tmp_path, monkeypatch
     attempt = {"routes": {}, "written": 0, "errors": []}
     weekend._capture(tmp_path, "2027-05", None, 2027, ledger, attempt, lambda *a: None)
     entries = ledger.entries(2027)
-    assert len(entries) == attempt["written"] == len(shadow.slots("R", "last")) == 2 * len(asked)
+    assert len(entries) == attempt["written"] == len(routes.slots("R", "last")) == 2 * len(asked)
     assert set(asked) == {None}
-    pair = {e["condition"]: e for e in entries if e["role"] == "serving" and e["batch"] == 3}
+    pair = {e["condition"]: e for e in entries if e["batch"] == 3}
     assert pair["dry"]["dry_strength"] == 0.35 and pair["wet"]["dry_strength"] == 0
     first = lambda c: pair[c]["forecast"]["position_probs"][0][0]
     assert first("dry") > first("wet") == pytest.approx(_race().position_probs[0, 0])
@@ -153,15 +154,14 @@ def test_the_rain_forecast_is_fetched_without_the_download(tmp_path, monkeypatch
 
 
 def test_the_race_router_serves_the_version_asked_for():
-    from predictor.evaluation import ChampionRouter
+    from predictor.models import ChampionRouter, model_registry
 
     class Stub:
         def predict(self, view, example):
             return _race()
-    router = lambda versions: ChampionRouter({"pre_weekend": "a", "after_session": "a"}, {"a": Stub}, "race_champion",
-                                             versions=versions)
+    router = lambda versions: ChampionRouter({"pre_weekend": "a", "after_session": "a"}, "race_champion",
+                                             versions=versions, registry={"a": Stub})
     ask = lambda r, condition: r.predict(None, types.SimpleNamespace(cutoff_label="last", condition=condition)).position_probs[0, 0]
     assert ask(router(True), "dry") > ask(router(True), "wet") == ask(router(True), None) == ask(router(False), "dry")
-    from predictor.evaluation import model_registry
     registry = model_registry()
     assert registry["race_champion"]().versions and not registry["champion"]().versions

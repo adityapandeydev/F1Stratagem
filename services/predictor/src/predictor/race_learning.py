@@ -157,15 +157,15 @@ class _Inputs(Exception):
 class _InputsOnly(SimulatedRace):
     """The lap simulator stopped where it would start: what it was given."""
 
-    def order(self, race, grid, setting, context, seed, **diagnostics):
+    def order(self, race, grid, setting, context, seed, trace=False):
         raise _Inputs(self, race, grid, setting, context, seed)
 
 
 def measure(mixture, view, example, laps):
-    """The Measured of a finished race. `mixture`: the after-qualifying PartitionedLast,
+    """The Measured of a finished race. `mixture`: the after-qualifying KnownGridMixture,
     fitted as for its forecast; `view` at that forecast's cutoff; `laps` of the race."""
     probe = copy(mixture)
-    probe.race_day = probe.slot_risk = probe.known_grid = False     # as the values so far were measured
+    probe.learns = probe.slot_risk = probe.known_grid = False       # as the values so far were measured
     probe.components = list(mixture.components)
     simulator = copy(mixture.components[0])
     simulator.__class__ = _InputsOnly

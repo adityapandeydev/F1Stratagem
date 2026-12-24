@@ -4,17 +4,16 @@ How the forecasts of a live weekend are captured, scored and checked, by hand, w
 three commands. Everything runs from the repository root with the project's Python
 environment (`predictor` and `f1data` on the path).
 
-What gets forecast, and when, is fixed in `src/predictor/shadow.py`: the serving
-champions on every route, the official challengers where there are any (race after the
-published grid: the top-three bonus with the pooled split; race at the last cutoff: the
-simulator alone, dry qualifying with track evolution, and driver battles), the bonus
-alone as a diagnostic, each in seed batches 3, 4 and 5. You never name a model.
+What gets forecast, and when, is fixed in `src/predictor/routes.py`: at every moment of
+the weekend, the qualifying order and the race result, for a dry session and for one in
+rain, each from three sets of random numbers (seed batches 3, 4 and 5). You never name a
+model.
 
 ## Once before the season
 
 1. Download the season's schedule and the winter's data:
    `f1data fastf1 discover --years 2027`, then `f1data reference build`.
-2. Build the season pack (every model fitted on data before 1 January; hours, once):
+2. Build the season pack (the models fitted on data before 1 January; hours, once):
    `predictor weekend prepare-season 2027`. It ends with `season pack ready`.
    Do not change the predictor's code during the season: a changed code refuses the
    pack (`status` says so) and the season's forecasts stop.
@@ -48,6 +47,10 @@ dry is expected. The two versions of a race come from the same simulated races; 
 differ from the forecast after qualifying on (never in the first 11 races of a season
 with new rules), where the dry one is surer of itself. Before that they are the same.
 
+The race forecast after qualifying starts the cars where the stewards' published grid
+penalties put them at the time it is made. A penalty announced later is in the forecast
+after the final grid; the earlier one stays as it was, with the time it was made.
+
 Run `capture` as often as you like. It fetches what is new for the previous and the
 current event from every source the archive keeps (FastF1 sessions with telemetry from
 two hours after their start, Jolpica with laps, Open-Meteo for weekends a week past,
@@ -57,7 +60,7 @@ then, after they are written, the rest. It rebuilds the reference, and forecasts
 open route whose inputs or expected conditions have changed since its last forecast.
 Each forecast records exactly what it read; new information (the entry list, a late session, the final grid, a
 revised grid) makes a new forecast beside the earlier one, and the official forecast of
-a route is its latest one made in time with every model and seed batch complete. If a
+a route is its latest one made in time with both conditions and every seed batch complete. If a
 capture stops halfway (a crash, a closed laptop), run it again: it completes the same
 forecast and leaves everything written alone.
 
@@ -77,11 +80,11 @@ FIA entry list: in the archive (published 2027-05-01T08:00:00+00:00)
 FIA starting grid: none yet
 qualifying: dry expected (0.0 mm, forecast fetched 2027-05-02T15:01:12+00:00)
 race: rain expected (1.4 mm, forecast fetched 2027-05-02T15:01:12+00:00)
-  Q pre_weekend captured: official 3f2a...; issuances: 3f2a... 12/12 live; closes 2027-05-01T10:00:00+00:00
+  Q pre_weekend captured: official 3f2a...; issuances: 3f2a... 6/6 live; closes 2027-05-01T10:00:00+00:00
   Q after_FP1   captured: official 5b7d...; issuances: 5b7d... 6/6 live; closes 2027-05-01T14:30:00+00:00
   Q after_FP2   captured: official c914...; issuances: c914... 6/6 live; closes 2027-05-02T10:30:00+00:00
   Q last        DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
-  R pre_weekend captured: official 81c0...; issuances: 81c0... 12/12 live; ...
+  R pre_weekend captured: official 81c0...; issuances: 81c0... 6/6 live; ...
   R after_FP1   captured: official 27aa...; issuances: 27aa... 6/6 live; ...
   R after_FP2   captured: official e03f...; issuances: e03f... 6/6 live; ...
   R after_practice DUE NOW: official none; closes 2027-05-02T14:00:00+00:00
@@ -104,8 +107,7 @@ ledger: verified
 - `CANNOT CAPTURE (...)`: no roster could be formed (no entry list and no session), or
   two drivers share a car number. Fix the cause, then capture.
 - `MISSED`: the window closed without an official forecast. Nothing can repair that; a
-  later `capture` still writes forecasts, labelled `late` (kept, never part of the
-  season-end decision).
+  later `capture` still writes forecasts, labelled `late` (kept, never published).
 - `FIA DOWNLOAD FAILED: ...`: a document of this event did not download; every capture
   tries it again.
 - `race: dry expected (no rain forecast in the archive)`: none was fetched yet, or none
@@ -141,9 +143,9 @@ The website gets a published copy of the ledger, one JSON document per line
 (contracts in `contracts/import/v1/`); the same ledger always prints the same documents:
 
 ```
-predictor weekend publish 2027-05          the official forecasts: serving model only, its three seed batches averaged
+predictor weekend publish 2027-05          the official forecasts, their three seed batches averaged
 predictor weekend publish-scores 2027-05   those forecasts scored against the result observed last
-predictor weekend publish-head 2027        the ledger's head (commits to every forecast, challengers too)
+predictor weekend publish-head 2027        the ledger's head (commits to every forecast)
 ```
 
 Both versions of a session are published, with `expected` (true for the one to show
@@ -151,7 +153,7 @@ first) and `rain_mm`. Scores cover the version for the conditions that happened,
 expected one even when the weather was the other.
 
 A route with no official forecast (none made in time, or inputs missing) publishes
-nothing. Challengers and diagnostics are never published.
+nothing.
 
 ## Checking
 
@@ -164,7 +166,7 @@ nothing. Challengers and diagnostics are never published.
   backup itself. To restore, copy that folder to `data/forecasts`.
 - `predictor weekend backup 2027`: copy now.
 - The season report: `data/forecasts/reports/2027.md` (and `.csv`), rewritten by each
-  `score`. It is descriptive: the promotion decision is taken once, after the last race.
+  `score`: every route each weekend owes, with its score or what is missing.
 
 ## Where things are
 
