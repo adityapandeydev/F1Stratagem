@@ -540,7 +540,7 @@ class SimulatedRace(RaceModel):
     `lap_effect_wear`: tyre wear measured against lap effects instead of a fixed fuel rate.
     `driver_battles`: each driver's attack and defence (`battles`), in forecasts only."""
 
-    race_day = None      # race_day.RaceDay: forecasts only, never the fit (partitioned.py sets it on a copy)
+    race_day = None      # race_day.RaceDay: forecasts only, never the fit (`mixtures` sets it on a copy)
 
     def __init__(self, pace, name, strategy=False, following=False, lap_effect_wear=False, driver_battles=False,
                  **options):
