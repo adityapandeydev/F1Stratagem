@@ -35,6 +35,7 @@ model.
 | After qualifying is in, before the race | the same | race at its last cutoff |
 | After the FIA **final** starting grid, before the race (usually the last hour) | the same | race after the grid |
 | Once the race results are in (from three hours after the race) | `predictor weekend score 2027-05` | scores, season report |
+| After the scores | `predictor weekend titles 2027` | who becomes champion, from the new standings |
 
 A forecast after a session the weekend does not have is neither made nor counted as
 missed. If only one session runs before qualifying, there is one forecast, the one after
@@ -146,11 +147,15 @@ The website gets a published copy of the ledger, one JSON document per line
 predictor weekend publish 2027-05          the official forecasts, their three seed batches averaged
 predictor weekend publish-scores 2027-05   those forecasts scored against the result observed last
 predictor weekend publish-head 2027        the ledger's head (commits to every forecast)
+predictor weekend publish-titles 2027-05   the title chances before the weekend and after the race
 ```
 
 Both versions of a session are published, with `expected` (true for the one to show
 first) and `rain_mm`. Scores cover the version for the conditions that happened, and the
 expected one even when the weather was the other.
+
+The title chances are written once per state of the standings: running `titles` again without a new result adds
+nothing, and after a changed result it writes them anew.
 
 A route with no official forecast (none made in time, or inputs missing) publishes
 nothing.

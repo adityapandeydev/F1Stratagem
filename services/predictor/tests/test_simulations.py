@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from predictor.race_runner import Prepared, RaceRunner, SealedRace, refuse_sealed
-from predictor.season_table import draw_fastest, race_points, ranks
+from predictor.season_table import race_points, ranks
 from predictor.targets import OUTCOMES
 
 WIN, OUTSIDE = OUTCOMES.index("win"), OUTCOMES.index("outside_points")
@@ -43,10 +43,6 @@ def _prepared(models, n=12):
 def test_sealed_races_are_refused(event):
     with pytest.raises(SealedRace):
         refuse_sealed(event)
-    example = _example()
-    example.event_key = event
-    with pytest.raises(SealedRace):                 # before anything is read: the view is never touched
-        RaceRunner([]).prepare(None, example)
 
 
 def test_a_race_before_the_seal_is_open():
@@ -66,13 +62,12 @@ def test_each_model_runs_half_of_the_draws_and_the_same_seed_gives_the_same_race
     assert np.array_equal(places, again[0]) and np.array_equal(outcomes, again[1])
 
 
-def test_points_count_only_classified_cars_and_the_fastest_lap_goes_to_one_of_them():
+def test_points_count_only_classified_cars():
     final = np.tile(np.arange(1, 13), (200, 1))
     classified = np.ones(final.shape, dtype=bool)
     classified[:, 0] = False
-    table = np.r_[0.0, np.ones(12)]
-    fastest = draw_fastest(final, classified, table, np.random.default_rng(3))
-    assert (fastest.sum(axis=1) == 1).all() and not fastest[:, 0].any()
+    fastest = np.zeros(final.shape, dtype=bool)
+    fastest[:100, 1] = True
     points, place = race_points(2023, "R", final, classified, fastest)
     assert (points[:, 0] == 0).all() and (place[:, 0] == 0).all()
     assert np.array_equal(points[:, 1], 18.0 + fastest[:, 1]) and np.array_equal(points[:, 11], np.zeros(200))

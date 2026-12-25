@@ -151,9 +151,9 @@ def main(argv=None):
     weekend = commands.add_parser("weekend", help="live weekend: season pack, capture, score, status (RUNBOOK.md)")
     weekend.add_argument("action", choices=["prepare-season", "capture", "score", "status", "declare-missing",
                                             "verify", "backup", "rehearsal-init", "rehearsal-remove",
-                                            "publish", "publish-scores", "publish-head"])
+                                            "publish", "publish-scores", "publish-head", "titles", "publish-titles"])
     weekend.add_argument("target", nargs="?",
-                         help="event key (2027-05), season for prepare-season/verify/backup/publish-head, session ID "
+                         help="event key (2027-05), season for prepare-season/verify/backup/publish-head/titles, session ID "
                               "for declare-missing")
     weekend.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     weekend.add_argument("--now", help="rehearsal only: the time the command runs at (UTC)")
@@ -283,13 +283,25 @@ def _weekend(args, parser):
             int(args.target), snapshots=root / "snapshots" if args.deep else None)
         print("ledger verified" if not problems else "\n".join(problems))
         return 0 if not problems else 1
-    if args.action in ("publish", "publish-scores", "publish-head"):
+    if args.action == "titles":
+        from . import title_chances
+        row, new = title_chances.capture(root, int(args.target[:4]), weekend.clock(root, args.now))
+        state = f"after {row['as_of_event'] or 'no race'}, " + (f"{len(row['events_left'])} weekends left" if row["next_event"]
+                                                               else "the season is over")
+        print(f"title chances {state}: " + ("written" if new else "unchanged"))
+        for d in row["drivers"][:3]:
+            print(f"  {d['driver_id']} {d['points']:g} points, title {100 * d['title_chance']:.1f} %")
+        return 0
+    if args.action in ("publish", "publish-scores", "publish-head", "publish-titles"):
         # the website's copy of the ledger (contracts/import/v1): one JSON document per line
         from . import publish
         if args.action == "publish-head":
             if not re.fullmatch(r"[0-9]{4}(?:-[0-9]{2})?", args.target):
                 parser.error("publish-head needs a season or event key")
             docs = [publish.ledger_head(root, int(args.target[:4]))]
+        elif args.action == "publish-titles":
+            from .title_chances import published
+            docs = published(root, int(args.target[:4]), args.target if len(args.target) > 4 else None)
         else:
             docs = (publish.forecasts if args.action == "publish" else publish.scores)(root, args.target)
         for line in publish.lines(docs):

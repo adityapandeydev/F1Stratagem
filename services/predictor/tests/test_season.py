@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 
 from predictor.championship import standings
-from predictor.season import SeasonSimulator, teams_at
+from predictor.season import Scaled, strength, strength_paths, teams_at
 from predictor.season_table import final_tables
 
 END = pd.Timestamp("2030-01-01", tz="UTC")
@@ -10,10 +10,6 @@ END = pd.Timestamp("2030-01-01", tz="UTC")
 
 def _entries(rows):
     return pd.DataFrame(rows, columns=["season", "round", "session_type", "driver", "team", "position", "fastest"])
-
-
-def _sim():
-    return SeasonSimulator(model=None, setting={}, fastest=np.zeros(31), draws=3)
 
 
 def test_driver_race_offset_walks_at_its_own_rate_and_weekend_resets():
@@ -26,13 +22,10 @@ def test_driver_race_offset_walks_at_its_own_rate_and_weekend_resets():
     designs = {"Q": np.array([[0., 1.]]), "R": np.array([[1., 1.]])}
     pace = SimpleNamespace(hyper=hyper, _ensure_hyper=lambda *args: None,
                            state_at=lambda *args: (state, designs))
-    sim = _sim()
-    sim.model = SimpleNamespace(pace=pace)
-    s = sim._state(None, SimpleNamespace(season=2025))
+    s = strength(pace, None, SimpleNamespace(season=2025))
     assert s["fresh"].tolist() == [False, True]
     assert s["drift"].tolist() == [0.04, 0.0]
-    times = [END, END + pd.Timedelta(days=DAY_SCALE)]
-    paths = sim.state_paths(s, times, np.random.default_rng(43))
+    paths = strength_paths(s, [0, DAY_SCALE], 3, np.random.default_rng(43))
     rng = np.random.default_rng(43)
     rng.standard_normal((3, 2))
     np.testing.assert_allclose(paths[:, 1, 0] - paths[:, 0, 0], rng.standard_normal(3) * 0.2)
@@ -84,7 +77,6 @@ def test_countback_keeps_finishes_deeper_than_the_remaining_field():
 
 
 def test_sprint_retirements_scale_the_detailed_model_too():
-    from predictor.season import _Scaled
     seen = {}
 
     class Detailed:
@@ -94,14 +86,13 @@ def test_sprint_retirements_scale_the_detailed_model_too():
             seen.update(retire=self.retire_rate, incident=self.incident_rate, mechanical=self.mechanical_rate)
             return positions, None
     base = Detailed()
-    _Scaled(base, 1 / 3).apply(None, None, None)
+    Scaled(base, 1 / 3).apply(None, None, None)
     assert abs(seen["incident"] - 0.02) < 1e-12 and abs(seen["mechanical"] - 0.02) < 1e-12
     assert (base.retire_rate, base.incident_rate, base.mechanical_rate) == (0.12, 0.06, 0.06)
 
 
 def test_sprint_scaling_never_changes_the_shared_retirement_model():
     """A race simulated while a sprint's scaled call runs keeps its own rates."""
-    from predictor.season import _Scaled
     seen = []
 
     class Base:
@@ -113,6 +104,6 @@ def test_sprint_scaling_never_changes_the_shared_retirement_model():
             seen.append((positions, self.retire_rate, base.retire_rate))
             return positions, None
     base = Base()
-    _Scaled(base, 1 / 3).apply("sprint", None, None)
+    Scaled(base, 1 / 3).apply("sprint", None, None)
     assert seen[0][0] == "race" and seen[0][1] == 0.12                  # the race saw the full rate
     assert seen[1][0] == "sprint" and abs(seen[1][1] - 0.04) < 1e-12 and seen[1][2] == 0.12

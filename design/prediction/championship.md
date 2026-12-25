@@ -1,10 +1,10 @@
 # Championship
 
-The season simulator plays the rest of a season thousands of times, from the standings as they are, and counts who wins
-the titles.
-
-No command runs it on a race weekend yet and its results are not published. It is available as `SeasonSimulator` in
-`predictor/season.py`, with the points and standings in `predictor/championship.py`.
+After every race the rest of the season is simulated 10,000 times from the standings as they are, and the titles are
+counted. `predictor weekend titles 2027` writes the chances (`predictor/title_chances.py`), and `publish-titles` prints
+them for the website in the format `title-chances` of `contracts/import/v1`: every driver's and team's chance of the title
+and of each final place, the points they are likely to end with, and what each possible winner of the next race does to
+the drivers' title.
 
 ```mermaid
 flowchart TD
@@ -34,9 +34,13 @@ and make the favourite look far too safe.
 
 ## A simulated event
 
-Qualifying runs through the [knockout](qualifying-forecast.md#the-knockout) and the race through the [score
-model](race-forecast.md#the-score-model), which is fast enough for whole seasons. A sprint has a qualifying of its own
-and a third of the race's retirement chances. A retired car scores nothing.
+An event is a race of the [calendar simulation](../calendar.md) at its real circuit and date: qualifying runs through the
+[knockout](qualifying-forecast.md#the-knockout), and the race through the two models of the live forecast before a weekend,
+half of the seasons each. A sprint has a grid of its own, races alone over a third of the distance and has a third of the
+race's retirement chances. A retired car scores nothing.
+
+Over 122 moments of the seasons 2019 to 2024, the forecast of the final places scores 0.0395 for drivers and 0.0405 for
+constructors (RPS, lower is better), and 82 % of the drivers' final points lie in the 80 % range.
 
 ## Points
 
@@ -57,5 +61,4 @@ events and sprints are those of the season's calendar.
 
 ## Limits
 
-- The score model has no memory of circuits, so every remaining track is an average one.
 - No upgrades, seat changes or cancelled races are foreseen beyond the drift.

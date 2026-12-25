@@ -290,7 +290,7 @@ def backup(root, target):
     `target` (copy new or changed files; never delete there). Returns files copied."""
     root, target = Path(root), Path(target)
     copied = 0
-    for folder in ("ledger", "attempts", "scores", "inputs", "reports", "packs", "learning"):
+    for folder in ("ledger", "attempts", "scores", "inputs", "reports", "packs", "learning", "titles"):
         for path in sorted((root / folder).rglob("*")) if (root / folder).is_dir() else []:
             if not path.is_file() or path.suffix in (".lock", ".tmp") or (folder == "packs" and path.suffix == ".pkl"):
                 continue

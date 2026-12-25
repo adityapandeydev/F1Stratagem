@@ -20,16 +20,16 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.dataset as ds
 
+from . import sealed
+
 CONFIG = Path(__file__).parent / "config" / "tyres"
 COMPOUNDS = CONFIG / "compounds.csv"
 SPECS = CONFIG / "compound-specs.csv"
 COLUMNS = ["event_key", "season", "round", "event_name", "hard", "medium", "soft", "source"]
-# rounds no process may read until the owner's sealed check opens them
-SEALED = {"2026-21", "2026-22", "2026-23"}
 # FIA document names that differ from the event's name, in seasons with sealed rounds (where a document is never
 # placed by date): (season, FIA event name) -> event key. Never a sealed round.
 ALIASES = {(2026, "Barcelona-Catalunya Grand Prix"): "2026-07"}
-assert not set(ALIASES.values()) & SEALED
+assert not set(ALIASES.values()) & sealed.ROUNDS
 
 
 def _norm(name):
@@ -42,7 +42,7 @@ def events(root):
     ev = ev[~ev.is_testing.astype(bool)].copy()
     ev["start"] = pd.to_datetime(ev.race_date.astype(str) + "T" + ev.race_time_utc.astype(str).str.rstrip("Z"),
                                  utc=True)
-    return ev[~ev.event_key.isin(SEALED)]
+    return ev[~ev.event_key.isin(sealed.rounds(root))]
 
 
 def nominations(root, ev=None):
@@ -60,10 +60,10 @@ def nominations(root, ev=None):
     columns = COLUMNS + ["doc_number", "title", "published_utc", "url"]
     if not path.is_file():
         return pd.DataFrame(columns=columns)
-    full = pd.read_parquet(Path(root) / "reference" / "events.parquet")
-    sealed_names = {(int(s), _norm(n)) for s, n in zip(full[full.event_key.isin(SEALED)].season,
-                                                         full[full.event_key.isin(SEALED)].event_name)}
-    sealed_seasons = {int(k.split("-")[0]) for k in SEALED}      # from SEALED itself, not the calendar's rows
+    full, closed = pd.read_parquet(Path(root) / "reference" / "events.parquet"), sealed.rounds(root)
+    names = full[full.event_key.isin(closed)]
+    sealed_names = {(int(s), _norm(n)) for s, n in zip(names.season, names.event_name)}
+    sealed_seasons = {int(k.split("-")[0]) for k in closed}      # from the list itself, not the calendar's rows
     dataset = ds.dataset(path)
     ident = ["season", "event", "doc_number", "published_utc"]
     ids = dataset.to_table(columns=ident).to_pandas()
@@ -91,7 +91,7 @@ def nominations(root, ev=None):
             keys.append(by_date(r.season, pd.to_datetime(r.published_utc, utc=True)))
     ids["event_key"] = keys
     ids = ids.dropna(subset=["event_key"])
-    ids = ids[~ids.event_key.isin(SEALED)]
+    ids = ids[~ids.event_key.isin(closed)]
     if ids.empty:
         out = pd.DataFrame(columns=columns)
         out.attrs["unresolved"] = unresolved
@@ -111,7 +111,7 @@ def nominations(root, ev=None):
     docs = docs.merge(ids[ident + ["event_key"]], on=ident, how="inner", validate="many_to_one")
     docs["published"] = pd.to_datetime(docs.published_utc, utc=True)
     docs = docs.dropna(subset=["event_key"])
-    docs = docs[~docs.event_key.isin(SEALED)]
+    docs = docs[~docs.event_key.isin(closed)]
     start = dict(zip(ev.event_key, ev.start))
     docs = docs[docs.published < docs.event_key.map(start)]
     last = docs.sort_values("published").groupby("event_key").tail(1)

@@ -1,6 +1,6 @@
 import pandas as pd
 
-from f1data import tyres
+from f1data import sealed, tyres
 
 
 def write_events(root, rows):
@@ -70,7 +70,7 @@ def test_every_nominated_compound_has_a_specification():
     assert specs[(2023, "C1")] != specs[(2022, "C1")]
     assert specs[(2025, "C1")] != specs[(2024, "C1")]
     assert specs[(2026, "C3")] != specs[(2025, "C3")]
-    assert not set(rows.event_key) & tyres.SEALED
+    assert not set(rows.event_key) & sealed.ROUNDS
 
 def test_sealed_name_variant_cannot_fall_back_to_an_open_race(tmp_path):
     write_events(tmp_path, EVENTS)
@@ -102,7 +102,7 @@ def test_a_calendar_without_the_sealed_rounds_still_protects_their_season(tmp_pa
     """Review 2026-12-08 (second pass): the protected seasons come from SEALED itself, not from the sealed events being
     present in the local calendar. With the sealed round missing from events.parquet, "Las Vegas GP" published before
     the open 2026-20 race is still left unresolved instead of being placed on 2026-20 by date."""
-    write_events(tmp_path, [e for e in EVENTS if e[0] not in tyres.SEALED])
+    write_events(tmp_path, [e for e in EVENTS if e[0] not in sealed.ROUNDS])
     write_docs(tmp_path, [
         doc(2026, "São Paulo Grand Prix", 1, "2026-11-04T10:00:00+00:00", ("C2", "C3", "C4")),
         doc(2026, "Las Vegas GP", 2, "2026-11-06T10:00:00+00:00", ("C9", "C9", "C9")),

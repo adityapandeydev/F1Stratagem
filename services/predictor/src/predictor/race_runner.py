@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from f1data.f1db import SEALED
+from f1data import sealed
 
 from .race import withdraw
 
@@ -20,10 +20,9 @@ class SealedRace(PermissionError):
     pass
 
 
-def refuse_sealed(event_key):
-    """`event_key`, unless the race is sealed."""
-    season, round_ = str(event_key).split("-")
-    if (int(season), int(round_)) in SEALED:
+def refuse_sealed(event_key, root=None):
+    """`event_key`, unless the race is sealed (`f1data.sealed`; `root`: in this data root)."""
+    if sealed.is_sealed(event_key, root):
         raise SealedRace(f"{event_key} is sealed: no simulation may read it")
     return event_key
 
@@ -39,21 +38,6 @@ class RaceRunner:
     def __init__(self, parts):
         """`parts`: the live forecast's models (its mixture's `components`)."""
         self.parts = list(parts)
-
-    def prepare(self, view, example):
-        """What a race needs besides pace and grid; made once, used for any number of runs."""
-        refuse_sealed(example.event_key)
-        key, parts = (example.season, example.cutoff_label), []
-        for part in self.parts:
-            part.pace._ensure_hyper(view, example.season)
-            part._archive = view.archive
-            if key not in part.settings:
-                part.prepare_season(*key)
-                part._fit_season(*key)
-            part.select(key)
-            context = part.forecast_context(view, example, part.start_context(view, example))
-            parts.append((part, key, part.settings[key], context))
-        return Prepared(example, parts)
 
     def run(self, prepared, race, grid, seed):
         """(places, outcomes), draws x entrants. `race`: race pace, % of a lap, lower is faster;

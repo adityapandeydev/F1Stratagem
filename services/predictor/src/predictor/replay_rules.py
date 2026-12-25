@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from f1data.f1db import SEALED
+from f1data import sealed
 
 from . import battles, race_sim
 from .championship import FASTEST_LAP_SEASONS, recorded_share
@@ -62,7 +62,7 @@ def starters(archive, season, prepared):
     known, out = {e.event_key: e for e in prepared if e.season == season}, []
     events = archive.events[(archive.events.season == season) & ~archive.events.is_testing]
     for event in events.sort_values("round").itertuples():
-        if (season, int(event.round)) in SEALED:
+        if sealed.is_sealed(event.event_key, archive.root):
             continue
         example = known.get(event.event_key)
         if example is not None:
@@ -112,7 +112,7 @@ def build(archive, season, model, prepare, fastest):
     fitted = max(season, FIRST_FITTED)
     seasons = range(FIRST_SEASON, max(season, fitted - 1) + 1)
     history = [e for e in prepare(archive, "R", LABEL, seasons, allow_holdout=True)
-               if (e.season, int(e.event_key[5:])) not in SEALED]
+               if not sealed.is_sealed(e.event_key, archive.root)]
     history.sort(key=lambda e: e.target_available_at)
     model.fit(history, lambda e: archive.view(e.cutoff_time))
     key, end = (fitted, LABEL), pd.Timestamp(f"{season + 1}-01-01", tz="UTC")
@@ -124,7 +124,7 @@ def build(archive, season, model, prepare, fastest):
     day = race_day(season)
     races = {}
     for example in starters(archive, season, history):
-        refuse_sealed(example.event_key)
+        refuse_sealed(example.event_key, archive.root)
         view = archive.view(example.cutoff_time if season == fitted else end)
         parts = []
         for part in model.components:

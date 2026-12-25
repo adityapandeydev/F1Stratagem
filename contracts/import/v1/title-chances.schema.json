@@ -1,0 +1,303 @@
+{
+  "$defs": {
+    "Chance": {
+      "additionalProperties": false,
+      "properties": {
+        "driver_id": {
+          "type": "string"
+        },
+        "title_chance": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver_id",
+        "title_chance"
+      ],
+      "type": "object"
+    },
+    "Constructor": {
+      "additionalProperties": false,
+      "properties": {
+        "can_win": {
+          "description": "false: too far behind to win on points any more; a chance of 0 with true is only very unlikely",
+          "type": "boolean"
+        },
+        "constructor_id": {
+          "type": "string"
+        },
+        "final_points": {
+          "description": "mean of the simulated seasons",
+          "type": "number"
+        },
+        "final_points_high": {
+          "description": "10 % end above",
+          "type": "number"
+        },
+        "final_points_low": {
+          "description": "10 % of the simulated seasons end below",
+          "type": "number"
+        },
+        "place_chances": {
+          "description": "chance of each final place, 1 first",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "points": {
+          "description": "points at as_of_event",
+          "type": "number"
+        },
+        "title_chance": {
+          "description": "share of the simulated seasons won",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "can_win",
+        "constructor_id",
+        "final_points",
+        "final_points_high",
+        "final_points_low",
+        "place_chances",
+        "points",
+        "title_chance"
+      ],
+      "type": "object"
+    },
+    "Driver": {
+      "additionalProperties": false,
+      "properties": {
+        "can_win": {
+          "description": "false: too far behind to win on points any more; a chance of 0 with true is only very unlikely",
+          "type": "boolean"
+        },
+        "constructor_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "driver_id": {
+          "type": "string"
+        },
+        "final_points": {
+          "description": "mean of the simulated seasons",
+          "type": "number"
+        },
+        "final_points_high": {
+          "description": "10 % end above",
+          "type": "number"
+        },
+        "final_points_low": {
+          "description": "10 % of the simulated seasons end below",
+          "type": "number"
+        },
+        "place_chances": {
+          "description": "chance of each final place, 1 first",
+          "items": {
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "points": {
+          "description": "points at as_of_event",
+          "type": "number"
+        },
+        "title_chance": {
+          "description": "share of the simulated seasons won",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "can_win",
+        "constructor_id",
+        "driver_id",
+        "final_points",
+        "final_points_high",
+        "final_points_low",
+        "place_chances",
+        "points",
+        "title_chance"
+      ],
+      "type": "object"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "type": "string"
+        },
+        "sprint": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "event_key",
+        "sprint"
+      ],
+      "type": "object"
+    },
+    "TitleChances": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "description": "the last race counted; null before the season's first",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "constructors": {
+          "items": {
+            "$ref": "#/$defs/Constructor"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "drivers": {
+          "description": "the likeliest champion first",
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "events_left": {
+          "items": {
+            "$ref": "#/$defs/Event"
+          },
+          "type": "array"
+        },
+        "information_cutoff_utc": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "issued_at_utc": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "next_event": {
+          "description": "null after the last race: the chances are then the result",
+          "pattern": "^[0-9]{4}-[0-9]{2}$",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "next_race": {
+          "description": "what each likely winner of next_event does to the drivers' title, the likeliest first; empty after the last race",
+          "items": {
+            "$ref": "#/$defs/Winner"
+          },
+          "type": "array"
+        },
+        "publication_id": {
+          "description": "SHA-256 of the document without publication_id and issued_at_utc",
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "schema": {
+          "const": "f1stratagem.import.title-chances.v1"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seed": {
+          "type": "integer"
+        },
+        "simulated_seasons": {
+          "minimum": 1,
+          "type": "integer"
+        },
+        "versions": {
+          "$ref": "#/$defs/Versions"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "constructors",
+        "drivers",
+        "events_left",
+        "information_cutoff_utc",
+        "issued_at_utc",
+        "next_event",
+        "next_race",
+        "publication_id",
+        "schema",
+        "season",
+        "seed",
+        "simulated_seasons",
+        "versions"
+      ],
+      "type": "object"
+    },
+    "Versions": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "code",
+        "model"
+      ],
+      "type": "object"
+    },
+    "Winner": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "description": "share of the simulated seasons this driver wins the next Grand Prix in; the race forecast is the one to show",
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "title_chances": {
+          "description": "the drivers' title chances in those seasons; a driver not listed won none of them",
+          "items": {
+            "$ref": "#/$defs/Chance"
+          },
+          "type": "array"
+        },
+        "winner": {
+          "description": "driver_id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "chance",
+        "title_chances",
+        "winner"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/TitleChances",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Who becomes champion, from the standings as they are and every race and sprint left, simulated. One document per state of a season: after a race and so before the next weekend. Unique on publication_id; the latest document of a pair as_of_event, next_event counts.",
+  "title": "title-chances"
+}

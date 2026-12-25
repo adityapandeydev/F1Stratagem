@@ -164,7 +164,7 @@ def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
-def _code():
+def code():
     import predictor_race_native
     from .weekend import source_hash
     here = Path(__file__).resolve().parent
@@ -205,7 +205,7 @@ def snapshot(archive, after_event, draws=DRAWS, seed=SEED):
     """(the `CalendarRaces` of the cars and drivers of `after_event`, the last real race; driver ->
     team; SHA-256 of the model)."""
     from . import live
-    refuse_sealed(after_event)
+    refuse_sealed(after_event, None if archive is None else archive.root)
     season, round_ = (int(x) for x in after_event.split("-"))
     race = archive.sessions[(archive.sessions.event_key == after_event) & (archive.sessions.session_type == "R")]
     if race.empty:
@@ -277,7 +277,7 @@ def simulate(archive, after_event, folder, circuits=None, weekends=None, draws=D
     """The files of the calendar races after `after_event`; returns the document."""
     venues, climate = read_inputs(archive.root)
     for export in (venues, climate):
-        refuse_sealed(export["as_of_event"])
+        refuse_sealed(export["as_of_event"], archive.root)
     races, teams, model = snapshot(archive, after_event, draws, seed)
-    versions = {"code": _code(), "model": model, "venues": venues["fingerprint"], "climate": climate["fingerprint"]}
+    versions = {"code": code(), "model": model, "venues": venues["fingerprint"], "climate": climate["fingerprint"]}
     return write(races, teams, venues, climate, folder, after_event, versions, circuits, weekends)

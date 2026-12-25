@@ -14,10 +14,12 @@ alone, so the same ledger always gives the same documents.
   happened, and the expected one (what was shown first) even when they were not those.
 - ledger_head: the season's chain head (the SHA-256 of its last entry), which commits to
   every entry before it without showing them.
+- title chances: who becomes champion, after every race (title_chances.py; kept beside the ledger).
 
     predictor weekend publish EVENT          forecast documents, one JSON per line
     predictor weekend publish-scores EVENT   score documents
     predictor weekend publish-head SEASON    the ledger head
+    predictor weekend publish-titles EVENT   title chances before and after the event (or of a SEASON)
 """
 
 import json

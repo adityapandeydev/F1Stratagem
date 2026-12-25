@@ -68,8 +68,13 @@
           "type": "string"
         },
         "route": {
+          "description": "the moment of the weekend the forecast was made at; a weekend has only the moments of its own sessions. after_practice is the race forecast after the latest session before qualifying, the moment qualifying calls last",
           "enum": [
             "pre_weekend",
+            "after_FP1",
+            "after_FP2",
+            "after_SQ",
+            "after_practice",
             "last",
             "after_grid"
           ],

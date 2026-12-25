@@ -10,18 +10,6 @@ import pandas as pd
 from .championship import points
 
 
-def draw_fastest(final, classified, table, rng):
-    """The driver with the fastest lap of each simulated race (draws x entrants, one True a row):
-    a classified car, picked by `table`, the chance of the fastest lap at each finishing place."""
-    draws, size = final.shape
-    fastest = np.zeros((draws, size), dtype=bool)
-    weight = np.where(classified, table[np.clip(final, 0, len(table) - 1)], 0.0)
-    total = weight.sum(axis=1, keepdims=True)
-    pick = (rng.random((draws, 1)) * total > np.cumsum(weight, axis=1)).sum(axis=1)
-    fastest[np.arange(draws), np.minimum(pick, size - 1)] = total[:, 0] > 0
-    return fastest
-
-
 def race_points(season, kind, final, classified, fastest, share=1.0):
     """(points, place counted): draws x entrants; the place is 0 for a car not classified."""
     position = np.where(classified, final, 0)

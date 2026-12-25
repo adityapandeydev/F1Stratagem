@@ -92,7 +92,7 @@ def clock(data_root, now=None):
 
 # ----------------------------------------------------------------------------- fingerprints
 OPERATIONS = frozenset({"weekend.py", "ledger.py", "live.py", "cli.py", "publish.py", "__main__.py", "race_runner.py",
-                        "season_table.py", "season.py", "replay_rules.py", "calendar_races.py"})   # fit nothing
+                        "season_table.py", "season.py", "replay_rules.py", "calendar_races.py", "title_chances.py"})   # fit nothing
 
 
 def source_hash(path):

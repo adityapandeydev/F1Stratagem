@@ -53,6 +53,7 @@ import time
 import pandas as pd
 import requests
 
+from . import sealed
 from .storage import atomic_json, checksum, utcnow, write_table
 
 USER_AGENT = "f1data/0.1.0"
@@ -91,8 +92,6 @@ LIVE_URL = "https://api.open-meteo.com/v1/forecast"
 LIVE_HORIZON_DAYS = 16          # the forecast API's longest range
 RUN_META_URL = "https://api.open-meteo.com/data/{model}/static/meta.json"
 RUN_META_MODELS = ("ecmwf_ifs025", "ncep_gfs013")
-# rounds no process may read or store until the owner's sealed check opens them
-SEALED = frozenset({"2026-21", "2026-22", "2026-23"})
 
 CLIMATE_YEARS = (1996, 2025)
 CLIMATE_PIECE_YEARS = 5
@@ -380,7 +379,7 @@ def capture(root, client, jolpica_root, now=None, horizon_days=LIVE_HORIZON_DAYS
     stamp = now.strftime("%Y%m%dT%H%M%SZ")
     for weekend in weekends(jolpica_root):
         key = race_key(weekend)
-        if key in SEALED:
+        if key in sealed.ROUNDS:
             counts["sealed"] += 1
             continue
         start, end = date.fromisoformat(weekend["start_date"]), date.fromisoformat(weekend["end_date"])

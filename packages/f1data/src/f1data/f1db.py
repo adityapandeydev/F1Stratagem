@@ -32,11 +32,12 @@ from pathlib import Path
 import pandas as pd
 import requests
 
+from . import sealed
 from .paths import repository_root
 from .storage import atomic_json, checksum, utcnow, write_table
 
 RELEASE = "v2026.22.0"
-# Releases allowed while 2026 rounds 21-23 are sealed. v2025.24.2 holds no 2026 race. From v2026.22.0 (owner, 2026-12-06)
+# Releases allowed while rounds are sealed. v2025.24.2 holds no 2026 race. From v2026.22.0 (owner, 2026-12-06)
 # a release may hold sealed rounds: they are dropped by event before any row is used (SEALED below), so no table built
 # here carries them, and the predictor never reads F1DB. Add a release only after comparing it with the current one.
 ALLOWED_RELEASES = {"v2025.24.2", "v2026.22.0"}
@@ -44,8 +45,7 @@ URL = "https://github.com/f1db/f1db/releases/download/{release}/{name}"
 ARCHIVE = "f1db-csv.zip"
 FIRST_SEASON = 1996
 CONFIG = Path(__file__).parent / "config" / "qualifying"
-# rounds no process may read until the owner's sealed check opens them
-SEALED = {(2026, 21), (2026, 22), (2026, 23)}
+SEALED = frozenset((int(r[:4]), int(r[5:])) for r in sealed.ROUNDS)
 SESSIONS = {"qualifying": "f1db-races-qualifying-results.csv",
             "qualifying_1": "f1db-races-qualifying-1-results.csv",
             "qualifying_2": "f1db-races-qualifying-2-results.csv"}
