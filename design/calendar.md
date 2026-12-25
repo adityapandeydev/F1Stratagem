@@ -162,6 +162,22 @@ POST   /api/v1/calendars/{id}/publish     and /unpublish
   breaks one goes back to draft.
 - A published calendar can be read by everyone, under Community.
 
-## Waiting for the prediction engine
+## Simulated seasons
 
-The championship simulated on a fan's calendar. The button and the result's place are on the page, disabled, with the reason.
+Nothing is simulated when a reader asks. After each real race weekend the prediction engine races every circuit on every weekend its
+climate allows, with the cars and drivers of that moment: 2,000 seasons, the same 2,000 behind every race. Season *k* of any calendar is
+then the sum of season *k* of its races, which gives points, wins, title chances and the race after which nobody can catch the leader.
+
+```
+manage calendar-races <calendar-races.json>   replace the simulated races by those of a file (contracts/import/v1)
+```
+
+| Rule | |
+|---|---|
+| Import | Whole or not at all: the checksum, every race's places, and the calendar the file adds up itself |
+| Copies | One, in the schema `forecast`: an import replaces the races before it |
+| Equal points | More wins, then more second places and so on; a full tie goes to the one listed first |
+| Not in it | Sprints, grid penalties; rain changes qualifying only |
+| Estimated | A circuit not raced since 2018 is simulated as an average circuit and marked |
+
+**Left:** the result on the pages. Its button and place are there, disabled, with the reason.

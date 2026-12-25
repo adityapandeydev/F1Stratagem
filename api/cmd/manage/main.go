@@ -5,6 +5,8 @@
 //	manage admin-password    (hash ADMIN_PASSWORD from .env with Argon2id into the database: the control panel's password)
 //	manage simulation-inputs <folder>
 //	                         (the circuits and their climate, for the simulation of fan calendars)
+//	manage calendar-races <file>
+//	                         (the simulated races of fan calendars, calendar-races.json of the predictor: replaces those before)
 package main
 
 import (
@@ -38,8 +40,9 @@ func run(args []string) error {
 	}
 	setRole := len(args) == 3 && args[0] == "set-role"
 	calendarCheck := len(args) == 1 && args[0] == "calendar-check"
-	if !setRole && !calendarCheck {
-		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage admin-password | manage simulation-inputs <folder>")
+	calendarRaces := len(args) == 2 && args[0] == "calendar-races"
+	if !setRole && !calendarCheck && !calendarRaces {
+		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage admin-password | manage simulation-inputs <folder> | manage calendar-races <file>")
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -54,6 +57,13 @@ func run(args []string) error {
 	if calendarCheck {
 		summary, err := calendar.New(pool, calendar.DefaultSources()).Check(ctx, time.Now().UTC())
 		fmt.Println(summary)
+		return err
+	}
+	if calendarRaces {
+		summary, err := calendar.ImportRaces(ctx, pool, args[1])
+		if err == nil {
+			fmt.Println(summary)
+		}
 		return err
 	}
 	if err := auth.SetRole(ctx, pool, args[1], args[2]); err != nil {
