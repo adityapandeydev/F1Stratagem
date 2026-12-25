@@ -112,22 +112,12 @@ def _calendar(args, parser):
     return 0
 
 
-def _swap(args, parser):
-    from . import swap
+def _race_settings(args):
+    from . import replay_rules
     from .archive import Archive
-    root = args.data_root or Archive().root
-    if args.action == "prepare":
-        print(swap.prepare(Archive(root), args.season, FitCache(SERVICE_ROOT / "data" / "fits")))
-        return 0
-    if args.action == "settings":
-        print(swap.write_settings(root, args.season))
-        return 0
-    if args.action == "simulate" and not (args.car and args.replacing and args.driver):
-        parser.error("simulate needs --car, --replacing and --driver")
-    swaps = swap.load(root, args.season, args.driver, args.year, args.draws or swap.DRAWS)
-    docs = swaps.matrix() if args.action == "matrix" else [swaps.document(args.car, args.replacing, args.driver, args.year)]
-    for doc in docs:
-        print(json.dumps(doc, ensure_ascii=False, sort_keys=True), flush=True)
+    archive = Archive(args.data_root or Archive().root)
+    print(replay_rules.write(archive.root, args.season) if args.saved
+          else replay_rules.prepare(archive, args.season, FitCache(SERVICE_ROOT / "data" / "fits")))
     return 0
 
 
@@ -176,18 +166,11 @@ def main(argv=None):
                          help="verify: check the backup in this folder (default: the data root's forecasts)")
     weekend.add_argument("--deep", action="store_true",
                          help="verify: also check every session snapshot the forecasts read (slower)")
-    swap = commands.add_parser("swap", help="driver swaps in a finished season (contracts/import/v1, driver-swap)")
-    swap.add_argument("action", choices=["prepare", "settings", "simulate", "matrix"],
-                      help="prepare: save the season's race settings; settings: write them as plain numbers "
-                           "(data/simulations/race-settings); simulate: one swap; matrix: every driver in every "
-                           "car, replacing its driver with the most starts")
-    swap.add_argument("season", type=int)
-    swap.add_argument("--car", help="simulate: constructor id")
-    swap.add_argument("--replacing", help="simulate: driver id of the seat")
-    swap.add_argument("--driver", help="simulate: driver id put in it (the same: that driver's own season)")
-    swap.add_argument("--from", dest="year", type=int, help="simulate: the season the driver is as good as, 1996 on")
-    swap.add_argument("--draws", type=int, help="simulated seasons")
-    swap.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
+    settings = commands.add_parser("race-settings", help="how a finished season's races run, for the driver swaps "
+                                                         "(data/simulations/race-settings)")
+    settings.add_argument("season", type=int)
+    settings.add_argument("--saved", action="store_true", help="write the settings fitted before again, without a fit")
+    settings.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     calendar = commands.add_parser("calendar", help="every circuit on every weekend with today's cars (contracts/import/v1, "
                                                     "calendar-races)")
     calendar.add_argument("action", choices=["prepare", "simulate"],
@@ -201,8 +184,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.command == "calendar":
         return _calendar(args, calendar)
-    if args.command == "swap":
-        return _swap(args, swap)
+    if args.command == "race-settings":
+        return _race_settings(args)
     if args.command == "weekend":
         return _weekend(args, weekend)
     if args.command == "calibrate":

@@ -1,20 +1,19 @@
-"""How races of a finished season run, for replays: the live race models' fitted parts, per race.
+"""How the races of a finished season run, for the driver swaps of the analysis service.
 
-A replay needs from the live models everything but the pace: passing, following, tyre wear, pit
-stops, safety cars, race length and accident chances. They are taken once per season, as the
-forecast after qualifying has them, and saved (`save`, `load`), so a replay reads no session data.
-The fitted parts come from the seasons before, as in the forecasts; two things use the season's own
-races, because a replay looks back: the accident chances, and all of 2018, the first season with lap
-data (its races run by the settings of 2019).
-
-`document` is the same as plain numbers (race-settings/1), for a program that runs the simulator
-(`kernels/race`) itself.
+A swap runs a season again with the lap by lap simulator (`kernels/race`). It needs from the live
+race models everything but the pace: passing, following, tyre wear, pit stops, safety cars, race
+length and accident chances. They are taken once per season, as the forecast after qualifying has
+them (`build`), and written as plain numbers (`document`, race-settings/1). The fitted parts come from
+the seasons before, as in the forecasts; two things use the season's own races, because a replay
+looks back: the accident chances, and all of 2018, the first season with lap data (its races run by
+the settings of 2019).
 """
 import copy
 import hashlib
 import json
 import pickle
 from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -201,3 +200,28 @@ def document(rules):
            "drivers": {d: {"attack": float(a), "defence": float(b)} for d, (a, b) in sorted(rules.traits.items())},
            "disqualified": [{"event_key": e, "session": s, "driver_id": d} for e, s, d in rules.disqualified], "races": races}
     return {**out, "fingerprint": hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()}
+
+
+def prepare(archive, season, fit_cache):
+    """Fits the race settings of `season`, saves them (data/simulations/rules) and writes them (`write`);
+    returns the written file."""
+    from .evaluation import prepare as examples
+    from .models import model_registry
+    from .season import fastest_lap_table
+    model = model_registry()["race_mix_partition_v2"]()
+    model.fit_cache = fit_cache
+    table = pd.read_parquet(archive.root / "external" / "jolpica" / "tables" / "results.parquet")
+    table = table.assign(season=table.season.astype(int))
+    rules = build(archive, season, model, examples, fastest_lap_table(table, season))
+    save(rules, archive.root / "simulations" / "rules" / f"{season}.pkl")
+    return write(archive.root, season)
+
+
+def write(root, season):
+    """Writes the saved race settings of `season` as plain numbers (data/simulations/race-settings);
+    returns the file."""
+    path = Path(root) / "simulations" / "race-settings" / f"{season}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(document(load(Path(root) / "simulations" / "rules" / f"{season}.pkl")))
+    path.write_text(text, encoding="utf-8", newline="\n")
+    return path

@@ -10,11 +10,13 @@ import pytest
 from predictor import calendar_races as C
 from predictor.baselines import Example
 from predictor.pace import Hyper
-from predictor.race_runner import OUTSIDE, WIN, SealedRace
+from predictor.race_runner import SealedRace
+from predictor.targets import OUTCOMES
 
 from test_publish import _valid
 
 N, DRAWS = 22, 400
+WIN, OUTSIDE = OUTCOMES.index("win"), OUTCOMES.index("outside_points")
 CONTRACTS = Path(__file__).resolve().parents[3] / "contracts" / "import" / "v1"
 
 
