@@ -414,8 +414,9 @@ def update(data_root, get=requests.get):
     old = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=["event_key"])
     build_tables(data_root, release)
     new = pd.read_parquet(path)
-    changed = [key for key in sorted(set(old.event_key)) if not old[old.event_key == key].astype(str).reset_index(drop=True)
-               .equals(new[new.event_key == key].astype(str).reset_index(drop=True))]
+    rows = lambda frame, key: (frame[frame.event_key == key].drop(columns="f1db_release", errors="ignore")  # noqa: E731
+                               .astype(str).reset_index(drop=True))
+    changed = [key for key in sorted(set(old.event_key)) if not rows(old, key).equals(rows(new, key))]
     facts, differ = add_circuit_facts(data_root, release)
     return {"release": release, "before": before, "new_events": sorted(set(new.event_key) - set(old.event_key)),
             "changed_events": changed, "retirement_causes_added": add_retirements(data_root, release),

@@ -42,7 +42,7 @@ def events(root):
     ev = ev[~ev.is_testing.astype(bool)].copy()
     ev["start"] = pd.to_datetime(ev.race_date.astype(str) + "T" + ev.race_time_utc.astype(str).str.rstrip("Z"),
                                  utc=True)
-    return ev[~ev.event_key.isin(sealed.rounds(root))]
+    return ev[~ev.event_key.isin(sealed.refused(root))]
 
 
 def nominations(root, ev=None):
@@ -60,7 +60,7 @@ def nominations(root, ev=None):
     columns = COLUMNS + ["doc_number", "title", "published_utc", "url"]
     if not path.is_file():
         return pd.DataFrame(columns=columns)
-    full, closed = pd.read_parquet(Path(root) / "reference" / "events.parquet"), sealed.rounds(root)
+    full, closed = pd.read_parquet(Path(root) / "reference" / "events.parquet"), sealed.refused(root)
     names = full[full.event_key.isin(closed)]
     sealed_names = {(int(s), _norm(n)) for s, n in zip(names.season, names.event_name)}
     sealed_seasons = {int(k.split("-")[0]) for k in closed}      # from the list itself, not the calendar's rows

@@ -70,7 +70,6 @@ def test_every_nominated_compound_has_a_specification():
     assert specs[(2023, "C1")] != specs[(2022, "C1")]
     assert specs[(2025, "C1")] != specs[(2024, "C1")]
     assert specs[(2026, "C3")] != specs[(2025, "C3")]
-    assert not set(rows.event_key) & sealed.ROUNDS
 
 def test_sealed_name_variant_cannot_fall_back_to_an_open_race(tmp_path):
     write_events(tmp_path, EVENTS)

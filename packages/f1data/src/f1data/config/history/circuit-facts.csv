@@ -1168,3 +1168,6 @@ event_key,date,f1db_circuit,f1db_layout,type,direction,length_km,turns,laps,dist
 2026-18,2026-10-25,austin,austin-1,race,anti-clockwise,5.513,20,56,308.405
 2026-19,2026-11-01,mexico-city,mexico-city-3,race,clockwise,4.304,17,71,305.354
 2026-20,2026-11-08,interlagos,interlagos-2,race,anti-clockwise,4.309,15,71,305.879
+2026-21,2026-11-22,las-vegas,las-vegas-1,street,anti-clockwise,6.201,17,50,309.958
+2026-22,2026-11-29,lusail,lusail-1,race,clockwise,5.419,16,57,308.611
+2026-23,2026-12-06,yas-marina,yas-marina-2,race,anti-clockwise,5.281,16,58,306.183

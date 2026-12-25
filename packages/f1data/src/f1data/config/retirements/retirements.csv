@@ -642,3 +642,13 @@ season,round,session,driver_number,f1db_driver,position_text,laps,reason
 2026,19,race,87,oliver-bearman,DNF,47,Collision damage
 2026,20,race,18,lance-stroll,DNF,30,Battery
 2026,20,race,77,valtteri-bottas,DNS,0,Wheel nut
+2026,21,race,11,sergio-perez,DNF,17,Collision
+2026,21,race,14,fernando-alonso,19,49,Engine
+2026,21,race,23,alexander-albon,DNS,0,Brakes
+2026,21,race,41,arvid-lindblad,DNF,19,Spun off
+2026,22,race,14,fernando-alonso,DNF,34,Battery
+2026,22,race,18,lance-stroll,DNF,25,Injury
+2026,22,race,41,arvid-lindblad,DNF,12,Collision damage
+2026,23,race,5,gabriel-bortoleto,DNF,36,Hydraulics
+2026,23,race,41,arvid-lindblad,DNF,0,Collision
+2026,23,race,77,valtteri-bottas,DNF,23,Hydraulics
