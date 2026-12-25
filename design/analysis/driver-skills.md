@@ -115,17 +115,7 @@ that cross seasons: a driver of one year against a driver of another, and any dr
 - **Comparing two driver-seasons**: the difference of their skills, with its 80 % range from the covariance (widened as above
   unless they were teammates that season). The chain shown is the shortest path of teammate pairings and a driver's own
   consecutive seasons linking them.
-- **A driver in another car**: the car's pace with its drivers taken out (as the car-only pace: each measured driver's gap
-  minus his skill and wet share × wet adjustment, combined with weights 1 / (skill variance + race-day noise), the season's
-  pinned spreads in `full_skill_noise`), plus the driver's skill and the car's wet share × his wet adjustment. Over a season:
-  the median over the replaced driver's races in that car (at least three measured), with the standard error of that median
-  (1.2533 × SD / √n) added to the skill uncertainty; or one race, only one the replaced driver started in that car (the
-  exchanged driver's car is the one he started that race in). Within one season the replaced driver takes the other's car
-  (the same figure for his car). The other drivers keep their measured pace, and the place in the pace order follows; the
-  chance of each place is read from the normal range against the others' measured values. The replaced driver put back in his
-  own car shows his measured pace.
-- **Every driver in every car**: the same, the car's lead driver (the most measured sessions in it; with pace at the race, in
-  one-race mode) replaced; a driver's own car shows his measured pace.
+- **A driver in another car**: [Driver swap](driver-swap.md), with the skills as known at the end of the driver's season.
 - **What a driver brings**: race and qualifying skill of that season and the wet adjustment (2018 on), and four figures against
   his own teammates race by race, 2018 on, at least three races each: tyre management (time lost per lap of tyre age on the
   same dry compound, weighted by the stints' spread of tyre age), starts (places gained on the first lap, pit-lane starts
@@ -133,19 +123,4 @@ that cross seasons: a driver of one year against a driver of another, and any dr
   ranked among that season's drivers.
 
 Skill is assumed to carry over to any car and year; how a driver suits one car more than another is not measured. Before 2018
-race skill rests on race results and lap times without the tyre and fuel detail of later seasons. Finishing positions,
-points and the championship of a swapped driver need the races simulated with him in the car; they are not produced here.
-
-**Replay inputs.** `manage swap-inputs <season>` writes one season's inputs for simulating the races with a swapped driver
-(`driver-swap-inputs/1`, deterministic, fingerprinted): every race's seats and measured gaps, each car's figure without its
-drivers with its fit coefficients and race-day variance (the season median without its drivers where no driver of the car
-was measured there), the season's driver-season skills and wet adjustments with their covariance, and a race-qualifying
-cross covariance per driver-season. The two fits are separate, so the cross covariance is approximated: the correlation of
-true race and qualifying skill is estimated from teammate differences (observed correlation divided by the square root of
-the two reliabilities, each = observed variance / (observed variance + mean error variance)), and each driver-season's
-correlation is that of the joint posterior of a bivariate normal prior with that correlation and each fit's own data
-precision (posterior precision less the prior's).
-
-With `--fit` the skills are those known before one weekend (`analysis skills-before --event <event>`), equal to the ones published for
-that weekend. A real change of seats can then be simulated without knowing its result. A driver who changed cars from that weekend
-on does not count in the figure of the new car: their own laps in it would give the answer away.
+race skill rests on race results and lap times without the tyre and fuel detail of later seasons.

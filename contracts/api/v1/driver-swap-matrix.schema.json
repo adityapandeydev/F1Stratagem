@@ -19,22 +19,6 @@
       ],
       "type": "object"
     },
-    "SimulationStatus": {
-      "additionalProperties": false,
-      "properties": {
-        "available": {
-          "type": "boolean"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "available",
-        "reason"
-      ],
-      "type": "object"
-    },
     "SwapCell": {
       "additionalProperties": false,
       "properties": {
@@ -130,9 +114,6 @@
         },
         "season": {
           "type": "integer"
-        },
-        "simulation": {
-          "$ref": "#/$defs/SimulationStatus"
         }
       },
       "required": [
@@ -142,8 +123,7 @@
         "race_field",
         "round",
         "rows",
-        "season",
-        "simulation"
+        "season"
       ],
       "type": "object"
     },

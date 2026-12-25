@@ -78,6 +78,8 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 
 	jobsSvc := jobs.New(pool, reg)
 	jobsSvc.Routes(mux, cfg.RunnerToken)
+	// a visitor's driver swaps: 20 at once per address, then one every 5 seconds
+	an.SimulationRoutes(mux, jobsSvc, web.NewLimiter(5*time.Second, 20))
 	live.New().Routes(mux, cfg.RunnerToken)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))

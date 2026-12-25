@@ -8,7 +8,6 @@ export interface DriverSwapMatrix {
   round: number | null
   rows: SwapMatrixRow[]
   season: number
-  simulation: SimulationStatus
 }
 export interface SwapMatrixCar {
   engine: string | null
@@ -37,8 +36,4 @@ export interface SwapCell {
   quali_rank: number | null
   race_pct: number | null
   race_rank: number | null
-}
-export interface SimulationStatus {
-  available: boolean
-  reason: string
 }

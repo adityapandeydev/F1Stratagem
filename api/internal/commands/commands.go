@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -219,6 +220,42 @@ func Analysis() []Command {
 	}
 }
 
+// DriverSwap is the command behind a visitor's request; the site's public route makes it (analysis.Store.SimulationRoutes).
+const DriverSwap = "analysis.driver-swap"
+
+// Swaps simulate a driver swap somebody asked for. They read the database and the settings of the season's races, never the archive.
+func Swaps() []Command {
+	const id, year = `[a-z0-9_][a-z0-9_\-]{0,63}`, `\d{4}`
+	return []Command{{
+		Name: DriverSwap,
+		Help: "Simulate a season with a driver in another car: one seat, or without car and replacing every car's lead driver replaced.",
+		Args: []Arg{
+			{Name: "season", Help: "the car's season", Pattern: year, Required: true},
+			{Name: "driver", Help: "who is put in the car", Pattern: id, Required: true},
+			{Name: "from", Help: "the season the driver is as good as", Pattern: year, Required: true},
+			{Name: "car", Help: "the car", Pattern: id},
+			{Name: "replacing", Help: "the driver whose seat it is", Pattern: id},
+		},
+		Check: func(a map[string]string) error {
+			if (a["car"] == "") != (a["replacing"] == "") {
+				return fmt.Errorf("a seat is a car and the driver replaced in it")
+			}
+			return nil
+		},
+		Group:       "swaps",
+		MaxAttempts: 2,
+		RetryDelay:  5 * time.Second,
+		Timeout:     15 * time.Minute,
+		Argv: func(root string, a map[string]string) []string {
+			argv := []string{analysisBin(root), "driver-swap", "--season", a["season"], "--driver", a["driver"], "--from", a["from"]}
+			if a["car"] != "" {
+				argv = append(argv, "--car", a["car"], "--replacing", a["replacing"])
+			}
+			return argv
+		},
+	}}
+}
+
 // F1data are the data download commands (packages/f1data), the archive's only writers.
 func F1data() []Command {
 	const source = `fastf1|jolpica|openmeteo|fia`
@@ -282,4 +319,4 @@ func f1dataPython() string {
 }
 
 // Default is the registry the API and runner use.
-func Default() *Registry { return New(append(Analysis(), F1data()...)...) }
+func Default() *Registry { return New(slices.Concat(Analysis(), Swaps(), F1data())...) }

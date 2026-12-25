@@ -14,7 +14,6 @@ export interface DriverSwap {
   replacing: DriverRef
   round: number | null
   season: number
-  simulation: SimulationStatus
 }
 export interface Trait {
   basis: string
@@ -85,8 +84,4 @@ export interface SwapOwn {
   se_pct: number
   season: number
   team: TeamRef
-}
-export interface SimulationStatus {
-  available: boolean
-  reason: string
 }

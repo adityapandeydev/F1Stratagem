@@ -10,7 +10,7 @@ import (
 )
 
 // A car's pace with its drivers taken out, race by race: the analysis car-only pace (design/analysis/car-only-race-pace.md)
-// with the full-data skills. Each measured driver of the car gives gap - (skill + wet share x wet adjustment); the car combines
+// with the swap's skills. Each measured driver of the car gives gap - (skill + wet share x wet adjustment); the car combines
 // its drivers with weights 1 / (skill variance + race-day noise), race-day noise = c x the gap's stated range variance + tau^2/2
 // in a race, tau_q^2/2 in qualifying (the wet spread in a wet or mixed segment), the spreads pinned for that season. A driver put
 // in the car = that figure + his skill (+ the car's wet share x his wet adjustment).
@@ -71,7 +71,7 @@ func carRaces(f *fullFit, nz noiseSet, kind string, season int, measured map[sea
 		if !ok {
 			continue
 		}
-		wp, hasWet := f.wet[kind][k.driver]
+		wp, hasWet := f.wetOf(kind, dseason{k.driver, season})
 		for _, p := range pts {
 			share := 0.0
 			noise := nz.c*p.m2 + nz.tau*nz.tau/2
@@ -129,7 +129,7 @@ func inCar(c carRace, f *fullFit, kind, x string, xs int) (float64, map[int]floa
 	v := c.raw + sx.mean
 	coef[sx.idx]++
 	if c.share > 0 {
-		if wx, ok := f.wet[kind][x]; ok {
+		if wx, ok := f.wetOf(kind, dseason{x, xs}); ok {
 			v += c.share * wx.mean
 			coef[wx.idx] += c.share
 		}

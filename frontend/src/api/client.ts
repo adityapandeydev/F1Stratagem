@@ -37,6 +37,9 @@ import type { SeasonFastestLaps } from './types/season-fastest-laps'
 import type { DriverSwapSeason } from './types/driver-swap-season'
 import type { DriverSwap } from './types/driver-swap'
 import type { DriverSwapMatrix } from './types/driver-swap-matrix'
+import type { DriverSwapSimulation } from './types/driver-swap-simulation'
+import type { DriverSwapSimulationAll } from './types/driver-swap-simulation-all'
+import type { DriverSwapAsked } from './types/driver-swap-asked'
 import type { DriverSwapPeople } from './types/driver-swap-people'
 import type { TeammateGraph } from './types/teammate-graph'
 import type { Champions } from './types/champions'
@@ -68,6 +71,10 @@ export async function getJson<T>(path: string, signal?: AbortSignal, headers?: R
     if ((e as Error).name === 'AbortError') throw e
     throw new ApiError(0, 'network', 'Could not reach the server.')
   }
+  return answer<T>(res)
+}
+
+async function answer<T>(res: Response): Promise<T> {
   const body = await res.json().catch(() => null)
   if (!res.ok) {
     const err = body?.error
@@ -76,10 +83,24 @@ export async function getJson<T>(path: string, signal?: AbortSignal, headers?: R
   return body as T
 }
 
+async function postJson<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(path, { method: 'POST', signal, body: JSON.stringify(body), headers: { Accept: 'application/json', 'Content-Type': 'application/json' }, credentials: 'same-origin' })
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e
+    throw new ApiError(0, 'network', 'Could not reach the server.')
+  }
+  return answer<T>(res)
+}
+
 const q = (params: Record<string, string | undefined>) => {
   const s = new URLSearchParams(Object.entries(params).filter((e): e is [string, string] => !!e[1])).toString()
   return s ? '?' + s : ''
 }
+
+/** A swap to simulate: a seat, or without car and replacing a driver of another season in every car. */
+export type SwapAsk = { season: number; driver: string; from: number; car?: string; replacing?: string }
 
 export const api = {
   stats: (season: number, entity: 'driver' | 'constructor', asOf?: string, signal?: AbortSignal) =>
@@ -150,6 +171,14 @@ export const api = {
   swapMatrix: (season: number, race?: number, visitor?: { driver: string; from: number }, signal?: AbortSignal) =>
     getJson<DriverSwapMatrix>(`/api/v1/driver-swap/matrix${q({ season: String(season), race: race?.toString(), driver: visitor?.driver,
       from: visitor ? String(visitor.from) : undefined })}`, signal),
+  // the season simulated lap by lap with the driver in the car, and every driver in every car; a swap that is not there yet is asked for
+  swapSimulation: (a: SwapAsk, race?: number, signal?: AbortSignal) =>
+    getJson<DriverSwapSimulation>(`/api/v1/driver-swap/simulation${q({ season: String(a.season), car: a.car, replacing: a.replacing, driver: a.driver,
+      from: String(a.from), race: race?.toString() })}`, signal),
+  swapSimulationAll: (season: number, race?: number, visitor?: { driver: string; from: number }, signal?: AbortSignal) =>
+    getJson<DriverSwapSimulationAll>(`/api/v1/driver-swap/simulation/matrix${q({ season: String(season), race: race?.toString(), driver: visitor?.driver,
+      from: visitor ? String(visitor.from) : undefined })}`, signal),
+  askSwap: (a: SwapAsk, signal?: AbortSignal) => postJson<DriverSwapAsked>('/api/v1/driver-swap/simulation', a, signal),
   // every driver and car of the measured seasons (the swap's pickers)
   swapPeople: (signal?: AbortSignal) => getJson<DriverSwapPeople>('/api/v1/driver-swap/people', signal),
   // every driver-season skill and teammate pairing, 1996 on

@@ -73,8 +73,7 @@ Every lap carries its error, tested on laps the model did not know: 90 % of the 
 an estimate the last years of circuits with measured laps are hidden: 2.3 % with 10 years hidden, 3.7 % with 15, 4.0 % with 20. No
 circuit can be tested further back than that, so the error of an older one may be larger than stated.
 
-`manage simulation-inputs <folder>` writes these laps, the climate, the retirements, the grid penalties and the driver swap's seasons
-to files for the prediction engine.
+`manage simulation-inputs <folder>` writes these laps and the climate to files for the prediction engine.
 
 ## The builder
 

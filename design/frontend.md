@@ -68,7 +68,7 @@ A menu above every view holds the group (car, race, drivers), its views and the 
 | **Rookies** | Every first season since 1980 | |
 | **Best drives** | The best rated drives of every season since 2018 | |
 | **Cornering style** | Speed kept to the slowest point and gained to the exit, teammate against teammate | The same for one session, and two drivers through one corner |
-| **Driver swap** | A driver of any season since 1996 in any car since 2018 (experimental) | The same for one race |
+| **Driver swap** | A driver of any season since 1996 in any car: pace, and from 2018 the season simulated with them in it (experimental) | The same for one race |
 
 A card that shows a gap has a switch between percent and the unit it was measured in: km/h for speed through corners, seconds a lap for pace. The API supplies the lap the seconds stand for;
 teammate pairs and rookies, which span many seasons, use a lap of 90 s. Shares, chances and comparisons across eras are percent only.
@@ -249,8 +249,8 @@ point for every lap.
 
 ## Waiting for the prediction engine
 
-These are in place on their pages, disabled, with the reason: the race, pole and title forecasts on Weekend, the title probability on Championship, the
-finishing position and season of a swapped driver, and the championship on a fan's calendar.
+These are in place on their pages, disabled, with the reason: the race, pole and title forecasts on Weekend, the title probability on Championship, and
+the championship on a fan's calendar.
 
 ## Running
 

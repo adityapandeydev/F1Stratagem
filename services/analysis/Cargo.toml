@@ -25,6 +25,8 @@ percent-encoding = "2"
 tempfile = "3"
 sha2 = "0.10"
 nalgebra = "0.33"
+rayon = "1.10"
+predictor-race-native = { path = "../predictor/kernels/race" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 bytes = "1"

@@ -125,6 +125,7 @@ pub fn products() -> Vec<Box<dyn Product>> {
         // after teammates.unified and results.race: driver skills before every weekend
         Box::new(crate::weekend_skills::WeekendSkills::new()),
         Box::new(crate::full_skills::FullSkills::new()),
+        Box::new(crate::season_skills::SeasonSkills::new()),
         Box::new(crate::fastest_drivers::FastestDrivers::new()),
         Box::new(crate::careers::Careers::new()),
         Box::new(crate::teammate_pairs::TeammatePairs::new()),
@@ -137,6 +138,8 @@ pub fn products() -> Vec<Box<dyn Product>> {
         Box::new(crate::combined::CombinedPace::new()),
         // after laps, race events, pit stops, traffic, pace.race, pace.car_qualifying, teammates.qualifying, skills.weekend
         Box::new(crate::ratings::DriverRatings::new()),
+        // after results, reliability, race events, grid penalties, pace.race, pace.car_qualifying and skills.season_end
+        Box::new(crate::swap::job::SeasonSwaps),
         // after the results and reliability of every race, sprint and qualifying
         Box::new(crate::all_time::AllTime::new()),
         // the site's catalog and wording (configuration only)

@@ -89,6 +89,7 @@ Fifty-two kinds of output.
 | `pace.combined` | [Combined pace](../../design/analysis/combined-pace.md) | 2018 |
 | `teammates.qualifying`, `.sprint_qualifying`, `.race_history`, `.race_modern`, `.unified` | Teammate gaps and the one table that joins them | 1996 |
 | `skills.weekend`, `skills.full` | [Driver skills](../../design/analysis/driver-skills.md) as known before each weekend, and from all data | 1996 |
+| `skills.season_end`, `swap.season` | [Driver swap](../../design/analysis/driver-swap.md): skills as known at the end of each season; every driver in every car, simulated lap by lap | 1996, 2018 |
 | `skills.rookies` | [Rookies](../../design/analysis/rookies.md) | 1980 |
 
 **Champions, careers and ratings**
@@ -119,7 +120,8 @@ Fifty-two kinds of output.
 | `pace`, `season`, `sprint_runs`, `calibrate` | The race pace fit; season summaries; sprints on dry and wet tyres; comparison with a reference table |
 | `tyre_history` | Tyre wear by layout and physical tyre, for races that cannot measure their own |
 | `corners`, `envelope`, `pass_places`, `race_laps`, `circuit_maps` | Telemetry measurements |
-| `teammates::*`, `skills`, `weekend_skills`, `full_skills` | Teammate gaps and the skill models |
+| `teammates::*`, `skills`, `weekend_skills`, `season_skills`, `full_skills` | Teammate gaps and the skill models |
+| `swap::*` | Driver swaps on the prediction engine's race simulator, a path dependency |
 | `team_quali`, `car_quali`, `car_race`, `combined` | Qualifying, car-only and combined pace |
 | `champions`, `champion_pace`, `title_odds` | Champions and their cars |
 | `fastest_drivers`, `careers`, `teammate_pairs`, `rookies` | Drivers across eras |
@@ -156,7 +158,7 @@ analysis race --event 2024-20 [--resamples 200] [--json race.json]
 analysis season --season 2024 [--resamples 100] [--json season.json]
 analysis calibrate --event 2024-20 --reference table.csv
 
-analysis skills-before --event 2019-13 --out skills.json        # driver skills as known before a weekend, for a file
+analysis driver-swap --season 2023 --driver hamilton --from 2016 [--car red_bull --replacing perez]   # simulate one more swap for the site
 
 analysis standings-check                                        # final standings against the results source
 analysis times-only-check                                       # race pace from lap times alone against the full fit

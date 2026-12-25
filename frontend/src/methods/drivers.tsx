@@ -18,15 +18,22 @@ export const cornerStyle = method<{ tol: number; clear: number; level: number; s
   ['What the telemetry can show', "The car's data arrives about four times a second: at 100 km/h that is one reading every 7 m. The speeds at the slowest point and at the exit are solid; the point where a driver is back on full throttle is known only to about 10 m, and counts only when they then stay on it for 50 m, so it is shown as sooner, level or later and no driver is ranked on it."],
   ['The drawing', 'The corner is drawn to explain the three points; it is not a real one, and the two lines are not driving lines.']] })
 
-const SKILL: Part = ['Skill', <>A driver's <T k="skill">skill</T> is his lap time against every teammate he had, over his whole career, which takes the car out.</>]
-
 export const swapPace = method<{ car: string; race: boolean; replacing: string }>({ id: 'swap-pace', area: 'Drivers', card: 'Driver swap: pace rank', at: at('driver-swap'), parts: c => [
   ['His pace', <>His pace in {c.car ?? 'the car'} = the car's pace with its own drivers taken out (<T k="carOnly">car-only pace</T>), plus his skill.</>],
   ["The car's pace", `From both of its drivers ${c.race ? 'at this race' : c.replacing ? `in ${c.replacing}'s races (the median over them)` : 'at the race, or over the replaced driver\'s races'}: each driver's gap to the quickest driver minus his skill, the two combined by how certain each is.`],
-  SKILL,
+  ['Skill', <>A driver's <T k="skill">skill</T> is his lap time against every teammate he had up to the end of the picked season, which takes the car out. Nothing after it counts.</>],
   ['Assumed', 'His pace carries over to another car: how a driver would adapt to a particular car is not in the data.'],
-  ['The bars', <>They spread the place by the uncertainty of the skills and of the car's pace: the <T k="range">80 % range</T>.</>],
-  ['Not yet', 'Where he would finish, his points and the championship need the races simulated with him in the car.']] })
+  ['The bars', <>They spread the place by the uncertainty of the skills and of the car's pace: the <T k="range">80 % range</T>.</>]] })
+
+export const swapRaces = method<{ car: string; race: boolean; replacing: string; draws: number; visitor: boolean }>({ id: 'swap-races', area: 'Drivers', card: 'Driver swap: the season simulated', at: at('driver-swap'), parts: c => [
+  ['What it is', <>A theoretical "what if", not a forecast. {c.car ? `${c.car}'s` : "The car's"} pace with its own drivers taken out, plus the driver's skill, and then the races run lap by lap{c.draws ? ` ${c.draws.toLocaleString('en')} times` : ''}.</>],
+  ['Assumed', 'The skill carries over in full. How a driver would suit another car, or take to a new team, is not in the data.'],
+  ['The driver', <>As good as everything up to the end of their season says, and nothing after it. A driver from before the car's season is placed by their distance to the field they raced, and that field by the drivers who raced on.</>],
+  ...(c.visitor !== true ? [['Same season', 'A straight exchange of seats: each drives the other\'s car, in the races the replaced driver started in it.'] as const] : []),
+  ...(c.visitor !== false ? [['Another season', 'The replaced driver sits out and everybody else races on.'] as const] : []),
+  ['Each race', "The grid from qualifying with the real grid penalties, then every lap: the pace measured at that race, tyres, stops, traffic, passing and safety cars. A car that really broke down or was disqualified is out again; accidents are drawn. How well a driver looks after tyres is not simulated."],
+  ['Range', 'Eight out of ten simulated seasons lie in it. The points and the championship place are the middle of them.'],
+  ['Own car', 'The driver\'s real season simulated in the same way, so both sides are compared like with like. "Really" is what happened.']] })
 
 export const fieldBest = method<{ n: number; year: number; asOf: string }>({ id: 'field-best', area: 'Drivers', card: 'Every driver, measure by measure', at: at('drivers'), parts: c => [
   ['The lines', 'Each driver stands at their own figure, from the worst on the left to the best on the right. A figure more than three times as far from the best as the middle of the field stands at the left end.'],

@@ -1,13 +1,13 @@
 import { arm, flash, toTop } from '../motion/engine'
 import { swapPicture } from './SwapPicture'
 import { Frames } from '../ui/Frames'
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { api } from '../api/client'
 import { useApi, type ApiState } from '../api/useApi'
 import { Card } from '../ui/Card'
 import { Method } from '../ui/Method'
-import { swapPace } from '../methods/drivers'
+import { swapPace, swapRaces } from '../methods/drivers'
 import { InfoDialog } from '../ui/InfoDialog'
 import { Empty, ErrorState, Loading } from '../ui/States'
 import { HeatLegend } from './HeatLegend'
@@ -19,6 +19,9 @@ import type { DriverSwapSeason } from '../api/types/driver-swap-season'
 import type { DriverSwap, SwapPace, Trait, ChainStep } from '../api/types/driver-swap'
 import type { DriverSwapMatrix, SwapCell } from '../api/types/driver-swap-matrix'
 import type { DriverSwapPeople } from '../api/types/driver-swap-people'
+import type { DriverSwapSimulation } from '../api/types/driver-swap-simulation'
+import type { DriverSwapSimulationAll, SwapSimulatedCell } from '../api/types/driver-swap-simulation-all'
+import { useSimulated, type Simulated } from './swapSimulation'
 import { SearchPicker, type SearchChoice } from './SwapPicker'
 import { tip, type TipParts } from '../ui/tip'
 import { sheet } from '../share/sheet'
@@ -31,8 +34,6 @@ const swapNumber = 'text-(color:--series) text-[60px] font-extralight leading-no
 const swapArrow = 'size-15 rounded-circle border border-line self-center grid items-center justify-items-center bg-surface text-[22px] font-semibold [box-shadow:0_0_44px_-8px_#8a5cff90]'
 const swapMain = 'gap-5 grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] items-stretch [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200 [&&]:upto-1180:grid-cols-[minmax(0,1fr)]'
 const swapKinds = 'gap-2.5 flex items-center flex-wrap justify-end'
-const swapSoon = 'p-1 gap-0.5 rounded-[13px] border border-line border-dashed inline-flex'
-const swapSoonButton = 'px-3 py-1.5 rounded-lg text-quiet text-[12px] font-semibold cursor-not-allowed opacity-70 enabled:cursor-pointer'
 const swapTile = 'px-4.5 py-4 gap-1.5 rounded-2xl border border-line border-dashed grid content-start bg-transparent'
 const swapTileB = 'text-[30px] font-bold tabular-nums tracking-[-.01em] text-quiet'
 const swapTileSmall = 'text-muted text-[12px] leading-[1.45]'
@@ -40,8 +41,8 @@ const paceChip = 'px-3.5 py-1.75 ml-auto rounded-[99px] border border-line text-
 const swapVsB = 'text-[30px] font-[650] tabular-nums tracking-[-.01em] [&.good]:text-(color:--personal) [&&]:[&.bad]:text-error'
 
 /* Driver swap: any driver-season in any car-season (the car's measured pace with its driver taken out, the driver's skill put
-   in), and every driver in every car. Finishing positions, points and the championship need
-   simulating the races: those parts are shown, greyed, with the reason, until the simulations exist. */
+   in), and every driver in every car. Finishing positions, points and the championship come from simulating the season with the
+   driver in the car; where that cannot be done they are shown greyed, with the reason. */
 
 type Kind = 'race' | 'qualifying'
 const ord = (n: number) => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]) }
@@ -169,8 +170,12 @@ function Swap({ year, round, opts, people, search, set }: {
   const swap = useApi(signal => driver && car && replacing
     ? api.swap({ season: year, car: car.team.id, driver: driver.driver.id, from, replacing, race: round }, signal) : Promise.resolve(null),
   [year, car?.team.id, driver?.driver.id, from, replacing, round])
+  const ask = driver && car && replacing ? { season: year, car: car.team.id, driver: driver.driver.id, from, replacing } : null
+  const sim = useSimulated<DriverSwapSimulation>(ask && JSON.stringify([ask, round]), signal => api.swapSimulation(ask!, round, signal), signal => api.askSwap(ask!, signal))
   const visitor = driver && from !== year ? { driver: driver.driver.id, from } : undefined
   const matrix = useApi(signal => api.swapMatrix(year, round, visitor, signal), [year, round, visitor?.driver, visitor?.from])
+  const simAll = useSimulated<DriverSwapSimulationAll>(JSON.stringify([year, round, visitor]), signal => api.swapSimulationAll(year, round, visitor, signal),
+    signal => api.askSwap({ season: year, driver: visitor!.driver, from: visitor!.from }, signal))
   // a car of another season: the page moves to that season (the car's season is the page's), keeping the driver-season
   const pickCar = (id: string, y: number) => {
     if (y === year) { set({ car: id, replacing: undefined }); return }
@@ -214,48 +219,100 @@ function Swap({ year, round, opts, people, search, set }: {
             : <b>{car.seats[0]?.driver.name}</b>}
           <small className="text-muted text-[12.5px]">his races, his car</small>
         </div>
-        <small className="text-quiet text-[12.5px]" {...tip(s && { who: 'Not available yet', why: s.simulation.reason })}>Simulated seasons: not available yet</small>
+        <small className="text-quiet text-[12.5px]" {...tip(sim.data?.reason ? { who: 'Not simulated', why: sim.data.reason } : null)}>{!sim.data ? 'Simulated seasons' : sim.data.status === 'ready'
+          ? `${sim.data.draws.toLocaleString('en')} simulated seasons` : busy(sim.data.status) ? 'Being simulated' : 'Not simulated'}</small>
       </div>
     </section>
     {swap.status === 'error' ? <Card className="champ-full"><ErrorState message={swap.error.message} retry={() => location.reload()}/></Card>
       : !s ? <Card className="champ-full"><Loading shape="lanes" rows={12}/></Card>
       : <div className={`${swapMain}` + (swap.status === 'ok' && swap.stale ? ' stale' : '')}>
-        <PlaceCard s={s} round={round}/>
+        <PlaceCard s={s} round={round} sim={sim}/>
         <BringsCard s={s}/>
       </div>}
-    <MatrixCard state={matrix} year={year} round={round} selected={s ? { driver: s.driver.driver.id, from: s.driver.season, car: s.car.id } : undefined}
+    <MatrixCard state={matrix} sim={simAll} year={year} round={round} selected={s ? { driver: s.driver.driver.id, from: s.driver.season, car: s.car.id } : undefined}
       open={(d, y, c, lead) => { void toTop().then(() => { arm(); set({ driver: d, from: y === year ? undefined : String(y), car: c, replacing: lead }) }) }}/>
   </>
 }
 
-// ---- where his pace would rank ---------------------------------------------------------------
+// ---- where they would finish, and where the pace would rank -----------------------------------------
 
-function PlaceCard({ s, round }: { s: DriverSwap; round?: number }) {
-  const [kind, setKind] = useState<Kind>(s.race.available ? 'race' : 'qualifying')
-  const p = s[kind].available ? s[kind] : s[kind === 'race' ? 'qualifying' : 'race']
-  const shown: Kind = p === s.race ? 'race' : 'qualifying'
-  const car = teamName(s.car.name, s.season)
-  const who = surname(s.driver.driver.name)
-  const own = p.own && { team: p.own.team.name, season: p.own.season, name: teamName(p.own.team.name, p.own.season) + (p.own.season === s.season ? '' : ` of ${p.own.season}`), chances: placeChances(p.own.pace_pct, p.own.se_pct, p.own.grid_pct), rank: p.own.rank }
-  const picture = p.available && p.rank != null ? swapPicture({ who, own: own ?? undefined, pace: shown, when: [round ? `${s.season} · Round ${round}` : `${s.season} season`, 'Driver swap'], over: round ? 'in this race' : 'over the season',
-    car: { team: s.car.name, season: s.season, name: car, chances: placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct), rank: p.rank } }) : undefined
-  return <Card className="swap-card" share={picture} table={p.available && p.rank != null ? sheet(p.grid_pct, { Place: (_, i) => i + 1, 'Pace of the field there (%)': v => v, [`${who} in the ${car}, chance of this place (%)`]: (_, i) => placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct)[i] * 100 }) : undefined} eyebrow={`Pace rank against the recorded field · ${round ? 'Round ' + round : 'whole season'}`} title={`${who} in the ${car}`}
-    actions={<div className={swapKinds}>
-      <Segments label="Pace" options={['Race pace', 'Qualifying'] as const} value={shown === 'race' ? 'Race pace' : 'Qualifying'}
-        change={v => setKind(v === 'Race pace' ? 'race' : 'qualifying')}/>
-      <span className={swapSoon} {...tip({ who: 'Not available yet', why: s.simulation.reason })}><button className={swapSoonButton} type="button" disabled>Finishing position</button></span>
-    </div>}>
-    {!p.available ? <Empty>{s.race.reason ?? s.qualifying.reason}</Empty> : <PlaceChart p={p} car={car} season={s.season}/>}
+const busy = (status: string) => status === 'waiting' || status === 'running' || status === 'ask'
+/** A chance in %: never 0 for something that happened, nor 100 for something that did not always. */
+const chance = (v: number) => v > 0 && v < .005 ? '<1 %' : v < 1 && v > .995 ? '>99 %' : Math.round(v * 100) + ' %'
+const points = (v: number) => String(Math.round(v))
+
+const shownAs = ['Finishing position', 'Race pace', 'Qualifying'] as const
+type Shown = typeof shownAs[number]
+
+function PlaceCard({ s, round, sim }: { s: DriverSwap; round?: number; sim: Simulated<DriverSwapSimulation> }) {
+  const [picked, setPicked] = useState<Shown>('Finishing position')
+  const d = sim.data, none = d != null && !busy(d.status) && d.status !== 'ready' && d.status !== 'failed'
+  const paceKind: Kind = picked === 'Qualifying' || !s.race.available ? 'qualifying' : 'race'
+  const kind: Shown = picked === 'Finishing position' && !none ? picked : paceKind === 'race' ? 'Race pace' : 'Qualifying'
+  const p = s[paceKind].available ? s[paceKind] : s[paceKind === 'race' ? 'qualifying' : 'race']
+  const pace: Kind = p === s.race ? 'race' : 'qualifying'
+  const car = teamName(s.car.name, s.season), who = surname(s.driver.driver.name)
+  const finish = kind === 'Finishing position'
+  const seat = finish && d?.status === 'ready' ? d.car : null
+  const ownOf = (o: { team: { name: string }; season: number }) => ({ team: o.team.name, season: o.season, name: teamName(o.team.name, o.season) + (o.season === s.season ? '' : ` of ${o.season}`) })
+  const when = [round ? `${s.season} · Round ${round}` : `${s.season} season`, 'Driver swap'], over = round ? 'in this race' : 'over the season'
+  const picture = seat && d ? swapPicture({ who, when, big: seat.average_finish == null ? '—' : `P${seat.average_finish.toFixed(1)}`, said: ['average finish,', over], line: `Theoretical: the ${round ? 'race' : 'season'} simulated ${d.draws.toLocaleString('en')} times, how often in each place.`,
+      gain: d.own?.average_finish != null && seat.average_finish != null ? { by: d.own.average_finish - seat.average_finish, from: `P${d.own.average_finish.toFixed(1)}`, digits: 1 } : undefined,
+      own: d.own ? { ...ownOf(d.own), chances: d.own.places } : undefined, car: { team: s.car.name, season: s.season, name: car, chances: seat.places } })
+    : !finish && p.available && p.rank != null ? swapPicture({ who, when, big: `P${p.rank}`, said: [pace === 'race' ? 'race pace place,' : 'qualifying pace place,', over], line: 'Pace only, an estimate: how often in each place.',
+      gain: p.own ? { by: p.own.rank - p.rank, from: `P${p.own.rank}`, digits: 0 } : undefined,
+      own: p.own ? { ...ownOf(p.own), chances: placeChances(p.own.pace_pct, p.own.se_pct, p.own.grid_pct) } : undefined, car: { team: s.car.name, season: s.season, name: car, chances: placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct) } }) : undefined
+  const table = seat && d ? sheet(seat.places, { Place: (_, i) => i + 1, [`${who} in the ${car}, chance of finishing there (%)`]: v => v * 100, ...(d.own ? { [`${who} in the own ${ownOf(d.own).name} (%)`]: (_: number, i: number) => (d.own!.places[i] ?? 0) * 100 } : {}) })
+    : !finish && p.available && p.rank != null ? sheet(p.grid_pct, { Place: (_, i) => i + 1, 'Pace of the field there (%)': v => v, [`${who} in the ${car}, chance of this place (%)`]: (_, i) => placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct)[i] * 100 }) : undefined
+  return <Card className="swap-card" share={picture} table={table} title={`${who} in the ${car}`}
+    eyebrow={finish ? `Expected finishing position · ${round ? 'Round ' + round : 'per race'}` : `Pace rank against the recorded field · ${round ? 'Round ' + round : 'whole season'}`}
+    actions={<Segments label="Shown" options={shownAs} value={kind} change={setPicked} off={{ ...(none ? { 'Finishing position': d.reason ?? '' } : {}), ...(s.race.available ? {} : { 'Race pace': s.race.reason ?? '' }) }}/>}>
+    {finish ? <SimulatedChart sim={sim} s={s} car={car}/>
+      : !p.available ? <Empty>{s.race.reason ?? s.qualifying.reason}</Empty> : <PaceChart p={p} car={car} season={s.season}/>}
+    <SimulatedTiles sim={sim} round={round} visitor={s.driver.season !== s.season}/>
     <div className="gap-3 grid grid-cols-2 [&&]:upto-640:grid-cols-[minmax(0,1fr)]">
       <PlaceTile label="Race pace place" p={s.race}/>
       <PlaceTile label="Qualifying place" p={s.qualifying}/>
     </div>
-    <div className="off gap-3 grid grid-cols-3 [&&]:upto-640:grid-cols-[minmax(0,1fr)]" {...tip({ who: 'Not available yet', why: s.simulation.reason })}>
-      {['Average finish', 'Season points', 'Championship'].map(t => <div key={t} className={`swap-tile ${swapTile}`}>
-        <p className="eyebrow">{t}</p><b className={swapTileB}>—</b><small className={swapTileSmall}>needs the races simulated</small></div>)}
-    </div>
-    <Method lead={`His estimated ${shown === 'race' ? 'race' : 'qualifying'} pace in the same conditions, ranked against the recorded field of the ${round ? 'race' : 'season'}: the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`} m={swapPace} c={{ car, race: !!round, replacing: surname(s.replacing.name) }}/>
+    {finish ? <Method lead={`A theoretical what-if, not a forecast: the ${round ? 'race' : 'season'} simulated lap by lap with ${who} in the ${car}, the skill carried over in full${s.exchange ? `, and ${surname(s.exchange.driver.name)} in the ${teamName(s.exchange.team.name, s.season)}` : ''}.`} m={swapRaces}
+        c={{ car, race: !!round, replacing: surname(s.replacing.name), draws: d?.draws ?? 0, visitor: s.driver.season !== s.season }}/>
+      : <Method lead={`His estimated ${pace === 'race' ? 'race' : 'qualifying'} pace in the same conditions, ranked against the recorded field of the ${round ? 'race' : 'season'}: the other drivers keep their measured pace${s.exchange ? `, and ${surname(s.exchange.driver.name)} drives his ${teamName(s.exchange.team.name, s.season)}` : ''}.`} m={swapPace} c={{ car, race: !!round, replacing: surname(s.replacing.name) }}/>}
   </Card>
+}
+
+/** Where the driver finishes, simulated; while a swap nobody asked for before is being simulated, that is said. */
+function SimulatedChart({ sim, s, car }: { sim: Simulated<DriverSwapSimulation>; s: DriverSwap; car: string }) {
+  const d = sim.data
+  if (!d || busy(d.status)) return <div className="gap-3 grid"><Loading shape="lanes" rows={6}/>{d && <p className="text-muted text-[13px]" role="status">{d.status === 'running' ? 'Simulating the season: a few seconds.' : 'Waiting for the simulator.'}</p>}</div>
+  if (d.status !== 'ready' || !d.car) return <ErrorState message={d.reason ?? 'Not simulated.'} retry={sim.again}/>
+  const own = d.own, seat = d.car
+  return <PlaceChart mine={seat.places} own={own?.places} out={[seat.retired, own?.retired]} car={{ team: car, season: s.season, name: car }}
+    from={own ? { team: own.team.name, season: own.season, name: `his ${teamName(own.team.name, own.season)}${own.season !== s.season ? ' ' + own.season : ''}` } : undefined}
+    said={<>Wins a race <b className="text-ink tabular-nums">{chance(seat.places[0] ?? 0)}</b> · podium <b className="text-ink tabular-nums">{chance(seat.places.slice(0, 3).reduce((a, b) => a + b, 0))}</b></>}
+    aria="Chance of each finishing position"/>
+}
+
+function SimulatedTiles({ sim, round, visitor }: { sim: Simulated<DriverSwapSimulation>; round?: number; visitor: boolean }) {
+  const d = sim.data, seat = d?.status === 'ready' ? d.car : null
+  const labels = round ? ['Average finish', 'Race points'] : ['Average finish', 'Season points', 'Championship']
+  const row = `gap-3 grid ${round ? 'grid-cols-2' : 'grid-cols-3'} [&&]:upto-640:grid-cols-[minmax(0,1fr)]`
+  if (!d || !seat) return <div className={`off ${row}`} {...tip(d?.reason ? { who: 'Not simulated', why: d.reason } : null)}>
+    {labels.map(t => <div key={t} className={`swap-tile ${swapTile}`}><p className="eyebrow">{t}</p><b className={swapTileB}>—</b><small className={swapTileSmall}>{!d || busy(d.status) ? 'being simulated' : 'not simulated'}</small></div>)}
+  </div>
+  const own = d.own, real = d.real, t = seat.total
+  const gain = own?.average_finish != null && seat.average_finish != null ? own.average_finish - seat.average_finish : null
+  // a driver of another season is set against the driver replaced, by name
+  const really = real && visitor ? `${surname(real.driver.name)} really` : 'really'
+  const tile = (label: string, big: string, small: ReactNode) => <div className="swap-tile px-4.5 py-4 gap-1.5 rounded-2xl border border-line grid content-start bg-surface">
+    <p className="eyebrow">{label}</p><b className="text-[30px] font-bold tabular-nums tracking-[-.01em]">{big}</b><small className={swapTileSmall}>{small}</small></div>
+  return <div className={row}>
+    {tile('Average finish', seat.average_finish == null ? '—' : `P${seat.average_finish.toFixed(1)}`, gain == null || own?.average_finish == null ? 'when classified'
+      : Math.abs(gain) < .05 ? `the same as in his own ${teamName(own.team.name, own.season)}`
+        : <><span className={gain > 0 ? 'v-better' : 'v-worse'}>{gain > 0 ? '▲' : '▼'} {Math.abs(gain).toFixed(1)} places</span> vs P{own.average_finish.toFixed(1)}</>)}
+    {round ? tile('Race points', (seat.points ?? 0).toFixed(1), real ? `on average · ${really} ${points(real.points)} point${real.points === 1 ? '' : 's'}${real.place ? `, P${real.place}` : ''}` : 'on average')
+      : t && <>{tile('Season points', points(t.points), <>{points(t.points_lo)}–{points(t.points_hi)}{real && <> · {really} {points(real.points)}</>}</>)}
+        {tile('Championship', ord(t.place), <>{chance(t.title)} title chance{real?.place && <> · {really} {ord(real.place)}</>}</>)}</>}
+  </div>
 }
 
 function PlaceTile({ label, p }: { label: string; p: SwapPace }) {
@@ -277,38 +334,49 @@ const barPath = (x: number, y: number, w: number, h: number) => {
   return h <= 0 ? '' : `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`
 }
 
-function PlaceChart({ p, car, season }: { p: SwapPace; car: string; season: number }) {
-  const [hover, setHover] = useState<number | null>(null)
+function PaceChart({ p, car, season }: { p: SwapPace; car: string; season: number }) {
   const mine = placeChances(p.pace_pct!, p.sd_pct!, p.grid_pct)
-  const own = p.own ? placeChances(p.own.pace_pct, p.own.se_pct, p.own.grid_pct) : null
-  const n = Math.max(mine.length, own?.length ?? 0)
+  return <PlaceChart mine={mine} own={p.own ? placeChances(p.own.pace_pct, p.own.se_pct, p.own.grid_pct) : undefined} car={{ team: car, season, name: car }}
+    from={p.own ? { team: p.own.team.name, season: p.own.season, name: `his ${teamName(p.own.team.name, p.own.season)}${p.own.season !== season ? ' ' + p.own.season : ''}` } : undefined}
+    said={<>Quickest <b className="text-ink tabular-nums">{Math.round(mine[0] * 100)} %</b> · top three <b className="text-ink tabular-nums">{Math.round((mine[0] + (mine[1] ?? 0) + (mine[2] ?? 0)) * 100)} %</b></>}
+    aria="Chance of each place in the pace order"/>
+}
+
+type ChartSide = { team: string; season: number; name: string }
+
+/** The chance of each place: in the car as bars, in the driver's own car as dashed outlines; `out`: the chance of not finishing, last. */
+function PlaceChart({ mine, own, out, car, from, said, aria }: { mine: number[]; own?: number[]; out?: [number, number | undefined]; car: ChartSide; from?: ChartSide; said: ReactNode; aria: string }) {
+  const [hover, setHover] = useState<number | null>(null)
+  const places = Math.max(mine.length, own?.length ?? 0), n = places + (out ? 1 : 0)
+  const a = (k: number) => out && k === places ? out[0] : mine[k], b = (k: number) => !own ? undefined : out && k === places ? out[1] : own[k]
+  const name = (k: number) => out && k === places ? 'DNF' : `P${k + 1}`
   const W = 760, H = 270, L = 40, R = 8, T = 14, B = 26
-  const top = Math.max(.1, Math.ceil(Math.max(...mine, ...(own ?? [0])) * 10) / 10)
+  const all = Array.from({ length: n }, (_, k) => k)
+  const top = Math.max(.1, Math.ceil(Math.max(...all.map(k => Math.max(a(k) ?? 0, b(k) ?? 0))) * 10) / 10)
   const band = (W - L - R) / n, bw = Math.min(band * .58, 26)
   const y = (v: number) => T + (H - T - B) * (1 - v / top)
-  const ownName = p.own ? `his ${teamName(p.own.team.name, p.own.season)}${p.own.season !== season ? ' ' + p.own.season : ''}` : ''
-  const at = (k: number, xs: number[] | null) => xs && k < xs.length ? Math.round(xs[k] * 100) + ' %' : '—'
-  return <div className="tint px-4 pt-4 pb-2 gap-2 rounded-[18px] border border-line grid bg-surface-2" style={colour(car, season)}>
+  const at = (v?: number) => v == null ? '—' : chance(v)
+  return <div className="tint px-4 pt-4 pb-2 gap-2 rounded-[18px] border border-line grid bg-surface-2" style={colour(car.team, car.season)}>
     <div className="swap-legend gap-4.5 flex items-center flex-wrap text-muted text-[12.5px]">
-      <span className="tint"><i className="size-2.75 rounded-[3px] bg-(color:--series)"/>in the {car}</span>
-      {p.own && <span className="tint" style={colour(p.own.team.name, p.own.season)}><i className="ring size-2.75 rounded-[3px]"/>in {ownName}</span>}
-      <span className="px-3 py-1.5 ml-auto rounded-[10px] border border-line text-muted" aria-live="polite">{hover == null
-        ? <>Quickest <b className="text-ink tabular-nums">{Math.round(mine[0] * 100)} %</b> · top three <b className="text-ink tabular-nums">{Math.round((mine[0] + (mine[1] ?? 0) + (mine[2] ?? 0)) * 100)} %</b></>
-        : <>P{hover + 1}: <b className="text-ink tabular-nums">{at(hover, mine)}</b> in the {car}{own && <> · <b className="text-ink tabular-nums">{at(hover, own)}</b> in {ownName}</>}</>}</span>
+      <span className="tint"><i className="size-2.75 rounded-[3px] bg-(color:--series)"/>in the {car.name}</span>
+      {from && own && <span className="tint" style={colour(from.team, from.season)}><i className="ring size-2.75 rounded-[3px]"/>in {from.name}</span>}
+      <span className="px-3 py-1.5 ml-auto rounded-[10px] border border-line text-muted" aria-live="polite">{hover == null ? said
+        : <>{name(hover)}: <b className="text-ink tabular-nums">{at(a(hover))}</b> in the {car.name}{from && own && <> · <b className="text-ink tabular-nums">{at(b(hover))}</b> in {from.name}</>}</>}</span>
     </div>
     <svg viewBox={`0 0 ${W} ${H}`} className="swap-svg overflow-visible w-full h-auto" role="img"
-      aria-label={`Chance of each place in the pace order: ${mine.map((v, i) => `P${i + 1} ${Math.round(v * 100)} %`).filter((_, i) => mine[i] >= .005).join(', ')}`}>
+      aria-label={`${aria}: ${all.filter(k => (a(k) ?? 0) >= .005).map(k => `${name(k)} ${Math.round(a(k)! * 100)} %`).join(', ')}`}>
       {[0, top / 2, top].map(v => <g key={v}>
         <line className="grid" x1={L} x2={W - R} y1={y(v)} y2={y(v)}/>
         <text className="axis" x={L - 8} y={y(v) + 3.5} textAnchor="end">{Math.round(v * 100)}%</text>
       </g>)}
-      {Array.from({ length: n }, (_, k) => {
-        const cx = L + band * (k + .5)
+      {out && <line className="grid" x1={L + band * places} x2={L + band * places} y1={T} y2={H - B}/>}
+      {all.map(k => {
+        const cx = L + band * (k + .5), m = a(k) ?? 0, o = b(k) ?? 0
         return <g key={k} className={hover === k ? 'on' : undefined}>
-          <path className="tint fill-(color:--series) [fill-opacity:.9] [.on_&]:[fill-opacity:1] [.on_&]:[filter:brightness(1.15)]" d={barPath(cx - bw / 2, y(mine[k] ?? 0), bw, y(0) - y(mine[k] ?? 0))}/>
-          {own && (own[k] ?? 0) > .002 && <path className="own tint fill-none stroke-(color:--series) stroke-[number:1.6] [stroke-dasharray:4_3]" style={colour(p.own!.team.name, p.own!.season)}
-            d={barPath(cx - bw / 2 + 1, y(own[k]), bw - 2, y(0) - y(own[k]))}/>}
-          <text className="axis" x={cx} y={H - 8} textAnchor="middle">P{k + 1}</text>
+          <path className={`tint fill-(color:--series) [.on_&]:[fill-opacity:1] [.on_&]:[filter:brightness(1.15)] ${out && k === places ? '[fill-opacity:.4]' : '[fill-opacity:.9]'}`} d={barPath(cx - bw / 2, y(m), bw, y(0) - y(m))}/>
+          {from && o > .002 && <path className="own tint fill-none stroke-(color:--series) stroke-[number:1.6] [stroke-dasharray:4_3]" style={colour(from.team, from.season)}
+            d={barPath(cx - bw / 2 + 1, y(o), bw - 2, y(0) - y(o))}/>}
+          <text className="axis" x={cx} y={H - 8} textAnchor="middle">{name(k)}</text>
           <rect className="fill-transparent" x={cx - band / 2} y={T} width={band} height={H - T} onPointerEnter={() => setHover(k)} onPointerLeave={() => setHover(null)}/>
         </g>
       })}
@@ -367,7 +435,7 @@ function BringsCard({ s }: { s: DriverSwap }) {
           .filter(Boolean).join(', ')})</> : null}.</p>}
       {d.wet_share != null && <p className="swap-note">{Math.round(d.wet_share * 100)} % of {rep}'s laps at this race were on intermediate or wet
         tyres: the wet skills count by that share.</p>}
-      <p className="swap-note">Experimental. It assumes the driver fits the car as its own drivers do: no set-up preference, no adaptation time,
+      <p className="swap-note">A theoretical what-if, not a forecast. It assumes the driver fits the car as its own drivers do: no set-up preference, no adaptation time,
         no team orders. Skill is taken to carry over to any car and any year; how a driver suits one car more than another is not
         measured.{s.chain.length > 6 && ' A long chain of seasons and teammates links these two drivers, so the range is wider.'}</p>
       <Chain chain={s.chain}/>
@@ -408,46 +476,63 @@ function Chain({ chain }: { chain: ChainStep[] }) {
 
 // ---- every driver in every car ---------------------------------------------------------------
 
-type Metric = 'Race pace' | 'Qualifying' | 'Pace place'
-const metricOptions = ['Race pace', 'Qualifying', 'Pace place'] as const
+const paceMetrics = ['Race pace', 'Qualifying', 'Pace place'] as const
+const seasonMetrics = ['Season points', 'Average finish', 'Title chance'] as const, raceMetrics = ['Race points', 'Average finish'] as const
+type Metric = typeof paceMetrics[number] | typeof seasonMetrics[number] | typeof raceMetrics[number]
 
-function MatrixCard({ state, year, round, selected, open }: {
-  state: ApiState<DriverSwapMatrix>; year: number; round?: number; selected?: { driver: string; from: number; car: string }
+function MatrixCard({ state, sim, year, round, selected, open }: {
+  state: ApiState<DriverSwapMatrix>; sim: Simulated<DriverSwapSimulationAll>; year: number; round?: number; selected?: { driver: string; from: number; car: string }
   open: (driver: string, season: number, car: string, lead: string) => void
 }) {
   const data = state.status === 'ok' ? state.data : null
   const hasRace = (data?.race_field ?? 0) > 0
-  const [metric, setMetric] = useState<Metric>('Race pace')
-  const m: Metric = metric === 'Race pace' && data && !hasRace ? 'Qualifying' : metric
-  const value = (c: SwapCell): number | null => m === 'Race pace' ? c.race_pct ?? null : m === 'Qualifying' ? c.quali_pct ?? null
-    : (hasRace ? c.race_rank : c.quali_rank) ?? null
+  const simulated = sim.data?.rows.length ? sim.data : null
+  const simOptions: readonly Metric[] = round ? raceMetrics : seasonMetrics
+  const [metric, setMetric] = useState<Metric>(simOptions[0])
+  const wanted: Metric = metric === 'Season points' || metric === 'Race points' ? simOptions[0] : metric === 'Title chance' && round ? simOptions[0] : metric
+  const isSim = simOptions.includes(wanted) && (simulated != null || sim.data == null)
+  const m: Metric = isSim ? wanted : (simOptions.includes(wanted) || wanted === 'Race pace') ? (data && !hasRace ? 'Qualifying' : 'Race pace') : wanted
+  const cells = useMemo(() => new Map((simulated?.rows ?? []).flatMap(r => r.cells.map(c => [`${r.driver}|${r.season}|${c.car}`, c] as const))), [simulated])
+  const cellOf = (r: DriverSwapMatrix['rows'][number], j: number): SwapSimulatedCell | undefined => cells.get(`${r.driver.id}|${r.season}|${data!.cars[j].team.id}`)
+  const value = (r: DriverSwapMatrix['rows'][number], j: number): number | null => {
+    const c: SwapCell | undefined = r.cells[j]
+    if (isSim) { const x = cellOf(r, j); return (m === 'Average finish' ? x?.average_finish : m === 'Title chance' ? x?.title : x?.points) ?? null }
+    return !c ? null : m === 'Race pace' ? c.race_pct ?? null : m === 'Qualifying' ? c.quali_pct ?? null : (hasRace ? c.race_rank : c.quali_rank) ?? null
+  }
+  // points and title chances: more is better, so they are ordered from the most
+  const more = isSim && m !== 'Average finish', sign = more ? -1 : 1
   // shade by each square's place among all squares (a few slow cars do not wash out the rest)
-  const sorted = useMemo(() => (data?.rows.flatMap(r => r.cells.map(value)).filter((v): v is number => v != null) ?? []).sort((a, b) => a - b),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, m])
-  // the one colour rule: rose = time lost (by each square's place among all squares, so a few slow cars do not wash out the rest),
-  // the quickest driver in each car outlined in purple
+  const sorted = (data?.rows.flatMap(r => data.cars.map((_, j) => value(r, j))).filter((v): v is number => v != null).map(v => v * sign) ?? []).sort((a, b) => a - b)
+  // the one colour rule: rose = the worse end (by each square's place among all squares), the best driver in each car outlined in purple
   const tone = (v: number) => {
     let lo = 0, hi = sorted.length
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < v) lo = mid + 1; else hi = mid }
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (sorted[mid] < v * sign) lo = mid + 1; else hi = mid }
     return { '--h': sorted.length > 1 ? lo / (sorted.length - 1) : 0 } as CSSProperties
   }
-  const colBest = (data?.cars ?? []).map((_, j) => Math.min(...(data?.rows ?? []).map(r => r.cells[j] ? value(r.cells[j]) : null).filter((v): v is number => v != null)))
-  const title = m === 'Race pace' ? 'Race pace in every car' : m === 'Qualifying' ? 'Qualifying pace in every car' : 'Pace place in every car'
+  const colBest = (data?.cars ?? []).map((_, j) => Math.min(...(data?.rows ?? []).map(r => value(r, j)).filter((v): v is number => v != null).map(v => v * sign)))
+  const title = m === 'Race pace' ? 'Race pace in every car' : m === 'Qualifying' ? 'Qualifying pace in every car' : m === 'Pace place' ? 'Pace place in every car'
+    : m === 'Average finish' ? 'Average finish in every car' : m === 'Title chance' ? 'Title chance in every car' : m === 'Race points' ? 'Expected race points' : 'Expected season points'
+  const written = (v: number) => m === 'Pace place' ? 'P' + v : m === 'Average finish' ? v.toFixed(1) : m === 'Title chance' ? chance(v) : m === 'Race points' ? v.toFixed(1) : m === 'Season points' ? points(v) : signed(v)
+  const why = !simulated ? sim.data?.reason ?? undefined : undefined
+  const options: Metric[] = [...simOptions, ...paceMetrics.filter(o => o !== 'Race pace' || hasRace || !data)]
+  const row = sim.data && simulated && isSim && data?.rows[0]?.visitor ? sim.data : null
   return <Card className="champ-full swap-card" eyebrow="Every driver in every car" title={title} actions={<div className={swapKinds}>
-    <Segments label="Figure" options={metricOptions.filter(o => o !== 'Race pace' || hasRace || !data)} value={m} change={setMetric}/>
-    <span className={swapSoon} {...tip(data && { who: 'Not available yet', why: data.simulation.reason })}>
-      {['Season points', 'Average finish', 'Title chance'].map(t => <button className={swapSoonButton} key={t} type="button" disabled>{t}</button>)}</span>
+    <Segments label="Figure" options={options} value={m} change={setMetric} off={why ? Object.fromEntries(simOptions.map(o => [o, why])) : undefined}/>
     <span className={paceChip}>click a square to open it</span>
   </div>}>
-    <p className="text-muted text-[13px] leading-[1.5]">{m === 'Pace place'
-      ? <>Pace rank against the recorded field ({hasRace ? 'race' : 'qualifying'} pace): <b className="text-ink">P1</b> = the quickest of the grid.</>
-      : <>Estimated pace in the same conditions, as the gap to the quickest driver, % of lap time: <b className="text-ink">0</b> = as quick as the quickest driver of the race, <b className="text-ink">+0.50</b> = half a
-        percent slower, <b className="text-ink">minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
+    <p className="text-muted text-[13px] leading-[1.5]">{isSim
+      ? <>{m === 'Average finish' ? <>The average place in the races finished: <b className="text-ink">1.0</b> = every race won.</>
+        : m === 'Title chance' ? <>In how many of the simulated seasons the driver is champion.</>
+          : m === 'Race points' ? <>Points of the Grand Prix, the average of the simulated races.</> : <>Points of the driver's whole season, the middle of the simulated seasons.</>}
+        {row && busy(row.status) && <> {data!.rows[0].driver.name} is being simulated in every car.</>}{row && !busy(row.status) && row.status !== 'ready' && row.reason && <> {data!.rows[0].driver.name}: {row.reason}</>}</>
+      : m === 'Pace place'
+        ? <>Pace rank against the recorded field ({hasRace ? 'race' : 'qualifying'} pace): <b className="text-ink">P1</b> = the quickest of the grid.</>
+        : <>Estimated pace in the same conditions, as the gap to the quickest driver, % of lap time: <b className="text-ink">0</b> = as quick as the quickest driver of the race, <b className="text-ink">+0.50</b> = half a
+          percent slower, <b className="text-ink">minus</b> = quicker than anyone who raced. Lower is better.</>}</p>
     {state.status === 'loading' ? <Loading shape="matrix" rows={20}/>
       : state.status === 'error' ? (state.error.status === 404 ? <Empty>No driver pace measured in {year}{round ? ` at round ${round}` : ''}.</Empty>
         : <ErrorState message="The grid could not be loaded." retry={() => location.reload()}/>)
-      : <><HeatLegend better={false} worse="time lost" none={false}/><div data-least="1100" className={'overflow-x-auto [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200' + (state.stale ? ' stale' : '')}>
+      : <><HeatLegend better={false} worse={isSim ? 'worse' : 'time lost'} none={false}/><div data-least="1100" className={'overflow-x-auto [&.stale]:opacity-55 [&.stale]:transition-[opacity] [&.stale]:duration-200' + (state.stale || (isSim && sim.stale) ? ' stale' : '')}>
         <table className="swap-matrix w-full min-w-[900px] table-fixed [border-spacing:4px] tabular-nums"><colgroup><col className="w-47.5"/>{state.data.cars.map(c => <col key={c.team.id}/>)}</colgroup>
           <thead><tr><th scope="col"><span className="sr-only size-px overflow-hidden absolute [clip-path:inset(50%)] whitespace-nowrap">Driver</span></th>
             {state.data.cars.map(c => <th key={c.team.id} scope="col" className="tint" style={colour(c.team.name, year)}
@@ -455,17 +540,22 @@ function MatrixCard({ state, year, round, selected, open }: {
           <tbody>{state.data.rows.map(r => <tr key={r.driver.id + r.season} className={r.visitor ? 'visitor' : undefined}>
             <th scope="row" className="tint pl-2 py-0 h-12.5 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" style={colour(r.team.name, r.season)}><i className="mr-2.5 rounded-[2px] inline-block w-0.75 h-3.75 bg-(color:--series) align-[-3px]"/>{r.visitor ? <>{r.driver.name.split(' ')[0][0]}. {surname(r.driver.name)} <small className="text-muted font-[550] text-[12px]">{r.season}</small></> : r.driver.name}</th>
             {r.cells.map((c, j) => {
-              const car = state.data.cars[j], v = value(c)
+              const car = state.data.cars[j], v = value(r, j), x = cellOf(r, j), own = isSim && x ? x.own : c.own, lead = isSim && x && !x.own ? x.replaces : car.lead
               const on = selected && selected.driver === r.driver.id && selected.from === r.season && selected.car === car.team.id
-              const show = v == null ? '—' : m === 'Pace place' ? 'P' + v : signed(v)
+              const show = v == null ? '—' : written(v)
               const rows: [string, string][] = []
+              if (x) {
+                rows.push([round ? 'Race points' : 'Season points', round ? x.points.toFixed(1) : points(x.points)])
+                if (x.average_finish != null) rows.push(['Average finish', 'P' + x.average_finish.toFixed(1)])
+                if (x.title != null) rows.push(['Title chance', chance(x.title)])
+              }
               if (c.race_pct != null) rows.push(['Race pace', `${pct(c.race_pct)} · ${ord(c.race_rank!)}`])
               if (c.quali_pct != null) rows.push(['Qualifying', `${pct(c.quali_pct)} · ${ord(c.quali_rank!)}`])
               const say: TipParts = { who: `${surname(r.driver.name)}${r.visitor ? ` as in ${r.season}` : ''}`, side: teamName(car.team.name, year), rows,
-                foot: c.own ? 'their own car, measured' : `in place of ${car.lead.name}${r.visitor ? ', who sits out' : ''}`, go: v == null ? undefined : 'open it above' }
+                foot: own ? 'their own car' : `in place of ${lead.name}${r.visitor ? ', who sits out' : ''}`, go: v == null ? undefined : 'open it above' }
               return <td className="p-0 [.visitor_+_tr_&]:border-t-10 [.visitor_+_tr_&]:border-t-transparent" key={car.team.id}>
-                <button type="button" className={`rounded-lg w-full h-9 text-[12.5px] font-[650] cursor-pointer transition-[transform,filter] [&.own]:[outline:1.5px_dashed_currentColor] [&.own]:-outline-offset-5 disabled:cursor-default disabled:text-quiet disabled:bg-surface [&&]:[&.sel]:[outline:2.5px_solid_var(--text)] [&&]:[&.sel]:outline-offset-1 [&&]:[&.v-tile]:text-ink [&&]:[&.v-tile]:bg-[color-mix(in_srgb,var(--worse)_calc(6%_+_var(--h)_*_48%),var(--surface-2))] [&.v-tile.best]:[box-shadow:inset_0_0_0_2px_var(--fastest)] [&&]:[&.v-tile.best]:text-(color:--fastest) [&:not(:disabled)]:hover:transform-[translateY(-1px)] [&:not(:disabled)]:hover:[filter:brightness(1.08)] [&&]:[.visitor_&]:[&:not(:disabled)]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--text)_35%,transparent)] ${(c.own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v <= colBest[j] ? ' best' : ''))}`} style={v == null ? undefined : tone(v)} {...tip(say)}
-                  disabled={v == null} onClick={e => { flash(e.currentTarget); open(r.driver.id, r.season, car.team.id, car.lead.id) }}>{show}</button>
+                <button type="button" className={`rounded-lg w-full h-9 text-[12.5px] font-[650] cursor-pointer transition-[transform,filter] [&.own]:[outline:1.5px_dashed_currentColor] [&.own]:-outline-offset-5 disabled:cursor-default disabled:text-quiet disabled:bg-surface [&&]:[&.sel]:[outline:2.5px_solid_var(--text)] [&&]:[&.sel]:outline-offset-1 [&&]:[&.v-tile]:text-ink [&&]:[&.v-tile]:bg-[color-mix(in_srgb,var(--worse)_calc(6%_+_var(--h)_*_48%),var(--surface-2))] [&.v-tile.best]:[box-shadow:inset_0_0_0_2px_var(--fastest)] [&&]:[&.v-tile.best]:text-(color:--fastest) [&:not(:disabled)]:hover:transform-[translateY(-1px)] [&:not(:disabled)]:hover:[filter:brightness(1.08)] [&&]:[.visitor_&]:[&:not(:disabled)]:[box-shadow:inset_0_0_0_1.5px_color-mix(in_srgb,var(--text)_35%,transparent)] ${(own ? 'own' : '') + (on ? ' sel' : '') + (v == null ? '' : ' v-tile' + (v * sign <= colBest[j] && !(more && v === 0) ? ' best' : ''))}`} style={v == null ? undefined : tone(v)} {...tip(say)}
+                  disabled={v == null} onClick={e => { flash(e.currentTarget); open(r.driver.id, r.season, car.team.id, own && !r.visitor ? r.driver.id : lead.id) }}>{show}</button>
               </td>
             })}
           </tr>)}</tbody>
@@ -473,11 +563,14 @@ function MatrixCard({ state, year, round, selected, open }: {
       </div></>}
     <div className="gap-x-4.5 gap-y-2.5 flex flex-wrap items-center text-muted text-[12px] leading-[1.5]">
       <span><i className="own mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:1.5px_dashed_var(--muted)] -outline-offset-2"/>their own car</span><span><i className="sel mr-1.75 size-3.25 rounded-sm inline-block align-[-2px] [outline:2.5px_solid_var(--text)] -outline-offset-2"/>selected</span>
-      <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
+      {isSim ? <span>{sim.data && <>{round ? `Round ${round}` : `Over ${sim.data.races} races`}{!round && year === new Date().getFullYear() ? ` up to round ${Number(sim.data.as_of_event.slice(5))}` : ''}, {sim.data.draws.toLocaleString('en')} simulated seasons for every square. </>}
+        A theoretical what-if: the driver takes the place of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange; the skill is carried over in full. Rose: the worse end of all squares; purple outline: the best driver in that car.
+        {state.status === 'ok' && state.data.rows[0]?.visitor && <> The first row, {state.data.rows[0].driver.name} as in {state.data.rows[0].season}, is a driver of another season: the lead driver sits out.</>}</span>
+      : <span>{round ? `Round ${round}.` : 'Season median over the races.'} Each square: the car's pace with its own drivers taken out, plus the driver's skill,
         over the races of the car's lead driver (the most measured sessions in it), who takes the driver's own car in exchange. A
         driver's own car shows his measured pace; the rest of the grid keeps its measured pace. Rose: time lost, by each square's place among all squares; purple outline: the quickest driver in that car.
         {state.status === 'ok' && state.data.rows[0]?.visitor && <> The first row, {state.data.rows[0].driver.name} as in {state.data.rows[0].season}, is a
-          driver of another season: in each car he takes the lead driver's place, who sits out, and the rest of the grid races as it did.</>}</span>
+          driver of another season: in each car he takes the lead driver's place, who sits out, and the rest of the grid races as it did.</>}</span>}
     </div>
   </Card>
 }

@@ -137,6 +137,8 @@ GET /typical-career            GET /fastest-drivers            GET /closest-grid
 GET /champions                 GET /champions/drivers/{id}     GET /rookies
 GET /teammate-pairs            GET /teammate-graph             GET /driver-compare
 GET /driver-swap               GET /driver-swap/{matrix | people | seasons/{season}}
+GET /driver-swap/simulation    GET /driver-swap/simulation/matrix
+POST /driver-swap/simulation   (asks for a swap that is not simulated yet)
 GET /ratings/{season}          GET /ratings/{season}/{round}   GET /ratings/drives
 GET /ratings/all-time
 ```
@@ -260,9 +262,13 @@ through a shell.
 | `f1data.race-download` | `f1data race download EVENT`, then `analysis.generate` | 3, 15 min apart | 12 h |
 | `analysis.generate` | `analysis generate` | 2, 1 min apart | 6 h |
 | `analysis.standings-check` | `analysis standings-check` | 1 | 30 min |
+| `analysis.driver-swap` | `analysis driver-swap` | 2, 5 s apart | 15 min |
 
-- **One at a time on the archive.** All three belong to the group `archive`, and one job of a group runs at a time, so an analysis
+- **One at a time on the archive.** The first three belong to the group `archive`, and one job of a group runs at a time, so an analysis
   never reads a half-finished download.
+- **Swaps on request.** `analysis.driver-swap` is the one command a visitor can start, through `POST /driver-swap/simulation`: 20 at once
+  and then one every 5 s per address, never more than 20 waiting, and nothing that is stored or queued already. It has a group of its own
+  and reads the database and the season's race settings only. Without a runner the page says why there is no result.
 - **Follow-ups.** A finished download requests an analysis in the transaction that records its success.
 - **Identical requests join.** A request equal to a queued job joins it. While the job runs, a new request queues behind it,
   because its inputs may have changed.

@@ -227,6 +227,28 @@ func (s *Service) Enqueue(ctx context.Context, req Request) (job *Job, joined bo
 	return nil, false, fmt.Errorf("enqueue %s: conflicting job kept changing", key)
 }
 
+// Latest is the last job of a command with these arguments, one still going before a finished one; nil when there was none.
+func (s *Service) Latest(ctx context.Context, command string, args map[string]string) (*Job, error) {
+	cmd, ok := s.reg.Get(command)
+	if !ok {
+		return nil, invalid("unknown command %q", command)
+	}
+	j, err := scanJob(s.pool.QueryRow(ctx, `select `+jobCols+` from ops.jobs where dedupe_key = $1
+		order by status in ('queued', 'running') desc, id desc limit 1`, dedupeKey(cmd, args, nil)))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return j, err
+}
+
+// Waiting counts a command's queued jobs, and says whether a runner that takes it is connected.
+func (s *Service) Waiting(ctx context.Context, command string) (queued int, connected bool, err error) {
+	err = s.pool.QueryRow(ctx, `select (select count(*) from ops.jobs where command = $1 and status = 'queued'),
+		exists (select 1 from ops.runners where $1 = any(commands) and last_seen_at > now() - make_interval(secs => $2))`,
+		command, Lease.Seconds()).Scan(&queued, &connected)
+	return queued, connected, err
+}
+
 func (s *Service) Get(ctx context.Context, id int64) (*Job, error) {
 	j, err := scanJob(s.pool.QueryRow(ctx, `select `+jobCols+` from ops.jobs where id = $1`, id))
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -532,6 +554,12 @@ func (s *Service) finishOnce(ctx context.Context, id int64, h Holder, o Outcome)
 	var job *Job
 	var followed []string
 	var twin *int64
+	var code *int32
+	if o.ExitCode != nil {
+		// Windows gives a crash as an unsigned number (0xC0000005); kept in 32 bits it is the negative number Windows itself shows
+		c := int32(*o.ExitCode)
+		code = &c
+	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		cur, err := scanJob(tx.QueryRow(ctx, `
 			select `+jobCols+` from ops.jobs where id = $1 and status = 'running' and runner = $2 and attempt = $3
@@ -582,7 +610,7 @@ func (s *Service) finishOnce(ctx context.Context, id int64, h Holder, o Outcome)
 				runner = case when $6 then null else runner end, lease_until = null,
 				run_after = case when $6 then now() + make_interval(secs => retry_delay_s) else run_after end,
 				finished_at = case when $6 then null else now() end
-			where id = $1 returning `+jobCols, id, status, o.ExitCode, summary, errText, requeue))
+			where id = $1 returning `+jobCols, id, status, code, summary, errText, requeue))
 		if err != nil || status != "succeeded" {
 			return err
 		}

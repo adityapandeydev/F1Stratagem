@@ -90,7 +90,7 @@ impl FullSkills {
         FullSkills { up: crate::threads::Once::new() }
     }
 
-    fn upstream(&self, data: &DataVersions) -> Result<&[HashMap<String, String>; 2]> {
+    pub(crate) fn upstream(&self, data: &DataVersions) -> Result<&[HashMap<String, String>; 2]> {
         self.up.get_or_make(|| {
             let fp = |p: &dyn Product| -> Result<HashMap<String, String>> {
                 Ok(p.targets(data)?.into_iter().map(|t| (t.scope_key.clone(), crate::pipeline::fingerprint::fingerprint(p.kind(), &t.inputs))).collect())
@@ -101,7 +101,7 @@ impl FullSkills {
     }
 
     /// Every teammate gap a target names, with the drivers' experience at each, and the experience counts.
-    fn gaps(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction) -> Result<(Vec<GapRow>, skills::Experience)> {
+    pub(crate) fn gaps(&self, target: &Target, data: &DataVersions, tx: &mut postgres::Transaction) -> Result<(Vec<GapRow>, skills::Experience)> {
         let mut rows: Vec<GapRow> = Vec::new();
         for (key, fp) in &target.inputs {
             let Some(("teammates.unified", scope)) = key.split_once('/') else { continue };
@@ -118,44 +118,6 @@ impl FullSkills {
         exp.apply(&mut rows);
         Ok((rows, exp))
     }
-}
-
-/// The fit as known before a weekend, as JSON: the comparisons, the experience and the settings of that moment, for every
-/// driver-season so far and every driver of that season's races up to this one (one never compared yet is the average driver). A driver
-/// who joins later is not in it: that they would race again is not known yet, and it would move their old teammates.
-pub fn before(client: &mut postgres::Client, data: &DataVersions, event: &str) -> Result<serde_json::Value> {
-    anyhow::ensure!(!crate::pipeline::is_sealed(event), "{event} is sealed");
-    let job = FullSkills::new();
-    let target = job.targets(data)?.pop().context("no results yet")?;
-    let mut tx = client.build_transaction().read_only(true).start()?;
-    let (rows, exp) = job.gaps(&target, data, &mut tx)?;
-    let archive = crate::archive::Archive::locate(Some(data.root()))?;
-    let cutoff = *skills::weekend_starts(&archive)?.get(event).with_context(|| format!("no weekend start for {event}"))?;
-    let season: i64 = event[..4].parse()?;
-    let results: Vec<i64> = target.inputs.iter().filter_map(|(k, fp)| Some((k.strip_prefix("results.race/")?, fp)))
-        .filter(|(e, _)| e.starts_with(&format!("{season}-")) && *e <= event).map(|(e, fp)| exact(&mut tx, "results.race", e, fp)).collect::<Result<_>>()?;
-    let also: Vec<(String, i64)> = tx.query("select distinct driver_id from analysis.event_results where output_id = any($1) and session = 'race' and driver_id is not null order by 1",
-        &[&results])?.iter().map(|r| (r.get(0), season)).collect();
-    // the experience of that moment, not the middle of a season still under way
-    let bin = |d: &str, y: i64| if y == season { exp.bin(d, event) } else { exp.season_bin(d, y) };
-    let cal = crate::calibration::in_force(crate::calibration::RACE_HISTORY_M2, event);
-    let (rs, qs) = (crate::calibration::race_skill(event), crate::calibration::quali_skill(event));
-    let mut fits = serde_json::Map::new();
-    for (kind, obs, settings) in [("race", skills::race_observations_with(&rows, cal.value, &rs.value), &rs.value),
-                                  ("qualifying", skills::quali_observations(&rows, &qs.value), &qs.value)] {
-        let known: Vec<Obs> = obs.into_iter().filter(|o| o.available_ns < cutoff).collect();
-        let fit = full_fit(&known, cutoff, &also, &bin, settings)?;
-        let k = fit.params.len();
-        fits.insert(kind.into(), serde_json::json!({
-            "params": fit.params.iter().enumerate().map(|(i, p)| serde_json::json!({"idx": i, "param": if p.season.is_some() { "skill" } else { "wet" },
-                "driver": p.driver, "season": p.season, "mean_pct": p.mean, "sd_pct": fit.cov[(i, i)].max(0.0).sqrt(), "comparisons": p.comparisons})).collect::<Vec<_>>(),
-            "cov": (0..k).map(|i| (0..k).map(|j| fit.cov[(i, j)]).collect::<Vec<f64>>()).collect::<Vec<_>>(),
-            "teammates": links(&known).keys().collect::<Vec<_>>(),
-        }));
-    }
-    let first = format!("{season}-01");
-    let (r, q) = (crate::calibration::race_skill(&first).value, crate::calibration::quali_skill(&first).value);
-    Ok(serde_json::json!({"before_event": event, "season": season, "spreads": {"c": r.c, "tau": r.tau, "tau_q_dry": q.tau_q_dry, "tau_q_wet": q.tau_q_wet}, "fits": fits}))
 }
 
 impl Default for FullSkills {

@@ -99,13 +99,20 @@ enum Command {
     DbMigrate,
     /// The output database: applied migrations and counts.
     DbStatus,
-    /// Write the driver skills as known before a weekend to a file, for `manage swap-inputs --fit`: to simulate a real change of seats
-    /// without knowing what came after it.
-    SkillsBefore {
+    /// Simulate a driver swap that is not part of the seasons' tables, for the site: another driver replaced, or a driver of another
+    /// season. Without --car and --replacing: in every car, in the place of its lead driver.
+    DriverSwap {
         #[arg(long)]
-        event: String,
+        season: i64,
+        #[arg(long, requires = "replacing")]
+        car: Option<String>,
+        #[arg(long, requires = "car")]
+        replacing: Option<String>,
         #[arg(long)]
-        out: PathBuf,
+        driver: String,
+        /// The season the driver is as good as.
+        #[arg(long)]
+        from: i64,
     },
     /// Compute every output whose inputs changed since it was last made.
     Generate {
@@ -437,11 +444,10 @@ fn main() -> Result<()> {
             }
             println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
         }
-        Command::SkillsBefore { event, out } => {
-            let data = analysis::pipeline::DataVersions::load(&archive)?;
-            let fit = analysis::full_skills::before(&mut analysis::store::connect()?, &data, &event)?;
-            std::fs::write(&out, serde_json::to_vec(&fit)?)?;
-            println!("driver skills before {event}: {}", out.display());
+        Command::DriverSwap { season, car, replacing, driver, from } => {
+            let ask = analysis::swap::job::Asked { season, car: car.as_deref(), replacing: replacing.as_deref(), driver: &driver, from };
+            let made = analysis::swap::job::ask(&mut analysis::store::connect()?, archive.root(), &ask)?;
+            println!("{made} swaps simulated");
         }
         Command::FastestDriversCheck => {
             let mut client = analysis::store::connect()?;

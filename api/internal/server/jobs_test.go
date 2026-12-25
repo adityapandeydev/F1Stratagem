@@ -355,6 +355,22 @@ func TestFailuresAreRetriedThenFail(t *testing.T) {
 	want(t, e.admin.do("POST", fmt.Sprintf("/api/v1/admin/jobs/%d/retry", ok.ID), ""), 409, "job_not_retryable")
 }
 
+// Windows reports a crash as a number above the range of the column; the job must still end.
+func TestACrashOnWindowsIsRecorded(t *testing.T) {
+	e := newJobsEnv(t)
+	j, r := e.enqueue(`{"command":"test.ok"}`)
+	want(t, r, 201, "")
+	if c := e.claim("crash"); c == nil || c.ID != j.ID {
+		t.Fatalf("claimed %+v", c)
+	}
+	if status, body := e.finish("crash", j.ID, 0xC0000005); status != 200 {
+		t.Fatalf("finish: %d %s", status, body)
+	}
+	if done := e.job(j.ID); done.Status != "failed" || done.ExitCode == nil || *done.ExitCode != -1073741819 {
+		t.Fatalf("%+v", done)
+	}
+}
+
 func TestCancelStopsTheProcess(t *testing.T) {
 	e := newJobsEnv(t)
 	// a queued job is cancelled at once
@@ -550,8 +566,36 @@ func TestAnalysisCommands(t *testing.T) {
 	if gen.DedupeKey(map[string]string{"kind": "standings"}) == gen.DedupeKey(nil) {
 		t.Fatal("dedupe keys collide")
 	}
-	if names := strings.Join(reg.Names(), " "); names != "analysis.generate analysis.standings-check f1data.race-download" {
+	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.standings-check f1data.race-download" {
 		t.Fatalf("commands %v (the analysis service's and the race download only)", names)
+	}
+}
+
+func TestDriverSwapCommand(t *testing.T) {
+	swap, ok := commands.Default().Get(commands.DriverSwap)
+	if !ok || swap.Group == commands.GroupArchive {
+		t.Fatalf("a swap must not wait for a run of the archive: %+v", swap)
+	}
+	row := map[string]string{"season": "2023", "driver": "hamilton", "from": "2016"}
+	seat := map[string]string{"season": "2023", "driver": "hamilton", "from": "2016", "car": "red_bull", "replacing": "perez"}
+	for want, args := range map[string]map[string]string{"driver-swap --season 2023 --driver hamilton --from 2016": row,
+		"driver-swap --season 2023 --driver hamilton --from 2016 --car red_bull --replacing perez": seat} {
+		if err := swap.Validate(args); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Join(swap.Argv("ROOT", args)[1:], " "); got != want {
+			t.Errorf("%s, want %s", got, want)
+		}
+	}
+	for k, bad := range map[string]string{"season": "23", "driver": "--from", "from": "x", "car": "red bull"} {
+		args := map[string]string{}
+		for n, v := range seat {
+			args[n] = v
+		}
+		args[k] = bad
+		if swap.Validate(args) == nil {
+			t.Errorf("%s %q accepted", k, bad)
+		}
 	}
 }
 

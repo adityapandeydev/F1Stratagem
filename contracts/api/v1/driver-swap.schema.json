@@ -54,22 +54,6 @@
       ],
       "type": "object"
     },
-    "SimulationStatus": {
-      "additionalProperties": false,
-      "properties": {
-        "available": {
-          "type": "boolean"
-        },
-        "reason": {
-          "type": "string"
-        }
-      },
-      "required": [
-        "available",
-        "reason"
-      ],
-      "type": "object"
-    },
     "SwapExchange": {
       "additionalProperties": false,
       "properties": {
@@ -335,9 +319,6 @@
         },
         "season": {
           "type": "integer"
-        },
-        "simulation": {
-          "$ref": "#/$defs/SimulationStatus"
         }
       },
       "required": [
@@ -353,8 +334,7 @@
         "replaced",
         "replacing",
         "round",
-        "season",
-        "simulation"
+        "season"
       ],
       "type": "object"
     },

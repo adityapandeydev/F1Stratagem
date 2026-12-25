@@ -1,0 +1,257 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SimulatedOwn": {
+      "additionalProperties": false,
+      "properties": {
+        "average_finish": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "places": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "retired": {
+          "type": "number"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamRef"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulatedSeason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "average_finish",
+        "places",
+        "points",
+        "races",
+        "retired",
+        "season",
+        "team",
+        "total"
+      ],
+      "type": "object"
+    },
+    "SimulatedSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "place": {
+          "type": "integer"
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_hi": {
+          "type": "number"
+        },
+        "points_lo": {
+          "type": "number"
+        },
+        "title": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "place",
+        "points",
+        "points_hi",
+        "points_lo",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SimulatedSeat": {
+      "additionalProperties": false,
+      "properties": {
+        "average_finish": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "places": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "races": {
+          "type": "integer"
+        },
+        "retired": {
+          "type": "number"
+        },
+        "total": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulatedSeason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "average_finish",
+        "places",
+        "points",
+        "races",
+        "retired",
+        "total"
+      ],
+      "type": "object"
+    },
+    "SwapReal": {
+      "additionalProperties": false,
+      "properties": {
+        "driver": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "place": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "driver",
+        "place",
+        "points"
+      ],
+      "type": "object"
+    },
+    "SwapSimulation": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "car": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulatedSeat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "draws": {
+          "type": "integer"
+        },
+        "own": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulatedOwn"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "real": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SwapReal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "car",
+        "draws",
+        "own",
+        "real",
+        "reason",
+        "status"
+      ],
+      "type": "object"
+    },
+    "TeamRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapSimulation",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap-simulation"
+}

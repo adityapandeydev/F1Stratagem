@@ -11,13 +11,14 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
 
-// Driver swap and driver comparison: any driver-season in any car-season, and any two driver-seasons side by side, from the
-// full-data skill fit (every teammate comparison, as of the latest race, with the joint covariance) and the measured pace.
+// Driver swap and driver comparison: any driver-season in any car-season, and any two driver-seasons side by side. A swap is made
+// with the driver skills as known at the end of the seasons it joins (loadSwapFit), the comparison with the full-data fit (every
+// teammate comparison, as of the latest race); both with the joint covariance, and with the measured pace.
 //
 // A driver X (in season SX) put in car T of season S in place of its driver D: X's pace = D's measured gap to the quickest
 // driver in that car (the season's median, or one race) + (X's skill - D's skill). The grid around him keeps every other
 // driver's own measured pace. Skills carry over to any car and era (driver-car interaction is not tested). Finishing
-// positions, points and the championship need race simulations, not available yet.
+// positions, points and the championship come from simulating the races (swap_simulation.go).
 
 const (
 	z80 = 1.2816
@@ -34,15 +35,6 @@ const (
 	// race pace is measured from 2018 (clean laps with fuel, tyre age and compound taken out)
 	firstRacePaceSeason = 2018
 )
-
-var simulationPending = SimulationStatus{Available: false,
-	Reason: "Finishing positions, points and the championship come from simulating the races, which is not available yet."}
-
-// SimulationStatus says whether the finishing-position figures can be shown.
-type SimulationStatus struct {
-	Available bool   `json:"available"`
-	Reason    string `json:"reason"`
-}
 
 // SwapWho is a driver in one season, with the team they drove for most.
 type SwapWho struct {
@@ -181,22 +173,20 @@ type SwapResponse struct {
 	Qualifying SwapPace  `json:"qualifying"`
 	// what the driver brings (in his own season) and what the replaced driver had
 	// within one season: the replaced driver takes X's car (a straight exchange)
-	Exchange   *SwapExchange    `json:"exchange"`
-	Brings     []Trait          `json:"brings"`
-	Replaced   []Trait          `json:"replaced"`
-	Chain      []ChainStep      `json:"chain"`
-	Simulation SimulationStatus `json:"simulation"`
+	Exchange *SwapExchange `json:"exchange"`
+	Brings   []Trait       `json:"brings"`
+	Replaced []Trait       `json:"replaced"`
+	Chain    []ChainStep   `json:"chain"`
 }
 
 type SwapMatrixResponse struct {
-	AsOf       string           `json:"as_of_event"`
-	Season     int              `json:"season"`
-	Round      *int             `json:"round"`
-	Cars       []SwapMatrixCar  `json:"cars"`
-	Rows       []SwapMatrixRow  `json:"rows"`
-	RaceField  int              `json:"race_field"`
-	QualiField int              `json:"quali_field"`
-	Simulation SimulationStatus `json:"simulation"`
+	AsOf       string          `json:"as_of_event"`
+	Season     int             `json:"season"`
+	Round      *int            `json:"round"`
+	Cars       []SwapMatrixCar `json:"cars"`
+	Rows       []SwapMatrixRow `json:"rows"`
+	RaceField  int             `json:"race_field"`
+	QualiField int             `json:"quali_field"`
 }
 
 type SwapMatrixCar struct {
@@ -267,6 +257,9 @@ type fullFit struct {
 	skill map[string]map[dseason]fullParam // kind -> driver-season -> skill
 	wet   map[string]map[string]fullParam  // kind -> driver -> wet adjustment
 	cov   map[string]map[int][]float64     // kind -> idx -> covariance row (loaded on demand)
+	// a swap's fit (loadSwapFit): the wet adjustment of a driver of another season, and the last season its skills know (0: every one)
+	guestWet map[string]map[dseason]fullParam
+	through  int
 }
 
 type fullParam struct {
@@ -583,12 +576,12 @@ func (p *seasonPeople) who(d string, season int) SwapWho {
 
 func (s *Store) SwapSeason(ctx context.Context, season int) (SwapSeasonResponse, error) {
 	out := SwapSeasonResponse{Season: season, Seasons: []int{}, Drivers: []SwapDriver{}, Cars: []SwapCar{}}
-	f, err := s.loadFit(ctx, []int{season})
+	f, err := s.loadSwapFit(ctx, season, nil)
 	if err != nil {
 		return out, err
 	}
 	out.AsOf = f.asOf
-	rows, err := s.pool.Query(ctx, `select distinct season from analysis.full_skills_current where param = 'skill' order by season`)
+	rows, err := s.pool.Query(ctx, `select season from analysis.season_skill_fits_current order by season`)
 	if err != nil {
 		return out, err
 	}
@@ -755,8 +748,8 @@ func (s *Store) cars(ctx context.Context, season int, p *seasonPeople) ([]SwapCa
 
 // Swap: driver x of season xs in car of season season, replacing replacing (one race when round is set).
 func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season int, replacing string, round *int) (SwapResponse, error) {
-	out := SwapResponse{Season: season, Round: round, Brings: []Trait{}, Replaced: []Trait{}, Chain: []ChainStep{}, Simulation: simulationPending}
-	f, err := s.loadFit(ctx, uniq(xs, season))
+	out := SwapResponse{Season: season, Round: round, Brings: []Trait{}, Replaced: []Trait{}, Chain: []ChainStep{}}
+	f, err := s.loadSwapFit(ctx, season, &dseason{x, xs})
 	if err != nil {
 		return out, err
 	}
@@ -818,7 +811,13 @@ func (s *Store) Swap(ctx context.Context, x string, xs int, car string, season i
 			out.Qualifying = sp
 		}
 	}
-	if out.Brings, err = s.traits(ctx, f, x, xs); err != nil {
+	fx := f
+	if xs != season {
+		if fx, err = s.loadSwapFit(ctx, xs, nil); err != nil {
+			return out, err
+		}
+	}
+	if out.Brings, err = s.traits(ctx, fx, x, xs); err != nil {
 		return out, err
 	}
 	if out.Replaced, err = s.traits(ctx, f, replacing, season); err != nil {
@@ -898,7 +897,7 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	base := cp.value
 	if !same {
 		base -= sx.mean
-		if wx, okw := f.wet[kind][x]; okw && cp.share > 0 {
+		if wx, okw := f.wetOf(kind, dseason{x, xs}); okw && cp.share > 0 {
 			base -= cp.share * wx.mean
 		}
 	}
@@ -909,8 +908,8 @@ func (s *Store) swapPace(ctx context.Context, f *fullFit, kind, x string, xs int
 	delta := sx.mean - sd.mean
 	if round != nil && cp.share > 0 {
 		out.WetShare = some(cp.share)
-		wx, okwx := f.wet[kind][x]
-		wd, okwd := f.wet[kind][d]
+		wx, okwx := f.wetOf(kind, dseason{x, xs})
+		wd, okwd := f.wetOf(kind, dseason{d, season})
 		if okwx && okwd {
 			delta += cp.share * (wx.mean - wd.mean)
 			dcoef[wx.idx] += cp.share
@@ -1031,11 +1030,11 @@ func kindWord(kind string) string {
 // SwapMatrix: every driver of the season in every car of the season; with a visitor (a driver-season from another season),
 // his row first: him in each car in place of its lead driver, who sits out.
 func (s *Store) SwapMatrix(ctx context.Context, season int, round *int, visitor string, from int) (SwapMatrixResponse, error) {
-	out := SwapMatrixResponse{Season: season, Round: round, Cars: []SwapMatrixCar{}, Rows: []SwapMatrixRow{}, Simulation: simulationPending}
+	out := SwapMatrixResponse{Season: season, Round: round, Cars: []SwapMatrixCar{}, Rows: []SwapMatrixRow{}}
 	if from == season {
 		visitor = ""
 	}
-	f, err := s.loadFit(ctx, uniq(season, from))
+	f, err := s.loadSwapFit(ctx, season, &dseason{visitor, from})
 	if err != nil {
 		return out, err
 	}
@@ -1298,7 +1297,8 @@ func (s *Store) chain(ctx context.Context, f *fullFit, kind string, jump bool, f
 	}
 	adj := map[dseason][]edge{}
 	careers := map[string][]int{}
-	rows, err := s.pool.Query(ctx, `select season, driver_a, driver_b, comparisons from analysis.full_skill_links where output_id = $1 and kind = $2 order by season, driver_a, driver_b`, f.out, kind)
+	rows, err := s.pool.Query(ctx, `select season, driver_a, driver_b, comparisons from analysis.full_skill_links where output_id = $1 and kind = $2
+		and ($3 = 0 or season <= $3) order by season, driver_a, driver_b`, f.out, kind, f.through)
 	if err != nil {
 		return nil, err
 	}

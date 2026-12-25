@@ -1,0 +1,26 @@
+{
+  "$defs": {
+    "SwapAsked": {
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapAsked",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap-asked"
+}

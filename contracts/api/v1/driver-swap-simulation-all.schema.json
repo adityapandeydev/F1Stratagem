@@ -1,0 +1,125 @@
+{
+  "$defs": {
+    "DriverRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "segment": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SwapSimulatedCell": {
+      "additionalProperties": false,
+      "properties": {
+        "average_finish": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "car": {
+          "type": "string"
+        },
+        "own": {
+          "type": "boolean"
+        },
+        "points": {
+          "type": "number"
+        },
+        "replaces": {
+          "$ref": "#/$defs/DriverRef"
+        },
+        "title": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "average_finish",
+        "car",
+        "own",
+        "points",
+        "replaces",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SwapSimulatedRow": {
+      "additionalProperties": false,
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/SwapSimulatedCell"
+          },
+          "type": "array"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cells",
+        "driver",
+        "season"
+      ],
+      "type": "object"
+    },
+    "SwapSimulationMatrix": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "draws": {
+          "type": "integer"
+        },
+        "races": {
+          "type": "integer"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/SwapSimulatedRow"
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "draws",
+        "races",
+        "reason",
+        "rows",
+        "status"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SwapSimulationMatrix",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "driver-swap-simulation-all"
+}

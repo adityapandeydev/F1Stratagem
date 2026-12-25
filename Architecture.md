@@ -192,7 +192,9 @@ flowchart TB
     carq --> comb
     carrace --> champs["Champions and their cars"]
     carq --> champs
-    full --> swap["Driver swap,<br/>driver comparison"]
+    full --> compare["Driver comparison"]
+    gaps --> swap["Driver swap,<br/>season simulated"]
+    carrace --> swap
     race --> ratings["Driver ratings"]
     skills --> ratings
     stops --> ratings
@@ -346,10 +348,10 @@ It is not connected to the website. The parts that wait for it are shown in thei
 |---|---|
 | Weekend | Qualifying and race forecasts |
 | Championship | Title probability |
-| Analysis, Driver swap | Finishing position, season points and championship of the swapped driver |
 | Calendar builder, Community | The championship simulated on a fan's calendar |
 
-The API already writes the inputs of both simulations as files (`manage simulation-inputs`).
+The API already writes the inputs of the calendar simulation as files (`manage simulation-inputs`). The driver swap does not wait: the
+analysis service simulates it itself on the engine's race simulator ([design/analysis/driver-swap.md](design/analysis/driver-swap.md)).
 
 ## Verification
 
