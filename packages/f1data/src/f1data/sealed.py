@@ -6,13 +6,16 @@ archive, read by a model, computed or shown. Taking a round off the list opens i
 A copy of the archive may open them earlier, one session at a time: `opened-sessions.json` in its
 data root ({session ID: when it was opened}). There a session is open once it is listed, and a round
 once its race is. The archive itself has no such file.
+
+A folder that keeps the downloads of sealed rounds apart is marked by a file SEALED.md; only there may they be
+downloaded.
 """
 import json
 from pathlib import Path
 
 LIST = Path(__file__).parent / "config" / "sealed-rounds.json"
 ROUNDS = frozenset(json.loads(LIST.read_text(encoding="utf-8"))["rounds"])
-OPENED = "opened-sessions.json"
+OPENED, MARK = "opened-sessions.json", "SEALED.md"
 RACE_SLOT = 5
 
 
@@ -28,6 +31,11 @@ def rounds(root=None):
         return ROUNDS
     done = opened(root)
     return frozenset(r for r in ROUNDS if f"{r}-{RACE_SLOT}" not in done)
+
+
+def refused(root):
+    """The rounds that may not be downloaded into this data root."""
+    return frozenset() if (Path(root) / MARK).is_file() else rounds(root)
 
 
 def is_sealed(key, root=None):

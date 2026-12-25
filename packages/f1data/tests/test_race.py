@@ -74,8 +74,9 @@ def test_every_source_in_order(root, capsys):
     status, calls = run_download(root, "2027-03")
     assert status == 0
     names = [argv[:2] for argv, _ in calls]
-    assert names == [["fastf1", "ingest"], ["jolpica", "download"], ["openmeteo", "download"], ["fia", "index"],
-                     ["fia", "download"], ["fia", "extract"], ["reference", "build"]]
+    assert names == [["fastf1", "ingest"], ["jolpica", "download"], ["openmeteo", "download"], ["openmeteo", "capture"],
+                     ["fia", "index"], ["fia", "download"], ["fia", "extract"], ["reference", "build"], ["f1db", "update"],
+                     ["tyres", "update"], ["circuits", "distances"]]
     fastf1, selection = calls[0]
     assert selection["weekends"] == [{"year": 2027, "round": 2, "event_name": "Grand Prix 2"},
                                      {"year": 2027, "round": 3, "event_name": "Grand Prix 3"}]
@@ -83,10 +84,12 @@ def test_every_source_in_order(root, capsys):
     laps = [] if jolpica.season_final(2027) else ["--laps"]
     assert calls[1][0] == ["jolpica", "download", "--seasons", "2027", *laps, "--rounds", "2", "3"]
     assert calls[2][0] == ["openmeteo", "download", "--seasons", "2027"]
-    assert calls[3][0][-2:] == ["Grand Prix 2", "Grand Prix 3"]
-    assert calls[4][0][-1] == "2027-03-17T16:00:00+00:00"
+    assert calls[4][0][-2:] == ["Grand Prix 2", "Grand Prix 3"]
+    assert calls[5][0][-1] == "2027-03-17T16:00:00+00:00"
+    assert calls[9][0] == ["tyres", "update", "--events", "2027-02", "2027-03"]
+    assert calls[10][0] == ["circuits", "distances", "--seasons", "2027"]
     out = capsys.readouterr().out
-    assert "step 1 of 7: fastf1 sessions" in out and out.strip().endswith("race download 2027-03: all 7 steps done")
+    assert "step 1 of 11: fastf1 sessions" in out and out.strip().endswith("race download 2027-03: all 11 steps done")
 
 
 def test_a_finished_season_downloads_no_laps():
@@ -98,9 +101,9 @@ def test_a_finished_season_downloads_no_laps():
 
 def test_a_failed_step_does_not_stop_the_others(root, capsys):
     status, calls = run_download(root, "2027-03", fail=("jolpica", "fia download"))
-    assert status == 1 and len(calls) == 7
+    assert status == 1 and len(calls) == 11
     last = capsys.readouterr().out.strip().splitlines()[-1]
-    assert last == "race download 2027-03: 2 of 7 steps failed (jolpica, fia download); run it again to resume"
+    assert last == "race download 2027-03: 2 of 11 steps failed (jolpica, fia download); run it again to resume"
 
 
 def test_sources_previous_and_refresh(root):
@@ -188,3 +191,14 @@ def test_a_long_step_output_keeps_only_its_end(root, tmp_path):
     race.run(args, runner=runner)
     detail = json.loads(report.read_text(encoding="utf-8"))["steps"][0]["detail"]
     assert len(detail) == race.DETAIL_CHARS and detail.rstrip().endswith("THE END")
+
+
+def test_a_sealed_round_and_whole_season_sources_are_refused(root, monkeypatch):
+    from f1data import sealed
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-03"}))
+    for extra in (["2027-03"], ["2027-02"], ["2027-02", "--sources", "jolpica"], ["2027-02", "--sources", "f1db"]):
+        with pytest.raises(SystemExit):                       # Jolpica and F1DB bring the season's sealed round too
+            run_download(root, *extra)
+    assert run_download(root, "2027-02", "--sources", "fastf1", "fia", "--no-previous")[0] == 0
+    (root / sealed.MARK).write_text("kept apart")             # the folder that holds sealed rounds
+    assert run_download(root, "2027-03")[0] == 0

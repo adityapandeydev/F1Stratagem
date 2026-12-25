@@ -51,11 +51,13 @@ request per 10 s). A full FastF1 download takes one to two days.
 | `f1data fia index\|download\|extract\|report\|verify` | Document index, PDFs, parsed tables (PU and gearbox usage, car updates, tyre nominations) |
 | `f1data reference build\|report\|verify` | Canonical events, sessions, entrants, drivers, teams, circuits and team lineages (Ergast IDs) |
 | `f1data labels export --seasons ...` | Workbook of race and sprint retirements and suspicious finishes, to label by hand |
-| `f1data f1db download\|tables\|report\|verify [--release TAG]` | Pinned F1DB release (CC BY 4.0) and the qualifying times and pit stop tables built from it |
+| `f1data f1db update` | F1DB's newest release (CC BY 4.0): qualifying times, pit stops, and the retirement causes of new races |
+| `f1data f1db download\|tables\|report\|verify [--release TAG]` | One release and the tables built from it |
 | `f1data tyres check\|update [--events KEY ...]` | Check the compound table against the FIA nomination documents; add new events from them |
 | `f1data surroundings download\|build [--circuit ...]` | Map, land height and road width around every circuit; `build` makes the lap explorer's files, with the API running |
 | `f1data labels import --workbook FILE` | Merge the reviewed rows into `config/race-incident-labels.json` |
-| `f1data race download EVENT` | Everything for one race weekend (and the one before it): FastF1 sessions, Jolpica, Open-Meteo, FIA documents, then the reference |
+| `f1data race download EVENT` | Everything for one race weekend (and the one before it): FastF1 sessions, Jolpica, Open-Meteo, the rain forecast, FIA documents, the reference, F1DB, tyre compounds, race lengths |
+| `f1data race check EVENT` | What the weekend still lacks compared with the last races, and what a person has to fill in |
 | `f1data verify` | Checksum audit of every source; exits non-zero on any mismatch, missing or unlisted file |
 
 `f1data fastf1 ingest` takes `--years` (whole seasons) or `--weekends FILE` (a
@@ -67,13 +69,15 @@ selection like `src/f1data/config/pilot-weekends.json`).
 f1data race download 2027-05                       # every source, this event and the one before it
 f1data race download 2027-05 --sources fia         # only the FIA documents (and the reference)
 f1data race download 2027-05 --refresh-results     # a corrected classification: fetch Q/sprint/race again first
+f1data race check 2027-05                          # what is still missing, by name
 ```
 
 It runs the source commands above in order: FastF1 sessions with telemetry (a session
 three hours after its scheduled start, `--holdback-minutes`), Jolpica (the two events'
 per-race pages; laps only for the season in progress), Open-Meteo for the season, the
 FIA index of the two events with every document from four days before the event, table
-extraction, then `reference build`. Every step runs even if one fails; the command
+extraction, `reference build`, F1DB's newest release, and the facts kept with the code (tyre compounds, race lengths).
+`--sources` takes `fastf1 jolpica openmeteo rain fia f1db facts`. Every step runs even if one fails; the command
 exits non-zero naming the failed steps, and running it again resumes. The steps run in
 one process, so stopping it stops every write. The backend runs it as the job
 `f1data.race-download`, followed by the analysis.
@@ -120,6 +124,9 @@ things stays in that service's own `config/`.
 
 - One `f1data` writer per data root. Never run two `f1data` downloads against
   the same archive at once, and never write to `forecasts/` from here.
+- `config/sealed-rounds.json` lists the rounds nobody may read yet, for every service. They are refused by the
+  downloads, except in a folder marked by a file `SEALED.md`; a rehearsal of the predictor opens them session by session
+  (`opened-sessions.json` in its data root).
 - Values are stored as published. Source errors are flagged, not corrected.
 
 ## Tests

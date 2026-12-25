@@ -171,3 +171,31 @@ def test_early_rows_take_the_results_source_car_and_leave_out_indianapolis(tmp_p
         ["1988-01", "senna", "mclaren_jolpica", "honda-marlboro-mclaren", 88096],
         # a driver the results source does not know: no id, the car the F1DB constructor maps to; no entry listed
         ["1988-01", None, "mclaren_jolpica", None, 89000]]
+
+
+def test_new_retirement_causes_are_added_and_corrected_ones_stay(tmp_path, monkeypatch):
+    folder = tmp_path / "external" / "f1db" / "raw"
+    for release in ("v2026.9.0", "v2027.1.0", "v2027.10.2"):
+        (folder / release).mkdir(parents=True)
+        (folder / release / "manifest.json").write_text("{}")
+    assert f1db.current(tmp_path) == "v2027.10.2"
+    columns = ["year", "round", "driverNumber", "driverId", "positionText", "laps", "reasonRetired"]
+    row = lambda year, rnd, n, why: dict(zip(columns, (year, rnd, n, f"d{n}", "DNF", "5", why)))  # noqa: E731
+    with zipfile.ZipFile(folder / "v2027.10.2" / f1db.ARCHIVE, "w") as z:
+        z.writestr(f1db.RESULTS["race"], table([row(2026, 20, 1, "Engine"), row(2026, 21, 2, "Gearbox"), row(2027, 1, 3, "Spin"),
+                                                row(2027, 1, 4, "")], columns))
+        z.writestr(f1db.RESULTS["sprint"], table([row(2027, 1, 3, "Brakes")], columns))
+    path = tmp_path / "retirements.csv"
+    head = "season,round,session,driver_number,f1db_driver,position_text,laps,reason\n"
+    path.write_text(head + "2026,20,race,1,d1,DNF,5,Oil leak\n")
+    monkeypatch.setattr(f1db, "SEALED", frozenset({(2026, 21)}))
+    assert f1db.add_retirements(tmp_path, "v2027.10.2", path) == ["2027-01 race", "2027-01 sprint"]
+    assert path.read_text() == (head + "2026,20,race,1,d1,DNF,5,Oil leak\n2027,1,race,3,d3,DNF,5,Spin\n"
+                                "2027,1,sprint,3,d3,DNF,5,Brakes\n")
+    assert f1db.add_retirements(tmp_path, "v2027.10.2", path) == []
+
+
+def test_nothing_is_updated_while_rounds_are_sealed(tmp_path, monkeypatch):
+    from f1data import sealed
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-03"}))
+    assert f1db.update(tmp_path, get=None) == {"skipped": "rounds are sealed"}

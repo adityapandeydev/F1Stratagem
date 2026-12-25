@@ -1,10 +1,10 @@
 # Retirement causes
 
 `retirements.csv`: why each car stopped in a race or sprint from 2018 (one row per car with a cause: retirements,
-did not start, disqualifications). Built once from F1DB v2026.22.0 (`races-race-results`, `races-sprint-race-results`,
+did not start, disqualifications). From F1DB (`races-race-results`, `races-sprint-race-results`,
 column `reasonRetired`; CC BY 4.0). The timing feed only says "Retired" from 2022, so the analysis job
-`races.events` takes the cause from here and falls back to the timing feed's status. New races: add rows from the
-next F1DB release.
+`races.events` takes the cause from here and falls back to the timing feed's status. New races: `f1data f1db
+update` adds the rows of the newest release and leaves the ones here, some corrected by hand, as they are.
 
 Reviewed corrections in race-reviews.json apply to both normalized race result tables.
 The original provider files remain unchanged. A numbered classification can coexist with

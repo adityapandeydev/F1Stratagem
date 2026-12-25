@@ -376,10 +376,10 @@ def capture(root, client, jolpica_root, now=None, horizon_days=LIVE_HORIZON_DAYS
         manifest = {"schema_version": SCHEMA_VERSION, "licence": "CC BY 4.0 (Open-Meteo; non-commercial free API)",
                     "entries": {}}
     counts = {"captured": 0, "outside_horizon": 0, "sealed": 0, "failed": 0}
-    stamp = now.strftime("%Y%m%dT%H%M%SZ")
+    stamp, closed = now.strftime("%Y%m%dT%H%M%SZ"), sealed.refused(root.parents[1])
     for weekend in weekends(jolpica_root):
         key = race_key(weekend)
-        if key in sealed.ROUNDS:
+        if key in closed:
             counts["sealed"] += 1
             continue
         start, end = date.fromisoformat(weekend["start_date"]), date.fromisoformat(weekend["end_date"])

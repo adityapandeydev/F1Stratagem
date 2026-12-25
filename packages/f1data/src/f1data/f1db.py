@@ -9,8 +9,9 @@
       tables/pit_stop_events.parquet    one row per Grand Prix: where its stops come from (`none` = unknown)
       tables/manifest.json
 
+    f1data f1db update                            the newest release, its tables, new retirement causes
     f1data f1db download [--release v2025.24.2]
-    f1data f1db tables [--release v2025.24.2]
+    f1data f1db tables [--release v2025.24.2]     (default: the newest release downloaded)
     f1data f1db drawings [--release v2026.22.0]   circuit layout drawings for the web (frontend/public/circuits/f1db/)
     f1data f1db report | verify
 
@@ -55,10 +56,21 @@ def source_root(data_root):
     return Path(data_root) / "external" / "f1db"
 
 
+def _allowed(release):
+    if sealed.ROUNDS and release not in ALLOWED_RELEASES:
+        raise ValueError(f"{release} is not an allowed release while rounds are sealed: {sorted(ALLOWED_RELEASES)}")
+
+
+def current(data_root):
+    """The newest release downloaded into the archive."""
+    folders = (source_root(data_root) / "raw").glob("v*/manifest.json")
+    versions = [p.parent.name for p in folders]
+    return max(versions, key=lambda v: [int(x) for x in v[1:].split(".")]) if versions else RELEASE
+
+
 def download(data_root, release=RELEASE, get=requests.get):
     """Fetch the release's CSV archive and checksums; keep it only when the SHA-256 matches."""
-    if release not in ALLOWED_RELEASES:
-        raise ValueError(f"{release} is not an allowed release while rounds are sealed: {sorted(ALLOWED_RELEASES)}")
+    _allowed(release)
     directory = source_root(data_root) / "raw" / release
     directory.mkdir(parents=True, exist_ok=True)
     sums = get(URL.format(release=release, name="checksums_sha256.txt"), timeout=60)
@@ -324,14 +336,62 @@ def build_tables(data_root, release=RELEASE):
     return files
 
 
+RETIREMENTS = CONFIG.parent / "retirements" / "retirements.csv"
+RESULTS = {"race": "f1db-races-race-results.csv", "sprint": "f1db-races-sprint-race-results.csv"}
+
+
+def retirement_rows(archive):
+    """Why each car stopped in a race or sprint from 2018 (config/retirements), as the release says it."""
+    return [{"season": r["year"], "round": r["round"], "session": session, "driver_number": r["driverNumber"],
+             "f1db_driver": r["driverId"], "position_text": r["positionText"], "laps": r["laps"], "reason": r["reasonRetired"]}
+            for session, name in RESULTS.items() for r in _csv(archive, name)
+            if int(r["year"]) >= 2018 and r["reasonRetired"] and (int(r["year"]), int(r["round"])) not in SEALED]
+
+
+def add_retirements(data_root, release, path=RETIREMENTS):
+    """Adds the rows of the races and sprints the table has none of; returns those events. Rows already there stay
+    as they are: some were corrected by hand."""
+    with open(path, newline="", encoding="utf-8") as f:
+        have = list(csv.DictReader(f))
+    known = {(r["season"], r["round"], r["session"]) for r in have}
+    with zipfile.ZipFile(source_root(data_root) / "raw" / release / ARCHIVE) as archive:
+        new = [r for r in retirement_rows(archive) if (r["season"], r["round"], r["session"]) not in known]
+    if new:
+        rows = sorted(have + new, key=lambda r: (int(r["season"]), int(r["round"]), r["session"], int(r["driver_number"])))
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, list(have[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+    return sorted({f"{r['season']}-{int(r['round']):02d} {r['session']}" for r in new})
+
+
+def update(data_root, get=requests.get):
+    """The newest release, its tables and the retirement causes of new races. Nothing while rounds are sealed: a
+    newer release holds them. Names the earlier events whose qualifying rows the release changed."""
+    if sealed.ROUNDS:
+        return {"skipped": "rounds are sealed"}
+    found = get("https://api.github.com/repos/f1db/f1db/releases/latest", timeout=60)
+    found.raise_for_status()
+    release, before = found.json()["tag_name"], current(data_root)
+    if release != before:
+        download(data_root, release, get)
+    path = source_root(data_root) / "tables" / "qualifying_times.parquet"
+    old = pd.read_parquet(path) if path.is_file() else pd.DataFrame(columns=["event_key"])
+    build_tables(data_root, release)
+    new = pd.read_parquet(path)
+    changed = [key for key in sorted(set(old.event_key)) if not old[old.event_key == key].astype(str).reset_index(drop=True)
+               .equals(new[new.event_key == key].astype(str).reset_index(drop=True))]
+    return {"release": release, "before": before, "new_events": sorted(set(new.event_key) - set(old.event_key)),
+            "changed_events": changed, "retirement_causes_added": add_retirements(data_root, release)}
+
+
 DRAWINGS = "src/assets/circuits/white/"
 
 
 def drawings(release=RELEASE, get=requests.get):
     """F1DB's circuit layout drawings (one SVG per layout id, white stroke) of a pinned release, unchanged, into the
     site's static files, where they are served from: frontend/public/circuits/f1db/ with its SOURCE.md (CC BY 4.0)."""
-    if release not in ALLOWED_RELEASES:
-        raise ValueError(f"{release} is not an allowed release while rounds are sealed: {sorted(ALLOWED_RELEASES)}")
+    _allowed(release)
     root = repository_root()
     if root is None:
         raise RuntimeError("the drawings go into the checkout's frontend; run from the repository")
@@ -361,8 +421,8 @@ One SVG per F1DB circuit layout id (`<circuit>-<n>`), white stroke on a 500 x 50
 def register(commands, common):
     parser = commands.add_parser("f1db", parents=[common], help="F1DB releases (CC BY 4.0): qualifying times and pit stops",
                                  description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=["download", "tables", "drawings", "report", "verify"])
-    parser.add_argument("--release", default=RELEASE)
+    parser.add_argument("command", choices=["update", "download", "tables", "drawings", "report", "verify"])
+    parser.add_argument("--release", help=f"download, drawings: default {RELEASE}; tables: default the newest downloaded")
     parser.set_defaults(handler=run)
 
 
@@ -371,11 +431,14 @@ def run(args):
         from . import audit
         return audit.run_source("f1db", args.data_root, args.command)
     if args.command == "drawings":
-        print(json.dumps(drawings(args.release), indent=2), flush=True)
+        print(json.dumps(drawings(args.release or RELEASE), indent=2), flush=True)
         return 0
     if args.command == "download":
-        print(json.dumps(download(args.data_root, args.release), indent=2), flush=True)
+        print(json.dumps(download(args.data_root, args.release or RELEASE), indent=2), flush=True)
         return 0
-    files = build_tables(args.data_root, args.release)
+    if args.command == "update":
+        print(json.dumps(update(args.data_root), indent=2), flush=True)
+        return 0
+    files = build_tables(args.data_root, args.release or current(args.data_root))
     print(json.dumps({name: {k: info[k] for k in ("rows", "sha256")} for name, info in files.items()}, indent=2), flush=True)
     return 0
