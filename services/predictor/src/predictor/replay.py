@@ -37,6 +37,7 @@ class Noise:
     qualifying: float = 0.1                       # per qualifying segment
     wet_qualifying: float = 0.7
     season: float = 0.05
+    unknown_car: float = 0.15                     # of a swapped driver: how they suit the car, all season
     lap: dict = field(default_factory=lambda: {"start_noise": 0.0, "sigma": 0.0, "stint_noise": 0.0})
     score: dict = field(default_factory=lambda: {"kappa": 0.04, "sigma": 0.3, "front": 0.3})
 
@@ -153,8 +154,16 @@ class Replay:
                          + wet * skills.value(kind, "wet", seat.driver, year) + day / np.sqrt(2) * noise[:, i])
         return out
 
+    def suits(self, seats, seed, draws):
+        """How well each changed seat's driver suits the car, for the whole season (0 for the others)."""
+        out = np.zeros((draws, len(seats)))
+        for i, seat in enumerate(seats):
+            if self.noise.unknown_car and seat.changed:
+                out[:, i] = self.noise.unknown_car * self.lasting(f"{seat.name} in {seat.team}", seed, draws)
+        return out
+
     def lasting(self, original, seed, draws):
-        """The season-long deviation of a seat, the same numbers in every race and with or without a swap."""
+        """Season-long draws named `original`: the same numbers in every race and with or without a swap."""
         if (original, seed, draws) not in self._lasting:
             number = zlib.crc32(original.encode())
             self._lasting[(original, seed, draws)] = np.random.default_rng([seed, 8, number]).standard_normal(draws)
@@ -179,8 +188,8 @@ class Replay:
         example, draws = prepared.example, len(skills.dev)
         base = [seed, race["round"]]
         rng = lambda k: np.random.default_rng([*base, k])  # noqa: E731
-        qualifying = self.pace("qualifying", race, seats, skills, rng(1), own)
-        pace = self.pace("race", race, seats, skills, rng(2), own)
+        qualifying = self.pace("qualifying", race, seats, skills, rng(1), own) + self.suits(seats, seed, draws)
+        pace = self.pace("race", race, seats, skills, rng(2), own) + self.suits(seats, seed, draws)
         if self.noise.season:
             pace = pace + self.noise.season * np.stack([self.lasting(s.original, seed, draws) for s in seats], axis=1)
         wet = any(s["qualifying"] and s["qualifying"]["wet_segment"] for s in race["seats"])

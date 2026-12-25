@@ -147,6 +147,19 @@ def test_a_car_without_a_figure_says_why():
         _replay(inputs).run(10, 1, change=swap("t1", "d2", "d9"))
 
 
+def test_how_a_driver_suits_an_unknown_car_lasts_the_season_and_touches_only_the_swapped_seats():
+    from dataclasses import replace
+    r = _replay()
+    r.noise = replace(NOISE, unknown_car=0.0)
+    before, before_swap = r.run(300, 1), r.run(300, 1, swap("t1", "d2", "d9"))
+    r.noise = replace(NOISE, unknown_car=0.5)
+    assert _same(before, r.run(300, 1)) and not _same(before_swap, r.run(300, 1, swap("t1", "d2", "d9")))
+    seats = swap("t1", "d2", "d9")(r.races[0], r.seats(r.races[0]))
+    suits = r.suits(seats, 1, 20000)
+    assert abs(suits[:, 2].std() - 0.5) < 0.01 and abs(np.corrcoef(suits[:, 2], suits[:, 9])[0, 1]) < 0.03
+    assert not np.delete(suits, [2, 9], axis=1).any() and np.array_equal(suits, r.suits(seats, 1, 20000))
+
+
 def test_a_stand_in_without_a_skill_counts_as_an_average_driver_but_cannot_be_swapped():
     inputs = _inputs()
     for kind in ("race", "qualifying"):

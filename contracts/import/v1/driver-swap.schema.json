@@ -263,6 +263,9 @@
             },
             "season": {
               "type": "number"
+            },
+            "unknown_car": {
+              "type": "number"
             }
           },
           "required": [
@@ -270,6 +273,7 @@
             "qualifying",
             "score",
             "season",
+            "unknown_car",
             "wet_qualifying"
           ]
         }
