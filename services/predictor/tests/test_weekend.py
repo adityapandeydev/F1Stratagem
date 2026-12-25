@@ -106,7 +106,7 @@ def _two_weekends():
 def _scheduled(tmp_path, monkeypatch, coverage="2027-04-01"):
     (tmp_path / "schedules").mkdir(exist_ok=True)
     (tmp_path / "schedules" / "2027.parquet").write_bytes(b"")
-    (tmp_path / weekend.REHEARSAL_MARK).write_text("{}")      # a clock set by hand
+    (tmp_path / weekend.rehearsal.MARK).write_text("{}")      # a clock set by hand
     monkeypatch.setattr(live, "schedule", lambda root, season: _two_weekends())
     if coverage:
         weekend.SeasonPack(tmp_path, 2027).mark_coverage(pd.Timestamp(coverage, tz="UTC"))
@@ -206,7 +206,7 @@ def test_a_backup_copies_what_changed_and_leaves_season_packs(tmp_path):
 def test_the_clock_is_set_only_in_a_rehearsal(tmp_path):
     with pytest.raises(PermissionError, match="rehearsal"):
         weekend.clock(tmp_path, "2026-11-06T12:00Z")
-    (tmp_path / weekend.REHEARSAL_MARK).write_text("{}")
+    (tmp_path / weekend.rehearsal.MARK).write_text("{}")
     assert weekend.clock(tmp_path, "2026-11-06T12:00Z") == pd.Timestamp("2026-11-06T12:00Z")
 
 
@@ -348,41 +348,6 @@ def test_a_lock_left_by_a_killed_capture_is_taken_over(tmp_path, monkeypatch):
     lock.write_text("999999")
     monkeypatch.setattr(fitcache, "process_alive", lambda pid: False)
     assert ledger.append(_entry()) is not None and not lock.exists()
-
-
-def test_removing_a_rehearsal_never_touches_what_it_links(tmp_path):
-    source = tmp_path / "source"
-    (source / "sessions" / "2025" / "2025-01-1").mkdir(parents=True)
-    (source / "sessions" / "2025" / "2025-01-1" / "laps.parquet").write_bytes(b"keep me")
-    (source / "schedules").mkdir()
-    (source / "reference").mkdir()
-    rehearsal = tmp_path / "rehearsal"
-    weekend.init_rehearsal(rehearsal, source, 2026)
-    (rehearsal / "forecasts").mkdir()
-    (rehearsal / "forecasts" / "x.jsonl").write_text("own file")
-    with pytest.raises(PermissionError):
-        weekend.remove_rehearsal(source)                      # not a rehearsal
-    weekend.remove_rehearsal(rehearsal)
-    assert not rehearsal.exists()
-    assert (source / "sessions" / "2025" / "2025-01-1" / "laps.parquet").read_bytes() == b"keep me"
-
-
-def test_a_rehearsal_clock_set_back_unlinks_the_sessions_not_yet_available(tmp_path):
-    source = tmp_path / "source"
-    for sid in ("2026-01-1", "2026-01-2"):
-        (source / "sessions" / "2026" / sid).mkdir(parents=True)
-        (source / "sessions" / "2026" / sid / "laps.parquet").write_bytes(sid.encode())
-    (source / "reference").mkdir()
-    pd.DataFrame({"session_id": ["2026-01-1", "2026-01-2"], "season": [2026, 2026], "session_type": ["FP1", "FP2"],
-                  "scheduled_start_utc": pd.to_datetime(["2026-03-06 01:30", "2026-03-06 05:00"], utc=True),
-                  "last_lap_end_utc": pd.to_datetime(["2026-03-06 02:30", "2026-03-06 06:00"], utc=True)}).to_parquet(
-        source / "reference" / "sessions.parquet")
-    rehearsal = tmp_path / "rehearsal"
-    weekend.init_rehearsal(rehearsal, source, 2026)
-    assert weekend.materialise(rehearsal, source, 2026, pd.Timestamp("2026-03-07", tz="UTC")) == 2
-    assert weekend.materialise(rehearsal, source, 2026, pd.Timestamp("2026-03-06 04:00", tz="UTC")) == 1
-    assert sorted(p.name for p in (rehearsal / "sessions" / "2026").iterdir()) == ["2026-01-1"]
-    assert (source / "sessions" / "2026" / "2026-01-2" / "laps.parquet").read_bytes() == b"2026-01-2"
 
 
 def _route(session_type, label, kind="live", issuance="i1", issued="2027-05-02T16:00:00+00:00", skip=()):
@@ -667,45 +632,7 @@ def test_a_slow_supplementary_fetch_never_delays_the_forecasts(tmp_path, monkeyp
     assert weekend.retry_steps(attempt) == ["jolpica: HTTP 429"]
 
 
-def _old_steps(data_root, event_key, holdback, results, stage):
-    """The predictor's own fetch steps before it used `f1data race download` (frozen copy of
-    LiveFetch.steps at 9a79ba7, kept only as the reference of the equivalence test)."""
-    from f1data.sessions import verified
-    from predictor import live
-    season, round_number = int(event_key[:4]), int(event_key[5:])
-    frame = pd.read_parquet(data_root / "schedules" / f"{season}.parquet")
-    names = dict(zip(frame.RoundNumber.astype(int), frame.EventName))
-    plan = live.schedule(data_root, season)
-    first = plan[plan.event_key == event_key].scheduled_start_utc.min()
-    documents_from = (first - pd.Timedelta(days=weekend.DOCUMENTS_FROM_DAYS)).isoformat()
-    weekends = [{"year": season, "round": r, "event_name": names[r]} for r in (round_number - 1, round_number)
-                if r in names and r >= 1]
-    rounds = [str(w["round"]) for w in weekends]
-    events = [w["event_name"] for w in weekends]
-    s = str(season)
-    refresh = [] if not results else [
-        (f"fastf1 refresh {r.session_type}", ["fastf1", "ingest", "--weekends", "SEL", "--session-id", r.session_id,
-                                              "--refresh"])
-        for r in plan[(plan.event_key == event_key) & plan.session_type.isin(["Q", "R"])].itertuples()
-        if verified(data_root / "sessions" / s / r.session_id, False)]
-    essential = [*refresh,
-                 ("fastf1 sessions", ["fastf1", "ingest", "--weekends", "SEL", "--telemetry", "--retry-failed",
-                                      "--holdback-minutes", str(holdback)]),
-                 ("fia index", ["fia", "index", "--seasons", s, "--events", *events]),
-                 ("fia download", ["fia", "download", "--seasons", s, "--categories", *weekend.MODEL_FIA_CATEGORIES,
-                                   "--retry-failed-after", documents_from]),
-                 ("fia extract", ["fia", "extract", "--seasons", s]),
-                 ("reference build", ["reference", "build"])]
-    supplementary = [("jolpica", ["jolpica", "download", "--seasons", s, "--laps", "--rounds", *rounds]),
-                     ("open-meteo", ["openmeteo", "download", "--seasons", s]),
-                     ("fia download (all categories)", ["fia", "download", "--seasons", s, "--retry-failed-after",
-                                                        documents_from]),
-                     ("fia extract (all categories)", ["fia", "extract", "--seasons", s]),
-                     ("reference build (all sources)", ["reference", "build"])]
-    return {"essential": essential, "supplementary": supplementary, "all": essential + supplementary}[stage]
-
-
-def _new_steps(data_root, event_key, holdback, results, stage):
+def _steps(data_root, event_key, holdback, results, stage):
     """What `f1data race download` runs for LiveFetch's arguments (a recording step runner)."""
     from f1data import cli, race
     calls = []
@@ -735,41 +662,28 @@ def _schedule_copy(tmp_path, season=2026):
     (tmp_path / "sessions" / str(season)).mkdir(parents=True)
 
 
-def test_the_race_download_runs_what_the_predictor_fetched_before(tmp_path, monkeypatch):
-    """Review (backend session, 2026-12-03): one download command. The f1data commands run
-    for a capture's two stages and a score are those of the predictor's own former list,
-    except the differences listed here."""
-    from f1data import jolpica
+def test_what_each_stage_downloads(tmp_path, monkeypatch):
+    from f1data import jolpica, sealed
     _schedule_copy(tmp_path)
-    # the season in progress (the old list always asked for laps; f1data drops them once a season is final)
     monkeypatch.setattr(jolpica, "season_final", lambda season, today=None: False)
-    event = "2026-20"
-    # a capture's essential stage: exactly the same commands (the weekend selection file aside)
-    old = [argv for _, argv in _old_steps(tmp_path, event, 120, False, "essential")]
-    assert _new_steps(tmp_path, event, 120, False, "essential") == old
-    # supplementary: the same, plus one "fia index" of the two events (it lists only those two again;
-    # the predictor's essential stage had just run it)
-    old = [argv for _, argv in _old_steps(tmp_path, event, 120, False, "supplementary")]
-    new = _new_steps(tmp_path, event, 120, False, "supplementary")
-    index = [argv for argv in new if argv[:2] == ["fia", "index"]]
-    assert len(index) == 1 and [argv for argv in new if argv[:2] != ["fia", "index"]] == old
-    # a score: one download of everything instead of the two stages: the FIA documents of every
-    # category in one download (a superset of the model's categories first, then the rest) and one
-    # reference build; the result refresh covers every classified session (sprint and sprint
-    # qualifying too, a superset of Q and R) and a session not yet complete is ingested, not skipped
-    old = [argv for _, argv in _old_steps(tmp_path, event, 180, True, "all")]
-    new = _new_steps(tmp_path, event, 180, True, "all")
-    refreshed = [argv[argv.index("--session-id") + 1] for argv in new if "--refresh" in argv]
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset())
+    names = lambda steps: [" ".join(argv[:2]) for argv in steps]  # noqa: E731
+    fia = ["fia index", "fia download", "fia extract", "reference build"]
+    essential = _steps(tmp_path, "2026-20", 120, False, "essential")
+    assert names(essential) == ["fastf1 ingest", *fia]
+    assert essential[0][-2:] == ["--holdback-minutes", "120"]
+    documents = essential[2]                                     # only what a forecast reads
+    assert set(weekend.MODEL_FIA_CATEGORIES) == set(documents[documents.index("--categories") + 1:
+                                                              documents.index("--retry-failed-after")])
+    after = _steps(tmp_path, "2026-20", 120, False, "supplementary")
+    assert names(after) == ["jolpica download", "openmeteo download", *fia] and "--categories" not in after[3]
+    # a score: every classified session again, then every source; never the facts kept with the code
+    score = _steps(tmp_path, "2026-20", 180, True, "all")
+    refreshed = [argv[argv.index("--session-id") + 1] for argv in score if "--refresh" in argv]
     plan = live.schedule(tmp_path, 2026)
-    classified = plan[(plan.event_key == event) & plan.session_type.isin(["Q", "SQ", "S", "R"])].session_id
-    assert refreshed == sorted(classified)
-    body = [argv for argv in new if "--refresh" not in argv]
-    old_body = [argv for argv in old if "--refresh" not in argv]
-    assert body[0] == old_body[0]                                   # FastF1 sessions, 180 min holdback
-    assert {tuple(argv) for argv in body} - {tuple(argv) for argv in old_body} == set()
-    assert [argv[:2] for argv in body] == [["fastf1", "ingest"], ["jolpica", "download"], ["openmeteo", "download"],
-                                           ["fia", "index"], ["fia", "download"], ["fia", "extract"],
-                                           ["reference", "build"]]
+    assert refreshed == sorted(plan[(plan.event_key == "2026-20") & plan.session_type.isin(["Q", "SQ", "S", "R"])].session_id)
+    assert names(argv for argv in score if "--refresh" not in argv) == ["fastf1 ingest", "jolpica download",
+                                                                         "openmeteo download", *fia]
 
 
 def test_the_fetch_records_each_step_of_the_download(tmp_path, monkeypatch):
@@ -820,7 +734,8 @@ def test_a_stage_names_its_sources():
     supplementary = weekend.LiveFetch.argv("2027-05", 120, stage="supplementary")
     assert supplementary[supplementary.index("--sources") + 1:] == ["jolpica", "openmeteo", "fia"]
     assert weekend.LiveFetch.argv("2027-05", 180, results=True) == ["race", "download", "2027-05",
-                                                                     "--holdback-minutes", "180", "--refresh-results"]
+                                                                     "--holdback-minutes", "180", "--sources", "fastf1", "jolpica",
+                                                                     "openmeteo", "fia", "--refresh-results"]
     with pytest.raises(ValueError):
         weekend.LiveFetch.argv("2027-05", 120, stage="everything")
 

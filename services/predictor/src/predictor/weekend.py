@@ -26,9 +26,9 @@ every slot (condition, seed batch) is live: all on the same inputs. The race aft
 grid waits for the final grid. After the window, a capture writes a late issuance only
 when there is no official one.
 
-Rehearsal. A data root with REHEARSAL.json is a rehearsal: the clock may be set
-(--now) and `capture` fetches by linking the source archive's sessions available at
-that time instead of downloading; everything else runs as on a live weekend.
+Rehearsal. A data root with REHEARSAL.json is a rehearsal (rehearsal.py): the clock may
+be set (--now) and `capture` takes what was known by then from the archives it reads
+instead of downloading; everything else runs as on a live weekend.
 """
 
 import hashlib
@@ -45,12 +45,12 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import conditions, live, routes
+from . import conditions, live, rehearsal, routes
 from .archive import Archive, ArchiveView
 from .ledger import Ledger, backup as backup_files, canonical, key_of, sha256_bytes, sha256_file
+from .rehearsal import is_rehearsal
 
 FIRST_HISTORY_SEASON = 2018           # the walk-forward's warm-up season
-REHEARSAL_MARK = "REHEARSAL.json"
 BACKUP_ENV = "F1_FORECAST_BACKUP"
 # the router keys that can serve a cutoff (ChampionRouter.route), warmed in the pack
 ROUTE_KEYS = {"pre_weekend": ("pre_weekend", "pre_weekend_wet"),
@@ -75,10 +75,6 @@ def forecasts_root(data_root):
     return Path(data_root) / "forecasts"
 
 
-def is_rehearsal(data_root):
-    return (Path(data_root) / REHEARSAL_MARK).is_file()
-
-
 def clock(data_root, now=None):
     """The time a command runs at: the real time, or `now` in a rehearsal only."""
     if now is None:
@@ -92,7 +88,8 @@ def clock(data_root, now=None):
 
 # ----------------------------------------------------------------------------- fingerprints
 OPERATIONS = frozenset({"weekend.py", "ledger.py", "live.py", "cli.py", "publish.py", "__main__.py", "race_runner.py",
-                        "season_table.py", "season.py", "replay_rules.py", "calendar_races.py", "title_chances.py"})   # fit nothing
+                        "season_table.py", "season.py", "replay_rules.py", "calendar_races.py", "title_chances.py",
+                        "rehearsal.py"})   # fit nothing
 
 
 def source_hash(path):
@@ -397,8 +394,8 @@ class SeasonPack:
 # ----------------------------------------------------------------------------- fetching
 class LiveFetch:
     """Brings the event's inputs into the archive with `f1data race download`, the one
-    download command of the operator, the backend's job runner and the predictor: every
-    source the archive keeps, for the previous and the current event. The download runs as one process, its steps one after another; a
+    download command of the operator, the backend's job runner and the predictor, for the
+    previous and the current event. The download runs as one process, its steps one after another; a
     failed step is recorded and the others still run; a stage that runs past its timeout
     is stopped with every process it started.
 
@@ -406,8 +403,8 @@ class LiveFetch:
     they are written (FastF1 sessions with telemetry, the FIA documents of
     MODEL_FIA_CATEGORIES, the reference); "supplementary" is the rest of every source,
     after them, so a slow provider never turns a ready forecast into a late one (Jolpica,
-    Open-Meteo, FIA documents of every category, the reference again); "all" is one
-    download of everything (a score's). results (a score's fetch): first the event's
+    Open-Meteo, FIA documents of every category, the reference again); "all" is both
+    in one download (a score's). results (a score's fetch): first the event's
     classified sessions are fetched again past the HTTP cache (a corrected classification;
     a session not yet complete is simply ingested). Open-Meteo stores a weekend once its
     reanalysis settles (seven days after), so a live weekend adds the earlier ones; a
@@ -424,7 +421,9 @@ class LiveFetch:
             out += ["--sources", "fastf1", "fia", "--fia-categories", *MODEL_FIA_CATEGORIES]
         elif stage == "supplementary":
             out += ["--sources", "jolpica", "openmeteo", "fia"]
-        elif stage != "all":
+        elif stage == "all":
+            out += ["--sources", "fastf1", "jolpica", "openmeteo", "fia"]
+        else:
             raise ValueError(f"unknown fetch stage {stage!r}")
         return out + (["--refresh-results"] if results else [])
 
@@ -507,154 +506,36 @@ def run_process_tree(argv, timeout, env):
 
 
 class RehearsalFetch(LiveFetch):
-    """A rehearsal's fetch: the source archive's sessions available at `now` are linked
-    in (junctions), and the reference is rebuilt with f1data as on a live weekend."""
+    """A rehearsal's fetch: what its sources held by `now` (rehearsal.py), and the reference
+    rebuilt with f1data as on a live weekend."""
 
     def run(self, event_key, now, holdback=CAPTURE_HOLDBACK_MINUTES, results=False, stage="all"):
-        if stage in ("supplementary", "weather"):     # the archive's sources are already complete
+        if stage == "supplementary":                  # every source comes with the sessions
             return []
-        mark = json.loads((self.data_root / REHEARSAL_MARK).read_text(encoding="utf-8"))
-        source = Path(mark["source"])
-        started = time.monotonic()
+        started, out = time.monotonic(), []
+
+        def step(name, ok, detail):
+            nonlocal started
+            out.append({"step": name, "ok": ok, "seconds": round(time.monotonic() - started), "detail": detail, "stage": stage})
+            started = time.monotonic()
+        if stage in ("weather", "all"):
+            found = rehearsal.rain_forecast(self.data_root, event_key, now)
+            step("rain forecast", True, f"as issued by {now.isoformat()}" if found else "the archive has none for these days")
+            if stage == "weather":
+                return out
         try:
-            linked = materialise(self.data_root, source, int(mark["season"]), now)
-            out = [{"step": "rehearsal sessions", "ok": True, "seconds": round(time.monotonic() - started),
-                    "detail": f"{linked} sessions of {mark['season']} available by {now.isoformat()}"}]
+            linked = rehearsal.materialise(self.data_root, now)
         except OSError as error:
-            return [{"step": "rehearsal sessions", "ok": False, "seconds": 0, "detail": str(error)}]
+            if isinstance(error, PermissionError):    # a sealed round: nothing a rerun would mend
+                raise
+            step("rehearsal sessions", False, str(error))
+            return out
+        step("rehearsal sessions", True, f"{linked} sessions of the season available by {now.isoformat()}")
         env = {**os.environ, "F1_DATA_ROOT": str(self.data_root)}
-        started = time.monotonic()
         done = subprocess.run([sys.executable, "-m", "f1data", "reference", "build", "--data-root", str(self.data_root)],
                               capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, env=env)
-        out.append({"step": "reference build", "ok": done.returncode == 0, "seconds": round(time.monotonic() - started),
-                    "detail": (done.stdout + done.stderr)[-1500:]})
-        if done.returncode == 0:
-            dropped = gate_documents(self.data_root, now)
-            out.append({"step": "rehearsal documents", "ok": True, "seconds": 0,
-                        "detail": f"FIA documents published after {now.isoformat()} left out: {dropped}"})
+        step("reference build", done.returncode == 0, (done.stdout + done.stderr)[-1500:])
         return out
-
-
-DOCUMENT_TABLES = ("entry_lists", "starting_grids", "grid_penalties")
-
-
-def gate_documents(data_root, now):
-    """A rehearsal's reference without the FIA documents published after `now`: a live
-    archive has not downloaded them yet (the source's tables hold the whole season).
-    Rewrites the tables and their manifest entries; returns {table: rows left out}."""
-    from f1data.storage import atomic_json, write_table
-    reference = Path(data_root) / "reference"
-    manifest = json.loads((reference / "manifest.json").read_text(encoding="utf-8"))
-    dropped = {}
-    for name in DOCUMENT_TABLES:
-        path = reference / f"{name}.parquet"
-        if not path.is_file():
-            continue
-        frame = pd.read_parquet(path)
-        keep = pd.to_datetime(frame.published_utc, utc=True, errors="coerce") <= now
-        dropped[name] = int((~keep).sum())
-        manifest["files"][name] = write_table(frame[keep], path, {})
-    manifest["rehearsal_documents_as_of"] = now.isoformat()
-    atomic_json(reference / "manifest.json", manifest)
-    return dropped
-
-
-def _junction(link, target):
-    link, target = Path(link), Path(target)
-    if link.exists() or link.is_symlink():
-        return
-    link.parent.mkdir(parents=True, exist_ok=True)
-    if os.name == "nt":
-        import _winapi
-        _winapi.CreateJunction(str(target), str(link))
-    else:
-        link.symlink_to(target, target_is_directory=True)
-
-
-def init_rehearsal(data_root, source, season):
-    """A rehearsal data root linking `source` (read only): earlier seasons' sessions,
-    schedules, catalog, external sources and f1data snapshots; the season's sessions
-    are linked in by each capture as they become available."""
-    data_root, source = Path(data_root), Path(source).resolve()
-    if data_root.exists() and any(data_root.iterdir()):
-        raise FileExistsError(f"{data_root} is not empty")
-    data_root.mkdir(parents=True, exist_ok=True)
-    for folder in ("schedules", "catalog", "external", "snapshots", "labels"):
-        if (source / folder).exists():
-            _junction(data_root / folder, source / folder)
-    for year in sorted(p for p in (source / "sessions").iterdir() if p.is_dir() and p.name.isdigit()):
-        if int(year.name) < season:
-            _junction(data_root / "sessions" / year.name, year)
-    (data_root / "sessions" / str(season)).mkdir(parents=True, exist_ok=True)
-    for name in ("missed-sessions.json", "inventory.json"):
-        if (source / name).is_file():
-            (data_root / name).write_bytes((source / name).read_bytes())
-    (data_root / REHEARSAL_MARK).write_text(json.dumps({"source": str(source), "season": season,
-                                                        "created_utc": pd.Timestamp.now(tz="UTC").isoformat()},
-                                                       indent=1), encoding="utf-8")
-
-
-def materialise(data_root, source, season, now):
-    """Link the source's `season` sessions whose data was available by `now` (by the
-    source archive's own availability, as the evaluation reads it), and unlink those
-    linked earlier that were not (a rehearsal clock set back); returns how many
-    sessions of the season are linked. REHEARSAL.json may hold sessions back
-    ("withhold": {session ID: UTC time}), as a download that failed until then."""
-    sessions = pd.read_parquet(Path(source) / "reference" / "sessions.parquet")
-    from .archive import available_at
-    sessions["available_at_utc"] = available_at(sessions)
-    due = sessions[(sessions.season == season) & (sessions.available_at_utc <= now)]
-    mark = Path(data_root) / REHEARSAL_MARK
-    withhold = json.loads(mark.read_text(encoding="utf-8")).get("withhold", {}) if mark.is_file() else {}
-    due = due[~due.session_id.isin({s for s, until in withhold.items() if now < pd.Timestamp(until)})]
-    for entry in os.scandir(Path(data_root) / "sessions" / str(season)):
-        if entry.name not in set(due.session_id) and _is_link(Path(entry.path)):
-            _unlink(Path(entry.path))
-    for session_id in due.session_id:
-        target = Path(source) / "sessions" / str(season) / session_id
-        if target.is_dir():
-            _junction(Path(data_root) / "sessions" / str(season) / session_id, target)
-    return sum(1 for _ in (Path(data_root) / "sessions" / str(season)).iterdir())
-
-
-def remove_rehearsal(data_root):
-    """Unlink a rehearsal's junctions (never following them) and delete its own files."""
-    data_root = Path(data_root)
-    if not is_rehearsal(data_root) or _is_link(data_root):
-        raise PermissionError(f"{data_root} is not a rehearsal data root")
-    _remove_tree(data_root)
-
-
-def _remove_tree(folder):
-    """Delete `folder`: a link (junction or symlink) inside is unlinked, never entered,
-    so the source archive a rehearsal links is not touched."""
-    for entry in os.scandir(folder):
-        path = Path(entry.path)
-        if _is_link(path):
-            _unlink(path)
-        elif entry.is_dir(follow_symlinks=False):
-            _remove_tree(path)
-        else:
-            path.unlink()
-    os.rmdir(folder)
-
-
-def _unlink(link):
-    """Remove a junction or symlink itself, never its target."""
-    if os.name == "nt" and not Path(link).is_symlink():
-        os.rmdir(link)                          # a junction: removes the link, not the folder it points to
-    else:
-        Path(link).unlink()
-
-
-def _is_link(path):
-    """A symlink or a Windows junction (a reparse point)."""
-    try:
-        if Path(path).is_symlink():
-            return True
-        return bool(getattr(os.lstat(path), "st_file_attributes", 0) & 0x400)   # FILE_ATTRIBUTE_REPARSE_POINT
-    except OSError:
-        return False
 
 
 # ----------------------------------------------------------------------------- capture

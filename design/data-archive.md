@@ -22,7 +22,7 @@ archive is the long-term source of record for historical data.
 | Open-Meteo | 1950–2026 race weekends | Observed hourly weather (reanalysis); forecasts as issued 0–7 days ahead (2024+, temperature 2021+) | CC BY 4.0 data; free API non-commercial |
 | FIA documents | 2019–2026 | PU and gearbox usage, car presentation (upgrade) sheets, Pirelli previews, decisions, grids, entry lists, technical reports | All rights reserved; private copies, link to fia.com |
 | OpenF1 | 2023+ | Laps missing from FastF1 | Data subject to Formula 1's terms |
-| F1DB | 1950–2026, a pinned release | Circuit facts and drawings, engines, retirement causes, early qualifying times and fastest laps | CC BY 4.0 |
+| F1DB | 1950–2026, its newest release | Circuit facts and drawings, engines, retirement causes, early qualifying times and fastest laps | CC BY 4.0 |
 | bacinger/f1-circuits | All circuits | Locations and outlines | MIT |
 | Natural Earth | – | Land outlines | Public domain |
 | OpenStreetMap | Every circuit since 2018 | What stands around the track: buildings, woods, water, roads, walls | ODbL 1.0, credit on the page |
@@ -100,8 +100,12 @@ data/
     fia/pdf/<season>/<event>/doc-NNN-<title>.pdf
     f1db/, openf1/, bacinger/, naturalearth/   source files unchanged, with the tables built from them
     surroundings/{osm,land,widths}/     maps, height tiles and road widths around every circuit; manifest.json
-    fia/tables/*.parquet                pu_usage, rnc_usage, car_updates, tyre_nominations, entry_lists,
-                                        collision_decisions, grid_penalty_reasons
+    fia/tables/*.parquet                entry_lists, starting_grids, grid_penalties, grid_penalty_reasons,
+                                        collision_decisions, car_updates, car_updates_none, tyre_nominations,
+                                        pu_usage, rnc_usage, documents
+  simulations/                          season settings and results of the swap and calendar simulations
+  sealed/<rounds>/                      downloads of rounds nobody may read yet, laid out as the archive
+  rehearsal/<name>/                     a past weekend replayed by the clock: links into the archive, own forecasts
 ```
 
 - Session ID: `<year>-<round>-<slot>` (`2023-12-3`); testing `<year>-T<n>-<slot>`.
@@ -247,6 +251,15 @@ sequenceDiagram
         CLI->>CLI: update progress.json, missed-sessions.json
     end
 ```
+
+## One race weekend
+
+`f1data race download EVENT` brings everything the archive keeps of a weekend, and the one before it, from every source;
+tyre compounds, race lengths and retirement causes are added to the facts in `packages/f1data`. `f1data race check EVENT`
+then compares the weekend with the last five of the same format and names what is missing, which documents could not be
+read, and what a person fills in: car update pages published as pictures, circuit facts, retirement causes.
+
+Rounds listed in `config/sealed-rounds.json` are refused by every download into the archive and by every reader.
 
 ## Reference tables
 

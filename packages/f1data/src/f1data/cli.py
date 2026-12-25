@@ -53,6 +53,11 @@ def verify_all(args):
 def main(argv=None):
     args = build_parser().parse_args(argv)
     args.data_root = (args.data_root or default_data_root()).resolve()
+    if (args.data_root / "REHEARSAL.json").is_file() and not (args.source in ("reference", "verify")
+                                                              or (args.source, args.command) == ("race", "check")):
+        print(f"{args.data_root} is a rehearsal: its folders are links into the archive, so nothing is downloaded or changed "
+              "there. `predictor weekend rehearsal-fetch EVENT --now TIME` brings it to its clock", file=sys.stderr)
+        return 2
     return args.handler(args)
 
 

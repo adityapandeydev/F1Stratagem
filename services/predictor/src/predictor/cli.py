@@ -150,7 +150,8 @@ def main(argv=None):
     calibrate.add_argument("--models", nargs="+", required=True)
     weekend = commands.add_parser("weekend", help="live weekend: season pack, capture, score, status (RUNBOOK.md)")
     weekend.add_argument("action", choices=["prepare-season", "capture", "score", "status", "declare-missing",
-                                            "verify", "backup", "rehearsal-init", "rehearsal-remove",
+                                            "verify", "backup", "rehearsal-init", "rehearsal-open",
+                                            "rehearsal-fetch", "rehearsal-remove",
                                             "publish", "publish-scores", "publish-head", "titles", "publish-titles"])
     weekend.add_argument("target", nargs="?",
                          help="event key (2027-05), season for prepare-season/verify/backup/publish-head/titles, session ID "
@@ -159,7 +160,9 @@ def main(argv=None):
     weekend.add_argument("--now", help="rehearsal only: the time the command runs at (UTC)")
     weekend.add_argument("--no-fetch", action="store_true", help="capture/score with what the archive has")
     weekend.add_argument("--reason", help="declare-missing: why the session will never have data")
-    weekend.add_argument("--source", type=Path, help="rehearsal-init: the archive the rehearsal reads; "
+    weekend.add_argument("--source", type=Path, nargs="+",
+                         help="rehearsal-init: the archive the rehearsal reads, then folders that add rounds to it; "
+                         "rehearsal-open: a folder to add; "
                          "prepare-season: fit on this archive (same data before the season)")
     weekend.add_argument("--season", type=int, help="rehearsal-init: the season rehearsed")
     weekend.add_argument("--backup-dir", type=Path,
@@ -234,7 +237,7 @@ RETRY_LATER = 75          # EX_TEMPFAIL: run the same command again later (a fet
 
 def _weekend(args, parser):
     from f1data.paths import default_data_root
-    from . import live, weekend
+    from . import live, rehearsal, weekend
     from .ledger import Ledger, backup
     root = (args.data_root or default_data_root()).resolve()
     if args.action not in ("rehearsal-init", "rehearsal-remove") and not args.target:
@@ -242,16 +245,25 @@ def _weekend(args, parser):
     if args.action == "rehearsal-init":
         if not (args.source and args.season and args.data_root):
             parser.error("rehearsal-init needs --data-root (the new rehearsal), --source and --season")
-        weekend.init_rehearsal(root, args.source, args.season)
-        print(f"rehearsal data root {root} reads {args.source} (season {args.season})")
+        rehearsal.init(root, args.source, args.season)
+        print(f"rehearsal data root {root} reads {', '.join(map(str, args.source))} (season {args.season})")
         return 0
+    if args.action == "rehearsal-open":
+        rehearsal.open_event(root, args.target, args.source or ())
+        print(f"{args.target} is open in this rehearsal, session by session")
+        return 0
+    if args.action == "rehearsal-fetch":              # what a download brings on a live weekend, without a forecast
+        steps = weekend.RehearsalFetch(root).run(args.target, weekend.clock(root, args.now))
+        for step in steps:
+            print(f"fetch {step['step']}: {'ok' if step['ok'] else 'FAILED'} ({step['seconds']} s) {step['detail'][-200:]}")
+        return 0 if all(step["ok"] for step in steps) else RETRY_LATER
     if args.action == "rehearsal-remove":
-        weekend.remove_rehearsal(root)
+        rehearsal.remove(root)
         print(f"removed {root}")
         return 0
     if args.action == "prepare-season":
         pack = weekend.SeasonPack(root, int(args.target))
-        pack.build(FitCache(SERVICE_ROOT / "data" / "fits"), source=args.source)
+        pack.build(FitCache(SERVICE_ROOT / "data" / "fits"), source=args.source and args.source[0])
         problems = pack.problems()
         print("season pack ready" if not problems else "season pack NOT ready: " + "; ".join(problems))
         return 0 if not problems else 1

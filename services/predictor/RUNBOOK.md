@@ -36,6 +36,7 @@ model.
 | After the FIA **final** starting grid, before the race (usually the last hour) | the same | race after the grid |
 | Once the race results are in (from three hours after the race) | `predictor weekend score 2027-05` | scores, season report |
 | After the scores | `predictor weekend titles 2027` | who becomes champion, from the new standings |
+| Three days after the race, and again after ten | `f1data race download 2027-05`, `f1data race check 2027-05` | what the archive still lacks of the weekend, by name |
 
 A forecast after a session the weekend does not have is neither made nor counted as
 missed. If only one session runs before qualifying, there is one forecast, the one after
@@ -183,16 +184,29 @@ Never edit these files by hand: an edit breaks the chain and `verify` reports it
 
 ## Rehearsal
 
-A rehearsal runs the same commands on a past weekend whose result is held back, with
-a set clock (`--now`, refused outside a rehearsal):
+A rehearsal runs the same commands on past weekends with a set clock (`--now`, refused
+outside a rehearsal), on a data root of its own. It never writes to the archive:
 
 ```
-predictor weekend rehearsal-init --data-root data/rehearsal/r2026-20 --source data --season 2026
-predictor weekend prepare-season 2026 --data-root data/rehearsal/r2026-20 --source data
-predictor weekend capture 2026-20 --data-root data/rehearsal/r2026-20 --now 2026-11-06T12:00Z
+predictor weekend rehearsal-init --data-root data/rehearsal/replay --source data --season 2026
+predictor weekend prepare-season 2026 --data-root data/rehearsal/replay --source data
+predictor weekend capture 2026-20 --data-root data/rehearsal/replay --now 2026-11-06T18:30Z
 ...
-predictor weekend rehearsal-remove --data-root data/rehearsal/r2026-20
+predictor weekend score 2026-20 --data-root data/rehearsal/replay --now 2026-11-08T22:00Z
+predictor weekend rehearsal-remove --data-root data/rehearsal/replay
 ```
 
-The rehearsal links the source archive (never writes to it); each `capture` links in
-the sessions available at its clock and rebuilds the rehearsal's own reference.
+Each `capture` and `score` first brings the rehearsal to its clock: the sessions whose data
+was available, the FIA documents published, and results, lap charts and F1DB of the races
+finished by then; the rain forecast is the one issued by then. `rehearsal-fetch EVENT --now
+TIME` does only that, for whatever else reads the data root; `f1data` refuses to download
+there. Let the clock only go forward: the forecasts already written stay.
+
+The clock stops before a weekend of a sealed round (`f1data`'s `config/sealed-rounds.json`)
+until `rehearsal-open 2026-21 --data-root ... --source data/sealed/2026-21-22` opens it and
+names the folder that keeps it; its sessions then appear one by one.
+
+To rehearse trouble: `"withhold": {"2026-20-4": "2026-11-08T06:00Z"}` in `REHEARSAL.json`
+holds a session back until that time, as a download that failed. For a result that changes
+afterwards, put a changed copy of the session's folder in place of its link and run `score`
+again.
