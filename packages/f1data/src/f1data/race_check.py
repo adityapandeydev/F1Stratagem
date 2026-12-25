@@ -4,7 +4,7 @@ A race should hold whatever the last races of its kind hold: everything that all
 weekends with the same sessions have, in the main archive, is expected of this one. The report has three lists:
 
   missing    not downloaded or not extracted; `f1data race download EVENT` brings it
-  by hand    pages the FIA publishes as pictures, and facts a person writes down after a race
+  by hand    pages the FIA publishes as pictures (config/fia-corrections.json holds what they say)
   problems   documents that are listed but not downloaded, and documents a parser could not read
 
 It names things, never what they say or how many there are. A document's title can tell what happened ("Car 1 -
@@ -30,7 +30,6 @@ FACTS = {"Pirelli compounds": (COMPOUNDS, "event_key"), "race length": (circuits
 # tables a quiet weekend has no row in (no collision, no team without an update, no engine list at a season's start):
 # missing only where the table was never made
 SOMETIMES = ("collision_decisions", "car_updates_none", "pu_usage")
-HAND = ("retirement causes", "circuit facts")
 PICTURE = "scanned image"
 
 
@@ -150,9 +149,7 @@ def check(root, season, round_, like):
     like = here if Path(like).resolve() == Path(root).resolve() else Holdings(like)
     lacking = sorted(normal(like, season, round_, here.sessions(season, round_)) - here.items(season, round_))
     absent, unread, pictures = here.problems(season, round_)
-    facts = {f"facts: {name}" for name in HAND}
-    return {"missing": [x for x in lacking if x not in facts],
-            "by_hand": [f"picture to read: {p}" for p in pictures] + [x for x in lacking if x in facts],
+    return {"missing": lacking, "by_hand": [f"picture to read: {p}" for p in pictures],
             "problems": [f"not downloaded: {a}" for a in absent] + [f"not read: {u}" for u in unread]}
 
 

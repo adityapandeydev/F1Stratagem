@@ -169,7 +169,8 @@ def parse_rnc_usage(pdf, warnings=None):
 
 CAR_COLUMNS = (("component", "updated"), ("primary_reason", "primary"),
                ("geometric_difference", "geometric"), ("description", "brief"))
-NO_UPDATES = "no updates submitted"
+# a team without an update: "No updates submitted for this event", or a line that says only "No Updates", "No update for this event"
+NO_UPDATES = re.compile(r"no updates submitted|^\W*no updates?(?: (?:for|at|to|this)\b.*)?\W*$", re.I)
 # Column starts (points) on 2024 sheets, used when a page draws its headings as an image.
 DEFAULT_EDGES = {"component": 94.0, "primary_reason": 170.0, "geometric_difference": 270.0, "description": 516.0}
 
@@ -200,11 +201,11 @@ def _team_name(lines):
     the previous team."""
     # only pages that carry the table headings (or the "no updates" note) name a
     # team; descriptions on continuation pages may start with "Updated ..."
-    if not any("brief description" in line.lower() or NO_UPDATES in line.lower() for line in lines):
+    if not any("brief description" in line.lower() or NO_UPDATES.search(line) for line in lines):
         return None
     for i, line in enumerate(lines):
         lowered = line.lower()
-        if lowered.startswith(HEADING_STARTS) or NO_UPDATES in lowered:
+        if lowered.startswith(HEADING_STARTS) or NO_UPDATES.search(line):
             j = i - 1
             while j >= 0 and lines[j].lower().startswith(HEADING_STARTS):
                 j -= 1
@@ -362,7 +363,7 @@ def parse_car_presentation(pdf):
         named = named or _team_name(lines)
         if named:
             team = named
-        if any(NO_UPDATES in line.lower() for line in lines):
+        if any(NO_UPDATES.search(line) for line in lines):
             no_update_teams.append(team)
             continue
         words = page.extract_words(keep_blank_chars=False, use_text_flow=False)
@@ -644,7 +645,7 @@ ON_THE_CAR = re.compile(r"combustion engine|turbo ?charger|motor generator|\bMGU
                         r"|gear ?box|parc ferm|set ?-?up of|suspension|chassis|survival cell|\b(?:wing|floor)\b.*\bchanged|parts have been replaced|brake map"
                         r"|\bSECU\b|accumulated \d+ grid place|work on the car|did not cover", re.I)
 # what a driver did
-BY_THE_DRIVER = re.compile(r"\bimped|collision|collided|\bflags?\b|overt[ao]|slowly|reduced speed|minimum time|reversed into"
+BY_THE_DRIVER = re.compile(r"\bimped|collision|collided|made contact|\bflags?\b|overt[ao]|slowly|reduced speed|minimum time|reversed into"
                            r"|incident between|series of moves|leave the track|for weighing|reprimands|fast lane", re.I)
 # the team said that it sent the car out by mistake
 SENT_BY_MISTAKE = re.compile(r"gave the instruction for the cars? to be released, in error", re.I)

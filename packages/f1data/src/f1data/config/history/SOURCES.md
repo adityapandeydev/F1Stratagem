@@ -29,5 +29,5 @@ when the driver has that car in our results, else empty (the driver's only car i
 
 ## circuit-facts.csv
 
-Every championship race's circuit facts from an F1DB CSV release, written by the analysis service's
-`tools/circuit_facts.py`; the analysis stops when a race date here is not the results source's.
+Every championship race's circuit facts from an F1DB CSV release, added by
+`f1data f1db update`; the analysis stops when a race date here is not the results source's.

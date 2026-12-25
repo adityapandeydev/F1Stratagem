@@ -51,7 +51,7 @@ request per 10 s). A full FastF1 download takes one to two days.
 | `f1data fia index\|download\|extract\|report\|verify` | Document index, PDFs, parsed tables (PU and gearbox usage, car updates, tyre nominations) |
 | `f1data reference build\|report\|verify` | Canonical events, sessions, entrants, drivers, teams, circuits and team lineages (Ergast IDs) |
 | `f1data labels export --seasons ...` | Workbook of race and sprint retirements and suspicious finishes, to label by hand |
-| `f1data f1db update` | F1DB's newest release (CC BY 4.0): qualifying times, pit stops, and the retirement causes of new races |
+| `f1data f1db update` | F1DB's newest release (CC BY 4.0): qualifying times, pit stops, and the retirement causes and circuit facts of new races |
 | `f1data f1db download\|tables\|report\|verify [--release TAG]` | One release and the tables built from it |
 | `f1data tyres check\|update [--events KEY ...]` | Check the compound table against the FIA nomination documents; add new events from them |
 | `f1data surroundings download\|build [--circuit ...]` | Map, land height and road width around every circuit; `build` makes the lap explorer's files, with the API running |

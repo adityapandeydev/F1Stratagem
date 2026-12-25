@@ -255,9 +255,9 @@ sequenceDiagram
 ## One race weekend
 
 `f1data race download EVENT` brings everything the archive keeps of a weekend, and the one before it, from every source;
-tyre compounds, race lengths and retirement causes are added to the facts in `packages/f1data`. `f1data race check EVENT`
+tyre compounds, race lengths, retirement causes and circuit facts are added to the facts in `packages/f1data`. `f1data race check EVENT`
 then compares the weekend with the last five of the same format and names what is missing, which documents could not be
-read, and what a person fills in: car update pages published as pictures, circuit facts, retirement causes.
+read, and which car update pages were published as pictures and wait for a person to read them.
 
 Rounds listed in `config/sealed-rounds.json` are refused by every download into the archive and by every reader.
 

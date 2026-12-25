@@ -125,15 +125,16 @@ def test_weekend_window_covers_sessions_and_utc_spill(tmp_path):
     assert miami["latitude"] == pytest.approx(25.9581)
 
 
-def test_download_skips_present_unsettled_and_known_failures(tmp_path):
+def test_download_skips_present_unsettled_sealed_and_known_failures(tmp_path, monkeypatch):
     jolpica, root = tmp_path / "jolpica", tmp_path / "open-meteo"
-    future = {**RACE_2024, "season": "2026", "round": "23", "date": "2026-12-06", "FirstPractice_date": None,
+    future = {**RACE_2024, "season": "2026", "round": "20", "date": "2026-11-08", "FirstPractice_date": None,
               "Sprint_date": None, "Qualifying_date": None}
-    write_races(jolpica, [RACE_1955, RACE_2024, future])
+    write_races(jolpica, [RACE_1955, RACE_2024, future, {**future, "season": "2020", "round": "2", "date": "2020-06-07"}])
+    monkeypatch.setattr(openmeteo.sealed, "ROUNDS", frozenset({"2020-02"}))
     client = FakeClient(refuse={"1955-01-13"})
     today = date(2026, 11, 10)
     counts = openmeteo.download(root, client, ["observed", "forecast-runs"], today=today, jolpica_root=jolpica)
-    assert counts == {"fetched": 2, "present": 0, "not_settled": 2, "failed": 1, "skipped_failed": 0}
+    assert counts == {"fetched": 2, "present": 0, "not_settled": 2, "failed": 1, "skipped_failed": 0, "sealed": 1}
     # forecast-runs starts in 2021, so 1955 has only an observed request
     assert sorted(json.loads((root / "failed.json").read_text())["entries"]) == ["observed/1955-01"]
     manifest = json.loads((root / "manifest.json").read_text())
@@ -142,7 +143,7 @@ def test_download_skips_present_unsettled_and_known_failures(tmp_path):
     assert (root / entry["file"]).is_file()
 
     again = openmeteo.download(root, FakeClient(), ["observed", "forecast-runs"], today=today, jolpica_root=jolpica)
-    assert again == {"fetched": 0, "present": 2, "not_settled": 2, "failed": 0, "skipped_failed": 1}
+    assert again == {"fetched": 0, "present": 2, "not_settled": 2, "failed": 0, "skipped_failed": 1, "sealed": 1}
     retried = openmeteo.download(root, FakeClient(), ["observed"], today=today, retry_failed=True,
                                  jolpica_root=jolpica)
     assert retried["fetched"] == 1

@@ -174,6 +174,7 @@ def test_early_rows_take_the_results_source_car_and_leave_out_indianapolis(tmp_p
 
 
 def test_new_retirement_causes_are_added_and_corrected_ones_stay(tmp_path, monkeypatch):
+    from f1data import sealed
     folder = tmp_path / "external" / "f1db" / "raw"
     for release in ("v2026.9.0", "v2027.1.0", "v2027.10.2"):
         (folder / release).mkdir(parents=True)
@@ -188,11 +189,34 @@ def test_new_retirement_causes_are_added_and_corrected_ones_stay(tmp_path, monke
     path = tmp_path / "retirements.csv"
     head = "season,round,session,driver_number,f1db_driver,position_text,laps,reason\n"
     path.write_text(head + "2026,20,race,1,d1,DNF,5,Oil leak\n")
-    monkeypatch.setattr(f1db, "SEALED", frozenset({(2026, 21)}))
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2026-21"}))
     assert f1db.add_retirements(tmp_path, "v2027.10.2", path) == ["2027-01 race", "2027-01 sprint"]
     assert path.read_text() == (head + "2026,20,race,1,d1,DNF,5,Oil leak\n2027,1,race,3,d3,DNF,5,Spin\n"
                                 "2027,1,sprint,3,d3,DNF,5,Brakes\n")
     assert f1db.add_retirements(tmp_path, "v2027.10.2", path) == []
+
+
+def test_circuit_facts_of_races_held_since_are_added(tmp_path, monkeypatch):
+    from f1data import sealed
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-02"}))
+    folder = tmp_path / "external" / "f1db" / "raw" / "v2027.3.0"
+    folder.mkdir(parents=True)
+    columns = ["year", "round", "date", "circuitId", "circuitLayoutId", "circuitType", "direction", "courseLength", "turns",
+               "laps", "distance"]
+    race = lambda rnd, day, turns: dict(zip(columns, (2027, rnd, day, "monza", "monza-7", "RACE", "ANTI_CLOCKWISE", "5.793",  # noqa: E731
+                                                      turns, 53, "306.72")))
+    with zipfile.ZipFile(folder / f1db.ARCHIVE, "w") as z:
+        z.writestr("f1db-races.csv", table([race(1, "2027-03-07", 11), race(2, "2027-03-14", 11), race(3, "2027-03-21", 11),
+                                            race(4, "2027-09-05", 11)], columns))
+    path = tmp_path / "circuit-facts.csv"
+    head = "event_key,date,f1db_circuit,f1db_layout,type,direction,length_km,turns,laps,distance_km\n"
+    line = lambda r, day, turns: f"2027-0{r},{day},monza,monza-7,race,anti-clockwise,5.793,{turns},53,306.72\n"  # noqa: E731
+    path.write_text(head + line(1, "2027-03-07", 10))
+    # round 1 differs and stays, round 2 is sealed, round 4 is to come
+    assert f1db.add_circuit_facts(tmp_path, "v2027.3.0", path, "2027-03-22") == (["2027-03"], ["2027-01"])
+    assert path.read_text() == head + line(1, "2027-03-07", 10) + line(3, "2027-03-21", 11)
+    (tmp_path / sealed.MARK).write_text("kept apart")
+    assert f1db.add_circuit_facts(tmp_path, "v2027.3.0", path, "2027-03-22") == (["2027-02"], ["2027-01"])
 
 
 def test_nothing_is_updated_while_rounds_are_sealed(tmp_path, monkeypatch):

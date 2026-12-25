@@ -248,9 +248,13 @@ def download(root, client, datasets, seasons=None, today=None, retry_failed=Fals
         failed = json.loads(failed_path.read_text(encoding="utf-8"))["entries"]
     except (OSError, ValueError, KeyError):
         failed = {}
-    counts = {"fetched": 0, "present": 0, "not_settled": 0, "failed": 0, "skipped_failed": 0}
+    counts = {"fetched": 0, "present": 0, "not_settled": 0, "failed": 0, "skipped_failed": 0, "sealed": 0}
+    closed = sealed.refused(root.parents[1])
     for weekend in weekends(jolpica_root or root.parent / "jolpica"):
         if seasons and weekend["season"] not in seasons:
+            continue
+        if race_key(weekend) in closed:
+            counts["sealed"] += 1
             continue
         for dataset in datasets:
             spec = DATASETS[dataset]

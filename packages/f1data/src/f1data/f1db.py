@@ -9,7 +9,7 @@
       tables/pit_stop_events.parquet    one row per Grand Prix: where its stops come from (`none` = unknown)
       tables/manifest.json
 
-    f1data f1db update                            the newest release, its tables, new retirement causes
+    f1data f1db update                            the newest release, its tables, new retirement causes and circuit facts
     f1data f1db download [--release v2025.24.2]
     f1data f1db tables [--release v2025.24.2]     (default: the newest release downloaded)
     f1data f1db drawings [--release v2026.22.0]   circuit layout drawings for the web (frontend/public/circuits/f1db/)
@@ -56,8 +56,13 @@ def source_root(data_root):
     return Path(data_root) / "external" / "f1db"
 
 
-def _allowed(release):
-    if sealed.ROUNDS and release not in ALLOWED_RELEASES:
+def _closed(data_root):
+    """The sealed rounds no table of this data root may hold: none in a folder kept for them."""
+    return frozenset((int(r[:4]), int(r[5:])) for r in sealed.refused(data_root))
+
+
+def _allowed(release, data_root):
+    if sealed.refused(data_root) and release not in ALLOWED_RELEASES:
         raise ValueError(f"{release} is not an allowed release while rounds are sealed: {sorted(ALLOWED_RELEASES)}")
 
 
@@ -70,7 +75,7 @@ def current(data_root):
 
 def download(data_root, release=RELEASE, get=requests.get):
     """Fetch the release's CSV archive and checksums; keep it only when the SHA-256 matches."""
-    _allowed(release)
+    _allowed(release, data_root)
     directory = source_root(data_root) / "raw" / release
     directory.mkdir(parents=True, exist_ok=True)
     sums = get(URL.format(release=release, name="checksums_sha256.txt"), timeout=60)
@@ -167,7 +172,7 @@ def decide(f1db_ms, other, fix):
     return "differ", None
 
 
-def qualifying_rows(archive, results_source_drivers, results_source_qualifying, formats, resolutions):
+def qualifying_rows(archive, results_source_drivers, results_source_qualifying, formats, resolutions, closed=SEALED):
     """One row per driver, event, session and segment from 1996, with both sources' values."""
     races = {r["id"]: (int(r["year"]), int(r["round"])) for r in _csv(archive, "f1db-races.csv")}
     ids = driver_ids(_csv(archive, "f1db-drivers.csv"), results_source_drivers)
@@ -194,7 +199,7 @@ def qualifying_rows(archive, results_source_drivers, results_source_qualifying, 
     for session, name in SESSIONS.items():
         for r in _csv(archive, name):
             season, round_ = races[r["raceId"]]
-            if season < FIRST_SEASON or (season, round_) in SEALED:
+            if season < FIRST_SEASON or (season, round_) in closed:
                 continue
             if session == "qualifying" and season in (2003, 2004):
                 continue  # the grid session, already in qualifying_2
@@ -210,9 +215,9 @@ def qualifying_rows(archive, results_source_drivers, results_source_qualifying, 
                 row(season, round_, session, segment, driver, r["driverId"], r["driverNumber"], r["constructorId"],
                     f1db_ms, other)
     # times only the results source holds, in the seasons the release covers
-    last = max(s for s, r in races.values() if (s, r) not in SEALED)
+    last = max(s for s, r in races.values() if (s, r) not in closed)
     for (season, round_, driver), (times, number, constructor) in jolpica.items():
-        if not FIRST_SEASON <= season <= last or (season, round_) in SEALED:
+        if not FIRST_SEASON <= season <= last or (season, round_) in closed:
             continue
         session = compared_session(season, round_)
         for segment, jolpica_segment in ([("Q", "Q1")] if season <= 2005 else [(s, s) for s in ("Q1", "Q2", "Q3")]):
@@ -259,7 +264,7 @@ def early_qualifying_rows(archive, results_source_drivers, results_source_result
     return pd.DataFrame(rows).sort_values(["season", "round", "time_ms"]).reset_index(drop=True)
 
 
-def pit_stop_rows(archive, results_source_drivers, results_source_pitstops):
+def pit_stop_rows(archive, results_source_drivers, results_source_pitstops, closed=SEALED):
     """Every pit stop F1DB records from 1996 (lap and pit-lane time), next to the results source's
     own record (which starts in 2011), and one row per Grand Prix saying where its stops come from.
     An event without any recorded stop has coverage `none`: a driver's missing stop there is unknown,
@@ -274,7 +279,7 @@ def pit_stop_rows(archive, results_source_drivers, results_source_pitstops):
     stops, seen = [], set()
     for r in _csv(archive, "f1db-races-pit-stops.csv"):
         season, round_ = races[r["raceId"]]
-        if season < FIRST_SEASON or (season, round_) in SEALED:
+        if season < FIRST_SEASON or (season, round_) in closed:
             continue
         driver, stop = ids.get(r["driverId"]), int(r["stop"])
         lap, duration = int(r["lap"]), int(r["timeMillis"]) if r["timeMillis"] else None
@@ -295,16 +300,16 @@ def pit_stop_rows(archive, results_source_drivers, results_source_pitstops):
                       "stop": stop, "lap": lap, "pit_lane_ms": duration,
                       "results_source_lap": other[0] if other else None,
                       "results_source_pit_lane_ms": other[1] if other else None, "check": check, "source": "f1db"})
-    last = max(s for s, r in races.values() if (s, r) not in SEALED)
+    last = max(s for s, r in races.values() if (s, r) not in closed)
     for (season, round_, driver, stop), (lap, duration) in jolpica.items():
-        if FIRST_SEASON <= season <= last and (season, round_) not in SEALED and (season, round_, driver, stop) not in seen:
+        if FIRST_SEASON <= season <= last and (season, round_) not in closed and (season, round_, driver, stop) not in seen:
             stops.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "driver_id": driver,
                           "f1db_driver_id": None, "car_number": None, "constructor_id": None, "stop": stop, "lap": lap,
                           "pit_lane_ms": None, "results_source_lap": lap, "results_source_pit_lane_ms": duration,
                           "check": "results source only", "source": "results source"})
     frame = pd.DataFrame(stops).sort_values(["season", "round", "driver_id", "stop"], na_position="last").reset_index(drop=True)
     events = []
-    for season, round_ in sorted(v for v in races.values() if FIRST_SEASON <= v[0] <= last and v not in SEALED):
+    for season, round_ in sorted(v for v in races.values() if FIRST_SEASON <= v[0] <= last and v not in closed):
         here = frame[(frame.season == season) & (frame["round"] == round_)]
         f, j = int((here.source == "f1db").sum()), int(here.results_source_lap.notna().sum())
         events.append({"season": season, "round": round_, "event_key": f"{season}-{round_:02d}", "f1db_stops": f,
@@ -323,10 +328,10 @@ def build_tables(data_root, release=RELEASE):
     with zipfile.ZipFile(path) as archive:
         frame = qualifying_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
                                 pd.read_parquet(tables / "qualifying.parquet"),
-                                _config("formats.csv"), _config("resolutions.csv"))
+                                _config("formats.csv"), _config("resolutions.csv"), _closed(data_root))
         early = early_qualifying_rows(archive, pd.read_parquet(tables / "drivers.parquet"), pd.read_parquet(tables / "results.parquet"))
         stops, events = pit_stop_rows(archive, pd.read_parquet(tables / "drivers.parquet"),
-                                      pd.read_parquet(tables / "pitstops.parquet"))
+                                      pd.read_parquet(tables / "pitstops.parquet"), _closed(data_root))
     meta = {"f1db_release": release}
     files = {"qualifying_times": write_table(frame, root / "tables" / "qualifying_times.parquet", meta),
              "qualifying_times_early": write_table(early, root / "tables" / "qualifying_times_early.parquet", meta),
@@ -340,12 +345,12 @@ RETIREMENTS = CONFIG.parent / "retirements" / "retirements.csv"
 RESULTS = {"race": "f1db-races-race-results.csv", "sprint": "f1db-races-sprint-race-results.csv"}
 
 
-def retirement_rows(archive):
+def retirement_rows(archive, closed=SEALED):
     """Why each car stopped in a race or sprint from 2018 (config/retirements), as the release says it."""
     return [{"season": r["year"], "round": r["round"], "session": session, "driver_number": r["driverNumber"],
              "f1db_driver": r["driverId"], "position_text": r["positionText"], "laps": r["laps"], "reason": r["reasonRetired"]}
             for session, name in RESULTS.items() for r in _csv(archive, name)
-            if int(r["year"]) >= 2018 and r["reasonRetired"] and (int(r["year"]), int(r["round"])) not in SEALED]
+            if int(r["year"]) >= 2018 and r["reasonRetired"] and (int(r["year"]), int(r["round"])) not in closed]
 
 
 def add_retirements(data_root, release, path=RETIREMENTS):
@@ -355,7 +360,7 @@ def add_retirements(data_root, release, path=RETIREMENTS):
         have = list(csv.DictReader(f))
     known = {(r["season"], r["round"], r["session"]) for r in have}
     with zipfile.ZipFile(source_root(data_root) / "raw" / release / ARCHIVE) as archive:
-        new = [r for r in retirement_rows(archive) if (r["season"], r["round"], r["session"]) not in known]
+        new = [r for r in retirement_rows(archive, _closed(data_root)) if (r["season"], r["round"], r["session"]) not in known]
     if new:
         rows = sorted(have + new, key=lambda r: (int(r["season"]), int(r["round"]), r["session"], int(r["driver_number"])))
         with open(path, "w", newline="", encoding="utf-8") as f:
@@ -365,10 +370,40 @@ def add_retirements(data_root, release, path=RETIREMENTS):
     return sorted({f"{r['season']}-{int(r['round']):02d} {r['session']}" for r in new})
 
 
+CIRCUIT_FACTS = CONFIG.parent / "history" / "circuit-facts.csv"
+
+
+def circuit_fact_rows(archive, closed=SEALED):
+    """Every championship race's circuit facts (config/history/circuit-facts.csv), as the release says them."""
+    return [{"event_key": f"{int(r['year'])}-{int(r['round']):02d}", "date": r["date"], "f1db_circuit": r["circuitId"],
+             "f1db_layout": r["circuitLayoutId"], "type": r["circuitType"].lower(),
+             "direction": r["direction"].lower().replace("_", "-"), "length_km": r["courseLength"], "turns": r["turns"],
+             "laps": r["laps"], "distance_km": r["distance"]}
+            for r in _csv(archive, "f1db-races.csv") if (int(r["year"]), int(r["round"])) not in closed]
+
+
+def add_circuit_facts(data_root, release, path=CIRCUIT_FACTS, today=None):
+    """Adds the facts of the races held since; returns (those events, the earlier events the release tells otherwise,
+    left as they are)."""
+    today = today or utcnow()[:10]
+    with open(path, newline="", encoding="utf-8") as f:
+        have = {r["event_key"]: r for r in csv.DictReader(f)}
+    with zipfile.ZipFile(source_root(data_root) / "raw" / release / ARCHIVE) as archive:
+        rows = {r["event_key"]: r for r in circuit_fact_rows(archive, _closed(data_root)) if r["date"] <= today}
+    new = [k for k in sorted(rows) if k not in have]
+    if new:
+        with open(path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, list(rows[new[0]]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(r for _, r in sorted((have | {k: rows[k] for k in new}).items()))
+    return new, [k for k in sorted(rows) if k in have and have[k] != rows[k]]
+
+
 def update(data_root, get=requests.get):
-    """The newest release, its tables and the retirement causes of new races. Nothing while rounds are sealed: a
-    newer release holds them. Names the earlier events whose qualifying rows the release changed."""
-    if sealed.ROUNDS:
+    """The newest release, its tables, and the retirement causes and circuit facts of new races. Nothing while rounds are
+    sealed, except in a folder kept for them: a newer release holds them. Names the earlier events whose qualifying rows
+    or circuit facts the release changed."""
+    if sealed.refused(data_root):
         return {"skipped": "rounds are sealed"}
     found = get("https://api.github.com/repos/f1db/f1db/releases/latest", timeout=60)
     found.raise_for_status()
@@ -381,8 +416,10 @@ def update(data_root, get=requests.get):
     new = pd.read_parquet(path)
     changed = [key for key in sorted(set(old.event_key)) if not old[old.event_key == key].astype(str).reset_index(drop=True)
                .equals(new[new.event_key == key].astype(str).reset_index(drop=True))]
+    facts, differ = add_circuit_facts(data_root, release)
     return {"release": release, "before": before, "new_events": sorted(set(new.event_key) - set(old.event_key)),
-            "changed_events": changed, "retirement_causes_added": add_retirements(data_root, release)}
+            "changed_events": changed, "retirement_causes_added": add_retirements(data_root, release),
+            "circuit_facts_added": facts, "circuit_facts_differ": differ}
 
 
 DRAWINGS = "src/assets/circuits/white/"
@@ -391,7 +428,6 @@ DRAWINGS = "src/assets/circuits/white/"
 def drawings(release=RELEASE, get=requests.get):
     """F1DB's circuit layout drawings (one SVG per layout id, white stroke) of a pinned release, unchanged, into the
     site's static files, where they are served from: frontend/public/circuits/f1db/ with its SOURCE.md (CC BY 4.0)."""
-    _allowed(release)
     root = repository_root()
     if root is None:
         raise RuntimeError("the drawings go into the checkout's frontend; run from the repository")

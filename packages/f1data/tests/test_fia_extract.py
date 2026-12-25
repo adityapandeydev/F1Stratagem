@@ -483,3 +483,17 @@ def test_a_grid_penalty_is_the_cars_or_the_drivers():
     assert whose(fact) == "driver"
     assert whose(fact, "He gave the instruction for the cars to be\nreleased, in error.") == "car"
     assert whose("Something nobody foresaw.") is None
+
+
+def test_a_team_without_an_update_in_every_wording():
+    from f1data.fia_extract import NO_UPDATES
+    for line in ("No updates submitted for this event.", "No Updates", "No updates.", "No update for this event"):
+        assert NO_UPDATES.search(line)
+    for line in ("There are no updates to the wing profile here", "No update was needed as the floor", "Updated floor edge"):
+        assert not NO_UPDATES.search(line)
+
+
+def test_contact_with_another_car_is_the_drivers_doing():
+    from f1data.fia_extract import parse_penalty_reason
+    text = "Session Race\nFact Car 1 made contact with Car 2 in turn 14\nInfringementBreach of Appendix L\nDecision Drop of 5"
+    assert parse_penalty_reason(text)["whose"] == "driver"
