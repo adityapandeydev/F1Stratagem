@@ -106,7 +106,7 @@ def _swap(args, parser):
         return 0
     if args.action == "simulate" and not (args.car and args.replacing and args.driver):
         parser.error("simulate needs --car, --replacing and --driver")
-    swaps = swap.load(root, args.season, args.year, args.inputs, args.draws or swap.DRAWS)
+    swaps = swap.load(root, args.season, args.driver, args.year, args.draws or swap.DRAWS)
     docs = swaps.matrix() if args.action == "matrix" else [swaps.document(args.car, args.replacing, args.driver, args.year)]
     for doc in docs:
         print(json.dumps(doc, ensure_ascii=False, sort_keys=True), flush=True)
@@ -166,8 +166,7 @@ def main(argv=None):
     swap.add_argument("--car", help="simulate: constructor id")
     swap.add_argument("--replacing", help="simulate: driver id of the seat")
     swap.add_argument("--driver", help="simulate: driver id put in it (the same: that driver's own season)")
-    swap.add_argument("--from", dest="year", type=int, help="simulate: the season the driver's skill is from")
-    swap.add_argument("--inputs", type=Path, help="the swap export (default: data/simulations/inputs/swap-<season>.json)")
+    swap.add_argument("--from", dest="year", type=int, help="simulate: the season the driver is as good as, 1996 on")
     swap.add_argument("--draws", type=int, help="simulated seasons")
     swap.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     args = parser.parse_args(argv)

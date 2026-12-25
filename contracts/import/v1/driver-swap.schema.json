@@ -169,7 +169,7 @@
           "type": "string"
         },
         "driver_season": {
-          "description": "the season the driver's skill is from; another season than `season`: the replaced driver sits out, else the two exchange seats",
+          "description": "the season the driver is as good as (1996 on), by everything known at its end and nothing after it; another season than `season`: the replaced driver sits out, else the two exchange seats",
           "type": "integer"
         }
       },
@@ -255,31 +255,26 @@
                 "type": "number"
               }
             },
-            "score": {
-              "type": "object",
-              "additionalProperties": {
-                "type": "number"
-              }
-            },
             "season": {
-              "type": "number"
-            },
-            "unknown_car": {
               "type": "number"
             }
           },
           "required": [
             "lap",
             "qualifying",
-            "score",
             "season",
-            "unknown_car",
             "wet_qualifying"
           ]
+        },
+        "driver_skills": {
+          "description": "the driver skills by season",
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
         }
       },
       "required": [
         "code",
+        "driver_skills",
         "grid_penalties",
         "inputs",
         "inputs_as_of_event",

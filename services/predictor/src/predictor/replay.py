@@ -1,15 +1,17 @@
 """A finished season, simulated again from the pace measured in it.
 
-Every Grand Prix and sprint of a season is run by the live race models (`race_runner`,
-`replay_rules`) from what the analysis measured (its export `driver-swap-inputs/1`): each seat's
+Every Grand Prix and sprint of a season is run by the lap by lap simulator (`race_sim`, as
+`replay_rules` sets it up) from what the analysis measured (its export `driver-swap-inputs/1`): each seat's
 qualifying and race pace, or for a seat without a measurement the car's pace without its drivers
 plus the driver's skill. Grids are simulated from qualifying pace and the weekend's real grid
 penalties; real breakdowns and disqualifications stay as they happened; accidents, safety cars and
-stops are drawn. The live models' own noise belongs to forecasts, where pace is uncertain, so a
-replay has its own (`Noise`).
+stops are drawn. Nothing is forecast: no pace model takes part, and the simulator's forecast noise
+stays out (`Noise`).
 
 `seats` changes who sits where (`swap`): a changed seat gets the car's pace without its drivers
-plus the new driver's skill. Skills are drawn once per simulated season, race and qualifying together.
+plus the new driver's skill, taken to carry over to the new car in full. A driver is as good as in one
+season, by everything known at its end and nothing after it. Skills are drawn once per simulated
+season, race and qualifying together.
 """
 import zlib
 from dataclasses import dataclass, field, replace
@@ -20,7 +22,7 @@ from .championship import recorded_share
 from .gridrules import GridPenalty, apply_grid_penalties, procedure
 from .pace import knockout_positions
 from .race import GRID_FROM_SPRINT
-from .race_runner import INCIDENT, MECHANICAL, Prepared, RaceRunner, by_slot, incident_chance, keep_breakdowns, refuse_sealed
+from .race_runner import INCIDENT, MECHANICAL, RaceRunner, by_slot, incident_chance, keep_breakdowns, refuse_sealed
 from .season import SPRINT_RETIREMENT_SHARE
 from .season_table import draw_fastest, race_points, ranks
 
@@ -37,9 +39,7 @@ class Noise:
     qualifying: float = 0.1                       # per qualifying segment
     wet_qualifying: float = 0.7
     season: float = 0.05
-    unknown_car: float = 0.15                     # of a swapped driver: how they suit the car, all season
     lap: dict = field(default_factory=lambda: {"start_noise": 0.0, "sigma": 0.0, "stint_noise": 0.0})
-    score: dict = field(default_factory=lambda: {"kappa": 0.04, "sigma": 0.3, "front": 0.3})
 
 
 @dataclass(frozen=True)
@@ -151,15 +151,7 @@ class Replay:
             else:                    # a stand-in the fit has no lap of: an average driver
                 skill = SKILL_SPREAD[kind] * rng.standard_normal(len(skills.dev))
             out[:, i] = (base + skill
-                         + wet * skills.value(kind, "wet", seat.driver, year) + day / np.sqrt(2) * noise[:, i])
-        return out
-
-    def suits(self, seats, seed, draws):
-        """How well each changed seat's driver suits the car, for the whole season (0 for the others)."""
-        out = np.zeros((draws, len(seats)))
-        for i, seat in enumerate(seats):
-            if self.noise.unknown_car and seat.changed:
-                out[:, i] = self.noise.unknown_car * self.lasting(f"{seat.name} in {seat.team}", seed, draws)
+                         + wet * skills.value(kind, "wet", seat.name, None) + day / np.sqrt(2) * noise[:, i])
         return out
 
     def lasting(self, original, seed, draws):
@@ -188,37 +180,39 @@ class Replay:
         example, draws = prepared.example, len(skills.dev)
         base = [seed, race["round"]]
         rng = lambda k: np.random.default_rng([*base, k])  # noqa: E731
-        qualifying = self.pace("qualifying", race, seats, skills, rng(1), own) + self.suits(seats, seed, draws)
-        pace = self.pace("race", race, seats, skills, rng(2), own) + self.suits(seats, seed, draws)
+        qualifying = self.pace("qualifying", race, seats, skills, rng(1), own)
+        pace = self.pace("race", race, seats, skills, rng(2), own)
         if self.noise.season:
             pace = pace + self.noise.season * np.stack([self.lasting(s.original, seed, draws) for s in seats], axis=1)
         wet = any(s["qualifying"] and s["qualifying"]["wet_segment"] for s in race["seats"])
         lap_noise = self.noise.wet_qualifying if wet else self.noise.qualifying
         slots = knockout_positions(qualifying, lap_noise, rng(3))
         attack, defence = (np.array([self.traits.get(s.name, (0.0, 0.0))[k] for s in seats]) for k in (0, 1))
-        settings = (self.noise.lap, self.noise.score)
-        parts = [(m, key, own_noise, {**context, "battles": (attack, defence)} if "strategy" in context else context)
-                 for (m, key, _, context), own_noise in zip(prepared.parts, settings)]
+        part, key, _, context = prepared.parts[0]
+        simulator = part, key, self.noise.lap, {**context, "battles": (attack, defence)}
         out = {}
         if sprint:
             first = slots if self.season in GRID_FROM_SPRINT else knockout_positions(qualifying, lap_noise, rng(4))
             grid = self.grid(event, "sprint", first, seats, example.cutoff_time)
-            out["S"] = self.sprint(replace(example, session_type="S"), parts[-1], pace, grid, seats, rng(5), base)
+            out["S"] = self.sprint(replace(example, session_type="S"), simulator, pace, grid, seats, rng(5))
             if self.season in GRID_FROM_SPRINT:
                 slots = out["S"][0]
         grid = self.grid(event, "race", slots, seats, example.cutoff_time)
         number = int(np.random.default_rng([*base, 6]).integers(2 ** 31))
         broken = np.array([self.out.get((event, "race", s.original), 0.0) for s in seats])
-        runner = RaceRunner([p[0] for p in parts])
-        out["R"] = (*runner.run(Prepared(example, parts), pace, grid, number, broken), grid)
+        out["R"] = (*RaceRunner.run_part(example, simulator, pace, grid, number, broken), grid)
         return out
 
-    def sprint(self, example, part, pace, grid, seats, rng, base):
-        """A sprint: the score model with a third of the race's accident chance."""
-        model, _, setting, context = part
-        order = model.run(pace, grid, setting, context, int(rng.integers(2 ** 31)))
+    def sprint(self, example, simulator, pace, grid, seats, rng):
+        """A sprint: a third of the race's laps without pit stops, and a third of its accident chance."""
+        part, key, setting, context = simulator
+        context = {**context, "strategy": None, "laps": max(int(np.ceil(context.get("laps", 0) / 3)), 1)}
+        if context.get("neutral"):
+            context["neutral"] = {**context["neutral"], "hazard": context["neutral"]["hazard"][:context["laps"]]}
+        part.select(key)
+        order = part.run(pace, grid, setting, context, int(rng.integers(2 ** 31)))
         broken = np.array([self.out.get((example.event_key, "sprint", s.original), 0.0) for s in seats])
-        chance = by_slot(incident_chance(model.retirements, example), grid, self.season) * SPRINT_RETIREMENT_SHARE
+        chance = by_slot(incident_chance(part.retirements, example), grid, self.season) * SPRINT_RETIREMENT_SHARE
         return (*keep_breakdowns(order, example, chance, broken, rng), grid)
 
     def run(self, draws, seed, change=None, own=()):

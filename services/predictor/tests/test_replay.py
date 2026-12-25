@@ -13,7 +13,7 @@ from predictor.replay_rules import SeasonRules
 
 DRIVERS = [f"d{i}" for i in range(12)]
 TEAMS = {d: f"t{i // 2}" for i, d in enumerate(DRIVERS)}
-NOISE = Noise(qualifying=0.1, wet_qualifying=0.4, season=0.1, lap={"sigma": 0.2}, score={"sigma": 0.2})
+NOISE = Noise(qualifying=0.1, wet_qualifying=0.4, season=0.1, lap={"sigma": 0.2})
 
 
 class _Model:
@@ -23,6 +23,7 @@ class _Model:
         pass
 
     def run(self, race, grid, setting, context, seed):
+        assert context["laps"] == 57 if context["strategy"] is not None else context["laps"] == 19      # a sprint: a third
         score = race + 0.05 * grid + setting["sigma"] * np.random.default_rng(seed).standard_normal(race.shape)
         return np.argsort(np.argsort(score, axis=1), axis=1) + 1
 
@@ -57,7 +58,7 @@ def _inputs(events=("2023-01", "2023-02"), skill=None):
 
 def _replay(inputs=None, retirements=(), penalties=(), disqualified=()):
     events = ("2023-01", "2023-02")
-    parts = [(_Model(), (2023, "last"), None, {"strategy": {}}), (_Model(), (2023, "last"), None, {})]
+    parts = [(_Model(), (2023, "last"), None, {"strategy": {}, "laps": 57}), (None, None, None, None)]    # only the first runs
     rules = SeasonRules(2023, {e: Prepared(_example(e), parts) for e in events}, {"d0": (0.2, 0.1)}, np.r_[0, np.ones(12)],
                         ("2023-02",), tuple(disqualified))
     return Replay(rules, inputs or _inputs(), retirements, penalties, NOISE)
@@ -147,17 +148,47 @@ def test_a_car_without_a_figure_says_why():
         _replay(inputs).run(10, 1, change=swap("t1", "d2", "d9"))
 
 
-def test_how_a_driver_suits_an_unknown_car_lasts_the_season_and_touches_only_the_swapped_seats():
-    from dataclasses import replace
-    r = _replay()
-    r.noise = replace(NOISE, unknown_car=0.0)
-    before, before_swap = r.run(300, 1), r.run(300, 1, swap("t1", "d2", "d9"))
-    r.noise = replace(NOISE, unknown_car=0.5)
-    assert _same(before, r.run(300, 1)) and not _same(before_swap, r.run(300, 1, swap("t1", "d2", "d9")))
-    seats = swap("t1", "d2", "d9")(r.races[0], r.seats(r.races[0]))
-    suits = r.suits(seats, 1, 20000)
-    assert abs(suits[:, 2].std() - 0.5) < 0.01 and abs(np.corrcoef(suits[:, 2], suits[:, 9])[0, 1]) < 0.03
-    assert not np.delete(suits, [2, 9], axis=1).any() and np.array_equal(suits, r.suits(seats, 1, 20000))
+def _skills(**rows):
+    side = lambda mean, wet=None: {"mean_pct": mean, "sd_pct": 0.1, "wet_mean_pct": wet, "wet_sd_pct": wet and 0.2,  # noqa: E731
+                                   "cov": wet and 0.001}
+    return {"drivers": [{"driver": "d9", "season": 2016, "race": side(-0.3, 0.5), "qualifying": side(-0.2)},
+                        {"driver": "d9", "season": 2025, "race": side(-0.3), "qualifying": side(-0.2)},
+                        {"driver": "d8", "season": 2016, "race": side(0.1), "qualifying": None}],
+            "levels": {"2016": {"2016": {"race": 0.0, "qualifying": 0.0}},
+                       "2023": {"2016": {"race": 0.04, "qualifying": 0.0}, "2023": {"race": 0.0, "qualifying": 0.01}},
+                       "2025": {"2023": {"race": 0.05, "qualifying": 0.01}, "2025": {"race": 0.3, "qualifying": 0.3}}}}
+
+
+def _season_inputs():
+    inputs = _inputs()
+    return {**inputs, "season": 2023, "race_qualifying_cov": [{**c, "correlation": 0.6} for c in inputs["race_qualifying_cov"]]}
+
+
+def test_a_driver_of_another_season_comes_with_the_skill_of_that_season_only():
+    from predictor.swap import with_guest
+    for year, race in ((2016, -0.3 + 0.04), (2025, -0.3 - 0.05)):          # the earlier field, where the later fit has it
+        inputs = with_guest(_season_inputs(), _skills(), "d9", year)
+        s = Skills(inputs, 40000, np.random.default_rng(0))
+        assert abs(s.value("race", "skill", "d9", year).mean() - race) < 0.003
+        assert abs(s.value("race", "skill", "d9", 2023).mean()) < 0.003     # the same driver of the replayed season stays
+        joint = np.corrcoef(s.value("race", "skill", "d9", year), s.value("qualifying", "skill", "d9", year))[0, 1]
+        assert abs(joint - 0.6) < 0.02
+    with pytest.raises(ValueError, match="no qualifying skill of d8 in 2016"):
+        with_guest(_season_inputs(), _skills(), "d8", 2016)
+    with pytest.raises(ValueError, match="no race skill of d9 in 2015"):
+        with_guest(_season_inputs(), _skills(), "d9", 2015)
+
+
+def test_the_wet_skill_counts_in_the_wet():
+    from predictor.swap import with_guest
+    inputs = with_guest(_season_inputs(), _skills(), "d9", 2016)
+    r, change = _replay(inputs), swap("t1", "d2", "d9", 2016)
+    race = r.races[0]
+    seats, skills = change(race, r.seats(race)), Skills(inputs, 20000, np.random.default_rng(1))
+    dry = r.pace("race", race, seats, skills, np.random.default_rng(2))
+    race["cars"][1]["race"]["wet_share"] = 1
+    wet = r.pace("race", race, seats, skills, np.random.default_rng(2))
+    assert abs((wet - dry)[:, 2].mean() - 0.5) < 0.01 and np.array_equal(np.delete(wet, 2, 1), np.delete(dry, 2, 1))
 
 
 def test_a_stand_in_without_a_skill_counts_as_an_average_driver_but_cannot_be_swapped():
@@ -179,7 +210,7 @@ def _swaps(draws=200):
     rules = r.rules
     rules.sources["sha256"] = "a" * 64
     inputs = {**r.inputs, "fingerprint": "b" * 64, "as_of_event": "2026-20"}
-    versions = {"code": "c" * 64, "retirements": "d" * 64, "grid_penalties": "e" * 64}
+    versions = {"code": "c" * 64, "retirements": "d" * 64, "grid_penalties": "e" * 64, "driver_skills": "f" * 64}
     return Swaps(rules, inputs, [], [], NOISE, versions, draws)
 
 

@@ -1,9 +1,11 @@
-"""Driver swaps: what if driver X had driven car T in the races D drove it?
+"""Driver swaps: what if driver X, as good as in one season, had driven car T in the races D drove it?
 
 A swap is two replays of the season (`replay`) with the same random numbers, one with D and one
 with X in the seat; both use the car's pace without its drivers plus the driver's skill, so putting
 D in D's own seat changes nothing. X of the same season exchanges seats with D; X of another season
-takes the seat and D sits out. `document` is what the website imports (contracts/import/v1,
+takes the seat and D sits out. X can be a driver of any season since 1996, by what was known at that
+season's end and nothing after it (`with_guest`); the car, the others and an X of the same season are
+read as known at the end of the replayed season. `document` is what the website imports (contracts/import/v1,
 driver-swap): never a forecast, never in the ledger.
 """
 import hashlib
@@ -17,11 +19,12 @@ import pandas as pd
 from f1data.f1db import SEALED
 
 from . import replay_rules
-from .replay import Replay, swap
+from .replay import KINDS, Replay, swap
 
 SCHEMA = "f1stratagem.import.driver-swap.v1"
 DRAWS, SEED = 5000, 1
 PERCENTILES = (10, 50, 90)
+GUEST = 1_000_000       # index of a driver of another season among the skills: beyond every fit's own
 CODE = ("swap.py", "replay.py", "replay_rules.py", "race_runner.py", "season_table.py", "race.py", "race_sim.py", "race_day.py",
         "battles.py", "retirements.py", "championship.py", "rules.py", "gridrules.py", "pace.py")
 
@@ -147,17 +150,62 @@ def prepare(archive, season, fit_cache):
     return path
 
 
-def load(root, season, year=None, inputs=None, draws=DRAWS, seed=SEED):
-    """The `Swaps` of `season` from the saved race settings and the exports. `year`: the season of a
-    driver from another year, whose attack and defence come from that season's settings; `inputs`: an
-    export that has that driver (`manage swap-inputs <season> --with driver:year`)."""
+def with_guest(inputs, skills, driver, year):
+    """`inputs` with the skill of `driver` as known at the end of `year`, from the driver skills by
+    season (`skills`).
+
+    Skills are only defined against other drivers, and each season's fit has its own middle. So the
+    driver keeps their distance to the field of their own season, and that field is put where the
+    later of the two seasons' fits, which knows both fields, has it."""
+    row = next((r for r in skills["drivers"] if r["driver"] == driver and r["season"] == year), None)
+    lacks = [kind for kind in KINDS if row is None or row[kind] is None]
+    if lacks:
+        raise ValueError(f"no {lacks[0]} skill of {driver} in {year}")
+    season = inputs["season"]
+    early, late = sorted((season, year))
+    levels = {fit: skills["levels"][str(fit)][str(early)] for fit in (early, late)}
+    out = {**inputs, "params": dict(inputs["params"]), "cov": dict(inputs["cov"])}
+    for kind in KINDS:
+        skill, params = row[kind], out["params"][kind]
+        shift = (levels[late][kind] - levels[early][kind]) * (1 if year == early else -1)
+        size = len(params)
+        new = [{"pos": size, "idx": GUEST, "param": "skill", "driver": driver, "season": year,
+                "mean_pct": skill["mean_pct"] + shift, "sd_pct": skill["sd_pct"]}]
+        block = [[skill["sd_pct"] ** 2]]
+        if skill["wet_mean_pct"] is not None:
+            # a name of its own: the same driver of the replayed season has another one
+            new.append({"pos": size + 1, "idx": GUEST + 1, "param": "wet", "driver": f"{driver}@{year}", "season": None,
+                        "mean_pct": skill["wet_mean_pct"], "sd_pct": skill["wet_sd_pct"]})
+            block = [[block[0][0], skill["cov"]], [skill["cov"], skill["wet_sd_pct"] ** 2]]
+        cov = np.zeros((size + len(new), size + len(new)))
+        cov[:size, :size], cov[size:, size:] = inputs["cov"][kind], block
+        out["params"][kind], out["cov"][kind] = [*params, *new], cov.tolist()
+    together = float(np.median([c["correlation"] for c in inputs["race_qualifying_cov"]]))
+    out["race_qualifying_cov"] = [*inputs["race_qualifying_cov"],
+                                  {"driver": driver, "season": year, "race_idx": GUEST, "qualifying_idx": GUEST,
+                                   "correlation": together, "cov": together * row["race"]["sd_pct"] * row["qualifying"]["sd_pct"]}]
+    return out
+
+
+def load(root, season, driver=None, year=None, draws=DRAWS, seed=SEED):
+    """The `Swaps` of `season` from the saved race settings and the exports. `driver`, `year`: a driver
+    of another season to put in a car, whose attack and defence are that season's (known from 2019)."""
     folder = _folder(root)
     read = lambda path: json.loads(Path(path).read_text(encoding="utf-8"))  # noqa: E731
-    retirements, penalties = (read(folder / "inputs" / f"{name}.json") for name in ("retirements", "grid-penalties"))
+    retirements, penalties, skills = (read(folder / "inputs" / f"{name}.json")
+                                      for name in ("retirements", "grid-penalties", "driver-skills"))
+    ended = all(season != sealed for sealed, _ in SEALED)
+    inputs = read(folder / "inputs" / ("season-end" if ended else "") / f"swap-{season}.json")
+    if inputs["as_of_event"][:4] != str(season):
+        raise ValueError(f"the inputs of {season} know races up to {inputs['as_of_event']}")
     rules = replay_rules.load(folder / "rules" / f"{season}.pkl")
     if year is not None and year != season:
-        other = replay_rules.load(folder / "rules" / f"{year}.pkl")
-        rules.traits = {**rules.traits, **{f"{driver}@{year}": t for driver, t in other.traits.items()}}
-    return Swaps(rules, read(inputs or folder / "inputs" / f"swap-{season}.json"), retirements["rows"], penalties["rows"],
+        inputs = with_guest(inputs, skills, driver, year)
+        saved = folder / "rules" / f"{year}.pkl"
+        if saved.is_file():
+            traits = replay_rules.load(saved).traits
+            if driver in traits:
+                rules.traits = {**rules.traits, f"{driver}@{year}": traits[driver]}
+    return Swaps(rules, inputs, retirements["rows"], penalties["rows"],
                  None, {"code": _code(), "retirements": retirements["fingerprint"],
-                        "grid_penalties": penalties["fingerprint"]}, draws, seed)
+                        "grid_penalties": penalties["fingerprint"], "driver_skills": skills["fingerprint"]}, draws, seed)
