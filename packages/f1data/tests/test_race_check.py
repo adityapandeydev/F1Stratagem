@@ -61,6 +61,17 @@ def test_a_race_kept_apart_is_compared_with_the_archive(tmp_path, facts):
     assert race_check.check(apart, 2027, 7, like) == {"missing": [], "by_hand": [], "problems": []}
 
 
+def test_a_quiet_race_lacks_nothing_but_a_table_never_made_is_missing(tmp_path, facts):
+    root = _root(tmp_path, "a", {r: FULL for r in (1, 3, 4, 5, 6, 7)})
+    tables = root / "external" / "fia" / "tables"
+    tables.mkdir(parents=True)
+    rows = pd.DataFrame({"season": 2027, "event": [f"Grand Prix {r}" for r in (1, 3, 4, 5, 6)]})
+    rows.to_parquet(tables / "collision_decisions.parquet")
+    assert race_check.check(root, 2027, 7, root)["missing"] == []
+    apart = _root(tmp_path, "apart", {7: FULL})
+    assert race_check.check(apart, 2027, 7, root)["missing"] == ["FIA table: collision decisions"]
+
+
 def test_documents_not_downloaded_not_read_and_pictures_are_told_apart(tmp_path, facts):
     root = _root(tmp_path, "a", {r: FULL for r in (1, 3, 4, 5, 6, 7)})
     fia = root / "external" / "fia"
@@ -77,5 +88,21 @@ def test_documents_not_downloaded_not_read_and_pictures_are_told_apart(tmp_path,
         {"file": "pdf/other.pdf", "kind": "entry_lists", "error": "another event"}]}))
     result = race_check.check(root, 2027, 7, root)
     # a category that is never downloaded is no problem
-    assert result["problems"] == ["not downloaded: decision: Decision (document 2)", "not read: entry_lists: 1.pdf"]
+    assert result["problems"] == ["not downloaded: decision: Decision, document 2", "not read: entry_lists: 1.pdf"]
     assert result["by_hand"] == ["picture to read: car_updates: 1.pdf, page 3 (X)"]
+
+
+def test_a_sealed_rounds_documents_go_by_number_only(tmp_path, facts, monkeypatch):
+    from f1data import sealed
+    root = _root(tmp_path, "a", {r: FULL for r in (1, 3, 4, 5, 6, 7)})
+    fia = root / "external" / "fia"
+    (fia / "index").mkdir(parents=True)
+    (fia / "tables").mkdir()
+    told = {"season": 2027, "event": "Grand Prix 7", "category": "infringement", "title": "Car 1 - Causing a collision"}
+    (fia / "index" / "2027.json").write_text(json.dumps({"documents": [{**told, "doc_number": 9, "url": "u9"}]}))
+    file = "pdf/doc-061-infringement-car-1-causing-a-collision.pdf"
+    (fia / "manifest.json").write_text(json.dumps({"files": {file: {**told, "doc_number": 61, "url": "u61"}}}))
+    (fia / "tables" / "extract-problems.json").write_text(json.dumps({"problems": [
+        {"file": file, "kind": "grid_penalties", "error": "unread"}]}))
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-07"}))
+    assert race_check.check(root, 2027, 7, root)["problems"] == ["not downloaded: document 9", "not read: grid_penalties: doc-061"]

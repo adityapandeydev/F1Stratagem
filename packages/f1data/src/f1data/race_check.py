@@ -7,8 +7,9 @@ weekends with the same sessions have, in the main archive, is expected of this o
   by hand    pages the FIA publishes as pictures, and facts a person writes down after a race
   problems   documents that are listed but not downloaded, and documents a parser could not read
 
-It names things, never what they say or how many there are, so it can be run on sealed rounds
-(`--data-root` the folder that holds them, `--like` the archive to compare with).
+It names things, never what they say or how many there are. A document's title can tell what happened ("Car 1 -
+causing a collision"), so documents of a sealed round go by their number only. Sealed rounds are checked with
+`--data-root` the folder that holds them and `--like` the archive to compare with.
 """
 import csv
 import json
@@ -18,13 +19,17 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import circuits
+from . import circuits, sealed
+from .fia import DOWNLOAD_CATEGORIES
 from .tyres import ALIASES, COMPOUNDS
 
 CONFIG = Path(__file__).parent / "config"
 NORMAL = 5
 FACTS = {"Pirelli compounds": (COMPOUNDS, "event_key"), "race length": (circuits.DISTANCES, "event"),
          "circuit facts": (CONFIG / "history" / "circuit-facts.csv", "event_key")}
+# tables a quiet weekend has no row in (no collision, no team without an update, no engine list at a season's start):
+# missing only where the table was never made
+SOMETIMES = ("collision_decisions", "car_updates_none", "pu_usage")
 HAND = ("retirement causes", "circuit facts")
 PICTURE = "scanned image"
 
@@ -96,8 +101,9 @@ class Holdings:
                     if f.startswith("normalized/")}
         for source, tables in (("Jolpica", self.jolpica), ("Open-Meteo", self.weather), ("FIA table", self.fia),
                                ("F1DB", self.f1db)):
-            out |= {f"{source}: {name.replace('_', ' ')}" for name, frame in tables.items() if self._of(frame, season, round_)}
-        out |= {f"FIA documents: {d['category']}" for d in self._documents(season, round_)}
+            out |= {f"{source}: {name.replace('_', ' ')}" for name, frame in tables.items()
+                    if name in SOMETIMES or self._of(frame, season, round_)}
+        out |= {f"FIA documents: {d['category']}" for d in self._documents(season, round_) if d["category"] in DOWNLOAD_CATEGORIES}
         key = f"{season}-{round_:02d}"
         for name, (path, column) in FACTS.items():
             with path.open(encoding="utf-8") as handle:
@@ -110,15 +116,16 @@ class Holdings:
 
     def problems(self, season, round_):
         """(documents listed and not downloaded, documents a parser could not read, pages that are pictures)."""
-        from .fia import DOWNLOAD_CATEGORIES
         have = {f["url"] for f in self.files.values()}
-        absent = [f"{d['category']}: {d['title']} (document {d['doc_number']})" for d in self._documents(season, round_)
+        closed = sealed.is_sealed(f"{season}-{round_:02d}")
+        absent = [("" if closed else f"{d['category']}: {d['title']}, ") + f"document {d['doc_number']}" for d in self._documents(season, round_)
                   if d["category"] in DOWNLOAD_CATEGORIES and d["url"] not in have]
         mine = {name for name, f in self.files.items() if f["season"] == season and self._is(season, round_, f["event"])}
         unread, pictures = [], []
         for p in self.trouble:
             if p.get("file") in mine:
-                line = f"{p['kind']}: {Path(p['file']).name}" + (f", page {p['page']}" if p.get("page") else "") + \
+                name = Path(p["file"]).name
+                line = f"{p['kind']}: " + ("-".join(name.split("-")[:2]) if closed else name) + (f", page {p['page']}" if p.get("page") else "") + \
                     (f" ({p['team']})" if p.get("team") else "")
                 (pictures if PICTURE in p["error"] else unread).append(line)
         return absent, unread, pictures
