@@ -6,9 +6,13 @@ forecast after qualifying has them, and saved (`save`, `load`), so a replay read
 The fitted parts come from the seasons before, as in the forecasts; two things use the season's own
 races, because a replay looks back: the accident chances, and all of 2018, the first season with lap
 data (its races run by the settings of 2019).
+
+`document` is the same as plain numbers (race-settings/1), for a program that runs the simulator
+(`kernels/race`) itself.
 """
 import copy
 import hashlib
+import json
 import pickle
 from dataclasses import dataclass, field, replace
 
@@ -17,9 +21,14 @@ import pandas as pd
 
 from f1data.f1db import SEALED
 
-from . import battles
-from .race_day import race_day
-from .race_runner import Prepared, refuse_sealed
+from . import battles, race_sim
+from .championship import FASTEST_LAP_SEASONS, recorded_share
+from .gridrules import procedure
+from .race import GRID_FROM_SPRINT
+from .race_day import SLOT_RISK, race_day, slot_risk
+from .race_runner import Prepared, incident_chance, refuse_sealed
+from .rules import points_table
+from .season import SPRINT_RETIREMENT_SHARE
 from .targets import session_target
 
 FIRST_SEASON, FIRST_FITTED = 2018, 2019
@@ -144,3 +153,51 @@ def load(path):
     rules = pickle.loads(data)
     rules.sources["sha256"] = hashlib.sha256(data).hexdigest()
     return rules
+
+
+def document(rules):
+    """`rules` as plain numbers: everything the lap by lap simulator reads besides pace, grid and the
+    drivers in the cars, with the values of the race day already in them. Laps of noise and spacing are
+    the simulator's constants."""
+    season, races, shared = rules.season, [], []
+    numbers = lambda x: [] if x is None else np.asarray(x, dtype=float).tolist()  # noqa: E731
+    for event, prepared in rules.races.items():
+        part, key, _, context = prepared.parts[0]
+        example, stops, neutral = prepared.example, context["strategy"], context["neutral"]
+        if context.get("withdrawn") is not None and np.any(context["withdrawn"]):
+            raise ValueError(f"{event}: a car that did not start is among the starters")
+        part.select(key)
+        passes = part.passes
+        if part.race_day is not None:
+            _, passes, stops = part.race_day.apply(np.zeros((1, 1)), passes, stops)
+        shared.append({"slow_stops": numbers(stops["residuals"]), "stop_changes": numbers(stops["deviate"]),
+                       "follow": numbers(part._follow), "follow_release": float(part._release), "stop_shares": numbers(part._window)})
+        team = stops.get("team")
+        round_ = int(event[5:])
+        races.append({
+            "event_key": event, "round": round_, "sprint": event in rules.sprints,
+            "points_share": recorded_share(season, round_), "grid_rule": procedure(season, example.cutoff_time),
+            "laps": int(context["laps"]), "lap_seconds": float(context["lap_seconds"]),
+            "pass_coef": numbers(passes.coef[:6]), "exit_shift": float(passes.coef[6]) if len(passes.coef) > 6 else 0.0,
+            "circuit_term": float(context["circuit_term"]), "neutral_hazard": numbers(neutral["hazard"][:int(context["laps"])]),
+            "neutral_kinds": numbers(neutral["kinds"]),
+            "neutral_laps": {kind: [int(x) for x in neutral["lengths"][kind]] for kind in race_sim.KINDS},
+            "red_end": float(neutral["red_end"]), "wear": float(stops["wear"]), "pit_loss": float(stops["pit_loss"]),
+            "neutral_stop_ratio": float(stops["sc_ratio"]), "stops": float(stops["stops"]),
+            "team_wear_mean": numbers(stops.get("team_mean")), "team_wear_sd": numbers(stops.get("team_sd")),
+            "cars": [{"driver_id": d, "accident": float(a), "wear_team": None if team is None else int(team[i])}
+                     for i, (d, a) in enumerate(zip(example.driver_ids, incident_chance(part.retirements, example)))]})
+    if any(s != shared[0] for s in shared):
+        raise ValueError("a season's races have one table of slow stops, stop shares and following gaps")
+    level, slope = slot_risk(season) or SLOT_RISK[min(SLOT_RISK)]
+    out = {"schema": "race-settings/1", "season": season, "as_of_event": races[-1]["event_key"],
+           "points": {"race": list(points_table(season, "R")), "sprint": list(points_table(season, "S")) if rules.sprints else []},
+           "fastest_lap_point": season in FASTEST_LAP_SEASONS, "fastest_by_place": numbers(rules.fastest),
+           "sprint_sets_grid": season in GRID_FROM_SPRINT, "sprint_accident_share": SPRINT_RETIREMENT_SHARE,
+           "accident_by_slot": {"level": level, "slope": slope},
+           "start_spacing": race_sim.START_SPACING, "lap_noise_pct": race_sim.LAP_NOISE, "battle_gap": race_sim.BATTLE_GAP,
+           "min_follow": race_sim.MIN_FOLLOW, "sc_gap": race_sim.SC_GAP, "stop_window": race_sim.STOP_WINDOW,
+           "stop_bands": list(race_sim.STOP_BANDS), **shared[0],
+           "drivers": {d: {"attack": float(a), "defence": float(b)} for d, (a, b) in sorted(rules.traits.items())},
+           "disqualified": [{"event_key": e, "session": s, "driver_id": d} for e, s, d in rules.disqualified], "races": races}
+    return {**out, "fingerprint": hashlib.sha256(json.dumps(out, sort_keys=True).encode()).hexdigest()}

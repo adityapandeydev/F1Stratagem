@@ -104,6 +104,9 @@ def _swap(args, parser):
     if args.action == "prepare":
         print(swap.prepare(Archive(root), args.season, FitCache(SERVICE_ROOT / "data" / "fits")))
         return 0
+    if args.action == "settings":
+        print(swap.write_settings(root, args.season))
+        return 0
     if args.action == "simulate" and not (args.car and args.replacing and args.driver):
         parser.error("simulate needs --car, --replacing and --driver")
     swaps = swap.load(root, args.season, args.driver, args.year, args.draws or swap.DRAWS)
@@ -159,8 +162,9 @@ def main(argv=None):
     weekend.add_argument("--deep", action="store_true",
                          help="verify: also check every session snapshot the forecasts read (slower)")
     swap = commands.add_parser("swap", help="driver swaps in a finished season (contracts/import/v1, driver-swap)")
-    swap.add_argument("action", choices=["prepare", "simulate", "matrix"],
-                      help="prepare: save the season's race settings; simulate: one swap; matrix: every driver in every "
+    swap.add_argument("action", choices=["prepare", "settings", "simulate", "matrix"],
+                      help="prepare: save the season's race settings; settings: write them as plain numbers "
+                           "(data/simulations/race-settings); simulate: one swap; matrix: every driver in every "
                            "car, replacing its driver with the most starts")
     swap.add_argument("season", type=int)
     swap.add_argument("--car", help="simulate: constructor id")

@@ -150,6 +150,16 @@ def prepare(archive, season, fit_cache):
     return path
 
 
+def write_settings(root, season):
+    """Writes the saved race settings of `season` as plain numbers (`replay_rules.document`,
+    data/simulations/race-settings); returns the file."""
+    path = _folder(root) / "race-settings" / f"{season}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    document = replay_rules.document(replay_rules.load(_folder(root) / "rules" / f"{season}.pkl"))
+    path.write_text(json.dumps(document), encoding="utf-8", newline="\n")
+    return path
+
+
 def with_guest(inputs, skills, driver, year):
     """`inputs` with the skill of `driver` as known at the end of `year`, from the driver skills by
     season (`skills`).

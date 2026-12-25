@@ -9,4 +9,4 @@ requires-python = ">=3.10"
 description = "Native lap-by-lap race simulation for the F1Stratagem race model"
 
 [tool.maturin]
-features = ["pyo3/extension-module"]
+features = ["python"]
