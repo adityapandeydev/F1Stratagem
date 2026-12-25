@@ -1,0 +1,263 @@
+{
+ "schema": "f1stratagem.import.calendar-races.v1",
+ "as_of_event": "2026-20",
+ "season_rules": 2026,
+ "draws": 20,
+ "seed": 1,
+ "versions": {
+  "code": "2a9e8f31424fcafefb57c7597382966944db96948c4db73571818ac901e4ecf9",
+  "model": "bf9c34e7980b197361db424c0128e0dfdd2508d70c9c142b10137f27dcf901dd",
+  "venues": "63ddf91af4dcb33447d098a589b9bd8507aa179855ecf5f99d9f652f6f02ec69",
+  "climate": "029007077350a7101a6b81d41d6bcc34d6117e6f27d190f8883938ad8a3b3278"
+ },
+ "drivers": [
+  {
+   "driver_id": "norris",
+   "constructor_id": "mclaren"
+  },
+  {
+   "driver_id": "max_verstappen",
+   "constructor_id": "red_bull"
+  },
+  {
+   "driver_id": "bortoleto",
+   "constructor_id": "audi"
+  },
+  {
+   "driver_id": "hadjar",
+   "constructor_id": "red_bull"
+  },
+  {
+   "driver_id": "gasly",
+   "constructor_id": "alpine"
+  },
+  {
+   "driver_id": "perez",
+   "constructor_id": "cadillac"
+  },
+  {
+   "driver_id": "antonelli",
+   "constructor_id": "mercedes"
+  },
+  {
+   "driver_id": "alonso",
+   "constructor_id": "aston_martin"
+  },
+  {
+   "driver_id": "leclerc",
+   "constructor_id": "ferrari"
+  },
+  {
+   "driver_id": "stroll",
+   "constructor_id": "aston_martin"
+  },
+  {
+   "driver_id": "albon",
+   "constructor_id": "williams"
+  },
+  {
+   "driver_id": "hulkenberg",
+   "constructor_id": "audi"
+  },
+  {
+   "driver_id": "lawson",
+   "constructor_id": "rb"
+  },
+  {
+   "driver_id": "arvid_lindblad",
+   "constructor_id": "rb"
+  },
+  {
+   "driver_id": "colapinto",
+   "constructor_id": "alpine"
+  },
+  {
+   "driver_id": "hamilton",
+   "constructor_id": "ferrari"
+  },
+  {
+   "driver_id": "rafael_camara",
+   "constructor_id": "haas"
+  },
+  {
+   "driver_id": "sainz",
+   "constructor_id": "williams"
+  },
+  {
+   "driver_id": "russell",
+   "constructor_id": "mercedes"
+  },
+  {
+   "driver_id": "bottas",
+   "constructor_id": "cadillac"
+  },
+  {
+   "driver_id": "piastri",
+   "constructor_id": "mclaren"
+  },
+  {
+   "driver_id": "bearman",
+   "constructor_id": "haas"
+  }
+ ],
+ "points": [
+  25.0,
+  18.0,
+  15.0,
+  12.0,
+  10.0,
+  8.0,
+  6.0,
+  4.0,
+  2.0,
+  1.0
+ ],
+ "places": {
+  "file": "calendar-races.places.bin",
+  "sha256": "3dbf5f702173accb59217320274788295add67f765df1628014edfafd6786e3b",
+  "bytes": 2640
+ },
+ "races": [
+  {
+   "circuit_id": "monaco",
+   "layout": "monaco-6",
+   "weekend": 1,
+   "estimated": false,
+   "wet_qualifying_chance": 0.0912
+  },
+  {
+   "circuit_id": "monaco",
+   "layout": "monaco-6",
+   "weekend": 20,
+   "estimated": false,
+   "wet_qualifying_chance": 0.0584
+  },
+  {
+   "circuit_id": "monza",
+   "layout": "monza-7",
+   "weekend": 1,
+   "estimated": false,
+   "wet_qualifying_chance": 0.0941
+  },
+  {
+   "circuit_id": "monza",
+   "layout": "monza-7",
+   "weekend": 20,
+   "estimated": false,
+   "wet_qualifying_chance": 0.0955
+  },
+  {
+   "circuit_id": "sepang",
+   "layout": "sepang-1",
+   "weekend": 1,
+   "estimated": false,
+   "wet_qualifying_chance": 0.207
+  },
+  {
+   "circuit_id": "sepang",
+   "layout": "sepang-1",
+   "weekend": 20,
+   "estimated": false,
+   "wet_qualifying_chance": 0.2167
+  }
+ ],
+ "check": {
+  "races": [
+   {
+    "circuit_id": "monaco",
+    "weekend": 1
+   },
+   {
+    "circuit_id": "monza",
+    "weekend": 20
+   }
+  ],
+  "driver_points": [
+   21.65,
+   29.65,
+   3.65,
+   11.8,
+   5.35,
+   0.0,
+   29.55,
+   0.15,
+   26.7,
+   0.05,
+   0.2,
+   3.15,
+   5.6,
+   3.5,
+   3.1,
+   19.4,
+   0.05,
+   1.05,
+   22.7,
+   0.0,
+   12.9,
+   1.8
+  ],
+  "driver_title_chance": [
+   0.05,
+   0.3,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.3,
+   0.0,
+   0.25,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.05,
+   0.0,
+   0.0,
+   0.05,
+   0.0,
+   0.0,
+   0.0
+  ],
+  "constructors": [
+   "alpine",
+   "aston_martin",
+   "audi",
+   "cadillac",
+   "ferrari",
+   "haas",
+   "mclaren",
+   "mercedes",
+   "rb",
+   "red_bull",
+   "williams"
+  ],
+  "constructor_points": [
+   8.45,
+   0.2,
+   6.8,
+   0.0,
+   46.1,
+   1.85,
+   34.55,
+   52.25,
+   9.1,
+   41.45,
+   1.25
+  ],
+  "constructor_title_chance": [
+   0.0,
+   0.0,
+   0.0,
+   0.0,
+   0.3,
+   0.0,
+   0.05,
+   0.55,
+   0.0,
+   0.1,
+   0.0
+  ]
+ }
+}

@@ -90,55 +90,73 @@ def fastest_lap_table(results, before_season, first=2014):
     return out
 
 
+def strength(pace, view, example):
+    """The pace model's state at the example's cutoff, split into what carries from event to event
+    and the weekend effects: mean, cov, the designs that read it as qualifying ("Q") and race
+    ("R") pace, the drift per 14 days, which states are `fresh` at every event, and the settings."""
+    pace._ensure_hyper(view, example.season)
+    hyper = pace.hyper
+    state, designs = pace.state_at(view, example, ("Q", "R"))
+    used = np.flatnonzero(np.abs(np.vstack([designs["Q"], designs["R"]])).sum(axis=0) > 0)
+    kinds = np.array([state.kind[i] for i in used])
+    unknown = set(kinds) - set(CARRIED) - set(FRESH)
+    if unknown:
+        raise ValueError(f"state kinds the season simulator does not handle: {unknown}")
+    drift = {"car": hyper.car_drift, "driver": hyper.driver_drift, "offset": hyper.offset_drift,
+             "driver_offset": hyper.driver_offset_drift}
+    return {"mean": state.mean[used], "cov": state.cov[np.ix_(used, used)], "kinds": kinds,
+            "Q": designs["Q"][:, used], "R": designs["R"][:, used],
+            "drift": np.array([drift.get(k, 0.0) for k in kinds]),
+            "fresh": np.isin(kinds, FRESH), "hyper": hyper}
+
+
+def strength_paths(s, days, draws, rng, shared=True):
+    """draws x events x states: the states of `strength` at each event, `days` after the state's
+    own time (the first 0). `shared=False`: every event drawn on its own."""
+    k = len(s["mean"])
+    fresh, carried = s["fresh"], ~s["fresh"]
+    cov = s["cov"]
+    if fresh.any() and np.abs(cov[np.ix_(fresh, carried)]).max() > 1e-9:
+        raise ValueError("weekend effects are correlated with the carried states at an event's start")
+    steps = np.array([day / DAY_SCALE for day in days])
+    out = np.empty((draws, len(steps), k))
+    chol = np.linalg.cholesky(cov + 1e-12 * np.eye(k))
+    for j, step in enumerate(steps):
+        # this event's own distribution: drift added to the carried states, weekend afresh
+        if j == 0 or not shared:
+            c = cov + np.diag(np.where(carried, s["drift"] * step, 0.0))
+            cj = np.linalg.cholesky(c + 1e-12 * np.eye(k)) if j else chol
+            out[:, j] = s["mean"] + rng.standard_normal((draws, k)) @ cj.T
+        else:
+            previous = out[:, j - 1].copy()
+            walk = np.sqrt(np.maximum(s["drift"] * (step - steps[j - 1]), 0.0))
+            previous[:, carried] += rng.standard_normal((draws, carried.sum())) * walk[carried]
+            if fresh.any():
+                previous[:, fresh] = fresh_effects(s, draws, rng)
+            out[:, j] = previous
+    return out
+
+
+def fresh_effects(s, draws, rng):
+    """The weekend effects of one event (draws x fresh states)."""
+    fresh = s["fresh"]
+    chol = np.linalg.cholesky(s["cov"][np.ix_(fresh, fresh)] + 1e-12 * np.eye(fresh.sum()))
+    return s["mean"][fresh] + rng.standard_normal((draws, fresh.sum())) @ chol.T
+
+
 class SeasonSimulator:
     def __init__(self, model, setting, fastest, draws=2000, shared=True):
         self.model, self.setting, self.fastest = model, setting, np.asarray(fastest, dtype=float)
         self.draws, self.shared = draws, shared
 
-    # --- state -----------------------------------------------------------------------
     def _state(self, view, example):
-        pace = self.model.pace
-        pace._ensure_hyper(view, example.season)
-        hyper = pace.hyper
-        state, designs = pace.state_at(view, example, ("Q", "R"))
-        used = np.flatnonzero(np.abs(np.vstack([designs["Q"], designs["R"]])).sum(axis=0) > 0)
-        kinds = np.array([state.kind[i] for i in used])
-        unknown = set(kinds) - set(CARRIED) - set(FRESH)
-        if unknown:
-            raise ValueError(f"state kinds the season simulator does not handle: {unknown}")
-        drift = {"car": hyper.car_drift, "driver": hyper.driver_drift, "offset": hyper.offset_drift,
-                 "driver_offset": hyper.driver_offset_drift}
-        return {"mean": state.mean[used], "cov": state.cov[np.ix_(used, used)], "kinds": kinds,
-                "Q": designs["Q"][:, used], "R": designs["R"][:, used],
-                "drift": np.array([drift.get(k, 0.0) for k in kinds]),
-                "fresh": np.isin(kinds, FRESH), "hyper": hyper}
+        return strength(self.model.pace, view, example)
 
     def state_paths(self, s, times, rng):
-        """draws x events x states: the season's states at each event (times: UTC of each
-        event's cutoff; the first is the state's own time)."""
-        n, k = self.draws, len(s["mean"])
-        fresh, carried = s["fresh"], ~s["fresh"]
-        cov = s["cov"]
-        if fresh.any() and np.abs(cov[np.ix_(fresh, carried)]).max() > 1e-9:
-            raise ValueError("weekend effects are correlated with the carried states at an event's start")
-        steps = np.array([(t - times[0]).total_seconds() / 86400 / DAY_SCALE for t in times])
-        out = np.empty((n, len(times), k))
-        chol = np.linalg.cholesky(cov + 1e-12 * np.eye(k))
-        for j, step in enumerate(steps):
-            # this event's own distribution: drift added to the carried states, weekend afresh
-            if j == 0 or not self.shared:
-                c = cov + np.diag(np.where(carried, s["drift"] * step, 0.0))
-                cj = np.linalg.cholesky(c + 1e-12 * np.eye(k)) if j else chol
-                out[:, j] = s["mean"] + rng.standard_normal((n, k)) @ cj.T
-            else:
-                previous = out[:, j - 1].copy()
-                walk = np.sqrt(np.maximum(s["drift"] * (step - steps[j - 1]), 0.0))
-                previous[:, carried] += rng.standard_normal((n, carried.sum())) * walk[carried]
-                if fresh.any():
-                    cf = np.linalg.cholesky(cov[np.ix_(fresh, fresh)] + 1e-12 * np.eye(fresh.sum()))
-                    previous[:, fresh] = s["mean"][fresh] + rng.standard_normal((n, fresh.sum())) @ cf.T
-                out[:, j] = previous
-        return out
+        """`strength_paths` at each event (times: UTC of each event's cutoff; the first is the
+        state's own time)."""
+        days = [(t - times[0]).total_seconds() / 86400 for t in times]
+        return strength_paths(s, days, self.draws, rng, self.shared)
 
     # --- one weekend -------------------------------------------------------------------
     def weekend(self, s, x, example, rng_seed, sprint=False):

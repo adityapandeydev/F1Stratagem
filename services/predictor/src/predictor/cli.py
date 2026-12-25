@@ -97,6 +97,21 @@ def _calibrate(args):
     return 0
 
 
+def _calendar(args, parser):
+    from . import calendar_races
+    from .archive import Archive
+    archive = Archive(args.data_root)
+    if args.action == "prepare":
+        print(calendar_races.prepare(archive, int(args.of[:4]), FitCache(SERVICE_ROOT / "data" / "fits")))
+        return 0
+    if args.out is None:
+        parser.error("simulate needs --out")
+    document = calendar_races.simulate(archive, args.of, args.out, args.circuits, args.weekends,
+                                       args.draws or calendar_races.DRAWS)
+    print(f"{len(document['races'])} races of {document['draws']} seasons in {args.out}")
+    return 0
+
+
 def _swap(args, parser):
     from . import swap
     from .archive import Archive
@@ -173,7 +188,19 @@ def main(argv=None):
     swap.add_argument("--from", dest="year", type=int, help="simulate: the season the driver is as good as, 1996 on")
     swap.add_argument("--draws", type=int, help="simulated seasons")
     swap.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
+    calendar = commands.add_parser("calendar", help="every circuit on every weekend with today's cars (contracts/import/v1, "
+                                                    "calendar-races)")
+    calendar.add_argument("action", choices=["prepare", "simulate"],
+                          help="prepare: fit the season's race model, once a season; simulate: the races after a real race")
+    calendar.add_argument("of", help="prepare: the season; simulate: the last real race, for example 2026-20")
+    calendar.add_argument("--out", type=Path, help="simulate: folder of the two files")
+    calendar.add_argument("--circuits", nargs="+", help="simulate: only these circuit ids")
+    calendar.add_argument("--weekends", nargs="+", type=int, help="simulate: only these weekends (1 to 42)")
+    calendar.add_argument("--draws", type=int, help="simulated seasons")
+    calendar.add_argument("--data-root", type=Path, help="archive (default: $F1_DATA_ROOT, else <repository>/data)")
     args = parser.parse_args(argv)
+    if args.command == "calendar":
+        return _calendar(args, calendar)
     if args.command == "swap":
         return _swap(args, swap)
     if args.command == "weekend":

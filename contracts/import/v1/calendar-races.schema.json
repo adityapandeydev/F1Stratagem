@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The races of any calendar with today's cars and drivers",
+  "description": "Every circuit on every weekend the climate allows, each raced once in every simulated season. A what-if simulation, never a forecast: no sprints, no grid penalties, no driver changes, no upgrades; rain changes qualifying only.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "f1stratagem.import.calendar-races.v1"
+    },
+    "as_of_event": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}$",
+      "description": "the last real race the cars and drivers are taken from"
+    },
+    "season_rules": {
+      "type": "integer",
+      "description": "the season whose sporting rules (points, qualifying) the races have"
+    },
+    "draws": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "simulated seasons"
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "model": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "venues": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "climate": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "climate",
+        "code",
+        "model",
+        "venues"
+      ],
+      "description": "fingerprints of the code, the fitted model and the two exports; with as_of_event, draws and seed they name this set of races"
+    },
+    "drivers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "driver_id": {
+            "type": "string"
+          },
+          "constructor_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "constructor_id",
+          "driver_id"
+        ]
+      },
+      "minItems": 1,
+      "description": "in the order of the places file"
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "Grand Prix points by place, the winner first; no points behind the last"
+    },
+    "places": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "bytes",
+        "file",
+        "sha256"
+      ],
+      "description": "One byte per driver: the place (1 first), 0 when the car retired. Race by race in the order of `races`, in each race season by season, in each season driver by driver: the byte of race r, season k, driver d is at (r * draws + k) * drivers + d. Season k of any calendar is the sum of its races' season k."
+    },
+    "races": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "circuit_id": {
+            "type": "string"
+          },
+          "layout": {
+            "type": "string"
+          },
+          "weekend": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 42
+          },
+          "estimated": {
+            "type": "boolean",
+            "description": "no race here since 2018: an average circuit with its own length and an estimated lap time"
+          },
+          "wet_qualifying_chance": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "required": [
+          "circuit_id",
+          "estimated",
+          "layout",
+          "weekend",
+          "wet_qualifying_chance"
+        ]
+      },
+      "minItems": 1,
+      "description": "a circuit and weekend that is not listed is ruled out by the climate"
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "circuit_id": {
+                "type": "string"
+              },
+              "weekend": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "circuit_id",
+              "weekend"
+            ]
+          }
+        },
+        "driver_points": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "driver_title_chance": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "constructors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "constructor_points": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          }
+        },
+        "constructor_title_chance": {
+          "type": "array",
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      },
+      "required": [
+        "constructor_points",
+        "constructor_title_chance",
+        "constructors",
+        "driver_points",
+        "driver_title_chance",
+        "races"
+      ],
+      "description": "A calendar added up by the predictor, to test the import with: mean points and title chances. Ties on points go to more wins, then more second places, and so on; a full tie to the driver listed first (constructors: the order here)."
+    }
+  },
+  "required": [
+    "as_of_event",
+    "check",
+    "draws",
+    "drivers",
+    "places",
+    "points",
+    "races",
+    "schema",
+    "season_rules",
+    "seed",
+    "versions"
+  ]
+}
