@@ -80,12 +80,10 @@ The full picture, with diagrams, is in [Architecture.md](Architecture.md).
 | Part | State |
 |---|---|
 | Data archive, analysis service, API, website, live timing bridge | Built |
-| Prediction engine | Built; runs from the command line and is not connected to the website |
+| Prediction engine | Built; runs from the command line; its forecasts are not connected to the website |
 
-These parts of the website open when the prediction engine is connected:
-
-- qualifying, race and championship forecasts (Weekend, Championship);
-- calendar builder: the championship simulated on a fan's own calendar.
+The qualifying, race and championship forecasts (Weekend, Championship) open when the prediction engine is connected. Fan calendars are
+already raced with its simulated races.
 
 The Community section also keeps a place for an F1 news feed, which is not built.
 

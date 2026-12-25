@@ -53,6 +53,17 @@ export const calendarBuild = method({ id: 'calendar-build', area: 'Calendar', ca
   ['Filling the rest', 'The circuits that raced last, in the shares the parts of the world have in the real season. Races already placed stay.'],
   ['A circuit', 'It races on the layout last used there, at the time it last raced.']] })
 
+export const calendarSimulation = method({ id: 'calendar-simulation', area: 'Calendar', card: 'A fan calendar, simulated', at: '/community', parts: () => [
+  ['What it says', 'A what-if: the season of a fan calendar with the cars and drivers as they are after the latest real race. It is not a forecast of a real season.'],
+  ['How it is simulated', 'After each real race weekend, every circuit is raced 2,000 times on every weekend its climate allows. The same 2,000 seasons stand behind every race: each draws how strong every car and driver is and lets it drift from weekend to weekend. Any calendar is then the sum of its races, season by season.'],
+  ['Champion', 'The share of the 2,000 seasons a driver or team ends first. Level on points, the wins decide, then the second places and so on.'],
+  ['Points', 'The mark is the average, the bar holds eight seasons in ten. Grands Prix only: 25 points for a win down to 1 for tenth. There are no sprints.'],
+  ['Estimated', 'A circuit without a race since 2018 has no measured passing, tyre wear or safety cars. It is raced as an average circuit, on the layout last used there.'],
+  ['Weather', 'Rain changes qualifying only, as often as it rains there on that weekend. The race itself is dry.'],
+  ['Who it suits', "A team's points against the same cars simulated on the real calendar of the season, without its sprints and as if it had as many races. The simulation alone moves this by a few points: the card says how many."],
+  ['When it is decided', 'The first race after which nobody could catch the leader by winning every race left.'],
+  ['What it leaves out', 'Upgrades and driver changes during the season, penalties, and how a circuit nobody has raced lately suits one car more than another.']] })
+
 export const venueClimate = method({ id: 'calendar-climate', area: 'Calendar', card: 'Build your own: climate of a venue', at: '/calendar/build', parts: () => [
   ['The weather', 'Every day at the circuit from 1996 to 2025, from a weather model run over past observations. It describes an area of several kilometres, not the track itself, and by the sea it can read cooler than the land.'],
   ['The weekend', 'Friday to Sunday of that weekend in each of the 30 years.'],

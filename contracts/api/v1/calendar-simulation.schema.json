@@ -1,0 +1,254 @@
+{
+  "$defs": {
+    "SimulatedDriver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "driver": {
+          "$ref": "#/$defs/SimulatedName"
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_hi": {
+          "type": "number"
+        },
+        "points_lo": {
+          "type": "number"
+        },
+        "team": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SimulatedName"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "code",
+        "driver",
+        "points",
+        "points_hi",
+        "points_lo",
+        "team",
+        "title",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "SimulatedName": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "SimulatedRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "decided": {
+          "type": "number"
+        },
+        "estimated": {
+          "type": "boolean"
+        },
+        "weekend": {
+          "type": "integer"
+        },
+        "wet_qualifying": {
+          "type": "number"
+        },
+        "winners": {
+          "items": {
+            "$ref": "#/$defs/SimulatedWinner"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "circuit",
+        "decided",
+        "estimated",
+        "weekend",
+        "wet_qualifying",
+        "winners"
+      ],
+      "type": "object"
+    },
+    "SimulatedTeam": {
+      "additionalProperties": false,
+      "properties": {
+        "gain": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "gain_margin": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "points": {
+          "type": "number"
+        },
+        "points_hi": {
+          "type": "number"
+        },
+        "points_lo": {
+          "type": "number"
+        },
+        "team": {
+          "$ref": "#/$defs/SimulatedName"
+        },
+        "title": {
+          "type": "number"
+        },
+        "wins": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "gain",
+        "gain_margin",
+        "points",
+        "points_hi",
+        "points_lo",
+        "team",
+        "title",
+        "wins"
+      ],
+      "type": "object"
+    },
+    "SimulatedWinner": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "type": "number"
+        },
+        "driver": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chance",
+        "driver"
+      ],
+      "type": "object"
+    },
+    "SimulatedYear": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/SimulatedDriver"
+          },
+          "type": "array"
+        },
+        "missing": {
+          "items": {
+            "$ref": "#/$defs/UserRace"
+          },
+          "type": "array"
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/SimulatedRace"
+          },
+          "type": "array"
+        },
+        "teams": {
+          "items": {
+            "$ref": "#/$defs/SimulatedTeam"
+          },
+          "type": "array"
+        },
+        "year": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drivers",
+        "missing",
+        "races",
+        "teams",
+        "year"
+      ],
+      "type": "object"
+    },
+    "Simulation": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of_event": {
+          "type": "string"
+        },
+        "real_races": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "seasons": {
+          "type": "integer"
+        },
+        "years": {
+          "items": {
+            "$ref": "#/$defs/SimulatedYear"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "as_of_event",
+        "real_races",
+        "season",
+        "seasons",
+        "years"
+      ],
+      "type": "object"
+    },
+    "UserRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "weekend": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit",
+        "weekend"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/Simulation",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-simulation"
+}

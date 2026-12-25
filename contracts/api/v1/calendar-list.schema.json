@@ -1,5 +1,29 @@
 {
   "$defs": {
+    "CalendarChampion": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "type": "number"
+        },
+        "driver": {
+          "type": "string"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chance",
+        "driver",
+        "season",
+        "team"
+      ],
+      "type": "object"
+    },
     "CalendarList": {
       "additionalProperties": false,
       "properties": {
@@ -20,6 +44,16 @@
       "properties": {
         "author": {
           "type": "string"
+        },
+        "champion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalendarChampion"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "featured": {
           "type": "boolean"
@@ -49,6 +83,7 @@
       },
       "required": [
         "author",
+        "champion",
         "featured",
         "id",
         "races",

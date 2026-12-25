@@ -5,6 +5,7 @@ export interface CalendarList {
 }
 export interface CalendarListItem {
   author: string
+  champion: CalendarChampion | null
   featured: boolean
   id: number
   races: number
@@ -13,4 +14,10 @@ export interface CalendarListItem {
   title: string
   updated: string
   venues: number
+}
+export interface CalendarChampion {
+  chance: number
+  driver: string
+  season: number
+  team: string
 }

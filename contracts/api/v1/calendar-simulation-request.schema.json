@@ -1,0 +1,57 @@
+{
+  "$defs": {
+    "SimulationRequest": {
+      "additionalProperties": false,
+      "properties": {
+        "seasons": {
+          "items": {
+            "$ref": "#/$defs/UserSeason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "seasons"
+      ],
+      "type": "object"
+    },
+    "UserRace": {
+      "additionalProperties": false,
+      "properties": {
+        "circuit": {
+          "type": "string"
+        },
+        "weekend": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "circuit",
+        "weekend"
+      ],
+      "type": "object"
+    },
+    "UserSeason": {
+      "additionalProperties": false,
+      "properties": {
+        "races": {
+          "items": {
+            "$ref": "#/$defs/UserRace"
+          },
+          "type": "array"
+        },
+        "year": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "races",
+        "year"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/SimulationRequest",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "calendar-simulation-request"
+}

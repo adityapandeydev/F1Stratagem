@@ -348,10 +348,10 @@ It is not connected to the website. The parts that wait for it are shown in thei
 |---|---|
 | Weekend | Qualifying and race forecasts |
 | Championship | Title probability |
-| Calendar builder, Community | The championship simulated on a fan's calendar |
 
-The API already writes the inputs of the calendar simulation as files (`manage simulation-inputs`). The driver swap does not wait: the
-analysis service simulates it itself on the engine's race simulator ([design/analysis/driver-swap.md](design/analysis/driver-swap.md)).
+Fan calendars do not wait: the engine races every circuit on every weekend after each real race weekend, from inputs the API writes
+(`manage simulation-inputs`), and the API adds up any calendar from the imported races ([design/calendar.md](design/calendar.md)). Nor does the
+driver swap: the analysis service simulates it itself on the engine's race simulator ([design/analysis/driver-swap.md](design/analysis/driver-swap.md)).
 
 ## Verification
 

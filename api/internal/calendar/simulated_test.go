@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"math"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/testdb"
+	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
 // a race of given seasons: the drivers' places, season by season
@@ -140,5 +143,76 @@ func TestSimulatedRacesAreImportedWholeOrNotAtAll(t *testing.T) {
 	}
 	if _, races, _, err := c.simulatedRaces(ctx, asked); err != nil || len(races) != len(asked) {
 		t.Errorf("a refused file changed the races before it: %d, %v", len(races), err)
+	}
+}
+
+func TestTheGainOnTheRealCalendar(t *testing.T) {
+	gain, margin := gainOn([]float32{30, 50, 40}, []float32{20, 20, 20}, 1.5)
+	if gain != 10 || math.Abs(margin-1.96*10/math.Sqrt(3)) > 1e-9 {
+		t.Errorf("%v %v", gain, margin)
+	}
+}
+
+func TestAFanCalendarIsSimulated(t *testing.T) {
+	pool := testdb.New(t)
+	testdb.WithAnalysis(t, pool)
+	ctx, c, now := context.Background(), New(pool, Sources{}), time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	ask := SimulationRequest{Seasons: []UserSeason{{Year: 2, Races: []UserRace{{"monza", 20}, {"monaco", 1}, {"nowhere", 3}}}}}
+	var e *web.Error
+	if _, err := c.Simulate(ctx, ask, now); !errors.As(err, &e) || e.Status != http.StatusNotFound {
+		t.Fatalf("before any import: %v", err)
+	}
+	// four races, two seasons, two drivers of two teams and one of none
+	put := func(made string, drivers string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, `delete from forecast.calendar_races_made`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `insert into forecast.calendar_races_made(as_of_event, season_rules, draws, drivers, constructors, points, versions, places_sha256, made_at)
+			values ('2026-20', 2026, 2, $1, '["x", "y"]', '[25, 18]', '{}', $2, now())`, drivers, made); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("first", `[{"driver_id":"a","constructor_id":"x"},{"driver_id":"b","constructor_id":"y"},{"driver_id":"c","constructor_id":null}]`)
+	for _, r := range []struct {
+		circuit   string
+		weekend   int
+		estimated bool
+		places    simRace
+	}{{"monaco", 1, false, raced([]byte{1, 2, 3}, []byte{1, 2, 0})}, {"monza", 20, true, raced([]byte{2, 1, 3}, []byte{0, 1, 2})}} {
+		packed, err := pack(r.places.places)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `insert into forecast.calendar_races(circuit_id, weekend, layout, estimated, wet_qualifying_chance, places) values ($1, $2, '', $3, 0.25, $4)`, r.circuit, r.weekend, r.estimated, packed); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// the first season is a tie on everything, which goes to a; in the second b is ahead
+	for range 2 {
+		out, err := c.Simulate(ctx, ask, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		y := out.Years[0]
+		if y.Year != 2 || len(y.Races) != 2 || y.Races[0].Circuit != "monaco" || !y.Races[1].Estimated || y.Races[1].Winners[0] != (SimulatedWinner{"b", 1}) || len(y.Missing) != 1 {
+			t.Errorf("%+v", y)
+		}
+		if d := y.Drivers[0]; d.Driver.ID != "b" || d.Title != .5 || d.Points != 43 || d.Wins != 1 || y.Drivers[2].Team != nil {
+			t.Errorf("%+v", y.Drivers)
+		}
+	}
+	if x, err := c.champion(ctx, "first", 2026, nil, nil, ask.Seasons[0].Races); x != nil || err != nil {
+		t.Errorf("a season of three races has no champion: %+v %v", x, err)
+	}
+	// new races replace what was kept
+	put("second", `[{"driver_id":"z","constructor_id":"x"},{"driver_id":"b","constructor_id":"y"},{"driver_id":"c","constructor_id":null}]`)
+	if out, err := c.Simulate(ctx, ask, now); err != nil || out.Years[0].Drivers[1].Driver.ID != "z" {
+		t.Errorf("after an import: %+v %v", out, err)
+	}
+	for name, bad := range map[string][]UserSeason{"no year": {}, "no race": {{Year: 1}}, "a weekend twice": {{Year: 1, Races: []UserRace{{"monza", 4}, {"monaco", 4}}}}, "weekend 43": {{Year: 1, Races: []UserRace{{"monza", 43}}}}} {
+		if _, err := c.Simulate(ctx, SimulationRequest{Seasons: bad}, now); !errors.As(err, &e) || e.Status != http.StatusUnprocessableEntity {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

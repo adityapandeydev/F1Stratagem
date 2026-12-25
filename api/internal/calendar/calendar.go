@@ -29,10 +29,15 @@ type Calendar struct {
 	searching  chan struct{}
 	perAddress *web.Limiter
 	rain       rainCache
+	// the years of fan calendars added up already, and those being added up now
+	ymu    sync.Mutex
+	years  map[string]SimulatedYear
+	adding chan struct{}
 }
 
 func New(pool *pgxpool.Pool, src Sources) *Calendar {
-	return &Calendar{pool: pool, src: src, searching: make(chan struct{}, searchesAtOnce), perAddress: web.NewLimiter(searchEvery, searchBurst)}
+	return &Calendar{pool: pool, src: src, searching: make(chan struct{}, searchesAtOnce), perAddress: web.NewLimiter(searchEvery, searchBurst),
+		adding: make(chan struct{}, yearsAtOnce)}
 }
 
 // ---- responses -----------------------------------------------------------------------
@@ -99,20 +104,22 @@ type CheckResult struct {
 
 // Contracts are the published response schemas of the calendar routes.
 var Contracts = map[string]any{
-	"season-calendar":        SeasonCalendar{},
-	"calendar-check":         CheckResult{},
-	"calendar-venues":        VenuesResponse{},
-	"calendar-build":         BuildResponse{},
-	"calendar-build-request": BuildRequest{},
-	"calendar-order":         OrderResponse{},
-	"calendar-order-request": OrderRequest{},
-	"calendar-saved":         SavedCalendar{},
-	"calendar-list":          CalendarList{},
-	"calendar-saved-ref":     SavedRef{},
-	"calendar-document":      Document{},
-	"circuit-rain":           Rain{},
-	"calendar-routes":        SeasonRoutes{},
-	"calendar-season-route":  SeasonRoute{},
+	"season-calendar":             SeasonCalendar{},
+	"calendar-check":              CheckResult{},
+	"calendar-venues":             VenuesResponse{},
+	"calendar-build":              BuildResponse{},
+	"calendar-build-request":      BuildRequest{},
+	"calendar-order":              OrderResponse{},
+	"calendar-order-request":      OrderRequest{},
+	"calendar-saved":              SavedCalendar{},
+	"calendar-list":               CalendarList{},
+	"calendar-saved-ref":          SavedRef{},
+	"calendar-document":           Document{},
+	"circuit-rain":                Rain{},
+	"calendar-simulation":         Simulation{},
+	"calendar-simulation-request": SimulationRequest{},
+	"calendar-routes":             SeasonRoutes{},
+	"calendar-season-route":       SeasonRoute{},
 }
 
 // ---- reading -------------------------------------------------------------------------
@@ -211,6 +218,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 	c.buildRoute(mux)
 	c.orderRoute(mux)
 	c.savedRoutes(mux)
+	c.simulateRoute(mux)
 	c.rainRoute(mux)
 	c.seasonRoutes(mux)
 	c.icsRoutes(mux)

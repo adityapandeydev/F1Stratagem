@@ -7,6 +7,7 @@ import { WEEKENDS, calendarApi, type Venue } from '../calendar/builderApi'
 import { vColour } from '../calendar/names'
 import type { CalendarListItem } from '../api/types/calendar-list'
 import type { CalendarSaved } from '../api/types/calendar-saved'
+import { ChampionLine } from '../calendar/FansPage'
 import { tip } from '../ui/tip'
 
 type Sort = 'Newest' | 'Fewest km' | 'Most races' | 'Most rotation'
@@ -57,5 +58,6 @@ function FanCard({ c, full, venues }: { c: CalendarListItem; full?: CalendarSave
       <span className="grid"><em className="text-[20px] font-light text-ink not-italic">{km != null ? `${Math.round(km / 1000)}k` : '–'}</em>km in Year 1</span>
       <span className="grid"><em className="text-[20px] font-light text-ink not-italic">{c.venues}</em>venues{c.rotations ? ` · ${c.rotations} slot${c.rotations > 1 ? 's' : ''}` : ''}</span>
     </span>
+    <span className="mt-2.5"><ChampionLine c={c}/></span>
   </Link>
 }

@@ -170,6 +170,7 @@ then the sum of season *k* of its races, which gives points, wins, title chances
 
 ```
 manage calendar-races <calendar-races.json>   replace the simulated races by those of a file (contracts/import/v1)
+POST /api/v1/calendar/simulate                one to three years of a calendar, added up (about 20 ms a year)
 ```
 
 | Rule | |
@@ -178,6 +179,10 @@ manage calendar-races <calendar-races.json>   replace the simulated races by tho
 | Copies | One, in the schema `forecast`: an import replaces the races before it |
 | Equal points | More wins, then more second places and so on; a full tie goes to the one listed first |
 | Not in it | Sprints, grid penalties; rain changes qualifying only |
-| Estimated | A circuit not raced since 2018 is simulated as an average circuit and marked |
+| Estimated | A circuit not raced since 2018 is simulated as an average circuit and marked on the page |
+| Kept | The years added up last stay in memory until the next import; nothing is stored with a calendar, so a page always shows the newest races |
 
-**Left:** the result on the pages. Its button and place are there, disabled, with the reason.
+The page of a fan calendar shows, for each year: the title chances with the points of eight seasons in ten, for drivers and teams; every
+race with its winners; the points each team gains or loses against the real calendar of the season, simulated the same way over as many races,
+with the margin the simulation alone can move them by; and the race that decides the title. The builder's last step follows every change with
+the title chances of the year on screen and opens the same cards. A list of calendars names the most frequent champion of Year 1.

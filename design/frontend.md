@@ -249,8 +249,8 @@ point for every lap.
 
 ## Waiting for the prediction engine
 
-These are in place on their pages, disabled, with the reason: the race, pole and title forecasts on Weekend, the title probability on Championship, and
-the championship on a fan's calendar.
+These are in place on their pages, disabled, with the reason: the race, pole and title forecasts on Weekend, and the title probability on
+Championship.
 
 ## Running
 

@@ -3,6 +3,8 @@ import { getJson } from '../api/client'
 import { send } from '../account/account'
 import type { CalendarVenues, Venue } from '../api/types/calendar-venues'
 import type { CalendarBuild } from '../api/types/calendar-build'
+import type { CalendarSimulation } from '../api/types/calendar-simulation'
+import type { CalendarSimulationRequest } from '../api/types/calendar-simulation-request'
 import type { CalendarBuildRequest } from '../api/types/calendar-build-request'
 import type { CalendarOrder } from '../api/types/calendar-order'
 import type { CalendarOrderRequest } from '../api/types/calendar-order-request'
@@ -17,6 +19,7 @@ export const calendarApi = {
   venues: (signal?: AbortSignal) => getJson<CalendarVenues>('/api/v1/calendar/venues', signal),
   check: (req: CalendarBuildRequest, signal?: AbortSignal) => send<CalendarBuild>('POST', '/api/v1/calendar/check', req, signal),
   order: (req: CalendarOrderRequest, signal?: AbortSignal) => send<CalendarOrder>('POST', '/api/v1/calendar/order', req, signal),
+  simulate: (req: CalendarSimulationRequest, signal?: AbortSignal) => send<CalendarSimulation>('POST', '/api/v1/calendar/simulate', req, signal),
   published: (signal?: AbortSignal) => getJson<CalendarList>('/api/v1/calendars', signal),
   mine: (signal?: AbortSignal) => getJson<CalendarList>('/api/v1/calendars/mine', signal),
   get: (id: number, signal?: AbortSignal) => getJson<CalendarSaved>(`/api/v1/calendars/${id}`, signal),
@@ -43,6 +46,8 @@ export const inSummer = (w: number) => weekendMonth(w) === 6 || weekendMonth(w) 
 
 const ORD = ['1st', '2nd', '3rd', '4th', '5th']
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+/** "April": the month a weekend is in, for a label too narrow for the whole of it. */
+export const weekendMonthName = (w: number) => MONTHS[weekendMonth(w)]
 /** A weekend's place in its month: "2nd". */
 const weekendOrdinal = (w: number) => ORD[Math.floor((reference(w).getUTCDate() - 1) / 7)]
 /** "2nd weekend of April". */

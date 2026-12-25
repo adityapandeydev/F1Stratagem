@@ -13,6 +13,7 @@ import { calendarApi, cycleYears, inSummer, weekendClimate, weekendLabel, type C
 import { Globe } from './Globe'
 import { short, vColour } from './names'
 import { brokenBy, inOrder, legKm, maxShared, raceKm, racing, shape, sharedCount, toDocument, yearRaces, yearsOf, type Race, type Slot, type Venues } from './plan'
+import { BuilderSimulation } from './Simulated'
 import { SeasonStrip, StripKey, ViewSwitch, km, type View } from './SeasonStrip'
 import { primary } from './Stepper'
 
@@ -59,9 +60,9 @@ export function BuilderCheck({ b, saving, dirty, status, save, own }: { b: Build
           <button type="button" className={`${primary} [&&]:justify-center [&&]:py-3.25 [&&]:text-[15px]`} disabled={saving || !ready || (status === 'published' && !dirty)} {...tip(status === 'published' && !dirty ? { who: 'Published', why: 'Fans see it as it is here.' } : !whole ? { who: 'Cannot publish yet', why: 'Place every race first.' } : !ready && { who: 'Cannot publish yet', why: 'Every rule must be kept.' })} onClick={() => save(true)}>{status === 'published' ? dirty ? 'Publish the changes' : 'Published' : 'Publish'}</button>
           <button type="button" className="b-btn [&&]:px-5" disabled={saving || !dirty} onClick={() => save()}>{status === 'published' ? 'Save' : 'Save as a draft'}</button></div>
         {own && <div className="flex flex-wrap justify-center gap-2">{own}</div>}
-        <p className="text-center text-quiet text-[13px]">Simulating the championship on it comes later.</p>
       </section>
     </div>
+    <BuilderSimulation years={years.map(y => ({ year: y, races: yearRaces(slots, y) }))} year={shown} venues={venues}/>
     <Card eyebrow={years.length > 1 ? 'The seasons' : 'The season'} title={years.length > 1 ? 'What repeats, and what takes turns' : 'Every year the same'} actions={<ViewSwitch view={view} setView={setView}/>} table={seasonSheet(slots, venues)}>
       <SeasonStrip rows={years.map(y => ({ year: y, races: yearRaces(slots, y) }))} venues={venues} rules={rules} view={view} shared={id => slots.some(s => s.circuits.length > 1 && s.circuits.includes(id))}/>
       <StripKey view={view} races={slots.flatMap(s => s.circuits.map(circuit => ({ circuit, weekend: s.weekend })))} venues={venues} turns={years.length > 1}/>

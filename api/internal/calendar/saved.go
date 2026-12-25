@@ -51,6 +51,8 @@ type CalendarListItem struct {
 	Venues    int       `json:"venues"`
 	Rotations int       `json:"rotations"`
 	Updated   time.Time `json:"updated"`
+	// the champion of its first year most often; null while a season is not complete or no races are simulated
+	Champion *CalendarChampion `json:"champion"`
 }
 
 type CalendarList struct {
@@ -98,7 +100,8 @@ const listSQL = `
 	select c.id, c.title, u.display_name, c.status, c.featured,
 	       jsonb_array_length(r.document->'permanent') + jsonb_array_length(r.document->'rotations'),
 	       jsonb_array_length(r.document->'permanent') + coalesce((select sum(jsonb_array_length(x))::int from jsonb_array_elements(r.document->'rotations') x), 0),
-	       jsonb_array_length(r.document->'rotations'), c.updated_at
+	       jsonb_array_length(r.document->'rotations'), c.updated_at,
+	       coalesce((select s->'races' from jsonb_array_elements(r.document->'seasons') s where (s->>'year')::int = 1 limit 1), '[]')
 	from app.calendars c join app.users u on u.id = c.owner_id
 	join app.calendar_revisions r on r.calendar_id = c.id and r.revision = c.current_revision`
 
@@ -109,14 +112,36 @@ func (c *Calendar) list(ctx context.Context, where string, args ...any) (Calenda
 		return out, err
 	}
 	defer rows.Close()
+	var first [][]UserRace
 	for rows.Next() {
 		var i CalendarListItem
-		if err := rows.Scan(&i.ID, &i.Title, &i.Author, &i.Status, &i.Featured, &i.Races, &i.Venues, &i.Rotations, &i.Updated); err != nil {
+		var races []UserRace
+		if err := rows.Scan(&i.ID, &i.Title, &i.Author, &i.Status, &i.Featured, &i.Races, &i.Venues, &i.Rotations, &i.Updated, &races); err != nil {
 			return out, err
 		}
-		out.Calendars = append(out.Calendars, i)
+		out.Calendars, first = append(out.Calendars, i), append(first, races)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || len(first) == 0 {
+		return out, err
+	}
+	rows.Close()
+	asOf, season, _, made, err := c.madeRaces(ctx)
+	if errors.Is(err, errNoRaces) {
+		return out, nil
+	}
+	if err != nil {
+		return out, err
+	}
+	names, teams, err := c.simNames(ctx, asOf, season)
+	if err != nil {
+		return out, err
+	}
+	for i, races := range first {
+		if out.Calendars[i].Champion, err = c.champion(ctx, made, season, names, teams, races); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
 var errNotFound = web.Errorf(http.StatusNotFound, "calendar_not_found", "no such calendar")

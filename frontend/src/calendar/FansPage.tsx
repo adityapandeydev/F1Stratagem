@@ -1,5 +1,5 @@
 import { useTitle } from '../ui/title'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useApi } from '../api/useApi'
 import { Card } from '../ui/Card'
@@ -11,11 +11,20 @@ import { RouteFigures, RouteGlobe, seasonSheet } from './BuilderCheck'
 import { SeasonStrip, StripKey, ViewSwitch, km, type Row, type View } from './SeasonStrip'
 import { calendarApi } from './builderApi'
 import { nameVenues } from './names'
-import { fromDocument, raceKm, yearRaces, yearsOf } from './plan'
+import { fromDocument, raceKm, yearRaces, yearsOf, type Venues } from './plan'
 import type { CalendarListItem } from '../api/types/calendar-list'
-import { tip } from '../ui/tip'
+import { SimulatedSeason, useSimulation } from './Simulated'
+import { TEAM_TONE } from '../analysis/picked'
+import { colour } from '../championship/standings'
 
 const day = (s: string) => new Date(s).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+
+/** Who would be champion most often in a calendar's first year, with the cars of today. */
+export function ChampionLine({ c }: { c: CalendarListItem }) {
+  const x = c.champion
+  if (!x) return <small className="text-quiet text-[12px]">Simulated once its first year is complete</small>
+  return <small className={`${TEAM_TONE} flex items-center gap-2 text-[12.5px] text-muted`} style={colour(x.team, x.season)}><i className="h-4 w-1 rounded-[2px] bg-(--c)"/><span><b className="text-ink text-[13px]">{x.driver}</b> most often champion, {Math.round(x.chance * 100)} %</span></small>
+}
 
 /** A list of saved calendars: author, shape, season simulation, and (status) whether each is a draft or published. */
 export function CalendarList({ items, empty, href, status = false }: { items: CalendarListItem[]; empty: string; href: (c: CalendarListItem) => string; status?: boolean }) {
@@ -24,8 +33,13 @@ export function CalendarList({ items, empty, href, status = false }: { items: Ca
     <b className="gap-2 flex items-baseline">{c.title}{status && <em className={'fan-status px-2 py-0.5 ml-auto rounded-pill border border-line not-italic text-[11px] font-[650] text-muted ' + c.status}>{c.status === 'published' ? 'published' : 'draft'}</em>}</b>
     <span className="text-muted text-[13px]">by {c.author}{c.featured ? ' · featured' : ''}</span>
     <small className="text-muted text-[13px]">{c.races} races a season · {c.venues} circuits{c.rotations ? ` · ${c.rotations} shared weekend${c.rotations > 1 ? 's' : ''}` : ''} · updated {day(c.updated)}</small>
-    <small className="text-[color:var(--quiet,var(--muted))] text-[12px]">Season predictions: not simulated yet</small>
+    <ChampionLine c={c}/>
   </Link></li>)}</ul>
+}
+
+/** The calendar raced with today's cars: every year at once, so another year is there at once. */
+function FanSimulation({ rows, year, venues, pick }: { rows: Row[]; year: number; venues: Venues; pick: ReactNode }) {
+  return <SimulatedSeason state={useSimulation(rows)} year={year} venues={venues} pick={pick}/>
 }
 
 /** A published calendar, read only: a year's route on the globe with its figures, every year of the turns weekend by weekend,
@@ -60,7 +74,6 @@ export function FanCalendarPage() {
           </div>
           <div className="gap-2 flex items-center flex-wrap justify-end">
             {c.mine && <Link className="b-btn" to={`/calendar/build/${c.id}`}>Edit</Link>}
-            <button type="button" className="b-btn ghost border-dashed bg-transparent text-muted" disabled {...tip({ who: 'Coming later', why: 'Championship simulations of fan calendars are being built.' })}>Simulate · coming</button>
             <button type="button" className="b-btn border-(color:--tab-ink) bg-transparent bg-(image:--tab-ink) text-tab-ink-text [box-shadow:var(--tab-ink-shadow,none)] [&:not(:disabled)]:hover:border-muted" onClick={() => copy(doc)}>Copy to my builder</button>
           </div>
         </header>
@@ -82,15 +95,11 @@ export function FanCalendarPage() {
           <Method m={view === 'Climate' ? venueClimate : calendarBuild} lead={cycle > rows.length ? `Circuits take turns in twos and threes, so the whole pattern repeats every ${cycle} years.` : undefined}/>
         </Card>
 
-        <div className="gap-4 grid grid-cols-[1fr_1fr] [&&]:upto-980:grid-cols-[1fr]">
-          <Card share={false} eyebrow="Predictions" title="Season simulations">
-            <Empty>Each race of this calendar will be simulated for its venue and weekend, and every year's points added up race by
-              race. The simulations are being built: they appear here once they run.</Empty>
-          </Card>
-          <Card share={false} eyebrow="Fans" title="Likes and comments">
-            <Empty>Coming: like the calendars you would race, and talk each one over with its author.</Empty>
-          </Card>
-        </div>
+        <FanSimulation rows={rows} year={year} venues={map} pick={rows.length > 1 && <Segments label="Year" options={rows.map(r => `Year ${r.year}`)} value={`Year ${year}`} change={y => setLine(Number(y.slice(5)))}/>}/>
+
+        <Card share={false} eyebrow="Fans" title="Likes and comments">
+          <Empty>Coming: like the calendars you would race, and talk each one over with its author.</Empty>
+        </Card>
       </>
     }}</Loaded>}</Loaded>
   </main>
