@@ -40,7 +40,8 @@ document number, publication time, page):
 
 The PDFs are text-based (not scans). Layout-dependent parsers check what they
 read (row counts, value ranges) and report problems instead of guessing; a
-document that fails a check is listed in tables/extract-problems.json.
+document that fails a check is listed in tables/extract-problems.json, with the names of
+the tables the run looked for: one without a file had no row.
 """
 
 import json
@@ -873,10 +874,11 @@ def extract(root, seasons=None, kinds=None):
             problems.append({"file": key, "kind": kind, "error": str(error)})
             failed.add((kind, int(entry["season"])))
             print(f"PROBLEM {key}: {error}", flush=True)
-    written = {}
+    written, looked_for = {}, set()
     for name, rows in tables.items():
         if kinds and SOURCE_KIND.get(name, name) not in kinds:
             continue
+        looked_for.add(name)
         path = root / "tables" / f"{name}.parquet"
         # a run of some seasons replaces exactly those seasons' rows, also with none
         # left (review 2026-11-27: it replaced the whole table, and a season whose
@@ -923,10 +925,12 @@ def extract(root, seasons=None, kinds=None):
             return (not kinds or p.get("kind") in kinds) and (not seasons or season in seasons)
         counts = {**{k: v for k, v in earlier.get("documents_parsed", {}).items() if kinds and k not in kinds}, **counts}
         problems = [p for p in earlier.get("problems", []) if not ours(p)] + problems
+        looked_for |= set(earlier.get("tables", []))
         if kinds and "car_updates" not in kinds:     # kinds None: car updates were extracted too
             applied = earlier.get("corrections_applied", 0)
         if kinds and "starting_grids" not in kinds:
             grids_read_manually = earlier.get("starting_grids_read_manually", 0)
-    atomic_json(report, {"extracted_at_utc": utcnow(), "documents_parsed": counts, "corrections_applied": applied,
+    atomic_json(report, {"extracted_at_utc": utcnow(), "documents_parsed": counts, "tables": sorted(looked_for),
+                         "corrections_applied": applied,
                          "starting_grids_read_manually": grids_read_manually, "problems": problems})
     return written, counts, problems

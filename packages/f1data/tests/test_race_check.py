@@ -70,6 +70,10 @@ def test_a_quiet_race_lacks_nothing_but_a_table_never_made_is_missing(tmp_path, 
     assert race_check.check(root, 2027, 7, root)["missing"] == []
     apart = _root(tmp_path, "apart", {7: FULL})
     assert race_check.check(apart, 2027, 7, root)["missing"] == ["FIA table: collision decisions"]
+    # the reader looked and found none: no file, and nothing missing
+    (apart / "external" / "fia" / "tables").mkdir(parents=True)
+    (apart / "external" / "fia" / "tables" / "extract-problems.json").write_text('{"tables": ["collision_decisions"]}')
+    assert race_check.check(apart, 2027, 7, root)["missing"] == []
 
 
 def test_documents_not_downloaded_not_read_and_pictures_are_told_apart(tmp_path, facts):

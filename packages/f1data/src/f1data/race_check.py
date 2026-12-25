@@ -27,9 +27,9 @@ CONFIG = Path(__file__).parent / "config"
 NORMAL = 5
 FACTS = {"Pirelli compounds": (COMPOUNDS, "event_key"), "race length": (circuits.DISTANCES, "event"),
          "circuit facts": (CONFIG / "history" / "circuit-facts.csv", "event_key")}
-# tables a quiet weekend has no row in (no collision, no team without an update, no engine list at a season's start):
-# missing only where the table was never made
-SOMETIMES = ("collision_decisions", "car_updates_none", "pu_usage")
+# tables a quiet weekend has no row in (no collision, no grid penalty, no team without an update, no engine list at a
+# season's start): missing only where the reader never looked for them
+SOMETIMES = ("collision_decisions", "grid_penalties", "grid_penalty_reasons", "car_updates_none", "pu_usage")
 PICTURE = "scanned image"
 
 
@@ -57,7 +57,8 @@ class Holdings:
         self.fia = {p.stem: _table(p) for p in sorted((external / "fia" / "tables").glob("*.parquet"))}
         self.f1db = {p.stem: _table(p) for p in sorted((external / "f1db" / "tables").glob("*.parquet"))}
         self.files = _json(external / "fia" / "manifest.json", {}).get("files", {})
-        self.trouble = _json(external / "fia" / "tables" / "extract-problems.json", {}).get("problems", [])
+        report = _json(external / "fia" / "tables" / "extract-problems.json", {})
+        self.trouble, self.looked_for = report.get("problems", []), set(report.get("tables", []))
 
     def schedule(self, season):
         if season not in self._schedules:
@@ -102,6 +103,7 @@ class Holdings:
                                ("F1DB", self.f1db)):
             out |= {f"{source}: {name.replace('_', ' ')}" for name, frame in tables.items()
                     if name in SOMETIMES or self._of(frame, season, round_)}
+        out |= {f"FIA table: {name.replace('_', ' ')}" for name in SOMETIMES if name in self.looked_for}
         out |= {f"FIA documents: {d['category']}" for d in self._documents(season, round_) if d["category"] in DOWNLOAD_CATEGORIES}
         key = f"{season}-{round_:02d}"
         for name, (path, column) in FACTS.items():
