@@ -31,6 +31,7 @@ export const swapRaces = method<{ car: string; race: boolean; replacing: string;
   ['The driver', <>As good as everything up to the end of their season says, and nothing after it. A driver from before the car's season is placed by their distance to the field they raced, and that field by the drivers who raced on.</>],
   ...(c.visitor !== true ? [['Same season', 'A straight exchange of seats: each drives the other\'s car, in the races the replaced driver started in it.'] as const] : []),
   ...(c.visitor !== false ? [['Another season', 'The replaced driver sits out and everybody else races on.'] as const] : []),
+  ['Seasons', 'A season joins, its cars and its drivers, once it is over and its numbers are final after the check of 31 December. 2026 is the one exception.'],
   ['Each race', "The grid from qualifying with the real grid penalties, then every lap: the pace measured at that race, tyres, stops, traffic, passing and safety cars. A car that really broke down or was disqualified is out again; accidents are drawn. How well a driver looks after tyres is not simulated."],
   ['Range', 'Eight out of ten simulated seasons lie in it. The points and the championship place are the middle of them.'],
   ['Own car', 'The driver\'s real season simulated in the same way, so both sides are compared like with like. "Really" is what happened.']] })

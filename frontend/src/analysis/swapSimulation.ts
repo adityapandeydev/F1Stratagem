@@ -14,8 +14,9 @@ const wait = (ms: number, signal: AbortSignal) => new Promise<void>(done => {
   signal.addEventListener('abort', () => { clearTimeout(t); done() })
 })
 
-/** `key` names what is looked at (null: nothing); `data` keeps the previous one, `stale`, until the new one is there. */
-export function useSimulated<T extends Status>(key: string | null, get: (signal: AbortSignal) => Promise<T>, ask: (signal: AbortSignal) => Promise<Status>): Simulated<T> {
+/** `key` names what is looked at (null: nothing); `data` keeps the previous one, `stale`, until the new one is there. `after`: something
+ *  else is simulated first, so it is looked up but not asked for yet. */
+export function useSimulated<T extends Status>(key: string | null, get: (signal: AbortSignal) => Promise<T>, ask: (signal: AbortSignal) => Promise<Status>, after = false): Simulated<T> {
   const [got, setGot] = useState<{ key: string; data: T | null } | null>(null)
   const [tries, setTries] = useState(0)
   useEffect(() => {
@@ -25,6 +26,8 @@ export function useSimulated<T extends Status>(key: string | null, get: (signal:
       let asked = false
       for (let shown = ''; !signal.aborted;) {
         let data = await get(signal)
+        const held = after && data.status === 'ask'
+        if (held) data = { ...data, status: 'waiting' }
         if ((data.status === 'ask' || (data.status === 'failed' && tries > 0)) && !asked) {
           asked = true
           data = { ...data, ...await ask(signal) }
@@ -35,7 +38,7 @@ export function useSimulated<T extends Status>(key: string | null, get: (signal:
         // the cards move only when there is something new to show
         const now = JSON.stringify(data)
         if (now !== shown) { arm(); setGot({ key, data }); shown = now }
-        if (data.status !== 'waiting' && data.status !== 'running') return
+        if (held || (data.status !== 'waiting' && data.status !== 'running')) return
         await wait(EVERY, signal)
       }
     }
@@ -46,6 +49,6 @@ export function useSimulated<T extends Status>(key: string | null, get: (signal:
     })
     return () => ctl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, tries])
+  }, [key, tries, after])
   return { data: got?.data ?? null, stale: got?.key !== key, again: () => setTries(n => n + 1) }
 }

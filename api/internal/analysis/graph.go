@@ -160,7 +160,16 @@ func (s *Store) SwapPeople(ctx context.Context) (SwapPeopleResponse, error) {
 	seen := map[string]bool{}
 	seasons := map[int]bool{}
 	for _, y := range ys {
-		seasons[y.season] = true
+		open, known := seasons[y.season]
+		if !known {
+			if open, err = s.swapOpen(ctx, y.season); err != nil {
+				return out, err
+			}
+			seasons[y.season] = open
+		}
+		if !open {
+			continue
+		}
 		d := drivers[y.driver]
 		if d == nil {
 			d = &PeopleDriver{Driver: DriverRef{ID: y.driver, Name: names[y.driver]}, Seasons: []PeopleSeason{}}
@@ -193,8 +202,10 @@ func (s *Store) SwapPeople(ctx context.Context) (SwapPeopleResponse, error) {
 		// the team as last named
 		c.Team = TeamRef{ID: y.team, Name: teams[y.team+"|"+strconv.Itoa(y.season)]}
 	}
-	for y := range seasons {
-		out.Seasons = append(out.Seasons, y)
+	for y, open := range seasons {
+		if open {
+			out.Seasons = append(out.Seasons, y)
+		}
 	}
 	sort.Ints(out.Seasons)
 	for _, d := range order {

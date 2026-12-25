@@ -153,6 +153,29 @@
 .brings-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: linear-gradient(90deg, #6f7dff, #c25cff);
   transform-origin: left; animation: bar-grow .6s ease-out both; }
 :root[data-theme=light] .brings-fill { background: linear-gradient(90deg, #3d47c9, #8a2be2); }
+/* a swap being simulated: the bars rise as the driver's number passes them; the finished chart rises once in the same place */
+.swap-running { animation: sk-in .3s ease-out .2s both; }
+.swap-running-bar { fill: var(--series); fill-opacity: .5; transform-box: fill-box; transform-origin: bottom; animation: swap-spring 2.6s linear infinite; }
+.swap-running-car { animation: swap-drive 2.6s linear infinite; }
+.swap-running-car .trail { fill: var(--series); opacity: .45; }
+.swap-running-car .chip { fill: var(--surface-2); stroke: var(--series); stroke-width: 1.6; }
+.swap-running-car text { fill: var(--text); font-size: 12px; font-weight: 750; }
+.swap-dots i { font-style: normal; animation: swap-dot 1.2s ease-in-out infinite; }
+.swap-dots i:nth-child(2) { animation-delay: .18s; } .swap-dots i:nth-child(3) { animation-delay: .36s; }
+.swap-rise path { transform-box: fill-box; transform-origin: bottom; animation: swap-up .55s cubic-bezier(.2, .8, .25, 1) calc(var(--k) * 18ms) both; }
+.swap-tile .swap-wait { display: block; width: 84px; height: 28px; margin: 5px 0; border-radius: 9px; }
+.swap-wait, .swap-matrix button.swap-wait:disabled { background: var(--sk) fixed; background-size: 220vw 100%; animation: sk-sweep 1.8s ease-in-out infinite; }
+.swap-landed { animation: swap-land .45s cubic-bezier(.2, .8, .25, 1); }
+@keyframes swap-spring { 0% { transform: scaleY(.05); } 7% { transform: scaleY(1); } 16% { transform: scaleY(.84); } 60%, 100% { transform: scaleY(.05); } }
+@keyframes swap-drive { 0% { transform: none; opacity: 0; } 4%, 96% { opacity: 1; } 100% { transform: translateX(var(--way)); opacity: 0; } }
+@keyframes swap-dot { 0%, 70%, 100% { opacity: .2; } 35% { opacity: 1; } }
+@keyframes swap-up { from { transform: scaleY(0); } }
+@keyframes swap-land { from { transform: scale(.8); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .swap-running, .swap-dots i, .swap-rise path, .swap-landed { animation: none; }
+  .swap-running-bar { animation: none; transform: scaleY(.3); } .swap-running-car { display: none; }
+  .swap-wait, .swap-matrix button.swap-wait:disabled { animation: none; background: var(--surface-hover); }
+}
 /* the driver and car search pickers */
 .swap-pick .search-options { width: 340px; max-height: none; overflow: visible; display: grid; gap: 6px; }
 .swap-vs-wrap .eyebrow { margin: 0; }

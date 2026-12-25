@@ -7,6 +7,9 @@
 //!   same files). So an output carries a hash of all it was made from, this code and the simulator's included, and one with the same
 //!   hash is copied.
 //!
+//! A season's cars and drivers are swapped once the season is over and checked for the last time on 31 December: a running season is not
+//! simulated (2026 is, it came before the rule).
+//!
 //! [`ask`] works out any other swap when somebody asks for it: another driver replaced, or a driver of another season. Those are
 //! kept with the season's output and go with it.
 
@@ -25,6 +28,8 @@ use crate::pipeline::{is_sealed, DataVersions, Inputs, Product, Stage, Target};
 const KIND: &str = "swap.season";
 /// First season with measured race pace.
 const FIRST: i64 = 2018;
+/// From this season on a season is swapped only once its numbers are final. 2026 came before the rule.
+const FIRST_CLOSED: i64 = 2027;
 /// Swaps kept because somebody asked for them, the latest ones.
 const KEPT: i64 = 2000;
 /// A change of any of these makes every swap anew.
@@ -111,6 +116,13 @@ fn save(tx: &mut Transaction, output: i64, season: i64, swaps: &[(Key, Outcome)]
     Ok(())
 }
 
+/// Whether the season is over and its numbers are final: its year-end check of the source data is recorded and covers its last race
+/// (`record-sweep`).
+fn is_final(season: i64) -> Result<bool> {
+    Ok(crate::store::connect()?.query_one("select exists (select 1 from analysis.data_sweeps where kind = 'year_end' and season = $1
+        and through_event >= (select max(event_key) from analysis.event_results_current where season = $1 and session = 'race'))", &[&(season as i32)])?.get(0))
+}
+
 /// Simulates on one thread; several of these work at the same time.
 fn alone<T: Send>(f: impl FnOnce() -> Result<T> + Send) -> Result<T> {
     rayon::ThreadPoolBuilder::new().num_threads(1).build()?.install(f)
@@ -141,6 +153,9 @@ impl Product for SeasonSwaps {
         for season in FIRST.. {
             let skills = format!("skills.season_end/{season}");
             let Some(as_of_event) = all.iter().find(|a| a.1 == skills).map(|a| a.3.clone()) else { break };
+            if season >= FIRST_CLOSED && !is_final(season)? {
+                break;
+            }
             let settings = settings_file(season);
             if !data.root().join(&settings).is_file() {
                 continue;

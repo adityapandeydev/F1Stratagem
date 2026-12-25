@@ -8,6 +8,10 @@ the simulated season, from 1996 with qualifying pace only.
 - **Same season**: a straight exchange. Each drives the other's car in the races the replaced driver started in it.
 - **Another season**: the replaced driver sits out, everybody else races on.
 
+**A season joins once it is final**, its cars and its drivers: when its year-end check of the source data, covering its last race, is
+recorded (`analysis record-sweep --kind year_end --season 2027 --through 2027-24`), after which `analysis generate` simulates it. Until then
+the API refuses the season with the reason and `swap.season` leaves it out. 2026 came before the rule and is open.
+
 How a driver suits one car more than another, needs time in a new team or is used by it is not measured and not simulated.
 
 ## Skills as known at the end of a season

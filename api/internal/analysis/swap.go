@@ -594,6 +594,9 @@ func (s *Store) SwapSeason(ctx context.Context, season int) (SwapSeasonResponse,
 		out.Seasons = append(out.Seasons, y)
 	}
 	rows.Close()
+	if out.Seasons, err = s.openSeasons(ctx, out.Seasons); err != nil {
+		return out, err
+	}
 	p, err := s.people(ctx, season)
 	if err != nil {
 		return out, err

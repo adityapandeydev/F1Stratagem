@@ -172,7 +172,8 @@ analysis calibration-values [--all-seasons]
 - `generate --again` computes everything, also what has the same inputs. It is run after a change to how a figure is worked out.
 - `race` and `season` print the race pace of one race or season with the code behind the published figures.
 - `record-sweep` marks a season's cards as covered by a full re-download of its data ([card
-  status](../../design/analysis/published-tables.md)).
+  status](../../design/analysis/published-tables.md)). From 2027 on, the year-end check also opens the season for driver swaps: run
+  `generate` after it.
 - `calibration-values` prints the settings derived from the data so far, to pin for the next season.
 - `standings-check` passes when every difference from the results source is recorded with its sources, and every car of every event
   has an engine.

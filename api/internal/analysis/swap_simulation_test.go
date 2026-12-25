@@ -107,3 +107,49 @@ func TestWhereASwapInTheQueueStands(t *testing.T) {
 	}
 	is(simNone)
 }
+
+// A season's cars and drivers are swapped once its year-end check covers its last race; 2026 came before the rule.
+func TestASeasonOpensForSwapsWhenItIsFinal(t *testing.T) {
+	pool := testdb.New(t)
+	testdb.WithAnalysis(t, pool)
+	ctx, s := context.Background(), &Store{pool: pool}
+	run := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	is := func(season int, want bool) {
+		t.Helper()
+		if open, err := s.swapOpen(ctx, season); err != nil || open != want {
+			t.Fatalf("%d: open %v, want %v (%v)", season, open, want, err)
+		}
+	}
+	is(2026, true)
+	is(2027, false)
+	run(`with j as (insert into analysis.jobs(command, status) values ('generate', 'succeeded') returning id),
+		o as (insert into analysis.outputs(stage, kind, scope_key, fingerprint, inputs, job_id, current)
+			select 'measurement', 'results.race', '2027-' || r, 'fixture', '{}', id, true from j, unnest(array['23', '24']) r returning id, scope_key)
+		insert into analysis.event_results(output_id, event_key, season, round, session, driver_id) select id, scope_key, 2027, right(scope_key, 2)::int, 'race', 'x' from o`)
+	run(`insert into analysis.data_sweeps(kind, season, through_event) values ('summer', 2027, '2027-24')`)
+	is(2027, false)
+	run(`insert into analysis.data_sweeps(kind, season, through_event) values ('year_end', 2027, '2027-23')`)
+	is(2027, false)
+	run(`insert into analysis.data_sweeps(kind, season, through_event) values ('year_end', 2027, '2027-24')`)
+	is(2027, true)
+	is(2028, false)
+
+	// both the car's season and the driver's
+	run(`delete from analysis.data_sweeps`)
+	for _, a := range []SwapAsk{{Season: 2027, Driver: "x", From: 2016}, {Season: 2023, Driver: "x", From: 2027}} {
+		if _, _, err := s.AskSwap(ctx, nil, a); err == nil || !strings.Contains(err.Error(), "2027") {
+			t.Errorf("%+v: %v", a, err)
+		}
+		if _, err := s.loadSwapFit(ctx, a.Season, &dseason{a.Driver, a.From}); err == nil || !strings.Contains(err.Error(), "2027") {
+			t.Errorf("%+v: %v", a, err)
+		}
+	}
+	if ys, err := s.openSeasons(ctx, []int{2025, 2026, 2027}); err != nil || len(ys) != 2 {
+		t.Errorf("%v %v", ys, err)
+	}
+}

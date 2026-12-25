@@ -256,6 +256,9 @@ func (s *Store) simulated(ctx context.Context, output int64, team, replaced, dri
 
 func (s *Store) SwapSimulated(ctx context.Context, q *jobs.Service, a SwapAsk, round *int) (SwapSimulation, error) {
 	out := SwapSimulation{Status: simNone}
+	if err := s.swapClosed(ctx, a.Season, a.From); err != nil {
+		return out, err
+	}
 	o, why, err := s.simulatedSeason(ctx, a.Season)
 	if o == nil {
 		out.Reason = why
@@ -422,6 +425,9 @@ func (s *Store) swapQueue(ctx context.Context, q *jobs.Service, a SwapAsk) (stri
 
 // AskSwap puts a swap in the queue, unless it is stored or there already.
 func (s *Store) AskSwap(ctx context.Context, q *jobs.Service, a SwapAsk) (string, *string, error) {
+	if err := s.swapClosed(ctx, a.Season, a.From); err != nil {
+		return "", nil, err
+	}
 	o, why, err := s.simulatedSeason(ctx, a.Season)
 	if o == nil {
 		return simNone, why, err
@@ -453,8 +459,11 @@ func (s *Store) AskSwap(ctx context.Context, q *jobs.Service, a SwapAsk) (string
 
 func (s *Store) SwapSimulatedMatrix(ctx context.Context, q *jobs.Service, season int, round *int, visitor string, from int) (SwapSimulationMatrix, error) {
 	out := SwapSimulationMatrix{Status: simNone, Rows: []SwapSimulatedRow{}}
-	if from == season {
-		visitor = ""
+	if from == season || visitor == "" {
+		visitor, from = "", season
+	}
+	if err := s.swapClosed(ctx, season, from); err != nil {
+		return out, err
 	}
 	o, why, err := s.simulatedSeason(ctx, season)
 	if o == nil {
