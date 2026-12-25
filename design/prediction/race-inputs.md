@@ -153,7 +153,7 @@ $$
 
 ## Race length and lap time
 
-The number of laps comes from the table of race distances (`event_distances.csv`), or else from the most laps completed
+The number of laps comes from the table of race distances (f1data's `config/circuits/race-distances.csv`), or else from the most laps completed
 in an earlier race on the same layout. The typical lap is the median of the best laps in this weekend's dry qualifying
 times the usual ratio of race to qualifying laps (about 1.075). Before qualifying it is the green lap of the latest dry
 race on the layout.

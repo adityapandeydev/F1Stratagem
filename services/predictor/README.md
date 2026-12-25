@@ -72,7 +72,6 @@ flowchart LR
 
 | File | Holds |
 |---|---|
-| `circuit_layouts.csv`, `event_distances.csv` | Layout of every event; race distances |
 | `qualifying_form.csv` | Weights of the qualifying correction, by season and moment |
 | `race_learning.csv` | Measurements of finished races |
 

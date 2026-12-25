@@ -18,7 +18,7 @@ these files yet, so editing them changes no model or cached fit.
 ## How to fill `track-events.csv`
 
 - **layout_status**:
-  - `known`: taken from `services/predictor/src/predictor/circuit_layouts.csv`. Check the turn count, nothing else.
+  - `known`: taken from `config/circuits/layouts.csv`. Check the turn count, nothing else.
   - `assumed: verify` (2025-2026 events): the latest known layout was copied forward. If the track changed, write the new layout name in `layout`, add its corners to `corners.csv`, and set this to `known`.
   - `unknown: fill`: a circuit with no layout row yet (Madring 2026, Sepang 2026). Fill `layout` and `turns`, then add its corners.
 - **lap_length_m**: official lap length in metres (e.g. 5412), from the FIA event notes or the official timing sheets.

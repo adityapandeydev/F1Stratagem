@@ -93,6 +93,8 @@ things stays in that service's own `config/`.
 - `src/f1data/config/race-incident-labels.json`: hand-reviewed causes of race and
   sprint retirements and poor finishes, with sources. Reviewed human work; keep it
   under version control.
+- `src/f1data/config/circuits/`: the layouts raced on from 2018 (`layouts.csv`) and every race's lap length and
+  scheduled laps (`race-distances.csv`); `f1data circuits distances --seasons 2027` adds a season's races.
 - `src/f1data/config/qualifying/`: the qualifying format of every season and session
   (`formats.csv`: fuel, and whether teammates can be compared) and the settled differences
   between F1DB and the results source (`resolutions.csv`); sources in `SOURCES.md`.

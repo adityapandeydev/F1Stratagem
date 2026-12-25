@@ -192,3 +192,6 @@ event,layout,metres,scheduled,source
 2026-18,americas/grand_prix,5513,56,prior layout
 2026-19,rodriguez/grand_prix,4304,71,prior layout
 2026-20,interlagos/grand_prix,4309,71,prior layout
+2026-21,vegas/grand_prix,6201,50,FIA race distance rule; lap length as in 2025-22
+2026-22,losail/2023,5419,57,FIA race distance rule; lap length as in 2025-23
+2026-23,yas_marina/2021,5281,58,FIA race distance rule; lap length as in 2025-24

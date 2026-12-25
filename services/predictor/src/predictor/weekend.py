@@ -111,9 +111,12 @@ def package_fingerprint(models_only=False):
     import predictor_native
     import predictor_race_native
     import scipy
+    from f1data import circuits
     package = Path(__file__).resolve().parent
     parts = [(p.name, source_hash(p)) for p in sorted(package.iterdir()) if p.suffix in (".py", ".csv")
              and not (models_only and p.name in OPERATIONS)]
+    if not models_only:            # facts a race adds to, so no reason to refuse a season's pack
+        parts += [(p.name, source_hash(p)) for p in (circuits.LAYOUTS, circuits.DISTANCES)]
     for module in (predictor_native, predictor_race_native):
         folder = Path(module.__file__).resolve().parent
         parts += [(p.name, sha256_file(p)) for p in sorted(folder.iterdir()) if p.suffix in (".pyd", ".so", ".dll")]
