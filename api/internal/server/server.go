@@ -87,7 +87,7 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	forecast.NewStore(pool).Routes(mux)
 	week := weekend.New(pool, jobsSvc)
 	week.Routes(mux)
-	live.New().Routes(mux, cfg.RunnerToken)
+	live.New(pool).Routes(mux, cfg.RunnerToken)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
 	})

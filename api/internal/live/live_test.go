@@ -8,11 +8,13 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/aditya/f1stratagem/api/internal/testdb"
 )
 
 func server(t *testing.T) *httptest.Server {
 	mux := http.NewServeMux()
-	hub := New()
+	hub := New(nil)
 	mux.Handle("POST /internal/live/snapshot", requireToken("secret", hub.post))
 	mux.HandleFunc("GET /api/live", hub.get)
 	mux.HandleFunc("GET /api/live/stream", hub.stream)
@@ -98,7 +100,7 @@ func TestStream(t *testing.T) {
 
 func TestReadsArePublicAndPostingNeedsTheToken(t *testing.T) {
 	mux := http.NewServeMux()
-	New().Routes(mux, "secret")
+	New(nil).Routes(mux, "secret")
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/api/live", nil))
 	if w.Code != http.StatusOK {
@@ -134,5 +136,49 @@ func TestWeekendSessions(t *testing.T) {
 	snap("B", "Practice 1", "2027-03-19T14:30:00", "false", ``)
 	if got := get(t, s.URL+"/api/live/weekend"); strings.Contains(got, `"Practice 2"`) {
 		t.Errorf("a new weekend starts empty: %s", got)
+	}
+}
+
+// A restart in the middle of a weekend keeps what its sessions ended with.
+func TestWeekendSurvivesRestart(t *testing.T) {
+	pool := testdb.New(t)
+	snap := func(name, start, status, first string) string {
+		return `{"session":{"name":"` + name + `","type":"Practice","start":"` + start + `","meeting":"Test Grand Prix","status":"` + status + `"},"weather":{"air":24},
+			"drivers":[{"code":"` + first + `","position":1,"best":"1:20.0","laps":9}]}`
+	}
+	start := func() *httptest.Server {
+		mux := http.NewServeMux()
+		New(pool).Routes(mux, "secret")
+		s := httptest.NewServer(mux)
+		t.Cleanup(s.Close)
+		return s
+	}
+	one := start()
+	postSnap(t, one, "secret", snap("Practice 1", "2027-05-07T12:00:00", "Started", "AAA"))
+	postSnap(t, one, "secret", snap("Practice 1", "2027-05-07T12:00:00", "Finished", "BBB"))
+	two := start()
+	if got := get(t, two.URL+"/api/live/weekend"); !strings.Contains(got, `"BBB"`) {
+		t.Fatalf("after a restart: %s", got)
+	}
+	postSnap(t, start(), "secret", snap("Practice 2", "2027-05-07T16:00:00", "Started", "CCC"))
+	if got := get(t, start().URL+"/api/live/weekend"); !strings.Contains(got, `"BBB"`) || !strings.Contains(got, `"CCC"`) {
+		t.Fatalf("the next session after a restart: %s", got)
+	}
+}
+
+// An idle stream says that it is alive, in a form a page can hear.
+func TestStreamPings(t *testing.T) {
+	old := pingEvery
+	pingEvery = 20 * time.Millisecond
+	t.Cleanup(func() { pingEvery = old })
+	s := server(t)
+	res, err := http.Get(s.URL + "/api/live/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	line, err := bufio.NewReader(res.Body).ReadString('\n')
+	if err != nil || line != "event: ping\n" {
+		t.Fatalf("%q %v", line, err)
 	}
 }

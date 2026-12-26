@@ -288,6 +288,14 @@ def planned_laps(event: str, name: str) -> int | None:
     return math.ceil(100_000 / row.metres.iloc[0]) if name == "Sprint" else int(row.scheduled.iloc[0])
 
 
+def ended(recording: Recording) -> dict:
+    """The last snapshot of a session."""
+    last = recording.messages[-1][0]
+    state = State(lambda: last)
+    recording.play(state, last, last)
+    return state.snapshot()
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("event", help="the weekend, e.g. 2026-17")
@@ -305,23 +313,33 @@ def main():
     now = [datetime.now(timezone.utc)]
     state = State(lambda: now[0])
     on, since, playing = None, None, None
+    record = lambda i: Recording(folder(root, event, i + 1), sessions[i][0], sessions[i][1], zone, meeting, f"{event}-{i + 1}", planned_laps(event, sessions[i][0]))
+    due_by = lambda t: [i for i, (name, at) in enumerate(sessions) if at - timedelta(minutes=65) <= t]
+    token = os.environ.get("RUNNER_TOKEN", "")
+    # sessions that ended before the player started: what they ended with is sent once when the site does not have it
+    clock = pd.Timestamp(ask(f"{api}/api/v1/clock")["now"]).floor("ms").to_pydatetime()
+    kept = ask(f"{api}/api/live/weekend")
+    known = {s["name"] for s in kept["sessions"]} if kept["meeting"] == weekend["name"] else set()
+    for i in due_by(clock)[:-1]:
+        if sessions[i][0] not in known:
+            post(f"{api}/internal/live/snapshot", token, json.dumps(ended(record(i)), separators=(",", ":")).encode())
+            LOG.info("%s: sent what it ended with", sessions[i][0])
     while True:
         began = time.time()
         try:
             now[0] = pd.Timestamp(ask(f"{api}/api/v1/clock")["now"]).floor("ms").to_pydatetime()
             # the feed turns to a session about a quarter of an hour before it, an hour before a race
-            due = [i for i, (name, at) in enumerate(sessions) if at - timedelta(minutes=65) <= now[0]]
+            due = due_by(now[0])
             if due and due[-1] != on:
-                name, at = sessions[due[-1]]
-                playing = Recording(folder(root, event, due[-1] + 1), name, at, zone, meeting, f"{event}-{due[-1] + 1}", planned_laps(event, name))
+                playing = record(due[-1])
                 on, since = due[-1], None
-                LOG.info("%s: %d messages from %s", name, len(playing.messages), playing.zero)
+                LOG.info("%s: %d messages from %s", playing.name, len(playing.messages), playing.zero)
             if playing and playing.zero <= now[0] and now[0] != since:
                 playing.play(state, since, now[0])
                 since = now[0]
             if state.topics:
                 snap = state.snapshot()
-                post(f"{api}/internal/live/snapshot", os.environ.get("RUNNER_TOKEN", ""), json.dumps(snap, separators=(",", ":")).encode())
+                post(f"{api}/internal/live/snapshot", token, json.dumps(snap, separators=(",", ":")).encode())
                 state.acknowledge(snap)
         except (OSError, FileNotFoundError) as e:
             LOG.warning("%s", e)

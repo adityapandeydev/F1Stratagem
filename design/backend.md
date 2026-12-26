@@ -218,7 +218,9 @@ GET  /api/live/weekend            the weekend's sessions so far: first three, dr
 ```
 
 The bridge ([services/live](../services/live/README.md)) posts a snapshot about once a second. The API keeps only the latest one,
-in memory, and sends it to every open page. Beside it, also in memory, it keeps what each session of the weekend ended with. Nothing is written to disk or to the database.
+in memory, and sends it to every open page. No snapshot is written to disk or to the database. Only what each session of
+the weekend ended with (first three, laps, weather) is kept there, one row that the next weekend replaces, so a restart in the middle
+of a weekend loses nothing. An open stream sends a ping every 15 seconds; a page that hears nothing for 40 seconds connects again.
 
 ## Accounts
 

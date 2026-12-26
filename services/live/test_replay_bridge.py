@@ -104,3 +104,9 @@ def test_a_sealed_round_is_not_read_before_it_is_opened(tmp_path):
 
 def test_a_sprint_runs_100_km():
     assert replay.planned_laps("2026-17", "Sprint") == 21 and replay.planned_laps("2026-17", "Race") == 62
+
+
+def test_a_session_that_ended_before_the_player_started_is_sent_whole(tmp_path, feed):
+    r = recording(tmp_path, "Practice 1", ["1", "2"], [lap("1", 1, 60, 150, out=60), lap("1", 2, 150, 240, 90.0)], [(1, "Inactive"), (30, "Started"), (500, "Finished")])
+    last = replay.ended(r)
+    assert last["session"]["status"] == "Finished" and [d["best"] for d in last["drivers"]] == ["1:30.000", None]

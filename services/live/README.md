@@ -3,7 +3,8 @@
 Connects to the F1 live-timing stream with FastF1's client (signed in with the F1 TV account FastF1 has stored), keeps the
 stream's state in memory and posts a compact snapshot to the API about once a second (`POST /internal/live/snapshot`, runner
 token). The API keeps only the latest snapshot in memory and serves it at `GET /api/live` and as server-sent events at
-`GET /api/live/stream`; what the weekend's sessions ended with is at `GET /api/live/weekend`. Nothing is written to disk or to the database; a new session clears the previous one.
+`GET /api/live/stream`; what the weekend's sessions ended with is at `GET /api/live/weekend`. No snapshot is stored; only what each session ended
+with is kept in the database, until the next weekend. A new session clears the bridge's state of the previous one.
 
     python live_bridge.py            # post to the API named in .env (API_HOST, API_PORT, RUNNER_TOKEN)
     python live_bridge.py --print    # no API: log the message count of every topic every 10 s

@@ -42,6 +42,10 @@ export type TrailPoint = { t: number; x: number; y: number; lap: number }
 /** How long the feed may be silent before the page says so. */
 const SILENT = 120_000
 
+/** How long a stream may bring nothing at all, not even the server's ping (every 15 s), before the page connects again: a connection can die
+ *  without an error, as when a computer slept or the server was replaced. */
+const DEAD = 40_000
+
 /** The latest live snapshot (null until one arrives), the trails of every car, and the time of the feed's last message once it has
  *  been silent for two minutes (null while it is heard). */
 export function useLive() {
@@ -75,10 +79,12 @@ export function useLive() {
       }
       setSnap(s)
     }
-    let es: EventSource, again: ReturnType<typeof setTimeout>
+    let es: EventSource, again: ReturnType<typeof setTimeout>, sign = performance.now()
     const listen = () => {
+      sign = performance.now()
       es = new EventSource('/api/live/stream')
-      es.onmessage = e => take(JSON.parse(e.data))
+      es.onmessage = e => { sign = performance.now(); take(JSON.parse(e.data)) }
+      es.addEventListener('ping', () => { sign = performance.now() })
       // the browser comes back by itself after a dropped connection, but not after an error answer
       es.onerror = () => { if (es.readyState === EventSource.CLOSED) { clearTimeout(again); again = setTimeout(listen, 5000) } }
     }
@@ -87,7 +93,10 @@ export function useLive() {
     fetch('/api/live').then(async r => { const s = await r.json(), sent = Date.parse(r.headers.get('Date') ?? '')
       // the stream may have brought a newer one already
       if (s.live !== false && !(Date.parse(s.received_at) < Date.parse(message))) take(s, Math.max(0, sent - Date.parse(s.received_at)) || 0) }).catch(() => {})
-    const watch = setInterval(() => setLost(message && Date.now() - heard > SILENT ? Date.parse(message) : null), 1000)
+    const watch = setInterval(() => {
+      if (performance.now() - sign > DEAD) { es.close(); clearTimeout(again); listen() }
+      setLost(message && Date.now() - heard > SILENT ? Date.parse(message) : null)
+    }, 1000)
     return () => { es.close(); clearTimeout(again); clearInterval(watch) }
   }, [])
   return { snap, trails: trails.current, lag, lost }

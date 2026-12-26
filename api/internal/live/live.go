@@ -1,6 +1,6 @@
 // Package live relays live timing: the live bridge posts a snapshot about once a second, readers get the latest one or a
-// stream of them. Snapshots live in memory only; each replaces the one before, and nothing is stored. What a weekend's sessions
-// ended with is kept beside them, also in memory.
+// stream of them. Snapshots live in memory only; each replaces the one before, and none is stored. Only what the weekend's sessions
+// ended with is kept in the database, so that a restart in the middle of a weekend does not lose it.
 package live
 
 import (
@@ -14,6 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -24,15 +26,26 @@ type Hub struct {
 	at      time.Time
 	readers map[chan []byte]struct{}
 	weekend Weekend
+	// where the weekend is kept, whether it was read, and what was written last
+	pool   *pgxpool.Pool
+	loaded bool
+	saved  []byte
+	wrote  time.Time
 }
 
-func New() *Hub { return &Hub{readers: map[chan []byte]struct{}{}} }
+// New makes a hub; without a pool the weekend is kept in memory only.
+func New(pool *pgxpool.Pool) *Hub {
+	return &Hub{readers: map[chan []byte]struct{}{}, pool: pool, loaded: pool == nil}
+}
 
 // maxSnapshot bounds one posted snapshot.
 const maxSnapshot = 4 << 20
 
 // stale is how long a snapshot is served after the bridge stops posting.
 const stale = 2 * time.Minute
+
+// pingEvery: how often an open stream says that it is alive. A page that hears nothing for longer connects again.
+var pingEvery = 15 * time.Second
 
 // Routes: POST /internal/live/snapshot (bridge, runner token), GET /api/live (latest), GET /api/live/stream (events),
 // GET /api/live/weekend (the weekend's sessions so far).
@@ -53,9 +66,10 @@ func (h *Hub) post(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body = compact.Bytes()
+	h.load(r.Context())
 	h.mu.Lock()
 	h.latest, h.at = body, time.Now()
-	h.weekend.take(body)
+	running := h.weekend.take(body)
 	for ch := range h.readers {
 		select {
 		case ch <- body:
@@ -63,6 +77,7 @@ func (h *Hub) post(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	h.mu.Unlock()
+	h.save(r.Context(), running)
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -110,7 +125,7 @@ func (h *Hub) stream(w http.ResponseWriter, r *http.Request) {
 	if b := h.current(); b != nil && !send(b) {
 		return
 	}
-	ping := time.NewTicker(15 * time.Second)
+	ping := time.NewTicker(pingEvery)
 	defer ping.Stop()
 	for {
 		select {
@@ -121,7 +136,7 @@ func (h *Hub) stream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-ping.C:
-			if _, err := w.Write([]byte(": ping\n\n")); err != nil || rc.Flush() != nil {
+			if _, err := w.Write([]byte("event: ping\ndata: 1\n\n")); err != nil || rc.Flush() != nil {
 				return
 			}
 		}
