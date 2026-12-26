@@ -72,7 +72,8 @@ def test_rows_keep_both_values_settle_differences_and_mark_comparable(tmp_path):
         # reviewed when the sources held other times: flagged, not applied
         {"season": "1997", "round": "2", "driver_id": "villeneuve", "session": "qualifying", "segment": "Q",
          "f1db_ms": "76000", "jolpica_ms": "76100", "chosen_ms": "76000", "basis": "third source"}]
-    rows = f1db.qualifying_rows(z, RESULTS_DRIVERS, jolpica, FORMATS, resolutions).set_index(["season", "driver_id", "session"])
+    rows = f1db.qualifying_rows(z, RESULTS_DRIVERS, jolpica, FORMATS, resolutions,
+                                closed={(2026, 21)}).set_index(["season", "driver_id", "session"])
     assert (2026, "villeneuve", "qualifying") not in rows.index, "sealed rounds never become rows"
     assert (2004, "bruni", "qualifying") not in rows.index, "the 2003-2004 main table repeats the grid session"
     fr = rows.loc[(1997, "frentzen", "qualifying")]

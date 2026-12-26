@@ -182,7 +182,7 @@ Every season, driver and constructor view can be read as it stood after any race
 
 ### Held-back events
 
-Rounds 21 to 23 of 2026 are held back for the prediction engine's evaluation. They are not downloaded, computed or served: the API
+Rounds 22 and 23 of 2026 are held back for the prediction engine's evaluation. They are not downloaded, computed or served: the API
 answers 404 for them and leaves them out of every list, link and default.
 
 ### Versions and caching

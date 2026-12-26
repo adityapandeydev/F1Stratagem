@@ -631,7 +631,7 @@ func TestRaceDownloadCommand(t *testing.T) {
 	for _, args := range []string{
 		`{}`, `{"event":"2027-5"}`, `{"event":"2027-00"}`, `{"event":"2027-05; rm"}`,
 		`{"event":"2027-05","sources":"fia,"}`, `{"event":"2027-05","sources":"all"}`, `{"event":"2027-05","previous":"maybe"}`,
-		`{"event":"2026-21"}`, `{"event":"2026-23","previous":"no"}`, `{"event":"2026-24"}`,
+		`{"event":"2026-22"}`, `{"event":"2026-23","previous":"no"}`, `{"event":"2026-24"}`,
 		`{"event":"2026-20"}`, `{"event":"2026-01","sources":"fastf1","previous":"no"}`, // a sealed season
 	} {
 		var a map[string]string
@@ -654,7 +654,7 @@ func TestSealedDownloadsAreRefusedByTheAPI(t *testing.T) {
 	e := newJobsEnv(t)
 	// the test registry has no race download; the API checks with the real one in
 	// TestRaceDownloadCommand, and refuses unknown commands here
-	_, r := e.enqueue(`{"command":"f1data.race-download","args":{"event":"2026-21"}}`)
+	_, r := e.enqueue(`{"command":"f1data.race-download","args":{"event":"2026-22"}}`)
 	want(t, r, 422, "invalid_job")
 }
 

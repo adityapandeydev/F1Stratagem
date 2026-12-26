@@ -37,7 +37,7 @@ var (
 	e3 = ev{"2024-01", 2024, 1, "Bahrain Grand Prix", "bahrain", "2024-03-02"}
 	e4 = ev{"2024-02", 2024, 2, "Saudi Arabian Grand Prix", "jeddah", "2024-03-09"}
 	// a sealed event that must never be served, even though the database has it
-	sealedEv = ev{"2026-21", 2026, 21, "Las Vegas Grand Prix", "vegas", "2026-11-21"}
+	sealedEv = ev{"2026-22", 2026, 22, "Qatar Grand Prix", "losail", "2026-11-29"}
 
 	ver = person{"max_verstappen", "VER", "Max", "Verstappen"}
 	ham = person{"hamilton", "HAM", "Lewis", "Hamilton"}
@@ -285,7 +285,7 @@ func TestStandingsAsOfAnyEvent(t *testing.T) {
 	want(t, b.do("GET", "/api/v1/seasons/2023/standings?as_of=bad", ""), 422, "invalid_as_of")
 	want(t, b.do("GET", "/api/v1/seasons/2023/standings?championship=teams", ""), 422, "invalid_championship")
 	want(t, b.do("GET", "/api/v1/seasons/2026/standings", ""), 404, "not_found")
-	want(t, b.do("GET", "/api/v1/seasons/2026/standings?as_of=2026-21", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/seasons/2026/standings?as_of=2026-22", ""), 404, "not_found")
 }
 
 func TestProgressionRoundByRound(t *testing.T) {
@@ -308,7 +308,7 @@ func TestProgressionRoundByRound(t *testing.T) {
 	}
 	want(t, b.do("GET", "/api/v1/seasons/2023/progression?as_of=2024-01", ""), 422, "invalid_as_of")
 	want(t, b.do("GET", "/api/v1/seasons/2026/progression", ""), 404, "not_found")
-	want(t, b.do("GET", "/api/v1/seasons/2026/progression?as_of=2026-21", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/seasons/2026/progression?as_of=2026-22", ""), 404, "not_found")
 }
 
 func TestSeasonRacesAtAGlance(t *testing.T) {
@@ -421,7 +421,7 @@ func TestEventsAndResults(t *testing.T) {
 	want(t, b.do("GET", "/api/v1/events/2023-03", ""), 404, "not_found")
 	want(t, b.do("GET", "/api/v1/events/23-1", ""), 422, "invalid_event")
 	want(t, b.do("GET", "/api/v1/events/2023-01/results?session=fp1", ""), 422, "invalid_session")
-	for _, p := range []string{"/api/v1/events/2026-21", "/api/v1/events/2026-21/results", "/api/v1/events/2026-21/qualifying"} {
+	for _, p := range []string{"/api/v1/events/2026-22", "/api/v1/events/2026-22/results", "/api/v1/events/2026-22/qualifying"} {
 		want(t, b.do("GET", p, ""), 404, "not_found")
 	}
 }
@@ -450,7 +450,7 @@ func TestDriverAndConstructorAsOfAnyEvent(t *testing.T) {
 	want(t, b.do("GET", "/api/v1/drivers/bearman?as_of=2024-01", ""), 404, "not_found")
 	want(t, b.do("GET", "/api/v1/drivers/nobody", ""), 404, "not_found")
 	want(t, b.do("GET", "/api/v1/drivers/max%20verstappen", ""), 422, "invalid_id")
-	want(t, b.do("GET", "/api/v1/drivers/max_verstappen?as_of=2026-21", ""), 404, "not_found")
+	want(t, b.do("GET", "/api/v1/drivers/max_verstappen?as_of=2026-22", ""), 404, "not_found")
 
 	c := get[history.ConstructorResponse](t, b, "/api/v1/constructors/red_bull", "constructor")
 	if c.Constructor.Name != "Red Bull" || c.Career.Wins != 3 || len(c.Seasons) != 2 ||

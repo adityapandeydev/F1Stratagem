@@ -132,7 +132,7 @@ func TestSimulatedRacesAreImportedWholeOrNotAtAll(t *testing.T) {
 		"checksum":      {string(body), other},
 		"a place twice": {string(body), twice},
 		"cut short":     {string(body), places[:len(places)-1]},
-		"sealed":        {strings.Replace(string(body), ex.AsOfEvent, "2026-21", 1), places},
+		"sealed":        {strings.Replace(string(body), ex.AsOfEvent, "2026-23", 1), places},
 		"another kind":  {strings.Replace(string(body), racesSchema, "f1stratagem.import.forecast.v1", 1), places},
 	} {
 		if _, err := ImportRaces(ctx, pool, write(x.body, x.places)); err == nil {
