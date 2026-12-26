@@ -262,6 +262,12 @@ fn penalties_in(t: &Table, event: &str, served: &str) -> Result<Vec<(String, Opt
         .collect())
 }
 
+/// Whether the feed's grid place means a start from the pit lane: 0, or a place behind the last of the `cars` (a car that
+/// leaves for the pit lane after the grid is published keeps its slot empty and is listed behind everyone).
+fn off_the_grid(place: f64, cars: usize) -> bool {
+    place == 0.0 || place > cars as f64
+}
+
 impl Product for RaceEvents {
     fn kind(&self) -> &'static str {
         "races.events"
@@ -349,8 +355,8 @@ impl Product for RaceEvents {
             let Some(num) = rnum[i].clone() else { continue };
             let code = rcode[i].clone().or_else(|| code_of.get(&num).cloned()).unwrap_or_default();
             let e = entrants.get(num.as_str());
-            // a pit lane start: grid 0 in the feed, or the stewards' decision (the feed can give such a car a grid slot)
-            let pit_lane = rgrid[i] == Some(0.0) || grid_pens.iter().any(|g| g.0 == num && g.3);
+            // a pit lane start: the feed says so, or the stewards' decision (the feed can give such a car a grid slot)
+            let pit_lane = rgrid[i].is_some_and(|g| off_the_grid(g, res.len())) || grid_pens.iter().any(|g| g.0 == num && g.3);
             let grid = rgrid[i].map(|g| g as i32).filter(|_| !pit_lane);
             let status = rstatus[i].clone().unwrap_or_default();
             if status != "Did not start" {
@@ -417,6 +423,12 @@ impl Product for RaceEvents {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_place_behind_the_last_car_is_the_pit_lane() {
+        assert!(off_the_grid(0.0, 22) && off_the_grid(23.0, 22)); // Las Vegas 2026: place 7 empty, 23 in a field of 22
+        assert!(!off_the_grid(22.0, 22) && !off_the_grid(1.0, 22));
+    }
 
     #[test]
     fn reads_penalty_messages() {

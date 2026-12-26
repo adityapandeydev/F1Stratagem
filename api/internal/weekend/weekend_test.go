@@ -64,6 +64,11 @@ func TestTimetable(t *testing.T) {
 	if len(Timetable("2027-05", sprint, true)[0].Jobs) != 3 || len(steps[0].Jobs) != 2 {
 		t.Fatal("a replay fetches before its first forecast")
 	}
+	for _, name := range []string{"analysis", "final"} {
+		if s := find(t, steps, name); s.Jobs[0].Args["refresh_results"] != "yes" {
+			t.Fatalf("%s works on results from before the official classification: %+v", name, s.Jobs)
+		}
+	}
 	if Timetable("2027-05", sprint[:3], false) != nil {
 		t.Fatal("a weekend without its race has no timetable")
 	}

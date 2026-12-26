@@ -21,6 +21,7 @@ import pandas as pd
 
 from . import circuits, sealed
 from .fia import DOWNLOAD_CATEGORIES
+from .race import CLASSIFIED
 from .tyres import ALIASES, COMPOUNDS
 
 CONFIG = Path(__file__).parent / "config"
@@ -99,6 +100,11 @@ class Holdings:
                 out.add(f"FastF1: {name}, telemetry")
             out |= {f"FastF1: {name}, {Path(f).stem.replace('_', ' ')}" for f in manifest.get("files", {})
                     if f.startswith("normalized/")}
+            results = folder / "normalized" / "results.parquet"
+            if name in CLASSIFIED and results.is_file():      # fetched before the classification was out: no driver names
+                named = pd.read_parquet(results, columns=["DriverId"]).DriverId.fillna("")
+                if len(named) and (named != "").any():
+                    out.add(f"FastF1: {name}, official classification")
         for source, tables in (("Jolpica", self.jolpica), ("Open-Meteo", self.weather), ("FIA table", self.fia),
                                ("F1DB", self.f1db)):
             out |= {f"{source}: {name.replace('_', ' ')}" for name, frame in tables.items()

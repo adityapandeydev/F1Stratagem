@@ -74,6 +74,8 @@ func Timetable(event string, sessions []forecast.Session, replay bool) []Step {
 	first, race := sessions[0].Start, sessions[at].Start
 	capture := []jobs.Request{request("predictor.capture", event)}
 	download := request("f1data.race-download", event)
+	// a session fetched on its own day has no official classification yet: fetched again
+	official := request("f1data.race-download", event, "refresh_results", "yes")
 	before := capture
 	if replay {
 		// a replay starts from an empty folder, and the races before it have no timetable of their own
@@ -108,9 +110,9 @@ func Timetable(event string, sessions []forecast.Session, replay bool) []Step {
 			Jobs: []jobs.Request{request("predictor.score", event)}},
 		Step{Name: "results", Due: race.Add(resultsAfter), Closes: race.Add(analysisAfter), Every: 6 * time.Hour, Result: true,
 			Jobs: []jobs.Request{request("f1data.race-download", event, "sources", "jolpica", "previous", "no", "analysis", "results")}},
-		Step{Name: "analysis", Due: race.Add(analysisAfter), Closes: race.Add(finalAfter), Jobs: []jobs.Request{download, request("predictor.calendar", event)}},
+		Step{Name: "analysis", Due: race.Add(analysisAfter), Closes: race.Add(finalAfter), Jobs: []jobs.Request{official, request("predictor.calendar", event)}},
 		Step{Name: "final", Due: race.Add(finalAfter), Closes: race.Add(finalAfter + 5*24*time.Hour), Jobs: []jobs.Request{
-			request("f1data.race-download", event, "refresh_results", "yes"), request("predictor.score", event), request("predictor.calendar", event)}},
+			official, request("predictor.score", event), request("predictor.calendar", event)}},
 	)
 	// a capture makes every forecast that is due, so a step ends where the next one that captures begins
 	next := time.Time{}

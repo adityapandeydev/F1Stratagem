@@ -48,6 +48,16 @@ def test_a_race_lacks_what_the_last_races_of_its_kind_hold(tmp_path, facts):
     assert result["missing"] == ["FastF1: Qualifying", "FastF1: Qualifying, laps", "FastF1: Qualifying, telemetry"]
 
 
+def test_a_race_fetched_before_its_classification_was_out_is_named(tmp_path, facts):
+    root = _root(tmp_path, "a", {r: FULL for r in (1, 3, 4, 5, 6, 7, 8)})
+    for r in (1, 3, 4, 5, 6, 7, 8):
+        folder = root / "sessions" / "2027" / f"2027-{r:02d}-5" / "normalized"
+        folder.mkdir()
+        pd.DataFrame({"DriverId": ["" if r == 8 else "norris"]}).to_parquet(folder / "results.parquet")
+    assert race_check.check(root, 2027, 8, root)["missing"] == ["FastF1: Race, official classification"]
+    assert not race_check.check(root, 2027, 7, root)["missing"]
+
+
 def test_one_earlier_race_with_the_same_gap_does_not_hide_it(tmp_path, facts):
     rounds = {r: FULL for r in (1, 3, 4, 5)}
     rounds[6] = rounds[7] = ((1, 2, 3, 4, 5), {"results"})
