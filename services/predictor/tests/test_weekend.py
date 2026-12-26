@@ -372,6 +372,38 @@ def test_the_official_forecast_is_the_latest_issuance_with_every_slot_live():
     assert weekend.official_issuance(_route("Q", "last", kind="late"), "Q", "last") is None
 
 
+def test_a_capture_names_what_is_due_and_late_and_repeats_no_missed_forecast(tmp_path, monkeypatch):
+    """A session that ran late leaves its route open and unforecast: the capture says so while there is time."""
+    from predictor.ledger import Ledger
+    plan = _plan()
+    q = plan[plan.session_type == "Q"].iloc[0]
+    due = weekend.live.anchor(plan, "2027-05", "Q").expected_available_utc
+    pack = type("Pack", (), {"problems": lambda self: [], "revised": lambda self: []})
+    monkeypatch.setattr(weekend, "SeasonPack", lambda *a: pack())
+    monkeypatch.setattr(weekend, "Archive", lambda root: None)
+    monkeypatch.setattr(weekend.live, "schedule", lambda *a: plan)
+    monkeypatch.setattr(weekend, "clock", lambda root, now=None: now)
+    monkeypatch.setattr(weekend, "package_fingerprint", lambda: "p")
+    def run(now, closes=q.scheduled_start_utc):
+        monkeypatch.setattr(weekend, "windows", lambda *a: {("Q", "last"): {
+            "cut": None, "reason": "waiting", "closes": closes, "open": False}})
+        attempt = {"routes": {}, "waiting": [], "errors": [], "written": 0}
+        weekend._capture(tmp_path, "2027-05", now, 2027, Ledger(tmp_path / "forecasts"), attempt, lambda m: None)
+        return attempt
+    second = pd.Timedelta(seconds=1)
+    assert run(due - second)["waiting"] == []                                # nothing is due yet
+    assert len(run(due)["waiting"]) == 1                                     # due, not in, and time left
+    assert run(q.scheduled_start_utc)["waiting"] == []                       # too late to help
+    assert weekend.live.awaited(plan, "2027-05", "R", "after_grid")[1] == weekend.live.target_start(
+        plan, "2027-05", "R") - weekend.live.GRID_DUE
+    late = _route("Q", "last", kind="late", issuance="late")
+    assert weekend.complete_issuance(late, "Q", "last") == "late" and weekend.complete_issuance(late[1:], "Q", "last") is None
+    ledger = Ledger(tmp_path / "forecasts")
+    for e in late:
+        ledger.append({k: v for k, v in e.items() if k not in ("sha256", "previous_sha256")})
+    assert run(q.scheduled_start_utc)["routes"] == {"Q last": "missed (issuance late kept)"}
+
+
 def test_an_issuance_names_what_was_read():
     from predictor.archive import Cutoff
     cut = Cutoff("2027-05", "after_grid", pd.Timestamp("2027-05-03T12:00Z"), "2027-05-4")

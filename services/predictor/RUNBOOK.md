@@ -68,7 +68,10 @@ forecast and leaves everything written alone.
 
 **Exit status.** `capture` and `score` exit with 0 when everything worked. If only a
 fetch step failed they print `RETRY: ...` naming the step and exit with 75: run the
-same command again (later, if a provider is down). Any other failure (`ERROR: ...`, for
+same command again (later, if a provider is down). A capture also exits with 75 and prints
+`WAITING: ...` when a session, or in the last hour before the race the final grid, is due
+but not in yet while its forecast can still be made in time: run it again every 10 to 15
+minutes, or the forecast is missed. Any other failure (`ERROR: ...`, for
 example no season pack) exits with 1: a rerun alone will not fix it. The forecasts or
 scores they could make with what the archive holds are kept either way.
 

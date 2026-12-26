@@ -102,6 +102,26 @@ def missing_inputs(archive, plan, time, without=()):
     return sorted(set(due.session_id) - have)
 
 
+GRID_DUE = pd.Timedelta(minutes=60)       # the FIA publishes the final grid about an hour before the race
+
+
+def awaited(plan, event_key, session_type, label, without=()):
+    """(what the route's forecast waits for, when that is due), or None: a session, the previous
+    race before the weekend, the final starting grid."""
+    if label == "after_grid":
+        start = target_start(plan, event_key, session_type)
+        return None if start is None else ("the final starting grid", start - GRID_DUE)
+    if label == "pre_weekend":
+        rows = plan[(plan["round"] == int(event_key[5:]) - 1) & (plan.session_type == "R")]
+        row = None if rows.empty else rows.iloc[0]
+    elif label in EARLY:
+        rows = plan[(plan.event_key == event_key) & (plan.session_type == label.removeprefix("after_"))]
+        row = None if rows.empty else rows.iloc[0]
+    else:
+        row = anchor(plan, event_key, "Q" if label == "after_practice" else session_type, without)
+    return None if row is None else (f"{row.session_id} ({row.session_type})", row.expected_available_utc)
+
+
 def cutoff(archive, plan, event_key, session_type, label, without=()):
     """(Cutoff, None) for the route, or (None, reason) when it cannot be taken yet:
     'pre_weekend' one minute before the first scheduled session (as Archive.cutoffs);

@@ -275,11 +275,15 @@ def _weekend(args, parser):
         retry = weekend.retry_steps(attempt)
         for line in retry:
             print(f"RETRY: a fetch step failed ({line}); run `predictor weekend {args.action} {args.target}` again")
+        waiting = attempt.get("waiting", [])
+        if waiting:
+            print(f"WAITING: due but not in the archive yet: {', '.join(waiting)}; run `predictor weekend capture "
+                  f"{args.target}` again in some minutes")
         for error in attempt["errors"]:
             print(f"ERROR: {error}")
-        # 1: something failed that a rerun alone will not fix; RETRY_LATER: only a fetch step
-        # failed (a provider down or slow), the same command later resumes it
-        return 1 if attempt["errors"] else RETRY_LATER if retry else 0
+        # 1: something failed that a rerun alone will not fix; RETRY_LATER: a fetch step failed (a
+        # provider down or slow) or a session due by now is late, the same command later resumes it
+        return 1 if attempt["errors"] else RETRY_LATER if retry or waiting else 0
     if args.action == "status":
         for line in weekend.status(root, args.target, now=args.now):
             print(line)

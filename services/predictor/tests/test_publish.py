@@ -216,13 +216,15 @@ def test_the_exit_status_tells_a_retry_from_a_failure(tmp_path, monkeypatch):
     from predictor import cli
     attempts = iter([{"errors": [], "fetch": [{"step": "jolpica", "ok": False, "detail": "HTTP 503"}]},
                      {"errors": ["NOT CAPTURED: no season pack"], "fetch": []},
-                     {"errors": [], "fetch": [{"step": "jolpica", "ok": True, "detail": ""}]}])
+                     {"errors": [], "fetch": [{"step": "jolpica", "ok": True, "detail": ""}], "waiting": []},
+                     {"errors": [], "fetch": [], "waiting": ["2027-05-3 (S)"]}])
     monkeypatch.setattr(weekend, "capture", lambda *a, **k: next(attempts))
     monkeypatch.setattr(weekend, "status", lambda *a, **k: [])
     run = lambda: cli.main(["weekend", "capture", "2027-05", "--data-root", str(tmp_path), "--no-fetch"])
     assert run() == cli.RETRY_LATER == 75
     assert run() == 1
     assert run() == 0
+    assert run() == 75                  # a session that ran late: the same command again
 
 
 def test_line_endings_are_not_a_change_of_the_code(tmp_path):

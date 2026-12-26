@@ -651,18 +651,28 @@ def official_issuance(entries, session_type, label):
     return None if best is None else best[0]
 
 
+def complete_issuance(entries, session_type, label):
+    """The route's latest issuance with every slot in the ledger, of whatever kind; None without one."""
+    required = {(s.condition, s.model, s.batch) for s in routes.slots(session_type, label)}
+    whole = [ident for ident, group in issuances([e for e in entries if (e["session_type"], e["cutoff_label"])
+                                                  == (session_type, label)]).items()
+             if required <= {(e["condition"], e["model"], e["batch"]) for e in group}]
+    return whole[-1] if whole else None
+
+
 def capture(data_root, event_key, now=None, fetch=True, log=print):
     """Fetch what the forecasts read, forecast the current input state of every open
     route (each condition x seed batch) not yet in the ledger, then fetch the rest of
     every source (a slow supplementary provider never delays an on-time forecast; its
-    failure is reported for a retry). Returns the
+    failure is reported for a retry). `waiting` in the attempt names what an open route still
+    lacks although it is due (a session that ran late): capture again. Returns the
     attempt record (also written to attempts/)."""
     data_root = Path(data_root)
     started = clock(data_root, now)
     season = int(event_key[:4])
     ledger = Ledger(forecasts_root(data_root))
     attempt = {"event_key": event_key, "command": "capture", "started_utc": started.isoformat(), "fetch": [],
-               "routes": {}, "written": 0, "errors": []}
+               "routes": {}, "written": 0, "waiting": [], "errors": []}
     fetcher = (RehearsalFetch(data_root) if is_rehearsal(data_root) else LiveFetch(data_root)) if fetch else None
 
     def fetch_stage(stage):
@@ -713,9 +723,15 @@ def _capture(data_root, event_key, now, season, ledger, attempt, log):
         if closed and official:
             attempt["routes"][route] = f"complete (official issuance {official})"
             continue
+        if closed and (kept := complete_issuance(entries, session_type, label)):
+            attempt["routes"][route] = f"missed (issuance {kept} kept)"      # one late forecast is enough
+            continue
         if window["cut"] is None or not window["open"]:
             attempt["routes"][route] = f"not open: {window['reason']}"
             log(f"{route}: not open ({window['reason']})")
+            wait = live.awaited(plan, event_key, session_type, label, set(live.declared_missing(data_root)))
+            if wait and not closed and wait[1] <= clock(data_root, now) and wait[0] not in attempt["waiting"]:
+                attempt["waiting"].append(wait[0])
             continue
         cut = window["cut"]
         try:
