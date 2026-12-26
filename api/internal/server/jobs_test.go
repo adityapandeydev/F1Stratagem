@@ -99,6 +99,9 @@ func testRegistry() *commands.Registry {
 			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}}}},
 		commands.Command{Name: "test.chainfail", Argv: helper("fail"), Env: env, Timeout: time.Minute,
 			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}}}},
+		commands.Command{Name: "test.part", Argv: helper("echo"), Env: env, Timeout: time.Minute, MaxAttempts: 2, Once: true, Partial: []int{75},
+			Args: []commands.Arg{{Name: "name", Pattern: `[a-z]+`, Required: true}},
+			Then: []commands.FollowUp{{Command: "test.echo", Carry: map[string]string{"name": "name"}}}},
 	)
 }
 
@@ -566,8 +569,9 @@ func TestAnalysisCommands(t *testing.T) {
 	if gen.DedupeKey(map[string]string{"kind": "standings"}) == gen.DedupeKey(nil) {
 		t.Fatal("dedupe keys collide")
 	}
-	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.standings-check f1data.race-download" {
-		t.Fatalf("commands %v (the analysis service's and the race download only)", names)
+	if names := strings.Join(reg.Names(), " "); names != "analysis.driver-swap analysis.generate analysis.standings-check "+
+		"calendar.import f1data.race-download forecasts.publish predictor.calendar predictor.capture predictor.score predictor.titles" {
+		t.Fatalf("commands %v", names)
 	}
 }
 
@@ -697,6 +701,29 @@ func TestSuccessRequestsTheFollowUps(t *testing.T) {
 	e.waitStatus(bad.ID, "failed", 10*time.Second)
 	if countEcho() != before || strings.Contains(e.logText(bad.ID), "--- then") {
 		t.Fatal("a failed job requested its follow-up")
+	}
+}
+
+// A forecast that could do only a part: it is not tried again by itself, what it made is published with its arguments; any other failure
+// is final and starts nothing.
+func TestPartOfAJob(t *testing.T) {
+	e := newJobsEnv(t)
+	echoes := func() (n int) {
+		e.pool.QueryRow(context.Background(), `select count(*) from ops.jobs where command = 'test.echo' and args->>'name' = 'spa'`).Scan(&n)
+		return n
+	}
+	for _, x := range []struct{ code, echoes int }{{75, 1}, {1, 1}} {
+		j, _ := e.enqueue(`{"command":"test.part","args":{"name":"spa"}}`)
+		if c := e.claim("r1"); c == nil || c.ID != j.ID {
+			t.Fatalf("claim: %+v", c)
+		}
+		e.finish("r1", j.ID, x.code)
+		if got := e.job(j.ID); got.Status != "failed" || echoes() != x.echoes {
+			t.Fatalf("exit %d: %s, %d follow-ups", x.code, got.Status, echoes())
+		}
+		if c := e.claim("r1"); x.code == 75 && c != nil {
+			e.finish("r1", c.ID, 0)
+		}
 	}
 }
 

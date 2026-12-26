@@ -2,7 +2,7 @@ import { useTitle } from '../ui/title'
 import { Frames } from '../ui/Frames'
 import { Hold, useWaiting } from '../motion/Hold'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api } from '../api/client'
+import { api, titleChances } from '../api/client'
 import { useApi } from '../api/useApi'
 import { ErrorState } from '../ui/States'
 import { Breakdowns } from '../championship/Cards'
@@ -11,7 +11,7 @@ import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Progression } from '../championship/Progression'
 import { Segments } from '../championship/Segments'
 import { StandingsTable } from '../championship/StandingsTable'
-import { divisions, engineStandings, makeStandings, type Division, type RoundExtras } from '../championship/standings'
+import { divisions, engineStandings, makeStandings, teammateSteps, titleDecided, FIRST_FORECASTS, type Division } from '../championship/standings'
 import { raceCode, useChampionshipSeason, type Round, type SeasonState } from '../championship/season'
 import { useDefaultSeason } from '../championship/defaultSeason'
 
@@ -23,8 +23,8 @@ export function ChampionshipRoute() {
 
 /** The championship of a season, as of any round. The Seasons pages reuse it with their own title and add sections after
  *  the standings (`children`). */
-export function ChampionshipPage({ year, extras, title = 'Championship', links, children }: {
-  year: number; extras?: Readonly<Record<string, RoundExtras>>; title?: ReactNode; links?: ReactNode; children?: ReactNode
+export function ChampionshipPage({ year, title = 'Championship', links, children }: {
+  year: number; title?: ReactNode; links?: ReactNode; children?: ReactNode
 }) {
   useTitle(title === 'Championship' ? `Championship ${year}` : `${year} season`)
   const [attempt, setAttempt] = useState(0)
@@ -72,19 +72,18 @@ export function ChampionshipPage({ year, extras, title = 'Championship', links, 
       </div>
     </header>
     <Hold id={String(year)}>
-      <SeasonCards year={year} season={season} rounds={rounds} division={division} selectedTeam={selectedTeam} extras={extras} attempt={attempt} retry={retry}/>
+      <SeasonCards year={year} season={season} rounds={rounds} division={division} selectedTeam={selectedTeam} attempt={attempt} retry={retry}/>
       {children}
     </Hold>
   </main>
 }
 
 /** The cards of a season as of a round. */
-function SeasonCards({ year, season, rounds, division, selectedTeam, extras, attempt, retry }: {
+function SeasonCards({ year, season, rounds, division, selectedTeam, attempt, retry }: {
   year: number; season: SeasonState; rounds: Round[]; division: Division; selectedTeam?: string
-  extras?: Readonly<Record<string, RoundExtras>>; attempt: number; retry: () => void
+  attempt: number; retry: () => void
 }) {
   const current = rounds.at(-1), eventKey = current?.event.event_key
-  const extra = eventKey ? extras?.[eventKey] : undefined
   const entity = division === 'Constructors' ? 'constructor' : 'driver'
   const stats = useApi(signal => eventKey ? api.stats(year,entity,eventKey,signal) : Promise.resolve(null),
     [year,entity,eventKey,attempt])
@@ -98,7 +97,15 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, extras, att
     if (stats.status !== 'ok' || stats.data?.as_of.event_key !== eventKey || stats.data?.entity !== entity || division === 'Nations') return standings
     const counts = new Map(stats.data?.rows.map(r => [r.id, r.counts]))
     return standings.map(r => ({...r,stats:counts.get(r.id)}))
-  },[drivers,constructors,nations,division,rounds,selectedTeam,stats,eventKey,entity,extras])
+  },[drivers,constructors,nations,division,rounds,selectedTeam,stats,eventKey,entity])
+  const chances = useApi(signal => eventKey && year >= FIRST_FORECASTS ? titleChances(year,eventKey,signal) : Promise.resolve(null),[year,eventKey,attempt])
+  const odds = useMemo(() => {
+    if (chances.status !== 'ok' || !chances.data || chances.data.as_of?.event_key !== eventKey || division !== 'Drivers' && division !== 'Constructors') return undefined
+    const steps = teammateSteps(entries)
+    const side = chances.data[division === 'Drivers' ? 'drivers' : 'constructors'], decided = titleDecided(side)
+    return side.filter(o => o.can_win || o.chance > 0)
+      .map(o => ({ id: o.id, label: o.short, team: o.team, percent: o.chance * 100, text: decided ? String(Math.round(o.chance * 100)) : o.chance > .99 ? 'over 99' : o.chance < .01 ? '<1' : String(Math.round(o.chance * 100)), step: steps.get(o.id) ?? 0 }))
+  },[chances,entries,eventKey,division])
   const loading = season.status === 'loading'
   // the races after the round shown: published ones, then the calendar's
   const coming = [...season.rounds.slice(rounds.length).map(r => ({ round: r.event.round, name: r.event.name, code: r.event.circuit_code, sprint: r.event.has_sprint })), ...season.coming]
@@ -107,8 +114,7 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, extras, att
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
     {season.status === 'empty' && <p className="state empty">No standings published for the {year} season yet.</p>}
     <div className="champ-lead gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
-      <Leader entries={entries} rounds={rounds} coming={coming} division={division} year={year} loading={loading}
-        odds={division === 'Drivers' || division === 'Constructors' ? extra?.titleProbability?.[division] : undefined}/>
+      <Leader entries={entries} rounds={rounds} coming={coming} division={division} year={year} loading={loading} odds={odds}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>
     </div>
     <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={current?.engines}/>

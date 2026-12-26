@@ -34,7 +34,7 @@ type SeasonEnvelopeRoundsResponse struct {
 func (s *Store) SeasonEnvelopeRounds(ctx context.Context, season int) (SeasonEnvelopeRoundsResponse, error) {
 	out := SeasonEnvelopeRoundsResponse{Season: season, Columns: envelopeColumns, Rounds: []EnvelopeRound{}}
 	rows, err := s.pool.Query(ctx, `select session_id, event_key, round, session, measured, nullif(reason, '') from analysis.envelope_sessions_current
-		where season = $1 and not (event_key = any($2)) order by round, session`, season, sealed.Events)
+		where season = $1 and not (event_key = any($2)) order by round, session`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

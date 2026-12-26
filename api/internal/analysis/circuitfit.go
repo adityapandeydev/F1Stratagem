@@ -419,7 +419,7 @@ func (s *Store) CircuitFit(ctx context.Context, season int, asOf *string) (Circu
 		from analysis.corner_sessions_current c left join analysis.event_circuits_current e using (event_key)
 		left join ref.circuits r on r.id = e.circuit_id
 		where c.season = $1 and c.session = 'qualifying' and not (c.event_key = any($2)) and ($3::text is null or c.event_key <= $3)
-		order by c.event_key`, season, sealed.Events, asOf)
+		order by c.event_key`, season, sealed.Events(), asOf)
 	if err != nil {
 		return out, err
 	}

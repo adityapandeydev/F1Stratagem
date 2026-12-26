@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/aditya/f1stratagem/api/internal/circuits"
+	"github.com/aditya/f1stratagem/api/internal/clock"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -207,7 +208,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 			web.Fail(w, r, web.Errorf(http.StatusUnprocessableEntity, "invalid_season", "season must be a year from 1950"))
 			return
 		}
-		out, err := c.Season(r.Context(), season, time.Now().UTC())
+		out, err := c.Season(r.Context(), season, clock.Now())
 		if err != nil {
 			web.Fail(w, r, err)
 			return
@@ -224,7 +225,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 	c.icsRoutes(mux)
 	// the builder's venues with their climate by weekend and the rules
 	mux.HandleFunc("GET /api/v1/calendar/venues", func(w http.ResponseWriter, r *http.Request) {
-		out, err := c.Venues(r.Context(), time.Now().UTC())
+		out, err := c.Venues(r.Context(), clock.Now())
 		if err != nil {
 			web.Fail(w, r, err)
 			return
@@ -235,7 +236,7 @@ func (c *Calendar) Routes(mux *http.ServeMux) {
 	// the admin's "add calendar": check the official schedule now (a new season's first
 	// import is its planned calendar)
 	mux.Handle("POST /api/v1/admin/calendar/check", web.NoStore(auth.RequireAdmin(func(w http.ResponseWriter, r *http.Request) {
-		summary, err := c.Check(r.Context(), time.Now().UTC())
+		summary, err := c.Check(r.Context(), clock.Now())
 		if err != nil {
 			web.Fail(w, r, web.Errorf(http.StatusBadGateway, "calendar_check_failed", "%s", err.Error()))
 			return
@@ -251,8 +252,11 @@ const checkEvery = 7 * 24 * time.Hour
 // Keep checks the calendar now and then weekly until ctx ends, and keeps the season routes up to date hourly. A failed
 // check is retried at the next hourly look.
 func (c *Calendar) Keep(ctx context.Context) {
+	if clock.Replay() {
+		return // its calendar is the one it was made with
+	}
 	run := func() {
-		summary, err := c.Check(ctx, time.Now().UTC())
+		summary, err := c.Check(ctx, clock.Now())
 		if err != nil {
 			if ctx.Err() == nil {
 				slog.Warn("calendar check", "err", err, "summary", summary)

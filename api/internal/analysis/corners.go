@@ -215,7 +215,7 @@ func (s *Store) turnRecords(ctx context.Context, out *EventCornersResponse) erro
 		coalesce(t.team_id, ''), t.team_name, t.speed
 		from analysis.corner_turn_speeds_current t join analysis.corner_sessions_current c on c.session_id = t.session_id
 		where c.layout_id = $1 and c.event_key <= $2 and not (c.event_key = any($3))
-		order by t.turn, c.season, t.speed desc, c.event_key`, out.Layout, out.Event.EventKey, sealed.Events)
+		order by t.turn, c.season, t.speed desc, c.event_key`, out.Layout, out.Event.EventKey, sealed.Events())
 	if err != nil {
 		return err
 	}
@@ -398,7 +398,7 @@ func medianOf(v []float64) float64 {
 func (s *Store) SeasonCorners(ctx context.Context, season int) (SeasonCornersResponse, error) {
 	out := SeasonCornersResponse{Season: season, Circuits: []CircuitProfile{}}
 	rows, err := s.pool.Query(ctx, `select session_id, event_key, round, session, layout_id, measured, reason from analysis.corner_sessions_current
-		where season = $1 and not (event_key = any($2)) order by round, session`, season, sealed.Events)
+		where season = $1 and not (event_key = any($2)) order by round, session`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

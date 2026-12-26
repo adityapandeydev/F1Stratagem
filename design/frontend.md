@@ -247,10 +247,15 @@ times a second.
 All laps of a session lie on the same 10 m grid ([telemetry](analysis/telemetry.md#lap-traces)), so a point of the track is the same
 point for every lap.
 
-## Waiting for the prediction engine
+## Forecasts
 
-These are in place on their pages, disabled, with the reason: the race, pole and title forecasts on Weekend, and the title probability on
-Championship.
+The race, pole and title forecasts on Weekend and the title chances on Championship are read from the API as the
+[prediction engine](prediction-engine.md) published them. Each card says when its forecast was made and which sessions it knew.
+
+- One forecast per moment, from before the first practice to the final grid. The page opens on the newest; earlier ones stay selectable.
+- A forecast has a dry and a rain version. The expected one is shown first.
+- A forecast that could not be made in time is named with the reason. It is not made afterwards.
+- A forecast never changes once its session has started.
 
 ## Running
 

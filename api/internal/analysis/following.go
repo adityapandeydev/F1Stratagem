@@ -220,7 +220,7 @@ func (s *Store) SeasonFollowing(ctx context.Context, season int) (SeasonFollowin
 	// races held, and why one was left out or not traced
 	held := map[int]int{}
 	rows, err := s.pool.Query(ctx, `select season, round, event_key, measured, reason, traced, trace_reason from analysis.following_races_current
-		where season between $1 and $2 and not (event_key = any($3)) order by season, round`, followFrom, season, sealed.Events)
+		where season between $1 and $2 and not (event_key = any($3)) order by season, round`, followFrom, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -266,7 +266,7 @@ func (s *Store) SeasonFollowing(ctx context.Context, season int) (SeasonFollowin
 	var edges [][2]float64
 	seen := map[[2]float64]bool{}
 	rows, err = s.pool.Query(ctx, `select season, event_key, gap_from, gap_to, laps, sum_pct, sum_s from analysis.following_gaps_current
-		where season between $1 and $2 and not (event_key = any($3)) order by season, round, gap_from`, followFrom, season, sealed.Events)
+		where season between $1 and $2 and not (event_key = any($3)) order by season, round, gap_from`, followFrom, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -364,7 +364,7 @@ func (s *Store) SeasonFollowing(ctx context.Context, season int) (SeasonFollowin
 	}
 	parts := map[pkey][]followSum{}
 	rows, err = s.pool.Query(ctx, `select season, part, laps, sum_value from analysis.following_speeds_current
-		where season between $1 and $2 and not (event_key = any($3)) order by season, round`, season-1, season, sealed.Events)
+		where season between $1 and $2 and not (event_key = any($3)) order by season, round`, season-1, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

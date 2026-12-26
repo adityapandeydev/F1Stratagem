@@ -216,7 +216,7 @@ func (s *Store) declaredParts(ctx context.Context, season int) (map[string]int, 
 	rows, err := s.pool.Query(ctx, `select e.team_id, count(u.*) filter (where u.reason_group = 'performance')::int
 		from analysis.car_update_events_current e
 		left join analysis.car_updates_current u on u.event_key = e.event_key and u.team_id = e.team_id
-		where e.season = $1 and not (e.event_key = any($2)) group by 1`, season, sealed.Events)
+		where e.season = $1 and not (e.event_key = any($2)) group by 1`, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
@@ -240,7 +240,7 @@ func (s *Store) developView(ctx context.Context, season int, key, stored string,
 		select e.event_key, e.round, e.team_id, e.gap_pct, e.gap_s, e.published from analysis.cards_current c
 		join analysis.measure_events e on e.measure = c.measure and e.event_key = c.event_key and e.output_id = c.output_id
 		where c.measure = $1 and e.season = $2 and e.counted and not (e.event_key = any($3))
-		order by e.round, e.gap_pct, e.team_id`, stored, season, sealed.Events)
+		order by e.round, e.gap_pct, e.team_id`, stored, season, sealed.Events())
 	if err != nil {
 		return view, err
 	}

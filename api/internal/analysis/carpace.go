@@ -31,7 +31,7 @@ func (s *Store) noise(ctx context.Context, f *fullFit, season int) (noiseSet, er
 func (s *Store) starts(ctx context.Context, season int) (map[seatKey][]int, error) {
 	rows, err := s.pool.Query(ctx, `select distinct driver_id, constructor_id, split_part(event_key, '-', 2)::int
 		from analysis.event_results_current where season = $1 and session = 'race' and driver_id is not null and constructor_id is not null
-		  and not (event_key = any($2)) order by 3`, season, sealed.Events)
+		  and not (event_key = any($2)) order by 3`, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use super::results::{event_key, EventTable, Row};
 use crate::pipeline::fingerprint::sha256;
-use crate::pipeline::{is_sealed, DataVersions, Inputs, Product, Stage, Target};
+use crate::pipeline::{is_closed, DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 
 pub const RULES: &str = include_str!("../../../../packages/f1data/src/f1data/config/championship/scoring-rules.csv");
@@ -562,7 +562,7 @@ impl Product for Standings {
             let config = season_config(season, &rules, &penalties)?;
             for &(round, _) in races {
                 let key = event_key(season, round);
-                if is_sealed(&key) {
+                if is_closed(&key) {
                     continue;
                 }
                 let mut inputs: Inputs = s.event_versions(season, round);
@@ -702,7 +702,7 @@ pub fn check(data: &DataVersions) -> Result<(Vec<String>, bool)> {
         let mut official: BTreeMap<i64, (i64, Vec<(String, f64, String)>)> = BTreeMap::new();
         for i in 0..t.len() {
             let (Some(se), Some(r), Some(x)) = (season[i], round[i], id[i].clone()) else { continue };
-            if is_sealed(&event_key(se, r)) {
+            if is_closed(&event_key(se, r)) {
                 continue;
             }
             let e = official.entry(se).or_insert((r, vec![]));

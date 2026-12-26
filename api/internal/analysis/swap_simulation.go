@@ -173,7 +173,7 @@ type simulatedRace struct {
 func (s *Store) simulatedRaces(ctx context.Context, output int64, team, replaced, driver string, from int) ([]simulatedRace, error) {
 	rows, err := s.pool.Query(ctx, `select event_key, place_probs::float8[], retired_prob::float8, points::float8 from analysis.driver_swap_races
 		where output_id = $1 and team_id = $2 and replaced_id = $3 and driver_id = $4 and driver_season = $5 and not (event_key = any($6)) order by event_key`,
-		output, team, replaced, driver, from, sealed.Events)
+		output, team, replaced, driver, from, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
@@ -349,10 +349,10 @@ func (s *Store) compareWith(ctx context.Context, out *SwapSimulation, a SwapAsk,
 	real := SwapReal{Driver: p.ref(who)}
 	if round == nil {
 		err = s.pool.QueryRow(ctx, `select position, points from analysis.standings_current where season = $1 and championship = 'drivers' and entity_id = $2
-			and not (event_key = any($3)) order by round desc limit 1`, a.Season, who, sealed.Events).Scan(&real.Place, &real.Points)
+			and not (event_key = any($3)) order by round desc limit 1`, a.Season, who, sealed.Events()).Scan(&real.Place, &real.Points)
 	} else {
 		err = s.pool.QueryRow(ctx, `select position, coalesce(points, 0)::float8 from analysis.event_results_current where season = $1 and session = 'race' and driver_id = $2
-			and split_part(event_key, '-', 2)::int = $3 and not (event_key = any($4)) limit 1`, a.Season, who, *round, sealed.Events).Scan(&real.Place, &real.Points)
+			and split_part(event_key, '-', 2)::int = $3 and not (event_key = any($4)) limit 1`, a.Season, who, *round, sealed.Events()).Scan(&real.Place, &real.Points)
 	}
 	if err == nil {
 		out.Real = &real

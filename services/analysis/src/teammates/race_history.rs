@@ -316,7 +316,7 @@ pub fn load(archive: &Archive) -> Result<Vec<Race>> {
         }
     }
     let conditions: HashMap<String, String> =
-        crate::teammates::qualifying::read_csv(&crate::teammates::qualifying::history_dir(archive).join(CONDITIONS))?
+        crate::teammates::qualifying::read_csv(&crate::teammates::qualifying::history_dir().join(CONDITIONS))?
             .into_iter()
             .map(|r| (r["event"].clone(), r["condition"].clone()))
             .collect();
@@ -497,8 +497,7 @@ impl Product for TeammatesRaceHistory {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        let archive = Archive::locate(Some(data.root()))?;
-        let config = crate::teammates::qualifying::history_dir(&archive).join(CONDITIONS);
+        let config = crate::teammates::qualifying::history_dir().join(CONDITIONS);
         let config_version = sha256(&std::fs::read(&config)?);
         let mut inputs = Inputs::new();
         for t in INPUT_TABLES {

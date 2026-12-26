@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
+import { surname } from '../analysis/picked'
 import { getJson } from '../api/client'
 import type { CircuitRaces } from '../api/types/circuit-races'
+import type { WeekendForecast } from '../api/types/weekend-forecast'
 import type { WeekendStakes } from '../api/types/weekend-stakes'
 import { useApi, type ApiState } from '../api/useApi'
 import { colour, fmt } from '../championship/standings'
@@ -14,6 +16,7 @@ import { Shape } from '../ui/Shape'
 import { clockTime, dayTime, fromCircuitLocal, timeRange } from '../ui/time'
 import { tip } from '../ui/tip'
 import { sessionOver, type NextWeekend } from './calendar'
+import { favourites, percent } from './Forecasts'
 import { CLOCKS, trackDays, type Clock } from './Hero'
 import { isCurrent, isLive, trackState, type LiveSnapshot, type WeekendSoFar } from './live'
 import { RainDrawing, RainFigure } from './RainDrawing'
@@ -54,7 +57,7 @@ function soFarOf(snap: LiveSnapshot, soFar: WeekendSoFar | null): WeekendSoFar['
 }
 
 /** Every session of the weekend: how the finished ones ended, the one that runs, and time and rain of those to come. */
-export function Sessions({ next, snap, soFar, rains, shades, now, clock, setClock }: { next: NextWeekend; snap: LiveSnapshot | null; soFar: WeekendSoFar | null; rains: Rains; shades: Shades; now: number; clock: Clock; setClock: (c: Clock) => void }) {
+export function Sessions({ next, snap, soFar, rains, shades, now, clock, setClock, forecast }: { forecast?: WeekendForecast | null; next: NextWeekend; snap: LiveSnapshot | null; soFar: WeekendSoFar | null; rains: Rains; shades: Shades; now: number; clock: Clock; setClock: (c: Clock) => void }) {
   const { sessions, circuit } = next.weekend, zone = clock === 'Track time' ? circuit.timezone ?? undefined : undefined
   const running = snap && isCurrent(snap) ? snap.session : null, standing = running && soFarOf(snap!, soFar)
   return <section aria-labelledby="sessions-title">
@@ -66,19 +69,23 @@ export function Sessions({ next, snap, soFar, rains, shades, now, clock, setCloc
         const done = !on && (sessionOver(s, now) || !!got && now > Date.parse(s.start_utc)), rain = rains.get(s.start_utc), race = got?.type === 'Race'
         const gaps = got?.top.map(d => seconds(d.gap)) ?? [], when = dayTime(s.start_utc, { timeZone: zone, zone: false })
         const width = (k: number) => k === 0 ? 100 : gaps[k] == null ? 25 : Math.max(25, 100 - gaps[k]! * (race ? 3 : 57))
+        const kind = s.name === 'Race' ? 'race' : s.name === 'Qualifying' ? 'qualifying' : null, odds = kind && favourites(forecast, kind), three = !done && !on ? odds?.rows.slice(0, 3) : undefined
         return <div key={s.start_utc} className={`relative min-h-51 px-5 pt-5 pb-4.25 flex flex-col border-line not-first:border-l upto-1080:min-h-0 upto-1080:not-first:border-l-0 upto-1080:not-first:border-t ${on ? 'bg-[linear-gradient(180deg,rgb(255_60_90/17%),rgb(255_60_90/4%))]' : ''}`}>
-          {!done && !on && rain && <RainDrawing chance={rain.chance}/>}
+          {!done && !on && !three && rain && <RainDrawing chance={rain.chance}/>}
           <i className={`absolute inset-x-0 top-0 h-0.75 ${done ? 'bg-ink' : on ? 'bg-[linear-gradient(90deg,#ff4668,#ff8a3a)]' : i === sessions.findIndex(x => !sessionOver(x, now)) && !running ? 'bg-[linear-gradient(90deg,#ff5a2c,#ffb066)]' : 'bg-line'}`} aria-hidden="true"/>
           <div className="relative flex items-center justify-between"><h3 className="text-[18px] font-[680] tracking-[-.02em]">{s.name}</h3>
             <span className={`text-[11.5px] font-bold ${on ? 'text-[#ff7d95] light:text-[#c8102e]' : 'text-muted'}`}>{live ? 'Live' + (snap!.qualifying ? ` · ${partName(s.name, snap!.qualifying.part)}` : '') : on ? 'Starting' : done ? 'Done' : ''}</span></div>
-          <p className="relative mt-1 text-muted text-[12px] tabular-nums">{[when, (done || on) && got && got.air != null && `${Math.round(got.air)}°`, (done || on) && got && (got.wet ? 'wet' : 'dry')].filter(Boolean).join(' · ')}</p>
+          <p className="relative mt-1 text-muted text-[12px] tabular-nums">{[when, (done || on) && got && got.air != null && `${Math.round(got.air)}°`, (done || on) && got && (got.wet ? 'wet' : 'dry'), three && rain && `${rain.chance} % rain`].filter(Boolean).join(' · ')}</p>
           {got?.top.length && (done || on) ? <ol className="mt-3 [&&]:list-none">{got.top.map((d, k) => <li key={d.code} className="h-6.75 gap-2.25 grid grid-cols-[36px_1fr_64px] items-center text-[12.5px]" {...tip({ who: d.name, big: k && d.gap ? d.gap : d.best ?? undefined })}>
               <b>{d.code}</b><i className="tint h-1.25 rounded-[3px] bg-(--series)" style={{ ...colour(d.team, next.season, shades(d.code)), width: `${width(k)}%` }}/>
               <span className={`text-right tabular-nums ${k || race ? 'text-muted' : 'text-(color:--fastest) font-bold'}`}>{race ? k ? d.gap ?? '–' : live ? 'leads' : 'first' : k ? d.gap ?? '–' : d.best}</span></li>)}</ol>
+            : three ? <ol className="mt-3 [&&]:list-none">{three.map(({ driver: d, win }) => <li key={d.code} className="h-6.75 gap-2.25 grid grid-cols-[36px_1fr_64px] items-center text-[12.5px]" {...tip({ who: d.name, big: `${percent(win, 1)} %`, say: kind === 'race' ? 'chance to win' : 'chance of pole' })}>
+              <b>{d.code}</b><i className="tint h-1.25 rounded-[3px] bg-(--series)" style={{ ...colour(d.team, next.season, shades(d.code)), width: `${Math.max(4, win / three[0].win * 100)}%` }}/><span className="text-right tabular-nums text-muted">{percent(win)} %</span></li>)}</ol>
             : done ? <p className="mt-4 text-quiet text-[12.5px]">The timing feed was not received for this session</p>
             : on ? <p className="mt-4 text-quiet text-[12.5px]">No lap time yet</p>
             : <span className="mt-auto pt-6 flex"><RainFigure rain={rain}/></span>}
-          {got?.top.length && (done || on) ? <small className="mt-auto pt-2.5 text-quiet text-[11.5px]">{got.drivers} drivers · {got.laps} laps</small> : null}
+          {got?.top.length && (done || on) ? <small className="mt-auto pt-2.5 text-quiet text-[11.5px]">{kind === 'qualifying' && odds ? `Pole forecast had ${odds.rows.find(r => r.driver.code === got.top[0].code)?.driver.short ?? got.top[0].name} at ${percent(odds.rows.find(r => r.driver.code === got.top[0].code)?.win ?? 0)} %` : `${got.drivers} drivers · ${got.laps} laps`}</small>
+            : three ? <small className="mt-auto pt-2.5 text-quiet text-[11.5px]">{kind === 'race' ? `Chance to win${odds!.moment.route === 'after_grid' ? ', from the final grid' : ', before the final grid is known'}` : 'Chance of pole'}</small> : null}
         </div> })}
     </div>
   </section>
@@ -86,34 +93,6 @@ export function Sessions({ next, snap, soFar, rains, shades, now, clock, setCloc
 
 /** The race's day of the week at the circuit. */
 export const raceDay = (next: NextWeekend) => new Date(trackDays(next.weekend)[1]).toLocaleDateString(undefined, { weekday: 'long', timeZone: 'UTC' })
-
-/** The race forecast's card with its places, before a forecast is out. */
-export function RaceForecast({ day }: { day: string }) {
-  const zones = [['Win', 1, 'text-[#ffd66b] light:text-[#8a6d00]', 'bg-ink/8'], ['Podium', 2, '', 'bg-ink/5'], ['Points', 7, '', 'bg-ink/3'], ['No points', 12, '', '']] as const
-  return <section className="card"><header className="card-head"><div><p className="eyebrow">Race forecast</p><h2>How {day} could end</h2></div></header>
-    <div className="relative mt-2 overflow-hidden">
-      <div className="relative grid grid-cols-22 upto-760:w-[200%] pb-2" aria-hidden="true">
-        <div className="absolute inset-0 grid grid-cols-22">{zones.map(([t, n, , bg]) => <i key={t} style={{ gridColumn: `span ${n}` }} className={bg}/>)}</div>
-        {zones.map(([t, n, ink]) => <div key={t} style={{ gridColumn: `span ${n}` }} className="pt-2 px-1.5"><small className={`block text-[11.5px] font-bold uppercase whitespace-nowrap ${ink || 'text-muted'}`}>{t}</small></div>)}
-        <div className="col-span-22 grid grid-cols-22 mt-2">{Array.from({ length: 22 }, (_, i) => <span key={i} className={`text-center text-[12px] ${i < 10 ? 'text-ink' : 'text-quiet'}`}>{i + 1}</span>)}</div>
-        {[0, 1, 2, 3].map(r => <div key={r} className="col-span-22 grid grid-cols-22 mt-9 border-b border-line">{Array.from({ length: 22 }, (_, i) => <i key={i} className="mx-0.5 h-0.75 rounded-t-[2px] bg-ink/12"/>)}</div>)}
-      </div>
-      <Waiting below>Every driver’s chance of every place appears here with the first race forecast.</Waiting>
-    </div></section>
-}
-
-/** Who takes pole and who becomes champion, before a forecast is out. */
-export function SmallForecast({ kind }: { kind: 'pole' | 'title' }) {
-  const pole = kind === 'pole'
-  return <section className="card flex flex-col"><header className="card-head"><div><p className="eyebrow">{pole ? 'Qualifying forecast' : 'Title forecast'}</p><h2>{pole ? 'Who takes pole' : 'Who becomes champion'}</h2></div></header>
-    <div className="relative mt-2 flex-1 grid">
-      {pole ? <svg className="w-full h-full min-h-64" viewBox="0 0 600 256" preserveAspectRatio="none" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <rect key={i} x="0" y={i * 52} width="600" height="48" rx="10" className="fill-ink" opacity={.07 - i * .01}/>)}</svg>
-        : <div className="content-start gap-5 grid" aria-hidden="true"><i className="h-14.5 rounded-[10px] bg-ink/7"/>{[0, 1, 2, 3].map(i => <i key={i} className="h-6 rounded-[8px] bg-ink/4"/>)}</div>}
-      <Waiting>{pole ? 'The chance of pole, session by session, appears here with the first qualifying forecast.' : 'Every driver’s chance of the title, and how each winner here would change it, appears here with the first title forecast.'}</Waiting>
-    </div></section>
-}
-
-const Waiting = ({ children, below }: { children: ReactNode; below?: boolean }) => <p className={`absolute inset-x-0 bottom-0 ${below ? 'top-14' : 'top-0'} px-6 grid place-items-center text-center`}><span className="px-5 py-3 rounded-[14px] border border-line bg-canvas/85 text-muted text-[14px] max-w-[52ch] text-balance">{children}</span></p>
 
 const nth = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -146,13 +125,14 @@ export function TrackFacts({ circuit, place, day }: { circuit: string; place: st
 }
 
 /** What the weekend can change in the championship: points today and with a full weekend, and who can take the lead. */
-export function Stakes({ got, shades, season, day }: { got: ApiState<WeekendStakes>; shades: Shades; season: number; day: string }) {
+export function Stakes({ got, shades, season, day, forecast }: { forecast?: WeekendForecast | null; got: ApiState<WeekendStakes>; shades: Shades; season: number; day: string }) {
   const d = got.status === 'ok' ? got.data : null, can = d?.drivers.filter(x => x.can_lead) ?? []
   const shown = d ? d.drivers.slice(0, Math.min(6, Math.max(4, can.length))) : [], lo = shown.at(-1)?.points ?? 0, hi = (shown[0]?.points ?? 0) + (d?.most ?? 0), span = Math.max(1, hi - lo)
+  const expected = new Map(favourites(forecast, 'race')?.rows.map(r => [r.driver.id, r.points ?? 0]))
   const x = (v: number) => 4 + (v - lo) / span * 92
   const list = (names: string[]) => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
   const place = (p: number) => p > 10 ? 'outside the points' : ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][p] + ' or lower'
-  const family = (name: string) => name.split(' ').slice(1).join(' ') || name
+  const family = surname
   const lines: [string, ReactNode][] = !d || !can.length ? [] : [
     ...can.slice(0, 5).map((c): [string, ReactNode] => [family(c.name), c.position === 1 ? <><b>Keeps the lead</b> with a win{c.can_decide && ', and can be champion'}.</>
       : c.if_wins ? <><b>Takes the lead</b> with a win{c.if_wins.length > 0 && <> if {list(c.if_wins.map(f => `${family(f.name)} is ${place(f.place)}`))}</>}{c.can_decide && ', and can be champion'}.</>
@@ -163,15 +143,16 @@ export function Stakes({ got, shades, season, day }: { got: ApiState<WeekendStak
     table={shown.length ? sheet(d!.drivers, { Place: s => s.position, Driver: s => s.name, Team: s => s.team, Points: s => s.points, 'Points with a full weekend': s => s.points + d!.most, 'Can lead after it': s => s.can_lead }) : false}>
     {got.status === 'error' ? <p className="py-10 text-center text-muted text-[14px]">The standings after this race are on the Championship page.</p> : !d ? <Shape name="bars" rows={4} label="Loading the standings"/>
       : !shown.length ? <p className="my-auto py-10 text-center text-muted text-[14px]">The championship starts here: every driver has 0 points, and a win brings {fmt(d.win)}.</p> : <>
-      <ol className="mt-3 gap-3.5 grid [&&]:list-none">{shown.map(s => <li key={s.id} className="gap-3.5 grid grid-cols-[104px_minmax(0,1fr)] items-start text-[14px]" {...tip({ who: s.name, side: s.team, steps: [[fmt(s.points), 'today'], [fmt(s.points + d.most), d.sprint ? 'with sprint and race' : 'with a win']] })}>
+      <ol className="mt-3 gap-3.5 grid [&&]:list-none">{shown.map(s => <li key={s.id} className="gap-3.5 grid grid-cols-[104px_minmax(0,1fr)] items-start text-[14px]" {...tip({ who: s.name, side: s.team, steps: [[fmt(s.points), 'today'], ...(expected.has(s.id) ? [[fmt(Math.round(s.points + expected.get(s.id)!)), 'on average over the simulated races'] as const] : []), [fmt(s.points + d.most), d.sprint ? 'with sprint and race' : 'with a win']] })}>
         <b className="truncate leading-5.5">{family(s.name)}</b>
         <div className="tint relative h-10" style={colour(s.team, season, shades(s.code))}>
           <i className="absolute top-0 h-5.5 rounded-[11px] bg-(--series) opacity-28" style={{ left: `${x(s.points)}%`, width: `${x(s.points + d.most) - x(s.points)}%` }}/>
           <i className="absolute -top-0.25 -ml-3 size-6 rounded-circle bg-(--series)" style={{ left: `${x(s.points)}%` }}/>
+          {expected.has(s.id) && <><i className="absolute -top-0.75 h-7 w-0.75 -ml-px rounded-xs bg-ink" style={{ left: `${x(s.points + expected.get(s.id)!)}%` }}/><b className="absolute top-0.5 ml-2 text-[12px] font-[650] tabular-nums" style={{ left: `${x(s.points + expected.get(s.id)!)}%` }}>{Math.round(s.points + expected.get(s.id)!)}</b></>}
           <span className="absolute top-6.25 -translate-x-1/2 text-[12px] font-bold tabular-nums" style={{ left: `${x(s.points)}%` }}>{fmt(s.points)}</span>
           <span className="absolute top-6.25 -translate-x-full text-muted text-[12px] tabular-nums" style={{ left: `${x(s.points + d.most)}%` }}>{fmt(s.points + d.most)}</span>
         </div></li>)}</ol>
-      <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.</p>
+      <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.{expected.size > 0 && ' White mark: the points our simulated races give on average.'}</p>
       {lines.map(([who, what]) => <div key={who} className="py-3 gap-3.5 grid grid-cols-[106px_minmax(0,1fr)] items-baseline border-t border-line"><b className="text-[15px] truncate">{who}</b><p className="text-muted text-[13px] leading-[1.45] [&_b]:text-ink">{what}</p></div>)}</>}
     <span className="mt-auto"/>{shown.length > 0 && <Method m={weekendStakes}/>}
   </Card>

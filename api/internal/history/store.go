@@ -16,7 +16,7 @@ import (
 
 // sealed events are never served, whatever the database holds (the analysis service
 // never computes them; this is the second line). The list is in package sealed.
-var sealed = sealedpkg.Events
+func sealed() []string { return sealedpkg.Events() }
 
 // IsSealed reports whether an event key is sealed.
 func IsSealed(eventKey string) bool { return sealedpkg.Is(eventKey) }
@@ -77,7 +77,7 @@ func (s *Store) latestEvent(ctx context.Context, season int) (string, error) {
 	var key *string
 	err := s.pool.QueryRow(ctx, `
 		select max(event_key) from analysis.event_results_current
-		where `+notSealed+` and session = 'race' and ($2 = 0 or season = $2)`, sealed, season).Scan(&key)
+		where `+notSealed+` and session = 'race' and ($2 = 0 or season = $2)`, sealed(), season).Scan(&key)
 	if err != nil {
 		return "", err
 	}
@@ -119,7 +119,7 @@ func (s *Store) Seasons(ctx context.Context) (SeasonsResponse, error) {
 		       count(distinct event_key) filter (where session = 'race'),
 		       count(distinct event_key) filter (where session = 'sprint')
 		from analysis.event_results_current where `+notSealed+`
-		group by season order by season`, sealed)
+		group by season order by season`, sealed())
 	if err != nil {
 		return out, err
 	}
@@ -189,7 +189,7 @@ func (s *Store) seasonLeaders(ctx context.Context, seasons []SeasonSummary, idx 
 			  and r.session = 'race' and not (r.event_key = any($1))
 			order by r.event_key desc limit 1) t on true
 		where st.position = 1
-		order by st.season, st.championship, st.entity_id`, sealed)
+		order by st.season, st.championship, st.entity_id`, sealed())
 	if err != nil {
 		return err
 	}
@@ -230,7 +230,7 @@ func (s *Store) champions(ctx context.Context, season int, types ...string) (map
 	rows, err := s.pool.Query(ctx, `
 		select season, entity_type, entity_id, entity_name from analysis.stats_current
 		where scope = 'season' and titles > 0 and `+notSealed+` and ($2 = 0 or season = $2)
-		  and entity_type = any($3)`, sealed, season, types)
+		  and entity_type = any($3)`, sealed(), season, types)
 	if err != nil {
 		return nil, err
 	}
@@ -256,7 +256,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 		       coalesce(to_char(race_date, 'YYYY-MM-DD'), ''),
 		       coalesce((select country_code from ref.circuits c where c.id = r.circuit_id), '')
 		from analysis.event_results_current r
-		where `+notSealed+` and season = $2 and session = 'race' order by event_key`, sealed, season)
+		where `+notSealed+` and season = $2 and session = 'race' order by event_key`, sealed(), season)
 	if err != nil {
 		return out, err
 	}
@@ -279,7 +279,7 @@ func (s *Store) Season(ctx context.Context, season int) (SeasonResponse, error) 
 		return out, notFound("no events in %d", season)
 	}
 	flag := func(sql string, set func(*SeasonEvent)) error {
-		rows, err := s.pool.Query(ctx, sql, sealed, season)
+		rows, err := s.pool.Query(ctx, sql, sealed(), season)
 		if err != nil {
 			return err
 		}
@@ -358,7 +358,7 @@ func (s *Store) winners(ctx context.Context, where string, arg any) (map[string]
 		       coalesce(constructor_id, ''), coalesce(constructor_name, '')
 		from analysis.event_results_current
 		where `+notSealed+` and session = 'race' and position = 1 and `+where+`
-		order by event_key, driver_id`, sealed, arg)
+		order by event_key, driver_id`, sealed(), arg)
 	if err != nil {
 		return nil, err
 	}
@@ -383,7 +383,7 @@ func (s *Store) Standings(ctx context.Context, season int, championship, asOfPar
 	var latest *string
 	if err := s.pool.QueryRow(ctx, `
 		select max(event_key) from analysis.standings_current
-		where `+notSealed+` and season = $2 and championship = $3`, sealed, season, championship).Scan(&latest); err != nil {
+		where `+notSealed+` and season = $2 and championship = $3`, sealed(), season, championship).Scan(&latest); err != nil {
 		return out, err
 	}
 	if latest == nil {
@@ -433,7 +433,7 @@ func (s *Store) SeasonStats(ctx context.Context, season int, entity, asOfParam s
 		select distinct on (entity_id) entity_id, entity_name, event_key, `+countCols+`
 		from analysis.stats_current
 		where `+notSealed+` and entity_type = $2 and scope = 'season' and season = $3 and event_key <= $4
-		order by entity_id, event_key desc`, sealed, entity, season, asOf.EventKey)
+		order by entity_id, event_key desc`, sealed(), entity, season, asOf.EventKey)
 	if err != nil {
 		return out, err
 	}
@@ -455,7 +455,7 @@ func (s *Store) SeasonStats(ctx context.Context, season int, entity, asOfParam s
 		         row_number() over (partition by entity_id order by event_key desc) n
 		  from analysis.stats_current
 		  where `+notSealed+` and entity_type = $2 and scope = 'event' and season = $3 and event_key <= $4 and quali_n > 0) x
-		where n <= 5 group by entity_id`, sealed, entity, season, asOf.EventKey)
+		where n <= 5 group by entity_id`, sealed(), entity, season, asOf.EventKey)
 	if err != nil {
 		return out, err
 	}
@@ -524,7 +524,7 @@ func (s *Store) Event(ctx context.Context, key string) (EventResponse, error) {
 		        where `+notSealed+` and session = 'race' and event_key < $2),
 		       (select min(event_key) from analysis.event_results_current
 		        where `+notSealed+` and session = 'race' and event_key > $2)`,
-		sealed, key).Scan(&out.Previous, &out.Next)
+		sealed(), key).Scan(&out.Previous, &out.Next)
 	return out, err
 }
 
@@ -610,7 +610,7 @@ func (s *Store) span(ctx context.Context, column, id, asOf string) (first, last 
 	var a, b *string
 	if err = s.pool.QueryRow(ctx, `
 		select min(event_key), max(event_key) from analysis.event_results_current
-		where `+notSealed+` and `+column+` = $2 and event_key <= $3`, sealed, id, asOf).Scan(&a, &b); err != nil {
+		where `+notSealed+` and `+column+` = $2 and event_key <= $3`, sealed(), id, asOf).Scan(&a, &b); err != nil {
 		return
 	}
 	if a == nil {
@@ -629,7 +629,7 @@ func (s *Store) career(ctx context.Context, entity, id, asOf string) (Counts, er
 	err := s.pool.QueryRow(ctx, `
 		select `+countCols+` from analysis.stats_current
 		where `+notSealed+` and entity_type = $2 and entity_id = $3 and scope = 'career' and event_key <= $4
-		order by event_key desc limit 1`, sealed, entity, id, asOf).Scan(c.dest()...)
+		order by event_key desc limit 1`, sealed(), entity, id, asOf).Scan(c.dest()...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return c, nil
 	}
@@ -651,7 +651,7 @@ func (s *Store) seasons(ctx context.Context, entity, id, asOf string) ([]*season
 	rows, err := s.pool.Query(ctx, `
 		select distinct on (season) season, `+countCols+` from analysis.stats_current
 		where `+notSealed+` and entity_type = $2 and entity_id = $3 and scope = 'season' and event_key <= $4
-		order by season, event_key desc`, sealed, entity, id, asOf)
+		order by season, event_key desc`, sealed(), entity, id, asOf)
 	if err != nil {
 		return nil, err
 	}
@@ -672,7 +672,7 @@ func (s *Store) seasons(ctx context.Context, entity, id, asOf string) ([]*season
 	rows, err = s.pool.Query(ctx, `
 		select distinct on (season) season, position, position_text, points from analysis.standings_current
 		where `+notSealed+` and championship = $2 and entity_id = $3 and event_key <= $4
-		order by season, event_key desc`, sealed, entity+"s", id, asOf)
+		order by season, event_key desc`, sealed(), entity+"s", id, asOf)
 	if err != nil {
 		return nil, err
 	}
@@ -705,7 +705,7 @@ func (s *Store) seasons(ctx context.Context, entity, id, asOf string) ([]*season
 			where ` + notSealed + ` and constructor_id = $2 and event_key <= $3
 			group by season, driver_id order by season, first, driver_id`
 	}
-	rows, err = s.pool.Query(ctx, partnerSQL, sealed, id, asOf)
+	rows, err = s.pool.Query(ctx, partnerSQL, sealed(), id, asOf)
 	if err != nil {
 		return nil, err
 	}
@@ -739,7 +739,7 @@ func (s *Store) Driver(ctx context.Context, id, asOfParam string) (DriverRespons
 		select driver_id, driver_code, coalesce(driver_given_name, ''), coalesce(driver_family_name, ''), driver_nationality,
 		       to_char(driver_date_of_birth, 'YYYY-MM-DD')
 		from analysis.event_results_current where `+notSealed+` and driver_id = $2 and event_key <= $3
-		order by event_key desc, session limit 1`, sealed, id, asOf.EventKey).
+		order by event_key desc, session limit 1`, sealed(), id, asOf.EventKey).
 		Scan(&p.ID, &p.Code, &p.GivenName, &p.FamilyName, &p.Nationality, &p.DateOfBirth); err != nil {
 		return out, err
 	}
@@ -771,7 +771,7 @@ func (s *Store) Constructor(ctx context.Context, id, asOfParam string) (Construc
 	if err := s.pool.QueryRow(ctx, `
 		select constructor_id, coalesce(constructor_name, ''), constructor_nationality
 		from analysis.event_results_current where `+notSealed+` and constructor_id = $2 and event_key <= $3
-		order by event_key desc, session limit 1`, sealed, id, asOf.EventKey).Scan(&p.ID, &p.Name, &p.Nationality); err != nil {
+		order by event_key desc, session limit 1`, sealed(), id, asOf.EventKey).Scan(&p.ID, &p.Name, &p.Nationality); err != nil {
 		return out, err
 	}
 	if out.Career, err = s.career(ctx, "constructor", id, asOf.EventKey); err != nil {
@@ -800,7 +800,7 @@ func (s *Store) PublishedEvents(ctx context.Context, keys []string) (map[string]
 			union all
 			select event_key, season, round, race_name, circuit_id, race_date, 1
 			from analysis.qualifying_results_current where event_key = any($1)
-		) e where not (event_key = any($2)) order by event_key, priority`, keys, sealed)
+		) e where not (event_key = any($2)) order by event_key, priority`, keys, sealed())
 	if err != nil {
 		return nil, err
 	}

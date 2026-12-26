@@ -5,8 +5,9 @@ import { useApi } from '../api/useApi'
 import { useTitle } from '../ui/title'
 import { sessionOver, useNextWeekend } from '../weekend/calendar'
 import { comingWeekend, Hero, seasonOpening, type Clock } from '../weekend/Hero'
-import { isCurrent, useLive, useNow, useWeekendSoFar } from '../weekend/live'
-import { raceDay, RaceForecast, RaceHead, Sessions, SmallForecast, Stakes, TrackFacts } from '../weekend/RaceWeek'
+import { isCurrent, isLive, useLive, useNow, useWeekendSoFar } from '../weekend/live'
+import { PoleForecast, RaceForecast, TitleForecast, useForecast, useTitleChances } from '../weekend/Forecasts'
+import { raceDay, RaceHead, Sessions, Stakes, TrackFacts } from '../weekend/RaceWeek'
 import { useRains } from '../weekend/rain'
 import { SEASON_OPENING } from '../weekend/seasonOpening'
 import { shadesOf } from '../weekend/shades'
@@ -26,20 +27,24 @@ export function WeekendPage() {
   const season = own?.season, round = own?.weekend.round
   const stakes = useApi(async signal => started && season && round ? await getJson<WeekendStakes>(`/api/v1/seasons/${season}/rounds/${round}/stakes`, signal) : null, [started, season, round])
   const shades = useMemo(() => shadesOf(stakes.status === 'ok' ? stakes.data : null, snap), [stakes, snap])
+  const forecast = useForecast(started ? season : undefined, round), titles = useTitleChances(started ? season : undefined)
   useTitle(next?.weekend.name, 'Weekend')
   if (current || started) {
     const w = own?.weekend, coming = w?.sessions.find(s => Date.parse(s.start_utc) > now), at = coming ? { name: coming.name, at: Date.parse(coming.start_utc) } : null
     const session = current ? w?.sessions.find(s => s.name === snap.session.name) : w?.sessions.find(s => !sessionOver(s, now))
     // between two sessions the feed still holds the last one
     const shown = snap && (current || !!w && snap.event?.season === own!.season && snap.event.round === w.round) ? snap : null
+    const begun = (name: string) => { const s = sessions.find(s => s.name === name); return !!s && Date.parse(s.start_utc) <= now }
+    // places while qualifying or the race runs; the feed gives the first ten
+    const places = new Map(shown && isLive(shown) && ['Qualifying', 'Race'].includes(shown.session.name) ? shown.drivers.filter(d => d.position >= 1 && d.position <= 10).map(d => [d.code, d.position]) : [])
     return <main id="weekend" className="weekend gap-[clamp(16px,1.5vw,22px)] grid grid-cols-[minmax(0,1fr)]" aria-labelledby="weekend-title">
       <RaceHead snap={shown} next={own} lost={lost} coming={at}/>
       <Stage snap={shown} trails={trails} lag={lag} lost={lost} season={own?.season ?? snap?.event?.season} round={w?.round ?? snap?.event?.round} rain={session && rains.get(session.start_utc)} next={at} shades={shades}/>
       {own && w && <>
-        <div className="mt-3"><Sessions next={own} snap={shown} soFar={soFar?.sessions.some(s => Math.abs(Date.parse(s.start + 'Z') - Date.parse(sessions[0].start_utc)) < 6 * 86_400_000) ? soFar : null} rains={rains} shades={shades} now={now} clock={clock} setClock={setClock}/></div>
-        <RaceForecast day={raceDay(own)}/>
-        <div className="gap-[inherit] grid grid-cols-2 upto-960:grid-cols-[minmax(0,1fr)]"><SmallForecast kind="pole"/><TrackFacts circuit={w.circuit.id} place={w.circuit.locality} day={raceDay(own)}/>
-          {w.round && <Stakes got={stakes.status === 'ok' ? stakes.data ? { status: 'ok', data: stakes.data } : { status: 'loading' } : stakes} shades={shades} season={own.season} day={raceDay(own)}/>}<SmallForecast kind="title"/></div>
+        <div className="mt-3"><Sessions next={own} snap={shown} soFar={soFar?.sessions.some(s => Math.abs(Date.parse(s.start + 'Z') - Date.parse(sessions[0].start_utc)) < 6 * 86_400_000) ? soFar : null} rains={rains} shades={shades} now={now} clock={clock} setClock={setClock} forecast={forecast}/></div>
+        <RaceForecast day={raceDay(own)} forecast={forecast} shades={shades} season={own.season} now={places} started={begun('Race')}/>
+        <div className="gap-[inherit] grid grid-cols-2 upto-960:grid-cols-[minmax(0,1fr)]"><PoleForecast forecast={forecast} shades={shades} season={own.season} frozen={begun('Qualifying')} first={shown?.session.name === 'Qualifying' ? [...places].find(([, p]) => p === 1)?.[0] : undefined}/><TrackFacts circuit={w.circuit.id} place={w.circuit.locality} day={raceDay(own)}/>
+          {w.round && <Stakes got={stakes.status === 'ok' ? stakes.data ? { status: 'ok', data: stakes.data } : { status: 'loading' } : stakes} shades={shades} season={own.season} day={raceDay(own)} forecast={forecast}/>}<TitleForecast chances={titles} shades={shades} season={own.season} round={w.round} day={raceDay(own)}/></div>
       </>}
     </main>
   }

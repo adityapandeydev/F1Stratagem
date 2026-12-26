@@ -87,7 +87,7 @@ func (s *Store) SkillsEvent(ctx context.Context, m measure, event string) (Skill
 func (s *Store) SkillsDriver(ctx context.Context, m measure, id string, season int) (SkillsDriverResponse, error) {
 	rows, err := s.pool.Query(ctx, `select `+skillCols+` `+skillJoin+`
 		where s.kind = $1 and s.driver_id = $2 and ($3 = 0 or s.season = $3) and not (s.event_key = any($4))
-		order by s.event_key`, m.stored, id, season, sealed.Events)
+		order by s.event_key`, m.stored, id, season, sealed.Events())
 	if err != nil {
 		return SkillsDriverResponse{}, err
 	}

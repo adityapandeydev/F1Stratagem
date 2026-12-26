@@ -239,7 +239,7 @@ func (s *Store) SeasonFastest(ctx context.Context, season int, session string) (
 	out := SeasonFastestResponse{Season: season, Session: session, Races: []FastestRace{}}
 	rows, err := s.pool.Query(ctx, `select distinct l.event_key, coalesce(e.f1db_layout, '') from analysis.laps_current l
 		left join analysis.event_circuits_current e using (event_key)
-		where l.event_key like $1 and l.session = $2 and not (l.event_key = any($3)) order by 1`, itoa(season)+"-%", session, sealed.Events)
+		where l.event_key like $1 and l.session = $2 and not (l.event_key = any($3)) order by 1`, itoa(season)+"-%", session, sealed.Events())
 	if err != nil {
 		return out, err
 	}

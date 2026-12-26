@@ -122,7 +122,7 @@ func (s *Store) crewStops(ctx context.Context, season int) ([]crewStop, error) {
 		from `+stopsWithLong+` left join (select event_key, min(race_name) as name from analysis.event_results_current
 			where session = 'race' and season >= $1 group by 1) r on r.event_key = p.event_key
 		where p.session = 'race' and p.season between $1 and $2 and p.pit_lane_s is not null and not (p.event_key = any($3))
-		order by p.event_key, p.lap, p.pit_lane_s, p.driver_code`, crewsFrom, season, sealed.Events)
+		order by p.event_key, p.lap, p.pit_lane_s, p.driver_code`, crewsFrom, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +287,7 @@ func (s *Store) undercutOdds(ctx context.Context, season int) (UndercutOdds, err
 	rows, err := s.pool.Query(ctx, `
 		select u.gap_before_s, u.gap_after_s, u.second_lap - u.first_lap, e.circuit_id, coalesce(c.locality, ''), coalesce(e.f1db_layout, '')
 		from `+fairPairs+` u join analysis.event_circuits_current e using (event_key) left join ref.circuits c on c.id = e.circuit_id
-		where u.session = 'race' and u.season <= $1 and not (u.event_key = any($2)) order by u.season, u.event_key`, season, sealed.Events)
+		where u.session = 'race' and u.season <= $1 and not (u.event_key = any($2)) order by u.season, u.event_key`, season, sealed.Events())
 	if err != nil {
 		return UndercutOdds{}, err
 	}

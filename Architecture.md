@@ -71,11 +71,13 @@ flowchart TB
     runner -->|"claims jobs over HTTP"| api
     runner -->|"starts"| analysis
     runner -->|"starts"| f1data
+    runner -->|"starts"| pred
     f1data -->|"writes"| arc
     arc -->|"read"| analysis
     analysis -->|"publishes"| pg
     bridge -->|"a snapshot a second"| api
     arc -->|"read"| pred
+    pred -->|"forecasts, as files"| arc
 ```
 
 | Component | Path | Owns |
@@ -342,16 +344,19 @@ The prediction engine forecasts qualifying and races. It reads the archive, writ
 append-only ledger and runs from the command line. Its design is in [design/prediction-engine.md](design/prediction-engine.md);
 the files it hands to the rest of the system are defined in `contracts/import/v1`.
 
-It is not connected to the website. The parts that wait for it are shown in their place, disabled, with the reason:
+The website shows its forecasts, but never reads its files. After each forecast the engine writes documents, `manage forecasts` checks
+them against their contract and stores them in the schema `forecast`, and the API serves them from there:
 
-| Page | Waits for |
+| Page | Shows |
 |---|---|
-| Weekend | Qualifying and race forecasts |
-| Championship | Title probability |
+| Weekend | The race and qualifying forecast of every moment of the weekend, and the title chances |
+| Championship | The title chances after each race |
 
-Fan calendars do not wait: the engine races every circuit on every weekend after each real race weekend, from inputs the API writes
-(`manage simulation-inputs`), and the API adds up any calendar from the imported races ([design/calendar.md](design/calendar.md)). Nor does the
-driver swap: the analysis service simulates it itself on the engine's race simulator ([design/analysis/driver-swap.md](design/analysis/driver-swap.md)).
+The jobs of a race weekend start by themselves ([design/backend.md](design/backend.md#a-race-weekend)).
+
+For fan calendars the engine races every circuit on every weekend after each real race weekend, from inputs the API writes
+(`manage simulation-inputs`), and the API adds up any calendar from the imported races ([design/calendar.md](design/calendar.md)). The
+driver swap is simulated by the analysis service itself on the engine's race simulator ([design/analysis/driver-swap.md](design/analysis/driver-swap.md)).
 
 ## Verification
 

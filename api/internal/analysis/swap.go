@@ -409,7 +409,7 @@ func (s *Store) measuredPace(ctx context.Context, kind string, season int) (map[
 	if kind == "qualifying" {
 		arg = strconv.Itoa(season)
 	}
-	rows, err := s.pool.Query(ctx, q, arg, sealed.Events)
+	rows, err := s.pool.Query(ctx, q, arg, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
@@ -498,7 +498,7 @@ func (s *Store) people(ctx context.Context, season int) (*seasonPeople, error) {
 			constructor_id, coalesce(constructor_name, constructor_id), count(*)
 		from analysis.event_results_current where season = $1 and session = 'race' and driver_id is not null and constructor_id is not null
 		  and not (event_key = any($2))
-		group by 1, 2, 3, 4, 5, 6 order by min(event_key), count(*) desc`, season, sealed.Events)
+		group by 1, 2, 3, 4, 5, 6 order by min(event_key), count(*) desc`, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
@@ -535,7 +535,7 @@ func (s *Store) people(ctx context.Context, season int) (*seasonPeople, error) {
 	erows, err := s.pool.Query(ctx, `with last as (select max(event_key) e from analysis.group_standings_current where grouping = 'engine_builder' and season = $1
 			and not (event_key = any($2)))
 		select m->>'id', g.group_name from analysis.group_standings_current g join last on g.event_key = last.e
-		cross join lateral jsonb_array_elements(g.members) m where g.grouping = 'engine_builder'`, season, sealed.Events)
+		cross join lateral jsonb_array_elements(g.members) m where g.grouping = 'engine_builder'`, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}

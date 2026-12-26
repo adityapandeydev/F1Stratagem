@@ -465,7 +465,7 @@ func (s *Store) pointsSeasons(ctx context.Context, season int) ([]*psSeason, err
 		       coalesce(constructor_id, ''), coalesce(constructor_name, ''), position_text, coalesce(points, 0)::float8
 		from analysis.event_results_current
 		where `+notSealed+` and session = 'race' and ($2 = 0 or season = $2)
-		order by event_key, position nulls last, driver_id`, sealed, season)
+		order by event_key, position nulls last, driver_id`, sealed(), season)
 	if err != nil {
 		return nil, err
 	}
@@ -511,7 +511,7 @@ func (s *Store) pointsSeasons(ctx context.Context, season int) ([]*psSeason, err
 		union
 		select event_key, entity_id from analysis.stats_current
 		where `+notSealed+` and entity_type = 'driver' and scope = 'event' and fastest_laps > 0 and season < 2004 and ($2 = 0 or season = $2)
-		order by 1, 2`, sealed, season)
+		order by 1, 2`, sealed(), season)
 	if err != nil {
 		return nil, err
 	}
@@ -535,7 +535,7 @@ func (s *Store) pointsSeasons(ctx context.Context, season int) ([]*psSeason, err
 	}
 	rows, err = s.pool.Query(ctx, `
 		select season, round, entity_id, position, points::float8, gross_points::float8 from analysis.standings_current
-		where `+notSealed+` and championship = 'drivers' and ($2 = 0 or season = $2) order by season, round`, sealed, season)
+		where `+notSealed+` and championship = 'drivers' and ($2 = 0 or season = $2) order by season, round`, sealed(), season)
 	if err != nil {
 		return nil, err
 	}

@@ -40,7 +40,7 @@ func (s *Store) compareRecord(ctx context.Context, driver string, season int, as
 		var wins, podiums, poles, laps, out int
 		err := s.pool.QueryRow(ctx, `select starts, titles, wins, podiums, poles, fastest_laps, retirements from analysis.stats_current
 			where entity_type = 'driver' and entity_id = $1 and scope = $2 and event_key <= $3 and ($2 = 'career' or season = $4)
-			  and not (event_key = any($5)) order by event_key desc limit 1`, driver, scope, asOf, season, sealed.Events).
+			  and not (event_key = any($5)) order by event_key desc limit 1`, driver, scope, asOf, season, sealed.Events()).
 			Scan(&to.Starts, &to.Titles, &wins, &podiums, &poles, &laps, &out)
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return CompareRecord{}, err
@@ -50,7 +50,7 @@ func (s *Store) compareRecord(ctx context.Context, driver string, season int, as
 	}
 	err := s.pool.QueryRow(ctx, `select position, position_text from analysis.standings_current
 		where championship = 'drivers' and entity_id = $1 and season = $2 and event_key <= $3 and not (event_key = any($4))
-		order by event_key desc limit 1`, driver, season, asOf, sealed.Events).Scan(&out.Place, &out.PlaceText)
+		order by event_key desc limit 1`, driver, season, asOf, sealed.Events()).Scan(&out.Place, &out.PlaceText)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return CompareRecord{}, err
 	}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -161,7 +162,8 @@ func (c *Calendar) Rain(ctx context.Context, circuit string, at, now time.Time) 
 	if err != nil {
 		return out, err
 	}
-	if at.Sub(now) <= forecastFrom && lat != nil && lon != nil {
+	// a replay of a past weekend has no forecast to ask for: today's knows nothing of those hours
+	if !clock.Replay() && at.Sub(now) <= forecastFrom && lat != nil && lon != nil {
 		if f, err := c.forecast(ctx, circuit, *lat, *lon, now); err == nil {
 			from := at
 			if now.After(from) {
@@ -192,7 +194,7 @@ func (c *Calendar) rainRoute(mux *http.ServeMux) {
 			web.Fail(w, r, web.Errorf(http.StatusUnprocessableEntity, "invalid_at", "at must be a session start like 2027-03-14T15:00:00Z"))
 			return
 		}
-		out, err := c.Rain(r.Context(), r.PathValue("circuit"), at.UTC(), time.Now().UTC())
+		out, err := c.Rain(r.Context(), r.PathValue("circuit"), at.UTC(), clock.Now())
 		if err != nil {
 			web.Fail(w, r, err)
 			return

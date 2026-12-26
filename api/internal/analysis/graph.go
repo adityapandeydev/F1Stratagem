@@ -102,7 +102,7 @@ func (s *Store) seats(ctx context.Context, first int) ([]seatYear, map[string]st
 			constructor_id, coalesce(constructor_name, constructor_id), count(*)
 		from analysis.event_results_current where season >= $1 and session = 'race' and driver_id is not null and constructor_id is not null
 		  and not (event_key = any($2))
-		group by 1, 2, 3, 4, 5, 6 order by 1, 7 desc`, first, sealed.Events)
+		group by 1, 2, 3, 4, 5, 6 order by 1, 7 desc`, first, sealed.Events())
 	if err != nil {
 		return nil, nil, nil, nil, err
 	}
@@ -220,7 +220,7 @@ func (s *Store) SwapPeople(ctx context.Context) (SwapPeopleResponse, error) {
 // births: the drivers' dates of birth, those who raced from the first season on.
 func (s *Store) births(ctx context.Context, first int) (map[string]time.Time, error) {
 	rows, err := s.pool.Query(ctx, `select driver_id, max(driver_date_of_birth)::timestamp from analysis.event_results_current
-		where season >= $1 and driver_id is not null and driver_date_of_birth is not null and not (event_key = any($2)) group by 1`, first, sealed.Events)
+		where season >= $1 and driver_id is not null and driver_date_of_birth is not null and not (event_key = any($2)) group by 1`, first, sealed.Events())
 	if err != nil {
 		return nil, err
 	}

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/aditya/f1stratagem/api/internal/circuits"
+	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
@@ -29,11 +30,18 @@ const reviewedBasis = "reviewed"
 
 const (
 	FirstRatingsSeason = 2018
-	// AutoPublishedThrough: races of the seasons after it are published once the owner approves them, or by themselves
-	// PublishAfter after the race day.
-	AutoPublishedThrough = 2026
-	PublishAfter         = 5 * 24 * time.Hour
+	// PublishAfter: how long after the race day a race is published by itself (autoPublishedThrough).
+	PublishAfter = 5 * 24 * time.Hour
 )
+
+// autoPublishedThrough: races of the seasons after it are published once the owner approves them, or by themselves PublishAfter
+// after the race day. A replay of a weekend of 2026 waits as a weekend of 2027 does.
+func autoPublishedThrough() int {
+	if clock.Replay() {
+		return 2025
+	}
+	return 2026
+}
 
 // Review reasons and what each does to the category. The same reason always has the same effect.
 const (
@@ -289,10 +297,10 @@ func ratingsPublished(season int) error {
 	return nil
 }
 
-// published: whether the site shows a race: every race through AutoPublishedThrough; after it once approved, or by itself
+// published: whether the site shows a race: every race through autoPublishedThrough; after it once approved, or by itself
 // PublishAfter after the race day.
 func published(season int, approved *time.Time, date string, now time.Time) bool {
-	if season <= AutoPublishedThrough || approved != nil {
+	if season <= autoPublishedThrough() || approved != nil {
 		return true
 	}
 	day, err := time.Parse("2006-01-02", date)
@@ -304,7 +312,7 @@ func published(season int, approved *time.Time, date string, now time.Time) bool
 func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]controlRace, error) {
 	rows, err := s.pool.Query(ctx, `select distinct r.event_key, r.round, a.approved_at, coalesce(a.note, '')
 		from analysis.driver_ratings_current r left join app.rating_approvals a on a.event_key = r.event_key
-		where r.season = $1 and not (r.event_key = any($2)) order by r.round`, season, sealed.Events)
+		where r.season = $1 and not (r.event_key = any($2)) order by r.round`, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
@@ -326,7 +334,7 @@ func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]cont
 		if ev, err := s.history.EventByKey(ctx, r.EventKey); err == nil {
 			r.Name, r.Date, r.Code = ev.Name, ev.Date, circuits.Code(ev.CircuitID)
 		}
-		if r.Published = published(season, r.ApprovedAt, r.Date, time.Now()); r.Published || !public {
+		if r.Published = published(season, r.ApprovedAt, r.Date, clock.Now()); r.Published || !public {
 			out = append(out, r)
 		}
 	}

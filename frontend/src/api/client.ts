@@ -1,4 +1,5 @@
 // The API client: one typed function per route of contracts/api/v1. Types are generated (bun run gen:api).
+import type { TitleChances } from './types/title-chances'
 import type { AnalysisCatalog } from './types/analysis-catalog'
 import type { AnalysisPaceEvent } from './types/analysis-pace-event'
 import type { AnalysisPaceSeason } from './types/analysis-pace-season'
@@ -210,3 +211,7 @@ export const api = {
   driverCompare: (a: string, aSeason: number, b: string, bSeason: number, signal?: AbortSignal) =>
     getJson<DriverCompare>(`/api/v1/driver-compare${q({ a, a_season: String(aSeason), b, b_season: String(bSeason) })}`, signal),
 }
+
+/** The title chances after a race; null when none were worked out then. */
+export const titleChances = (season: number, asOf: string, signal?: AbortSignal): Promise<TitleChances | null> =>
+  getJson<TitleChances>(`/api/v1/seasons/${season}/title-chances?as_of=${asOf}`, signal).catch(e => { if (e instanceof ApiError && e.status === 404) return null; throw e })

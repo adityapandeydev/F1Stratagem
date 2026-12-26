@@ -11,26 +11,15 @@ pub mod fingerprint;
 pub mod plan;
 mod queue;
 pub mod run;
+pub mod seal;
 pub mod versions;
 
 use anyhow::Result;
 
 pub use fingerprint::{fingerprint, Inputs};
 pub use plan::{plan, PlanItem, Status};
+pub use seal::{is_closed, is_sealed};
 pub use versions::DataVersions;
-
-/// Rounds of a season that are sealed: never read, never computed.
-const SEALED: &[(i64, std::ops::RangeInclusive<i64>)] = &[(2026, 21..=23)];
-
-/// Whether an event (`2026-21`) is sealed.
-pub fn is_sealed(event_key: &str) -> bool {
-    let mut parts = event_key.split('-');
-    let (Some(Ok(season)), Some(Ok(round))) = (parts.next().map(str::parse::<i64>), parts.next().map(str::parse::<i64>))
-    else {
-        return false;
-    };
-    SEALED.iter().any(|(s, rounds)| *s == season && rounds.contains(&round))
-}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
@@ -147,15 +136,4 @@ pub fn products() -> Vec<Box<dyn Product>> {
         // last: reads the exact outputs of all six measurements by fingerprint
         Box::new(crate::tables::MeasurementTables::new()),
     ]
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn sealed_rounds() {
-        assert!(super::is_sealed("2026-21"));
-        assert!(super::is_sealed("2026-23"));
-        assert!(!super::is_sealed("2026-20"));
-        assert!(!super::is_sealed("2025-22"));
-    }
 }

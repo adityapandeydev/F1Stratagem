@@ -60,7 +60,7 @@ type ControlRatingsRace struct {
 }
 
 func (s *Store) controlSeasons(ctx context.Context) (ControlRatingsSeasons, error) {
-	out := ControlRatingsSeasons{Seasons: []int{}, AutoPublishedThrough: AutoPublishedThrough}
+	out := ControlRatingsSeasons{Seasons: []int{}, AutoPublishedThrough: autoPublishedThrough()}
 	rows, err := s.pool.Query(ctx, `select distinct season from analysis.driver_ratings_current where season >= $1 order by 1 desc`, FirstRatingsSeason)
 	if err != nil {
 		return out, err

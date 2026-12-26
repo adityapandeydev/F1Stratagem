@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -151,7 +152,7 @@ func (c *Calendar) icsRoutes(mux *http.ServeMux) {
 			web.Fail(w, r, web.Errorf(http.StatusUnprocessableEntity, "invalid_sessions", "sessions must be all, qualifying or race"))
 			return
 		}
-		now := time.Now().UTC()
+		now := clock.Now()
 		seasons, err := read(now)
 		if err != nil {
 			web.Fail(w, r, err)

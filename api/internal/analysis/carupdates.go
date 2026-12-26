@@ -114,13 +114,13 @@ func (s *Store) teamGaps(ctx context.Context, q string, args ...any) (map[string
 func (s *Store) SeasonCarUpdates(ctx context.Context, season int) (SeasonCarUpdatesResponse, error) {
 	out := SeasonCarUpdatesResponse{Season: season, Teams: []TeamUpdates{}}
 	quali, err := s.teamGaps(ctx, `select event_key, team_id, p_gap_pct from analysis.team_quali_pace_current
-		where season = $1 and session = 'qualifying' and counted and p_gap_pct is not null and not (event_key = any($2))`, season, sealed.Events)
+		where season = $1 and session = 'qualifying' and counted and p_gap_pct is not null and not (event_key = any($2))`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
 	race, err := s.teamGaps(ctx, `select t.event_key, t.team_id, t.gap_pct from analysis.race_pace_teams_current t
 		join analysis.race_event_sessions_current r on r.session_id = t.session_id and r.session = 'race'
-		where t.season = $1 and t.gap_pct is not null and not (t.event_key = any($2))`, season, sealed.Events)
+		where t.season = $1 and t.gap_pct is not null and not (t.event_key = any($2))`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -130,7 +130,7 @@ func (s *Store) SeasonCarUpdates(ctx context.Context, season int) (SeasonCarUpda
 			count(u.*) filter (where u.reason_group = 'reliability')::int, count(u.*) filter (where u.reason_group = 'other')::int
 		from analysis.car_update_events_current e
 		left join analysis.car_updates_current u on u.event_key = e.event_key and u.team_id = e.team_id
-		where e.season = $1 and not (e.event_key = any($2)) group by 1, 2, 3, 4 order by 2`, season, sealed.Events)
+		where e.season = $1 and not (e.event_key = any($2)) group by 1, 2, 3, 4 order by 2`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -231,7 +231,7 @@ func (s *Store) SeasonCarUpdates(ctx context.Context, season int) (SeasonCarUpda
 // teamParts is every team's declared components of a season by place on the car, most often first.
 func (s *Store) teamParts(ctx context.Context, season int) (map[string][]TeamPart, error) {
 	rows, err := s.pool.Query(ctx, `select team_id, component, reason_group, count(*)::int from analysis.car_updates_current
-		where season = $1 and not (event_key = any($2)) group by 1, 2, 3 order by 1, 2, 3`, season, sealed.Events)
+		where season = $1 and not (event_key = any($2)) group by 1, 2, 3 order by 1, 2, 3`, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}

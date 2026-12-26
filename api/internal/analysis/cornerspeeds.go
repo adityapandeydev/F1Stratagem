@@ -59,7 +59,7 @@ func (s *Store) CornerSpeeds(ctx context.Context, season int) (CornerSpeedsRespo
 			(array_agg(r.driver_number order by c.event_key desc))[1], (array_agg(coalesce(r.team_id, '') order by c.event_key desc))[1],
 			(array_agg(r.team_name order by c.event_key desc))[1], max(c.event_key)
 		from analysis.corner_run_laps_current r join analysis.corner_sessions_current c using (session_id)
-		where c.season = $1 and not (c.event_key = any($2)) group by 1 order by 1`, season, sealed.Events)
+		where c.season = $1 and not (c.event_key = any($2)) group by 1 order by 1`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

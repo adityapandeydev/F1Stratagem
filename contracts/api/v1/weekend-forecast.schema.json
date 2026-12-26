@@ -1,0 +1,225 @@
+{
+  "$defs": {
+    "Chances": {
+      "additionalProperties": false,
+      "properties": {
+        "high": {
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "low": {
+          "type": "integer"
+        },
+        "out": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "places": {
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "podium": {
+          "type": "number"
+        },
+        "points": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "ten": {
+          "type": "number"
+        },
+        "win": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "high",
+        "id",
+        "low",
+        "out",
+        "places",
+        "podium",
+        "points",
+        "ten",
+        "win"
+      ],
+      "type": "object"
+    },
+    "Driver": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "short": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "id",
+        "name",
+        "short",
+        "team"
+      ],
+      "type": "object"
+    },
+    "Moment": {
+      "additionalProperties": false,
+      "properties": {
+        "dry": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected": {
+          "type": "string"
+        },
+        "information_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "issued_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "rain_mm": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "route": {
+          "type": "string"
+        },
+        "short": {
+          "type": "string"
+        },
+        "simulated": {
+          "type": "integer"
+        },
+        "state": {
+          "type": "string"
+        },
+        "wet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "dry",
+        "expected",
+        "information_until",
+        "issued_at",
+        "label",
+        "rain_mm",
+        "route",
+        "short",
+        "simulated",
+        "state",
+        "wet"
+      ],
+      "type": "object"
+    },
+    "Version": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Chances"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "drivers"
+      ],
+      "type": "object"
+    },
+    "Weekend": {
+      "additionalProperties": false,
+      "properties": {
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Driver"
+          },
+          "type": "array"
+        },
+        "qualifying": {
+          "items": {
+            "$ref": "#/$defs/Moment"
+          },
+          "type": "array"
+        },
+        "race": {
+          "items": {
+            "$ref": "#/$defs/Moment"
+          },
+          "type": "array"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "drivers",
+        "qualifying",
+        "race",
+        "round",
+        "season"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/Weekend",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "weekend-forecast"
+}

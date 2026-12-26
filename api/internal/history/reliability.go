@@ -164,7 +164,7 @@ func (s *Store) reliability(ctx context.Context, season int) ([]relRow, error) {
 		join analysis.event_results_current r on r.event_key = b.event_key and r.session = 'race' and r.driver_id = b.driver_id
 			and r.constructor_id = b.constructor_id and r.car_number is not distinct from b.car_number
 		where not (b.event_key = any($1)) and ($2 = 0 or b.season in ($2, $2 - 1))
-		order by b.season, b.round, b.constructor_id, b.car_number, b.driver_id`, sealed, season)
+		order by b.season, b.round, b.constructor_id, b.car_number, b.driver_id`, sealed(), season)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (s *Store) reliabilitySeasons(ctx context.Context) ([]ReliabilitySeason, er
 		       count(*) filter (where part_group = 'systems'), count(*) filter (where part_group = 'drive'),
 		       count(*) filter (where part_group = 'chassis'), count(*) filter (where part_group = 'unnamed'),
 		       count(*) filter (where outcome = 'no_cause')
-		from analysis.reliability_current where `+notSealed+` group by season order by season`, sealed)
+		from analysis.reliability_current where `+notSealed+` group by season order by season`, sealed())
 	if err != nil {
 		return nil, err
 	}

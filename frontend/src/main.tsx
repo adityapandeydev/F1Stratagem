@@ -21,4 +21,5 @@ import './history/history.css'
 import './analysis/analysis.css'
 import './index.css'
 
+if (import.meta.env.DEV && import.meta.env.VITE_REPLAY) await (await import('./replay')).start()
 createRoot(document.getElementById('root')!).render(<StrictMode><RouterProvider router={router} /><TipLayer /></StrictMode>)

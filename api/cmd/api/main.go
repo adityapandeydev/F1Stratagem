@@ -15,6 +15,7 @@ import (
 
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
+	"github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/server"
 )
 
@@ -28,6 +29,9 @@ func main() {
 func run() error {
 	cfg, err := config.Load()
 	if err != nil {
+		return err
+	}
+	if err := sealed.Load(); err != nil {
 		return err
 	}
 	slog.SetDefault(slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: cfg.LogLevel})))
@@ -56,6 +60,11 @@ func run() error {
 		srv.Jobs.Maintain(ctx, func(format string, args ...any) { slog.Warn(fmt.Sprintf(format, args...)) })
 	})
 	workers.Go(func() { srv.Calendar.Keep(ctx) })
+	if cfg.WeekendJobs {
+		workers.Go(func() {
+			srv.Weekend.Keep(ctx, func(format string, args ...any) { slog.Info(fmt.Sprintf(format, args...)) })
+		})
+	}
 	workers.Go(func() {
 		t := time.NewTicker(time.Hour)
 		defer t.Stop()

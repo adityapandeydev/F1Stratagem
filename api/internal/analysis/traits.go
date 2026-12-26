@@ -106,7 +106,7 @@ func (s *Store) seasonTraits(ctx context.Context, f *fullFit, season int) (map[s
 		return diffs
 	}
 	query := func(q string) ([]obs, error) {
-		rows, err := s.pool.Query(ctx, q, season, sealed.Events)
+		rows, err := s.pool.Query(ctx, q, season, sealed.Events())
 		if err != nil {
 			return nil, err
 		}

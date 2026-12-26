@@ -12,13 +12,16 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/analysis"
 	"github.com/aditya/f1stratagem/api/internal/auth"
 	"github.com/aditya/f1stratagem/api/internal/calendar"
+	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
+	"github.com/aditya/f1stratagem/api/internal/forecast"
 	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/jobs"
 	"github.com/aditya/f1stratagem/api/internal/live"
 	"github.com/aditya/f1stratagem/api/internal/web"
+	"github.com/aditya/f1stratagem/api/internal/weekend"
 )
 
 type Server struct {
@@ -32,6 +35,8 @@ type Server struct {
 	Jobs *jobs.Service
 	// Calendar is the official calendar; main keeps it checked (Keep).
 	Calendar *calendar.Calendar
+	// Weekend is the race weekend's timetable; main keeps it (Keep) where the weekends' jobs are to start by themselves.
+	Weekend *weekend.Service
 }
 
 // New assembles the API with the default command registry.
@@ -80,6 +85,8 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 	jobsSvc.Routes(mux, cfg.RunnerToken)
 	// a visitor's driver swaps: 20 at once per address, then one every 5 seconds
 	an.SimulationRoutes(mux, jobsSvc, web.NewLimiter(5*time.Second, 20))
+	forecast.NewStore(pool).Routes(mux)
+	clock.Routes(mux)
 	live.New().Routes(mux, cfg.RunnerToken)
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		web.Fail(w, r, web.Errorf(http.StatusNotFound, "not_found", "no such route"))
@@ -94,5 +101,5 @@ func NewWith(cfg config.Config, pool *pgxpool.Pool, reg *commands.Registry) (*Se
 		web.CheckOrigin(cfg.AllowedOrigins),
 		web.WithTrustedProxies(cfg.TrustedProxies),
 	)
-	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache, Jobs: jobsSvc, Calendar: cal}, nil
+	return &Server{Handler: h, Auth: authSvc, Version: version, Cache: cache, Jobs: jobsSvc, Calendar: cal, Weekend: weekend.New(pool, jobsSvc)}, nil
 }

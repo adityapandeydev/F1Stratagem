@@ -545,6 +545,18 @@ func (s *Service) Finish(ctx context.Context, id int64, h Holder, o Outcome) (jo
 	return job, err
 }
 
+// worthRetrying: another attempt can help. Of a command that runs once, only a job that ended without an exit status is tried again.
+func (s *Service) worthRetrying(command string, code *int) bool {
+	cmd, ok := s.reg.Get(command)
+	return !ok || !cmd.Once || code == nil
+}
+
+// partial: the job did what it could, so what follows it starts.
+func (s *Service) partial(command string, code *int) bool {
+	cmd, ok := s.reg.Get(command)
+	return ok && code != nil && slices.Contains(cmd.Partial, *code)
+}
+
 func isUniqueViolation(err error) bool {
 	var pgErr interface{ SQLState() string }
 	return errors.As(err, &pgErr) && pgErr.SQLState() == "23505"
@@ -589,7 +601,7 @@ func (s *Service) finishOnce(ctx context.Context, id int64, h Holder, o Outcome)
 			status = "cancelled"
 		case ok:
 			status = "succeeded"
-		case cur.Attempt < cur.MaxAttempts:
+		case cur.Attempt < cur.MaxAttempts && s.worthRetrying(cur.Command, o.ExitCode):
 			// an identical job already queued does this work: this one is not requeued
 			twin = nil
 			if err := tx.QueryRow(ctx, `
@@ -611,7 +623,7 @@ func (s *Service) finishOnce(ctx context.Context, id int64, h Holder, o Outcome)
 				run_after = case when $6 then now() + make_interval(secs => retry_delay_s) else run_after end,
 				finished_at = case when $6 then null else now() end
 			where id = $1 returning `+jobCols, id, status, code, summary, errText, requeue))
-		if err != nil || status != "succeeded" {
+		if err != nil || status != "succeeded" && !(status == "failed" && s.partial(cur.Command, o.ExitCode)) {
 			return err
 		}
 		followed, err = s.followUps(ctx, tx, job)
@@ -646,10 +658,7 @@ func (s *Service) followUps(ctx context.Context, tx pgx.Tx, parent *Job) ([]stri
 		if !ok {
 			continue
 		}
-		args := f.Args
-		if args == nil {
-			args = map[string]string{}
-		}
+		args := f.Request(parent.Args)
 		key := dedupeKey(next, args, nil)
 		// insert, else join the queued twin; a twin claimed in between is no longer
 		// queued, so the next round inserts

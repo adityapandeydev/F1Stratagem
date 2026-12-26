@@ -30,6 +30,7 @@ impl Archive {
             (None, None) => Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data"),
         };
         ensure!(root.join("sessions").is_dir(), "no archive at {}", root.display());
+        crate::pipeline::seal::load(&root)?;
         Ok(Self { root })
     }
 

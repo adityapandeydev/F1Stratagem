@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use anyhow::{Context, Result};
 
 use crate::pipeline::fingerprint::sha256;
-use crate::pipeline::{is_sealed, DataVersions, Inputs, Product, Stage, Target};
+use crate::pipeline::{is_closed, DataVersions, Inputs, Product, Stage, Target};
 use crate::table::Table;
 
 /// Columns every classification has, in this order (also the order they are hashed in).
@@ -112,7 +112,7 @@ impl EventTable {
             for i in 0..t.len() {
                 let (Some(s), Some(r)) = (season[i], round[i]) else { continue };
                 let key = event_key(s, r);
-                if is_sealed(&key) {
+                if is_closed(&key) {
                     continue;
                 }
                 events.entry(key).or_default().push(cols.iter().map(|c| c[i].clone()).collect());

@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
 
@@ -33,10 +34,14 @@ type Command struct {
 	Help string `json:"help"`
 	Args []Arg  `json:"args"`
 	// Group: at most one running job per group ("" = no limit).
-	Group       string        `json:"group"`
-	MaxAttempts int           `json:"max_attempts"`
-	RetryDelay  time.Duration `json:"-"`
-	Timeout     time.Duration `json:"-"`
+	Group       string `json:"group"`
+	MaxAttempts int    `json:"max_attempts"`
+	// Once: an exit status is final, only a job that was lost (its runner stopped) is tried again.
+	Once bool `json:"-"`
+	// Partial are exit statuses of a job that did a part and left the rest for later: it failed, and what follows starts all the same.
+	Partial    []int         `json:"-"`
+	RetryDelay time.Duration `json:"-"`
+	Timeout    time.Duration `json:"-"`
 	// Argv builds the program and its arguments from validated args; root is the
 	// repository root on the runner's machine.
 	Argv func(root string, args map[string]string) []string `json:"-"`
@@ -56,6 +61,22 @@ type Command struct {
 type FollowUp struct {
 	Command string            `json:"command"`
 	Args    map[string]string `json:"args"`
+	// Carry hands arguments of the job on: the follow-up's argument -> the job's, left out when the job has none.
+	Carry map[string]string `json:"carry"`
+}
+
+// Request is the follow-up's arguments after a job with these.
+func (f FollowUp) Request(job map[string]string) map[string]string {
+	args := map[string]string{}
+	for k, v := range f.Args {
+		args[k] = v
+	}
+	for to, from := range f.Carry {
+		if v, ok := job[from]; ok {
+			args[to] = v
+		}
+	}
+	return args
 }
 
 type Registry struct {
@@ -90,12 +111,40 @@ func New(cmds ...Command) *Registry {
 	for _, c := range r.byName {
 		for _, f := range c.Then {
 			next, ok := r.byName[f.Command]
-			if !ok || next.Validate(f.Args) != nil {
+			if !ok || !c.canFollow(f, next) {
 				panic("commands: " + c.Name + " is followed by an invalid request for " + f.Command)
 			}
 		}
 	}
 	return r
+}
+
+// canFollow: every argument handed on exists on both sides, and the follow-up always gets those it needs.
+func (c *Command) canFollow(f FollowUp, next *Command) bool {
+	arg := func(cmd *Command, name string) *Arg {
+		if i := slices.IndexFunc(cmd.Args, func(a Arg) bool { return a.Name == name }); i >= 0 {
+			return &cmd.Args[i]
+		}
+		return nil
+	}
+	for name := range f.Args {
+		if arg(next, name) == nil {
+			return false
+		}
+	}
+	for to, from := range f.Carry {
+		if arg(next, to) == nil || arg(c, from) == nil {
+			return false
+		}
+	}
+	for _, a := range next.Args {
+		_, fixed := f.Args[a.Name]
+		carried := f.Carry[a.Name] != "" && arg(c, f.Carry[a.Name]).Required
+		if a.Required && !fixed && !carried {
+			return false
+		}
+	}
+	return len(f.Carry) > 0 || next.Validate(f.Args) == nil
 }
 
 func (r *Registry) Get(name string) (*Command, bool) {
@@ -171,6 +220,17 @@ func exe(name string) string {
 	return name
 }
 
+// manageBin is the API's administration program (make api-build).
+func manageBin(root string) string { return filepath.Join(root, "api", "bin", exe("manage")) }
+
+// dataRoot is the data archive the commands work on: F1_DATA_ROOT, else the repository's.
+func dataRoot(root string) string {
+	if p := os.Getenv("F1_DATA_ROOT"); p != "" {
+		return p
+	}
+	return filepath.Join(root, "data")
+}
+
 // analysisBin is the analysis service's release build.
 func analysisBin(root string) string {
 	return filepath.Join(root, "services", "analysis", "target", "release", exe("analysis"))
@@ -190,6 +250,7 @@ func Analysis() []Command {
 			Name: "analysis.generate",
 			Help: "Compute and publish every analysis output whose inputs or algorithm changed (local database; the cloud copy only when asked).",
 			Args: []Arg{{Name: "kind", Help: "only outputs of this kind (e.g. standings)", Pattern: `[a-z]+(\.[a-z]+)*`},
+				{Name: "only", Help: "results: only the outputs made from results and standings", Pattern: `results|all`},
 				{Name: "cloud", Help: "also copy the database to the cloud after publishing (default no)", Pattern: `yes|no`}},
 			Group:       GroupArchive,
 			MaxAttempts: 2,
@@ -199,6 +260,11 @@ func Analysis() []Command {
 				argv := []string{analysisBin(root), "generate"}
 				if k, ok := a["kind"]; ok {
 					argv = append(argv, "--kind", k)
+				}
+				if a["only"] == "results" {
+					for _, k := range []string{"results", "standings", "stats", "teammates.h2h"} {
+						argv = append(argv, "--kind", k)
+					}
 				}
 				if a["cloud"] != "yes" {
 					argv = append(argv, "--no-cloud-sync")
@@ -258,18 +324,19 @@ func Swaps() []Command {
 
 // F1data are the data download commands (packages/f1data), the archive's only writers.
 func F1data() []Command {
-	const source = `fastf1|jolpica|openmeteo|fia`
+	const source = `fastf1|jolpica|openmeteo|rain|fia|f1db|facts`
 	return []Command{
 		{
 			Name: "f1data.race-download",
 			Help: "Download everything the archive keeps for one race weekend (and the one before it), " +
-				"rebuild the reference, then update the analysis.",
+				"rebuild the reference, then update the analysis. In a replay: bring its data to the clock.",
 			Args: []Arg{
 				{Name: "event", Help: "season and round, e.g. 2027-05", Pattern: `\d{4}-\d{2}`, Required: true},
 				{Name: "sources", Help: "only these sources, comma-separated (default: all)",
 					Pattern: `(` + source + `)(,(` + source + `))*`},
 				{Name: "previous", Help: "also the event before it (default yes)", Pattern: `yes|no`},
 				{Name: "refresh_results", Help: "fetch the classified sessions again first (a corrected result)", Pattern: `yes|no`},
+				{Name: "analysis", Help: "what to compute afterwards: all (default), or only the results", Pattern: `all|results`},
 			},
 			Check:       checkRaceDownload,
 			Group:       GroupArchive,
@@ -277,6 +344,9 @@ func F1data() []Command {
 			RetryDelay:  15 * time.Minute, // a provider down or a FastF1 hourly limit; every step resumes
 			Timeout:     12 * time.Hour,
 			Argv: func(_ string, a map[string]string) []string {
+				if clock.Replay() {
+					return atClock([]string{predictorPython(), "-m", "predictor", "weekend", "rehearsal-fetch", a["event"]})
+				}
 				argv := []string{f1dataPython(), "-m", "f1data", "race", "download", a["event"]}
 				if s, ok := a["sources"]; ok {
 					argv = append(append(argv, "--sources"), strings.Split(s, ",")...)
@@ -290,7 +360,7 @@ func F1data() []Command {
 				return argv
 			},
 			Progress: regexp.MustCompile(`step (\d+) of (\d+)`),
-			Then:     []FollowUp{{Command: "analysis.generate"}},
+			Then:     []FollowUp{{Command: "analysis.generate", Carry: map[string]string{"only": "analysis"}}},
 		},
 	}
 }
@@ -303,7 +373,8 @@ func checkRaceDownload(a map[string]string) error {
 	if round, _ := strconv.Atoi(a["event"][5:]); round < 1 {
 		return fmt.Errorf("event %s: rounds start at 1", a["event"])
 	}
-	if season := a["event"][:4]; sealed.Season(season) {
+	// a replay brings in its own copies, one session at a time
+	if season := a["event"][:4]; !clock.Replay() && sealed.Season(season) {
 		return fmt.Errorf("season %s has sealed events: no download may run in it until they are unsealed", season)
 	}
 	return nil
@@ -318,5 +389,123 @@ func f1dataPython() string {
 	return "python"
 }
 
+// atClock tells a predictor command the time of a replay.
+func atClock(argv []string) []string {
+	if clock.Replay() {
+		return append(argv, "--now", clock.Now().Format(clock.Layout))
+	}
+	return argv
+}
+
+// predictorPython is the interpreter with the predictor installed (PREDICTOR_PYTHON), else f1data's.
+func predictorPython() string {
+	if p := os.Getenv("PREDICTOR_PYTHON"); p != "" {
+		return p
+	}
+	return f1dataPython()
+}
+
+// TryLater is the exit status of a forecast or score whose source did not answer: the same command again brings the rest.
+const TryLater = 75
+
+const eventPattern = `\d{4}-\d{2}`
+
+// Forecasts are the commands around a race weekend's forecasts: made and scored by the predictor, then stored for the site. The
+// predictor's work belongs to the archive's group: it reads the archive, and its own downloads write it.
+func Forecasts() []Command {
+	event := Arg{Name: "event", Help: "season and round, e.g. 2027-05", Pattern: eventPattern, Required: true}
+	threads := os.Getenv("RAYON_NUM_THREADS")
+	if threads == "" {
+		threads = "10"
+	}
+	weekend := func(action string, target func(a map[string]string) string) func(string, map[string]string) []string {
+		return func(_ string, a map[string]string) []string {
+			return atClock([]string{predictorPython(), "-m", "predictor", "weekend", action, target(a)})
+		}
+	}
+	ofEvent := func(a map[string]string) string { return a["event"] }
+	predictor := func(c Command) Command {
+		c.Args, c.Group = []Arg{event}, GroupArchive
+		c.Env = []string{"RAYON_NUM_THREADS=" + threads, "PYTHONUNBUFFERED=1", "PYTHONUTF8=1"}
+		return c
+	}
+	publish := FollowUp{Command: "forecasts.publish", Carry: map[string]string{"event": "event"}}
+	return []Command{
+		predictor(Command{
+			Name:        "predictor.capture",
+			Help:        "Bring in what a weekend's sessions left behind and forecast every moment that is due.",
+			MaxAttempts: 2,
+			RetryDelay:  time.Minute,
+			Once:        true, // the weekend's timetable asks again
+			Partial:     []int{TryLater},
+			Timeout:     8 * time.Hour,
+			Argv:        weekend("capture", ofEvent),
+			Then:        []FollowUp{publish},
+		}),
+		predictor(Command{
+			Name:        "predictor.score",
+			Help:        "After the race: compare the weekend's forecasts with what happened and learn from it, then the titles.",
+			MaxAttempts: 2,
+			RetryDelay:  time.Minute,
+			Once:        true,
+			Timeout:     8 * time.Hour,
+			Argv:        weekend("score", ofEvent),
+			Then:        []FollowUp{{Command: "predictor.titles", Carry: map[string]string{"event": "event"}}},
+		}),
+		predictor(Command{
+			Name:        "predictor.titles",
+			Help:        "Who becomes champion, from the standings as they are and every race left.",
+			MaxAttempts: 2,
+			RetryDelay:  time.Minute,
+			Timeout:     time.Hour,
+			Argv:        weekend("titles", func(a map[string]string) string { return a["event"][:4] }),
+			Then:        []FollowUp{publish},
+		}),
+		{
+			Name:        "forecasts.publish",
+			Help:        "Store a weekend's forecasts, scores and title chances for the site.",
+			Args:        []Arg{event},
+			MaxAttempts: 3,
+			RetryDelay:  time.Minute,
+			Timeout:     15 * time.Minute,
+			Argv: func(root string, a map[string]string) []string {
+				return []string{manageBin(root), "forecasts", a["event"]}
+			},
+		},
+		{
+			Name:        "predictor.calendar",
+			Help:        "After a race: the races of fan calendars with today's cars, every circuit on every weekend.",
+			Args:        []Arg{event},
+			Group:       GroupArchive,
+			MaxAttempts: 2,
+			RetryDelay:  time.Minute,
+			Timeout:     2 * time.Hour,
+			Env:         []string{"RAYON_NUM_THREADS=" + threads, "PYTHONUNBUFFERED=1", "PYTHONUTF8=1"},
+			Argv: func(root string, a map[string]string) []string {
+				return []string{predictorPython(), "-m", "predictor", "calendar", "simulate", a["event"], "--out", calendarFolder(root)}
+			},
+			Then: []FollowUp{{Command: "calendar.import"}},
+		},
+		{
+			Name:        "calendar.import",
+			Help:        "Replace the races of fan calendars by those made last.",
+			MaxAttempts: 2,
+			RetryDelay:  time.Minute,
+			Timeout:     15 * time.Minute,
+			Argv: func(root string, _ map[string]string) []string {
+				return []string{manageBin(root), "calendar-races", filepath.Join(calendarFolder(root), "calendar-races.json")}
+			},
+		},
+	}
+}
+
+// calendarFolder is where the simulated races of fan calendars are written before their import.
+func calendarFolder(root string) string {
+	return filepath.Join(dataRoot(root), "simulations", "calendar")
+}
+
+// PredictorPython is the interpreter with the predictor installed.
+func PredictorPython() string { return predictorPython() }
+
 // Default is the registry the API and runner use.
-func Default() *Registry { return New(slices.Concat(Analysis(), Swaps(), F1data())...) }
+func Default() *Registry { return New(slices.Concat(Analysis(), Swaps(), F1data(), Forecasts())...) }

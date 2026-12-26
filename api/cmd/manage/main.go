@@ -7,6 +7,11 @@
 //	                         (the circuits and their climate, for the simulation of fan calendars)
 //	manage calendar-races <file>
 //	                         (the simulated races of fan calendars, calendar-races.json of the predictor: replaces those before)
+//	manage forecasts <event> (a weekend's forecasts, scores and title chances, asked of the predictor and stored)
+//	manage weekend-report <event>
+//	                         (the steps of a weekend's timetable and how long their jobs took)
+//	manage replay <event> [step]
+//	                         (with REPLAY_ROOT set: goes through a past weekend's timetable, up to a step or to its end)
 package main
 
 import (
@@ -15,13 +20,18 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/auth"
 	"github.com/aditya/f1stratagem/api/internal/calendar"
+	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/db"
+	"github.com/aditya/f1stratagem/api/internal/forecast"
+	"github.com/aditya/f1stratagem/api/internal/jobs"
 	"github.com/aditya/f1stratagem/api/internal/simulation"
+	"github.com/aditya/f1stratagem/api/internal/weekend"
 )
 
 func main() {
@@ -41,8 +51,12 @@ func run(args []string) error {
 	setRole := len(args) == 3 && args[0] == "set-role"
 	calendarCheck := len(args) == 1 && args[0] == "calendar-check"
 	calendarRaces := len(args) == 2 && args[0] == "calendar-races"
-	if !setRole && !calendarCheck && !calendarRaces {
-		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage admin-password | manage simulation-inputs <folder> | manage calendar-races <file>")
+	forecasts := len(args) == 2 && args[0] == "forecasts"
+	report := len(args) == 2 && args[0] == "weekend-report"
+	replay := (len(args) == 2 || len(args) == 3) && args[0] == "replay"
+	if !setRole && !calendarCheck && !calendarRaces && !forecasts && !report && !replay {
+		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage admin-password | manage simulation-inputs <folder> | " +
+			"manage calendar-races <file> | manage forecasts <event> | manage weekend-report <event> | manage replay <event> [step]")
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -65,6 +79,20 @@ func run(args []string) error {
 			fmt.Println(summary)
 		}
 		return err
+	}
+	if forecasts {
+		summary, err := forecast.Publish(ctx, pool, commands.PredictorPython(), args[1])
+		if err == nil {
+			fmt.Println(summary)
+		}
+		return err
+	}
+	if report || replay {
+		w := weekend.New(pool, jobs.New(pool, commands.Default()))
+		if report {
+			return w.Report(ctx, os.Stdout, args[1])
+		}
+		return w.Replay(ctx, os.Stdout, args[1], strings.Join(args[2:], ""))
 	}
 	if err := auth.SetRole(ctx, pool, args[1], args[2]); err != nil {
 		return err

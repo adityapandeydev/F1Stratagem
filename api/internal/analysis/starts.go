@@ -175,7 +175,7 @@ func (s *Store) SeasonStarts(ctx context.Context, season int) (SeasonStartsRespo
 		return out, errStartsFrom()
 	}
 	rows, err := s.pool.Query(ctx, `select event_key, round, measured, reason from analysis.race_starts_current
-		where season = $1 and session = 'race' and not (event_key = any($2)) order by round`, season, sealed.Events)
+		where season = $1 and session = 'race' and not (event_key = any($2)) order by round`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -207,7 +207,7 @@ func (s *Store) SeasonStarts(ctx context.Context, season int) (SeasonStartsRespo
 		from analysis.race_start_drivers_current d join analysis.race_starts_current s using (session_id)
 		join analysis.race_event_drivers_current e on e.session_id = d.session_id and e.driver_number = d.driver_number
 		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.launch_s is not null and not e.pit_lane_start
-		order by s.round, d.driver_number`, season, sealed.Events)
+		order by s.round, d.driver_number`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

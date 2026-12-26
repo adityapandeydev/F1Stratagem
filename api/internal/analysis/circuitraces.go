@@ -130,7 +130,7 @@ func (s *Store) CircuitRaces(ctx context.Context, circuit string) (CircuitRacesR
 	}
 	rows, err := s.pool.Query(ctx, `select distinct on (r.event_key) r.event_key, r.season, coalesce(r.driver_family_name, r.driver_id), coalesce(r.constructor_name, ''), nullif(r.grid, 0)
 		from analysis.event_results_current r join analysis.event_circuits_current e using (event_key)
-		where e.circuit_id = $1 and r.session = 'race' and r.position = 1 and not (r.event_key = any($2)) order by r.event_key desc limit $3`, circuit, sealed.Events, hereWinners)
+		where e.circuit_id = $1 and r.session = 'race' and r.position = 1 and not (r.event_key = any($2)) order by r.event_key desc limit $3`, circuit, sealed.Events(), hereWinners)
 	if err != nil {
 		return out, err
 	}
@@ -155,7 +155,7 @@ func (s *Store) CircuitRaces(ctx context.Context, circuit string) (CircuitRacesR
 		}
 	}
 	passes, err := s.pool.Query(ctx, `select e.circuit_id, r.season, r.passes from analysis.race_event_sessions_current r join analysis.event_circuits_current e using (event_key)
-		where r.session = 'race' and not (r.event_key = any($1)) and coalesce(r.laps, $2) >= $2`, sealed.Events, passMinLaps)
+		where r.session = 'race' and not (r.event_key = any($1)) and coalesce(r.laps, $2) >= $2`, sealed.Events(), passMinLaps)
 	if err != nil {
 		return out, err
 	}
@@ -178,7 +178,7 @@ func (s *Store) CircuitRaces(ctx context.Context, circuit string) (CircuitRacesR
 			where e.circuit_id = $1 and r.session = 'race' and p.measured and not (r.event_key = any($2)))
 		select pl.turn from analysis.pass_places_current pl join s using (session_id)
 		where pl.turn is not null and s.layout_id = (select layout_id from s order by event_key desc limit 1)
-		group by pl.turn order by count(*) desc, pl.turn limit 2`, circuit, sealed.Events)
+		group by pl.turn order by count(*) desc, pl.turn limit 2`, circuit, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -196,11 +196,11 @@ func (s *Store) CircuitRaces(ctx context.Context, circuit string) (CircuitRacesR
 	if err := s.pool.QueryRow(ctx, `select count(*)::int, count(*) filter (where exists (
 			select 1 from analysis.race_neutral_current n where n.session_id = r.session_id and n.kind = 'sc'))::int
 		from analysis.race_event_sessions_current r join analysis.event_circuits_current e using (event_key)
-		where e.circuit_id = $1 and r.session = 'race' and not (r.event_key = any($2))`, circuit, sealed.Events).Scan(&out.Neutral, &out.SafetyCar); err != nil {
+		where e.circuit_id = $1 and r.session = 'race' and not (r.event_key = any($2))`, circuit, sealed.Events()).Scan(&out.Neutral, &out.SafetyCar); err != nil {
 		return out, err
 	}
 	stops, err := s.pool.Query(ctx, `select distinct p.event_key from analysis.pit_stops_current p join analysis.event_circuits_current e using (event_key)
-		where e.circuit_id = $1 and p.session = 'race' and not (p.event_key = any($2)) order by 1 desc limit $3`, circuit, sealed.Events, herePit)
+		where e.circuit_id = $1 and p.session = 'race' and not (p.event_key = any($2)) order by 1 desc limit $3`, circuit, sealed.Events(), herePit)
 	if err != nil {
 		return out, err
 	}

@@ -347,7 +347,7 @@ func (s *Store) SeasonPitStops(ctx context.Context, season int) (SeasonPitStopsR
 	out.Crews = pitCrews(stops, season)
 	ev, err := s.pool.Query(ctx, `select distinct p.event_key, p.round, coalesce(e.f1db_layout, '') from analysis.pit_stops_current p
 		left join analysis.event_circuits_current e using (event_key)
-		where p.season = $1 and p.session = 'race' and not (p.event_key = any($2)) order by 1`, season, sealed.Events)
+		where p.season = $1 and p.session = 'race' and not (p.event_key = any($2)) order by 1`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

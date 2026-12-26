@@ -159,7 +159,7 @@ func (s *Store) EventUndercuts(ctx context.Context, event, session string) (Even
 	}
 	err = scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from `+fairPairs+` u
 		where u.session = 'race' and not (u.event_key = any($2)) and u.event_key in
-		(select event_key from analysis.event_results_current where circuit_id = $1)`, ev.CircuitID, sealed.Events), &out.Circuit)
+		(select event_key from analysis.event_results_current where circuit_id = $1)`, ev.CircuitID, sealed.Events()), &out.Circuit)
 	if err != nil {
 		return out, err
 	}
@@ -181,7 +181,7 @@ func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercut
 		select team, (array_agg(team_name order by event_key desc))[1], (count(*) filter (where und))::int, (count(*) filter (where und_ok))::int,
 		       (count(*) filter (where ov))::int, (count(*) filter (where ov_ok))::int, (count(*) filter (where first))::int,
 		       percentile_cont(0.5) within group (order by gain)
-		from cars group by team order by 8 desc nulls last`, season, sealed.Events)
+		from cars group by team order by 8 desc nulls last`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -200,7 +200,7 @@ func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercut
 	races, err := s.pool.Query(ctx, `select r.event_key, r.round, `+undercutSummary+`
 		from (select distinct event_key, round from analysis.pit_stops_current where season = $1 and session = 'race' and not (event_key = any($2))) r
 		left join `+fairPairs+` u on u.event_key = r.event_key and u.session = 'race'
-		group by 1, 2 order by 2`, season, sealed.Events)
+		group by 1, 2 order by 2`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -221,7 +221,7 @@ func (s *Store) SeasonUndercuts(ctx context.Context, season int) (SeasonUndercut
 		return out, web.Errorf(http.StatusNotFound, "not_found", "no undercuts for %d", season)
 	}
 	err = scanSummary(s.pool.QueryRow(ctx, `select `+undercutSummary+` from `+fairPairs+` u
-		where season = $1 and session = 'race' and not (event_key = any($2))`, season, sealed.Events), &out.All)
+		where season = $1 and session = 'race' and not (event_key = any($2))`, season, sealed.Events()), &out.All)
 	if err != nil {
 		return out, err
 	}

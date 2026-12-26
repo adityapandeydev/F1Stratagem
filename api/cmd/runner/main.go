@@ -13,6 +13,7 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/config"
 	"github.com/aditya/f1stratagem/api/internal/runner"
+	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
 
 func main() {
@@ -25,6 +26,9 @@ func main() {
 
 func run() error {
 	if err := config.LoadEnv(); err != nil {
+		return err
+	}
+	if err := sealed.Load(); err != nil {
 		return err
 	}
 	token := os.Getenv("RUNNER_TOKEN")

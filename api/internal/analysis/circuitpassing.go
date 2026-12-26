@@ -296,7 +296,7 @@ func (s *Store) CircuitPassing(ctx context.Context, season int, asOf *string) (C
 		left join wet w on w.session_id = r.session_id left join ref.circuits c on c.id = e.circuit_id
 		where r.session = 'race' and r.season <= $1 and not (r.event_key = any($2)) and ($3::text is null or r.event_key <= $3)
 			and coalesce(r.laps, $5) >= $5
-		order by r.event_key`, season, sealed.Events, asOf, passWetShare, passMinLaps)
+		order by r.event_key`, season, sealed.Events(), asOf, passWetShare, passMinLaps)
 	if err != nil {
 		return out, err
 	}

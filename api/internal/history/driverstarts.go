@@ -42,7 +42,7 @@ func (s *Store) DriverStarts(ctx context.Context, id string) (DriverStartsRespon
 			order by x.position nulls last, x.laps desc limit 1) r on true
 		where st.entity_type = 'driver' and st.scope = 'event' and st.entity_id = $2 and st.starts > 0
 		  and not (st.event_key = any($1))
-		order by st.event_key`, sealed, id)
+		order by st.event_key`, sealed(), id)
 	if err != nil {
 		return out, err
 	}

@@ -34,10 +34,12 @@ export interface Entry {
 const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
 export const fmt = (n: number) => numberFormat.format(n)
 
-// Optional published fields for the mockup panel outside the current read API (title odds come with the forecasts).
-export interface RoundExtras {
-  titleProbability?: Partial<Record<'Drivers' | 'Constructors', { label: string; team: string; percent: number }[]>>
-}
+/** A chance of the title; `step`: the driver's shade of the team's colour. */
+export type Odds = { id: string; label: string; team: string; percent: number; step: number; /** as it is read: "46", "<1", "over 99" (until it is decided) */ text: string }
+/** Whether nobody else can reach the leader on points any more. */
+export const titleDecided = (side: { can_win: boolean }[]) => side.filter(d => d.can_win).length === 1
+/** The season the site's own title forecasts begin with. */
+export const FIRST_FORECASTS = 2026
 
 /** Engine manufacturers' standings; each engine takes the colour of its best-scoring team (Honda in 2026: Aston Martin). */
 export function engineStandings(rounds: Round[]): Entry[] {

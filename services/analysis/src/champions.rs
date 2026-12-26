@@ -337,8 +337,7 @@ impl Product for Champions {
         for t in race_history::INPUT_TABLES {
             inputs.insert(format!("table/{t}"), data.table(t)?);
         }
-        let archive = Archive::locate(Some(data.root()))?;
-        let conditions = crate::teammates::qualifying::history_dir(&archive).join(race_history::CONDITIONS);
+        let conditions = crate::teammates::qualifying::history_dir().join(race_history::CONDITIONS);
         inputs.insert(format!("f1data/history/{}", race_history::CONDITIONS), sha256(&std::fs::read(conditions)?));
         inputs.insert("calibration/skills".into(), crate::calibration::skills_identity());
         inputs.insert("calibration/race-history-m2".into(), crate::calibration::identity(crate::calibration::RACE_HISTORY_M2));

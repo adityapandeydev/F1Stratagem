@@ -269,7 +269,7 @@ type SeasonEnvelopeResponse struct {
 
 func (s *Store) SeasonEnvelope(ctx context.Context, season int) (SeasonEnvelopeResponse, error) {
 	out := SeasonEnvelopeResponse{Season: season, Columns: envelopeColumns, Teams: []SeasonEnvelopeEntry{}, Drivers: []SeasonEnvelopeEntry{}}
-	sessions, err := s.envelopeDrivers(ctx, "s.season = $1 and s.measured and not (s.event_key = any($2))", season, sealed.Events)
+	sessions, err := s.envelopeDrivers(ctx, "s.season = $1 and s.measured and not (s.event_key = any($2))", season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

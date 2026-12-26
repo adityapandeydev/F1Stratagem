@@ -224,7 +224,7 @@ func (s *Store) SeasonTyreWear(ctx context.Context, season int) (SeasonTyreWearR
 	pooled := `max(m), sqrt(sum(sxx * sxx * (vs - m) * (vs - m))) / sum(sxx), count(*)::int, count(distinct event_key)::int`
 	teams, err := s.pool.Query(ctx, `select coalesce(team_id, ''), (array_agg(team_name order by event_key desc))[1], `+pooled+`
 		from (select s.*, sum(vs * sxx) over w / sum(sxx) over w m from `+seasonStints+` window w as (partition by coalesce(team_id, ''))) s
-		group by 1 order by 3`, season, sealed.Events)
+		group by 1 order by 3`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -241,7 +241,7 @@ func (s *Store) SeasonTyreWear(ctx context.Context, season int) (SeasonTyreWearR
 		(array_agg(driver_number order by event_key desc))[1], (array_agg(coalesce(team_id, '') order by event_key desc))[1],
 		(array_agg(team_name order by event_key desc))[1], `+pooled+`
 		from (select s.*, sum(vs * sxx) over w / sum(sxx) over w m from `+seasonStints+` window w as (partition by coalesce(driver_id, driver_code))) s
-		group by 1 order by 6`, season, sealed.Events)
+		group by 1 order by 6`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -261,7 +261,7 @@ func (s *Store) SeasonTyreWear(ctx context.Context, season int) (SeasonTyreWearR
 	races, err := s.pool.Query(ctx, `select event_key, round, max(reason), coalesce(array_agg(compound order by rate_s) filter (where compound is not null), '{}'),
 		coalesce(array_agg(rate_s order by rate_s) filter (where compound is not null), '{}'), coalesce(array_agg(stints order by rate_s) filter (where compound is not null), '{}')
 		from analysis.tyre_wear_races_current where season = $1 and session = 'race' and not (event_key = any($2))
-		group by 1, 2 order by 2`, season, sealed.Events)
+		group by 1, 2 order by 2`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

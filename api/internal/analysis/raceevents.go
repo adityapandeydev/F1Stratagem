@@ -504,7 +504,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 			(select count(*) from analysis.race_neutral_current n where n.session_id = s.session_id and n.kind = 'red')::int,
 			(select count(*) from analysis.race_event_drivers_current d where d.session_id = s.session_id and d.cause is not null)::int,
 			coalesce(e.f1db_layout, '')
-		from analysis.race_event_sessions_current s left join analysis.event_circuits_current e using (event_key) where s.season = $1 and not (s.event_key = any($2)) order by s.round, s.session desc`, season, sealed.Events)
+		from analysis.race_event_sessions_current s left join analysis.event_circuits_current e using (event_key) where s.season = $1 and not (s.event_key = any($2)) order by s.round, s.session desc`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -527,7 +527,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 			sum(d.passes_made)::int, sum(d.passes_lost)::int, count(*) filter (where d.cause is not null and d.status <> 'Did not start')::int
 		from analysis.race_event_drivers_current d join analysis.race_event_sessions_current s using (session_id)
 		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.status <> 'Did not start'
-		group by 1 order by 8 desc`, season, sealed.Events)
+		group by 1 order by 8 desc`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -551,7 +551,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 	out.Records = raceRecords(out.Races)
 	rows, err = s.pool.Query(ctx, `select d.team_name, coalesce(d.team_id, ''), d.cause
 		from analysis.race_event_drivers_current d join analysis.race_event_sessions_current s using (session_id)
-		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.status <> 'Did not start' order by s.round`, season, sealed.Events)
+		where s.season = $1 and s.session = 'race' and not (s.event_key = any($2)) and d.status <> 'Did not start' order by s.round`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -603,7 +603,7 @@ func (s *Store) SeasonRaceEvents(ctx context.Context, season int) (SeasonRaceEve
 		select r.circuit_id, coalesce((select name from ref.circuits c where c.id = r.circuit_id), r.circuit_id), r.drawing, r.season, r.round, r.session_id is not null,
 			n.kind, n.from_lap, n.to_lap
 		from r left join analysis.race_neutral_current n on n.session_id = r.session_id
-		where r.circuit_id in (select circuit_id from r where season = $1) order by r.circuit_id, r.season, r.round, n.start_s`, season, sealed.Events, out.Since)
+		where r.circuit_id in (select circuit_id from r where season = $1) order by r.circuit_id, r.season, r.round, n.start_s`, season, sealed.Events(), out.Since)
 	if err != nil {
 		return out, err
 	}

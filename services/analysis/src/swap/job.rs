@@ -150,10 +150,12 @@ impl Product for SeasonSwaps {
             }
         }
         let mut out = vec![];
+        // 2026 has its swaps while it is still running; in a replay it runs again, and waits as later seasons do
+        let first_closed = if crate::pipeline::seal::replayed() { FIRST_CLOSED - 1 } else { FIRST_CLOSED };
         for season in FIRST.. {
             let skills = format!("skills.season_end/{season}");
             let Some(as_of_event) = all.iter().find(|a| a.1 == skills).map(|a| a.3.clone()) else { break };
-            if season >= FIRST_CLOSED && !is_final(season)? {
+            if season >= first_closed && !is_final(season)? {
                 break;
             }
             let settings = settings_file(season);

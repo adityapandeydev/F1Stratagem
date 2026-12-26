@@ -177,7 +177,7 @@ func (s *Store) CarAndDrivers(ctx context.Context, st site, session string, seas
 
 	rows, err := s.pool.Query(ctx, `select `+skillCols+` `+skillJoin+`
 		where s.kind = $1 and s.season = $2 and not (s.event_key = any($3))
-		order by s.event_key, s.driver_id`, skillM.stored, season, sealed.Events)
+		order by s.event_key, s.driver_id`, skillM.stored, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

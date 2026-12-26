@@ -146,7 +146,7 @@ func (s *Store) SeasonTopSpeeds(ctx context.Context, season int) (SeasonTopSpeed
 			select k, (array_agg(tid order by event_key desc))[1], (array_agg(team_name order by event_key desc))[1],
 				(array_agg(code order by event_key desc))[1], (array_agg(num order by event_key desc))[1],
 				count(*)::int, avg(dv) filter (where cnt < 6 or (rn > 1 and rn < cnt)), max(v) from d group by k order by 7 desc`
-		rows, err := s.pool.Query(ctx, q, season, sealed.Events)
+		rows, err := s.pool.Query(ctx, q, season, sealed.Events())
 		if err != nil {
 			return out, err
 		}

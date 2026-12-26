@@ -34,7 +34,7 @@ func file[T any](schema, asOf string, rows []T) (File[T], error) {
 		return File[T]{}, err
 	}
 	sum := sha256.Sum256(append([]byte(schema+"\n"), body...))
-	return File[T]{schema, asOf, hex.EncodeToString(sum[:]), sealed.Events, rows}, nil
+	return File[T]{schema, asOf, hex.EncodeToString(sum[:]), sealed.Events(), rows}, nil
 }
 
 // Venue is a Grand Prix as it would be at a circuit today, on the layout last raced on. LapBasis "measured": race laps since 2018;
@@ -100,7 +100,7 @@ func Climate(ctx context.Context, pool *pgxpool.Pool) ([]ClimateWeekend, error) 
 // Files: both inputs, by file name.
 func Files(ctx context.Context, pool *pgxpool.Pool) (map[string]any, error) {
 	var asOf string
-	if err := pool.QueryRow(ctx, `select max(event_key) from analysis.event_results_current where session = 'race' and not (event_key = any($1))`, sealed.Events).
+	if err := pool.QueryRow(ctx, `select max(event_key) from analysis.event_results_current where session = 'race' and not (event_key = any($1))`, sealed.Events()).
 		Scan(&asOf); err != nil {
 		return nil, err
 	}

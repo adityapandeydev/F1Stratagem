@@ -147,7 +147,7 @@ func (s *Store) PaceSeason(ctx context.Context, m measure, season int, asOf stri
 	stored := m.stored + " / season"
 	keys, err := s.pool.Query(ctx, `
 		select event_key from analysis.cards_current where measure = $1 and card_key like $2 and not (event_key = any($3))
-		order by event_key`, stored, itoa(season)+" as of %", sealed.Events)
+		order by event_key`, stored, itoa(season)+" as of %", sealed.Events())
 	if err != nil {
 		return PaceSeasonResponse{}, err
 	}
@@ -228,7 +228,7 @@ func (s *Store) PaceSeasonEvents(ctx context.Context, m measure, season int) (Pa
 	rows, err := s.pool.Query(ctx, `
 		select c.event_key, c.status, c.output_id from analysis.cards_current c
 		where c.measure = $1 and c.event_key like $2 and not (c.event_key = any($3)) order by c.event_key`,
-		m.stored, itoa(season)+"-%", sealed.Events)
+		m.stored, itoa(season)+"-%", sealed.Events())
 	if err != nil {
 		return PaceSeasonEventsResponse{}, err
 	}

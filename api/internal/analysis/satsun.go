@@ -62,7 +62,7 @@ const satSunRows = `
 
 func (s *Store) SaturdaySunday(ctx context.Context, season int, asOf *string) (SatSunResponse, error) {
 	out := SatSunResponse{Season: season, AsOf: asOf, Teams: []SatSunSeason{}, Races: []SatSunRace{}}
-	rows, err := s.pool.Query(ctx, satSunRows+` order by b.round, (b.race - m.race_m) - (b.quali - m.quali_m)`, season, sealed.Events, asOf)
+	rows, err := s.pool.Query(ctx, satSunRows+` order by b.round, (b.race - m.race_m) - (b.quali - m.quali_m)`, season, sealed.Events(), asOf)
 	if err != nil {
 		return out, err
 	}
@@ -94,7 +94,7 @@ func (s *Store) SaturdaySunday(ctx context.Context, season int, asOf *string) (S
 	teams, err := s.pool.Query(ctx, `select team_id, (array_agg(team_name order by event_key desc))[1], count(*)::int,
 		percentile_cont(0.5) within group (order by q), percentile_cont(0.5) within group (order by r),
 		percentile_cont(0.5) within group (order by r - q)
-		from (`+satSunRows+`) x group by 1 order by 6`, season, sealed.Events, asOf)
+		from (`+satSunRows+`) x group by 1 order by 6`, season, sealed.Events(), asOf)
 	if err != nil {
 		return out, err
 	}

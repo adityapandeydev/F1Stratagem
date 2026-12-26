@@ -76,7 +76,7 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 	rows, err := s.pool.Query(ctx, `
 		select event_key, position, `+driverCols+` from analysis.event_results_current
 		where `+notSealed+` and season = $2 and session = 'race' and position between 1 and 3
-		order by event_key, position`, sealed, season)
+		order by event_key, position`, sealed(), season)
 	if err != nil {
 		return out, err
 	}
@@ -114,7 +114,7 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 		  and st.scope = 'event' and st.entity_id = r.driver_id and st.fastest_laps > 0
 		join analysis.stats_current sc on sc.event_key = r.event_key and sc.entity_type = 'constructor'
 		  and sc.scope = 'event' and sc.entity_id = r.constructor_id and sc.fastest_laps > 0
-		where not (r.event_key = any($1)) and r.season = $2 and r.season < 2004 and r.session = 'race'`, sealed, season)
+		where not (r.event_key = any($1)) and r.season = $2 and r.season < 2004 and r.session = 'race'`, sealed(), season)
 	if err != nil {
 		return out, err
 	}

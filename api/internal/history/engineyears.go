@@ -23,7 +23,7 @@ type EngineWinner struct {
 func (s *Store) engineYears(ctx context.Context, entries []DirectoryEntry, idx map[string]int) error {
 	rows, err := s.pool.Query(ctx, `
 		select entity_id, season, count(*) filter (where starts > 0), coalesce(sum(wins), 0)::int from analysis.stats_current
-		where scope = 'event' and entity_type = 'engine' and `+notSealed+` group by entity_id, season order by entity_id, season`, sealed)
+		where scope = 'event' and entity_type = 'engine' and `+notSealed+` group by entity_id, season order by entity_id, season`, sealed())
 	if err != nil {
 		return err
 	}
@@ -53,7 +53,7 @@ func (s *Store) engineYears(ctx context.Context, entries []DirectoryEntry, idx m
 		from analysis.event_results_current r
 		join analysis.reliability_current e on e.event_key = r.event_key and e.driver_id = r.driver_id and e.constructor_id = r.constructor_id
 		where r.session = 'race' and r.position = 1 and not (r.event_key = any($1))
-		group by 1, 2, 3, 5`, sealed)
+		group by 1, 2, 3, 5`, sealed())
 	if err != nil {
 		return err
 	}

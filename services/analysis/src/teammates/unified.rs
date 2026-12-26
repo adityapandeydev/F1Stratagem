@@ -79,9 +79,9 @@ fn overall(c: &BTreeSet<String>) -> String {
 pub struct Aliases(Vec<(String, String, String, String)>);
 
 impl Aliases {
-    pub fn load(archive: &Archive) -> Result<Self> {
+    pub fn load() -> Result<Self> {
         Ok(Self(
-            read_csv(&history_dir(archive).join(ALIASES))?
+            read_csv(&history_dir().join(ALIASES))?
                 .into_iter()
                 .map(|r| (r["f1db_id"].clone(), r["jolpica_id"].clone(), r["first_event"].clone(), r["last_event"].clone()))
                 .collect(),
@@ -165,8 +165,7 @@ impl Product for TeammatesUnified {
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
         let [q, m, h] = self.upstream(data)?;
-        let archive = Archive::locate(Some(data.root()))?;
-        let aliases = sha256(&std::fs::read(history_dir(&archive).join(ALIASES))?);
+        let aliases = sha256(&std::fs::read(history_dir().join(ALIASES))?);
         let last = data.sessions.values().map(|s| s.season).max().unwrap_or(2017);
         let mut out = Vec::new();
         for season in 1996..=last {
@@ -219,7 +218,7 @@ impl TeammatesUnified {
     fn rows(&self, season: i32, data: &DataVersions, tx: &mut Transaction) -> Result<Vec<Row>> {
         let [qfp, mfp, hfp] = self.upstream(data)?;
         let archive = Archive::locate(Some(data.root()))?;
-        let aliases = Aliases::load(&archive)?;
+        let aliases = Aliases::load()?;
         let key = season.to_string();
         let mut out = Vec::new();
         let bound_of: HashMap<String, String> = if season <= 2017 {

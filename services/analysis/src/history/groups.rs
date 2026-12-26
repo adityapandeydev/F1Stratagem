@@ -21,7 +21,7 @@ use serde::Serialize;
 use super::results::{event_key, Row};
 use super::standings::{penalties, rules, season_config, Championship, Seasons};
 use crate::pipeline::fingerprint::sha256;
-use crate::pipeline::{is_sealed, DataVersions, Inputs, Product, Stage, Target};
+use crate::pipeline::{is_closed, DataVersions, Inputs, Product, Stage, Target};
 
 pub const ENGINES: &str = include_str!("../../../../packages/f1data/src/f1data/config/engines/engines.csv");
 pub const BUILDERS: &str = include_str!("../../../../packages/f1data/src/f1data/config/engines/engine-builders.csv");
@@ -359,7 +359,7 @@ impl GroupStandings {
         for by in [&s.races, &s.sprints] {
             for (&season, events) in by {
                 for (round, rows) in events {
-                    if is_sealed(&event_key(season, *round)) {
+                    if is_closed(&event_key(season, *round)) {
                         continue;
                     }
                     for r in rows {
@@ -403,7 +403,7 @@ impl Product for GroupStandings {
             let ev = engines.season_version(season);
             for &(round, _) in races {
                 let key = event_key(season, round);
-                if is_sealed(&key) {
+                if is_closed(&key) {
                     continue;
                 }
                 let mut inputs: Inputs = s.event_versions(season, round);

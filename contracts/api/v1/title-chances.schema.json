@@ -1,0 +1,190 @@
+{
+  "$defs": {
+    "IfWins": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "titles": {
+          "items": {
+            "$ref": "#/$defs/TitleChance"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "chance",
+        "id",
+        "titles"
+      ],
+      "type": "object"
+    },
+    "Race": {
+      "additionalProperties": false,
+      "properties": {
+        "event_key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "event_key",
+        "name",
+        "round"
+      ],
+      "type": "object"
+    },
+    "Title": {
+      "additionalProperties": false,
+      "properties": {
+        "can_win": {
+          "type": "boolean"
+        },
+        "chance": {
+          "type": "number"
+        },
+        "code": {
+          "type": "string"
+        },
+        "final": {
+          "type": "number"
+        },
+        "high": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        },
+        "low": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "points": {
+          "type": "number"
+        },
+        "short": {
+          "type": "string"
+        },
+        "team": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "can_win",
+        "chance",
+        "code",
+        "final",
+        "high",
+        "id",
+        "low",
+        "name",
+        "points",
+        "short",
+        "team"
+      ],
+      "type": "object"
+    },
+    "TitleChance": {
+      "additionalProperties": false,
+      "properties": {
+        "chance": {
+          "type": "number"
+        },
+        "id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "chance",
+        "id"
+      ],
+      "type": "object"
+    },
+    "Titles": {
+      "additionalProperties": false,
+      "properties": {
+        "as_of": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Race"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "constructors": {
+          "items": {
+            "$ref": "#/$defs/Title"
+          },
+          "type": "array"
+        },
+        "drivers": {
+          "items": {
+            "$ref": "#/$defs/Title"
+          },
+          "type": "array"
+        },
+        "if_wins": {
+          "items": {
+            "$ref": "#/$defs/IfWins"
+          },
+          "type": "array"
+        },
+        "issued_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "next": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Race"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "races_left": {
+          "type": "integer"
+        },
+        "season": {
+          "type": "integer"
+        },
+        "simulated_seasons": {
+          "type": "integer"
+        },
+        "sprints_left": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "as_of",
+        "constructors",
+        "drivers",
+        "if_wins",
+        "issued_at",
+        "next",
+        "races_left",
+        "season",
+        "simulated_seasons",
+        "sprints_left"
+      ],
+      "type": "object"
+    }
+  },
+  "$ref": "#/$defs/Titles",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "title-chances"
+}

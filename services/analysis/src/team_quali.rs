@@ -11,7 +11,6 @@
 //! Season tables (P with seconds, S percent-only): a snapshot as of every event of the season once a counted (dry, measured)
 //! session exists, over all events and over the events every team was measured in.
 
-use crate::archive::Archive;
 use crate::pipeline::fingerprint::{sha256, Inputs};
 use crate::pipeline::versions::DataVersions;
 use crate::pipeline::{Product, Stage, Target};
@@ -328,8 +327,7 @@ impl Product for TeamQualifyingPace {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        let archive = Archive::locate(Some(data.root()))?;
-        let aliases = sha256(&std::fs::read(history_dir(&archive).join(ALIASES))?);
+        let aliases = sha256(&std::fs::read(history_dir().join(ALIASES))?);
         let mut out = Vec::new();
         for (season, fp) in self.upstream(data)? {
             let mut inputs = Inputs::new();
@@ -341,8 +339,7 @@ impl Product for TeamQualifyingPace {
         Ok(out)
     }
 
-    fn compute(&self, target: &Target, data: &DataVersions, tx: &mut Transaction, output_id: i64) -> Result<()> {
-        let archive = Archive::locate(Some(data.root()))?;
+    fn compute(&self, target: &Target, _data: &DataVersions, tx: &mut Transaction, output_id: i64) -> Result<()> {
         let season = &target.scope_key;
         let fp = target.inputs.get(&format!("teammates.qualifying/{season}")).context("target without its teammates.qualifying input")?;
         let b6: i64 = tx
@@ -350,7 +347,7 @@ impl Product for TeamQualifyingPace {
                         order by id desc limit 1", &[season, fp])?
             .with_context(|| format!("no teammates.qualifying output for {season} with the fingerprint this target declares"))?
             .get(0);
-        let aliases = Aliases::load(&archive)?;
+        let aliases = Aliases::load()?;
         let inp = season_inputs(tx, &aliases, b6)?;
         let sessions = self::season(&inp.valid, &inp.cond);
         write(tx, output_id, &sessions)

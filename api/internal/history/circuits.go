@@ -141,7 +141,7 @@ const circuitEntrySQL = `
 	where (agg.races is not null or c.id in (select circuit_id from cal))`
 
 func (s *Store) circuitEntries(ctx context.Context, where string, args ...any) ([]CircuitEntry, error) {
-	rows, err := s.pool.Query(ctx, circuitEntrySQL+where+` order by c.name`, append([]any{sealed}, args...)...)
+	rows, err := s.pool.Query(ctx, circuitEntrySQL+where+` order by c.name`, append([]any{sealed()}, args...)...)
 	if err != nil {
 		return nil, err
 	}
@@ -193,7 +193,7 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 		       (array_agg(turns order by event_key desc))[1], (array_agg(f1db_layout order by event_key desc))[1],
 		       coalesce((select m.kind from analysis.layout_maps_current m where m.layout_id = e.layout_id), 'none')
 		from analysis.event_circuits_current e
-		where not (event_key = any($1)) and circuit_id = $2 group by layout_id order by min(event_key)`, sealed, id)
+		where not (event_key = any($1)) and circuit_id = $2 group by layout_id order by min(event_key)`, sealed(), id)
 	if err != nil {
 		return out, err
 	}
@@ -225,7 +225,7 @@ func (s *Store) Circuit(ctx context.Context, id string) (CircuitDetail, error) {
 		join analysis.stats_current st on st.event_key = r.event_key and st.entity_type = 'driver'
 		  and st.scope = 'event' and st.entity_id = r.driver_id and st.poles > 0
 		where not (e.event_key = any($1)) and e.circuit_id = $2
-		order by 1 desc`, sealed, id)
+		order by 1 desc`, sealed(), id)
 	if err != nil {
 		return out, err
 	}

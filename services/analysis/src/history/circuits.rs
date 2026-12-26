@@ -1,7 +1,7 @@
 //! Every championship race's circuit facts: its layout, circuit type (street, permanent,
 //! road), direction, lap length, turns, laps and race distance.
 //!
-//! - Facts: F1DB (f1data's `config/history/circuit-facts.csv`, written by `tools/circuit_facts.py`),
+//! - Facts: F1DB (f1data's `config/history/circuit-facts.csv`, written by its F1DB update),
 //!   with F1DB's layout id (which names the site's layout drawing).
 //! - From 2018 the layout and its numbered turns are the signed-off layout registry's
 //!   (`track-layouts/events.csv` in the archive); before 2018 the layout is F1DB's.

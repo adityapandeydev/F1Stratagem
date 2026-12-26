@@ -56,7 +56,7 @@ func (s *Store) DriverPace(ctx context.Context, season int, asOfParam string) (D
 		         where r.event_key = p.event_key and r.driver_id = p.driver_id limit 1), p.team_id, '')
 		from points p
 		where p.event_key <= $2 and not (p.event_key = any($3))
-		order by p.event_key`, season, asOf.EventKey, sealed)
+		order by p.event_key`, season, asOf.EventKey, sealed())
 	if err != nil {
 		return out, err
 	}

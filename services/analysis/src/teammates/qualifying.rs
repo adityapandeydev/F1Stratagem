@@ -70,11 +70,11 @@ pub struct Output {
 }
 
 /// The f1data package's curated history folder (repository layout; F1DATA_HISTORY overrides).
-pub fn history_dir(archive: &Archive) -> PathBuf {
+pub fn history_dir() -> PathBuf {
     if let Ok(p) = std::env::var("F1DATA_HISTORY") {
         return PathBuf::from(p);
     }
-    archive.root().parent().unwrap_or(Path::new(".")).join("packages/f1data/src/f1data/config/history")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packages/f1data/src/f1data/config/history")
 }
 
 /// Minimal CSV reader for the curated config files (quoted fields allowed).
@@ -326,7 +326,7 @@ pub fn compute(archive: &Archive) -> Result<Output> {
     let mut out = Output::default();
 
     // ---------- 1996-2017: the F1DB table, conditions from the curated config ----------
-    let cfg = read_csv(&history_dir(archive).join("qualifying-conditions-1996-2017.csv"))?;
+    let cfg = read_csv(&history_dir().join("qualifying-conditions-1996-2017.csv"))?;
     let mut cond_by_seg: HashMap<(String, String), String> = HashMap::new();
     for r in &cfg {
         let key = (r["event"].clone(), r["segment"].clone());
@@ -719,8 +719,7 @@ impl Product for TeammatesQualifying {
     }
 
     fn targets(&self, data: &DataVersions) -> Result<Vec<Target>> {
-        let archive = Archive::locate(Some(data.root()))?;
-        let config = history_dir(&archive).join("qualifying-conditions-1996-2017.csv");
+        let config = history_dir().join("qualifying-conditions-1996-2017.csv");
         let config_version = sha256(&std::fs::read(&config).with_context(|| config.display().to_string())?);
         let last = data.sessions.values().map(|s| s.season).max().unwrap_or(2017);
         let mut out = Vec::new();

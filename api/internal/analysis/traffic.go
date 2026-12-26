@@ -198,7 +198,7 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		(array_agg(driver_number order by event_key desc))[1], (array_agg(coalesce(team_id, '') order by event_key desc))[1],
 		(array_agg(team_name order by event_key desc))[1], `+agg+`,
 		percentile_cont(0.5) within group (order by consistency_sd_s), percentile_cont(0.5) within group (order by allowed_s), count(allowed_s)::int
-		`+fmt.Sprintf(from, "driver_number, driver_code")+` group by 1 order by 11 desc nulls last`, season, sealed.Events)
+		`+fmt.Sprintf(from, "driver_number, driver_code")+` group by 1 order by 11 desc nulls last`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}
@@ -229,7 +229,7 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		out.Drivers[i].FamilyName = names[out.Drivers[i].Driver.ID]
 	}
 	if err := s.pool.QueryRow(ctx, `select count(distinct event_key)::int from analysis.traffic_drivers_current
-		where season = $1 and session = 'race' and not (event_key = any($2))`, season, sealed.Events).Scan(&out.SeasonRaces); err != nil {
+		where season = $1 and session = 'race' and not (event_key = any($2))`, season, sealed.Events()).Scan(&out.SeasonRaces); err != nil {
 		return out, err
 	}
 	out.ConsistencyMinRaces = (out.SeasonRaces + 1) / 2
@@ -238,7 +238,7 @@ func (s *Store) SeasonTraffic(ctx context.Context, season int) (SeasonTrafficRes
 		out.Drivers[i].Regular = out.Drivers[i].Races >= out.ConsistencyMinRaces
 	}
 	teams, err := s.pool.Query(ctx, `select coalesce(team_id, ''), (array_agg(team_name order by event_key desc))[1], `+agg+` `+fmt.Sprintf(from, "coalesce(team_id, '')")+`
-		group by 1 order by 8 desc nulls last`, season, sealed.Events)
+		group by 1 order by 8 desc nulls last`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

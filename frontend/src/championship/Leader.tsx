@@ -7,7 +7,7 @@ import { titleLeader } from '../methods/championship'
 import { tip } from '../ui/tip'
 import { Counter } from './Counter'
 import { raceCode, type ComingRace, type Round } from './season'
-import { colour, fmt, teammateSteps, type Division, type Entry, type RoundExtras } from './standings'
+import { colour, fmt, teammateSteps, type Division, type Entry, type Odds } from './standings'
 
 const grows = 'bg-(color:--series) transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none'
 const gp = (name: string) => name.replace(/Grand Prix$/, 'GP')
@@ -21,7 +21,7 @@ function Part({ title, note, children }: { title: string; note?: ReactNode; chil
 
 /** The leader of the standings: the figures of their season, the title chances, who can still win it, and every race so far. */
 export function Leader({ entries, rounds, coming, division, year, loading, odds }: { entries: Entry[]; rounds: Round[]; coming: ComingRace[]; division: Division; year: number; loading: boolean
-  odds?: NonNullable<RoundExtras['titleProbability']>['Drivers'] }) {
+  odds?: Odds[] }) {
   const leader = entries[0]
   const open = (r?: Round) => division === 'Drivers' ? r?.titleDrivers : division === 'Constructors' ? r?.titleConstructors : null
   const race = open(rounds.at(-1)), decided = race?.can_win.length === 1
@@ -30,7 +30,7 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds 
   const steps = teammateSteps(entries), style = (e: Entry) => colour(e.team, year, steps.get(e.id) ?? 0)
   const byId = new Map(entries.map(e => [e.id, e]))
   const alive = decided ? [] : race?.can_win.flatMap(c => { const e = byId.get(c.id); return e ? [{ e, most: c.most }] : [] }) ?? []
-  const top = alive[0]?.most ?? 1, chance = (e: Entry) => odds?.find(o => o.label === e.name || o.label === e.short)?.percent
+  const top = alive[0]?.most ?? 1, chance = (e: Entry) => odds?.find(o => o.id === e.id), over = odds?.some(o => o.text.length > 3)
   const boxes = { wins: leader?.wins, podiums: leader?.stats?.podiums, poles: leader?.stats?.poles, 'fastest laps': leader?.stats?.fastest_laps }
   return <Card className="champ-leader flex flex-col [&.card]:p-(--card-pad) upto-780:min-h-0" eyebrow={(decided ? 'Champion' : 'Leader') + (left ? ` · ${plural(left, 'race')} left` : '')}>
     {loading ? <Loading shape="figure"/> : !leader ? <Empty>No leader published.</Empty> : <div className="gap-4 flex flex-col flex-1 justify-between">
@@ -46,19 +46,19 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds 
         <div className="px-1 py-2.5 min-w-0 flex flex-col-reverse text-center" key={label}><dt className="text-muted text-[11px]">{label}</dt><dd className="text-[21px] font-[680] leading-tight"><Counter value={value}/></dd></div>)}</dl>
       <div data-screen={odds?.length || decided ? undefined : ''}><Part title={decided ? 'The title' : 'Title chances'}>
         <div className="gap-0.5 overflow-hidden rounded-lg bg-(color:--progress) flex h-3.25" aria-hidden="true">{decided ? <i className={`tint h-full ${grows}`} style={{ ...style(leader), width: '100%' }}/>
-          : odds?.map(o => <i key={o.label} className={`tint h-full ${grows}`} style={{ ...colour(o.team, year), width: o.percent + '%' }}/>)}</div>
+          : odds?.map(o => <i key={o.id} className={`tint h-full ${grows}`} style={{ ...colour(o.team, year, o.step), width: o.percent + '%' }}/>)}</div>
         <p className="mt-2 text-muted text-[12.5px]">{decided ? <>Decided at the <b className="text-ink">{gp(at!.event.name)}</b>{open(at)!.races ? `, with ${plural(open(at)!.races, 'race')} left.` : ', the last race.'}</>
-          : odds?.length ? odds.filter(o => !alive.some(a => chance(a.e) === o.percent)).map(o => `${o.label} ${o.percent} %`).join(' · ') : 'No title forecast published.'}</p>
+          : odds?.length ? odds.filter(o => o.percent >= .5 && !alive.slice(0, ROWS).some(a => a.e.id === o.id)).map(o => `${o.label} ${o.text} %`).join(' · ') : 'No title forecast published.'}</p>
       </Part></div>
       {alive.length > 1 && <Part title="Who can still win it" note={<>dashed: {fmt(leader.points)} · pale: points left</>}>
-        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className="tint gap-2.5 h-6.5 grid grid-cols-[84px_1fr_46px] items-center text-[13px]" style={style(e)}
+        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className={`tint gap-2.5 h-6.5 grid ${over ? 'grid-cols-[84px_1fr_66px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
           {...tip({ who: e.name, big: fmt(most), say: 'points with everything still to come won' })}>
           <b className="truncate font-[680]">{e.short}</b>
           <span className="relative h-5.5" aria-hidden="true">
             <i className={`rounded-xs absolute left-0 inset-y-1.5 opacity-30 ${grows}`} style={{ width: most / top * 100 + '%' }}/>
             <i className={`rounded-xs absolute left-0 inset-y-1.5 ${grows}`} style={{ width: e.points / top * 100 + '%' }}/>
             <i className="absolute inset-y-0 border-l border-dashed border-l-ink" style={{ left: leader.points / top * 100 + '%' }}/></span>
-          <span className="text-right tabular-nums">{chance(e) === undefined ? <span className="text-muted"><Counter value={most}/></span> : <b><Counter value={chance(e)}/> %</b>}</span></li>)}</ul>
+          <span className="text-right tabular-nums">{chance(e) === undefined ? <span className="text-muted"><Counter value={most}/></span> : <b>{chance(e)!.text} %</b>}</span></li>)}</ul>
         {alive.length > ROWS && <p className="mt-1 text-muted text-[12px]">and {alive.length - ROWS} more</p>}
       </Part>}
       <Part title={left ? 'Every race so far' : 'Every race'} note="gold: won">

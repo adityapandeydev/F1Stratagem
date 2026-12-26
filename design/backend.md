@@ -49,6 +49,9 @@ api/
     history/          seasons, events, standings, statistics, directories
     circuits/         circuit maps
     calendar/         official calendar, calendar files, rules, route search, fan calendars
+    forecast/         the prediction engine's forecasts, scores and title chances: import and routes
+    weekend/          the timetable of a race weekend: which jobs start when; replays
+    clock/            the time everything goes by: the computer's, or a replay's
     auth/             accounts, passwords, sessions
     live/             live timing snapshot and stream
     commands/         the commands jobs may run
@@ -77,6 +80,9 @@ to the code that runs it.
 | `RUNNER_TOKEN` | none | Secret shared with the runners and the live timing bridge |
 | `RUNNER_NAME`, `RUNNER_API_URL` | computer name, the local API | The runner's identity and where it finds the API |
 | `F1DATA_PYTHON` | `python` | The runner's Python with `f1data` installed |
+| `PREDICTOR_PYTHON` | `F1DATA_PYTHON` | The runner's Python with the prediction engine installed |
+| `WEEKEND_JOBS` | `no` | `yes`: the API starts the jobs of a race weekend by itself |
+| `REPLAY_ROOT` | none | The data folder of a [replay](#replaying-a-weekend) |
 
 Variables already in the environment win over the `.env` file. Secrets are never logged.
 
@@ -152,6 +158,13 @@ GET /history/drivers/{driver}/starts
 GET /history/circuits/{circuit}          GET /history/circuits/{circuit}/leaderboard
 GET /circuits/{circuit}/map              GET /circuits/{circuit}/rain
 GET /circuits/{circuit}/races            GET /seasons/{season}/rounds/{round}/stakes
+```
+
+**Forecasts**
+
+```
+GET /seasons/{season}/rounds/{round}/forecast       every moment of the weekend: made, missed (with the reason) or still to come
+GET /seasons/{season}/title-chances                 the newest, or with ?as_of= those after one race
 ```
 
 `/search/index` is the list of every driver, team, circuit, race and season; the site searches it in the browser.
@@ -260,18 +273,58 @@ through a shell.
 | Command | Runs | Attempts | Timeout |
 |---|---|---|---|
 | `f1data.race-download` | `f1data race download EVENT`, then `analysis.generate` | 3, 15 min apart | 12 h |
+| `predictor.capture` | `predictor weekend capture EVENT`: every forecast that is due, then `forecasts.publish` | 1 | 8 h |
+| `predictor.score` | `predictor weekend score EVENT`, then `predictor.titles` | 1 | 8 h |
+| `predictor.titles` | `predictor weekend titles`, then `forecasts.publish` | 2 | 1 h |
+| `predictor.calendar` | `predictor calendar simulate EVENT`, then `calendar.import` | 2 | 2 h |
+| `forecasts.publish` | `manage forecasts EVENT` | 3 | 15 min |
+| `calendar.import` | `manage calendar-races FILE` | 2 | 15 min |
 | `analysis.generate` | `analysis generate` | 2, 1 min apart | 6 h |
 | `analysis.standings-check` | `analysis standings-check` | 1 | 30 min |
 | `analysis.driver-swap` | `analysis driver-swap` | 2, 5 s apart | 15 min |
 
-- **One at a time on the archive.** The first three belong to the group `archive`, and one job of a group runs at a time, so an analysis
-  never reads a half-finished download.
+- **One at a time on the archive.** Downloads, analysis runs and the prediction engine belong to the group `archive`, and one job of a
+  group runs at a time, so nothing reads a half-finished download.
 - **Swaps on request.** `analysis.driver-swap` is the one command a visitor can start, through `POST /driver-swap/simulation`: 20 at once
   and then one every 5 s per address, never more than 20 waiting, and nothing that is stored or queued already. It has a group of its own
   and reads the database and the season's race settings only. Without a runner the page says why there is no result.
 - **Follow-ups.** A finished download requests an analysis in the transaction that records its success.
 - **Identical requests join.** A request equal to a queued job joins it. While the job runs, a new request queues behind it,
   because its inputs may have changed.
+
+### A race weekend
+
+With `WEEKEND_JOBS=yes` the API looks every minute which step of a weekend is due and starts its jobs. The times follow from the
+session times of the official calendar.
+
+| When | Step |
+|---|---|
+| 72 h before the first session | The first forecasts and the title chances |
+| 6 h before the first session | The first forecasts again, with the news since |
+| 2 h after the start of each session | The forecasts that session changes, again until they are made or their window closes |
+| 3 h before the race | Late grid penalties |
+| 55 min before the race | The forecast with the final grid, every 10 min until it is published |
+| 3 h 30 min after the start of the race | The forecasts are scored, then the new title chances |
+| 18 h after | The result, the championship table and the statistics |
+| 66 h after | The whole weekend is downloaded and analysed, and the fan calendars are raced again |
+| 5 days after | The ratings |
+| 10 days after | Corrected results and settled weather |
+
+- A forecast or score command that ends with exit status 75 waits for something late: a session, the final grid or a source. It is run
+  again every 10 minutes until it is done, its window closes or the next step takes over.
+- A step whose time passed while the computer was off is made up, unless it is closed. A forecast is never made after its session began.
+- Until 66 h after the race the analysis service holds the weekend back, so no figure is made from half of its data.
+
+### Replaying a weekend
+
+A past weekend can be run again from its first forecast to its last correction. Everything goes by the replay's own clock, and the
+data appears as it did then. It uses the programs of the real site on copies: a data folder (`REPLAY_ROOT`), the database
+`<name>_replay`, the API on port 8081 and the pages on port 5174. The real archive, database and site are not touched.
+
+```
+manage replay EVENT [step]       runs the timetable, up to a step
+manage weekend-report EVENT      each step with its jobs and how long they took
+```
 
 ### The runner
 
@@ -338,7 +391,8 @@ erDiagram
 |---|---|
 | `app` | `users`, `sessions`, `login_failures`, `calendars`, `calendar_revisions`, `rating_reviews`, `rating_approvals`, `rating_store` |
 | `ref` | `circuits`, `calendar_events`, `calendar_checks`, `season_routes` |
-| `ops` | `jobs`, `job_logs`, `runners` |
+| `ops` | `jobs`, `job_logs`, `runners`, `weekend_steps` |
+| `forecast` | `sessions`, `scores`, `title_chances`, `ledger_heads`, and the simulated races of the fan calendars |
 | `api_meta` | `migrations` |
 
 Each migration file is applied once, in name order, in a transaction.

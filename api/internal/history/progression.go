@@ -134,7 +134,7 @@ func (s *Store) groupStandings(ctx context.Context, season int, grouping string)
 	rows, err := s.pool.Query(ctx, `
 		select event_key, group_id, group_name, position, points, wins, members
 		from analysis.group_standings_current
-		where `+notSealed+` and season = $2 and grouping = $3 order by event_key, position, group_name`, sealed, season, grouping)
+		where `+notSealed+` and season = $2 and grouping = $3 order by event_key, position, group_name`, sealed(), season, grouping)
 	if err != nil {
 		return nil, err
 	}

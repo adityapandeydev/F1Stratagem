@@ -34,7 +34,7 @@ type CircuitRecord struct {
 func (s *Store) CircuitLeaderboard(ctx context.Context, circuit, entity string, from, to int) (CircuitLeaderboard, error) {
 	out := CircuitLeaderboard{CircuitID: circuit, Entity: entity, From: from, To: to, Rows: []CircuitRecord{}}
 	if err := s.pool.QueryRow(ctx, `select coalesce(max(season), 0) from analysis.stats_current where `+notSealed,
-		sealed).Scan(&out.CurrentSeason); err != nil {
+		sealed()).Scan(&out.CurrentSeason); err != nil {
 		return out, err
 	}
 	rows, err := s.pool.Query(ctx, `
@@ -52,7 +52,7 @@ func (s *Store) CircuitLeaderboard(ctx context.Context, circuit, entity string, 
 		join analysis.event_circuits_current ec on ec.event_key = st.event_key
 		where not (st.event_key = any($1)) and st.entity_type = $2 and st.scope = 'event' and ec.circuit_id = $3
 		  and st.season between $4 and $6
-		group by st.entity_id`, sealed, entity, circuit, from, out.CurrentSeason, to)
+		group by st.entity_id`, sealed(), entity, circuit, from, out.CurrentSeason, to)
 	if err != nil {
 		return out, err
 	}
@@ -169,7 +169,7 @@ func (s *Store) Teammates(ctx context.Context, season int, asOfParam string) (Te
 		         from analysis.event_results_current r where r.event_key = h.event_key and r.driver_id = h.driver_b limit 1) x), h.driver_b)
 		from analysis.teammate_h2h_current h
 		where not (h.event_key = any($1)) and h.season = $2 and h.event_key <= $3
-		order by h.constructor_id, h.driver_a, h.driver_b, h.event_key`, sealed, season, asOf.EventKey)
+		order by h.constructor_id, h.driver_a, h.driver_b, h.event_key`, sealed(), season, asOf.EventKey)
 	if err != nil {
 		return out, err
 	}
@@ -209,10 +209,10 @@ func (s *Store) Teammates(ctx context.Context, season int, asOfParam string) (Te
 	if err := rows.Err(); err != nil {
 		return out, err
 	}
-	if err := s.pairGaps(ctx, season, asOf.EventKey, sealed, &out); err != nil {
+	if err := s.pairGaps(ctx, season, asOf.EventKey, sealed(), &out); err != nil {
 		return out, err
 	}
-	if err := s.noPairs(ctx, season, asOf.EventKey, sealed, &out); err != nil {
+	if err := s.noPairs(ctx, season, asOf.EventKey, sealed(), &out); err != nil {
 		return out, err
 	}
 	for i := range out.Pairs {

@@ -92,7 +92,7 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 			where scope = 'event' and entity_type = $2 and `+notSealed+` group by entity_id)
 		select c.entity_id, c.entity_name, coalesce(sp.first_season, 0), coalesce(sp.last_season, 0), c.entries, c.starts,
 		       c.wins, c.podiums, c.poles, c.fastest_laps, c.points, c.titles, c.runner_ups
-		from career c left join span sp using (entity_id)`, sealed, entity)
+		from career c left join span sp using (entity_id)`, sealed(), entity)
 	if err != nil {
 		return out, err
 	}
@@ -154,7 +154,7 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 
 	// the latest season's standings
 	if err := s.pool.QueryRow(ctx, `
-		select coalesce(max(event_key), '') from analysis.standings_current where `+notSealed, sealed).Scan(&out.AsOfEvent); err != nil {
+		select coalesce(max(event_key), '') from analysis.standings_current where `+notSealed, sealed()).Scan(&out.AsOfEvent); err != nil {
 		return out, err
 	}
 	if out.AsOfEvent == "" {
@@ -168,7 +168,7 @@ func (s *Store) Directory(ctx context.Context, kind string) (DirectoryResponse, 
 			where $3 = 'drivers' and r.season = st.season and r.driver_id = st.entity_id
 			  and r.session = 'race' and not (r.event_key = any($1))
 			order by r.event_key desc limit 1) t on true
-		where st.event_key = $2 and st.championship = $3`, sealed, out.AsOfEvent, kind)
+		where st.event_key = $2 and st.championship = $3`, sealed(), out.AsOfEvent, kind)
 	if err != nil {
 		return out, err
 	}
@@ -224,7 +224,7 @@ func (s *Store) groupExtras(ctx context.Context, kind string, entries []Director
 			select g.season, g.group_id, m->>'id'
 			from analysis.group_standings_current g join last l using (event_key)
 			cross join lateral jsonb_array_elements(g.members) m
-			where g.grouping = 'engine_builder'`, sealed)
+			where g.grouping = 'engine_builder'`, sealed())
 		if err != nil {
 			return err
 		}
@@ -265,7 +265,7 @@ func (s *Store) groupExtras(ctx context.Context, kind string, entries []Director
 			where scope = 'career' and entity_type = 'driver' and `+notSealed+` order by entity_id, event_key desc)
 		select n.nationality, count(*) filter (where c.starts > 0), count(*) filter (where c.wins > 0),
 		       count(*) filter (where c.titles > 0)
-		from nat n join career c on c.entity_id = n.driver_id group by n.nationality`, sealed)
+		from nat n join career c on c.entity_id = n.driver_id group by n.nationality`, sealed())
 	if err != nil {
 		return err
 	}
@@ -289,7 +289,7 @@ func (s *Store) groupExtras(ctx context.Context, kind string, entries []Director
 func (s *Store) groupCurrent(ctx context.Context, kind string, out *DirectoryResponse, idx map[string]int) error {
 	if err := s.pool.QueryRow(ctx, `
 		select coalesce(max(event_key), '') from analysis.group_standings_current where grouping = $2 and `+notSealed,
-		sealed, groupingOf[kind]).Scan(&out.AsOfEvent); err != nil || out.AsOfEvent == "" {
+		sealed(), groupingOf[kind]).Scan(&out.AsOfEvent); err != nil || out.AsOfEvent == "" {
 		return err
 	}
 	rows, err := s.pool.Query(ctx, `
@@ -339,7 +339,7 @@ func (s *Store) careerSeasons(ctx context.Context, entity string, entries []Dire
 			select entity_id, season, count(*) filter (where starts > 0) races, coalesce(sum(wins), 0)::int wins
 			from analysis.stats_current where scope = 'event' and entity_type = $2 and `+notSealed+` group by 1, 2) x
 		left join teams t on t.driver_id = x.entity_id and t.season = x.season
-		where x.races > 0 order by x.entity_id, x.season`, sealed, entity)
+		where x.races > 0 order by x.entity_id, x.season`, sealed(), entity)
 	if err != nil {
 		return err
 	}
@@ -371,7 +371,7 @@ func (s *Store) nationalities(ctx context.Context, entity string, entries []Dire
 	rows, err := s.pool.Query(ctx, `
 		select distinct on (`+idCol+`) `+idCol+`, coalesce(`+natCol+`, ''), coalesce(constructor_id, ''), coalesce(constructor_name, '')
 		from analysis.event_results_current
-		where session = 'race' and `+notSealed+` and `+idCol+` is not null order by `+idCol+`, event_key desc`, sealed)
+		where session = 'race' and `+notSealed+` and `+idCol+` is not null order by `+idCol+`, event_key desc`, sealed())
 	if err != nil {
 		return err
 	}

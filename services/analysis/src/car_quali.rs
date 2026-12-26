@@ -746,9 +746,8 @@ impl crate::pipeline::Product for CarQualifyingPace {
 
     fn targets(&self, data: &crate::pipeline::versions::DataVersions) -> Result<Vec<crate::pipeline::Target>> {
         let [b6, e15, uni] = self.upstream(data)?;
-        let archive = crate::archive::Archive::locate(Some(data.root()))?;
         let aliases = crate::pipeline::fingerprint::sha256(&std::fs::read(
-            crate::teammates::qualifying::history_dir(&archive).join(crate::teammates::unified::ALIASES))?);
+            crate::teammates::qualifying::history_dir().join(crate::teammates::unified::ALIASES))?);
         let (results, _, classification) = crate::car_race::entry_sources(data)?;
         let mut out = Vec::new();
         for season in b6.keys() {
@@ -785,7 +784,7 @@ impl crate::pipeline::Product for CarQualifyingPace {
         use crate::team_quali::season_inputs;
         let archive = crate::archive::Archive::locate(Some(data.root()))?;
         let season: i64 = target.scope_key.parse()?;
-        let aliases = crate::teammates::unified::Aliases::load(&archive)?;
+        let aliases = crate::teammates::unified::Aliases::load()?;
         // the era's seasons up to this one: their sessions feed the calibration (earlier dry sessions only)
         let mut own_b6: i64 = 0;
         let mut cal = Calibration::default();

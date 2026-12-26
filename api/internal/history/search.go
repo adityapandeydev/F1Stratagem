@@ -99,7 +99,7 @@ func (s *Store) SearchIndex(ctx context.Context) (SearchIndex, error) {
 		out.Drivers = append(out.Drivers, e)
 	}
 	rows, err := s.pool.Query(ctx, `select distinct on (driver_id) driver_id, driver_code, car_number, coalesce(driver_family_name, '') from analysis.event_results_current
-		where `+notSealed+` and session = 'race' and driver_id is not null order by driver_id, event_key desc`, sealed)
+		where `+notSealed+` and session = 'race' and driver_id is not null order by driver_id, event_key desc`, sealed())
 	if err != nil {
 		return out, err
 	}
@@ -142,7 +142,7 @@ func (s *Store) SearchIndex(ctx context.Context) (SearchIndex, error) {
 		       coalesce(array_agg(driver_id) filter (where position = 1), '{}'), (array_agg(driver_id) filter (where position = 2))[1],
 		       (array_agg(time_text) filter (where position = 2))[1]
 		from analysis.event_results_current
-		where `+notSealed+` and session = 'race' group by season, round order by season desc, round desc`, sealed)
+		where `+notSealed+` and session = 'race' group by season, round order by season desc, round desc`, sealed())
 	if err != nil {
 		return out, err
 	}

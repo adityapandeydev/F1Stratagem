@@ -301,7 +301,7 @@ func (s *Store) EventStyle(ctx context.Context, event, session string) (EventSty
 func (s *Store) SeasonStyle(ctx context.Context, season int) (SeasonStyleResponse, error) {
 	out := SeasonStyleResponse{Season: season, Drivers: []SeasonStyleDriver{}}
 	rows, err := s.pool.Query(ctx, `select session_id, event_key, round, session from analysis.corner_sessions_current
-		where season = $1 and measured and not (event_key = any($2)) order by round, session`, season, sealed.Events)
+		where season = $1 and measured and not (event_key = any($2)) order by round, session`, season, sealed.Events())
 	if err != nil {
 		return out, err
 	}

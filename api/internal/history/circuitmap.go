@@ -135,7 +135,7 @@ func (s *Store) layoutHeights(ctx context.Context, m CircuitMap) (*[]float64, er
 			order by c.event_key = $2 desc, c.event_key desc, c.session limit 1)
 		select percentile_cont(0.5) within group (order by h.m::float8)
 		from session join analysis.corner_driver_traces_current t using (session_id), unnest(t.height_m) with ordinality h(m, k)
-		where h.m is not null group by h.k order by h.k`, m.LayoutID, m.SourceEvent, sealed)
+		where h.m is not null group by h.k order by h.k`, m.LayoutID, m.SourceEvent, sealed())
 	if err != nil {
 		return nil, err
 	}

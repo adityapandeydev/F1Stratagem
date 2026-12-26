@@ -141,7 +141,7 @@ func (s *Store) Stakes(ctx context.Context, season, round int) (WeekendStakes, e
 // latestTeams: every driver's team and code at their latest race of the season up to an event.
 func (s *Store) latestTeams(ctx context.Context, event string) (map[string][2]string, error) {
 	rows, err := s.pool.Query(ctx, `select distinct on (driver_id) driver_id, constructor_name, coalesce(driver_code, '') from analysis.event_results_current
-		where session = 'race' and season = left($1, 4)::int and event_key <= $1 and not (event_key = any($2)) order by driver_id, event_key desc`, event, sealed)
+		where session = 'race' and season = left($1, 4)::int and event_key <= $1 and not (event_key = any($2)) order by driver_id, event_key desc`, event, sealed())
 	if err != nil {
 		return nil, err
 	}

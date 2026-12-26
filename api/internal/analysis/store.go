@@ -173,7 +173,7 @@ func (s *Store) teamNames(ctx context.Context, event string, season int) (map[st
 	rows, err := s.pool.Query(ctx, `
 		select distinct on (constructor_id) constructor_id, constructor_name from analysis.event_results_current
 		where (($1 <> '' and event_key = $1) or ($1 = '' and season = $2)) and not (event_key = any($3))
-		order by constructor_id, event_key desc`, event, season, sealed.Events)
+		order by constructor_id, event_key desc`, event, season, sealed.Events())
 	if err != nil {
 		return nil, err
 	}
