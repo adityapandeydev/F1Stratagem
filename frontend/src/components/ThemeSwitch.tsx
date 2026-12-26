@@ -64,6 +64,9 @@ function switchTheme(apply: () => void) {
   document.startViewTransition(() => flushSync(apply)).finished.finally(() => root.classList.remove('theme-fading'))
 }
 
+/** The theme on the screen now. */
+export const useTheme = (): Theme => useSyncExternalStore(subscribe, currentTheme)
+
 /** The stored choice: 'light', 'dark' or null (follow the system). */
 export function useThemeChoice(): Theme | null {
   useSyncExternalStore(subscribe, currentTheme)

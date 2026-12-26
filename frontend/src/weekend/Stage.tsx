@@ -4,6 +4,7 @@ import type { CircuitMap } from '../api/types/circuit-map'
 import type { CircuitRain } from '../api/types/circuit-rain'
 import { Segments } from '../championship/Segments'
 import { Road } from '../components/Track'
+import { useTheme } from '../components/ThemeSwitch'
 import { mapNote, speedColor, tilt, type Tilt } from '../components/circuit'
 import { colour } from '../championship/standings'
 import { teamColourByName } from '../theme/teamColours'
@@ -143,10 +144,9 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
   const drivers = current ? snap!.drivers : [], cars = drivers.filter(onCircuit)
   // a placeholder outline has its own coordinates: with cars on track, the road is drawn from where they run instead
   const outline = loaded && (loaded.kind === 'telemetry' || !cars.length) ? loaded : null
-  // the circuit is dark in both themes, so it uses the dark-mode team colours
-  const tone = (d: LiveDriver) => teamColourByName(d.team ?? '', year, 'dark', shades(d.code))
+  const theme = useTheme(), tone = (d: LiveDriver) => teamColourByName(d.team ?? '', year, theme, shades(d.code))
   const view = useMemo(() => {
-    const box = phone ? { x: 26, y: 104, w: W - 52, h: H - 236 } : { x: 40, y: 112, w: W - 80, h: H - 216 }
+    const box = phone ? { x: 26, y: 104, w: W - 52, h: H - 300 } : { x: 40, y: 112, w: W - 80, h: H - 216 }
     if (outline) return tilt(outline.points, outline.rotation, box, { depth: .16, squash: .53, height: .055 })
     return cars.length ? tilt(cars.map(d => [d.car!.x, d.car!.y] as const), 0, box, { depth: .16, squash: .56, height: .055 }) : null
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -158,13 +158,13 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
   const focus = chosen.at(-1), sectors = live ? snap!.fastest?.sectors ?? [] : [], lap = live ? snap!.fastest?.lap : null
   const figure = (label: string, mine: string | null | undefined, best: { time: string; driver: string } | null | undefined) => {
     const t = focus ? mine ?? null : best?.time ?? null, overall = !!t && t === best?.time && (!focus || best.driver === focus.code)
-    return <span key={label} className="px-3.25 py-1.75 rounded-[11px] border border-white/10 bg-white/6 text-white/60 text-[11.5px] whitespace-nowrap" {...tip(t && `${label}: ${focus?.code ?? best?.driver}`)}>{label}
-      <b className={`ml-1.75 text-[14px] tabular-nums ${!t ? 'text-white/50' : overall ? 'text-[#c795ff]' : focus ? 'text-[#32d74b]' : 'text-white'}`}>{t ?? '–'}</b></span>
+    return <span key={label} className="px-3.25 py-1.75 rounded-[11px] border border-white/10 light:border-line bg-white/6 light:bg-surface text-white/60 light:text-muted text-[11.5px] whitespace-nowrap" {...tip(t && `${label}: ${focus?.code ?? best?.driver}`)}>{label}
+      <b className={`ml-1.75 text-[14px] tabular-nums ${!t ? 'text-white/50 light:text-quiet' : overall ? 'text-[#c795ff] light:text-(--fastest)' : focus ? 'text-(--personal)' : 'text-white light:text-ink'}`}>{t ?? '–'}</b></span>
   }
-  return <div className="wk-stage relative m-2 upto-760:m-0 upto-760:mt-4 min-h-140 upto-760:min-h-115 rounded-[24px] upto-760:rounded-none flex flex-col text-white light:bg-[#0b0d13]">
+  return <div className="wk-stage relative m-2 upto-760:m-0 upto-760:mt-4 min-h-140 upto-760:min-h-115 rounded-[24px] upto-760:rounded-none flex flex-col text-white light:text-ink">
     <div className="relative z-1 px-4 pt-4 gap-3 flex flex-wrap items-center justify-between">
       {chosen.length ? <button className="chip selection" onClick={() => setSelected([])} aria-label="Show all cars">{chosen.map(d => <span key={d.number} style={{ color: tone(d) }}>{d.code}</span>)}<span aria-hidden="true">✕</span></button>
-        : <span className="speed-key [&&]:text-white/65">{mode === 'Speed' ? <>80 <i/> 330 km/h</> : 'Team colours'}</span>}
+        : <span className="speed-key [&&]:text-white/65 light:[&&]:text-muted">{mode === 'Speed' ? <>80 <i/> 330 km/h</> : 'Team colours'}</span>}
       <Segments label="Track colouring" options={['Speed', 'Teams'] as const} value={mode} change={setMode}/>
     </div>
       {view ? <svg className="circuit absolute inset-0 size-full [&&]:m-0 [&&]:min-h-0" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${snap?.session.circuit ?? 'Circuit'}: car positions`}
@@ -180,10 +180,10 @@ function Circuit({ snap, trails, lag, season, round, shades }: StageProps) {
           return <g key={d.number}>{xy.slice(1).map((q, j) => <path key={j} d={line([xy[j], q])} stroke={speedColor(v[j + 1])} strokeWidth="5.5" strokeLinecap="round"/>)}</g>
         })}
         <g data-own-motion=""><Cars cars={cars} trails={trails} lag={lag} view={view} selected={selected} labelled={labelled} tone={tone} toggle={toggle}/></g>
-      </svg> : <p className="absolute inset-0 px-10 grid place-items-center text-center text-white/60 text-[14px]">The circuit appears when the session's data arrives.</p>}
+      </svg> : <p className="absolute inset-0 px-10 grid place-items-center text-center text-white/60 light:text-muted text-[14px]">The circuit appears when the session's data arrives.</p>}
     <div className="relative z-1 mt-auto px-4 pb-4 gap-2 flex flex-wrap items-end">
       {[0, 1, 2].map(i => figure(`Sector ${i + 1}`, focus?.best_sectors?.[i], sectors[i]))}{figure('Lap', focus?.best, lap)}
-      {outline && <p className="mt-1 basis-full text-[11px] text-white/45">{outline.note}{outline.zones.length ? ` · thin white line: ${year >= 2026 ? 'straight mode' : 'DRS'} zones` : ''}</p>}
+      {outline && <p className="mt-1 basis-full text-[11px] text-white/45 light:text-quiet">{outline.note}{outline.zones.length ? ` · thin line beside the track: ${year >= 2026 ? 'straight mode' : 'DRS'} zones` : ''}</p>}
     </div>
   </div>
 }
@@ -218,7 +218,7 @@ function Cars({ cars, trails, lag, view, selected, labelled, tone, toggle }: {
       role="button" tabIndex={0} aria-pressed={sel} aria-label={`${d.code}, P${d.position}${d.in_pit ? ', in the pits' : ''}`}
       onClick={() => toggle(d.number)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(d.number) } }} {...tip({ who: d.code, big: `P${d.position}`, say: d.in_pit ? 'in the pits' : undefined, tone: c })}>
       <circle r="14" fill="transparent"/>
-      {flag && <><path d={`M0 0V${-up}`} stroke="#fff" opacity=".55"/><g transform={`translate(0 ${-up})`}><rect x="-21" y="-20" width="42" height="20" rx="7" fill="#0c0e14" stroke={c} strokeWidth="1.5"/><text y="-6" className="fill-white text-[11px] font-[750]">{d.code}</text></g></>}
+      {flag && <><path d={`M0 0V${-up}`} stroke="var(--track-line)" opacity=".55"/><g transform={`translate(0 ${-up})`}><rect x="-21" y="-20" width="42" height="20" rx="7" fill="var(--track-flag)" stroke={c} strokeWidth="1.5"/><text y="-6" className="fill-white light:fill-ink text-[11px] font-[750]">{d.code}</text></g></>}
       <circle r={sel ? 8.5 : flag ? 7 : 5} fill={c} className="[&&]:stroke-white" strokeWidth="2"/>
     </g>
   })}</>

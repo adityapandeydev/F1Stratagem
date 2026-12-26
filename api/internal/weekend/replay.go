@@ -58,8 +58,23 @@ func (s *Service) next(ctx context.Context, key string, steps []Step, now time.T
 	return best, when, found, nil
 }
 
-// Live is the step name that opens a weekend at its first step and sets the clock going; the bar on the replay's pages does the rest.
+// Live is the step name that opens a weekend as soon as the one before it is over and sets the clock going, so its pages show the time
+// between the two; the bar on the replay's pages does the rest.
 const Live = "live"
+
+// turned is how long after the start of a race the pages turn to the next weekend, and a few minutes.
+const turned = 12*time.Hour + 5*time.Minute
+
+// between is when the pages have turned to a weekend: after the race before it, or its first step for a season's first weekend.
+func (s *Service) between(ctx context.Context, key string, first time.Time) (time.Time, error) {
+	var race *time.Time
+	err := s.pool.QueryRow(ctx, `select max((x->>'start_utc')::timestamptz) from ref.calendar_events c, jsonb_array_elements(c.sessions) x
+		where c.season || '-' || lpad((c.round + 1)::text, 2, '0') = $1`, key).Scan(&race)
+	if err != nil || race == nil || race.Add(turned).After(first) {
+		return first, err
+	}
+	return race.Add(turned), nil
+}
 
 // Replay moves the clock of a replay from one step of a weekend to the next, waits for its jobs and prints how long they took. It stops
 // after the step `until` ("" = the last), and at the first job that fails; started again it goes on with the next step. The replay's API and runner do the work: they must run.
@@ -77,9 +92,15 @@ func (s *Service) Replay(ctx context.Context, w io.Writer, key, until string) er
 	if until != "" && until != Live && !slices.ContainsFunc(steps, func(x Step) bool { return x.Name == until }) {
 		return fmt.Errorf("no step %q", until)
 	}
+	begin := steps[0].Due
+	if until == Live {
+		if begin, err = s.between(ctx, key, begin); err != nil {
+			return err
+		}
+	}
 	now, err := clock.Read()
-	if err != nil || now.Before(steps[0].Due) {
-		if err := clock.Set(steps[0].Due); err != nil {
+	if err != nil || now.Before(begin) {
+		if err := clock.Set(begin); err != nil {
 			return err
 		}
 	}

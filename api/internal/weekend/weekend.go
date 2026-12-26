@@ -158,8 +158,8 @@ func (s Step) due(st state) (time.Time, bool) {
 
 type Service struct {
 	moving moving
-	pool *pgxpool.Pool
-	jobs *jobs.Service
+	pool   *pgxpool.Pool
+	jobs   *jobs.Service
 }
 
 func New(pool *pgxpool.Pool, j *jobs.Service) *Service { return &Service{pool: pool, jobs: j} }
