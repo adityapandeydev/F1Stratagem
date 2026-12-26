@@ -63,6 +63,8 @@ type FollowUp struct {
 	Args    map[string]string `json:"args"`
 	// Carry hands arguments of the job on: the follow-up's argument -> the job's, left out when the job has none.
 	Carry map[string]string `json:"carry"`
+	// First: it goes ahead of the jobs already waiting.
+	First bool `json:"-"`
 }
 
 // Request is the follow-up's arguments after a job with these.
@@ -429,7 +431,8 @@ func Forecasts() []Command {
 		c.Env = []string{"RAYON_NUM_THREADS=" + threads, "PYTHONUNBUFFERED=1", "PYTHONUTF8=1"}
 		return c
 	}
-	publish := FollowUp{Command: "forecasts.publish", Carry: map[string]string{"event": "event"}}
+	// a finished forecast goes on the site at once, before the longer jobs that wait
+	publish := FollowUp{Command: "forecasts.publish", Carry: map[string]string{"event": "event"}, First: true}
 	return []Command{
 		predictor(Command{
 			Name:        "predictor.capture",

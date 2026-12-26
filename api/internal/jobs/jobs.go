@@ -658,7 +658,10 @@ func (s *Service) followUps(ctx context.Context, tx pgx.Tx, parent *Job) ([]stri
 		if !ok {
 			continue
 		}
-		args := f.Request(parent.Args)
+		args, priority := f.Request(parent.Args), parent.Priority
+		if f.First {
+			priority++
+		}
 		key := dedupeKey(next, args, nil)
 		// insert, else join the queued twin; a twin claimed in between is no longer
 		// queued, so the next round inserts
@@ -671,7 +674,7 @@ func (s *Service) followUps(ctx context.Context, tx pgx.Tx, parent *Job) ([]stri
 				values ($1, $2, 'queued', $3, $4, $5, $6, '{}', $7, $8)
 				on conflict (dedupe_key) where status = 'queued' do nothing
 				returning id`,
-				next.Name, args, parent.Priority, key, next.Group, fmt.Sprintf("job:%d", parent.ID), next.MaxAttempts,
+				next.Name, args, priority, key, next.Group, fmt.Sprintf("job:%d", parent.ID), next.MaxAttempts,
 				int(next.RetryDelay.Seconds())).Scan(&id)
 			if err == nil {
 				out, done = append(out, fmt.Sprintf("%s requested (job %d)", key, id)), true

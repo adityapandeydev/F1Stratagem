@@ -99,6 +99,8 @@ func testRegistry() *commands.Registry {
 			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}}}},
 		commands.Command{Name: "test.chainfail", Argv: helper("fail"), Env: env, Timeout: time.Minute,
 			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}}}},
+		commands.Command{Name: "test.chainfirst", Argv: helper("ok"), Env: env, Timeout: time.Minute,
+			Then: []commands.FollowUp{{Command: "test.echo", Args: map[string]string{"name": "after"}, First: true}}},
 		commands.Command{Name: "test.part", Argv: helper("echo"), Env: env, Timeout: time.Minute, MaxAttempts: 2, Once: true, Partial: []int{75},
 			Args: []commands.Arg{{Name: "name", Pattern: `[a-z]+`, Required: true}},
 			Then: []commands.FollowUp{{Command: "test.echo", Carry: map[string]string{"name": "name"}}}},
@@ -701,6 +703,25 @@ func TestSuccessRequestsTheFollowUps(t *testing.T) {
 	e.waitStatus(bad.ID, "failed", 10*time.Second)
 	if countEcho() != before || strings.Contains(e.logText(bad.ID), "--- then") {
 		t.Fatal("a failed job requested its follow-up")
+	}
+}
+
+// What makes a finished forecast visible does not wait behind the longer jobs that were asked for before it.
+func TestAFollowUpCanGoFirst(t *testing.T) {
+	e := newJobsEnv(t)
+	forecast, _ := e.enqueue(`{"command":"test.chainfirst"}`)
+	waiting, _ := e.enqueue(`{"command":"test.slowfree"}`)
+	if c := e.claim("r1"); c == nil || c.ID != forecast.ID {
+		t.Fatalf("claim: %+v", c)
+	}
+	e.finish("r1", forecast.ID, 0)
+	next := e.claim("r1")
+	if next == nil || next.Command != "test.echo" || next.ID < waiting.ID {
+		t.Fatalf("after the forecast: %+v", next)
+	}
+	e.finish("r1", next.ID, 0)
+	if c := e.claim("r1"); c == nil || c.ID != waiting.ID {
+		t.Fatalf("then: %+v", c)
 	}
 }
 
