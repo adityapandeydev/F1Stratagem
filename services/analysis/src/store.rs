@@ -98,6 +98,7 @@ const MIGRATIONS: &[(&str, &str)] = &[
     ("0086_circuit_race_laps", include_str!("../migrations/0086_circuit_race_laps.sql")),
     ("0087_season_skills_and_swaps", include_str!("../migrations/0087_season_skills_and_swaps.sql")),
     ("0088_race_pace_left_out", include_str!("../migrations/0088_race_pace_left_out.sql")),
+    ("0089_no_card_payloads", include_str!("../migrations/0089_no_card_payloads.sql")),
 ];
 
 pub fn connect() -> Result<Client> {
@@ -136,7 +137,6 @@ pub struct Status {
     pub database: String,
     pub migrations: Vec<(String, SystemTime)>,
     pub outputs: i64,
-    pub cards: i64,
     pub jobs: i64,
 }
 
@@ -154,7 +154,6 @@ pub fn status(client: &mut Client) -> Result<Status> {
         database,
         migrations,
         outputs: count(client, "analysis.outputs")?,
-        cards: count(client, "analysis.cards")?,
         jobs: count(client, "analysis.jobs")?,
     })
 }

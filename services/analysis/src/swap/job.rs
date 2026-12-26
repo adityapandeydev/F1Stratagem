@@ -20,12 +20,12 @@ use postgres::{Client, Transaction};
 
 use super::inputs::{read_settings, settings_file, Guest, Settings};
 use super::measured::{self, Measured};
-use super::replay::Replay;
-use super::{replay, swapped, unswapped, Outcome, DRAWS};
+use super::replay::{Replay, Swap};
+use super::{replay, same_season, swapped, unswapped, Outcome, DRAWS};
 use crate::pipeline::fingerprint::{fingerprint, sha256};
 use crate::pipeline::{is_sealed, DataVersions, Inputs, Product, Stage, Target};
 
-const KIND: &str = "swap.season";
+pub const KIND: &str = "swap.season";
 /// First season with measured race pace.
 const FIRST: i64 = 2018;
 /// From this season on a season is swapped only once its numbers are final. 2026 came before the rule.
@@ -93,6 +93,34 @@ struct Key<'a> {
     replaced: &'a str,
     driver: &'a str,
     year: i64,
+}
+
+impl Key<'_> {
+    /// Of a driver of the same season.
+    fn swap(&self) -> Swap {
+        Swap { car: self.car.into(), replacing: self.replaced.into(), driver: self.driver.into(), year: None }
+    }
+}
+
+/// The swaps by simulated season: two that are the same one stand together.
+fn seasons(replay: &Replay, keys: &[Key]) -> Result<Vec<Vec<usize>>> {
+    let mut out: Vec<Vec<usize>> = vec![];
+    let mut taken = vec![false; keys.len()];
+    for (i, k) in keys.iter().enumerate() {
+        if std::mem::replace(&mut taken[i], true) {
+            continue;
+        }
+        let mut one = vec![i];
+        let back = keys.iter().enumerate().skip(i + 1).find(|(j, b)| !taken[*j] && b.driver == k.replaced && b.replaced == k.driver);
+        if let Some((j, b)) = back {
+            if same_season(replay, &k.swap(), &b.swap())? {
+                taken[j] = true;
+                one.push(j);
+            }
+        }
+        out.push(one);
+    }
+    Ok(out)
 }
 
 fn save(tx: &mut Transaction, output: i64, season: i64, swaps: &[(Key, Outcome)], skills: Option<i64>, asked: bool) -> Result<()> {
@@ -191,12 +219,19 @@ impl Product for SeasonSwaps {
         for (d, own) in &field.drivers {
             todo.extend(field.leads.iter().filter(|(car, lead)| car != own && lead != d).map(|(car, lead)| Key { car, replaced: lead, driver: d, year: season }));
         }
-        let outcomes = crate::threads::in_parallel(&todo, |k| {
-            alone(|| if k.replaced == k.driver { unswapped(&replay, k.driver, DRAWS) } else { swapped(&replay, k.car, k.replaced, k.driver, None, DRAWS) })
-                .with_context(|| format!("{season}: {} for {} in {}", k.driver, k.replaced, k.car))
+        let seasons = seasons(&replay, &todo)?;
+        let outcomes = crate::threads::in_parallel(&seasons, |one| {
+            let k = &todo[one[0]];
+            alone(|| if k.replaced == k.driver {
+                Ok(vec![unswapped(&replay, k.driver, DRAWS)?])
+            } else {
+                swapped(&replay, &one.iter().map(|&i| todo[i].swap()).collect::<Vec<_>>(), DRAWS)
+            }).with_context(|| format!("{season}: {} for {} in {}", k.driver, k.replaced, k.car))
         })?;
-        eprintln!("{KIND}: {season}, {} drivers, {} cars, {} simulated seasons of {DRAWS}", field.drivers.len(), field.leads.len(), todo.len());
-        save(tx, out_id, season, &todo.into_iter().zip(outcomes).collect::<Vec<_>>(), None, false)
+        println!("  {KIND}: {season}, {} drivers, {} cars, {} swaps, {} seasons simulated {DRAWS} times", field.drivers.len(), field.leads.len(), todo.len(), seasons.len());
+        let mut found: Vec<(usize, Outcome)> = seasons.into_iter().flatten().zip(outcomes.into_iter().flatten()).collect();
+        found.sort_by_key(|x| x.0);
+        save(tx, out_id, season, &todo.into_iter().zip(found.into_iter().map(|x| x.1)).collect::<Vec<_>>(), None, false)
     }
 }
 
@@ -229,7 +264,8 @@ pub fn ask(client: &mut Client, root: &Path, a: &Asked) -> Result<usize> {
     let pool = rayon::ThreadPoolBuilder::new().num_threads(crate::threads::count()).build()?;
     let mut made = 0;
     for (car, replaced) in seats.iter().filter(|s| !here.contains(s)) {
-        let o = pool.install(|| swapped(&replay, car, replaced, a.driver, guest.as_ref().map(|_| a.from), DRAWS))?;
+        let swap = Swap { car: car.clone(), replacing: replaced.clone(), driver: a.driver.into(), year: guest.as_ref().map(|_| a.from) };
+        let o = pool.install(|| swapped(&replay, &[swap], DRAWS))?.remove(0);
         let mut tx = client.transaction()?;
         save(&mut tx, output, a.season, &[(Key { car, replaced, driver: a.driver, year: a.from }, o)], guest.as_ref().map(|g| g.1), true)?;
         tx.execute("delete from analysis.driver_swaps where asked_at < (select asked_at from analysis.driver_swaps where asked_at is not null order by asked_at desc offset $1 limit 1)", &[&KEPT])?;

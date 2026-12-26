@@ -1,8 +1,9 @@
 //! What lets several outputs be computed at the same time: the limit on working threads,
 //! and values made once and read by all of them.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::hash::Hash;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 
 use anyhow::Result;
@@ -24,7 +25,8 @@ pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Turns {
     free: usize,
     next: u64,
-    serving: u64,
+    /// who waits, in the order they asked
+    waiting: VecDeque<u64>,
 }
 
 /// Permission to work, given to at most `free` threads at once in the order they asked.
@@ -38,21 +40,30 @@ pub struct Permit(&'static Permits);
 
 impl Permits {
     fn new(free: usize) -> Self {
-        Permits { turns: Mutex::new(Turns { free, next: 0, serving: 0 }), changed: Condvar::new() }
+        Permits { turns: Mutex::new(Turns { free, next: 0, waiting: VecDeque::new() }), changed: Condvar::new() }
     }
 
-    fn wait(&'static self) -> Permit {
+    /// Waits for a turn; none once there is nothing left to do (`over`, asked again whenever something changes).
+    fn wait(&'static self, over: impl Fn() -> bool) -> Option<Permit> {
         let mut t = lock(&self.turns);
         let mine = t.next;
         t.next += 1;
-        while t.serving != mine || t.free == 0 {
+        t.waiting.push_back(mine);
+        let turn = loop {
+            if over() {
+                t.waiting.retain(|&x| x != mine);
+                break None;
+            }
+            if t.free > 0 && t.waiting.front() == Some(&mine) {
+                t.waiting.pop_front();
+                t.free -= 1;
+                break Some(Permit(self));
+            }
             t = self.changed.wait(t).unwrap_or_else(|e| e.into_inner());
-        }
-        t.serving += 1;
-        t.free -= 1;
+        };
         drop(t);
         self.changed.notify_all();
-        Permit(self)
+        turn
     }
 }
 
@@ -63,18 +74,35 @@ impl Drop for Permit {
     }
 }
 
+fn permits() -> &'static Permits {
+    static PERMITS: OnceLock<Permits> = OnceLock::new();
+    PERMITS.get_or_init(|| Permits::new(count()))
+}
+
 /// Waits for this thread's turn to work.
 pub fn permit() -> Permit {
-    static PERMITS: OnceLock<Permits> = OnceLock::new();
-    PERMITS.get_or_init(|| Permits::new(count())).wait()
+    permits().wait(|| false).expect("a turn comes")
+}
+
+/// Ends the work on a list when dropped, by a panic too: helpers still waiting for a turn go home. Without it threads that all hold
+/// a turn and wait for their helpers would wait for ever.
+struct Finish<'a>(&'a AtomicUsize, usize);
+
+impl Drop for Finish<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_max(self.1, Ordering::SeqCst);
+        // whoever looked before this is waiting by now and hears it
+        drop(lock(&permits().turns));
+        permits().changed.notify_all();
+    }
 }
 
 /// Runs `f` over the items on this thread and on as many others as may work; results in the items' order.
 pub fn in_parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R> + Sync) -> Result<Vec<R>> {
-    let next = std::sync::atomic::AtomicUsize::new(0);
+    let next = AtomicUsize::new(0);
     let done: Mutex<Vec<(usize, Result<R>)>> = Mutex::new(Vec::with_capacity(items.len()));
     let one = || {
-        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let i = next.fetch_add(1, Ordering::SeqCst);
         let Some(x) = items.get(i) else { return false };
         let r = f(x);
         lock(&done).push((i, r));
@@ -82,14 +110,14 @@ pub fn in_parallel<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Result<R> + 
     };
     std::thread::scope(|s| {
         for _ in 1..count().min(items.len()) {
-            s.spawn(|| loop {
-                let _permit = permit();
-                if !one() {
-                    break;
+            s.spawn(|| {
+                while let Some(_permit) = permits().wait(|| next.load(Ordering::SeqCst) >= items.len()) {
+                    one();
                 }
             });
         }
         // this thread already has its turn
+        let _finish = Finish(&next, items.len());
         while one() {}
     });
     let mut v = done.into_inner().unwrap_or_else(|e| e.into_inner());
@@ -151,7 +179,6 @@ impl<K: Eq + Hash + Clone, V> Kept<K, V> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
     fn never_more_than_the_limit() {
@@ -178,6 +205,25 @@ mod tests {
         let _mine = permit();
         assert_eq!(in_parallel(&items, |x| Ok(x * 2)).unwrap(), items.iter().map(|x| x * 2).collect::<Vec<_>>());
         assert!(in_parallel(&items, |x| if *x == 77 { anyhow::bail!("no") } else { Ok(()) }).is_err());
+    }
+
+    #[test]
+    fn everybody_waiting_for_helpers_at_once_still_ends() {
+        let (done, ended) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let all = std::sync::Barrier::new(count());
+            std::thread::scope(|s| {
+                for _ in 0..count() {
+                    s.spawn(|| {
+                        let _mine = permit();
+                        all.wait(); // no turn is left for a helper
+                        in_parallel(&[1, 2, 3, 4], |_| Ok(all.wait().is_leader())).unwrap();
+                    });
+                }
+            });
+            done.send(()).unwrap();
+        });
+        assert!(ended.recv_timeout(std::time::Duration::from_secs(20)).is_ok(), "stuck");
     }
 
     #[test]

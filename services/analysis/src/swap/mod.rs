@@ -109,11 +109,29 @@ pub fn replay(m: &Measured, settings: &Settings, guest: Option<&Guest>) -> Resul
     Ok(replay)
 }
 
-/// A driver in the seat `replacing` had in `car`; `year`: as good as in that other season.
-pub fn swapped(replay: &Replay, car: &str, replacing: &str, driver: &str, year: Option<i64>, draws: usize) -> Result<Outcome> {
-    let swap = Swap { car: car.into(), replacing: replacing.into(), driver: driver.into(), year };
-    let name = year.map_or_else(|| driver.to_owned(), |y| guest_name(driver, y));
-    outcome(&replay.run(draws, SEED, Some(&swap), &swap.own())?, &name, |_, original| original == replacing)
+/// Whether two swaps are one and the same season: the same drivers in the same seats of every race, as when two drivers who lead
+/// their cars exchange them, seen from either side.
+pub fn same_season(replay: &Replay, a: &Swap, b: &Swap) -> Result<bool> {
+    if a.own() != b.own() {
+        return Ok(false);
+    }
+    for (measured, race) in replay.races() {
+        let seats = replay.seats(measured, race)?;
+        if a.seats(seats.clone()) != b.seats(seats) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// The driver of every swap in the seat they are put in; the swaps are one season (`same_season`), simulated once.
+pub fn swapped(replay: &Replay, swaps: &[Swap], draws: usize) -> Result<Vec<Outcome>> {
+    let first = swaps.first().context("a swap")?;
+    let season = replay.run(draws, SEED, Some(first), &first.own())?;
+    swaps.iter().map(|s| {
+        let name = s.year.map_or_else(|| s.driver.clone(), |y| guest_name(&s.driver, y));
+        outcome(&season, &name, |_, original| original == s.replacing)
+    }).collect()
 }
 
 /// A driver's season as it was, simulated the same way: the car without its driver plus the driver's own skill.

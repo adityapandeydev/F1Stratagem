@@ -443,7 +443,7 @@ fn main() -> Result<()> {
             for (name, _) in &s.migrations {
                 println!("migration {name}");
             }
-            println!("outputs {}, cards {}, jobs {}", s.outputs, s.cards, s.jobs);
+            println!("outputs {}, jobs {}", s.outputs, s.jobs);
         }
         Command::DriverSwap { season, car, replacing, driver, from } => {
             let ask = analysis::swap::job::Asked { season, car: car.as_deref(), replacing: replacing.as_deref(), driver: &driver, from };
@@ -507,18 +507,22 @@ fn main() -> Result<()> {
             let todo = items.iter().filter(|i| i.status != Status::UpToDate).count();
             println!("to compute: {todo}");
             if !preview && todo > 0 {
-                let args = serde_json::json!({"kind": kind, "again": again});
-                let mut last = std::time::Instant::now();
-                let report = pipeline::run::run(&mut client, &products, &data, &items, args, &mut |done, total| {
-                    if done == total || last.elapsed().as_secs() >= 5 {
-                        println!("  computed {done} of {total}");
-                        last = std::time::Instant::now();
-                    }
-                })?;
-                println!(
-                    "job {}: computed {}, removed {}, up to date {}; published",
-                    report.job_id, report.computed, report.removed, report.up_to_date
-                );
+                // the simulations read what the others make and take longest: everything else is published before them
+                let (simulated, measured): (Vec<_>, Vec<_>) = items.into_iter().partition(|i| i.kind == analysis::swap::job::KIND);
+                for items in [measured, simulated].into_iter().filter(|part| part.iter().any(|i| i.status != Status::UpToDate)) {
+                    let args = serde_json::json!({"kind": kind, "again": again});
+                    let mut last = std::time::Instant::now();
+                    let report = pipeline::run::run(&mut client, &products, &data, &items, args, &mut |done, total| {
+                        if done == total || last.elapsed().as_secs() >= 5 {
+                            println!("  computed {done} of {total}");
+                            last = std::time::Instant::now();
+                        }
+                    })?;
+                    println!(
+                        "job {}: computed {}, removed {}, up to date {}; published",
+                        report.job_id, report.computed, report.removed, report.up_to_date
+                    );
+                }
                 // every finalised run of the main database is copied to the cloud database (owner 2026-12-05)
                 if !no_cloud_sync {
                     match analysis::cloud::sync(&mut client) {

@@ -36,3 +36,7 @@ parquet = { version = "56", default-features = false, features = ["arrow", "zstd
 
 [profile.release]
 opt-level = 3
+
+# the race simulator and its random numbers: a quarter less time for the same results
+[profile.release.package."*"]
+codegen-units = 1

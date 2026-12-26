@@ -55,7 +55,8 @@ else is measured by the analysis.
 | Points | The rules of the season, the fastest lap and countback included |
 
 Tyre management is not carried over. Every random number is named by what it is for, so the season with the swap and the one without have
-the same luck and differ by the drivers alone, whatever the number of threads.
+the same luck and differ by the drivers alone, whatever the number of threads. Two drivers who lead their cars and exchange them are
+one season seen from two sides, simulated once.
 
 **What is stored**, one output per season since 2018 (`driver_swap_seasons`, `driver_swaps`, `driver_swap_races`): every driver in every
 car in the place of its lead (the driver with the most measured races in it), and every driver's own season simulated the same way, to

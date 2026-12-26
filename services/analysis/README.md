@@ -29,7 +29,8 @@ flowchart LR
 - A **kind** is one sort of output. It lists its **targets** (a session, an event, a season, or everything) and what each reads.
 - A target's **fingerprint** is the SHA-256 of its kind and its inputs: the hashes of the session files and tables it reads, and the fingerprints of the outputs it builds on.
 - `generate` computes the targets whose fingerprint is new, in dependency order, and publishes them together: each takes the
-  place of the one before it, so there is one copy of every figure. If one fails, nothing changes.
+  place of the one before it, so there is one copy of every figure. If one fails, nothing changes. The simulated driver swaps
+  (`swap.season`) follow in a second round of the same kind, so nothing waits for them.
 - One `generate` runs at a time, held by a Postgres advisory lock.
 - Within a run, several targets are computed at once, each worker with its own database connection. At most 10 threads work, and
   never more than half of the computer's (`src/threads.rs`). A target starts when every output it reads is finished

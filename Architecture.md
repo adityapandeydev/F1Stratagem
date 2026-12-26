@@ -168,6 +168,8 @@ flowchart LR
 - **One run at a time.** A Postgres advisory lock is held from the plan to the publication.
 - **Several figures at once.** Within a run at most 10 threads work, and never more than half of the computer's. A figure starts when
   everything it is built on is finished.
+- **Simulations last.** The driver swaps take longest and nothing is built on them. They are computed and published after
+  everything else, in a transaction of their own.
 
 How the measurements build on each other:
 
