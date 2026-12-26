@@ -195,7 +195,8 @@ The page follows the state of the weekend:
 |---|---|
 | Season opening announced, no session times yet | The Grand Prix, its dates, the countdown in days and its circuit |
 | Between two race weekends | The same with the first session's time and an exact countdown; every session with its time and its chance of rain, in the reader's time or the track's |
-| From the first session to the end of the race | The live stage, every session, the forecasts, what this track does to a race and what the race can change in the championship |
+| From the end of the countdown to the end of the race | The live stage, every session, the forecasts, what this track does to a race and what the race can change in the championship |
+| A session's time has come and it has not begun | The same, with the session "about to start" |
 | The feed has been silent for two minutes | "No signal since" with the time of its last message; the clock and the last positions stay |
 
 The chance of rain is how often it rains there at that time of year until about a week before, then the forecast for the hours of the
@@ -203,7 +204,10 @@ session. The light on the waiting page's circuit laps it once a minute and cross
 
 The live stage has the session's clock with the parts of qualifying, the weather, the circuit with its height and the cars on it, coloured by
 speed or team, the sectors and the top ten. A finished session shows its first three as the feed left them, or says that
-the feed was not received.
+the feed was not received. The session boxes show times and places only; predictions are on the forecast cards.
+
+A page left open changes by itself: the waiting page gives way to the live one as the countdown ends, whose cards were fetched ten
+minutes before, and a new forecast appears within a minute.
 
 Live data arrives as server-sent events, about one snapshot a second. The track map moves the cars on a smooth curve through their positions, about three seconds behind the newest,
 and keeps each car's trail of its current and previous lap in the page only.

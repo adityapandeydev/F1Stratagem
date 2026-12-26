@@ -77,7 +77,7 @@ def items(x):
     return []
 
 
-def load_schedule() -> list[dict]:
+def load_schedule(now: datetime) -> list[dict]:
     """Every session of this season and the next from the archive's schedule files (start times only), oldest first."""
     try:
         import pandas as pd
@@ -86,7 +86,7 @@ def load_schedule() -> list[dict]:
     root = next((d for d in Path(__file__).resolve().parents if (d / "data" / "schedules").is_dir()), None)
     if root is None:
         return []
-    year = datetime.now(timezone.utc).year
+    year = now.year
     out = []
     for y in (year, year + 1):
         f = root / "data" / "schedules" / f"{y}.parquet"
@@ -162,9 +162,8 @@ def event_info(schedule: list[dict], circuits: list[dict], meeting: str | None, 
             "laps": c.get("laps"), "length_km": c.get("length_km"), "turns": c.get("turns")}
 
 
-def next_session(schedule: list[dict]) -> dict | None:
-    now = datetime.now(timezone.utc).isoformat()
-    return next((s for s in schedule if s["start_utc"] > now), None)
+def next_session(schedule: list[dict], now: datetime) -> dict | None:
+    return next((s for s in schedule if s["start_utc"] > now.isoformat()), None)
 
 
 def qualifying_parts(info, timing, series, codes):
@@ -265,8 +264,11 @@ def seconds(lap):
 
 
 class State:
-    def __init__(self):
-        self.schedule = load_schedule()
+    """The feed's state; `now` is the time it lives at (a replay has its own)."""
+
+    def __init__(self, now=lambda: datetime.now(timezone.utc)):
+        self.now = now
+        self.schedule = load_schedule(now())
         self.circuits = load_circuits()
         self.lock = threading.Lock()
         self.topics: dict[str, object] = {}
@@ -278,7 +280,7 @@ class State:
     def apply(self, topic: str, data, ts=None):
         with self.lock:
             self.counts[topic] = self.counts.get(topic, 0) + 1
-            self.last_message = time.time()
+            self.last_message = self.now().timestamp()
             if topic == "SessionInfo" and isinstance(data, dict) and "Key" in data:
                 old = self.topics.get("SessionInfo") or {}
                 if old.get("Key") not in (None, data.get("Key")):  # a new session: drop everything of the last one
@@ -311,7 +313,7 @@ class State:
             pos = dict(self.positions)
             trail = {num: list(samples) for num, samples in self.trail.items()}
             counts = dict(self.counts)
-            heard = self.last_message or time.time()
+            heard = self.last_message or self.now().timestamp()
         info = t.get("SessionInfo") or {}
         meeting = info.get("Meeting") or {}
         dl = t.get("DriverList") or {}
@@ -380,7 +382,7 @@ class State:
             "drivers": drivers,
             "fastest": fastest,
             "event": event_info(self.schedule, self.circuits, meeting.get("Name"), (meeting.get("Circuit") or {}).get("ShortName"), meeting.get("Location"), season),
-            "next_session": (lambda n: n and {**n, "event": event_info(self.schedule, self.circuits, n["meeting"], None, n["location"], n["season"])})(next_session(self.schedule)),
+            "next_session": (lambda n: n and {**n, "event": event_info(self.schedule, self.circuits, n["meeting"], None, n["location"], n["season"])})(next_session(self.schedule, self.now())),
             "race_control": [{"utc": m.get("Utc"), "lap": m.get("Lap"), "category": m.get("Category"), "flag": m.get("Flag"),
                               "message": m.get("Message")} for m in rc if isinstance(m, dict)],
             "health": {"messages": counts},

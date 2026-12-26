@@ -323,8 +323,13 @@ data appears as it did then. It uses the programs of the real site on copies: a 
 
 ```
 manage replay EVENT [step]       runs the timetable, up to a step
+manage replay EVENT live         opens the weekend at its first step and lets its clock run
 manage weekend-report EVENT      each step with its jobs and how long they took
 ```
+
+A running clock goes second for second. A bar on the replay's pages stops it or skips to the next session or step; every step due
+on the way is done first. `services/live/replay_bridge.py` takes the place of the live timing: it sends each session's recorded car
+positions, laps, tyres, weather and flags to the page at their own time, never anything later than the clock.
 
 ### The runner
 

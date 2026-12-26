@@ -157,6 +157,7 @@ func (s Step) due(st state) (time.Time, bool) {
 }
 
 type Service struct {
+	moving moving
 	pool *pgxpool.Pool
 	jobs *jobs.Service
 }
@@ -333,6 +334,11 @@ func (s *Service) Keep(ctx context.Context, log func(format string, args ...any)
 	t := time.NewTicker(every)
 	defer t.Stop()
 	for {
+		if clock.Running() {
+			if err := clock.Mark(); err != nil {
+				log("weekend: %v", err)
+			}
+		}
 		started, err := s.Tick(ctx, clock.Now())
 		for _, name := range started {
 			log("weekend: %s started", name)

@@ -58,6 +58,9 @@ func (s *Service) next(ctx context.Context, key string, steps []Step, now time.T
 	return best, when, found, nil
 }
 
+// Live is the step name that opens a weekend at its first step and sets the clock going; the bar on the replay's pages does the rest.
+const Live = "live"
+
 // Replay moves the clock of a replay from one step of a weekend to the next, waits for its jobs and prints how long they took. It stops
 // after the step `until` ("" = the last), and at the first job that fails; started again it goes on with the next step. The replay's API and runner do the work: they must run.
 func (s *Service) Replay(ctx context.Context, w io.Writer, key, until string) error {
@@ -71,7 +74,7 @@ func (s *Service) Replay(ctx context.Context, w io.Writer, key, until string) er
 	if err != nil {
 		return err
 	}
-	if until != "" && !slices.ContainsFunc(steps, func(x Step) bool { return x.Name == until }) {
+	if until != "" && until != Live && !slices.ContainsFunc(steps, func(x Step) bool { return x.Name == until }) {
 		return fmt.Errorf("no step %q", until)
 	}
 	now, err := clock.Read()
@@ -83,17 +86,35 @@ func (s *Service) Replay(ctx context.Context, w io.Writer, key, until string) er
 	if _, err := s.pool.Exec(ctx, `insert into ops.weekend_steps(event_key, step, turn, clock) values ($1, $2, 1, $3) on conflict do nothing`, key, opened, clock.Now()); err != nil {
 		return err
 	}
+	if until == Live {
+		return clock.Run()
+	}
+	return s.advance(ctx, w, key, steps, until, time.Time{})
+}
+
+// advance does a weekend's steps in turn, up to and with the step `until` ("" = all) and those due by `target` (zero = all).
+func (s *Service) advance(ctx context.Context, w io.Writer, key string, steps []Step, until string, target time.Time) error {
+	if err := clock.Stop(); err != nil {
+		return err
+	}
 	// what an earlier start of this replay left: its jobs are waited for, and a job that failed then does not stop it now
 	if err := s.idle(ctx, w, key); err != nil {
 		fmt.Fprintf(w, "    %v; going on\n", err)
 	}
 	for {
-		if now, err = clock.Read(); err != nil {
+		now, err := clock.Read()
+		if err != nil {
 			return err
 		}
 		step, at, ok, err := s.next(ctx, key, steps, now)
 		if err != nil {
 			return err
+		}
+		if !target.IsZero() && (!ok || at.After(target)) {
+			if target.After(now) {
+				return clock.Set(target)
+			}
+			return nil
 		}
 		if !ok {
 			fmt.Fprintln(w, "the weekend is over")

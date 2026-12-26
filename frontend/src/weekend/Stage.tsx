@@ -63,6 +63,8 @@ export type StageProps = {
   shades: Shades
   /** the session that comes next, while none runs */
   next: { name: string; at: number } | null
+  /** a session whose time has come while the feed has nothing of it yet */
+  late?: string
 }
 
 /** The live session on one stage: its clock and the weather, the circuit with the cars, and the top ten. */
@@ -72,10 +74,13 @@ export function Stage(p: StageProps) {
   </section>
 }
 
-function Clock({ snap, lost, next, rain }: StageProps) {
+function Clock({ snap, lost, next, rain, late }: StageProps) {
   const now = useNow(), current = !!snap && isCurrent(snap), live = !!snap && isLive(snap), at = lost ?? now
   const w = current ? snap.weather : null, wet = rainNow(rain, w ? w.rain : null)
   let label: string, big: string, said: string, part: number | null = null, under: string | null = null
+  const over = current && snap.session.status === 'Finished', q = current && !live ? snap.qualifying : null
+  // its time has come but it does not run yet
+  const soon = late ?? (current && !over && next?.name !== snap.session.name ? snap.session.name : null)
   if (live && isRace(snap) && snap.lap.total) {
     const lap = snap.lap.current ?? 0
     label = `${snap.session.name} · lap`; big = `${lap}/${snap.lap.total}`; said = `Lap ${lap} of ${snap.lap.total}`; part = lap / snap.lap.total
@@ -89,11 +94,14 @@ function Clock({ snap, lost, next, rain }: StageProps) {
     big = left === null ? '--:--' : (left >= 3600 ? `${Math.floor(left / 3600)}:${pad(left % 3600 / 60)}` : pad(left / 60)) + ':' + pad(left % 60)
     said = left === null ? 'No session clock' : `${Math.floor(left / 60)} minutes and ${Math.floor(left % 60)} seconds left`
     part = left === null ? null : q ? 1 - left / (PARTS[s.name === 'Qualifying' ? 0 : 1][q.part - 1] * 60) : all ? 1 - left / all : null
-  } else if (next) {
+  } else if (q && (over ? q.part < 3 : q.part > 1)) {
+    // the break between two parts of qualifying
+    label = `${partName(snap!.session.name, q.part)} · ${over ? 'over' : 'about to start'}`; big = '--:--'; said = label; under = over ? `${partName(snap!.session.name, q.part + 1)} is next` : null
+  } else if (next && !soon) {
     const left = Math.max(0, (next.at - now) / 1000), days = Math.floor(left / 86400)
     label = `${next.name} in`; big = `${days ? days + 'd ' : ''}${pad(left % 86400 / 3600)}:${pad(left % 3600 / 60)}${days ? '' : ':' + pad(left % 60)}`
     said = `${days} days, ${Math.floor(left % 86400 / 3600)} hours and ${Math.floor(left % 3600 / 60)} minutes`; under = dayTime(next.at)
-  } else { label = current ? `${snap.session.name} · about to start` : 'The weekend'; big = current ? '--:--' : 'Over'; said = big; under = current ? null : 'Every session has been run' }
+  } else { label = soon ? `${soon} · about to start` : over ? snap.session.name : 'The weekend'; big = soon ? '--:--' : 'Over'; said = big; under = soon || over ? null : 'Every session has been run' }
   const cars = current ? snap.drivers.filter(d => onCircuit(d) && d.car!.status === 'OnTrack' && !d.in_pit).length : null
   const flag = live && lost == null ? trackState(snap.track_status.code) : null
   const lines: [string, string, string?][] = [['Track', one(w?.track, '°', 1)], ['Air', one(w?.air, '°', 1), w?.pressure != null ? `Air pressure ${one(w.pressure, ' hPa')}` : undefined],
@@ -228,6 +236,6 @@ function Timing({ snap, lost, season, shades }: StageProps) {
           <td className="w-6 text-quiet font-light">{d.position}</td>
           <th scope="row" className="text-left font-normal"><span className="gap-2.5 flex items-center"><i className="tint flex-none w-1 h-4.75 rounded-[2px] bg-(--series)" style={colour(d.team, year, shades(d.code))}/><b>{d.code}</b><small className="truncate text-muted text-[12px]">{nice(d.name).split(' ').slice(1).join(' ') || nice(d.name)}</small></span></th>
           <td className={`text-right ${d.best && d.best === fastest?.time ? 'text-(color:--fastest) font-bold' : ''}`}>{d.best ?? '–'}</td>
-          <td className="pl-3 text-right text-muted">{d.position === 1 ? 'leads' : d.gap || '–'}</td></tr>)}</tbody></table></>}
+          <td className="pl-3 text-right text-muted">{d.position === 1 && (d.best || isRace(snap!)) ? 'leads' : d.gap || '–'}</td></tr>)}</tbody></table></>}
   </div>
 }

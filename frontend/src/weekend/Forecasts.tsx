@@ -15,7 +15,7 @@ import { useNow } from './live'
 import type { Shades } from './shades'
 
 /** "23", "0.4", "<0.1": a chance in percent, without the sign. */
-export const percent = (p: number, digits = p < .01 ? 1 : 0) => p > 0 && p < .001 ? '<0.1' : (p * 100).toFixed(p === 0 ? 0 : digits)
+const percent = (p: number, digits = p < .01 ? 1 : 0) => p > 0 && p < .001 ? '<0.1' : (p * 100).toFixed(p === 0 ? 0 : digits)
 /** A title chance: "over 99" until the title is decided, however often the simulated seasons end the same way. */
 const titlePercent = (p: number, decided: boolean, digits?: number) => !decided && p > .99 ? 'over 99' : percent(p, digits)
 const family = (name: string) => name.split(' ').slice(1).join(' ') || name
@@ -37,12 +37,9 @@ export const useTitleChances = (season?: number) => useFresh<TitleChances>(seaso
 type Sky = 'Dry' | 'Rain'
 /** One version of a forecast; the one to be expected unless another is chosen. */
 const versionOf = (m: Moment | undefined, sky?: Sky) => m && ((sky ? sky === 'Rain' : m.expected === 'wet') ? m.wet ?? m.dry : m.dry ?? m.wet)
-export const latest = (list?: Moment[]) => list?.findLast(m => m.state === 'made')
-/** The drivers of the newest forecast, the likeliest winner (or pole) first; what the session strip shows. */
-export const favourites = (f: WeekendForecast | null | undefined, kind: 'race' | 'qualifying') => {
-  const m = latest(f?.[kind]), v = versionOf(m)
-  return m && v ? { moment: m, rows: v.drivers.map(c => ({ ...c, driver: f!.drivers.find(d => d.id === c.id)! })) } : null
-}
+const latest = (list?: Moment[]) => list?.findLast(m => m.state === 'made')
+/** The points every driver gets on average in the newest race forecast. */
+export const racePoints = (f: WeekendForecast | null | undefined) => new Map(versionOf(latest(f?.race))?.drivers.map(c => [c.id, c.points ?? 0]))
 
 /** Both of a driver's colours for the page's two themes, and the ink that reads on them. */
 function paint(d: { team: string; code: string }, season: number, shades: Shades): CSSProperties {

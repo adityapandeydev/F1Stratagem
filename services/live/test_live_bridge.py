@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 import json
 
 import live_bridge as live
@@ -11,7 +12,7 @@ def test_event_metadata_uses_the_session_season():
 
 
 def test_timing_and_trail_survive_partial_updates_and_retries(monkeypatch):
-    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_schedule", lambda now: [])
     monkeypatch.setattr(live, "load_circuits", list)
     state = live.State()
     state.apply("SessionInfo", {"Key": 1, "Type": "Qualifying"})
@@ -53,7 +54,7 @@ def _qualifying(lines, part, name="Qualifying", out=()):
 def test_qualifying_gaps_compare_times_of_one_segment(monkeypatch):
     """Review 2026-12-08: P1 at 1:31.0 in Q3 and P2 with a 1:30.0 in Q2 (1:31.4 in Q3): P1 has no gap, P2 is +0.400
     on the Q3 fastest - not +1.000 for P1 against a Q2 time. A driver out in Q2 is measured on Q2."""
-    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_schedule", lambda now: [])
     monkeypatch.setattr(live, "load_circuits", list)
     lines = {"1": ["1:32.0", "1:31.5", "1:31.0"], "2": ["1:31.8", "1:30.0", "1:31.4"]}
     lines.update({str(n): ["1:32.0", "1:31.0", "1:31.6"] for n in range(3, 11)})               # the rest of Q3
@@ -70,7 +71,7 @@ def test_qualifying_gaps_compare_times_of_one_segment(monkeypatch):
 def test_an_active_qualifier_never_inherits_an_earlier_segment_gap(monkeypatch):
     """Review 2026-12-08 (second pass): in Q2 a driver who advanced but has no Q2 time yet shows no derived gap (not
     +2.000 from Q1); a driver knocked out in Q1 is still measured on Q1; when the Q2 time arrives, it is used."""
-    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_schedule", lambda now: [])
     monkeypatch.setattr(live, "load_circuits", list)
     lines = {"1": ["1:30.0", "1:29.5"], "2": ["1:32.0", ""]}
     lines.update({str(n): ["1:31.0", "1:30.0"] for n in range(3, 16)})
@@ -84,7 +85,7 @@ def test_an_active_qualifier_never_inherits_an_earlier_segment_gap(monkeypatch):
 
 
 def test_qualifying_without_segment_times_derives_nothing(monkeypatch):
-    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_schedule", lambda now: [])
     monkeypatch.setattr(live, "load_circuits", list)
     state = live.State()
     state.apply("SessionInfo", {"Key": 1, "Type": "Qualifying"})
@@ -96,15 +97,15 @@ def test_qualifying_without_segment_times_derives_nothing(monkeypatch):
 
 
 def test_received_at_is_the_last_message_of_the_feed(monkeypatch):
-    state = live.State()
-    monkeypatch.setattr(live.time, "time", lambda: 1_800_000_000.0)
+    now = [datetime.fromtimestamp(1_800_000_000, timezone.utc)]
+    state = live.State(lambda: now[0])
     state.apply("SessionStatus", {"Status": "Started"})
-    monkeypatch.setattr(live.time, "time", lambda: 1_800_000_300.0)
+    now[0] = datetime.fromtimestamp(1_800_000_300, timezone.utc)
     assert state.snapshot()["received_at"] == "2027-01-15T08:00:00+00:00"
 
 
 def test_qualifying_names_its_part_and_what_each_ended_with(monkeypatch):
-    monkeypatch.setattr(live, "load_schedule", list)
+    monkeypatch.setattr(live, "load_schedule", lambda now: [])
     monkeypatch.setattr(live, "load_circuits", list)
     state = live.State()
     state.apply("SessionInfo", {"Key": 1, "Type": "Qualifying", "Name": "Qualifying"})
