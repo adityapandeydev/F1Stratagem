@@ -75,7 +75,7 @@ flowchart LR
 | `qualifying_form.csv` | Weights of the qualifying correction, by season and moment |
 | `race_learning.csv` | Measurements of finished races |
 
-Some values are measured once a year, on the seasons before the new one: `pace.STINT_SCALE`, `race_day.RACE_DAY`,
+Some values are measured once a year, on the seasons before the new one: `stintnoise.STINT_SCALE`, `race_day.RACE_DAY`,
 `race_day.SLOT_RISK` and the rows of `qualifying_form.csv`.
 
 ## Install

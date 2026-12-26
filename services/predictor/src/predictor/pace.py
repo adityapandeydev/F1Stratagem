@@ -50,26 +50,7 @@ from .baselines import seed_for
 from .laps import race_pace, wet_session
 from .program import REFERENCE_TYPE, WET_SUFFIX, Recorder, base_type
 from .rules import REGULATION_CHANGES
-
-# How much a race pace's estimation variance understates its real error, by the season
-# forecast, measured on dry races of earlier seasons only (stintnoise.py, seed 7): the
-# estimate assumes independent laps, while a stint shares its fuel and tyre phase,
-# management and traffic. Each new season is measured once its predecessor is complete.
-STINT_SCALE = {2019: 5.868, 2020: 7.639, 2021: 7.186, 2022: 7.118, 2023: 7.212, 2024: 7.328, 2025: 7.544,
-               2026: 7.996}
-
-
-def stint_scale(season):
-    """The estimation-variance scale for forecasts of `season` (earlier seasons' cut stints);
-    2018 (no earlier rows) takes 2019's. A later season than the table holds is an error,
-    never the last value carried forward: measure it with stintnoise first."""
-    season = int(season)
-    if season in STINT_SCALE:
-        return STINT_SCALE[season]
-    if season < min(STINT_SCALE):
-        return STINT_SCALE[min(STINT_SCALE)]
-    raise ValueError(f"no stint scale for {season}: measure it on the seasons before it (stintnoise.scale_by_season)")
-
+from .stintnoise import stint_scale
 
 SEGMENTS = ("Q1", "Q2", "Q3")
 SEGMENTED = frozenset({"Q", "SQ"})
@@ -422,6 +403,8 @@ class PaceModel:
         elif season <= CHAIN_FIRST_SEASON and self.fitted_season is not None:
             self.hyper = None                         # a new chain: start from the defaults
         start = self.hyper or Hyper()
+        if self.race_covariance:                      # measured, held in the fit, part of its key
+            start = replace(start, noise=dict(start.noise), estimate_scale=stint_scale(season))
         if self.fit_cache is None:
             self._fit_season(view, season, start)
         else:
@@ -443,8 +426,6 @@ class PaceModel:
         """Fit the settings on data before `season` (sets hyper and last_fit)."""
         earlier = view.archive.view(pd.Timestamp(f"{season}-01-01", tz="UTC"))
         sessions = self.sessions(earlier)
-        if self.race_covariance:
-            start = replace(start, noise=dict(start.noise), estimate_scale=stint_scale(season))
         if (sessions.session_type.map(base_type) == "Q").sum() < MIN_QUALIFYING_SESSIONS:
             self.hyper = start
             self.last_fit = {"converged": None, "note": "too little data; starting values used"}

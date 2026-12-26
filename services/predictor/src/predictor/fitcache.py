@@ -6,12 +6,13 @@ changes. The key covers everything a fit reads:
 
 - the model: its name and options;
 - the start: the settings the fit starts from (the previous season's fit, so
-  the chain of seasons is part of the key);
+  the chain of seasons is part of the key, and the season's measured stint scale);
 - the code: the source of the modules a fit runs through, the native module
   binary, and the Python, NumPy, SciPy and pandas versions;
-- the data: the SHA-256 of every reference table the archive reads, and of the
-  normalized tables of every session before the season (from the manifests f1data
-  writes; no session rows are read and no later season is touched).
+- the data: the rows of earlier seasons in every reference table the archive reads,
+  and the SHA-256 of the normalized tables of every session before the season (from
+  the manifests f1data writes; no session rows are read). A race added to a later
+  season changes no key.
 
 Fingerprints are taken when the cache is created, before the run reads code or
 data, and taken again before a fit is written: if either changed during the fit,
@@ -32,7 +33,9 @@ import warnings
 from dataclasses import asdict
 from pathlib import Path
 
-CODE_MODULES = ("pace.py", "program.py", "rules.py", "archive.py", "fitcache.py", "laps.py")
+import pandas as pd
+
+CODE_MODULES = ("pace.py", "program.py", "rules.py", "archive.py", "laps.py")
 REFERENCE_TABLES = ("events", "sessions", "entrants")
 READ_FILES = ("normalized/",)     # session files a fit can read
 LOCK_WAIT_SECONDS = 5.0
@@ -67,11 +70,32 @@ def code_fingerprint():
     return _sha(json.dumps(parts).encode())
 
 
+def season_of(frame):
+    """Each row's season, None for a table without seasons."""
+    if "season" in frame:
+        return pd.to_numeric(frame.season, errors="coerce")
+    for key in ("event_key", "session_id"):
+        if key in frame:
+            return pd.to_numeric(frame[key].astype(str).str[:4], errors="coerce")
+    return None
+
+
+def earlier_rows_hash(path, season):
+    """SHA-256 of a reference table's rows of the seasons before `season`, whatever their
+    order; None for a table without seasons."""
+    frame = pd.read_parquet(path)
+    seasons = season_of(frame)
+    if seasons is None:
+        return None
+    frame = frame[seasons < season].astype(str)
+    frame = frame.sort_values(list(frame.columns), kind="stable").reset_index(drop=True)
+    return _sha(pd.util.hash_pandas_object(frame, index=False).to_numpy().tobytes())
+
+
 def data_fingerprint(root, season):
-    """Reference tables and the normalized tables of every session in the seasons
-    before `season`, by their SHA-256 in the f1data manifests."""
-    reference = json.loads((root / "reference" / "manifest.json").read_text(encoding="utf-8")).get("files", {})
-    parts = [(name, reference[name]["sha256"]) for name in REFERENCE_TABLES if name in reference]
+    """The seasons before `season`: their rows of the reference tables, and the normalized
+    tables of their sessions by the SHA-256 in the f1data manifests."""
+    parts = [(name, earlier_rows_hash(root / "reference" / f"{name}.parquet", season)) for name in REFERENCE_TABLES]
     sessions = root / "sessions"
     if sessions.exists():
         for folder in sorted(p for p in sessions.iterdir() if p.is_dir() and p.name.isdigit() and int(p.name) < season):

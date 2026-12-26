@@ -68,7 +68,7 @@ $$
 The fit also gives its own estimation error. That error assumes independent laps, and laps of one stint are not: they
 share the fuel, the tyre phase and the traffic. The understatement is measured by splitting drivers' races in two and
 comparing the halves. The factor is about 7 to 8 on the variance, and it is measured again before every season on the
-seasons before it (`pace.STINT_SCALE`).
+seasons before it (`stintnoise.STINT_SCALE`).
 
 ## How the estimate moves
 

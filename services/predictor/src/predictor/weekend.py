@@ -122,33 +122,20 @@ def package_fingerprint(models_only=False):
     return sha256_bytes(json.dumps(parts).encode())
 
 
-def _season_of(frame):
-    if "season" in frame:
-        return pd.to_numeric(frame.season, errors="coerce")
-    if "event_key" in frame:
-        return pd.to_numeric(frame.event_key.astype(str).str[:4], errors="coerce")
-    return None
-
-
 def preseason_parts(root, season):
     """{part: SHA-256} of the data a season pack is fitted on: the reference rows of
     earlier seasons, table by table, and every archived session before `season` (its
     files' SHA-256 in the f1data manifests)."""
-    from .fitcache import READ_FILES
+    from .fitcache import READ_FILES, earlier_rows_hash
     root = Path(root)
     parts = {}
     for name in REFERENCE_FILES:
         path = root / "reference" / f"{name}.parquet"
         if not path.is_file():
             continue
-        frame = pd.read_parquet(path)
-        seasons = _season_of(frame)
-        if seasons is None:
-            continue
-        frame = frame[seasons < season].astype(str)
-        frame = frame.sort_values(list(frame.columns), kind="stable").reset_index(drop=True)
-        parts[f"reference/{name}"] = hashlib.sha256(
-            pd.util.hash_pandas_object(frame, index=False).to_numpy().tobytes()).hexdigest()
+        rows = earlier_rows_hash(path, season)
+        if rows is not None:
+            parts[f"reference/{name}"] = rows
     sessions = []
     for folder in sorted(p for p in (root / "sessions").iterdir() if p.is_dir() and p.name.isdigit()
                          and int(p.name) < season):

@@ -76,7 +76,7 @@ def test_the_gain_of_a_stop_is_against_cars_that_stayed_out():
 
 def test_the_shipped_table_is_whole():
     table = learning.measurements()
-    assert table.event_key.is_unique and table.event_key.max() <= "2026-20"
+    assert table.event_key.is_unique and table.event_key.max() == "2026-23"
     assert len(table[table.event_key < "2026"]) == 131 and learning.wear_scale(table) is not None
     assert learning.spread_ratio(table) is not None
 

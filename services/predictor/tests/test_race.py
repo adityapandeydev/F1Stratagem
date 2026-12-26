@@ -893,11 +893,13 @@ def test_stint_scale_is_one_for_independent_laps_and_above_one_with_stint_errors
 
 def test_stint_scale_table_is_walk_forward_and_sets_the_season_fit_start():
     from predictor import pace
-    assert pace.stint_scale(2019) == pace.STINT_SCALE[2019]
-    assert pace.stint_scale(2026) == pace.STINT_SCALE[2026] and pace.stint_scale(2018) == pace.STINT_SCALE[2019]
+    from predictor.stintnoise import STINT_SCALE, stint_scale
+    assert stint_scale(2019) == stint_scale(2018) == STINT_SCALE[2019]
+    last = max(STINT_SCALE)
+    assert stint_scale(last) == STINT_SCALE[last]
     import pytest
-    with pytest.raises(ValueError, match="no stint scale for 2027"):     # never the last value carried forward
-        pace.stint_scale(2027)
+    with pytest.raises(ValueError, match=f"no stint scale for {last + 1}"):     # never the last value carried forward
+        stint_scale(last + 1)
     # the scale is held, not fitted
     m, seen = pace.PaceModel("pace:test", race_covariance=True, min_laps=5), {}
 
@@ -909,8 +911,9 @@ def test_stint_scale_table_is_walk_forward_and_sets_the_season_fit_start():
     view = types.SimpleNamespace(sessions=sessions)
     view.archive = types.SimpleNamespace(view=lambda t: view)
     m.sessions = lambda view: sessions
-    m._fit_season(view, 2021, pace.Hyper())
-    assert seen["scale"] == pace.STINT_SCALE[2021] and m.hyper.estimate_scale == pace.STINT_SCALE[2021]
+    m.fitted_season, m.last_fit = 2020, None
+    m._ensure_hyper(view, 2021)
+    assert seen["scale"] == STINT_SCALE[2021] and m.hyper.estimate_scale == STINT_SCALE[2021]
 
 
 def test_calibration_handles_races_of_different_field_sizes():

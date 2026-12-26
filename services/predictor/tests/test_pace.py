@@ -406,8 +406,6 @@ def test_fit_cache_key_follows_model_start_and_data(tmp_path):
     root = tmp_path / "archive"
     write_circuit_archive(root)
     write_session_manifests(root, (2021, 2022))
-    reference = root / "reference" / "manifest.json"
-    reference.write_text(json.dumps({"built_at_utc": "now", "files": {"events": {"sha256": "e"}}}))
     model = PaceModel("pace:test")
 
     def key(model=model, start=Hyper()):
@@ -418,11 +416,20 @@ def test_fit_cache_key_follows_model_start_and_data(tmp_path):
     assert key(start=Hyper(car_drift=0.02)) != base                                   # another start
     for options in ({"race_covariance": True}, {"min_laps": 5}, {"session_types": ("Q",)}):
         assert key(model=PaceModel("pace:test", **options)) != base                  # other options
-    reference.write_text(json.dumps({"built_at_utc": "later", "files": {"events": {"sha256": "e"}}}))
-    assert key() == base                                                              # rebuild, same tables
-    reference.write_text(json.dumps({"built_at_utc": "later", "files": {"events": {"sha256": "f"}}}))
-    assert key() != base                                                              # other reference data
-    base = key()
+    for name, season, column in (("events", 2022, "circuit_id"), ("sessions", 2022, "session_type"),
+                                 ("entrants", 2022, "driver_id")):
+        path = root / "reference" / f"{name}.parquet"
+        table = pd.read_parquet(path)
+        rows = table.season if "season" in table else table.session_id.str[:4].astype(int)
+        added = table[rows == season].assign(**{column: "new"})
+        pd.concat([added, table[::-1]]).to_parquet(path)
+        assert key() == base                          # rows of 2022 added, the others in another order
+        changed = table.copy()
+        changed.loc[rows < season, column] = "other"
+        changed.to_parquet(path)
+        assert key() != base                          # an earlier season's rows revised
+        table.to_parquet(path)
+        assert key() == base
     later = next((root / "sessions" / "2022").glob("*/manifest.json"))
     later.write_text(json.dumps({"files": {"normalized/results.parquet": {"sha256": "z"}}}))
     assert key() == base                                    # a 2022 session cannot change a fit for 2022
@@ -432,6 +439,37 @@ def test_fit_cache_key_follows_model_start_and_data(tmp_path):
     assert key() == base                                    # a file the fit does not read
     earlier.write_text(json.dumps({"files": {"normalized/results.parquet": {"sha256": "changed"}}}))
     assert key() != base                                    # an earlier session the fit reads
+
+
+def test_a_new_stint_scale_leaves_the_fits_of_other_seasons(tmp_path, monkeypatch):
+    """The scale is part of the key of its own season only: a row added for the next season
+    refits nothing, a changed one refits that season."""
+    from predictor import stintnoise
+    from predictor.fitcache import FitCache
+    write_circuit_archive(tmp_path)
+    write_session_manifests(tmp_path, (2021, 2022))
+    view, used = Archive(tmp_path).view(pd.Timestamp("2022-06-01", tz=UTC)), []
+
+    class Cache(FitCache):
+        def get_or_fit(self, path, fit, still_valid=None):
+            used.append(path.name)
+            return super().get_or_fit(path, fit, still_valid)
+
+    def paths():
+        used.clear()
+        model = PaceModel("pace:test", race_covariance=True)
+        model.fit_cache = Cache(tmp_path / "fits")
+        for season in (2021, 2022):
+            model.fitted_season = season - 1          # each season's own fit, without the chain before it
+            model._ensure_hyper(view, season)
+        return list(used)
+
+    before = paths()
+    monkeypatch.setitem(stintnoise.STINT_SCALE, 2050, 9.0)
+    assert paths() == before
+    monkeypatch.setitem(stintnoise.STINT_SCALE, 2022, 9.0)
+    after = paths()
+    assert after[0] == before[0] and after[1] != before[1]
 
 
 def test_a_fit_is_not_saved_if_the_data_changed_while_it_ran(tmp_path):
