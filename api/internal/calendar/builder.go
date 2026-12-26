@@ -8,7 +8,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -308,7 +307,7 @@ func (c *Calendar) buildRoute(mux *http.ServeMux) {
 			web.Fail(w, r, err)
 			return
 		}
-		out, err := c.Build(r.Context(), req, clock.Now())
+		out, err := c.Build(r.Context(), req, time.Now().UTC())
 		if r.Context().Err() != nil {
 			return // the visitor left
 		}

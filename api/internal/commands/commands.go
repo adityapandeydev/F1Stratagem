@@ -17,7 +17,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
 
@@ -331,7 +330,7 @@ func F1data() []Command {
 		{
 			Name: "f1data.race-download",
 			Help: "Download everything the archive keeps for one race weekend (and the one before it), " +
-				"rebuild the reference, then update the analysis. In a replay: bring its data to the clock.",
+				"rebuild the reference, then update the analysis.",
 			Args: []Arg{
 				{Name: "event", Help: "season and round, e.g. 2027-05", Pattern: `\d{4}-\d{2}`, Required: true},
 				{Name: "sources", Help: "only these sources, comma-separated (default: all)",
@@ -346,9 +345,6 @@ func F1data() []Command {
 			RetryDelay:  15 * time.Minute, // a provider down or a FastF1 hourly limit; every step resumes
 			Timeout:     12 * time.Hour,
 			Argv: func(_ string, a map[string]string) []string {
-				if clock.Replay() {
-					return atClock([]string{predictorPython(), "-m", "predictor", "weekend", "rehearsal-fetch", a["event"]})
-				}
 				argv := []string{f1dataPython(), "-m", "f1data", "race", "download", a["event"]}
 				if s, ok := a["sources"]; ok {
 					argv = append(append(argv, "--sources"), strings.Split(s, ",")...)
@@ -375,8 +371,7 @@ func checkRaceDownload(a map[string]string) error {
 	if round, _ := strconv.Atoi(a["event"][5:]); round < 1 {
 		return fmt.Errorf("event %s: rounds start at 1", a["event"])
 	}
-	// a replay brings in its own copies, one session at a time
-	if season := a["event"][:4]; !clock.Replay() && sealed.Season(season) {
+	if season := a["event"][:4]; sealed.Season(season) {
 		return fmt.Errorf("season %s has sealed events: no download may run in it until they are unsealed", season)
 	}
 	return nil
@@ -389,14 +384,6 @@ func f1dataPython() string {
 		return p
 	}
 	return "python"
-}
-
-// atClock tells a predictor command the time of a replay.
-func atClock(argv []string) []string {
-	if clock.Replay() {
-		return append(argv, "--now", clock.Now().Format(clock.Layout))
-	}
-	return argv
 }
 
 // predictorPython is the interpreter with the predictor installed (PREDICTOR_PYTHON), else f1data's.
@@ -422,7 +409,7 @@ func Forecasts() []Command {
 	}
 	weekend := func(action string, target func(a map[string]string) string) func(string, map[string]string) []string {
 		return func(_ string, a map[string]string) []string {
-			return atClock([]string{predictorPython(), "-m", "predictor", "weekend", action, target(a)})
+			return []string{predictorPython(), "-m", "predictor", "weekend", action, target(a)}
 		}
 	}
 	ofEvent := func(a map[string]string) string { return a["event"] }

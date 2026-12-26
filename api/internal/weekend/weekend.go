@@ -1,6 +1,5 @@
 // Package weekend is the timetable of a race weekend: what is fetched, forecast, scored and computed, and when, from the days before
-// its first session to ten days after the race. The API starts each step's jobs as its time comes. A replay runs the same timetable
-// at its own clock.
+// its first session to ten days after the race. The API starts each step's jobs as its time comes.
 package weekend
 
 import (
@@ -14,7 +13,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/forecast"
 	"github.com/aditya/f1stratagem/api/internal/history"
@@ -40,9 +38,6 @@ const (
 	finalAfter = 10 * 24 * time.Hour
 )
 
-// opened is the step that lets a replay work on a weekend.
-const opened = "opened"
-
 // Step is one entry of a weekend's timetable.
 type Step struct {
 	Name string
@@ -65,7 +60,7 @@ func request(command, event string, args ...string) jobs.Request {
 }
 
 // Timetable are a weekend's steps in the order of their time; empty when its race or qualifying is not known.
-func Timetable(event string, sessions []forecast.Session, replay bool) []Step {
+func Timetable(event string, sessions []forecast.Session) []Step {
 	at := slices.IndexFunc(sessions, func(s forecast.Session) bool { return s.Name == "Race" })
 	plan := append(forecast.Plan(sessions, "Q"), forecast.Plan(sessions, "R")...)
 	if at < 0 || len(plan) == 0 {
@@ -73,14 +68,8 @@ func Timetable(event string, sessions []forecast.Session, replay bool) []Step {
 	}
 	first, race := sessions[0].Start, sessions[at].Start
 	capture := []jobs.Request{request("predictor.capture", event)}
-	download := request("f1data.race-download", event)
 	// a session fetched on its own day has no official classification yet: fetched again
 	official := request("f1data.race-download", event, "refresh_results", "yes")
-	before := capture
-	if replay {
-		// a replay starts from an empty folder, and the races before it have no timetable of their own
-		before = append([]jobs.Request{download}, capture...)
-	}
 	after := func(session string) (want []forecast.Due, closes time.Time) {
 		for _, d := range plan {
 			if d.After == session {
@@ -94,8 +83,8 @@ func Timetable(event string, sessions []forecast.Session, replay bool) []Step {
 	}
 	want, _ := after("")
 	out := []Step{
-		{Name: "before", Due: first.Add(-72 * time.Hour), Closes: first, Every: 6 * time.Hour, Want: want, Jobs: append(slices.Clone(before), request("predictor.titles", event))},
-		{Name: "first day", Due: first.Add(-6 * time.Hour), Closes: first, Jobs: before},
+		{Name: "before", Due: first.Add(-72 * time.Hour), Closes: first, Every: 6 * time.Hour, Want: want, Jobs: append(slices.Clone(capture), request("predictor.titles", event))},
+		{Name: "first day", Due: first.Add(-6 * time.Hour), Closes: first, Jobs: capture},
 	}
 	for _, s := range sessions[:at] {
 		if want, closes := after(s.Name); len(want) > 0 {
@@ -159,9 +148,8 @@ func (s Step) due(st state) (time.Time, bool) {
 }
 
 type Service struct {
-	moving moving
-	pool   *pgxpool.Pool
-	jobs   *jobs.Service
+	pool *pgxpool.Pool
+	jobs *jobs.Service
 }
 
 func New(pool *pgxpool.Pool, j *jobs.Service) *Service { return &Service{pool: pool, jobs: j} }
@@ -242,13 +230,12 @@ type event struct {
 	sessions []forecast.Session
 }
 
-// events are the weekends the timetable covers at this time; in a replay only those opened for it.
+// events are the weekends the timetable covers at this time.
 func (s *Service) events(ctx context.Context, now time.Time) ([]event, error) {
 	rows, err := s.pool.Query(ctx, `
 		select season || '-' || lpad(round::text, 2, '0'), sessions from ref.calendar_events
-		where round is not null and on_schedule and race_date between $1::date - 16 and $1::date + 6 and (not $2 or exists (
-			select from ops.weekend_steps w where w.step = $3 and w.event_key = season || '-' || lpad(round::text, 2, '0')))
-		order by race_date`, now, clock.Replay(), opened)
+		where round is not null and on_schedule and race_date between $1::date - 16 and $1::date + 6
+		order by race_date`, now)
 	if err != nil {
 		return nil, err
 	}
@@ -263,7 +250,7 @@ func (s *Service) events(ctx context.Context, now time.Time) ([]event, error) {
 		if err := json.Unmarshal(body, &e.sessions); err != nil {
 			return nil, fmt.Errorf("%s: %w", e.key, err)
 		}
-		if sealed.Runs(e.key) {
+		if !sealed.Is(e.key) {
 			out = append(out, e)
 		}
 	}
@@ -278,7 +265,7 @@ func (s *Service) Tick(ctx context.Context, now time.Time) ([]string, error) {
 	}
 	var started []string
 	for _, e := range events {
-		for _, step := range Timetable(e.key, e.sessions, clock.Replay()) {
+		for _, step := range Timetable(e.key, e.sessions) {
 			if now.Before(step.Due) || !now.Before(step.Closes) {
 				continue
 			}
@@ -329,19 +316,10 @@ func (s *Service) start(ctx context.Context, key string, step Step, turn int, no
 
 // Keep runs the timetable until ctx ends.
 func (s *Service) Keep(ctx context.Context, log func(format string, args ...any)) {
-	every := time.Minute
-	if clock.Replay() {
-		every = 2 * time.Second
-	}
-	t := time.NewTicker(every)
+	t := time.NewTicker(time.Minute)
 	defer t.Stop()
 	for {
-		if clock.Running() {
-			if err := clock.Mark(); err != nil {
-				log("weekend: %v", err)
-			}
-		}
-		started, err := s.Tick(ctx, clock.Now())
+		started, err := s.Tick(ctx, time.Now().UTC())
 		for _, name := range started {
 			log("weekend: %s started", name)
 		}

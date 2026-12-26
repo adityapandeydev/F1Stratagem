@@ -14,10 +14,6 @@ The snapshot carries the session, session and track status, the session clock, l
 (air and track temperature, humidity, pressure, wind, rain, from the timing feed), every driver's position, gaps, lap and
 sector times, tyre and pit state and latest car position, the part of qualifying with the fastest of each part, and the last race-control messages.
 
-`replay_bridge.py EVENT` plays a past weekend's recorded sessions from the data archive through the same state, at the clock of a
-[replay](../../design/backend.md#replaying-a-weekend). Between two lines on track the order and the gaps are those of the last
-crossing; the real feed measures them more often.
-
 `received_at` is the time of the feed's last message, so the site can tell a silent feed from a quiet one.
 
 The live read routes are public like every page of the site; posting a snapshot needs the runner token. F1 live-timing

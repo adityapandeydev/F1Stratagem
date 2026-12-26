@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/aditya/f1stratagem/api/internal/circuits"
-	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
@@ -35,13 +34,8 @@ const (
 )
 
 // autoPublishedThrough: races of the seasons after it are published once the owner approves them, or by themselves PublishAfter
-// after the race day. A replay of a weekend of 2026 waits as a weekend of 2027 does.
-func autoPublishedThrough() int {
-	if clock.Replay() {
-		return 2025
-	}
-	return 2026
-}
+// after the race day.
+const autoPublishedThrough = 2026
 
 // Review reasons and what each does to the category. The same reason always has the same effect.
 const (
@@ -300,7 +294,7 @@ func ratingsPublished(season int) error {
 // published: whether the site shows a race: every race through autoPublishedThrough; after it once approved, or by itself
 // PublishAfter after the race day.
 func published(season int, approved *time.Time, date string, now time.Time) bool {
-	if season <= autoPublishedThrough() || approved != nil {
+	if season <= autoPublishedThrough || approved != nil {
 		return true
 	}
 	day, err := time.Parse("2006-01-02", date)
@@ -334,7 +328,7 @@ func (s *Store) ratedRaces(ctx context.Context, season int, public bool) ([]cont
 		if ev, err := s.history.EventByKey(ctx, r.EventKey); err == nil {
 			r.Name, r.Date, r.Code = ev.Name, ev.Date, circuits.Code(ev.CircuitID)
 		}
-		if r.Published = published(season, r.ApprovedAt, r.Date, clock.Now()); r.Published || !public {
+		if r.Published = published(season, r.ApprovedAt, r.Date, time.Now().UTC()); r.Published || !public {
 			out = append(out, r)
 		}
 	}

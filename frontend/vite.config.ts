@@ -10,6 +10,6 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwind()],
     // the API (cmd/api) on its local address; the live stream is server-sent events
-    server: { allowedHosts, proxy: { '/api': { target: `http://127.0.0.1:${process.env.VITE_REPLAY ? 8081 : 8080}`, changeOrigin: false } } },
+    server: { allowedHosts, proxy: { '/api': { target: 'http://127.0.0.1:8080', changeOrigin: false } } },
   }
 })

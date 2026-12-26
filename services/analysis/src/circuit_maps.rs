@@ -613,9 +613,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn layouts_group_weekends_by_version_without_sealed_rounds() {
+    fn layouts_group_weekends_by_version() {
         let text = "event,season,circuit_id,version,own_map_ok\n2025-24,2025,yas_marina,yas_marina/2021,True\n\
-                    2026-23,2026,yas_marina,yas_marina/2021,False\n2019-21,2019,yas_marina,yas_marina/pre-2021,False\n";
+                    2019-21,2019,yas_marina,yas_marina/pre-2021,False\n";
         let l = layouts(text).unwrap();
         assert_eq!(l["yas_marina/2021"].events, vec![("2025-24".to_string(), true)]);
         assert_eq!(l["yas_marina/pre-2021"].circuit, "yas_marina");

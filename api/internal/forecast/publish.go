@@ -10,11 +10,7 @@ import (
 	"sync"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/aditya/f1stratagem/api/internal/clock"
 )
-
-func replaying() bool { return clock.Replay() }
 
 // Publish asks the predictor for everything it has published of a weekend and its season, and stores it.
 func Publish(ctx context.Context, pool *pgxpool.Pool, python, event string) (string, error) {

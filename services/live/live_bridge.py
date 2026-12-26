@@ -264,7 +264,7 @@ def seconds(lap):
 
 
 class State:
-    """The feed's state; `now` is the time it lives at (a replay has its own)."""
+    """The feed's state; `now` tells the time."""
 
     def __init__(self, now=lambda: datetime.now(timezone.utc)):
         self.now = now

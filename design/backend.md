@@ -50,8 +50,7 @@ api/
     circuits/         circuit maps
     calendar/         official calendar, calendar files, rules, route search, fan calendars
     forecast/         the prediction engine's forecasts, scores and title chances: import and routes
-    weekend/          the timetable of a race weekend: which jobs start when; replays
-    clock/            the time everything goes by: the computer's, or a replay's
+    weekend/          the timetable of a race weekend: which jobs start when
     auth/             accounts, passwords, sessions
     live/             live timing snapshot and stream
     commands/         the commands jobs may run
@@ -82,7 +81,6 @@ to the code that runs it.
 | `F1DATA_PYTHON` | `python` | The runner's Python with `f1data` installed |
 | `PREDICTOR_PYTHON` | `F1DATA_PYTHON` | The runner's Python with the prediction engine installed |
 | `WEEKEND_JOBS` | `no` | `yes`: the API starts the jobs of a race weekend by itself |
-| `REPLAY_ROOT` | none | The data folder of a [replay](#replaying-a-weekend) |
 
 Variables already in the environment win over the `.env` file. Secrets are never logged.
 
@@ -182,7 +180,7 @@ Every season, driver and constructor view can be read as it stood after any race
 
 ### Held-back events
 
-Rounds 22 and 23 of 2026 are held back for the prediction engine's evaluation. They are not downloaded, computed or served: the API
+Rounds can be held back for the prediction engine's evaluation; none is at the moment. They are not downloaded, computed or served: the API
 answers 404 for them and leaves them out of every list, link and default.
 
 ### Versions and caching
@@ -317,21 +315,7 @@ session times of the official calendar.
 - A step whose time passed while the computer was off is made up, unless it is closed. A forecast is never made after its session began.
 - Until 66 h after the race the analysis service holds the weekend back, so no figure is made from half of its data.
 
-### Replaying a weekend
-
-A past weekend can be run again from its first forecast to its last correction. Everything goes by the replay's own clock, and the
-data appears as it did then. It uses the programs of the real site on copies: a data folder (`REPLAY_ROOT`), the database
-`<name>_replay`, the API on port 8081 and the pages on port 5174. The real archive, database and site are not touched.
-
-```
-manage replay EVENT [step]       runs the timetable, up to a step
-manage replay EVENT live         opens the weekend at its first step and lets its clock run
-manage weekend-report EVENT      each step with its jobs and how long they took
-```
-
-A running clock goes second for second. A bar on the replay's pages stops it or skips to the next session or step; every step due
-on the way is done first. `services/live/replay_bridge.py` takes the place of the live timing: it sends each session's recorded car
-positions, laps, tyres, weather and flags to the page at their own time, never anything later than the clock.
+`manage weekend-report EVENT` prints each step of a weekend with its jobs and how long they took.
 
 ### The runner
 

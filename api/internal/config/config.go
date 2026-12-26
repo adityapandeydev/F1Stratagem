@@ -9,14 +9,12 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
-	"net/url"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/aditya/f1stratagem/api/internal/clock"
 )
 
 type Config struct {
@@ -38,7 +36,7 @@ type Config struct {
 	SessionMax  time.Duration
 	// RunnerToken authenticates runners (RUNNER_TOKEN); empty disables the runner routes.
 	RunnerToken string
-	// WeekendJobs: the jobs of race weekends start by themselves (WEEKEND_JOBS=yes; always in a replay).
+	// WeekendJobs: the jobs of race weekends start by themselves (WEEKEND_JOBS=yes).
 	WeekendJobs bool
 }
 
@@ -54,7 +52,7 @@ func Load() (Config, error) {
 		SessionIdle:    30 * 24 * time.Hour,
 		SessionMax:     90 * 24 * time.Hour,
 		RunnerToken:    os.Getenv("RUNNER_TOKEN"),
-		WeekendJobs:    get("WEEKEND_JOBS", "no") == "yes" || clock.Replay(),
+		WeekendJobs:    get("WEEKEND_JOBS", "no") == "yes",
 	}
 	for _, o := range split(os.Getenv("APP_ORIGIN")) {
 		if !slices.Contains(c.AllowedOrigins, o) {
@@ -87,49 +85,7 @@ func Load() (Config, error) {
 // LoadEnv reads the .env file into the environment (values already set win), for
 // commands that need a few variables but not the whole configuration.
 func LoadEnv() error {
-	if err := loadEnvFile(); err != nil {
-		return err
-	}
-	return replay()
-}
-
-// ReplaySuffix ends the name of a replay's database, a copy of the one it is named after.
-const ReplaySuffix = "_replay"
-
-// replay turns the settings into those of a replay when REPLAY_ROOT names its data folder: that folder as the archive, the
-// database's copy, and an address beside the site's own. The programs a replay starts get the same.
-func replay() error {
-	root := os.Getenv(clock.ReplayRoot)
-	if root == "" {
-		return nil
-	}
-	if !filepath.IsAbs(root) {
-		repo, err := RepoRoot()
-		if err != nil {
-			return err
-		}
-		root = filepath.Join(repo, filepath.FromSlash(root))
-	}
-	if _, err := os.Stat(filepath.Join(root, "REHEARSAL.json")); err != nil {
-		return fmt.Errorf("%s: %s is not the data folder of a replay", clock.ReplayRoot, root)
-	}
-	base, err := url.Parse(os.Getenv("DATABASE_URL"))
-	if err != nil || base.Path == "" {
-		return errors.New("a replay needs DATABASE_URL")
-	}
-	if !strings.HasSuffix(base.Path, ReplaySuffix) {
-		base.Path += ReplaySuffix
-		os.Setenv("API_PORT", get("REPLAY_API_PORT", "8081"))
-	}
-	os.Setenv("RUNNER_API_URL", "http://127.0.0.1:"+os.Getenv("API_PORT"))
-	os.Setenv("RUNNER_NAME", "replay")
-	os.Setenv("API_ALLOWED_ORIGINS", "http://localhost:5174")
-	os.Setenv("DATABASE_URL", base.String())
-	os.Setenv(clock.ReplayRoot, root)
-	os.Setenv("F1_DATA_ROOT", root)
-	// nothing of a replay goes to the cloud
-	os.Setenv("NEON_DATABASE_URL", "")
-	return nil
+	return loadEnvFile()
 }
 
 // Get returns an environment variable, or fallback when it is empty.

@@ -15,7 +15,6 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/web"
 )
 
@@ -544,7 +543,7 @@ func (s *Store) Routes(mux *http.ServeMux) {
 		if err != nil || round < 1 || round > 99 {
 			return nil, web.Errorf(http.StatusUnprocessableEntity, "invalid_round", "round must be a number from 1")
 		}
-		return s.Weekend(r.Context(), season, round, clock.Now())
+		return s.Weekend(r.Context(), season, round, time.Now().UTC())
 	})
 	route("GET /api/v1/seasons/{season}/title-chances", func(r *http.Request, season int) (any, error) {
 		asOf := r.URL.Query().Get("as_of")

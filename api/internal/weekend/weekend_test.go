@@ -25,7 +25,7 @@ func find(t *testing.T, steps []Step, name string) Step {
 func TestTimetable(t *testing.T) {
 	sprint := []forecast.Session{{Name: "Practice 1", Start: at(7, 8, 30)}, {Name: "Sprint Qualifying", Start: at(7, 12, 30)},
 		{Name: "Sprint", Start: at(8, 9, 0)}, {Name: "Qualifying", Start: at(8, 13, 0)}, {Name: "Race", Start: at(9, 12, 0)}}
-	steps := Timetable("2027-05", sprint, false)
+	steps := Timetable("2027-05", sprint)
 	names := []string{}
 	for i, s := range steps {
 		names = append(names, s.Name)
@@ -61,15 +61,12 @@ func TestTimetable(t *testing.T) {
 	if s := find(t, steps, "final grid"); !s.Closes.Equal(at(9, 12, 0)) || len(s.Want) != 1 || s.Want[0].Route != "after_grid" {
 		t.Fatalf("%+v", s)
 	}
-	if len(Timetable("2027-05", sprint, true)[0].Jobs) != 3 || len(steps[0].Jobs) != 2 {
-		t.Fatal("a replay fetches before its first forecast")
-	}
 	for _, name := range []string{"analysis", "final"} {
 		if s := find(t, steps, name); s.Jobs[0].Args["refresh_results"] != "yes" {
 			t.Fatalf("%s works on results from before the official classification: %+v", name, s.Jobs)
 		}
 	}
-	if Timetable("2027-05", sprint[:3], false) != nil {
+	if Timetable("2027-05", sprint[:3]) != nil {
 		t.Fatal("a weekend without its race has no timetable")
 	}
 }

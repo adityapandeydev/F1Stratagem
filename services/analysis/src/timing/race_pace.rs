@@ -462,7 +462,7 @@ mod tests {
         let races: usize = races_by_season(&data).unwrap().values().map(Vec::len).sum();
         assert_eq!(targets.len(), races, "one target per race from 2018");
         assert!(targets.iter().all(|t| !crate::pipeline::is_sealed(&t.as_of_event)));
-        assert!(targets.iter().all(|t| t.inputs.keys().all(|k| !k.contains("2026-22") && !k.contains("2026-23"))));
+        assert!(targets.iter().all(|t| t.inputs.keys().all(|k| k.rsplit_once('/').is_none_or(|(_, s)| !crate::pipeline::is_sealed(s.get(..7).unwrap_or(s))))));
         let t = targets.iter().find(|t| t.as_of_event == "2024-05").unwrap();
         let rounds: Vec<i32> = t
             .inputs

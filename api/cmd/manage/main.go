@@ -10,8 +10,6 @@
 //	manage forecasts <event> (a weekend's forecasts, scores and title chances, asked of the predictor and stored)
 //	manage weekend-report <event>
 //	                         (the steps of a weekend's timetable and how long their jobs took)
-//	manage replay <event> [step]
-//	                         (with REPLAY_ROOT set: goes through a past weekend's timetable, up to a step or to its end)
 package main
 
 import (
@@ -20,7 +18,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/aditya/f1stratagem/api/internal/auth"
@@ -53,10 +50,9 @@ func run(args []string) error {
 	calendarRaces := len(args) == 2 && args[0] == "calendar-races"
 	forecasts := len(args) == 2 && args[0] == "forecasts"
 	report := len(args) == 2 && args[0] == "weekend-report"
-	replay := (len(args) == 2 || len(args) == 3) && args[0] == "replay"
-	if !setRole && !calendarCheck && !calendarRaces && !forecasts && !report && !replay {
+	if !setRole && !calendarCheck && !calendarRaces && !forecasts && !report {
 		return fmt.Errorf("usage: manage set-role <email> <member|admin> | manage calendar-check | manage admin-password | manage simulation-inputs <folder> | " +
-			"manage calendar-races <file> | manage forecasts <event> | manage weekend-report <event> | manage replay <event> [step]")
+			"manage calendar-races <file> | manage forecasts <event> | manage weekend-report <event>")
 	}
 	cfg, err := config.Load()
 	if err != nil {
@@ -87,12 +83,8 @@ func run(args []string) error {
 		}
 		return err
 	}
-	if report || replay {
-		w := weekend.New(pool, jobs.New(pool, commands.Default()))
-		if report {
-			return w.Report(ctx, os.Stdout, args[1])
-		}
-		return w.Replay(ctx, os.Stdout, args[1], strings.Join(args[2:], ""))
+	if report {
+		return weekend.New(pool, jobs.New(pool, commands.Default())).Report(ctx, os.Stdout, args[1])
 	}
 	if err := auth.SetRole(ctx, pool, args[1], args[2]); err != nil {
 		return err

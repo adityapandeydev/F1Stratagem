@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/aditya/f1stratagem/api/internal/clock"
 )
 
 // AnalysisAfter: from the start of a race to its analysis, three days after the race. Until then the analysis service holds back
@@ -77,7 +76,7 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 	if err := layouts.Err(); err != nil {
 		return out, err
 	}
-	now := clock.Now()
+	now := time.Now().UTC()
 	waiting, err := s.pool.Query(ctx, `
 		select e.key, e.start from (select c.season || '-' || lpad(c.round::text, 2, '0') as key, (x->>'start_utc')::timestamptz as start
 			from ref.calendar_events c, jsonb_array_elements(c.sessions) x where c.season = $1 and c.round is not null and x->>'name' = 'Race') e

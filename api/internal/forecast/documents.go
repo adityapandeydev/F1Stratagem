@@ -129,7 +129,7 @@ func (d *forecastDocument) check() error {
 	if !eventKeyRe.MatchString(d.Event) || d.Publication == "" || len(d.Drivers) == 0 {
 		return fmt.Errorf("a forecast without its event, number or drivers")
 	}
-	if sealed.Is(d.Event) && !replaying() {
+	if sealed.Is(d.Event) {
 		return fmt.Errorf("%s is sealed", d.Event)
 	}
 	places := make([]float64, len(d.Drivers))
