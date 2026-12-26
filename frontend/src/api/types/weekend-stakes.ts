@@ -11,18 +11,10 @@ export interface WeekendStakes {
   win: number
 }
 export interface DriverStakes {
-  can_decide: boolean
-  can_lead: boolean
   code: string
   id: string
-  if_wins: FinishBelow[] | null
   name: string
   points: number
   position: number
   team: string
-}
-export interface FinishBelow {
-  id: string
-  name: string
-  place: number
 }

@@ -3,30 +3,11 @@
     "DriverStakes": {
       "additionalProperties": false,
       "properties": {
-        "can_decide": {
-          "type": "boolean"
-        },
-        "can_lead": {
-          "type": "boolean"
-        },
         "code": {
           "type": "string"
         },
         "id": {
           "type": "string"
-        },
-        "if_wins": {
-          "anyOf": [
-            {
-              "items": {
-                "$ref": "#/$defs/FinishBelow"
-              },
-              "type": "array"
-            },
-            {
-              "type": "null"
-            }
-          ]
         },
         "name": {
           "type": "string"
@@ -42,35 +23,12 @@
         }
       },
       "required": [
-        "can_decide",
-        "can_lead",
         "code",
         "id",
-        "if_wins",
         "name",
         "points",
         "position",
         "team"
-      ],
-      "type": "object"
-    },
-    "FinishBelow": {
-      "additionalProperties": false,
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "place": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "name",
-        "place"
       ],
       "type": "object"
     },

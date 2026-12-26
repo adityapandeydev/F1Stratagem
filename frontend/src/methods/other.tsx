@@ -107,7 +107,5 @@ export const titleForecast = method({ id: 'title-forecast', area: 'Weekend', car
   ['What it does not know', 'Upgrades to come, and penalties not yet given.']] })
 export const weekendStakes = method({ id: 'weekend-stakes', area: 'Weekend', card: 'What the race can change', at: '/', parts: () => [
   ['The bar', "From a driver's points before the weekend to the points with a win; on a sprint weekend with both wins."],
-  ['The white mark', "The points before the weekend and those the newest race forecast gives the driver on average. A sprint's points are not in it."],
-  ['Who can lead', 'Those who would be level with the leader or ahead by winning everything while the leader scores nothing. Level on points, the wins decide.'],
-  ['If they win', 'The places at which the others would stay behind. Not given on a sprint weekend: the sprint changes the points before the race.'],
-  ['Can be champion', 'Nobody could pass them in the races left.']] })
+  ['The mark', "The points before the weekend and those the newest race forecast gives the driver on average. A sprint's points are not in it."],
+  ['The figure on the right', 'The points the driver gains in the race on average over the same simulated races.']] })

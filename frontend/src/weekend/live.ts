@@ -10,6 +10,8 @@ export type LiveDriver = {
   car: { x: number; y: number; status?: string } | null
   trail: [string, number, number][]
   best_sectors: (string | null)[]
+  /** pit stops so far; the tyres on the car and their age in laps */
+  pits: number | null; tyre: { compound: string | null; age: number | null } | null
 }
 export type Fastest = { driver: string; time: string; s: number } | null
 export type LiveSnapshot = {

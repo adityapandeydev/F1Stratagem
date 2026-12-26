@@ -9,7 +9,7 @@ import { colour } from '../championship/standings'
 import { teamColourByName } from '../theme/teamColours'
 import { dayTime } from '../ui/time'
 import { usePhone } from '../ui/phone'
-import { tip } from '../ui/tip'
+import { tip, type TipParts } from '../ui/tip'
 import { seasonCalendar } from './calendar'
 import { isCurrent, isLive, isRace, lastLap, PLAYBACK_DELAY, playTo, positionAt, secondsLeft, trackState, useNow, type LiveDriver, type LiveSnapshot, type TrailPoint } from './live'
 import { rainNow } from './rain'
@@ -55,6 +55,8 @@ const line = (p: readonly (readonly number[])[]) => 'M' + p.map(q => `${q[0].toF
 const pad = (n: number) => String(Math.floor(n)).padStart(2, '0')
 /** "Isack HADJAR" (the feed's style) -> "Isack Hadjar". */
 const nice = (name?: string | null) => (name ?? '').split(' ').map(w => w.length > 1 && w === w.toUpperCase() ? w[0] + w.slice(1).toLowerCase() : w).join(' ')
+/** The side the wind comes from, of its direction in degrees. */
+const side = (deg: number) => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8]
 const one = (v: number | null | undefined, unit: string, digits = 0) => v == null ? '–' : v.toFixed(digits) + unit
 
 export type StageProps = {
@@ -104,8 +106,9 @@ function Clock({ snap, lost, next, rain, late }: StageProps) {
   } else { label = soon ? `${soon} · about to start` : over ? snap.session.name : 'The weekend'; big = soon ? '--:--' : 'Over'; said = big; under = soon || over ? null : 'Every session has been run' }
   const cars = current ? snap.drivers.filter(d => onCircuit(d) && d.car!.status === 'OnTrack' && !d.in_pit).length : null
   const flag = live && lost == null ? trackState(snap.track_status.code) : null
-  const lines: [string, string, string?][] = [['Track', one(w?.track, '°', 1)], ['Air', one(w?.air, '°', 1), w?.pressure != null ? `Air pressure ${one(w.pressure, ' hPa')}` : undefined],
-    ['Humidity', one(w?.humidity, ' %')], ['Wind', one(w?.wind_speed, ' m/s', 1)], ['Rain', wet.value, wet.what]]
+  const from = w?.wind_speed && w.wind_dir != null ? side(w.wind_dir) : null
+  const lines: [string, string, string?, string?][] = [['Track', one(w?.track, '°', 1)], ['Air', one(w?.air, '°', 1)], ['Humidity', one(w?.humidity, ' %')], ['Pressure', one(w?.pressure, ' hPa')],
+    ['Wind', one(w?.wind_speed, ' m/s', 1), from ? `from ${Math.round(w!.wind_dir!)}°, 0° is north` : undefined, from ? `from ${from}` : undefined], ['Rain', wet.value, wet.what]]
   return <div className="p-(--card-pad) pr-0 upto-760:pr-(--card-pad) upto-760:pb-0 flex flex-col">
     <p className="eyebrow">{label}</p>
     <b className={`mt-2.5 mb-3.5 -ml-1 block font-[250] tracking-[-.05em] leading-none tabular-nums whitespace-nowrap ${big.length > 6 ? 'text-[clamp(38px,3.4vw,50px)]' : 'text-[clamp(56px,5.2vw,78px)]'}`} role="timer" aria-label={said}>{big}</b>
@@ -117,8 +120,8 @@ function Clock({ snap, lost, next, rain, late }: StageProps) {
         : current && <p className="flex justify-between"><b>On circuit</b><span className="tabular-nums">{cars} {cars === 1 ? 'car' : 'cars'}</span></p>}
       {flag && <p className="flex justify-between"><b>Flag</b><span>{flag[1]}</span></p>}
     </div>
-    <dl className="mt-auto">{lines.map(([k, v, what]) => <div key={k} className="py-2.25 border-t border-line flex justify-between items-baseline text-[13px] text-muted" {...tip(current || k === 'Rain' ? what : 'Measured during a session')}>
-      <dt>{k}</dt><dd className="text-ink text-[19px] tabular-nums">{v}</dd></div>)}</dl>
+    <dl className="mt-auto">{lines.map(([k, v, what, more]) => <div key={k} className="py-2 border-t border-line flex justify-between items-baseline text-[13px] text-muted" {...tip(current || k === 'Rain' ? what : 'Measured during a session')}>
+      <dt>{k}</dt><dd className="text-ink text-[19px] tabular-nums">{more && <small className="mr-2 text-muted text-[12.5px]">{more}</small>}{v}</dd></div>)}</dl>
   </div>
 }
 
@@ -221,6 +224,13 @@ function Cars({ cars, trails, lag, view, selected, labelled, tone, toggle }: {
   })}</>
 }
 
+/** What the feed says of a driver besides the place and the best lap. */
+const more = (d: LiveDriver, race: boolean): TipParts => {
+  const age = Number(d.tyre?.age), best = d.best_sectors?.filter(Boolean).length === 3 ? d.best_sectors.join('  ') : null
+  return { who: nice(d.name) || d.code, side: d.team ?? undefined, say: d.retired ? 'out' : d.in_pit ? 'in the pits' : undefined, tyre: d.tyre?.compound ? { compound: d.tyre.compound, text: Number.isFinite(age) ? `${age} ${age === 1 ? 'lap' : 'laps'} old` : undefined } : undefined,
+    rows: [...(d.last ? [['Last lap', d.last] as const] : []), ...(best ? [['Best sectors', best] as const] : []), ...(d.laps != null ? [['Laps', d.laps] as const] : []), ...(race && d.pits != null ? [['Stops', d.pits] as const] : [])] }
+}
+
 function Timing({ snap, lost, season, shades }: StageProps) {
   const current = !!snap && isCurrent(snap), live = !!snap && isLive(snap) && lost == null, year = season ?? new Date().getFullYear()
   const top = (snap?.drivers ?? []).filter(d => d.position >= 1 && d.position <= 10).sort((a, b) => a.position - b.position), fastest = snap?.fastest?.lap ?? null
@@ -232,7 +242,7 @@ function Timing({ snap, lost, season, shades }: StageProps) {
         <span><small className="block text-muted text-[11.5px]">Fastest so far</small><b className="block text-[15px]">{fastest ? nice(snap!.drivers.find(d => d.code === fastest.driver)?.name) || fastest.driver : '–'}</b></span>
         <strong className="text-[23px] font-[350] tabular-nums text-(color:--fastest)">{fastest?.time ?? '–'}</strong></div>
       <table className="w-full flex-1 border-collapse text-[13.5px] tabular-nums"><thead className="sr-only"><tr><th>Position</th><th>Driver</th><th>Best lap</th><th>Gap</th></tr></thead>
-        <tbody>{top.map(d => <tr key={d.number} className="border-t border-line h-10">
+        <tbody>{top.map(d => <tr key={d.number} className="border-t border-line h-10" {...tip(more(d, isRace(snap!)))}>
           <td className="w-6 text-quiet font-light">{d.position}</td>
           <th scope="row" className="text-left font-normal"><span className="gap-2.5 flex items-center"><i className="tint flex-none w-1 h-4.75 rounded-[2px] bg-(--series)" style={colour(d.team, year, shades(d.code))}/><b>{d.code}</b><small className="truncate text-muted text-[12px]">{nice(d.name).split(' ').slice(1).join(' ') || nice(d.name)}</small></span></th>
           <td className={`text-right ${d.best && d.best === fastest?.time ? 'text-(color:--fastest) font-bold' : ''}`}>{d.best ?? '–'}</td>

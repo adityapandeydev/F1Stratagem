@@ -31,76 +31,26 @@ type DriverStakes struct {
 	Team     string  `json:"team"`
 	Position int     `json:"position"`
 	Points   float64 `json:"points"`
-	// can lead the championship after this weekend (for the leader: always)
-	CanLead bool `json:"can_lead"`
-	// can be champion after this weekend
-	CanDecide bool `json:"can_decide"`
-	// leads after winning the race when these drivers finish there or lower; null on a sprint weekend, whose sprint also counts
-	IfWins *[]FinishBelow `json:"if_wins"`
 }
 
-// FinishBelow: the driver must finish in this place or lower; 11 is outside the points.
-type FinishBelow struct {
-	ID    string `json:"id"`
-	Name  string `json:"name"`
-	Place int    `json:"place"`
-}
+// winPoints: for winning a Grand Prix, since 2010
+const winPoints = 25
 
-// the points of a Grand Prix since 2010
-var racePoints = []float64{25, 18, 15, 12, 10, 8, 6, 4, 2, 1}
-
-// weekendStakes works out the drivers' part. later: the most points of the races after this weekend.
-func weekendStakes(table []Standing, most, later float64, sprint bool) []DriverStakes {
+// weekendStakes is the drivers' part, from the standings.
+func weekendStakes(table []Standing) []DriverStakes {
 	out := []DriverStakes{}
-	var in []Standing
 	for _, s := range table {
 		// a disqualified driver has no position
 		if s.Position != nil {
-			in = append(in, s)
+			out = append(out, DriverStakes{ID: s.ID, Name: s.Name, Position: *s.Position, Points: s.Points})
 		}
-	}
-	if len(in) == 0 {
-		return out
-	}
-	first := in[0]
-	for _, s := range in {
-		d := DriverStakes{ID: s.ID, Name: s.Name, Position: *s.Position, Points: s.Points}
-		d.CanLead = s.ID == first.ID || s.Points+most > first.Points || s.Points+most == first.Points && s.Wins+1 >= first.Wins
-		d.CanDecide = true
-		conditions := []FinishBelow{}
-		for _, o := range in {
-			if o.ID == s.ID {
-				continue
-			}
-			if o.Points+later >= s.Points+most {
-				d.CanDecide = false
-			}
-			// the highest place at which the other stays behind when this driver wins
-			total := s.Points + racePoints[0]
-			for place := 2; place <= len(racePoints)+1; place++ {
-				p := o.Points
-				if place <= len(racePoints) {
-					p += racePoints[place-1]
-				}
-				if p < total || p == total && s.Wins+1 > o.Wins {
-					if place > 2 {
-						conditions = append(conditions, FinishBelow{ID: o.ID, Name: o.Name, Place: place})
-					}
-					break
-				}
-			}
-		}
-		if d.CanLead && !sprint {
-			d.IfWins = &conditions
-		}
-		out = append(out, d)
 	}
 	return out
 }
 
 // Stakes: the weekend must be on the season's calendar and not published yet; the standings are the latest published ones.
 func (s *Store) Stakes(ctx context.Context, season, round int) (WeekendStakes, error) {
-	out := WeekendStakes{Season: season, Round: round, Win: racePoints[0], Drivers: []DriverStakes{}}
+	out := WeekendStakes{Season: season, Round: round, Win: winPoints, Drivers: []DriverStakes{}}
 	coming, err := s.comingRaces(ctx, season, round-1)
 	if err != nil {
 		return out, err
@@ -110,11 +60,6 @@ func (s *Store) Stakes(ctx context.Context, season, round int) (WeekendStakes, e
 	}
 	out.Name, out.Sprint, out.Left = coming[0].Name, coming[0].Sprint, len(coming)
 	out.Most, _ = mostPoints(season, out.Sprint, len(coming) == 1)
-	var later float64
-	for i, c := range coming[1:] {
-		d, _ := mostPoints(season, c.Sprint, i == len(coming)-2)
-		later += d
-	}
 	table, err := s.Standings(ctx, season, "drivers", "")
 	var none *web.Error
 	if errors.As(err, &none) && none.Status == http.StatusNotFound {
@@ -126,7 +71,7 @@ func (s *Store) Stakes(ctx context.Context, season, round int) (WeekendStakes, e
 	if table.AsOf.Round >= round {
 		return out, notFound("round %d of %d is over", round, season)
 	}
-	out.Drivers = weekendStakes(table.Standings, out.Most, later, out.Sprint)
+	out.Drivers = weekendStakes(table.Standings)
 	teams, err := s.latestTeams(ctx, table.AsOf.EventKey)
 	if err != nil {
 		return out, err

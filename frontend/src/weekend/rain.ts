@@ -37,10 +37,10 @@ export function rainSource(rains: Rains): string {
   return !kinds.size ? '' : 'Chance of rain: ' + (kinds.size > 1 ? `the forecast, and for the later sessions ${past}` : kinds.has('climate') ? past : 'the forecast for each session')
 }
 
-/** The Rain line of the weather: its value and what it is. `raining`: what the timing feed says now; null outside a session. */
+/** The Rain line of the weather: during a session what the timing feed says now, otherwise the chance. `raining`: null outside a session. */
 export function rainNow(rain: CircuitRain | null | undefined, raining: boolean | null): { value: string; what: string } {
   const chance = rain ? `${rain.chance} %` : null
   if (raining) return { value: 'Raining', what: rain?.source === 'forecast' ? `forecast ${chance}` : 'on track now' }
-  if (raining === false) return chance ? { value: chance, what: 'dry on track now' } : { value: 'Dry', what: 'on track now' }
+  if (raining === false) return { value: 'Dry', what: `on track now${chance ? `; chance of rain ${chance}${rain!.source === 'climate' ? ', usual at this time of year' : ''}` : ''}` }
   return { value: chance ?? '–', what: !rain ? 'no forecast yet' : rain.source === 'climate' ? 'usual at this time of year' : 'forecast' }
 }

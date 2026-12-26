@@ -121,36 +121,26 @@ export function TrackFacts({ circuit, place, day }: { circuit: string; place: st
   </Card>
 }
 
-/** What the weekend can change in the championship: points today and with a full weekend, and who can take the lead. */
+/** What the weekend can change in the championship: the first six, their points today, on average after the simulated races and with a full weekend. */
 export function Stakes({ got, shades, season, day, forecast }: { forecast?: WeekendForecast | null; got: ApiState<WeekendStakes>; shades: Shades; season: number; day: string }) {
-  const d = got.status === 'ok' ? got.data : null, can = d?.drivers.filter(x => x.can_lead) ?? []
-  const shown = d ? d.drivers.slice(0, Math.min(6, Math.max(4, can.length))) : [], lo = shown.at(-1)?.points ?? 0, hi = (shown[0]?.points ?? 0) + (d?.most ?? 0), span = Math.max(1, hi - lo)
+  const d = got.status === 'ok' ? got.data : null, shown = d?.drivers.slice(0, 6) ?? [], lo = shown.at(-1)?.points ?? 0, hi = (shown[0]?.points ?? 0) + (d?.most ?? 0), span = Math.max(1, hi - lo)
   const expected = racePoints(forecast)
   const x = (v: number) => 4 + (v - lo) / span * 92
-  const list = (names: string[]) => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1)
-  const place = (p: number) => p > 10 ? 'outside the points' : ['', '', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'][p] + ' or lower'
-  const family = surname
-  const lines: [string, ReactNode][] = !d || !can.length ? [] : [
-    ...can.slice(0, 5).map((c): [string, ReactNode] => [family(c.name), c.position === 1 ? <><b>Keeps the lead</b> with a win{c.can_decide && ', and can be champion'}.</>
-      : c.if_wins ? <><b>Takes the lead</b> with a win{c.if_wins.length > 0 && <> if {list(c.if_wins.map(f => `${family(f.name)} is ${place(f.place)}`))}</>}{c.can_decide && ', and can be champion'}.</>
-      : <><b>Can take the lead</b>: {fmt(d.most)} points are open with the sprint.</>]),
-    ...(d.drivers.length > can.length ? [['The others', <><b>Cannot lead after {day}</b>, even with a win.</>] as [string, ReactNode]] : [])]
   return <Card className="flex flex-col" eyebrow={`Drivers’ championship${d ? ` · ${d.left === 1 ? 'the last round' : `${d.left} rounds left with this one`}` : ''}`} title={`What ${day} can change`}
     actions={d ? <span className="chip">{d.sprint ? `${fmt(d.most)} points to win` : `${fmt(d.win)} points to win`}</span> : undefined}
-    table={shown.length ? sheet(d!.drivers, { Place: s => s.position, Driver: s => s.name, Team: s => s.team, Points: s => s.points, 'Points with a full weekend': s => s.points + d!.most, 'Can lead after it': s => s.can_lead }) : false}>
+    table={shown.length ? sheet(d!.drivers, { Place: s => s.position, Driver: s => s.name, Team: s => s.team, Points: s => s.points, 'Points with a full weekend': s => s.points + d!.most, ...(expected.size ? { 'Points gained in the race, on average': (s: typeof shown[number]) => expected.get(s.id) ?? null } : {}) }) : false}>
     {got.status === 'error' ? <p className="py-10 text-center text-muted text-[14px]">The standings after this race are on the Championship page.</p> : !d ? <Shape name="bars" rows={4} label="Loading the standings"/>
       : !shown.length ? <p className="my-auto py-10 text-center text-muted text-[14px]">The championship starts here: every driver has 0 points, and a win brings {fmt(d.win)}.</p> : <>
-      <ol className="mt-3 gap-3.5 grid [&&]:list-none">{shown.map(s => <li key={s.id} className="gap-3.5 grid grid-cols-[104px_minmax(0,1fr)] items-start text-[14px]" {...tip({ who: s.name, side: s.team, steps: [[fmt(s.points), 'today'], ...(expected.has(s.id) ? [[fmt(Math.round(s.points + expected.get(s.id)!)), 'on average over the simulated races'] as const] : []), [fmt(s.points + d.most), d.sprint ? 'with sprint and race' : 'with a win']] })}>
-        <b className="truncate leading-5.5">{family(s.name)}</b>
+      <ol className="mt-3 gap-3.5 grid [&&]:list-none">{shown.map(s => <li key={s.id} className={`gap-3.5 grid ${expected.size ? 'grid-cols-[104px_minmax(0,1fr)_40px]' : 'grid-cols-[104px_minmax(0,1fr)]'} items-start text-[14px]`} {...tip({ who: s.name, side: s.team, steps: [[fmt(s.points), 'today'], ...(expected.has(s.id) ? [[fmt(Math.round(s.points + expected.get(s.id)!)), 'on average over the simulated races'] as const] : []), [fmt(s.points + d.most), d.sprint ? 'with sprint and race' : 'with a win']] })}>
+        <b className="truncate leading-5.5">{surname(s.name)}</b>
         <div className="tint relative h-10" style={colour(s.team, season, shades(s.code))}>
           <i className="absolute top-0 h-5.5 rounded-[11px] bg-(--series) opacity-28" style={{ left: `${x(s.points)}%`, width: `${x(s.points + d.most) - x(s.points)}%` }}/>
           <i className="absolute -top-0.25 -ml-3 size-6 rounded-circle bg-(--series)" style={{ left: `${x(s.points)}%` }}/>
-          {expected.has(s.id) && <><i className="absolute -top-0.75 h-7 w-0.75 -ml-px rounded-xs bg-ink" style={{ left: `${x(s.points + expected.get(s.id)!)}%` }}/><b className="absolute top-0.5 ml-2 text-[12px] font-[650] tabular-nums" style={{ left: `${x(s.points + expected.get(s.id)!)}%` }}>{Math.round(s.points + expected.get(s.id)!)}</b></>}
+          {expected.has(s.id) && <i className="absolute -top-0.75 h-7 w-0.75 -ml-px rounded-xs bg-ink" style={{ left: `${x(s.points + expected.get(s.id)!)}%` }}/>}
           <span className="absolute top-6.25 -translate-x-1/2 text-[12px] font-bold tabular-nums" style={{ left: `${x(s.points)}%` }}>{fmt(s.points)}</span>
           <span className="absolute top-6.25 -translate-x-full text-muted text-[12px] tabular-nums" style={{ left: `${x(s.points + d.most)}%` }}>{fmt(s.points + d.most)}</span>
-        </div></li>)}</ol>
-      <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.{expected.size > 0 && ' White mark: the points our simulated races give on average.'}</p>
-      {lines.map(([who, what]) => <div key={who} className="py-3 gap-3.5 grid grid-cols-[106px_minmax(0,1fr)] items-baseline border-t border-line"><b className="text-[15px] truncate">{who}</b><p className="text-muted text-[13px] leading-[1.45] [&_b]:text-ink">{what}</p></div>)}</>}
+        </div>{expected.size > 0 && <b className="leading-5.5 text-right text-[16px] font-[650] tabular-nums">{expected.has(s.id) ? `+${Math.round(expected.get(s.id)!)}` : '–'}</b>}</li>)}</ol>
+      <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.{expected.size > 0 && ' The mark and the figure on the right: the points our simulated races give on average.'}</p></>}
     <span className="mt-auto"/>{shown.length > 0 && <Method m={weekendStakes}/>}
   </Card>
 }
