@@ -3,7 +3,14 @@ package history
 import (
 	"context"
 	"strconv"
+	"time"
+
+	"github.com/aditya/f1stratagem/api/internal/clock"
 )
+
+// AnalysisAfter: from the start of a race to its analysis, three days after the race. Until then the analysis service holds back
+// everything but the result and the championship.
+const AnalysisAfter = 66 * time.Hour
 
 // RacesResponse is a season's races at a glance: each round's podium, pole and fastest
 // lap (the face of a race card).
@@ -24,6 +31,8 @@ type RaceSummary struct {
 	// before 2004 from the event's statistics (curated from F1DB), without a time; the
 	// first of several drivers when it was tied
 	FastestLap *Achiever `json:"fastest_lap"`
+	// when the analysis of a race that has only its result so far appears; null once it is there
+	AnalysisFrom *time.Time `json:"analysis_from"`
 }
 
 type PodiumPlace struct {
@@ -66,6 +75,32 @@ func (s *Store) Races(ctx context.Context, season int) (RacesResponse, error) {
 	}
 	layouts.Close()
 	if err := layouts.Err(); err != nil {
+		return out, err
+	}
+	now := clock.Now()
+	waiting, err := s.pool.Query(ctx, `
+		select e.key, e.start from (select c.season || '-' || lpad(c.round::text, 2, '0') as key, (x->>'start_utc')::timestamptz as start
+			from ref.calendar_events c, jsonb_array_elements(c.sessions) x where c.season = $1 and c.round is not null and x->>'name' = 'Race') e
+		where e.start between $2 and $3 and not exists (
+			select from analysis.outputs o where o.current and o.kind = 'races.events' and o.scope_key like e.key || '-%')`,
+		season, now.Add(-AnalysisAfter-4*24*time.Hour), now)
+	if err != nil {
+		return out, err
+	}
+	for waiting.Next() {
+		var key string
+		var start time.Time
+		if err := waiting.Scan(&key, &start); err != nil {
+			waiting.Close()
+			return out, err
+		}
+		if i, ok := idx[key]; ok {
+			from := start.Add(AnalysisAfter).UTC()
+			out.Races[i].AnalysisFrom = &from
+		}
+	}
+	waiting.Close()
+	if err := waiting.Err(); err != nil {
 		return out, err
 	}
 	const driverCols = `driver_id, driver_code, coalesce(driver_given_name, ''), coalesce(driver_family_name, ''),

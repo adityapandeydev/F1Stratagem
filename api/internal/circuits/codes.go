@@ -1,17 +1,30 @@
 // Package circuits holds the three-letter circuit codes that label rounds on the site
-// (SIL, MON, LVG): one per circuit, curated in codes.csv, unique.
+// (SIL, MON, LVG): one per circuit, curated in f1data's circuits/codes.csv, unique.
 package circuits
 
 import (
-	_ "embed"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync"
 	"unicode"
+
+	"github.com/aditya/f1stratagem/api/internal/config"
 )
 
-//go:embed codes.csv
-var codesCSV string
+const file = "packages/f1data/src/f1data/config/circuits/codes.csv"
 
-var codes = parse(codesCSV)
+// codes are read once; without the repository's file the API cannot run.
+var codes = sync.OnceValue(func() map[string]string {
+	root, err := config.RepoRoot()
+	if err == nil {
+		var body []byte
+		if body, err = os.ReadFile(filepath.Join(root, filepath.FromSlash(file))); err == nil {
+			return parse(string(body))
+		}
+	}
+	panic("circuit codes: " + err.Error())
+})
 
 func parse(s string) map[string]string {
 	out := map[string]string{}
@@ -28,7 +41,7 @@ func parse(s string) map[string]string {
 // Code is the circuit's code; a circuit without a curated code yet gets the first three
 // letters of its id (a new venue reads sensibly until its row is added).
 func Code(circuitID string) string {
-	if c, ok := codes[circuitID]; ok {
+	if c, ok := codes()[circuitID]; ok {
 		return c
 	}
 	var b strings.Builder

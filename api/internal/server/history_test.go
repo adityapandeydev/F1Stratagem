@@ -338,6 +338,30 @@ func TestSeasonRacesAtAGlance(t *testing.T) {
 	want(t, b.do("GET", "/api/v1/seasons/2026/races", ""), 404, "not_found")
 }
 
+func TestARaceSaysWhenItsAnalysisAppears(t *testing.T) {
+	e := newHistory(t)
+	ctx, start := context.Background(), time.Now().UTC().Truncate(time.Second).Add(-24*time.Hour)
+	if _, err := e.pool.Exec(ctx, `
+		with c as (insert into ref.circuits(id, name, country) values ('test_track', 'Test Track', 'Nowhere') returning id)
+		insert into ref.calendar_events(season, planned_round, round, name, circuit_id, race_date, sessions, origin, source)
+		select 2023, 2, 2, 'Test Grand Prix', id, $1::timestamptz::date, jsonb_build_array(jsonb_build_object('name', 'Race', 'start_utc', $2::text)), 'planned', 'test' from c`,
+		start, start.Format(time.RFC3339)); err != nil {
+		t.Fatal(err)
+	}
+	b := e.browser()
+	r := get[history.RacesResponse](t, b, "/api/v1/seasons/2023/races", "season-races")
+	if from := r.Races[1].AnalysisFrom; from == nil || !from.Equal(start.Add(history.AnalysisAfter)) || r.Races[0].AnalysisFrom != nil {
+		t.Fatalf("the analysis is due %v: %+v", start.Add(history.AnalysisAfter), from)
+	}
+	if _, err := e.pool.Exec(ctx, `insert into analysis.outputs(stage, kind, scope_key, fingerprint, inputs, job_id, current)
+		select 'measurement', 'races.events', '2023-02-5', 'x', '{}', max(job_id), true from analysis.outputs`); err != nil {
+		t.Fatal(err)
+	}
+	if r, err := history.NewStore(e.pool).Races(ctx, 2023); err != nil || r.Races[1].AnalysisFrom != nil {
+		t.Fatalf("the analysis is there, and still announced: %v", err)
+	}
+}
+
 func TestSeasonStatsUseEachEntitysLatestRow(t *testing.T) {
 	e := newHistory(t)
 	b := e.browser()

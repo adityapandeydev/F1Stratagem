@@ -138,12 +138,11 @@ Fifty-two kinds of output.
 |---|---|
 | `catalog.json` | Every published measure: address, card family, session, first season |
 | `wording.json` | Reader-facing names and reasons |
-| `standings-notes.json` | Where the computed standings differ from the results source, with the sources that confirm ours |
 | `breakdown-parts.csv` | The part of the car each retirement reason belongs to |
-| `calibration-references/` | Official race pace tables the race pace fit is compared with |
 | `history/` | Settings of the 1996 to 2017 teammate gaps |
 
-Facts about the sport (scoring rules, penalties, engines, tyres, circuits, retirements) live in f1data's
+Facts about the sport (scoring rules, penalties, engines, tyres, circuits, retirements, where the computed standings differ from the
+results source, the official race pace tables the fit is compared with) live in f1data's
 `packages/f1data/src/f1data/config/` and are read from there.
 
 ## Commands

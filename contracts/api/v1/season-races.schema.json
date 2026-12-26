@@ -103,6 +103,17 @@
     "RaceSummary": {
       "additionalProperties": false,
       "properties": {
+        "analysis_from": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "drawing": {
           "type": [
             "string",
@@ -140,6 +151,7 @@
         }
       },
       "required": [
+        "analysis_from",
         "drawing",
         "event",
         "fastest_lap",

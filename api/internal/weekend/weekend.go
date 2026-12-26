@@ -17,6 +17,7 @@ import (
 	"github.com/aditya/f1stratagem/api/internal/clock"
 	"github.com/aditya/f1stratagem/api/internal/commands"
 	"github.com/aditya/f1stratagem/api/internal/forecast"
+	"github.com/aditya/f1stratagem/api/internal/history"
 	"github.com/aditya/f1stratagem/api/internal/jobs"
 	"github.com/aditya/f1stratagem/api/internal/sealed"
 )
@@ -33,8 +34,8 @@ const (
 	scoreAfter          = 3*time.Hour + 30*time.Minute
 	// the day after the race: the result and the championship table
 	resultsAfter = 18 * time.Hour
-	// AnalysisAfter: three days after the race, its analysis (the analysis service holds it back until then)
-	AnalysisAfter = 66 * time.Hour
+	// three days after the race, its analysis
+	analysisAfter = history.AnalysisAfter
 	// corrected results and the settled weather
 	finalAfter = 10 * 24 * time.Hour
 )
@@ -103,11 +104,11 @@ func Timetable(event string, sessions []forecast.Session, replay bool) []Step {
 	out = append(out,
 		Step{Name: "race day", Due: race.Add(-3 * time.Hour), Closes: race, Jobs: capture},
 		Step{Name: "final grid", Due: race.Add(-gridFrom), Closes: race, Every: gridAgain, Want: grid, Jobs: capture},
-		Step{Name: "score", Due: race.Add(scoreAfter), Closes: race.Add(AnalysisAfter), Every: 3 * time.Hour, Score: true,
+		Step{Name: "score", Due: race.Add(scoreAfter), Closes: race.Add(analysisAfter), Every: 3 * time.Hour, Score: true,
 			Jobs: []jobs.Request{request("predictor.score", event)}},
-		Step{Name: "results", Due: race.Add(resultsAfter), Closes: race.Add(AnalysisAfter), Every: 6 * time.Hour, Result: true,
+		Step{Name: "results", Due: race.Add(resultsAfter), Closes: race.Add(analysisAfter), Every: 6 * time.Hour, Result: true,
 			Jobs: []jobs.Request{request("f1data.race-download", event, "sources", "jolpica", "previous", "no", "analysis", "results")}},
-		Step{Name: "analysis", Due: race.Add(AnalysisAfter), Closes: race.Add(finalAfter), Jobs: []jobs.Request{download, request("predictor.calendar", event)}},
+		Step{Name: "analysis", Due: race.Add(analysisAfter), Closes: race.Add(finalAfter), Jobs: []jobs.Request{download, request("predictor.calendar", event)}},
 		Step{Name: "final", Due: race.Add(finalAfter), Closes: race.Add(finalAfter + 5*24*time.Hour), Jobs: []jobs.Request{
 			request("f1data.race-download", event, "refresh_results", "yes"), request("predictor.score", event), request("predictor.calendar", event)}},
 	)

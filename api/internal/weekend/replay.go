@@ -103,7 +103,7 @@ func (s *Service) Replay(ctx context.Context, w io.Writer, key, until string) er
 			if err := clock.Set(at); err != nil {
 				return err
 			}
-			now = at
+			now = at.UTC()
 		}
 		st, err := s.state(ctx, key, step)
 		if err != nil {

@@ -4,6 +4,7 @@ import { Frames } from '../ui/Frames'
 import { usePhone } from '../ui/phone'
 import { useApi } from '../api/useApi'
 import { NotFound } from '../pages/NotFound'
+import { Card } from '../ui/Card'
 import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { eventKey, seasonRaces, seasonsList, shortName } from '../seasons/shared'
 import { AnalysisMenu, RaceRibbon } from './AnalysisMenu'
@@ -73,6 +74,7 @@ export function AnalysisPage() {
       </AnalysisMenu>
       {!view.allTime && <RaceRibbon year={year} races={list} round={round} to={r => `/analysis/${year}/${view.id}${keep(r)}`}/>}
     </div>
-    {drawnView(view.id)?.({ year, round, asOf, races: list })}
+    {race?.analysis_from && !view.allTime ? <Card title={`The ${race.event.name} is not analysed yet`}><p className="mt-3 text-muted text-[14px]">Its analysis appears on {new Date(race.analysis_from).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, three days after the race.</p></Card>
+      : drawnView(view.id)?.({ year, round, asOf, races: list })}
   </main>
 }

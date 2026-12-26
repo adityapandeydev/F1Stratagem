@@ -6,7 +6,7 @@
 //! f1data's `config/championship/scoring-rules.csv`; a season without a row counts every result of every car.
 //! Exclusions and deductions come from f1data's `config/championship/championship-penalties.json`, applied
 //! from the round after which they were decided. Where our totals differ from the
-//! results source's own standings table, `config/standings-notes.json` records the
+//! results source's own standings table, f1data's `config/standings-notes.json` records the
 //! difference and the sources that confirm ours.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -21,7 +21,7 @@ use crate::table::Table;
 
 pub const RULES: &str = include_str!("../../../../packages/f1data/src/f1data/config/championship/scoring-rules.csv");
 pub const PENALTIES: &str = include_str!("../../../../packages/f1data/src/f1data/config/championship/championship-penalties.json");
-pub const NOTES: &str = include_str!("../../config/standings-notes.json");
+pub const NOTES: &str = include_str!("../../../../packages/f1data/src/f1data/config/standings-notes.json");
 
 // Row positions (see results::COMMON and RESULT).
 const CIRCUIT: usize = 1;
