@@ -156,7 +156,7 @@ export function PoleForecast({ forecast, shades, season, frozen, first }: { fore
   const run = (p: [number, number][]) => p.slice(1).map((q, i) => { const mid = (p[i][0] + q[0]) / 2; return `C${mid} ${p[i][1]} ${mid} ${q[1]} ${q[0]} ${q[1]}` }).join('')
   const band = (i: number) => { const a = x.map((v, j): [number, number] => [v, edges[i][j]]), b = x.map((v, j): [number, number] => [v, edges[i + 1][j]]).reverse(); return `M${a[0]}${run(a)}L${b[0]}${run(b)}Z` }
   return <Card className="flex flex-col" eyebrow={`Qualifying forecast${frozen ? ' · frozen when qualifying began' : ''}`} title="Who takes pole"
-    actions={<><SkyChoice m={m} sky={sky} set={setSky}/><span className="chip" {...tip({ who: when(m), text: `Made ${dayTime(m.issued_at!)}` })}>{issued(m)}</span></>}
+    actions={<span className="chip" {...tip({ who: when(m), text: `Made ${dayTime(m.issued_at!)}` })}>{issued(m)}</span>}
     table={sheet(v.drivers, { Driver: d => who.get(d.id)!.name, Team: d => teamDisplayName(who.get(d.id)!.team, season), ...Object.fromEntries(made.map(s => [`${s.short} (%)`, (d: Chances) => chance(s, d.id) * 100])) })}>
     <div className="mt-3 gap-6.5 grid grid-cols-[minmax(0,285fr)_minmax(0,290fr)] upto-760:grid-cols-1">
       <div><div className="relative h-82.5 overflow-hidden rounded-[14px] bg-ink/6">
@@ -168,7 +168,7 @@ export function PoleForecast({ forecast, shades, season, frozen, first }: { fore
       <ol className="[&&]:list-none">{v.drivers.slice(0, 10).map(c => { const d = who.get(c.id)!; return <li key={c.id} className="tint h-8.5 gap-2.5 grid grid-cols-[4px_minmax(0,1fr)_auto] items-center text-[13.5px]" style={paint(d, season, shades)}>
         <i className="h-4.5 rounded-xs bg-(color:--series)" aria-hidden="true"/><b className="truncate">{d.short}{first === d.code && <span className="ml-2 px-1.75 py-0.75 rounded-[6px] bg-[rgb(255_60_90/25%)] text-[#ff9caf] light:text-[#c8102e] text-[10.5px]">now P1</span>}</b><b className="tabular-nums">{percent(c.win, 1)} %</b></li> })}</ol>
     </div>
-    <p className="mt-3 text-muted text-[12.5px]">{made.length > 1 ? 'A band is as wide as the chance was after each session.' : 'A band is as wide as the chance.'}</p>
+    <div className="mt-3 gap-x-5 gap-y-2 flex flex-wrap items-center justify-between"><p className="text-muted text-[12.5px]">{made.length > 1 ? 'A band is as wide as the chance was after each session.' : 'A band is as wide as the chance.'}</p><SkyChoice m={m} sky={sky} set={setSky}/></div>
     <span className="mt-auto"/><Method m={poleForecast} notes={missing(forecast!.qualifying)}/>
   </Card>
 }
