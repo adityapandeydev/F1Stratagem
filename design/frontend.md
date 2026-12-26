@@ -205,6 +205,8 @@ session. The light on the waiting page's circuit laps it once a minute and cross
 The live stage has the session's clock with the parts of qualifying, the weather, the circuit with its height and the cars on it, coloured by
 speed or team, the sectors and the top ten. A finished session shows its first three as the feed left them, or says that
 the feed was not received. The session boxes show times and places only; predictions are on the forecast cards.
+Under the flag stands the newest message of race control that concerns the whole session; blue flags, flags of one stretch of the track
+and deleted lap times are left out.
 
 A page left open changes by itself: the waiting page gives way to the live one as the countdown ends, whose cards were fetched
 before, and a new forecast appears within a minute.

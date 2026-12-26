@@ -360,7 +360,7 @@ class State:
         clock = t.get("ExtrapolatedClock") or {}
         lap = t.get("LapCount") or {}
         status = t.get("TrackStatus") or {}
-        rc = items((t.get("RaceControlMessages") or {}).get("Messages"))[-15:]
+        rc = items((t.get("RaceControlMessages") or {}).get("Messages"))[-40:]
         start = str(info.get("StartDate") or "")
         season = int(start[:4]) if start[:4].isdigit() else None
         num = lambda v: float(v) if v not in (None, "") else None

@@ -8,11 +8,11 @@ import { useTheme } from '../components/ThemeSwitch'
 import { mapNote, speedColor, tilt, type Tilt } from '../components/circuit'
 import { colour } from '../championship/standings'
 import { teamColourByName } from '../theme/teamColours'
-import { dayTime } from '../ui/time'
+import { clockTime, dayTime } from '../ui/time'
 import { usePhone } from '../ui/phone'
 import { tip, type TipParts } from '../ui/tip'
 import { seasonCalendar } from './calendar'
-import { isCurrent, isLive, isRace, lastLap, PLAYBACK_DELAY, playTo, positionAt, secondsLeft, trackState, useNow, type LiveDriver, type LiveSnapshot, type TrailPoint } from './live'
+import { isCurrent, isLive, isRace, lastLap, PLAYBACK_DELAY, playTo, positionAt, raceControl, secondsLeft, trackState, useNow, type LiveDriver, type LiveSnapshot, type TrailPoint } from './live'
 import { rainNow } from './rain'
 import type { Shades } from './shades'
 
@@ -107,6 +107,7 @@ function Clock({ snap, lost, next, rain, late }: StageProps) {
   } else { label = soon ? `${soon} · about to start` : over ? snap.session.name : 'The weekend'; big = soon ? '--:--' : 'Over'; said = big; under = soon || over ? null : 'Every session has been run' }
   const cars = current ? snap.drivers.filter(d => onCircuit(d) && d.car!.status === 'OnTrack' && !d.in_pit).length : null
   const flag = live && lost == null ? trackState(snap.track_status.code) : null
+  const word = current && lost == null ? raceControl(snap) : null
   const from = w?.wind_speed && w.wind_dir != null ? side(w.wind_dir) : null
   const lines: [string, string, string?, string?][] = [['Track', one(w?.track, '°', 1)], ['Air', one(w?.air, '°', 1)], ['Humidity', one(w?.humidity, ' %')], ['Pressure', one(w?.pressure, ' hPa')],
     ['Wind', one(w?.wind_speed, ' m/s', 1), from ? `from ${Math.round(w!.wind_dir!)}°, 0° is north` : undefined, from ? `from ${from}` : undefined], ['Rain', wet.value, wet.what]]
@@ -120,6 +121,7 @@ function Clock({ snap, lost, next, rain, late }: StageProps) {
           <span className="tabular-nums">{q.on ? `${q.cars} to ${q.on}` : `${q.cars} cars`}</span><span>{q.fastest ? `fastest ${q.fastest}` : 'no time yet'}</span></p>)
         : current && <p className="flex justify-between"><b>On circuit</b><span className="tabular-nums">{cars} {cars === 1 ? 'car' : 'cars'}</span></p>}
       {flag && <p className="flex justify-between"><b>Flag</b><span>{flag[1]}</span></p>}
+      {word && <div><p className="flex justify-between"><b>Race control</b><span className="tabular-nums">{clockTime(word.at)}</span></p><p className="mt-1 min-h-[2lh] line-clamp-3 text-[12.5px] leading-snug" {...tip(word.text)}>{word.text}</p></div>}
     </div>
     <dl className="mt-auto">{lines.map(([k, v, what, more]) => <div key={k} className="py-2 border-t border-line flex justify-between items-baseline text-[13px] text-muted" {...tip(current || k === 'Rain' ? what : 'Measured during a session')}>
       <dt>{k}</dt><dd className="text-ink text-[19px] tabular-nums">{more && <small className="mr-2 text-muted text-[12.5px]">{more}</small>}{v}</dd></div>)}</dl>

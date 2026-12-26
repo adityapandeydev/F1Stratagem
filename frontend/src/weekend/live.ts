@@ -28,6 +28,8 @@ export type LiveSnapshot = {
   fastest: { lap: Fastest; sectors: Fastest[] }
   next_session: NextSession | null
   event: EventInfo | null
+  /** what race control said, oldest first; `utc` without a zone mark */
+  race_control?: { utc: string; message: string | null; flag: string | null }[]
 }
 /** What the weekend's sessions ended with or stand at, as the feed gave it; `start` in the circuit's local time. */
 export type WeekendSoFar = { meeting: string; sessions: { name: string; type: string; start: string; top: { code: string; name: string; team: string; best: string | null; gap: string | null }[]
@@ -100,6 +102,17 @@ export function useLive() {
     return () => { es.close(); clearTimeout(again); clearInterval(watch) }
   }, [])
   return { snap, trails: trails.current, lag, lost }
+}
+
+/** Blue flags, flags of one stretch of the track and deleted lap times come by the hundred and say little of the session. */
+const SMALL = /BLUE FLAG|^(CLEAR|YELLOW|DOUBLE YELLOW) IN TRACK SECTOR|^CAR .*DELETED/
+/** The newest message of race control that says something of the whole session, in ordinary letters; null when there is none. */
+export function raceControl(s: LiveSnapshot): { at: number; text: string } | null {
+  const m = s.race_control?.findLast(m => m.message && !SMALL.test(m.message))
+  if (!m) return null
+  // names of cars, parts of qualifying and short names stay in capitals
+  const text = m.message!.replace(/\([A-Z]{3}\)|\b(?:FIA|VSC|S?Q[1-3]|F[1-3]|DRS|UTC|PU)\b|[A-Z]+/g, w => /^\(|^(FIA|VSC|S?Q\d|F\d|DRS|UTC|PU)$/.test(w) ? w : w.toLowerCase())
+  return { at: Date.parse(m.utc + (/Z|[+-]\d\d:\d\d$/.test(m.utc) ? '' : 'Z')), text: text[0].toUpperCase() + text.slice(1) }
 }
 
 /** The driver's last completed lap if the page saw it, else the lap in progress. */
