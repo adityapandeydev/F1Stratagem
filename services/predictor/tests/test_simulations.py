@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from f1data import sealed
 
 from predictor.race_runner import Prepared, RaceRunner, SealedRace, refuse_sealed
 from predictor.season_table import race_points, ranks
@@ -39,14 +40,11 @@ def _prepared(models, n=12):
     return Prepared(_example(n), [(m, (2023, "last"), {}, {}) for m in models])
 
 
-@pytest.mark.parametrize("event", ["2026-21", "2026-22", "2026-23"])
-def test_sealed_races_are_refused(event):
+def test_a_sealed_race_is_refused_and_the_one_before_it_is_open(monkeypatch):
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-05"}))
     with pytest.raises(SealedRace):
-        refuse_sealed(event)
-
-
-def test_a_race_before_the_seal_is_open():
-    assert refuse_sealed("2026-20") == "2026-20"
+        refuse_sealed("2027-05")
+    assert refuse_sealed("2027-04") == "2027-04"
 
 
 def test_each_model_runs_half_of_the_draws_and_the_same_seed_gives_the_same_race():

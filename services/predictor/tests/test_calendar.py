@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from f1data import sealed
 
 from predictor import calendar_races as C
 from predictor.baselines import Example
@@ -151,6 +152,7 @@ def test_the_example_is_what_an_importer_gets():
     _check(document, np.frombuffer(data, np.uint8).reshape(len(document["races"]), document["draws"], len(document["drivers"])))
 
 
-def test_a_sealed_race_can_not_be_the_snapshot():
+def test_a_sealed_race_can_not_be_the_snapshot(monkeypatch):
+    monkeypatch.setattr(sealed, "ROUNDS", frozenset({"2027-05"}))
     with pytest.raises(SealedRace):
-        C.snapshot(None, "2026-21")
+        C.snapshot(None, "2027-05")
