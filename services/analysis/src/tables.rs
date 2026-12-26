@@ -1,7 +1,7 @@
 //! The published measurement tables (adopted E20), one output per season: one uniform event table for the six measurements,
 //! season tables as of every round of the championship calendar built only from published team-events, and the publication
 //! status of each measurement and season.
-//! 1 team race pace (frozen gaps, calibrated fixed-reference ranges: gap +- sqrt(0.33) x the stated half-widths), 2018 on;
+//! 1 team race pace (frozen gaps, ranges: the race pace's own), 2018 on;
 //! 2 team qualifying pace (E15 achieved pace P; S as a diagnostic); 3 car-only race pace (E16); 4 car-only qualifying pace
 //! (E17b); 5 and 6 combined team and car-only pace (E18; seconds through the race's percentage base).
 //! Publication (owner 2026-12-05, team level): for 3, 4 and 6 a team-event is published only when strongly linked (rule C; for a
@@ -10,22 +10,17 @@
 use anyhow::{Context, Result};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-const SC: f64 = 0.574456264653803; // sqrt(0.33)
-
 #[cfg(test)]
 mod m1_range_tests {
     use super::*;
 
     #[test]
-    fn the_wear_band_widens_the_calibrated_range_in_quadrature() {
+    fn the_wear_band_widens_the_range_in_quadrature() {
         let (lo, hi) = m1_range(1.0, Some(0.0), Some(2.0), (None, None));
-        assert!((lo.unwrap() - (1.0 - SC)).abs() < 1e-15 && (hi.unwrap() - (1.0 + SC)).abs() < 1e-15);
-        // a stint range above the gap stays above it without a wear band
-        let (lo, _) = m1_range(1.0, Some(1.1), Some(2.0), (None, None));
-        assert!((lo.unwrap() - (1.0 + SC * 0.1)).abs() < 1e-15);
+        assert_eq!((lo, hi), (Some(0.0), Some(2.0)));
         let (lo, hi) = m1_range(1.0, Some(0.0), Some(2.0), (Some(0.7), Some(1.4)));
-        assert!((lo.unwrap() - (1.0 - (0.33f64 + 0.09).sqrt())).abs() < 1e-12);
-        assert!((hi.unwrap() - (1.0 + (0.33f64 + 0.16).sqrt())).abs() < 1e-12);
+        assert!((lo.unwrap() - (1.0 - (1.0f64 + 0.09).sqrt())).abs() < 1e-12);
+        assert!((hi.unwrap() - (1.0 + (1.0f64 + 0.16).sqrt())).abs() < 1e-12);
     }
 }
 
@@ -68,17 +63,16 @@ pub struct EventRow {
 /// Everything the tables of one season read (from the stored outputs).
 pub type M1Row = (String, String, Option<String>, f64, f64, Option<f64>, Option<f64>, bool, Option<bool>, bool, Option<f64>, Option<f64>, Option<f64>);
 
-/// A team race pace range on the site: the stint-resample deviations scaled by sqrt(0.33) (E19), combined in quadrature with
-/// the borrowed tyre-wear band when the race used historical wear (test A1, 2026-12-08).
+/// A team race pace range on the site: the car's own, combined in quadrature with the borrowed tyre-wear band when the race
+/// used the wear of an earlier race.
 pub fn m1_range(gap: f64, lo: Option<f64>, hi: Option<f64>, band: (Option<f64>, Option<f64>)) -> (Option<f64>, Option<f64>) {
     match band {
-        // borrowed tyre wear: each side's calibrated stint half-width and wear band half-width in quadrature
+        // borrowed tyre wear: each side's half-width and the wear band's in quadrature
         (Some(bl), Some(bh)) => {
             let (wl, wh) = (gap - bl, bh - gap);
-            (lo.map(|l| gap - (SC * SC * (gap - l).powi(2) + wl * wl).sqrt()), hi.map(|h| gap + (SC * SC * (h - gap).powi(2) + wh * wh).sqrt()))
+            (lo.map(|l| gap - ((gap - l).powi(2) + wl * wl).sqrt()), hi.map(|h| gap + ((h - gap).powi(2) + wh * wh).sqrt()))
         }
-        // the race's own wear: the stint range scaled about the gap (a range that lies to one side of the gap stays so)
-        _ => (lo.map(|l| gap - SC * (gap - l)), hi.map(|h| gap + SC * (h - gap))),
+        _ => (lo, hi),
     }
 }
 
@@ -191,9 +185,9 @@ pub fn load<C: postgres::GenericClient>(c: &mut C, o: &Outputs, calendar: BTreeS
         let flags: Vec<&str> = [("tyre wear from an earlier race", x.9), ("not tyre-corrected", x.8 == Some(false))].iter().filter(|f| f.1).map(|f| f.0).collect();
         let (lo, hi) = m1_range(x.3, x.5, x.6, (x.11, x.12));
         let reference = if x.11.is_some() {
-            "race's quickest team (frozen reference), calibrated c=0.33, with the borrowed tyre wear's uncertainty"
+            "how surely the team's own pace is known, with the borrowed tyre wear's uncertainty"
         } else {
-            "race's quickest team (frozen reference), calibrated c=0.33"
+            "how surely the team's own pace is known"
         };
         d.rows.push(EventRow {
             measure: M1, event: x.0.clone(), team: x.1.clone(), input: "race".into(), counted: x.7, gap_pct: x.3, gap_s: Some(x.4),
@@ -324,6 +318,12 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
             race.insert(ev, (r.get(1), r.get(2), r.get(3)));
         }
     }
+    // teams with laps enough, but in traffic nearly all race: their pace is known too loosely
+    let mut loose: BTreeSet<(String, String)> = BTreeSet::new();
+    for r in c.query("select event_key, team_id from analysis.race_pace_left_out where output_id = any($1) and half_pct is not null and team_id is not null
+                      union select event_key, team_id from analysis.race_pace_drivers where output_id = any($1) and team_id is not null", &[&o.race])? {
+        loose.insert((r.get(0), r.get(1)));
+    }
     // 1 team race pace (and 3 car-only race pace when the race itself is unmeasured)
     let m1_teams: BTreeSet<(String, String)> = d.rows.iter().filter(|r| r.measure == M1).map(|r| (r.event.clone(), r.team.clone())).collect();
     for (ev, (measured, counted, why)) in &race {
@@ -333,7 +333,8 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
                 out.push(rs(M1, ev, "race", team, "race", "unmeasured", "race_not_measured", format!("reason={why}")));
                 out.push(rs(M3, ev, "race", team, "race", "unmeasured", "race_not_measured", format!("reason={why}")));
             } else if !m1_teams.contains(&(ev.clone(), team.clone())) {
-                out.push(rs(M1, ev, "race", team, "race", "unmeasured", "team_not_measured", String::new()));
+                out.push(rs(M1, ev, "race", team, "race", "unmeasured", "team_not_measured",
+                            if loose.contains(&(ev.clone(), team.clone())) { "cause=held_up".into() } else { String::new() }));
             }
         }
         if *measured && !counted {
@@ -373,7 +374,8 @@ fn reasons<C: postgres::GenericClient>(c: &mut C, o: &Outputs, d: &mut SeasonDat
         }
         for team in d.entrants.get(ev).into_iter().flatten() {
             if !m3_teams.contains(&(ev.clone(), team.clone())) {
-                out.push(rs(M3, ev, "race", team, "race", "unmeasured", "team_not_measured", "input=team race pace".into()));
+                out.push(rs(M3, ev, "race", team, "race", "unmeasured", "team_not_measured",
+                            if loose.contains(&(ev.clone(), team.clone())) { "input=team race pace; cause=held_up".into() } else { "input=team race pace".into() }));
             }
         }
     }

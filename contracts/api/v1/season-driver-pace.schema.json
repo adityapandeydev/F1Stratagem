@@ -73,6 +73,9 @@
         },
         "team_id": {
           "type": "string"
+        },
+        "unsure": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -80,7 +83,8 @@
         "gap_pct",
         "gap_s",
         "round",
-        "team_id"
+        "team_id",
+        "unsure"
       ],
       "type": "object"
     },

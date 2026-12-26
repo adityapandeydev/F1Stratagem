@@ -1,4 +1,4 @@
-//! How much quicker than his car a driver raced: over his laps in clear air, or over all his green laps where he had too few of
+//! How much quicker than his car a driver raced: over the laps that say how quick he was, or over all his green laps where he had too few of
 //! those (behind other cars all race), with more doubt.
 
 use std::collections::{BTreeMap, HashMap};
@@ -7,7 +7,7 @@ use super::cars::{Car, Field};
 use super::math::{least_squares, median, sd, spread};
 use super::{season_of, Key, Race, LEARNED_THROUGH};
 
-/// Clear laps a driver needs, and what a race not seen in full adds to the uncertainty (units of the scale).
+/// Laps of a race pace a driver needs, and what a race not seen in full adds to the uncertainty (units of the scale).
 const CLEAR_LAPS: i32 = 10;
 const UNSEEN: f64 = 0.35;
 /// Without them, from his green laps: how many, among how many cars on a lap, the share of his laps that are quicker than the

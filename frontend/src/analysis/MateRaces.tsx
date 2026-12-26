@@ -19,7 +19,7 @@ import { count } from './Tyre'
 
 const WIDE = { W: 966, left: 96, right: 46, half: 80, top: 24, between: 54, font: 13 }
 const NARROW: typeof WIDE = { W: 440, left: 0, right: 0, half: 70, top: 44, between: 78, font: 13 }
-const LANES = [{ id: 'qualifying', label: 'Qualifying', sub: 'same part' }, { id: 'race', label: 'Race pace', sub: 'clean laps' }] as const
+const LANES = [{ id: 'qualifying', label: 'Qualifying', sub: 'same part' }, { id: 'race', label: 'Race pace', sub: 'traffic taken out' }] as const
 const key = (p: TeammatePair) => p.constructor.id + p.a.id + p.b.id
 const RAIN = '#4ea3ff', SPRINT = '#f7bd3a'
 
@@ -44,7 +44,7 @@ export function MateRaces({ year, pairs, rounds, races, unit, how, keep, control
     const mine = sessions.filter(s => e?.has_sprint || !s.id.startsWith('sprint'))
     return { who: e?.name ?? `Round ${round}`, side: `Round ${round}`, rows: [
       ...mine.map(s => { const g = at(round, s.id), v = shown(round, s.id)
-        return [s.id === 'race' ? 'Race pace' : s.label + (g?.segment ? ` (${g.segment})` : ''), v != null ? by(v) + (g!.condition !== 'dry' ? ', wet' : '') : g ? 'hidden by Dry only' : 'not measured'] as const }),
+        return [s.id === 'race' ? 'Race pace' : s.label + (g?.segment ? ` (${g.segment})` : ''), v != null ? by(v) + (g!.condition !== 'dry' ? ', wet' : '') + (g!.unsure ? ', less sure' : '') : g ? 'hidden by Dry only' : 'not measured'] as const }),
       ['Classified ahead', `${ahead(r.quali_winner)} · ${ahead(r.race_winner)}`] as const],
       foot: mine.filter(s => !at(round, s.id)).map(s => `${s.label}: ${reason(r, s.id)}`).join(' ') || undefined, go: 'open this race' }
   }
@@ -93,7 +93,7 @@ export function MateRaces({ year, pairs, rounds, races, unit, how, keep, control
                 {rounds.map(r => { const v = shown(r, l.id), wide = v != null && Math.abs(v) > span, h = v == null ? 0 : size(v)
                   if (v == null) return p.races.some(q => q.round === r) ? <circle key={r} cx={x(r)} cy={y0} r="2.5" className="fill-quiet"/> : null
                   return <g key={r}><rect className="tint fill-(--series)" style={tone(v > 0 ? 0 : 1)} x={x(r) - bar / 2} y={v > 0 ? y0 - h : y0} width={bar} height={h} rx={Math.min(5, bar / 3)}/>
-                    {(!phone || wide) && <text x={x(r)} y={v > 0 ? y0 - h - 6 : y0 + h + 14} textAnchor="middle" fontSize={rounds.length > 20 ? 10.5 : 11.5} className={`tabular-nums ${wide ? 'fill-ink font-bold' : 'fill-muted'}`}>{Math.abs(v).toFixed(2).replace(/^0/, '')}</text>}</g> })}
+                    {(!phone || wide) && <text x={x(r)} y={v > 0 ? y0 - h - 6 : y0 + h + 14} textAnchor="middle" fontSize={rounds.length > 20 ? 10.5 : 11.5} className={`tabular-nums ${wide ? 'fill-ink font-bold' : 'fill-muted'}`}>{l.id === 'race' && at(r, 'race')?.unsure && '≈'}{Math.abs(v).toFixed(2).replace(/^0/, '')}</text>}</g> })}
               </g> })}
             {rounds.map((r, i) => { const e = race(r), marks = [p.races.some(q => q.round === r && q.gaps.some(q => q.condition !== 'dry')) && 'rain', e?.has_sprint && 'sprint'].filter((m): m is string => !!m)
               return <g key={r}>{(!phone || i % 2 === 0) && <text x={x(r)} y={bottom} textAnchor="middle" fontSize="11" className="fill-muted font-bold">{e ? raceCode(e) : r}</text>}

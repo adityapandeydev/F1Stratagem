@@ -110,6 +110,15 @@ fn precision(a: &DriverRow, b: &DriverRow) -> String {
     }
 }
 
+/// Whether a sprint's laps tell two teammates apart: with few stops car and tyre can hardly be separated. Both need a range, and
+/// neither may be wider than a race pace is shown with.
+fn sprint_gap_known(a: &DriverRow, b: &DriverRow) -> bool {
+    precision(a, b) != "missing" && [a, b].iter().all(|r| width(r).is_some_and(|w| w / 2.0 * RESAMPLED <= crate::held_up::SHOWN))
+}
+
+/// Resampled stints overstate the 80 % range of a pace; this share of it holds.
+const RESAMPLED: f64 = 0.574;
+
 /// Pairs of one team from its two drivers (ids in order); None unless exactly two drivers with ids.
 fn pair_of(rows: &[&DriverRow]) -> Option<(DriverRow, DriverRow)> {
     if rows.len() != 2 || rows.iter().any(|r| r.driver_id.is_none()) {
@@ -238,6 +247,9 @@ pub fn event_pairs(archive: &Archive, event: &str, gp: Option<(&[DriverRow], &Ra
                 };
                 for (team, rs) in by_team {
                     let Some((a, b)) = pair_of(&rs) else { continue };
+                    if !sprint_gap_known(&a, &b) {
+                        continue;
+                    }
                     let mut p = base("sprint", &s.session_id, &team, &a, &b, &cond, fit.into());
                     p.run = format!("car-only sprint, {tag}-tyre laps");
                     p.tyre_corrected = run.pace.tyre_corrected;

@@ -122,12 +122,20 @@ pub struct Recipe {
     pub model: RaceModel,
     pub agg: Agg,
     pub min_laps: usize,
+    /// The laps behind other cars count too ([`crate::held_up`]), with these usual losses.
+    pub held_up: Option<&'static crate::held_up::Usual>,
 }
 
 impl Recipe {
-    /// The adopted team race pace recipe: standard laps and fit, quicker driver.
+    /// The clear laps alone: standard laps and fit, quicker driver. What a lap would have taken in clear air, tyre wear and sprints
+    /// are measured with it.
     pub fn standard() -> Self {
-        Self { filter: RaceFilter::standard(), model: RaceModel::standard(), agg: Agg::Best, min_laps: MIN_LAPS }
+        Self { filter: RaceFilter::standard(), model: RaceModel::standard(), agg: Agg::Best, min_laps: MIN_LAPS, held_up: None }
+    }
+
+    /// The race pace of a Grand Prix: the clear laps and the laps behind other cars.
+    pub fn race(season: i64) -> Self {
+        Self { held_up: Some(crate::held_up::usual(season)), ..Self::standard() }
     }
 }
 
@@ -478,8 +486,10 @@ pub struct DriverPace {
     pub gap_s: f64,
     pub interval_pct: Option<[f64; 2]>,
     pub interval_s: Option<[f64; 2]>,
-    /// Laps in the final fit.
+    /// Laps behind the figure.
     pub laps: usize,
+    /// Of those laps, how many were in clear air.
+    pub clear_laps: usize,
     /// Stints those laps come from.
     pub stints: usize,
     /// Of those laps, how many share their lap number with another measured car.
@@ -503,6 +513,14 @@ pub struct TeamPace {
     /// Historical wear only: 10th-90th percentile of the gap over draws of the borrowed rates (laps fixed).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub wear_interval_pct: Option<[f64; 2]>,
+}
+
+/// A driver without a race pace: half the 80 % range (% of a lap) that is too wide to show, or none with too few usable laps.
+#[derive(Debug, Clone, Serialize)]
+pub struct LeftOut {
+    pub driver: String,
+    pub team: String,
+    pub half_pct: Option<f64>,
 }
 
 /// The full race pace result of one race.
@@ -531,6 +549,8 @@ pub struct RacePace {
     /// at an earlier race on the same layout, used instead (see `tyre_history`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub historical_wear: Option<Vec<HistoricalWear>>,
+    /// The drivers without a figure.
+    pub left_out: Vec<LeftOut>,
 }
 
 /// The tyre wear of one compound when the race could not measure it.
@@ -615,8 +635,49 @@ fn race_pace_impl(
     let base = median(&mut base_laps);
     let pct = |t: f64, best: f64| (t - best) / best * 100.0;
 
-    // Stint resamples: whole stints drawn with replacement, the same fit repeated.
     let quickest_team = teams.iter().min_by(|a, b| a.1.total_cmp(b.1)).map(|(t, _)| t.clone()).unwrap_or_default();
+    // Wear band (historical wear with a known uncertainty): the same laps refitted with each borrowed rate drawn from its
+    // uncertainty; gaps to the same reference team.
+    let mut wear_team: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+    if let Some(fixed) = fixed.filter(|w| w.iter().any(|h| h.sd.is_some_and(|s| s > 0.0))) {
+        let mut normals = crate::normals::Normals::new(&format!("wear:{seed}"));
+        for _ in 0..WEAR_DRAWS {
+            let shift: BTreeMap<&str, f64> =
+                fixed.iter().map(|h| (h.compound.as_str(), h.sd.unwrap_or(0.0) * normals.normal())).collect();
+            let sample: Vec<Obs> = obs
+                .iter()
+                .map(|o| Obs { time: o.time - shift.get(o.compound.as_str()).copied().unwrap_or(0.0) * o.age, ..o.clone() })
+                .collect();
+            let fit = fit_cars(sample, &recipe.model, false, recipe.min_laps);
+            let draw_teams = team_times(&fit.cars, recipe.agg);
+            let Some(reference) = draw_teams.get(&quickest_team).copied() else { continue };
+            for (team, t) in &draw_teams {
+                wear_team.entry(team.clone()).or_default().push(t - reference);
+            }
+        }
+    }
+    if let Some(usual) = recipe.held_up {
+        if let Some((teams, drivers, left_out)) = with_held_laps(race, &measured, rates.as_ref(), usual, seed, &wear_team) {
+            let quickest = drivers.iter().filter(|d| teams.iter().any(|t| t.driver == d.driver && t.gap_s == 0.0)).map(|d| d.time).next();
+            if let Some(quickest) = quickest {
+                return Some(RacePace {
+                    tyre_corrected: measured.tyre_corrected,
+                    base_lap_s: base,
+                    percent_base_s: quickest,
+                    laps: counts,
+                    teams_in_race,
+                    resamples: 0,
+                    resamples_used: 0,
+                    teams,
+                    drivers: drivers.into_iter().map(|d| d.row).collect(),
+                    historical_wear: fixed.map(<[HistoricalWear]>::to_vec),
+                    left_out,
+                });
+            }
+        }
+    }
+
+    // Stint resamples: whole stints drawn with replacement, the same fit repeated.
     let mut team_draws: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     let mut driver_draws: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     let mut quickest_count: BTreeMap<String, usize> = BTreeMap::new();
@@ -655,26 +716,6 @@ fn race_pace_impl(
             }
             for c in &fit.cars {
                 driver_draws.entry(c.entity.clone()).or_default().push(c.time - reference);
-            }
-        }
-    }
-    // Wear band (historical wear with a known uncertainty): the same laps refitted with each borrowed rate drawn from its
-    // uncertainty; gaps to the same reference team.
-    let mut wear_team: BTreeMap<String, Vec<f64>> = BTreeMap::new();
-    if let Some(fixed) = fixed.filter(|w| w.iter().any(|h| h.sd.is_some_and(|s| s > 0.0))) {
-        let mut normals = crate::normals::Normals::new(&format!("wear:{seed}"));
-        for _ in 0..WEAR_DRAWS {
-            let shift: BTreeMap<&str, f64> =
-                fixed.iter().map(|h| (h.compound.as_str(), h.sd.unwrap_or(0.0) * normals.normal())).collect();
-            let sample: Vec<Obs> = obs
-                .iter()
-                .map(|o| Obs { time: o.time - shift.get(o.compound.as_str()).copied().unwrap_or(0.0) * o.age, ..o.clone() })
-                .collect();
-            let fit = fit_cars(sample, &recipe.model, false, recipe.min_laps);
-            let draw_teams = team_times(&fit.cars, recipe.agg);
-            let Some(reference) = draw_teams.get(&quickest_team).copied() else { continue };
-            for (team, t) in &draw_teams {
-                wear_team.entry(team.clone()).or_default().push(t - reference);
             }
         }
     }
@@ -745,6 +786,7 @@ fn race_pace_impl(
                 interval_pct,
                 interval_s,
                 laps: mine.len(),
+                clear_laps: mine.len(),
                 stints,
                 overlap_laps,
                 wet_laps,
@@ -752,6 +794,7 @@ fn race_pace_impl(
         })
         .collect();
     driver_rows.sort_by(|a, b| a.gap_s.total_cmp(&b.gap_s));
+    let left_out = left_out(&laps::driver_teams(race), |d| driver_rows.iter().any(|x| x.driver == d), |_| None);
 
     Some(RacePace {
         tyre_corrected: measured.tyre_corrected,
@@ -764,7 +807,126 @@ fn race_pace_impl(
         teams: team_rows,
         drivers: driver_rows,
         historical_wear: fixed.map(<[HistoricalWear]>::to_vec),
+        left_out,
     })
+}
+
+/// The race's drivers without a figure, in the order of their codes.
+fn left_out(teams: &HashMap<String, String>, shown: impl Fn(&str) -> bool, half: impl Fn(&str) -> Option<f64>) -> Vec<LeftOut> {
+    teams.iter().collect::<BTreeMap<_, _>>().into_iter().filter(|(d, _)| !shown(d)).map(|(d, t)| LeftOut { driver: d.clone(), team: t.clone(), half_pct: half(d) }).collect()
+}
+
+/// Draws behind the chance that a team was the quickest.
+const QUICKEST_DRAWS: usize = 2000;
+
+struct Timed {
+    driver: String,
+    time: f64,
+    row: DriverPace,
+}
+
+/// The drivers and teams of a race from the clear laps and the laps behind other cars. Every range is the car's own (how surely its
+/// pace is known), the quickest car's too. A driver whose range is wider than [`crate::held_up::SHOWN`] has no figure; a team is its
+/// quicker driver of those within [`crate::held_up::SURE`]. A driver less sure than that may stand ahead of the quickest team.
+fn with_held_laps(
+    race: &[Lap],
+    measured: &Measured,
+    rates: Option<&BTreeMap<&str, f64>>,
+    usual: &crate::held_up::Usual,
+    seed: u64,
+    wear_team: &BTreeMap<String, Vec<f64>>,
+) -> Option<(Vec<TeamPace>, Vec<Timed>, Vec<LeftOut>)> {
+    use crate::held_up::{driver_paces, ClearLap, SHOWN, SURE};
+    let off = |c: &str, age: f64| rates.and_then(|r| r.get(c)).map_or(0.0, |r| r * age);
+    let clear: Vec<ClearLap> = measured
+        .fit
+        .obs
+        .iter()
+        .map(|o| ClearLap { driver: o.entity.clone(), compound: o.compound.clone(), age: o.age, lap: o.lap, time: o.time - off(&o.compound, o.age) })
+        .collect();
+    let paces = driver_paces(race, &clear, measured.tyre_corrected, rates, usual)?;
+    let teams_of = laps::driver_teams(race);
+    // the mean of the cars with clear laps, at the race's reference tyre and lap
+    let mean = measured.fit.cars.iter().map(|c| c.time).sum::<f64>() / measured.fit.cars.len() as f64;
+    let shown: Vec<_> = paces.iter().filter(|p| p.half_pct <= SHOWN).collect();
+    let sure: Vec<_> = shown.iter().filter(|p| p.half_pct <= SURE).collect();
+    let quickest = mean + sure.iter().map(|p| p.gap_s).min_by(f64::total_cmp)?;
+    let pct = |s: f64| s / quickest * 100.0;
+    let used = |p: &crate::held_up::DriverPace| p.clear.iter().chain(&p.traffic).copied().collect::<Vec<usize>>();
+    let mut cars_on_lap: HashMap<u32, usize> = HashMap::new();
+    for i in shown.iter().flat_map(|p| used(p)) {
+        *cars_on_lap.entry(race[i].lap_number).or_default() += 1;
+    }
+    let mut drivers: Vec<Timed> = shown
+        .iter()
+        .map(|p| {
+            let (gap, mine) = (mean + p.gap_s - quickest, used(p));
+            let range = p.range_s.map(|r| mean + r - quickest);
+            Timed {
+                driver: p.driver.clone(),
+                time: mean + p.gap_s,
+                row: DriverPace {
+                    driver: p.driver.clone(),
+                    team: teams_of.get(&p.driver).cloned().unwrap_or_default(),
+                    gap_pct: pct(gap),
+                    gap_s: gap,
+                    interval_pct: Some(range.map(pct)),
+                    interval_s: Some(range),
+                    laps: mine.len(),
+                    clear_laps: p.clear.len(),
+                    stints: mine.iter().map(|&i| race[i].stint.unwrap_or(0)).collect::<BTreeSet<_>>().len(),
+                    overlap_laps: mine.iter().filter(|&&i| cars_on_lap[&race[i].lap_number] > 1).count(),
+                    wet_laps: mine.iter().filter(|&&i| race[i].is_wet_tyre()).count(),
+                },
+            }
+        })
+        .collect();
+    drivers.sort_by(|a, b| a.time.total_cmp(&b.time));
+    let mut by_team: BTreeMap<&str, Vec<&crate::held_up::DriverPace>> = BTreeMap::new();
+    for p in &sure {
+        by_team.entry(teams_of.get(&p.driver).map_or("", String::as_str)).or_default().push(**p);
+    }
+    let mut rng = SplitMix64(seed);
+    let mut first: BTreeMap<&str, usize> = BTreeMap::new();
+    for _ in 0..QUICKEST_DRAWS {
+        let mut best = ("", f64::INFINITY);
+        for (team, ps) in &by_team {
+            for p in ps {
+                let t = p.at((rng.below(1 << 30) as f64 + 0.5) / (1u64 << 30) as f64);
+                if t < best.1 {
+                    best = (team, t);
+                }
+            }
+        }
+        *first.entry(best.0).or_default() += 1;
+    }
+    let mut teams: Vec<TeamPace> = by_team
+        .iter()
+        .filter_map(|(team, ps)| {
+            let p = ps.iter().min_by(|a, b| a.gap_s.total_cmp(&b.gap_s))?;
+            let row = &drivers.iter().find(|d| d.driver == p.driver)?.row;
+            // borrowed tyre wear: its band round the clear laps' figure, moved to the team's
+            let wear = wear_team.get(*team).filter(|d| d.len() >= 10).map(|d| {
+                let mut d = d.clone();
+                d.sort_by(|a, b| a.total_cmp(b));
+                let middle = quantile(&d, 0.5);
+                [INTERVAL.0, INTERVAL.1].map(|q| row.gap_pct + pct(quantile(&d, q) - middle))
+            });
+            Some(TeamPace {
+                team: team.to_string(),
+                driver: p.driver.clone(),
+                gap_pct: row.gap_pct,
+                gap_s: row.gap_s,
+                interval_pct: row.interval_pct,
+                interval_s: row.interval_s,
+                p_quickest: Some(first.get(team).copied().unwrap_or(0) as f64 / QUICKEST_DRAWS as f64),
+                wear_interval_pct: wear,
+            })
+        })
+        .collect();
+    teams.sort_by(|a, b| a.gap_s.total_cmp(&b.gap_s));
+    let left_out = left_out(&teams_of, |d| drivers.iter().any(|x| x.driver == d), |d| paces.iter().find(|p| p.driver == d).map(|p| p.half_pct));
+    Some((teams, drivers, left_out))
 }
 
 /// A race's fit under a recipe: whether it measured tyre wear, and the wear it measured.

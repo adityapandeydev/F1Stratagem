@@ -150,6 +150,8 @@ type PairGap struct {
 	LapsB     *int     `json:"laps_b"`
 	// times or sessions left out and why
 	Note string `json:"note"`
+	// a race gap of which one driver was in traffic most of the race: his pace has a range of more than 0.75 % either way
+	Unsure bool `json:"unsure"`
 }
 
 // Teammates returns a season's head-to-heads up to an event (default: the season's latest).
@@ -306,7 +308,7 @@ func (s *Store) pairGaps(ctx context.Context, season int, asOf string, sealed []
 		return err
 	}
 	// who had a valid first-segment qualifying time, and who was measured in the race
-	timed, raced, racesMeasured := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	timed, raced, racesMeasured, unsure := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	q, err := s.pool.Query(ctx, `
 		select q.event_key, q.driver_id from analysis.qualifying_valid_times q join analysis.outputs o on o.id = q.output_id and o.current
 		where q.season = $1 and q.session in ('qualifying', 'qualifying_1') and q.time_ms is not null and q.segment in ('Q1', 'Q')`, season)
@@ -322,17 +324,26 @@ func (s *Store) pairGaps(ctx context.Context, season int, asOf string, sealed []
 		timed[ev+"|"+d] = true
 	}
 	q.Close()
-	rp, err := s.pool.Query(ctx, `select event_key, driver_id from analysis.race_pace_drivers_current where season = $1 and driver_id is not null`, season)
+	rp, err := s.pool.Query(ctx, `
+		select event_key, driver_id, coalesce((interval_pct_hi - interval_pct_lo) / 2, 0) > $2, false
+		from analysis.race_pace_drivers_current where season = $1 and driver_id is not null
+		union all
+		select event_key, driver_id, true, true from analysis.race_pace_left_out_current
+		where season = $1 and driver_id is not null and half_pct is not null`, season, unsureHalfPct)
 	if err != nil {
 		return err
 	}
 	for rp.Next() {
 		var ev, d string
-		if err := rp.Scan(&ev, &d); err != nil {
+		var wide, leftOut bool
+		if err := rp.Scan(&ev, &d, &wide, &leftOut); err != nil {
 			rp.Close()
 			return err
 		}
-		raced[ev+"|"+d], racesMeasured[ev] = true, true
+		if racesMeasured[ev] = true; !leftOut {
+			raced[ev+"|"+d] = true
+		}
+		unsure[ev+"|"+d] = wide
 	}
 	rp.Close()
 	for i := range out.Pairs {
@@ -340,6 +351,11 @@ func (s *Store) pairGaps(ctx context.Context, season int, asOf string, sealed []
 		for j := range p.Races {
 			r := &p.Races[j]
 			r.Gaps = append(r.Gaps, gaps[r.EventKey+"|"+p.A.ID+"|"+p.B.ID]...)
+			for k := range r.Gaps {
+				if g := &r.Gaps[k]; g.Session == "race" {
+					g.Unsure = unsure[r.EventKey+"|"+p.A.ID] || unsure[r.EventKey+"|"+p.B.ID]
+				}
+			}
 			has := func(session string) bool {
 				for _, g := range r.Gaps {
 					if g.Session == session {
@@ -382,7 +398,15 @@ func (s *Store) pairGaps(ctx context.Context, season int, asOf string, sealed []
 				case !racesMeasured[r.EventKey]:
 					why = "This race was not measured."
 				default:
-					why = missing(raced, r.EventKey+"|", "had fewer than 5 clean laps (green flag, 2 s clear of the car ahead)")
+					inTraffic := false
+					for _, d := range []Ref{p.A, p.B} {
+						inTraffic = inTraffic || (!raced[r.EventKey+"|"+d.ID] && unsure[r.EventKey+"|"+d.ID])
+					}
+					if inTraffic {
+						why = missing(raced, r.EventKey+"|", "drove in traffic for most of the race (the laps leave too much room for a figure)")
+					} else {
+						why = missing(raced, r.EventKey+"|", "had fewer than 5 green-flag laps (no pit lap, no safety car, not the first lap)")
+					}
 				}
 				if why == "" {
 					why = "The pair could not be compared in this race."

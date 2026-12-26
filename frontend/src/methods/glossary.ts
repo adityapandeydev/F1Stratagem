@@ -7,7 +7,7 @@ export const GLOSSARY = {
   median: ['Median car', 'The car in the middle of the field: half are quicker, half are slower.'],
   carOnly: ['Car-only pace', "How quick the car is with its drivers' skill taken out."],
   skill: ['Skill', 'What a driver brings to any car, worked out from the teammates who shared one.'],
-  racePace: ['Race pace', 'Speed over a race distance from every clean lap, with fuel, tyre age and compound taken out.'],
+  racePace: ['Race pace', 'Speed over a race distance, with fuel, tyre age and compound taken out. A lap close behind another car counts as the least the car could do.'],
   range: ['80 % range', 'Where the true figure lies eight times in ten. Wide means uncertain.'],
   pass: ['Pass', 'A position change on track between the ends of two laps: both cars running, neither stopping, the lap green.'],
   neutral: ['Neutralised lap', 'A lap under a safety car, a virtual safety car or a red flag. Positions and lap times on it say little.'],

@@ -18,7 +18,7 @@ rule. They come from the seasons 2018 to 2025 only (`LEARNED_THROUGH`); later ra
 | Neutralisations, the real start lap, stewards' decisions | `race_neutral`, `race_event_sessions`, `race_penalties` |
 | Time lost at each stop | `pit_stops` |
 | Lap scatter ([consistency](laps-and-races.md#consistency)) | `traffic_drivers` |
-| Race pace: each driver's gap on clean laps (fuel, tyres, traffic taken out; wet laps against wet laps), its 80 % range and laps | `race_pace_drivers` |
+| Race pace: each driver's gap (fuel, tyres, traffic taken out; wet laps against wet laps), its 80 % range and laps | `race_pace_drivers` |
 | Qualifying pace of the main session | `car_quali_drivers` |
 | Each driver's skill going into the weekend, qualifying and race | `driver_skills` |
 | Circuit | `event_circuits` |
@@ -69,9 +69,9 @@ cars named in the incident a driver was penalised for were hit by him, unless th
 | Mistakes | 0.10 | one time penalty of five seconds |
 
 **Race pace.** (his car - his gap), less the field's median of that, shrunk by v / (v + e): v the usual variance, e from the range of his pace (at least the usual range of that
-many laps: the quickest driver is the zero of the gaps and has no range of his own), the share of the race not seen on clean laps (0.35 x it) and half the variance of the car.
-Needs 10 clean laps. With fewer, all his green laps count, traffic included, from 15 on: each against the median of at least six cars on that lap, and of these the value that 30 % of
-his laps beat. What that says of the clean-air gap is learned from the drivers who have both; it is trusted less.
+many laps), the share of the race without a usable lap (0.35 x it) and half the variance of the car.
+Needs 10 laps of a measured race pace. With fewer, all his green laps count, traffic included, from 15 on: each against the median of at least six cars on that lap, and of these the value that 30 % of
+his laps beat. What that says of the measured gap is learned from the drivers who have both; it is trusted less.
 
 **Result.** A place counts by ln(classified finishers / place), so halving it always counts the same. The usual finish: least squares on his starting place among the
 finishers (g, g^2), his car, and car x g.

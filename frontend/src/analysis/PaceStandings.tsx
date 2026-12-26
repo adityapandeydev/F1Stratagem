@@ -75,8 +75,8 @@ export function PaceStandings({ year, drivers, loading }: { year: number; driver
               {!phone && <text x="93" y={y + 5} fontSize="12.5" className="fill-muted">{team}</text>}
               {band && <rect x={x(band[0])} y={mid - 8} width={Math.max(3, x(band[1]) - x(band[0]))} height="16" rx="8" className="fill-(--series)" opacity=".26"/>}</g>
             {r.pts.map((p, k) => { const v = gap(p, unit)!, over = v > end, cy = mid + ((k * 7) % 5 - 2) * 1.9, cx = x(v)
-              return <g key={p.event_key} {...tip({ who: r.d.driver.name, side: name(p), big: v < .0005 ? 'The quickest' : show(v), say: v < .0005 ? undefined : 'to the quickest driver', foot: over ? 'past the end of the scale' : undefined })}>
-                <circle cx={cx} cy={cy} r="7" fill="transparent"/>{over ? <path d={`M${cx + 2} ${cy - 4}l5 4l-5 4`} fill="none" stroke="var(--series)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/> : <circle cx={cx} cy={cy} r="3.4" className="fill-(--series)" opacity=".82"/>}</g> })}
+              return <g key={p.event_key} {...tip({ who: r.d.driver.name, side: name(p), big: v < .0005 ? 'The quickest' : show(v), say: v < .0005 ? undefined : 'to the quickest driver', foot: [p.unsure && 'less sure: in traffic most of the race', over && 'past the end of the scale'].filter(Boolean).join(' · ') || undefined })}>
+                <circle cx={cx} cy={cy} r="7" fill="transparent"/>{over ? <path d={`M${cx + 2} ${cy - 4}l5 4l-5 4`} fill="none" stroke="var(--series)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/> : p.unsure ? <circle cx={cx} cy={cy} r="3" className="fill-ink-3" stroke="var(--series)" strokeWidth="1.5"/> : <circle cx={cx} cy={cy} r="3.4" className="fill-(--series)" opacity=".82"/>}</g> })}
             <rect x={x(r.avg) - 1.75} y={mid - 12} width="3.5" height="24" rx="1.75" className="fill-ink pointer-events-none"/>
             {r.form != null && <path d={`M${x(r.form) - 5} ${mid + 18}h10l-5 -7z`} className={ink} {...tip(about)}/>}
             <text x={g.avg - (phone ? 6 : 0)} y={phone ? y - 1 : y + 5} textAnchor="end" className="fill-ink font-bold tabular-nums">{show(r.avg)}</text>
@@ -84,7 +84,7 @@ export function PaceStandings({ year, drivers, loading }: { year: number; driver
             {!phone && <text x={g.W - 14} y={y + 5} textAnchor="end" fontSize="13" className="fill-muted tabular-nums">{count(r.vals.length, sessions)}</text>}
           </g> })}
       </svg>
-      <p className="mt-2 gap-x-6 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&>span]:gap-2 [&>span]:inline-flex [&>span]:items-center"><span><i className="size-2 rounded-circle bg-muted"/>one {sessions}</span><span><i className="w-6 h-2.5 rounded-pill bg-ink-20"/>half of their {sessions}s</span>
+      <p className="mt-2 gap-x-6 gap-y-1.5 flex flex-wrap text-muted text-[12.5px] [&>span]:gap-2 [&>span]:inline-flex [&>span]:items-center"><span><i className="size-2 rounded-circle bg-muted"/>one {sessions}</span>{rows.some(r => r.pts.some(p => p.unsure)) && <span><i className="size-2 rounded-circle border-[1.5px] border-muted"/>less sure: in traffic most of the race</span>}<span><i className="w-6 h-2.5 rounded-pill bg-ink-20"/>half of their {sessions}s</span>
         <span><i className="w-0.75 h-4 rounded-[2px] bg-ink"/>{how.toLowerCase()} gap</span><span><i className="text-better not-italic">▲</i>last five: green quicker than the season, red slower</span></p></>}
     <Method m={fieldPace} c={{ how, race: session === 'Race' }} lead={rows.length ? 'A narrow band: much the same every time. A wide one: good and bad days.' : undefined}/>
   </Card>

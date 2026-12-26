@@ -57,4 +57,5 @@ export interface PairGap {
   note: string
   segment: string
   session: string
+  unsure: boolean
 }

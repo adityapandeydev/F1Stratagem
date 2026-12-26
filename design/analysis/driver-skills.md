@@ -53,7 +53,7 @@ Each gap has a measurement variance:
 
 | Gap | Variance |
 |---|---|
-| Race from 2018 | 0.33 x (both drivers' stated range variances) + 0.36^2 |
+| Race from 2018 | 2.5 x (both drivers' stated range variances) + 0.18^2 |
 | Race 1996-2017, dry | the pinned historical variance + 0.29^2 |
 | Race 1996-2017, wet, mixed or uncertain (a wet observation) | the pinned historical variance + 0.97^2 |
 | Qualifying, dry | the season's pinned dry spread^2 |

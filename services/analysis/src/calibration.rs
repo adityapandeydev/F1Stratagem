@@ -15,13 +15,24 @@ pub struct Pinned<T: 'static> {
 /// A pinned number.
 pub type Version = Pinned<f64>;
 
-/// Race skill model settings: c, tau, drift D, shrinkage L, wet W, extra variance of 1996-2017 times-only gaps; the 1996-2017
-/// wet, mixed and undecided-weather races enter as wet observations with extra variance 0.97^2. Settings are named by the season
-/// they start with.
+/// The whole variance of a 1996-2017 times-only teammate gap: in the dry, and in a wet, mixed or undecided race.
+const HISTORY_DRY_VAR: f64 = 0.27510655609012;
+const HISTORY_WET_VAR: f64 = 1.13190655609012;
+/// The variance of a gap between teammates from 2018 is `C` times that of its two ranges plus `TAU` squared. Fitted on the dry races of
+/// 2018-2025 round each pair's own level of the season; the same values hold for 2018-2021 and for 2022-2025.
+const C: f64 = 2.5;
+const TAU: f64 = 0.18;
+/// The median variance of the two ranges of a teammate gap from 2018 to 2025.
+const PAIR_M2: f64 = 0.0386;
+
+/// Race skill model settings: c, tau, drift D, shrinkage L, wet W, and what the 1996-2017 times-only gaps have in variance beyond a
+/// usual gap of the later years (wet, mixed and undecided races enter as wet observations). Settings are named by the season they
+/// start with.
 pub const RACE_SKILL: &[Pinned<Settings>] = &[Pinned {
     id: "race-skill/1996",
     effective_from: "1996-01",
-    value: Settings { c: 0.33, tau: 0.36, drift_d: 0.1, shrink_l: 0.5, wet_w: 0.25, history_extra_var: 0.29 * 0.29, history_wet_extra_var: 0.97 * 0.97,
+    value: Settings { c: C, tau: TAU, drift_d: 0.1, shrink_l: 0.5, wet_w: 0.25, history_extra_var: HISTORY_DRY_VAR - C * PAIR_M2 - TAU * TAU,
+                     history_wet_extra_var: HISTORY_WET_VAR - C * PAIR_M2 - TAU * TAU,
                      tau_q_dry: 0.0, tau_q_wet: 0.0, exp_sd: EXP_SD },
 }];
 
@@ -88,9 +99,8 @@ pub fn skills_identity() -> String {
     format!("{};{}", identity(RACE_SKILL), identity(QUALI_SKILL))
 }
 
-/// Car-only race pace: the measurement variance given to pre-2018 (times-only) teammate gaps = the median of the modern
-/// Grand Prix rows' calibrated variances through 2025 (computed 2026-12-05).
-pub const RACE_HISTORY_M2: &[Version] = &[Version { id: "race-history-m2/1996", effective_from: "1996-01", value: 0.18607804875796158 }];
+/// Car-only race pace: the measurement variance given to pre-2018 (times-only) teammate gaps.
+pub const RACE_HISTORY_M2: &[Version] = &[Version { id: "race-history-m2/1996", effective_from: "1996-01", value: PAIR_M2 }];
 
 /// Combined indexes: correlation of a driver's race-day and qualifying-day form (2019-2021 matched dry team-weekends).
 pub const RHO_DAY: &[Version] = &[Version { id: "rho-day/2018", effective_from: "2018-01", value: 0.486670146373939 }];
@@ -117,7 +127,7 @@ mod tests {
 
     #[test]
     fn the_settings_in_force_follow_the_season() {
-        assert_eq!(race_skill("2026-20").value.c, 0.33);
+        assert_eq!(race_skill("2026-20").value.c, C);
         assert_eq!(quali_skill("1996-01").value.tau_q_wet, 1.40);
         assert_eq!(quali_skill("2026-05").id, "quali-skill/2026");
         assert_eq!(quali_skill("2025-24").id, "quali-skill/2025");

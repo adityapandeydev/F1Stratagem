@@ -195,8 +195,9 @@ impl RecipeArgs {
         Ok(if self.is_standard() { Some(analysis::tyre_history::WearHistory::build(archive, &Recipe::standard())?) } else { None })
     }
 
-    fn recipe(&self) -> Result<Recipe> {
-        let mut r = Recipe::standard();
+    /// The adopted race pace of a season, or the clear laps alone with the parts changed.
+    fn recipe(&self, season: i64) -> Result<Recipe> {
+        let mut r = if self.is_standard() { Recipe::race(season) } else { Recipe::standard() };
         if let Some(c) = &self.compounds {
             r.filter.compounds = match c.as_str() {
                 "all" => Compounds::All,
@@ -374,7 +375,7 @@ fn main() -> Result<()> {
             }
         }
         Command::Race { event, recipe: args, resamples, json } => {
-            let recipe = args.recipe()?;
+            let recipe = args.recipe(event.get(..4).unwrap_or_default().parse()?)?;
             let Some(race) = archive.session_of_type(&event, "R")? else {
                 anyhow::bail!("{event} has no archived race")
             };
@@ -396,7 +397,7 @@ fn main() -> Result<()> {
             }
         }
         Command::Season { season, recipe: args, resamples, json } => {
-            let recipe = args.recipe()?;
+            let recipe = args.recipe(season)?;
             let history = args.history(&archive)?;
             let s = season::season_pace(&archive, season, &recipe, resamples, history.as_ref())?;
             let teams: Vec<String> = s.all_races.teams.iter().map(|t| t.team.clone()).collect();

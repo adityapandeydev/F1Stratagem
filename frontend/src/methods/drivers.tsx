@@ -47,7 +47,7 @@ export const fieldPace = method<{ how: string; race: boolean }>({ id: 'field-pac
   ['Band', 'The middle half of them (from four sessions up).'],
   ['White line', `The ${c.how?.toLowerCase() ?? 'median or mean'} gap of the season, which sets the order.`],
   ['Triangle', "The form: the last five sessions weighted 5, 4, 3, 2 and 1 from the latest (from three up). Green is quicker than the season's figure, red slower, and within 0.02 it is steady."],
-  ...(c.race !== false ? [['Race', <><T k="racePace">Race pace</T> from clean laps with fuel, tyre age and compound taken out (2018 on); a driver needs five clean laps.</>] as const] : []),
+  ...(c.race !== false ? [['Race', <><T k="racePace">Race pace</T> with fuel, tyre age and compound taken out (2018 on). A driver needs five green-flag laps and an 80 % range within 1 % of a lap either way. A ring: a range of more than 0.75 %, so less sure.</>] as const] : []),
   ...(c.race !== true ? [['Qualifying', "Each driver's best lap, projected to the last part of qualifying through the drivers who ran in both; dry sessions only."] as const] : [])] })
 
 export const mates = method({ id: 'mates', area: 'Drivers', card: 'Teammates head to head', at: at('teammates'), parts: () => [
@@ -57,7 +57,7 @@ export const mates = method({ id: 'mates', area: 'Drivers', card: 'Teammates hea
   ['Gaps', 'Measured as in the race by race card.']] })
 
 const MATE_QUALI: Part = ['Qualifying', 'The two best laps in the last part of qualifying both drivers set a valid time in, a dry part preferred.']
-const MATE_RACE: Part = ['Race and sprint', <>Each driver's <T k="racePace">race pace</T>, as in the race pace view.</>]
+const MATE_RACE: Part = ['Race and sprint', <>Each driver's <T k="racePace">race pace</T>, as in the race pace view. A race gap with a ≈: one of the two was in traffic most of the race, so it is less sure. The sprint is measured on <T k="clean">clean laps</T> alone.</>]
 export const mateGaps = method({ id: 'mate-gaps', area: 'Drivers', card: 'Session by session, one race', at: at('teammates'), parts: () => [
   MATE_QUALI, MATE_RACE, ['Bars', 'Each points to the quicker driver: up for the name on the left, down for the one on the right. The tallest is the largest gap of the weekend.'],
   ['The score', 'In how many of the sessions shown each was the quicker one.'],
@@ -116,7 +116,7 @@ export const acrossRoute = method({ id: 'across-route', area: 'Drivers', card: '
   ['The route', 'The fewest steps from one driver to the other, and of equally short ones the one with the most comparisons. The skills come from every teammate there was, not only from this route.'],
   ['The steps', 'Solid: two teammates in one season. Dotted: one driver between two seasons. They add up to the gap exactly.'],
   ['1996 to 2017', 'Times only. Qualifying: the teammates\' times in the furthest session both set a valid time in. Race: lap times without lap 1, stop laps, the lap after a stop, neutralised laps and laps within 2 s of another car, with the laps of the race and tyre age taken out. These gaps carry extra uncertainty, measured against the full method.'],
-  ['2018 on', 'The full method: clean laps with tyre compound and age, fuel and track evolution accounted for, the teammates compared in the same car on the same day.'],
+  ['2018 on', 'The full method: tyre compound and age, fuel, track evolution and traffic accounted for, the teammates compared in the same car on the same day.'],
   ['Long routes', 'Every step adds uncertainty. For two drivers who were not teammates, a wide range is made a fifth wider still, as tested.']] })
 
 export const teammateGraph = method({ id: 'teammate-graph', area: 'Drivers', card: 'The teammate graph', at: at('across-eras'), parts: () => [
@@ -191,7 +191,7 @@ export const champBest50 = method({ id: 'champ-best50', area: 'Drivers', card: '
 
 const ROOKIE: Part = ['Who is a rookie', 'A driver in the first season with 8 starts or more, with fewer than 8 starts before it. Earlier races count in the number, so someone with 3 races behind them starts at race 4. A Grand Prix the driver tried to qualify for counts too.']
 const ROOKIE_QUALI: Part = ['Qualifying gap', 'The best valid lap of the rookie and of the teammate in the last part of qualifying both took part in, a dry part preferred, in % of lap time. 2003 to 2005: the first session, where the fuel was the same. 2006 to 2009: the second or first part, because the third was run on race fuel. Before 1996: each driver\'s best time of the weekend.']
-const ROOKIE_RACE: Part = ['Race gap', <>Their <T k="racePace">race pace</T> on clean laps: the first lap, stop laps, safety cars and laps close behind another car are out. From 2018 fuel, tyre and tyre age are taken out too. From 1996 to 2017 there are only lap times, so those gaps are less exact.</>]
+const ROOKIE_RACE: Part = ['Race gap', <>Their <T k="racePace">race pace</T>: the first lap, stop laps and safety cars are out. From 2018 fuel, tyre and tyre age are taken out, and a lap close behind another car counts as the least the car could do. From 1996 to 2017 there are only lap times and such laps are left out, so those gaps are less exact.</>]
 const ROOKIE_AGAINST: Part = ['Against an average driver', <>The gap to the teammate, plus that teammate's own <T k="skill">skill</T> that season against the average driver. Skill comes from every pair of teammates since 1996, linked into one chain. Without this, a rookie beside a champion would look slow and one beside a weak teammate quick. The skills use every season, also later ones.</>]
 const ROOKIE_MATE: Part = ['Against the teammate', 'The plain gap, as measured: the only view before 1996. With two teammates in a race, the average of the two.']
 const ROOKIE_COUNTED: Part = ['Which sessions count', <><T k="dry">Dry</T> ones. Wet, mixed and unclear sessions are shown but not counted, and neither is a gap over 5 %, which is a car in trouble. There is no weather record before 1996, so there every session counts.</>]

@@ -39,21 +39,21 @@ A lap is used when all of these hold:
 | Not a pit in-lap or out-lap | Pit lane time is not race pace |
 | A known tyre compound (dry, intermediate or wet) with a recorded tyre age | Both enter the fit |
 | Not deleted, and marked accurate by the timing feed | Unreliable timing is left out |
-| Clear air at all three timing lines | Following another car costs time |
 
 **Clear air** means more than 2 seconds behind the car physically ahead at
 each of the three timing lines of the lap: the two sector lines and the finish
 line. The car ahead is whichever car crossed that line last, whatever its race
 position or lap count, so lapping a slower car or being lapped counts as
-traffic. A car finishing an in-lap is in the pit lane and does not count. A lap
-whose traffic cannot be determined, because a crossing time is missing, is left
-out.
+traffic. A car finishing an in-lap is in the pit lane and does not count.
 
-A driver needs at least five such laps to be measured.
+Laps in clear air measure a car directly. The other laps are used too, for
+[what they can say](#laps-behind-another-car).
+
+A driver needs at least five laps to be measured.
 
 ## The fit
 
-All kept laps of the race are fitted together by least squares:
+All laps in clear air are fitted together by least squares:
 
 > lap time = driver + compound offset + tyre wear rate (per compound) × tyre age + track term (per lap number)
 
@@ -71,7 +71,42 @@ separates the two by itself: no fuel consumption figure is assumed.
 Laps that sit far from the fit (a mistake, a lock-up, a lap spent behind a car
 that was not caught by the clear-air rule) are removed once: anything more than
 three robust standard deviations away. The fit is then repeated. The five-lap
-minimum is checked again after this step.
+minimum of this fit, for cars with laps in clear air, is checked again after
+this step.
+
+## Laps behind another car
+
+A lap close behind another car is the slower of two things: what the driver
+could do in disturbed air, or what the car ahead allowed. Nothing decides
+beforehand which of the two it was. The likelihood of the lap time is that of
+the slower of the two:
+
+- **The driver's own pace** is the pace in clear air plus the usual loss for the
+  gap at the start of the lap. Laps on which the car ahead changed (a pass,
+  being passed, lapping, being lapped) have usual losses of their own.
+- **What the car ahead allowed** is the car ahead's own lap, with the gap at
+  which held cars usually settle. A gap at the line wider than that speaks for
+  the driver's own pace.
+
+So a lap behind a quick car is nearly a measurement, and a lap right behind a
+slower one only says "at least this quick".
+
+The usual losses and gaps are the same for every car. They were measured on
+whole seasons (2019 and 2021 for the cars up to 2021, 2023 and 2025 for the
+cars from 2022), against the clear-air pace of the same drivers in the same
+races. Only the race's own laps say how quick a car is: neither qualifying nor
+another race enters.
+
+Tyre, fuel and track terms come from the fit of the clear laps. A lap that fit
+cannot place (a tyre or lap number no car ran in clear air) takes them from a
+fit of all laps together, in which a held lap counts as what the driver could
+have done.
+
+Each driver's pace is then a density: that of the clear laps times that of the
+others. The laps of one driver in traffic are alike, so they count with a share
+of 0.6 and carry a common error of 0.12 % of a lap; the laps in clear air carry
+2.5 times their variance and the same common error. The middle of the density
+is the figure.
 
 ## Comparing cars
 
@@ -104,26 +139,33 @@ Gaps are given as a percentage of the quickest car's lap and in seconds.
 
 ## How firm a gap is
 
-Every race also reports how much each gap depends on which laps happened to be
-clean. The race is rebuilt from its own stints, drawn at random with
-replacement (200 times for a race report, 100 per race in a season run), and the
-same fit is run on each rebuild. The middle 80% of the
-results is the range shown for each gap, measured against the same reference
-car each time. The share of rebuilds in which each car comes out quickest is
-reported as well.
+The middle 80 % of a driver's density is the range shown with the figure. Every
+car has its own range, the quickest car included. It is narrow for a car that
+ran in clear air and wide for one held up most of the race. The chance of having
+been the quickest car comes from 2,000 joint draws of the drivers' densities.
 
-These figures describe the precision of a gap. They never change the gap
-itself, and no information from outside the race enters them, with one
-exception: a race that took its tyre wear from an earlier race also carries
-that wear's own uncertainty. A borrowed rate is typically this far from the rate
-the race itself would have measured (the spread of that difference over every
-earlier pair of races on one layout with one tyre). The race is refitted with
-each borrowed rate drawn from that spread, 200 times, and the middle 80% of the
-resulting gaps is the race's wear band. The range shown on the site combines the
-two in quadrature (each side separately): the calibrated stint range and the
-wear band. The spread needs at least ten such earlier pairs; a race before
-that (with the 2019 tyre names, the 2020 British Grand Prix) has no
-wear band and shows the stint range alone.
+A figure needs a range that says something:
+
+| Figure | 80 % range up to |
+|---|---|
+| Driver | 1 % of a lap either way; marked as less sure from 0.75 % |
+| Team | 0.75 % either way, from the quicker driver who meets it |
+
+A driver whose range is too wide for a team figure can stand slightly ahead of
+the quickest team.
+
+A race that took its tyre wear from an earlier race also carries that wear's own
+uncertainty. A borrowed rate is typically this far from the rate the race itself
+would have measured (the spread of that difference over every earlier pair of
+races on one layout with one tyre). The race is refitted with each borrowed rate
+drawn from that spread, 200 times, and the middle 80 % of the resulting gaps is
+the race's wear band. The range shown on the site combines the two in quadrature
+(each side separately). The spread needs at least ten such earlier pairs; a race
+before that (with the 2019 tyre names, the 2020 British Grand Prix) has no wear
+band.
+
+When fewer than six cars have laps in clear air, the race is measured on those
+laps alone, and the ranges come from redraws of the race's stints.
 
 For each driver the evidence behind the number is reported too: laps used,
 stints, and laps shared with other measured cars.
@@ -143,7 +185,7 @@ For each team:
 | Common races | Only the races in which every team was measured |
 
 Common races exist because a team that could not be measured in a difficult
-race (both cars out early, or too few clean laps) would otherwise have a
+race (both cars out early, or in traffic all race) would otherwise have a
 flattering season figure. A race counts when it is tyre-corrected and at least
 half of its teams are measured. Each figure is given in percent and in seconds,
 with the number of races behind it.
@@ -157,8 +199,9 @@ with the number of races behind it.
 - **Wet and mixed races are harder.** The track terms absorb changing conditions
   lap by lap, but grip changes within a lap and differences in how each compound
   copes with a drying track are only partly captured.
-- **Some races cannot be measured.** A race run under neutralisation, or with
-  too few clean laps, has no figure rather than a guessed one.
+- **Some races cannot be measured.** A race run under neutralisation has no
+  figure rather than a guessed one. The same holds for a team whose cars both
+  retired early or spent almost the whole race behind slower cars.
 
 ## Reproducing a figure
 

@@ -32,7 +32,7 @@ const (
 	minTraitRaces = 3
 	// wet skill is shown for the modern era only (owner, 2026-12-04)
 	firstWetSeason = 2018
-	// race pace is measured from 2018 (clean laps with fuel, tyre age and compound taken out)
+	// race pace is measured from 2018 (fuel, tyre age, compound and traffic taken out)
 	firstRacePaceSeason = 2018
 )
 

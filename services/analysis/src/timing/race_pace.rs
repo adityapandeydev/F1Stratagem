@@ -1,4 +1,4 @@
-//! Team race pace in the pipeline: the adopted method ([`Recipe::standard`]) run on
+//! Team race pace in the pipeline: the adopted method ([`Recipe::race`]) run on
 //! every race from 2018 (`pace.race`, one output per race, with intervals), and the
 //! season tables as of every event (`pace.season`, one output per season and event).
 //!
@@ -80,6 +80,7 @@ impl Tyres {
     /// gives the typical differences between tyres).
     fn inputs(&self, inputs: &mut Inputs, data: &DataVersions, event: &str, races: &[&SessionInfo]) -> Result<()> {
         inputs.insert("config/tyres".to_string(), tyre_history::config_version());
+        inputs.insert("config/held-up".to_string(), crate::held_up::identity());
         inputs.insert(format!("table/{}", tyre_history::LAYOUTS), data.table(tyre_history::LAYOUTS)?);
         for r in races.iter().filter(|r| r.event_key.as_str() < event) {
             let version = data.session_versions.get(&r.session_id).cloned().unwrap_or_else(|| "none".to_string());
@@ -117,7 +118,7 @@ fn measure(
     let session: Vec<Lap> = rows.into_iter().map(|(_, l)| l).collect();
     let seed = pace::seed_for(&info.session_id);
     let (pace, wear_note) =
-        tyre_history::race_pace(&session, &Recipe::standard(), resamples, seed, &info.event_key, Some(history));
+        tyre_history::race_pace(&session, &Recipe::race(info.season), resamples, seed, &info.event_key, Some(history));
     Ok(Measured { pace, cars, wear_note })
 }
 
@@ -285,6 +286,14 @@ impl Product for RacePaceRace {
                 ])?;
         }
         race_pace_drivers_rows.save(tx)?;
+        for d in &p.left_out {
+            let car = m.cars.get(&d.driver).unwrap_or(&none);
+            tx.execute(
+                "insert into analysis.race_pace_left_out (output_id, session_id, event_key, season, driver_code, driver_id, team_id, half_pct)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8)",
+                &[&output_id, &info.session_id, &info.event_key, &season, &d.driver, &car.driver_id, &car.team_id, &d.half_pct],
+            )?;
+        }
         Ok(())
     }
 }
@@ -496,7 +505,7 @@ mod tests {
             let info = &data.sessions[id];
             let m = measure(&data, &entrants, &history, info, RACE_RESAMPLES).unwrap();
             let laps = archive.laps(id).unwrap();
-            let (cli, _) = tyre_history::race_pace(&laps, &Recipe::standard(), RACE_RESAMPLES, pace::seed_for(id), &info.event_key, Some(&history));
+            let (cli, _) = tyre_history::race_pace(&laps, &Recipe::race(info.season), RACE_RESAMPLES, pace::seed_for(id), &info.event_key, Some(&history));
             assert_eq!(json(&m.pace), json(&cli), "{id}");
             if let Some(p) = &m.pace {
                 for d in &p.drivers {
@@ -511,7 +520,7 @@ mod tests {
         let product = RacePaceSeason::new();
         let last = *races_by_season(data).unwrap()[&season].iter().map(|(r, _)| r).max().unwrap();
         let (ours, ids) = product.season_as_of(data, season, last).unwrap();
-        let cli = season::season_pace(archive, season, &Recipe::standard(), 0, Some(history)).unwrap();
+        let cli = season::season_pace(archive, season, &Recipe::race(season), 0, Some(history)).unwrap();
         assert_eq!(json(&ours.all_races), json(&cli.all_races), "{season} all races");
         assert_eq!(json(&ours.common_races), json(&cli.common_races), "{season} common races");
         let keys = |s: &season::SeasonPace| s.races.iter().map(|r| (r.event_key.clone(), r.counted)).collect::<Vec<_>>();
@@ -544,7 +553,7 @@ mod tests {
         assert!(names.contains(&"Racing Point Force India"), "{names:?}");
         assert!(!names.contains(&"Force India") && !names.contains(&"Racing Point"), "{names:?}");
         let rpfi = s.all_races.teams.iter().find(|t| t.team == "Racing Point Force India").unwrap();
-        assert_eq!(rpfi.races_measured, 19, "11 races as Force India and 8 as Racing Point");
+        assert_eq!(rpfi.races_measured, 20, "12 races as Force India and 8 as Racing Point");
         assert!(!s.common_races.races.is_empty());
         assert!(ids["Racing Point Force India"].is_some());
         // races keep the name they were entered under
@@ -576,7 +585,7 @@ mod historical_wear {
         let archive = Archive::locate(None).unwrap();
         let history = WearHistory::build(&archive, &Recipe::standard()).unwrap();
         let laps = archive.laps("2020-04-5").unwrap();
-        let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2020-04", Some(&history));
+        let (p, why) = tyre_history::race_pace(&laps, &Recipe::race(2020), 0, 1, "2020-04", Some(&history));
         let p = p.unwrap();
         assert!(why.is_none() && !p.tyre_corrected);
         let w = p.historical_wear.as_ref().unwrap();
@@ -584,12 +593,12 @@ mod historical_wear {
         assert!(season::not_counted(Some(&p)).is_none());
         // Monaco 2022 has no earlier race on the 18-inch tyres there, and measures its own wear (its tyre records are complete)
         let laps = archive.laps("2022-07-5").unwrap();
-        let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2022-07", Some(&history));
+        let (p, why) = tyre_history::race_pace(&laps, &Recipe::race(2022), 0, 1, "2022-07", Some(&history));
         let p = p.unwrap();
         assert!(p.tyre_corrected && p.historical_wear.is_none() && why.is_none());
         // Australia 2023: hard and medium from 2022, the C4 soft by the relation rule
         let laps = archive.laps("2023-03-5").unwrap();
-        let (p, why) = tyre_history::race_pace(&laps, &Recipe::standard(), 0, 1, "2023-03", Some(&history));
+        let (p, why) = tyre_history::race_pace(&laps, &Recipe::race(2023), 0, 1, "2023-03", Some(&history));
         let w = p.unwrap().historical_wear.unwrap();
         assert!(why.is_none());
         let soft = w.iter().find(|h| h.compound == "SOFT").unwrap();

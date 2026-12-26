@@ -117,6 +117,9 @@ impl EventTable {
                 }
                 events.entry(key).or_default().push(cols.iter().map(|c| c[i].clone()).collect());
             }
+            if self.session != Session::Qualifying {
+                events.iter_mut().filter(|(key, _)| key.as_str() >= PIT_LANE_LAST).for_each(|(_, rows)| pit_lane_starts(rows));
+            }
             if self.session == Session::Qualifying {
                 let path = data.root().join(F1DB_TIMES);
                 if path.exists() {
@@ -128,6 +131,21 @@ impl EventTable {
     }
 }
 
+/// From here on the results source writes a start from the pit lane as the place behind the last car (23 in a field of 22); before, as 0.
+const PIT_LANE_LAST: &str = "2026";
+
+/// A start from the pit lane is 0 in every season.
+fn pit_lane_starts(rows: &mut [Row]) {
+    let cars = rows.len() as i32;
+    for r in rows {
+        if int(&r[GRID]).is_some_and(|g| g > cars) {
+            r[GRID] = Some("0".into());
+        }
+    }
+}
+
+/// The first column after the common ones: the grid place in a race or sprint.
+const GRID: usize = COMMON.len();
 const F1DB_TIMES: &str = "external/f1db/tables/qualifying_times.parquet";
 /// Where Q1 starts in a qualifying row, and the driver id.
 const Q1: usize = COMMON.len();
@@ -283,6 +301,14 @@ mod tests {
         assert_eq!(rows_version(&[a.clone(), b.clone()]), rows_version(&[b.clone(), a.clone()]));
         b[2] = Some("25".into());
         assert_ne!(rows_version(&[a.clone(), b.clone()]), rows_version(&[a]));
+    }
+
+    #[test]
+    fn a_place_behind_the_last_car_is_a_pit_lane_start() {
+        let row = |grid: &str| -> Row { (0..COMMON.len() + RESULT.len()).map(|i| Some(if i == GRID { grid.into() } else { String::new() })).collect() };
+        let mut rows = vec![row("1"), row("2"), row("4")];
+        pit_lane_starts(&mut rows);
+        assert_eq!(rows.iter().map(|r| r[GRID].clone().unwrap()).collect::<Vec<_>>(), ["1", "2", "0"]);
     }
 
     #[test]

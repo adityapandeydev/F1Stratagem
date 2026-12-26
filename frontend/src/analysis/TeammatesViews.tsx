@@ -54,7 +54,7 @@ export function TugOfWar({ pairs, noPair, need, year, unit, how, keep }: { pairs
     noPairNote(alone, year),
     out.length > 0 && ['Pairs not shown', `${out.map(p => `${name(p)}: raced together ${times(p.races.length)}`).join('; ')}. At this point of the season a pair needs ${need} ${need === 1 ? 'race' : 'races'} together.`],
     noQuali.length > 0 && ['No qualifying bar', `${noQuali.map(x => name(x.p)).join('; ')}: no qualifying session so far in which both can be compared.`],
-    noRace.length > 0 && ['No race-pace diamond', `${noRace.map(x => name(x.p)).join('; ')}: no race so far in which both had 5 clean laps (green flag, 2 s clear of the car ahead).`]]
+    noRace.length > 0 && ['No race-pace diamond', `${noRace.map(x => name(x.p)).join('; ')}: no race so far in which both could be measured.`]]
   const span = Math.max(unit === 'Percent' ? .3 : .25, ...rows.flatMap(x => [Math.abs(x.q ?? 0), Math.abs(x.r ?? 0)])) * 1.08
   const x = (v: number) => 50 - Math.max(-1, Math.min(1, v / span)) * 50
   const ticks = [-1, -.5, 0, .5, 1].map(k => k * span)

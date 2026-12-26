@@ -20,7 +20,7 @@ export const sessionsFor = (gaps: PairGap[]) => {
 }
 
 /** Why a session of a pair has no gap. */
-export const reason = (r: PairRace, s: Session) => r.gap_reasons[s] ?? (s === 'sprint' ? 'Not measured: a sprint is short, and the pace measurement needs 5 clean laps from each driver.'
+export const reason = (r: PairRace, s: Session) => r.gap_reasons[s] ?? (s === 'sprint' ? 'Not measured: a sprint is short. Both drivers need 5 clean laps, and few stops leave car and tyre hard to tell apart.'
   : s === 'sprint_qualifying' ? 'No comparable sprint qualifying times for both drivers.' : 'Not measured.')
 
 type Missing = { session: string; who: string; why: string }
@@ -50,10 +50,10 @@ export function pairMissing(p: TeammatePair, races: RaceSummary[], unit: Unit, k
 function missingNotes(items: Missing[]): Note[] {
   const by = new Map<string, { title: string; rest: string; who: string[] }>()
   for (const { session, who, why } of items) {
-    const m = why.match(/^(.+) (had fewer than 5 clean laps|set no valid qualifying time)(?: \((.+)\))?$/)
+    const m = why.match(/^(.+) (had fewer than 5 green-flag laps|drove in traffic for most of the race|set no valid qualifying time)(?: \((.+)\))?$/)
     const unmeasured = why.match(/^Not measured: (.)(.*)$/)
     const title = `${session}: ${m ? m[2].replace(/^had /, '').replace(/^set /, '') : unmeasured ? 'not measured' : why.charAt(0).toLowerCase() + why.slice(1).replace(/\.$/, '')}`
-    const e = by.get(title) ?? { title, rest: m?.[3] ? `A clean lap: ${m[3]}.` : unmeasured ? unmeasured[1].toUpperCase() + unmeasured[2] : '', who: [] }
+    const e = by.get(title) ?? { title, rest: m?.[3] ? `${m[3].charAt(0).toUpperCase()}${m[3].slice(1)}.` : unmeasured ? unmeasured[1].toUpperCase() + unmeasured[2] : '', who: [] }
     e.who.push(m ? `${m[1]} (${who})` : who)
     by.set(title, e)
   }

@@ -21,4 +21,5 @@ export interface PacePoint {
   gap_s: number | null
   round: number
   team_id: string
+  unsure: boolean
 }

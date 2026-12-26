@@ -94,7 +94,7 @@ export function PaceView({ session, year, round, codes }: { session: Session; ye
   const picture = pacePicture({ title: `${session === 'race' ? 'Race pace' : 'One-lap pace'}, team by team`, year, rows: bars, show: v => fmtGap(v, unit),
     when: [round ? `${year} · Round ${round}` : `${year} season`, round && event.status === 'ok' && event.data ? event.data.event.name : session === 'race' ? 'Race pace' : 'Qualifying pace'],
     sub: [round ? 'Gap to the fastest car' : average === 'Last 5' ? 'Average gap over the last five races' : `${average} gap to the fastest car`, round ? view : `${view} · ${races.toLowerCase()}`],
-    line: view === 'Car only' ? "An estimate, with the drivers' part taken out." : session === 'race' ? 'From clean laps, the quicker driver of each team.' : "Each team's quickest lap." })
+    line: view === 'Car only' ? "An estimate, with the drivers' part taken out." : session === 'race' ? 'Fuel, tyres and traffic taken out; the quicker driver of each team.' : "Each team's quickest lap." })
   const table = round ? event.status === 'ok' && event.data ? sheet(event.data.rows, { Team: r => teamDisplayName(r.team.name, year), 'Gap (%)': r => r.gap_pct, 'Gap (s)': r => r.gap_s, '80 % range from (%)': r => r.lo80_pct, 'to (%)': r => r.hi80_pct }) : false
     : sheet(order.flatMap(id => seasonRows.find(r => r.team.id === id) ?? []), { Team: r => teamDisplayName(r.team.name, year), 'Races measured': measured, 'Mean gap (%)': r => r.mean_pct, 'Median gap (%)': r => r.median_pct,
       'Mean gap (s)': r => r.mean_s, 'Median gap (s)': r => r.median_s, 'Mean gap, rebased to 0 (%)': r => r.rebased_mean_pct, [`Average of the last 5 races (${unit === 'Percent' ? '%' : 's'})`]: r => last5.get(r.team.id) ?? null })

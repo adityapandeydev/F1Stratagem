@@ -12,8 +12,8 @@ type DriverPaceResponse struct {
 	Drivers []DriverPace `json:"drivers"`
 }
 
-// DriverPace is one driver's measured gaps to the quickest driver: race pace (2018 on: clean laps, fuel, tyre age and
-// compound taken out) and qualifying pace (1996 on, dry sessions: the best time projected to the final part of qualifying).
+// DriverPace is one driver's measured gaps to the quickest driver: race pace (2018 on: fuel, tyre age, compound and
+// traffic taken out) and qualifying pace (1996 on, dry sessions: the best time projected to the final part of qualifying).
 type DriverPace struct {
 	Driver Ref `json:"driver"`
 	// the team of the driver's latest measured session
@@ -29,7 +29,12 @@ type PacePoint struct {
 	GapPct   float64  `json:"gap_pct"`
 	GapS     *float64 `json:"gap_s"`
 	TeamID   string   `json:"team_id"`
+	// a race of which most was driven in traffic: the pace has a range of more than 0.75 % either way
+	Unsure bool `json:"unsure"`
 }
+
+// unsureHalfPct: half the 80 % range of a race pace (% of a lap) from which a figure is marked as less sure.
+const unsureHalfPct = 0.75
 
 // DriverPace returns a season's driver pace up to an event (default: the season's latest).
 func (s *Store) DriverPace(ctx context.Context, season int, asOfParam string) (DriverPaceResponse, error) {
@@ -41,22 +46,23 @@ func (s *Store) DriverPace(ctx context.Context, season int, asOfParam string) (D
 	out.AsOf = asOf.EventKey
 	rows, err := s.pool.Query(ctx, `
 		with points as (
-			select 'race' kind, d.event_key, d.round, d.driver_id, d.team_id, d.gap_pct, d.gap_s
+			select 'race' kind, d.event_key, d.round, d.driver_id, d.team_id, d.gap_pct, d.gap_s,
+			       coalesce((d.interval_pct_hi - d.interval_pct_lo) / 2, 0) > $4 unsure
 			from analysis.race_pace_drivers_current d
 			where d.season = $1 and d.driver_id is not null and d.gap_pct is not null
 			union all
 			select 'qualifying', c.event_key, split_part(c.event_key, '-', 2)::int, c.driver_id, c.team_id, c.gap_pct,
-			       c.projected_ms * c.gap_pct / (100 + c.gap_pct) / 1000
+			       c.projected_ms * c.gap_pct / (100 + c.gap_pct) / 1000, false
 			from analysis.car_quali_drivers c join analysis.outputs o on o.id = c.output_id and o.current
 			where c.session = 'qualifying' and c.in_main and c.event_key like $1::text || '-%')
-		select p.kind, p.event_key, p.round, p.driver_id, coalesce(p.team_id, ''), p.gap_pct, p.gap_s,
+		select p.kind, p.event_key, p.round, p.driver_id, coalesce(p.team_id, ''), p.gap_pct, p.gap_s, p.unsure,
 		       coalesce((select coalesce(r.driver_given_name, '') || ' ' || coalesce(r.driver_family_name, '')
 		         from analysis.event_results_current r where r.event_key = p.event_key and r.driver_id = p.driver_id limit 1), p.driver_id),
 		       coalesce((select r.constructor_name from analysis.event_results_current r
 		         where r.event_key = p.event_key and r.driver_id = p.driver_id limit 1), p.team_id, '')
 		from points p
 		where p.event_key <= $2 and not (p.event_key = any($3))
-		order by p.event_key`, season, asOf.EventKey, sealed())
+		order by p.event_key`, season, asOf.EventKey, sealed(), unsureHalfPct)
 	if err != nil {
 		return out, err
 	}
@@ -65,7 +71,7 @@ func (s *Store) DriverPace(ctx context.Context, season int, asOfParam string) (D
 	for rows.Next() {
 		var kind, driver, name, teamName string
 		var p PacePoint
-		if err := rows.Scan(&kind, &p.EventKey, &p.Round, &driver, &p.TeamID, &p.GapPct, &p.GapS, &name, &teamName); err != nil {
+		if err := rows.Scan(&kind, &p.EventKey, &p.Round, &driver, &p.TeamID, &p.GapPct, &p.GapS, &p.Unsure, &name, &teamName); err != nil {
 			return out, err
 		}
 		i, ok := idx[driver]

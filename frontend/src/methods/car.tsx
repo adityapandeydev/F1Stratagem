@@ -164,11 +164,13 @@ export const envPair = method<{ clear: number; min: number }>({ id: 'car-pair', 
 
 export const paceTeamRace = method({ id: 'pace-team-race', area: 'Car', card: 'Race pace, team by team', at: at('race-pace'), parts: () => [
   ['The figure', "Each team's pace over the race from its quicker driver, as the gap to the quickest team in percent and seconds."],
-  ['Which laps', <><T k="clean">Clean laps</T>: green flag, no pit laps, more than 2 seconds clear of the car ahead.</>],
+  ['Which laps', <>Green flag, no pit laps. <T k="clean">Clean laps</T>, more than 2 seconds clear of the car ahead, count in full.</>],
+  ['Laps behind another car', 'Such a lap is either the car\'s own speed in disturbed air or that of the car it is stuck behind. So it counts as "at least this quick": close behind a slower car it says little, close behind a quick one nearly as much as a clean lap. What following usually costs is the same for every car, measured over whole seasons.'],
+  ['When a team has no figure', 'A figure is shown when its 80 % range is within 0.75 % of a lap either way. Two early retirements, or a race spent almost wholly in traffic, leave more room than that.'],
   ['Taken out', 'Laps are compared lap number by lap number, which takes out the changing track and fuel load.'],
   ['Tyre age', 'Corrected for where the race allows it; races where it could not be are flagged.'],
   ['Against their own average', "Each race against the team's own mean over the season's races that count in its average. Teal: closer to the fastest than usual for them; rose: further away."],
-  ['80 % range', 'How much the pace estimate varies when the stints of the race are resampled.']] })
+  ['80 % range', 'How far the pace could be off with the laps this race gave. Wider for a car in traffic most of the race, and every car has one, the quickest too.']] })
 
 export const paceCarRace = method({ id: 'pace-car-race', area: 'Car', card: 'Race pace, car only', at: at('race-pace'), parts: () => [
   ['The figure', <>An estimate of each car's <T k="racePace">race pace</T> after adjusting for its drivers' estimated contributions (<T k="carOnly">car-only pace</T>).</>],

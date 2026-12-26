@@ -15,9 +15,8 @@ One row per measurement, weekend, team and input, with the gap in percent and se
 race's percentage base), the 80 % range and what it is measured against, the chance of being quickest and the rank range where
 the measurement has them, flags, the drivers and segment or basis, and whether the row is published.
 
-Team race pace ranges are shown against the race's quickest team, scaled to their calibrated width:
-gap +- sqrt(0.33) x the stated half-widths. A race that took its tyre wear from an earlier race adds its wear band in
-quadrature on each side: gap - sqrt(0.33 x (gap - lo)^2 + (gap - wear lo)^2) and the same above.
+Team race pace ranges are shown as measured, each car's own. A race that took its tyre wear from an earlier race adds its wear band in
+quadrature on each side: gap - sqrt((gap - lo)^2 + (gap - wear lo)^2) and the same above.
 
 **Publication is decided per team-event.** Car-only team-events are published when every driver used is strongly linked; a
 combined car-only team-event when both of its inputs are (a single-input row follows its input). Everything else is published.
@@ -35,7 +34,7 @@ Every team-event the site cannot show as a plain published figure carries a stab
 of three states:
 
 - **unmeasured**: no figure (for example: no valid lap, no part of the session run in the same conditions by every team, no
-  teammate comparison before the weekend, the team did not complete enough clean laps, neither combined input);
+  teammate comparison before the weekend, the team did not complete enough green-flag laps or was held up most of the race, neither combined input);
 - **hidden**: measured but not published (the driver that fails the strong-link rule and which check failed);
 - **not in the season table**: published but not counted (a session that was not dry, a race that does not count, a single
   combined input).

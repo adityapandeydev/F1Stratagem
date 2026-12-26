@@ -24,6 +24,7 @@ pub mod careers;
 pub mod fastest_drivers;
 pub mod teammate_pairs;
 pub mod full_skills;
+pub mod held_up;
 pub mod history;
 pub mod laps;
 pub mod normals;

@@ -3,8 +3,8 @@
   "measures": {
     "1 team race pace": {
       "title": "Team race pace",
-      "what": "Each team's pace over the race on clean laps (green flag, no pit laps, more than 2 seconds clear of the car ahead), from its quicker driver, as the gap to the quickest team in percent and seconds. Laps are compared lap number by lap number, which takes out the changing track and fuel load, and tyre age is corrected for where the race allows it; races where it could not be are flagged.",
-      "range": "The 80 % range shows how much the pace estimate varies when the stints of this race are resampled.",
+      "what": "Each team's pace over the race, from its quicker driver, as the gap to the quickest team in percent and seconds. It uses the green-flag laps without a pit stop: those more than 2 seconds clear of the car ahead count in full, and those closer behind another car count as the least the car could do. Laps are compared lap number by lap number, which takes out the changing track and fuel load, and tyre age is corrected for where the race allows it; races where it could not be are flagged.",
+      "range": "The 80 % range shows how far the pace could be off with the laps this race gave: wider for a car held up in traffic for most of it.",
       "field": "All teams measured in this race."
     },
     "2 team qualifying pace": {
@@ -44,7 +44,8 @@
   "reasons": {
     "unmeasured": {
       "race_not_measured": "The race could not be measured: {reason}.",
-      "team_not_measured": "The team took part but did not complete enough clean laps for its race pace to be measured.",
+      "team_not_measured": "The team took part but did not complete enough green-flag laps for its race pace to be measured.",
+      "team_not_measured.held_up": "The team drove close behind other cars for most of the race, so its own pace is known too loosely to show.",
       "no_valid_laps": "No valid lap was recorded in this session.",
       "no_valid_lap": "Neither driver set a valid lap in the part of the session being compared.",
       "mixed_before_2018": "Conditions changed during this session, and before 2018 there is no tyre record to find a part of it run in the same conditions by every team.",

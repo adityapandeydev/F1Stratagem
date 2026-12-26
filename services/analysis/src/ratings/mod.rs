@@ -169,7 +169,7 @@ struct Quali {
     time: bool,
 }
 
-/// A measured race pace: the gap (% of a lap), its 80 % range and the clear laps behind it.
+/// A measured race pace: the gap (% of a lap), its 80 % range and the laps behind it.
 #[derive(Debug, Clone)]
 struct RacePace {
     team: String,
@@ -540,7 +540,7 @@ struct Facts {
     finishers: i32,
     expected_finish: Option<f64>,
     pace_pct: Option<f64>,
-    clear_laps: Option<i32>,
+    pace_laps: Option<i32>,
     fights: Fights,
     start: Option<f64>,
     restarts: Option<f64>,
@@ -849,14 +849,14 @@ fn rate(races: &[Race]) -> Result<Rating> {
             let good_for = d.finish.as_ref().map(|f| (f.n * (-expected(f.n, f.left, d.car)).exp()).clamp(1.0, f.n));
             o.facts = Facts { wet: wet[d.race], grid: e.grid.filter(|g| *g > 0 && !e.pit_lane), finish: d.finish.as_ref().map(|f| f.place as i32),
                 finishers: drives.iter().filter(|o| o.race == d.race && o.finish.is_some()).count() as i32, expected_finish: good_for, pace_pct: p.map(|p| p.pct),
-                clear_laps: r.race_pace.get(&e.driver).map(|p| p.laps), fights: x, start: moves.start, restarts: moves.restarts.map(|r| r.0),
+                pace_laps: r.race_pace.get(&e.driver).map(|p| p.laps), fights: x, start: moves.start, restarts: moves.restarts.map(|r| r.0),
                 scatter: steady.zip(r.consistency.get(&e.code)).map(|(s, c)| (c.1, s.allowed_s, s.field_s)) };
             let mut put = |cat: &'static str, detail: String| {
                 o.cats.insert(cat, match d.units.get(cat) { Some(u) => scored(points(*u), detail), None => nothing(&detail) });
             };
             put("race_pace", match p {
                 Some(Beyond { pct, laps, clear, .. }) => {
-                    let over = if *clear { format!("over {laps} clear laps") } else { format!("over all {laps} green laps, traffic included: too few were clear") };
+                    let over = if *clear { format!("over {laps} laps") } else { format!("over all {laps} green laps, most of them close behind other cars") };
                     if pct.abs() < 0.05 { format!("as quick as the car {over}") } else { format!("{:.1} % a lap {} than the car {over}", pct.abs(), if *pct > 0.0 { "quicker" } else { "slower" }) }
                 }
                 None => "too few laps to measure".into(),
@@ -993,7 +993,7 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, rating: &Rating) -> Result
     let mut driver_rating_facts_rows = crate::rows::Rows::of(
         tx,
         "analysis.driver_rating_facts",
-        "output_id, event_key, driver_id, wet, grid, finish, finishers, expected_finish, pace_pct, clear_laps,
+        "output_id, event_key, driver_id, wet, grid, finish, finishers, expected_finish, pace_pct, pace_laps,
          passes, passes_likely, lost, lost_likely, pressed_laps, start_places, restart_places, scatter_s, allowed_scatter_s, field_scatter_s",
     )?;
     let mut car_scatter_rows = crate::rows::Rows::of(tx, "analysis.car_scatter", "output_id, event_key, season, driver_id, factor")?;
@@ -1014,7 +1014,7 @@ fn store(tx: &mut postgres::Transaction, out_id: i64, rating: &Rating) -> Result
                 driver_rating_evidence_rows.add(&[&out_id, &r.event, &d.driver, &cat, &x.score, &basis, &x.detail])?;
             }
             let (f, g) = (&d.facts, &d.facts.fights);
-            driver_rating_facts_rows.add(&[&out_id, &r.event, &d.driver, &f.wet, &f.grid, &f.finish, &f.finishers, &f.expected_finish, &f.pace_pct, &f.clear_laps,
+            driver_rating_facts_rows.add(&[&out_id, &r.event, &d.driver, &f.wet, &f.grid, &f.finish, &f.finishers, &f.expected_finish, &f.pace_pct, &f.pace_laps,
                 &(g.made as i32), &g.made_likely, &(g.lost as i32), &g.lost_likely, &(g.pressed as i32), &f.start, &f.restarts,
                 &f.scatter.map(|s| s.0), &f.scatter.map(|s| s.1), &f.scatter.map(|s| s.2)])?;
         }

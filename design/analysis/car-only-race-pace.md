@@ -20,7 +20,7 @@ For each driver measured in the race:
 
 A team's car combines its drivers' estimates by generalised least squares. Each driver's uncertainty has two parts: the
 uncertainty of their skill (with the joint uncertainty between teammates, whose skills are estimated together), and their
-race-day variation (0.33 x the stated range variance + 0.36^2 / 2). A driver with no teammate comparison before the weekend is
+race-day variation (2.5 x the stated range variance + 0.18^2 / 2). A driver with no teammate comparison before the weekend is
 left out and the team is flagged "rookie in the car". The quickest car of the race is 0.
 
 ## Ranges and the chance of being quickest
