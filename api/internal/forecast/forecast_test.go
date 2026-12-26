@@ -139,6 +139,26 @@ func TestTitles(t *testing.T) {
 		now.Constructors[0].ID != "red" || now.IfWins[0].Titles[0].Chance != .9 {
 		t.Fatalf("%+v", now)
 	}
+	if now.Champion != nil || now.Drivers[0].Seasons != 7200 {
+		t.Fatalf("two can still win: %+v", now)
+	}
+	// nobody else can win on points: the champion with their season; no result is published yet
+	if _, err := pool.Exec(ctx, `insert into ref.circuits(id, name) values ('here', 'Here') on conflict do nothing;
+		insert into ref.calendar_events(season, planned_round, round, name, circuit_id, race_date, sessions, origin, source) values
+		(2027, 5, 5, 'Test Grand Prix', 'here', '2027-05-09', '[]', 'planned', 'test'), (2027, 6, 6, 'Last Grand Prix', 'here', '2027-05-16', '[]', 'planned', 'test')`); err != nil {
+		t.Fatal(err)
+	}
+	won := strings.Replace(doc("2027-05", "c", 1), `"can_win":true,"constructor_id":"blue"`, `"can_win":false,"constructor_id":"blue"`, -1)
+	if _, err := Import(ctx, pool, strings.NewReader(won)); err != nil {
+		t.Fatal(err)
+	}
+	now, err = s.Titles(ctx, 2027, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c := now.Champion; c == nil || c.ID != "anna" || c.Won.Name != "Test Grand Prix" || c.Left != 1 || c.Wins != nil || len(c.Races) != 2 || !c.Races[0].Run || c.Races[1].Run {
+		t.Fatalf("%+v", now.Champion)
+	}
 	if then, err := s.Titles(ctx, 2027, "2027-04"); err != nil || then.Drivers[0].Chance != .55 {
 		t.Fatalf("%+v %v", then, err)
 	}

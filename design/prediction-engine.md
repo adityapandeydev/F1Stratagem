@@ -103,7 +103,7 @@ has one winner, each driver's position chances sum to 1 and so do each position'
 | Field | Qualifying | Race |
 |---|---|---|
 | Chance of every position, expected position, central 80 % range | yes | yes |
-| Win or pole, top 3, top 10 | yes | yes |
+| Win, or fastest in qualifying, top 3, top 10 | yes | yes |
 | Outcome: win, other points, outside points, mechanical retirement, incident or other | | yes |
 | Expected championship points | | yes |
 

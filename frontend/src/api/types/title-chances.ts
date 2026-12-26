@@ -2,6 +2,7 @@
 
 export interface TitleChances {
   as_of: Race | null
+  champion: Champion | null
   constructors: Title[]
   drivers: Title[]
   if_wins: IfWins[]
@@ -17,6 +18,21 @@ export interface Race {
   name: string
   round: number
 }
+export interface Champion {
+  id: string
+  left: number
+  podiums: number | null
+  races: ChampionRace[]
+  wins: number | null
+  won: Race | null
+}
+export interface ChampionRace {
+  name: string
+  position: number | null
+  result: string
+  round: number
+  run: boolean
+}
 export interface Title {
   can_win: boolean
   chance: number
@@ -27,6 +43,7 @@ export interface Title {
   low: number
   name: string
   points: number
+  seasons: number
   short: string
   team: string
 }

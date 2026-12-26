@@ -3,8 +3,8 @@ import { ApiError, getJson } from '../api/client'
 import type { TitleChances } from '../api/types/title-chances'
 import type { Chances, Driver, Moment, WeekendForecast } from '../api/types/weekend-forecast'
 import { Segments } from '../championship/Segments'
-import { colour, titleDecided } from '../championship/standings'
-import { poleForecast, raceForecast, titleForecast } from '../methods/other'
+import { colour } from '../championship/standings'
+import { poleForecast, raceForecast } from '../methods/other'
 import { sheet } from '../share/sheet'
 import { inkOn, teamDisplayName } from '../theme/teamColours'
 import { Card } from '../ui/Card'
@@ -15,9 +15,7 @@ import { useNow } from './live'
 import type { Shades } from './shades'
 
 /** "23", "0.4", "<0.1": a chance in percent, without the sign. */
-const percent = (p: number, digits = p < .01 ? 1 : 0) => p > 0 && p < .001 ? '<0.1' : (p * 100).toFixed(p === 0 ? 0 : digits)
-/** A title chance: "over 99" until the title is decided, however often the simulated seasons end the same way. */
-const titlePercent = (p: number, decided: boolean, digits?: number) => !decided && p > .99 ? 'over 99' : percent(p, digits)
+export const percent = (p: number, digits = p < .01 ? 1 : 0) => p > 0 && p < .001 ? '<0.1' : (p * 100).toFixed(p === 0 ? 0 : digits)
 const family = (name: string) => name.split(' ').slice(1).join(' ') || name
 
 /** Asked for again every minute: a new forecast appears by itself. What is on screen stays until the new one is there; null = none yet. */
@@ -42,11 +40,11 @@ const latest = (list?: Moment[]) => list?.findLast(m => m.state === 'made')
 export const racePoints = (f: WeekendForecast | null | undefined) => new Map(versionOf(latest(f?.race))?.drivers.map(c => [c.id, c.points ?? 0]))
 
 /** Both of a driver's colours for the page's two themes, and the ink that reads on them. */
-function paint(d: { team: string; code: string }, season: number, shades: Shades): CSSProperties {
+export function paint(d: { team: string; code: string }, season: number, shades: Shades): CSSProperties {
   const step = shades(d.code)
   return { ...colour(d.team, season, step), '--ink-dark': inkOn(d.team, season, 'dark', step), '--ink-light': inkOn(d.team, season, 'light', step) } as CSSProperties
 }
-const INK = 'text-(color:--ink-dark) light:text-(color:--ink-light)'
+export const INK = 'text-(color:--ink-dark) light:text-(color:--ink-light)'
 
 const Waiting = ({ children, below }: { children: ReactNode; below?: boolean }) => <p className={`absolute inset-x-0 bottom-0 ${below ? 'top-14' : 'top-0'} px-6 grid place-items-center text-center`}><span className="px-5 py-3 rounded-[14px] border border-line bg-canvas/85 text-muted text-[14px] max-w-[52ch] text-balance">{children}</span></p>
 
@@ -132,14 +130,14 @@ function EmptyRace({ day, missed }: { day: string; missed: Moment[] }) {
     </div></section>
 }
 
-const EmptySmall = ({ pole }: { pole: boolean }) => <section className="card flex flex-col"><header className="card-head"><div><p className="eyebrow">{pole ? 'Qualifying forecast' : 'Title forecast'}</p><h2>{pole ? 'Who takes pole' : 'Who becomes champion'}</h2></div></header>
+export const EmptySmall = ({ pole }: { pole: boolean }) => <section className="card flex flex-col"><header className="card-head"><div><p className="eyebrow">{pole ? 'Qualifying forecast' : 'Title forecast'}</p><h2>{pole ? 'Who is fastest in qualifying' : 'Who becomes champion'}</h2></div></header>
   <div className="relative mt-2 flex-1 grid">
     {pole ? <svg className="w-full h-full min-h-64" viewBox="0 0 600 256" preserveAspectRatio="none" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <rect key={i} x="0" y={i * 52} width="600" height="48" rx="10" className="fill-ink" opacity={.07 - i * .01}/>)}</svg>
       : <div className="content-start gap-5 grid" aria-hidden="true"><i className="h-14.5 rounded-[10px] bg-ink/7"/>{[0, 1, 2, 3].map(i => <i key={i} className="h-6 rounded-[8px] bg-ink/4"/>)}</div>}
-    <Waiting>{pole ? 'The chance of pole, session by session, appears here with the first qualifying forecast.' : 'Every driver’s chance of the title, and how each winner here would change it, appears here with the first title forecast.'}</Waiting>
+    <Waiting>{pole ? 'The chance of being fastest in qualifying, session by session, appears here with the first qualifying forecast.' : 'Every driver’s chance of the title, and how each winner here would change it, appears here with the first title forecast.'}</Waiting>
   </div></section>
 
-/** Who takes pole: the chance after every session, as bands. `first`: who stands first in qualifying while it runs. */
+/** Who is fastest in qualifying (not who starts first: a grid penalty can change that): the chance after every session, as bands. `first`: who stands first in qualifying while it runs. */
 export function PoleForecast({ forecast, shades, season, frozen, first }: { forecast?: WeekendForecast | null; shades: Shades; season: number; frozen: boolean; first?: string }) {
   const [sky, setSky] = useState<Sky>()
   const made = forecast?.qualifying.filter(m => m.state === 'made') ?? [], m = made.at(-1), v = versionOf(m, sky)
@@ -152,12 +150,12 @@ export function PoleForecast({ forecast, shades, season, frozen, first }: { fore
   for (const b of bands) edges.push(edges.at(-1)!.map((y, j) => y + chance(steps[j], b.id) * H))
   const run = (p: [number, number][]) => p.slice(1).map((q, i) => { const mid = (p[i][0] + q[0]) / 2; return `C${mid} ${p[i][1]} ${mid} ${q[1]} ${q[0]} ${q[1]}` }).join('')
   const band = (i: number) => { const a = x.map((v, j): [number, number] => [v, edges[i][j]]), b = x.map((v, j): [number, number] => [v, edges[i + 1][j]]).reverse(); return `M${a[0]}${run(a)}L${b[0]}${run(b)}Z` }
-  return <Card className="flex flex-col" eyebrow={`Qualifying forecast${frozen ? ' · frozen when qualifying began' : ''}`} title="Who takes pole"
+  return <Card className="flex flex-col" eyebrow={`Qualifying forecast${frozen ? ' · frozen when qualifying began' : ''}`} title="Who is fastest in qualifying"
     actions={<span className="chip" {...tip({ who: when(m), text: `Made ${dayTime(m.issued_at!)}` })}>{issued(m)}</span>}
     table={sheet(v.drivers, { Driver: d => who.get(d.id)!.name, Team: d => teamDisplayName(who.get(d.id)!.team, season), ...Object.fromEntries(made.map(s => [`${s.short} (%)`, (d: Chances) => chance(s, d.id) * 100])) })}>
     <div className="mt-3 gap-6.5 grid grid-cols-[minmax(0,285fr)_minmax(0,290fr)] upto-760:grid-cols-1">
       <div><div className="relative h-82.5 overflow-hidden rounded-[14px] bg-ink/6">
-        <svg className="absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The chance of pole after each session">
+        <svg className="absolute inset-0 size-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="The chance of being fastest in qualifying, after each session">
           {bands.map((b, i) => <path key={b.id} d={band(i)} className="tint fill-(--series) stroke-(--card-solid,#0e1016)" strokeWidth="2" vectorEffect="non-scaling-stroke" style={paint(who.get(b.id)!, season, shades)} {...tip({ who: who.get(b.id)!.name, rows: made.map(s => [s.short, `${percent(chance(s, b.id), 1)} %`] as const) })}/>)}
           {made.length > 2 && x.slice(1, -1).map(v => <path key={v} d={`M${v} 0V${H}`} className="stroke-white" opacity=".16" vectorEffect="non-scaling-stroke"/>)}</svg>
         {bands.map((b, i) => { const a = edges[i].at(-1)!, z = edges[i + 1].at(-1)!; return z - a > 40 && <span key={b.id} className={`tint absolute right-3 -translate-y-1/2 text-[24px] font-light tabular-nums pointer-events-none ${INK}`} style={{ ...paint(who.get(b.id)!, season, shades), top: (a + z) / 2 }}>{percent(b.win, 1)} %</span> })}</div>
@@ -167,27 +165,5 @@ export function PoleForecast({ forecast, shades, season, frozen, first }: { fore
     </div>
     <div className="mt-3 gap-x-5 gap-y-2 flex flex-wrap items-center justify-between"><p className="text-muted text-[12.5px]">{made.length > 1 ? 'A band is as wide as the chance was after each session.' : 'A band is as wide as the chance.'}</p><SkyChoice m={m} sky={sky} set={setSky}/></div>
     <span className="mt-auto"/><Method m={poleForecast} notes={missing(forecast!.qualifying)}/>
-  </Card>
-}
-
-/** Who becomes champion, and what each likely winner of the next race makes of it. */
-export function TitleForecast({ chances, shades, season, round, day }: { chances?: TitleChances | null; shades: Shades; season: number; round?: number | null; day: string }) {
-  if (!chances) return <EmptySmall pole={false}/>
-  const named = chances.drivers.filter((d, i) => i < 5 && d.chance >= .02), who = new Map<string, Driver>(chances.drivers.map(d => [d.id, d])), decided = titleDecided(chances.drivers)
-  const title = (p: number, digits?: number) => titlePercent(p, decided, digits)
-  const bar = (of: (id: string) => number, big: boolean) => { const rest = 1 - named.reduce((a, d) => a + of(d.id), 0)
-    return <div className={`gap-0.5 flex overflow-hidden ${big ? 'h-14.5 rounded-[10px]' : 'h-6 rounded-[8px]'}`}>{named.map(d => of(d.id) > 0 && <i key={d.id} className={`tint min-w-0 grid place-items-center not-italic tabular-nums bg-(color:--series) ${INK} ${big ? 'text-[17px]' : 'text-[12.5px] font-[650]'} transition-[flex-grow] duration-440 motion-reduce:transition-none`} style={{ ...paint(d, season, shades), flex: `${of(d.id)} 1 0` }}
-      {...tip({ who: d.name, big: `${title(of(d.id), 1)} %`, say: 'chance of the title' })}>{of(d.id) >= (big ? .06 : .1) ? title(of(d.id), 0) + (big ? ' %' : '') : ''}</i>)}
-      {rest > .002 && <i className="min-w-0 bg-ink/12" style={{ flex: `${rest} 1 0` }} {...tip({ who: 'All others', big: `${percent(rest, 1)} %`, say: 'chance of the title' })}/>}</div> }
-  const after = !decided && chances.next?.round === round ? chances.if_wins.slice(0, 4) : []
-  return <Card className="flex flex-col" eyebrow="Title forecast · every race left, simulated" title="Who becomes champion"
-    actions={<span className="chip" {...tip({ who: chances.as_of ? `After the ${chances.as_of.name}` : 'Before the season', text: `Made ${dayTime(chances.issued_at)} from ${chances.simulated_seasons.toLocaleString()} simulated ends of the season` })}>{chances.as_of ? `Issued after round ${chances.as_of.round}` : 'Issued before the season'}</span>}
-    table={sheet(chances.drivers, { Driver: d => d.name, Team: d => teamDisplayName(d.team, season), Points: d => d.points, 'Title (%)': d => !decided && d.chance > .99 ? 'over 99' : d.chance * 100, 'Points at the end, on average': d => d.final })}>
-    <div className="mt-3">{bar(id => chances.drivers.find(d => d.id === id)!.chance, true)}</div>
-    <ul className="mt-3 mb-5 gap-x-5 gap-y-1.5 flex flex-wrap text-[13px] font-[650] [&&]:list-none">{named.map(d => <li key={d.id} className="tint gap-1.75 flex items-center" style={paint(d, season, shades)}><i className="size-2.25 rounded-[3px] bg-(color:--series)" aria-hidden="true"/>{d.short}</li>)}
-      {named.reduce((a, d) => a - d.chance, 1) > .002 && <li className="gap-1.75 flex items-center text-muted"><i className="size-2.25 rounded-[3px] bg-ink/12" aria-hidden="true"/>Others</li>}</ul>
-    {after.length > 0 && <><h3 className="mb-1.5 text-[14px] font-bold">And after {day}, if</h3>
-      {after.map(w => <div key={w.id} className="h-11.75 gap-3.5 grid grid-cols-[134px_minmax(0,1fr)] upto-760:grid-cols-[104px_minmax(0,1fr)] items-center border-t border-line text-[13.5px] font-[650]" {...tip({ who: `${who.get(w.id)?.name ?? w.id} wins`, big: `${percent(w.chance)} %`, say: 'chance of that' })}><span className="truncate">{who.get(w.id)?.short ?? family(w.id)} wins</span>{bar(id => w.titles.find(t => t.id === id)?.chance ?? 0, false)}</div>)}</>}
-    <span className="mt-auto"/><Method m={titleForecast}/>
   </Card>
 }

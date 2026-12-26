@@ -11,7 +11,7 @@ import { ChampionshipPicker } from '../championship/ChampionshipPicker'
 import { Progression } from '../championship/Progression'
 import { Segments } from '../championship/Segments'
 import { StandingsTable } from '../championship/StandingsTable'
-import { divisions, engineStandings, makeStandings, teammateSteps, titleDecided, FIRST_FORECASTS, type Division } from '../championship/standings'
+import { divisions, engineStandings, makeStandings, teammateSteps, titleDecided, titlePercent, FIRST_FORECASTS, type Division } from '../championship/standings'
 import { raceCode, useChampionshipSeason, type Round, type SeasonState } from '../championship/season'
 import { useDefaultSeason } from '../championship/defaultSeason'
 
@@ -104,8 +104,9 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, attempt, re
     const steps = teammateSteps(entries)
     const side = chances.data[division === 'Drivers' ? 'drivers' : 'constructors'], decided = titleDecided(side)
     return side.filter(o => o.can_win || o.chance > 0)
-      .map(o => ({ id: o.id, label: o.short, team: o.team, percent: o.chance * 100, text: decided ? String(Math.round(o.chance * 100)) : o.chance > .99 ? 'over 99' : o.chance < .01 ? '<1' : String(Math.round(o.chance * 100)), step: steps.get(o.id) ?? 0 }))
+      .map(o => ({ id: o.id, label: o.short, team: o.team, percent: o.chance * 100, seasons: o.seasons, text: titlePercent(o.chance, o.can_win, decided), step: steps.get(o.id) ?? 0 }))
   },[chances,entries,eventKey,division])
+  const simulated = chances.status === 'ok' ? chances.data?.simulated_seasons : undefined
   const loading = season.status === 'loading'
   // the races after the round shown: published ones, then the calendar's
   const coming = [...season.rounds.slice(rounds.length).map(r => ({ round: r.event.round, name: r.event.name, code: r.event.circuit_code, sprint: r.event.has_sprint })), ...season.coming]
@@ -114,7 +115,7 @@ function SeasonCards({ year, season, rounds, division, selectedTeam, attempt, re
     {season.error && season.status !== 'empty' && <ErrorState message={season.error} retry={retry}/>}
     {season.status === 'empty' && <p className="state empty">No standings published for the {year} season yet.</p>}
     <div className="champ-lead gap-(--section-gap) grid grid-cols-[minmax(295px,420fr)_minmax(0,1044fr)] animate-none [&&]:upto-780:grid-cols-[minmax(0,1fr)] motion-reduce:animate-none [&:nth-child(2)]:[animation-delay:60ms]">
-      <Leader entries={entries} rounds={rounds} coming={coming} division={division} year={year} loading={loading} odds={odds}/>
+      <Leader entries={entries} rounds={rounds} coming={coming} division={division} year={year} loading={loading} odds={odds} simulated={simulated}/>
       <Progression key={division} entries={entries} rounds={rounds} year={year} loading={loading}/>
     </div>
     <Breakdowns drivers={drivers} constructors={constructors} nations={nations} year={year} loading={loading} engines={current?.engines}/>

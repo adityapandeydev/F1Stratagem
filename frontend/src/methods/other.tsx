@@ -94,15 +94,17 @@ export const raceForecast = method({ id: 'race-forecast', area: 'Weekend', card:
   ['Out', 'The car does not finish: a failure, an accident or a disqualification. At most moments the figure is nearly the same for everyone: the forecast cannot tell whose car will fail.'],
   ['Dry or rain', 'Two versions, one for a dry race and one for a race in rain. The card opens on the one the weather forecast makes more likely. Before the weekend both are the same.'],
   ['When it is made', 'Before the weekend and again after every session, and once more with the final grid. When the race starts it is frozen and never changed.']] })
-export const poleForecast = method({ id: 'pole-forecast', area: 'Weekend', card: 'Who takes pole', at: '/', parts: () => [
+export const poleForecast = method({ id: 'pole-forecast', area: 'Weekend', card: 'Who is fastest in qualifying', at: '/', parts: () => [
   ['The chance', 'Qualifying is simulated tens of thousands of times with what the sessions before it showed. The figure is how often the driver was the quickest.'],
   ['The bands', 'Each band is one driver. Its width is their chance before the weekend and after each session, so it shows who gained. The grey rest is everybody else.'],
-  ['Grid penalties', 'Pole here is the quickest time in qualifying. A driver with a grid penalty can still have it and start further back.'],
+  ['Grid penalties', 'This is the fastest driver in qualifying, not pole position. Pole goes to the driver who starts first, so a driver with a grid penalty can be fastest here and start further back.'],
   ['Frozen', 'The last forecast before qualifying starts stays as it was.']] })
 export const titleForecast = method({ id: 'title-forecast', area: 'Weekend', card: 'Who becomes champion', at: '/', parts: () => [
   ['The chance', 'From the points as they are, every race and sprint left is simulated thousands of times with the cars as strong as they are now. The figure is how often the driver ended up champion; level on points, the better places decide.'],
-  ['And after the race, if', 'The same seasons again, only those in which that driver wins the next race.'],
-  ['Over 99 %', 'Every simulated season, or nearly every one, ended this way. It stays "over 99 %" until nobody else can reach the leader on points.'],
+  ['And after the race, if', 'The same seasons again, only those in which that driver wins the next race. "With a win" is the same for one driver.'],
+  ['One driver far ahead', 'With a chance above 95 % the card shows where every season ends instead of bars: the points today, and the points at the end in 8 of 10 simulated seasons. "28 seasons" means the driver was champion in 28 of all of them.'],
+  ['Never 100 %', 'Not before nobody else can reach the leader on points; until then at most ">99.9 %". "<0.1 %" is a driver who can still win on points but does so in hardly any simulated season, or in none.'],
+  ['The champion', 'Shown as soon as nobody else can reach the leader on points any more. The ring has one part for each race of the season.'],
   ['When it is made', 'Before each weekend and after each race.'],
   ['What it does not know', 'Upgrades to come, and penalties not yet given.']] })
 export const weekendStakes = method({ id: 'weekend-stakes', area: 'Weekend', card: 'What the race can change', at: '/', parts: () => [

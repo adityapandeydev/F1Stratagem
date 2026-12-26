@@ -1,5 +1,84 @@
 {
   "$defs": {
+    "Champion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "left": {
+          "type": "integer"
+        },
+        "podiums": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "races": {
+          "items": {
+            "$ref": "#/$defs/ChampionRace"
+          },
+          "type": "array"
+        },
+        "wins": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "won": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Race"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "left",
+        "podiums",
+        "races",
+        "wins",
+        "won"
+      ],
+      "type": "object"
+    },
+    "ChampionRace": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "position": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "result": {
+          "type": "string"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "run": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "position",
+        "result",
+        "round",
+        "run"
+      ],
+      "type": "object"
+    },
     "IfWins": {
       "additionalProperties": false,
       "properties": {
@@ -73,6 +152,9 @@
         "points": {
           "type": "number"
         },
+        "seasons": {
+          "type": "integer"
+        },
         "short": {
           "type": "string"
         },
@@ -90,6 +172,7 @@
         "low",
         "name",
         "points",
+        "seasons",
         "short",
         "team"
       ],
@@ -118,6 +201,16 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Race"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "champion": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Champion"
             },
             {
               "type": "null"
@@ -171,6 +264,7 @@
       },
       "required": [
         "as_of",
+        "champion",
         "constructors",
         "drivers",
         "if_wins",

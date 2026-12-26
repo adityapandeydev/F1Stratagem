@@ -7,7 +7,7 @@ import { titleLeader } from '../methods/championship'
 import { tip } from '../ui/tip'
 import { Counter } from './Counter'
 import { raceCode, type ComingRace, type Round } from './season'
-import { colour, fmt, teammateSteps, type Division, type Entry, type Odds } from './standings'
+import { colour, FAR_AHEAD, fmt, teammateSteps, type Division, type Entry, type Odds } from './standings'
 
 const grows = 'bg-(color:--series) transition-[width] duration-440 ease-[cubic-bezier(.23,.75,.22,1)] [&&]:motion-reduce:transition-none'
 const gp = (name: string) => name.replace(/Grand Prix$/, 'GP')
@@ -20,8 +20,8 @@ function Part({ title, note, children }: { title: string; note?: ReactNode; chil
 }
 
 /** The leader of the standings: the figures of their season, the title chances, who can still win it, and every race so far. */
-export function Leader({ entries, rounds, coming, division, year, loading, odds }: { entries: Entry[]; rounds: Round[]; coming: ComingRace[]; division: Division; year: number; loading: boolean
-  odds?: Odds[] }) {
+export function Leader({ entries, rounds, coming, division, year, loading, odds, simulated }: { entries: Entry[]; rounds: Round[]; coming: ComingRace[]; division: Division; year: number; loading: boolean
+  odds?: Odds[]; /** how many ends of the season the chances come from */ simulated?: number }) {
   const leader = entries[0]
   const open = (r?: Round) => division === 'Drivers' ? r?.titleDrivers : division === 'Constructors' ? r?.titleConstructors : null
   const race = open(rounds.at(-1)), decided = race?.can_win.length === 1
@@ -30,7 +30,9 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds 
   const steps = teammateSteps(entries), style = (e: Entry) => colour(e.team, year, steps.get(e.id) ?? 0)
   const byId = new Map(entries.map(e => [e.id, e]))
   const alive = decided ? [] : race?.can_win.flatMap(c => { const e = byId.get(c.id); return e ? [{ e, most: c.most }] : [] }) ?? []
-  const top = alive[0]?.most ?? 1, chance = (e: Entry) => odds?.find(o => o.id === e.id), over = odds?.some(o => o.text.length > 3)
+  const top = alive[0]?.most ?? 1, chance = (e: Entry) => odds?.find(o => o.id === e.id)
+  // one of them far ahead: a bar would show one colour, so the chance itself stands there
+  const best = odds?.[0], far = !decided && best && best.percent > FAR_AHEAD * 100 ? best : null
   const boxes = { wins: leader?.wins, podiums: leader?.stats?.podiums, poles: leader?.stats?.poles, 'fastest laps': leader?.stats?.fastest_laps }
   return <Card className="champ-leader flex flex-col [&.card]:p-(--card-pad) upto-780:min-h-0" eyebrow={(decided ? 'Champion' : 'Leader') + (left ? ` · ${plural(left, 'race')} left` : '')}>
     {loading ? <Loading shape="figure"/> : !leader ? <Empty>No leader published.</Empty> : <div className="gap-4 flex flex-col flex-1 justify-between">
@@ -45,13 +47,14 @@ export function Leader({ entries, rounds, coming, division, year, loading, odds 
       <dl className="rounded-[15px] border border-line bg-surface-2 grid grid-cols-4 divide-x divide-line">{Object.entries(boxes).map(([label, value]) =>
         <div className="px-1 py-2.5 min-w-0 flex flex-col-reverse text-center" key={label}><dt className="text-muted text-[11px]">{label}</dt><dd className="text-[21px] font-[680] leading-tight"><Counter value={value}/></dd></div>)}</dl>
       <div data-screen={odds?.length || decided ? undefined : ''}><Part title={decided ? 'The title' : 'Title chances'}>
-        <div className="gap-0.5 overflow-hidden rounded-lg bg-(color:--progress) flex h-3.25" aria-hidden="true">{decided ? <i className={`tint h-full ${grows}`} style={{ ...style(leader), width: '100%' }}/>
-          : odds?.map(o => <i key={o.id} className={`tint h-full ${grows}`} style={{ ...colour(o.team, year, o.step), width: o.percent + '%' }}/>)}</div>
+        {far ? <p className="tint gap-3 flex items-center" style={colour(far.team, year, far.step)}><i className="w-1 self-stretch rounded-xs bg-(--series)" aria-hidden="true"/><b className="text-[30px] font-light tracking-[-.03em] leading-none tabular-nums whitespace-nowrap">{far.text} %</b>
+            <span className="text-muted text-[12.5px] leading-snug"><b className="text-ink">{far.label}</b>, champion in {far.seasons.toLocaleString()}{simulated ? ` of ${simulated.toLocaleString()}` : ''} simulated seasons</span></p>
+          : !decided && <div className="gap-0.5 overflow-hidden rounded-lg bg-(color:--progress) flex h-3.25" aria-hidden="true">{odds?.map(o => <i key={o.id} className={`tint h-full ${grows}`} style={{ ...colour(o.team, year, o.step), width: o.percent + '%' }}/>)}</div>}
         <p className="mt-2 text-muted text-[12.5px]">{decided ? <>Decided at the <b className="text-ink">{gp(at!.event.name)}</b>{open(at)!.races ? `, with ${plural(open(at)!.races, 'race')} left.` : ', the last race.'}</>
-          : odds?.length ? odds.filter(o => o.percent >= .5 && !alive.slice(0, ROWS).some(a => a.e.id === o.id)).map(o => `${o.label} ${o.text} %`).join(' · ') : 'No title forecast published.'}</p>
+          : odds?.length ? odds.filter(o => o !== far && o.percent >= .5 && !alive.slice(0, ROWS).some(a => a.e.id === o.id)).map(o => `${o.label} ${o.text} %`).join(' · ') : 'No title forecast published.'}</p>
       </Part></div>
       {alive.length > 1 && <Part title="Who can still win it" note={<>dashed: {fmt(leader.points)} · pale: points left</>}>
-        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className={`tint gap-2.5 h-6.5 grid ${over ? 'grid-cols-[84px_1fr_66px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
+        <ul className="grid">{alive.slice(0, ROWS).map(({ e, most }) => <li key={e.id} className={`tint gap-2.5 h-6.5 grid ${far ? 'grid-cols-[84px_1fr_56px]' : 'grid-cols-[84px_1fr_46px]'} items-center text-[13px]`} style={style(e)}
           {...tip({ who: e.name, big: fmt(most), say: 'points with everything still to come won' })}>
           <b className="truncate font-[680]">{e.short}</b>
           <span className="relative h-5.5" aria-hidden="true">

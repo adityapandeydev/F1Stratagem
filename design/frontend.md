@@ -253,8 +253,12 @@ point for every lap.
 
 ## Forecasts
 
-The race, pole and title forecasts on Weekend and the title chances on Championship are read from the API as the
+The race, qualifying and title forecasts on Weekend and the title chances on Championship are read from the API as the
 [prediction engine](prediction-engine.md) published them. Each card says when its forecast was made and which sessions it knew.
+
+The title card has three forms, chosen by the newest title forecast: bars while the title is open; one row for each driver
+with the points today and at the end of the season once a driver's chance is above 95 %; the champion, with every race of the
+season as a ring, once nobody else can reach them on points. A chance is never shown as 100 % before that.
 
 - One forecast per moment, from before the first practice to the final grid. The page opens on the newest; earlier ones stay selectable.
 - A forecast has a dry and a rain version. The expected one is shown first.

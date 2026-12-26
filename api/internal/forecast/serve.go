@@ -95,6 +95,8 @@ type Titles struct {
 	Constructors []Title   `json:"constructors"`
 	// what each likely winner of the next race makes of the drivers' title, the likeliest winner first
 	IfWins []IfWins `json:"if_wins"`
+	// null while more than one driver can still win
+	Champion *Champion `json:"champion"`
 }
 
 type Race struct {
@@ -112,6 +114,8 @@ type Title struct {
 	Team   string  `json:"team"`
 	Points float64 `json:"points"`
 	Chance float64 `json:"chance"`
+	// how many of the simulated seasons ended with this title
+	Seasons int `json:"seasons"`
 	// can still win on points; with a chance of 0 only very unlikely
 	CanWin bool `json:"can_win"`
 	// the points at the end: on average, and the range of 8 of 10 seasons
@@ -487,7 +491,7 @@ func (s *Store) Titles(ctx context.Context, season int, asOf string) (Titles, er
 		by[p.ID] = p
 	}
 	entry := func(e titlesEntry) Title {
-		return Title{Points: e.Points, Chance: round4(e.Title), CanWin: e.CanWin, Final: math.Round(e.Final), Low: math.Round(e.Low), High: math.Round(e.High)}
+		return Title{Points: e.Points, Chance: round4(e.Title), Seasons: int(math.Round(e.Title * float64(d.Simulated))), CanWin: e.CanWin, Final: math.Round(e.Final), Low: math.Round(e.Low), High: math.Round(e.High)}
 	}
 	for _, e := range d.Drivers {
 		t, p := entry(e), by[e.Driver]
@@ -513,7 +517,8 @@ func (s *Store) Titles(ctx context.Context, season int, asOf string) (Titles, er
 		}
 		out.IfWins = append(out.IfWins, x)
 	}
-	return out, nil
+	out.Champion, err = s.champion(ctx, out)
+	return out, err
 }
 
 // Routes registers the forecasts' routes. They are asked for again by every open page, so they are kept only for a moment.

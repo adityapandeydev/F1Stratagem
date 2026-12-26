@@ -35,9 +35,14 @@ const numberFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2
 export const fmt = (n: number) => numberFormat.format(n)
 
 /** A chance of the title; `step`: the driver's shade of the team's colour. */
-export type Odds = { id: string; label: string; team: string; percent: number; step: number; /** as it is read: "46", "<1", "over 99" (until it is decided) */ text: string }
+export type Odds = { id: string; label: string; team: string; percent: number; seasons: number; step: number; /** as it is read: "46", "99.8", "<0.1" */ text: string }
 /** Whether nobody else can reach the leader on points any more. */
 export const titleDecided = (side: { can_win: boolean }[]) => side.filter(d => d.can_win).length === 1
+/** Above this chance one driver is far ahead: bars would show little but one colour. */
+export const FAR_AHEAD = .95
+/** A title chance in percent, without the sign: "46", with one decimal near nought and near a hundred; never 100 before the title is decided. */
+export const titlePercent = (p: number, can: boolean, decided: boolean, fine = p < .01 || p > FAR_AHEAD) => decided ? String(Math.round(p * 100)) : !can && p === 0 ? '0' : p < (fine ? .0005 : .005) ? fine ? '<0.1' : '<1'
+  : p >= (fine ? .9995 : .995) ? fine ? '>99.9' : '>99' : (p * 100).toFixed(fine ? 1 : 0)
 /** The season the site's own title forecasts begin with. */
 export const FIRST_FORECASTS = 2026
 

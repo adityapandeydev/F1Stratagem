@@ -138,7 +138,7 @@ export function Stakes({ got, shades, season, day, forecast }: { forecast?: Week
           <i className="absolute -top-0.25 -ml-3 size-6 rounded-circle bg-(--series)" style={{ left: `${x(s.points)}%` }}/>
           {expected.has(s.id) && <i className="absolute -top-0.75 h-7 w-0.75 -ml-px rounded-xs bg-ink" style={{ left: `${x(s.points + expected.get(s.id)!)}%` }}/>}
           <span className="absolute top-6.25 -translate-x-1/2 text-[12px] font-bold tabular-nums" style={{ left: `${x(s.points)}%` }}>{fmt(s.points)}</span>
-          <span className="absolute top-6.25 -translate-x-full text-muted text-[12px] tabular-nums" style={{ left: `${x(s.points + d.most)}%` }}>{fmt(s.points + d.most)}</span>
+          <span className="absolute top-6.25 -translate-x-full upto-760:hidden text-muted text-[12px] tabular-nums" style={{ left: `${x(s.points + d.most)}%` }}>{fmt(s.points + d.most)}</span>
         </div>{expected.size > 0 && <b className="leading-5.5 text-right text-[16px] font-[650] tabular-nums">{expected.has(s.id) ? `+${Math.round(expected.get(s.id)!)}` : '–'}</b>}</li>)}</ol>
       <p className="mt-3 mb-3 text-muted text-[12.5px]">From today’s points to {d.sprint ? 'a win in the sprint and the race' : 'a win'}.{expected.size > 0 && ' The mark and the figure on the right: the points our simulated races give on average.'}</p></>}
     <span className="mt-auto"/>{shown.length > 0 && <Method m={weekendStakes}/>}
