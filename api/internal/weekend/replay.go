@@ -113,7 +113,8 @@ func (s *Service) Replay(ctx context.Context, w io.Writer, key, until string) er
 	return s.advance(ctx, w, key, steps, until, time.Time{})
 }
 
-// advance does a weekend's steps in turn, up to and with the step `until` ("" = all) and those due by `target` (zero = all).
+// advance does a weekend's steps in turn, up to and with the step `until` ("" = all) and those due by `target` (zero = all). On the way
+// to a target the clock goes on while a step is worked on, as on a real weekend; without one it stands still at each step.
 func (s *Service) advance(ctx context.Context, w io.Writer, key string, steps []Step, until string, target time.Time) error {
 	if err := clock.Stop(); err != nil {
 		return err
@@ -158,6 +159,11 @@ func (s *Service) advance(ctx context.Context, w io.Writer, key string, steps []
 			return x.turns > st.turns && len(x.jobs) > 0, err
 		}); err != nil {
 			return fmt.Errorf("%s was not started; does the replay's API run? %w", step.Name, err)
+		}
+		if !target.IsZero() {
+			if err := clock.Run(); err != nil {
+				return err
+			}
 		}
 		if err := s.idle(ctx, w, key); err != nil {
 			return err

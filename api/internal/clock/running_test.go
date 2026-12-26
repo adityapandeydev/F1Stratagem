@@ -50,3 +50,38 @@ func TestARunningClockGoesOnFromWhereItStood(t *testing.T) {
 		t.Errorf("the clock file says %s", body)
 	}
 }
+
+// The API notes the running clock's time while a skip sets it: the note must never take the clock back.
+func TestANoteNeverUndoesASkip(t *testing.T) {
+	t.Setenv(ReplayRoot, t.TempDir())
+	at := time.Date(2026, 10, 9, 8, 0, 0, 0, time.UTC)
+	if err := Set(at); err != nil {
+		t.Fatal(err)
+	}
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			select {
+			case <-done:
+				return
+			default:
+				_ = Mark()
+			}
+		}
+	}()
+	for range 100 {
+		if err := Run(); err != nil {
+			t.Fatal(err)
+		}
+		at = at.Add(time.Hour)
+		if err := Set(at); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := Read(); err != nil || got.Before(at) {
+			t.Fatalf("set to %s, stands at %s, %v", at, got, err)
+		}
+	}
+	close(done)
+	<-ended
+}

@@ -35,8 +35,13 @@ func Running() bool {
 	return Replay() && err == nil
 }
 
+// changing lets one change of the clock end before the next begins: a skip and the running clock's own notes come from two sides.
+var changing sync.Mutex
+
 // Run sets the clock going from where it stands, second for second.
 func Run() error {
+	changing.Lock()
+	defer changing.Unlock()
 	at, err := Read()
 	if err != nil || Running() {
 		return err
@@ -46,10 +51,12 @@ func Run() error {
 
 // Stop lets the clock stand still where it is.
 func Stop() error {
+	changing.Lock()
+	defer changing.Unlock()
 	if !Running() {
 		return nil
 	}
-	if err := Mark(); err != nil {
+	if err := mark(); err != nil {
 		return err
 	}
 	return os.Remove(running())
@@ -57,6 +64,12 @@ func Stop() error {
 
 // Mark writes a running clock's time into the clock file, which other programs read, to the minute.
 func Mark() error {
+	changing.Lock()
+	defer changing.Unlock()
+	return mark()
+}
+
+func mark() error {
 	if !Running() {
 		return nil
 	}
@@ -103,6 +116,8 @@ func Read() (time.Time, error) {
 
 // Set moves the replay's clock, only ever forward; it stands still there.
 func Set(to time.Time) error {
+	changing.Lock()
+	defer changing.Unlock()
 	if !Replay() {
 		return fmt.Errorf("only a replay has a clock to set (%s)", ReplayRoot)
 	}
